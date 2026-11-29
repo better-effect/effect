@@ -28,6 +28,12 @@
         ],
         "parallel": false
       }
+    },
+    "frozen-tests": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/check-tests-frozen.ts"
+      }
     }
   }
 }
