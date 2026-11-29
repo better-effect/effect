@@ -1,0 +1,91 @@
+import type { SourceCode } from '@oxlint/plugins';
+import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import type { NodeRecord } from '../../kit/ast.ts';
+
+function nameOf(node: unknown): string | undefined {
+  return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
+}
+
+function entityPath(node: unknown): string | undefined {
+  if (!isRecord(node)) return undefined;
+  const name = nameOf(node);
+  if (name !== undefined) return name;
+  if (node['type'] !== 'MemberExpression' || node['computed'] === true) return undefined;
+  const object = entityPath(node['object']);
+  const property = nameOf(node['property']);
+  return object === undefined || property === undefined ? undefined : `${object}.${property}`;
+}
+
+/** `typeof f` for a path, `ReturnType<typeof f>` for a call of a path; undefined for anything else. */
+export function queryOf(node: NodeRecord): string | undefined {
+  if (node['type'] === 'CallExpression') {
+    const path = entityPath(node['callee']);
+    return path === undefined ? undefined : `ReturnType<typeof ${path}>`;
+  }
+  const path = entityPath(node);
+  return path === undefined ? undefined : `typeof ${path}`;
+}
+
+/** Class name of a `new X(...)` expression. */
+export function newClassOf(node: unknown): string | undefined {
+  return isRecord(node) && node['type'] === 'NewExpression'
+    ? entityPath(node['callee'])
+    : undefined;
+}
+
+/** Renders `op<{ errors; deps }>()(async ({ ... }) => { body })` with the given context members. */
+export function opBlock(
+  errors: readonly string[],
+  deps: readonly string[],
+  context: readonly string[],
+  body: readonly string[],
+): string {
+  const members: string[] = [];
+  const errorList = [...new Set(errors)];
+  const depList = [...new Set(deps)];
+  if (errorList.length > 0) members.push(`errors: ${errorList.join(' | ')}`);
+  if (depList.length > 0) members.push(`deps: ${depList.join(' & ')}`);
+  const spec = members.length === 0 ? '' : `<{ ${members.join('; ')} }>`;
+  const ctx = context.length === 0 ? '()' : `({ ${context.join(', ')} })`;
+  return `op${spec}()(async ${ctx} => {\n${body.map((line) => `  ${line}`).join('\n')}\n})`;
+}
+
+/** Source text of `body` with every reference to parameter `param` renamed to `to`. */
+export function renamed(
+  sourceCode: SourceCode,
+  body: NodeRecord,
+  param: string,
+  to: string,
+): string {
+  const [start, end] = rangeOf(body);
+  const hits: (readonly [number, number])[] = [];
+  const walk = (node: NodeRecord): void => {
+    if (nameOf(node) === param) {
+      const parent = parentOf(node);
+      const isMember =
+        parent?.['type'] === 'MemberExpression' &&
+        parent['property'] === node &&
+        parent['computed'] !== true;
+      const isKey =
+        parent?.['type'] === 'Property' &&
+        parent['key'] === node &&
+        parent['computed'] !== true &&
+        parent['shorthand'] !== true;
+      if (!isMember && !isKey) hits.push(rangeOf(node));
+    }
+    for (const child of childNodes(node)) walk(child);
+  };
+  walk(body);
+  let out = '';
+  let position = start;
+  for (const [from, upTo] of hits.sort((a, b) => a[0] - b[0])) {
+    out += sourceCode.text.slice(position, from) + to;
+    position = upTo;
+  }
+  return out + sourceCode.text.slice(position, end);
+}
+
+/** Text of a node. */
+export function textOf(sourceCode: SourceCode, node: NodeRecord): string {
+  return sourceCode.getText(asNode(node));
+}
