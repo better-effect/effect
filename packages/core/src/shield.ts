@@ -1,7 +1,33 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- stub: the parameter is part of the final signature */
 // shield: lets an op finish although the caller aborted, then ends the caller aborted.
-import type { Op } from './types.ts';
+import { NEVER_ABORTED_SIGNAL } from './internal/context.ts';
+import { reportEnding } from './internal/ending.ts';
+import { invoke } from './internal/invoke.ts';
+import type { Result } from './result.ts';
+import type { Op, RunContext } from './types.ts';
 
-export function shield<A, E, R>(_target: Op<A, E, R>): Op<A, E, R> {
-  throw new Error('not implemented');
+// Read through a function so the state is re-read after the awaited run (it may have changed meanwhile).
+function isAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
+}
+
+export function shield<A, E, R>(target: Op<A, E, R>): Op<A, E, R> {
+  return async (deps: R, ctx?: RunContext): Promise<Result<A, E>> => {
+    const caller = ctx?.signal;
+    if (isAborted(caller)) {
+      throw caller?.reason;
+    }
+    let result: Result<A, E>;
+    try {
+      result = await invoke(target, deps, { ...ctx, signal: NEVER_ABORTED_SIGNAL });
+    } catch (thrown) {
+      if (isAborted(caller)) {
+        reportEnding(ctx, { kind: 'defect', value: thrown, suppressed: [caller?.reason] });
+      }
+      throw thrown;
+    }
+    if (isAborted(caller)) {
+      throw caller?.reason;
+    }
+    return result;
+  };
 }
