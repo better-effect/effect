@@ -1,25 +1,61 @@
-// run: executes an op and settles to a Result. Stub: the signatures are final, the bodies are not written yet.
+// run: executes an op and settles to a Result; runOrThrow unwraps it and turns a typed failure into OpFailure.
+import { invoke } from './internal/invoke.ts';
 import type { Result } from './result.ts';
 import type { Op, RunArgs } from './types.ts';
 
-function notImplemented(...inputs: readonly unknown[]): never {
-  throw new Error(`not implemented (${String(inputs.length)} inputs)`);
+export const TYPED_FAILURE_MESSAGE = 'typed failure';
+
+export async function run<A, E, R>(op: Op<A, E, R>, ...args: RunArgs<R>): Promise<Result<A, E>> {
+  const [deps, ctx] = args;
+  // Deps are optional only when nothing is required, so an empty fresh object is a valid stand-in.
+  const given = deps ?? ({} as R);
+  return invoke(op, given, ctx ?? {});
 }
 
-export function run<A, E, R>(op: Op<A, E, R>, ...args: RunArgs<R>): Promise<Result<A, E>> {
-  return notImplemented(op, args);
+export async function runOrThrow<A, E, R>(op: Op<A, E, R>, ...args: RunArgs<R>): Promise<A> {
+  const result = await run(op, ...args);
+  if (result.ok) {
+    return result.value;
+  }
+  throw new OpFailure(result.error);
 }
 
-export function runOrThrow<A, E, R>(op: Op<A, E, R>, ...args: RunArgs<R>): Promise<A> {
-  return notImplemented(op, args);
+function readField(source: object, key: string): unknown {
+  try {
+    return Reflect.get(source, key);
+  } catch {
+    return undefined;
+  }
+}
+
+function messageOf(error: unknown): string {
+  if (typeof error === 'string') {
+    return error;
+  }
+  if (error instanceof Error) {
+    const message = readField(error, 'message');
+    const text = typeof message === 'string' ? message : '';
+    const tag = readField(error, '_tag');
+    if (typeof tag === 'string') {
+      return text === '' || text === tag ? tag : `${tag}: ${text}`;
+    }
+    return text;
+  }
+  return TYPED_FAILURE_MESSAGE;
 }
 
 export class OpFailure<E = unknown> extends Error {
   declare readonly name: 'OpFailure';
-  declare readonly error: E;
+  readonly error: E;
   declare readonly cause: E;
   constructor(error: E) {
-    super();
-    notImplemented(error);
+    super(messageOf(error), { cause: error });
+    this.error = error;
   }
 }
+
+Object.defineProperty(OpFailure.prototype, 'name', {
+  value: 'OpFailure',
+  writable: true,
+  configurable: true,
+});
