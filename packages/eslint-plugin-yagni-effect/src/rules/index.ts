@@ -6,6 +6,7 @@ import { migrateGenRule } from './migrate-gen.ts';
 import { migrateImportsRule } from './migrate-imports.ts';
 import { migratePipeRule } from './migrate-pipe.ts';
 import { migratePromiseInteropRule } from './migrate-promise-interop.ts';
+import { migrateScheduleRule } from './migrate-schedule.ts';
 import { migrateTaggedErrorRule } from './migrate-tagged-error.ts';
 import { migrateTimeRule } from './migrate-time.ts';
 
@@ -18,6 +19,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'migrate-imports': migrateImportsRule,
   'migrate-pipe': migratePipeRule,
   'migrate-promise-interop': migratePromiseInteropRule,
+  'migrate-schedule': migrateScheduleRule,
   'migrate-tagged-error': migrateTaggedErrorRule,
   'migrate-time': migrateTimeRule,
 };
