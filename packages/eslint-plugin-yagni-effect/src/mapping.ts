@@ -1,3 +1,7 @@
+import { EFFECT_ROWS } from './mapping/entries-effect.ts';
+import { MODULE_FATES_TABLE } from './mapping/module-fates.ts';
+import { SEED_ENTRIES, build } from './mapping/seed.ts';
+
 /** How a migration rule may rewrite a use: automatically, as an editor suggestion, or only report it. */
 export type FixKind = 'auto' | 'suggest' | 'manual';
 
@@ -33,7 +37,11 @@ export type GuideAnchor =
   | 'hosts'
   | 'imports'
   | 'tagged-errors'
-  | 'gen-and-fn'
+  | 'generators'
+  | 'combinators'
+  | 'flip'
+  | 'pipe'
+  | 'recover'
   | 'promise-interop'
   | 'error-handling'
   | 'compensation-settle'
@@ -97,6 +105,7 @@ export interface ModuleFate {
     | 'out-of-scope'
     | 'new-in-be'
     | 'adapter'
+    | 'tooling'
     | 'open';
   /** One-line description of the target. */
   readonly target: string;
@@ -125,30 +134,96 @@ export const GUIDE_REPO_URL = 'https://github.com/better-effect/effect/blob/main
 /** Full guide URL without an anchor. */
 export const GUIDE_URL_BASE: string = `${GUIDE_REPO_URL}${GUIDE_PATH}`;
 
+/** Core runtime and type names that fixers may import, plus names of the other better-effect packages. */
+export const KNOWN_NAMES: readonly KnownName[] = [
+  ...[
+    'op',
+    'run',
+    'runOrThrow',
+    'fromPromise',
+    'Tagged',
+    'Timeout',
+    'OpFailure',
+    'map',
+    'mapError',
+    'tap',
+    'orElse',
+    'recover',
+    'provide',
+    'settle',
+    'asResult',
+    'shield',
+    'scope',
+    'all',
+    'allSettled',
+    'race',
+    'any',
+    'timeout',
+    'resource',
+    'ok',
+    'err',
+    'DEFAULT_RELEASE_DEADLINE_MS',
+  ].map((name): KnownName => ({ name, from: '@better-effect/core', typeOnly: false })),
+  ...['Op', 'AnyOp', 'ValueOf', 'ErrorOf', 'Deps', 'Result', 'Outcome', 'RunContext', 'Clock'].map(
+    (name): KnownName => ({ name, from: '@better-effect/core', typeOnly: true }),
+  ),
+  ...['retry', 'exponential', 'repeat'].map((name): KnownName => ({
+    name,
+    from: '@better-effect/schedule',
+    typeOnly: false,
+  })),
+  { name: 'memo', from: '@better-effect/cache', typeOnly: false },
+  ...['wire', 'lazy'].map((name): KnownName => ({
+    name,
+    from: '@better-effect/wire',
+    typeOnly: false,
+  })),
+];
+
+const seedKeys: ReadonlySet<string> = new Set(SEED_ENTRIES.map((entry) => entry.key));
+
+const effectEntries: readonly MappingEntry[] = EFFECT_ROWS.filter(
+  (row) => !seedKeys.has(`Effect.${row.member}`),
+).map((row) =>
+  build(
+    'Effect',
+    row.member,
+    {
+      replacement: row.replacement,
+      target: row.core ? '@better-effect/core' : 'platform',
+      fix: 'manual',
+      rule: 'migrate-imports',
+      anchor: 'not-yet-covered',
+      source: `C08:${String(row.line)}`,
+    },
+    row.type,
+  ),
+);
+
 /** Every mapped Effect API. */
-export const MAPPING: readonly MappingEntry[] = [];
+export const MAPPING: readonly MappingEntry[] = [...SEED_ENTRIES, ...effectEntries];
 
 /** Fate of every upstream module of conversion bundles C08 to C12. */
-export const MODULE_FATES: readonly ModuleFate[] = [];
+export const MODULE_FATES: readonly ModuleFate[] = MODULE_FATES_TABLE;
 
-/** Names the fixers may introduce, with their exporting package. */
-export const KNOWN_NAMES: readonly KnownName[] = [];
-
-function notImplemented(...inputs: readonly unknown[]): never {
-  throw new Error(`not implemented (${String(inputs.length)} inputs)`);
-}
+const byKey: ReadonlyMap<string, MappingEntry> = new Map(
+  MAPPING.map((entry) => [entry.key, entry]),
+);
+const fateByModule: ReadonlyMap<string, ModuleFate> = new Map(
+  MODULE_FATES.map((fate) => [fate.module, fate]),
+);
 
 /** Builds the guide URL for an anchor: `GUIDE_URL_BASE#anchor`. */
 export function guideUrl(anchor: GuideAnchor): string {
-  return notImplemented(anchor);
+  return `${GUIDE_URL_BASE}#${anchor}`;
 }
 
 /** Finds the entry for a module member in constant time; unknown members give `undefined`. */
 export function lookup(module: string, member: string): MappingEntry | undefined {
-  return notImplemented(module, member);
+  return byKey.get(member === '' ? module : `${module}.${member}`);
 }
 
 /** Finds the fate of an upstream module. */
 export function fateOf(module: string): ModuleFate | undefined {
-  return notImplemented(module);
+  return fateByModule.get(module);
 }
