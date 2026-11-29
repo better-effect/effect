@@ -1263,7 +1263,7 @@ describe('core/transform', () => {
   });
 
   it('[B-Config-coreother01-08] sequential reads fail with their own path', async () => {
-    const env: Env = { HOST: 'localhost' };
+    const env: Env = { HOST: '10' };
     const body = op<{ errors: ConfigProblem }>()(async ({ use }) => {
       const host = await use(readKey('HOST', env));
       const port = await use(readKey('PORT', env));
