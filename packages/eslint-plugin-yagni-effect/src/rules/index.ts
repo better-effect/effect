@@ -1,4 +1,5 @@
 import type { YagniRule } from '../kit/create-rule.ts';
+import { errorExtendsTaggedRule } from './error-extends-tagged.ts';
 import { explicitReturnTypeRule } from './explicit-return-type.ts';
 import { migrateCacheRule } from './migrate-cache.ts';
 import { migrateCombinatorsRule } from './migrate-combinators.ts';
@@ -17,6 +18,7 @@ import { migrateTimeRule } from './migrate-time.ts';
 
 /** All rules of the plugin by name; each rule RED-SPEC adds one entry. */
 export const rules: Readonly<Record<string, YagniRule>> = {
+  'error-extends-tagged': errorExtendsTaggedRule,
   'explicit-return-type': explicitReturnTypeRule,
   'migrate-cache': migrateCacheRule,
   'migrate-combinators': migrateCombinatorsRule,
