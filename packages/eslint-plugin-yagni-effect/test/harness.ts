@@ -77,6 +77,20 @@ function typedFilename(candidate: { readonly filename?: string }): string {
   return candidate.filename ?? join(TYPED_FIXTURE_DIR, 'file.ts');
 }
 
+/** Host-facing copy of an invalid case: `followUp` is harness-only metadata and ESLint rejects unknown keys. */
+function forHost(entry: InvalidCase): Omit<InvalidCase, 'followUp' | 'errors'> & {
+  errors: InvalidCase['errors'][number][];
+} {
+  return {
+    code: entry.code,
+    errors: [...entry.errors],
+    ...(entry.name === undefined ? {} : { name: entry.name }),
+    ...(entry.options === undefined ? {} : { options: entry.options }),
+    ...(entry.filename === undefined ? {} : { filename: entry.filename }),
+    ...(entry.output === undefined ? {} : { output: entry.output }),
+  };
+}
+
 /**
  * Runs one case table under the ESLint RuleTester and the oxlint RuleTester, both bound to rstest, and adds
  * an idempotency valid case for every invalid case that has a string output (D-YE-05).
@@ -112,8 +126,7 @@ export function runRuleCases(
     tester.run(`${name} (eslint)`, eslintRule, {
       valid: valid.map((entry) => (typed ? { ...entry, filename: typedFilename(entry) } : entry)),
       invalid: invalid.map((entry) => ({
-        ...entry,
-        errors: [...entry.errors],
+        ...forHost(entry),
         ...(typed ? { filename: typedFilename(entry) } : {}),
       })),
     } as Parameters<EslintRuleTester['run']>[2]);
@@ -129,7 +142,7 @@ export function runRuleCases(
     });
     tester.run(`${name} (oxlint)`, rule, {
       valid,
-      invalid: invalid.map((entry) => ({ ...entry, errors: [...entry.errors] })),
+      invalid: invalid.map(forHost),
     } as Parameters<OxlintRuleTester['run']>[2]);
   }
 }
