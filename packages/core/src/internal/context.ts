@@ -1,0 +1,68 @@
+// Internal run-context helpers: default clock, default random, defaults resolution, abort linking.
+/* eslint-disable @typescript-eslint/prefer-promise-reject-errors -- abort reasons and defects are arbitrary values by design */
+import type { Clock, RunContext } from '../types.ts';
+
+export const NEVER_ABORTED_SIGNAL: AbortSignal = new AbortController().signal;
+
+function abortReason(signal: AbortSignal): unknown {
+  return signal.reason;
+}
+
+function sleepOn(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted === true) {
+      reject(abortReason(signal));
+      return;
+    }
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      reject(signal === undefined ? undefined : abortReason(signal));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+export const REAL_CLOCK: Clock = {
+  now: () => Date.now(),
+  sleep: sleepOn,
+  monotonic: () => performance.now(),
+};
+
+export const DEFAULT_RANDOM = (): number => Math.random();
+
+export interface ResolvedContext extends RunContext {
+  readonly signal: AbortSignal;
+  readonly clock: Clock;
+  readonly random: () => number;
+}
+
+export function resolveContext(ctx?: RunContext): ResolvedContext {
+  return {
+    ...ctx,
+    signal: ctx?.signal ?? NEVER_ABORTED_SIGNAL,
+    clock: ctx?.clock ?? REAL_CLOCK,
+    random: ctx?.random ?? DEFAULT_RANDOM,
+  };
+}
+
+export function monotonicNow(clock: Clock): number {
+  return clock.monotonic === undefined ? clock.now() : clock.monotonic();
+}
+
+export function linkAbort(parent: AbortSignal, child: AbortController): () => void {
+  if (parent.aborted) {
+    child.abort(parent.reason);
+    return () => undefined;
+  }
+  const onAbort = (): void => {
+    child.abort(parent.reason);
+  };
+  parent.addEventListener('abort', onAbort, { once: true });
+  return () => {
+    parent.removeEventListener('abort', onAbort);
+  };
+}
