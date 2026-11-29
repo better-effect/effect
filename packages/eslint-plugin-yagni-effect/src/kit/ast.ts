@@ -51,3 +51,12 @@ export function parentOf(node: NodeRecord): NodeRecord | undefined {
   const parent = node['parent'];
   return isNode(parent) ? parent : undefined;
 }
+
+/** `[start, end]` offsets of a node, from `range` or, failing that, `start` / `end`. */
+export function rangeOf(node: NodeRecord): readonly [number, number] {
+  const range = node['range'];
+  if (Array.isArray(range) && typeof range[0] === 'number' && typeof range[1] === 'number') {
+    return [range[0], range[1]];
+  }
+  return [Number(node['start']), Number(node['end'])];
+}

@@ -1,5 +1,5 @@
 import type { Context, ESTree, Fixer, Node, Reference, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -43,14 +43,6 @@ interface ImportGroup {
   readonly source: string;
   readonly kind: 'type' | 'value';
   readonly names: string[];
-}
-
-function rangeOf(node: NodeRecord): readonly [number, number] {
-  const range = node['range'];
-  if (Array.isArray(range) && typeof range[0] === 'number' && typeof range[1] === 'number') {
-    return [range[0], range[1]];
-  }
-  return [Number(node['start']), Number(node['end'])];
 }
 
 function stringValue(node: unknown): string {
