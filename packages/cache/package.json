@@ -1,0 +1,40 @@
+{
+  "name": "@better-effect/cache",
+  "version": "0.0.0",
+  "description": "Memoisation and batching for @better-effect/core ops.",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@better-effect/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "devDependencies": {
+    "@better-effect/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@better-effect/core": "workspace:^"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

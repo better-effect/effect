@@ -2,5 +2,12 @@
   "extends": "./tsconfig.base.json",
   "compileOnSave": false,
   "files": [],
-  "references": [{ "path": "./packages/core" }, { "path": "./tools" }]
+  "references": [
+    { "path": "./packages/cache" },
+    { "path": "./packages/core" },
+    { "path": "./packages/schedule" },
+    { "path": "./packages/test" },
+    { "path": "./packages/wire" },
+    { "path": "./tools" }
+  ]
 }

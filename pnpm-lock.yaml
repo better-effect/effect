@@ -254,6 +254,32 @@ importers:
         specifier: 'catalog:'
         version: 8.74.0(eslint@10.15.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
 
+  packages/cache:
+    devDependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../core
+
+  packages/core: {}
+
+  packages/schedule:
+    devDependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../core
+
+  packages/test:
+    devDependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../core
+
+  packages/wire:
+    devDependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../core
+
 packages:
 
   '@ast-grep/napi-darwin-arm64@0.51.1':
