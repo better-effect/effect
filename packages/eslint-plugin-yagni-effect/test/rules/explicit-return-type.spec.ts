@@ -313,7 +313,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[explicit-return-type] untyped hosts report without a suggestion and do not crash',
-    code: 'export const g = () => 1',
+    code: 'export const untyped = (n: number) => n * 2',
     errors: [reportAt('missingReturnType', 1, 14)],
   },
   {
