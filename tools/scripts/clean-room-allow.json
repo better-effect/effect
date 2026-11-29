@@ -3,6 +3,10 @@
     {
       "text": "return typeof value === 'object' && value !== null && !Array.isArray(value)",
       "reason": "ubiquitous plain-object type guard idiom, not protectable expression"
+    },
+    {
+      "text": "const controller = new AbortController()",
+      "reason": "standard WHATWG AbortController construction idiom, not protectable expression"
     }
   ]
 }
