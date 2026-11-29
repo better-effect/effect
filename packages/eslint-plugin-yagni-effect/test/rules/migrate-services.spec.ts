@@ -187,10 +187,10 @@ Scenario: mergeAll and provideMerge
   Then the suggestion is a spread of the factory maps, in the order the layers provide each other
 ```
 ```ts
-Layer.provideMerge(Layer.mergeAll(a, b), c);
+const factories = Layer.provideMerge(Layer.mergeAll(a, b), c);
 ```
 ```ts
-{ ...a, ...b, ...c };
+const factories = { ...a, ...b, ...c };
 ```
 
 ```gherkin
@@ -428,8 +428,8 @@ const invalid: InvalidCase[] = [
     'mergeAll and provideMerge',
     'suggestLayerMerge',
     'toFactoryMap',
-    'Layer.provideMerge(Layer.mergeAll(a, b), c);',
-    '{ ...a, ...b, ...c };',
+    'const factories = Layer.provideMerge(Layer.mergeAll(a, b), c);',
+    'const factories = { ...a, ...b, ...c };',
   ),
   suggest(
     'ManagedRuntime',
