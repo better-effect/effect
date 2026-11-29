@@ -1,0 +1,13 @@
+{
+  "name": "tools",
+  "$schema": "../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "tools/scripts",
+  "tags": ["scope:tooling"],
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "options": { "command": "rstest run", "cwd": "tools" }
+    }
+  }
+}
