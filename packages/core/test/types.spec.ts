@@ -230,7 +230,7 @@ Feature: core/types
 Unit tests are generated from this BDD description.
 */
 
-/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-generated-empty-object-type, @typescript-eslint/require-await, @typescript-eslint/no-unused-vars, @typescript-eslint/no-meaningless-void-operator, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return -- the spec states empty deps ({}) and async op bodies on purpose; values exist only for typeof; while the RED placeholder types are unresolved the unsafe-* rules fire on the failing lines */
+/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-generated-empty-object-type, @typescript-eslint/require-await, @typescript-eslint/no-unused-vars, @typescript-eslint/no-meaningless-void-operator -- the spec states empty deps ({}) and async op bodies on purpose; values exist only for typeof */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../src/op.ts';
