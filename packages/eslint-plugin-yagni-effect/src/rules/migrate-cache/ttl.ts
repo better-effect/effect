@@ -1,0 +1,117 @@
+import type { SourceCode } from '@oxlint/plugins';
+import { asNode, childNodes, isRecord } from '../../kit/ast.ts';
+import type { NodeRecord } from '../../kit/ast.ts';
+import { durationToMs } from '../../kit/duration.ts';
+import { resolveEffectMember } from '../../kit/effect-bindings.ts';
+import type { EffectBinding } from '../../kit/effect-bindings.ts';
+
+/** Name of the result parameter of a better-effect `ttl` callback. */
+export const TTL_RESULT_PARAM = 'result';
+
+type Bindings = ReadonlyMap<string, EffectBinding>;
+
+interface Edit {
+  readonly range: readonly [number, number];
+  readonly text: string;
+}
+
+function rangeOfNode(node: NodeRecord): readonly [number, number] {
+  const range = node['range'];
+  if (Array.isArray(range) && typeof range[0] === 'number' && typeof range[1] === 'number') {
+    return [range[0], range[1]];
+  }
+  return [Number(node['start']), Number(node['end'])];
+}
+
+function resolved(node: NodeRecord, bindings: Bindings): ReturnType<typeof resolveEffectMember> {
+  const type = node['type'];
+  if (type !== 'MemberExpression' && type !== 'CallExpression') return undefined;
+  const target = type === 'CallExpression' ? node['callee'] : node;
+  return isRecord(target) && target['type'] === 'MemberExpression'
+    ? resolveEffectMember(asNode(target), bindings)
+    : undefined;
+}
+
+/** Collects the edits that turn the body of a TTL callback from Exit/Duration into Result/milliseconds; false when unsupported. */
+function collect(
+  sourceCode: SourceCode,
+  node: NodeRecord,
+  param: string | undefined,
+  bindings: Bindings,
+  edits: Edit[],
+): boolean {
+  const use = resolved(node, bindings);
+  if (use?.module === 'Exit') {
+    const args = node['arguments'];
+    const first = Array.isArray(args) ? (args[0] as unknown) : undefined;
+    if (
+      use.member === 'isSuccess' &&
+      param !== undefined &&
+      Array.isArray(args) &&
+      args.length === 1 &&
+      isRecord(first) &&
+      first['type'] === 'Identifier' &&
+      first['name'] === param
+    ) {
+      edits.push({ range: rangeOfNode(node), text: `${TTL_RESULT_PARAM}.ok` });
+      return true;
+    }
+    return false;
+  }
+  if (use?.module === 'Duration') {
+    const ms = durationToMs(asNode(node), bindings, sourceCode);
+    if (ms === undefined) return false;
+    edits.push({ range: rangeOfNode(node), text: ms });
+    return true;
+  }
+  if (node['type'] === 'MemberExpression' && node['computed'] !== true && param !== undefined) {
+    const object = node['object'];
+    const property = node['property'];
+    if (isRecord(object) && object['type'] === 'Identifier' && object['name'] === param) {
+      if (isRecord(property) && property['name'] === 'value') {
+        edits.push({ range: rangeOfNode(node), text: `${TTL_RESULT_PARAM}.value` });
+        return true;
+      }
+      return false;
+    }
+  }
+  if (node['type'] === 'Identifier' && param !== undefined && node['name'] === param) return false;
+  for (const child of childNodes(node)) {
+    if (!collect(sourceCode, child, param, bindings, edits)) return false;
+  }
+  return true;
+}
+
+/**
+ * Converts the `timeToLive` value of an Effect cache into the text of a `ttl` option, or undefined when it is not
+ * convertible: a constant duration becomes `() => ms`; a callback over an Exit may only use `Exit.isSuccess(exit)`,
+ * `exit.value` and duration constructors.
+ */
+export function ttlText(
+  sourceCode: SourceCode,
+  value: NodeRecord,
+  bindings: Bindings,
+): string | undefined {
+  if (value['type'] !== 'ArrowFunctionExpression' && value['type'] !== 'FunctionExpression') {
+    const ms = durationToMs(asNode(value), bindings, sourceCode);
+    return ms === undefined ? undefined : `() => ${ms}`;
+  }
+  const params = value['params'] as readonly NodeRecord[];
+  const first = params[0];
+  if (params.length > 1 || (first !== undefined && first['type'] !== 'Identifier'))
+    return undefined;
+  const param = first === undefined ? undefined : String(first['name']);
+  const edits: Edit[] = [];
+  if (first !== undefined) edits.push({ range: rangeOfNode(first), text: TTL_RESULT_PARAM });
+  const body = value['body'];
+  if (!isRecord(body) || !collect(sourceCode, body, param, bindings, edits)) return undefined;
+  const [start, end] = rangeOfNode(value);
+  const source = sourceCode.getText(asNode(value));
+  let out = '';
+  let cursor = start;
+  for (const edit of [...edits].sort((a, b) => a.range[0] - b.range[0])) {
+    out += source.slice(cursor - start, edit.range[0] - start) + edit.text;
+    cursor = edit.range[1];
+  }
+  return out + source.slice(cursor - start, end - start);
+}
