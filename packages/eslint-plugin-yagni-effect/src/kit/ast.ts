@@ -1,0 +1,53 @@
+import type { Node } from '@oxlint/plugins';
+
+/** Loose structural view of an AST node, used by kit helpers that read host-specific fields. */
+export type NodeRecord = { readonly [key: string]: unknown };
+
+/** Keys that never lead to child nodes. */
+const SKIPPED_KEYS: ReadonlySet<string> = new Set([
+  'parent',
+  'tokens',
+  'comments',
+  'loc',
+  'range',
+  'start',
+  'end',
+]);
+
+/** True for non-null objects. */
+export function isRecord(value: unknown): value is NodeRecord {
+  return typeof value === 'object' && value !== null;
+}
+
+/** True for objects carrying a string `type`. */
+export function isNode(value: unknown): value is NodeRecord & { readonly type: string } {
+  return isRecord(value) && typeof value['type'] === 'string';
+}
+
+/** Views a node as a record. */
+export function asRecord(node: Node): NodeRecord {
+  return node as unknown as NodeRecord;
+}
+
+/** Casts a record back to a node. */
+export function asNode(value: NodeRecord): Node {
+  return value as unknown as Node;
+}
+
+/** Direct child nodes of `node` (parent pointers and positions excluded). */
+export function childNodes(node: NodeRecord): readonly NodeRecord[] {
+  const children: NodeRecord[] = [];
+  for (const [key, value] of Object.entries(node)) {
+    if (SKIPPED_KEYS.has(key)) continue;
+    if (Array.isArray(value)) {
+      for (const item of value as readonly unknown[]) if (isNode(item)) children.push(item);
+    } else if (isNode(value)) children.push(value);
+  }
+  return children;
+}
+
+/** Parent of a node, when the host links parents. */
+export function parentOf(node: NodeRecord): NodeRecord | undefined {
+  const parent = node['parent'];
+  return isNode(parent) ? parent : undefined;
+}

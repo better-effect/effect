@@ -1,5 +1,7 @@
+import { defineRule } from '@oxlint/plugins';
 import type { Context, Rule, RuleMeta, VisitorWithHooks } from '@oxlint/plugins';
-import { notImplemented } from './not-implemented.ts';
+import { guideUrl } from '../mapping.ts';
+import { isRecord } from './ast.ts';
 
 /** Rule metadata whose `messages` keys are exactly the message ids `M`. */
 export type YagniRuleMeta<M extends string> = RuleMeta & {
@@ -30,10 +32,24 @@ export type YagniRule = Rule;
 export function defineYagniRule<O extends readonly unknown[], M extends string>(
   spec: YagniRuleSpec<O, M>,
 ): YagniRule {
-  return notImplemented(spec);
+  if (spec.name === '') throw new Error('defineYagniRule: a rule needs a name');
+  const docs = { ...spec.meta.docs, url: spec.meta.docs?.url ?? guideUrl(`rule-${spec.name}`) };
+  return defineRule({
+    meta: { ...spec.meta, docs },
+    createOnce: (context) => spec.createOnce(context),
+  });
 }
 
 /** Reads the options of the current file, falling back to `defaults`. Call only from `before`. */
 export function readOptions<O extends readonly unknown[]>(context: Context, defaults: O): O {
-  return notImplemented(context, defaults);
+  const given: readonly unknown[] = context.options;
+  const merged = defaults.map((fallback, index) => {
+    if (index >= given.length) return fallback;
+    const value = given[index];
+    return isRecord(fallback) && isRecord(value) && !Array.isArray(value)
+      ? { ...fallback, ...value }
+      : value;
+  });
+  for (let index = defaults.length; index < given.length; index += 1) merged.push(given[index]);
+  return merged as unknown as O;
 }

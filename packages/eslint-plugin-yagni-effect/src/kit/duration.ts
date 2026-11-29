@@ -1,6 +1,45 @@
 import type { Node, SourceCode } from '@oxlint/plugins';
+import { asNode, asRecord, isRecord } from './ast.ts';
+import type { NodeRecord } from './ast.ts';
+import { resolveEffectMember } from './effect-bindings.ts';
 import type { EffectBinding } from './effect-bindings.ts';
-import { notImplemented } from './not-implemented.ts';
+
+/** Milliseconds per unit of the constructors and string units that are accepted. */
+export const DURATION_UNIT_MS: Readonly<Record<string, number>> = {
+  millis: 1,
+  seconds: 1_000,
+  minutes: 60_000,
+  hours: 3_600_000,
+};
+
+const STRING_FORM = /^(\d+) (millis|seconds?|minutes?)$/;
+const SIMPLE_OPERAND = new Set([
+  'Identifier',
+  'Literal',
+  'MemberExpression',
+  'CallExpression',
+  'ThisExpression',
+]);
+
+function formatNumber(value: number): string {
+  const digits = String(value);
+  return value >= 1_000 ? digits.replace(/\B(?=(\d{3})+$)/g, '_') : digits;
+}
+
+function unitKey(unit: string): string {
+  return unit === 'millis' ? unit : unit.endsWith('s') ? unit : `${unit}s`;
+}
+
+function scaled(operand: NodeRecord, multiplier: number, sourceCode: SourceCode): string {
+  const text = sourceCode.getText(asNode(operand));
+  if (multiplier === 1) return text;
+  if (operand['type'] === 'Literal' && typeof operand['value'] === 'number') {
+    const folded = operand['value'] * multiplier;
+    if (Number.isInteger(folded)) return formatNumber(folded);
+  }
+  const wrapped = SIMPLE_OPERAND.has(String(operand['type'])) ? text : `(${text})`;
+  return `${wrapped} * ${formatNumber(multiplier)}`;
+}
 
 /**
  * Converts a duration expression to milliseconds source text, or undefined when the form is not supported.
@@ -11,5 +50,31 @@ export function durationToMs(
   bindings: ReadonlyMap<string, EffectBinding>,
   sourceCode: SourceCode,
 ): string | undefined {
-  return notImplemented(node, bindings, sourceCode);
+  const record = asRecord(node);
+  if (record['type'] === 'Literal') {
+    if (typeof record['value'] === 'number') return sourceCode.getText(node);
+    if (typeof record['value'] !== 'string') return undefined;
+    const match = STRING_FORM.exec(record['value']);
+    const amount = match?.[1];
+    const unit = match?.[2];
+    if (amount === undefined || unit === undefined) return undefined;
+    const multiplier = DURATION_UNIT_MS[unitKey(unit)];
+    return multiplier === undefined ? undefined : formatNumber(Number(amount) * multiplier);
+  }
+  if (record['type'] === 'MemberExpression') {
+    const resolved = resolveEffectMember(node, bindings);
+    return resolved?.module === 'Duration' && resolved.member === 'zero' ? '0' : undefined;
+  }
+  if (record['type'] === 'CallExpression' && isRecord(record['callee'])) {
+    const resolved = resolveEffectMember(asNode(record['callee']), bindings);
+    const args = record['arguments'];
+    if (resolved?.module !== 'Duration' || !Array.isArray(args) || args.length !== 1) {
+      return undefined;
+    }
+    const multiplier = DURATION_UNIT_MS[resolved.member];
+    const operand: unknown = args[0];
+    if (multiplier === undefined || !isRecord(operand)) return undefined;
+    return scaled(operand, multiplier, sourceCode);
+  }
+  return undefined;
 }
