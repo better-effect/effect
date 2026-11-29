@@ -2,5 +2,5 @@
   "extends": "./tsconfig.base.json",
   "compileOnSave": false,
   "files": [],
-  "references": [{ "path": "./tools" }]
+  "references": [{ "path": "./packages/core" }, { "path": "./tools" }]
 }
