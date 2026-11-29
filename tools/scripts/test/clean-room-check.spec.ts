@@ -66,10 +66,30 @@ Feature: Clean-room check finds lines shared with upstream Effect
     Then normaliseLine("  const   x = \"abc\";  ") equals "const x = 'abc'"
     And normaliseLine("\tfoo(`a`),") equals "foo('a')"
 
+  Scenario: [CR-13] import declarations are not compared
+    Given our file and an upstream file both contain "import { createHash, randomBytes } from 'node:crypto'" (>= 40 normalised chars)
+    When the check runs
+    Then it exits 0 and reports no shared line
+
+  Scenario: [CR-14] re-exports and type imports are not compared either
+    Given both contain "import type { Readable, Writable } from 'node:stream'" or "export { a, b, c } from './somewhere-long-enough.ts'"
+    When the check runs
+    Then it exits 0
+
+  Scenario: [CR-15] a non-import line that is shared still fails
+    Given both contain a shared expression line of >= 40 normalised chars that is not an import/export-from
+    When the check runs
+    Then it exits 1 and names both locations
+
+  Scenario: [CR-16] the allow-list accepts the common plain-object guard
+    Given "tools/scripts/clean-room-allow.json" lists the normalised line "return typeof value === 'object' && value !== null && !Array.isArray(value)"
+    When the allow file is read
+    Then it contains that line
+
 Unit tests are generated from this BDD description.
 */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
@@ -262,6 +282,60 @@ describe('clean-room-check', () => {
 
     const missing = await main([...base, path.join('ours', 'nope')], layout.tmp);
     expect(missing).toBe(2);
+  });
+
+  it('[CR-13] import declarations are not compared', async () => {
+    const layout = makeLayout();
+    const line = "import { createHash, randomBytes } from 'node:crypto';";
+    expect(normaliseLine(line).length).toBeGreaterThanOrEqual(40);
+    write(layout.ours, 'a.ts', `${line}\n`);
+    write(layout.upstream, 'u.ts', `${line}\n`);
+    const result = await run(layout);
+    expect(result.code).toBe(0);
+    expect(result.text).toContain('clean-room: 0 shared lines');
+  });
+
+  it('[CR-14] re-exports and type imports are not compared either', async () => {
+    const layout = makeLayout();
+    const typeImport = "import type { Readable, Writable } from 'node:stream';";
+    const reExport = "export { a, b, c } from './somewhere-long-enough.ts';";
+    expect(normaliseLine(typeImport).length).toBeGreaterThanOrEqual(40);
+    expect(normaliseLine(reExport).length).toBeGreaterThanOrEqual(40);
+    write(layout.ours, 'a.ts', `${typeImport}\n${reExport}\n`);
+    write(layout.upstream, 'u.ts', `${typeImport}\n${reExport}\n`);
+    const result = await run(layout);
+    expect(result.code).toBe(0);
+  });
+
+  it('[CR-15] a non-import line that is shared still fails', async () => {
+    const layout = makeLayout();
+    const line = 'const sharedExpressionForTheCheck = combine(first, second);';
+    write(layout.ours, 'src/a.ts', `// ours\n${line}\n`);
+    write(layout.upstream, 'up/u.ts', `${line}\n`);
+    const result = await run(layout);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain('src/a.ts:2');
+    expect(result.text).toContain('up/u.ts:1');
+  });
+
+  it('[CR-16] the allow-list accepts the common plain-object guard', () => {
+    const allowPath = path.join(import.meta.dirname, '..', 'clean-room-allow.json');
+    const parsed: unknown = JSON.parse(readFileSync(allowPath, 'utf8'));
+    const guard = normaliseLine(
+      "return typeof value === 'object' && value !== null && !Array.isArray(value);",
+    );
+    const texts =
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      'lines' in parsed &&
+      Array.isArray(parsed.lines)
+        ? parsed.lines.map((entry: unknown) =>
+            typeof entry === 'object' && entry !== null && 'text' in entry
+              ? String(entry.text)
+              : '',
+          )
+        : [];
+    expect(texts).toContain(guard);
   });
 
   it('[CR-11] normalisation examples', () => {
