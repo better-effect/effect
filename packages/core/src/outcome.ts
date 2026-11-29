@@ -1,14 +1,41 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- stub: parameters are used once the body exists */
 // outcome: settle classifies how an op ended (ok, failure, defect, aborted); asResult folds only the typed ending into a Result.
+import { withSink } from './internal/ending.ts';
+import { invoke } from './internal/invoke.ts';
+import { ok } from './result.ts';
 import type { Result } from './result.ts';
-import type { Op, Outcome } from './types.ts';
+import type { Op, Outcome, RunContext } from './types.ts';
 
-const NOT_IMPLEMENTED = 'not implemented';
-
-export function settle<A, E, R>(_op: Op<A, E, R>): Op<Outcome<A, E>, never, R> {
-  throw new Error(NOT_IMPLEMENTED);
+function withLost<O extends object>(outcome: O, lost: readonly unknown[] | undefined): O {
+  return lost === undefined || lost.length === 0 ? outcome : { ...outcome, suppressed: lost };
 }
 
-export function asResult<A, E, R>(_op: Op<A, E, R>): Op<Result<A, E>, never, R> {
-  throw new Error(NOT_IMPLEMENTED);
+export function settle<A, E, R>(target: Op<A, E, R>): Op<Outcome<A, E>, never, R> {
+  return async (deps: R, ctx?: RunContext): Promise<Result<Outcome<A, E>, never>> => {
+    const sink = withSink(ctx);
+    try {
+      const result = await invoke(target, deps, sink.ctx);
+      if (result.ok) {
+        return ok({ kind: 'ok', value: result.value });
+      }
+      const record = sink.find(result.error);
+      return ok(
+        withLost<Outcome<A, E>>(
+          { kind: 'failure', error: result.error },
+          record?.kind === 'failure' ? record.suppressed : undefined,
+        ),
+      );
+    } catch (thrown) {
+      const record = sink.find(thrown);
+      const signal = ctx?.signal;
+      if ((signal?.aborted === true && thrown === signal.reason) || record?.kind === 'aborted') {
+        return ok(withLost<Outcome<A, E>>({ kind: 'aborted', reason: thrown }, record?.suppressed));
+      }
+      return ok(withLost<Outcome<A, E>>({ kind: 'defect', defect: thrown }, record?.suppressed));
+    }
+  };
+}
+
+export function asResult<A, E, R>(target: Op<A, E, R>): Op<Result<A, E>, never, R> {
+  return async (deps: R, ctx?: RunContext): Promise<Result<Result<A, E>, never>> =>
+    ok(await invoke(target, deps, ctx));
 }

@@ -1,6 +1,8 @@
 // op: builder for typed ops. The body is a native async function; typed failures travel as Result values.
 /* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/only-throw-error, @typescript-eslint/prefer-promise-reject-errors -- {} is the empty deps default; abort reasons and failure sentinels are thrown as-is by design */
 import { NEVER_ABORTED_SIGNAL, resolveContext } from './internal/context.ts';
+import type { ResolvedContext } from './internal/context.ts';
+import { reportEnding } from './internal/ending.ts';
 import { FailSignal, isFailSignal } from './internal/fail-signal.ts';
 import { invoke } from './internal/invoke.ts';
 import { err, ok } from './result.ts';
@@ -50,6 +52,47 @@ function raceAbort<A>(
       },
     );
   });
+}
+
+// Cleanup throws replace the ending they ran after. The thrown value stays the defect; what it replaced is reported as suppressed.
+function boundaryDefect(
+  thrown: unknown,
+  failed: FailSignal | undefined,
+  ctx: ResolvedContext,
+): unknown {
+  const { signal } = ctx;
+  const reason: unknown = signal.reason;
+  let defect = thrown;
+  const lost: unknown[] = [];
+  const cleanups: unknown[] = [];
+  let base: unknown = thrown;
+  while (base instanceof SuppressedError) {
+    cleanups.unshift(base.error);
+    base = base.suppressed;
+  }
+  if (cleanups.length > 0 && (isFailSignal(base) || (signal.aborted && base === reason))) {
+    defect = cleanups[0];
+    lost.push(isFailSignal(base) ? base.error : base, ...cleanups.slice(1));
+  } else if (failed !== undefined) {
+    lost.push(failed.error);
+  }
+  if (signal.aborted && defect !== reason) {
+    if (!lost.includes(reason)) {
+      lost.push(reason);
+    }
+    if (defect instanceof Error && !Object.hasOwn(defect, 'cause')) {
+      Object.defineProperty(defect, 'cause', {
+        value: reason,
+        writable: true,
+        configurable: true,
+        enumerable: false,
+      });
+    }
+  }
+  if (lost.length > 0) {
+    reportEnding(ctx, { kind: 'defect', value: defect, suppressed: lost });
+  }
+  return defect;
 }
 
 export function op<Spec extends OpSpec = {}>(): <A>(
@@ -104,17 +147,28 @@ export function op<Spec extends OpSpec = {}>(): <A>(
       } catch (thrown) {
         pending = Promise.reject(thrown);
       }
+      const failure = (error: E): Result<A, E> => {
+        // A typed failure that ends an aborted run wins over the abort; the reason is kept as suppressed.
+        if (resolved.signal.aborted) {
+          reportEnding(resolved, {
+            kind: 'failure',
+            value: error,
+            suppressed: [resolved.signal.reason],
+          });
+        }
+        return err(error);
+      };
       let value: A;
       try {
         value = await raceAbort(pending, resolved.signal, () => observed);
       } catch (thrown) {
         if (isFailSignal(thrown)) {
-          return err(thrown.error as E);
+          return failure(thrown.error as E);
         }
-        throw thrown;
+        throw boundaryDefect(thrown, failed, resolved);
       }
       if (failed !== undefined) {
-        return err(failed.error as E);
+        return failure(failed.error as E);
       }
       return ok(value);
     };
