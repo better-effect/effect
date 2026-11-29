@@ -35,7 +35,7 @@ Feature: yagni-effect/error-extends-tagged
       class NotFound extends Tagged('Missing')<{ id: string }> {}
       """
     When the rule runs
-    Then it reports tagMismatch at 1:35
+    Then it reports tagMismatch at 1:31
     And applying suggestion renameTag gives
       """ts
       class NotFound extends Tagged('NotFound')<{ id: string }> {}
@@ -221,7 +221,7 @@ const invalid: InvalidCase[] = [
   judged(
     'tag differs from the class name',
     "class NotFound extends Tagged('Missing')<{ id: string }> {}",
-    at('tagMismatch', 1, 35, {
+    at('tagMismatch', 1, 31, {
       id: 'renameTag',
       output: "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
     }),
@@ -229,7 +229,7 @@ const invalid: InvalidCase[] = [
   judged(
     'a mismatching tag keeps its double quotes',
     'class NotFound extends Tagged("Missing")<{ id: string }> {}',
-    at('tagMismatch', 1, 35, {
+    at('tagMismatch', 1, 31, {
       id: 'renameTag',
       output: 'class NotFound extends Tagged("NotFound")<{ id: string }> {}',
     }),
@@ -295,10 +295,10 @@ const invalid: InvalidCase[] = [
   ),
   judged(
     'every host reports the same position and suggestion',
-    'class Boom extends Error {}',
-    at('extendsError', 1, 20, {
+    'class Crash extends Error {}',
+    at('extendsError', 1, 21, {
       id: 'extendTagged',
-      output: "class Boom extends Tagged('Boom')<{}> {}",
+      output: "class Crash extends Tagged('Crash')<{}> {}",
     }),
   ),
 ];
