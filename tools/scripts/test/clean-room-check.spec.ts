@@ -169,7 +169,7 @@ describe('clean-room-check', () => {
 
   it('[CR-04] short shared lines are ignored', async () => {
     const layout = makeLayout();
-    const short = 'const sharedShortLine = runThings(777);';
+    const short = 'const sharedShortLine = runThings(7777);';
     expect(normaliseLine(short).length).toBe(39);
     write(layout.ours, 'a.ts', `${short}\n`);
     write(layout.upstream, 'u.ts', `${short}\n`);
@@ -231,7 +231,7 @@ describe('clean-room-check', () => {
 
   it('[CR-10] the minimum length can be changed', async () => {
     const layout = makeLayout();
-    const line30 = 'const shared30 = lookup(1234);';
+    const line30 = 'const shared30 = lookup(12345);';
     write(layout.ours, 'a.ts', `${line30}\n`);
     write(layout.upstream, 'u.ts', `${line30}\n`);
     expect(normaliseLine(line30).length).toBe(30);
