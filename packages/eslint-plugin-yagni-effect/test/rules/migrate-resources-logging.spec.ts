@@ -350,11 +350,19 @@ const invalid: InvalidCase[] = [
   ),
   suggest(
     'acquireRelease inside a scoped body',
-    'const conn = yield* Effect.acquireRelease(open, (c) => Effect.sync(() => c.end()));',
+    lines(
+      'function* scoped() {',
+      '  const conn = yield* Effect.acquireRelease(open, (c) => Effect.sync(() => c.end()));',
+      '}',
+    ),
     suggestion(
       'suggestResource',
       'toResource',
-      'await using conn = await use(resource(open, (c) => { c.end(); }));',
+      lines(
+        'function* scoped() {',
+        '  await using conn = await use(resource(open, (c) => { c.end(); }));',
+        '}',
+      ),
     ),
   ),
   suggest(
