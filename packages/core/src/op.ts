@@ -108,6 +108,7 @@ export function op<Spec extends OpSpec = {}>(): <A>(
       }
       let failed: FailSignal | undefined;
       let observed = false;
+      let usesInFlight = 0;
       const bodyCtx: OpContext<E, R> = {
         deps,
         signal: resolved.signal,
@@ -115,10 +116,15 @@ export function op<Spec extends OpSpec = {}>(): <A>(
           if (resolved.signal.aborted) {
             throw resolved.signal.reason;
           }
-          const result = await invoke(sub, deps, resolved).catch((thrown: unknown) => {
-            observed ||= resolved.signal.aborted;
-            throw thrown;
-          });
+          usesInFlight += 1;
+          const result = await invoke(sub, deps, resolved)
+            .catch((thrown: unknown) => {
+              observed ||= resolved.signal.aborted;
+              throw thrown;
+            })
+            .finally(() => {
+              usesInFlight -= 1;
+            });
           if (result.ok) {
             return result.value;
           }
@@ -160,7 +166,7 @@ export function op<Spec extends OpSpec = {}>(): <A>(
       };
       let value: A;
       try {
-        value = await raceAbort(pending, resolved.signal, () => observed);
+        value = await raceAbort(pending, resolved.signal, () => observed || usesInFlight > 0);
       } catch (thrown) {
         if (isFailSignal(thrown)) {
           return failure(thrown.error as E);
