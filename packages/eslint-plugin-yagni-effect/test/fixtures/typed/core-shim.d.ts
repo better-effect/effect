@@ -17,6 +17,8 @@ declare module '@better-effect/core' {
   export type Deps<T> = T extends { readonly run: (context: OpContext<infer D>) => unknown }
     ? D
     : never;
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` dependency default
+  export function op(): <A>(body: (context: OpContext<{}>) => Promise<A>) => Op<A, never, {}>;
   export function op<A, E = never, D = unknown>(
     body: (context: OpContext<D>) => Promise<A>,
   ): Op<A, E, D>;
