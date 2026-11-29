@@ -46,6 +46,13 @@
       "options": {
         "command": "node tools/scripts/check-boundaries.ts"
       }
+    },
+    "pack": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["nx run-many -t build", "node tools/scripts/pack-offline.ts"],
+        "parallel": false
+      }
     }
   }
 }
