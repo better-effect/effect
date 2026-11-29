@@ -1,11 +1,38 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- stub: parameters are used once the body exists */
+/* eslint-disable @typescript-eslint/no-unused-vars -- the rest parameter exists only for the type check */
 // recover: handles typed failures by their _tag; handled tags leave the failure union.
-import type { AnyOp, ErrorOf, Handlers, Recovered, UnknownTags } from './types.ts';
+import { invoke } from './internal/invoke.ts';
+import { runReturned } from './internal/returned.ts';
+import type { Result } from './result.ts';
+import type { AnyOp, ErrorOf, Handlers, Op, Recovered, RunContext, UnknownTags } from './types.ts';
+
+function tagOf(error: unknown): string | undefined {
+  if ((typeof error !== 'object' && typeof error !== 'function') || error === null) {
+    return undefined;
+  }
+  const tag: unknown = (error as { readonly _tag?: unknown })._tag;
+  return typeof tag === 'string' ? tag : undefined;
+}
 
 export function recover<O extends AnyOp, H extends Handlers<ErrorOf<O>>>(
-  _op: O,
-  _handlers: H,
+  op: O,
+  handlers: H,
   ..._unknownTags: UnknownTags<ErrorOf<O>, H>
 ): Recovered<O, H> {
-  throw new Error('not implemented');
+  const run = async (deps: unknown, ctx?: RunContext): Promise<Result<unknown, unknown>> => {
+    const r = await invoke(op as unknown as Op<unknown, unknown, unknown>, deps, ctx);
+    if (r.ok) {
+      return r;
+    }
+    const tag = tagOf(r.error);
+    if (tag === undefined || !Object.hasOwn(handlers, tag)) {
+      return r;
+    }
+    const handler: unknown = (handlers as Record<string, unknown>)[tag];
+    if (typeof handler !== 'function') {
+      return r;
+    }
+    ctx?.signal?.throwIfAborted();
+    return runReturned((handler as (error: unknown) => unknown)(r.error), deps, ctx);
+  };
+  return run as unknown as Recovered<O, H>;
 }
