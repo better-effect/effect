@@ -1,0 +1,34 @@
+{
+  "name": "better-effect",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.6.0",
+  "engines": { "node": ">=24", "pnpm": ">=12.6.0" },
+  "scripts": {
+    "check": "nx sync:check && nx run-many -t format-check,lint,typecheck,test,build,size,boundaries,clean-room,behaviour-coverage --output-style=static",
+    "build": "nx run-many -t build",
+    "test": "nx run-many -t test",
+    "lint": "nx run-many -t lint",
+    "typecheck": "nx run-many -t typecheck",
+    "format": "oxfmt .",
+    "format:check": "nx run tools:format-check",
+    "pack:offline": "nx run tools:pack"
+  },
+  "devDependencies": {
+    "@nx/js": "catalog:",
+    "@oxlint/plugins": "catalog:",
+    "@rslib/core": "catalog:",
+    "@rslint/core": "catalog:",
+    "@rstest/core": "catalog:",
+    "@types/node": "catalog:",
+    "esbuild": "catalog:",
+    "eslint": "catalog:",
+    "jiti": "catalog:",
+    "nx": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:"
+  }
+}
