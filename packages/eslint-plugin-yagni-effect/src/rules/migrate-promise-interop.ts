@@ -1,5 +1,5 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, childNodes, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';

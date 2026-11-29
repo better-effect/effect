@@ -99,18 +99,18 @@ export function callbackSuggestion(
   if (body['type'] === 'BlockStatement' && hasOwnReturnValue(body)) return undefined;
   if (body['type'] !== 'BlockStatement' && body['type'] !== 'CallExpression') return undefined;
   const edits: Edit[] = [];
-  let valid = true;
+  const status = { valid: true };
   const walk = (node: NodeRecord): void => {
     if (isReference(node, resume)) {
       const edit = resumeEdit(node, sourceCode, bindings);
-      if (edit === undefined) valid = false;
+      if (edit === undefined) status.valid = false;
       else edits.push(edit);
       return;
     }
     for (const child of childNodes(node)) walk(child);
   };
   walk(body);
-  if (!valid) return undefined;
+  if (!status.valid) return undefined;
   const text = sourceCode.text;
   const [bodyStart, bodyEnd] = rangeOf(body);
   let converted = '';
