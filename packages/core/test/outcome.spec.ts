@@ -666,7 +666,7 @@ function decodeLike(
     });
 }
 
-const captured: { error?: Error; stack?: string } = {};
+const captured: { error?: Error; stack?: string | undefined } = {};
 
 function explodeInBody(): never {
   const created = new Error('body');
