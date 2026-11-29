@@ -1,7 +1,9 @@
 import type { YagniRule } from '../kit/create-rule.ts';
 import { migrateImportsRule } from './migrate-imports.ts';
+import { migratePipeRule } from './migrate-pipe.ts';
 
 /** All rules of the plugin by name; each rule RED-SPEC adds one entry. */
 export const rules: Readonly<Record<string, YagniRule>> = {
   'migrate-imports': migrateImportsRule,
+  'migrate-pipe': migratePipeRule,
 };
