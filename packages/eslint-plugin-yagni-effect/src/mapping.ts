@@ -173,6 +173,7 @@ export const KNOWN_NAMES: readonly KnownName[] = [
     typeOnly: false,
   })),
   { name: 'memo', from: '@better-effect/cache', typeOnly: false },
+  { name: 'fakeClock', from: '@better-effect/test', typeOnly: false },
   ...['wire', 'lazy'].map((name): KnownName => ({
     name,
     from: '@better-effect/wire',
