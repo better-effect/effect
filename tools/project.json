@@ -40,6 +40,12 @@
       "options": {
         "command": "node tools/scripts/behaviour-coverage.ts"
       }
+    },
+    "boundaries": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/check-boundaries.ts"
+      }
     }
   }
 }
