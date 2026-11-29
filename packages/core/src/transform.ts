@@ -1,22 +1,64 @@
 // transform: map, mapError, tap and orElse over ops.
-/* eslint-disable @typescript-eslint/no-unused-vars -- stub: parameters are used by the implementation */
-import type { Op, ReturnedDeps, ReturnedError, ReturnedValue } from './types.ts';
+import { runReturned } from './internal/returned.ts';
+import { invoke } from './internal/invoke.ts';
+import { err, ok } from './result.ts';
+import type { Result } from './result.ts';
+import type { Op, ReturnedDeps, ReturnedError, ReturnedValue, RunContext } from './types.ts';
 
-export function map<A, E, R, B>(_op: Op<A, E, R>, _f: (value: A) => B): Op<B, E, R> {
-  throw new Error('not implemented');
+// Runs before every user callback so an aborted run never reaches one.
+function checkAbort(ctx: RunContext | undefined): void {
+  ctx?.signal?.throwIfAborted();
 }
 
-export function mapError<A, E, R, E2>(_op: Op<A, E, R>, _f: (error: E) => E2): Op<A, E2, R> {
-  throw new Error('not implemented');
+export function map<A, E, R, B>(op: Op<A, E, R>, f: (value: A) => B): Op<B, E, R> {
+  return async (deps: R, ctx?: RunContext): Promise<Result<B, E>> => {
+    const r = await invoke(op, deps, ctx);
+    if (!r.ok) {
+      return r;
+    }
+    checkAbort(ctx);
+    return ok(f(r.value));
+  };
 }
 
-export function tap<A, E, R>(_op: Op<A, E, R>, _f: (value: A) => unknown): Op<A, E, R> {
-  throw new Error('not implemented');
+export function mapError<A, E, R, E2>(op: Op<A, E, R>, f: (error: E) => E2): Op<A, E2, R> {
+  return async (deps: R, ctx?: RunContext): Promise<Result<A, E2>> => {
+    const r = await invoke(op, deps, ctx);
+    if (r.ok) {
+      return r;
+    }
+    checkAbort(ctx);
+    return err(f(r.error));
+  };
+}
+
+export function tap<A, E, R>(op: Op<A, E, R>, f: (value: A) => unknown): Op<A, E, R> {
+  return async (deps: R, ctx?: RunContext): Promise<Result<A, E>> => {
+    const r = await invoke(op, deps, ctx);
+    if (r.ok) {
+      checkAbort(ctx);
+      await f(r.value);
+    }
+    return r;
+  };
 }
 
 export function orElse<A, E, R, X>(
-  _op: Op<A, E, R>,
-  _handler: (error: E) => X,
+  op: Op<A, E, R>,
+  handler: (error: E) => X,
 ): Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>> {
-  throw new Error('not implemented');
+  return async (
+    deps: R & ReturnedDeps<X>,
+    ctx?: RunContext,
+  ): Promise<Result<A | ReturnedValue<X>, ReturnedError<X>>> => {
+    const r = await invoke(op, deps, ctx);
+    if (r.ok) {
+      return r;
+    }
+    checkAbort(ctx);
+    return (await runReturned(handler(r.error), deps, ctx)) as Result<
+      A | ReturnedValue<X>,
+      ReturnedError<X>
+    >;
+  };
 }

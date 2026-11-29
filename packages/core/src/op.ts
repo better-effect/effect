@@ -97,7 +97,13 @@ export function op<Spec extends OpSpec = {}>(): <A>(
         },
         random: () => resolved.random(),
       };
-      const pending = body(bodyCtx);
+      // A body that is not async may throw (for example through fail) before it returns a promise.
+      let pending: Promise<A>;
+      try {
+        pending = body(bodyCtx);
+      } catch (thrown) {
+        pending = Promise.reject(thrown);
+      }
       let value: A;
       try {
         value = await raceAbort(pending, resolved.signal, () => observed);

@@ -9,7 +9,7 @@ let depth = 0;
 export function invoke<A, E, D, C>(
   target: (deps: D, ctx?: C) => Promise<Result<A, E>>,
   deps: D,
-  ctx: C,
+  ctx: C | undefined,
 ): Promise<Result<A, E>> {
   if (depth >= MAX_SYNC_DEPTH) {
     return Promise.resolve().then(() => target(deps, ctx));
