@@ -7,7 +7,16 @@
   "targets": {
     "test": {
       "executor": "nx:run-commands",
-      "options": { "command": "rstest run", "cwd": "tools" }
+      "options": {
+        "command": "rstest run",
+        "cwd": "tools"
+      }
+    },
+    "format-check": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "oxfmt --check ."
+      }
     }
   }
 }
