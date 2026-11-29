@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import"],
+  "jsPlugins": ["./tools/lint-local/plugin.ts"],
+  "categories": { "correctness": "error" },
+  "ignorePatterns": ["**/dist/**", "**/out-tsc/**", "ai-plans/**", "artifacts/**"],
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/consistent-type-imports": [
+      "error",
+      { "prefer": "type-imports", "fixStyle": "separate-type-imports" }
+    ],
+    "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
+    "import/no-namespace": "error",
+    "local/no-export-all": "error"
+  }
+}
