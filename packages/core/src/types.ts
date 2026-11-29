@@ -1,42 +1,124 @@
-// Type-only surface of the core package. RED placeholders: names and type-parameter lists are final,
-// bodies are not written yet (aliases are `never`, interfaces are empty). GREEN fills in the real shapes.
+/* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` is the intended "no deps" type: neutral element of intersection, and `{} extends R` detects optional deps */
+import type { Result } from './result.ts';
 
-/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unused-vars */
+export type Outcome<A, E> =
+  | { readonly kind: 'ok'; readonly value: A }
+  | { readonly kind: 'failure'; readonly error: E; readonly suppressed?: readonly unknown[] }
+  | { readonly kind: 'defect'; readonly defect: unknown; readonly suppressed?: readonly unknown[] }
+  | {
+      readonly kind: 'aborted';
+      readonly reason: unknown;
+      readonly suppressed?: readonly unknown[];
+    };
 
-export interface Clock {}
-export interface RunContext {}
-export interface Op<_A, _E = never, _R = {}> {}
-export type AnyOp = never;
-export type ValueOf<_O> = never;
-export type ErrorOf<_O> = never;
-export type Deps<_O> = never;
-export interface OpSpec {}
-export type SpecErrors<_S> = never;
-export type SpecDeps<_S> = never;
-export interface SleepOptions {}
-export interface OpContext<_E, _R> {}
-export type RunArgs<_R> = never;
-export type Outcome<_A, _E> = never;
-export interface TaggedError<_Tag extends string> {}
-export interface TaggedConstructor<_Tag extends string> {}
-export type ReturnedValue<_X> = never;
-export type ReturnedError<_X> = never;
-export type ReturnedDeps<_X> = never;
-export type TagOf<_E> = never;
-export type Handlers<_E> = never;
-export type UnknownTags<_E, _H> = never;
-export type HandlerReturn<_H> = never;
-export type Recovered<_O, _H> = never;
-export interface SpawnOptions {}
-export interface Task<_A, _E> {}
-export interface Scope<_E, _R> {}
-export type OpCollection = never;
-export type MemberOf<_T> = never;
-export type Intersect<_U> = never;
-export type DepsOfAll<_T> = never;
-export type ValuesOf<_T> = never;
-export type ResultsOf<_T> = never;
-export interface AllOptions {}
-export interface TimeoutOptions<_X> {}
-export interface Resource<_T> {}
-export interface ResourceOptions {}
+export interface Clock {
+  now(): number;
+  sleep(ms: number, signal?: AbortSignal): Promise<void>;
+  monotonic?(): number;
+}
+
+export interface RunContext {
+  readonly signal?: AbortSignal;
+  readonly clock?: Clock;
+  readonly random?: () => number;
+}
+
+export interface Op<A, E = never, R = {}> {
+  (deps: R, ctx?: RunContext): Promise<Result<A, E>>;
+}
+
+export type AnyOp = Op<unknown, unknown, never>;
+export type ValueOf<O> = O extends Op<infer A, unknown, never> ? A : never;
+export type ErrorOf<O> = O extends Op<unknown, infer E, never> ? E : never;
+export type Deps<O> = O extends Op<unknown, unknown, infer R> ? R : never;
+
+export interface OpSpec {
+  readonly errors?: unknown;
+  readonly deps?: object;
+}
+export type SpecErrors<S> = S extends { readonly errors: infer E } ? E : never;
+export type SpecDeps<S> = S extends { readonly deps: infer R } ? R : {};
+
+export interface SleepOptions {
+  readonly signal?: AbortSignal | null | undefined;
+}
+
+export interface OpContext<E, R> {
+  readonly deps: R;
+  readonly signal: AbortSignal;
+  use<A>(sub: Op<A, E, R>): Promise<A>;
+  fail(error: E): never;
+  now(): number;
+  sleep(ms: number, options?: SleepOptions): Promise<void>;
+  random(): number;
+}
+
+export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R, ctx?: RunContext];
+
+export interface TaggedError<Tag extends string> extends Error {
+  readonly _tag: Tag;
+  readonly name: Tag;
+  toJSON(): { readonly _tag: Tag; readonly [field: string]: unknown };
+}
+export interface TaggedConstructor<Tag extends string> {
+  new <Fields extends object = {}>(
+    ...args: {} extends Fields ? [fields?: Fields] : [fields: Fields]
+  ): TaggedError<Tag> & Readonly<Fields>;
+}
+
+export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void
+  ? I
+  : never;
+export type ReturnedValue<X> = X extends AnyOp ? ValueOf<X> : Awaited<X>;
+export type ReturnedError<X> = X extends AnyOp ? ErrorOf<X> : never;
+export type ReturnedDeps<X> = Intersect<X extends AnyOp ? Deps<X> : {}>;
+
+export type TagOf<E> = E extends { readonly _tag: infer T extends string } ? T : never;
+export type Handlers<E> = {
+  readonly [T in TagOf<E>]?: (error: Extract<E, { readonly _tag: T }>) => unknown;
+};
+export type UnknownTags<E, H> = [Exclude<keyof H, TagOf<E>>] extends [never]
+  ? []
+  : [unknownTag: Exclude<keyof H, TagOf<E>>];
+export type HandlerReturn<H> = {
+  [K in keyof H]: H[K] extends (error: never) => infer X ? X : never;
+}[keyof H];
+export type Recovered<O, H> = Op<
+  ValueOf<O> | ReturnedValue<HandlerReturn<H>>,
+  Exclude<ErrorOf<O>, { readonly _tag: keyof H }> | ReturnedError<HandlerReturn<H>>,
+  Deps<O> & ReturnedDeps<HandlerReturn<H>>
+>;
+
+export interface SpawnOptions {
+  readonly key?: PropertyKey;
+  readonly signal?: AbortSignal;
+}
+export interface Task<A, E> {
+  readonly done: Promise<Outcome<A, E>>;
+  abort(reason?: unknown): void;
+}
+export interface Scope<E, R> {
+  spawn<A>(op: Op<A, E, R>, options?: SpawnOptions): Task<A, E>;
+  abort(reason?: unknown): Promise<void>;
+  readonly size: number;
+  readonly signal: AbortSignal;
+}
+
+export type OpCollection = readonly AnyOp[] | { readonly [key: string | symbol]: AnyOp };
+export type MemberOf<T> = T extends readonly AnyOp[] ? T[number] : T[keyof T];
+export type DepsOfAll<T> = Intersect<Deps<MemberOf<T>>>;
+export type ValuesOf<T> = { -readonly [K in keyof T]: ValueOf<T[K]> };
+export type ResultsOf<T> = { -readonly [K in keyof T]: Result<ValueOf<T[K]>, ErrorOf<T[K]>> };
+export interface AllOptions {
+  readonly concurrency?: number | 'unbounded';
+}
+export interface TimeoutOptions<X> {
+  readonly orElse: () => X;
+}
+
+export interface Resource<T> extends AsyncDisposable {
+  readonly value: T;
+}
+export interface ResourceOptions {
+  readonly releaseDeadline?: number;
+}
