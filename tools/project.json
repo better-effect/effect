@@ -34,6 +34,12 @@
       "options": {
         "command": "node tools/scripts/check-tests-frozen.ts"
       }
+    },
+    "behaviour-coverage": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/behaviour-coverage.ts"
+      }
     }
   }
 }
