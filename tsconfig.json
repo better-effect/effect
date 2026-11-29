@@ -5,6 +5,7 @@
   "references": [
     { "path": "./packages/cache" },
     { "path": "./packages/core" },
+    { "path": "./packages/eslint-plugin-yagni-effect" },
     { "path": "./packages/schedule" },
     { "path": "./packages/test" },
     { "path": "./packages/wire" },
