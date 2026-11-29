@@ -71,6 +71,31 @@ function unwrapExport(statement: NodeRecord): NodeRecord {
     : statement;
 }
 
+/** True when the statement declares or re-exports its class for other modules. */
+function isExportedDeclaration(statement: NodeRecord): boolean {
+  return (
+    statement['type'] === 'ExportNamedDeclaration' ||
+    statement['type'] === 'ExportDefaultDeclaration'
+  );
+}
+
+type UseRole = 'declaration' | 'guarded-new' | 'handler-key' | 'type';
+
+/** Role of one identifier use of the error class, or undefined for a use the rewrite cannot account for. */
+function roleOf(
+  use: NodeRecord,
+  classNode: NodeRecord,
+  constructed: NodeRecord,
+  handlerKey: unknown,
+): UseRole | undefined {
+  const parent = parentOf(use);
+  if (use === classNode['id']) return 'declaration';
+  if (use === constructed['callee']) return 'guarded-new';
+  if (use === handlerKey) return 'handler-key';
+  if (parent?.['type'] === 'TSTypeReference' && parent['typeName'] === use) return 'type';
+  return undefined;
+}
+
 function descendants(root: NodeRecord): readonly NodeRecord[] {
   const out: NodeRecord[] = [];
   const stack: NodeRecord[] = [...childNodes(root)];
@@ -91,6 +116,45 @@ function wholeLines(text: string, start: number, end: number): readonly [number,
 }
 
 /**
+ * Classifies every use of the error class by role. The rewrite removes the declaration (when nothing else
+ * refers to the class), the type argument of `op<...>`, the guarded `new` and the `recover` handler key; any
+ * other value use, a second construction or an export makes the rewrite unsafe (undefined). Type references
+ * outside the removed `op<...>` spec stay valid, so the class is kept (`remaining`).
+ */
+function classifyUses(
+  program: NodeRecord,
+  recover: NonNullable<ReturnType<typeof recoverOverRetry>>,
+  classNode: NodeRecord,
+  constructed: NodeRecord,
+  removedSpec: readonly [number, number],
+): { readonly remaining: boolean } | undefined {
+  const handlerKey = parentOf(recover.handler)?.['key'];
+  let remaining = false;
+  for (const use of descendants(program)) {
+    if (identifierName(use) !== recover.tag) continue;
+    const parent = parentOf(use);
+    // `x.Retryable` names a property, not the class.
+    if (
+      parent?.['type'] === 'MemberExpression' &&
+      parent['property'] === use &&
+      parent['computed'] !== true
+    ) {
+      continue;
+    }
+    const isPropertyKey =
+      parent?.['type'] === 'Property' && parent['key'] === use && parent['computed'] !== true;
+    if (isPropertyKey && use !== handlerKey) return undefined;
+    const role = roleOf(use, classNode, constructed, handlerKey);
+    if (role === undefined && !isPropertyKey) return undefined;
+    if (role === 'type') {
+      const [start, end] = rangeOf(use);
+      if (start < removedSpec[0] || end > removedSpec[1]) remaining = true;
+    }
+  }
+  return { remaining };
+}
+
+/**
  * Builds the suggestion for the fake-error retry pattern, or undefined when the pattern is not safe:
  * the error class must be declared in the file and used only by the one op, the op must hold exactly one
  * guarded `return fail(new T({ F: v }))`, and `retry` options must be an object literal.
@@ -102,7 +166,8 @@ export function buildRetryOnValueFix(
   const text = sourceCode.text;
   const program = programOf(recover.retryCall);
   if (program === undefined || recover.options['type'] !== 'ObjectExpression') return undefined;
-  const statements = (program['body'] as readonly NodeRecord[]).map(unwrapExport);
+  const topLevel = program['body'] as readonly NodeRecord[];
+  const statements = topLevel.map(unwrapExport);
   const classNode = statements.find(
     (statement) =>
       statement['type'] === 'ClassDeclaration' && identifierName(statement['id']) === recover.tag,
@@ -115,6 +180,7 @@ export function buildRetryOnValueFix(
   if (classNode === undefined || !isRecord(outerCall) || outerCall['type'] !== 'CallExpression') {
     return undefined;
   }
+  if (isExportedDeclaration(topLevel[statements.indexOf(classNode)] ?? classNode)) return undefined;
   const typed = outerCall['callee'];
   const body = (outerCall['arguments'] as readonly NodeRecord[])[0];
   if (
@@ -138,11 +204,6 @@ export function buildRetryOnValueFix(
   ) {
     return undefined;
   }
-  const uses = descendants(program).filter((node) => identifierName(node) === recover.tag);
-  const constructions = descendants(program).filter(
-    (node) => node['type'] === 'NewExpression' && identifierName(node['callee']) === recover.tag,
-  );
-  if (uses.length !== 4 || constructions.length !== 1) return undefined;
   const guard = (body['body']['body'] as readonly NodeRecord[]).find(
     (statement) => statement['type'] === 'IfStatement' && statement['alternate'] === null,
   );
@@ -154,6 +215,8 @@ export function buildRetryOnValueFix(
   if (guard === undefined || !isCallOf(returned, 'fail')) return undefined;
   const constructed = (returned['arguments'] as readonly NodeRecord[])[0];
   if (constructed === undefined || constructed['type'] !== 'NewExpression') return undefined;
+  const classified = classifyUses(program, recover, classNode, constructed, rangeOf(typed));
+  if (classified === undefined) return undefined;
   const fields = (constructed['arguments'] as readonly NodeRecord[])[0];
   const field = isRecord(fields) ? (fields['properties'] as readonly NodeRecord[])[0] : undefined;
   const valueName = identifierName(field?.['value']);
@@ -173,7 +236,7 @@ export function buildRetryOnValueFix(
   const [optionsStart, optionsEnd] = rangeOf(recover.options);
   const optionsText = text.slice(optionsStart, optionsEnd);
   const edits: Edit[] = [
-    { range: wholeLines(text, ...rangeOf(classNode)), text: '' },
+    ...(classified.remaining ? [] : [{ range: wholeLines(text, ...rangeOf(classNode)), text: '' }]),
     { range: typedRange, text: 'op()' },
     { range: [paramStart, paramEnd], text: '' },
     { range: wholeLines(text, guardStart, guardEnd), text: '' },
