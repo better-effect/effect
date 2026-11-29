@@ -43,6 +43,14 @@ export function normaliseLine(line: string): string {
   return line.trim().replace(/\s+/g, ' ').replace(/["`]/g, "'").replace(/[;,]$/, '');
 }
 
+/** True for import/export declarations that name a module specifier (not expression worth protecting). */
+export function isModuleSpecifierLine(normalised: string): boolean {
+  return (
+    (normalised.startsWith('import ') || normalised.startsWith('export ')) &&
+    (normalised.includes(' from ') || normalised.startsWith("import '"))
+  );
+}
+
 export interface LineLocation {
   readonly file: string;
   readonly line: number;
@@ -89,7 +97,7 @@ function scan(
     const lines = readFileSync(fullPath, 'utf8').split('\n');
     lines.forEach((raw, index) => {
       const text = normaliseLine(raw);
-      if (text.length >= minLength) {
+      if (text.length >= minLength && !isModuleSpecifierLine(text)) {
         record(text, { file, line: index + 1 });
       }
     });
