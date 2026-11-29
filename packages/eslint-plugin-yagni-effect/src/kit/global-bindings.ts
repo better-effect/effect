@@ -1,0 +1,27 @@
+import type { ESTree, SourceCode } from '@oxlint/plugins';
+import { MAPPING, MODULE_FATES } from '../mapping.ts';
+import { collectEffectBindings } from './effect-bindings.ts';
+import type { EffectBinding } from './effect-bindings.ts';
+
+const EFFECT_MODULES: ReadonlySet<string> = new Set([
+  ...MAPPING.map((entry) => entry.module),
+  ...MODULE_FATES.map((fate) => fate.module),
+]);
+
+/**
+ * Bindings of `effect` imports plus a synthetic namespace binding for every unresolved identifier that is the name
+ * of an Effect module (`Data`, `Schema`, ...) and not a JavaScript global. Fixers use it so a rewrite also works
+ * on a snippet whose imports are handled by another pass.
+ */
+export function collectBindingsWithGlobals(
+  sourceCode: SourceCode,
+  program: ESTree.Program,
+): ReadonlyMap<string, EffectBinding> {
+  const bindings = new Map(collectEffectBindings(program));
+  for (const reference of sourceCode.scopeManager.globalScope?.through ?? []) {
+    const name = reference.identifier.name;
+    if (bindings.has(name) || name in globalThis || !EFFECT_MODULES.has(name)) continue;
+    bindings.set(name, { local: name, module: name, source: 'effect', shape: 'named' });
+  }
+  return bindings;
+}
