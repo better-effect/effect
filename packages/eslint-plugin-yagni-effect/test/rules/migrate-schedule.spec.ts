@@ -175,6 +175,69 @@ const b = op<{ errors: Retryable }>()(async ({ fail }) => fail(new Retryable()))
 export const out = recover(retry(a, { times: 1, delay: 5 }), { Retryable: () => 0 });
 ```
 
+```gherkin
+@rule:migrate-schedule @fix:suggest @map:Effect.retry @D-YE-05 @T-390
+Scenario: retry-on-value is still suggested when the error class is also used in a type annotation
+  Given the fake-error pattern plus `let last: Retryable | undefined;` elsewhere in the module
+  When the rule runs
+  Then the retry-on-value suggestion is offered
+  And the class stays, because the annotation still refers to it
+```
+```ts
+class Retryable extends Tagged('Retryable') {}
+let last: Retryable | undefined;
+const attempt = op<{ errors: Retryable }>()(async ({ fail }) => {
+  const last = await send();
+  if (isRetryable(last)) return fail(new Retryable({ outcome: last }));
+  return last;
+});
+export const out = recover(retry(attempt, { times: 1, delay: 250 }), { Retryable: (e) => e.outcome });
+```
+```ts
+class Retryable extends Tagged('Retryable') {}
+let last: Retryable | undefined;
+const attempt = op()(async () => {
+  const last = await send();
+  return last;
+});
+export const out = retry(attempt, { times: 1, delay: 250, retryIf: (last) => isRetryable(last) });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:suggest @map:Effect.retry @D-YE-05 @T-390
+Scenario: retry-on-value is not suggested when the error class is exported
+  Given the fake-error pattern with `export class Retryable extends Tagged('Retryable') {}`
+  When the rule runs
+  Then no retry-on-value suggestion is offered (other modules may depend on the failure)
+```
+```ts
+export class Retryable extends Tagged('Retryable') {}
+const attempt = op<{ errors: Retryable }>()(async ({ fail }) => {
+  const last = await send();
+  if (isRetryable(last)) return fail(new Retryable({ outcome: last }));
+  return last;
+});
+export const out = recover(retry(attempt, { times: 1, delay: 250 }), { Retryable: (e) => e.outcome });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:suggest @map:Effect.retry @D-YE-05 @T-390
+Scenario: retry-on-value is not suggested when the error class is constructed outside the guarded fail
+  Given the pattern plus a second `new Retryable(...)` in another function
+  When the rule runs
+  Then no retry-on-value suggestion is offered
+```
+```ts
+class Retryable extends Tagged('Retryable') {}
+function other() { return new Retryable({ outcome: 1 }); }
+const attempt = op<{ errors: Retryable }>()(async ({ fail }) => {
+  const last = await send();
+  if (isRetryable(last)) return fail(new Retryable({ outcome: last }));
+  return last;
+});
+export const out = recover(retry(attempt, { times: 1, delay: 250 }), { Retryable: (e) => e.outcome });
+```
+
 ## Manual
 
 ```gherkin
@@ -331,6 +394,16 @@ function manual(
 // The scenario shows the pattern after the other rules ran; the local error class it refers to is declared first.
 const RETRYABLE_CLASS = "class Retryable extends Tagged('Retryable') {}";
 
+// The fake-error pattern that follows the local class declaration in the T-390 scenarios.
+const FAKE_ERROR_BODY = [
+  'const attempt = op<{ errors: Retryable }>()(async ({ fail }) => {',
+  '  const last = await send();',
+  '  if (isRetryable(last)) return fail(new Retryable({ outcome: last }));',
+  '  return last;',
+  '});',
+  'export const out = recover(retry(attempt, { times: 1, delay: 250 }), { Retryable: (e) => e.outcome });',
+];
+
 const invalid: InvalidCase[] = [
   {
     name: '[migrate-schedule] times combined with spaced',
@@ -421,6 +494,49 @@ const invalid: InvalidCase[] = [
         'const a = op<{ errors: Retryable }>()(async ({ fail }) => fail(new Retryable()));',
         'const b = op<{ errors: Retryable }>()(async ({ fail }) => fail(new Retryable()));',
         'export const out = recover(retry(a, { times: 1, delay: 5 }), { Retryable: () => 0 });',
+      ),
+    ),
+    errors: [reportWithSuggestions('suggestRetryOnValue', [])],
+    output: null,
+  },
+  {
+    name: '[migrate-schedule] retry-on-value is still suggested when the error class is also used in a type annotation',
+    code: withHeader(
+      lines(RETRYABLE_CLASS, 'let last: Retryable | undefined;', ...FAKE_ERROR_BODY),
+    ),
+    errors: [
+      reportWithSuggestions('suggestRetryOnValue', [
+        {
+          messageId: 'retryOnValue',
+          output: withHeader(
+            lines(
+              RETRYABLE_CLASS,
+              'let last: Retryable | undefined;',
+              'const attempt = op()(async () => {',
+              '  const last = await send();',
+              '  return last;',
+              '});',
+              'export const out = retry(attempt, { times: 1, delay: 250, retryIf: (last) => isRetryable(last) });',
+            ),
+          ),
+        },
+      ]),
+    ],
+    output: null,
+  },
+  {
+    name: '[migrate-schedule] retry-on-value is not suggested when the error class is exported',
+    code: withHeader(lines(`export ${RETRYABLE_CLASS}`, ...FAKE_ERROR_BODY)),
+    errors: [reportWithSuggestions('suggestRetryOnValue', [])],
+    output: null,
+  },
+  {
+    name: '[migrate-schedule] retry-on-value is not suggested when the error class is constructed outside the guarded fail',
+    code: withHeader(
+      lines(
+        RETRYABLE_CLASS,
+        'function other() { return new Retryable({ outcome: 1 }); }',
+        ...FAKE_ERROR_BODY,
       ),
     ),
     errors: [reportWithSuggestions('suggestRetryOnValue', [])],
