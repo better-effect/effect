@@ -1,0 +1,27 @@
+// Minimal typings of @better-effect/core for typed rule fixtures.
+declare module '@better-effect/core' {
+  export interface OpContext<D = unknown> {
+    readonly signal: AbortSignal;
+    readonly deps: D;
+    use<A>(op: Op<A, unknown, D>): Promise<A>;
+    fail(error: unknown): never;
+  }
+  export interface Op<A, E = never, D = unknown> {
+    readonly run: (context: OpContext<D>) => Promise<A>;
+    readonly __error?: E;
+  }
+  export type ValueOf<T> = T extends { readonly run: (context: never) => Promise<infer A> }
+    ? A
+    : never;
+  export type ErrorOf<T> = T extends { readonly __error?: infer E } ? E : never;
+  export type Deps<T> = T extends { readonly run: (context: OpContext<infer D>) => unknown }
+    ? D
+    : never;
+  export function op<A, E = never, D = unknown>(
+    body: (context: OpContext<D>) => Promise<A>,
+  ): Op<A, E, D>;
+  export function use<A, D>(op: Op<A, unknown, D>): Promise<A>;
+  export function fromPromise<A>(promise: () => Promise<A>): Op<A, unknown>;
+  export function run<A, D>(op: Op<A, unknown, D>, deps?: D): Promise<unknown>;
+  export function runOrThrow<A, D>(op: Op<A, unknown, D>, deps?: D): Promise<A>;
+}

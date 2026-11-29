@@ -9,5 +9,6 @@
     "rewriteRelativeImportExtensions": false
   },
   "include": ["test/**/*.ts", "rslib.config.ts", "rstest.config.ts"],
+  "exclude": ["test/fixtures/**"],
   "references": [{ "path": "./tsconfig.lib.json" }]
 }
