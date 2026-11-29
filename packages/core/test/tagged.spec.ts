@@ -283,8 +283,8 @@ describe('core/tagged', () => {
   it('[B-Data-coreother02-04] equal fields with different tags are told apart', () => {
     class NotFound extends Tagged('NotFound')<Resource> {}
     class Denied extends Tagged('Denied')<Resource> {}
-    const a = new NotFound({ resource: 'x' });
-    const b = new Denied({ resource: 'x' });
+    const a = new NotFound({ resource: 'orders/42' });
+    const b = new Denied({ resource: 'orders/42' });
     expect(a._tag).not.toBe(b._tag);
     expect(a instanceof NotFound).toBe(true);
     expect(a instanceof Denied).toBe(false);
@@ -293,8 +293,8 @@ describe('core/tagged', () => {
 
   it('[B-Data-coreother02-04] there is no built-in structural equality', () => {
     class NotFound extends Tagged('NotFound')<Resource> {}
-    const a = new NotFound({ resource: 'x' });
-    const b = new NotFound({ resource: 'x' });
+    const a = new NotFound({ resource: 'orders/42' });
+    const b = new NotFound({ resource: 'orders/42' });
     expect(a).not.toBe(b);
     expect(sameTagAndResource(a, b)).toBe(true);
     for (const target of [a, b]) {
@@ -305,7 +305,7 @@ describe('core/tagged', () => {
 
   it('[B-Data-coreother02-04] no policy metadata on a failure', () => {
     class NotFound extends Tagged('NotFound')<Resource> {}
-    const error = new NotFound({ resource: 'x' });
+    const error = new NotFound({ resource: 'orders/42' });
     for (const key of ['kind', 'exitCode', 'level', 'retryable']) {
       expect(Reflect.has(error, key)).toBe(false);
     }
