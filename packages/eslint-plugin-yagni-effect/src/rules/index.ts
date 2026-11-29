@@ -1,4 +1,5 @@
 import type { YagniRule } from '../kit/create-rule.ts';
+import { migrateCacheRule } from './migrate-cache.ts';
 import { migrateCombinatorsRule } from './migrate-combinators.ts';
 import { migrateConcurrencyRule } from './migrate-concurrency.ts';
 import { migrateErrorHandlingRule } from './migrate-error-handling.ts';
@@ -12,6 +13,7 @@ import { migrateTimeRule } from './migrate-time.ts';
 
 /** All rules of the plugin by name; each rule RED-SPEC adds one entry. */
 export const rules: Readonly<Record<string, YagniRule>> = {
+  'migrate-cache': migrateCacheRule,
   'migrate-combinators': migrateCombinatorsRule,
   'migrate-concurrency': migrateConcurrencyRule,
   'migrate-error-handling': migrateErrorHandlingRule,
