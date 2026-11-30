@@ -35,7 +35,7 @@ Message ids and texts (what is wrong, then Fix):
 - `suggestInlineSpec` (typed suggestion id `inlineSpec`): "The spec is written with type queries. Fix: inline the resolved types."
 - `fallbackYield`: "This `yield` position has no automatic rewrite. Fix: write `await use(x)` by hand."
 - `fallbackGenShape`: "This generator call has extra arguments or options with no automatic rewrite. Fix: convert the generator by hand and apply the extra step to the resulting op."
-- `pendingInner`: "An inner generator is not converted yet. Fix: none needed here; the inner one is rewritten first, then run this rule again."
+- `pendingInner`: "An inner generator or pipeline is not converted yet. Fix: none needed here; the inner one is rewritten first, then run this rule again."
 
 Guide anchor `#generators`.
 

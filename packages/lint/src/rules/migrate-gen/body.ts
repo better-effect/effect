@@ -18,6 +18,7 @@ import { newState } from './spec.ts';
 import type { SpecState } from './spec.ts';
 import type { ContextMember } from '../../kit/text.ts';
 import type { GenSite, SiteLookup } from './site.ts';
+import type { PipeUse } from '../migrate-pipe.ts';
 
 /** Result of analysing one generator site. */
 export type Analysis =
@@ -31,6 +32,8 @@ export interface BodyEnv extends FailureScope {
   readonly memos: ReadonlySet<string>;
   lookup(call: NodeRecord): SiteLookup;
   analyze(call: NodeRecord): Analysis;
+  /** What the pipe rule makes of a call: a yield operand that is a pipeline has to be unfolded before it is read (T-1403). */
+  pipeUse(call: NodeRecord): PipeUse;
 }
 
 const FUNCTIONS: ReadonlySet<string> = new Set([
@@ -156,8 +159,33 @@ function walkFunction(walk: BodyWalk, fn: NodeRecord, thisOk: boolean): void {
   for (const child of childNodes(fn)) walkBody(walk, child, thisOk);
 }
 
+/**
+ * A pipeline in a `yield*` operand is read only after the pipe rule has unfolded it (T-1403): the call that stands in the
+ * operand (`pipe(x, f)`, `x.pipe(f)`) has no query of its own, and the generic written from it would name `pipe`.
+ * One the pipe rule unfolds anywhere in the operand (not inside a callback) makes the generator pending; one it leaves
+ * to the user, when it is the operand itself, has no rewrite.
+ */
+function walkOperand(walk: BodyWalk, node: NodeRecord, operand: NodeRecord): void {
+  if (FUNCTIONS.has(String(node['type']))) return;
+  if (node['type'] === 'CallExpression') {
+    const use = walk.env.pipeUse(node);
+    if (use === 'auto') walk.found.pending = true;
+    else if (use === 'manual' && node === operand) walk.found.issues.push(node);
+  }
+  for (const child of childNodes(node)) walkOperand(walk, child, operand);
+}
+
+/** The operand of a `yield*`; undefined for any other node. */
+function delegatedOperand(node: NodeRecord): NodeRecord | undefined {
+  const operand =
+    node['type'] === 'YieldExpression' && node['delegate'] === true ? node['argument'] : undefined;
+  return isRecord(operand) ? operand : undefined;
+}
+
 function walkBody(walk: BodyWalk, node: NodeRecord, thisOk: boolean): void {
   const type = String(node['type']);
+  const operand = delegatedOperand(node);
+  if (operand !== undefined) walkOperand(walk, operand, operand);
   if (FUNCTIONS.has(type)) {
     walkFunction(walk, node, type === 'ArrowFunctionExpression' && thisOk);
     return;

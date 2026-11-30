@@ -551,7 +551,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       'Convert the generator by hand and apply the extra step to the resulting op; see `#generators`',
     ],
     pendingInner: [
-      'An inner generator is not converted yet',
+      'An inner generator or pipeline is not converted yet',
       'Keep this call as it is, because the inner one is rewritten first, then run this rule again',
     ],
     autoOpContext: [
