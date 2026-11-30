@@ -1,0 +1,8 @@
+[
+  {
+    "rule": "@better-effect/migrate-cache",
+    "file": "src/cache-hoist.ts",
+    "line": 4,
+    "col": 27
+  }
+]

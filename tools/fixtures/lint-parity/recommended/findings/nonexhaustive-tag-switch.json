@@ -1,0 +1,8 @@
+[
+  {
+    "rule": "@better-effect/no-nonexhaustive-tag-switch",
+    "file": "src/nonexhaustive-tag-switch.ts",
+    "line": 6,
+    "col": 3
+  }
+]

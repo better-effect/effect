@@ -72,9 +72,7 @@ function toRelative(cwd: string, absolute: string): string {
   return relative(cwd, absolute).split(sep).join('/');
 }
 
-/** Runs the migrate-from-effect rules (no fix) over every source file below `cwd`. */
-export async function lintSources(cwd: string): Promise<LintOutcome> {
-  const plugin = await loadDefaultPlugin();
+function sourceRules(plugin: ESLint.Plugin): Linter.RulesRecord {
   const available = Object.keys(plugin.rules ?? {});
   const fromPreset = presetRuleNames({ ...plugin });
   const wanted = (fromPreset.length > 0 ? fromPreset : CK_SOURCE_RULES).filter(
@@ -84,6 +82,37 @@ export async function lintSources(cwd: string): Promise<LintOutcome> {
   for (const name of wanted) {
     if (available.includes(name)) rules[`${NAMESPACE}/${name}`] = 'error';
   }
+  return rules;
+}
+
+/** A parse or project-service failure: a warning when the file is outside the tsconfig, else a finding. */
+function fatalEntry(
+  file: string,
+  message: Linter.LintMessage,
+): { readonly warning: boolean; readonly entry: CheckFinding } {
+  const outside = /not found by the project service/i.test(message.message);
+  return {
+    warning: outside,
+    entry: {
+      rule: 'CK-01',
+      file,
+      line: message.line,
+      message: outside
+        ? 'Not covered by the tsconfig, so it was not analysed; add it to `include` so the check can read it.'
+        : `Could not be analysed: ${message.message}`,
+    },
+  };
+}
+
+function ruleFinding(file: string, message: Linter.LintMessage, ruleId: string): CheckFinding {
+  const name = ruleId.startsWith(`${NAMESPACE}/`) ? ruleId.slice(NAMESPACE.length + 1) : ruleId;
+  return { rule: `${FINDING_PREFIX}${name}`, file, line: message.line, message: message.message };
+}
+
+/** Runs the migrate-from-effect rules (no fix) over every source file below `cwd`. */
+export async function lintSources(cwd: string): Promise<LintOutcome> {
+  const plugin = await loadDefaultPlugin();
+  const rules = sourceRules(plugin);
   const eslint = new ESLint({
     cwd,
     overrideConfigFile: true,
@@ -109,29 +138,13 @@ export async function lintSources(cwd: string): Promise<LintOutcome> {
     const file = toRelative(cwd, result.filePath);
     for (const message of result.messages) {
       if (message.fatal === true) {
-        const outside = /not found by the project service/i.test(message.message);
-        const entry: CheckFinding = {
-          rule: 'CK-01',
-          file,
-          line: message.line,
-          message: outside
-            ? 'Not covered by the tsconfig, so it was not analysed; add it to `include` so the check can read it.'
-            : `Could not be analysed: ${message.message}`,
-        };
-        (outside ? warnings : findings).push(entry);
+        const { warning, entry } = fatalEntry(file, message);
+        (warning ? warnings : findings).push(entry);
         continue;
       }
       if (message.ruleId === null) continue;
       withEffect.add(file);
-      const name = message.ruleId.startsWith(`${NAMESPACE}/`)
-        ? message.ruleId.slice(NAMESPACE.length + 1)
-        : message.ruleId;
-      findings.push({
-        rule: `${FINDING_PREFIX}${name}`,
-        file,
-        line: message.line,
-        message: message.message,
-      });
+      findings.push(ruleFinding(file, message, message.ruleId));
     }
   }
   return { findings, warnings, files: results.length, filesWithEffect: withEffect.size };
