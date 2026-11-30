@@ -148,7 +148,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     type: false,
     core: true,
     replacement:
-      '`fromPromise((signal) => client.send(cmd, { abortSignal: signal }), (cause) => new AwsCallFailed({ cause }))`',
+      '`airlock({ classify: (cause) => new AwsCallFailed({ cause }) })((signal) => client.send(cmd, { abortSignal: signal }))`',
     line: 2476,
   },
   { member: 'succeed', type: false, core: false, replacement: '`return value`', line: 2477 },
@@ -1421,14 +1421,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     member: 'runPromise',
     type: false,
     core: true,
-    replacement: '`await runOrThrow(op, deps)`',
+    replacement: '`await run(op, deps)` with a check on the outcome kind',
     line: 2657,
   },
   {
     member: 'runPromiseWith',
     type: false,
     core: true,
-    replacement: '`await runOrThrow(op, deps)`',
+    replacement: '`await run(op, deps)` with a check on the outcome kind',
     line: 2658,
   },
   {
@@ -1694,7 +1694,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     type: false,
     core: false,
     replacement:
-      '`const readFileOp = (p: string) => fromPromise(() => promisify(fs.readFile)(p), (cause) => new FsError({ cause }))`',
+      '`const readFileOp = (p: string) => airlock({ classify: (cause) => new FsError({ cause }) })(() => promisify(fs.readFile)(p))`',
     line: 2694,
   },
   {

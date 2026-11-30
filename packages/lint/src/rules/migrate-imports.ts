@@ -238,7 +238,8 @@ function collectFindings(context: Context, programNode: Node): readonly Finding[
     const use = useAt(identifier, bindings);
     if (use === undefined) continue;
     const entry = lookup(use.module, use.member);
-    if (entry !== undefined && entry.fix !== 'manual' && entry.rule !== 'migrate-imports') continue;
+    if (entry !== undefined && entry.legacyFix !== 'manual' && entry.rule !== 'migrate-imports')
+      continue;
     const anchor: GuideAnchor = entry?.anchor ?? fateOf(use.module)?.anchor ?? 'not-yet-covered';
     findings.push({
       node: asNode(use.node),

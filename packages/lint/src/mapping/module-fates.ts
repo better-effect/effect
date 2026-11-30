@@ -292,7 +292,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'FileSystem',
     disposition: 'platform',
     target:
-      '`node:fs/promises` (Node, Bun, Deno) lifted with `fromPromise`; a narrow port type in your deps where tests need a fake',
+      '`node:fs/promises` (Node, Bun, Deno) lifted with an inline `airlock`; a narrow port type in your deps where tests need a fake',
     anchor: 'not-yet-covered',
     source: 'C09:426',
   },
@@ -613,7 +613,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'PlatformError',
     disposition: 'core',
     target:
-      "application-defined `Tagged` errors created in the `mapError` argument of `fromPromise`, from the native error's `code` (linked to Q-C09-03)",
+      "application-defined `Tagged` errors created in the `classify` option of `airlock`, from the native error's `code` (linked to Q-C09-03)",
     anchor: 'not-yet-covered',
     source: 'C10:1482',
   },
@@ -842,7 +842,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'SchemaParser',
     disposition: 'package',
     target:
-      '`@better-effect/schema` `decode(schema)` → `(input: unknown) => Op<A, ParseError>`; `run` / `runOrThrow` from `@better-effect/core` choose the result style',
+      '`@better-effect/schema` `decode(schema)` → `(input: unknown) => Op<A, ParseError>`; `run` from `@better-effect/core` choose the result style',
     anchor: 'not-yet-covered',
     source: 'C11:3062',
   },

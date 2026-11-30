@@ -15,7 +15,7 @@ function isAutoUse(node: NodeRecord, bindings: Bindings): boolean {
     return false;
   }
   const resolved = resolveEffectMember(node as unknown as Node, bindings);
-  return resolved !== undefined && lookup(resolved.module, resolved.member)?.fix === 'auto';
+  return resolved !== undefined && lookup(resolved.module, resolved.member)?.legacyFix === 'auto';
 }
 
 /**

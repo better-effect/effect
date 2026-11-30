@@ -96,6 +96,8 @@ export interface MappingEntry {
   readonly introduces: readonly string[];
   /** Fix kind. */
   readonly fix: FixKind;
+  /** Transitional: the fix kind the rules used before phase 3 (every migrate row is now `auto`); removed once the rules adopt the new targets. */
+  readonly legacyFix: FixKind;
   /** Rule that owns the entry. */
   readonly rule: RuleId;
   /** Guide section explaining the entry. */
@@ -180,8 +182,7 @@ export const KNOWN_NAMES: readonly KnownName[] = [
   ...[
     'op',
     'run',
-    'runOrThrow',
-    'fromPromise',
+    'airlock',
     'Tagged',
     'Timeout',
     'OpFailure',
@@ -214,7 +215,11 @@ export const KNOWN_NAMES: readonly KnownName[] = [
     typeOnly: false,
   })),
   { name: 'memo', from: '@better-effect/cache', typeOnly: false },
-  { name: 'fakeClock', from: '@better-effect/test', typeOnly: false },
+  ...['fakeClock', 'fakeDeps', 'expectOk', 'expectFailure'].map((name): KnownName => ({
+    name,
+    from: '@better-effect/test',
+    typeOnly: false,
+  })),
   ...['wire', 'lazy'].map((name): KnownName => ({
     name,
     from: '@better-effect/wire',
@@ -223,7 +228,17 @@ export const KNOWN_NAMES: readonly KnownName[] = [
 ];
 
 /** Names provided by generated modules, not by a better-effect package. */
-export const GENERATED_NAMES: readonly GeneratedName[] = [];
+export const GENERATED_NAMES: readonly GeneratedName[] = [
+  { name: 'UnknownFailure', module: 'airlocks/unknown.ts', typeOnly: false },
+  { name: 'flip', module: 'src/migrated/flip.ts', typeOnly: false },
+  { name: 'parseDurationMs', module: 'src/migrated/duration.ts', typeOnly: false },
+  { name: 'consoleLogger', module: 'src/migrated/log.ts', typeOnly: false },
+  { name: 'MigratedLogger', module: 'src/migrated/log.ts', typeOnly: true },
+];
+
+const generatedByName: ReadonlyMap<string, GeneratedModuleId> = new Map(
+  GENERATED_NAMES.map((entry) => [entry.name, entry.module]),
+);
 
 const seedKeys: ReadonlySet<string> = new Set(SEED_ENTRIES.map((entry) => entry.key));
 
@@ -275,5 +290,5 @@ export function fateOf(module: string): ModuleFate | undefined {
 
 /** Finds the generated module that provides a name. */
 export function generatedModuleOf(name: string): GeneratedModuleId | undefined {
-  throw new Error(`not implemented: ${name}`);
+  return generatedByName.get(name);
 }

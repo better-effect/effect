@@ -177,7 +177,7 @@ export const migrateScheduleRule: YagniRule = defineYagniRule({
 
     const isAutoCallee = (call: NodeRecord): boolean => {
       const use = useOf(call, bindings);
-      return use !== undefined && lookup(use.module, use.member)?.fix === 'auto';
+      return use !== undefined && lookup(use.module, use.member)?.legacyFix === 'auto';
     };
 
     const checkCall = (node: Node): void => {
