@@ -6,7 +6,7 @@ import { reportEnding } from './internal/ending.ts';
 import { FailSignal, isFailSignal } from './internal/fail-signal.ts';
 import { invoke } from './internal/invoke.ts';
 import { err, ok } from './result.ts';
-import type { Result } from './result.ts';
+import type { OpResult } from './result.ts';
 import type {
   Op,
   OpContext,
@@ -18,7 +18,7 @@ import type {
   SpecErrors,
 } from './types.ts';
 
-// Cleanup throws replace the ending they ran after. The thrown value stays the defect; what it replaced is reported as suppressed.
+// Cleanup throws replace the ending they ran after. The thrown value stays the defect; what it replaced is reported as errors.
 function boundaryDefect(
   thrown: unknown,
   failed: FailSignal | undefined,
@@ -54,7 +54,7 @@ function boundaryDefect(
     }
   }
   if (lost.length > 0) {
-    reportEnding(ctx, { kind: 'defect', value: defect, suppressed: lost });
+    reportEnding(ctx, { kind: 'defect', value: defect, errors: lost });
   }
   return defect;
 }
@@ -65,7 +65,7 @@ export function op<Spec extends OpSpec = {}>(): <A>(
   type E = SpecErrors<Spec>;
   type R = SpecDeps<Spec>;
   return <A>(body: (ctx: OpContext<E, R>) => Promise<A>): Op<A, E, R> =>
-    async (deps: R, ctx?: RunContext): Promise<Result<A, E>> => {
+    async (deps: R, ctx?: RunContext): Promise<OpResult<A, E>> => {
       const resolved = resolveContext(ctx);
       if (resolved.signal.aborted) {
         throw resolved.signal.reason;
@@ -79,7 +79,7 @@ export function op<Spec extends OpSpec = {}>(): <A>(
             throw resolved.signal.reason;
           }
           const result = await invoke(sub as unknown as Op<B, E, R>, deps, resolved);
-          if (result.ok) {
+          if (result.kind === 'ok') {
             return result.value;
           }
           failed = new FailSignal(result.error);
@@ -104,13 +104,13 @@ export function op<Spec extends OpSpec = {}>(): <A>(
       } catch (thrown) {
         pending = Promise.reject(thrown);
       }
-      const failure = (error: E): Result<A, E> => {
-        // A typed failure that ends an aborted run wins over the abort; the reason is kept as suppressed.
+      const failure = (error: E): OpResult<A, E> => {
+        // A typed failure that ends an aborted run wins over the abort; the reason is kept as errors.
         if (resolved.signal.aborted) {
           reportEnding(resolved, {
             kind: 'failure',
             value: error,
-            suppressed: [resolved.signal.reason],
+            errors: [resolved.signal.reason],
           });
         }
         return err(error);

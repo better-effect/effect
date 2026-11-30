@@ -1,4 +1,4 @@
-// Internal ending side channel: lets an op report endings that a thrown value cannot carry (suppressed ones, abort kinds).
+// Internal ending side channel: lets an op report endings that a thrown value cannot carry (errors ones, abort kinds).
 import type { RunContext } from '../types.ts';
 
 export const ENDING_SINK: unique symbol = Symbol.for('@better-effect/core/ending');
@@ -8,7 +8,7 @@ export type EndingKind = 'failure' | 'defect' | 'aborted';
 export interface EndingRecord {
   readonly kind: EndingKind;
   readonly value: unknown;
-  readonly suppressed: readonly unknown[];
+  readonly errors: readonly unknown[];
 }
 
 type SinkFn = (record: EndingRecord) => void;
