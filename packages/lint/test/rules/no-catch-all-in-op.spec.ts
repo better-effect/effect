@@ -531,7 +531,7 @@ const trySuggested = lines(
   '});',
 );
 
-const bothCatchCode = lines(
+const validNarrowCode = lines(
   "import { Tagged, op } from '@better-effect/core';",
   "class Upstream extends Tagged('Upstream')<{ reason: string }> {}",
   'const fetchA = op()(async () => 1);',
@@ -550,7 +550,7 @@ const bothCatchCode = lines(
   '});',
 );
 
-const ctxCatchCode = lines(
+const validRethrowCode = lines(
   "import { Tagged, op } from '@better-effect/core';",
   "class Upstream extends Tagged('Upstream')<{}> {}",
   'const fetchA = op()(async () => 1);',
@@ -575,16 +575,53 @@ const ctxCatchCode = lines(
   '});',
 );
 
+const bothCatchCode = lines(
+  "import { Tagged, op } from '@better-effect/core';",
+  "class Upstream extends Tagged('Upstream')<{ reason: string }> {}",
+  'const fetchA = op()(async () => 1);',
+  'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
+  "  const a = await use(fetchA).catch(() => fail(new Upstream({ reason: 'a' })));",
+  '  const b = await use(fetchA)',
+  '    .then((n) => n + 1)',
+  '    .catch((e) => {',
+  '      console.error(e);',
+  "      return fail(new Upstream({ reason: 'b' }));",
+  '    });',
+  '  return a + b;',
+  '});',
+);
+
+const ctxCatchCode = lines(
+  "import { Tagged, op } from '@better-effect/core';",
+  "class Upstream extends Tagged('Upstream')<{}> {}",
+  'const fetchA = op()(async () => 1);',
+  'export const first = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
+  '  try {',
+  '    return await use(fetchA);',
+  '  } catch {',
+  '    return fail(new Upstream());',
+  '  }',
+  '});',
+  'export const second = op<{ errors: Upstream }>()(async (ctx) => {',
+  '  try {',
+  '    return await ctx.use(fetchA);',
+  '  } catch (e) {',
+  '    void e;',
+  '    return ctx.fail(new Upstream());',
+  '  }',
+  '});',
+);
+
 const valid: ValidCase[] = [
   // @rule:no-catch-all-in-op @phase3 @catalogue:40 @fix:none @QG-10 @DV-03
   {
     name: '[no-catch-all-in-op] valid, a catch that narrows the error before `fail` and rethrows the rest',
-    code: bothCatchCode,
+    code: validNarrowCode,
   },
   // @rule:no-catch-all-in-op @phase3 @catalogue:40 @fix:none @QG-10
   {
     name: "[no-catch-all-in-op] valid, a catch that rethrows, a catch that only logs, and a bare `fail(...)` statement are not this rule's business",
-    code: ctxCatchCode,
+    code: validRethrowCode,
   },
   // @rule:no-catch-all-in-op @phase3 @catalogue:40 @fix:none @QG-10
   {
@@ -705,21 +742,7 @@ const invalid: InvalidCase[] = [
   // @rule:no-catch-all-in-op @phase3 @catalogue:40 @fix:none @QG-10 @DV-03
   {
     name: '[no-catch-all-in-op] a `.catch(...)` callback that returns `fail(...)` is reported on the `catch` name, in both callback forms',
-    code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class Upstream extends Tagged('Upstream')<{ reason: string }> {}",
-      'const fetchA = op()(async () => 1);',
-      'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
-      "  const a = await use(fetchA).catch(() => fail(new Upstream({ reason: 'a' })));",
-      '  const b = await use(fetchA)',
-      '    .then((n) => n + 1)',
-      '    .catch((e) => {',
-      '      console.error(e);',
-      "      return fail(new Upstream({ reason: 'b' }));",
-      '    });',
-      '  return a + b;',
-      '});',
-    ),
+    code: bothCatchCode,
     errors: [
       noSuggestion(5, 31),
       withSuggestion(8, 6, insertBefore(bothCatchCode, 9, NARROW('e'))),
@@ -729,26 +752,7 @@ const invalid: InvalidCase[] = [
   // @rule:no-catch-all-in-op @phase3 @catalogue:40 @fix:none @QG-10 @DV-03
   {
     name: '[no-catch-all-in-op] exceptional, a catch without a parameter and a context identifier `ctx.fail` are reported',
-    code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class Upstream extends Tagged('Upstream')<{}> {}",
-      'const fetchA = op()(async () => 1);',
-      'export const first = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
-      '  try {',
-      '    return await use(fetchA);',
-      '  } catch {',
-      '    return fail(new Upstream());',
-      '  }',
-      '});',
-      'export const second = op<{ errors: Upstream }>()(async (ctx) => {',
-      '  try {',
-      '    return await ctx.use(fetchA);',
-      '  } catch (e) {',
-      '    void e;',
-      '    return ctx.fail(new Upstream());',
-      '  }',
-      '});',
-    ),
+    code: ctxCatchCode,
     errors: [
       withSuggestion(
         7,
