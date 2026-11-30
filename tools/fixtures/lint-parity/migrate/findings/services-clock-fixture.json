@@ -1,0 +1,44 @@
+[
+  {
+    "rule": "@better-effect/no-effect-import",
+    "file": "src/services-clock-fixture.ts",
+    "line": 1,
+    "col": 38
+  },
+  {
+    "rule": "@better-effect/migrate-services",
+    "file": "src/services-clock-fixture.ts",
+    "line": 7,
+    "col": 3
+  },
+  {
+    "rule": "@better-effect/migrate-time",
+    "file": "src/services-clock-fixture.ts",
+    "line": 7,
+    "col": 3
+  },
+  {
+    "rule": "@better-effect/migrate-combinators",
+    "file": "src/services-clock-fixture.ts",
+    "line": 9,
+    "col": 5
+  },
+  {
+    "rule": "@better-effect/migrate-combinators",
+    "file": "src/services-clock-fixture.ts",
+    "line": 11,
+    "col": 26
+  },
+  {
+    "rule": "@better-effect/migrate-combinators",
+    "file": "src/services-clock-fixture.ts",
+    "line": 13,
+    "col": 25
+  },
+  {
+    "rule": "@better-effect/migrate-services",
+    "file": "src/services-clock-fixture.ts",
+    "line": 20,
+    "col": 25
+  }
+]
