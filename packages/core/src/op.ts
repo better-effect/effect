@@ -60,7 +60,7 @@ function boundaryDefect(
 }
 
 export function op<Spec extends OpSpec = {}>(
-  name?: string,
+  name: string,
 ): <A>(
   body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>,
 ) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>> {
@@ -134,7 +134,7 @@ export function op<Spec extends OpSpec = {}>(
       }
       return ok(value);
     };
-    // The name is the function's own name: it shows in stack frames. Without one the body's name is used.
-    return Object.defineProperty(run, 'name', { value: name ?? (body.name || 'anonymous') });
+    // The name is the function's own name: it shows in stack frames.
+    return Object.defineProperty(run, 'name', { value: name });
   };
 }

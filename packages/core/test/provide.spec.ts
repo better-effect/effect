@@ -547,7 +547,7 @@ describe('core/provide', () => {
     const inner: Op<never, string, { tag: string }> = op<{
       errors: string;
       deps: { tag: string };
-    }>()(({ fail }) => fail('bad'));
+    }>('inner')(({ fail }) => fail('bad'));
     const result = await run(provide(inner, { tag: 'A' }));
     expect(result).toEqual({ kind: 'failure', error: 'bad' });
   });
