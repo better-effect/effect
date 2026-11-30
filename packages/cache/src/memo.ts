@@ -119,6 +119,20 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     });
   };
 
+  // Reads the ttl of a completed result; a ttl that throws turns the outcome into a defect.
+  const consult = (
+    outcome: Result<A, E>,
+    key: Key,
+  ): { result?: Done<A, E>; ms: number; settled: Result<A, E> } => {
+    if (outcome.kind !== 'ok' && outcome.kind !== 'failure') return { ms: 0, settled: outcome };
+    const result = deliver(outcome);
+    try {
+      return { result, ms: typeof ttl === 'function' ? ttl(result, key) : ttl, settled: outcome };
+    } catch (error) {
+      return { result, ms: 0, settled: { kind: 'defect', defect: error } };
+    }
+  };
+
   // Decides what a finished load leaves behind; a ttl that throws turns the load into a defect.
   const finish = (
     outcome: Result<A, E>,
@@ -128,19 +142,10 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   ): Result<A, E> => {
     if (load?.cancelled === true) return outcome;
     const current = load === undefined || slots.get(key) === load.slot;
-    let settled = outcome;
-    let ms = 0;
-    if (outcome.kind === 'ok' || outcome.kind === 'failure') {
-      const result = outcome.kind === 'ok' ? ok(outcome.value) : err(outcome.error);
-      try {
-        ms = typeof ttl === 'function' ? ttl(result, key) : ttl;
-      } catch (error) {
-        settled = { kind: 'defect', defect: error };
-      }
-      if (ms > 0 && current) {
-        put(key, { kind: 'stored', result, expiresAt: now + ms });
-        return settled;
-      }
+    const { result, ms, settled } = consult(outcome, key);
+    if (result !== undefined && ms > 0 && current) {
+      put(key, { kind: 'stored', result, expiresAt: now + ms });
+      return settled;
     }
     if (load !== undefined && current) slots.delete(key);
     return settled;
@@ -161,46 +166,63 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     }
   };
 
+  // A fresh stored result, or the load already running for the key; undefined means start one.
+  const lookup = (
+    key: Key,
+    signal: AbortSignal | undefined,
+    ctx: RunContext | undefined,
+  ): Promise<Done<A, E>> | undefined => {
+    const found = slots.get(key);
+    if (found?.kind === 'stored') {
+      if (found.expiresAt > clockNow(ctx)) {
+        put(key, found);
+        return Promise.resolve(found.result);
+      }
+      slots.delete(key);
+      return undefined;
+    }
+    return found !== undefined && share ? join(found.load, signal) : undefined;
+  };
+
+  const startShared = (
+    key: Key,
+    args: Args,
+    deps: R,
+    ctx: RunContext | undefined,
+  ): Promise<Done<A, E>> => {
+    const controller = new AbortController();
+    let resolveLoad: (result: Done<A, E>) => void = () => undefined;
+    let rejectLoad: (thrown: unknown) => void = () => undefined;
+    const settled = new Promise<Done<A, E>>((resolve, reject) => {
+      resolveLoad = resolve;
+      rejectLoad = reject;
+    });
+    // A load abandoned by every waiter rejects with nobody listening; that is not an unhandled rejection.
+    settled.catch(() => undefined);
+    const load: Load<A, E> = { key, controller, settled, waiters: 0, cancelled: false };
+    load.slot = { kind: 'pending', load };
+    put(key, load.slot);
+    const waiting = join(load, ctx?.signal);
+    void execute(args, deps, loadContext(ctx, controller.signal)).then((outcome) => {
+      try {
+        resolveLoad(deliver(finish(outcome, key, load, clockNow(ctx))));
+      } catch (thrown) {
+        rejectLoad(thrown);
+      }
+    });
+    return waiting;
+  };
+
   return (...args: Args): Op<A, E, R> =>
     (deps: R, ctx?: RunContext): Promise<Done<A, E>> => {
       const signal = ctx?.signal;
       if (signal?.aborted === true) return Promise.reject(signal.reason);
       const key = options?.key?.(...args) ?? DEFAULT_MEMO_KEY;
-      const found = slots.get(key);
-      if (found?.kind === 'stored') {
-        if (found.expiresAt > clockNow(ctx)) {
-          put(key, found);
-          return Promise.resolve(found.result);
-        }
-        slots.delete(key);
-      } else if (found !== undefined && share) {
-        return join(found.load, signal);
-      }
-      if (!share) {
-        return execute(args, deps, ctx).then((outcome) =>
-          deliver(finish(outcome, key, undefined, clockNow(ctx))),
-        );
-      }
-      const controller = new AbortController();
-      let resolveLoad: (result: Done<A, E>) => void = () => undefined;
-      let rejectLoad: (thrown: unknown) => void = () => undefined;
-      const settled = new Promise<Done<A, E>>((resolve, reject) => {
-        resolveLoad = resolve;
-        rejectLoad = reject;
-      });
-      // A load abandoned by every waiter rejects with nobody listening; that is not an unhandled rejection.
-      settled.catch(() => undefined);
-      const load: Load<A, E> = { key, controller, settled, waiters: 0, cancelled: false };
-      load.slot = { kind: 'pending', load };
-      put(key, load.slot);
-      const waiting = join(load, signal);
-      void execute(args, deps, loadContext(ctx, controller.signal)).then((outcome) => {
-        try {
-          resolveLoad(deliver(finish(outcome, key, load, clockNow(ctx))));
-        } catch (thrown) {
-          rejectLoad(thrown);
-        }
-      });
-      return waiting;
+      const hit = lookup(key, signal, ctx);
+      if (hit !== undefined) return hit;
+      if (share) return startShared(key, args, deps, ctx);
+      return execute(args, deps, ctx).then((outcome) =>
+        deliver(finish(outcome, key, undefined, clockNow(ctx))),
+      );
     };
 }
