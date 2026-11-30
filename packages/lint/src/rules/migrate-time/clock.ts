@@ -416,6 +416,22 @@ export function isMoverCall(call: NodeRecord, context: ClockContext): boolean {
   return moverMember(call, context) !== undefined;
 }
 
+/** Epoch milliseconds a `set` takes for the argument of `TestClock.setTime`: a `new Date(...)` becomes a number, other shapes stay. */
+function epochMillisText(argument: NodeRecord, context: ClockContext): string {
+  if (argument['type'] !== 'NewExpression' || nameOf(argument['callee']) !== 'Date') {
+    return textOf(context, argument);
+  }
+  const only = argumentsOf(argument);
+  const first = only.length === 1 ? only[0] : undefined;
+  if (first !== undefined && first['type'] === 'Literal') {
+    const raw = first['value'];
+    const millis =
+      typeof raw === 'string' ? Date.parse(raw) : typeof raw === 'number' ? raw : Number.NaN;
+    if (Number.isFinite(millis)) return String(millis);
+  }
+  return `${textOf(context, argument)}.getTime()`;
+}
+
 function siteOf(
   call: NodeRecord,
   context: ClockContext,
@@ -442,7 +458,7 @@ function siteOf(
   const value =
     member === 'adjust'
       ? durationArgument(argument, context.bindings, context.sourceCode)?.text
-      : textOf(context, argument);
+      : epochMillisText(argument, context);
   if (value === undefined) return undefined;
   return {
     call,
