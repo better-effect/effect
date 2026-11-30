@@ -11,7 +11,7 @@ Rewrites:
 - Inside an op body the failure is read with `use`, never with `unwrap` (the rule leaves a call whose operand still has pending inner use unchanged, `autoRun` without a fix).
 - The deps argument is filled with `{}`. Options `{ signal }` move to the third argument; an options identifier is copied as is.
 - Inside `expect(...)` (tests) the subject is not an edge, so the call becomes `run(p, {}).then(expectOk)`: `expectOk` returns the value or throws an AssertionError carrying the failure message and the original error as `cause` (C-TEST expect, PT-12).
-- `Effect.flip` directly inside a runner (tests) becomes `expectFailure(await run(op, {}), 'Tag')`; the tag comes from a following `toBeInstanceOf(Class)` or `_tag` assertion on the same variable. When no tag can be found (T-1316: the failure comes from a service method, so the type does not name it) the awaited call still becomes a plain failure read, `await run(op, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)))`: the failure itself when the result is a failure, and the rejection the flipped promise would have raised otherwise (a defect, an abort). Only a flip that is not awaited at the call reports `fallbackFlipTag`, code unchanged.
+- `Effect.flip` directly inside a runner (tests) becomes `expectFailure(await run(op, {}), 'Tag')`; the tag comes from a following `toBeInstanceOf(Class)` or `_tag` assertion on the same variable. When no tag can be found (T-1316: the failure comes from a service method, so the type does not name it) the awaited call still becomes a plain failure read, `await run(op, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)))`: the failure itself when the result is a failure, and the rejection the flipped promise would have raised otherwise (a defect, an abort). Only a flip that is not awaited at the call reports `fallbackFlipTag`, code unchanged. (T-1173) The flipped variable is a failure, which carries `name` and no `_tag`: every later `_tag` read of that variable (dot, optional or string-key spelling) is rewritten to `name`; other values are not touched.
 - `runPromiseExit` becomes `run`; its exit usage is rewritten by recognised patterns: `Exit.isFailure(e)` gives `e.kind !== 'ok'`, `Exit.isSuccess(e)` gives `e.kind === 'ok'`, `Cause.squash(e.cause)` gives `e.kind === 'aborted' ? e.reason : e.kind === 'defect' ? e.defect : e.error` (the three non-ok kinds each read their own member: `reason` for aborted, `defect` for defect, `error` for failure). Other exit usage keeps working as a value (the value is now a result read by `kind`) and gets the fallback report `fallbackExitUsage`.
 - Synchronous runners: a call whose operand was already turned into a plain function in the same file (migrate-gen produced a function without `op(`) is unwrapped to the plain call; otherwise, when the enclosing function is already async, `unwrap(await run(...))` in place; otherwise report `fallbackRunSync` (code unchanged, R-01). A `runSync` whose operand is still an `Effect.gen` waits for migrate-gen (`pendingInner`).
 - `runFork` has no counterpart yet (D-05 open): report `fallbackRunFork`, code unchanged.
@@ -270,6 +270,58 @@ Scenario: a flip whose promise is not awaited at the call still reports
 ```
 ```ts
 Effect.runPromise(Effect.flip(write)).then(log);
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @T-1173 @map:Effect.flip
+Scenario: a `_tag` assertion on the flipped failure reads `name` after the rewrite
+  Given the test file `src/sample.test.ts` where the flipped failure is asserted with `expect(error._tag).toBe('SecretWriteFailed')`
+  When the rule runs with --fix
+  Then the run becomes `expectFailure(await run(write, {}), 'SecretWriteFailed')` as before
+  And the assertion reads `error.name`, because the failure of better-effect carries `name` and no `_tag`
+```
+```ts
+const error = await Effect.runPromise(Effect.flip(write));
+expect(error._tag).toBe('SecretWriteFailed');
+```
+```ts
+const error = expectFailure(await run(write, {}), 'SecretWriteFailed');
+expect(error.name).toBe('SecretWriteFailed');
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @T-1173 @map:Effect.flip
+Scenario: every `_tag` read of a tagless flipped failure reads `name`, in any spelling and nesting
+  Given the test file with `await Effect.runPromise(Effect.flip(write))` and later reads `error._tag`, `error?._tag` and `error['_tag']`, one of them inside a nested function
+  When the rule runs with --fix
+  Then the awaited call becomes the plain failure read as before
+  And each of the three reads is rewritten to `name`, with the optional chain kept
+```
+```ts
+const error = await Effect.runPromise(Effect.flip(write));
+if (error._tag === 'Gone') retire();
+log(error?._tag, () => error['_tag']);
+```
+```ts
+const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));
+if (error.name === 'Gone') retire();
+log(error?.name, () => error.name);
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @T-1173 @map:Effect.flip
+Scenario: a `_tag` read of another value is left alone (exceptional)
+  Given the test file with a flipped failure `error` and a later `other._tag` read on an unrelated variable
+  When the rule runs with --fix
+  Then only the `_tag` reads of `error` change; `other._tag` stays as written
+```
+```ts
+const error = await Effect.runPromise(Effect.flip(write));
+log(error._tag, other._tag);
+```
+```ts
+const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));
+log(error.name, other._tag);
 ```
 
 ```gherkin
@@ -1068,6 +1120,59 @@ const invalid: InvalidCase[] = [
     filename: 'src/sample.test.ts',
     errors: [report('fallbackFlipTag')],
     output: null,
+  },
+  {
+    name: '[migrate-run] a `_tag` assertion on the flipped failure reads `name` after the rewrite',
+    code: withHeader(
+      lines(
+        'const error = await Effect.runPromise(Effect.flip(write));',
+        "expect(error._tag).toBe('SecretWriteFailed');",
+      ),
+    ),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        "const error = expectFailure(await run(write, {}), 'SecretWriteFailed');",
+        "expect(error.name).toBe('SecretWriteFailed');",
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] every `_tag` read of a tagless flipped failure reads `name`, in any spelling and nesting',
+    code: withHeader(
+      lines(
+        'const error = await Effect.runPromise(Effect.flip(write));',
+        "if (error._tag === 'Gone') retire();",
+        "log(error?._tag, () => error['_tag']);",
+      ),
+    ),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        "const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));",
+        "if (error.name === 'Gone') retire();",
+        'log(error?.name, () => error.name);',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] a `_tag` read of another value is left alone',
+    code: withHeader(
+      lines(
+        'const error = await Effect.runPromise(Effect.flip(write));',
+        'log(error._tag, other._tag);',
+      ),
+    ),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        "const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));",
+        'log(error.name, other._tag);',
+      ),
+    ),
   },
   {
     name: '[migrate-run] runSync of an imported operand inside an assertion arrow reports and changes nothing',
