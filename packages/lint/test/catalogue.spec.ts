@@ -98,6 +98,13 @@ Feature: Rule catalogue
     Then the fix tells the user to write `readonly kind = 'T'` on the plain class
     And the fix does not mention `_tag`, which no-tag-on-data and no-underscore-tag flag
 
+  @DL-58 @T-1172
+  Scenario: the migrate-tagged-error row has a message for a rewritten tag read and a note for a serialised failure
+    Given the row migrate-tagged-error
+    Then it holds autoErrorTagRead, which says errors are told apart by `name` and shows `e.name === 'Name'` and `switch (e.name)`
+    And it holds noteErrorWire, which says the new failure has `name` where the old one had `_tag` and tells the user to check the wire format
+    And its other message ids stay as they were
+
   @DL-50 @DL-49
   Scenario: name-your-ops shows the named form
     Given the row name-your-ops
@@ -1054,6 +1061,32 @@ describe('catalogue H7 texts', () => {
     expect(fix).toContain("`readonly kind = 'T'`");
     expect(fix).not.toContain('_tag');
     expect(fix).not.toContain('as const');
+  });
+
+  it('[DL-58][T-1172] migrate-tagged-error has the tag-read message and the wire note, its other ids stay', () => {
+    const row = rowOf('migrate-tagged-error');
+    expect(Object.keys(row?.messages ?? {}).sort()).toEqual([
+      'autoDataClass',
+      'autoDataError',
+      'autoErrorTagRead',
+      'autoTaggedClass',
+      'autoTaggedError',
+      'fallbackAnonymous',
+      'fallbackDataFields',
+      'fallbackSchemaError',
+      'noteEquality',
+      'noteErrorWire',
+    ]);
+    expect(row?.messages['autoErrorTagRead']).toEqual({
+      what: 'A failure is told apart by `name`, not by the old `_tag` field',
+      fix: "Compare `e.name === 'Name'` or `switch (e.name)`; see `#tagged-errors`",
+    });
+    expect(row?.messages['noteErrorWire']).toEqual({
+      what: 'This failure is serialised as a whole, and the new failure has `name` where the old one had `_tag`',
+      fix: 'Check the wire format and write the encoder for the fields it needs by hand; see `#tagged-errors`',
+    });
+    expect(row?.fix).toBe('fix');
+    expect(row?.needs).toBe('syntax-subset');
   });
 
   it('[DL-50] name-your-ops shows the named form op<Spec>(name)', () => {
