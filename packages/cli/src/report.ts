@@ -346,6 +346,10 @@ export function renderMarkdown(report: MigrationReport): string {
       ? []
       : [`Kept (still imported): ${dependencies.kept.join(', ')}`]),
     '',
+    '## Generated',
+    `Airlocks: ${report.generated.airlocks.length === 0 ? '-' : report.generated.airlocks.join(', ')}`,
+    `Helpers: ${report.generated.helpers.length === 0 ? '-' : report.generated.helpers.join(', ')}`,
+    '',
     '## Files',
   ];
   for (const file of report.files) {

@@ -20,3 +20,15 @@ export type {
   YagniPlugin,
 } from './presets.ts';
 export { plugin as default } from './presets.ts';
+export { MAPPING, MAPPING_HASH } from './mapping.ts';
+export type {
+  Confidence,
+  FixKind,
+  GeneratedModuleId,
+  GroupId,
+  GuideAnchor,
+  MappingEntry,
+  RuleId,
+  SiteOutcome,
+  TargetPackage,
+} from './mapping.ts';

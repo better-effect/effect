@@ -9,6 +9,7 @@ import { compose } from './compose.ts';
 import { applyDependencies, planDependencies } from './deps.ts';
 import type { DepSource, UsedImport } from './deps.ts';
 import { EXIT_PRIORITY, ExitCode } from './exit-codes.ts';
+import { MAPPINGS_HASH_UNAVAILABLE, loadMappingTable } from './mapping-table.ts';
 import { generateModules } from './generate.ts';
 import { DEFAULT_HARNESS_RUNS, runHarness } from './harness.ts';
 import type { HarnessResult } from './harness.ts';
@@ -109,11 +110,10 @@ export interface UpgradeRecord {
 /** Version of this CLI as written into reports. */
 export const CLI_VERSION = '0.1.0';
 
-/** Written as the mapping hash while the lint plugin exposes none. */
-export const MAPPINGS_HASH_UNAVAILABLE = 'unavailable';
+export { MAPPINGS_HASH_UNAVAILABLE };
 
-/** Group of the mapping row that stands in for a site the codemod rewrote. */
-export const APPLIED_GROUP = 'codemod';
+/** Group of the stand-in row for a rewritten site whose key the lint mapping does not list. */
+export const APPLIED_GROUP = 'unmapped';
 
 /** Group of the mapping row that stands in for a residual site the codemod left in place. */
 export const RESIDUAL_GROUP = 'unmapped';
@@ -412,10 +412,11 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
     const sourceAfter = await listSourceFiles(cwd, ports);
     const hashAfter = await hashes(cwd, sourceAfter, ports);
     const finishedAt = new Date(ports.clock.nowMs()).toISOString();
+    const table = await loadMappingTable();
     const rows: Record<string, MappingRow> = {};
     const rewritten: SiteInput[] = (codemod.applied ?? []).map((draft) => {
       const key = draft.key ?? `${draft.rule}/${draft.messageId}`;
-      rows[key] = {
+      rows[key] = table.rows.get(key) ?? {
         group: APPLIED_GROUP,
         outcome: 'inferred',
         confidence: 'medium',
@@ -434,7 +435,7 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
     });
     const leftover: SiteInput[] = codemod.residual.map((draft) => {
       const key = draft.key ?? `${draft.rule}/${draft.messageId}`;
-      rows[key] ??= {
+      rows[key] ??= table.rows.get(key) ?? {
         group: RESIDUAL_GROUP,
         outcome: 'fallback',
         confidence: 'low',
@@ -467,7 +468,7 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
         effectFree: true,
       }));
     const built = buildReport({
-      tool: { version: CLI_VERSION, mappingsHash: MAPPINGS_HASH_UNAVAILABLE },
+      tool: { version: CLI_VERSION, mappingsHash: table.hash },
       startedAt: new Date(startedAt).toISOString(),
       finishedAt,
       mode: 'default',

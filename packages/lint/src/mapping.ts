@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { EFFECT_ROWS } from './mapping/entries-effect.ts';
 import { MODULE_FATES_TABLE } from './mapping/module-fates.ts';
 import { SEED_ENTRIES, build } from './mapping/seed.ts';
@@ -258,6 +259,11 @@ const effectEntries: readonly MappingEntry[] = EFFECT_ROWS.filter(
 
 /** Every mapped Effect API. */
 export const MAPPING: readonly MappingEntry[] = [...SEED_ENTRIES, ...effectEntries];
+
+/** Lowercase hex SHA-256 of the canonical JSON of {@link MAPPING}; changes whenever any entry changes. */
+export const MAPPING_HASH: string = createHash('sha256')
+  .update(JSON.stringify(MAPPING))
+  .digest('hex');
 
 /** Fate of every upstream module of conversion bundles C08 to C12. */
 export const MODULE_FATES: readonly ModuleFate[] = MODULE_FATES_TABLE;

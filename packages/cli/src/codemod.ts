@@ -3,6 +3,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { writeAtomic } from './atomic-write.ts';
+import { loadMappingTable } from './mapping-table.ts';
 import type { Ports } from './ports.ts';
 import type { SiteDraft } from './types.ts';
 
@@ -79,19 +80,45 @@ function mappingKey(message: string): string | undefined {
   return /`([^`]+)`/.exec(message)?.[1];
 }
 
+/** Offset of a 1-based line and column inside `text`. */
+function offsetOf(text: string, line: number, column: number): number {
+  let offset = 0;
+  for (let current = 1; current < line; current += 1) {
+    const next = text.indexOf('\n', offset);
+    if (next < 0) return text.length;
+    offset = next + 1;
+  }
+  return offset + column - 1;
+}
+
+/** Matches the `Module.member` an expression starts with. */
+const LEADING_MEMBER = /^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)/;
+
+/** The mapping key of a site, read from the source text where the rule reported it (the message may quote the replacement instead); `undefined` when the text names no mapped member. */
+function keyFromSource(
+  text: string,
+  message: Linter.LintMessage,
+  known: ReadonlyMap<string, unknown>,
+): string | undefined {
+  const start = offsetOf(text, message.line, message.column);
+  const match = LEADING_MEMBER.exec(text.slice(start, start + 120));
+  const key = match === null ? undefined : `${match[1] ?? ''}.${match[2] ?? ''}`;
+  return key !== undefined && known.has(key) ? key : undefined;
+}
+
 function ruleName(ruleId: string): string {
   const prefix = `${PLUGIN_NAMESPACE}/`;
   return ruleId.startsWith(prefix) ? ruleId.slice(prefix.length) : ruleId;
 }
 
-function draftOf(file: string, message: Linter.LintMessage): SiteDraft {
+function draftOf(file: string, message: Linter.LintMessage, key?: string): SiteDraft {
   return {
     rule: ruleName(message.ruleId ?? ''),
     messageId: message.messageId ?? '',
     file,
     line: message.line,
     column: message.column,
-    key: mappingKey(message.message),
+    key: key ?? mappingKey(message.message),
     message: message.message,
   };
 }
@@ -165,11 +192,13 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
       const probe = await createEslint(cwd, plugin, rules, false).lintFiles(
         active.map((file) => resolve(cwd, file)),
       );
+      const table = await loadMappingTable();
       for (const result of probe) {
         const file = toRelative(cwd, result.filePath);
+        const text = await ports.fs.readText(resolve(cwd, file)).catch(() => '');
         for (const message of result.messages) {
           if (message.ruleId === null || message.fix === undefined) continue;
-          applied.push(draftOf(file, message));
+          applied.push(draftOf(file, message, keyFromSource(text, message, table.rows)));
         }
       }
     }
