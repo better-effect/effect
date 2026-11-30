@@ -323,6 +323,10 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
         'A `Layer.Layer<X>` return type is the factory map of the entry',
         'Write `{ <key>: () => X }`; see `#services-wire`',
       ],
+      autoLayerReturnType: [
+        'A `Layer.Layer<X, E>` return type has no factory map counterpart, because the error comes from the factory',
+        'Drop the annotation and let the type be inferred; see `#services-wire`',
+      ],
       autoManagedRuntime: [
         'A managed runtime is a `wire` handle, built lazily on first use',
         'Use `wire(factories)` and `run(op, deps)` with the kind check; see `#services-wire`',

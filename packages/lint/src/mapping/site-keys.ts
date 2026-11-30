@@ -25,6 +25,7 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = {
   'migrate-services/autoLayerEntry': 'Layer.succeed',
   'migrate-services/autoLayerMerge': 'Layer.mergeAll',
   'migrate-services/autoLayerType': 'Layer.succeed',
+  'migrate-services/autoLayerReturnType': 'Layer.succeed',
   'migrate-services/autoManagedRuntime': 'ManagedRuntime.make',
   'migrate-time/autoFakeClock': 'TestClock',
   'migrate-time/autoClockMover': 'TestClock',
