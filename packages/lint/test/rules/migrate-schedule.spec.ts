@@ -12,7 +12,8 @@ Rewrites (literal translation first, `migration-automatic.md` section 7.7):
 - An unbounded `Schedule.spaced(d)` or `retry(x, {})` becomes `policy: () => <ms>` (no `times`).
 - `Effect.repeat(x, { times, schedule: Schedule.spaced(d) })` becomes `repeat(x, { times, delay })`.
 - Durations: `Duration.millis(n)` and simple strings are folded to milliseconds (D-YE-21, SP-06); anything not foldable is reported (`fallbackDuration`).
-- Not supported before the schedule compiler exists (backlog T-06): `Schedule.fixed`, `while` / `until`, composed schedules (`intersect`, `union`, `andThen`, `jittered`) are reported (`fallbackSchedule`) and left unchanged.
+- Not supported before the schedule compiler exists (backlog T-06): `Schedule.fixed`, `until`, a `while` without a bound, composed schedules (`intersect`, `union`, `andThen`, `jittered`) are reported (`fallbackSchedule`) and left unchanged.
+- T-874 (e2e sample): `while: (e) => cond` next to a bound (`times` or `Schedule.recurs`) becomes `retryOnError: (e) => cond`; the written default `() => true` is then NOT added. A `while` with no bound stays `fallbackSchedule`.
 - The retry-on-value pattern (a local fake error raised only to force a retry, recovered right after) is NOT touched by default. With rule option `{ modernize: true }` it is offered as a suggestion (Q-MIG-09, T-391).
 - Inside `Effect.gen` the generator rule owns the surrounding `yield*` (D-YE-05). Imports are not edited here (D-YE-06). Guide anchor `#retry`.
 
@@ -176,6 +177,34 @@ Effect.repeat(x, Schedule.recurs(4));
 ```
 ```ts
 repeat(x, { times: 4 });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @phase3 @SP-05 @T-874 @map:Effect.retry @e2e:sample/src/lookup.ts:9
+Scenario: a while predicate next to a bound and a spaced schedule becomes retryOnError
+  Given `Effect.retry(x, { times: 2, schedule: Schedule.spaced('10 millis'), while: (e) => e._tag === 'Unavailable' })`
+  When the rule runs with --fix
+  Then it reports `autoRetry`, the duration is folded to 10, and the `while` predicate (it receives the typed failure) is the `retryOnError` filter, so `() => true` is NOT written
+```
+```ts
+Effect.retry(x, { times: 2, schedule: Schedule.spaced('10 millis'), while: (e) => e._tag === 'Unavailable' });
+```
+```ts
+retry(x, { times: 2, delay: 10, retryOnError: (e) => e._tag === 'Unavailable' });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @phase3 @SP-05 @T-874 @map:Effect.retry
+Scenario: a while predicate next to times only
+  Given `Effect.retry(x, { times: 3, while: (e) => e.transient })`
+  When the rule runs with --fix
+  Then `times` is kept, no delay is invented, and the predicate becomes `retryOnError`
+```
+```ts
+Effect.retry(x, { times: 3, while: (e) => e.transient });
+```
+```ts
+retry(x, { times: 3, retryOnError: (e) => e.transient });
 ```
 
 ## Fallback reports (no edit)
@@ -363,6 +392,22 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
+  {
+    name: '[migrate-schedule] a while predicate next to a bound and a spaced schedule becomes retryOnError',
+    code: withHeader(
+      "Effect.retry(x, { times: 2, schedule: Schedule.spaced('10 millis'), while: (e) => e._tag === 'Unavailable' });",
+    ),
+    errors: [report('autoRetry')],
+    output: withHeader(
+      "retry(x, { times: 2, delay: 10, retryOnError: (e) => e._tag === 'Unavailable' });",
+    ),
+  },
+  {
+    name: '[migrate-schedule] a while predicate next to times only',
+    code: withHeader('Effect.retry(x, { times: 3, while: (e) => e.transient });'),
+    errors: [report('autoRetry')],
+    output: withHeader('retry(x, { times: 3, retryOnError: (e) => e.transient });'),
+  },
   {
     name: '[migrate-schedule] times combined with spaced',
     code: withHeader(
