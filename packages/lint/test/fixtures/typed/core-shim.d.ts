@@ -51,4 +51,8 @@ declare module '@better-effect/core' {
     spawn<A, E>(op: Op<A, E>): Promise<A>;
   }
   export function scope<A, E = never>(body: (scope: Scope) => Promise<A>): Op<A, E>;
+  // Added for no-orphan-promise (T-928): an airlock wraps a promise-land callback into an op.
+  export function airlock<E>(options: {
+    readonly classify: (error: unknown) => E;
+  }): <A>(call: (signal: AbortSignal) => Promise<A>) => Op<A, E>;
 }
