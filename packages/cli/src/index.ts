@@ -81,3 +81,14 @@ export { MAX_RERUNS, NOISE_CV, series } from './bench/stats.ts';
 export type { Series } from './bench/stats.ts';
 export { measureTypecheck, parseExtendedDiagnostics } from './bench/typecheck.ts';
 export type { TypecheckSeries, TypecheckStats } from './bench/typecheck.ts';
+export { runInvocations } from './bench/driver.ts';
+export type { DrivePlan, DriveResult, Invoke } from './bench/driver.ts';
+export { UPSTREAM_LATENCY_MS, startFakeUpstreams } from './bench/fakes-http.ts';
+export type { FakeUpstreams } from './bench/fakes-http.ts';
+export { RUNTIME_DEFAULTS, coldStart, measureRuntime } from './bench/runtime.ts';
+export type {
+  RuntimeEntry,
+  RuntimeFixture,
+  RuntimeOptions,
+  RuntimeSeries,
+} from './bench/runtime.ts';
