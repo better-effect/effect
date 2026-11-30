@@ -204,6 +204,40 @@ function importTargets(scope: StaticScope): ReadonlySet<NodeRecord> {
   return declarations;
 }
 
+/** Whether `node` names a free variable read: neither a property label nor a type name. */
+function isFreeRead(node: NodeRecord): boolean {
+  const parent = parentOf(node);
+  if (parent === undefined) return false;
+  if (parent['type'] === 'MemberExpression')
+    return parent['property'] !== node || parent['computed'] === true;
+  if (parent['type'] === 'Property') return parent['key'] !== node || parent['shorthand'] === true;
+  return parent['type'] !== 'TSTypeReference' && parent['type'] !== 'ImportSpecifier';
+}
+
+/**
+ * Constants a use already reads without an import: an earlier pass rewrote `X.alb` to `xAlb`, but its import edit lost to
+ * a larger edit of another rule over the same import block (the use edit did not overlap and was applied). The listed
+ * static of an imported class still names the constant, so the import gets it now.
+ */
+function orphanConstants(scope: StaticScope, all: readonly NodeRecord[]): void {
+  for (const [key, className] of scope.hints.statics) {
+    const [local = '', member = ''] = key.split('.');
+    const source = scope.imported.get(local);
+    const constant = factoryConstName(className, member);
+    if (
+      source === undefined ||
+      scope.declared.has(constant) ||
+      scope.imported.has(constant) ||
+      !all.some((node) => identifierName(node) === constant && isFreeRead(node))
+    ) {
+      continue;
+    }
+    const names = scope.added.get(source.declaration) ?? new Set<string>();
+    names.add(constant);
+    scope.added.set(source.declaration, names);
+  }
+}
+
 /**
  * The fixes of the static members of service classes (T-1310): a use of a static layer (`X.alb`) becomes the factory
  * constant the class rewrite exports (`xAlb`) when the class is in this file or listed by `staticLayerImports`; the import
@@ -237,6 +271,7 @@ export function staticFixes(
     if (isRecord(object)) rewrittenObjects.add(object);
     fixes.push({ node, messageId: 'autoStaticLayerUse', range: rangeOf(node), text });
   }
+  orphanConstants(scope, all);
   for (const declaration of importTargets(scope)) {
     const fix = importFix(
       sourceCode,
