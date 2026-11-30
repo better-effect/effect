@@ -6,6 +6,7 @@ import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
 import { calledText, collect, entityPath, nameOf, positionOk, topYields } from './body.ts';
 import type { BodyEnv } from './body.ts';
+import { failureStatementRange } from './failure.ts';
 import type { GenSite } from './site.ts';
 
 /** How a sync-provable `yield*` operand is rewritten. */
@@ -20,9 +21,6 @@ interface Candidate {
   readonly callees: Set<number>;
 }
 
-/** Reads the identifiers that refer to the variable declared by a declarator. */
-export type ReferencesOf = (declarator: NodeRecord) => readonly NodeRecord[];
-
 function args(node: NodeRecord): readonly NodeRecord[] {
   return Array.isArray(node['arguments']) ? (node['arguments'] as readonly NodeRecord[]) : [];
 }
@@ -35,11 +33,6 @@ function containsYield(node: NodeRecord): boolean {
 function effectMember(call: NodeRecord, env: BodyEnv): string | undefined {
   const used = effectMemberOf(call['callee'], env.bindings);
   return used?.module === 'Effect' ? used.member : undefined;
-}
-
-function isThrowPosition(y: NodeRecord): boolean {
-  const parent = parentOf(y);
-  return parent?.['type'] === 'ReturnStatement' || parent?.['type'] === 'ExpressionStatement';
 }
 
 /** How one `yield*` of a candidate body is rewritten; `calleeIndex` is set for a call of another candidate. */
@@ -66,9 +59,10 @@ function failureClass(operand: NodeRecord, env: BodyEnv): { readonly klass: unkn
     : undefined;
 }
 
-/** A failure becomes a `throw` only where the yield is a statement or a return, and of a plain class path. */
-function throwLeaf(y: NodeRecord, klass: unknown): Leaf | undefined {
-  return isThrowPosition(y) && entityPath(klass) !== undefined ? { kind: 'throw' } : undefined;
+/** A failure becomes a `throw` only where it ends a statement (T-1378), and of a plain class path. */
+function throwLeaf(y: NodeRecord, klass: unknown, env: BodyEnv): Leaf | undefined {
+  const ends = failureStatementRange(y, env) !== undefined;
+  return ends && entityPath(klass) !== undefined ? { kind: 'throw' } : undefined;
 }
 
 function valueLeaf(operand: NodeRecord, env: BodyEnv): Leaf | undefined {
@@ -89,7 +83,7 @@ function classify(y: NodeRecord, env: BodyEnv, candidates: readonly Candidate[])
   const operand = y['argument'];
   if (!isRecord(operand) || containsYield(operand)) return undefined;
   const failure = failureClass(operand, env);
-  if (failure !== undefined) return throwLeaf(y, failure.klass);
+  if (failure !== undefined) return throwLeaf(y, failure.klass, env);
   if (operand['type'] !== 'CallExpression' || !positionOk(y)) return undefined;
   return valueLeaf(operand, env) ?? callLeaf(operand, candidates);
 }
@@ -114,11 +108,7 @@ function contains(outer: NodeRecord, inner: NodeRecord): boolean {
   return start <= innerStart && innerEnd <= end;
 }
 
-function collectCandidates(
-  program: NodeRecord,
-  env: BodyEnv,
-  referencesOf: ReferencesOf,
-): Candidate[] {
+function collectCandidates(program: NodeRecord, env: BodyEnv): Candidate[] {
   const found: Candidate[] = [];
   const stack: NodeRecord[] = [program];
   while (stack.length > 0) {
@@ -135,7 +125,7 @@ function collectCandidates(
       call: init,
       site: looked.site,
       id,
-      refs: referencesOf(current).filter((ref) => ref !== id),
+      refs: env.referencesOf(current).filter((ref) => ref !== id),
       callees: new Set(),
     });
   }
@@ -205,8 +195,8 @@ function wrapValue(node: NodeRecord, text: string): string {
   return type === 'SequenceExpression' || type === 'AssignmentExpression' ? `(${text})` : text;
 }
 
-function sourceText(source: SourceCode, node: NodeRecord): string {
-  return source.getText(asNode(node));
+function sourceText(env: BodyEnv, node: NodeRecord): string {
+  return env.sourceCode.getText(asNode(node));
 }
 
 /** `() => expr`: the expression body, or undefined for any other function or value. */
@@ -224,39 +214,38 @@ function thunkExpression(value: NodeRecord): NodeRecord | undefined {
 }
 
 /** In-place value of `Effect.sync(value)`: the body of an expression thunk, else the thunk called. */
-function syncText(value: NodeRecord, source: SourceCode): string {
+function syncText(value: NodeRecord, env: BodyEnv): string {
   const body = thunkExpression(value);
-  if (body === undefined) return calledText(value, sourceText(source, value));
+  if (body === undefined) return calledText(value, sourceText(env, value));
   const type = String(body['type']);
   const needsParens = type === 'SequenceExpression' || type === 'ObjectExpression';
-  return needsParens ? `(${sourceText(source, body)})` : sourceText(source, body);
+  return needsParens ? `(${sourceText(env, body)})` : sourceText(env, body);
 }
 
-/** `throw <error>` in place of the yield (and of its `return`). */
-function throwEdit(y: NodeRecord, operand: NodeRecord, source: SourceCode): Edit {
+/** `throw <error>` in place of the whole statement the failure ends, up to its semicolon (T-1378). */
+function throwEdit(y: NodeRecord, operand: NodeRecord, env: BodyEnv): Edit {
   const thrown = operand['type'] === 'NewExpression' ? operand : (args(operand)[0] as NodeRecord);
-  const parent = parentOf(y);
-  const start = parent?.['type'] === 'ReturnStatement' ? rangeOf(parent)[0] : rangeOf(y)[0];
-  return { range: [start, rangeOf(y)[1]], text: `throw ${sourceText(source, thrown)}` };
+  const range = failureStatementRange(y, env) ?? rangeOf(y);
+  return { range, text: `throw ${sourceText(env, thrown)}` };
 }
 
-type LeafEdit = (y: NodeRecord, operand: NodeRecord, source: SourceCode) => Edit;
+type LeafEdit = (y: NodeRecord, operand: NodeRecord, env: BodyEnv) => Edit;
 
 const LEAF_EDITS: Readonly<Record<LeafKind, LeafEdit>> = {
   throw: throwEdit,
-  call: (y, operand, source) => ({ range: rangeOf(y), text: sourceText(source, operand) }),
-  value: (y, operand, source) => {
+  call: (y, operand, env) => ({ range: rangeOf(y), text: sourceText(env, operand) }),
+  value: (y, operand, env) => {
     const value = args(operand)[0] as NodeRecord;
-    return { range: rangeOf(y), text: wrapValue(value, sourceText(source, value)) };
+    return { range: rangeOf(y), text: wrapValue(value, sourceText(env, value)) };
   },
-  sync: (y, operand, source) => ({
+  sync: (y, operand, env) => ({
     range: rangeOf(y),
-    text: syncText(args(operand)[0] as NodeRecord, source),
+    text: syncText(args(operand)[0] as NodeRecord, env),
   }),
 };
 
-function leafText(y: NodeRecord, kind: LeafKind, source: SourceCode): Edit {
-  return LEAF_EDITS[kind](y, y['argument'] as NodeRecord, source);
+function leafText(y: NodeRecord, kind: LeafKind, env: BodyEnv): Edit {
+  return LEAF_EDITS[kind](y, y['argument'] as NodeRecord, env);
 }
 
 function paramsText(source: SourceCode, fn: NodeRecord): string {
@@ -272,12 +261,8 @@ function paramsText(source: SourceCode, fn: NodeRecord): string {
  * `Effect.fn` generator whose references are all sync runner operands or `yield*` calls inside another such
  * generator, and whose body yields only sync leaves (succeed, sync, fail or a new tagged error, such calls).
  */
-export function syncFunctions(
-  program: NodeRecord,
-  env: BodyEnv,
-  referencesOf: ReferencesOf,
-): ReadonlyMap<NodeRecord, string> {
-  const all = collectCandidates(program, env, referencesOf);
+export function syncFunctions(program: NodeRecord, env: BodyEnv): ReadonlyMap<NodeRecord, string> {
+  const all = collectCandidates(program, env);
   const proven = provenSet(all, env);
   const texts = new Map<NodeRecord, string>();
   for (const index of proven) {
@@ -286,7 +271,7 @@ export function syncFunctions(
     const body = candidate.site.fn['body'] as NodeRecord;
     const edits = topYields(body).map((y) => {
       const leaf = classify(y, env, all);
-      return leafText(y, leaf?.kind ?? 'call', env.sourceCode);
+      return leafText(y, leaf?.kind ?? 'call', env);
     });
     const text = applyEdits(env.sourceCode, rangeOf(body), edits);
     texts.set(candidate.call, `${paramsText(env.sourceCode, candidate.site.fn)} => ${text}`);
