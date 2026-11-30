@@ -4,6 +4,7 @@ import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { messagesOf } from '../catalogue.ts';
+import { isTagKey, keyName } from '../kit/failure-provenance.ts';
 
 /** The `_tag` values that name an Effect data shape (Option, Either, Exit). */
 export const EFFECT_SHAPE_TAGS: readonly string[] = [
@@ -20,21 +21,9 @@ export const DEFAULT_ALLOW_TAGS: readonly string[] = [];
 
 const COMPARISONS: ReadonlySet<string> = new Set(['===', '!==', '==', '!=']);
 
-/** True for the key `_tag` (identifier or string literal, not computed). */
-function isTagKey(owner: NodeRecord): boolean {
-  const key = owner['key'];
-  if (owner['computed'] === true || !isRecord(key)) return false;
-  return key['name'] === '_tag' || key['value'] === '_tag';
-}
-
-/** True for the member access `<expr>._tag`. */
+/** True for a member access that reads `_tag`: `x._tag`, `x['_tag']` or `` x[`_tag`] ``. */
 function isTagAccess(node: unknown): boolean {
-  if (!isRecord(node) || node['type'] !== 'MemberExpression') return false;
-  const property = node['property'];
-  if (!isRecord(property)) return false;
-  return node['computed'] === true
-    ? property['value'] === '_tag'
-    : property['type'] === 'Identifier' && property['name'] === '_tag';
+  return isRecord(node) && node['type'] === 'MemberExpression' && keyName(node) === '_tag';
 }
 
 /** Literal nodes of a type annotation: the type itself, or the members of a union. */
@@ -90,7 +79,11 @@ export const noEffectDataShapeRule: YagniRule = defineYagniRule({
       Property(node: Node): void {
         const property = asRecord(node);
         const parent = property['parent'];
-        if (isRecord(parent) && parent['type'] === 'ObjectExpression' && isTagKey(property)) {
+        if (
+          isRecord(parent) &&
+          parent['type'] === 'ObjectExpression' &&
+          isTagKey(property['key'], property['computed'])
+        ) {
           check(property['value']);
         }
       },
@@ -108,7 +101,7 @@ export const noEffectDataShapeRule: YagniRule = defineYagniRule({
       },
       TSPropertySignature(node: Node): void {
         const signature = asRecord(node);
-        if (!isTagKey(signature)) return;
+        if (!isTagKey(signature['key'], signature['computed'])) return;
         const annotation = signature['typeAnnotation'];
         const type = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
         for (const literal of literalTypes(type)) check(literal);
