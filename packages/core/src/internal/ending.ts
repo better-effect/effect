@@ -1,5 +1,6 @@
 // Internal ending side channel: lets an op report endings that a thrown value cannot carry (errors ones, abort kinds).
 import type { RunContext } from '../types.ts';
+import { isAborted } from './context.ts';
 
 export const ENDING_SINK: unique symbol = Symbol.for('@better-effect/core/ending');
 
@@ -20,6 +21,15 @@ export type EndingContext = RunContext & {
 export function reportEnding(ctx: RunContext | undefined, record: EndingRecord): void {
   const sink: SinkFn | undefined = (ctx as EndingContext | undefined)?.[ENDING_SINK];
   sink?.(record);
+}
+
+// A defect thrown while the caller is aborted wins over the abort, which is kept as errors; the defect is rethrown.
+export function rethrowDefect(ctx: RunContext | undefined, thrown: unknown): never {
+  const caller = ctx?.signal;
+  if (isAborted(caller)) {
+    reportEnding(ctx, { kind: 'defect', value: thrown, errors: [caller?.reason] });
+  }
+  throw thrown;
 }
 
 export interface EndingSink {

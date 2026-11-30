@@ -58,11 +58,11 @@ async function runRace(
     if (result.kind === 'ok') {
       state.winner = { value: result.value };
       decide();
-    } else if (mode === 'race') {
-      endings.push({ kind: 'failure', value: result.error });
+      return;
+    }
+    endings.push({ kind: 'failure', value: result.error });
+    if (mode === 'race') {
       decide();
-    } else {
-      endings.push({ kind: 'failure', value: result.error });
     }
   };
   const onThrown = (racer: AbortController, thrown: unknown): void => {
@@ -81,25 +81,46 @@ async function runRace(
     decide();
   };
 
+  // The next op to start, or undefined when the input is exhausted or its producer threw (that throw is a defect).
+  const pull = (iterator: Iterator<AnyRun>): IteratorYieldResult<AnyRun> | undefined => {
+    try {
+      const step = iterator.next();
+      return step.done === true ? undefined : step;
+    } catch (thrown) {
+      endings.push({ kind: 'defect', value: thrown });
+      decide();
+      return undefined;
+    }
+  };
   let started = 0;
+  const stopped = (): boolean => state.decided || isAborted(caller);
+  const empty = (): boolean => started === 0 && endings.length === 0 && !isAborted(caller);
+  // After every racer settled: a defect wins, then the winner, then the last typed failure (earlier ones are errors).
+  const conclude = (): OpResult<unknown, unknown> => {
+    if (!state.decided && isAborted(caller)) {
+      endings.push({ kind: 'aborted', value: caller?.reason });
+    }
+    if (endings.some((ending) => ending.kind === 'defect')) {
+      return endWith(ctx, endings);
+    }
+    if (state.winner !== undefined) {
+      return ok(state.winner.value);
+    }
+    // First success found nothing: the last typed failure ends the run, earlier ones are errors.
+    const lastFailure = endings.findLast((ending) => ending.kind === 'failure');
+    const ordered =
+      lastFailure === undefined
+        ? endings
+        : [lastFailure, ...endings.filter((ending) => ending !== lastFailure)];
+    return endWith(ctx, ordered);
+  };
   try {
     const iterator = (input as Iterable<AnyRun>)[Symbol.iterator]();
-    for (;;) {
-      let step: IteratorResult<AnyRun>;
-      try {
-        step = iterator.next();
-      } catch (thrown) {
-        endings.push({ kind: 'defect', value: thrown });
-        decide();
-        break;
-      }
-      if (step.done === true) {
-        break;
-      }
+    for (let step = pull(iterator); step !== undefined; step = pull(iterator)) {
       if (started > 0 && mode === 'race') {
         await settleTurns();
       }
-      if (state.decided || isAborted(caller)) {
+      if (stopped()) {
         break;
       }
       started += 1;
@@ -117,32 +138,16 @@ async function runRace(
         ),
       );
     }
-    if (started === 0 && endings.length === 0 && !isAborted(caller)) {
+    if (empty()) {
       throw new RangeError(EMPTY_RACE_MESSAGE);
     }
     await Promise.all(tracked);
   } finally {
-    for (const unlink of unlinks) {
+    unlinks.forEach((unlink) => {
       unlink();
-    }
+    });
   }
-
-  if (!state.decided && isAborted(caller)) {
-    endings.push({ kind: 'aborted', value: caller?.reason });
-  }
-  if (endings.some((ending) => ending.kind === 'defect')) {
-    return endWith(ctx, endings);
-  }
-  if (state.winner !== undefined) {
-    return ok(state.winner.value);
-  }
-  // First success found nothing: the last typed failure ends the run, earlier ones are errors.
-  const lastFailure = endings.findLast((ending) => ending.kind === 'failure');
-  const ordered =
-    lastFailure === undefined
-      ? endings
-      : [lastFailure, ...endings.filter((ending) => ending !== lastFailure)];
-  return endWith(ctx, ordered);
+  return conclude();
 }
 
 export function race<const T extends readonly AnyOp[]>(
