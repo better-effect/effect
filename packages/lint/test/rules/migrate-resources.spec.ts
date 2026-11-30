@@ -9,7 +9,7 @@ Rewrites:
 - `Effect.acquireUseRelease(acquire, (x) => use(x), (x) => release(x))` becomes an op body: `await using x = await use(resource(acquire, (x) => { <release body> }))` then `return await use(<use body with x replaced by x.value>)`. The spec is built from type queries over acquire and use (D-YE-04). The release callback is converted when it is an arrow function whose body is `Effect.sync(() => body)` (body kept as statements), `Effect.promise(() => call)` (an `async` release that awaits the call) or either wrapped in `Effect.ignore(...)` (the release error is swallowed: `try { body } catch {}`, so a release failure never masks the result of the old code).
 - `Effect.acquireRelease(acquire, release)` bound inside an op body (after migrate-gen: `const c = await use(Effect.acquireRelease(...))`) becomes `await using c = await use(resource(acquire, release))`; later references to `c` become `c.value`.
 - `Effect.ensuring(x, cleanup)` becomes `try { return await use(x); } finally { await use(shield(cleanup)); }` inside an op body: the finalizer of Effect cannot be interrupted, so the cleanup runs inside `shield`.
-- `Effect.addFinalizer(f)` inside a scoped body becomes a resource with a no-op acquire: `await using finalizer = await use(resource(op()(async () => undefined), () => { <body of f> }))` (names `finalizer`, `finalizer2`, ... in source order); it releases in LIFO order with the other resources.
+- `Effect.addFinalizer(f)` inside a scoped body becomes a resource with a no-op acquire: `await using finalizer = await use(resource(op()(async function <file>_L<line>() { return undefined; }), () => { <body of f> }))` (the no-op acquire is a named op, SP-15; names `finalizer`, `finalizer2`, ... in source order); it releases in LIFO order with the other resources.
 - `Effect.scoped(body)` becomes `body`: the op body is the scope, every `await using` inside it is released when it ends.
 - A release that reads the exit argument (`(dir, exit) => ...`) cannot be converted, because `release` receives only the value (D-39): `fallbackReleaseExit`. A release that is not an arrow function (an identifier or a call: its result may be an effect) cannot be converted either: `fallbackRelease`. Both keep the text.
 - Inner-first (D-YE-05): the arguments are rewritten by their own rules before this rule applies; imports are added by migrate-imports (D-YE-06), so `resource`, `shield` and `op` are not imported here.
@@ -143,7 +143,7 @@ const job = Effect.scoped(op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof o
 ```ts
 const job = op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {
   await using conn = await use(resource(open, (c) => { c.end(); }));
-  await using finalizer = await use(resource(op()(async () => undefined), () => { audit(conn.value); }));
+  await using finalizer = await use(resource(op()(async function file_L4() { return undefined; }), () => { audit(conn.value); }));
   return await use(query(conn.value));
 });
 ```
@@ -175,6 +175,54 @@ Effect.acquireUseRelease(open, (f) => read(f), (f) => op()(async () => { f.close
 ```ts
 op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async ({ use }) => {
   await using f = await use(resource(open, async (f) => { f.close(); }));
+  return await use(read(f.value));
+});
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @phase3 @DV-21 @T-1052 @map:Effect.acquireUseRelease @e2e:sample/src/resource.ts:13
+Scenario: a release or acquire that is a named function op becomes a plain release (valid, named form)
+  Given a release `(f) => op()(async function close_L1() { f.close(); })` and an acquire `op()(async function open_L1() { return makeFile(); })` (migrate-combinators names ops, SP-15)
+  When the rule runs with --fix
+  Then the named function body is read like the arrow body: the `op()(...)` wrapper is removed and its block body becomes the body of an `async` release function
+  And the named acquire stays as written inside `resource(...)`
+```
+```ts
+Effect.acquireUseRelease(op()(async function open_L1() { return makeFile(); }), (f) => read(f), (f) => op()(async function close_L1() { f.close(); }));
+```
+```ts
+op<{ errors: ErrorOf<ReturnType<typeof read>>; deps: Deps<ReturnType<typeof read>> }>()(async ({ use }) => {
+  await using f = await use(resource(op()(async function open_L1() { return makeFile(); }), async (f) => { f.close(); }));
+  return await use(read(f.value));
+});
+```
+
+```gherkin
+@rule:migrate-resources @fix:none @phase3 @DV-21 @T-1052 @map:Effect.acquireUseRelease
+Scenario: other op shapes as a release still fall back (invalid)
+  Given a release whose op thunk is not a plain async zero-parameter function: a synchronous function, a generator, or one that takes a parameter
+  When the rule runs with --fix
+  Then it reports `fallbackRelease` for each and keeps the text
+```
+```ts
+Effect.acquireUseRelease(open, use, (f) => op()(function close_L1() { f.close(); }));
+Effect.acquireUseRelease(open, use, (f) => op()(async function* close_L2() { f.close(); }));
+Effect.acquireUseRelease(open, use, (f) => op()(async function close_L3(extra) { f.close(); }));
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @phase3 @DV-21 @T-1052 @map:Effect.acquireUseRelease
+Scenario: an op release whose body uses `this` keeps its arrow thunk (exceptional)
+  Given a release `(f) => op()(async () => { this.log(f); })` (migrate-combinators keeps the arrow when the body uses `this`, because a function expression would rebind it)
+  When the rule runs with --fix
+  Then the arrow thunk is still read and the async release keeps `this` in its body
+```
+```ts
+Effect.acquireUseRelease(open, (f) => read(f), (f) => op()(async () => { this.log(f); }));
+```
+```ts
+op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async ({ use }) => {
+  await using f = await use(resource(open, async (f) => { this.log(f); }));
   return await use(read(f.value));
 });
 ```
@@ -475,7 +523,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const job = op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {',
         '  await using conn = await use(resource(open, (c) => { c.end(); }));',
-        '  await using finalizer = await use(resource(op()(async () => undefined), () => { audit(conn.value); }));',
+        '  await using finalizer = await use(resource(op()(async function file_L4() { return undefined; }), () => { audit(conn.value); }));',
         '  return await use(query(conn.value));',
         '});',
       ),
@@ -498,6 +546,48 @@ const invalid: InvalidCase[] = [
         'op<{ errors: ErrorOf<ReturnType<typeof use>>; deps: Deps<ReturnType<typeof use>> }>()(async ({ use: useOp }) => {',
         "  await using h = await useOp(resource(op()(async () => { events.push('open'); return { events }; }), async (h) => { h.events.push('close'); }));",
         '  return await useOp(use(h.value));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] a release or acquire that is a named function op becomes a plain release',
+    code: withHeader(
+      'Effect.acquireUseRelease(op()(async function open_L1() { return makeFile(); }), (f) => read(f), (f) => op()(async function close_L1() { f.close(); }));',
+    ),
+    errors: [reportAt('autoResource', 2, 1)],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<ReturnType<typeof read>>; deps: Deps<ReturnType<typeof read>> }>()(async ({ use }) => {',
+        '  await using f = await use(resource(op()(async function open_L1() { return makeFile(); }), async (f) => { f.close(); }));',
+        '  return await use(read(f.value));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] other op shapes as a release still fall back',
+    code: withHeader(
+      lines(
+        'Effect.acquireUseRelease(open, use, (f) => op()(function close_L1() { f.close(); }));',
+        'Effect.acquireUseRelease(open, use, (f) => op()(async function* close_L2() { f.close(); }));',
+        'Effect.acquireUseRelease(open, use, (f) => op()(async function close_L3(extra) { f.close(); }));',
+      ),
+    ),
+    errors: [report('fallbackRelease'), report('fallbackRelease'), report('fallbackRelease')],
+    output: null,
+  },
+  {
+    name: '[migrate-resources] an op release whose body uses this keeps its arrow thunk',
+    code: withHeader(
+      'Effect.acquireUseRelease(open, (f) => read(f), (f) => op()(async () => { this.log(f); }));',
+    ),
+    errors: [report('autoResource')],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async ({ use }) => {',
+        '  await using f = await use(resource(open, async (f) => { this.log(f); }));',
+        '  return await use(read(f.value));',
         '});',
       ),
     ),
