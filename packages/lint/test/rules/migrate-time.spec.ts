@@ -915,10 +915,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-time] TestClock imported from effect/testing is recognised',
-    code: lines(
-      "import { TestClock } from 'effect/testing';",
-      'const clock = TestClock.layer();',
-    ),
+    code: lines("import { TestClock } from 'effect/testing';", 'const clock = TestClock.layer();'),
     errors: [reportAt('autoFakeClock', 2, 15)],
     output: lines(
       "import { TestClock } from 'effect/testing';",

@@ -325,7 +325,11 @@ export function importedRuntimeFix(
     });
   const first = methodCalls('runPromise')[0];
   const call = first === undefined ? undefined : parentOf(parentOf(first) ?? first);
-  if (call === undefined || call['type'] !== 'CallExpression' || methodCalls('dispose').length === 0) {
+  if (
+    call === undefined ||
+    call['type'] !== 'CallExpression' ||
+    methodCalls('dispose').length === 0
+  ) {
     return undefined;
   }
   const edits = runtimeUseEdits(sourceCode, program, name, new Set([declarator['id']]), new Set());
