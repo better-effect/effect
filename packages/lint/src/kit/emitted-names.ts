@@ -51,3 +51,8 @@ export function aliasBase(alias: string): string | undefined {
   const match = /^([A-Za-z_$][\w$]*?)Op\d*$/.exec(alias);
   return match?.[1];
 }
+
+/** True when `name` is the better-effect export `base` as a fixer writes it: the name itself or its alias (`op`, `opOp`, `opOp2`). */
+export function isEmitted(name: unknown, base: string): boolean {
+  return name === base || (typeof name === 'string' && aliasBase(name) === base);
+}

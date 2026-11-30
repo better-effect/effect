@@ -1,6 +1,7 @@
 import type { Scope, SourceCode } from '@oxlint/plugins';
 import { asNode, isRecord } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { aliasBase } from './emitted-names.ts';
 import { coreNames, coreNamespaces } from './core-ops.ts';
 
 /** The `@better-effect/core` export a callee stands for (`map`, `settle`, ...), or undefined when it is not one. */
@@ -48,7 +49,7 @@ function build(sourceCode: SourceCode): CoreCallee {
     if (callee['type'] === 'Identifier') {
       const name = String(callee['name']);
       const variable = lookup(scopeAt(callee), name);
-      if (variable === undefined) return name;
+      if (variable === undefined) return aliasBase(name) ?? name;
       return isImport(variable) ? names.get(name) : undefined;
     }
     const object = callee['object'];

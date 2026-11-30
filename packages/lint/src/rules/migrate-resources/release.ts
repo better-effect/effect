@@ -1,4 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
+import { isEmitted, emittedName } from '../../kit/emitted-names.ts';
 import { asNode, isRecord, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
@@ -105,7 +106,7 @@ function isPipeIgnore(
 function isOrElseUndefined(callee: NodeRecord, args: readonly NodeRecord[]): boolean {
   return (
     callee['type'] === 'Identifier' &&
-    callee['name'] === 'orElse' &&
+    isEmitted(callee['name'], 'orElse') &&
     args.length === 2 &&
     isUndefinedThunk(args[1])
   );
@@ -127,7 +128,7 @@ export function migratedOpThunk(node: unknown): NodeRecord | undefined {
 function isOpCallee(callee: unknown): boolean {
   if (!isRecord(callee) || callee['type'] !== 'CallExpression') return false;
   const inner = callee['callee'];
-  return isRecord(inner) && inner['type'] === 'Identifier' && inner['name'] === 'op';
+  return isRecord(inner) && inner['type'] === 'Identifier' && isEmitted(inner['name'], 'op');
 }
 
 /** True for a parameterless async non-generator function. */
@@ -199,7 +200,7 @@ function swallowedRelease(
     ? UNSUPPORTED
     : {
         kind: 'ok',
-        text: `async (${param}) => { void await ${useName}(settle(shield(${operandText}))); }`,
+        text: `async (${param}) => { void await ${useName}(${emittedName(sourceCode, 'settle')}(${emittedName(sourceCode, 'shield')}(${operandText}))); }`,
         operand: swallowed,
       };
 }

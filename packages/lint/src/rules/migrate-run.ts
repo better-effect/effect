@@ -24,6 +24,7 @@ import { siteNameOf, withOpName } from '../kit/op-naming.ts';
 /** Names of the consts of a program initialised by `fakeClock(...)` or by a call `isClockLayer` accepts. */
 function fakeClockNames(
   program: NodeRecord,
+  fakeClockName: string,
   isClockLayer: (callee: NodeRecord) => boolean,
 ): ReadonlySet<string> {
   const names = new Set<string>();
@@ -36,7 +37,7 @@ function fakeClockNames(
       continue;
     }
     if (
-      (callee['type'] === 'Identifier' && callee['name'] === 'fakeClock') ||
+      (callee['type'] === 'Identifier' && callee['name'] === fakeClockName) ||
       isClockLayer(callee)
     ) {
       names.add(String(id['name']));
@@ -117,6 +118,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
     /** Names the emitted core calls carry in this file (an alias when the file declares `run` or `unwrap` itself). */
     const runName = (): string => emittedName(context.sourceCode, 'run');
     const unwrapName = (): string => emittedName(context.sourceCode, 'unwrap');
+    const emitted = (name: string): string => emittedName(context.sourceCode, name);
 
     /** Identifier bound in the file to a fake clock (`fakeClock(...)` or `TestClock.layer()`): a run option, never deps. */
     const isClockName = (node: NodeRecord): boolean =>
@@ -216,7 +218,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       const read =
         tag === undefined
           ? `await ${text}.then((r) => (r.kind === 'failure' ? r.error : ${unwrapName()}(r)))`
-          : `expectFailure(await ${text}, '${tag}')`;
+          : `${emitted('expectFailure')}(await ${text}, '${tag}')`;
       const renames =
         declarator?.['type'] === 'VariableDeclarator' ? flippedTagReads(declarator) : [];
       context.report({
@@ -293,7 +295,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         context.report({
           node: reportNode,
           messageId: 'autoRun',
-          fix: replaceFix(rangeOf(call), `${text}.then(expectOk)`),
+          fix: replaceFix(rangeOf(call), `${text}.then(${emitted('expectOk')})`),
         });
         return;
       }
@@ -440,9 +442,10 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       const site = siteNameOf(context.filename, code.getLocFromIndex(rangeOf(record)[0]).line);
       const map = String(deps['name']);
       const plan = planWiring(code, record, map, declarationOf(record, map), runMaps);
-      const wiring = plan === undefined ? wireCall(map) : plan.name;
+      const wireName = emitted('wire');
+      const wiring = plan === undefined ? wireCall(map, wireName) : plan.name;
       const wrapper = withOpName(
-        `op()(async ({ use }) => use(provide(${code.getText(asNode(operand))}, await use(${wiring}.deps))))`,
+        `${emitted('op')}()(async ({ use }) => use(${emitted('provide')}(${code.getText(asNode(operand))}, await use(${wiring}.deps))))`,
         site,
       );
       const call = `${runName()}(${wrapper}, {}${tail})`;
@@ -454,7 +457,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
           plan === undefined ? rangeOf(record) : [plan.anchor, to],
           plan === undefined
             ? call
-            : `const ${plan.name} = ${wireCall(map)};\n${code.text.slice(plan.anchor, from)}${call}`,
+            : `const ${plan.name} = ${wireCall(map, wireName)};\n${code.text.slice(plan.anchor, from)}${call}`,
         ),
       });
       return true;
@@ -486,7 +489,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         messageId: 'autoRunProvide',
         fix: replaceFix(
           rangeOf(record),
-          `provide(${code.getText(asNode(parts.op))}, ${code.getText(asNode(parts.deps))})`,
+          `${emitted('provide')}(${code.getText(asNode(parts.op))}, ${code.getText(asNode(parts.deps))})`,
         ),
       });
       return true;
@@ -518,7 +521,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
           program as unknown as ESTree.Program,
         );
         runMaps = countRunMaps(asRecord(program), runName());
-        clockNames = fakeClockNames(asRecord(program), (callee) => {
+        clockNames = fakeClockNames(asRecord(program), emitted('fakeClock'), (callee) => {
           const used = resolveEffectMember(asNode(callee), bindings);
           return used?.module === 'TestClock' && used.member === 'layer';
         });

@@ -1,4 +1,4 @@
-import { emittedName } from '../../kit/emitted-names.ts';
+import { emittedName, isEmitted } from '../../kit/emitted-names.ts';
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -60,7 +60,10 @@ export function testClockLayerPlan(call: NodeRecord, context: ClockContext): Pla
   return {
     messageId: 'autoFakeClock',
     auto: true,
-    fix: { range: rangeOf(call), text: `${FAKE_CLOCK_NAME}({ sleep: 'virtual' })` },
+    fix: {
+      range: rangeOf(call),
+      text: `${emittedName(context.sourceCode, FAKE_CLOCK_NAME)}({ sleep: 'virtual' })`,
+    },
   };
 }
 
@@ -75,7 +78,10 @@ export function singleFakeClockName(program: NodeRecord, bindings: Bindings): st
       const init = current['init'];
       const id = nameOf(current['id']);
       if (id !== undefined && isRecord(init) && init['type'] === 'CallExpression') {
-        if (nameOf(init['callee']) === FAKE_CLOCK_NAME || isTestClockLayerCall(init, bindings)) {
+        if (
+          isEmitted(nameOf(init['callee']), FAKE_CLOCK_NAME) ||
+          isTestClockLayerCall(init, bindings)
+        ) {
           names.push(id);
         }
       }
@@ -125,7 +131,7 @@ function migratedOpTime(call: NodeRecord): NodeRecord | undefined {
   if (
     !isRecord(callee) ||
     callee['type'] !== 'CallExpression' ||
-    nameOf(callee['callee']) !== 'op' ||
+    !isEmitted(nameOf(callee['callee']), 'op') ||
     argumentsOf(callee).length > 1 ||
     args.length !== 1 ||
     fn === undefined ||
@@ -201,7 +207,7 @@ export function clockLayerPlan(call: NodeRecord, context: ClockContext): Plan | 
     auto: true,
     fix: {
       range: rangeOf(call),
-      text: `${FAKE_CLOCK_NAME}({ now: ${textOf(context, time)}, sleep: 'real' })`,
+      text: `${emittedName(context.sourceCode, FAKE_CLOCK_NAME)}({ now: ${textOf(context, time)}, sleep: 'real' })`,
     },
   };
 }
@@ -311,7 +317,10 @@ export function clockEffectLayerPlan(call: NodeRecord, context: ClockContext): P
   return {
     messageId: 'autoFakeClock',
     auto: true,
-    fix: { range: rangeOf(call), text: `${FAKE_CLOCK_NAME}({ now: ${text}, sleep: 'real' })` },
+    fix: {
+      range: rangeOf(call),
+      text: `${emittedName(context.sourceCode, FAKE_CLOCK_NAME)}({ now: ${text}, sleep: 'real' })`,
+    },
   };
 }
 
