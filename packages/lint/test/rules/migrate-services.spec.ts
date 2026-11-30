@@ -279,6 +279,63 @@ export const deliveryAlb = {
 };
 ```
 
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @map:Layer.succeed @t871:e2e-sample/src/store.ts:17
+Scenario: the curried Layer.succeed(Tag)(impl) becomes a factory entry
+  Given the current spelling `Layer.succeed(Store)(impl)`, where the tag and the value are two calls
+  When the rule runs with --fix
+  Then it reports `autoLayerEntry` at 1:20 and the entry is keyed by the lowerCamel class name, like the two-argument form
+```
+```ts
+const storeLayer = Layer.succeed(Store)(impl);
+```
+```ts
+const storeLayer = { store: () => impl };
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @map:Layer.succeed @t871:e2e-sample/src/store.ts:17
+Scenario: the curried Layer.succeed with an object literal wraps the value in parentheses
+  Given `Layer.succeed(Store)({ load: ... })`
+  When the rule runs with --fix
+  Then the factory returns the object, so the value sits in parentheses (a bare brace after the arrow would be a block)
+```
+```ts
+const storeLayer = Layer.succeed(Store)({ load: (id) => fetchItem(id) });
+```
+```ts
+const storeLayer = { store: () => ({ load: (id) => fetchItem(id) }) };
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @DL-32 @map:ManagedRuntime.make @map:Layer.mergeAll @t871:e2e-sample/src/app.ts:9
+Scenario: ManagedRuntime over mergeAll of one call becomes wire over a spread
+  Given `ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(fetchItem)))`
+  When the rule runs with --fix
+  Then it reports `autoManagedRuntime` once at 1:34 (no `fallbackLayer`, no separate `autoLayerMerge`)
+  And the whole call becomes `wire({ ...makeStoreLayer(fetchItem) })`, so no `ManagedRuntime` use is left
+```
+```ts
+export const makeRuntime = () => ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(fetchItem)));
+```
+```ts
+export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) });
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @DL-32 @map:ManagedRuntime.make @t871:e2e-sample/src/app.ts:9
+Scenario: ManagedRuntime over an already merged map becomes wire
+  Given `ManagedRuntime.make({ ...makeStoreLayer(fetchItem) })` (the merge was rewritten in an earlier pass)
+  When the rule runs with --fix
+  Then it reports `autoManagedRuntime` at 1:34 and the call becomes `wire({ ...makeStoreLayer(fetchItem) })`
+```
+```ts
+export const makeRuntime = () => ManagedRuntime.make({ ...makeStoreLayer(fetchItem) });
+```
+```ts
+export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) });
+```
+
 ## Fallback reports (no edit)
 
 ```gherkin
@@ -563,6 +620,34 @@ const invalid: InvalidCase[] = [
         '};',
       ),
     ),
+  },
+  {
+    name: '[migrate-services] curried Layer.succeed(Tag)(impl) becomes a factory entry',
+    code: withHeader('const storeLayer = Layer.succeed(Store)(impl);'),
+    errors: [reportAt('autoLayerEntry', 2, 20)],
+    output: withHeader('const storeLayer = { store: () => impl };'),
+  },
+  {
+    name: '[migrate-services] curried Layer.succeed with an object literal wraps the value in parentheses',
+    code: withHeader('const storeLayer = Layer.succeed(Store)({ load: (id) => fetchItem(id) });'),
+    errors: [reportAt('autoLayerEntry', 2, 20)],
+    output: withHeader('const storeLayer = { store: () => ({ load: (id) => fetchItem(id) }) };'),
+  },
+  {
+    name: '[migrate-services] ManagedRuntime over mergeAll of one call becomes wire over a spread',
+    code: withHeader(
+      'export const makeRuntime = () => ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(fetchItem)));',
+    ),
+    errors: [reportAt('autoManagedRuntime', 2, 34)],
+    output: withHeader('export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) });'),
+  },
+  {
+    name: '[migrate-services] ManagedRuntime over an already merged map becomes wire',
+    code: withHeader(
+      'export const makeRuntime = () => ManagedRuntime.make({ ...makeStoreLayer(fetchItem) });',
+    ),
+    errors: [reportAt('autoManagedRuntime', 2, 34)],
+    output: withHeader('export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) });'),
   },
   {
     name: '[migrate-services] Layer types and scoped layers',
