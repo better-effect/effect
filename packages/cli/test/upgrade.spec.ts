@@ -96,6 +96,13 @@ Feature: be upgrade
     When upgrade runs
     Then the exit code is 0, the source no longer imports effect, package.json lists better-effect core and the report is valid
 
+  Scenario: deps keeps effect while migrated sources still import it
+    Given a source file that still imports effect after codemod, compose and generate (fallback residue)
+    When upgrade runs the real deps stage
+    Then package.json still lists effect and the report does not list it as removed
+    And a subpath import such as effect/testing in a test file keeps it too
+    And once no source imports effect any more, effect is removed as before
+
   Scenario: the arguments are parsed into options
     When parseUpgradeArgs reads no flags, all flags, an unknown flag, a missing value or a bad enum
     Then defaults, the parsed options, or a usage message naming the problem
@@ -115,6 +122,7 @@ import { runCodemod } from '../src/codemod.ts';
 import type { CodemodResult } from '../src/codemod.ts';
 import type { ExitCode } from '../src/exit-codes.ts';
 import type { HarnessResult } from '../src/harness.ts';
+import { applyDependencies, planDependencies } from '../src/deps.ts';
 import { exitCodeOf, parseUpgradeArgs, upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../src/upgrade.ts';
 import type { CheckResult, ProjectInfo } from '../src/types.ts';
@@ -530,6 +538,51 @@ describe('[upgrade]', () => {
       expect(w.files.has(`${CWD}/out/rep/${name}`)).toBe(true);
     }
     expect(w.files.has(`${CWD}/be-migration/report.json`)).toBe(false);
+  });
+
+  it('[upgrade] deps keeps effect while a migrated source still imports it', async () => {
+    const w = world();
+    const f = fakes();
+    const stages = { ...f.stages, planDependencies, applyDependencies };
+    expect(await upgrade({ ...BASE, install: false, stages }, w.ports)).toBe(0);
+    const manifest = JSON.parse(w.files.get(`${CWD}/package.json`) ?? '{}') as {
+      dependencies?: Record<string, string>;
+    };
+    expect(manifest.dependencies?.['effect']).toBe('3.0.0');
+    const report = JSON.parse(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}') as {
+      dependencies: { removed: { name: string }[] };
+    };
+    expect(report.dependencies.removed.map((entry) => entry.name)).not.toContain('effect');
+  });
+
+  it('[upgrade] deps keeps effect for a subpath import left in a test file', async () => {
+    const w = fakeWorld({
+      files: {
+        ...FILES,
+        [`${CWD}/src/index.ts`]: 'export const x = 1;\n',
+        [`${CWD}/src/index.test.ts`]: "import { it } from 'effect/testing';\nit('x', () => {});\n",
+      },
+    });
+    const f = fakes();
+    const stages = { ...f.stages, planDependencies, applyDependencies };
+    await upgrade({ ...BASE, install: false, stages }, w.ports);
+    const manifest = JSON.parse(w.files.get(`${CWD}/package.json`) ?? '{}') as {
+      dependencies?: Record<string, string>;
+    };
+    expect(manifest.dependencies?.['effect']).toBe('3.0.0');
+  });
+
+  it('[upgrade] deps removes effect once no source imports it', async () => {
+    const w = fakeWorld({
+      files: { ...FILES, [`${CWD}/src/index.ts`]: 'export const x = 1;\n' },
+    });
+    const f = fakes();
+    const stages = { ...f.stages, planDependencies, applyDependencies };
+    expect(await upgrade({ ...BASE, install: false, stages }, w.ports)).toBe(0);
+    const manifest = JSON.parse(w.files.get(`${CWD}/package.json`) ?? '{}') as {
+      dependencies?: Record<string, string>;
+    };
+    expect(manifest.dependencies?.['effect']).toBeUndefined();
   });
 
   it('[upgrade] the real pipeline migrates a small project', async () => {
