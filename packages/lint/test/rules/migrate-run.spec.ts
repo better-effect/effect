@@ -28,6 +28,7 @@ Message ids and texts (agent-facing: what is wrong, then Fix):
 - `fallbackRunSync`: "An op is async and cannot be run synchronously. Fix: make the caller async and `await run(...)`, or make the operand a plain function."
 - `fallbackRunFork`: "`run` has no background fork. Fix: run inside `scope` with `s.spawn` or await `run(...)`."
 - `pendingInner`: "The operand is still an `Effect.gen`. Fix: none needed here; `migrate-gen` converts it first, then run this rule again."
+- `autoRunFactoryDeps`: "A factory map is not a deps object. Fix: build it with `wire(map)` and run the op with the built deps."
 
 Guide anchor `#running`. How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
 
@@ -406,6 +407,57 @@ expect(await Effect.runPromise(Effect.provide(p, deps))).toBe(1);
 expect(await run(p, deps).then(expectOk)).toBe(1);
 ```
 
+
+```gherkin
+@rule:migrate-run @fix:auto @phase3 @DV-01 @T-880 @map:Layer.succeed @e2e:e2e-sample/test/sample.test.ts:34
+Scenario: a factory map handed to run as deps is built first
+  Given a constant that is an object literal whose members are all arrow functions (a factory map left by migrate-services) and `run(p, flaky)`
+  When the rule runs with --fix
+  Then it reports `autoRunFactoryDeps` at 3:17 and the deps argument becomes the built deps of `wire(flaky)`: `run(op()(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {})`
+```
+```ts
+const flaky = { store: () => impl };
+const r = await run(p, flaky);
+```
+```ts
+const flaky = { store: () => impl };
+const r = await run(op()(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @phase3 @DV-01 @T-880 @map:Layer.Layer @e2e:e2e-sample/test/sample.test.ts:43
+Scenario: a factory map returned by a function of the file with a factory map return type is built before the run
+  Given `function makeStoreLayer(): { store: () => Store }`, `const flaky = makeStoreLayer()` and `run(p, flaky)`
+  When the rule runs with --fix
+  Then it reports `autoRunFactoryDeps` at 4:17 and the deps are built with `wire(flaky)` as above (a plain object of values is never wrapped)
+```
+```ts
+function makeStoreLayer(): { store: () => Store } { return { store: () => impl }; }
+const flaky = makeStoreLayer();
+const r = await run(p, flaky);
+```
+```ts
+function makeStoreLayer(): { store: () => Store } { return { store: () => impl }; }
+const flaky = makeStoreLayer();
+const r = await run(op()(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @phase3 @DV-01 @T-876 @map:Effect.provide @map:Effect.runPromise @e2e:e2e-sample/test/sample.test.ts:94
+Scenario: a fake clock provided to a runner stays a clock and is not turned into deps
+  Given the test file `src/sample.test.ts` with `const clock = fakeClock({ sleep: 'virtual' })` and `expect(await Effect.runPromise(Effect.provide(p, clock))).toBe(1)`
+  When the rule runs with --fix
+  Then it reports `autoRun` and the provide is kept inside the run (`run(Effect.provide(p, clock), {})`) for migrate-time to move into the run options; the clock is not the deps argument
+```
+```ts
+const clock = fakeClock({ sleep: 'virtual' });
+expect(await Effect.runPromise(Effect.provide(p, clock))).toBe(1);
+```
+```ts
+const clock = fakeClock({ sleep: 'virtual' });
+expect(await run(Effect.provide(p, clock), {}).then(expectOk)).toBe(1);
+```
+
 ## Fallback reports (code stays valid)
 
 ```gherkin
@@ -446,6 +498,18 @@ Effect.runFork(background);
 ```
 
 ## Valid, idempotency, host parity
+
+```gherkin
+@rule:migrate-run @fix:none @T-880
+Scenario: plain values handed to run as deps stay
+  Given `const deps = { store: impl }` and `run(p, deps)`
+  When the rule runs
+  Then it reports 0 diagnostics
+```
+```ts
+const deps = { store: impl };
+const r = await run(p, deps);
+```
 
 ```gherkin
 @rule:migrate-run @fix:none @phase3 @DV-01
@@ -544,6 +608,10 @@ const valid: ValidCase[] = [
       'const Effect = { runPromise: (x: number) => Promise.resolve(x) };',
       'Effect.runPromise(1);',
     ),
+  },
+  {
+    name: '[migrate-run] plain values handed to run as deps stay',
+    code: withHeader(lines('const deps = { store: impl };', 'const r = await run(p, deps);')),
   },
 ];
 
@@ -891,6 +959,54 @@ const invalid: InvalidCase[] = [
     filename: 'src/sample.test.ts',
     errors: [report('autoRun')],
     output: withHeader('await expect(run(program, {}).then(expectOk)).rejects.toThrow(/x/);'),
+  },
+  {
+    name: '[migrate-run] a factory map handed to run as deps is built first',
+    code: withHeader(
+      lines('const flaky = { store: () => impl };', 'const r = await run(p, flaky);'),
+    ),
+    errors: [reportAt('autoRunFactoryDeps', 3, 17)],
+    output: withHeader(
+      lines(
+        'const flaky = { store: () => impl };',
+        'const r = await run(op()(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] a factory map returned by a function of the file with a factory map return type is built before the run',
+    code: withHeader(
+      lines(
+        'function makeStoreLayer(): { store: () => Store } { return { store: () => impl }; }',
+        'const flaky = makeStoreLayer();',
+        'const r = await run(p, flaky);',
+      ),
+    ),
+    errors: [reportAt('autoRunFactoryDeps', 4, 17)],
+    output: withHeader(
+      lines(
+        'function makeStoreLayer(): { store: () => Store } { return { store: () => impl }; }',
+        'const flaky = makeStoreLayer();',
+        'const r = await run(op()(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] a fake clock provided to a runner stays a clock and is not turned into deps',
+    code: withHeader(
+      lines(
+        "const clock = fakeClock({ sleep: 'virtual' });",
+        'expect(await Effect.runPromise(Effect.provide(p, clock))).toBe(1);',
+      ),
+    ),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        "const clock = fakeClock({ sleep: 'virtual' });",
+        'expect(await run(Effect.provide(p, clock), {}).then(expectOk)).toBe(1);',
+      ),
+    ),
   },
 ];
 
