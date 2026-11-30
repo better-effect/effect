@@ -6,6 +6,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
+import { withTestingBindings } from './migrate-time/testing-bindings.ts';
 import { canIntroduceName } from '../kit/names.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { isTestFile } from '../kit/test-file.ts';
@@ -456,11 +457,44 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       return true;
     };
 
+    /** True when `call` is an argument of a runner call (`run(...)` or `Effect.run*(...)`), which owns the provide. */
+    const isRunnerOperand = (call: NodeRecord): boolean => {
+      const parent = parentOf(call);
+      const callee = parent?.['callee'];
+      if (parent?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
+      if (callee['type'] === 'Identifier' && callee['name'] === 'run') return true;
+      if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return false;
+      const used = resolveEffectMember(asNode(callee), bindings);
+      return used?.module === 'Effect' && used.member.startsWith('run');
+    };
+
+    /** `Effect.provide(op, deps)` outside any runner: the `provide(op, deps)` of the core. */
+    const checkStandaloneProvide = (record: NodeRecord): boolean => {
+      const parts = providedParts(record);
+      if (parts === undefined || isRunnerOperand(record)) return false;
+      const node = asNode(record);
+      if (pendingIn(record)) {
+        context.report({ node, messageId: 'autoRunProvide' });
+        return true;
+      }
+      const code = context.sourceCode;
+      context.report({
+        node,
+        messageId: 'autoRunProvide',
+        fix: replaceFix(
+          rangeOf(record),
+          `provide(${code.getText(asNode(parts.op))}, ${code.getText(asNode(parts.deps))})`,
+        ),
+      });
+      return true;
+    };
+
     const checkCall = (node: Node): void => {
       const record = asRecord(node);
       const callee = record['callee'];
       if (!isRecord(callee)) return;
       if (checkRunProvide(record) || checkRunFactoryDeps(record)) return;
+      if (checkStandaloneProvide(record)) return;
       if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return;
       const use = resolveEffectMember(asNode(callee), bindings);
       if (use?.module !== 'Effect') return;
@@ -477,14 +511,14 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       },
       Program(program: Node): void {
         claimed = new WeakMap<object, Set<string>>();
+        bindings = withTestingBindings(
+          collectBindingsWithGlobals(context.sourceCode, program as unknown as ESTree.Program),
+          program as unknown as ESTree.Program,
+        );
         clockNames = fakeClockNames(asRecord(program), (callee) => {
           const used = resolveEffectMember(asNode(callee), bindings);
           return used?.module === 'TestClock' && used.member === 'layer';
         });
-        bindings = collectBindingsWithGlobals(
-          context.sourceCode,
-          program as unknown as ESTree.Program,
-        );
       },
       CallExpression: checkCall,
     };

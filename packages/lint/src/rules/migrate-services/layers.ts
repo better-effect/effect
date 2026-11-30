@@ -44,9 +44,14 @@ export function layerCallMember(node: unknown, bindings: Bindings): string | und
 }
 
 /** Factory map entry (`key: factory`) for the layer constructor `member` and its value, or undefined for another member. */
-export function entryFor(member: string, key: string, valueText: string): string | undefined {
+export function entryFor(
+  member: string,
+  key: string,
+  valueText: string,
+  plain = false,
+): string | undefined {
   const body = valueText.startsWith('{') ? `(${valueText})` : valueText;
-  if (member === 'succeed') return `${key}: () => ${body}`;
+  if (member === 'succeed') return plain ? `${key}: ${valueText}` : `${key}: () => ${body}`;
   if (member === 'sync') return `${key}: ${valueText}`;
   if (member === 'effect') return `${key}: () => ${body}`;
   return undefined;
@@ -83,11 +88,12 @@ export function entryText(
   sourceCode: SourceCode,
   call: NodeRecord,
   bindings: Bindings,
+  plain = false,
 ): string | undefined {
   const parts = entryParts(call, bindings);
   return parts === undefined
     ? undefined
-    : entryFor(parts.member, parts.key, sourceCode.getText(asNode(parts.value)));
+    : entryFor(parts.member, parts.key, sourceCode.getText(asNode(parts.value)), plain);
 }
 
 /**
@@ -264,6 +270,67 @@ export function managedRuntimeFix(
   if (used === undefined) return undefined;
   const edits: Edit[] = [wireEdit, ...used];
   return spanningReplacement(sourceCode.text, edits);
+}
+
+/**
+ * Fix for `const rt = makeRuntime(...)` where `makeRuntime` is imported from a relative module (built by a migrated
+ * file) and `rt` is used through `runPromise` and `dispose` only: those uses become the run of the wired deps and the
+ * async dispose of the handle. Undefined for any other shape. `node` is the first `rt.runPromise(...)` call.
+ */
+export function importedRuntimeFix(
+  sourceCode: SourceCode,
+  init: NodeRecord,
+):
+  | { readonly node: NodeRecord; readonly range: readonly [number, number]; readonly text: string }
+  | undefined {
+  const declarator = parentOf(init);
+  const declaration = declarator === undefined ? undefined : parentOf(declarator);
+  const name = identifierName(declarator?.['id']);
+  const factory = identifierName(init['callee']);
+  let program: NodeRecord | undefined = init;
+  while (program !== undefined && program['type'] !== 'Program') program = parentOf(program);
+  if (
+    program === undefined ||
+    declarator?.['type'] !== 'VariableDeclarator' ||
+    declarator['init'] !== init ||
+    declaration?.['type'] !== 'VariableDeclaration' ||
+    (declaration['declarations'] as readonly unknown[]).length !== 1 ||
+    name === undefined ||
+    factory === undefined
+  ) {
+    return undefined;
+  }
+  const relative = (program['body'] as readonly NodeRecord[]).some((statement) => {
+    const source = statement['source'];
+    return (
+      statement['type'] === 'ImportDeclaration' &&
+      isRecord(source) &&
+      typeof source['value'] === 'string' &&
+      source['value'].startsWith('.') &&
+      (statement['specifiers'] as readonly NodeRecord[]).some(
+        (specifier) => identifierName(specifier['local']) === factory,
+      )
+    );
+  });
+  if (!relative) return undefined;
+  const methodCalls = (method: string): readonly NodeRecord[] =>
+    descendantsOf(program).filter((node) => {
+      const parent = parentOf(node);
+      return (
+        identifierName(node) === name &&
+        parent?.['type'] === 'MemberExpression' &&
+        parent['object'] === node &&
+        identifierName(parent['property']) === method
+      );
+    });
+  const first = methodCalls('runPromise')[0];
+  const call = first === undefined ? undefined : parentOf(parentOf(first) ?? first);
+  if (call === undefined || call['type'] !== 'CallExpression' || methodCalls('dispose').length === 0) {
+    return undefined;
+  }
+  const edits = runtimeUseEdits(sourceCode, program, name, new Set([declarator['id']]), new Set());
+  const spanned = edits === undefined ? undefined : spanningReplacement(sourceCode.text, edits);
+  return spanned === undefined ? undefined : { node: call, ...spanned };
 }
 
 /** Declarators `const x = makeRuntime()` that call the function returning `make` (same-file evidence only). */

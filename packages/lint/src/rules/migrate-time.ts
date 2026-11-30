@@ -6,6 +6,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { isInsideEffectGenerator } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
+import { withTestingBindings } from './migrate-time/testing-bindings.ts';
 import { guideUrl } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import {
@@ -220,8 +221,8 @@ export const migrateTimeRule: YagniRule = defineYagniRule({
     return {
       Program(program: Node): void {
         const sourceCode: SourceCode = context.sourceCode;
-        const bindings: Bindings = collectBindingsWithGlobals(
-          sourceCode,
+        const bindings: Bindings = withTestingBindings(
+          collectBindingsWithGlobals(sourceCode, program as unknown as ESTree.Program),
           program as unknown as ESTree.Program,
         );
         const root = asRecord(program);

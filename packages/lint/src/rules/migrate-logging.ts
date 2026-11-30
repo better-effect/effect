@@ -242,6 +242,17 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
       return true;
     };
 
+    /** True when `call` is the deps argument of `Effect.provide(op, call)`: deps hold the service itself. */
+    const isProvideDeps = (call: NodeRecord): boolean => {
+      const parent = parentOf(call);
+      const callee = parent?.['callee'];
+      if (parent?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
+      if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return false;
+      const used = resolveEffectMember(asNode(callee), bindings);
+      const args = parent['arguments'] as readonly NodeRecord[];
+      return used?.module === 'Effect' && used.member === 'provide' && args[1] === call;
+    };
+
     const loggerCall = (node: Node, record: NodeRecord, use: EffectMember): void => {
       if (use.member === 'make') {
         if (!isLayerMake(record) && !standalone(node, record)) {
@@ -270,7 +281,7 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
         args.length === 1 && isMake
           ? loggerFactory(context.sourceCode, make, lineIndent(context.sourceCode, record))
           : args.length === 1 && projectLogger
-            ? `{ log: () => ${context.sourceCode.getText(asNode(make))} }`
+            ? `{ log: ${isProvideDeps(record) ? '' : '() => '}${context.sourceCode.getText(asNode(make))} }`
             : undefined;
       if (factory === undefined) context.report({ node, messageId: 'fallbackLogger' });
       else replaceCall(node, record, 'autoLogger', factory);

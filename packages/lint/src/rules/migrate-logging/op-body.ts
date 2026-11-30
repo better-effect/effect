@@ -156,6 +156,43 @@ function contextPlan(
   };
 }
 
+/** Name of the op type of the better-effect core, whose third argument is the deps requirement. */
+const OP_TYPE_NAME = 'Op';
+
+/**
+ * Edit that adds the logger to the deps requirement of the `Op<A, E, R>` annotation of the function that returns the
+ * op built by `opCall` (arrow expression body or sole return); undefined when there is no such annotation.
+ */
+function annotationEdit(sourceCode: SourceCode, opCall: NodeRecord): Edit | undefined {
+  const built = parentOf(opCall);
+  const holder = built === undefined ? undefined : parentOf(built);
+  if (built === undefined || holder === undefined) return undefined;
+  let owner: NodeRecord | undefined;
+  if (holder['type'] === 'ArrowFunctionExpression' && holder['body'] === built) owner = holder;
+  else if (holder['type'] === 'ReturnStatement') owner = enclosingFunction(holder);
+  const annotation = owner?.['returnType'];
+  const type = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
+  if (
+    !isRecord(type) ||
+    type['type'] !== 'TSTypeReference' ||
+    nameOf(type['typeName']) !== OP_TYPE_NAME
+  ) {
+    return undefined;
+  }
+  const args = type['typeArguments'] ?? type['typeParameters'];
+  const params: unknown = isRecord(args) ? args['params'] : undefined;
+  const requirement: unknown = Array.isArray(params) ? params[2] : undefined;
+  if (
+    !isRecord(requirement) ||
+    (requirement['type'] !== 'TSTypeLiteral' && requirement['type'] !== 'TSTypeReference') ||
+    sourceCode.getText(asNode(requirement)).includes(LOGGER_TYPE)
+  ) {
+    return undefined;
+  }
+  const end = rangeOf(requirement)[1];
+  return { range: [end, end], text: ` & { ${LOG_ENTRY} }` };
+}
+
 /** One log statement of an op body and the call text that replaces it. */
 export interface LogStatement {
   readonly statement: NodeRecord;
@@ -181,8 +218,10 @@ export function logBodyEdits(
     statements.map((entry) => rangeOf(entry.statement)),
   );
   if (spec === undefined || context === undefined) return undefined;
+  const annotation = spec.length === 0 ? undefined : annotationEdit(sourceCode, opCall);
   return [
     ...spec,
+    ...(annotation === undefined ? [] : [annotation]),
     ...(context.edit === undefined ? [] : [context.edit]),
     ...statements.map((entry) => ({
       range: rangeOf(entry.statement),

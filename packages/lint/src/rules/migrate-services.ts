@@ -17,6 +17,7 @@ import {
   isManagedRuntimeLayer,
   layerCallMember,
   LAYER_ENTRY_MEMBERS,
+  importedRuntimeFix,
   LAYER_MERGE_MEMBERS,
   managedRuntimeFix,
   mergeItems,
@@ -26,6 +27,7 @@ import {
   genericTagReplacement,
   readServiceClass,
 } from './migrate-services/service-class.ts';
+import { layerTypeIsDeps, layerValueIsDeps } from './migrate-services/provided-deps.ts';
 import { layerTypeFix, serviceDepsFix } from './migrate-services/types.ts';
 import { messagesOf } from '../catalogue.ts';
 import { depKey } from '../kit/names.ts';
@@ -122,7 +124,12 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
           fixed(node, 'autoLayerMerge', rangeOf(record), `{ ${items.join(', ')} }`);
         }
       } else if (LAYER_ENTRY_MEMBERS.has(member)) {
-        const entry = entryText(context.sourceCode, record, bindings);
+        const entry = entryText(
+          context.sourceCode,
+          record,
+          bindings,
+          member === 'succeed' && layerValueIsDeps(record, bindings),
+        );
         if (entry === undefined) context.report({ node, messageId: 'fallbackLayer' });
         else if (!pending(node, record)) {
           fixed(node, 'autoLayerEntry', rangeOf(record), `{ ${entry} }`);
@@ -138,6 +145,13 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
       if (isRecord(callee) && callee['type'] === 'CallExpression') {
         const curried = layerCallMember(record, bindings);
         if (curried !== undefined) checkLayerCall(node, record, curried);
+        return;
+      }
+      if (isRecord(callee) && callee['type'] === 'Identifier') {
+        const handle = importedRuntimeFix(context.sourceCode, record);
+        if (handle !== undefined) {
+          fixed(asNode(handle.node), 'autoManagedRuntime', handle.range, handle.text);
+        }
         return;
       }
       if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return;
@@ -170,7 +184,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
       const parent = parentOf(asRecord(node));
       const fix =
         parent?.['type'] === 'TSTypeReference' && parent['typeName'] === asRecord(node)
-          ? layerTypeFix(parent)
+          ? layerTypeFix(parent, layerTypeIsDeps(parent, bindings))
           : undefined;
       if (fix === undefined) context.report({ node, messageId: 'fallbackLayer' });
       else fixed(node, 'autoLayerType', fix.range, fix.text);

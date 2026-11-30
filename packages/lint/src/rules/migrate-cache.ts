@@ -8,6 +8,7 @@ import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
 import { ttlText } from './migrate-cache/ttl.ts';
+import { descendantsOf } from './migrate-services/edits.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -178,7 +179,52 @@ export const migrateCacheRule: YagniRule = defineYagniRule({
       else migrateCall(record, use.member);
     };
 
+    /** True when `name` is declared in the file as `const name = Cache.make|makeWith(...)`. */
+    const isCacheConstruction = (from: NodeRecord, name: string): boolean => {
+      let root: NodeRecord | undefined = from;
+      while (root !== undefined && root['type'] !== 'Program') root = parentOf(root);
+      if (root === undefined) return false;
+      return descendantsOf(root).some((node) => {
+        const init = node['init'];
+        const callee = isRecord(init) ? init['callee'] : undefined;
+        const id = node['id'];
+        if (
+          node['type'] !== 'VariableDeclarator' ||
+          !isRecord(init) ||
+          init['type'] !== 'CallExpression' ||
+          !isRecord(callee) ||
+          callee['type'] !== 'MemberExpression' ||
+          !isRecord(id) ||
+          id['name'] !== name
+        ) {
+          return false;
+        }
+        const use = resolveEffectMember(asNode(callee), bindings);
+        return use?.module === 'Cache' && (use.member === 'make' || use.member === 'makeWith');
+      });
+    };
+
+    /** `yield* construction` reads the memoised function itself: the memo is not an op. */
+    const checkYield = (node: Node): void => {
+      const record = asRecord(node);
+      const argument = record['argument'];
+      if (
+        record['delegate'] !== true ||
+        !isRecord(argument) ||
+        argument['type'] !== 'Identifier' ||
+        !isCacheConstruction(record, String(argument['name']))
+      ) {
+        return;
+      }
+      context.report({
+        node,
+        messageId: 'autoMemo',
+        fix: replaceFix(record, text(argument)),
+      });
+    };
+
     return {
+      YieldExpression: checkYield,
       Program(program: Node): void {
         bindings = collectBindingsWithGlobals(
           context.sourceCode,

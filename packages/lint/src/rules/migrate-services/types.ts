@@ -136,9 +136,13 @@ export function serviceDepsFix(
 /** Factory map type of `Layer.Layer<Store>` (`{ store: () => Store }`), or undefined for any other layer type. */
 export function layerTypeFix(
   ref: NodeRecord,
+  plain = false,
 ): { readonly range: readonly [number, number]; readonly text: string } | undefined {
   const args = typeArgsOf(ref);
   const name = args.length === 1 ? bareTypeName(args[0]) : undefined;
   if (name === undefined) return undefined;
-  return { range: rangeOf(ref), text: `{ ${depKey(name)}: () => ${name} }` };
+  return {
+    range: rangeOf(ref),
+    text: plain ? `{ ${depKey(name)}: ${name} }` : `{ ${depKey(name)}: () => ${name} }`,
+  };
 }
