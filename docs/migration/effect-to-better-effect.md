@@ -1087,7 +1087,7 @@ Wrappers nest at most two deep (QG-11). Severity: error. Fix: name the inner ste
 
 ### rule-migrate-cache
 
-Caches become memoised factories. Severity: error. Fix: Use `memo(factory, { key, ttl, capacity })`; the TTL reads a Result (`result.ok`), not an Exit; see `#cache-memo`.
+Caches become memoised factories. Severity: error. Fix: Use `memo(factory, { key, ttl, capacity })`; the TTL reads a Result (`result.kind`), not an Exit; see `#cache-memo`.
 
 ### rule-migrate-combinators
 
