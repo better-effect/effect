@@ -1,6 +1,16 @@
 // retry: re-runs an op by count, delay or policy; waits go through the run's clock.
 import { op } from '@better-effect/core';
-import type { Op, OpContext, RunContext, TagOf } from '@better-effect/core';
+import type {
+  AnyOp,
+  Deps,
+  ErrorOf,
+  Idempotent,
+  Op,
+  OpContext,
+  RunContext,
+  TagOf,
+  ValueOf,
+} from '@better-effect/core';
 
 /** Decision record handed to a policy and to `onAttempt` after a typed failure. */
 export interface RetryFailureInfo<E> {
@@ -40,6 +50,20 @@ export type RetryOptions<A, E> = RetryBase<A, E> &
     | { readonly times?: number; readonly delay?: number; readonly policy: Policy<A, E> }
   );
 
+/**
+ * Compile-time guard of `retry` (DL-48). An op whose failures include `Timeout` may still be
+ * running on the other side, so it is only safe to run again when marked `idempotent(op)`.
+ * Otherwise the call needs one more argument, `markTheOpIdempotent`, that no value can fill.
+ * A failure type of `any` is not checked.
+ */
+export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
+  ? []
+  : [Extract<ErrorOf<O>, { readonly name: 'Timeout' }>] extends [never]
+    ? []
+    : O extends Idempotent
+      ? []
+      : [markTheOpIdempotent: never];
+
 export const INVALID_TIMES_MESSAGE = 'retry needs times of 0 or more, as a whole number';
 export const INVALID_DELAY_MESSAGE = 'retry needs a delay of 0 or more whole milliseconds';
 
@@ -73,6 +97,11 @@ function hint(error: unknown): number | undefined {
   return typeof ms === 'number' && ms >= 0 && Number.isFinite(ms) ? Math.ceil(ms) : undefined;
 }
 
+export function retry<O extends AnyOp>(
+  target: O,
+  options: RetryOptions<ValueOf<O>, ErrorOf<O>>,
+  ..._idempotency: RetrySafe<O>
+): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>): Op<A, E, R> {
   const { times, delay, policy, retryIf, retryOnError, onAttempt } = options;
   if (!wholeNumber(times)) throw new RangeError(INVALID_TIMES_MESSAGE);
