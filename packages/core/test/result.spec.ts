@@ -180,7 +180,12 @@ describe('core/result', () => {
 
   it('[B-Result-coreother04-02] there is no separate none or void success', async () => {
     const core = await import('../src/index.ts');
-    expect(Object.keys(core).sort()).toEqual(['err', 'ok']);
+    // the full surface is pinned by the index spec; here only the Result builders matter
+    const keys = Object.keys(core);
+    expect(keys).toEqual(expect.arrayContaining(['err', 'ok']));
+    expect(
+      keys.filter((key) => /^(none|void|unit|empty|succeed|success|failure|some|just)$/i.test(key)),
+    ).toEqual([]);
     expect(ok(0).value).toBe(0);
     expect(ok('').value).toBe('');
     expect(ok(null).value).toBe(null);
