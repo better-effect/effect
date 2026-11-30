@@ -20,6 +20,7 @@ import {
   testClockLayerPlan,
 } from './migrate-time/clock.ts';
 import type { ClockContext } from './migrate-time/clock.ts';
+import { bindingNameOf, siteNameOf, withOpName } from './migrate-combinators/naming.ts';
 import { constructorToMs, durationArgument, memberOf } from './migrate-time/duration.ts';
 import type { Plan } from './migrate-time/plan.ts';
 
@@ -47,6 +48,17 @@ const SAFE_PARENTS: ReadonlySet<string> = new Set([
 
 function sleepText(ms: string): string {
   return `op()(async ({ sleep }) => { await sleep(${ms}); })`;
+}
+
+/** Names an op text at its definition (SP-15): binding, property or function name, else the site name. */
+function named(node: NodeRecord, context: ClockContext, text: string): string {
+  const name =
+    bindingNameOf(node) ??
+    siteNameOf(
+      context.filename,
+      context.sourceCode.text.slice(0, rangeOf(node)[0]).split('\n').length,
+    );
+  return withOpName(text, name);
 }
 
 function wrapped(node: NodeRecord, text: string): string {
@@ -109,7 +121,7 @@ function memberPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
   if (use.module === 'Clock' && use.member === 'currentTimeMillis') {
     return isInsideEffectGenerator(asNode(node), context.bindings)
       ? undefined
-      : replacement(node, 'autoNow', NOW_OP_TEXT);
+      : replacement(node, 'autoNow', named(node, context, NOW_OP_TEXT));
   }
   if (use.module !== 'Duration' || isAbsorbedBySleep(node, context)) return undefined;
   const text = constructorToMs(node, context.bindings, context.sourceCode);
@@ -162,7 +174,7 @@ function callPlan(
     return replacement(
       node,
       duration.parsed ? 'autoParseDuration' : 'autoDuration',
-      sleepText(duration.text),
+      named(node, context, sleepText(duration.text)),
     );
   }
   return undefined;
@@ -229,6 +241,7 @@ export const migrateTimeRule: YagniRule = defineYagniRule({
         const current: ClockContext = {
           bindings,
           sourceCode,
+          filename: context.filename,
           clockName: singleFakeClockName(root, bindings),
         };
         clock = current;

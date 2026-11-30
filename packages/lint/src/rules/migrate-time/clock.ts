@@ -26,6 +26,7 @@ const MOVER_OF: Readonly<Record<string, string>> = { adjust: 'advance', setTime:
 export interface ClockContext {
   readonly bindings: Bindings;
   readonly sourceCode: SourceCode;
+  readonly filename: string;
   /** Name of the file's only `fakeClock(...)` binding; undefined when there are none or several. */
   readonly clockName: string | undefined;
 }
