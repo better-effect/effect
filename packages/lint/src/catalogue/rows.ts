@@ -387,29 +387,36 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
   }),
   migrate(
     'migrate-time',
-    'Durations, sleeps and clocks become milliseconds and op context calls',
+    'Durations, sleeps and clocks become milliseconds, op context calls and fake clocks',
     'fix',
     {
       autoDuration: [
-        'A duration is built with an Effect helper, but a duration is a plain number of milliseconds',
-        'Write the number of milliseconds; see `#time`',
+        'A duration is a number of milliseconds, not an Effect value',
+        'Write the millisecond value, e.g. `5_000`; see `#time`',
       ],
-      autoDurationType: [
-        'The type `Duration.Duration` has no better-effect counterpart',
-        'Change it to `number`; see `#time`',
+      autoNow: [
+        'The ambient clock is `now()` in the op context',
+        'Use `now()` instead of `Clock.currentTimeMillis`; see `#time`',
       ],
-      autoSleep: ['A sleep is an Effect call', 'Use the op context `sleep(ms)`; see `#time`'],
-      autoClock: [
-        'The clock is an Effect service',
-        'Use the op context `now()` to read the time; see `#time`',
+      autoFakeClock: [
+        'A pinned clock layer is a fake clock passed to the run',
+        "Use `fakeClock({ now, sleep: 'real' })` and `run(op, deps, { clock })`; see `#time`",
       ],
-      manualClock: [
-        'This clock use has no automatic migration',
-        'Pass `{ clock }` in the run context instead; see `#time`',
+      autoClockMover: [
+        'TestClock moves with async mover calls',
+        'Write `await clock.advance(ms)` or `await clock.set(time)`; see `#time`',
       ],
-      manualDuration: [
-        'This duration cannot be converted to milliseconds automatically',
-        'Write the number of milliseconds by hand; see `#time`',
+      autoParseDuration: [
+        'This duration text is not a plain literal of the duration grammar',
+        'Wrap it in `parseDurationMs(text)` from the generated duration helper; see `#time`',
+      ],
+      fallbackClock: [
+        'This clock use has no automatic rewrite',
+        'Create `const clock = fakeClock({ now, sleep })` and pass `{ clock }` as the third argument of `run`; see `#time`',
+      ],
+      pendingInner: [
+        'The clock is provided to a runner that is not migrated yet',
+        'Keep this call as it is, because `migrate-run` converts the runner first, then run this rule again',
       ],
     },
   ),

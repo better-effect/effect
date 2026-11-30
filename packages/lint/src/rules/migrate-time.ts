@@ -1,14 +1,24 @@
 import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, childNodes, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { durationToMs } from '../kit/duration.ts';
-import { isInsideEffectGenerator, resolveEffectMember } from '../kit/effect-bindings.ts';
-import type { EffectBinding, EffectMember } from '../kit/effect-bindings.ts';
+import { isInsideEffectGenerator } from '../kit/effect-bindings.ts';
+import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
+import {
+  clockLayerPlan,
+  isClockLayerCall,
+  isMoverCall,
+  planMovers,
+  provideClockPlan,
+  singleFakeClockName,
+} from './migrate-time/clock.ts';
+import type { ClockContext } from './migrate-time/clock.ts';
+import { constructorToMs, durationArgument, memberOf } from './migrate-time/duration.ts';
+import type { Plan } from './migrate-time/plan.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -32,10 +42,6 @@ const SAFE_PARENTS: ReadonlySet<string> = new Set([
   'AwaitExpression',
 ]);
 
-type Plan =
-  | { readonly kind: 'fix'; readonly messageId: string; readonly text: string }
-  | { readonly kind: 'manual'; readonly messageId: string };
-
 function sleepText(ms: string): string {
   return `op()(async ({ sleep }) => { await sleep(${ms}); })`;
 }
@@ -48,64 +54,76 @@ function wrapped(node: NodeRecord, text: string): string {
   return `(${text})`;
 }
 
-function resolve(node: unknown, bindings: Bindings): EffectMember | undefined {
-  if (!isRecord(node)) return undefined;
-  const type = node['type'];
-  if (type !== 'MemberExpression' && type !== 'TSQualifiedName' && type !== 'Identifier') {
-    return undefined;
-  }
-  return resolveEffectMember(asNode(node), bindings);
+function replacement(node: NodeRecord, messageId: string, text: string): Plan {
+  return { messageId, auto: true, fix: { range: rangeOf(node), text } };
 }
 
-function calleeUse(call: NodeRecord, bindings: Bindings): EffectMember | undefined {
-  return call['type'] === 'CallExpression' ? resolve(call['callee'], bindings) : undefined;
+function argsOf(call: NodeRecord): readonly NodeRecord[] {
+  return Array.isArray(call['arguments']) ? (call['arguments'] as readonly NodeRecord[]) : [];
 }
 
 /** True when `node` is the duration argument of an `Effect.sleep` call that this rule rewrites as a whole. */
-function isAbsorbedBySleep(node: NodeRecord, bindings: Bindings): boolean {
+function isAbsorbedBySleep(node: NodeRecord, context: ClockContext): boolean {
   const parent = parentOf(node);
   if (parent === undefined || parent['type'] !== 'CallExpression') return false;
-  const args = parent['arguments'] as readonly unknown[];
-  const use = calleeUse(parent, bindings);
+  if (argsOf(parent)[0] !== node) return false;
+  if (constructorToMs(node, context.bindings, context.sourceCode) === undefined) return false;
+  const use = memberOf(parent['callee'], context.bindings);
   return (
-    args[0] === node &&
     use?.module === 'Effect' &&
     use.member === 'sleep' &&
-    !isInsideEffectGenerator(asNode(parent), bindings)
+    !isInsideEffectGenerator(asNode(parent), context.bindings)
   );
 }
 
-function planOf(sourceCode: SourceCode, node: NodeRecord, bindings: Bindings): Plan | undefined {
-  const type = node['type'];
-  if (type === 'TSQualifiedName') {
-    const use = resolve(node, bindings);
-    if (use?.module === 'Duration' && use.member === 'Duration') {
-      return { kind: 'fix', messageId: 'autoDurationType', text: 'number' };
-    }
-    if (use?.module === 'Clock' && use.member === 'Clock') {
-      return { kind: 'manual', messageId: 'manualClock' };
-    }
-    return undefined;
+function typePlan(node: NodeRecord, context: ClockContext): Plan | undefined {
+  const use = memberOf(node, context.bindings);
+  if (use?.module === 'Duration' && use.member === 'Duration') {
+    return replacement(node, 'autoDuration', 'number');
   }
-  if (type === 'MemberExpression') {
-    const use = resolve(node, bindings);
-    if (use === undefined) return undefined;
-    if (use.module === 'TestClock' || (use.module === 'Clock' && use.member === 'Clock')) {
-      return { kind: 'manual', messageId: 'manualClock' };
-    }
-    if (use.module === 'Clock' && use.member === 'currentTimeMillis') {
-      return isInsideEffectGenerator(asNode(node), bindings)
-        ? undefined
-        : { kind: 'fix', messageId: 'autoClock', text: NOW_OP_TEXT };
-    }
-    if (use.module === 'Duration' && use.member === 'zero' && !isAbsorbedBySleep(node, bindings)) {
-      return { kind: 'fix', messageId: 'autoDuration', text: wrapped(node, '0') };
-    }
-    return undefined;
+  const isClock = use?.module === 'Clock' && use.member === 'Clock';
+  return isClock || use?.module === 'TestClock'
+    ? { messageId: 'fallbackClock', auto: false }
+    : undefined;
+}
+
+function memberPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
+  const use = memberOf(node, context.bindings);
+  if (use === undefined) return undefined;
+  const parent = parentOf(node);
+  if (use.module === 'TestClock') {
+    const ownedByCall =
+      parent !== undefined && parent['callee'] === node && isMoverCall(parent, context);
+    return ownedByCall ? undefined : { messageId: 'fallbackClock', auto: false };
   }
-  if (type !== 'CallExpression') return undefined;
-  const use = calleeUse(node, bindings);
-  const args = node['arguments'] as readonly NodeRecord[];
+  if (use.module === 'Clock' && use.member === 'Clock') {
+    const ownedByLayer =
+      parent !== undefined && argsOf(parent)[0] === node && isClockLayerCall(parent, context);
+    return ownedByLayer ? undefined : { messageId: 'fallbackClock', auto: false };
+  }
+  if (use.module === 'Clock' && use.member === 'currentTimeMillis') {
+    return isInsideEffectGenerator(asNode(node), context.bindings)
+      ? undefined
+      : replacement(node, 'autoNow', NOW_OP_TEXT);
+  }
+  if (use.module !== 'Duration' || isAbsorbedBySleep(node, context)) return undefined;
+  const text = constructorToMs(node, context.bindings, context.sourceCode);
+  return text === undefined ? undefined : replacement(node, 'autoDuration', text);
+}
+
+function callPlan(
+  node: NodeRecord,
+  context: ClockContext,
+  movers: ReadonlyMap<NodeRecord, Plan>,
+): Plan | undefined {
+  const layer = clockLayerPlan(node, context);
+  if (layer !== undefined) return layer;
+  const provided = provideClockPlan(node, context);
+  if (provided !== undefined) return provided;
+  const mover = movers.get(node);
+  if (mover !== undefined) return mover;
+  const use = memberOf(node['callee'], context.bindings);
+  const args = argsOf(node);
   const first = args[0];
   if (
     use?.module === 'Duration' &&
@@ -113,54 +131,37 @@ function planOf(sourceCode: SourceCode, node: NodeRecord, bindings: Bindings): P
     args.length === 1 &&
     first !== undefined
   ) {
-    return {
-      kind: 'fix',
-      messageId: 'autoDuration',
-      text: wrapped(
-        node,
-        first['type'] === 'SequenceExpression'
-          ? `(${sourceCode.getText(asNode(first))})`
-          : sourceCode.getText(asNode(first)),
-      ),
-    };
+    const text = context.sourceCode.getText(asNode(first));
+    return replacement(
+      node,
+      'autoDuration',
+      wrapped(node, first['type'] === 'SequenceExpression' ? `(${text})` : text),
+    );
   }
-  if (use?.module === 'Duration' && !isAbsorbedBySleep(node, bindings)) {
-    const ms = durationToMs(asNode(node), bindings, sourceCode);
-    return ms === undefined
-      ? undefined
-      : { kind: 'fix', messageId: 'autoDuration', text: wrapped(node, ms) };
+  if (use?.module === 'Duration') {
+    if (isAbsorbedBySleep(node, context)) return undefined;
+    const text = constructorToMs(node, context.bindings, context.sourceCode);
+    return text === undefined ? undefined : replacement(node, 'autoDuration', wrapped(node, text));
   }
   if (
     use?.module === 'Effect' &&
     use.member === 'sleep' &&
     args.length === 1 &&
     first !== undefined &&
-    !isInsideEffectGenerator(asNode(node), bindings)
+    !isInsideEffectGenerator(asNode(node), context.bindings)
   ) {
-    const ms = durationToMs(asNode(first), bindings, sourceCode);
-    return ms === undefined
-      ? { kind: 'manual', messageId: 'manualDuration' }
-      : { kind: 'fix', messageId: 'autoSleep', text: sleepText(ms) };
+    const duration = durationArgument(first, context.bindings, context.sourceCode);
+    if (duration === undefined) return { messageId: 'fallbackClock', auto: false };
+    return replacement(
+      node,
+      duration.parsed ? 'autoParseDuration' : 'autoDuration',
+      sleepText(duration.text),
+    );
   }
   return undefined;
 }
 
-function hasPlannedDescendant(
-  sourceCode: SourceCode,
-  root: NodeRecord,
-  bindings: Bindings,
-): boolean {
-  const stack: NodeRecord[] = [...childNodes(root)];
-  while (stack.length > 0) {
-    const current = stack.pop();
-    if (current === undefined) break;
-    if (planOf(sourceCode, current, bindings)?.kind === 'fix') return true;
-    stack.push(...childNodes(current));
-  }
-  return false;
-}
-
-/** Rewrites Duration and Clock usage to plain milliseconds and op context members. */
+/** Rewrites Duration and Clock usage to plain milliseconds, op context members and fake clocks. */
 export const migrateTimeRule: YagniRule = defineYagniRule({
   name: 'migrate-time',
   meta: {
@@ -169,38 +170,67 @@ export const migrateTimeRule: YagniRule = defineYagniRule({
     schema: [],
     docs: {
       description:
-        'Replace Effect durations and clock access with milliseconds and op context members.',
+        'Replace Effect durations and clock access with milliseconds, op context members and fake clocks.',
       url: guideUrl('time'),
     },
     messages: messagesOf('migrate-time'),
   },
   defaultOptions: [],
   createOnce: (context) => {
-    let bindings: Bindings = new Map();
+    let clock: ClockContext | undefined;
+    let movers: ReadonlyMap<NodeRecord, Plan> = new Map();
+    const planOf = (node: NodeRecord, current: ClockContext): Plan | undefined => {
+      const type = node['type'];
+      if (type === 'TSQualifiedName') return typePlan(node, current);
+      if (type === 'MemberExpression') return memberPlan(node, current);
+      return type === 'CallExpression' ? callPlan(node, current, movers) : undefined;
+    };
+    const hasPlannedDescendant = (root: NodeRecord, current: ClockContext): boolean => {
+      const stack: NodeRecord[] = [...childNodes(root)];
+      while (stack.length > 0) {
+        const next = stack.pop();
+        if (next === undefined) break;
+        if (planOf(next, current)?.auto === true) return true;
+        stack.push(...childNodes(next));
+      }
+      return false;
+    };
     const check = (node: Node): void => {
+      if (clock === undefined) return;
       const record = asRecord(node);
-      const plan = planOf(context.sourceCode, record, bindings);
+      const plan = planOf(record, clock);
       if (plan === undefined) return;
-      if (plan.kind === 'manual') {
+      const fix = plan.fix;
+      if (fix === undefined || hasPlannedDescendant(record, clock)) {
         context.report({ node, messageId: plan.messageId });
         return;
       }
-      if (hasPlannedDescendant(context.sourceCode, record, bindings)) {
-        context.report({ node, messageId: plan.messageId });
-        return;
-      }
-      const [start, end] = rangeOf(record);
       context.report({
         node,
         messageId: plan.messageId,
-        fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], plan.text),
+        fix: (fixer: Fixer) => fixer.replaceTextRange([fix.range[0], fix.range[1]], fix.text),
       });
     };
     return {
       Program(program: Node): void {
-        bindings = collectBindingsWithGlobals(
-          context.sourceCode,
+        const sourceCode: SourceCode = context.sourceCode;
+        const bindings: Bindings = collectBindingsWithGlobals(
+          sourceCode,
           program as unknown as ESTree.Program,
+        );
+        const root = asRecord(program);
+        const current: ClockContext = {
+          bindings,
+          sourceCode,
+          clockName: singleFakeClockName(root),
+        };
+        clock = current;
+        movers = new Map();
+        movers = planMovers(
+          root,
+          current,
+          (argument) =>
+            hasPlannedDescendant(argument, current) || planOf(argument, current)?.auto === true,
         );
       },
       CallExpression: check,

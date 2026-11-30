@@ -21,16 +21,20 @@ const SIMPLE_OPERAND = new Set([
   'ThisExpression',
 ]);
 
-function formatNumber(value: number): string {
+/** Number as source text with `_` thousands separators from 1_000 (integers only). */
+export function formatNumber(value: number): string {
   const digits = String(value);
-  return value >= 1_000 ? digits.replace(/\B(?=(\d{3})+$)/g, '_') : digits;
+  return Number.isInteger(value) && value >= 1_000
+    ? digits.replace(/\B(?=(\d{3})+$)/g, '_')
+    : digits;
 }
 
 function unitKey(unit: string): string {
   return unit === 'millis' ? unit : unit.endsWith('s') ? unit : `${unit}s`;
 }
 
-function scaled(operand: NodeRecord, multiplier: number, sourceCode: SourceCode): string {
+/** Source text of `operand * multiplier`: literals are folded, complex operands parenthesised. */
+export function scaled(operand: NodeRecord, multiplier: number, sourceCode: SourceCode): string {
   const text = sourceCode.getText(asNode(operand));
   if (multiplier === 1) return text;
   if (operand['type'] === 'Literal' && typeof operand['value'] === 'number') {
