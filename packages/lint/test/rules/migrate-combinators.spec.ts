@@ -21,8 +21,8 @@ Rewrites new in phase 3:
 
 Message ids and texts (what is wrong, then Fix):
 - `autoCombinator`: "This Effect combinator has a direct counterpart. Fix: use the data-first function (`map`, `tap`, `provide`, `orElse`)."
-- `autoBody`: "A callback that returns an effect becomes an op body. Fix: write `op<Spec>()(async ({ use, fail }) => { ... })` with `await use(...)`."
-- `autoOp`: "A standalone failure or defect is an op. Fix: `op()(async ({ fail }) => fail(e))` or `op()(async () => { throw e; })`."
+- `autoBody`: "A callback that returns an effect becomes an op body. Fix: write `op<Spec>('name')(async ({ use, fail }) => { ... })` with `await use(...)`."
+- `autoOp`: "A standalone failure or defect is an op. Fix: `op('name')(async ({ fail }) => fail(e))` or `op('name')(async () => { throw e; })`."
 - `autoFlip`: "`flip` has no core counterpart. Fix: import the generated `flip` helper."
 
 Guide anchors `#combinators`, `#flip`. How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
@@ -121,8 +121,8 @@ const z = Effect.succeed(0);
 const t = Effect.sync(() => Date.now());
 ```
 ```ts
-const z = op()(async function z() { return 0; });
-const t = op()(async function t() { return Date.now(); });
+const z = op('z')(async () => 0);
+const t = op('t')(async () => Date.now());
 ```
 
 ```gherkin
@@ -136,7 +136,7 @@ Scenario: Effect.sync around console.log stays a plain top-level log call
 const emit = (line: string) => Effect.sync(() => console.log(line));
 ```
 ```ts
-const emit = (line: string) => op()(async function emit() { return console.log(line); });
+const emit = (line: string) => op('emit')(async () => console.log(line));
 ```
 
 ```gherkin
@@ -183,11 +183,11 @@ const t1 = Effect.andThen(a, (x) => b(x));
 const t2 = Effect.flatMap(a, (x) => b(x));
 ```
 ```ts
-const t1 = op<{ errors: ErrorOf<typeof a> | ErrorOf<ReturnType<typeof b>>; deps: Deps<typeof a> & Deps<ReturnType<typeof b>> }>()(async function t1({ use }) {
+const t1 = op<{ errors: ErrorOf<typeof a> | ErrorOf<ReturnType<typeof b>>; deps: Deps<typeof a> & Deps<ReturnType<typeof b>> }>('t1')(async ({ use }) => {
   const x = await use(a);
   return await use(b(x));
 });
-const t2 = op<{ errors: ErrorOf<typeof a> | ErrorOf<ReturnType<typeof b>>; deps: Deps<typeof a> & Deps<ReturnType<typeof b>> }>()(async function t2({ use }) {
+const t2 = op<{ errors: ErrorOf<typeof a> | ErrorOf<ReturnType<typeof b>>; deps: Deps<typeof a> & Deps<ReturnType<typeof b>> }>('t2')(async ({ use }) => {
   const x = await use(a);
   return await use(b(x));
 });
@@ -206,7 +206,7 @@ Scenario: flatMap whose function returns either of two effects becomes an op bod
 const t = Effect.flatMap(a, (item) => item === undefined ? gone(id) : found(item));
 ```
 ```ts
-const t = op<{ errors: ErrorOf<typeof a>; deps: Deps<typeof a> }>()(async function t({ use }) {
+const t = op<{ errors: ErrorOf<typeof a>; deps: Deps<typeof a> }>('t')(async ({ use }) => {
   const item = await use(a);
   return await use(item === undefined ? gone(id) : found(item));
 });
@@ -223,7 +223,7 @@ Scenario: andThen with an effect value, not a function
 const t = Effect.andThen(a, next);
 ```
 ```ts
-const t = op<{ errors: ErrorOf<typeof a> | ErrorOf<typeof next>; deps: Deps<typeof a> & Deps<typeof next> }>()(async function t({ use }) {
+const t = op<{ errors: ErrorOf<typeof a> | ErrorOf<typeof next>; deps: Deps<typeof a> & Deps<typeof next> }>('t')(async ({ use }) => {
   await use(a);
   return await use(next);
 });
@@ -240,7 +240,7 @@ Scenario: andThen whose second operand is a failure
 const t = Effect.andThen(stripe.remove(id), Effect.fail(new Seed()));
 ```
 ```ts
-const t = op<{ errors: ErrorOf<ReturnType<typeof stripe.remove>> | Seed }>()(async function t({ use, fail }) {
+const t = op<{ errors: ErrorOf<ReturnType<typeof stripe.remove>> | Seed }>('t')(async ({ use, fail }) => {
   await use(stripe.remove(id));
   return fail(new Seed());
 });
@@ -258,7 +258,7 @@ Scenario: filterOrFail with function literals
 const checked = Effect.filterOrFail(get, (s) => !s.startsWith(P), () => new Unseeded());
 ```
 ```ts
-const checked = op<{ errors: ErrorOf<typeof get> | Unseeded; deps: Deps<typeof get> }>()(async function checked({ use, fail }) {
+const checked = op<{ errors: ErrorOf<typeof get> | Unseeded; deps: Deps<typeof get> }>('checked')(async ({ use, fail }) => {
   const s = await use(get);
   if (!(!s.startsWith(P))) return fail(new Unseeded());
   return s;
@@ -276,7 +276,7 @@ Scenario: filterOrFail with function references
 const checked = Effect.filterOrFail(get, isValid, reject);
 ```
 ```ts
-const checked = op<{ errors: ErrorOf<typeof get> | ReturnType<typeof reject>; deps: Deps<typeof get> }>()(async function checked({ use, fail }) {
+const checked = op<{ errors: ErrorOf<typeof get> | ReturnType<typeof reject>; deps: Deps<typeof get> }>('checked')(async ({ use, fail }) => {
   const v = await use(get);
   if (!isValid(v)) return fail(reject(v));
   return v;
@@ -294,7 +294,7 @@ Scenario: standalone fail becomes a failing op
 const gone = Effect.fail(new Gone());
 ```
 ```ts
-const gone = op<{ errors: Gone }>()(async function gone({ fail }) { return fail(new Gone()); });
+const gone = op<{ errors: Gone }>('gone')(async ({ fail }) => fail(new Gone()));
 ```
 
 ```gherkin
@@ -308,7 +308,7 @@ Scenario: fail with a string literal declares the widened primitive
 const bad = Effect.fail('nope');
 ```
 ```ts
-const bad = op<{ errors: string }>()(async function bad({ fail }) { return fail('nope'); });
+const bad = op<{ errors: string }>('bad')(async ({ fail }) => fail('nope'));
 ```
 
 ```gherkin
@@ -323,8 +323,8 @@ const a = Effect.fail(42);
 const b = Effect.fail(-1);
 ```
 ```ts
-const a = op<{ errors: number }>()(async function a({ fail }) { return fail(42); });
-const b = op<{ errors: number }>()(async function b({ fail }) { return fail(-1); });
+const a = op<{ errors: number }>('a')(async ({ fail }) => fail(42));
+const b = op<{ errors: number }>('b')(async ({ fail }) => fail(-1));
 ```
 
 ```gherkin
@@ -339,8 +339,8 @@ const a = Effect.fail(`bad ${id}`);
 const b = Effect.fail(true);
 ```
 ```ts
-const a = op<{ errors: string }>()(async function a({ fail }) { return fail(`bad ${id}`); });
-const b = op<{ errors: boolean }>()(async function b({ fail }) { return fail(true); });
+const a = op<{ errors: string }>('a')(async ({ fail }) => fail(`bad ${id}`));
+const b = op<{ errors: boolean }>('b')(async ({ fail }) => fail(true));
 ```
 
 ```gherkin
@@ -354,7 +354,7 @@ Scenario: fail with an identifier reads its type through typeof
 const bad = Effect.fail(err);
 ```
 ```ts
-const bad = op<{ errors: typeof err }>()(async function bad({ fail }) { return fail(err); });
+const bad = op<{ errors: typeof err }>('bad')(async ({ fail }) => fail(err));
 ```
 
 ```gherkin
@@ -369,8 +369,8 @@ const a = Effect.fail(makeError(id));
 const b = Effect.fail({ code: 1 });
 ```
 ```ts
-const a = op()(async function a({ fail }) { return fail(makeError(id)); });
-const b = op()(async function b({ fail }) { return fail({ code: 1 }); });
+const a = op('a')(async ({ fail }) => fail(makeError(id)));
+const b = op('b')(async ({ fail }) => fail({ code: 1 }));
 ```
 
 ```gherkin
@@ -392,7 +392,7 @@ Scenario: die becomes a defect op that keeps the original error
 const broken = Effect.die(new Error('EACCES'));
 ```
 ```ts
-const broken = op()(async function broken() { throw new Error('EACCES'); });
+const broken = op('broken')(async () => { throw new Error('EACCES'); });
 ```
 
 ```gherkin
@@ -423,20 +423,20 @@ Effect.runPromise(Effect.flip(write));
 
 ## Named ops (SP-15, DL-50, DV-37, T-1030a)
 
-Every op this rule writes is named where it is defined, as a named async function body, because core `op()` has no name argument yet and `name-your-ops` (error in `recommended`) accepts a named body. The name is, in order: the const the op is initialised to, the const that holds the arrow function whose body is the op, the property key the op is the value of; otherwise the fallback site name `<file stem>_L<line>` (SP-15 gives `<file>:<line>`, which is not an identifier). A name that the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` cannot become a function expression without changing meaning, so that op stays an unnamed arrow (the `name-your-ops` rule still reports it).
+Every op this rule writes is named where it is defined, in its final SP-15 form, `op<Spec>('name')(async (ctx) => …)`: the name is the string argument of `op` and the body stays an arrow. The name is, in order: the string of a `withSpan('name')` wrapped around the whole call, the const the op is initialised to, the const that holds the arrow function whose body is the op, the property key the op is the value of; otherwise the fallback site name `<file stem>_L<line>`. A name that the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` stays an arrow and is named like any other op.
 
 ```gherkin
 @rule:migrate-combinators @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.succeed
 Scenario: an op that is a property value is named by its key
   Given `Effect.succeed(1)` as the value of the property `load` in an object literal
   When the rule runs with --fix
-  Then the op body is `async function load()`
+  Then the op is named `'load'`
 ```
 ```ts
 const api = { load: Effect.succeed(1) };
 ```
 ```ts
-const api = { load: op()(async function load() { return 1; }) };
+const api = { load: op('load')(async () => 1) };
 ```
 
 ```gherkin
@@ -444,13 +444,13 @@ const api = { load: op()(async function load() { return 1; }) };
 Scenario: an op with no binding gets the fallback site name
   Given `Effect.succeed(1)` passed as an argument in `src/sample.ts` on line 2
   When the rule runs with --fix
-  Then the op body is `async function sample_L2()`
+  Then the op is named `'sample_L2'`
 ```
 ```ts
 run(Effect.succeed(1));
 ```
 ```ts
-run(op()(async function sample_L2() { return 1; }));
+run(op('sample_L2')(async () => 1));
 ```
 
 ```gherkin
@@ -458,27 +458,27 @@ run(op()(async function sample_L2() { return 1; }));
 Scenario: a body that mentions its own binding name gets a suffixed name
   Given `const t = Effect.sync(() => t.read())`
   When the rule runs with --fix
-  Then the op body is `async function tOp()`, so the inner `t` still means the outer binding
+  Then the op is named `'tOp'`, so the inner `t` still means the outer binding
 ```
 ```ts
 const t = Effect.sync(() => t.read());
 ```
 ```ts
-const t = op()(async function tOp() { return t.read(); });
+const t = op('tOp')(async () => t.read());
 ```
 
 ```gherkin
 @rule:migrate-combinators @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.sync
-Scenario: a body that uses this stays an unnamed arrow
+Scenario: a body that uses this stays an arrow and is named
   Given `const t = Effect.sync(() => this.value)`
   When the rule runs with --fix
-  Then the op keeps an arrow body, because a function expression would rebind `this`
+  Then the op keeps an arrow body, and the op is still named like any other
 ```
 ```ts
 const t = Effect.sync(() => this.value);
 ```
 ```ts
-const t = op()(async () => this.value);
+const t = op('t')(async () => this.value);
 ```
 
 ## Callback-return position, generators, valid
@@ -625,19 +625,14 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoOp'), report('autoOp')],
     output: withHeader(
-      lines(
-        'const z = op()(async function z() { return 0; });',
-        'const t = op()(async function t() { return Date.now(); });',
-      ),
+      lines("const z = op('z')(async () => 0);", "const t = op('t')(async () => Date.now());"),
     ),
   },
   {
     name: '[migrate-combinators] Effect.sync around console.log stays a plain top-level log call',
     code: withHeader('const emit = (line: string) => Effect.sync(() => console.log(line));'),
     errors: [report('autoOp')],
-    output: withHeader(
-      'const emit = (line: string) => op()(async function emit() { return console.log(line); });',
-    ),
+    output: withHeader("const emit = (line: string) => op('emit')(async () => console.log(line));"),
   },
   {
     name: '[migrate-combinators] ignore and orDie',
@@ -662,11 +657,11 @@ const invalid: InvalidCase[] = [
     errors: [report('autoBody'), report('autoBody')],
     output: withHeader(
       lines(
-        'const t1 = op<{ errors: ErrorOf<typeof a> | ErrorOf<ReturnType<typeof b>>; deps: Deps<typeof a> & Deps<ReturnType<typeof b>> }>()(async function t1({ use }) {',
+        "const t1 = op<{ errors: ErrorOf<typeof a> | ErrorOf<ReturnType<typeof b>>; deps: Deps<typeof a> & Deps<ReturnType<typeof b>> }>('t1')(async ({ use }) => {",
         '  const x = await use(a);',
         '  return await use(b(x));',
         '});',
-        'const t2 = op<{ errors: ErrorOf<typeof a> | ErrorOf<ReturnType<typeof b>>; deps: Deps<typeof a> & Deps<ReturnType<typeof b>> }>()(async function t2({ use }) {',
+        "const t2 = op<{ errors: ErrorOf<typeof a> | ErrorOf<ReturnType<typeof b>>; deps: Deps<typeof a> & Deps<ReturnType<typeof b>> }>('t2')(async ({ use }) => {",
         '  const x = await use(a);',
         '  return await use(b(x));',
         '});',
@@ -681,7 +676,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoBody')],
     output: withHeader(
       lines(
-        'const t = op<{ errors: ErrorOf<typeof a>; deps: Deps<typeof a> }>()(async function t({ use }) {',
+        "const t = op<{ errors: ErrorOf<typeof a>; deps: Deps<typeof a> }>('t')(async ({ use }) => {",
         '  const item = await use(a);',
         '  return await use(item === undefined ? gone(id) : found(item));',
         '});',
@@ -700,7 +695,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoBody')],
     output: withHeader(
       lines(
-        'const t = op<{ errors: ErrorOf<typeof a> | ErrorOf<typeof next>; deps: Deps<typeof a> & Deps<typeof next> }>()(async function t({ use }) {',
+        "const t = op<{ errors: ErrorOf<typeof a> | ErrorOf<typeof next>; deps: Deps<typeof a> & Deps<typeof next> }>('t')(async ({ use }) => {",
         '  await use(a);',
         '  return await use(next);',
         '});',
@@ -713,7 +708,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoBody')],
     output: withHeader(
       lines(
-        'const t = op<{ errors: ErrorOf<ReturnType<typeof stripe.remove>> | Seed }>()(async function t({ use, fail }) {',
+        "const t = op<{ errors: ErrorOf<ReturnType<typeof stripe.remove>> | Seed }>('t')(async ({ use, fail }) => {",
         '  await use(stripe.remove(id));',
         '  return fail(new Seed());',
         '});',
@@ -728,7 +723,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoBody')],
     output: withHeader(
       lines(
-        'const checked = op<{ errors: ErrorOf<typeof get> | Unseeded; deps: Deps<typeof get> }>()(async function checked({ use, fail }) {',
+        "const checked = op<{ errors: ErrorOf<typeof get> | Unseeded; deps: Deps<typeof get> }>('checked')(async ({ use, fail }) => {",
         '  const s = await use(get);',
         '  if (!(!s.startsWith(P))) return fail(new Unseeded());',
         '  return s;',
@@ -742,7 +737,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoBody')],
     output: withHeader(
       lines(
-        'const checked = op<{ errors: ErrorOf<typeof get> | ReturnType<typeof reject>; deps: Deps<typeof get> }>()(async function checked({ use, fail }) {',
+        "const checked = op<{ errors: ErrorOf<typeof get> | ReturnType<typeof reject>; deps: Deps<typeof get> }>('checked')(async ({ use, fail }) => {",
         '  const v = await use(get);',
         '  if (!isValid(v)) return fail(reject(v));',
         '  return v;',
@@ -755,7 +750,7 @@ const invalid: InvalidCase[] = [
     code: withHeader('const gone = Effect.fail(new Gone());'),
     errors: [report('autoOp')],
     output: withHeader(
-      'const gone = op<{ errors: Gone }>()(async function gone({ fail }) { return fail(new Gone()); });',
+      "const gone = op<{ errors: Gone }>('gone')(async ({ fail }) => fail(new Gone()));",
     ),
   },
   {
@@ -763,9 +758,7 @@ const invalid: InvalidCase[] = [
     code: withHeader(lines("const bad = Effect.fail('nope');")),
     errors: [report('autoOp')],
     output: withHeader(
-      lines(
-        "const bad = op<{ errors: string }>()(async function bad({ fail }) { return fail('nope'); });",
-      ),
+      lines("const bad = op<{ errors: string }>('bad')(async ({ fail }) => fail('nope'));"),
     ),
   },
   {
@@ -774,8 +767,8 @@ const invalid: InvalidCase[] = [
     errors: [report('autoOp'), report('autoOp')],
     output: withHeader(
       lines(
-        'const a = op<{ errors: number }>()(async function a({ fail }) { return fail(42); });',
-        'const b = op<{ errors: number }>()(async function b({ fail }) { return fail(-1); });',
+        "const a = op<{ errors: number }>('a')(async ({ fail }) => fail(42));",
+        "const b = op<{ errors: number }>('b')(async ({ fail }) => fail(-1));",
       ),
     ),
   },
@@ -785,8 +778,8 @@ const invalid: InvalidCase[] = [
     errors: [report('autoOp'), report('autoOp')],
     output: withHeader(
       lines(
-        'const a = op<{ errors: string }>()(async function a({ fail }) { return fail(`bad ${id}`); });',
-        'const b = op<{ errors: boolean }>()(async function b({ fail }) { return fail(true); });',
+        "const a = op<{ errors: string }>('a')(async ({ fail }) => fail(`bad ${id}`));",
+        "const b = op<{ errors: boolean }>('b')(async ({ fail }) => fail(true));",
       ),
     ),
   },
@@ -795,9 +788,7 @@ const invalid: InvalidCase[] = [
     code: withHeader(lines('const bad = Effect.fail(err);')),
     errors: [report('autoOp')],
     output: withHeader(
-      lines(
-        'const bad = op<{ errors: typeof err }>()(async function bad({ fail }) { return fail(err); });',
-      ),
+      lines("const bad = op<{ errors: typeof err }>('bad')(async ({ fail }) => fail(err));"),
     ),
   },
   {
@@ -808,8 +799,8 @@ const invalid: InvalidCase[] = [
     errors: [report('autoOp'), report('autoOp')],
     output: withHeader(
       lines(
-        'const a = op()(async function a({ fail }) { return fail(makeError(id)); });',
-        'const b = op()(async function b({ fail }) { return fail({ code: 1 }); });',
+        "const a = op('a')(async ({ fail }) => fail(makeError(id)));",
+        "const b = op('b')(async ({ fail }) => fail({ code: 1 }));",
       ),
     ),
   },
@@ -817,34 +808,32 @@ const invalid: InvalidCase[] = [
     name: '[migrate-combinators] die becomes a defect op that keeps the original error',
     code: withHeader("const broken = Effect.die(new Error('EACCES'));"),
     errors: [report('autoOp')],
-    output: withHeader(
-      "const broken = op()(async function broken() { throw new Error('EACCES'); });",
-    ),
+    output: withHeader("const broken = op('broken')(async () => { throw new Error('EACCES'); });"),
   },
   {
     name: '[migrate-combinators] an op that is a property value is named by its key',
     code: withHeader('const api = { load: Effect.succeed(1) };'),
     errors: [report('autoOp')],
-    output: withHeader('const api = { load: op()(async function load() { return 1; }) };'),
+    output: withHeader("const api = { load: op('load')(async () => 1) };"),
   },
   {
     name: '[migrate-combinators] an op with no binding gets the fallback site name',
     filename: 'src/sample.ts',
     code: withHeader('run(Effect.succeed(1));'),
     errors: [report('autoOp')],
-    output: withHeader('run(op()(async function sample_L2() { return 1; }));'),
+    output: withHeader("run(op('sample_L2')(async () => 1));"),
   },
   {
     name: '[migrate-combinators] a body that mentions its own binding name gets a suffixed name',
     code: withHeader('const t = Effect.sync(() => t.read());'),
     errors: [report('autoOp')],
-    output: withHeader('const t = op()(async function tOp() { return t.read(); });'),
+    output: withHeader("const t = op('tOp')(async () => t.read());"),
   },
   {
-    name: '[migrate-combinators] a body that uses this stays an unnamed arrow',
+    name: '[migrate-combinators] a body that uses this stays an arrow and is named',
     code: withHeader('const t = Effect.sync(() => this.value);'),
     errors: [report('autoOp')],
-    output: withHeader('const t = op()(async () => this.value);'),
+    output: withHeader("const t = op('t')(async () => this.value);"),
   },
   {
     name: '[migrate-combinators] standalone flip uses the generated helper',

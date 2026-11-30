@@ -101,7 +101,7 @@ import { cleanupProjects, makeProject, projectInfo, realPorts } from './support/
 
 const CLEAN_SOURCE = [
   "import { op } from '@better-effect/core';",
-  'export const noop = op<{ errors: never }>()(async function noop() { return 1; });',
+  "export const noop = op<{ errors: never }>('noop')(async () => 1);",
   '',
 ].join('\n');
 
