@@ -40,3 +40,13 @@ export type {
   TargetPackage,
 } from './mapping.ts';
 export type { RuleHints } from './kit/cross-file-hints.ts';
+export type {
+  BetterEffectLintPlugin,
+  QualifiedRuleName,
+  RuleMeta,
+  RuleModule,
+  RuleName,
+  RuleNeeds,
+  RuleOptions,
+  Severity,
+} from './types.ts';
