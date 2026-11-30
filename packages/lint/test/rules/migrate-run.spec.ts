@@ -1,227 +1,475 @@
 /*
-# Feature: @better-effect/migrate-run (packages/lint, src/rules/migrate-run.ts)
+# Feature: yagni-effect/migrate-run (packages/lint, src/rules/migrate-run.ts)
 
-Task T-340. Rule kind: migration. Mode: syntax. Fix: auto, suggest, manual. Targets (core.d.ts section 4): `runOrThrow(op, deps?, ctx?)` (value, or throws), `settle(op)` (an op that yields an `Outcome` with `kind` `ok | failure | defect | aborted`).
+Task T-757 (phase 3 re-plan; supersedes T-340/T-341/T-342). Rule kind: migration. Mode: syntax. Fix: automatic everywhere; where the shape cannot be converted the rule still emits valid code and reports a fallback line (no suggestion, no manual item). Rule name in configs: `@better-effect/migrate-run`.
+
+Target (C-RUN, `ai-plans/bdd/core/run.feature.md`): `run(op, deps, { signal?, clock? })` never rejects and resolves one of `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }`, `{ kind: 'aborted', reason }`. `runOrThrow`, `OpFailure` and `settle`-based exit wrapping are gone from this rule (DL-27, DV-01, DV-03).
 
 Rewrites:
-- `Effect.runPromise(p)` becomes `runOrThrow(p)`; with an options object `{ signal }` the options move to the context argument: `runOrThrow(p, {}, { signal })` (the deps slot is filled with `{}`).
-- `Effect.runPromiseExit(p)` becomes `runOrThrow(settle(p))` when every use of the resulting `exit` variable is recognised: `Exit.isFailure(exit)` gives `exit.kind !== 'ok'`, `Exit.isSuccess(exit)` gives `exit.kind === 'ok'`, `Cause.squash(exit.cause)` gives `exit.kind === 'failure' ? exit.error : exit.kind === 'defect' ? exit.defect : exit.reason` (guarded by a failure check). Other uses: suggestion with `settle` and a guide link.
-- `runSync`, `runSyncExit`, `runFork` are manual: an op is async and has no synchronous run.
-- `runOrThrow` rejects with `OpFailure` (an Error whose `error` field is the original failure) for a typed failure, where `runPromise` rejected with the failure itself. When the rewritten call sits where the rejection is inspected (a `.rejects` matcher, a `catch` block reading `_tag` or `instanceof`), the rule adds the info diagnostic `opFailureWrap` (no fix); message parity is VERIFY V-07 (fixture helper `rejectWithError` is the fallback).
-- A pipe argument or a layer provided to the run is not touched here: migrate-pipe, migrate-combinators (`provideService` to `provide`) and migrate-services (layers, manual) handle those first (inner-first).
+- Effect's rejecting runner becomes `run` plus an explicit hoisted check that reproduces the rejection with the ORIGINAL value (failure, defect or abort reason), so `catch` blocks reading `_tag` and `.rejects.toThrow(/msg/)` matchers keep working (DV-03):
+  `if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;`
+  Failure and defect share the field `error` (CF-04); an abort carries `reason`.
+- The deps argument is filled with `{}`. Options `{ signal }` move to the third argument; an options identifier is copied as is.
+- Inside `expect(...)` (tests) a statement cannot be hoisted, so the call becomes `run(p, {}).then(expectOk)`: `expectOk` returns the value or throws an AssertionError carrying the failure message and the original error as `cause` (C-TEST expect, PT-12).
+- `Effect.flip` directly inside a runner (tests) becomes `expectFailure(await run(op, {}), 'Tag')`; the tag comes from a following `toBeInstanceOf(Class)` or `_tag` assertion on the same variable, otherwise the call is left unchanged and `fallbackFlipTag` is reported (`expectFailure` needs the tag, C-TEST expect).
+- `runPromiseExit` becomes `run`; its exit usage is rewritten by recognised patterns: `Exit.isFailure(e)` gives `e.kind !== 'ok'`, `Exit.isSuccess(e)` gives `e.kind === 'ok'`, `Cause.squash(e.cause)` gives `e.kind === 'aborted' ? e.reason : e.error` (three kinds collapse to two branches because failure and defect share `error`). Other exit usage keeps working as a value (the value is now an Outcome) and gets the fallback report `fallbackExitUsage`.
+- Synchronous runners: a call whose operand was already turned into a plain function in the same file (migrate-gen produced a function without `op(`) is unwrapped to the plain call; otherwise a hoisted `await run` plus check when the enclosing function is already async; otherwise report `fallbackRunSync` (code unchanged, R-01). A `runSync` whose operand is still an `Effect.gen` waits for migrate-gen (`pendingInner`).
+- `runFork` has no counterpart yet (D-05 open): report `fallbackRunFork`, code unchanged.
+- Hoisting: the check is emitted as statements right before the statement that contains the call, in the same block, using the name `r` (next free of `r`, `r2`, ...). When hoisting is impossible in app code (operand of a conditional expression or of a short-circuit) the call becomes an inline `await run(...).then(...)` expression.
+- Arguments (pipes, provided layers) are not touched here: migrate-pipe, migrate-combinators and migrate-services act first (inner-first). Imports are not edited here (D-YE-06). Examples keep the written argument text.
 
-Message ids: `autoRunOrThrow`, `autoRunExit` (auto), `suggestRunExit` (suggestion id `settleExit`, guide `#running`), `manualRunSync` (no fix, guide `#running`), `infoOpFailureWrap` (no fix). Guide anchor `#running`. Imports are not edited here (D-YE-06). How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
+Message ids and texts (agent-facing: what is wrong, then Fix):
+- `autoRun`: "Effect's runner rejects on failure, `run` never rejects. Fix: use `run(op, deps)` and an explicit kind check that rethrows the original error."
+- `autoRunExit`: "The exit value of Effect is a cause tree, `run` returns a flat Outcome. Fix: use `run` and check `kind`."
+- `autoRunSyncUnwrap`: "The operand of the synchronous runner is already a plain function. Fix: call it directly."
+- `fallbackExitUsage`: "This use of the exit value has no automatic rewrite. Fix: switch on `kind` (`ok`, `failure`, `defect`, `aborted`) instead."
+- `fallbackFlipTag`: "`expectFailure` needs the failure tag and none could be found. Fix: write `expectFailure(await run(op, {}), 'Tag')` yourself."
+- `fallbackRunSync`: "An op is async and cannot be run synchronously. Fix: make the caller async and `await run(...)`, or make the operand a plain function."
+- `fallbackRunFork`: "`run` has no background fork. Fix: run inside `scope` with `s.spawn` or await `run(...)`."
+- `pendingInner`: "The operand is still an `Effect.gen`. Fix: none needed here; `migrate-gen` converts it first, then run this rule again."
+
+Guide anchor `#running`. How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
 
 Background:
 ```gherkin
 Background:
   Given the rule `@better-effect/migrate-run` is enabled at severity error
-  And the file under lint is `src/sample.ts` with `Effect`, `Exit`, `Cause` imported from effect
+  And the file under lint is `src/sample.ts` with `Effect`, `Exit`, `Cause` imported from effect (test scenarios say "test file" and lint `src/sample.test.ts`)
   And the host is any of oxlint, ESLint 10 or rslint
 ```
 
 ## Auto
 
 ```gherkin
-@rule:migrate-run @fix:auto @map:Effect.runPromise @D-YE-05 @pr55:test/delivery.test.ts:20
-Scenario: runPromise
+@rule:migrate-run @fix:auto @phase3 @DV-01 @DV-03 @map:Effect.runPromise @pr55:src/cli/ensure-endpoint.ts:121
+Scenario: runPromise in app code becomes run plus an explicit kind check
   Given the source below
   When the rule runs with --fix
-  Then it reports `autoRunOrThrow` at 1:7 and the output is the second block
+  Then it reports `autoRun` at 2:13
+  And the check is hoisted before the statement and throws the original value
+  And the value is read from the narrowed outcome
 ```
 ```ts
-await Effect.runPromise(program);
+async function main() {
+  const v = await Effect.runPromise(p);
+  use(v);
+}
 ```
 ```ts
-await runOrThrow(program);
+async function main() {
+  const r = await run(p, {});
+  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  const v = r.value;
+  use(v);
+}
 ```
 
 ```gherkin
-@rule:migrate-run @fix:auto @map:Effect.runPromise @D-YE-05
-Scenario: runPromise with a signal option
+@rule:migrate-run @fix:auto @phase3 @DV-01 @map:Effect.runPromise
+Scenario: return await of the runner
+  Given the call is the argument of `return await`
+  When the rule runs with --fix
+  Then the check is hoisted and the function returns `r.value`
+```
+```ts
+async function load() {
+  return await Effect.runPromise(p);
+}
+```
+```ts
+async function load() {
+  const r = await run(p, {});
+  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  return r.value;
+}
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @phase3 @DV-01 @map:Effect.runPromise
+Scenario: a call used as an expression statement keeps only the check
+  Given the result is not used and the call is inside a try block whose catch reads the tag
+  When the rule runs with --fix
+  Then the check is hoisted inside the same try block, so the catch still sees the original error (no wrapper object, DV-03) and nothing reports an info diagnostic
+```
+```ts
+async function go() {
+  try {
+    await Effect.runPromise(x);
+  } catch (error) {
+    if (error._tag === 'Gone') retire();
+  }
+}
+```
+```ts
+async function go() {
+  try {
+    const r = await run(x, {});
+    if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  } catch (error) {
+    if (error._tag === 'Gone') retire();
+  }
+}
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @phase3 @DV-01 @map:Effect.runPromise
+Scenario: options with a signal move to the third argument
   Given an options object with `signal`
   When the rule runs with --fix
-  Then an empty deps object fills the second slot and the options move to the third
+  Then the deps slot is filled with `{}` and the options become the third argument
 ```
 ```ts
-Effect.runPromise(p, { signal });
+async function go(signal: AbortSignal) {
+  await Effect.runPromise(p, { signal });
+}
 ```
 ```ts
-runOrThrow(p, {}, { signal });
+async function go(signal: AbortSignal) {
+  const r = await run(p, {}, { signal });
+  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+}
 ```
 
 ```gherkin
-@rule:migrate-run @fix:auto @map:Effect.runPromiseExit @D-YE-05 @pr55:src/cli/ensure-endpoint.ts:121
+@rule:migrate-run @fix:auto @phase3 @DV-01 @map:Effect.runPromise
+Scenario: a non-literal options identifier is copied
+  Given the options are an identifier
+  When the rule runs with --fix
+  Then the identifier is passed as the third argument unchanged
+```
+```ts
+async function go(opts: { signal: AbortSignal }) {
+  await Effect.runPromise(p, opts);
+}
+```
+```ts
+async function go(opts: { signal: AbortSignal }) {
+  const r = await run(p, {}, opts);
+  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+}
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @phase3 @DV-01 @map:Effect.runPromise
+Scenario: the hoisted name avoids a name that is already taken
+  Given `r` is already declared in the same block
+  When the rule runs with --fix
+  Then the next free name `r2` is used for the outcome
+```
+```ts
+async function go() {
+  const r = 1;
+  const v = await Effect.runPromise(p);
+  return r + v;
+}
+```
+```ts
+async function go() {
+  const r = 1;
+  const r2 = await run(p, {});
+  if (r2.kind !== 'ok') throw r2.kind === 'aborted' ? r2.reason : r2.error;
+  const v = r2.value;
+  return r + v;
+}
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @phase3 @DV-01 @map:Effect.runPromise
+Scenario: hoisting is impossible, the call is an operand of a conditional
+  Given the call is the consequent of a conditional expression
+  When the rule runs with --fix
+  Then the call becomes an inline awaited expression that checks the kind inside a callback and returns the value
+```
+```ts
+async function pick(flag: boolean) {
+  return flag ? await Effect.runPromise(p) : 0;
+}
+```
+```ts
+async function pick(flag: boolean) {
+  return flag ? await run(p, {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error; return r.value; }) : 0;
+}
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @phase3 @DV-01 @DV-03 @PT-12 @map:Effect.runPromise @pr55:test/endpoint.test.ts:103
+Scenario: rejects matcher in a test file
+  Given the test file `src/sample.test.ts` with `await expect(Effect.runPromise(p)).rejects.toThrow(/x/)`
+  When the rule runs with --fix
+  Then it reports `autoRun` and the call becomes `run(p, {}).then(expectOk)`
+  And the assertion text is unchanged, because `expectOk` throws an AssertionError that carries the failure message
+```
+```ts
+await expect(Effect.runPromise(p)).rejects.toThrow(/x/);
+```
+```ts
+await expect(run(p, {}).then(expectOk)).rejects.toThrow(/x/);
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @phase3 @DV-01 @PT-12 @map:Effect.runPromise
+Scenario: a value assertion in a test file
+  Given the test file `src/sample.test.ts` with `expect(await Effect.runPromise(p)).toBe(1)`
+  When the rule runs with --fix
+  Then the value is read through `expectOk` in place
+```
+```ts
+expect(await Effect.runPromise(p)).toBe(1);
+```
+```ts
+expect(await run(p, {}).then(expectOk)).toBe(1);
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @phase3 @D-02 @map:Effect.flip @pr55:test/aws-secrets.test.ts:23
+Scenario: flip inside a runner in a test becomes expectFailure
+  Given the test file `src/sample.test.ts` where the flipped failure is asserted with `toBeInstanceOf`
+  When the rule runs with --fix
+  Then the run is `run(write, {})` and the failure is read through `expectFailure` with the tag taken from the asserted class
+```
+```ts
+const error = await Effect.runPromise(Effect.flip(write));
+expect(error).toBeInstanceOf(SecretWriteFailed);
+```
+```ts
+const error = expectFailure(await run(write, {}), 'SecretWriteFailed');
+expect(error).toBeInstanceOf(SecretWriteFailed);
+```
+
+```gherkin
+@rule:migrate-run @fix:none @phase3 @D-02 @map:Effect.flip
+Scenario: flip inside a runner whose failure tag cannot be found
+  Given the test file `src/sample.test.ts` and no assertion that names the failure class
+  When the rule runs with --fix
+  Then it reports `fallbackFlipTag` and changes nothing (`expectFailure` needs the tag; a placeholder would not type-check)
+```
+```ts
+const error = await Effect.runPromise(Effect.flip(write));
+log(error);
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @phase3 @DV-02 @map:Effect.runPromiseExit @map:Exit.isFailure @map:Cause.squash @pr55:src/cli/ensure-endpoint.ts:121
 Scenario: runPromiseExit with recognised exit usage
   Given the source below, modelled on the CLI entry point
   When the rule runs with --fix
-  Then the run becomes `runOrThrow(settle(main))`
+  Then it reports `autoRunExit`, the run becomes `run(main, {})`
   And `Exit.isFailure(exit)` becomes `exit.kind !== 'ok'`
-  And `Cause.squash(exit.cause)` becomes the three-way expression over `kind`
-  And the statements around them keep their formatting
+  And `Cause.squash(exit.cause)` becomes `exit.kind === 'aborted' ? exit.reason : exit.error`
 ```
 ```ts
-const exit = await Effect.runPromiseExit(main);
-if (Exit.isFailure(exit)) {
-  const error = Cause.squash(exit.cause);
-  report(error);
+async function cli() {
+  const exit = await Effect.runPromiseExit(main);
+  if (Exit.isFailure(exit)) {
+    const error = Cause.squash(exit.cause);
+    report(error);
+  }
 }
 ```
 ```ts
-const exit = await runOrThrow(settle(main));
-if (exit.kind !== 'ok') {
-  const error = exit.kind === 'failure' ? exit.error : exit.kind === 'defect' ? exit.defect : exit.reason;
-  report(error);
+async function cli() {
+  const exit = await run(main, {});
+  if (exit.kind !== 'ok') {
+    const error = exit.kind === 'aborted' ? exit.reason : exit.error;
+    report(error);
+  }
 }
 ```
 
 ```gherkin
-@rule:migrate-run @fix:auto @map:Exit.isSuccess @D-YE-05
-Scenario: Exit.isSuccess and the value member
+@rule:migrate-run @fix:auto @phase3 @DV-02 @map:Exit.isSuccess
+Scenario: Exit.isSuccess guarding the value member
   Given `Exit.isSuccess(exit)` guarding `exit.value`
   When the rule runs with --fix
   Then the guard becomes `exit.kind === 'ok'` and `exit.value` is unchanged
 ```
 ```ts
-const exit = await Effect.runPromiseExit(job);
-if (Exit.isSuccess(exit)) use(exit.value);
+async function go() {
+  const exit = await Effect.runPromiseExit(job);
+  if (Exit.isSuccess(exit)) use(exit.value);
+}
 ```
 ```ts
-const exit = await runOrThrow(settle(job));
-if (exit.kind === 'ok') use(exit.value);
+async function go() {
+  const exit = await run(job, {});
+  if (exit.kind === 'ok') use(exit.value);
+}
 ```
 
 ```gherkin
-@rule:migrate-run @fix:auto @map:Effect.runPromise @D-YE-05 @pr55:test/endpoint.test.ts:65
-Scenario: rejects matcher in a test
-  Given `await expect(Effect.runPromise(x)).rejects.toThrow(/msg/)`
+@rule:migrate-run @fix:auto @phase3 @DV-02 @map:Effect.runPromiseExit
+Scenario: runPromiseExit with other exit usage keeps valid code and reports a fallback
+  Given the exit value is passed to `Exit.match`
   When the rule runs with --fix
-  Then the call is rewritten to `runOrThrow(x)`
-  And an extra `infoOpFailureWrap` is reported for the matcher, because the rejection is now an `OpFailure` and the message must be checked (V-07)
+  Then the run call becomes `run(main, {})` and the exit usage is left as written
+  And it reports `fallbackExitUsage` at the `Exit.match` call (the value is an Outcome now; the line asks for a `kind` switch)
 ```
 ```ts
-await expect(Effect.runPromise(x)).rejects.toThrow(/msg/);
+async function go() {
+  const exit = await Effect.runPromiseExit(main);
+  Exit.match(exit, { onSuccess: ok, onFailure: bad });
+}
 ```
 ```ts
-await expect(runOrThrow(x)).rejects.toThrow(/msg/);
+async function go() {
+  const exit = await run(main, {});
+  Exit.match(exit, { onSuccess: ok, onFailure: bad });
+}
 ```
 
 ```gherkin
-@rule:migrate-run @fix:auto @map:Effect.runPromise @D-YE-05
-Scenario: a catch block that inspects the tag
-  Given a try/catch reading `error._tag` after `Effect.runPromise`
+@rule:migrate-run @fix:auto @phase3 @DV-01 @map:Effect.runSync @pr55:test/endpoint.test.ts:79
+Scenario: runSync of a same-file plain function inside an assertion
+  Given `requireTestModeKey` is declared in this file as a plain function (migrate-gen already converted it, no `op(` call)
   When the rule runs with --fix
-  Then the call is rewritten and `infoOpFailureWrap` is reported at the `_tag` read, saying the tag now lives on `error.error`
+  Then it reports `autoRunSyncUnwrap` and the runner is removed
 ```
 ```ts
-try { await Effect.runPromise(x); } catch (error) { if (error._tag === 'Gone') retire(); }
+const requireTestModeKey = (k: string): string => {
+  if (!k.startsWith('sk_test_')) throw new KeyRejected();
+  return k;
+};
+expect(() => Effect.runSync(requireTestModeKey(k))).toThrow(/x/);
 ```
 ```ts
-try { await runOrThrow(x); } catch (error) { if (error._tag === 'Gone') retire(); }
+const requireTestModeKey = (k: string): string => {
+  if (!k.startsWith('sk_test_')) throw new KeyRejected();
+  return k;
+};
+expect(() => requireTestModeKey(k)).toThrow(/x/);
 ```
 
 ```gherkin
-@rule:migrate-run @fix:auto @map:Effect.runPromise @D-YE-05 @pr55:test/delivery.test.ts:90
-Scenario: a run of an already rewritten provide
-  Given the argument is `provide(x, { delivery: { send } })` produced by earlier rules
+@rule:migrate-run @fix:auto @phase3 @DV-01 @map:Effect.runSync
+Scenario: runSync of a same-file plain function used as a value
+  Given the same plain function used as a value assertion
   When the rule runs with --fix
-  Then only the outer call changes
+  Then the call is unwrapped to `parseKey(k)`
 ```
 ```ts
-await Effect.runPromise(provide(x, { delivery: { send } }));
+const parseKey = (k: string): string => k.trim();
+expect(Effect.runSync(parseKey(k))).toBe('a');
 ```
 ```ts
-await runOrThrow(provide(x, { delivery: { send } }));
+const parseKey = (k: string): string => k.trim();
+expect(parseKey(k)).toBe('a');
 ```
 
 ```gherkin
-@rule:migrate-run @fix:auto @map:Effect.runPromise @D-YE-05
-Scenario: a namespace import and an alias are both recognised
-  Given `import * as Fx from 'effect/Effect'`
+@rule:migrate-run @fix:auto @phase3 @DV-01 @map:Effect.runSync
+Scenario: runSync of an op inside an already async function
+  Given the operand is an op value and the enclosing function is async
   When the rule runs with --fix
-  Then `Fx.runPromise(p)` becomes `runOrThrow(p)`
+  Then the sync runner becomes an awaited `run` with the kind check hoisted
 ```
 ```ts
-import * as Fx from 'effect/Effect';
-await Fx.runPromise(p);
+async function go() {
+  const key = Effect.runSync(makeKey);
+  use(key);
+}
 ```
 ```ts
-import * as Fx from 'effect/Effect';
-await runOrThrow(p);
+async function go() {
+  const r = await run(makeKey, {});
+  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  const key = r.value;
+  use(key);
+}
 ```
 
-## Suggest
-
-```gherkin
-@rule:migrate-run @fix:suggest @map:Effect.runPromiseExit @D-YE-05
-Scenario: runPromiseExit with other exit usage
-  Given `Exit.match(exit, ...)` or the exit passed to another function
-  When the rule runs with suggestions applied
-  Then it reports `suggestRunExit` with link `#running`, the autofix output equals the input
-  And suggestion `settleExit` rewrites only the run call to `runOrThrow(settle(main))`, leaving the exit usage for the reader
-```
-```ts
-const exit = await Effect.runPromiseExit(main);
-Exit.match(exit, { onSuccess: ok, onFailure: bad });
-```
-```ts
-const exit = await runOrThrow(settle(main));
-Exit.match(exit, { onSuccess: ok, onFailure: bad });
-```
-
-## Manual
+## Fallback reports (code stays valid)
 
 ```gherkin
-@rule:migrate-run @fix:manual @map:Effect.runSync @D-YE-05 @pr55:test/endpoint.test.ts:79
-Scenario: runSync, runSyncExit and runFork
-  Given one call of each
-  When the rule runs
-  Then each reports `manualRunSync` with the hint "make it a plain function or await run(...)" and link `#running`, and offers no fix
+@rule:migrate-run @fix:none @phase3 @DV-01 @map:Effect.runSync
+Scenario: runSync whose operand is still a generator waits for migrate-gen
+  Given `Effect.runSync(Effect.gen(function* () { ... }))`
+  When the rule runs with --fix
+  Then it reports `pendingInner` and changes nothing (inner-first: migrate-gen converts the generator, then this rule runs again)
 ```
 ```ts
-Effect.runSync(requireKey('x'));
-Effect.runSyncExit(requireKey('y'));
+const v = Effect.runSync(Effect.gen(function* () { return 1; }));
+```
+
+```gherkin
+@rule:migrate-run @fix:none @phase3 @DV-01 @map:Effect.runSync @map:Effect.runSyncExit
+Scenario: runSync of an unresolvable effect in an exported sync function
+  Given an exported synchronous function calling `Effect.runSync(build(x))` and `Effect.runSyncExit(build(x))` where `build` is imported
+  When the rule runs with --fix
+  Then it reports `fallbackRunSync` for each call and the text does not change (making the function async would change an exported signature, R-01)
+```
+```ts
+export function load(x: string) {
+  const a = Effect.runSync(build(x));
+  const b = Effect.runSyncExit(build(x));
+  return [a, b];
+}
+```
+
+```gherkin
+@rule:migrate-run @fix:none @phase3 @D-05 @map:Effect.runFork
+Scenario: runFork
+  Given `Effect.runFork(background)`
+  When the rule runs with --fix
+  Then it reports `fallbackRunFork` and changes nothing (the background case is the open decision D-05)
+```
+```ts
 Effect.runFork(background);
 ```
 
 ## Valid, idempotency, host parity
 
 ```gherkin
-@rule:migrate-run @fix:none @D-YE-05
+@rule:migrate-run @fix:none @phase3 @DV-01
 Scenario: already migrated
-  Given `await runOrThrow(program)`
+  Given `run(p, {})` with the explicit kind check
   When the rule runs
   Then it reports 0 diagnostics
 ```
 ```ts
-await runOrThrow(program);
+async function go() {
+  const r = await run(p, {});
+  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  return r.value;
+}
 ```
 
 ```gherkin
-@rule:migrate-run @fix:none @D-YE-05
+@rule:migrate-run @fix:none @phase3 @DV-01
 Scenario: a runPromise method of another object
-  Given `runtime.runPromise(eff)` where `runtime` is not the effect namespace
+  Given `client.runPromise(x)` where `client` is not the effect namespace
   When the rule runs
   Then there is no report from this rule (managed runtimes belong to migrate-services)
 ```
 ```ts
-runtime.runPromise(eff);
+client.runPromise(x);
 ```
 
 ```gherkin
-@rule:migrate-run @fix:none @D-YE-05
+@rule:migrate-run @fix:none @phase3 @DV-01
+Scenario: a local variable named Effect
+  Given `Effect` is declared locally, not imported from effect
+  When the rule runs
+  Then there is no report
+```
+```ts
+const Effect = { runPromise: (x: number) => Promise.resolve(x) };
+Effect.runPromise(1);
+```
+
+```gherkin
+@rule:migrate-run @fix:none @phase3 @DV-01
 Scenario: Idempotent second pass
   Given the output of every auto scenario above
   When the rule runs with --fix a second time
-  Then it reports 0 diagnostics except the intentional `infoOpFailureWrap`, and the text does not change
+  Then it reports 0 diagnostics except the intentional fallback lines, and the text does not change
 ```
 
 ```gherkin
-@rule:migrate-run @fix:auto @D-YE-01
+@rule:migrate-run @fix:auto @phase3 @D-YE-01
 Scenario Outline: Same output in oxlint, ESLint and rslint
-  Given the source `await Effect.runPromise(program)`
+  Given the source `await expect(Effect.runPromise(program)).rejects.toThrow(/x/)` in a test file
   When the rule runs with --fix in <host>
-  Then the output is `await runOrThrow(program)` byte for byte
+  Then the output is `await expect(run(program, {}).then(expectOk)).rejects.toThrow(/x/)` byte for byte
   Examples:
     | host   |
     | oxlint |
@@ -234,13 +482,12 @@ Unit tests are generated from this BDD description.
 
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
-import { report, reportAt, reportWithSuggestions } from '../support/cases.ts';
+import { report, reportAt } from '../support/cases.ts';
 import { migrateRunRule } from '../../src/rules/migrate-run.ts';
 
-// The scenarios omit imports; the Background says `Effect`, `Exit`, `Cause` are imported from effect.
-// This header is prepended to code and output of the cases that need it (reports then sit on line 2).
-// Imports are not edited by this rule (D-YE-06), so the header is identical in the output.
-// Cases whose output still holds an intentional `infoOpFailureWrap` are marked `followUp`.
+// The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
+// code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
+// rule (D-YE-06), so the header is identical in the output.
 const HEADER = "import { Cause, Effect, Exit } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -248,140 +495,359 @@ const lines = (...rows: string[]): string => rows.join('\n');
 const valid: ValidCase[] = [
   {
     name: '[migrate-run] already migrated',
-    code: withHeader('await runOrThrow(program);'),
+    code: withHeader(
+      lines(
+        'async function go() {',
+        '  const r = await run(p, {});',
+        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        '  return r.value;',
+        '}',
+      ),
+    ),
   },
   {
     name: '[migrate-run] a runPromise method of another object',
-    code: withHeader('runtime.runPromise(eff);'),
+    code: withHeader('client.runPromise(x);'),
+  },
+  {
+    name: '[migrate-run] a local variable named Effect',
+    code: lines(
+      'const Effect = { runPromise: (x: number) => Promise.resolve(x) };',
+      'Effect.runPromise(1);',
+    ),
   },
 ];
 
-/** One auto scenario: a single `autoRunOrThrow` or `autoRunExit` report with the fixed output. */
-function auto(
-  title: string,
-  messageId: 'autoRunOrThrow' | 'autoRunExit',
-  code: string,
-  output: string,
-  position?: readonly [number, number],
-): InvalidCase {
-  return {
-    name: `[migrate-run] ${title}`,
-    code: withHeader(code),
-    errors: [
-      position === undefined ? report(messageId) : reportAt(messageId, position[0], position[1]),
-    ],
-    output: withHeader(output),
-  };
-}
-
 const invalid: InvalidCase[] = [
-  auto(
-    'runPromise',
-    'autoRunOrThrow',
-    'await Effect.runPromise(program);',
-    'await runOrThrow(program);',
-    [2, 7],
-  ),
-  auto(
-    'runPromise with a signal option',
-    'autoRunOrThrow',
-    'Effect.runPromise(p, { signal });',
-    'runOrThrow(p, {}, { signal });',
-  ),
-  auto(
-    'runPromiseExit with recognised exit usage',
-    'autoRunExit',
-    lines(
-      'const exit = await Effect.runPromiseExit(main);',
-      'if (Exit.isFailure(exit)) {',
-      '  const error = Cause.squash(exit.cause);',
-      '  report(error);',
-      '}',
-    ),
-    lines(
-      'const exit = await runOrThrow(settle(main));',
-      "if (exit.kind !== 'ok') {",
-      "  const error = exit.kind === 'failure' ? exit.error : exit.kind === 'defect' ? exit.defect : exit.reason;",
-      '  report(error);',
-      '}',
-    ),
-  ),
-  auto(
-    'Exit.isSuccess and the value member',
-    'autoRunExit',
-    lines(
-      'const exit = await Effect.runPromiseExit(job);',
-      'if (Exit.isSuccess(exit)) use(exit.value);',
-    ),
-    lines(
-      'const exit = await runOrThrow(settle(job));',
-      "if (exit.kind === 'ok') use(exit.value);",
-    ),
-  ),
   {
-    name: '[migrate-run] rejects matcher in a test',
-    code: withHeader('await expect(Effect.runPromise(x)).rejects.toThrow(/msg/);'),
-    errors: [report('autoRunOrThrow'), report('infoOpFailureWrap')],
-    output: withHeader('await expect(runOrThrow(x)).rejects.toThrow(/msg/);'),
-    followUp: true,
-  },
-  {
-    name: '[migrate-run] a catch block that inspects the tag',
+    name: '[migrate-run] runPromise in app code becomes run plus an explicit kind check',
     code: withHeader(
-      "try { await Effect.runPromise(x); } catch (error) { if (error._tag === 'Gone') retire(); }",
+      lines('async function main() {', '  const v = await Effect.runPromise(p);', '  use(v);', '}'),
     ),
-    errors: [report('autoRunOrThrow'), report('infoOpFailureWrap')],
+    errors: [reportAt('autoRun', 3, 13)],
     output: withHeader(
-      "try { await runOrThrow(x); } catch (error) { if (error._tag === 'Gone') retire(); }",
+      lines(
+        'async function main() {',
+        '  const r = await run(p, {});',
+        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        '  const v = r.value;',
+        '  use(v);',
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] return await of the runner',
+    code: withHeader(lines('async function load() {', '  return await Effect.runPromise(p);', '}')),
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        'async function load() {',
+        '  const r = await run(p, {});',
+        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        '  return r.value;',
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] a call used as an expression statement keeps only the check',
+    code: withHeader(
+      lines(
+        'async function go() {',
+        '  try {',
+        '    await Effect.runPromise(x);',
+        '  } catch (error) {',
+        "    if (error._tag === 'Gone') retire();",
+        '  }',
+        '}',
+      ),
+    ),
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        'async function go() {',
+        '  try {',
+        '    const r = await run(x, {});',
+        "    if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        '  } catch (error) {',
+        "    if (error._tag === 'Gone') retire();",
+        '  }',
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] options with a signal move to the third argument',
+    code: withHeader(
+      lines(
+        'async function go(signal: AbortSignal) {',
+        '  await Effect.runPromise(p, { signal });',
+        '}',
+      ),
+    ),
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        'async function go(signal: AbortSignal) {',
+        '  const r = await run(p, {}, { signal });',
+        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] a non-literal options identifier is copied',
+    code: withHeader(
+      lines(
+        'async function go(opts: { signal: AbortSignal }) {',
+        '  await Effect.runPromise(p, opts);',
+        '}',
+      ),
+    ),
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        'async function go(opts: { signal: AbortSignal }) {',
+        '  const r = await run(p, {}, opts);',
+        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] the hoisted name avoids a name that is already taken',
+    code: withHeader(
+      lines(
+        'async function go() {',
+        '  const r = 1;',
+        '  const v = await Effect.runPromise(p);',
+        '  return r + v;',
+        '}',
+      ),
+    ),
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        'async function go() {',
+        '  const r = 1;',
+        '  const r2 = await run(p, {});',
+        "  if (r2.kind !== 'ok') throw r2.kind === 'aborted' ? r2.reason : r2.error;",
+        '  const v = r2.value;',
+        '  return r + v;',
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] hoisting is impossible, the call is an operand of a conditional',
+    code: withHeader(
+      lines(
+        'async function pick(flag: boolean) {',
+        '  return flag ? await Effect.runPromise(p) : 0;',
+        '}',
+      ),
+    ),
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        'async function pick(flag: boolean) {',
+        "  return flag ? await run(p, {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error; return r.value; }) : 0;",
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] rejects matcher in a test file',
+    code: withHeader('await expect(Effect.runPromise(p)).rejects.toThrow(/x/);'),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader('await expect(run(p, {}).then(expectOk)).rejects.toThrow(/x/);'),
+  },
+  {
+    name: '[migrate-run] a value assertion in a test file',
+    code: withHeader('expect(await Effect.runPromise(p)).toBe(1);'),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader('expect(await run(p, {}).then(expectOk)).toBe(1);'),
+  },
+  {
+    name: '[migrate-run] flip inside a runner in a test becomes expectFailure',
+    code: withHeader(
+      lines(
+        'const error = await Effect.runPromise(Effect.flip(write));',
+        'expect(error).toBeInstanceOf(SecretWriteFailed);',
+      ),
+    ),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        "const error = expectFailure(await run(write, {}), 'SecretWriteFailed');",
+        'expect(error).toBeInstanceOf(SecretWriteFailed);',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] flip inside a runner whose failure tag cannot be found',
+    code: withHeader(
+      lines('const error = await Effect.runPromise(Effect.flip(write));', 'log(error);'),
+    ),
+    filename: 'src/sample.test.ts',
+    errors: [report('fallbackFlipTag')],
+    output: null,
+  },
+  {
+    name: '[migrate-run] runPromiseExit with recognised exit usage',
+    code: withHeader(
+      lines(
+        'async function cli() {',
+        '  const exit = await Effect.runPromiseExit(main);',
+        '  if (Exit.isFailure(exit)) {',
+        '    const error = Cause.squash(exit.cause);',
+        '    report(error);',
+        '  }',
+        '}',
+      ),
+    ),
+    errors: [report('autoRunExit')],
+    output: withHeader(
+      lines(
+        'async function cli() {',
+        '  const exit = await run(main, {});',
+        "  if (exit.kind !== 'ok') {",
+        "    const error = exit.kind === 'aborted' ? exit.reason : exit.error;",
+        '    report(error);',
+        '  }',
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] Exit.isSuccess guarding the value member',
+    code: withHeader(
+      lines(
+        'async function go() {',
+        '  const exit = await Effect.runPromiseExit(job);',
+        '  if (Exit.isSuccess(exit)) use(exit.value);',
+        '}',
+      ),
+    ),
+    errors: [report('autoRunExit')],
+    output: withHeader(
+      lines(
+        'async function go() {',
+        '  const exit = await run(job, {});',
+        "  if (exit.kind === 'ok') use(exit.value);",
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] runPromiseExit with other exit usage keeps valid code and reports a fallback',
+    code: withHeader(
+      lines(
+        'async function go() {',
+        '  const exit = await Effect.runPromiseExit(main);',
+        '  Exit.match(exit, { onSuccess: ok, onFailure: bad });',
+        '}',
+      ),
+    ),
+    errors: [reportAt('fallbackExitUsage', 4, 3)],
+    output: withHeader(
+      lines(
+        'async function go() {',
+        '  const exit = await run(main, {});',
+        '  Exit.match(exit, { onSuccess: ok, onFailure: bad });',
+        '}',
+      ),
     ),
     followUp: true,
   },
-  auto(
-    'a run of an already rewritten provide',
-    'autoRunOrThrow',
-    'await Effect.runPromise(provide(x, { delivery: { send } }));',
-    'await runOrThrow(provide(x, { delivery: { send } }));',
-  ),
   {
-    name: '[migrate-run] a namespace import and an alias are both recognised',
-    code: lines("import * as Fx from 'effect/Effect';", 'await Fx.runPromise(p);'),
-    errors: [report('autoRunOrThrow')],
-    output: lines("import * as Fx from 'effect/Effect';", 'await runOrThrow(p);'),
-  },
-  {
-    name: '[migrate-run] runPromiseExit with other exit usage',
+    name: '[migrate-run] runSync of a same-file plain function inside an assertion',
     code: withHeader(
       lines(
-        'const exit = await Effect.runPromiseExit(main);',
-        'Exit.match(exit, { onSuccess: ok, onFailure: bad });',
+        'const requireTestModeKey = (k: string): string => {',
+        "  if (!k.startsWith('sk_test_')) throw new KeyRejected();",
+        '  return k;',
+        '};',
+        'expect(() => Effect.runSync(requireTestModeKey(k))).toThrow(/x/);',
       ),
     ),
-    errors: [
-      reportWithSuggestions('suggestRunExit', [
-        {
-          messageId: 'settleExit',
-          output: withHeader(
-            lines(
-              'const exit = await runOrThrow(settle(main));',
-              'Exit.match(exit, { onSuccess: ok, onFailure: bad });',
-            ),
-          ),
-        },
-      ]),
-    ],
+    errors: [report('autoRunSyncUnwrap')],
+    output: withHeader(
+      lines(
+        'const requireTestModeKey = (k: string): string => {',
+        "  if (!k.startsWith('sk_test_')) throw new KeyRejected();",
+        '  return k;',
+        '};',
+        'expect(() => requireTestModeKey(k)).toThrow(/x/);',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] runSync of a same-file plain function used as a value',
+    code: withHeader(
+      lines(
+        'const parseKey = (k: string): string => k.trim();',
+        "expect(Effect.runSync(parseKey(k))).toBe('a');",
+      ),
+    ),
+    errors: [report('autoRunSyncUnwrap')],
+    output: withHeader(
+      lines('const parseKey = (k: string): string => k.trim();', "expect(parseKey(k)).toBe('a');"),
+    ),
+  },
+  {
+    name: '[migrate-run] runSync of an op inside an already async function',
+    code: withHeader(
+      lines('async function go() {', '  const key = Effect.runSync(makeKey);', '  use(key);', '}'),
+    ),
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        'async function go() {',
+        '  const r = await run(makeKey, {});',
+        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        '  const key = r.value;',
+        '  use(key);',
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] runSync whose operand is still a generator waits for migrate-gen',
+    code: withHeader('const v = Effect.runSync(Effect.gen(function* () { return 1; }));'),
+    errors: [report('pendingInner')],
     output: null,
   },
   {
-    name: '[migrate-run] runSync, runSyncExit and runFork',
+    name: '[migrate-run] runSync of an unresolvable effect in an exported sync function',
     code: withHeader(
       lines(
-        "Effect.runSync(requireKey('x'));",
-        "Effect.runSyncExit(requireKey('y'));",
-        'Effect.runFork(background);',
+        'export function load(x: string) {',
+        '  const a = Effect.runSync(build(x));',
+        '  const b = Effect.runSyncExit(build(x));',
+        '  return [a, b];',
+        '}',
       ),
     ),
-    errors: [report('manualRunSync'), report('manualRunSync'), report('manualRunSync')],
+    errors: [report('fallbackRunSync'), report('fallbackRunSync')],
     output: null,
+  },
+  {
+    name: '[migrate-run] runFork',
+    code: withHeader('Effect.runFork(background);'),
+    errors: [report('fallbackRunFork')],
+    output: null,
+  },
+  {
+    name: '[migrate-run] same output in oxlint, ESLint and rslint',
+    code: withHeader('await expect(Effect.runPromise(program)).rejects.toThrow(/x/);'),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader('await expect(run(program, {}).then(expectOk)).rejects.toThrow(/x/);'),
   },
 ];
 
