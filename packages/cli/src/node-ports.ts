@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { access, readdir, readFile, writeFile } from 'node:fs/promises';
+import { access, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import type { Clock, Exec, Fs, Git, Io } from './ports.ts';
 
 export const nodeExec: Exec = {
@@ -21,6 +21,8 @@ export const nodeFs: Fs = {
       () => false,
     ),
   list: (dir) => readdir(dir),
+  rename: (from, to) => rename(from, to),
+  remove: (path) => rm(path, { force: true }),
 };
 
 export const nodeGit: Git = {

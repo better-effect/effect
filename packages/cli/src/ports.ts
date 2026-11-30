@@ -14,6 +14,9 @@ export interface Fs {
   writeText(path: string, content: string): Promise<void>;
   exists(path: string): Promise<boolean>;
   list(dir: string): Promise<readonly string[]>;
+  /** Atomic replace: the target is either the old or the new content, never a mix. */
+  rename(from: string, to: string): Promise<void>;
+  remove(path: string): Promise<void>;
 }
 
 export interface Git {
@@ -34,3 +37,6 @@ export interface Io {
   readonly git: Git;
   readonly clock: Clock;
 }
+
+/** The side-effect ports a pipeline stage may use (everything of `Io` except the output channels). */
+export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'clock'>;
