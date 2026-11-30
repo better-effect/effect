@@ -13,3 +13,8 @@ export function ok<A>(value: A): Ok<A> {
 export function err<E>(error: E): Err<E> {
   return { ok: false, error };
 }
+
+// For edges only: the value, or a throw (T-1100 red stub).
+export function unwrap<A, E>(result: Result<A, E>): A {
+  throw new Error(`not implemented: unwrap ${String(result.ok)}`);
+}

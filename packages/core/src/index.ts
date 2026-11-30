@@ -1,5 +1,5 @@
 // Public entry of @better-effect/core. Named re-exports only (no wildcard re-exports).
-export { ok, err } from './result.ts';
+export { ok, err, unwrap } from './result.ts';
 export type { Ok, Err, Result } from './result.ts';
 export { airlock } from './airlock.ts';
 export type { Airlock, AirlockOptions } from './airlock.ts';

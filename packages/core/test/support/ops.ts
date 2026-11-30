@@ -3,7 +3,8 @@
 import { op } from '../../src/op.ts';
 import { settle } from '../../src/outcome.ts';
 import { run } from '../../src/run.ts';
-import type { Op, Outcome, RunContext } from '../../src/types.ts';
+import type { Result } from '../../src/result.ts';
+import type { Op, RunContext } from '../../src/types.ts';
 import { deferred } from './deferred.ts';
 
 /** Lets promise continuations and queued macrotasks run. */
@@ -35,7 +36,7 @@ export function early<T>(pending: Promise<T>): Promise<T> {
 export async function settledPlain<A, E>(
   target: Op<A, E>,
   ctx?: RunContext,
-): Promise<Outcome<A, E>> {
+): Promise<Result<A, E>> {
   const outcome = await run(settle(target), {}, ctx);
   if (outcome.kind !== 'ok') {
     throw new Error(`settle itself ended ${outcome.kind}`);
@@ -93,25 +94,25 @@ export function keysOf(value: unknown): string[] {
   return typeof value === 'object' && value !== null ? Object.keys(value) : [];
 }
 
-export function suppressedOf(outcome: Outcome<unknown, unknown>): readonly unknown[] | undefined {
-  return 'suppressed' in outcome ? outcome.suppressed : undefined;
+export function suppressedOf(outcome: Result<unknown, unknown>): readonly unknown[] | undefined {
+  return 'errors' in outcome ? outcome.errors : undefined;
 }
 
-export function failureOf(outcome: Outcome<unknown, unknown>): unknown {
+export function failureOf(outcome: Result<unknown, unknown>): unknown {
   if (outcome.kind !== 'failure') {
     throw new Error(`expected a failure outcome, got ${outcome.kind}`);
   }
   return outcome.error;
 }
 
-export function defectOf(outcome: Outcome<unknown, unknown>): unknown {
+export function defectOf(outcome: Result<unknown, unknown>): unknown {
   if (outcome.kind !== 'defect') {
     throw new Error(`expected a defect outcome, got ${outcome.kind}`);
   }
-  return outcome.error;
+  return outcome.defect;
 }
 
-export function reasonOf(outcome: Outcome<unknown, unknown>): unknown {
+export function reasonOf(outcome: Result<unknown, unknown>): unknown {
   if (outcome.kind !== 'aborted') {
     throw new Error(`expected an aborted outcome, got ${outcome.kind}`);
   }
