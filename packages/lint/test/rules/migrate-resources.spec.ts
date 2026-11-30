@@ -11,6 +11,7 @@ Rewrites:
 - `Effect.ensuring(x, cleanup)` becomes `try { return await use(x); } finally { await use(shield(cleanup)); }` inside an op body: the finalizer of Effect cannot be interrupted, so the cleanup runs inside `shield`.
 - `Effect.addFinalizer(f)` inside a scoped body becomes a resource with a no-op acquire: `await using finalizer = await use(resource(op('<file>_L<line>')(async () => undefined), () => { <body of f> }))` (the no-op acquire is a named op, SP-15; names `finalizer`, `finalizer2`, ... in source order); it releases in LIFO order with the other resources.
 - `Effect.scoped(body)` becomes `body`: the op body is the scope, every `await using` inside it is released when it ends.
+- A `use` function with a block body (T-1332, router `src/cli/aws-secrets.ts` `write`) is converted when its statements end with one `return <effect>` and no earlier statement returns: the statements stay in order with the resource binding read as `x.value`, and the returned effect is run with `return await use(<effect>)`. The spec queries are taken from the returned effect. A block body that returns early (an `if` with a `return`), has no final `return <effect>`, or binds the resource name again cannot be read this way and falls back (`fallbackResourceShape`).
 - A release whose body is an effect-valued call that swallows its own failure is converted too (T-1314): `call.pipe(Effect.ignore)`, `Effect.ignore(call)` and, after the error-handling rule ran first, `orElse(call, () => undefined)`. The release becomes `async (x) => { void await use(settle(shield(call))); }` (T-1321): `run` would be flagged by `no-nested-run` inside the op body, so the release reaches the run context through the `use` of the enclosing op body (the call's deps are then passed by `use`, and its deps join the op spec), `shield` lets the call finish, and `settle` turns its failure or defect into a value, so the swallowing is kept and the release cannot fail; the leading `void` states that the outcome is dropped on purpose (a bare `await` is flagged by `no-ignored-outcome`; a `catch` would be flagged by `no-signal-swallow`). A call without the swallowing, a longer pipeline, or an `orElse` whose fallback is not `undefined` still falls back (`fallbackRelease`).
 - A release that reads the exit argument (`(dir, exit) => ...`) cannot be converted, because `release` receives only the value (D-39): `fallbackReleaseExit`. A release that is not an arrow function (an identifier or a call: its result may be an effect) cannot be converted either: `fallbackRelease`. Both keep the text.
 - Inner-first (D-YE-05): the arguments are rewritten by their own rules before this rule applies; imports are added by migrate-imports (D-YE-06), so `resource`, `shield` and `op` are not imported here.
@@ -281,6 +282,43 @@ op<{ errors: ErrorOf<ReturnType<typeof use>>; deps: Deps<ReturnType<typeof use>>
 });
 ```
 
+```gherkin
+@rule:migrate-resources @fix:auto @phase3 @DV-21 @T-1332 @map:Effect.acquireUseRelease @pr55:src/cli/aws-secrets.ts:43
+Scenario: a use function with a block body that computes a value and returns the effect
+  Given `Effect.acquireUseRelease(makeTemp, (dir) => { const file = join(dir, 'secret.txt'); return write(file); }, (dir) => Effect.sync(() => rm(dir)))` written as an expression, not as a statement
+  When the rule runs with --fix
+  Then it reports `autoResource` at 2:1 (not `fallbackResourceShape`) and the output is the second block
+  And the statements before the return stay in order, reading `dir` as `dir.value`, and the returned effect runs with `return await use(...)`
+  And the spec reads its type queries from the returned effect (`write(file)`), like the expression-body form
+```
+```ts
+Effect.acquireUseRelease(makeTemp, (dir) => { const file = join(dir, 'secret.txt'); return write(file); }, (dir) => Effect.sync(() => rm(dir)));
+```
+```ts
+op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>('sample_L2')(async ({ use }) => {
+  await using dir = await use(resource(makeTemp, (dir) => { rm(dir); }));
+  const file = join(dir.value, 'secret.txt');
+  return await use(write(file));
+});
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @phase3 @DV-21 @T-1332 @map:Effect.acquireUseRelease
+Scenario: a block body use that only returns the effect, inside a service member
+  Given `{ write: (id) => Effect.acquireUseRelease(makeTemp, (dir) => { return put(id, dir); }, (dir) => Effect.sync(() => rm(dir))) }`, the shape of an `OperatorSecrets` member
+  When the rule runs with --fix
+  Then the member becomes an op named after its key, so the enclosing object holds no unconverted `acquireUseRelease`
+```
+```ts
+const secrets = { write: (id) => Effect.acquireUseRelease(makeTemp, (dir) => { return put(id, dir); }, (dir) => Effect.sync(() => rm(dir))) };
+```
+```ts
+const secrets = { write: (id) => op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof put>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof put>> }>('write')(async ({ use }) => {
+  await using dir = await use(resource(makeTemp, (dir) => { rm(dir); }));
+  return await use(put(id, dir.value));
+}) };
+```
+
 ## Fallback reports (code stays valid)
 
 ```gherkin
@@ -304,6 +342,19 @@ Scenario: a release that is not a function literal
 ```ts
 Effect.acquireUseRelease(open, use, closeIt);
 Effect.acquireUseRelease(open, use, makeCloser(cfg));
+```
+
+```gherkin
+@rule:migrate-resources @fix:none @phase3 @DL-24 @T-1332 @map:Effect.acquireUseRelease
+Scenario: a block body use that cannot be read as statements and one final return
+  Given three `acquireUseRelease` calls whose `use` has a block body: one returns early inside an `if`, one has no `return <effect>` at the end, one binds `dir` again in a nested function
+  When the rule runs with --fix
+  Then each reports `fallbackResourceShape` and the text does not change
+```
+```ts
+Effect.acquireUseRelease(open, (dir) => { if (dir.empty) { return none; } return read(dir); }, (dir) => Effect.sync(() => rm(dir)));
+Effect.acquireUseRelease(open, (dir) => { log(dir); }, (dir) => Effect.sync(() => rm(dir)));
+Effect.acquireUseRelease(open, (dir) => { const twice = (dir) => dir + dir; return read(twice(dir)); }, (dir) => Effect.sync(() => rm(dir)));
 ```
 
 ## Valid, idempotency, host parity
@@ -642,6 +693,54 @@ const invalid: InvalidCase[] = [
         '});',
       ),
     ),
+  },
+  {
+    name: '[migrate-resources] a block body use with a statement before the final return keeps the statements and reads the binding as value',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      "Effect.acquireUseRelease(makeTemp, (dir) => { const file = join(dir, 'secret.txt'); return write(file); }, (dir) => Effect.sync(() => rm(dir)));",
+    ),
+    errors: [report('autoResource')],
+    output: withHeader(
+      lines(
+        "op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>('sample_L2')(async ({ use }) => {",
+        '  await using dir = await use(resource(makeTemp, (dir) => { rm(dir); }));',
+        "  const file = join(dir.value, 'secret.txt');",
+        '  return await use(write(file));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] a block body use inside a service member becomes an op named after the key',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      'const secrets = { write: (id) => Effect.acquireUseRelease(makeTemp, (dir) => { return put(id, dir); }, (dir) => Effect.sync(() => rm(dir))) };',
+    ),
+    errors: [report('autoResource')],
+    output: withHeader(
+      lines(
+        "const secrets = { write: (id) => op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof put>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof put>> }>('write')(async ({ use }) => {",
+        '  await using dir = await use(resource(makeTemp, (dir) => { rm(dir); }));',
+        '  return await use(put(id, dir.value));',
+        '}) };',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] a block body use that returns early, has no final return or binds the resource name again falls back (exceptional)',
+    code: withHeader(
+      lines(
+        'Effect.acquireUseRelease(open, (dir) => { if (dir.empty) { return none; } return read(dir); }, (dir) => Effect.sync(() => rm(dir)));',
+        'Effect.acquireUseRelease(open, (dir) => { log(dir); }, (dir) => Effect.sync(() => rm(dir)));',
+        'Effect.acquireUseRelease(open, (dir) => { const twice = (dir) => dir + dir; return read(twice(dir)); }, (dir) => Effect.sync(() => rm(dir)));',
+      ),
+    ),
+    errors: [
+      reportAt('fallbackResourceShape', 2, 1),
+      reportAt('fallbackResourceShape', 3, 1),
+      reportAt('fallbackResourceShape', 4, 1),
+    ],
   },
   {
     name: '[migrate-resources] a release call that does not swallow its failure still falls back',
