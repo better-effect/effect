@@ -1358,13 +1358,14 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     goal: 'Defects stay defects (G6)',
     severity: 'error',
     needs: 'syntax-subset',
-    fix: 'none',
+    fix: 'suggestion',
     letter: 'R',
     messages: {
       catchAllToFailure: [
         'A bare `catch` turns every error, including defects, into a typed failure',
         'use `recover` and list the error names you handle; let defects pass through',
       ],
+      narrowByName: ['This catch handles every error', 'narrow by `name` and rethrow the rest'],
     },
     status: 'built',
   }),

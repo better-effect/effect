@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { contextAccessOf, coreNames, enclosingFunction, opBodyAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
@@ -10,13 +10,15 @@ import {
   endsWithReturnedFail,
   narrowsCaught,
 } from './no-catch-all-in-op/handler.ts';
+import { narrowByName } from './no-catch-all-in-op/suggest.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Reports a catch inside an op body that turns every caught error into `return fail(...)` (report only). */
+/** Reports a catch inside an op body that turns every caught error into `return fail(...)`; suggests narrowing by `name`. */
 export const noCatchAllInOpRule: YagniRule = defineYagniRule({
   name: 'no-catch-all-in-op',
   meta: {
     type: 'problem',
+    hasSuggestions: true,
     schema: [],
     docs: { description: 'Report a catch-all that turns defects into typed failures in an op.' },
     messages: messagesOf('no-catch-all-in-op'),
@@ -45,7 +47,17 @@ export const noCatchAllInOpRule: YagniRule = defineYagniRule({
         const access = failAccessAt(clause);
         if (access === undefined || !endsWithReturnedFail(clause['body'], access)) return;
         if (narrowsCaught(clause['body'], nameOfParam(clause['param']))) return;
-        context.report({ node, messageId: 'catchAllToFailure' });
+        const param = clause['param'] === null ? undefined : clause['param'];
+        const suggestion = narrowByName(context.sourceCode, {
+          block: clause['body'],
+          param,
+          ...(param === undefined ? { keyword: rangeOf(clause)[0] } : {}),
+        });
+        context.report({
+          node,
+          messageId: 'catchAllToFailure',
+          ...(suggestion === undefined ? {} : { suggest: [suggestion] }),
+        });
       },
       CallExpression(node: Node): void {
         const call = asRecord(node);
@@ -74,7 +86,15 @@ export const noCatchAllInOpRule: YagniRule = defineYagniRule({
         const params = callback['params'];
         const first: unknown = Array.isArray(params) ? params[0] : undefined;
         if (narrowsCaught(callback['body'], nameOfParam(first))) return;
-        context.report({ node: asNode(property), messageId: 'catchAllToFailure' });
+        const suggestion =
+          first === undefined
+            ? undefined
+            : narrowByName(context.sourceCode, { block: callback['body'], param: first });
+        context.report({
+          node: asNode(property),
+          messageId: 'catchAllToFailure',
+          ...(suggestion === undefined ? {} : { suggest: [suggestion] }),
+        });
       },
     };
   },
