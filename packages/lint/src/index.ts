@@ -35,3 +35,4 @@ export type {
   SiteOutcome,
   TargetPackage,
 } from './mapping.ts';
+export type { RuleHints } from './kit/cross-file-hints.ts';
