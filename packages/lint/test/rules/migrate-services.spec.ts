@@ -1,19 +1,30 @@
 /*
-# Feature: @better-effect/migrate-services (packages/lint, src/rules/migrate-services.ts)
+# Feature: yagni-effect/migrate-services (packages/lint, src/rules/migrate-services.ts)
 
-Task T-337. Rule kind: migration. Mode: syntax. Fix: auto (service class with an empty body), suggest, manual.
+Task T-767 (phase 3 re-plan; supersedes T-337, which was auto for plain classes and suggest/manual for the rest). Rule kind: migration. Mode: syntax. Fix: automatic per file (MG-07); shapes without a safe rewrite are reported as fallbacks and left unchanged. Rule name in configs: `@better-effect/migrate-services`.
 
-Idea (R3 mapping, core.md section 7): a service is no longer a class plus a layer but a plain interface (the shape) held in the `deps` object, built by a factory entry that `wire()` runs, with `lazy()` as the replacement of a managed runtime. Dependency keys are the lowerCamel of the class name, a leading acronym fully lower-cased (`SQSClient` gives `sqsClient`); the string key given to `Context.Service(...)('key')` is dropped (D-YE-03).
+Idea (DL-32, DV-18, DV-19): a service is no longer a class plus a layer but a plain interface (the shape) held in the `deps` object, built by a factory entry that `wire()` runs. `wire` is lazy by default, builds each entry once, builds independent entries in parallel, and carries typed build failures (C-WIRE, `ai-plans/bdd/wire/build.feature.md`, `typed-failures.feature.md`). So there is no `lazy(() => wire(...))` any more and no `runOrThrow`. Dependency keys are the lowerCamel of the service class name, a leading acronym fully lower-cased (`SQSClient` gives `sqsClient`); the string key given to the Effect constructor is dropped (D-YE-03).
 
 Rewrites:
-- `class X extends Context.Service<X, Shape>()('key') {}` with an empty body becomes `interface X { ...members }` when `Shape` is an inline object type, and `type X = Shape` when `Shape` is a named type. `export`, comments directly above and type parameters are kept. Member types that mention `Effect.Effect<...>` keep their text; migrate-gen turns them into `Op<...>` (D-YE-05).
-- The older spellings `Context.Tag('key')<X, Shape>()` and `Context.GenericTag` are treated the same way.
-- A service class with static members (typically `static readonly layer = Layer.effect(this, ...)`) is suggestion-only: interface plus a factory function.
-- `Layer.succeed(X, impl)`, `Layer.sync(X, f)` and `Layer.effect(X, effect)` become factory map entries (suggestion). `Layer.mergeAll` / `Layer.provideMerge` become spreads of factory maps (suggestion). `ManagedRuntime.make(layer)` plus `rt.runPromise(eff)` becomes `lazy(() => wire(factories))` plus `runOrThrow(eff, await getDeps())` (suggestion).
-- Layer types, `Layer.scoped`, `Context.Reference` defaults and static non-layer members are manual.
-- `yield* X` is handled by migrate-gen (it becomes `deps.x`); `Layer.*` usage is handled here.
+- `class X extends Context.Service<X, Shape>()('key') {}` with an empty body becomes `interface X { ...members }` when `Shape` is an inline object type, and `type X = Shape` when `Shape` is a named type. `export`, comments directly above and type parameters are kept; `Effect.Effect<...>` in member types stays for migrate-gen. `Context.Tag('key')<X, Shape>()`, `Context.GenericTag<Shape>('key')` and `Context.Reference` are handled the same way; a `Reference` default value becomes an exported factory entry `<key>Default` (`{ level: () => 1 }`).
+- A service class whose static members are layers (`static readonly alb = Layer.effect(this, ...)`) becomes the interface plus an exported factory constant `<key><Member>` next to it, holding the entry; `this` as the tag is dropped.
+- `Layer.succeed(X, impl)` becomes the factory entry `{ x: () => impl }`; `Layer.sync(X, f)` becomes `{ x: f }`; `Layer.effect(X, eff)` becomes `{ x: () => eff }` where `eff` is the already migrated op (wire runs it with the deps built so far; its typed failure joins the error type of `deps`, so nothing is thrown).
+- `Layer.mergeAll(a, b)`, `Layer.merge(a, b)`, `Layer.provide(a, b)` and `Layer.provideMerge(a, b)` become spreads of factory maps in the order of the arguments (wire resolves the graph from the keys that factories read).
+- `ManagedRuntime.make(layer)` becomes `wire(layer)`; `runtime.runPromise(x)` becomes the hoisted run over the handle, `run(op()(async ({ use }) => use(provide(x, await use(rt.deps)))), {})`, plus the kind check of migrate-run (`if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;`) (Q-RP-02); `runtime.dispose()` becomes `await rt[Symbol.asyncDispose]()`. The enclosing arrow function gets a block body when it had an expression body.
+- Layer types, `Layer.scoped` and layers used as values elsewhere are reported (`fallbackLayer`). A static member that is not a layer is reported (`fallbackServiceMember`): there is no mechanical place for it.
+- Cross-file work (entry-point graph, the `src/index.ts` composition root, the Lambda inbound recipe) is NOT done here: the CLI compose stage (T-828, T-829) owns it. This rule emits code that type-checks per file. `yield* X` is handled by migrate-gen (it becomes `deps.x`).
+- Imports are not edited here (D-YE-06). Guide anchor `#services-wire`.
 
-Message ids: `autoServiceInterface` (auto), `suggestServiceFactory` (suggestion id `toFactory`, guide `#services-wire`), `suggestLayerEntry` (suggestion id `toFactoryEntry`), `suggestLayerMerge` (suggestion id `toFactoryMap`), `suggestManagedRuntime` (suggestion id `toLazyWire`, guide `#runtime-lazy`), `manualLayerType`, `manualServiceMember` (no fix). Guide anchor `#services-wire`. Imports are not edited here (D-YE-06). How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
+Message ids and texts (what is wrong, then Fix):
+- `autoServiceInterface`: "A service class is a plain interface in the deps object. Fix: declare an interface and read it as `deps.<key>`."
+- `autoServiceFactory`: "The static layer becomes a factory entry. Fix: export a map entry `{ key: factory }` for `wire`."
+- `autoLayerEntry`: "A layer becomes a factory entry. Fix: write `{ key: () => value }` and pass the map to `wire`."
+- `autoLayerMerge`: "Merged layers are merged factory maps. Fix: spread the maps into one object."
+- `autoManagedRuntime`: "A managed runtime is a `wire` handle, built lazily on first use. Fix: `wire(factories)` and `run(op, deps)` with the kind check."
+- `fallbackLayer`: "This layer use has no per-file rewrite. Fix: build the dependency from a factory function by hand."
+- `fallbackServiceMember`: "This static member has no counterpart on an interface. Fix: move it to a plain function or constant by hand."
+
+How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
 
 Background:
 ```gherkin
@@ -112,15 +123,143 @@ class SecretStore extends Context.Service<SecretStore, SecretStoreShape>()('k') 
 type SecretStore = SecretStoreShape;
 ```
 
-## Suggest
 
 ```gherkin
-@rule:migrate-services @fix:suggest @map:Context.Service @D-YE-03 @pr55:src/delivery.ts:98
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @map:Context.GenericTag
+Scenario: Context.GenericTag becomes a type alias
+  Given `const Db = Context.GenericTag<DbShape>('Db')`
+  When the rule runs with --fix
+  Then it becomes `type Db = DbShape;` (the dependency key is `db`)
+```
+```ts
+const Db = Context.GenericTag<DbShape>('Db');
+```
+```ts
+type Db = DbShape;
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @map:Context.Reference
+Scenario: Context.Reference becomes a type alias plus an entry for its default
+  Given a reference class with a default value
+  When the rule runs with --fix
+  Then the shape becomes a type alias and the default becomes an exported factory entry keyed `level`
+```
+```ts
+class Level extends Context.Reference<Level, number>()('Level', { defaultValue: () => 1 }) {}
+```
+```ts
+type Level = number;
+export const levelDefault = { level: () => 1 };
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @map:Layer.succeed @pr55:src/metrics.ts:10
+Scenario: Layer.succeed becomes a factory entry
+  Given `Layer.succeed(RouterLog, impl)`
+  When the rule runs with --fix
+  Then it reports `autoLayerEntry` and the entry is keyed by the lowerCamel class name
+```
+```ts
+const logLayer = Layer.succeed(RouterLog, impl);
+```
+```ts
+const logLayer = { routerLog: () => impl };
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @map:Layer.sync @pr55:src/aws.ts:19
+Scenario: Layer.sync builds the value lazily
+  Given `Layer.sync(LifecycleTable, () => makeTable())`
+  When the rule runs with --fix
+  Then the entry keeps the thunk
+```
+```ts
+const tableLayer = Layer.sync(LifecycleTable, () => makeTable());
+```
+```ts
+const tableLayer = { lifecycleTable: () => makeTable() };
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @DL-32 @D-YE-03 @map:Layer.effect @pr55:src/config.ts:81
+Scenario: Layer.effect with a try effect becomes a factory with a typed build failure
+  Given `Layer.effect(RouterConfig, ...)` whose effect was already turned into an airlock call by migrate-promise-interop
+  When the rule runs with --fix
+  Then the entry factory returns that op, so a build failure stays typed (it joins the error type of `deps`) and is not thrown
+```
+```ts
+const configLayer = Layer.effect(RouterConfig, airlock({ classify: toInvalid })(() => readConfig(env)));
+```
+```ts
+const configLayer = { routerConfig: () => airlock({ classify: toInvalid })(() => readConfig(env)) };
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @map:Layer.provideMerge @map:Layer.mergeAll @pr55:src/handler.ts:139
+Scenario: mergeAll and provideMerge become spreads of factory maps
+  Given `Layer.provideMerge(Layer.mergeAll(a, b), c)` and `Layer.merge(d, e)`
+  When the rule runs with --fix
+  Then each becomes one object with the maps spread in argument order, and `autoLayerMerge` is reported once per outermost call
+```
+```ts
+const all = Layer.provideMerge(Layer.mergeAll(a, b), c);
+const pair = Layer.merge(d, e);
+```
+```ts
+const all = { ...a, ...b, ...c };
+const pair = { ...d, ...e };
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @DL-32 @DV-18 @map:ManagedRuntime.make @pr55:src/handler.ts:160
+Scenario: ManagedRuntime and runtime.runPromise become wire and a hoisted run
+  Given a runtime created once and used by a handler
+  When the rule runs with --fix
+  Then it reports `autoManagedRuntime`, the runtime becomes `wire(layer)` (lazy, built once on the first run, no `lazy` wrapper)
+  And `rt.runPromise(route(e))` becomes the run of an op that provides the built deps, with the explicit kind check (no `runOrThrow`)
+  And the arrow function gets a block body
+```
+```ts
+const rt = ManagedRuntime.make(layer);
+export const handler = (e: Ev) => rt.runPromise(route(e));
+```
+```ts
+const rt = wire(layer);
+export const handler = async (e: Ev) => {
+  const r = await run(op()(async ({ use }) => use(provide(route(e), await use(rt.deps)))), {});
+  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  return r.value;
+};
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @DL-32 @map:ManagedRuntime.make
+Scenario: runtime.dispose becomes async disposal of the handle
+  Given `await rt.dispose()` on a runtime created in the same file
+  When the rule runs with --fix
+  Then it becomes `await rt[Symbol.asyncDispose]()`
+```
+```ts
+const rt = ManagedRuntime.make(layer);
+export async function shutdown() {
+  await rt.dispose();
+}
+```
+```ts
+const rt = wire(layer);
+export async function shutdown() {
+  await rt[Symbol.asyncDispose]();
+}
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @map:Context.Service @pr55:src/delivery.ts:98
 Scenario: a service class with a static layer member
   Given a class whose static `alb` member builds the live layer from `RouterConfig`
-  When the rule runs with suggestions applied
-  Then it reports `suggestServiceFactory` with link `#services-wire`, the autofix output equals the input
-  And suggestion `toFactory` produces an interface plus an exported factory taking the needed deps
+  When the rule runs with --fix
+  Then it reports `autoServiceFactory` and the output is an interface plus an exported factory constant named `<key><Member>`
+  And the generator inside keeps its text for migrate-gen, `this` as the tag is dropped
 ```
 ```ts
 class Delivery extends Context.Service<Delivery, { readonly send: (r: Req) => Effect.Effect<Out> }>()('k') {
@@ -132,105 +271,34 @@ class Delivery extends Context.Service<Delivery, { readonly send: (r: Req) => Ef
 ```
 ```ts
 interface Delivery { readonly send: (r: Req) => Effect.Effect<Out> }
-export const makeDelivery = async ({ routerConfig }: { routerConfig: RouterConfig }): Promise<Delivery> => {
-  return { send: (r: Req) => sendThroughAlb(routerConfig, r) };
+export const deliveryAlb = {
+  delivery: () => Effect.gen(function* () {
+    const config = yield* RouterConfig;
+    return { send: (r: Req) => sendThroughAlb(config, r) };
+  }),
 };
 ```
 
-```gherkin
-@rule:migrate-services @fix:suggest @map:Layer.succeed @D-YE-03 @pr55:src/metrics.ts:10
-Scenario: Layer.succeed
-  Given `Layer.succeed(RouterLog, impl)`
-  When the rule runs with suggestions applied
-  Then the suggestion is a factory entry keyed by the lowerCamel class name
-```
-```ts
-Layer.succeed(RouterLog, impl);
-```
-```ts
-{ routerLog: () => impl };
-```
+## Fallback reports (no edit)
 
 ```gherkin
-@rule:migrate-services @fix:suggest @map:Layer.sync @D-YE-03 @pr55:src/aws.ts:19
-Scenario: Layer.sync builds the value lazily
-  Given `Layer.sync(LifecycleTable, () => makeTable())`
-  When the rule runs with suggestions applied
-  Then the entry keeps the thunk
-```
-```ts
-Layer.sync(LifecycleTable, () => makeTable());
-```
-```ts
-{ lifecycleTable: () => makeTable() };
-```
-
-```gherkin
-@rule:migrate-services @fix:suggest @map:Layer.effect @D-YE-03 @pr55:src/config.ts:81
-Scenario: Layer.effect with a try effect
-  Given `Layer.effect(RouterConfig, fromPromise(() => readConfig(env), toInvalid))` after other rules ran
-  When the rule runs with suggestions applied
-  Then the entry is an async factory that throws on failure (wire failures are thrown, not typed)
-```
-```ts
-Layer.effect(RouterConfig, fromPromise(() => readConfig(env), toInvalid));
-```
-```ts
-{ routerConfig: async () => runOrThrow(fromPromise(() => readConfig(env), toInvalid)) };
-```
-
-```gherkin
-@rule:migrate-services @fix:suggest @map:Layer.provideMerge @D-YE-03 @pr55:src/handler.ts:139
-Scenario: mergeAll and provideMerge
-  Given `Layer.provideMerge(Layer.mergeAll(a, b), c)`
-  When the rule runs with suggestions applied
-  Then the suggestion is a spread of the factory maps, in the order the layers provide each other
-```
-```ts
-const factories = Layer.provideMerge(Layer.mergeAll(a, b), c);
-```
-```ts
-const factories = { ...a, ...b, ...c };
-```
-
-```gherkin
-@rule:migrate-services @fix:suggest @map:ManagedRuntime.make @D-YE-03 @pr55:src/handler.ts:157
-Scenario: ManagedRuntime
-  Given a runtime created once and used by a handler
-  When the rule runs with suggestions applied
-  Then it reports `suggestManagedRuntime` with link `#runtime-lazy`
-  And the suggestion replaces the runtime by `lazy(() => wire(...))` and `runtime.runPromise(eff)` by `runOrThrow(eff, await getDeps())`
-```
-```ts
-const rt = ManagedRuntime.make(layer);
-export const handler = (e: Ev) => rt.runPromise(route(e));
-```
-```ts
-const getDeps = lazy(() => wire(factories));
-export const handler = async (e: Ev) => runOrThrow(route(e), await getDeps());
-```
-
-## Manual
-
-```gherkin
-@rule:migrate-services @fix:manual @map:Layer.Layer @D-YE-03
-Scenario: Layer types, scoped layers and Reference defaults
-  Given a `Layer.Layer<...>` return type, a `Layer.scoped` call and a `Context.Reference`
+@rule:migrate-services @fix:none @phase3 @MG-07 @D-YE-03 @map:Layer.Layer
+Scenario: Layer types and scoped layers
+  Given a `Layer.Layer<...>` return type and a `Layer.scoped` call
   When the rule runs
-  Then each reports `manualLayerType` (or `manualServiceMember` for the reference) and offers no fix
+  Then each reports `fallbackLayer` and the text does not change
 ```
 ```ts
 export function services(): Layer.Layer<RouterServices, ConfigInvalid> { return build(); }
 const l = Layer.scoped(Svc, acquire);
-class Level extends Context.Reference<Level>('Level', { defaultValue: () => 1 }) {}
 ```
 
 ```gherkin
-@rule:migrate-services @fix:manual @map:Context.Service @D-YE-03
-Scenario: static members that are not layers
-  Given a service class with a static helper function
+@rule:migrate-services @fix:none @phase3 @MG-07 @D-YE-03 @map:Context.Service
+Scenario: a static member that is not a layer
+  Given a service class with a static helper constant
   When the rule runs
-  Then it reports `manualServiceMember` and offers no fix, because there is no mechanical place for it
+  Then it reports `fallbackServiceMember` and the text does not change (there is no mechanical place for it)
 ```
 ```ts
 class Clockwork extends Context.Service<Clockwork, ClockShape>()('k') {
@@ -243,12 +311,13 @@ class Clockwork extends Context.Service<Clockwork, ClockShape>()('k') {
 ```gherkin
 @rule:migrate-services @fix:none @D-YE-03
 Scenario: already migrated
-  Given `export interface RouterLog { readonly emit: (e: LogEntry) => void }`
+  Given `export interface RouterLog { readonly emit: (e: LogEntry) => void }` and a `wire(...)` handle
   When the rule runs
   Then it reports 0 diagnostics
 ```
 ```ts
 export interface RouterLog { readonly emit: (e: LogEntry) => void }
+const rt = wire({ routerLog: () => impl });
 ```
 
 ```gherkin
@@ -260,6 +329,17 @@ Scenario: a class that extends an unrelated Service
 ```
 ```ts
 class A extends Service<A>()('x') {}
+```
+
+```gherkin
+@rule:migrate-services @fix:none @D-YE-03
+Scenario: a runPromise method of an object that is not a managed runtime from effect
+  Given `client.runPromise(x)` where `client` is not created by `ManagedRuntime.make`
+  When the rule runs
+  Then there is no report
+```
+```ts
+client.runPromise(x);
 ```
 
 ```gherkin
@@ -288,11 +368,12 @@ Unit tests are generated from this BDD description.
 
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
-import { report, reportAt, reportWithSuggestions } from '../support/cases.ts';
+import { report, reportAt } from '../support/cases.ts';
 import { migrateServicesRule } from '../../src/rules/migrate-services.ts';
 
-// The scenarios omit imports; the Background says `Context`, `Layer`, `Effect`, `ManagedRuntime` are imported
-// from effect. This header is prepended to code and output of the cases that need it (reports then sit on line 2).
+// The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
+// code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
+// rule (D-YE-06), so the header is identical in the output.
 const HEADER = "import { Context, Effect, Layer, ManagedRuntime } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -300,50 +381,22 @@ const lines = (...rows: string[]): string => rows.join('\n');
 const valid: ValidCase[] = [
   {
     name: '[migrate-services] already migrated',
-    code: withHeader('export interface RouterLog { readonly emit: (e: LogEntry) => void }'),
+    code: withHeader(
+      lines(
+        'export interface RouterLog { readonly emit: (e: LogEntry) => void }',
+        'const rt = wire({ routerLog: () => impl });',
+      ),
+    ),
   },
   {
     name: '[migrate-services] a class that extends an unrelated Service',
     code: withHeader("class A extends Service<A>()('x') {}"),
   },
   {
-    name: '[migrate-services] a local object named Context (not imported from effect)',
-    code: lines(
-      'const Context = { Service: () => () => class {} };',
-      "class B extends Context.Service()('x') {}",
-    ),
+    name: '[migrate-services] a runPromise method of an object that is not a managed runtime from effect',
+    code: withHeader('client.runPromise(x);'),
   },
 ];
-
-/** One auto scenario: a single `autoServiceInterface` report and the rewritten source. */
-function auto(title: string, code: string, output: string): InvalidCase {
-  return {
-    name: `[migrate-services] ${title}`,
-    code: withHeader(code),
-    errors: [report('autoServiceInterface')],
-    output: withHeader(output),
-  };
-}
-
-/** One suggest scenario: a single report with one suggestion and no autofix. */
-function suggest(
-  title: string,
-  messageId: string,
-  suggestionId: string,
-  code: string,
-  suggestion: string,
-): InvalidCase {
-  return {
-    name: `[migrate-services] ${title}`,
-    code: withHeader(code),
-    errors: [
-      reportWithSuggestions(messageId, [
-        { messageId: suggestionId, output: withHeader(suggestion) },
-      ]),
-    ],
-    output: null,
-  };
-}
 
 const invalid: InvalidCase[] = [
   {
@@ -356,108 +409,174 @@ const invalid: InvalidCase[] = [
       'export interface RouterLog { readonly emit: (e: LogEntry) => Effect.Effect<void> }',
     ),
   },
-  auto(
-    'the shape is a named type',
-    "class RouterConfig extends Context.Service<RouterConfig, RouterSettings>()('k') {}",
-    'type RouterConfig = RouterSettings;',
-  ),
-  auto(
-    'the key string that differs from the class name is dropped',
-    "class A extends Context.Service<A, S>()('pkg/Other') {}",
-    'type A = S;',
-  ),
-  auto(
-    'the older Context.Tag spelling',
-    "class Db extends Context.Tag('Db')<Db, { readonly query: (q: string) => Promise<Row[]> }>() {}",
-    'interface Db { readonly query: (q: string) => Promise<Row[]> }',
-  ),
-  auto(
-    'a generic service class keeps its type parameters',
-    "class Repo<T> extends Context.Service<Repo<T>, RepoShape<T>>()('r') {}",
-    'type Repo<T> = RepoShape<T>;',
-  ),
-  auto(
-    'a doc comment above the class stays above the declaration',
-    lines(
-      '// Port over Secrets Manager.',
-      "class SecretStore extends Context.Service<SecretStore, SecretStoreShape>()('k') {}",
-    ),
-    lines('// Port over Secrets Manager.', 'type SecretStore = SecretStoreShape;'),
-  ),
-  suggest(
-    'a service class with a static layer member',
-    'suggestServiceFactory',
-    'toFactory',
-    lines(
-      "class Delivery extends Context.Service<Delivery, { readonly send: (r: Req) => Effect.Effect<Out> }>()('k') {",
-      '  static readonly alb = Layer.effect(this, Effect.gen(function* () {',
-      '    const config = yield* RouterConfig;',
-      '    return { send: (r: Req) => sendThroughAlb(config, r) };',
-      '  }));',
-      '}',
-    ),
-    lines(
-      'interface Delivery { readonly send: (r: Req) => Effect.Effect<Out> }',
-      'export const makeDelivery = async ({ routerConfig }: { routerConfig: RouterConfig }): Promise<Delivery> => {',
-      '  return { send: (r: Req) => sendThroughAlb(routerConfig, r) };',
-      '};',
-    ),
-  ),
-  suggest(
-    'Layer.succeed',
-    'suggestLayerEntry',
-    'toFactoryEntry',
-    'Layer.succeed(RouterLog, impl);',
-    '{ routerLog: () => impl };',
-  ),
-  suggest(
-    'Layer.sync builds the value lazily',
-    'suggestLayerEntry',
-    'toFactoryEntry',
-    'Layer.sync(LifecycleTable, () => makeTable());',
-    '{ lifecycleTable: () => makeTable() };',
-  ),
-  suggest(
-    'Layer.effect with a try effect',
-    'suggestLayerEntry',
-    'toFactoryEntry',
-    'Layer.effect(RouterConfig, fromPromise(() => readConfig(env), toInvalid));',
-    '{ routerConfig: async () => runOrThrow(fromPromise(() => readConfig(env), toInvalid)) };',
-  ),
-  suggest(
-    'mergeAll and provideMerge',
-    'suggestLayerMerge',
-    'toFactoryMap',
-    'const factories = Layer.provideMerge(Layer.mergeAll(a, b), c);',
-    'const factories = { ...a, ...b, ...c };',
-  ),
-  suggest(
-    'ManagedRuntime',
-    'suggestManagedRuntime',
-    'toLazyWire',
-    lines(
-      'const rt = ManagedRuntime.make(layer);',
-      'export const handler = (e: Ev) => rt.runPromise(route(e));',
-    ),
-    lines(
-      'const getDeps = lazy(() => wire(factories));',
-      'export const handler = async (e: Ev) => runOrThrow(route(e), await getDeps());',
-    ),
-  ),
   {
-    name: '[migrate-services] Layer types, scoped layers and Reference defaults',
+    name: '[migrate-services] the shape is a named type',
+    code: withHeader(
+      "class RouterConfig extends Context.Service<RouterConfig, RouterSettings>()('k') {}",
+    ),
+    errors: [report('autoServiceInterface')],
+    output: withHeader('type RouterConfig = RouterSettings;'),
+  },
+  {
+    name: '[migrate-services] the key string that differs from the class name is dropped',
+    code: withHeader("class A extends Context.Service<A, S>()('pkg/Other') {}"),
+    errors: [report('autoServiceInterface')],
+    output: withHeader('type A = S;'),
+  },
+  {
+    name: '[migrate-services] the older Context.Tag spelling',
+    code: withHeader(
+      "class Db extends Context.Tag('Db')<Db, { readonly query: (q: string) => Promise<Row[]> }>() {}",
+    ),
+    errors: [report('autoServiceInterface')],
+    output: withHeader('interface Db { readonly query: (q: string) => Promise<Row[]> }'),
+  },
+  {
+    name: '[migrate-services] a generic service class keeps its type parameters',
+    code: withHeader("class Repo<T> extends Context.Service<Repo<T>, RepoShape<T>>()('r') {}"),
+    errors: [report('autoServiceInterface')],
+    output: withHeader('type Repo<T> = RepoShape<T>;'),
+  },
+  {
+    name: '[migrate-services] a doc comment above the class stays above the declaration',
+    code: withHeader(
+      lines(
+        '// Port over Secrets Manager.',
+        "class SecretStore extends Context.Service<SecretStore, SecretStoreShape>()('k') {}",
+      ),
+    ),
+    errors: [report('autoServiceInterface')],
+    output: withHeader(
+      lines('// Port over Secrets Manager.', 'type SecretStore = SecretStoreShape;'),
+    ),
+  },
+  {
+    name: '[migrate-services] Context.GenericTag becomes a type alias',
+    code: withHeader("const Db = Context.GenericTag<DbShape>('Db');"),
+    errors: [report('autoServiceInterface')],
+    output: withHeader('type Db = DbShape;'),
+  },
+  {
+    name: '[migrate-services] Context.Reference becomes a type alias plus an entry for its default',
+    code: withHeader(
+      "class Level extends Context.Reference<Level, number>()('Level', { defaultValue: () => 1 }) {}",
+    ),
+    errors: [report('autoServiceInterface')],
+    output: withHeader(
+      lines('type Level = number;', 'export const levelDefault = { level: () => 1 };'),
+    ),
+  },
+  {
+    name: '[migrate-services] Layer.succeed becomes a factory entry',
+    code: withHeader('const logLayer = Layer.succeed(RouterLog, impl);'),
+    errors: [report('autoLayerEntry')],
+    output: withHeader('const logLayer = { routerLog: () => impl };'),
+  },
+  {
+    name: '[migrate-services] Layer.sync builds the value lazily',
+    code: withHeader('const tableLayer = Layer.sync(LifecycleTable, () => makeTable());'),
+    errors: [report('autoLayerEntry')],
+    output: withHeader('const tableLayer = { lifecycleTable: () => makeTable() };'),
+  },
+  {
+    name: '[migrate-services] Layer.effect with a try effect becomes a factory with a typed build failure',
+    code: withHeader(
+      'const configLayer = Layer.effect(RouterConfig, airlock({ classify: toInvalid })(() => readConfig(env)));',
+    ),
+    errors: [report('autoLayerEntry')],
+    output: withHeader(
+      'const configLayer = { routerConfig: () => airlock({ classify: toInvalid })(() => readConfig(env)) };',
+    ),
+  },
+  {
+    name: '[migrate-services] mergeAll and provideMerge become spreads of factory maps',
+    code: withHeader(
+      lines(
+        'const all = Layer.provideMerge(Layer.mergeAll(a, b), c);',
+        'const pair = Layer.merge(d, e);',
+      ),
+    ),
+    errors: [report('autoLayerMerge'), report('autoLayerMerge')],
+    output: withHeader(lines('const all = { ...a, ...b, ...c };', 'const pair = { ...d, ...e };')),
+  },
+  {
+    name: '[migrate-services] ManagedRuntime and runtime.runPromise become wire and a hoisted run',
+    code: withHeader(
+      lines(
+        'const rt = ManagedRuntime.make(layer);',
+        'export const handler = (e: Ev) => rt.runPromise(route(e));',
+      ),
+    ),
+    errors: [report('autoManagedRuntime')],
+    output: withHeader(
+      lines(
+        'const rt = wire(layer);',
+        'export const handler = async (e: Ev) => {',
+        '  const r = await run(op()(async ({ use }) => use(provide(route(e), await use(rt.deps)))), {});',
+        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        '  return r.value;',
+        '};',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] runtime.dispose becomes async disposal of the handle',
+    code: withHeader(
+      lines(
+        'const rt = ManagedRuntime.make(layer);',
+        'export async function shutdown() {',
+        '  await rt.dispose();',
+        '}',
+      ),
+    ),
+    errors: [report('autoManagedRuntime')],
+    output: withHeader(
+      lines(
+        'const rt = wire(layer);',
+        'export async function shutdown() {',
+        '  await rt[Symbol.asyncDispose]();',
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] a service class with a static layer member',
+    code: withHeader(
+      lines(
+        "class Delivery extends Context.Service<Delivery, { readonly send: (r: Req) => Effect.Effect<Out> }>()('k') {",
+        '  static readonly alb = Layer.effect(this, Effect.gen(function* () {',
+        '    const config = yield* RouterConfig;',
+        '    return { send: (r: Req) => sendThroughAlb(config, r) };',
+        '  }));',
+        '}',
+      ),
+    ),
+    errors: [report('autoServiceFactory')],
+    output: withHeader(
+      lines(
+        'interface Delivery { readonly send: (r: Req) => Effect.Effect<Out> }',
+        'export const deliveryAlb = {',
+        '  delivery: () => Effect.gen(function* () {',
+        '    const config = yield* RouterConfig;',
+        '    return { send: (r: Req) => sendThroughAlb(config, r) };',
+        '  }),',
+        '};',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] Layer types and scoped layers',
     code: withHeader(
       lines(
         'export function services(): Layer.Layer<RouterServices, ConfigInvalid> { return build(); }',
         'const l = Layer.scoped(Svc, acquire);',
-        "class Level extends Context.Reference<Level>('Level', { defaultValue: () => 1 }) {}",
       ),
     ),
-    errors: [report('manualLayerType'), report('manualLayerType'), report('manualServiceMember')],
+    errors: [report('fallbackLayer'), report('fallbackLayer')],
     output: null,
   },
   {
-    name: '[migrate-services] static members that are not layers',
+    name: '[migrate-services] a static member that is not a layer',
     code: withHeader(
       lines(
         "class Clockwork extends Context.Service<Clockwork, ClockShape>()('k') {",
@@ -465,7 +584,7 @@ const invalid: InvalidCase[] = [
         '}',
       ),
     ),
-    errors: [report('manualServiceMember')],
+    errors: [report('fallbackServiceMember')],
     output: null,
   },
 ];
