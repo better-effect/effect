@@ -6,9 +6,15 @@ Feature: core/op
 
   Governing rules: S-core-01..05, 07, 08, 09, 15, 29..33. Decisions: D-30, D-36, D-09, D-11, D-57, D-61.
   Test helpers RED-SPEC will build: manual clock, deferred, gate.
-  Reading note: the call "op(deps, ctx)" rejects with a thrown value (a defect); "settle(op)" reports the
-  same ending as { kind: "defect" }. Where a ledger row says "run never rejects" it is restated through settle,
-  because S-core-05 says a raw run rejects with the thrown value.
+  Reading note (phase 3, T-611, DL-27): calling an op directly, "op(deps, ctx)", is the internal call protocol: it
+  resolves a Result ({ ok: true, value } or { ok: false, error }) and rejects with a thrown value (a defect) or with
+  the abort reason. The public edge is different: "run(op)" and "settle(op)" never reject and report the same four
+  kinds, { kind: "defect", error } for a thrown value (the field is `error`, CF-04). Scenarios below that say the op
+  "resolves to { ok ... }" or "rejects" describe the call protocol; scenarios that say "outcome" describe run or settle.
+  The scenarios marked @phase3 replace the "no abort noticed within one macrotask" rule (#28): an op never ends before
+  its body has settled; an abort is a request (DL-15 guarantee 3, CC-02 rules 2 to 4, DV-06, DL-17).
+  Every body in a @phase3 abort scenario that ignores its signal is released by a gate the scenario opens (or
+  rejects) itself, so no spec can hang.
   Fixtures: class NotFound extends Tagged('NotFound')<{ id: string }> {}; class ConfigError extends Tagged('ConfigError')<{ path: string; message: string }> {}.
 
   # ---------------------------------------------------------------- laziness and repeatability
@@ -65,8 +71,8 @@ Feature: core/op
   @B-Effect-coreconc01-14 @upstream:Effect.test.ts:67
   Scenario: use yields the value of the sub-op
     Given sub returns 1 and a body that does "return await use(sub)"
-    When I runOrThrow the op
-    Then it resolves to 1
+    When I run the op
+    Then it resolves { kind: 'ok', value: 1 }
 
   @B-Effect-coreconc01-14 @S-core-03
   Scenario: use hands over this run's deps and context
@@ -108,20 +114,20 @@ Feature: core/op
     When I call the op
     Then the call itself does not throw synchronously
     And the promise rejects with that same Error instance
-    And settle of the op yields { kind: "defect", defect: thatError }
+    And settle of the op yields { kind: "defect", error: thatError }
 
   @B-Effect-coreconc01-01 @S-core-05
   Scenario: a non-Error value thrown synchronously is passed through untouched
     Given a body that throws the object { message: "boom" } before any await
     When I settle the op
-    Then the outcome is { kind: "defect", defect } and defect is the same object (Object.is)
+    Then the outcome is { kind: "defect", error } and error is the same object (Object.is)
     And no unhandled rejection or uncaught exception is reported while the test runs
 
   @B-Effect-coreconc01-01 @S-core-05
   Scenario: a throw after an await is a defect as well
     Given a body that awaits a resolved sub-op and then throws the string "late"
     When I settle the op
-    Then the outcome is { kind: "defect", defect: "late" }
+    Then the outcome is { kind: "defect", error: "late" }
 
   @B-Effect-coreconc01-01
   Scenario Outline: any thrown value is kept as it is
@@ -364,9 +370,9 @@ Feature: core/op
     Then it rejects with R without any advance of the clock
     And the manual clock has no pending timers
 
-  @B-TestClock-coreconc05-06 @S-core-32 @Q-B-coreconc05-01 @upstream:TestClock.test.ts:150
+  @B-TestClock-coreconc05-06 @S-core-32 @Q-B-coreconc05-01 @DL-25 @phase3 @upstream:TestClock.test.ts:150
   Scenario: cleanup can still wait on the clock after an abort
-    Given a body that waits forever, with "finally { log.push('cleanup started'); await sleep(1000, { signal: null }); log.push('cleanup finished') }"
+    Given a body that waits forever on its signal (a promise that rejects with signal.reason on abort), with "finally { log.push('cleanup started'); await sleep(1000, { signal: null }); log.push('cleanup finished') }"
     And the run uses a manual clock and a controller
     When the controller is aborted
     Then the log is ["cleanup started"] and the run has not settled
@@ -374,7 +380,7 @@ Feature: core/op
     Then the log is ["cleanup started", "cleanup finished"]
     And the run settles aborted with the signal's reason
 
-  @B-TestClock-coreconc05-06 @Q-B-coreconc05-01
+  @B-TestClock-coreconc05-06 @Q-B-coreconc05-01 @DL-25 @phase3
   Scenario: a plain sleep in cleanup rejects at once after the abort
     Given the same body but cleanup calls sleep(1000) without the null option
     When the controller is aborted
@@ -393,6 +399,81 @@ Feature: core/op
     When I settle the op
     Then the outcome is { kind: "aborted", reason: "stop" }
     And the statements after the sleep did not run
+
+  # ---------------------------------------------------------------- phase 3: cooperative abort, the op never ends before its body
+
+  @new @DV-06 @CC-02 @DL-15 @Q-RP-09 @phase3
+  Scenario: a body awaiting a promise that ignores the signal keeps the op pending after the abort
+    Given a gate and a body that awaits the gate without looking at its signal and then returns "released"
+    And a controller on the run
+    When the run has started and the controller aborts with "stop"
+    Then after ten event-loop turns the op's promise is still pending and the body has not finished
+    When the test opens the gate
+    Then the op ends ok with "released"
+    # ledger pre-propagation: the #28 heuristic would have rejected with "stop" one macrotask after the abort
+
+  @new @DV-06 @CC-02 @phase3
+  Scenario: the same body released with a rejection ends as a defect with the abort reason kept
+    Given the same gate, body and controller but the body is released by rejecting the gate with d = new Error("late failure")
+    When the controller aborts with "stop" and then the test rejects the gate with d
+    Then the op rejects with d (call protocol) and settle gives { kind: "defect", error: d, suppressed: ["stop"] }
+
+  @new @DV-06 @phase3
+  Scenario: settle of an ignoring body stays pending and then reports the body's own ending
+    Given the same gate, body and controller, observed through settle(op)
+    When the controller aborts with "stop"
+    Then the settle promise is still pending after ten event-loop turns
+    When the test opens the gate
+    Then the outcome is { kind: "ok", value: "released" }
+    And no outcome of kind "aborted" was ever invented by the op
+
+  @new @DV-06 @CC-02 @DL-15 @phase3
+  Scenario: the op ends only after the cleanup of its body, even when that cleanup ignores the signal
+    Given a gate and a body that waits on its signal and has "finally { log.push('cleanup started'); await gate; log.push('cleanup done') }"
+    And a controller on the run
+    When the controller aborts with "halt"
+    Then the log is ["cleanup started"] and the op is still pending
+    When the test opens the gate
+    Then the log is ["cleanup started", "cleanup done"]
+    And the op settles aborted with "halt" only after "cleanup done" was logged
+
+  @new @DV-06 @CC-02 @phase3
+  Scenario: after an ignored abort, the next abort-aware step still rejects with the reason
+    Given a gate and a body that awaits the gate (ignoring the signal) and then awaits use(sub) where sub spies its body
+    And a controller that aborts with "stop" before the gate opens
+    When the test opens the gate
+    Then use rejects with "stop" and the sub-op spy was never called
+    And settle gives { kind: "aborted", reason: "stop" }
+
+  @new @DL-15 @CC-01 @phase3
+  Scenario: a body that fails with a typed failure after the abort ends as that failure with the reason in suppressed
+    Given a gate and a body that waits on the gate and then returns fail(e) with e = new NotFound({ id: "1" })
+    And a controller aborted with "halt" while the body waits
+    When the test opens the gate
+    Then settle gives { kind: "failure", error: e, suppressed: ["halt"] } with e identical
+
+  @new @DL-25 @phase3
+  Scenario: sleep hands the clock an options object with the run's signal
+    Given a recording clock and a body that awaits sleep(75)
+    When the op runs with { clock, signal }
+    Then the clock recorded one call: first argument 75, second argument an object whose signal is the run's signal
+    # the full Clock contract is owned by the clock feature
+
+  @new @DV-06 @phase3
+  Scenario: the op schedules no timer of its own on abort and leaves no listener behind
+    Given fake timers (or a spy on setTimeout) and a signal with an abort-listener counter
+    And a body that waits on its signal
+    When the run starts, the controller aborts with "halt" and the op settles aborted
+    Then no setTimeout call was made by the op between the abort and the end (the spy saw none with a 0 ms delay)
+    And process.getActiveResourcesInfo() shows no extra "Timeout" entry compared with before the run
+    And the signal's listener counter is 0
+
+  @new @DV-06 @phase3
+  Scenario: an op whose body never touches its signal pays no abort bookkeeping
+    Given a body that returns 5 at once and a signal with an abort-listener counter
+    When the op runs with that signal
+    Then it ends ok with 5
+    And the listener counter is 0 at the end
 
   @S-core-09
   Scenario: ten thousand sequential waits leave no abort listeners
@@ -434,6 +515,7 @@ import { Tagged } from '../src/tagged.ts';
 import { deferred } from './support/deferred.ts';
 import { abortListenerCount } from './support/listeners.ts';
 import { manualClock } from './support/manual-clock.ts';
+import { settledPlain, untilAborted } from './support/ops.ts';
 
 class NotFound extends Tagged('NotFound')<{ id: string }> {}
 class ConfigError extends Tagged('ConfigError')<{ path: string; message: string }> {}
@@ -1261,6 +1343,220 @@ describe('core/op', () => {
     const outcome = await settle(main, NONE, { signal: controller.signal, clock });
     expect(outcome).toEqual({ kind: 'aborted', reason: 'stop' });
     expect(log).toEqual([]);
+  });
+
+  // ---------------------------------------------------------------- phase 3: cooperative abort, the op never ends before its body
+
+  /** Opens a gate in a finally block so a failing assertion never leaves a body hanging. */
+  async function withGate(
+    body: (gate: ReturnType<typeof deferred<undefined>>) => Promise<void>,
+  ): Promise<void> {
+    const gate = deferred<undefined>();
+    try {
+      await body(gate);
+    } finally {
+      gate.resolve(undefined);
+    }
+  }
+
+  const TURNS = 10;
+  async function turns(): Promise<void> {
+    for (let i = 0; i < TURNS; i += 1) {
+      await flush();
+    }
+  }
+
+  it('[new] a body awaiting a promise that ignores the signal keeps the op pending after the abort', async () => {
+    await withGate(async (gate) => {
+      let finished = false;
+      const main = op()(async () => {
+        await gate.promise;
+        finished = true;
+        return 'released';
+      });
+      const controller = new AbortController();
+      const running = main(NONE, { signal: controller.signal });
+      const state = track(running);
+      await flush();
+      controller.abort('stop');
+      await turns();
+      expect(state.settled()).toBe(false);
+      expect(finished).toBe(false);
+      gate.resolve(undefined);
+      expect(await running).toEqual(ok('released'));
+    });
+  }, 5000);
+
+  it('[new] the same body released with a rejection ends as a defect with the abort reason kept', async () => {
+    await withGate(async (gate) => {
+      const d = new Error('late failure');
+      const callController = new AbortController();
+      const settleController = new AbortController();
+      const rejecting = op()(async () => {
+        await gate.promise;
+        throw d;
+      });
+      const calling = rejecting(NONE, { signal: callController.signal });
+      calling.catch(() => undefined);
+      const settling = settledPlain(rejecting, { signal: settleController.signal });
+      await flush();
+      callController.abort('stop');
+      settleController.abort('stop');
+      gate.reject(d);
+      await expect(calling).rejects.toBe(d);
+      expect(await settling).toEqual({ kind: 'defect', error: d, suppressed: ['stop'] });
+    });
+  }, 5000);
+
+  it('[new] settle of an ignoring body stays pending and then reports the body ending', async () => {
+    await withGate(async (gate) => {
+      const main = op()(async () => {
+        await gate.promise;
+        return 'released';
+      });
+      const controller = new AbortController();
+      const settling = settledPlain(main, { signal: controller.signal });
+      const state = track(settling);
+      await flush();
+      controller.abort('stop');
+      await turns();
+      expect(state.settled()).toBe(false);
+      gate.resolve(undefined);
+      const outcome = await settling;
+      expect(outcome).toEqual({ kind: 'ok', value: 'released' });
+      expect(outcome.kind).not.toBe('aborted');
+    });
+  }, 5000);
+
+  it('[new] the op ends only after the cleanup of its body, even when that cleanup ignores the signal', async () => {
+    await withGate(async (gate) => {
+      const log: string[] = [];
+      const main = op()(async (ctx) => {
+        try {
+          await untilAborted(ctx.signal);
+        } finally {
+          log.push('cleanup started');
+          await gate.promise;
+          log.push('cleanup done');
+        }
+      });
+      const controller = new AbortController();
+      const settling = settledPlain(main, { signal: controller.signal });
+      const state = track(settling);
+      await flush();
+      controller.abort('halt');
+      await turns();
+      expect(log).toEqual(['cleanup started']);
+      expect(state.settled()).toBe(false);
+      gate.resolve(undefined);
+      const outcome = await settling;
+      expect(log).toEqual(['cleanup started', 'cleanup done']);
+      expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
+    });
+  }, 5000);
+
+  it('[new] after an ignored abort, the next abort-aware step still rejects with the reason', async () => {
+    await withGate(async (gate) => {
+      let subCalls = 0;
+      let seen: unknown;
+      const sub = op()(async () => {
+        subCalls += 1;
+        return Promise.resolve(1);
+      });
+      const main = op()(async (ctx) => {
+        await gate.promise;
+        try {
+          return await ctx.use(sub);
+        } catch (thrown) {
+          seen = thrown;
+          throw thrown;
+        }
+      });
+      const controller = new AbortController();
+      const settling = settledPlain(main, { signal: controller.signal });
+      await flush();
+      controller.abort('stop');
+      gate.resolve(undefined);
+      expect(await settling).toEqual({ kind: 'aborted', reason: 'stop' });
+      expect(seen).toBe('stop');
+      expect(subCalls).toBe(0);
+    });
+  }, 5000);
+
+  it('[new] a body that fails with a typed failure after the abort ends as that failure with the reason in suppressed', async () => {
+    await withGate(async (gate) => {
+      const e = new NotFound({ id: '1' });
+      const main = op<{ errors: NotFound }>()(async (ctx) => {
+        await gate.promise;
+        return ctx.fail(e);
+      });
+      const controller = new AbortController();
+      const settling = settledPlain(main, { signal: controller.signal });
+      await flush();
+      controller.abort('halt');
+      await flush();
+      gate.resolve(undefined);
+      const outcome = await settling;
+      expect(outcome).toEqual({ kind: 'failure', error: e, suppressed: ['halt'] });
+      expect(outcome.kind === 'failure' && outcome.error === e).toBe(true);
+    });
+  }, 5000);
+
+  it("[new] sleep hands the clock an options object with the run's signal", async () => {
+    const calls: { ms: number; options: unknown }[] = [];
+    const clock: Clock = {
+      now: () => 0,
+      sleep(ms, options) {
+        calls.push({ ms, options });
+        return Promise.resolve();
+      },
+    };
+    const controller = new AbortController();
+    const main = op()(async (ctx) => {
+      await ctx.sleep(75);
+      return 1;
+    });
+    expect(await main(NONE, { clock, signal: controller.signal })).toEqual(ok(1));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.ms).toBe(75);
+    const options = calls[0]?.options;
+    expect(typeof options).toBe('object');
+    expect(options !== null && typeof options === 'object' && 'signal' in options).toBe(true);
+    expect((options as { signal: unknown }).signal).toBe(controller.signal);
+  });
+
+  it('[new] the op schedules no timer of its own on abort and leaves no listener behind', async () => {
+    const timeouts = (): number =>
+      process.getActiveResourcesInfo().filter((name) => name === 'Timeout').length;
+    const realSetTimeout = globalThis.setTimeout;
+    let aborted = false;
+    let timersAfterAbort = 0;
+    globalThis.setTimeout = ((...args: Parameters<typeof setTimeout>) => {
+      if (aborted) timersAfterAbort += 1;
+      return realSetTimeout(...args);
+    }) as typeof setTimeout;
+    try {
+      const before = timeouts();
+      const controller = new AbortController();
+      const main = op()(async (ctx) => untilAborted(ctx.signal));
+      const settling = settledPlain(main, { signal: controller.signal });
+      await flush();
+      aborted = true;
+      controller.abort('halt');
+      expect(await settling).toEqual({ kind: 'aborted', reason: 'halt' });
+      expect(timersAfterAbort).toBe(0);
+      expect(timeouts()).toBe(before);
+      expect(abortListenerCount(controller.signal)).toBe(0);
+    } finally {
+      globalThis.setTimeout = realSetTimeout;
+    }
+  }, 5000);
+
+  it('[new] an op whose body never touches its signal pays no abort bookkeeping', async () => {
+    const controller = new AbortController();
+    const main = op()(async () => Promise.resolve(5));
+    expect(await main(NONE, { signal: controller.signal })).toEqual(ok(5));
+    expect(abortListenerCount(controller.signal)).toBe(0);
   });
 
   it('[S-core-09] ten thousand sequential waits leave no abort listeners', async () => {
