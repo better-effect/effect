@@ -35,3 +35,23 @@ export type {
 } from './types.ts';
 export { PROBE_SUFFIX, check, formatFinding, parseCheckArgs, runCheckCommand } from './check.ts';
 export type { CheckCommandOutcome, CheckOptions, ParsedCheckArgs } from './check.ts';
+export {
+  REPORT_DIR,
+  UNKNOWN_GROUP,
+  buildReport,
+  renderMarkdown,
+  validateReport,
+  writeReport,
+} from './report.ts';
+export type {
+  Confidence,
+  DependencyRecord,
+  FileRecord,
+  MappingRow,
+  MigrationReport,
+  ReportParts,
+  SiteInput,
+  SiteOutcome,
+  SiteRecord,
+  TargetKind,
+} from './report.ts';
