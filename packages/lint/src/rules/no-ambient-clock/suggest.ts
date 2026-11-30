@@ -18,6 +18,48 @@ export function declaredVariable(scope: Scope | null, name: string): Variable | 
   return undefined;
 }
 
+type Replace = (fixer: Fixer, callText: string) => ReturnType<Fixer['replaceText']>;
+
+/** Destructured param already binds `member`: reuse it when it is the op's own parameter binding. */
+function destructuredAccessRewrite(
+  param: NodeRecord,
+  body: NodeRecord,
+  member: ClockMember,
+  variable: Variable | undefined,
+  replace: Replace,
+): FixBuilder | undefined {
+  const access = accessOfParam(param, member);
+  if (access === undefined || access.name !== member) return undefined;
+  const def = variable?.defs[0] as { readonly type?: unknown; readonly node?: unknown } | undefined;
+  if (variable !== undefined && !(def?.type === 'Parameter' && def.node === body)) {
+    return undefined;
+  }
+  return (fixer) => [replace(fixer, `${member}()`)];
+}
+
+/** Destructured param that does not bind `member` yet: add it to the pattern. */
+function destructuredAddRewrite(
+  param: NodeRecord,
+  member: ClockMember,
+  replace: Replace,
+): FixBuilder | undefined {
+  const properties = Array.isArray(param['properties'])
+    ? (param['properties'] as readonly NodeRecord[])
+    : [];
+  if (properties.some((property) => property['type'] === 'RestElement')) return undefined;
+  const last = properties.at(-1);
+  if (last === undefined) {
+    return (fixer) => [
+      replace(fixer, `${member}()`),
+      fixer.replaceTextRange(rangeOf(param) as [number, number], `{ ${member} }`),
+    ];
+  }
+  return (fixer) => [
+    replace(fixer, `${member}()`),
+    fixer.insertTextAfterRange(rangeOf(last) as [number, number], `, ${member}`),
+  ];
+}
+
 /** Builds the rewrite of `target` (replaced by `replacement(callText)`) that reads `member` from the op context. */
 export function contextRewrite(
   context: Context,
@@ -32,39 +74,17 @@ export function contextRewrite(
   const scope = context.sourceCode.getScope(
     asNode(target) as Parameters<Context['sourceCode']['getScope']>[0],
   );
-  const replace = (fixer: Fixer, callText: string): ReturnType<Fixer['replaceText']> =>
+  const replace: Replace = (fixer, callText) =>
     fixer.replaceText(asNode(target), replacement(callText));
   if (param['type'] === 'Identifier') {
     const text = `${String(param['name'])}.${member}()`;
     return (fixer) => [replace(fixer, text)];
   }
   if (param['type'] !== 'ObjectPattern') return undefined;
-  const properties = Array.isArray(param['properties'])
-    ? (param['properties'] as readonly NodeRecord[])
-    : [];
-  const access = accessOfParam(param, member);
   const variable = declaredVariable(scope, member);
-  if (access !== undefined) {
-    if (access.name !== member) return undefined;
-    const def = variable?.defs[0] as
-      | { readonly type?: unknown; readonly node?: unknown }
-      | undefined;
-    if (variable !== undefined && !(def?.type === 'Parameter' && def.node === body))
-      return undefined;
-    return (fixer) => [replace(fixer, `${member}()`)];
+  if (accessOfParam(param, member) !== undefined) {
+    return destructuredAccessRewrite(param, body, member, variable, replace);
   }
   if (variable !== undefined) return undefined;
-  const last = properties.at(-1);
-  if (last !== undefined && last['type'] === 'RestElement') return undefined;
-  if (properties.some((property) => property['type'] === 'RestElement')) return undefined;
-  if (last === undefined) {
-    return (fixer) => [
-      replace(fixer, `${member}()`),
-      fixer.replaceTextRange(rangeOf(param) as [number, number], `{ ${member} }`),
-    ];
-  }
-  return (fixer) => [
-    replace(fixer, `${member}()`),
-    fixer.insertTextAfterRange(rangeOf(last) as [number, number], `, ${member}`),
-  ];
+  return destructuredAddRewrite(param, member, replace);
 }

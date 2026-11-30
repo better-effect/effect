@@ -69,31 +69,47 @@ function inTracedAttributes(
   return propertyKeyName(property) === 'attributes';
 }
 
+function isTaggedConstruction(current: NodeRecord, context: SinkContext): boolean {
+  const callee = current['callee'];
+  return (
+    isRecord(callee) &&
+    callee['type'] === 'Identifier' &&
+    context.taggedClassNames.has(String(callee['name']))
+  );
+}
+
+/** True when this ancestor step makes the revealed value reach a sink. */
+function stepIsSink(
+  current: NodeRecord,
+  trail: readonly NodeRecord[],
+  context: SinkContext,
+): boolean {
+  const type = String(current['type']);
+  const child = trail[trail.length - 1];
+  if (type === 'TemplateLiteral') {
+    const outer = parentOf(current);
+    return outer?.['type'] !== 'TaggedTemplateExpression' || outer['quasi'] !== current;
+  }
+  if (type === 'CallExpression' && current['callee'] !== child) {
+    return isSinkCall(current, context) || inTracedAttributes(current, trail, context);
+  }
+  if (type === 'NewExpression' && current['callee'] !== child) {
+    return isTaggedConstruction(current, context);
+  }
+  return false;
+}
+
+function endsSearch(type: string): boolean {
+  return FUNCTION_TYPES.has(type) || type.endsWith('Statement') || type.endsWith('Declaration');
+}
+
 /** True when `node` (a recognised `reveal` call) sits in a sink on the path up to the first function or statement. */
 export function isInSink(node: NodeRecord, context: SinkContext): boolean {
   const trail: NodeRecord[] = [node];
   let current = parentOf(node);
   while (current !== undefined) {
-    const type = String(current['type']);
-    if (FUNCTION_TYPES.has(type) || type.endsWith('Statement') || type.endsWith('Declaration')) {
-      return false;
-    }
-    const child = trail[trail.length - 1] as NodeRecord;
-    if (type === 'TemplateLiteral') {
-      const outer = parentOf(current);
-      if (outer?.['type'] !== 'TaggedTemplateExpression' || outer['quasi'] !== current) return true;
-    } else if (type === 'CallExpression' && current['callee'] !== child) {
-      if (isSinkCall(current, context) || inTracedAttributes(current, trail, context)) return true;
-    } else if (type === 'NewExpression' && current['callee'] !== child) {
-      const callee = current['callee'];
-      if (
-        isRecord(callee) &&
-        callee['type'] === 'Identifier' &&
-        context.taggedClassNames.has(String(callee['name']))
-      ) {
-        return true;
-      }
-    }
+    if (endsSearch(String(current['type']))) return false;
+    if (stepIsSink(current, trail, context)) return true;
     trail.push(current);
     current = parentOf(current);
   }

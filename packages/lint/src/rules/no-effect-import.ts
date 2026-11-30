@@ -39,12 +39,8 @@ export function isEffectSpecifier(specifier: string, aliases: readonly string[])
   return matchesRoot(bare, 'effect') || bare.startsWith('@effect/');
 }
 
-/** Specifier text of a string literal or a substitution-free template literal. */
-function specifierOf(node: unknown): string | undefined {
-  if (!isRecord(node)) return undefined;
-  if (node['type'] === 'Literal')
-    return typeof node['value'] === 'string' ? node['value'] : undefined;
-  if (node['type'] !== 'TemplateLiteral') return undefined;
+/** Cooked text of a substitution-free template literal. */
+function plainTemplateText(node: NodeRecord): string | undefined {
   const quasis = node['quasis'];
   const expressions = node['expressions'];
   if (!Array.isArray(quasis) || quasis.length !== 1) return undefined;
@@ -53,6 +49,15 @@ function specifierOf(node: unknown): string | undefined {
   const value = isRecord(quasi) ? quasi['value'] : undefined;
   const cooked = isRecord(value) ? value['cooked'] : undefined;
   return typeof cooked === 'string' ? cooked : undefined;
+}
+
+/** Specifier text of a string literal or a substitution-free template literal. */
+function specifierOf(node: unknown): string | undefined {
+  if (!isRecord(node)) return undefined;
+  if (node['type'] === 'Literal')
+    return typeof node['value'] === 'string' ? node['value'] : undefined;
+  if (node['type'] !== 'TemplateLiteral') return undefined;
+  return plainTemplateText(node);
 }
 
 /** Specifier node of a type-position `import('x')`, whose argument is wrapped in a literal type. */
