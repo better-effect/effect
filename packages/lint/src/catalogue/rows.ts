@@ -839,7 +839,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   plan({
     id: 'no-tag-on-data',
     docRow: 'lint-and-tooling-plan §3.1 #10',
-    goal: '_tag is reserved for failures',
+    goal: 'data unions use kind; failures use name',
     severity: 'warn',
     needs: 'types',
     fix: 'none',
