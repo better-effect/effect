@@ -1,4 +1,4 @@
-import type { SourceCode } from '@oxlint/plugins';
+import type { Scope, SourceCode } from '@oxlint/plugins';
 import { asNode, childNodes, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { durationToMs } from '../../kit/duration.ts';
@@ -82,9 +82,47 @@ function collect(
   return true;
 }
 
+type ScopeArgument = Parameters<SourceCode['getScope']>[0];
+
+const ARITHMETIC: ReadonlySet<string> = new Set(['+', '-', '*', '/', '**']);
+
+function isNumericExpression(node: unknown): boolean {
+  if (!isRecord(node)) return false;
+  if (node['type'] === 'Literal') return typeof node['value'] === 'number';
+  if (node['type'] === 'UnaryExpression') {
+    return node['operator'] === '-' && isNumericExpression(node['argument']);
+  }
+  return (
+    node['type'] === 'BinaryExpression' &&
+    ARITHMETIC.has(String(node['operator'])) &&
+    isNumericExpression(node['left']) &&
+    isNumericExpression(node['right'])
+  );
+}
+
+/** True when the identifier is declared in this file as a `const` with a numeric constant value. */
+function isNumericConstant(sourceCode: SourceCode, identifier: NodeRecord): boolean {
+  let scope: Scope | null = sourceCode.getScope(asNode(identifier) as unknown as ScopeArgument);
+  const name = String(identifier['name']);
+  while (scope !== null) {
+    const variable = scope.set.get(name);
+    if (variable !== undefined) {
+      const definition = variable.defs[0];
+      const declarator = definition?.node as unknown as NodeRecord | undefined;
+      return (
+        definition?.type === 'Variable' &&
+        declarator !== undefined &&
+        isNumericExpression(declarator['init'])
+      );
+    }
+    scope = scope.upper;
+  }
+  return false;
+}
+
 /**
  * Converts the `timeToLive` value of an Effect cache into the text of a `ttl` option, or undefined when it is not
- * convertible: a constant duration becomes `() => ms`; a callback over an Exit may only use `Exit.isSuccess(exit)`,
+ * convertible: a constant duration becomes milliseconds (a numeric constant is copied); a callback over an Exit may only use `Exit.isSuccess(exit)`,
  * `exit.value` and duration constructors.
  */
 export function ttlText(
@@ -93,8 +131,10 @@ export function ttlText(
   bindings: Bindings,
 ): string | undefined {
   if (value['type'] !== 'ArrowFunctionExpression' && value['type'] !== 'FunctionExpression') {
-    const ms = durationToMs(asNode(value), bindings, sourceCode);
-    return ms === undefined ? undefined : `() => ${ms}`;
+    if (value['type'] === 'Identifier') {
+      return isNumericConstant(sourceCode, value) ? String(value['name']) : undefined;
+    }
+    return durationToMs(asNode(value), bindings, sourceCode);
   }
   const params = value['params'] as readonly NodeRecord[];
   const first = params[0];

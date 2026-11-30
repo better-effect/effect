@@ -243,24 +243,30 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       'Pass the number of milliseconds, computed by hand; see `#retry`',
     ],
   }),
-  migrate('migrate-cache', 'Caches become memoised factories', 'suggestion', {
-    suggestMemo: [
-      'A cache has a better-effect counterpart in `memo`',
-      'Replace it with `memo(factory, { key, ttl, capacity })`; see `#cache-memo`',
+  migrate('migrate-cache', 'Caches become memoised factories', 'fix', {
+    autoMemo: [
+      "Effect's cache object becomes a memoised factory",
+      'Use `memo(factory, { key, ttl, capacity })`; the TTL reads a Result (`result.ok`), not an Exit; see `#cache-memo`',
     ],
-    toMemo: ['The cache is built the Effect way', 'Rewrite it into `memo`'],
-    suggestCacheGet: [
-      '`Cache.get` has no counterpart on a memoised factory',
-      'Call the memoised factory instead; see `#cache-memo`',
+    autoCacheGet: [
+      '`Cache.get` is a call of the memoised function',
+      'Call `cache(key)`; see `#cache-memo`',
     ],
-    callMemo: ['The cache lookup is a method call', 'Call the memoised factory with the key'],
-    manualTtl: [
-      'This TTL cannot be translated automatically, because `ttl` receives a Result and not an Exit',
-      'Rewrite it by hand; see `#cache-memo`',
+    autoCacheMember: [
+      'Cache maintenance is a member of the memoised function',
+      'Call `cache.invalidate(key)` or `cache.clear()`; see `#cache-memo`',
     ],
-    manualCacheApi: [
-      'This cache member has no automatic migration',
-      'Use `invalidate`, `clear` and `peek` on the memoised function; see `#cache-memo`',
+    fallbackTtl: [
+      'This TTL reads more than the Result of the load',
+      'Write `ttl: (result, key) => ms` by hand using `result.ok`, `result.value` or `result.error`; see `#cache-memo`',
+    ],
+    fallbackCacheMember: [
+      '`set` and `refresh` have no counterpart on `memo`',
+      'Call `invalidate(key)` and then the memoised function, or drop the call; see `#cache-memo`',
+    ],
+    fallbackCacheShape: [
+      'This cache construction has a shape without an automatic rewrite',
+      'Write `memo(factory, { key, ttl, capacity })` by hand; see `#cache-memo`',
     ],
   }),
   migrate(

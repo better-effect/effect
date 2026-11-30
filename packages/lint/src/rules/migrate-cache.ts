@@ -1,5 +1,5 @@
 import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -36,13 +36,12 @@ function lineIndent(sourceCode: SourceCode, node: NodeRecord): string {
   return /^[ \t]*/.exec(text.slice(lineStart, start))?.[0] ?? '';
 }
 
-/** Suggests Effect `Cache.make`, `Cache.makeWith` and `Cache.get` as a better-effect `memo`. */
+/** Rewrites Effect `Cache.make`, `Cache.makeWith`, `Cache.get` and the maintenance members into `memo` forms. */
 export const migrateCacheRule: YagniRule = defineYagniRule({
   name: 'migrate-cache',
   meta: {
     type: 'problem',
     fixable: 'code',
-    hasSuggestions: true,
     schema: [],
     docs: {
       description: 'Replace Effect Cache with a memoised factory built by memo.',
@@ -56,35 +55,45 @@ export const migrateCacheRule: YagniRule = defineYagniRule({
 
     const text = (node: NodeRecord): string => context.sourceCode.getText(asNode(node));
 
-    const suggestion = (messageId: string, node: NodeRecord, replacement: string) => ({
-      messageId,
-      fix: (fixer: Fixer) =>
-        fixer.replaceTextRange([...rangeOf(node)] as [number, number], replacement),
-    });
+    const replaceFix = (node: NodeRecord, replacement: string) => (fixer: Fixer) =>
+      fixer.replaceTextRange([...rangeOf(node)] as [number, number], replacement);
 
-    /** Key function text for a lookup, or undefined when the memo needs no key. */
-    const keyText = (lookup: NodeRecord, isMake: boolean): string | undefined => {
-      const isFunction =
-        lookup['type'] === 'ArrowFunctionExpression' || lookup['type'] === 'FunctionExpression';
-      const params = isFunction ? (lookup['params'] as readonly NodeRecord[]) : [];
-      const only = params.length === 1 ? params[0] : undefined;
-      if (only?.['type'] === 'Identifier' && typeof only['name'] === 'string') {
-        return `(${only['name']}) => ${only['name']}`;
+    /** Lookup text for `memo` (function references are wrapped) and its key option, or undefined when no key can be built. */
+    const lookupParts = (
+      lookup: NodeRecord,
+    ): { readonly lookup: string; readonly key: string | undefined } | undefined => {
+      if (lookup['type'] === 'ArrowFunctionExpression' || lookup['type'] === 'FunctionExpression') {
+        const params = lookup['params'] as readonly NodeRecord[];
+        const only = params[0];
+        if (params.length === 0) return { lookup: text(lookup), key: undefined };
+        if (params.length === 1 && only?.['type'] === 'Identifier') {
+          const name = String(only['name']);
+          return { lookup: text(lookup), key: `(${name}) => ${name}` };
+        }
+        return undefined;
       }
-      return isMake ? `(${DEFAULT_KEY_PARAM}) => ${DEFAULT_KEY_PARAM}` : undefined;
+      if (lookup['type'] !== 'Identifier' && lookup['type'] !== 'MemberExpression')
+        return undefined;
+      return {
+        lookup: `(${DEFAULT_KEY_PARAM}) => ${text(lookup)}(${DEFAULT_KEY_PARAM})`,
+        key: `(${DEFAULT_KEY_PARAM}) => ${DEFAULT_KEY_PARAM}`,
+      };
     };
 
     const migrateMake = (node: NodeRecord, member: 'make' | 'makeWith'): void => {
       const args = node['arguments'] as readonly NodeRecord[];
       const isMake = member === 'make';
       const options = isMake ? args[0] : args[1];
+      const shapeProblem = (): void => {
+        context.report({ node: asNode(node), messageId: 'fallbackCacheShape' });
+      };
       if (
         args.length !== (isMake ? 1 : 2) ||
         options === undefined ||
         options['type'] !== 'ObjectExpression' ||
         args.some((arg) => arg['type'] === 'SpreadElement')
       ) {
-        context.report({ node: asNode(node), messageId: 'manualCacheApi' });
+        shapeProblem();
         return;
       }
       let lookup: NodeRecord | undefined = isMake ? undefined : args[0];
@@ -93,56 +102,68 @@ export const migrateCacheRule: YagniRule = defineYagniRule({
         const name = propertyName(property);
         const value = property['value'];
         if (name === undefined || !isRecord(value)) {
-          context.report({ node: asNode(node), messageId: 'manualCacheApi' });
+          shapeProblem();
           return;
         }
         if (isMake && name === 'lookup') lookup = value;
         else if (name === 'timeToLive') {
           const ttl = ttlText(context.sourceCode, value, bindings);
           if (ttl === undefined) {
-            context.report({ node: asNode(node), messageId: 'manualTtl' });
+            context.report({ node: asNode(value), messageId: 'fallbackTtl' });
             return;
           }
           parts.push(`ttl: ${ttl}`);
-        } else parts.push(text(property));
+        } else if (name === 'capacity') parts.push(text(property));
+        else {
+          shapeProblem();
+          return;
+        }
       }
-      if (lookup === undefined) {
-        context.report({ node: asNode(node), messageId: 'manualCacheApi' });
+      const converted = lookup === undefined ? undefined : lookupParts(lookup);
+      if (converted === undefined) {
+        shapeProblem();
         return;
       }
-      const key = keyText(lookup, isMake);
-      if (key !== undefined) parts.unshift(`key: ${key}`);
+      if (converted.key !== undefined) parts.unshift(`key: ${converted.key}`);
       const multiline = text(options).includes('\n');
       const indent = lineIndent(context.sourceCode, node);
       const body = multiline
         ? `{\n${parts.map((part) => `${indent}  ${part},\n`).join('')}${indent}}`
         : `{ ${parts.join(', ')} }`;
+      const parent = parentOf(node);
+      const replaced =
+        parent?.['type'] === 'YieldExpression' && parent['delegate'] === true ? parent : node;
       context.report({
         node: asNode(node),
-        messageId: 'suggestMemo',
-        suggest: [suggestion('toMemo', node, `memo(${text(lookup)}, ${body})`)],
+        messageId: 'autoMemo',
+        fix: replaceFix(replaced, `memo(${converted.lookup}, ${body})`),
       });
     };
 
-    const migrateGet = (node: NodeRecord): void => {
+    /** Receiver text of a call or member access on the cache expression. */
+    const receiverText = (cache: NodeRecord): string =>
+      CALLABLE_RECEIVERS.has(String(cache['type'])) ? text(cache) : `(${text(cache)})`;
+
+    const migrateCall = (node: NodeRecord, member: string): void => {
       const args = node['arguments'] as readonly NodeRecord[];
       const [cache, key] = args;
-      if (
-        args.length !== 2 ||
-        cache === undefined ||
-        key === undefined ||
-        args.some((arg) => arg['type'] === 'SpreadElement')
-      ) {
-        context.report({ node: asNode(node), messageId: 'manualCacheApi' });
+      const plain = !args.some((arg) => arg['type'] === 'SpreadElement') && cache !== undefined;
+      let replacement: string | undefined;
+      if (plain && member === 'get' && args.length === 2 && key !== undefined) {
+        replacement = `${receiverText(cache)}(${text(key)})`;
+      } else if (plain && member === 'invalidate' && args.length === 2 && key !== undefined) {
+        replacement = `${receiverText(cache)}.invalidate(${text(key)})`;
+      } else if (plain && member === 'invalidateAll' && args.length === 1) {
+        replacement = `${receiverText(cache)}.clear()`;
+      }
+      if (replacement === undefined) {
+        context.report({ node: asNode(node), messageId: 'fallbackCacheMember' });
         return;
       }
-      const receiver = CALLABLE_RECEIVERS.has(String(cache['type']))
-        ? text(cache)
-        : `(${text(cache)})`;
       context.report({
         node: asNode(node),
-        messageId: 'suggestCacheGet',
-        suggest: [suggestion('callMemo', node, `${receiver}(${text(key)})`)],
+        messageId: member === 'get' ? 'autoCacheGet' : 'autoCacheMember',
+        fix: replaceFix(node, replacement),
       });
     };
 
@@ -153,8 +174,7 @@ export const migrateCacheRule: YagniRule = defineYagniRule({
       const use = resolveEffectMember(asNode(callee), bindings);
       if (use?.module !== 'Cache') return;
       if (use.member === 'make' || use.member === 'makeWith') migrateMake(record, use.member);
-      else if (use.member === 'get') migrateGet(record);
-      else context.report({ node, messageId: 'manualCacheApi' });
+      else migrateCall(record, use.member);
     };
 
     return {
