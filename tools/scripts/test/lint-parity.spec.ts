@@ -35,6 +35,9 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
   same file; after --fix the class is an interface plus the constant `deliveryAlb` and the use reads that constant, in all three hosts.
   The same scenarios above cover it; EXPECTED lists the class finding (1:14) and the use finding (4:21).
 
+  T-1318: the `recommended` fixture also holds `shared-op-state.test.ts`, the same write as `shared-op-state.ts` in a test file;
+  `no-shared-op-state` does not judge test files, so EXPECTED lists no finding for it and the expected tree equals the source.
+
   T-1311: the `migrate` fixture also holds `services-factory.ts`, an arrow function annotated `Layer.Layer<Config, Bad>` that returns
   `Layer.effect(Config, ...)`; after --fix the annotation is gone and the body is the parenthesised factory map `({ config: () => ... })`,
   in all three hosts. The same scenarios above cover it; EXPECTED lists the type finding (1:30) and the call finding (1:58).
