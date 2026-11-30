@@ -32,6 +32,10 @@ export interface MappingRow {
   readonly confidence: Confidence;
   readonly semantics: readonly string[];
   readonly decisions: readonly string[];
+  /** Package that provides the replacement (`@better-effect/core`, `platform`, ...); absent when the row names none. */
+  readonly target?: string;
+  /** Names the rewrite introduces into the file. */
+  readonly introduces?: readonly string[];
   /** Ledger row id and ref, for example `packages/effect/Effect#sleep` and `C08:10`. */
   readonly row: { readonly id: string; readonly ref: string };
 }

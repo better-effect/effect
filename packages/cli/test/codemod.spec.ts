@@ -47,6 +47,22 @@ Feature: codemod stage (in-process ESLint fix loop with the migrate rules)
     Then the result holds a draft with the rule, message id, file, line, column and the mapping key of the site
     And the source text is not modified for it
 
+  Scenario: every applied site carries the key of its mapping row (T-1002)
+    Given files that use pipe, runPromise, Context.Service with Layer.succeed, and a fake clock
+    When the codemod runs with the real migrate rules
+    Then every applied draft key is the key of a row of the lint mapping table, never a replacement name such as `run`, `wire` or `#pipe`
+    And the draft of an Effect.runPromise call has the key Effect.runPromise
+
+  Scenario: a diagnostic without a mapping row keeps no invented key (T-1002)
+    Given a plugin rule that reports a fixable site whose message quotes a name no mapping row has
+    When the codemod runs
+    Then the applied draft key is not a mapping key and the run does not fail
+
+  Scenario: a malformed diagnostic becomes a draft and never throws (T-1002)
+    Given a plugin rule whose message has no back-quoted token, no message id and a position outside the text
+    When the codemod runs
+    Then the result holds a draft with an undefined key and the other files are still processed
+
   Scenario: a file that does not exist is reported, the others are still processed
     Given a file list with one missing path and one file that needs rewriting
     When the codemod runs
@@ -61,6 +77,7 @@ Unit tests are generated from this BDD description.
 */
 import { afterAll, describe, expect, it } from '@rstest/core';
 import type { ESLint, Rule } from 'eslint';
+import { MAPPING } from '@better-effect/lint';
 import { DEFAULT_MAX_PASSES, runCodemod } from '../src/codemod.ts';
 import {
   cleanupProjects,
@@ -131,6 +148,62 @@ const flipRule: Rule.RuleModule = {
   },
 };
 const FLIP_PLUGIN: ESLint.Plugin = { rules: { 'migrate-flip': flipRule } };
+
+const SERVICES = [
+  "import { Context, Effect, Layer } from 'effect';",
+  "export class Store extends Context.Service<Store, { readonly load: (id: string) => Effect.Effect<string> }>()('sample/Store') {}",
+  'export const storeLayer: Layer.Layer<Store> = Layer.succeed(Store)({ load: (id) => Effect.succeed(id) });',
+  '',
+].join('\n');
+
+const FAKE_CLOCK = [
+  "import { Effect } from 'effect';",
+  "import { TestClock } from 'effect/testing';",
+  'export const clock = TestClock.layer();',
+  'export const go = () => Effect.runPromise(Effect.succeed(1));',
+  '',
+].join('\n');
+
+/** A fixable rule that quotes `made-up` in its message, which no mapping row has. */
+const quotingRule: Rule.RuleModule = {
+  meta: {
+    type: 'problem',
+    fixable: 'code',
+    schema: [],
+    messages: { quoted: 'replace with `made-up`' },
+  },
+  create(context) {
+    return {
+      Program(node) {
+        const text = context.sourceCode.text;
+        const at = text.indexOf('todo-rewrite');
+        if (at < 0) return;
+        context.report({
+          node,
+          messageId: 'quoted',
+          fix: (fixer) => fixer.replaceTextRange([at, at + 'todo-rewrite'.length], 'rewritten'),
+        });
+      },
+    };
+  },
+};
+const QUOTING_PLUGIN: ESLint.Plugin = { rules: { 'migrate-quote': quotingRule } };
+
+/** A rule whose message has no back-quoted token and which reports at a location outside the text. */
+const malformedRule: Rule.RuleModule = {
+  meta: { type: 'problem', schema: [], messages: {} },
+  create(context) {
+    return {
+      Program() {
+        context.report({
+          loc: { line: 999, column: 999 },
+          message: 'plain words only',
+        });
+      },
+    };
+  },
+};
+const MALFORMED_PLUGIN: ESLint.Plugin = { rules: { 'migrate-malformed': malformedRule } };
 
 afterAll(cleanupProjects);
 
@@ -212,6 +285,54 @@ describe('codemod', () => {
       }),
     ]);
     expect(await readFileText(dir, 'src/a.ts')).toBe(AFTER_A);
+  });
+
+  it('[codemod] every applied draft key is the key of a mapping row (T-1002)', async () => {
+    const dir = await makeProject({
+      'src/a.ts': EFFECT_A,
+      'src/s.ts': SERVICES,
+      'src/c.ts': FAKE_CLOCK,
+    });
+    const plugin = await loadRealPlugin();
+    const result = await runCodemod(
+      { cwd: dir, files: ['src/a.ts', 'src/s.ts', 'src/c.ts'], plugin },
+      realPorts,
+    );
+    const known = new Set(MAPPING.map((entry) => entry.key));
+    const applied = result.applied ?? [];
+    expect(applied.length).toBeGreaterThan(0);
+    expect(applied.filter((draft) => draft.key === undefined || !known.has(draft.key))).toEqual([]);
+    expect(applied.map((draft) => draft.rule)).toEqual(
+      expect.arrayContaining(['migrate-pipe', 'migrate-run', 'migrate-services']),
+    );
+    const run = applied.find((draft) => draft.rule === 'migrate-run');
+    expect(run?.key).toBe('Effect.runPromise');
+  });
+
+  it('[codemod] a diagnostic that names no mapping row keeps no invented mapping key (T-1002)', async () => {
+    const dir = await makeProject({ 'src/q.ts': "export const x = 'todo-rewrite';\n" });
+    const result = await runCodemod(
+      { cwd: dir, files: ['src/q.ts'], plugin: QUOTING_PLUGIN },
+      realPorts,
+    );
+    const known = new Set(MAPPING.map((entry) => entry.key));
+    expect(result.errors).toEqual([]);
+    expect(result.applied).toHaveLength(1);
+    const key = result.applied?.[0]?.key;
+    expect(key === undefined || !known.has(key)).toBe(true);
+    expect(key).toBeUndefined();
+  });
+
+  it('[codemod] a malformed diagnostic becomes a draft with no key and never throws (T-1002)', async () => {
+    const dir = await makeProject({ 'src/m.ts': 'export const m = 1;\n' });
+    const result = await runCodemod(
+      { cwd: dir, files: ['src/m.ts'], plugin: MALFORMED_PLUGIN },
+      realPorts,
+    );
+    expect(result.errors).toEqual([]);
+    expect(result.residual).toEqual([
+      expect.objectContaining({ rule: 'migrate-malformed', messageId: '', key: undefined }),
+    ]);
   });
 
   it('[codemod] a missing file is reported and the other files are still processed', async () => {
