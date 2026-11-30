@@ -1331,10 +1331,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoMemo'), report('autoCacheGet')],
     output: withHeader(
-      lines(
-        'const cache = Effect.runSync(memo(() => fetchAll(), { capacity: 1 }));',
-        'const v = cache();',
-      ),
+      lines('const cache = memo(() => fetchAll(), { capacity: 1 });', 'const v = cache();'),
     ),
   },
   {
