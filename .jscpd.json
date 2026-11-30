@@ -1,0 +1,18 @@
+{
+  "path": ["packages"],
+  "pattern": "*/src/**/*.ts",
+  "format": ["typescript"],
+  "minTokens": 50,
+  "minLines": 5,
+  "ignore": [
+    "**/test/**",
+    "**/*.spec.ts",
+    "**/*.d.ts",
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/*.generated.ts"
+  ],
+  "reporters": ["console"],
+  "threshold": 2.05,
+  "noTips": true
+}
