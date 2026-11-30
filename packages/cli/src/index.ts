@@ -16,6 +16,8 @@ export type {
   FactoryGraph,
   FactoryNode,
 } from './compose.ts';
+export { RELEASE_VERSIONS, applyDependencies, planDependencies } from './deps.ts';
+export type { DepSource, DependencyOutcome, DependencyPlan, UsedImport } from './deps.ts';
 export type { Ports } from './ports.ts';
 export type {
   DependencyChange,
