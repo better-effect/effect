@@ -120,6 +120,8 @@ export interface MigrationReport {
   readonly dependencies: {
     readonly added: readonly DependencyRecord[];
     readonly removed: readonly { readonly name: string; readonly version: string }[];
+    /** Effect packages kept because migrated sources still import them; absent when none. */
+    readonly kept?: readonly string[];
   };
   readonly generated: {
     readonly airlocks: readonly string[];
@@ -340,6 +342,9 @@ export function renderMarkdown(report: MigrationReport): string {
     '## Dependencies',
     `Added: ${added.length === 0 ? '-' : added.join(', ')}`,
     `Removed: ${removed.length === 0 ? '-' : removed.join(', ')}`,
+    ...(dependencies.kept === undefined || dependencies.kept.length === 0
+      ? []
+      : [`Kept (still imported): ${dependencies.kept.join(', ')}`]),
     '',
     '## Files',
   ];

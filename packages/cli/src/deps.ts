@@ -31,6 +31,8 @@ export interface DependencyPlan {
   readonly packageJsonPath: string;
   readonly changes: readonly DependencyChange[];
   readonly install: boolean;
+  /** Effect packages kept because migrated code still imports them (fallback residue); absent when none. */
+  readonly kept?: readonly string[];
 }
 
 /** Result of applying a plan. */
@@ -117,13 +119,17 @@ export function planDependencies(
   project: ProjectInfo,
   usedImports: readonly UsedImport[],
   source: DepSource,
-  options?: { readonly install?: boolean },
+  options?: { readonly install?: boolean; readonly stillImported?: readonly string[] },
 ): DependencyPlan {
+  const stillImported = new Set(options?.stillImported ?? []);
+  const kept = new Set<string>();
   const changes: DependencyChange[] = [];
   const fields: readonly DependencyField[] = [...TOP_LEVEL_FIELDS, 'pnpm.overrides'];
   for (const field of fields) {
     for (const [name, spec] of entriesOf(project.packageJson, field)) {
-      if (isEffectName(name)) changes.push({ name, field, action: 'removed', spec });
+      if (!isEffectName(name)) continue;
+      if (stillImported.has(name)) kept.add(name);
+      else changes.push({ name, field, action: 'removed', spec });
     }
   }
 
@@ -160,7 +166,12 @@ export function planDependencies(
       changes.push({ name, field, action: 'added', spec });
     }
   }
-  return { packageJsonPath: PACKAGE_JSON, changes, install: options?.install ?? true };
+  return {
+    packageJsonPath: PACKAGE_JSON,
+    changes,
+    install: options?.install ?? true,
+    ...(kept.size === 0 ? {} : { kept: [...kept].sort() }),
+  };
 }
 
 /** Indentation of a JSON text: the whitespace in front of the first indented line, two spaces when there is none. */

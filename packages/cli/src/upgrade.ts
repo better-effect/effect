@@ -253,6 +253,27 @@ async function usedImports(
   }));
 }
 
+const EFFECT_IMPORT = /(?:from|import)\s*\(?\s*['"]((?:effect|@effect\/[^'"/]+)(?:\/[^'"]*)?)['"]/g;
+
+/** Effect packages (`effect`, `@effect/x`) that any of the files still imports, subpaths folded into their package. */
+async function effectStillImported(
+  cwd: string,
+  files: readonly string[],
+  ports: Ports,
+): Promise<readonly string[]> {
+  const found = new Set<string>();
+  for (const file of files) {
+    const text = await readOr(ports, join(cwd, file), '');
+    for (const match of text.matchAll(EFFECT_IMPORT)) {
+      const specifier = match[1];
+      if (specifier === undefined) continue;
+      const parts = specifier.split('/');
+      found.add(specifier.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? specifier));
+    }
+  }
+  return [...found].sort();
+}
+
 async function hashes(
   cwd: string,
   files: readonly string[],
@@ -364,9 +385,14 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
 
     ran.push('deps');
     const used = await usedImports(cwd, [...changed], ports);
+    const residue = await effectStillImported(cwd, await listSourceFiles(cwd, ports), ports);
     const plan = stages.planDependencies(project, used, await depSource(options, ports), {
       install: options.install,
+      stillImported: residue,
     });
+    if (plan.kept !== undefined) {
+      notes.push(`deps: kept ${plan.kept.join(', ')} because migrated sources still import it`);
+    }
     const outcome = await stages.applyDependencies(project, plan, ports);
     if (outcome.exitCode !== ExitCode.OK) {
       throw new StageFailure(ExitCode.INTERNAL, `install failed: ${outcome.installOutput}`);
@@ -462,6 +488,7 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
         removed: outcome.changes
           .filter((change) => change.action === 'removed')
           .map((change) => ({ name: change.name, version: change.spec })),
+        ...(plan.kept === undefined ? {} : { kept: plan.kept }),
       },
       generated: {
         airlocks: generated
