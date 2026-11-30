@@ -64,6 +64,8 @@ Feature: Migration mapping table
     Then every cited item of a MAPPING entry mentions the member name (the module name for a module-level entry)
     And every cited line of a module fate starts with "Module disposition:"
     And the nearest preceding "# packages/effect/<Module> →" heading names that module
+    And a source made only of explicit non-bundle origin tokens (pr55, core.md §<section>, a docs/ path) is accepted
+    And any C0x item next to such a token must still mention the member
     And a failure lists the first 20 offenders with their source
 
   [phase3] Scenario: retired names are gone
@@ -659,11 +661,21 @@ function headingBefore(bundle: string, line: number): string {
   return '';
 }
 
+const ORIGIN_TOKEN = /^(?:pr55|core\.md §\S+|docs\/\S+)$/;
+
+function onlyOriginTokens(source: string): boolean {
+  const parts = source.split(/[,;]/).map((part) => part.trim());
+  return parts.length > 0 && parts.every((part) => ORIGIN_TOKEN.test(part));
+}
+
 function mappingOffenders(): readonly string[] {
   const offenders: string[] = [];
   for (const entry of MAPPING) {
     const name = entry.member === '' ? entry.module : entry.member;
     const cited = parseSource(entry.source);
+    if (cited.length === 0 && onlyOriginTokens(entry.source)) {
+      continue;
+    }
     const items = cited.length === 0 ? [undefined] : cited;
     for (const item of items) {
       let found = false;
