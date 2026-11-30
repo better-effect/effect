@@ -57,7 +57,7 @@ import type { Exec, ExecResult, Fs, Ports } from '../../src/ports.ts';
 import { cleanupProjects, makeProject, realPorts } from '../support/project.ts';
 
 const SIDE: Worktree = { path: '/w', gitSha: 'aaa111' };
-const RAW_TEXT = `${'const value = computeSomething(argumentNumberOne);\n'.repeat(40)}`;
+const RAW_TEXT = 'const value = computeSomething(argumentNumberOne);\n'.repeat(40);
 const MIN_TEXT = 'const a=b(c);'.repeat(40);
 
 interface Fake {
