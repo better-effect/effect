@@ -279,6 +279,28 @@ const bareImportEntries: readonly MappingEntry[] = [
   }),
 ];
 
+/**
+ * Import-level sites (group IL, migration-automatic section 2.6): the rewrite that adds a missing better-effect import
+ * or drops a dead effect specifier sits on a name, not on a `Module.member`, so the report keys it through MESSAGE_KEYS.
+ */
+const importSiteEntries: readonly MappingEntry[] = [
+  build('Imports', 'add', {
+    replacement: 'import the better-effect name the rewrite introduced',
+    fix: 'auto',
+    rule: 'migrate-imports',
+    anchor: 'imports',
+    source: 'docs/architecture/plans/migration-automatic.md',
+  }),
+  build('Imports', 'remove', {
+    replacement: 'delete the effect specifier that has no references left',
+    target: 'platform',
+    fix: 'auto',
+    rule: 'migrate-imports',
+    anchor: 'imports',
+    source: 'docs/architecture/plans/migration-automatic.md',
+  }),
+];
+
 /** Modules of the bare-import rows: they are no Effect module, so `migrate-imports` still reports an import of them. */
 export const BARE_IMPORT_MODULES: ReadonlySet<string> = new Set(
   bareImportEntries.map((entry) => entry.module),
@@ -289,6 +311,7 @@ export const MAPPING: readonly MappingEntry[] = [
   ...SEED_ENTRIES,
   ...effectEntries,
   ...bareImportEntries,
+  ...importSiteEntries,
 ];
 
 /** Lowercase hex SHA-256 of the canonical JSON of {@link MAPPING}; changes whenever any entry changes. */
