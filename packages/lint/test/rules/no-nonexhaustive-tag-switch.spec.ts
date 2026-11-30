@@ -477,6 +477,72 @@ Scenario: idempotent second pass
   And it reports nothing and applies nothing
 ```
 
+## H7 `name` discriminant and the four-kind result (T-1122)
+
+```gherkin
+@rule:no-nonexhaustive-tag-switch @catalogue:3 @fix:auto @DL-58 @PC-118
+Scenario: a `switch (e.name)` over a failure union gets `default: return e satisfies never;`
+  Given failures declared as `class NotFound extends Tagged('NotFound')<{ readonly id: string }> {}`
+  And a function that switches on `e.name` with a case per failure and no default
+  When the rule runs
+  Then it reports `nonExhaustiveSwitch` on the `switch`
+  And applying the fix appends `default: return e satisfies never;` using the object `e`, not `e.name`
+```
+
+```gherkin
+@rule:no-nonexhaustive-tag-switch @catalogue:3 @fix:auto @DL-62
+Scenario: a `switch (r.kind)` over a result with four kinds (ok, failure, defect, aborted) is fixed the same way
+  Given a function that switches on `r.kind` with one case per kind and no default
+  When the rule runs
+  Then it reports `nonExhaustiveSwitch` on the `switch`
+  And applying the fix appends `default: return r satisfies never;`
+```
+
+```gherkin
+@rule:no-nonexhaustive-tag-switch @catalogue:3 @fix:auto @DL-62
+Scenario: a result switch where the defect and aborted kinds share one body is fixed after the grouped clause
+  Given cases `defect` and `aborted` stacked on one body that returns
+  When the rule runs
+  Then it reports once and the fix appends the default after the last clause
+```
+
+```gherkin
+@rule:no-nonexhaustive-tag-switch @catalogue:3 @fix:auto @DL-58
+Scenario: the legacy `_tag` discriminant and an optional chain `e?.name` are still judged
+  Given a switch on `e._tag` and a switch on `e?.name`, both without a default
+  When the rule runs
+  Then each is reported and fixed with the object `e`
+```
+
+```gherkin
+@rule:no-nonexhaustive-tag-switch @catalogue:3 @fix:none @DL-62
+Scenario: valid, a four-kind result switch with an exhaustive default is silent
+  Given a switch on `r.kind` with four cases and `default: return r satisfies never;`
+  Then the rule reports nothing
+```
+
+```gherkin
+@rule:no-nonexhaustive-tag-switch @catalogue:3 @fix:none @DL-58
+Scenario: valid, an exhaustive default written inside a block is accepted
+  Given `default: { return e satisfies never; }` and `default: { throw new Error('x'); }` on a `name` switch
+  Then the rule reports nothing
+```
+
+```gherkin
+@rule:no-nonexhaustive-tag-switch @catalogue:3 @fix:none @DL-58
+Scenario: a block default whose body is not exhaustive is reported without fix
+  Given `default: { return undefined; }` on a `name` switch
+  Then the rule reports `nonExhaustiveSwitch` and offers no fix
+```
+
+```gherkin
+@rule:no-nonexhaustive-tag-switch @catalogue:3 @fix:none @DL-58
+Scenario: exceptional, a computed key or a spread discriminant
+  Given `switch (e[key])` with a variable key
+  Then the rule reports nothing
+  And given `switch ({ ...e }.name)` the rule reports without fix, because the object is not a plain reference
+```
+
 Unit tests are generated from this BDD description.
 */
 
@@ -568,6 +634,68 @@ const valid: ValidCase[] = [
       '}',
     ),
     options: [{ keys: ['status'] }],
+  },
+
+  // @DL-62
+  {
+    name: '[no-nonexhaustive-tag-switch] valid, a four-kind result switch with an exhaustive default is silent',
+    code: lines(
+      "type R = { readonly kind: 'ok' } | { readonly kind: 'failure' } | { readonly kind: 'defect' } | { readonly kind: 'aborted' };",
+      'export function show(r: R): number {',
+      '  switch (r.kind) {',
+      "    case 'ok':",
+      '      return 1;',
+      "    case 'failure':",
+      '      return 2;',
+      "    case 'defect':",
+      '      return 3;',
+      "    case 'aborted':",
+      '      return 4;',
+      '    default:',
+      '      return r satisfies never;',
+      '  }',
+      '}',
+    ),
+  },
+  // @DL-58
+  {
+    name: '[no-nonexhaustive-tag-switch] valid, an exhaustive default written inside a block is accepted',
+    code: lines(
+      "type F = { readonly name: 'A' } | { readonly name: 'B' };",
+      'export function one(e: F): number {',
+      '  switch (e.name) {',
+      "    case 'A':",
+      '      return 1;',
+      '    default: {',
+      '      return e satisfies never;',
+      '    }',
+      '  }',
+      '}',
+      'export function two(e: F): number {',
+      '  switch (e.name) {',
+      "    case 'A':",
+      '      return 1;',
+      '    default: {',
+      "      throw new Error('unexpected');",
+      '    }',
+      '  }',
+      '}',
+    ),
+  },
+  // @DL-58
+  {
+    name: '[no-nonexhaustive-tag-switch] exceptional, a computed key is not judged',
+    code: lines(
+      'declare const key: string;',
+      'declare const e: { readonly name: string };',
+      'export function run(): number {',
+      '  switch (e[key]) {',
+      "    case 'a':",
+      '      return 1;',
+      '  }',
+      '  return 0;',
+      '}',
+    ),
   },
 ];
 
@@ -867,6 +995,195 @@ const invalid: InvalidCase[] = [
       '  }',
       '}',
     ),
+  },
+  {
+    name: '[no-nonexhaustive-tag-switch] [DL-58] a `switch (e.name)` over a failure union gets `default: return e satisfies never;`',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "class NotFound extends Tagged('NotFound')<{ readonly id: string }> {}",
+      "class Gone extends Tagged('Gone')<{ readonly id: string }> {}",
+      'export function label(e: NotFound | Gone): string {',
+      '  switch (e.name) {',
+      "    case 'NotFound':",
+      '      return e.id;',
+      "    case 'Gone':",
+      "      return 'gone';",
+      '  }',
+      '}',
+    ),
+    errors: [reportAt('nonExhaustiveSwitch', 5, 3)],
+    output: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "class NotFound extends Tagged('NotFound')<{ readonly id: string }> {}",
+      "class Gone extends Tagged('Gone')<{ readonly id: string }> {}",
+      'export function label(e: NotFound | Gone): string {',
+      '  switch (e.name) {',
+      "    case 'NotFound':",
+      '      return e.id;',
+      "    case 'Gone':",
+      "      return 'gone';",
+      '    default:',
+      '      return e satisfies never;',
+      '  }',
+      '}',
+    ),
+  },
+  {
+    name: '[no-nonexhaustive-tag-switch] [DL-62] a `switch (r.kind)` over a result with four kinds is fixed',
+    code: lines(
+      "type R = { readonly kind: 'ok' } | { readonly kind: 'failure' } | { readonly kind: 'defect' } | { readonly kind: 'aborted' };",
+      'export function show(r: R): number {',
+      '  switch (r.kind) {',
+      "    case 'ok':",
+      '      return 1;',
+      "    case 'failure':",
+      '      return 2;',
+      "    case 'defect':",
+      '      return 3;',
+      "    case 'aborted':",
+      '      return 4;',
+      '  }',
+      '}',
+    ),
+    errors: [reportAt('nonExhaustiveSwitch', 3, 3)],
+    output: lines(
+      "type R = { readonly kind: 'ok' } | { readonly kind: 'failure' } | { readonly kind: 'defect' } | { readonly kind: 'aborted' };",
+      'export function show(r: R): number {',
+      '  switch (r.kind) {',
+      "    case 'ok':",
+      '      return 1;',
+      "    case 'failure':",
+      '      return 2;',
+      "    case 'defect':",
+      '      return 3;',
+      "    case 'aborted':",
+      '      return 4;',
+      '    default:',
+      '      return r satisfies never;',
+      '  }',
+      '}',
+    ),
+  },
+  {
+    name: '[no-nonexhaustive-tag-switch] [DL-62] a result switch where defect and aborted share one body is fixed after the grouped clause',
+    code: lines(
+      "type R = { readonly kind: 'ok' } | { readonly kind: 'failure' } | { readonly kind: 'defect' } | { readonly kind: 'aborted' };",
+      'export function show(r: R): number {',
+      '  switch (r.kind) {',
+      "    case 'ok':",
+      '      return 1;',
+      "    case 'failure':",
+      '      return 2;',
+      "    case 'defect':",
+      "    case 'aborted':",
+      '      return 3;',
+      '  }',
+      '}',
+    ),
+    errors: [reportAt('nonExhaustiveSwitch', 3, 3)],
+    output: lines(
+      "type R = { readonly kind: 'ok' } | { readonly kind: 'failure' } | { readonly kind: 'defect' } | { readonly kind: 'aborted' };",
+      'export function show(r: R): number {',
+      '  switch (r.kind) {',
+      "    case 'ok':",
+      '      return 1;',
+      "    case 'failure':",
+      '      return 2;',
+      "    case 'defect':",
+      "    case 'aborted':",
+      '      return 3;',
+      '    default:',
+      '      return r satisfies never;',
+      '  }',
+      '}',
+    ),
+  },
+  {
+    name: '[no-nonexhaustive-tag-switch] [DL-58] the legacy `_tag` discriminant is still reported and fixed',
+    code: lines(
+      "export function a(e: { readonly _tag: 'A' } | { readonly _tag: 'B' }): number {",
+      '  switch (e._tag) {',
+      "    case 'A':",
+      '      return 1;',
+      "    case 'B':",
+      '      return 2;',
+      '  }',
+      '}',
+    ),
+    errors: [reportAt('nonExhaustiveSwitch', 2, 3)],
+    output: lines(
+      "export function a(e: { readonly _tag: 'A' } | { readonly _tag: 'B' }): number {",
+      '  switch (e._tag) {',
+      "    case 'A':",
+      '      return 1;',
+      "    case 'B':",
+      '      return 2;',
+      '    default:',
+      '      return e satisfies never;',
+      '  }',
+      '}',
+    ),
+  },
+  {
+    name: '[no-nonexhaustive-tag-switch] [DL-58] an optional chain `e?.name` is judged and fixed with the object',
+    code: lines(
+      "type F = { readonly name: 'A' } | { readonly name: 'B' };",
+      'export function a(e: F | undefined): number {',
+      '  switch (e?.name) {',
+      "    case 'A':",
+      '      return 1;',
+      "    case 'B':",
+      '      return 2;',
+      '  }',
+      '  return 0;',
+      '}',
+    ),
+    errors: [reportAt('nonExhaustiveSwitch', 3, 3)],
+    output: lines(
+      "type F = { readonly name: 'A' } | { readonly name: 'B' };",
+      'export function a(e: F | undefined): number {',
+      '  switch (e?.name) {',
+      "    case 'A':",
+      '      return 1;',
+      "    case 'B':",
+      '      return 2;',
+      '    default:',
+      '      return e satisfies never;',
+      '  }',
+      '  return 0;',
+      '}',
+    ),
+  },
+  {
+    name: '[no-nonexhaustive-tag-switch] [DL-58] a block default whose body is not exhaustive is reported without fix',
+    code: lines(
+      "type F = { readonly name: 'A' } | { readonly name: 'B' };",
+      'export function a(e: F): undefined | number {',
+      '  switch (e.name) {',
+      "    case 'A':",
+      '      return 1;',
+      '    default: {',
+      '      return undefined;',
+      '    }',
+      '  }',
+      '}',
+    ),
+    errors: [reportAt('nonExhaustiveSwitch', 3, 3)],
+  },
+  {
+    name: '[no-nonexhaustive-tag-switch] [DL-58] exceptional, a spread discriminant object is reported without fix',
+    code: lines(
+      "declare const e: { readonly name: 'A' | 'B' };",
+      'export function a(): number {',
+      '  switch ({ ...e }.name) {',
+      "    case 'A':",
+      '      return 1;',
+      "    case 'B':",
+      '      return 2;',
+      '  }',
+      '}',
+    ),
+    errors: [reportAt('nonExhaustiveSwitch', 3, 3)],
   },
 ];
 

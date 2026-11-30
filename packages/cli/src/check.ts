@@ -4,6 +4,7 @@ import { PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
 import { checkConfigs } from './check/configs.ts';
 import { checkDepNames } from './check/dep-names.ts';
 import { fixMessageFindings } from './check/fix-messages.ts';
+import { checkDuplicates } from './check/jscpd.ts';
 import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { checkPackageJson } from './check/package-json.ts';
@@ -24,6 +25,8 @@ export interface CheckOptions {
   readonly agent?: boolean;
   /** Findings per batch in agent mode; default `CHECK_DEFAULTS.agentBatchSize`. */
   readonly batchSize?: number;
+  /** Run the duplicate scan (step 5a); default true. */
+  readonly duplicates?: boolean;
 }
 
 /** One batch of findings for agent mode. */
@@ -86,6 +89,10 @@ export async function check(
   const airlocks = await checkAirlocks(project, ports);
   const fixMessages = await fixMessageFindings(plugin);
   const depNames = await checkDepNames(project, ports);
+  const duplicates =
+    options.duplicates === false
+      ? { duplicates: [], unavailable: [] }
+      : await checkDuplicates(project, ports);
   const findings = [
     ...source.findings,
     ...manifest,
@@ -94,8 +101,14 @@ export async function check(
     ...airlocks,
     ...depNames,
     ...fixMessages,
+    ...(options.strict ? duplicates.duplicates : []),
   ];
-  const warnings = [...source.warnings, ...(options.strict ? [] : lockfile)];
+  const warnings = [
+    ...source.warnings,
+    ...(options.strict ? [] : lockfile),
+    ...(options.strict ? [] : duplicates.duplicates),
+    ...duplicates.unavailable,
+  ];
   return {
     findings,
     warnings,

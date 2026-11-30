@@ -15,7 +15,13 @@ Feature: Option-object helpers
 
   Scenario: object property by key
     Given { x: 1, 'y': 2, [z]: 3, w } then objectProperty finds x and 'y' by key
-    And a computed key is never matched, a shorthand property is matched by its name, an absent key gives undefined
+    And a bracketed string-literal key is matched by its value, a computed non-literal key is never matched
+    And a shorthand property is matched by its name, an absent key gives undefined
+
+  Scenario: opaque key detection (T-1286)
+    Given { x: 1, ['s']: 2 }, { ...a } and {} then hasOpaqueKey is false
+    And { [k]: 1 }, { [f()]: 1 } and { [1]: 1 } then hasOpaqueKey is true
+    And a spread element alone never counts
 
   Scenario: spread detection
     Given { ...a, x: 1 } then hasSpread is true, and { x: 1 } is false
@@ -42,6 +48,7 @@ import { describe, expect, it } from '@rstest/core';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import {
   calleeName,
+  hasOpaqueKey,
   hasSpread,
   lastObjectArgument,
   numericValue,
@@ -101,20 +108,42 @@ describe('optionsArgument', () => {
 });
 
 describe('objectProperty', () => {
-  const object = expressionOf('({ x: 1, "y": 2, [z]: 3, w });');
+  const object = expressionOf('({ x: 1, "y": 2, [z]: 3, ["s"]: 4, w });');
 
   it('finds identifier and string-literal keys', () => {
     expect(objectProperty(object, 'x')).toBeDefined();
     expect(objectProperty(object, 'y')).toBeDefined();
   });
 
+  it('finds a bracketed string-literal key by its value', () => {
+    expect(objectProperty(object, 's')).toBeDefined();
+  });
+
   it('matches a shorthand property by name', () => {
     expect(objectProperty(object, 'w')).toBeDefined();
   });
 
-  it('never matches a computed key and returns undefined for an absent key', () => {
+  it('never matches a computed non-literal key and returns undefined for an absent key', () => {
     expect(objectProperty(object, 'z')).toBeUndefined();
     expect(objectProperty(object, 'missing')).toBeUndefined();
+  });
+});
+
+describe('hasOpaqueKey', () => {
+  it('is false for plain keys, bracketed string literals, spreads and the empty object', () => {
+    expect(hasOpaqueKey(expressionOf("({ x: 1, ['s']: 2 });"))).toBe(false);
+    expect(hasOpaqueKey(expressionOf('({ ...a });'))).toBe(false);
+    expect(hasOpaqueKey(expressionOf('({});'))).toBe(false);
+  });
+
+  it('is true for a bracketed identifier, call or number key', () => {
+    expect(hasOpaqueKey(expressionOf('({ [k]: 1 });'))).toBe(true);
+    expect(hasOpaqueKey(expressionOf('({ [f()]: 1 });'))).toBe(true);
+    expect(hasOpaqueKey(expressionOf('({ [1]: 1 });'))).toBe(true);
+  });
+
+  it('is false for a node without properties', () => {
+    expect(hasOpaqueKey(expressionOf('a;'))).toBe(false);
   });
 });
 
