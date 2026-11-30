@@ -4,9 +4,9 @@
 Source: T-148, rewritten by T-623 (phase 3, wave P3-A). No ledger rows. Driven by G2 5.1 (core row) minus the wave B items, REPLAN section 5 "core/index", `docs/architecture/phase2/core.examples.ts` (examples ex1 to ex6, re-stated for the phase 3 call shapes) and the PR 55 import shape.
 Tags used instead of `@B-...`: `@surface`, `@example:exN`, `@smoke`. Decisions: `@D-26` (flat named exports, `@core-A9` root `.` only; subpaths per package belong to the kit, DL-30), `@D-36` (types do not count), `@D-13` / DL-36 (Node 24 or newer, no polyfill), QG-01 (60 or fewer runtime exports), QG-08, CC-15 (named default constants), DL-27 (never throws, `runOrThrow` and `OpFailure` dropped), DL-29 (`fromPromise` dropped, `airlock` replaces it), DV-01. Flags: DV-10 and DV-11 names kept (`all` concurrent by default, `race` first to settle, `any` first success); D-02 `asResult` kept (beta); V-26 `DEFAULT_RELEASE_DEADLINE_MS` kept until the rename pass.
 Test support assumed (RED-SPEC): a manual clock, local fakes `Db`, `Payments`, `Conn`, a local op `decodeUser(row)` standing in for the schema package, a local identity wrapper `traced(name, op)` standing in for the tracing package, and a child-process helper that spawns `process.execPath`.
-The wave A runtime name list (23): DEFAULT_RELEASE_DEADLINE_MS, Tagged, Timeout, airlock, all, allSettled, any, asResult, err, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout.
+The runtime name list (24, wave A plus `unwrap` from DL-62): DEFAULT_RELEASE_DEADLINE_MS, Tagged, Timeout, airlock, all, allSettled, any, asResult, err, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unwrap.
 Left out on purpose (wave B, each unit extends this list in its own RED-SPEC): scope, yieldNow, liveOps, AbandonedWork, abandonAfter and the wave B `airlock` transient option. Removed for good: runOrThrow, OpFailure, fromPromise, TYPED_FAILURE_MESSAGE, and the internal START_SETTLE_TURNS.
-Every Then line about a run uses the outcome forms: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }`, `{ kind: 'aborted', reason }`; `run` never rejects.
+Every Then line about a run uses the outcome forms: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }`, `{ kind: 'aborted', reason }`; `run` never rejects.
 
 ```gherkin
 @core @index
@@ -18,10 +18,10 @@ Feature: core/index
   # ------------------------------------------------------------ surface
 
   @surface @D-26 @core-A9 @QG-01 @phase3
-  Scenario: the entry exports exactly the 23 wave A runtime names
+  Scenario: the entry exports exactly the 24 runtime names
     When Object.keys of the namespace of "../src/index.ts" is read and sorted
-    Then it equals the sorted list: DEFAULT_RELEASE_DEADLINE_MS, Tagged, Timeout, airlock, all, allSettled, any, asResult, err, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout
-    And the list has length 23 and is at most 60 (QG-01)
+    Then it equals the sorted list: DEFAULT_RELEASE_DEADLINE_MS, Tagged, Timeout, airlock, all, allSettled, any, asResult, err, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unwrap
+    And the list has length 24 and is at most 60 (QG-01)
 
   @surface @DL-27 @DL-29 @CF-02 @CF-03 @phase3
   Scenario Outline: removed names are not exported
@@ -40,7 +40,7 @@ Feature: core/index
   Scenario: the runtime export count stays within the budget
     When the runtime keys of the namespace are counted
     Then the count is at most 60
-    And it is exactly 23 until a wave B unit adds its names
+    And it is exactly 24 until a wave B unit adds its names
 
   @surface @D-26
   Scenario: there is no default export and no namespace object
@@ -84,7 +84,7 @@ Feature: core/index
 
   @surface @D-36 @phase3
   Scenario: type-only names are not runtime keys
-    Then none of Op, Result, Outcome, Scope, Task, Clock, RunContext, OpContext, Resource, Airlock, SleepOptions is a key of the namespace
+    Then none of Op, Result, Result, Scope, Task, Clock, RunContext, OpContext, Resource, Airlock, SleepOptions is a key of the namespace
     # they exist only as types and vanish after type stripping
 
   @surface @D-26 @phase3
@@ -136,7 +136,7 @@ Feature: core/index
   Scenario: ex1 a row of the wrong shape is a defect, not a typed failure
     Given the fake Db returns [{ id: 7 }] for id "bad"
     When run(page, { db }) runs for id "bad"
-    Then the result is { kind: 'defect', error } where error is an Error with message "users row has an unexpected shape"
+    Then the result is { kind: 'defect', defect } where defect is an Error with message "users row has an unexpected shape"
 
   @example:ex1 @D-30 @DL-27 @phase3
   Scenario: ex1 an admin user passes through
@@ -183,7 +183,7 @@ Feature: core/index
 
     Examples:
       | ending                            | outcome                                         |
-      | with a defect Error("db-crash")   | { kind: 'defect', error: that Error }           |
+      | with a defect Error("db-crash")   | { kind: 'defect', defect: that Error }           |
       | because the caller aborted "stop" | { kind: 'aborted', reason: "stop" }             |
 
   @example:ex3 @D-01 @DL-27 @phase3
@@ -208,7 +208,7 @@ Feature: core/index
   Scenario: ex3 tryCharge still reports a defect as a defect
     Given the airlock's classify throws the object m = { code: 1 } for a rejected charge
     When run(tryCharge("o1"), { pay }) runs
-    Then the result is { kind: 'defect', error: m } with the same object
+    Then the result is { kind: 'defect', defect: m } with the same object
 
   @example:ex4 @D-61 @D-03 @DV-10 @phase3
   Scenario: ex4 dashboard runs ops with bounded concurrency in input order
@@ -252,7 +252,7 @@ Feature: core/index
 
     Examples:
       | behaviour                                                         | outcome                                |
-      | rejects with Error("q")                                           | { kind: 'defect', error: that Error }  |
+      | rejects with Error("q")                                           | { kind: 'defect', defect: that Error }  |
       | waits on its signal and the run is aborted with "stop"            | { kind: 'aborted', reason: "stop" }    |
 
   @example:ex5 @D-39 @DL-29 @phase3
@@ -360,6 +360,7 @@ const WAVE_A_NAMES = [
   'shield',
   'tap',
   'timeout',
+  'unwrap',
 ];
 
 async function namespace(): Promise<Record<string, unknown>> {
@@ -464,10 +465,10 @@ function userFixtures() {
 describe('core/index', () => {
   // ------------------------------------------------------------ surface
 
-  it('[new] the entry exports exactly the 23 wave A runtime names', async () => {
+  it('[new] the entry exports exactly the 24 runtime names', async () => {
     const keys = Object.keys(await namespace()).sort();
     expect(keys).toEqual([...WAVE_A_NAMES].sort());
-    expect(keys).toHaveLength(23);
+    expect(keys).toHaveLength(24);
     expect(keys.length).toBeLessThanOrEqual(60);
   });
 
@@ -487,7 +488,7 @@ describe('core/index', () => {
   it('[new] the runtime export count stays within the budget', async () => {
     const count = Object.keys(await namespace()).length;
     expect(count).toBeLessThanOrEqual(60);
-    expect(count).toBe(23);
+    expect(count).toBe(24);
   });
 
   it('[new] there is no default export and no namespace object', async () => {
@@ -544,7 +545,7 @@ describe('core/index', () => {
     for (const name of [
       'Op',
       'Result',
-      'Outcome',
+      'Result',
       'Scope',
       'Task',
       'Clock',
@@ -586,7 +587,7 @@ describe('core/index', () => {
       '-e',
       `const ns = await import(${JSON.stringify(pathToFileURL(ENTRY_PATH).href)}); process.stdout.write(Object.keys(ns).length.toString());`,
     ]);
-    expect(listed.stdout).toBe('23');
+    expect(listed.stdout).toBe('24');
   });
 
   it('[new] the built entry has no side effects either', () => {
@@ -656,8 +657,8 @@ describe('core/index', () => {
     const outcome = await run(page('bad'), { db: fakeDb({ bad: [{ id: 7 }] }) });
     expect(outcome.kind).toBe('defect');
     if (outcome.kind === 'defect') {
-      expect(outcome.error).toBeInstanceOf(Error);
-      expect(outcome.error).toHaveProperty('message', 'users row has an unexpected shape');
+      expect(outcome.defect).toBeInstanceOf(Error);
+      expect(outcome.defect).toHaveProperty('message', 'users row has an unexpected shape');
     }
   });
 
@@ -691,7 +692,7 @@ describe('core/index', () => {
         case 'aborted':
           return { status: 499 };
         case 'defect':
-          report(outcome.error);
+          report(outcome.defect);
           return { status: 500 };
         default:
           return outcome satisfies never;
@@ -815,7 +816,7 @@ describe('core/index', () => {
               case 'failure':
                 return fail(reserved.error);
               case 'defect':
-                throw reserved.error;
+                throw reserved.defect;
               case 'aborted':
                 throw reserved.reason;
               default:
@@ -826,9 +827,9 @@ describe('core/index', () => {
       const tryCharge = (orderId: string) =>
         op<{ deps: { pay: Payments } }>()(async ({ use }) => {
           const r = await use(asResult(charge(orderId)));
-          return r.ok
-            ? { paid: true as const, chargeId: r.value }
-            : { paid: false as const, why: r.error._tag };
+          if (r.kind === 'failure') return { paid: false as const, why: r.error._tag };
+          if (r.kind !== 'ok') throw new Error(`unexpected ${r.kind}`);
+          return { paid: true as const, chargeId: r.value };
         });
       return { ChargeFailed, OutOfStock, refunds, pay, placeOrder, tryCharge, charge };
     }
@@ -859,8 +860,8 @@ describe('core/index', () => {
         { pay },
       );
       expect(refunds).toEqual(['ch-1']);
-      expect(outcome).toEqual({ kind: 'defect', error: crash });
-      if (outcome.kind === 'defect') expect(outcome.error).toBe(crash);
+      expect(outcome).toEqual({ kind: 'defect', defect: crash });
+      if (outcome.kind === 'defect') expect(outcome.defect).toBe(crash);
     });
 
     it('[new] ex3 refund also happens for an abort of reserve', async () => {
@@ -915,7 +916,7 @@ describe('core/index', () => {
       });
       const outcome = await run(target);
       expect(outcome.kind).toBe('defect');
-      if (outcome.kind === 'defect') expect(outcome.error).toBe(m);
+      if (outcome.kind === 'defect') expect(outcome.defect).toBe(m);
     });
   });
 
@@ -1041,7 +1042,7 @@ describe('core/index', () => {
       const boom = new Error('q');
       const c = conn(() => Promise.reject(boom));
       const { countUsers } = ex5(() => Promise.resolve(c.value));
-      expect(await run(countUsers)).toEqual({ kind: 'defect', error: boom });
+      expect(await run(countUsers)).toEqual({ kind: 'defect', defect: boom });
       expect(c.closed.count).toBe(1);
     });
 

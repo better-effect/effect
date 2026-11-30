@@ -6,7 +6,7 @@ Test support assumed (built by RED-SPEC): a manual clock (`clock.advance(ms)`), 
 An "aborts-recorder" is an op that registers a listener on its own signal, pushes its label into a shared `aborted` array when it fires, and otherwise waits on `clock.sleep(ms, { signal })`.
 
 ```gherkin
-# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Outcome: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `suppressed`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; inside asResult / allSettled data the Result shape `{ ok, value|error }` is unchanged.
+# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Result: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `errors`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; since DL-62 asResult / allSettled data use the same kind forms (only `ok` and `failure` there).
 @core @race-any
 Feature: core/race-any
   As a developer composing typed async operations
@@ -71,7 +71,7 @@ Feature: core/race-any
     Given a deferred "gate"
     And racer 1 waits for the deferred
     And racer 2 resolves the deferred with "winner" synchronously, then awaits sleep(1, no explicit signal) and then sets "afterSettleRan" to true, and records its own outcome through settle
-    When race([racer1, settle(racer2)... ]) is run (racer 2 wrapped by a recorder that stores the Outcome it ended with)
+    When race([racer1, settle(racer2)... ]) is run (racer 2 wrapped by a recorder that stores the Result it ended with)
     Then the race result is ok "winner"
     And "afterSettleRan" is false
     And racer 2 ended with outcome kind "aborted"
@@ -114,7 +114,7 @@ Feature: core/race-any
     Given a deferred "go" that both racers await
     And racer 1 then fails with "error" and racer 2 then throws "defect" (a thrown string)
     When settle(race([racer1, racer2])) runs and "go" is resolved once
-    Then the outcome is { kind: "defect", error: "defect", suppressed: [ "error" ] }
+    Then the outcome is { kind: "defect", error: "defect", errors: [ "error" ] }
     # endings observed in the same drain of the microtask queue are one batch; the typed failure lost to the defect
 
   @B-Effect-coreconc01-28 @upstream:Effect.test.ts:1543 @D-04 @Q-P01-06
@@ -124,7 +124,7 @@ Feature: core/race-any
     When settle(race([racer1, racer2])) runs and the clock advances by 0 ms
     Then the outcome kind is "defect" and the defect is the same Error instance
     And racer 2 was aborted
-    And the outcome has no suppressed list (the abort of racer 2 was caused by race itself) @core-A3
+    And the outcome has no errors list (the abort of racer 2 was caused by race itself) @core-A3
 
   @B-Effect-coreconc01-31 @D-04 @Q-API-core-10
   Scenario Outline: race and any with empty input are a misuse defect
@@ -182,23 +182,23 @@ Feature: core/race-any
     And the aborted array is ["slow"]
 
   @B-Effect-coreconc01-28 @upstream:Effect.test.ts:1543 @D-04 @Q-API-core-03
-  Scenario: any with only typed failures fails with the last one and lists the earlier ones as suppressed
+  Scenario: any with only typed failures fails with the last one and lists the earlier ones as errors
     Given a manual clock
     And ops failing with "e1" after 10 ms, "e2" after 20 ms, "e3" after 30 ms
     When settle(any([...])) runs and the clock advances by 30 ms
-    Then the outcome is { kind: "failure", error: "e3", suppressed: [ "e1", "e2" ] }
+    Then the outcome is { kind: "failure", error: "e3", errors: [ "e1", "e2" ] }
 
   @B-Effect-coreconc01-28 @upstream:Effect.test.ts:1543 @D-04 @Q-P01-06
   Scenario: any with a typed failure and a defect ends with the defect and suppresses the failure
     Given op 1 fails with "error" at once and op 2 throws "defect" after 10 ms
     When settle(any([op1, op2])) runs and the clock advances by 10 ms
-    Then the outcome is { kind: "defect", error: "defect", suppressed: [ "error" ] }
+    Then the outcome is { kind: "defect", error: "defect", errors: [ "error" ] }
 
   @B-Effect-coreconc01-28 @D-04
   Scenario: a defect ends any at once and aborts the others
     Given op 1 throws Error("bad") at once and op 2 would succeed after 500 ms, recording aborts
     When any([op1, op2]) runs
-    Then the run resolves `{ kind: 'defect', error }` with that same Error instance
+    Then the run resolves `{ kind: 'defect', defect }` with that same Error instance
     And op 2 was aborted and ended before the run resolved
     # a later success cannot rescue the run
 
@@ -207,7 +207,7 @@ Feature: core/race-any
     Given op 1 fails with "e1" after 10 ms and op 2 succeeds with "late" after 20 ms
     When any([op1, op2]) runs and the clock advances by 20 ms
     Then the result is { kind: 'ok', value: "late" }
-    And no suppressed information is reported (the result is plain ok)
+    And no errors information is reported (the result is plain ok)
 
   @B-Effect-coreconc01-32 @D-04
   Scenario: caller abort during any aborts every op and ends aborted with the reason
@@ -252,7 +252,8 @@ import { settle } from '../src/outcome.ts';
 import { any, race } from '../src/race-any.ts';
 import { run } from '../src/run.ts';
 import { shield } from '../src/shield.ts';
-import type { AnyOp, Op, Outcome } from '../src/types.ts';
+import type { Result } from '../src/result.ts';
+import type { AnyOp, Op } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import { abortListenerCount } from './support/listeners.ts';
 import { manualClock } from './support/manual-clock.ts';
@@ -392,7 +393,7 @@ function slotQueue<T>() {
 }
 
 /** Wraps an op: settles it and stores the outcome it ended with, then returns that outcome. */
-function recording<A, E>(inner: Op<A, E>, outcomes: Outcome<A, E>[]): Op<Outcome<A, E>> {
+function recording<A, E>(inner: Op<A, E>, outcomes: Result<A, E>[]): Op<Result<A, E>> {
   return op()(async (ctx) => {
     const outcome = await ctx.use(settle(inner));
     outcomes.push(outcome);
@@ -491,7 +492,7 @@ describe('core/race-any', () => {
   it('[B-Effect-coreconc01-30] a racer that decides the race while the next racer is starting makes that racer stop at its next await', async () => {
     const gate = deferred<string>();
     const state = { afterSettleRan: false };
-    const outcomes: Outcome<string, never>[] = [];
+    const outcomes: Result<string, never>[] = [];
     const first: Op<string> = op()(() => gate.promise);
     const second: Op<string> = op()(async (ctx) => {
       gate.resolve('winner');
@@ -567,7 +568,7 @@ describe('core/race-any', () => {
   it('[B-Effect-coreconc01-33] a loser blocked in an abort-aware wait is aborted before it takes an item that arrives in the same turn', async () => {
     const slot = slotQueue<string>();
     const winnerGate = deferred<string>();
-    const outcomes: Outcome<string, never>[] = [];
+    const outcomes: Result<string, never>[] = [];
     const loser: Op<string> = op()((ctx) => slot.take(ctx.signal));
     const winner: Op<string> = op()(() => winnerGate.promise);
     const started = await start(race([recording(loser, outcomes), winner]));
@@ -593,7 +594,7 @@ describe('core/race-any', () => {
     const started = await start(race([failingOne, throwingOne]));
     go.resolve(undefined);
     const outcome = await started.pending;
-    expect(outcome).toEqual({ kind: 'defect', error: 'defect', suppressed: ['error'] });
+    expect(outcome).toEqual({ kind: 'defect', defect: 'defect', errors: ['error'] });
   });
 
   it('[B-Effect-coreconc01-28] a defect that settles first wins over a slower typed failure and aborts it', async () => {
@@ -607,7 +608,7 @@ describe('core/race-any', () => {
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(kaput);
     expect(rec.aborted).toEqual(['late']);
-    expect('suppressed' in outcome).toBe(false);
+    expect('errors' in outcome).toBe(false);
     expect(suppressedOf(outcome)).toBeUndefined();
   });
 
@@ -723,7 +724,7 @@ describe('core/race-any', () => {
     expect(rec.aborted).toEqual(['slow']);
   });
 
-  it('[B-Effect-coreconc01-28] any with only typed failures fails with the last one and lists the earlier ones as suppressed', async () => {
+  it('[B-Effect-coreconc01-28] any with only typed failures fails with the last one and lists the earlier ones as errors', async () => {
     const started = await start(
       any([failAfter(10, 'e1'), failAfter(20, 'e2'), failAfter(30, 'e3')]),
     );
@@ -731,7 +732,7 @@ describe('core/race-any', () => {
     expect(await started.pending).toEqual({
       kind: 'failure',
       error: 'e3',
-      suppressed: ['e1', 'e2'],
+      errors: ['e1', 'e2'],
     });
   });
 
@@ -740,8 +741,8 @@ describe('core/race-any', () => {
     await started.clock.advance(10);
     expect(await started.pending).toEqual({
       kind: 'defect',
-      error: 'defect',
-      suppressed: ['error'],
+      defect: 'defect',
+      errors: ['error'],
     });
   });
 
@@ -755,7 +756,7 @@ describe('core/race-any', () => {
     const watched = markSettled(rec, pending);
     const outcome = await watched;
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && Object.is(outcome.error, bad)).toBe(true);
+    expect(outcome.kind === 'defect' && Object.is(outcome.defect, bad)).toBe(true);
     expect(rec.aborted).toEqual(['slow']);
     expect(rec.timeline.indexOf('ended slow')).toBeLessThan(rec.timeline.indexOf('settled'));
   });
@@ -832,7 +833,7 @@ describe('core/race-any', () => {
 
   it('[B-Effect-coreconc01-33] any aborts a loser blocked in an abort-aware wait before it consumes an item', async () => {
     const slot = slotQueue<string>();
-    const outcomes: Outcome<string, never>[] = [];
+    const outcomes: Result<string, never>[] = [];
     const loser: Op<string> = op()((ctx) => slot.take(ctx.signal));
     const winner: Op<string> = op()(async () => {
       await Promise.resolve();

@@ -162,7 +162,7 @@ export async function viaSwitch(): Promise<number> {
 }
 export async function viaIf(): Promise<void> {
   const r = await run(job, {});
-  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
 }
 export async function viaPattern(): Promise<string> {
   const { kind } = await run(job, {});
@@ -388,7 +388,7 @@ const valid: ValidCase[] = [
       '}',
       'export async function viaIf(): Promise<void> {',
       '  const r = await run(job, {});',
-      "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+      "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
       '}',
       'export async function viaPattern(): Promise<string> {',
       '  const { kind } = await run(job, {});',

@@ -1,4 +1,15 @@
 /*
+# core/airlock
+
+Source: T-614 (phase 3 re-plan, wave P3-A). Replaces the removed unit core/from-promise (its feature file is deleted; its rows B-Effect-coreconc01-12, -13, -61 and B-Config-coreother01-19 move here, their statements name `fromPromise` and are pre-propagation, DL-29).
+Contract (proposal Q-RP-01, no phase 2 or 3 file declares the signature): `airlock({ classify })` returns an airlock, `Airlock<E>`, which is a function `(call: (signal: AbortSignal) => PromiseLike<A> | A) => Op<A, E>`. `classify(thrown: unknown): E` is required and is called once per failure. The airlock itself runs nothing when created or applied; the returned op runs the call each time it is run.
+Governing rules: DL-16, DL-29, CC-17 (module shape, call site, explicit exported union), G2 4.2 and 5.2 "airlock", RT-05, DV-14, QS-29, CF-03, DV-06 / CC-02 (cooperative abort).
+Deferred to wave B (T-652 to T-654): `transient: [...]` and the default retry. This unit has no `transient` option and no retry; a failed call is classified once.
+Flags: Q-RP-07 (after an abort the airlock waits for the call to settle, then ends `aborted`; Effect abandons the promise instead, so the old row B-Effect-coreconc01-61 "settles at once without waiting" is inverted); DV-14 transient default is a user-owned open item, not decided here.
+Test support assumed (RED-SPEC): `deferred()` (a promise plus resolve and reject handles), `gate()`, a counting AbortController subclass, an abort-listener counter around a signal, an unhandled-rejection probe collecting process-level "unhandledRejection" events. Every call that ignores its signal is released by a deferred or gate that the scenario resolves or rejects itself before it ends, so no spec can hang.
+Fixtures: class PgError union members `class ConnectionLost extends Tagged('ConnectionLost')<{ cause: unknown }> {}` and `class QueryFailed extends Tagged('QueryFailed')<{ cause: unknown }> {}`; `type PgError = ConnectionLost | QueryFailed`; `classify = (thrown) => new QueryFailed({ cause: thrown })` unless a scenario says otherwise.
+
+```gherkin
 @core @airlock
 Feature: core/airlock
   As an author who calls a library that throws untyped errors and may ignore cancellation
@@ -78,14 +89,14 @@ Feature: core/airlock
   Scenario: a classify that throws ends the op as a defect with the thrown value
     Given call rejects with c and classify throws the object m = { code: 1 }
     When I run pg(call)
-    Then the outcome is { kind: 'defect', error: m } with the same object
+    Then the outcome is { kind: 'defect', defect: m } with the same object
     And the promise of run did not reject
 
   @new @DL-29 @CC-01 @phase3
   Scenario: a classify that throws for a synchronous throw of the call is a defect too
     Given call = () => { throw c } and classify throws the Error k = new Error("classifier broke")
     When I run pg(call)
-    Then the outcome is { kind: 'defect', error: k } with the identical Error
+    Then the outcome is { kind: 'defect', defect: k } with the identical Error
 
   @new @DL-29 @phase3
   Scenario: building the op calls nothing
@@ -147,7 +158,7 @@ Feature: core/airlock
     And the run was aborted with reason R and is still waiting
     When the test rejects the deferred with new Error("late")
     Then the classify spy was called once with that error
-    And the run resolves { kind: 'failure', error: <what classify returned>, suppressed: [R] } (DL-15 precedence)
+    And the run resolves { kind: 'failure', error: <what classify returned>, errors: [R] } (DL-15 precedence)
     And the unhandled-rejection probe collected nothing during the test
 
   @B-Effect-coreconc01-61 @DL-29 @phase3
@@ -238,6 +249,7 @@ Feature: core/airlock
     Then pg((signal) => Promise.resolve(1)) and pg(() => 1) compile
     And pg((signal, extra) => 1) with a required second parameter is a compile error
     And pg(42) is a compile error
+```
 
 Unit tests are generated from this BDD description.
 */
@@ -435,8 +447,8 @@ describe('core/airlock', () => {
       },
     });
     const outcome = await run(pg(() => Promise.reject(new Error('c'))));
-    expect(outcome).toEqual({ kind: 'defect', error: m });
-    expect(outcome.kind === 'defect' && outcome.error === m).toBe(true);
+    expect(outcome).toEqual({ kind: 'defect', defect: m });
+    expect(outcome.kind === 'defect' && outcome.defect === m).toBe(true);
   });
 
   it('[new] a classify that throws for a synchronous throw of the call is a defect too', async () => {
@@ -452,7 +464,7 @@ describe('core/airlock', () => {
       }),
     );
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && outcome.error === k).toBe(true);
+    expect(outcome.kind === 'defect' && outcome.defect === k).toBe(true);
   });
 
   it('[new] building the op calls nothing', () => {
@@ -576,8 +588,8 @@ describe('core/airlock', () => {
   }, 5000);
 
   // Orchestrator ruling 1 (findings.md, phase3 BDD rulings): a non-abort rejection after the abort is classified,
-  // the typed failure wins and the abort reason is kept as suppressed.
-  it('[B-Effect-coreconc01-61] a late non-abort rejection after the abort is classified, the failure wins and the reason is suppressed', async () => {
+  // the typed failure wins and the abort reason is kept as errors.
+  it('[B-Effect-coreconc01-61] a late non-abort rejection after the abort is classified, the failure wins and the reason is errors', async () => {
     await withGate<number>(async (gate) => {
       const reason = new Error('R');
       const late = new Error('late');
@@ -599,7 +611,7 @@ describe('core/airlock', () => {
         if (outcome.kind === 'failure') {
           expect(outcome.error).toBeInstanceOf(QueryFailed);
           expect(Object.is(outcome.error.cause, late)).toBe(true);
-          expect(outcome.suppressed).toEqual([reason]);
+          expect(outcome.errors).toEqual([reason]);
         }
         expect(classify.calls).toHaveLength(1);
       });

@@ -4,7 +4,7 @@
 Package `@better-effect/core`, unit `provide`: supply some deps to an op for exactly as long as it runs; the nearest provider wins.
 
 ```gherkin
-# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Outcome: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `suppressed`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; inside asResult / allSettled data the Result shape `{ ok, value|error }` is unchanged.
+# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Result: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `errors`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; since DL-62 asResult / allSettled data use the same kind forms (only `ok` and `failure` there).
 Feature: core/provide
   As a developer wiring ops
   I want to hand some dependencies to one op without touching its callers
@@ -164,7 +164,7 @@ Feature: core/provide
   Scenario: a defect of the inner op passes through
     Given an inner op that throws the error X
     When `provide(source, { tag: 'A' })` is settled
-    Then the outcome is `{ kind: 'defect', error: X }` with the identical instance
+    Then the outcome is `{ kind: 'defect', defect: X }` with the identical instance
 
   @B-Effect-coreconc01-10
   Scenario: a typed failure of the inner op passes through unchanged
@@ -190,33 +190,30 @@ import { op } from '../src/op.ts';
 import { ok } from '../src/result.ts';
 import { run } from '../src/run.ts';
 import { provide } from '../src/provide.ts';
-import type { Op, Outcome, RunContext } from '../src/types.ts';
+import type { Result } from '../src/result.ts';
+import type { Op, RunContext } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import { manualClock } from './support/manual-clock.ts';
 
 // ---------------------------------------------------------------- local helpers
 
 /** Local stand-in for settle (a later unit owns the real one): wraps an op into one that never fails. */
-function settleOf<A, E, R extends object>(target: Op<A, E, R>): Op<Outcome<A, E>, never, R> {
+function settleOf<A, E, R extends object>(target: Op<A, E, R>): Op<Result<A, E>, never, R> {
   return async (deps, ctx) => {
     try {
       const result = await target(deps, ctx);
-      return ok(
-        result.ok
-          ? { kind: 'ok' as const, value: result.value }
-          : { kind: 'failure' as const, error: result.error },
-      );
+      return ok(result);
     } catch (thrown) {
       const signal = ctx?.signal;
       if (signal?.aborted === true && Object.is(thrown, signal.reason)) {
         return ok({ kind: 'aborted' as const, reason: thrown });
       }
-      return ok({ kind: 'defect' as const, error: thrown });
+      return ok({ kind: 'defect' as const, defect: thrown });
     }
   };
 }
 
-async function settle<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Outcome<A, E>> {
+async function settle<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Result<A, E>> {
   const result = await run(settleOf(target), {}, ctx);
   if (result.kind !== 'ok') {
     throw new Error('settle never fails');
@@ -543,7 +540,7 @@ describe('core/provide', () => {
     const inner = op<{ deps: { tag: string } }>()(() => Promise.reject(x));
     const outcome = await settle(provide(inner, { tag: 'A' }));
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && Object.is(outcome.error, x)).toBe(true);
+    expect(outcome.kind === 'defect' && Object.is(outcome.defect, x)).toBe(true);
   });
 
   it('[B-Effect-coreconc01-10] a typed failure of the inner op passes through unchanged', async () => {

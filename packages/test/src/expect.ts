@@ -1,5 +1,5 @@
-// expectOk / expectFailure: runner-neutral assertions over an Outcome.
-import type { Outcome, TagOf } from '@better-effect/core';
+// expectOk / expectFailure: runner-neutral assertions over a Result.
+import type { Result, TagOf } from '@better-effect/core';
 
 class AssertionError extends Error {
   override readonly name = 'AssertionError';
@@ -38,33 +38,34 @@ function describeFailure(error: unknown): string {
   return text === '' || text === tag ? tag : `${tag}: ${text}`;
 }
 
-function describeOutcome(outcome: Outcome<unknown, unknown>): string {
+function describeOutcome(outcome: Result<unknown, unknown>): string {
   switch (outcome.kind) {
     case 'ok':
       return `expected a failure but the outcome is ok with value ${describeValue(outcome.value)}`;
     case 'failure':
       return describeFailure(outcome.error);
     case 'defect':
-      return `defect: ${describeValue(outcome.error)}`;
+      return `defect: ${describeValue(outcome.defect)}`;
     case 'aborted':
       return `aborted: ${describeValue(outcome.reason)}`;
   }
 }
 
-function causeOf(outcome: Outcome<unknown, unknown>): unknown {
-  if (outcome.kind === 'failure' || outcome.kind === 'defect') return outcome.error;
+function causeOf(outcome: Result<unknown, unknown>): unknown {
+  if (outcome.kind === 'failure') return outcome.error;
+  if (outcome.kind === 'defect') return outcome.defect;
   return outcome.kind === 'aborted' ? outcome.reason : undefined;
 }
 
 /** Returns the value of an ok outcome; throws an AssertionError otherwise. */
-export function expectOk<A, E>(outcome: Outcome<A, E>): A {
+export function expectOk<A, E>(outcome: Result<A, E>): A {
   if (outcome.kind === 'ok') return outcome.value;
   return fail(describeOutcome(outcome), causeOf(outcome));
 }
 
 /** Returns the failure of the outcome narrowed to `tag`; throws an AssertionError otherwise. */
 export function expectFailure<A, E, T extends TagOf<E>>(
-  outcome: Outcome<A, E>,
+  outcome: Result<A, E>,
   tag: T,
 ): Extract<E, { readonly _tag: T }> {
   if (outcome.kind !== 'failure') return fail(describeOutcome(outcome), causeOf(outcome));

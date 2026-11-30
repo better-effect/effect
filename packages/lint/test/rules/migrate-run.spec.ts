@@ -7,7 +7,7 @@ Target (C-RUN, `ai-plans/bdd/core/run.feature.md`): `run(op, deps, { signal?, cl
 
 Rewrites:
 - Effect's rejecting runner becomes `run` plus an explicit hoisted check that reproduces the rejection with the ORIGINAL value (failure, defect or abort reason), so `catch` blocks reading `_tag` and `.rejects.toThrow(/msg/)` matchers keep working (DV-03):
-  `if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;`
+  `if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;`
   Failure and defect share the field `error` (CF-04); an abort carries `reason`.
 - The deps argument is filled with `{}`. Options `{ signal }` move to the third argument; an options identifier is copied as is.
 - Inside `expect(...)` (tests) a statement cannot be hoisted, so the call becomes `run(p, {}).then(expectOk)`: `expectOk` returns the value or throws an AssertionError carrying the failure message and the original error as `cause` (C-TEST expect, PT-12).
@@ -60,7 +60,7 @@ async function main() {
 ```ts
 async function main() {
   const r = await run(p, {});
-  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
   const v = r.value;
   use(v);
 }
@@ -81,7 +81,7 @@ async function load() {
 ```ts
 async function load() {
   const r = await run(p, {});
-  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
   return r.value;
 }
 ```
@@ -106,7 +106,7 @@ async function go() {
 async function go() {
   try {
     const r = await run(x, {});
-    if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+    if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
   } catch (error) {
     if (error._tag === 'Gone') retire();
   }
@@ -128,7 +128,7 @@ async function go(signal: AbortSignal) {
 ```ts
 async function go(signal: AbortSignal) {
   const r = await run(p, {}, { signal });
-  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
 }
 ```
 
@@ -147,7 +147,7 @@ async function go(opts: { signal: AbortSignal }) {
 ```ts
 async function go(opts: { signal: AbortSignal }) {
   const r = await run(p, {}, opts);
-  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
 }
 ```
 
@@ -169,7 +169,7 @@ async function go() {
 async function go() {
   const r = 1;
   const r2 = await run(p, {});
-  if (r2.kind !== 'ok') throw r2.kind === 'aborted' ? r2.reason : r2.error;
+  if (r2.kind !== 'ok') throw r2.kind === 'failure' ? r2.error : r2.kind === 'defect' ? r2.defect : r2.reason;
   const v = r2.value;
   return r + v;
 }
@@ -189,7 +189,7 @@ async function pick(flag: boolean) {
 ```
 ```ts
 async function pick(flag: boolean) {
-  return flag ? await run(p, {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error; return r.value; }) : 0;
+  return flag ? await run(p, {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason; return r.value; }) : 0;
 }
 ```
 
@@ -373,7 +373,7 @@ async function go() {
 ```ts
 async function go() {
   const r = await run(makeKey, {});
-  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
   const key = r.value;
   use(key);
 }
@@ -521,7 +521,7 @@ Scenario: already migrated
 ```ts
 async function go() {
   const r = await run(p, {});
-  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
   return r.value;
 }
 ```
@@ -712,7 +712,7 @@ const valid: ValidCase[] = [
       lines(
         'async function go() {',
         '  const r = await run(p, {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '  return r.value;',
         '}',
       ),
@@ -760,7 +760,7 @@ const invalid: InvalidCase[] = [
       lines(
         'async function main() {',
         '  const r = await run(p, {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '  const v = r.value;',
         '  use(v);',
         '}',
@@ -775,7 +775,7 @@ const invalid: InvalidCase[] = [
       lines(
         'async function load() {',
         '  const r = await run(p, {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '  return r.value;',
         '}',
       ),
@@ -800,7 +800,7 @@ const invalid: InvalidCase[] = [
         'async function go() {',
         '  try {',
         '    const r = await run(x, {});',
-        "    if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        "    if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '  } catch (error) {',
         "    if (error._tag === 'Gone') retire();",
         '  }',
@@ -822,7 +822,7 @@ const invalid: InvalidCase[] = [
       lines(
         'async function go(signal: AbortSignal) {',
         '  const r = await run(p, {}, { signal });',
-        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '}',
       ),
     ),
@@ -841,7 +841,7 @@ const invalid: InvalidCase[] = [
       lines(
         'async function go(opts: { signal: AbortSignal }) {',
         '  const r = await run(p, {}, opts);',
-        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '}',
       ),
     ),
@@ -863,7 +863,7 @@ const invalid: InvalidCase[] = [
         'async function go() {',
         '  const r = 1;',
         '  const r2 = await run(p, {});',
-        "  if (r2.kind !== 'ok') throw r2.kind === 'aborted' ? r2.reason : r2.error;",
+        "  if (r2.kind !== 'ok') throw r2.kind === 'failure' ? r2.error : r2.kind === 'defect' ? r2.defect : r2.reason;",
         '  const v = r2.value;',
         '  return r + v;',
         '}',
@@ -883,7 +883,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'async function pick(flag: boolean) {',
-        "  return flag ? await run(p, {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error; return r.value; }) : 0;",
+        "  return flag ? await run(p, {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason; return r.value; }) : 0;",
         '}',
       ),
     ),
@@ -1040,7 +1040,7 @@ const invalid: InvalidCase[] = [
       lines(
         'async function go() {',
         '  const r = await run(makeKey, {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '  const key = r.value;',
         '  use(key);',
         '}',
