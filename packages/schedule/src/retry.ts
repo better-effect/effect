@@ -1,6 +1,6 @@
-// retry: re-runs an op by count, delay or policy. Red-spec stub: signatures only.
-/* eslint-disable @typescript-eslint/no-unused-vars -- stub: signatures only until GREEN */
-import type { Op, TagOf } from '@better-effect/core';
+// retry: re-runs an op by count, delay or policy; waits go through the run's clock.
+import { op } from '@better-effect/core';
+import type { Op, OpContext, RunContext, TagOf } from '@better-effect/core';
 
 /** Decision record handed to a policy and to `onAttempt` after a typed failure. */
 export interface RetryFailureInfo<E> {
@@ -40,6 +40,61 @@ export type RetryOptions<A, E> = RetryBase<A, E> &
     | { readonly times?: number; readonly delay?: number; readonly policy: Policy<A, E> }
   );
 
-export function retry<A, E, R>(_op: Op<A, E, R>, _options: RetryOptions<A, E>): Op<A, E, R> {
-  throw new Error('not implemented');
+export const INVALID_TIMES_MESSAGE = 'retry needs times of 0 or more, as a whole number';
+export const INVALID_DELAY_MESSAGE = 'retry needs a delay of 0 or more whole milliseconds';
+
+// Reads the run's own sleep, clock and random source through core's context.
+const environment = op()((c) => Promise.resolve(c));
+
+function wholeNumber(n: number | undefined): boolean {
+  return n === undefined || (Number.isInteger(n) && n >= 0);
+}
+
+function tagOf(error: unknown): unknown {
+  return typeof error === 'object' && error !== null
+    ? (error as { _tag?: unknown })._tag
+    : undefined;
+}
+
+function wanted<E>(on: RetryOnError<E> | undefined, error: E): boolean | Promise<boolean> {
+  if (on === undefined) return true;
+  if (typeof on === 'function') return on(error);
+  return (typeof on === 'string' ? [on] : on).includes(tagOf(error) as TagOf<E>);
+}
+
+// Integer milliseconds; a hint that is not a number of 0 or more is ignored.
+function hint(error: unknown): number | undefined {
+  const ms =
+    typeof error === 'object' && error !== null
+      ? (error as { retryAfter?: unknown }).retryAfter
+      : undefined;
+  return typeof ms === 'number' && ms >= 0 && Number.isFinite(ms) ? Math.ceil(ms) : undefined;
+}
+
+export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>): Op<A, E, R> {
+  const { times, delay, policy, retryIf, retryOnError, onAttempt } = options;
+  if (!wholeNumber(times)) throw new RangeError(INVALID_TIMES_MESSAGE);
+  if (!wholeNumber(delay)) throw new RangeError(INVALID_DELAY_MESSAGE);
+  return async (deps: R, ctx?: RunContext) => {
+    const seen = await environment({}, ctx);
+    const rc = (seen as { value: OpContext<never, object> }).value;
+    const start = rc.now();
+    for (let attempt = 1; ; attempt += 1) {
+      const result = await target(deps, ctx);
+      const again = result.ok
+        ? retryIf !== undefined && (await retryIf(result.value))
+        : await wanted(retryOnError, result.error);
+      if (!again || (times !== undefined && attempt > times)) return result;
+      const base = { attempt, elapsed: rc.now() - start, random: () => rc.random() };
+      const info: RetryInfo<A, E> = result.ok
+        ? { ...base, value: result.value }
+        : { ...base, error: result.error };
+      onAttempt?.(info);
+      const planned = policy === undefined ? delay : policy(info);
+      if (planned === undefined && policy !== undefined) return result;
+      const asked = result.ok ? undefined : hint(result.error);
+      const wait = planned === undefined ? 0 : (asked ?? (planned > 0 ? Math.ceil(planned) : 0));
+      if (wait > 0) await rc.sleep(wait, { signal: rc.signal });
+    }
+  };
 }
