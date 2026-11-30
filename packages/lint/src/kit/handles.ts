@@ -1,7 +1,13 @@
 import type { Context } from '@oxlint/plugins';
 import { asRecord, childNodes, isRecord } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
-import { coreMemberOf, coreNames, coreNamespaces } from './core-ops.ts';
+import {
+  coreMemberOf,
+  coreNames,
+  coreNamespaces,
+  enclosingFunction,
+  localNameOf,
+} from './core-ops.ts';
 import type { CoreNames } from './core-ops.ts';
 import { importedNames, isImportedFromBetterEffect } from './imports.ts';
 import type { ImportedName } from './imports.ts';
@@ -86,7 +92,9 @@ export function createHandleMatcher(context: Context, program: NodeRecord): Hand
     const callee = call['callee'];
     if (!isRecord(callee)) return false;
     const calls =
-      callee['type'] === 'Identifier' ? callee['name'] === 'use' : propertyName(callee) === 'use';
+      callee['type'] === 'Identifier'
+        ? callee['name'] === 'use' || callee['name'] === localNameOf(enclosingFunction(call), 'use')
+        : propertyName(callee) === 'use';
     const args = call['arguments'];
     const first: unknown = Array.isArray(args) ? args[0] : undefined;
     if (!calls || !isRecord(first)) return false;

@@ -1,6 +1,7 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { localNameOf } from '../../kit/core-ops.ts';
 import { isEmitted } from '../../kit/emitted-names.ts';
 import { callTypeArgs, identifierName } from '../migrate-services/edits.ts';
 import { declarationOf } from './factory-deps.ts';
@@ -91,13 +92,13 @@ function visibleOutside(roots: readonly NodeRecord[], fn: NodeRecord, code: Sour
   });
 }
 
-/** True when `record` is the operand of a `use(...)` call. */
-function isUseOperand(record: NodeRecord): boolean {
+/** True when `record` is the operand of a call of `use`, the local name that the body `fn` around it binds it to. */
+function isUseOperand(record: NodeRecord, fn: NodeRecord | undefined): boolean {
   const parent = parentOf(record);
   const args = parent?.['arguments'];
   return (
     parent?.['type'] === 'CallExpression' &&
-    identifierName(parent['callee']) === 'use' &&
+    identifierName(parent['callee']) === localNameOf(fn, 'use') &&
     Array.isArray(args) &&
     args[0] === record
   );
@@ -109,7 +110,8 @@ function enclosingOp(
   spec: WrapperSpec,
   code: SourceCode,
 ): NodeRecord | undefined {
-  const fn = isUseOperand(record) ? enclosingFunction(record) : undefined;
+  const around = enclosingFunction(record);
+  const fn = isUseOperand(record, around) ? around : undefined;
   const builder = fn === undefined ? undefined : opCallOf(fn);
   if (fn === undefined || builder === undefined || spec.roots === undefined) return undefined;
   return visibleOutside(spec.roots, fn, code) ? builder : undefined;

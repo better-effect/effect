@@ -4,6 +4,7 @@ import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.t
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isInsideEffectGenerator } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import { localNameOf } from '../../kit/core-ops.ts';
 import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
 import { fallbackClock } from './plan.ts';
@@ -18,8 +19,8 @@ export const FAKE_CLOCK_NAME = 'fakeClock';
 /** Name of the migrated run function. */
 const RUN_NAME = 'run';
 
-/** Name of the op context function that runs a nested op. */
-const USE_NAME = 'use';
+/** Name of the op context member that runs a nested op (the body may bind it to another local name). */
+const USE_MEMBER = 'use';
 
 /** Mover of the fake clock for each `TestClock` member. */
 const MOVER_OF: Readonly<Record<string, string>> = { adjust: 'advance', setTime: 'set' };
@@ -524,7 +525,8 @@ function epochMillisText(argument: NodeRecord, context: ClockContext): string {
 function useWrapperOf(call: NodeRecord): NodeRecord | undefined {
   const wrapper = parentOf(call);
   if (wrapper === undefined || wrapper['type'] !== 'CallExpression') return undefined;
-  const isUse = nameOf(wrapper['callee']) === USE_NAME && argumentsOf(wrapper).length === 1;
+  const useName = localNameOf(enclosingFunction(call), USE_MEMBER);
+  const isUse = nameOf(wrapper['callee']) === useName && argumentsOf(wrapper).length === 1;
   return isUse ? wrapper : undefined;
 }
 
@@ -581,23 +583,27 @@ function isPropertyName(node: NodeRecord): boolean {
   return parent['type'] === 'Property' && parent['key'] === node && parent['shorthand'] !== true;
 }
 
-/** True for a reference to `use` that is not in `ignored`. */
-function isUseReference(node: NodeRecord, ignored: ReadonlySet<NodeRecord>): boolean {
+/** True for a reference to the local name `useName` of `use` that is not in `ignored`. */
+function isUseReference(
+  node: NodeRecord,
+  useName: string,
+  ignored: ReadonlySet<NodeRecord>,
+): boolean {
   return (
     node['type'] === 'Identifier' &&
-    node['name'] === USE_NAME &&
+    node['name'] === useName &&
     !ignored.has(node) &&
     !isPropertyName(node)
   );
 }
 
-function countUses(root: NodeRecord, ignored: ReadonlySet<NodeRecord>): number {
+function countUses(root: NodeRecord, useName: string, ignored: ReadonlySet<NodeRecord>): number {
   let count = 0;
   const stack: NodeRecord[] = [root];
   while (stack.length > 0) {
     const current = stack.pop();
     if (current === undefined) break;
-    if (isUseReference(current, ignored)) count += 1;
+    if (isUseReference(current, useName, ignored)) count += 1;
     stack.push(...childNodes(current));
   }
   return count;
@@ -636,7 +642,7 @@ function contextParameterEdit(context: ClockContext, fn: NodeRecord): Edit | und
   const pattern = params[0];
   const properties = plainPatternProperties(pattern);
   if (pattern === undefined || properties === undefined) return undefined;
-  const rest = properties.filter((property) => nameOf(property['key']) !== USE_NAME);
+  const rest = properties.filter((property) => nameOf(property['key']) !== USE_MEMBER);
   if (rest.length === properties.length) return undefined;
   return { range: rangeOf(pattern), text: remainingPatternText(context, rest, params.length) };
 }
@@ -661,7 +667,8 @@ function sharedMoverFix(
   const body = fn['body'];
   const parameter = contextParameterEdit(context, fn);
   if (last === undefined || parameter === undefined || !isRecord(body)) return undefined;
-  if (countUses(body, wrapperCallees(rewritable)) !== 0) return undefined;
+  const useName = localNameOf(fn, USE_MEMBER);
+  if (countUses(body, useName, wrapperCallees(rewritable)) !== 0) return undefined;
   const outer: readonly [number, number] = [parameter.range[0], rangeOf(last.wrapper)[1]];
   const edits: Edit[] = [
     parameter,

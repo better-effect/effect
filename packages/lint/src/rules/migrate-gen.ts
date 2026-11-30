@@ -11,6 +11,7 @@ import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import { guideUrl } from '../mapping.ts';
+import { pipeUseOf } from './migrate-pipe.ts';
 import { analyzeSite } from './migrate-gen/body.ts';
 import type { Analysis, BodyEnv } from './migrate-gen/body.ts';
 import { lookupSite } from './migrate-gen/site.ts';
@@ -126,6 +127,7 @@ export const migrateGenRule: YagniRule = defineYagniRule({
         return memos;
       },
       lookup,
+      pipeUse: (call) => pipeUseOf(context, call, bindings),
       analyze(call) {
         const cached = analyses.get(call);
         if (cached !== undefined) return cached;
