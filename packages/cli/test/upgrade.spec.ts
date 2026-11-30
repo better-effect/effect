@@ -153,6 +153,13 @@ Feature: better-effect upgrade
     And lookup.ts holds the memo construction
     And the exit code is 0 (T-1261)
 
+  Scenario: the multi-file sample: a Cache.get on a memo local read in another module types the op from the memo (T-1275)
+    Given lookup.ts exports makeItemCache = Cache.makeWith(...) and consumer.ts imports it as itemCache, reads const cache = yield* itemCache and then yield* Cache.get(cache, 'abc')
+    When upgrade runs the real pipeline
+    Then consumer.ts reads const cache = itemCache and calls use(cache('abc')) with no Cache.get left
+    And the op generic of consumer.ts is op<{ errors: ErrorOf<ReturnType<typeof itemCache>>; deps: Deps<ReturnType<typeof itemCache>> }>()
+    And the exit code is 0
+
   Scenario: the multi-file sample without any importer that provides the factory keeps the thunk (T-1189)
     Given store.ts alone
     When upgrade runs the real pipeline
@@ -1063,6 +1070,21 @@ const CROSS_READER = [
   '',
 ].join('\n');
 
+// T-1275: the reader goes through the Effect-era `Cache.get(cache, key)`; the op spec is typed from the memo.
+const CROSS_GET_READER = [
+  "import { Cache, Effect } from 'effect';",
+  "import { makeItemCache as itemCache } from './lookup.ts';",
+  '',
+  'export const sizeOf = () =>',
+  '  Effect.runPromise(',
+  '    Effect.gen(function* () {',
+  '      const cache = yield* itemCache;',
+  "      return yield* Cache.get(cache, 'abc');",
+  '    }),',
+  '  );',
+  '',
+].join('\n');
+
 describe('[upgrade cross-file hints] (T-1189)', () => {
   it('[DL-T1000] a layer factory provided from another module migrates to type-checking code', async () => {
     const { code, dir } = await upgradeReal({
@@ -1089,6 +1111,21 @@ describe('[upgrade cross-file hints] (T-1189)', () => {
     expect(await readFileText(dir, 'src/lookup.ts')).toContain(
       'export const makeItemCache = memo(',
     );
+    expect(code).toBe(0);
+  });
+
+  it('[DL-T1000] a Cache.get on a memo local read in another module types the op from the memo (T-1275)', async () => {
+    const { code, dir } = await upgradeReal({
+      'src/lookup.ts': CROSS_LOOKUP,
+      'src/consumer.ts': CROSS_GET_READER,
+    });
+    const consumer = await readFileText(dir, 'src/consumer.ts');
+    expect(consumer).toContain('const cache = itemCache;');
+    expect(consumer).toContain(
+      'op<{ errors: ErrorOf<ReturnType<typeof itemCache>>; deps: Deps<ReturnType<typeof itemCache>> }>()',
+    );
+    expect(consumer).toContain("use(cache('abc'))");
+    expect(consumer).not.toContain('Cache.get');
     expect(code).toBe(0);
   });
 
