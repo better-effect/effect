@@ -508,13 +508,7 @@ const invalid: InvalidCase[] = [
     entry(notLiteralBody, 'retryable', 'transientNotLiteral'),
   ]),
   invalid1('a shorthand transient property is not a literal list', shorthandBody, [
-    [
-      'transientNotLiteral',
-      1,
-      shorthandBody[0]?.indexOf('transient }') === undefined
-        ? 0
-        : (shorthandBody[0] as string).indexOf('transient }') + 1,
-    ],
+    ['transientNotLiteral', 1, shorthandBody.join('').indexOf('transient }') + 1],
   ]),
   invalid1('a spread element inside the list is not a literal entry', spreadBody, [
     ['transientNotLiteral', 1, (spreadBody[0] as string).indexOf('...common') + 1],
