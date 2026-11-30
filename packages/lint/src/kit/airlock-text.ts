@@ -6,13 +6,19 @@ export interface AirlockCallOptions {
   readonly indent?: string;
 }
 
+function indentContinuation(text: string, indent: string): string {
+  return text.split('\n').join(`\n${indent}`);
+}
+
 /** Text of an inline `airlock({ classify: ... })(...)` call for a classify function text and a call function text. */
 export function airlockCall(
   classifyText: string,
   callText: string,
   options?: AirlockCallOptions,
 ): string {
-  throw new Error(
-    `not implemented: airlockCall(${classifyText}, ${callText}, ${options?.indent ?? ''})`,
-  );
+  const indent = options?.indent ?? '';
+  const classify = indentContinuation(classifyText, indent);
+  const call = indentContinuation(callText, indent);
+  const transient = options?.withTransient === true ? ', transient: []' : '';
+  return `airlock({ classify: ${classify}${transient} })(${call})`;
 }
