@@ -43,3 +43,8 @@ export function superTypeArgs(node: Node): readonly Node[] {
   }
   return [];
 }
+
+/** Quoted string literal for `text`: stub until GREEN (T-1397). */
+export function quoteString(text: string): string {
+  throw new Error(`not implemented: ${text}`);
+}
