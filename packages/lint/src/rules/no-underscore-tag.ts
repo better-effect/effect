@@ -1,16 +1,15 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, literalOf, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { declaredLiteral, isIgnoredRead, touchesEffect } from './no-underscore-tag/shapes.ts';
 import {
-  declaredLiteral,
-  isIgnoredRead,
+  isCertainFailureRead,
+  isErrorOrTaggedClass,
   isTagKey,
-  literalOf,
-  touchesEffect,
-} from './no-underscore-tag/shapes.ts';
-import { isCertainFailureRead, isErrorOrTaggedClass } from './no-underscore-tag/provenance.ts';
+  renameTagRead,
+} from '../kit/failure-provenance.ts';
 import { coreNames } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -61,20 +60,10 @@ export const noUnderscoreTagRule: YagniRule = defineYagniRule({
     let skip = false;
     let names: CoreNames = new Map();
 
-    /** Suggestion that renames the member access to `name`, keeping everything before the key. */
+    /** Edit that renames the member access to `name`, keeping everything before the key. */
     const rename = (member: NodeRecord, property: NodeRecord): ((fixer: Fixer) => Edit) => {
-      if (member['computed'] !== true) {
-        const range = rangeOf(property);
-        return (fixer) => fixer.replaceTextRange([range[0], range[1]], 'name');
-      }
-      const object = member['object'];
-      const [, objectEnd] = isRecord(object) ? rangeOf(object) : rangeOf(member);
-      const [, end] = rangeOf(member);
-      const tail = context.sourceCode.text.slice(objectEnd, end);
-      const match = /(\?\.?)\[\s*['"]_tag['"]\s*\]$/.exec(tail);
-      const prefix = match === null ? '' : tail.slice(0, match.index);
-      const joiner = member['optional'] === true ? '?.' : '.';
-      return (fixer) => fixer.replaceTextRange([objectEnd, end], `${prefix}${joiner}name`);
+      const [start, end, text] = renameTagRead(context.sourceCode.text, member, property);
+      return (fixer) => fixer.replaceTextRange([start, end], text);
     };
 
     const reportKey = (key: unknown, literal: string | undefined): void => {

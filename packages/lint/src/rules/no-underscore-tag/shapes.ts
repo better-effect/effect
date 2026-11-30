@@ -1,25 +1,6 @@
 import type { Node } from '@oxlint/plugins';
-import { asRecord, isRecord, parentOf, stringTextOf } from '../../kit/ast.ts';
+import { asRecord, isRecord, literalOf, parentOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-
-/** The discriminant key this rule hunts. */
-export const UNDERSCORE_TAG = '_tag';
-
-/** True for a key node (identifier or string literal) that spells `_tag`. */
-export function isTagKey(key: unknown, computed: unknown): boolean {
-  if (!isRecord(key)) return false;
-  if (key['type'] === 'Identifier') return computed !== true && key['name'] === UNDERSCORE_TAG;
-  return key['type'] === 'Literal' && key['value'] === UNDERSCORE_TAG;
-}
-
-/** The string literal an expression stands for, looking through `as const` and `satisfies`. */
-export function literalOf(node: unknown): string | undefined {
-  if (!isRecord(node)) return undefined;
-  if (node['type'] === 'TSAsExpression' || node['type'] === 'TSSatisfiesExpression') {
-    return literalOf(node['expression']);
-  }
-  return stringTextOf(node);
-}
 
 /** The string literal a property signature declares as its type, or undefined. */
 export function declaredLiteral(signature: NodeRecord): string | undefined {

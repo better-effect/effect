@@ -1,13 +1,22 @@
-import { isRecord, parentOf } from '../../kit/ast.ts';
-import type { NodeRecord } from '../../kit/ast.ts';
-import { coreExportOf, isFunctionNode } from '../../kit/core-ops.ts';
-import type { CoreNames } from '../../kit/core-ops.ts';
-import { literalOf } from './shapes.ts';
+import { isRecord, literalOf, parentOf, rangeOf } from './ast.ts';
+import type { NodeRecord } from './ast.ts';
+import { coreExportOf, isFunctionNode } from './core-ops.ts';
+import type { CoreNames } from './core-ops.ts';
+
+/** The discriminant key this rule hunts. */
+const UNDERSCORE_TAG = '_tag';
+
+/** True for a key node (identifier or string literal) that spells `_tag`. */
+export function isTagKey(key: unknown, computed: unknown): boolean {
+  if (!isRecord(key)) return false;
+  if (key['type'] === 'Identifier') return computed !== true && key['name'] === UNDERSCORE_TAG;
+  return key['type'] === 'Literal' && key['value'] === UNDERSCORE_TAG;
+}
 
 const COMPARISONS: ReadonlySet<string> = new Set(['===', '!==', '==', '!=']);
 const FAILURE_KIND = 'failure';
 
-function keyName(member: NodeRecord): string | undefined {
+export function keyName(member: NodeRecord): string | undefined {
   const property = member['property'];
   if (!isRecord(property)) return undefined;
   if (member['computed'] === true) {
@@ -45,8 +54,8 @@ function isFailureTest(test: unknown, name: string): boolean {
   );
 }
 
-/** True when `node` sits in a branch that runs only when `<name>.kind === 'failure'`, inside the same function. */
-function inFailureBranch(node: NodeRecord, name: string): boolean {
+/** True when `node` sits in a branch (if, ternary, right side of `&&`) of its own function that runs only when `holds(test)`. */
+export function inGuardedBranch(node: NodeRecord, holds: (test: unknown) => boolean): boolean {
   let child = node;
   let ancestor = parentOf(child);
   while (ancestor !== undefined && !isFunctionNode(ancestor)) {
@@ -54,7 +63,7 @@ function inFailureBranch(node: NodeRecord, name: string): boolean {
     if (
       (type === 'IfStatement' || type === 'ConditionalExpression') &&
       ancestor['consequent'] === child &&
-      isFailureTest(ancestor['test'], name)
+      holds(ancestor['test'])
     ) {
       return true;
     }
@@ -62,11 +71,22 @@ function inFailureBranch(node: NodeRecord, name: string): boolean {
       type === 'LogicalExpression' &&
       ancestor['operator'] === '&&' &&
       ancestor['right'] === child &&
-      isFailureTest(ancestor['left'], name)
+      holds(ancestor['left'])
     ) {
       return true;
     }
-    if (type === 'SwitchCase' && ancestor['test'] !== child) {
+    child = ancestor;
+    ancestor = parentOf(child);
+  }
+  return false;
+}
+
+/** True when `node` sits in a `case 'failure':` of `switch (<name>.kind)`, inside the same function. */
+function inFailureCase(node: NodeRecord, name: string): boolean {
+  let child = node;
+  let ancestor = parentOf(child);
+  while (ancestor !== undefined && !isFunctionNode(ancestor)) {
+    if (ancestor['type'] === 'SwitchCase' && ancestor['test'] !== child) {
       const owner = parentOf(ancestor);
       if (
         owner?.['type'] === 'SwitchStatement' &&
@@ -80,6 +100,11 @@ function inFailureBranch(node: NodeRecord, name: string): boolean {
     ancestor = parentOf(child);
   }
   return false;
+}
+
+/** True when `node` sits in a branch that runs only when `<name>.kind === 'failure'`, inside the same function. */
+function inFailureBranch(node: NodeRecord, name: string): boolean {
+  return inGuardedBranch(node, (test) => isFailureTest(test, name)) || inFailureCase(node, name);
 }
 
 /** True when `fn` is a handler value in the object passed as second argument to core `recover`. */
@@ -116,7 +141,7 @@ function isHandlerParam(node: NodeRecord, name: string, names: CoreNames): boole
 }
 
 /** True when `object` is certain to be a failure value: a `recover` handler parameter or `<value>.error` in a `kind === 'failure'` branch. */
-function isFailureValue(object: unknown, names: CoreNames): boolean {
+export function isFailureValue(object: unknown, names: CoreNames): boolean {
   if (!isRecord(object)) return false;
   if (object['type'] === 'Identifier') return isHandlerParam(object, String(object['name']), names);
   if (object['type'] !== 'MemberExpression' || keyName(object) !== 'error') return false;
@@ -129,7 +154,7 @@ function isFailureValue(object: unknown, names: CoreNames): boolean {
 }
 
 /** True when the `_tag` read is compared with a string literal or is the discriminant of a `switch`. */
-function isComparedRead(member: NodeRecord): boolean {
+export function isComparedRead(member: NodeRecord): boolean {
   const chain = parentOf(member);
   const wrapped = chain?.['type'] === 'ChainExpression';
   const parent = wrapped ? parentOf(chain) : chain;
@@ -156,4 +181,23 @@ export function isErrorOrTaggedClass(cls: NodeRecord | undefined, names: CoreNam
   const callee = base['callee'];
   if (coreExportOf(callee, names) === 'Tagged') return true;
   return isRecord(callee) && coreExportOf(callee['callee'], names) === 'Tagged';
+}
+
+/** Offsets and text that rename the `_tag` key of a member access to `name`, keeping everything before the key. */
+export function renameTagRead(
+  sourceText: string,
+  member: NodeRecord,
+  property: NodeRecord,
+): readonly [number, number, string] {
+  if (member['computed'] !== true) {
+    const [start, end] = rangeOf(property);
+    return [start, end, 'name'];
+  }
+  const object = member['object'];
+  const [, objectEnd] = isRecord(object) ? rangeOf(object) : rangeOf(member);
+  const [, end] = rangeOf(member);
+  const tail = sourceText.slice(objectEnd, end);
+  const match = /(\?\.?)\[\s*['"]_tag['"]\s*\]$/.exec(tail);
+  const prefix = match === null ? '' : tail.slice(0, match.index);
+  return [objectEnd, end, `${prefix}${member['optional'] === true ? '?.' : '.'}name`];
 }
