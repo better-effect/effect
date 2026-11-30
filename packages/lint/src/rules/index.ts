@@ -1,4 +1,5 @@
 import type { YagniRule } from '../kit/create-rule.ts';
+import { airlockTransientSafeRule } from './airlock-transient-safe.ts';
 import { explicitReturnTypeRule } from './explicit-return-type.ts';
 import { forwardSignalRule } from './forward-signal.ts';
 import { migrateCacheRule } from './migrate-cache.ts';
@@ -27,6 +28,7 @@ import { noTagClassMismatchRule } from './no-tag-class-mismatch.ts';
 
 /** All rules of the plugin by name; each rule RED-SPEC adds one entry. */
 export const rules: Readonly<Record<string, YagniRule>> = {
+  'airlock-transient-safe': airlockTransientSafeRule,
   'explicit-return-type': explicitReturnTypeRule,
   'forward-signal': forwardSignalRule,
   'migrate-cache': migrateCacheRule,

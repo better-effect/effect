@@ -1195,6 +1195,17 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     letter: 'R',
     what: '`transient` lists an error that is not known to be safe to repeat, so a retry could repeat a side effect',
     how: 'Justify it in a comment next to the entry, or remove it from `transient`',
+    status: 'built',
+    messages: {
+      transientUnjustified: [
+        '`transient` lists an error that is not known to be safe to repeat, so a retry could repeat a side effect',
+        'Justify it in a comment next to the entry, or remove it from `transient`',
+      ],
+      transientNotLiteral: [
+        '`transient` is not a literal list, so the rule cannot check each error',
+        'Write the errors out in an array literal, each with a justification comment',
+      ],
+    },
   }),
   plan({
     id: 'no-raw-throwing-call',
