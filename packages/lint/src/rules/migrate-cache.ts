@@ -2,6 +2,7 @@ import type { Context, ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
 import { emittedName, isEmitted } from '../kit/emitted-names.ts';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import { enclosingFunction, localNameOf } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
@@ -520,13 +521,14 @@ function checkYield(context: Context, file: CacheFile, node: Node): void {
   });
 }
 
-/** The identifier `x` of `use(x)`; undefined for any other expression. */
+/** The identifier `x` of `use(x)` (`use` under the local name the body binds it to); undefined for any other expression. */
 function usedIdentifier(call: unknown): NodeRecord | undefined {
   if (!isRecord(call) || call['type'] !== 'CallExpression') return undefined;
   const callee = call['callee'];
   const args = call['arguments'] as readonly NodeRecord[];
   const [only] = args;
-  if (!isRecord(callee) || callee['type'] !== 'Identifier' || callee['name'] !== 'use') {
+  const useName = localNameOf(enclosingFunction(call), 'use');
+  if (!isRecord(callee) || callee['type'] !== 'Identifier' || callee['name'] !== useName) {
     return undefined;
   }
   return args.length === 1 && only?.['type'] === 'Identifier' ? only : undefined;

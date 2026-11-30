@@ -2,6 +2,7 @@ import type { ESTree, Fixer, Node } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import { enclosingFunction, localNameOf } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { isInsideEffectGenerator, resolveEffectMember } from '../kit/effect-bindings.ts';
@@ -183,14 +184,14 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
 
     type ScopeArgument = Parameters<typeof context.sourceCode.getScope>[0];
 
-    /** Declarator that receives `Effect.exit(x)` directly or as `await use(Effect.exit(x))`. */
+    /** Declarator that receives `Effect.exit(x)` directly or as `await use(Effect.exit(x))` (`use` under its local name). */
     const exitDeclarator = (call: NodeRecord): NodeRecord | undefined => {
       let holder = parentOf(call);
       const callee = holder?.['callee'];
       if (
         holder?.['type'] === 'CallExpression' &&
         isRecord(callee) &&
-        callee['name'] === 'use' &&
+        callee['name'] === localNameOf(enclosingFunction(call), 'use') &&
         parentOf(holder)?.['type'] === 'AwaitExpression'
       ) {
         holder = parentOf(parentOf(holder) as NodeRecord);

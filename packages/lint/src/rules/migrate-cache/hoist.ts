@@ -10,7 +10,7 @@ import {
   stringTextOf,
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { coreNames, isFunctionNode } from '../../kit/core-ops.ts';
+import { coreNames, enclosingFunction, isFunctionNode, localNameOf } from '../../kit/core-ops.ts';
 import type { CoreNames } from '../../kit/core-ops.ts';
 import { anchorStart } from '../../kit/comment-anchor.ts';
 
@@ -42,9 +42,30 @@ function calledName(callee: NodeRecord): unknown {
   return callee['computed'] === true ? stringTextOf(property) : property?.['name'];
 }
 
+/** The local name `use` has where `call` is written: what the enclosing body destructures it to, else `use`. */
+function useNameAt(call: NodeRecord): string {
+  return localNameOf(enclosingFunction(call), 'use');
+}
+
+/** True when `callee` calls the `use` of the body around `call`: its local name, or `<ctx>.use`. */
+function isUseCallee(callee: NodeRecord, call: NodeRecord): boolean {
+  if (callee['type'] === 'Identifier') return callee['name'] === useNameAt(call);
+  return calledName(callee) === 'use';
+}
+
+/** True when `callee` may call a `use` for a call at `call`: the check of `isUseCallee`, or the literal name of an outer op's `use`. */
+function isUseLike(callee: NodeRecord, call: NodeRecord): boolean {
+  return isUseCallee(callee, call) || calledName(callee) === 'use';
+}
+
+/** True when `name` may be a `use` at `call`: the local name of this body's `use`, or the literal `use` (an outer op's). */
+function mayBeUse(name: unknown, call: NodeRecord): boolean {
+  return name === 'use' || name === useNameAt(call);
+}
+
 /**
- * True when `call` is an argument of `<object>[use](...)`: a computed key read from a variable named `use`, which may or
- * may not be the op runner, so no rewrite of the call is safe.
+ * True when `call` is an argument of `<object>[use](...)`: a computed key read from a variable that may be `use`, which
+ * may or may not be the op runner, so no rewrite of the call is safe.
  */
 function isUnresolvedUse(call: NodeRecord): boolean {
   const outer = parentOf(call);
@@ -56,7 +77,7 @@ function isUnresolvedUse(call: NodeRecord): boolean {
     callee['computed'] === true &&
     isRecord(property) &&
     property['type'] === 'Identifier' &&
-    property['name'] === 'use'
+    mayBeUse(property['name'], call)
   );
 }
 
@@ -67,7 +88,7 @@ export function useWrapperOf(call: NodeRecord): NodeRecord | undefined {
   const args = outer['arguments'] as readonly NodeRecord[];
   const callee = outer['callee'];
   if (args.length !== 1 || args[0] !== call || !isRecord(callee)) return undefined;
-  if (calledName(callee) !== 'use') return undefined;
+  if (!isUseCallee(callee, call)) return undefined;
   const wrapper = parentOf(outer);
   return wrapper?.['type'] === 'AwaitExpression' ? wrapper : undefined;
 }
@@ -81,7 +102,7 @@ function reachesUse(call: NodeRecord): boolean {
   if (isUnresolvedUse(call)) return true;
   const outer = parentOf(call);
   const callee = outer?.['callee'];
-  if (outer?.['type'] !== 'CallExpression' || !isRecord(callee) || calledName(callee) !== 'use') {
+  if (outer?.['type'] !== 'CallExpression' || !isRecord(callee) || !isUseLike(callee, call)) {
     return false;
   }
   const args = outer['arguments'] as readonly NodeRecord[];
