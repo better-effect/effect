@@ -5,6 +5,7 @@ import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
+import { siteNameOf } from '../migrate-combinators/naming.ts';
 import { releaseText } from './release.ts';
 import { identifierNames, valueReadEdits, valueReadText } from './rename.ts';
 
@@ -78,7 +79,12 @@ function siteOf(statement: NodeRecord, bindings: Bindings): Site | undefined {
 }
 
 /** The statements of an op body function that bind or register resources, rewritten as `await using` declarations. */
-export function planBody(sourceCode: SourceCode, bindings: Bindings, fn: NodeRecord): BodyPlan {
+export function planBody(
+  sourceCode: SourceCode,
+  bindings: Bindings,
+  fn: NodeRecord,
+  filename: string,
+): BodyPlan {
   const block = fn['body'];
   const statements =
     isRecord(block) && Array.isArray(block['body']) ? (block['body'] as readonly NodeRecord[]) : [];
@@ -125,7 +131,9 @@ export function planBody(sourceCode: SourceCode, bindings: Bindings, fn: NodeRec
         finalizers += 1;
         name = `${FINALIZER_NAME}${String(finalizers)}`;
       }
-      text = `await using ${name} = await use(resource(op()(async () => undefined), ${released.text}));`;
+      const line = sourceCode.text.slice(0, rangeOf(site.statement)[0]).split('\n').length;
+      const noop = `op()(async function ${siteNameOf(filename, line)}() { return undefined; })`;
+      text = `await using ${name} = await use(resource(${noop}, ${released.text}));`;
     }
     edits.push({ range: rangeOf(site.statement), text });
     sites.set(site.call, { messageId: isAcquire ? 'autoResource' : 'autoFinalizer', auto: true });
