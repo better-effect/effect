@@ -146,6 +146,12 @@ Feature: Rule catalogue
     Then the what part says a `Layer.Layer<X, E>` return type has no factory map counterpart because the error comes from the factory
     And the fix says to drop the annotation and let the type be inferred
 
+  @T-1312
+  Scenario: migrate-services autoLayerParamType says why the parameter type changes
+    Given the migrate-services row autoLayerParamType
+    Then the what part says a `Layer.Layer<...>` parameter type holds a factory map now, which has no error or requirement arguments
+    And the fix says to type the parameter as a map of factories, `Record<string, (deps: never) => unknown>`
+
   @T-1316
   Scenario: the migrate-run fallbacks name the exact edit
     Given the migrate-run rows fallbackFlipTag and fallbackRunSync
@@ -1446,6 +1452,15 @@ describe('formatFinding', () => {
     );
     expect(fixOf('migrate-services', 'autoLayerReturnType')).toBe(
       'Drop the annotation and let the type be inferred; see `#services-wire`',
+    );
+  });
+
+  it('[T-1312] migrate-services autoLayerParamType says why the parameter type changes', () => {
+    expect(whatOf('migrate-services', 'autoLayerParamType')).toBe(
+      'A `Layer.Layer<...>` parameter holds a factory map now, and a map has no error or requirement arguments',
+    );
+    expect(fixOf('migrate-services', 'autoLayerParamType')).toBe(
+      'Type the parameter as a map of factories, `Record<string, (deps: never) => unknown>`; see `#services-wire`',
     );
   });
 

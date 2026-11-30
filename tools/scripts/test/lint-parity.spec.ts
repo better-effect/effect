@@ -39,6 +39,12 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
   `Layer.effect(Config, ...)`; after --fix the annotation is gone and the body is the parenthesised factory map `({ config: () => ... })`,
   in all three hosts. The same scenarios above cover it; EXPECTED lists the type finding (1:30) and the call finding (1:58).
 
+  T-1312: the `migrate` fixture also holds `services-composition.ts`, an arrow function whose two parameters are `Layer.Layer<...>` with an
+  error or requirement argument and whose body is `Layer.mergeAll(x, y).pipe(Layer.provideMerge(a))` under a `Layer.Layer<S, E>` return
+  annotation; after --fix the parameters are typed `Record<string, (deps: never) => unknown>`, the annotation is gone and the body is the
+  parenthesised map `({ ...x, ...y, ...a })`, in all three hosts. EXPECTED lists the three type findings (1:26, 1:48, 1:75), the merge
+  finding (1:96) and the `migrate-pipe` finding on the same pipe call.
+
   T-1320: the `migrate` fixture also holds `clock-yield.ts`, an `Effect.gen` that reads `yield* Clock.currentTimeMillis` with no imports;
   after --fix the file holds `import { op }` only (no `import type { Clock }` left unused), in all three hosts. EXPECTED lists the
   `migrate-gen` finding (1:18).
@@ -100,6 +106,31 @@ const EXPECTED: Readonly<Record<FixtureName, readonly ParityFinding[]>> = {
     { rule: '@better-effect/migrate-services', file: 'src/services.ts', line: 4, col: 21 },
     { rule: '@better-effect/migrate-services', file: 'src/services-factory.ts', line: 1, col: 30 },
     { rule: '@better-effect/migrate-services', file: 'src/services-factory.ts', line: 1, col: 58 },
+    {
+      rule: '@better-effect/migrate-services',
+      file: 'src/services-composition.ts',
+      line: 1,
+      col: 26,
+    },
+    {
+      rule: '@better-effect/migrate-services',
+      file: 'src/services-composition.ts',
+      line: 1,
+      col: 50,
+    },
+    {
+      rule: '@better-effect/migrate-services',
+      file: 'src/services-composition.ts',
+      line: 1,
+      col: 83,
+    },
+    {
+      rule: '@better-effect/migrate-services',
+      file: 'src/services-composition.ts',
+      line: 1,
+      col: 104,
+    },
+    { rule: '@better-effect/migrate-pipe', file: 'src/services-composition.ts', line: 1, col: 96 },
   ],
   recommended: [
     { rule: '@better-effect/no-duration-string', file: 'src/duration-string.ts', line: 4, col: 15 },
