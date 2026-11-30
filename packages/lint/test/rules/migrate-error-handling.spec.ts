@@ -8,10 +8,10 @@ Targets (C-SETTLE, `ai-plans/bdd/core/`): `recover(op, { Tag: handler })`, `orEl
 Rewrites kept from the earlier wave (auto, unchanged): `catchTag` / `catchTags` become `recover`; `catch` / `catchAll` / `orElseSucceed` become `orElse`; `mapError` stays `mapError`; `result` / `either` become `asResult`. A handler returning `Effect.succeed(v)` becomes the plain value; handler keys keep their quoting; handlers given as variables are passed through.
 
 New or changed in phase 3:
-- A handler returning `Effect.fail(e)` becomes a failing op in place (`op<{ errors: E }>()(async ({ fail }) => fail(e))`); variadic `catchTag(x, 'A', 'B', h)` becomes `recover(x, { A: h, B: h })`.
-- `Effect.catchCause(op, (cause) => ...)` and `Effect.catchAllCause` whose handler only uses `Cause.hasInterruptsOnly(cause)` (interrupt passthrough) and `Cause.squash(cause)` become the settle body: `const o = await use(settle(op)); if (o.kind === 'ok') return o.value; if (o.kind === 'aborted') throw o.reason;` and the compensation statements with `Cause.squash(cause)` replaced by `o.error` (defect and failure share the field). Without an interrupt check, `Cause.squash(cause)` becomes `o.kind === 'aborted' ? o.reason : o.error` and the aborted case is not rethrown. When the call is the returned operand of an op body (`return await use(...)`) the statements replace it; elsewhere the same body is wrapped as `op<Spec>()(async ({ use, fail }) => { ... })` (spec by type queries, D-YE-04).
+- A handler returning `Effect.fail(e)` becomes a failing op in place (`op<{ errors: E }>()(async function Name({ fail }) { return fail(e); })`, named as below); variadic `catchTag(x, 'A', 'B', h)` becomes `recover(x, { A: h, B: h })`.
+- `Effect.catchCause(op, (cause) => ...)` and `Effect.catchAllCause` whose handler only uses `Cause.hasInterruptsOnly(cause)` (interrupt passthrough) and `Cause.squash(cause)` become the settle body: `const o = await use(settle(op)); if (o.kind === 'ok') return o.value; if (o.kind === 'aborted') throw o.reason;` and the compensation statements with `Cause.squash(cause)` replaced by `o.error` (defect and failure share the field). Without an interrupt check, `Cause.squash(cause)` becomes `o.kind === 'aborted' ? o.reason : o.error` and the aborted case is not rethrown. When the call is the returned operand of an op body (`return await use(...)`) the statements replace it; elsewhere the same body is wrapped as `op<Spec>()(async function Name({ use, fail }) { ... })` (spec by type queries, D-YE-04).
 - `Effect.exit(op)` becomes `settle(op)`; later uses of the exit value follow the exit recogniser of migrate-run (`Exit.isFailure(e)` gives `e.kind !== 'ok'`, `Exit.isSuccess(e)` gives `e.kind === 'ok'`, `Cause.squash(e.cause)` gives `e.kind === 'aborted' ? e.reason : e.error`); other uses keep working as an Outcome value and are reported (`fallbackExitUsage`).
-- `Effect.catchIf(op, pred, h)` becomes `orElse(op, (e) => <op>)` whose body returns `h(e)` when `pred(e)` and otherwise fails again with `e` (declared errors: the source errors plus the handler's).
+- `Effect.catchIf(op, pred, h)` becomes `orElse(op, (e) => <op>)` whose body returns `h(e)` when `pred(e)` and otherwise fails again with `e` (declared errors: the source errors plus the handler's). Every op written here is named (SP-15, section Named ops).
 - `Effect.sandbox` and a `catchAllCause` handler that reads the cause structure beyond `squash` / `hasInterruptsOnly` (failures, defects as lists, `isDie`, `pretty`) are reported (`fallbackCause`) and left unchanged.
 - Inside a generator, only whole calls in a yield operand are rewritten; `yield*` is left to migrate-gen (inner-first). Imports are not edited here (D-YE-06). Guide anchors `#error-handling`, `#compensation-settle`.
 
@@ -223,7 +223,7 @@ Scenario: a handler that returns Effect.fail becomes a failing op
 Effect.catchTag(x, 'A', () => Effect.fail(new B()));
 ```
 ```ts
-recover(x, { A: () => op<{ errors: B }>()(async ({ fail }) => fail(new B())) });
+recover(x, { A: () => op<{ errors: B }>()(async function A({ fail }) { return fail(new B()); }) });
 ```
 
 ```gherkin
@@ -258,7 +258,7 @@ const rollback = op<{ errors: SeedFailed; deps: Deps<typeof write> }>()(async ({
 Scenario: catchCause outside an op body is wrapped as an op
   Given the same handler used as a standalone expression
   When the rule runs with --fix
-  Then the settle body is wrapped as `op<Spec>()(async ({ use, fail }) => { ... })` with the spec from type queries
+  Then the settle body is wrapped as `op<Spec>()(async function rollback({ use, fail }) { ... })` with the spec from type queries
 ```
 ```ts
 const rollback = Effect.catchCause(write, (cause) => {
@@ -268,7 +268,7 @@ const rollback = Effect.catchCause(write, (cause) => {
 });
 ```
 ```ts
-const rollback = op<{ errors: SeedFailed; deps: Deps<typeof write> }>()(async ({ use, fail }) => {
+const rollback = op<{ errors: SeedFailed; deps: Deps<typeof write> }>()(async function rollback({ use, fail }) {
   const o = await use(settle(write));
   if (o.kind === 'ok') return o.value;
   if (o.kind === 'aborted') throw o.reason;
@@ -288,7 +288,7 @@ Scenario: catchAllCause with a plain squash handler and no interrupt check
 const described = Effect.catchAllCause(x, (cause) => Effect.succeed(describe(Cause.squash(cause))));
 ```
 ```ts
-const described = op()(async ({ use }) => {
+const described = op()(async function described({ use }) {
   const o = await use(settle(x));
   if (o.kind === 'ok') return o.value;
   return describe(o.kind === 'aborted' ? o.reason : o.error);
@@ -342,7 +342,7 @@ Scenario: catchIf becomes an orElse handler that fails again
 Effect.catchIf(x, isTimeout, h);
 ```
 ```ts
-orElse(x, (e) => op<{ errors: ErrorOf<typeof x> | ErrorOf<ReturnType<typeof h>> }>()(async ({ use, fail }) => (isTimeout(e) ? await use(h(e)) : fail(e))));
+orElse(x, (e) => op<{ errors: ErrorOf<typeof x> | ErrorOf<ReturnType<typeof h>> }>()(async function sample_L2({ use, fail }) { return (isTimeout(e) ? await use(h(e)) : fail(e)); }));
 ```
 
 ## Fallback reports (no edit)
@@ -357,6 +357,88 @@ Scenario: a handler that inspects the cause structure, and sandbox
 ```ts
 Effect.catchAllCause(z, (cause) => log(Cause.failures(cause)));
 Effect.sandbox(y);
+```
+
+## Named ops (SP-15, DL-50, DV-37, T-1030c)
+
+Every op this rule writes (the failing op of a `catchTag(s)` handler, the wrapped `catchCause` / `catchAllCause` body, the `catchIf` handler op) is named where it is defined, as a named async function body, the same way migrate-combinators does (shared helper, `packages/lint/src/rules/migrate-combinators/naming.ts`). The name is, in order: the const the call is initialised to; for a `catchTag(s)` handler, the handler's key (the first tag of a variadic `catchTag`) when it is an identifier; otherwise the fallback site name `<file stem>_L<line>`. A name the body already mentions as an identifier gets the suffix `Op`; a body that uses `this` or `arguments` keeps an unnamed arrow. A `catchCause` that replaces the returned `use(...)` of an op body writes no op and is unchanged.
+
+```gherkin
+@rule:migrate-error-handling @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.catchTags
+Scenario: a failing handler op is named by its key
+  Given `Effect.catchTags(x, { Missing: () => Effect.fail(new Gone()) })`
+  When the rule runs with --fix
+  Then the handler op body is `async function Missing({ fail })`
+```
+```ts
+Effect.catchTags(x, { Missing: () => Effect.fail(new Gone()) });
+```
+```ts
+recover(x, { Missing: () => op<{ errors: Gone }>()(async function Missing({ fail }) { return fail(new Gone()); }) });
+```
+
+```gherkin
+@rule:migrate-error-handling @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.catchTags
+Scenario: a key that the body also mentions gets the Op suffix
+  Given `Effect.catchTags(x, { Gone: () => Effect.fail(new Gone()) })`
+  When the rule runs with --fix
+  Then the handler op body is `async function GoneOp({ fail })`, so `new Gone()` still means the class
+```
+```ts
+Effect.catchTags(x, { Gone: () => Effect.fail(new Gone()) });
+```
+```ts
+recover(x, { Gone: () => op<{ errors: Gone }>()(async function GoneOp({ fail }) { return fail(new Gone()); }) });
+```
+
+```gherkin
+@rule:migrate-error-handling @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.catchTags
+Scenario: a key that is not an identifier falls back to the site name
+  Given `Effect.catchTags(x, { 'A-B': () => Effect.fail(new Gone()) })` in `src/sample.ts` on line 2
+  When the rule runs with --fix
+  Then the handler op body is `async function sample_L2({ fail })`
+```
+```ts
+Effect.catchTags(x, { 'A-B': () => Effect.fail(new Gone()) });
+```
+```ts
+recover(x, { 'A-B': () => op<{ errors: Gone }>()(async function sample_L2({ fail }) { return fail(new Gone()); }) });
+```
+
+```gherkin
+@rule:migrate-error-handling @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.catchIf
+Scenario: a catchIf handler op is named by the binding it initialises
+  Given `const guarded = Effect.catchIf(x, isTimeout, h)`
+  When the rule runs with --fix
+  Then the handler op body is `async function guarded({ use, fail })`
+```
+```ts
+const guarded = Effect.catchIf(x, isTimeout, h);
+```
+```ts
+const guarded = orElse(x, (e) => op<{ errors: ErrorOf<typeof x> | ErrorOf<ReturnType<typeof h>> }>()(async function guarded({ use, fail }) { return (isTimeout(e) ? await use(h(e)) : fail(e)); }));
+```
+
+```gherkin
+@rule:migrate-error-handling @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.catchCause
+Scenario: a catchCause body that uses this stays an unnamed arrow
+  Given `const rollback = Effect.catchCause(write, (cause) => ...)` whose handler reads `this.report`
+  When the rule runs with --fix
+  Then the wrapped op keeps an arrow body, because a function expression would rebind `this`
+```
+```ts
+const rollback = Effect.catchCause(write, (cause) => {
+  this.report(Cause.squash(cause));
+  return Effect.succeed(0);
+});
+```
+```ts
+const rollback = op()(async ({ use }) => {
+  const o = await use(settle(write));
+  if (o.kind === 'ok') return o.value;
+  this.report(o.kind === 'aborted' ? o.reason : o.error);
+  return 0;
+});
 ```
 
 ## Valid, idempotency, host parity
@@ -513,7 +595,7 @@ const invalid: InvalidCase[] = [
     code: withHeader("Effect.catchTag(x, 'A', () => Effect.fail(new B()));"),
     errors: [report('autoRecoverFail')],
     output: withHeader(
-      'recover(x, { A: () => op<{ errors: B }>()(async ({ fail }) => fail(new B())) });',
+      'recover(x, { A: () => op<{ errors: B }>()(async function A({ fail }) { return fail(new B()); }) });',
     ),
   },
   {
@@ -556,7 +638,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoSettleBody')],
     output: withHeader(
       lines(
-        'const rollback = op<{ errors: SeedFailed; deps: Deps<typeof write> }>()(async ({ use, fail }) => {',
+        'const rollback = op<{ errors: SeedFailed; deps: Deps<typeof write> }>()(async function rollback({ use, fail }) {',
         '  const o = await use(settle(write));',
         "  if (o.kind === 'ok') return o.value;",
         "  if (o.kind === 'aborted') throw o.reason;",
@@ -574,7 +656,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoSettleBody')],
     output: withHeader(
       lines(
-        'const described = op()(async ({ use }) => {',
+        'const described = op()(async function described({ use }) {',
         '  const o = await use(settle(x));',
         "  if (o.kind === 'ok') return o.value;",
         "  return describe(o.kind === 'aborted' ? o.reason : o.error);",
@@ -611,10 +693,66 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-error-handling] catchIf becomes an orElse handler that fails again',
+    filename: 'src/sample.ts',
     code: withHeader('Effect.catchIf(x, isTimeout, h);'),
     errors: [report('autoCatchIf')],
     output: withHeader(
-      'orElse(x, (e) => op<{ errors: ErrorOf<typeof x> | ErrorOf<ReturnType<typeof h>> }>()(async ({ use, fail }) => (isTimeout(e) ? await use(h(e)) : fail(e))));',
+      'orElse(x, (e) => op<{ errors: ErrorOf<typeof x> | ErrorOf<ReturnType<typeof h>> }>()(async function sample_L2({ use, fail }) { return (isTimeout(e) ? await use(h(e)) : fail(e)); }));',
+    ),
+  },
+  {
+    name: '[migrate-error-handling] a failing handler op is named by its key',
+    code: withHeader('Effect.catchTags(x, { Missing: () => Effect.fail(new Gone()) });'),
+    errors: [report('autoRecoverFail')],
+    output: withHeader(
+      'recover(x, { Missing: () => op<{ errors: Gone }>()(async function Missing({ fail }) { return fail(new Gone()); }) });',
+    ),
+  },
+  {
+    name: '[migrate-error-handling] a key that the body also mentions gets the Op suffix',
+    code: withHeader('Effect.catchTags(x, { Gone: () => Effect.fail(new Gone()) });'),
+    errors: [report('autoRecoverFail')],
+    output: withHeader(
+      'recover(x, { Gone: () => op<{ errors: Gone }>()(async function GoneOp({ fail }) { return fail(new Gone()); }) });',
+    ),
+  },
+  {
+    name: '[migrate-error-handling] a key that is not an identifier falls back to the site name',
+    filename: 'src/sample.ts',
+    code: withHeader("Effect.catchTags(x, { 'A-B': () => Effect.fail(new Gone()) });"),
+    errors: [report('autoRecoverFail')],
+    output: withHeader(
+      "recover(x, { 'A-B': () => op<{ errors: Gone }>()(async function sample_L2({ fail }) { return fail(new Gone()); }) });",
+    ),
+  },
+  {
+    name: '[migrate-error-handling] a catchIf handler op is named by the binding it initialises',
+    code: withHeader('const guarded = Effect.catchIf(x, isTimeout, h);'),
+    errors: [report('autoCatchIf')],
+    output: withHeader(
+      'const guarded = orElse(x, (e) => op<{ errors: ErrorOf<typeof x> | ErrorOf<ReturnType<typeof h>> }>()(async function guarded({ use, fail }) { return (isTimeout(e) ? await use(h(e)) : fail(e)); }));',
+    ),
+  },
+  {
+    name: '[migrate-error-handling] a catchCause body that uses this stays an unnamed arrow',
+    code: withHeader(
+      lines(
+        'const rollback = Effect.catchCause(write, (cause) => {',
+        '  this.report(Cause.squash(cause));',
+        '  return Effect.succeed(0);',
+        '});',
+      ),
+    ),
+    errors: [report('autoSettleBody')],
+    output: withHeader(
+      lines(
+        'const rollback = op()(async ({ use }) => {',
+        '  const o = await use(settle(write));',
+        "  if (o.kind === 'ok') return o.value;",
+        "  this.report(o.kind === 'aborted' ? o.reason : o.error);",
+        '  return 0;',
+        '});',
+      ),
     ),
   },
   {
