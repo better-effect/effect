@@ -1,5 +1,5 @@
 // resource: pairs an acquisition with its release; the value is handed out as an async disposable.
-import { NEVER_ABORTED_SIGNAL, resolveContext } from './internal/context.ts';
+import { NEVER_ABORTED_SIGNAL, isAborted, resolveContext } from './internal/context.ts';
 import type { ResolvedContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { invoke } from './internal/invoke.ts';
@@ -10,11 +10,6 @@ import type { Op, Resource, ResourceOptions, RunContext } from './types.ts';
 export const DEFAULT_RELEASE_DEADLINE_MS = 30000;
 export const INVALID_RELEASE_DEADLINE_MESSAGE =
   'resource needs a releaseDeadline of 0 or more milliseconds (not NaN)';
-
-// Read through a function so the flag is re-read after the awaits (it may have changed meanwhile).
-function isAborted(signal: AbortSignal): boolean {
-  return signal.aborted;
-}
 
 // The release is never cut short: past the deadline the run moves on with a defect while the release keeps going on its own.
 async function bounded(

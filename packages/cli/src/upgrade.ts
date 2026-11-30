@@ -30,6 +30,9 @@ import type { ImportStyle, ProjectInfo, SiteDraft } from './types.ts';
 import { addBeforeWorktree, removeWorktree } from './worktree.ts';
 import type { BeforeWorktree } from './worktree.ts';
 
+/** How migrated airlocks retry (`--semantics airlockTransient=...`): `preserve` writes `retry: false`, `enable` leaves it out. */
+export type AirlockTransientSemantics = 'preserve' | 'enable';
+
 /** How `timeout` semantics are migrated (`--semantics timeout=...`). */
 export type TimeoutSemantics = 'wait-for-cleanup' | 'deadline';
 
@@ -91,6 +94,8 @@ export interface UpgradeOptions {
   readonly reportDir: string;
   /** `--semantics timeout=...`. */
   readonly timeout: TimeoutSemantics;
+  /** `--semantics airlockTransient=...`. */
+  readonly airlockTransient?: AirlockTransientSemantics;
   /** `--import-style`. */
   readonly importStyle: ImportStyle;
   /** `--allow-node-mismatch`. */
@@ -149,6 +154,7 @@ export function parseUpgradeArgs(args: readonly string[]): ParsedUpgradeArgs {
   let gate = false;
   let reportDir = 'be-migration';
   let timeout: TimeoutSemantics = 'wait-for-cleanup';
+  let airlockTransient: AirlockTransientSemantics = 'preserve';
   let importStyle: ImportStyle = 'packages';
   let allowNodeMismatch = false;
   for (let index = 0; index < args.length; index += 1) {
@@ -182,12 +188,15 @@ export function parseUpgradeArgs(args: readonly string[]): ParsedUpgradeArgs {
         else if (arg === '--deps-from') depsFrom = value;
         else if (arg === '--report-dir') reportDir = value;
         else if (arg === '--semantics') {
-          if (value !== 'timeout=wait-for-cleanup' && value !== 'timeout=deadline') {
+          if (value === 'airlockTransient=preserve' || value === 'airlockTransient=enable') {
+            airlockTransient = value === 'airlockTransient=enable' ? 'enable' : 'preserve';
+          } else if (value === 'timeout=wait-for-cleanup' || value === 'timeout=deadline') {
+            timeout = value === 'timeout=deadline' ? 'deadline' : 'wait-for-cleanup';
+          } else {
             return fail(
-              `Bad value for --semantics: ${value}. Use timeout=wait-for-cleanup or timeout=deadline.`,
+              `Bad value for --semantics: ${value}. Use timeout=wait-for-cleanup or timeout=deadline, and airlockTransient=preserve or airlockTransient=enable.`,
             );
           }
-          timeout = value === 'timeout=deadline' ? 'deadline' : 'wait-for-cleanup';
         } else {
           if (value !== 'packages' && value !== 'kit') {
             return fail(`Bad value for --import-style: ${value}. Use packages or kit.`);
@@ -210,6 +219,7 @@ export function parseUpgradeArgs(args: readonly string[]): ParsedUpgradeArgs {
       gate,
       reportDir,
       timeout,
+      airlockTransient,
       importStyle,
       allowNodeMismatch,
     },
@@ -351,7 +361,7 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
       allowed: refusal.node.allowed,
     };
     notes.push(
-      `semantics: timeout=${options.timeout} (recorded; the migrate rules take no option yet)`,
+      `semantics: timeout=${options.timeout}, airlockTransient=${options.airlockTransient ?? 'preserve'} (recorded; the migrate rules take no option yet)`,
     );
 
     if (options.bench) {

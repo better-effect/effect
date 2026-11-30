@@ -13,7 +13,7 @@ Feature: codemod rewrites the layer composition root (T-1312, router upgrade T-8
     And `makeHandler(layer: Layer.Layer<Services, E>)` that builds `ManagedRuntime.make(layer)`
     When the codemod runs
     Then there is no error, the file has no `Layer.Layer` and no `.pipe(`
-    And it holds `...adapters }` and `wire(layer)`
+    And it holds `...adapters }` and `wire(layer, { retryFailedBuild: false })`
 
   @T-1312
   Scenario: a second run changes nothing (idempotent)
@@ -78,7 +78,7 @@ describe('codemod over the layer composition root', () => {
     expect(first).not.toContain('Layer.Layer');
     expect(first).not.toContain('.pipe(');
     expect(first).toContain('...adapters }');
-    expect(first).toContain('wire(layer)');
+    expect(first).toContain('wire(layer, { retryFailedBuild: false })');
   });
 
   it('[T-1312] a second run changes nothing', async () => {

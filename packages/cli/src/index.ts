@@ -112,6 +112,7 @@ export {
 } from './upgrade.ts';
 export type {
   ParsedUpgradeArgs,
+  AirlockTransientSemantics,
   TimeoutSemantics,
   UpgradeOptions,
   UpgradeRecord,

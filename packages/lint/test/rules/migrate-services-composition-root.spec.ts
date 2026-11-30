@@ -73,7 +73,7 @@ export const live = { store: () => impl, ...base };
 Scenario: a runtime over a layer parameter
   Given `async function start(layer: Layer.Layer<Services, E>) { const rt = ManagedRuntime.make(layer); await rt.dispose(); }`
   When the rule runs with --fix
-  Then the parameter is typed `Record<string, (deps: never) => unknown>` and the runtime is `wire(layer)`, so `wire` receives a map
+  Then the parameter is typed `Record<string, (deps: never) => unknown>` and the runtime is `wire(layer, { retryFailedBuild: false })`, so `wire` receives a map
 ```
 ```ts
 export async function start<E>(layer: Layer.Layer<Services, E>) {
@@ -83,7 +83,7 @@ export async function start<E>(layer: Layer.Layer<Services, E>) {
 ```
 ```ts
 export async function start<E>(layer: Record<string, (deps: never) => unknown>) {
-  const rt = wire(layer);
+  const rt = wire(layer, { retryFailedBuild: false });
   await rt[Symbol.asyncDispose]();
 }
 ```
@@ -93,7 +93,7 @@ export async function start<E>(layer: Record<string, (deps: never) => unknown>) 
 Scenario: a runtime over a pipe
   Given `const rt = ManagedRuntime.make(a.pipe(Layer.provideMerge(b)))` and `await rt.dispose()`
   When the rule runs with --fix
-  Then the runtime is `wire({ ...a, ...b })`
+  Then the runtime is `wire({ ...a, ...b }, { retryFailedBuild: false })`
 ```
 ```ts
 export async function start() {
@@ -103,7 +103,7 @@ export async function start() {
 ```
 ```ts
 export async function start() {
-  const rt = wire({ ...a, ...b });
+  const rt = wire({ ...a, ...b }, { retryFailedBuild: false });
   await rt[Symbol.asyncDispose]();
 }
 ```
@@ -172,7 +172,7 @@ export const z = (adapters: Record<string, (deps: never) => unknown>) => ({ ...a
 Scenario: the codemod rewrites the router composition and a second run changes nothing
   Given a real project whose file holds the first scenario's source and a `makeHandler(layer: Layer.Layer<Services, E>)` that builds a `ManagedRuntime`
   When the codemod runs twice
-  Then the file has no `Layer.Layer`, no `.pipe(` on a map, holds `...adapters }` and `wire(layer)`
+  Then the file has no `Layer.Layer`, no `.pipe(` on a map, holds `...adapters }` and `wire(layer, { retryFailedBuild: false })`
   And the second run leaves the text as it was
 ```
 
@@ -260,7 +260,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         `export async function start<E>(layer: ${MAP}) {`,
-        '  const rt = wire(layer);',
+        '  const rt = wire(layer, { retryFailedBuild: false });',
         '  await rt[Symbol.asyncDispose]();',
         '}',
       ),
@@ -280,7 +280,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'export async function start() {',
-        '  const rt = wire({ ...a, ...b });',
+        '  const rt = wire({ ...a, ...b }, { retryFailedBuild: false });',
         '  await rt[Symbol.asyncDispose]();',
         '}',
       ),
