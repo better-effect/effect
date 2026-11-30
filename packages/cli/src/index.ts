@@ -68,3 +68,12 @@ export type {
   TestRun,
   TestStatus,
 } from './bench/tests.ts';
+export {
+  BROTLI_QUALITY,
+  GZIP_LEVEL,
+  brotliSize,
+  gzipSize,
+  measureBundles,
+  readEntries,
+} from './bench/bundle.ts';
+export type { BundleSize, BundleSizes, EntryMap } from './bench/bundle.ts';
