@@ -638,8 +638,20 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax-subset',
     fix: 'fix',
     letter: 'R',
+    status: 'built',
     what: 'The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost',
     how: 'Put `await` (or `return`) in front of it',
+    messages: {
+      floatingCall: [
+        'The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost',
+        'Put `await` (or `return`) in front of it',
+      ],
+      floatingOp: [
+        'The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost',
+        'Put `await` (or `return`) in front of it',
+      ],
+      awaitUse: ['This op is built but never run', 'Wrap it as `await use(<expr>)`'],
+    },
   }),
   plan({
     id: 'forward-signal',
