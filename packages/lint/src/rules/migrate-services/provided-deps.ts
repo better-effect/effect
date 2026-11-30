@@ -5,6 +5,8 @@ import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { descendantsOf, enclosingFunction, identifierName } from './edits.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
+/** Export names another file passes as deps (rule option `providedDepsExports`, filled by the CLI importer scan). */
+type Hinted = ReadonlySet<string>;
 
 function rootOf(node: NodeRecord): NodeRecord | undefined {
   let current: NodeRecord | undefined = node;
@@ -23,8 +25,17 @@ function isProvideDeps(node: NodeRecord, bindings: Bindings): boolean {
   return used?.module === 'Effect' && used.member === 'provide' && args[1] === node;
 }
 
-/** True when a reference to `name`, or a call of it, is the deps argument of an `Effect.provide` in the file. */
-function nameIsProvided(program: NodeRecord, name: string, bindings: Bindings): boolean {
+/**
+ * True when `name` is listed in the cross-file hint, or a reference to it (or a call of it) is the deps argument of an
+ * `Effect.provide` in the file.
+ */
+function nameIsProvided(
+  program: NodeRecord,
+  name: string,
+  bindings: Bindings,
+  hinted: Hinted,
+): boolean {
+  if (hinted.has(name)) return true;
   return descendantsOf(program).some((node) => {
     if (identifierName(node) !== name) return false;
     const parent = parentOf(node);
@@ -56,31 +67,35 @@ function returnsValue(fn: NodeRecord, value: NodeRecord): boolean {
 
 /**
  * True when the layer expression `layer` (an entry layer call) is handed to `Effect.provide` as deps in the same file:
- * directly, through the constant it initialises, or through the function that returns it.
+ * directly, through the constant it initialises, or through the function that returns it; a holder named in `hinted`
+ * counts as provided by another file.
  */
-export function layerValueIsDeps(layer: NodeRecord, bindings: Bindings): boolean {
+export function layerValueIsDeps(layer: NodeRecord, bindings: Bindings, hinted: Hinted): boolean {
   const program = rootOf(layer);
   if (program === undefined) return false;
   if (isProvideDeps(layer, bindings)) return true;
   const parent = parentOf(layer);
   if (parent?.['type'] === 'VariableDeclarator' && parent['init'] === layer) {
     const name = identifierName(parent['id']);
-    return name !== undefined && nameIsProvided(program, name, bindings);
+    return name !== undefined && nameIsProvided(program, name, bindings, hinted);
   }
   const fn = enclosingFunction(layer);
   const name = fn !== undefined && returnsValue(fn, layer) ? holderName(fn) : undefined;
-  return name !== undefined && nameIsProvided(program, name, bindings);
+  return name !== undefined && nameIsProvided(program, name, bindings, hinted);
 }
 
-/** True when the `Layer.Layer<...>` type reference `ref` annotates a function or constant whose value is provided as deps in the file. */
-export function layerTypeIsDeps(ref: NodeRecord, bindings: Bindings): boolean {
+/**
+ * True when the `Layer.Layer<...>` type reference `ref` annotates a function or constant whose value is provided as deps
+ * in the file, or whose name is in `hinted`.
+ */
+export function layerTypeIsDeps(ref: NodeRecord, bindings: Bindings, hinted: Hinted): boolean {
   const program = rootOf(ref);
   const annotation = parentOf(ref);
   const owner = annotation === undefined ? undefined : parentOf(annotation);
   if (program === undefined || owner === undefined) return false;
   if (isRecord(owner['returnType']) && owner['returnType']['typeAnnotation'] === ref) {
     const name = holderName(owner);
-    return name !== undefined && nameIsProvided(program, name, bindings);
+    return name !== undefined && nameIsProvided(program, name, bindings, hinted);
   }
   const declarator = parentOf(owner);
   const name = owner['type'] === 'Identifier' ? identifierName(owner) : undefined;
@@ -88,6 +103,6 @@ export function layerTypeIsDeps(ref: NodeRecord, bindings: Bindings): boolean {
     declarator?.['type'] === 'VariableDeclarator' &&
     declarator['id'] === owner &&
     name !== undefined &&
-    nameIsProvided(program, name, bindings)
+    nameIsProvided(program, name, bindings, hinted)
   );
 }
