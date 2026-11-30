@@ -102,8 +102,26 @@ export interface FixMessageFinding {
   readonly message: string;
 }
 
+/** True when the text has a "Fix:" marker followed by something that contains a letter or digit. */
+function hasFixPart(text: unknown): boolean {
+  if (typeof text !== 'string') return false;
+  const at = text.indexOf('Fix:');
+  return at >= 0 && /[\p{L}\p{N}]/u.test(text.slice(at + 4));
+}
+
 /** Reports every message of every rule whose text has no non-empty "Fix:" part. */
 export function checkFixMessages(plugin: FixMessagePlugin): readonly FixMessageFinding[] {
-  void plugin;
-  throw new Error('not implemented');
+  const found: FixMessageFinding[] = [];
+  for (const [rule, definition] of Object.entries(plugin.rules)) {
+    for (const [messageId, text] of Object.entries(definition.meta?.messages ?? {})) {
+      if (hasFixPart(text)) continue;
+      found.push({
+        id: FIX_MESSAGE_MISSING,
+        rule,
+        messageId,
+        message: typeof text === 'string' ? text : String(text),
+      });
+    }
+  }
+  return found;
 }
