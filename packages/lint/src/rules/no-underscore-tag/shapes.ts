@@ -12,29 +12,47 @@ export function declaredLiteral(signature: NodeRecord): string | undefined {
 
 const COMPARISONS: ReadonlySet<string> = new Set(['===', '!==', '==', '!=']);
 
+function isIgnoredText(text: string | undefined, ignored: readonly string[]): boolean {
+  return text !== undefined && ignored.includes(text);
+}
+
+/** True when `parent` compares `self` with a literal in `ignored`. */
+function isIgnoredComparison(
+  parent: NodeRecord,
+  self: NodeRecord,
+  ignored: readonly string[],
+): boolean {
+  if (parent['type'] !== 'BinaryExpression' || !COMPARISONS.has(String(parent['operator']))) {
+    return false;
+  }
+  const other = parent['left'] === self ? parent['right'] : parent['left'];
+  return isIgnoredText(literalOf(other), ignored);
+}
+
+/** True when `parent` is a switch on `self` with a case literal in `ignored`. */
+function isIgnoredSwitch(
+  parent: NodeRecord,
+  self: NodeRecord,
+  ignored: readonly string[],
+): boolean {
+  if (parent['type'] !== 'SwitchStatement' || parent['discriminant'] !== self) return false;
+  const cases = parent['cases'];
+  return (
+    Array.isArray(cases) &&
+    (cases as readonly NodeRecord[]).some((clause) =>
+      isIgnoredText(literalOf(clause['test']), ignored),
+    )
+  );
+}
+
 /** True when a tag read is compared with a literal in `ignored`, or is the discriminant of a switch with such a case. */
 export function isIgnoredRead(member: NodeRecord, ignored: readonly string[]): boolean {
   const chain = parentOf(member);
-  const parent =
-    chain !== undefined && chain['type'] === 'ChainExpression' ? parentOf(chain) : chain;
-  const self = chain !== undefined && chain['type'] === 'ChainExpression' ? chain : member;
+  const isChain = chain !== undefined && chain['type'] === 'ChainExpression';
+  const parent = isChain ? parentOf(chain) : chain;
+  const self = isChain ? chain : member;
   if (parent === undefined) return false;
-  if (parent['type'] === 'BinaryExpression' && COMPARISONS.has(String(parent['operator']))) {
-    const other = parent['left'] === self ? parent['right'] : parent['left'];
-    const text = literalOf(other);
-    return text !== undefined && ignored.includes(text);
-  }
-  if (parent['type'] === 'SwitchStatement' && parent['discriminant'] === self) {
-    const cases = parent['cases'];
-    return (
-      Array.isArray(cases) &&
-      (cases as readonly NodeRecord[]).some((clause) => {
-        const text = literalOf(clause['test']);
-        return text !== undefined && ignored.includes(text);
-      })
-    );
-  }
-  return false;
+  return isIgnoredComparison(parent, self, ignored) || isIgnoredSwitch(parent, self, ignored);
 }
 
 function sourceOf(statement: unknown): string | undefined {

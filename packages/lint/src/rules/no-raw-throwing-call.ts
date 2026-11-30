@@ -51,6 +51,41 @@ function isThirdParty(specifier: string, allow: readonly string[]): boolean {
   return !allow.includes(name);
 }
 
+/** The constant name of a declarator `const x = airlock(...)`, or undefined. */
+function airlockDeclaratorName(
+  declarator: NodeRecord,
+  names: CoreNames,
+  namespaces: ReadonlySet<string>,
+): string | undefined {
+  const id = declarator['id'];
+  const init = declarator['init'];
+  const isAirlock =
+    isRecord(id) &&
+    id['type'] === 'Identifier' &&
+    isRecord(init) &&
+    init['type'] === 'CallExpression' &&
+    coreMemberOf(init['callee'], names, namespaces) === 'airlock';
+  return isAirlock ? String(id['name']) : undefined;
+}
+
+/** Names of the top-level constants initialised with a core `airlock(...)` call. */
+function airlockConstants(
+  program: Node,
+  names: CoreNames,
+  namespaces: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const found = new Set<string>();
+  const body = asRecord(program)['body'];
+  for (const statement of Array.isArray(body) ? (body as readonly unknown[]) : []) {
+    if (!isRecord(statement) || statement['type'] !== 'VariableDeclaration') continue;
+    for (const declarator of statement['declarations'] as readonly NodeRecord[]) {
+      const name = airlockDeclaratorName(declarator, names, namespaces);
+      if (name !== undefined) found.add(name);
+    }
+  }
+  return found;
+}
+
 /** Reports awaited or returned third-party calls inside an op body that skip an airlock. */
 export const noRawThrowingCallRule: YagniRule = defineYagniRule({
   name: 'no-raw-throwing-call',
@@ -120,23 +155,26 @@ export const noRawThrowingCallRule: YagniRule = defineYagniRule({
       return wrappers.has(String(callee['name'])) || importedFrom(callee, isAirlockDirModule);
     };
 
+    /** True when `fn` is the first argument of an airlock callee call. */
+    const isAirlockCallback = (fn: NodeRecord): boolean => {
+      const owner = parentOf(fn);
+      const args = owner?.['arguments'];
+      const callee = owner?.['callee'];
+      return (
+        owner?.['type'] === 'CallExpression' &&
+        Array.isArray(args) &&
+        args[0] === fn &&
+        isRecord(callee) &&
+        isAirlockCallee(callee)
+      );
+    };
+
     /** `inside`: the call is within an op body and not within an airlock callback. */
     const insideRawPlace = (call: NodeRecord): boolean => {
       let current = parentOf(call);
       while (current !== undefined) {
         if (isFunctionNode(current)) {
-          const owner = parentOf(current);
-          const args = owner?.['arguments'];
-          const callee = owner?.['callee'];
-          if (
-            owner?.['type'] === 'CallExpression' &&
-            Array.isArray(args) &&
-            args[0] === current &&
-            isRecord(callee) &&
-            isAirlockCallee(callee)
-          ) {
-            return false;
-          }
+          if (isAirlockCallback(current)) return false;
           if (isOpBody(current, names)) return true;
         }
         current = parentOf(current);
@@ -165,25 +203,7 @@ export const noRawThrowingCallRule: YagniRule = defineYagniRule({
         names = coreNames(program);
         namespaces = coreNamespaces(program);
         imports = importedNames(program);
-        const found = new Set<string>();
-        const body = asRecord(program)['body'];
-        for (const statement of Array.isArray(body) ? (body as readonly unknown[]) : []) {
-          if (!isRecord(statement) || statement['type'] !== 'VariableDeclaration') continue;
-          for (const declarator of statement['declarations'] as readonly NodeRecord[]) {
-            const id = declarator['id'];
-            const init = declarator['init'];
-            if (
-              isRecord(id) &&
-              id['type'] === 'Identifier' &&
-              isRecord(init) &&
-              init['type'] === 'CallExpression' &&
-              coreMemberOf(init['callee'], names, namespaces) === 'airlock'
-            ) {
-              found.add(String(id['name']));
-            }
-          }
-        }
-        wrappers = found;
+        wrappers = airlockConstants(program, names, namespaces);
       },
       CallExpression(node: Node): void {
         const call = asRecord(node);
