@@ -95,11 +95,68 @@ export function entryFor(
   return undefined;
 }
 
+/**
+ * Text of a zero-parameter, non-async, non-generator `function`/arrow with the return type `type` added, or undefined
+ * when the node is anything else, already has a return type or returns neither a block nor an object literal (a call
+ * or a name has a type of its own).
+ */
+function withReturnType(sourceCode: SourceCode, fn: NodeRecord, type: string): string | undefined {
+  const body = fn['body'];
+  const isArrow = fn['type'] === 'ArrowFunctionExpression';
+  if (
+    (!isArrow && fn['type'] !== 'FunctionExpression') ||
+    fn['async'] === true ||
+    fn['generator'] === true ||
+    (fn['returnType'] !== null && fn['returnType'] !== undefined) ||
+    (fn['params'] as readonly unknown[]).length !== 0 ||
+    !isRecord(body) ||
+    (body['type'] !== 'BlockStatement' && body['type'] !== 'ObjectExpression')
+  ) {
+    return undefined;
+  }
+  const [start, end] = rangeOf(fn);
+  const bodyStart = rangeOf(body)[0];
+  const head = sourceCode.text.slice(start, bodyStart);
+  const cut = isArrow ? head.lastIndexOf('=>') : head.length;
+  if (cut < 0) return undefined;
+  const typed = `${head.slice(0, cut).trimEnd()}: ${type} `;
+  return `${typed}${sourceCode.text.slice(start + cut, end)}`;
+}
+
+/**
+ * Factory map entry for a layer entry call whose factory returns `serviceType` (T-1331): the return type gives the
+ * members of an object literal (`succeed`) or of a thunk (`sync`) their parameter types, as `Layer.succeed(Tag, ...)`
+ * did. Any other value (an identifier, a call, an effect) is not annotated and gives the plain entry of `entryFor`.
+ */
+export function typedEntry(
+  sourceCode: SourceCode,
+  member: string,
+  key: string,
+  value: NodeRecord,
+  serviceType: string,
+  plain = false,
+): string | undefined {
+  const text = sourceCode.getText(asNode(value));
+  if (!plain && member === 'succeed' && value['type'] === 'ObjectExpression') {
+    return `${key}: (): ${serviceType} => (${text})`;
+  }
+  const typed =
+    !plain && member === 'sync' ? withReturnType(sourceCode, value, serviceType) : undefined;
+  return entryFor(member, key, typed ?? text, plain);
+}
+
 /** The service identifier and value node of a two-argument entry layer call, or undefined. */
 function entryParts(
   call: NodeRecord,
   bindings: Bindings,
-): { readonly member: string; readonly key: string; readonly value: NodeRecord } | undefined {
+):
+  | {
+      readonly member: string;
+      readonly key: string;
+      readonly service: string;
+      readonly value: NodeRecord;
+    }
+  | undefined {
   const member = layerCallMember(call, bindings);
   const callee = call['callee'];
   const curried = isRecord(callee) && callee['type'] === 'CallExpression';
@@ -118,7 +175,7 @@ function entryParts(
   if (name === undefined || value === undefined || value['type'] === 'SpreadElement') {
     return undefined;
   }
-  return { member, key: depKey(name), value };
+  return { member, key: depKey(name), service: name, value };
 }
 
 /** Factory map entry (`key: factory`) for `Layer.succeed|sync|effect(Service, value)`, or undefined. */
@@ -131,7 +188,7 @@ export function entryText(
   const parts = entryParts(call, bindings);
   return parts === undefined
     ? undefined
-    : entryFor(parts.member, parts.key, sourceCode.getText(asNode(parts.value)), plain);
+    : typedEntry(sourceCode, parts.member, parts.key, parts.value, parts.service, plain);
 }
 
 /**
