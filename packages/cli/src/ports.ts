@@ -18,7 +18,7 @@ export interface Fs {
   rename(from: string, to: string): Promise<void>;
   remove(path: string): Promise<void>;
   /** Resolves symlinks; optional so a port without it keeps the plain path. */
-  realpath?(path: string): Promise<string>;
+  readonly realpath?: ((path: string) => Promise<string>) | undefined;
 }
 
 export interface Git {
