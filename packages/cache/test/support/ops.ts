@@ -71,7 +71,7 @@ export interface Loader<K, A, E> {
 export function loader<K, A, E>(plan: (key: K, load: number) => Step<A, E>): Loader<K, A, E> {
   const loads: K[] = [];
   const factory = (key: K): Op<A, E> =>
-    op<{ errors: E }>()(async (ctx: OpContext<E, object>): Promise<A> => {
+    op<{ errors: E }>('factory')(async (ctx: OpContext<E, object>): Promise<A> => {
       loads.push(key);
       const step = plan(key, loads.length);
       if (step.wait !== undefined && step.wait > 0) await ctx.sleep(step.wait);

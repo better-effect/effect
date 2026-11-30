@@ -1,8 +1,8 @@
 import { op, run, timeout } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 
-const quick = op()(async () => 'ok');
-const slow = op()(async (c) => {
+const quick = op('quick')(async () => 'ok');
+const slow = op('slow')(async (c) => {
   await c.sleep(1000);
   return 'late';
 });

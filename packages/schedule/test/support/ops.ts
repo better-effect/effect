@@ -40,7 +40,7 @@ export interface Scripted<A, E> {
 /** An op whose n-th attempt (1-based) ends as `plan(n)` says. */
 export function scripted<A, E>(plan: (attempt: number) => Step<A, E>): Scripted<A, E> {
   let started = 0;
-  const target = op<{ errors: E }>()(async (ctx: OpContext<E, object>): Promise<A> => {
+  const target = op<{ errors: E }>('target')(async (ctx: OpContext<E, object>): Promise<A> => {
     started += 1;
     const step = plan(started);
     if (step.kind === 'throw') return throwNow(step.thrown);

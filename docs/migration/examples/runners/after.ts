@@ -5,7 +5,7 @@ class NotFound extends Tagged('not-found')<{ readonly id: number }> {}
 
 // A body is a native async function; a typed failure is raised through the context.
 const lookup = (id: number) =>
-  op<{ errors: NotFound }>()(async (c) => {
+  op<{ errors: NotFound }>('lookup')(async (c) => {
     if (id <= 0) return c.fail(new NotFound({ id }));
     return id * 7;
   });
