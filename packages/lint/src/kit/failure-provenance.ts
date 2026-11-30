@@ -47,10 +47,32 @@ function isFailureTest(test: unknown, name: string): boolean {
   }
   if (test['type'] !== 'BinaryExpression') return false;
   if (test['operator'] !== '===' && test['operator'] !== '==') return false;
-  const { left, right } = test;
   return (
-    (isKindOf(left, name) && literalOf(right) === FAILURE_KIND) ||
-    (isKindOf(right, name) && literalOf(left) === FAILURE_KIND)
+    isKindComparison(test['left'], test['right'], name) ||
+    isKindComparison(test['right'], test['left'], name)
+  );
+}
+
+/** True for `<name>.kind` against the failure literal (one operand order). */
+function isKindComparison(kind: unknown, literal: unknown, name: string): boolean {
+  return isKindOf(kind, name) && literalOf(literal) === FAILURE_KIND;
+}
+
+/** True when `ancestor` runs `child` only if `holds` accepts its guard (if / ternary consequent, right side of `&&`). */
+function guardsBranch(
+  ancestor: NodeRecord,
+  child: NodeRecord,
+  holds: (test: unknown) => boolean,
+): boolean {
+  const type = ancestor['type'];
+  if (type === 'IfStatement' || type === 'ConditionalExpression') {
+    return ancestor['consequent'] === child && holds(ancestor['test']);
+  }
+  return (
+    type === 'LogicalExpression' &&
+    ancestor['operator'] === '&&' &&
+    ancestor['right'] === child &&
+    holds(ancestor['left'])
   );
 }
 
@@ -59,22 +81,7 @@ export function inGuardedBranch(node: NodeRecord, holds: (test: unknown) => bool
   let child = node;
   let ancestor = parentOf(child);
   while (ancestor !== undefined && !isFunctionNode(ancestor)) {
-    const type = ancestor['type'];
-    if (
-      (type === 'IfStatement' || type === 'ConditionalExpression') &&
-      ancestor['consequent'] === child &&
-      holds(ancestor['test'])
-    ) {
-      return true;
-    }
-    if (
-      type === 'LogicalExpression' &&
-      ancestor['operator'] === '&&' &&
-      ancestor['right'] === child &&
-      holds(ancestor['left'])
-    ) {
-      return true;
-    }
+    if (guardsBranch(ancestor, child, holds)) return true;
     child = ancestor;
     ancestor = parentOf(child);
   }

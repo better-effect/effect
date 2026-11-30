@@ -15,19 +15,23 @@ function identifierName(node: unknown): string | undefined {
 function pipeWrapperOf(call: NodeRecord): NodeRecord | undefined {
   const parent = parentOf(call);
   if (parent === undefined) return undefined;
-  if (
-    parent['type'] === 'MemberExpression' &&
-    parent['object'] === call &&
-    identifierName(parent['property']) === 'pipe'
-  ) {
-    const outer = parentOf(parent);
-    return outer?.['type'] === 'CallExpression' && outer['callee'] === parent ? outer : undefined;
+  if (parent['type'] === 'MemberExpression' && parent['object'] === call) {
+    return pipeCallOf(parent);
   }
-  if (
-    parent['type'] !== 'CallExpression' ||
-    (parent['arguments'] as readonly unknown[])[0] !== call
-  )
-    return undefined;
+  return withSpanCallOf(parent, call);
+}
+
+/** The `<call>.pipe(...)` call that `member` (`<call>.pipe`) is the callee of. */
+function pipeCallOf(member: NodeRecord): NodeRecord | undefined {
+  if (identifierName(member['property']) !== 'pipe') return undefined;
+  const outer = parentOf(member);
+  return outer?.['type'] === 'CallExpression' && outer['callee'] === member ? outer : undefined;
+}
+
+/** `parent` when it is a `withSpan(call, ...)` call (bare or member callee). */
+function withSpanCallOf(parent: NodeRecord, call: NodeRecord): NodeRecord | undefined {
+  if (parent['type'] !== 'CallExpression') return undefined;
+  if ((parent['arguments'] as readonly unknown[])[0] !== call) return undefined;
   const callee = parent['callee'];
   const property =
     isRecord(callee) && callee['type'] === 'MemberExpression' ? callee['property'] : callee;
@@ -41,20 +45,27 @@ export function bindingNameOf(start: NodeRecord): string | undefined {
     call = wrapper;
   }
   const parent = parentOf(call);
-  if (parent === undefined) return undefined;
+  return parent === undefined ? undefined : holderNameOf(parent, call);
+}
+
+/** Name bound by the construct that holds `call` directly (declarator, property, arrow body of a declarator). */
+function holderNameOf(parent: NodeRecord, call: NodeRecord): string | undefined {
   if (parent['type'] === 'VariableDeclarator' && parent['init'] === call) {
     return identifierName(parent['id']);
   }
   if (parent['type'] === 'Property' && parent['value'] === call && parent['computed'] !== true) {
     return identifierName(parent['key']);
   }
-  if (parent['type'] === 'ArrowFunctionExpression' && parent['body'] === call) {
-    const holder = parentOf(parent);
-    if (holder?.['type'] === 'VariableDeclarator' && holder['init'] === parent) {
-      return identifierName(holder['id']);
-    }
-  }
-  return undefined;
+  return parent['type'] === 'ArrowFunctionExpression' && parent['body'] === call
+    ? arrowHolderNameOf(parent)
+    : undefined;
+}
+
+/** Name of the declarator that an arrow function initialises. */
+function arrowHolderNameOf(arrow: NodeRecord): string | undefined {
+  const holder = parentOf(arrow);
+  if (holder?.['type'] !== 'VariableDeclarator' || holder['init'] !== arrow) return undefined;
+  return identifierName(holder['id']);
 }
 
 /** Identifier built from the file name and the line, for an op that has no binding (SP-15 fallback `<file>:<line>`). */

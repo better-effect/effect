@@ -44,28 +44,34 @@ function build(sourceCode: SourceCode): CoreCallee {
     sourceCode.getScope(asNode(node) as Parameters<SourceCode['getScope']>[0]);
   const isImport = (variable: Scope['variables'][number]): boolean =>
     (variable.defs[0] as DefinitionOf | undefined)?.type === 'ImportBinding';
+  const identifier = (callee: NodeRecord): string | undefined => {
+    const name = String(callee['name']);
+    const variable = lookup(scopeAt(callee), name);
+    if (variable === undefined) return aliasBase(name) ?? name;
+    return isImport(variable) ? names.get(name) : undefined;
+  };
+  const member = (callee: NodeRecord): string | undefined => {
+    const parts = namespaceMember(callee, namespaces);
+    if (parts === undefined) return undefined;
+    const variable = lookup(scopeAt(callee), parts.namespace);
+    return variable !== undefined && isImport(variable) ? parts.member : undefined;
+  };
   return (callee) => {
     if (!isRecord(callee)) return undefined;
-    if (callee['type'] === 'Identifier') {
-      const name = String(callee['name']);
-      const variable = lookup(scopeAt(callee), name);
-      if (variable === undefined) return aliasBase(name) ?? name;
-      return isImport(variable) ? names.get(name) : undefined;
-    }
-    const object = callee['object'];
-    const property = callee['property'];
-    if (
-      callee['type'] !== 'MemberExpression' ||
-      callee['computed'] === true ||
-      !isRecord(object) ||
-      object['type'] !== 'Identifier' ||
-      !namespaces.has(String(object['name'])) ||
-      !isRecord(property) ||
-      typeof property['name'] !== 'string'
-    ) {
-      return undefined;
-    }
-    const variable = lookup(scopeAt(callee), String(object['name']));
-    return variable !== undefined && isImport(variable) ? property['name'] : undefined;
+    return callee['type'] === 'Identifier' ? identifier(callee) : member(callee);
   };
+}
+
+/** `ns.member` of a known namespace, with a plain (non-computed) property. */
+function namespaceMember(
+  callee: NodeRecord,
+  namespaces: ReadonlySet<string>,
+): { readonly namespace: string; readonly member: string } | undefined {
+  const object = callee['object'];
+  const property = callee['property'];
+  if (callee['type'] !== 'MemberExpression' || callee['computed'] === true) return undefined;
+  if (!isRecord(object) || object['type'] !== 'Identifier') return undefined;
+  if (!namespaces.has(String(object['name']))) return undefined;
+  if (!isRecord(property) || typeof property['name'] !== 'string') return undefined;
+  return { namespace: String(object['name']), member: property['name'] };
 }

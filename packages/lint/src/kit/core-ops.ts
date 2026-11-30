@@ -7,30 +7,42 @@ const CORE_SOURCE = '@better-effect/core';
 /** Core exports the rule recognises, keyed by local name. */
 export type CoreNames = ReadonlyMap<string, string>;
 
+/** Specifier records of the value imports of `@better-effect/core` (type-only declarations skipped). */
+function coreSpecifiers(program: Node): readonly NodeRecord[] {
+  const body = asRecord(program)['body'];
+  if (!Array.isArray(body)) return [];
+  const found: NodeRecord[] = [];
+  for (const statement of body as readonly unknown[]) {
+    if (isCoreValueImport(statement) && Array.isArray(statement['specifiers'])) {
+      found.push(...(statement['specifiers'] as readonly unknown[]).filter(isRecord));
+    }
+  }
+  return found;
+}
+
+function isCoreValueImport(statement: unknown): statement is NodeRecord {
+  if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') return false;
+  const source = statement['source'];
+  return isRecord(source) && source['value'] === CORE_SOURCE && statement['importKind'] !== 'type';
+}
+
+/** `[local, imported]` of a value `ImportSpecifier`, or undefined for any other shape. */
+function namedImport(specifier: NodeRecord): readonly [string, string] | undefined {
+  if (specifier['type'] !== 'ImportSpecifier' || specifier['importKind'] === 'type')
+    return undefined;
+  const imported = specifier['imported'];
+  const local = specifier['local'];
+  const importedName = isRecord(imported) ? (imported['name'] ?? imported['value']) : undefined;
+  if (typeof importedName !== 'string' || !isRecord(local)) return undefined;
+  return typeof local['name'] === 'string' ? [local['name'], importedName] : undefined;
+}
+
 /** Local name to imported name for the value imports of `@better-effect/core` (alias aware). */
 export function coreNames(program: Node): CoreNames {
   const names = new Map<string, string>();
-  const body = asRecord(program)['body'];
-  if (!Array.isArray(body)) return names;
-  for (const statement of body as readonly unknown[]) {
-    if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') continue;
-    const source = statement['source'];
-    if (!isRecord(source) || source['value'] !== CORE_SOURCE) continue;
-    if (statement['importKind'] === 'type' || !Array.isArray(statement['specifiers'])) continue;
-    for (const specifier of statement['specifiers'] as readonly unknown[]) {
-      if (!isRecord(specifier) || specifier['type'] !== 'ImportSpecifier') continue;
-      if (specifier['importKind'] === 'type') continue;
-      const imported = specifier['imported'];
-      const local = specifier['local'];
-      const importedName = isRecord(imported) ? (imported['name'] ?? imported['value']) : undefined;
-      if (
-        typeof importedName === 'string' &&
-        isRecord(local) &&
-        typeof local['name'] === 'string'
-      ) {
-        names.set(local['name'], importedName);
-      }
-    }
+  for (const specifier of coreSpecifiers(program)) {
+    const entry = namedImport(specifier);
+    if (entry !== undefined) names.set(entry[0], entry[1]);
   }
   return names;
 }
@@ -68,6 +80,16 @@ export function isFunctionNode(node: NodeRecord): boolean {
   );
 }
 
+/** Local binding that a destructured property `member` introduces (alias and default aware). */
+function destructuredName(property: unknown, member: string): string | undefined {
+  if (!isRecord(property) || property['type'] !== 'Property') return undefined;
+  const key = property['key'];
+  if (!isRecord(key) || key['name'] !== member || property['computed'] === true) return undefined;
+  const value = property['value'];
+  const target = isRecord(value) && value['type'] === 'AssignmentPattern' ? value['left'] : value;
+  return isRecord(target) && target['type'] === 'Identifier' ? String(target['name']) : undefined;
+}
+
 /** Access to member `member` of the context parameter: destructured binding (alias aware) or `<ctx>.<member>`. */
 export function accessOfParam(param: unknown, member: string): OpContextAccess | undefined {
   if (!isRecord(param)) return undefined;
@@ -77,15 +99,8 @@ export function accessOfParam(param: unknown, member: string): OpContextAccess |
   }
   if (param['type'] !== 'ObjectPattern' || !Array.isArray(param['properties'])) return undefined;
   for (const property of param['properties'] as readonly unknown[]) {
-    if (!isRecord(property) || property['type'] !== 'Property') continue;
-    const key = property['key'];
-    const value = property['value'];
-    if (!isRecord(key) || key['name'] !== member || property['computed'] === true) continue;
-    const target = isRecord(value) && value['type'] === 'AssignmentPattern' ? value['left'] : value;
-    if (isRecord(target) && target['type'] === 'Identifier') {
-      const name = String(target['name']);
-      return { text: name, kind: 'destructured', name };
-    }
+    const name = destructuredName(property, member);
+    if (name !== undefined) return { text: name, kind: 'destructured', name };
   }
   return undefined;
 }
@@ -133,29 +148,34 @@ export function enclosingFunction(node: NodeRecord): NodeRecord | undefined {
   return undefined;
 }
 
+/** Declarators of a top-level statement (`const a = …`, `export const a = …`). */
+function declaratorsOf(statement: unknown): readonly unknown[] {
+  if (!isRecord(statement)) return [];
+  const declaration =
+    statement['type'] === 'ExportNamedDeclaration' ? statement['declaration'] : statement;
+  if (!isRecord(declaration) || !Array.isArray(declaration['declarations'])) return [];
+  return declaration['declarations'] as readonly unknown[];
+}
+
+/** Name of a declarator initialised by an `airlock(...)` call. */
+function airlockDeclaratorName(declarator: unknown, names: CoreNames): string | undefined {
+  if (!isRecord(declarator)) return undefined;
+  const id = declarator['id'];
+  const init = declarator['init'];
+  if (!isRecord(id) || id['type'] !== 'Identifier') return undefined;
+  if (!isRecord(init) || init['type'] !== 'CallExpression') return undefined;
+  return coreExportOf(init['callee'], names) === 'airlock' ? String(id['name']) : undefined;
+}
+
 /** Names of top-level constants initialised by an `airlock(...)` call (airlock wrappers of this file). */
 export function airlockWrappers(program: Node, names: CoreNames): ReadonlySet<string> {
   const wrappers = new Set<string>();
   const body = asRecord(program)['body'];
   if (!Array.isArray(body)) return wrappers;
   for (const statement of body as readonly unknown[]) {
-    if (!isRecord(statement)) continue;
-    const declaration =
-      statement['type'] === 'ExportNamedDeclaration' ? statement['declaration'] : statement;
-    if (!isRecord(declaration) || !Array.isArray(declaration['declarations'])) continue;
-    for (const declarator of declaration['declarations'] as readonly unknown[]) {
-      if (!isRecord(declarator)) continue;
-      const id = declarator['id'];
-      const init = declarator['init'];
-      if (
-        isRecord(id) &&
-        id['type'] === 'Identifier' &&
-        isRecord(init) &&
-        init['type'] === 'CallExpression' &&
-        coreExportOf(init['callee'], names) === 'airlock'
-      ) {
-        wrappers.add(String(id['name']));
-      }
+    for (const declarator of declaratorsOf(statement)) {
+      const name = airlockDeclaratorName(declarator, names);
+      if (name !== undefined) wrappers.add(name);
     }
   }
   return wrappers;
@@ -190,24 +210,11 @@ export function emptyParens(fn: NodeRecord, sourceText: string): [number, number
 /** Local names bound to the whole `@better-effect/core` module (`import * as core from ...`, default import). */
 export function coreNamespaces(program: Node): ReadonlySet<string> {
   const found = new Set<string>();
-  const body = asRecord(program)['body'];
-  if (!Array.isArray(body)) return found;
-  for (const statement of body as readonly unknown[]) {
-    if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') continue;
-    const source = statement['source'];
-    if (!isRecord(source) || source['value'] !== CORE_SOURCE) continue;
-    if (statement['importKind'] === 'type' || !Array.isArray(statement['specifiers'])) continue;
-    for (const specifier of statement['specifiers'] as readonly unknown[]) {
-      if (!isRecord(specifier)) continue;
-      if (
-        specifier['type'] !== 'ImportNamespaceSpecifier' &&
-        specifier['type'] !== 'ImportDefaultSpecifier'
-      ) {
-        continue;
-      }
-      const local = specifier['local'];
-      if (isRecord(local) && typeof local['name'] === 'string') found.add(local['name']);
-    }
+  for (const specifier of coreSpecifiers(program)) {
+    const type = specifier['type'];
+    if (type !== 'ImportNamespaceSpecifier' && type !== 'ImportDefaultSpecifier') continue;
+    const local = specifier['local'];
+    if (isRecord(local) && typeof local['name'] === 'string') found.add(local['name']);
   }
   return found;
 }

@@ -1,6 +1,6 @@
 import type { Node } from '@oxlint/plugins';
 import { lookup } from '../mapping.ts';
-import { asRecord, childNodes, isRecord, parentOf } from './ast.ts';
+import { asNode, asRecord, childNodes, isRecord, parentOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { resolveEffectMember } from './effect-bindings.ts';
 import type { EffectBinding } from './effect-bindings.ts';
@@ -38,20 +38,22 @@ export function isOwnedCallbackReturn(node: Node, bindings: Bindings): boolean {
   if (parent['type'] === 'ArrowFunctionExpression' && parent['body'] === record) callback = parent;
   else if (parent['type'] === 'ReturnStatement') callback = enclosingFunction(parent);
   if (callback === undefined) return false;
-  const call = parentOf(callback);
-  if (
-    call === undefined ||
-    call['type'] !== 'CallExpression' ||
-    !Array.isArray(call['arguments']) ||
-    !(call['arguments'] as readonly unknown[]).includes(callback) ||
-    !isRecord(call['callee'])
-  ) {
-    return false;
-  }
-  const resolved = resolveEffectMember(call['callee'] as unknown as Node, bindings);
+  const callee = callbackCalleeOf(callback);
+  if (callee === undefined) return false;
+  const resolved = resolveEffectMember(asNode(callee), bindings);
   return (
     resolved !== undefined && lookup(resolved.module, resolved.member)?.ownsCallbackReturns === true
   );
+}
+
+/** The callee of the call that receives `callback` as an argument, when it is a node. */
+function callbackCalleeOf(callback: NodeRecord): NodeRecord | undefined {
+  const call = parentOf(callback);
+  if (call === undefined || call['type'] !== 'CallExpression') return undefined;
+  if (!Array.isArray(call['arguments'])) return undefined;
+  if (!(call['arguments'] as readonly unknown[]).includes(callback)) return undefined;
+  const callee = call['callee'];
+  return isRecord(callee) ? callee : undefined;
 }
 
 const pendingInnerCache = new WeakMap<object, boolean>();
@@ -76,20 +78,22 @@ export function hasPendingInnerUse(node: Node, bindings: Bindings, includeCallee
   const cache = includeCallee ? pendingInnerWithCalleeCache : pendingInnerCache;
   const cached = cache.get(root);
   if (cached !== undefined) return cached;
-  const stack: NodeRecord[] = [];
-  const callee = root['type'] === 'CallExpression' && !includeCallee ? root['callee'] : undefined;
-  if (includeCallee && isOwnedElsewhere(root, bindings)) {
-    cache.set(root, true);
-    return true;
-  }
-  for (const child of childNodes(root)) if (child !== callee) stack.push(child);
-  let found = false;
-  while (stack.length > 0 && !found) {
-    const current = stack.pop();
-    if (current === undefined) break;
-    if (isOwnedElsewhere(current, bindings)) found = true;
-    else stack.push(...childNodes(current));
-  }
+  const found =
+    (includeCallee && isOwnedElsewhere(root, bindings)) ||
+    scanDescendants(root, bindings, includeCallee);
   cache.set(root, found);
   return found;
+}
+
+/** Depth-first search of the descendants of `root` for a node that is still owned by an inner rule. */
+function scanDescendants(root: NodeRecord, bindings: Bindings, includeCallee: boolean): boolean {
+  const callee = root['type'] === 'CallExpression' && !includeCallee ? root['callee'] : undefined;
+  const stack: NodeRecord[] = childNodes(root).filter((child) => child !== callee);
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current === undefined) return false;
+    if (isOwnedElsewhere(current, bindings)) return true;
+    stack.push(...childNodes(current));
+  }
+  return false;
 }

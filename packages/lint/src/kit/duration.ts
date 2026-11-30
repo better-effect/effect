@@ -47,6 +47,11 @@ export function scaled(operand: NodeRecord, multiplier: number, sourceCode: Sour
 
 const TEMPLATE_UNIT = /^ (millis|seconds?|minutes?)$/;
 
+function cookedOf(quasi: unknown): unknown {
+  const value = isRecord(quasi) ? quasi['value'] : undefined;
+  return isRecord(value) ? value['cooked'] : undefined;
+}
+
 /** `${expr} <unit>` template (not part of `durationToMs`, opt-in for callers that accept it): the expression scaled to milliseconds, or undefined for any other template. */
 export function templateToMs(record: NodeRecord, sourceCode: SourceCode): string | undefined {
   const quasis = record['quasis'];
@@ -54,17 +59,41 @@ export function templateToMs(record: NodeRecord, sourceCode: SourceCode): string
   if (!Array.isArray(quasis) || !Array.isArray(expressions) || expressions.length !== 1) {
     return undefined;
   }
-  const head: unknown = quasis[0];
-  const tail: unknown = quasis[1];
+  const head = cookedOf(quasis[0]);
+  const tail = cookedOf(quasis[1]);
   const expression: unknown = expressions[0];
-  const headValue = isRecord(head) ? head['value'] : undefined;
-  const tailValue = isRecord(tail) ? tail['value'] : undefined;
-  if (!isRecord(headValue) || !isRecord(tailValue) || !isRecord(expression)) return undefined;
-  if (headValue['cooked'] !== '' || typeof tailValue['cooked'] !== 'string') return undefined;
-  const match = TEMPLATE_UNIT.exec(tailValue['cooked']);
-  const unit = match?.[1];
+  if (!isRecord(expression) || head !== '' || typeof tail !== 'string') return undefined;
+  const unit = TEMPLATE_UNIT.exec(tail)?.[1];
   const multiplier = unit === undefined ? undefined : DURATION_UNIT_MS[unitKey(unit)];
   return multiplier === undefined ? undefined : scaled(expression, multiplier, sourceCode);
+}
+
+function literalToMs(value: unknown, node: Node, sourceCode: SourceCode): string | undefined {
+  if (typeof value === 'number') return sourceCode.getText(node);
+  if (typeof value !== 'string') return undefined;
+  const match = STRING_FORM.exec(value);
+  const amount = match?.[1];
+  const unit = match?.[2];
+  if (amount === undefined || unit === undefined) return undefined;
+  const multiplier = DURATION_UNIT_MS[unitKey(unit)];
+  return multiplier === undefined ? undefined : formatNumber(Number(amount) * multiplier);
+}
+
+function constructorCallToMs(
+  record: NodeRecord,
+  callee: NodeRecord,
+  bindings: ReadonlyMap<string, EffectBinding>,
+  sourceCode: SourceCode,
+): string | undefined {
+  const resolved = resolveEffectMember(asNode(callee), bindings);
+  const args = record['arguments'];
+  if (resolved?.module !== 'Duration' || !Array.isArray(args) || args.length !== 1) {
+    return undefined;
+  }
+  const multiplier = DURATION_UNIT_MS[resolved.member];
+  const operand: unknown = args[0];
+  if (multiplier === undefined || !isRecord(operand)) return undefined;
+  return scaled(operand, multiplier, sourceCode);
 }
 
 /**
@@ -77,30 +106,14 @@ export function durationToMs(
   sourceCode: SourceCode,
 ): string | undefined {
   const record = asRecord(node);
-  if (record['type'] === 'Literal') {
-    if (typeof record['value'] === 'number') return sourceCode.getText(node);
-    if (typeof record['value'] !== 'string') return undefined;
-    const match = STRING_FORM.exec(record['value']);
-    const amount = match?.[1];
-    const unit = match?.[2];
-    if (amount === undefined || unit === undefined) return undefined;
-    const multiplier = DURATION_UNIT_MS[unitKey(unit)];
-    return multiplier === undefined ? undefined : formatNumber(Number(amount) * multiplier);
-  }
+  if (record['type'] === 'Literal') return literalToMs(record['value'], node, sourceCode);
   if (record['type'] === 'MemberExpression') {
     const resolved = resolveEffectMember(node, bindings);
     return resolved?.module === 'Duration' && resolved.member === 'zero' ? '0' : undefined;
   }
-  if (record['type'] === 'CallExpression' && isRecord(record['callee'])) {
-    const resolved = resolveEffectMember(asNode(record['callee']), bindings);
-    const args = record['arguments'];
-    if (resolved?.module !== 'Duration' || !Array.isArray(args) || args.length !== 1) {
-      return undefined;
-    }
-    const multiplier = DURATION_UNIT_MS[resolved.member];
-    const operand: unknown = args[0];
-    if (multiplier === undefined || !isRecord(operand)) return undefined;
-    return scaled(operand, multiplier, sourceCode);
+  const callee = record['callee'];
+  if (record['type'] === 'CallExpression' && isRecord(callee)) {
+    return constructorCallToMs(record, callee, bindings, sourceCode);
   }
   return undefined;
 }

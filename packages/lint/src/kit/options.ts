@@ -74,30 +74,35 @@ export function hasSpread(object: NodeRecord): boolean {
  */
 export function numericValue(node: NodeRecord): number | undefined {
   switch (node['type']) {
-    case 'Literal': {
-      if (typeof node['value'] === 'number') return node['value'];
-      return undefined;
-    }
+    case 'Literal':
+      return typeof node['value'] === 'number' ? node['value'] : undefined;
     case 'Identifier':
       return node['name'] === 'Infinity' ? Infinity : undefined;
-    case 'UnaryExpression': {
-      const argument = node['argument'];
-      const inner = isRecord(argument) ? numericValue(argument) : undefined;
-      if (inner === undefined) return undefined;
-      if (node['operator'] === '-') return -inner;
-      return node['operator'] === '+' ? inner : undefined;
-    }
-    case 'MemberExpression': {
-      const object = node['object'];
-      const property = node['property'];
-      if (node['computed'] === true || !isRecord(object) || !isRecord(property)) return undefined;
-      if (object['type'] !== 'Identifier' || object['name'] !== 'Number') return undefined;
-      if (property['name'] === 'POSITIVE_INFINITY') return Infinity;
-      return property['name'] === 'NEGATIVE_INFINITY' ? -Infinity : undefined;
-    }
+    case 'UnaryExpression':
+      return signedValue(node);
+    case 'MemberExpression':
+      return numberConstantValue(node);
     default:
       return undefined;
   }
+}
+
+function signedValue(node: NodeRecord): number | undefined {
+  const argument = node['argument'];
+  const inner = isRecord(argument) ? numericValue(argument) : undefined;
+  if (inner === undefined) return undefined;
+  if (node['operator'] === '-') return -inner;
+  return node['operator'] === '+' ? inner : undefined;
+}
+
+/** `Number.POSITIVE_INFINITY` / `Number.NEGATIVE_INFINITY`. */
+function numberConstantValue(node: NodeRecord): number | undefined {
+  const object = node['object'];
+  const property = node['property'];
+  if (node['computed'] === true || !isRecord(object) || !isRecord(property)) return undefined;
+  if (object['type'] !== 'Identifier' || object['name'] !== 'Number') return undefined;
+  if (property['name'] === 'POSITIVE_INFINITY') return Infinity;
+  return property['name'] === 'NEGATIVE_INFINITY' ? -Infinity : undefined;
 }
 
 /** Callee name of a call: the identifier name or the member property name. */
