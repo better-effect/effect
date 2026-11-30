@@ -199,6 +199,7 @@ export const KNOWN_NAMES: readonly KnownName[] = [
     'race',
     'any',
     'timeout',
+    'idempotent',
     'resource',
     'ok',
     'err',

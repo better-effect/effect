@@ -66,6 +66,14 @@ Feature: codemod stage (in-process ESLint fix loop with the migrate rules)
     And the migrate-tagged-error autoErrorTagRead draft of the comparison line has the key Data.TaggedError
     And a read of `_tag` on a value that is not provably a failure is left as written
 
+  Scenario: a retry over a deadline gets the idempotent mark (T-1177, SP-17)
+    Given a file with `Effect.retry(Effect.timeout(fetchRow, '1 second'), { times: 2 })`, one with the same pipeline written with `pipe`, and one retry over a plain op
+    When the codemod runs with the real migrate rules
+    Then the deadline retries read `retry(idempotent(timeout(fetchRow, ...)), ...)` and import `idempotent` from the core package
+    And the plain retry is not marked
+    And every applied draft key is the key of a row of the lint mapping table
+    And a second run changes nothing
+
   Scenario: a cache built in a generator is created once outside the op it becomes (T-1317)
     Given a file with `const cache = yield* Cache.makeWith(...)` in an `Effect.gen` whose lookup reads only module names
     When the codemod runs with the real migrate rules
@@ -285,6 +293,24 @@ const malformedRule: Rule.RuleModule = {
 };
 const MALFORMED_PLUGIN: ESLint.Plugin = { rules: { 'migrate-malformed': malformedRule } };
 
+const RETRY_TIMEOUT = [
+  "import { Effect } from 'effect';",
+  "export const program = Effect.retry(Effect.timeout(fetchRow, '1 second'), { times: 2 });",
+  '',
+].join('\n');
+
+const RETRY_TIMEOUT_PIPE = [
+  "import { Effect, pipe } from 'effect';",
+  "export const program = pipe(fetchRow, Effect.timeout('1 second'), Effect.retry({ times: 2 }));",
+  '',
+].join('\n');
+
+const RETRY_PLAIN = [
+  "import { Effect } from 'effect';",
+  'export const program = Effect.retry(fetchRow, { times: 2 });',
+  '',
+].join('\n');
+
 const TAG_READ = [
   "import { Data } from 'effect';",
   "export class NotFound extends Data.TaggedError('NotFound')<{ readonly id: string }> {}",
@@ -410,6 +436,36 @@ describe('codemod', () => {
     );
     expect(read).toEqual(expect.objectContaining({ file: 'src/m.ts', key: 'Cache.makeWith' }));
     expect(applied.filter((draft) => draft.key === undefined || !known.has(draft.key))).toEqual([]);
+  });
+
+  it('[codemod] a retry over a deadline gets the idempotent mark (T-1177)', async () => {
+    const dir = await makeProject({
+      'src/a.ts': RETRY_TIMEOUT,
+      'src/b.ts': RETRY_TIMEOUT_PIPE,
+      'src/c.ts': RETRY_PLAIN,
+    });
+    const plugin = await loadRealPlugin();
+    const result = await runCodemod(
+      { cwd: dir, files: ['src/a.ts', 'src/b.ts', 'src/c.ts'], plugin },
+      realPorts,
+    );
+    for (const file of ['src/a.ts', 'src/b.ts']) {
+      const text = await readFileText(dir, file);
+      expect(text).toMatch(/retry\(idempotent\(timeout\(fetchRow, [\d_]+\)\), \{ times: 2,/);
+      expect(text).toMatch(/import \{[^}]*\bidempotent\b[^}]*\} from '@better-effect\/core'/);
+    }
+    const plain = await readFileText(dir, 'src/c.ts');
+    expect(plain).toContain('retry(fetchRow, { times: 2,');
+    expect(plain).not.toContain('idempotent');
+    const known = new Set(MAPPING.map((entry) => entry.key));
+    expect((result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key))).toEqual(
+      [],
+    );
+    const again = await runCodemod(
+      { cwd: dir, files: ['src/a.ts', 'src/b.ts', 'src/c.ts'], plugin },
+      realPorts,
+    );
+    expect(again.changedFiles).toEqual([]);
   });
 
   it('[codemod] a cache built in a generator is created once outside the op it becomes (T-1317)', async () => {
