@@ -260,10 +260,18 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
         make['type'] === 'CallExpression' &&
         isRecord(make['callee']) &&
         resolveEffectMember(asNode(make['callee']), bindings)?.member === 'make';
+      const projectLogger =
+        isRecord(make) &&
+        make['type'] === 'CallExpression' &&
+        isRecord(make['callee']) &&
+        make['callee']['type'] === 'Identifier' &&
+        resolveEffectMember(asNode(make['callee']), bindings) === undefined;
       const factory =
         args.length === 1 && isMake
           ? loggerFactory(context.sourceCode, make, lineIndent(context.sourceCode, record))
-          : undefined;
+          : args.length === 1 && projectLogger
+            ? `{ log: () => ${context.sourceCode.getText(asNode(make))} }`
+            : undefined;
       if (factory === undefined) context.report({ node, messageId: 'fallbackLogger' });
       else replaceCall(node, record, 'autoLogger', factory);
     };
