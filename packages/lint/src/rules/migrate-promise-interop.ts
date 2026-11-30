@@ -1,28 +1,38 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import { airlockCall } from '../kit/airlock-text.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding, EffectMember } from '../kit/effect-bindings.ts';
+import {
+  generatedImportStyle,
+  projectRelativePath,
+  relativeModuleSpecifier,
+} from '../kit/generated.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
-import { hasPendingAutoDescendant } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
-import { callbackSuggestion } from './migrate-promise-interop/callback.ts';
+import { callbackReplacement } from './migrate-promise-interop/callback.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-/** Mapper text that rethrows the cause, making a rejection a defect. */
-export const RETHROW_MAPPER = '(cause) => { throw cause; }';
+/** Classify text that rethrows the cause, making a rejection a defect. */
+export const RETHROW_CLASSIFY = '(cause) => { throw cause; }';
 
-/** Mapper text that keeps the raw cause as the failure. */
-export const IDENTITY_MAPPER = '(cause) => cause';
+/** Classify text that widens the cause to the generated typed failure. */
+export const UNKNOWN_CLASSIFY = '(cause) => new UnknownFailure({ cause })';
+
+/** Name of the generated failure class that a catch-less promise lifter widens to. */
+export const UNKNOWN_FAILURE_NAME = 'UnknownFailure';
 
 const FUNCTION_TYPES: ReadonlySet<string> = new Set([
   'ArrowFunctionExpression',
   'FunctionExpression',
 ]);
+
+const LIFTERS: ReadonlySet<string> = new Set(['tryPromise', 'try', 'promise', 'callback']);
 
 function resolveCall(call: NodeRecord, bindings: Bindings): EffectMember | undefined {
   const callee = call['callee'];
@@ -67,16 +77,26 @@ function returnedExpressions(fn: NodeRecord): readonly NodeRecord[] {
   return found;
 }
 
-/** Rewrites `Effect.tryPromise` / `Effect.try` / `Effect.promise` / `Effect.callback` into `fromPromise`. */
+function importsName(program: NodeRecord, name: string): boolean {
+  const body = program['body'] as readonly NodeRecord[];
+  return body.some(
+    (statement) =>
+      statement['type'] === 'ImportDeclaration' &&
+      (statement['specifiers'] as readonly NodeRecord[]).some(
+        (specifier) => isRecord(specifier['local']) && specifier['local']['name'] === name,
+      ),
+  );
+}
+
+/** Rewrites `Effect.tryPromise` / `Effect.try` / `Effect.promise` / `Effect.callback` into inline airlock calls. */
 export const migratePromiseInteropRule: YagniRule = defineYagniRule({
   name: 'migrate-promise-interop',
   meta: {
     type: 'problem',
     fixable: 'code',
-    hasSuggestions: true,
     schema: [],
     docs: {
-      description: 'Replace Effect promise interop constructors with fromPromise.',
+      description: 'Replace Effect promise interop constructors with inline airlock calls.',
       url: guideUrl('promise-interop'),
     },
     messages: messagesOf('migrate-promise-interop'),
@@ -84,6 +104,8 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
   defaultOptions: [],
   createOnce: (context) => {
     let bindings: Bindings = new Map();
+    let program: NodeRecord = {};
+
     const returnsEffect = (fn: unknown): boolean =>
       isRecord(fn) &&
       FUNCTION_TYPES.has(String(fn['type'])) &&
@@ -93,69 +115,78 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
           resolveCall(expression, bindings)?.module === 'Effect',
       );
 
+    /** Fix that replaces `call` with `text`; with `withImport` it also adds the `UnknownFailure` import. */
+    const replaceWith =
+      (call: NodeRecord, text: string, withImport: boolean) =>
+      (fixer: Fixer): ReturnType<Fixer['replaceTextRange']>[] => {
+        const [start, end] = rangeOf(call);
+        const edits = [fixer.replaceTextRange([start, end], text)];
+        if (!withImport || importsName(program, UNKNOWN_FAILURE_NAME)) return edits;
+        const specifier = relativeModuleSpecifier(
+          projectRelativePath(context.filename, context.cwd),
+          'airlocks/unknown.ts',
+          generatedImportStyle(context.sourceCode),
+        );
+        const line = `import { ${UNKNOWN_FAILURE_NAME} } from '${specifier}';`;
+        const imports = (program['body'] as readonly NodeRecord[]).filter(
+          (statement) => statement['type'] === 'ImportDeclaration',
+        );
+        const last = imports[imports.length - 1];
+        edits.push(
+          last === undefined
+            ? fixer.replaceTextRange([0, 0], `${line}\n`)
+            : fixer.replaceTextRange([rangeOf(last)[1], rangeOf(last)[1]], `\n${line}`),
+        );
+        return edits;
+      };
+
     const check = (node: Node): void => {
       const call = asRecord(node);
       const used = resolveCall(call, bindings);
-      if (used?.module !== 'Effect') return;
+      if (used?.module !== 'Effect' || !LIFTERS.has(used.member)) return;
       const member = used.member;
-      if (
-        member !== 'tryPromise' &&
-        member !== 'try' &&
-        member !== 'promise' &&
-        member !== 'callback'
-      ) {
-        return;
-      }
       const source = context.sourceCode.text;
       const args = call['arguments'] as readonly NodeRecord[];
       const first = args[0];
       if (args.length !== 1 || first === undefined) return;
-      const [start, end] = rangeOf(call);
-      const replace = (fixer: Fixer, text: string): ReturnType<Fixer['replaceTextRange']> =>
-        fixer.replaceTextRange([start, end], text);
       const argText = source.slice(...rangeOf(first));
 
       if (member === 'callback') {
-        const text = callbackSuggestion(call, first, context.sourceCode, bindings);
-        if (text === undefined) {
-          context.report({ node, messageId: 'manualCallback' });
-          return;
+        const result = callbackReplacement(call, first, context.sourceCode, bindings);
+        if (result === undefined) return;
+        if ('problem' in result) {
+          context.report({
+            node,
+            messageId: result.problem === 'resume' ? 'fallbackResumeEffect' : 'fallbackFinalizer',
+          });
+        } else {
+          context.report({
+            node,
+            messageId: 'autoCallback',
+            fix: replaceWith(call, result.text, false),
+          });
         }
-        context.report({
-          node,
-          messageId: 'suggestCallback',
-          suggest: [
-            { messageId: 'callbackToPromise', fix: (fixer: Fixer) => replace(fixer, text) },
-          ],
-        });
         return;
       }
       if (member === 'promise') {
-        report(
-          node,
-          'autoFromPromise',
-          `fromPromise(${argText}, ${RETHROW_MAPPER})`,
-          call,
-          replace,
-        );
-        return;
-      }
-      if (first['type'] !== 'ObjectExpression') {
         context.report({
           node,
-          messageId: 'suggestFromPromise',
-          suggest: [
-            {
-              messageId: 'fromPromiseDefaultError',
-              fix: (fixer: Fixer) => replace(fixer, `fromPromise(${argText}, ${IDENTITY_MAPPER})`),
-            },
-          ],
+          messageId: 'autoAirlock',
+          fix: replaceWith(call, airlockCall(RETHROW_CLASSIFY, argText), false),
         });
         return;
       }
-      const properties = first['properties'] as readonly NodeRecord[];
+      if (first['type'] !== 'ObjectExpression') {
+        if (!FUNCTION_TYPES.has(String(first['type']))) return;
+        context.report({
+          node,
+          messageId: 'autoAirlock',
+          fix: replaceWith(call, airlockCall(UNKNOWN_CLASSIFY, argText), true),
+        });
+        return;
+      }
       const byName = new Map<string, NodeRecord>();
-      for (const property of properties) {
+      for (const property of first['properties'] as readonly NodeRecord[]) {
         const name = property['type'] === 'Property' ? propertyName(property) : undefined;
         if (name === undefined || byName.has(name)) return;
         byName.set(name, property);
@@ -164,34 +195,25 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
       const catchProperty = byName.get('catch');
       if (byName.size !== 2 || tryProperty === undefined || catchProperty === undefined) return;
       if (returnsEffect(catchProperty['value'])) {
-        context.report({ node, messageId: 'manualCatchEffect' });
+        context.report({ node, messageId: 'fallbackCatchEffect' });
         return;
       }
       const tryText = propertyFunctionText(source, tryProperty);
       const catchText = propertyFunctionText(source, catchProperty);
       if (tryText === undefined || catchText === undefined) return;
-      report(node, 'autoFromPromise', `fromPromise(${tryText}, ${catchText})`, call, replace);
-    };
-
-    const report = (
-      node: Node,
-      messageId: string,
-      text: string,
-      call: NodeRecord,
-      replace: (fixer: Fixer, text: string) => ReturnType<Fixer['replaceTextRange']>,
-    ): void => {
-      if (hasPendingAutoDescendant(asNode(call), bindings)) {
-        context.report({ node, messageId });
-        return;
-      }
-      context.report({ node, messageId, fix: (fixer: Fixer) => replace(fixer, text) });
+      context.report({
+        node,
+        messageId: 'autoAirlock',
+        fix: replaceWith(call, airlockCall(catchText, tryText), false),
+      });
     };
 
     return {
-      Program(program: Node): void {
+      Program(root: Node): void {
+        program = asRecord(root);
         bindings = collectBindingsWithGlobals(
           context.sourceCode,
-          program as unknown as ESTree.Program,
+          root as unknown as ESTree.Program,
         );
       },
       CallExpression: check,

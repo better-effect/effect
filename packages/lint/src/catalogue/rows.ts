@@ -155,41 +155,28 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       'Keep this call as it is, because `migrate-gen` converts the operand first, then run this rule again',
     ],
   }),
-  migrate(
-    'migrate-promise-interop',
-    'Promise bridges become fromPromise and inline airlocks',
-    'fix',
-    {
-      autoFromPromise: [
-        'A promise bridge has a direct better-effect form',
-        'Replace it with `fromPromise(f, mapError)`; see `#promise-interop`',
-      ],
-      suggestFromPromise: [
-        'This call has no `catch`, but `fromPromise` needs a `mapError`',
-        'Add a `mapError`; see `#promise-interop`',
-      ],
-      fromPromiseDefaultError: [
-        'The error mapper is missing',
-        'Use `fromPromise(f, (cause) => cause)`',
-      ],
-      suggestCallback: [
-        'A callback bridge has no direct form',
-        'Wrap this callback in `fromPromise` and `new Promise`; see `#promise-interop`',
-      ],
-      callbackToPromise: [
-        'The callback is not a promise yet',
-        'Rewrite the callback into `fromPromise` with `new Promise`',
-      ],
-      manualCallback: [
-        'This callback has no automatic migration',
-        'Rewrite it by hand; see `#promise-interop`',
-      ],
-      manualCatchEffect: [
-        'A `catch` that returns an Effect has no automatic migration',
-        'Rewrite it by hand; see `#promise-interop`',
-      ],
-    },
-  ),
+  migrate('migrate-promise-interop', 'Promise lifters become inline airlock calls', 'fix', {
+    autoAirlock: [
+      "Effect's promise lifters have no counterpart",
+      'Wrap the call once in an inline `airlock({ classify })` that names the failure; see `#promise-interop`',
+    ],
+    autoCallback: [
+      'Effect.callback is replaced by a Promise executor inside an airlock',
+      'Call `resolve` or `reject` and classify tagged failures; see `#promise-interop`',
+    ],
+    fallbackResumeEffect: [
+      '`resume` receives an effect that is not a plain succeed, fail or die',
+      'Call `resolve` with the value yourself inside the executor; see `#promise-interop`',
+    ],
+    fallbackCatchEffect: [
+      'The catch mapping returns an effect, but `classify` must return an error value',
+      'Return the error object itself; see `#promise-interop`',
+    ],
+    fallbackFinalizer: [
+      'The callback returns a finalizer that is not `Effect.sync`',
+      'Add an abort listener on the signal by hand; see `#promise-interop`',
+    ],
+  }),
   migrate(
     'migrate-concurrency',
     'All, race, timeout and fork calls become their better-effect forms',

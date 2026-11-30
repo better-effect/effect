@@ -9,6 +9,7 @@ export type ImportExtensionStyle = '.ts' | '.js' | '';
 export const DEFAULT_IMPORT_EXTENSION_STYLE: ImportExtensionStyle = '.js';
 
 const RELATIVE_SPECIFIER = /^\.\.?\//;
+const RELATIVE_SPECIFIER_IN_SOURCE = /(?:from\s*|import\s*\(?\s*|import\s+)(['"])\.\.?\//;
 const SPECIFIER_IN_SOURCE = /(?:from\s*|import\s*\(?\s*|import\s+)(['"])(\.\.?\/[^'"]*)\1/g;
 
 /** Relative import specifier from a project-relative file to a generated module, in the given extension style. */
@@ -41,4 +42,26 @@ export function importExtensionStyle(sourceCode: SourceCode): ImportExtensionSty
     if (counts[style] * 2 > total) return style;
   }
   return DEFAULT_IMPORT_EXTENSION_STYLE;
+}
+
+/** Extension style of generated-module imports when a file's own relative imports give no evidence. */
+export const GENERATED_IMPORT_FALLBACK_STYLE: ImportExtensionStyle = '.ts';
+
+/**
+ * Style for an import of a generated module: the file's majority style when it has relative imports,
+ * otherwise `GENERATED_IMPORT_FALLBACK_STYLE` (the repository convention of explicit `.ts` specifiers).
+ */
+export function generatedImportStyle(sourceCode: SourceCode): ImportExtensionStyle {
+  return RELATIVE_SPECIFIER_IN_SOURCE.test(sourceCode.text)
+    ? importExtensionStyle(sourceCode)
+    : GENERATED_IMPORT_FALLBACK_STYLE;
+}
+
+/** Path of `filename` relative to `cwd` (posix separators) when it lies below it, otherwise unchanged. */
+export function projectRelativePath(filename: string, cwd: string): string {
+  const file = filename.replaceAll('\\', '/');
+  const root = cwd.replaceAll('\\', '/').replace(/\/$/, '');
+  return posix.isAbsolute(file) && root !== '' && file.startsWith(`${root}/`)
+    ? file.slice(root.length + 1)
+    : file;
 }
