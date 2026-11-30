@@ -18,18 +18,26 @@ interface Mergeable {
   readonly named: readonly string[];
 }
 
+/** True when nothing in the declaration blocks a merge: no attributes, a string module, a plain or `type` clause, no namespace. */
+function isPlainImport(decl: ts.ImportDeclaration, clause: ts.ImportClause): boolean {
+  if (decl.attributes !== undefined || !ts.isStringLiteral(decl.moduleSpecifier)) return false;
+  if (clause.phaseModifier !== undefined && clause.phaseModifier !== ts.SyntaxKind.TypeKeyword) {
+    return false;
+  }
+  return clause.namedBindings === undefined || ts.isNamedImports(clause.namedBindings);
+}
+
 /** Specifier text without the declaration's own `type` keyword; `undefined` when the declaration is not mergeable. */
 function mergeable(decl: ts.ImportDeclaration, source: ts.SourceFile): Mergeable | undefined {
   const clause = decl.importClause;
-  if (clause === undefined || decl.attributes !== undefined) return undefined;
+  if (clause === undefined || !isPlainImport(decl, clause)) return undefined;
   if (!ts.isStringLiteral(decl.moduleSpecifier)) return undefined;
-  if (clause.phaseModifier !== undefined && clause.phaseModifier !== ts.SyntaxKind.TypeKeyword) {
-    return undefined;
-  }
   const isType = clause.phaseModifier === ts.SyntaxKind.TypeKeyword;
   const bindings = clause.namedBindings;
-  if (bindings !== undefined && !ts.isNamedImports(bindings)) return undefined;
-  const named = bindings === undefined ? [] : bindings.elements.map((el) => el.getText(source));
+  const named =
+    bindings === undefined || !ts.isNamedImports(bindings)
+      ? []
+      : bindings.elements.map((el) => el.getText(source));
   const defaultName = clause.name?.getText(source);
   // `import type D, { a }` is not valid TypeScript, a type default is only safe alone.
   if (isType && defaultName !== undefined && named.length > 0) return undefined;
@@ -61,6 +69,28 @@ export function mergeImports(text: string): string {
   if (imports.length === 0) return text;
   if (imports.some((decl) => decl.getEnd() <= decl.getStart(source))) return text;
 
+  const safe = safeGroups(groupMergeable(imports, source));
+  const edits: Edit[] = [];
+  let previousEnd = -1;
+  for (const decl of imports) {
+    const start = decl.getStart(source);
+    const gap = previousEnd >= 0 ? text.slice(previousEnd, start) : '\n';
+    const lineBreak: Edit | undefined = gap.includes('\n')
+      ? undefined
+      : { start: gap.trim() === '' ? previousEnd : start, end: start, text: '\n' };
+    previousEnd = decl.getEnd();
+    edits.push(...declEdits(decl, safe.get(decl), lineBreak, text, source));
+  }
+  return edits
+    .toSorted((a, b) => b.start - a.start)
+    .reduce((out, edit) => out.slice(0, edit.start) + edit.text + out.slice(edit.end), text);
+}
+
+/** Mergeable declarations grouped by kind and module, in source order. */
+function groupMergeable(
+  imports: readonly ts.ImportDeclaration[],
+  source: ts.SourceFile,
+): Map<string, Mergeable[]> {
   const groups = new Map<string, Mergeable[]>();
   for (const decl of imports) {
     const entry = mergeable(decl, source);
@@ -70,6 +100,13 @@ export function mergeImports(text: string): string {
     if (group === undefined) groups.set(key, [entry]);
     else group.push(entry);
   }
+  return groups;
+}
+
+/** Declaration to its group, for the groups that do not mix two default names. */
+function safeGroups(
+  groups: ReadonlyMap<string, Mergeable[]>,
+): Map<ts.ImportDeclaration, Mergeable[]> {
   const safe = new Map<ts.ImportDeclaration, Mergeable[]>();
   for (const group of groups.values()) {
     const defaults = new Set(
@@ -78,43 +115,37 @@ export function mergeImports(text: string): string {
     if (defaults.size > 1) continue;
     for (const entry of group) safe.set(entry.decl, group);
   }
+  return safe;
+}
 
-  const edits: Edit[] = [];
-  let previousEnd = -1;
-  for (const decl of imports) {
-    const start = decl.getStart(source);
-    const group = safe.get(decl);
-    const gap = previousEnd >= 0 ? text.slice(previousEnd, start) : '\n';
-    const sameLine = !gap.includes('\n');
-    const breakAt = gap.trim() === '' ? previousEnd : start;
-    previousEnd = decl.getEnd();
-    if (group === undefined) {
-      if (sameLine) edits.push({ start: breakAt, end: start, text: '\n' });
-      continue;
-    }
-    if (group[0]?.decl === decl) {
-      const body = group.length === 1 ? undefined : render(group, source);
-      if (body === undefined) {
-        if (sameLine) edits.push({ start: breakAt, end: start, text: '\n' });
-      } else {
-        if (sameLine) edits.push({ start: breakAt, end: start, text: '\n' });
-        edits.push({ start, end: decl.getEnd(), text: body });
-      }
-      continue;
-    }
-    // Drop the declaration and the rest of its line when nothing else is on it.
-    const lineStart = text.lastIndexOf('\n', start - 1) + 1;
-    const nl = text.indexOf('\n', decl.getEnd());
-    const lineEnd = nl < 0 ? text.length : nl + 1;
-    const alone =
-      text.slice(lineStart, start).trim() === '' &&
-      text.slice(decl.getEnd(), lineEnd).trim() === '';
-    if (alone) edits.push({ start: lineStart, end: lineEnd, text: '' });
-    else edits.push({ start, end: decl.getEnd(), text: '' });
-  }
-  return edits
-    .toSorted((a, b) => b.start - a.start)
-    .reduce((out, edit) => out.slice(0, edit.start) + edit.text + out.slice(edit.end), text);
+/** The edits of one declaration: the line break in front of it, then its merge, kept as it is, or removal. */
+function declEdits(
+  decl: ts.ImportDeclaration,
+  group: readonly Mergeable[] | undefined,
+  lineBreak: Edit | undefined,
+  text: string,
+  source: ts.SourceFile,
+): Edit[] {
+  const breakEdits = lineBreak === undefined ? [] : [lineBreak];
+  if (group === undefined) return breakEdits;
+  if (group[0]?.decl !== decl) return [removal(decl, text, source)];
+  if (group.length === 1) return breakEdits;
+  return [
+    ...breakEdits,
+    { start: decl.getStart(source), end: decl.getEnd(), text: render(group, source) },
+  ];
+}
+
+/** Drops the declaration and the rest of its line when nothing else is on it. */
+function removal(decl: ts.ImportDeclaration, text: string, source: ts.SourceFile): Edit {
+  const start = decl.getStart(source);
+  const end = decl.getEnd();
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+  const nl = text.indexOf('\n', end);
+  const lineEnd = nl < 0 ? text.length : nl + 1;
+  const alone =
+    text.slice(lineStart, start).trim() === '' && text.slice(end, lineEnd).trim() === '';
+  return alone ? { start: lineStart, end: lineEnd, text: '' } : { start, end, text: '' };
 }
 
 /** The formatter a codemod run used. */
