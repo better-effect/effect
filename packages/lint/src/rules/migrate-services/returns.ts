@@ -44,12 +44,20 @@ export function bodyReplacement(
 /** Type of a factory map held by a parameter that used to hold a layer: every entry is a `wire` factory (T-1312). */
 export const FACTORY_MAP_TYPE = 'Record<string, (deps: never) => unknown>';
 
+/** The identifier whose type annotation holds the type reference `ref`, or undefined. */
+function annotatedIdentifier(ref: NodeRecord): NodeRecord | undefined {
+  const annotation = parentOf(ref);
+  if (annotation?.['type'] !== 'TSTypeAnnotation') return undefined;
+  const param = parentOf(annotation);
+  return param?.['type'] === 'Identifier' && param['typeAnnotation'] === annotation
+    ? param
+    : undefined;
+}
+
 /** True when the type reference `ref` is the annotation of a function parameter (with or without a default value). */
 export function isParameterAnnotation(ref: NodeRecord): boolean {
-  const annotation = parentOf(ref);
-  if (annotation?.['type'] !== 'TSTypeAnnotation') return false;
-  const param = parentOf(annotation);
-  if (param?.['type'] !== 'Identifier' || param['typeAnnotation'] !== annotation) return false;
+  const param = annotatedIdentifier(ref);
+  if (param === undefined) return false;
   const holder = parentOf(param);
   const owner = holder?.['type'] === 'AssignmentPattern' ? parentOf(holder) : holder;
   const fn = asFunction(owner);
