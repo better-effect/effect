@@ -10,6 +10,7 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { withTestingBindings } from './migrate-time/testing-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { isTestFile } from '../kit/test-file.ts';
+import { wireCall } from '../kit/wire-options.ts';
 import { guideUrl } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import { declaratorOfAwaitedRun, exitUsage } from './migrate-run/exit-usage.ts';
@@ -394,7 +395,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       return fn !== undefined && isFactoryMapType(fn['returnType']);
     };
 
-    /** `run(op, factoryMap[, options])`: builds the deps with `wire(map)` first. */
+    /** `run(op, factoryMap[, options])`: builds the deps with `wire(map, { retryFailedBuild: false })` first. */
     const checkRunFactoryDeps = (record: NodeRecord): boolean => {
       const callee = record['callee'];
       const args = record['arguments'] as readonly NodeRecord[];
@@ -422,7 +423,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       const tail = options === undefined ? '' : `, ${code.getText(asNode(options))}`;
       const site = siteNameOf(context.filename, code.getLocFromIndex(rangeOf(record)[0]).line);
       const wrapper = withOpName(
-        `op()(async ({ use }) => use(provide(${code.getText(asNode(operand))}, await use(wire(${String(deps['name'])}).deps))))`,
+        `op()(async ({ use }) => use(provide(${code.getText(asNode(operand))}, await use(${wireCall(String(deps['name']))}.deps))))`,
         site,
       );
       context.report({

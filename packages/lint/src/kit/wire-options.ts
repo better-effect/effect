@@ -3,5 +3,5 @@ export const WIRE_OPTIONS = '{ retryFailedBuild: false }';
 
 /** Text of a migrated `wire` call over `mapText`. */
 export function wireCall(mapText: string): string {
-  throw new Error(`not implemented: ${mapText}`);
+  return `wire(${mapText}, ${WIRE_OPTIONS})`;
 }
