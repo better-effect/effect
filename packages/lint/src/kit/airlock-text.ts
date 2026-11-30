@@ -25,5 +25,7 @@ export function airlockCall(
   const classify = indentContinuation(classifyText, indent);
   const call = indentContinuation(callText, indent);
   const transient = options?.withTransient === true ? ', transient: []' : '';
-  return `airlock({ classify: ${classify}${transient} })(${call})`;
+  // `retry: false` or no key at all: `retry: undefined` fails under exactOptionalPropertyTypes.
+  const retry = options?.airlockTransient === 'enable' ? '' : ', retry: false';
+  return `airlock({ classify: ${classify}${transient}${retry} })(${call})`;
 }
