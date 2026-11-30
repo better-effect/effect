@@ -2,7 +2,7 @@ import type { Reference, SourceCode } from '@oxlint/plugins';
 import { asNode, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
-import { fateOf, lookup } from '../../mapping.ts';
+import { BARE_IMPORT_MODULES, fateOf, lookup } from '../../mapping.ts';
 import type { GuideAnchor } from '../../mapping.ts';
 import {
   GENERATED_BY_NAME,
@@ -54,6 +54,18 @@ function shapeFinding(specifier: NodeRecord, source: string): Finding | undefine
   };
 }
 
+/**
+ * True for a bare top-level name of `effect` (`pipe`). Its import is reported while a use is left; once the rewrites
+ * removed every use it is dead like any other specifier and is dropped (T-1399).
+ */
+function isBareImport(specifier: NodeRecord, source: string): boolean {
+  return (
+    source === 'effect' &&
+    specifier['type'] === 'ImportSpecifier' &&
+    BARE_IMPORT_MODULES.has(importedName(specifier))
+  );
+}
+
 function scanDeclaration(
   sourceCode: SourceCode,
   statement: NodeRecord,
@@ -64,14 +76,15 @@ function scanDeclaration(
   const specifiers = specifiersOf(statement);
   const dead: NodeRecord[] = [];
   for (const specifier of specifiers) {
-    const finding = shapeFinding(specifier, source);
+    const references = sourceCode
+      .getDeclaredVariables(specifier as unknown as DeclaredNode)
+      .flatMap((variable) => variable.references);
+    const bareAndDead = references.length === 0 && isBareImport(specifier, source);
+    const finding = bareAndDead ? undefined : shapeFinding(specifier, source);
     if (finding !== undefined) {
       findings.push(finding);
       continue;
     }
-    const references = sourceCode
-      .getDeclaredVariables(specifier as unknown as DeclaredNode)
-      .flatMap((variable) => variable.references);
     if (references.length === 0) dead.push(specifier);
     for (const reference of references) {
       referenceIds.push({ identifier: reference.identifier as unknown as NodeRecord });

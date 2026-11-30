@@ -51,7 +51,7 @@ function directRunner(construction: NodeRecord, bindings: Bindings): RunnerCall 
 }
 
 /** The `.pipe` member access whose object is `construction`, or undefined. */
-function pipeAccessOf(construction: NodeRecord): NodeRecord | undefined {
+export function pipeAccessOf(construction: NodeRecord): NodeRecord | undefined {
   const access = parentOf(construction);
   if (access?.['type'] !== 'MemberExpression') return undefined;
   const property = access['property'];
