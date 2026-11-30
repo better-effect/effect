@@ -70,32 +70,28 @@ function nameEnd(klass: NodeRecord): number {
   return isRecord(id) ? rangeOf(id)[1] : rangeOf(klass)[0] + 'class'.length;
 }
 
-/**
- * Plain class replacing `class X extends Data.TaggedClass('T')<F> { ... }` (`tag` given) or `Data.Class<F>`
- * (`tag` undefined): `kind` (H7, literal type inferred from the readonly initializer) when tagged, a readonly property per field of `F`, a constructor taking `fields`,
- * then the existing members. Undefined when the type argument is not an object type literal of simple properties.
- */
-export function plainClassRewrite(
+/** The class type argument and its fields; undefined when there are several arguments or it is not a plain property list. */
+function classFields(
   klass: NodeRecord,
-  superClass: NodeRecord,
-  tag: string | undefined,
   sourceCode: SourceCode,
-): ClassRewrite | undefined {
+): { readonly argument: Node | undefined; readonly fields: readonly Field[] } | undefined {
   const typeArguments = superTypeArgs(asNode(klass));
   if (typeArguments.length > 1) return undefined;
   const argument: Node | undefined = typeArguments[0];
+  if (argument === undefined && typeArguments.length > 0) return undefined;
   const fields =
     argument === undefined ? [] : fieldsOf(argument as unknown as NodeRecord, sourceCode);
-  const body = klass['body'];
-  if (
-    fields === undefined ||
-    !isRecord(body) ||
-    (argument === undefined && typeArguments.length > 0)
-  ) {
-    return undefined;
-  }
-  const indent = lineIndent(sourceCode, klass);
-  const inner = indent + STEP;
+  return fields === undefined ? undefined : { argument, fields };
+}
+
+/** Rows of the generated body: `kind`, a readonly property per field and the constructor taking `fields`. */
+function generatedRows(
+  tag: string | undefined,
+  fields: readonly Field[],
+  argument: Node | undefined,
+  inner: string,
+  sourceCode: SourceCode,
+): string[] {
   const rows: string[] = [];
   if (tag !== undefined) rows.push(`${inner}readonly kind = ${tag};`);
   for (const field of fields) {
@@ -107,6 +103,26 @@ export function plainClassRewrite(
       rows.push(`${inner}${STEP}this.${field.name} = fields.${field.name};`);
     rows.push(`${inner}}`);
   }
+  return rows;
+}
+
+/**
+ * Plain class replacing `class X extends Data.TaggedClass('T')<F> { ... }` (`tag` given) or `Data.Class<F>`
+ * (`tag` undefined): `kind` (H7, literal type inferred from the readonly initializer) when tagged, a readonly property per field of `F`, a constructor taking `fields`,
+ * then the existing members. Undefined when the type argument is not an object type literal of simple properties.
+ */
+export function plainClassRewrite(
+  klass: NodeRecord,
+  superClass: NodeRecord,
+  tag: string | undefined,
+  sourceCode: SourceCode,
+): ClassRewrite | undefined {
+  const parsed = classFields(klass, sourceCode);
+  const body = klass['body'];
+  if (parsed === undefined || !isRecord(body)) return undefined;
+  const indent = lineIndent(sourceCode, klass);
+  const inner = indent + STEP;
+  const rows = generatedRows(tag, parsed.fields, parsed.argument, inner, sourceCode);
   const [bodyStart, bodyEnd] = rangeOf(body);
   const existing = sourceCode.text.slice(bodyStart + 1, bodyEnd - 1).trim();
   if (existing !== '') rows.push(`${inner}${existing}`);
