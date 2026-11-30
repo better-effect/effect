@@ -33,7 +33,7 @@ function boundaryDefect(
     cleanups.unshift(base.error);
     base = base.suppressed;
   }
-  if (cleanups.length > 0 && (isFailSignal(base) || (signal.aborted && base === reason))) {
+  if (cleanups.length > 0) {
     defect = cleanups[0];
     lost.push(isFailSignal(base) ? base.error : base, ...cleanups.slice(1));
   } else if (failed !== undefined) {
