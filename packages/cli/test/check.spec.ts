@@ -10,7 +10,7 @@ Feature: check command (is the migration done?)
     And CK-06 writes a probe file next to each airlock, runs tsc through the Exec port and removes the probe again
 
   Scenario: a clean migrated project exits 0
-    Given a project whose sources import only better-effect and whose package.json lists no Effect package
+    Given a project whose sources import only better-effect, define every op with a name (SP-15, DL-50: a named function body) and whose package.json lists no Effect package
     When check runs
     Then findings and warnings are empty, clean is true and the exit code is 0
     And the progress says 0 files with Effect
@@ -101,7 +101,7 @@ import { cleanupProjects, makeProject, projectInfo, realPorts } from './support/
 
 const CLEAN_SOURCE = [
   "import { op } from '@better-effect/core';",
-  'export const noop = op<{ errors: never }>()(async () => 1);',
+  'export const noop = op<{ errors: never }>()(async function noop() { return 1; });',
   '',
 ].join('\n');
 
