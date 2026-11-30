@@ -1,6 +1,5 @@
 import type { Fixer, SourceCode } from '@oxlint/plugins';
 import { isRecord, rangeOf } from '../../kit/ast.ts';
-import type { NodeRecord } from '../../kit/ast.ts';
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
 
