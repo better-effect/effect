@@ -45,6 +45,27 @@ export function scaled(operand: NodeRecord, multiplier: number, sourceCode: Sour
   return `${wrapped} * ${formatNumber(multiplier)}`;
 }
 
+const TEMPLATE_UNIT = /^ (millis|seconds?|minutes?)$/;
+
+/** `${expr} <unit>` template (not part of `durationToMs`, opt-in for callers that accept it): the expression scaled to milliseconds, or undefined for any other template. */
+export function templateToMs(record: NodeRecord, sourceCode: SourceCode): string | undefined {
+  const quasis = record['quasis'];
+  const expressions = record['expressions'];
+  if (!Array.isArray(quasis) || !Array.isArray(expressions) || expressions.length !== 1) {
+    return undefined;
+  }
+  const [head, tail]: readonly unknown[] = quasis;
+  const expression: unknown = expressions[0];
+  const headValue = isRecord(head) ? head['value'] : undefined;
+  const tailValue = isRecord(tail) ? tail['value'] : undefined;
+  if (!isRecord(headValue) || !isRecord(tailValue) || !isRecord(expression)) return undefined;
+  if (headValue['cooked'] !== '' || typeof tailValue['cooked'] !== 'string') return undefined;
+  const match = TEMPLATE_UNIT.exec(tailValue['cooked']);
+  const unit = match?.[1];
+  const multiplier = unit === undefined ? undefined : DURATION_UNIT_MS[unitKey(unit)];
+  return multiplier === undefined ? undefined : scaled(expression, multiplier, sourceCode);
+}
+
 /**
  * Converts a duration expression to milliseconds source text, or undefined when the form is not supported.
  * Accepts `Duration.millis|seconds|minutes|hours|zero`, numeric literals and `'<int> millis|seconds|minutes'` strings.

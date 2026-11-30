@@ -3,7 +3,7 @@ import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { durationToMs } from '../kit/duration.ts';
+import { durationToMs, templateToMs } from '../kit/duration.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding, EffectMember } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
@@ -79,7 +79,10 @@ function propertyNamed(object: NodeRecord, name: string): NodeRecord | undefined
   return undefined;
 }
 
-/** Text of an `orElse` function whose body is `Effect.succeed(v)`, rewritten to return `v`; undefined otherwise. */
+/**
+ * Text of an `orElse` function whose body is `Effect.succeed(v)`, rewritten to return `v`, or whose body is an
+ * already migrated `op()(...)` call (core `timeout` runs a returned op), copied as it is; undefined otherwise.
+ */
 function succeedFallbackText(
   sourceCode: SourceCode,
   fn: NodeRecord,
@@ -88,6 +91,16 @@ function succeedFallbackText(
   if (fn['type'] !== 'ArrowFunctionExpression' || fn['expression'] !== true) return undefined;
   const body = fn['body'];
   if (!isRecord(body) || body['type'] !== 'CallExpression') return undefined;
+  const outer = body['callee'];
+  if (
+    isRecord(outer) &&
+    outer['type'] === 'CallExpression' &&
+    isRecord(outer['callee']) &&
+    outer['callee']['type'] === 'Identifier' &&
+    outer['callee']['name'] === 'op'
+  ) {
+    return sourceCode.getText(asNode(fn));
+  }
   const use = resolveCallee(body, bindings);
   const args = body['arguments'] as readonly NodeRecord[];
   const value = args[0];
@@ -219,7 +232,10 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
       const durationValue = durationProperty?.['value'];
       const orElseValue = orElseProperty?.['value'];
       const ms = isRecord(durationValue)
-        ? durationToMs(asNode(durationValue), bindings, code)
+        ? (durationToMs(asNode(durationValue), bindings, code) ??
+          (durationValue['type'] === 'TemplateLiteral'
+            ? templateToMs(durationValue, code)
+            : undefined))
         : undefined;
       if (
         args.length !== 2 ||
