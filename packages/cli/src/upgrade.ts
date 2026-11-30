@@ -388,7 +388,11 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
     results.push(repaired.exitCode);
 
     ran.push('check');
-    const checked = await stages.check(project, { strict: false, json: false }, ports);
+    const checked = await stages.check(
+      project,
+      { strict: false, json: false, duplicates: false },
+      ports,
+    );
     results.push(checked.exitCode);
 
     if (before !== undefined) {
