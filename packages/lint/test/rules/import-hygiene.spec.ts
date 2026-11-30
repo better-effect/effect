@@ -358,7 +358,7 @@ const RESOURCE_HEADER = "import { Effect } from 'effect';\n";
 const withResourceHeader = (code: string): string => `${RESOURCE_HEADER}${code}`;
 const RESOURCE_OP = [
   "op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('sample_L4')(async ({ use }) => {",
-  '  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));',
+  '  await using dir = await use(resource(makeTemp, async (dir2) => { void await use(settle(shield(removeDir(dir2)))); }));',
   '  return await use(write(dir.value));',
   '});',
 ];
