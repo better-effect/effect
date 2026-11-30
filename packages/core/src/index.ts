@@ -31,7 +31,6 @@ export type {
   OpContext,
   UseArg,
   OpSpec,
-  Outcome,
   Recovered,
   Resource,
   ResourceOptions,

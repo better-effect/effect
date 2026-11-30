@@ -2,7 +2,7 @@
 import { runReturned } from './internal/returned.ts';
 import { invoke } from './internal/invoke.ts';
 import { err, ok } from './result.ts';
-import type { Result } from './result.ts';
+import type { OpResult } from './result.ts';
 import type { Op, ReturnedDeps, ReturnedError, ReturnedValue, RunContext } from './types.ts';
 
 // Runs before every user callback so an aborted run never reaches one.
@@ -11,9 +11,9 @@ function checkAbort(ctx: RunContext | undefined): void {
 }
 
 export function map<A, E, R, B>(op: Op<A, E, R>, f: (value: A) => B): NoInfer<Op<B, E, R>> {
-  return async (deps: R, ctx?: RunContext): Promise<Result<B, E>> => {
+  return async (deps: R, ctx?: RunContext): Promise<OpResult<B, E>> => {
     const r = await invoke(op, deps, ctx);
-    if (!r.ok) {
+    if (r.kind !== 'ok') {
       return r;
     }
     checkAbort(ctx);
@@ -22,9 +22,9 @@ export function map<A, E, R, B>(op: Op<A, E, R>, f: (value: A) => B): NoInfer<Op
 }
 
 export function mapError<A, E, R, E2>(op: Op<A, E, R>, f: (error: E) => E2): NoInfer<Op<A, E2, R>> {
-  return async (deps: R, ctx?: RunContext): Promise<Result<A, E2>> => {
+  return async (deps: R, ctx?: RunContext): Promise<OpResult<A, E2>> => {
     const r = await invoke(op, deps, ctx);
-    if (r.ok) {
+    if (r.kind === 'ok') {
       return r;
     }
     checkAbort(ctx);
@@ -33,9 +33,9 @@ export function mapError<A, E, R, E2>(op: Op<A, E, R>, f: (error: E) => E2): NoI
 }
 
 export function tap<A, E, R>(op: Op<A, E, R>, f: (value: A) => unknown): NoInfer<Op<A, E, R>> {
-  return async (deps: R, ctx?: RunContext): Promise<Result<A, E>> => {
+  return async (deps: R, ctx?: RunContext): Promise<OpResult<A, E>> => {
     const r = await invoke(op, deps, ctx);
-    if (r.ok) {
+    if (r.kind === 'ok') {
       checkAbort(ctx);
       await f(r.value);
     }
@@ -50,13 +50,13 @@ export function orElse<A, E, R, X>(
   return async (
     deps: R & ReturnedDeps<X>,
     ctx?: RunContext,
-  ): Promise<Result<A | ReturnedValue<X>, ReturnedError<X>>> => {
+  ): Promise<OpResult<A | ReturnedValue<X>, ReturnedError<X>>> => {
     const r = await invoke(op, deps, ctx);
-    if (r.ok) {
+    if (r.kind === 'ok') {
       return r;
     }
     checkAbort(ctx);
-    return (await runReturned(handler(r.error), deps, ctx)) as Result<
+    return (await runReturned(handler(r.error), deps, ctx)) as OpResult<
       A | ReturnedValue<X>,
       ReturnedError<X>
     >;
