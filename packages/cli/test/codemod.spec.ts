@@ -109,7 +109,7 @@ const EFFECT_B = [
 
 const AFTER_B = [
   "import { op, run } from '@better-effect/core';",
-  "export const plain = () => run(op()(async () => 1), {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error; return r.value; });",
+  "export const plain = () => run(op()(async function b_L2() { return 1; }), {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error; return r.value; });",
   '',
 ].join('\n');
 
