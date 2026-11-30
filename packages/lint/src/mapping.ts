@@ -20,7 +20,24 @@ export type RuleId =
   | 'migrate-cache'
   | 'migrate-services'
   | 'migrate-run'
-  | 'migrate-resources-logging';
+  | 'migrate-resources'
+  | 'migrate-logging';
+
+/** Identifier of a migration group: mapped (`MG-xx`), open question (`OQ:D-xx`), out of scope (`OS-xx`), tooling (`TL-xx`) or import-level (`IL`). */
+export type GroupId = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'IL';
+
+/** How a site was decided: local rewrite, read from types, taken from a default, or a conservative fallback. */
+export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';
+
+/** How sure we are that behaviour is preserved. */
+export type Confidence = 'high' | 'medium' | 'low';
+
+/** Module (path relative to the migrated project) that a generated name lives in. */
+export type GeneratedModuleId =
+  | 'airlocks/unknown.ts'
+  | 'src/migrated/flip.ts'
+  | 'src/migrated/duration.ts'
+  | 'src/migrated/log.ts';
 
 /** Package that provides the replacement; `platform` means a standard platform feature. */
 export type TargetPackage =
@@ -87,6 +104,20 @@ export interface MappingEntry {
   readonly dual: boolean;
   /** True when the parent call owns the return values of callbacks passed to it. */
   readonly ownsCallbackReturns: boolean;
+  /** Migration group of the row. */
+  readonly group: GroupId;
+  /** Outcome class of a site rewritten by this row. */
+  readonly outcome: SiteOutcome;
+  /** Confidence that behaviour is preserved. */
+  readonly confidence: Confidence;
+  /** Deviation ids (DV-xx) that the rewrite touches. */
+  readonly deviations: readonly string[];
+  /** Semantic-preservation ids (SP-xx) applied by the rewrite. */
+  readonly semantics: readonly string[];
+  /** Decision ids (D-xx, Q-xx) whose default the rewrite uses. */
+  readonly decisions: readonly string[];
+  /** Names introduced only in test files (for example `expectOk`). */
+  readonly testOnlyIntroduces: readonly string[];
   /** Where the row came from, e.g. `C08:2490`, `core.md §7.1` or `pr55`. */
   readonly source: string;
 }
@@ -121,6 +152,16 @@ export interface KnownName {
   readonly name: string;
   /** Exporting package. */
   readonly from: Exclude<TargetPackage, 'platform'>;
+  /** True when the name exists only at type level. */
+  readonly typeOnly: boolean;
+}
+
+/** A name provided by a generated module of the migrated project. */
+export interface GeneratedName {
+  /** Exported name. */
+  readonly name: string;
+  /** Generated module that provides it. */
+  readonly module: GeneratedModuleId;
   /** True when the name exists only at type level. */
   readonly typeOnly: boolean;
 }
@@ -181,6 +222,9 @@ export const KNOWN_NAMES: readonly KnownName[] = [
   })),
 ];
 
+/** Names provided by generated modules, not by a better-effect package. */
+export const GENERATED_NAMES: readonly GeneratedName[] = [];
+
 const seedKeys: ReadonlySet<string> = new Set(SEED_ENTRIES.map((entry) => entry.key));
 
 const effectEntries: readonly MappingEntry[] = EFFECT_ROWS.filter(
@@ -227,4 +271,9 @@ export function lookup(module: string, member: string): MappingEntry | undefined
 /** Finds the fate of an upstream module. */
 export function fateOf(module: string): ModuleFate | undefined {
   return fateByModule.get(module);
+}
+
+/** Finds the generated module that provides a name. */
+export function generatedModuleOf(name: string): GeneratedModuleId | undefined {
+  throw new Error(`not implemented: ${name}`);
 }

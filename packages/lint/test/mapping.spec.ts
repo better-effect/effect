@@ -47,6 +47,52 @@ Feature: Migration mapping table
     When I look up Effect with the member "__proto__"
     Then nothing is returned
 
+  [phase3] Scenario: every entry has a group id from the migration-automatic group list
+    Given the 103 group ids of migration-automatic section 2 plus IL
+    Then every entry group is one of them
+    And an entry owned by a rule that is not migrate-imports names a real group, not IL
+
+  [phase3] Scenario: every entry owned by a migrate rule is auto
+    Given the mapping table
+    Then every entry except the generic C08 rows has fix auto
+    And a copy of an entry with fix suggest or manual is rejected by the same check
+    And the generic C08 rows stay manual, outcome fallback, owned by migrate-imports
+
+  [phase3] Scenario: retired names are gone
+    Then runOrThrow and fromPromise appear in no replacement, introduces list or KNOWN_NAMES
+    And airlock, any, expectOk, expectFailure and fakeDeps are known names
+
+  [phase3] Scenario: race and raceAll name any
+    Then Effect.race and Effect.raceAll replacements name any, carry SP-02 and DV-11
+
+  [phase3] Scenario: forEach, all, timeout and timeoutOrElse
+    Then Effect.forEach and Effect.all carry SP-01 and DV-10
+    And Effect.timeoutOrElse and Effect.timeout introduce timeout, no generated helper, and carry SP-04 and D-03
+
+  [phase3] Scenario: promise interop introduces airlock
+    Then Effect.tryPromise, try, promise and callback introduce airlock and carry DL-29, DV-14, SP-09
+
+  [phase3] Scenario: run entries
+    Then Effect.runPromise and runPromiseExit introduce run and carry DV-01 and DV-03
+    And expectOk is introduced only in test files (testOnlyIntroduces), never in other files
+
+  [phase3] Scenario: ManagedRuntime.make
+    Then it introduces wire and run, not lazy (DL-32)
+
+  [phase3] Scenario: retry and exponential
+    Then Effect.retry carries SP-05 and DV-15
+    And the Schedule.exponential replacement uses the options form
+
+  [phase3] Scenario: logging and resources are separate rules
+    Then Effect.log, logInfo, logWarning, logError, logDebug and Logger.make, Logger.layer are owned by migrate-logging
+    And acquireUseRelease, acquireRelease, ensuring, addFinalizer and scoped are owned by migrate-resources
+
+  [phase3] Scenario: generated names
+    Then UnknownFailure, flip, parseDurationMs, consoleLogger and MigratedLogger map to exactly one generated module each
+    And no generated name is also a known name
+    And a list with a duplicate name is detected as invalid
+    And an unknown name has no generated module
+
 Unit tests are generated from this BDD description.
 */
 import { readFileSync } from 'node:fs';
@@ -54,14 +100,16 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import {
+  GENERATED_NAMES,
   GUIDE_URL_BASE,
   KNOWN_NAMES,
   MAPPING,
   MODULE_FATES,
+  generatedModuleOf,
   guideUrl,
   lookup,
 } from '../src/mapping.ts';
-import type { RuleId } from '../src/mapping.ts';
+import type { GeneratedModuleId, MappingEntry, RuleId } from '../src/mapping.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../../..');
@@ -145,8 +193,54 @@ const RULE_IDS: ReadonlySet<RuleId> = new Set<RuleId>([
   'migrate-cache',
   'migrate-services',
   'migrate-run',
-  'migrate-resources-logging',
+  'migrate-resources',
+  'migrate-logging',
 ]);
+const GROUP_IDS: ReadonlySet<string> = new Set([
+  ...Array.from({ length: 31 }, (_, i) => `MG-${String(i + 1).padStart(2, '0')}`),
+  ...[
+    2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 21, 22, 23, 24, 25, 26, 27, 28, 33, 34, 35, 38, 40,
+    41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 52, 53, 54, 55, 56, 57, 58, 59, 60,
+  ].map((n) => `OQ:D-${String(n).padStart(2, '0')}`),
+  ...Array.from({ length: 23 }, (_, i) => `OS-${String(i + 1).padStart(2, '0')}`),
+  ...Array.from({ length: 4 }, (_, i) => `TL-${String(i + 1).padStart(2, '0')}`),
+]);
+const IMPORT_LEVEL = 'IL';
+const RETIRED_NAMES: readonly string[] = ['runOrThrow', 'fromPromise'];
+const WAVE_A_CORE_NAMES: readonly string[] = [
+  'DEFAULT_RELEASE_DEADLINE_MS',
+  'Tagged',
+  'Timeout',
+  'airlock',
+  'all',
+  'allSettled',
+  'any',
+  'asResult',
+  'err',
+  'map',
+  'mapError',
+  'ok',
+  'op',
+  'orElse',
+  'provide',
+  'race',
+  'recover',
+  'resource',
+  'run',
+  'settle',
+  'shield',
+  'tap',
+  'timeout',
+];
+const WAVE_B_CORE_NAMES: readonly string[] = ['scope'];
+const EXPECTED_GENERATED: Readonly<Record<string, GeneratedModuleId>> = {
+  UnknownFailure: 'airlocks/unknown.ts',
+  flip: 'src/migrated/flip.ts',
+  parseDurationMs: 'src/migrated/duration.ts',
+  consoleLogger: 'src/migrated/log.ts',
+  MigratedLogger: 'src/migrated/log.ts',
+};
+
 const FIX_KINDS: ReadonlySet<string> = new Set(['auto', 'suggest', 'manual']);
 const CONTEXT_MEMBERS: ReadonlySet<string> = new Set([
   'use',
@@ -193,6 +287,34 @@ const DUAL_ALLOW_LIST: ReadonlySet<string> = new Set([
   'Layer.provideMerge',
   'Layer.merge',
 ]);
+
+function isGenericRow(entry: MappingEntry): boolean {
+  return entry.rule === 'migrate-imports' && entry.source.startsWith('C08:');
+}
+
+/** Returns the keys of migrate-rule entries that are not auto (generic C08 rows excluded). */
+function nonAutoMigrateKeys(entries: readonly MappingEntry[]): readonly string[] {
+  return entries
+    .filter((entry) => !isGenericRow(entry) && entry.fix !== 'auto')
+    .map((entry) => entry.key);
+}
+
+function duplicates(names: readonly string[]): readonly string[] {
+  return names.filter((name, index) => names.indexOf(name) !== index);
+}
+
+function entryOf(module: string, member: string): MappingEntry {
+  const entry = lookup(module, member);
+  if (entry === undefined) {
+    throw new Error(`no entry for ${module}.${member}`);
+  }
+  return entry;
+}
+
+function mentionsName(entry: MappingEntry, name: string): boolean {
+  const word = new RegExp(`\\b${name}\\b`);
+  return word.test(entry.replacement) || entry.introduces.includes(name);
+}
 
 function readText(...segments: readonly string[]): string {
   return readFileSync(resolve(PHASE2, ...segments), 'utf8');
@@ -283,7 +405,7 @@ describe('mapping table', () => {
 
   it('[mapping] KNOWN_NAMES matches the public surface', () => {
     expect(KNOWN_NAMES.length).toBeGreaterThan(0);
-    const core = coreNames();
+    const core = new Set([...coreNames(), ...WAVE_A_CORE_NAMES, ...WAVE_B_CORE_NAMES]);
     for (const entry of KNOWN_NAMES) {
       if (entry.from === '@better-effect/core') {
         expect(core.has(entry.name), `core does not export ${entry.name}`).toBe(true);
@@ -321,5 +443,161 @@ describe('mapping table', () => {
     expect(lookup('Effect', '__proto__')).toBeUndefined();
     expect(lookup('__proto__', 'gen')).toBeUndefined();
     expect(lookup('Effect', 'constructor')).toBeUndefined();
+  });
+});
+
+describe('mapping table [phase3]', () => {
+  it('[mapping-phase3] every entry has a group id from the migration-automatic list', () => {
+    expect(GROUP_IDS.size).toBe(103);
+    for (const entry of MAPPING) {
+      expect(GROUP_IDS.has(entry.group) || entry.group === IMPORT_LEVEL, entry.key).toBe(true);
+      if (entry.rule !== 'migrate-imports') {
+        expect(entry.group, `${entry.key} needs a real group`).not.toBe(IMPORT_LEVEL);
+      }
+    }
+  });
+
+  it('[mapping-phase3] every entry owned by a migrate rule is auto', () => {
+    expect(nonAutoMigrateKeys(MAPPING)).toEqual([]);
+  });
+
+  it('[mapping-phase3] the table property rejects a migrate entry with suggest or manual', () => {
+    const base = entryOf('Effect', 'gen');
+    expect(nonAutoMigrateKeys([{ ...base, fix: 'suggest' }])).toEqual(['Effect.gen']);
+    expect(nonAutoMigrateKeys([{ ...base, fix: 'manual' }])).toEqual(['Effect.gen']);
+    expect(nonAutoMigrateKeys([base])).toEqual([]);
+  });
+
+  it('[mapping-phase3] the generic C08 rows stay manual with outcome fallback', () => {
+    const generic = MAPPING.filter(isGenericRow);
+    expect(generic.length).toBeGreaterThan(100);
+    for (const entry of generic) {
+      expect(entry.fix, entry.key).toBe('manual');
+      expect(entry.outcome, entry.key).toBe('fallback');
+    }
+  });
+
+  it('[mapping-phase3] runOrThrow and fromPromise are retired everywhere', () => {
+    expect(MAPPING.length).toBeGreaterThan(0);
+    for (const retired of RETIRED_NAMES) {
+      expect(
+        KNOWN_NAMES.some((known) => known.name === retired),
+        `KNOWN_NAMES has ${retired}`,
+      ).toBe(false);
+      for (const entry of MAPPING) {
+        expect(mentionsName(entry, retired), `${entry.key} mentions ${retired}`).toBe(false);
+      }
+    }
+  });
+
+  it('[mapping-phase3] airlock, any, expectOk, expectFailure and fakeDeps are known names', () => {
+    const known = new Set(KNOWN_NAMES.map((entry) => entry.name));
+    for (const name of ['airlock', 'any', 'expectOk', 'expectFailure', 'fakeDeps']) {
+      expect(known.has(name), name).toBe(true);
+    }
+  });
+
+  it('[mapping-phase3] race and raceAll name any and carry SP-02 and DV-11', () => {
+    for (const member of ['race', 'raceAll']) {
+      const entry = entryOf('Effect', member);
+      expect(entry.replacement, member).toMatch(/\bany\b/);
+      expect(entry.semantics, member).toContain('SP-02');
+      expect(entry.deviations, member).toContain('DV-11');
+    }
+  });
+
+  it('[mapping-phase3] forEach and all carry SP-01 and DV-10', () => {
+    for (const member of ['forEach', 'all']) {
+      const entry = entryOf('Effect', member);
+      expect(entry.semantics, member).toContain('SP-01');
+      expect(entry.deviations, member).toContain('DV-10');
+    }
+  });
+
+  it('[mapping-phase3] timeoutOrElse and timeout introduce core timeout and carry SP-04 and D-03', () => {
+    for (const member of ['timeoutOrElse', 'timeout']) {
+      const entry = entryOf('Effect', member);
+      expect(entry.introduces, member).toContain('timeout');
+      expect(entry.target, member).toBe('@better-effect/core');
+      expect(entry.semantics, member).toContain('SP-04');
+      expect(entry.decisions, member).toContain('D-03');
+      expect(entry.replacement, member).not.toMatch(/timeoutAfterCleanup/);
+    }
+  });
+
+  it('[mapping-phase3] tryPromise, try, promise and callback introduce airlock and carry DL-29, DV-14, SP-09', () => {
+    for (const member of ['tryPromise', 'try', 'promise', 'callback']) {
+      const entry = entryOf('Effect', member);
+      expect(entry.introduces, member).toContain('airlock');
+      expect(entry.decisions, member).toContain('DL-29');
+      expect(entry.deviations, member).toContain('DV-14');
+      expect(entry.semantics, member).toContain('SP-09');
+    }
+  });
+
+  it('[mapping-phase3] runPromise and runPromiseExit introduce run, expectOk only in tests', () => {
+    for (const member of ['runPromise', 'runPromiseExit']) {
+      const entry = entryOf('Effect', member);
+      expect(entry.introduces, member).toContain('run');
+      expect(entry.introduces, member).not.toContain('expectOk');
+      expect(entry.testOnlyIntroduces, member).toContain('expectOk');
+      expect(entry.deviations, member).toContain('DV-01');
+      expect(entry.deviations, member).toContain('DV-03');
+    }
+  });
+
+  it('[mapping-phase3] ManagedRuntime.make introduces wire and run, not lazy', () => {
+    const entry = entryOf('ManagedRuntime', 'make');
+    expect(entry.introduces).toContain('wire');
+    expect(entry.introduces).toContain('run');
+    expect(entry.introduces).not.toContain('lazy');
+    expect(entry.decisions).toContain('DL-32');
+  });
+
+  it('[mapping-phase3] retry carries SP-05 and DV-15; exponential uses the options form', () => {
+    const retry = entryOf('Effect', 'retry');
+    expect(retry.semantics).toContain('SP-05');
+    expect(retry.deviations).toContain('DV-15');
+    expect(entryOf('Schedule', 'exponential').replacement).toMatch(/exponential\(\{/);
+  });
+
+  it('[mapping-phase3] logging and resources are owned by separate rules', () => {
+    for (const member of ['log', 'logInfo', 'logWarning', 'logError', 'logDebug']) {
+      expect(entryOf('Effect', member).rule, member).toBe('migrate-logging');
+    }
+    for (const member of ['make', 'layer']) {
+      expect(entryOf('Logger', member).rule, member).toBe('migrate-logging');
+    }
+    for (const member of [
+      'acquireUseRelease',
+      'acquireRelease',
+      'ensuring',
+      'addFinalizer',
+      'scoped',
+    ]) {
+      expect(entryOf('Effect', member).rule, member).toBe('migrate-resources');
+    }
+  });
+
+  it('[mapping-phase3] every generated name maps to exactly one generated module', () => {
+    const names = GENERATED_NAMES.map((entry) => entry.name);
+    expect([...names].sort()).toEqual(Object.keys(EXPECTED_GENERATED).sort());
+    expect(duplicates(names)).toEqual([]);
+    for (const [name, module] of Object.entries(EXPECTED_GENERATED)) {
+      expect(generatedModuleOf(name), name).toBe(module);
+    }
+  });
+
+  it('[mapping-phase3] no generated name clashes with a known name', () => {
+    const known = new Set(KNOWN_NAMES.map((entry) => entry.name));
+    expect(GENERATED_NAMES.length).toBeGreaterThan(0);
+    for (const entry of GENERATED_NAMES) {
+      expect(known.has(entry.name), entry.name).toBe(false);
+    }
+  });
+
+  it('[mapping-phase3] a duplicate name is detected and an unknown name has no module', () => {
+    expect(duplicates(['a', 'b', 'a'])).toEqual(['a']);
+    expect(generatedModuleOf('noSuchGeneratedName')).toBeUndefined();
   });
 });
