@@ -66,6 +66,13 @@
       "options": {
         "command": "node tools/scripts/clean-room-check.ts"
       }
+    },
+    "banned-words": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/banned-words.ts"
+      }
     }
   }
 }
