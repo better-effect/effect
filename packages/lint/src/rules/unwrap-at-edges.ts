@@ -14,6 +14,7 @@ import {
 import type { CoreNames } from '../kit/core-ops.ts';
 import { DEFAULT_EDGE_DIRS, isEdgeFile } from '../kit/edges.ts';
 import { isTestFile } from '../kit/test-file.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Options of `unwrap-at-edges`. */
 export interface UnwrapAtEdgesOptions {
@@ -41,10 +42,7 @@ export const unwrapAtEdgesRule: YagniRule = defineYagniRule({
       },
     ],
     docs: { description: 'Report unwrap inside an op body instead of at an edge.' },
-    messages: {
-      unwrapInOp:
-        '`unwrap` throws the failure as an error, and inside an op that throw becomes a defect instead of a typed failure. Fix: keep `unwrap` for edges such as handlers, scripts and the `airlocks` directory, and let an op pass the failure on with `use`.',
-    },
+    messages: messagesOf('unwrap-at-edges'),
   },
   defaultOptions: [DEFAULT_UNWRAP_AT_EDGES_OPTIONS],
   createOnce: (context) => {

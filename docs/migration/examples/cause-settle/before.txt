@@ -1,0 +1,3 @@
+// Effect-style sketch (not compiled).
+// Effect.exit never fails: the outcome (success or Cause) becomes a plain value.
+const outcome = await Effect.runPromise(Effect.exit(risky));

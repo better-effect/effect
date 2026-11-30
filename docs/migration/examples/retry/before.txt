@@ -1,0 +1,3 @@
+// Effect-style sketch (not compiled).
+// retry takes a Schedule: recurs(2) means two more tries after the first.
+const resilient = Effect.retry(flakyCall, Schedule.recurs(2));

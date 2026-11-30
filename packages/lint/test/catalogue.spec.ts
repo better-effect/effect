@@ -53,7 +53,7 @@ Feature: Rule catalogue
   Scenario: row attributes follow the plan
     Given a literal table of the rows the re-plan changes or adds
     Then no-instant-network-retry needs syntax-subset, name-your-ops is an error, no-catch-all-in-op offers no fix
-    And core-mcwa-only, no-top-level-await, explicit-concurrency, race-semantics, unwrap-at-edges, no-underscore-tag and consistent-dep-names have their listed severity, needs, fix, engine and status backlog
+    And core-mcwa-only, no-top-level-await, explicit-concurrency, race-semantics, unwrap-at-edges, no-underscore-tag and consistent-dep-names have their listed severity, needs, fix and engine; the first six are status built since T-990 (registered), consistent-dep-names stays backlog
 
   Scenario: repo-only rows
     Given core-mcwa-only and no-top-level-await
@@ -591,7 +591,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     needs: 'syntax',
     fix: 'none',
     engine: 'L1',
-    status: 'backlog',
+    status: 'built',
     presets: ['internal'],
   },
   'no-top-level-await': {
@@ -599,7 +599,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     needs: 'syntax',
     fix: 'none',
     engine: 'L1',
-    status: 'backlog',
+    status: 'built',
     presets: ['internal'],
   },
   'explicit-concurrency': {
@@ -607,7 +607,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     needs: 'syntax',
     fix: 'suggestion',
     engine: 'L1',
-    status: 'backlog',
+    status: 'built',
     presets: [],
   },
   'race-semantics': {
@@ -615,7 +615,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     needs: 'syntax-subset',
     fix: 'none',
     engine: 'L1',
-    status: 'backlog',
+    status: 'built',
     presets: [],
   },
   'unwrap-at-edges': {
@@ -623,7 +623,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     needs: 'syntax-subset',
     fix: 'none',
     engine: 'L1',
-    status: 'backlog',
+    status: 'built',
     presets: [],
   },
   'no-underscore-tag': {
@@ -631,7 +631,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     needs: 'syntax',
     fix: 'suggestion',
     engine: 'L1',
-    status: 'backlog',
+    status: 'built',
     presets: [],
   },
   'consistent-dep-names': {

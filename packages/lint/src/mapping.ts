@@ -222,7 +222,13 @@ export const KNOWN_NAMES: readonly KnownName[] = [
 ];
 
 /** Names that no better-effect package exports any more: an unbound use is reported, never imported. */
-export const RETIRED_NAMES: readonly string[] = ['runOrThrow', 'fromPromise', 'OpFailure', 'Outcome', 'lazy'];
+export const RETIRED_NAMES: readonly string[] = [
+  'runOrThrow',
+  'fromPromise',
+  'OpFailure',
+  'Outcome',
+  'lazy',
+];
 
 /** Names provided by generated modules, not by a better-effect package. */
 export const GENERATED_NAMES: readonly GeneratedName[] = [

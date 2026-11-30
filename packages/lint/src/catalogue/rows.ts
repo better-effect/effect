@@ -709,6 +709,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'add `default: return x satisfies never;`',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'unique-tag',
@@ -724,6 +725,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'rename one class; the tag equals the class name',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-fail-without-return',
@@ -796,6 +798,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         "compare `e._tag === 'Name'`",
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-tag-class-mismatch',
@@ -837,6 +840,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'use a `kind` field for data unions',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-ignored-outcome',
@@ -855,6 +859,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'wrap the awaited call in `expectOk(...)`',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-signal-swallow',
@@ -874,6 +879,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Add a check of the run signal that rethrows the error as the first statement of the catch block',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-promise-all-in-op',
@@ -893,6 +899,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Replace the call with `use(<combinator>([...]))` of the matching core combinator',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-ambient-clock',
@@ -915,6 +922,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Use `random()` from the op context',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'require-using',
@@ -949,6 +957,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Replace it with the value in milliseconds, for example `30_000`',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-escaping-lease-value',
@@ -963,6 +972,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Keep every use inside the lease block',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-unannotated-factory',
@@ -981,6 +991,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Add `satisfies Factories<AppDeps>` after the map',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-result-in-factory',
@@ -995,6 +1006,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Return the value, or raise a typed failure through the factory context `fail`',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-handle-in-op-body',
@@ -1009,6 +1021,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Create it once in a `wire` factory or at module level',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-retry-if',
@@ -1037,6 +1050,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Add `retryOnError` with the transient tags',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-unbounded-repeat',
@@ -1051,6 +1065,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Add a bound, or run it with a signal',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-unbounded-capacity',
@@ -1065,6 +1080,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Write a number, or justify `Infinity` in a comment',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-use-in-stream-callback',
@@ -1079,6 +1095,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'return the op instead of calling `use`',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-throwing-parse',
@@ -1097,6 +1114,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Use `await use(decode(schema)(input))`',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-leaked-secret',
@@ -1115,6 +1133,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'move the call into one of the boundary modules',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-unlisted-secret',
@@ -1133,6 +1152,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'add it to `secrets`',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-dynamic-span-name',
@@ -1147,6 +1167,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'use a literal name and put ids in `attributes`',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-unmapped-failure',
@@ -1162,6 +1183,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'remove the cast and add the missing tag entry',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-leaky-failure-body',
@@ -1177,6 +1199,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'write a mapper that picks the public fields',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-ambient-deps',
@@ -1191,6 +1214,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'add it to the deps of the op and read it from `deps`',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-orphan-promise',
@@ -1206,6 +1230,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Await it, or wrap it in an airlock op and give that op to `s.spawn(...)` so the scope waits for it',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'require-abandon-after',
@@ -1224,6 +1249,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Add `abandonAfter` with the suggested milliseconds to the scope options',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-manual-release',
@@ -1242,6 +1268,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Delete the manual call',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-floating-spawn',
@@ -1256,6 +1283,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Spawn only inside the `scope` callback and keep `s` local',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-detached-work',
@@ -1270,6 +1298,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Use `s.spawn` inside a scope',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'loop-checks-signal',
@@ -1288,6 +1317,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Add `<signal>.throwIfAborted();` as the first statement of the loop body',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-empty-catch',
@@ -1303,6 +1333,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
       ],
       rethrow: ['The caught error is dropped', 'rethrow it with `throw` and the caught name'],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-catch-all-in-op',
@@ -1317,6 +1348,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'use `recover` and list the tags you handle; let defects pass through',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-shared-op-state',
@@ -1331,6 +1363,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'keep the state inside the op body, or put it in a handle created in a `wire` factory',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'name-your-ops',
@@ -1349,6 +1382,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'use `{{name}}` as the name of the op',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-generator-ops',
@@ -1401,6 +1435,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'move them into `const {{name}}` and wrap that constant',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'suggest-extract',
@@ -1420,6 +1455,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'create an airlock for the library in `airlocks/` and call that',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-platform-duplicate',
@@ -1434,6 +1470,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'use `{{platform}}`',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'airlock-transient-safe',
@@ -1588,6 +1625,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'use a web API, or move the code out of core',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-top-level-await',
@@ -1603,6 +1641,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'move the work into a function that the caller awaits',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'explicit-concurrency',
@@ -1623,6 +1662,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         "Add `concurrency: 'unbounded'` to the options",
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'race-semantics',
@@ -1638,6 +1678,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Use `any` for the first success; keep `race` only where the first to settle is meant',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'unwrap-at-edges',
@@ -1653,6 +1694,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'keep `unwrap` for edges such as handlers, scripts and the `airlocks` directory, and let an op pass the failure on with `use`',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-underscore-tag',
@@ -1669,6 +1711,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
       ],
       useName: ['This reads `_tag`', 'read `name` instead'],
     },
+    status: 'built',
   }),
   plan({
     id: 'consistent-dep-names',

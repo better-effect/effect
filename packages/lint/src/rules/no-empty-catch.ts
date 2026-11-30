@@ -4,6 +4,7 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { isMarker, rethrowEdits } from './no-empty-catch/rethrow.ts';
 import type { BlockComment } from './no-empty-catch/rethrow.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Options of `no-empty-catch`. */
 export interface NoEmptyCatchOptions {
@@ -33,11 +34,7 @@ export const noEmptyCatchRule: YagniRule = defineYagniRule({
       },
     ],
     docs: { description: 'Report an empty catch block that swallows the error.' },
-    messages: {
-      emptyCatch:
-        'A `catch` block is empty or swallows the error, so the outcome is lost. Fix: handle the error (convert it with `recover` by tag), or rethrow it.',
-      rethrow: 'The caught error is dropped. Fix: rethrow it with `throw` and the caught name.',
-    },
+    messages: messagesOf('no-empty-catch'),
   },
   defaultOptions: [DEFAULT_NO_EMPTY_CATCH_OPTIONS],
   createOnce: (context) => {

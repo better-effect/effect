@@ -1,13 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["eslint", "typescript", "unicorn", "oxc", "import"],
-  "jsPlugins": [
-    "./tools/lint-local/plugin.ts",
-    {
-      "name": "@better-effect",
-      "specifier": "@better-effect/lint"
-    }
-  ],
+  "jsPlugins": ["./tools/lint-local/plugin.ts"],
   "categories": {
     "correctness": "error"
   },
@@ -24,22 +18,7 @@
     ],
     "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
     "import/no-namespace": "error",
-    "local/no-export-all": "error",
-    "@better-effect/no-floating-op": "error",
-    "@better-effect/forward-signal": "error",
-    "@better-effect/no-fail-without-return": "error",
-    "@better-effect/no-throw-failure": "error",
-    "@better-effect/no-nested-run": "error",
-    "@better-effect/no-tag-class-mismatch": "error",
-    "@better-effect/require-using": "error",
-    "@better-effect/no-generator-ops": "error",
-    "@better-effect/no-pipe-chains": "error",
-    "@better-effect/airlock-transient-safe": "error",
-    "@better-effect/no-raw-throwing-call": "warn",
-    "@better-effect/explicit-scope-exit": "error",
-    "@better-effect/no-instant-network-retry": "warn",
-    "@better-effect/no-duration-string": "error",
-    "@better-effect/no-effect-data-shape": "error"
+    "local/no-export-all": "error"
   },
   "overrides": [
     {
@@ -48,7 +27,14 @@
         "@better-effect/no-floating-op": "off",
         "@better-effect/forward-signal": "off",
         "@better-effect/no-effect-data-shape": "off",
-        "@better-effect/no-tag-class-mismatch": "off"
+        "@better-effect/no-tag-class-mismatch": "off",
+        "@better-effect/name-your-ops": "off",
+        "@better-effect/no-shared-op-state": "off",
+        "@better-effect/no-orphan-promise": "off",
+        "@better-effect/no-promise-all-in-op": "off",
+        "@better-effect/no-ignored-outcome": "off",
+        "@better-effect/no-instanceof-failure": "off",
+        "@better-effect/no-nonexhaustive-tag-switch": "off"
       }
     },
     {
@@ -61,6 +47,23 @@
       "rules": {
         "@better-effect/no-tag-class-mismatch": "off"
       }
+    },
+    {
+      "files": [
+        "packages/cli/src/bench/bundle.ts",
+        "packages/cli/src/upgrade.ts",
+        "packages/cli/src/worktree.ts"
+      ],
+      "rules": {
+        "@better-effect/no-empty-catch": "off"
+      }
+    },
+    {
+      "files": ["packages/test/src/expect.ts"],
+      "rules": {
+        "@better-effect/no-nonexhaustive-tag-switch": "off"
+      }
     }
-  ]
+  ],
+  "extends": ["./packages/lint/presets/oxlint/recommended.json"]
 }

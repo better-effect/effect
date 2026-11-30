@@ -1,5 +1,6 @@
-import type { Node, Scope } from '@oxlint/plugins';
-import { asRecord, isRecord } from './ast.ts';
+import type { Context, Node, Scope } from '@oxlint/plugins';
+import { asNode, asRecord, isRecord } from './ast.ts';
+import type { NodeRecord } from './ast.ts';
 
 /** One local name bound by an import declaration. */
 export interface ImportedName {
@@ -55,4 +56,42 @@ export function resolvesToImport(scope: Scope | null, name: string): boolean {
     current = current.upper;
   }
   return false;
+}
+
+const BETTER_EFFECT_SCOPE = '@better-effect/';
+
+function scopeOf(context: Context, node: NodeRecord): Scope | null {
+  return context.sourceCode.getScope(
+    asNode(node) as Parameters<Context['sourceCode']['getScope']>[0],
+  );
+}
+
+/** Local import name to the module specifier it comes from (every specifier style). */
+export function importSources(program: Node): ReadonlyMap<string, string> {
+  return new Map([...importedNames(program)].map(([local, entry]) => [local, entry.source]));
+}
+
+/**
+ * True when `identifier` is imported from a `@better-effect/*` module according to `imports` and the name still
+ * resolves to that import from the identifier's scope (not shadowed).
+ */
+export function isImportedFromBetterEffect(
+  context: Context,
+  imports: ReadonlyMap<string, ImportedName>,
+  identifier: NodeRecord,
+): boolean {
+  const name = String(identifier['name']);
+  const entry = imports.get(name);
+  return (
+    entry !== undefined &&
+    entry.source.startsWith(BETTER_EFFECT_SCOPE) &&
+    resolvesToImport(scopeOf(context, identifier), name)
+  );
+}
+
+/** True when the root identifier of a callee (`f` or `ns.f`) resolves to an import and is not shadowed. */
+export function isImportedCallee(context: Context, callee: NodeRecord): boolean {
+  const root = callee['type'] === 'MemberExpression' ? callee['object'] : callee;
+  if (!isRecord(root) || root['type'] !== 'Identifier') return false;
+  return resolvesToImport(scopeOf(context, callee), String(root['name']));
 }

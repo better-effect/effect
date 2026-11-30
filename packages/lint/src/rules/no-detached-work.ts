@@ -13,6 +13,7 @@ import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { resolvesToImport } from '../kit/imports.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Globals whose callback runs later, outside any scope. */
 export const DEFERRING_CALLS: ReadonlySet<string> = new Set([
@@ -32,10 +33,7 @@ export const noDetachedWorkRule: YagniRule = defineYagniRule({
       description:
         'Report `void run(...)` and timer callbacks that start ops, which nobody waits for.',
     },
-    messages: {
-      detachedWork:
-        'Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it. Fix: Use `s.spawn` inside a scope.',
-    },
+    messages: messagesOf('no-detached-work'),
   },
   defaultOptions: [],
   createOnce: (context) => {

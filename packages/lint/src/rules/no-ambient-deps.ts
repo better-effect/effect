@@ -5,7 +5,9 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { coreNames, isFunctionNode, isOpBody, opBodyAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
-import { importSources, isSingletonInit } from './no-ambient-deps/singletons.ts';
+import { importSources } from '../kit/imports.ts';
+import { isSingletonInit } from './no-ambient-deps/singletons.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Names that may be read although they are ambient: none by default. */
 export const DEFAULT_ALLOW: readonly string[] = [];
@@ -45,10 +47,7 @@ export const noAmbientDepsRule: YagniRule = defineYagniRule({
       description:
         'Report an op that reads a global or module-level singleton instead of its deps.',
     },
-    messages: {
-      ambientDep:
-        'An op reads `{{name}}`, a global or module-level singleton, instead of its deps, so the compiler cannot see the dependency. Fix: add it to the deps of the op and read it from `deps`.',
-    },
+    messages: messagesOf('no-ambient-deps'),
   },
   defaultOptions: [DEFAULT_NO_AMBIENT_DEPS_OPTIONS],
   createOnce: (context) => {

@@ -1,8 +1,7 @@
-import type { Node } from '@oxlint/plugins';
-import { asRecord, childNodes, isRecord, rangeOf } from '../../kit/ast.ts';
+import { childNodes, isRecord, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { BeName } from '../../kit/be-imports.ts';
-import { wrapperChain } from '../../kit/wrappers.ts';
+import { isLiteralShape, wrapperChain } from '../../kit/wrappers.ts';
 import type { WrapperLink } from '../../kit/wrappers.ts';
 
 /** Marker that stands for the wrapped op in a normalised combination. */
@@ -16,58 +15,6 @@ export interface Occurrence {
   /** Node the report is placed on. */
   readonly node: NodeRecord;
   readonly start: number;
-}
-
-function isLiteralShape(node: unknown): boolean {
-  if (!isRecord(node)) return false;
-  switch (node['type']) {
-    case 'Literal':
-      return true;
-    case 'TemplateLiteral':
-      return Array.isArray(node['expressions']) && node['expressions'].length === 0;
-    case 'UnaryExpression':
-      return isLiteralShape(node['argument']);
-    case 'ArrayExpression':
-      return (
-        Array.isArray(node['elements']) &&
-        (node['elements'] as readonly unknown[]).every(isLiteralShape)
-      );
-    case 'ObjectExpression':
-      return (
-        Array.isArray(node['properties']) &&
-        (node['properties'] as readonly unknown[]).every(
-          (property) =>
-            isRecord(property) &&
-            property['type'] === 'Property' &&
-            property['computed'] !== true &&
-            property['shorthand'] !== true &&
-            property['kind'] === 'init' &&
-            isLiteralShape(property['value']),
-        )
-      );
-    default:
-      return false;
-  }
-}
-
-/** Local import name to the module specifier it comes from. */
-export function importSources(program: Node): ReadonlyMap<string, string> {
-  const found = new Map<string, string>();
-  const body = asRecord(program)['body'];
-  if (!Array.isArray(body)) return found;
-  for (const statement of body as readonly unknown[]) {
-    if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') continue;
-    const source = statement['source'];
-    if (!isRecord(source) || typeof source['value'] !== 'string') continue;
-    if (!Array.isArray(statement['specifiers'])) continue;
-    for (const specifier of statement['specifiers'] as readonly unknown[]) {
-      const local = isRecord(specifier) ? specifier['local'] : undefined;
-      if (isRecord(local) && typeof local['name'] === 'string') {
-        found.set(local['name'], source['value']);
-      }
-    }
-  }
-  return found;
 }
 
 function normalise(text: string): string {

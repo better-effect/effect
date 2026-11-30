@@ -2,7 +2,12 @@
   "typedOnly": {
     "note": "Rules that need type information run in eslint and rslint (typed preset) and are absent in oxlint jsPlugins.",
     "absentIn": ["oxlint"],
-    "rules": []
+    "rules": [
+      "@better-effect/no-leaky-failure-body",
+      "@better-effect/no-orphan-promise",
+      "@better-effect/no-tag-on-data",
+      "@better-effect/no-unmapped-failure"
+    ]
   },
   "hostSpecificIds": [
     {

@@ -17,6 +17,7 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Core calls whose dropped result belongs to `no-floating-op`. */
 export const FLOATING_OP_OWNED: ReadonlySet<string> = new Set(['run', 'settle', 'asResult']);
@@ -46,10 +47,7 @@ export const noOrphanPromiseRule: YagniRule = defineYagniRule({
       description:
         'Report a promise started inside an op that is not awaited, returned or owned by a scope.',
     },
-    messages: {
-      orphanPromise:
-        'A promise is started inside an op and not awaited, returned or given to a scope, so cancel cannot reach it (`void p` and `.catch(() => {})` do not count). Fix: Await it, or wrap it in an airlock op and give that op to `s.spawn(...)` so the scope waits for it.',
-    },
+    messages: messagesOf('no-orphan-promise'),
   },
   defaultOptions: [],
   createOnce: (context) => {

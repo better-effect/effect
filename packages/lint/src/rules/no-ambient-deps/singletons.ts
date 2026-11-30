@@ -1,27 +1,6 @@
-import type { Node } from '@oxlint/plugins';
-import { asRecord, isRecord } from '../../kit/ast.ts';
+import { isRecord } from '../../kit/ast.ts';
 
 const BETTER_EFFECT_SCOPE = '@better-effect/';
-
-/** Local import name to the module specifier it comes from (every specifier style). */
-export function importSources(program: Node): ReadonlyMap<string, string> {
-  const found = new Map<string, string>();
-  const body = asRecord(program)['body'];
-  if (!Array.isArray(body)) return found;
-  for (const statement of body as readonly unknown[]) {
-    if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') continue;
-    const source = statement['source'];
-    if (!isRecord(source) || typeof source['value'] !== 'string') continue;
-    if (!Array.isArray(statement['specifiers'])) continue;
-    for (const specifier of statement['specifiers'] as readonly unknown[]) {
-      if (!isRecord(specifier)) continue;
-      const local = specifier['local'];
-      if (isRecord(local) && typeof local['name'] === 'string')
-        found.set(local['name'], source['value']);
-    }
-  }
-  return found;
-}
 
 function rootName(node: unknown): string | undefined {
   let current: unknown = node;

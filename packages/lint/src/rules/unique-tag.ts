@@ -6,6 +6,7 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { packageKeyOf, registryFor } from '../kit/program-registry.ts';
 import { tagUses } from './unique-tag/tag-classes.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Registry key of every file when the scope is the whole workspace. */
 export const WORKSPACE_REGISTRY_KEY = 'workspace';
@@ -45,10 +46,7 @@ export const uniqueTagRule: YagniRule = defineYagniRule({
       },
     ],
     docs: { description: 'Require every failure class to have its own tag string.' },
-    messages: {
-      duplicateTag:
-        'Two failure classes use the same tag string, so they merge in `recover` and on the wire. Fix: rename one class; the tag equals the class name.',
-    },
+    messages: messagesOf('unique-tag'),
   },
   defaultOptions: [DEFAULT_UNIQUE_TAG_OPTIONS],
   createOnce: (context) => {

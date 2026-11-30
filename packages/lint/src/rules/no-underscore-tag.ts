@@ -10,6 +10,7 @@ import {
   literalOf,
   touchesEffect,
 } from './no-underscore-tag/shapes.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Options of `no-underscore-tag`. */
 export interface NoUnderscoreTagOptions {
@@ -48,11 +49,7 @@ export const noUnderscoreTagRule: YagniRule = defineYagniRule({
       },
     ],
     docs: { description: 'Report the _tag discriminant; errors are told apart by name.' },
-    messages: {
-      underscoreTag:
-        'The `_tag` field tells errors apart, but the platform `name` field is the discriminant. Fix: use `name` instead of `_tag`.',
-      useName: 'This reads `_tag`. Fix: read `name` instead.',
-    },
+    messages: messagesOf('no-underscore-tag'),
   },
   defaultOptions: [DEFAULT_NO_UNDERSCORE_TAG_OPTIONS],
   createOnce: (context) => {

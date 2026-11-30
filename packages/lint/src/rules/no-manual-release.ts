@@ -3,8 +3,8 @@ import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { createHandleMatcher } from './no-manual-release/handles.ts';
-import type { HandleMatcher } from './no-manual-release/handles.ts';
+import { createHandleMatcher } from '../kit/handles.ts';
+import type { HandleMatcher } from '../kit/handles.ts';
 
 /** Methods treated as a manual release of a lease, permit or resource handle. */
 export const DEFAULT_RELEASE_METHODS: readonly string[] = [

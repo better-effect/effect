@@ -1,6 +1,6 @@
-import { childNodes, isRecord } from '../../kit/ast.ts';
-import type { NodeRecord } from '../../kit/ast.ts';
-import { isFunctionNode } from '../../kit/core-ops.ts';
+import { childNodes, isRecord } from './ast.ts';
+import type { NodeRecord } from './ast.ts';
+import { isFunctionNode } from './core-ops.ts';
 
 /** Every node below `root` (root included), skipping nested functions, in source order; stops when `visit` returns true. */
 export function someOutsideFunctions(

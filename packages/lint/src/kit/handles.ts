@@ -1,23 +1,28 @@
-import type { Context, Scope } from '@oxlint/plugins';
-import { asRecord, childNodes, isRecord } from '../../kit/ast.ts';
-import type { NodeRecord } from '../../kit/ast.ts';
-import { coreMemberOf, coreNames, coreNamespaces } from '../../kit/core-ops.ts';
-import type { CoreNames } from '../../kit/core-ops.ts';
-import { importedNames, resolvesToImport } from '../../kit/imports.ts';
-import type { ImportedName } from '../../kit/imports.ts';
+import type { Context } from '@oxlint/plugins';
+import { asRecord, childNodes, isRecord } from './ast.ts';
+import type { NodeRecord } from './ast.ts';
+import { coreMemberOf, coreNames, coreNamespaces } from './core-ops.ts';
+import type { CoreNames } from './core-ops.ts';
+import { importedNames, isImportedFromBetterEffect } from './imports.ts';
+import type { ImportedName } from './imports.ts';
 
-/** Names of the functions whose call creates a resource. */
+/** Names of the functions whose call creates a resource (released with `await using`). */
 export const RESOURCE_FACTORIES: readonly string[] = ['resource'];
 
-/** Names of the methods that take a lease. */
+/** Names of the methods that take a lease (released with `await using`). */
 export const LEASE_METHODS: readonly string[] = ['lease'];
 
-/** Names of the methods that take a permit. */
+/** Names of the methods that take a permit (released with `using`). */
 export const PERMIT_METHODS: readonly string[] = ['acquire'];
+
+/** What an acquisition hands out. */
+export type AcquisitionKind = 'resource' | 'lease' | 'permit';
 
 /** Recogniser of handle acquisitions for one file. */
 export interface HandleMatcher {
-  /** True when `init` (one optional outer `await`) acquires a resource, lease or permit. */
+  /** Kind of the acquisition in `init` (one optional outer `await`), or undefined when it is not one. */
+  acquisitionKind(init: unknown): AcquisitionKind | undefined;
+  /** True when `init` acquires a resource, lease or permit. */
   isAcquisition(init: unknown): boolean;
 }
 
@@ -52,20 +57,8 @@ export function createHandleMatcher(context: Context, program: NodeRecord): Hand
   const resourceConstants = new Set<string>();
   const handleSources = new Set<string>();
 
-  const scopeOf = (node: NodeRecord): Scope | null =>
-    context.sourceCode.getScope(
-      node as unknown as Parameters<Context['sourceCode']['getScope']>[0],
-    );
-
-  const isBetterEffectImport = (identifier: NodeRecord): boolean => {
-    const name = String(identifier['name']);
-    const entry = imports.get(name);
-    return (
-      entry !== undefined &&
-      entry.source.startsWith('@better-effect/') &&
-      resolvesToImport(scopeOf(identifier), name)
-    );
-  };
+  const isBetterEffectImport = (identifier: NodeRecord): boolean =>
+    isImportedFromBetterEffect(context, imports, identifier);
 
   const isResourceCall = (node: unknown): boolean =>
     isRecord(node) &&
@@ -114,18 +107,16 @@ export function createHandleMatcher(context: Context, program: NodeRecord): Hand
     );
   };
 
-  return {
-    isAcquisition(init) {
-      let expression: unknown = init;
-      if (isRecord(expression) && expression['type'] === 'AwaitExpression') {
-        expression = expression['argument'];
-      }
-      if (!isRecord(expression) || expression['type'] !== 'CallExpression') return false;
-      return (
-        isResourceAcquisition(expression) ||
-        isMethodAcquisition(expression, LEASE_METHODS) ||
-        isMethodAcquisition(expression, PERMIT_METHODS)
-      );
-    },
+  const acquisitionKind = (init: unknown): AcquisitionKind | undefined => {
+    let expression: unknown = init;
+    if (isRecord(expression) && expression['type'] === 'AwaitExpression') {
+      expression = expression['argument'];
+    }
+    if (!isRecord(expression) || expression['type'] !== 'CallExpression') return undefined;
+    if (isResourceAcquisition(expression)) return 'resource';
+    if (isMethodAcquisition(expression, LEASE_METHODS)) return 'lease';
+    return isMethodAcquisition(expression, PERMIT_METHODS) ? 'permit' : undefined;
   };
+
+  return { acquisitionKind, isAcquisition: (init) => acquisitionKind(init) !== undefined };
 }

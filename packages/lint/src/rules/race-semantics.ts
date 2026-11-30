@@ -6,6 +6,7 @@ import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { resolvesToImport } from '../kit/imports.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Asks the author to confirm every core `race` call: it means first to settle, not first success. */
 export const raceSemanticsRule: YagniRule = defineYagniRule({
@@ -17,10 +18,7 @@ export const raceSemanticsRule: YagniRule = defineYagniRule({
       description:
         'Report core `race`, which means first to settle, where Effect code meant first success.',
     },
-    messages: {
-      raceSemantics:
-        '`race` here means the first to settle; in code that came from Effect it meant the first to succeed. Fix: Use `any` for the first success; keep `race` only where the first to settle is meant.',
-    },
+    messages: messagesOf('race-semantics'),
   },
   defaultOptions: [],
   createOnce: (context) => {

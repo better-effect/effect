@@ -72,6 +72,12 @@ function hasSourceCondition(value: unknown): boolean {
   return SOURCE_CONDITION in value || Object.values(value).some((item) => hasSourceCondition(item));
 }
 
+/** Export-target pattern to RegExp: each star spans any characters, including slashes. */
+function globToRegExp(pattern: string): RegExp {
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.+');
+  return new RegExp(`^${escaped}$`);
+}
+
 /** Problems found in a packed manifest; `files` are tarball-relative, without the `package/` prefix. */
 export function validatePacked(manifest: unknown, files: readonly string[]): readonly string[] {
   const problems: string[] = [];
@@ -80,7 +86,11 @@ export function validatePacked(manifest: unknown, files: readonly string[]): rea
   const targets: string[] = [];
   exportTargets(record['exports'], targets);
   for (const target of targets) {
-    if (!known.has(target.replace(/^\.\//, ''))) {
+    const path = target.replace(/^\.\//, '');
+    const present = path.includes('*')
+      ? files.some((file) => globToRegExp(path).test(file))
+      : known.has(path);
+    if (!present) {
       problems.push(`exported file ${target} is not in the tarball`);
     }
   }

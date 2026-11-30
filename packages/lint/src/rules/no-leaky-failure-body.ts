@@ -15,6 +15,7 @@ import {
   isRecipeCall,
   RECIPE_OPTION_PROPERTIES,
 } from './no-unmapped-failure/recipe.ts';
+import { messagesOf } from '../catalogue.ts';
 
 // TypeFlags / ObjectFlags values, read without importing `typescript` at run time.
 const FLAG_ANY = 1;
@@ -114,10 +115,7 @@ export const noLeakyFailureBodyRule: YagniRule = defineYagniRule({
       },
     ],
     docs: { description: 'Report a numeric status entry that sends a sensitive failure field.' },
-    messages: {
-      leakyFailureBody:
-        'A numeric status shorthand sends every field of `{{tag}}`, which has the sensitive field `{{field}}`. Fix: write a mapper that picks the public fields.',
-    },
+    messages: messagesOf('no-leaky-failure-body'),
   },
   defaultOptions: [DEFAULT_NO_LEAKY_FAILURE_BODY_OPTIONS],
   createOnce: (context) => {

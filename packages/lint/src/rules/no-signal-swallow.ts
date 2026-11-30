@@ -12,7 +12,8 @@ import {
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { isStringLiteral, memberName, someOutsideFunctions } from './no-signal-swallow/scan.ts';
+import { isStringLiteral, memberName, someOutsideFunctions } from '../kit/scan.ts';
+import { messagesOf } from '../catalogue.ts';
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
 
@@ -32,12 +33,7 @@ export const noSignalSwallowRule: YagniRule = defineYagniRule({
     docs: {
       description: 'Report a catch inside an op that handles an abort and never rethrows it.',
     },
-    messages: {
-      abortSwallowed:
-        'This catch or ignored result eats an abort, so a cancelled run carries on as if nothing happened. Fix: Rethrow the abort, or move the recovery into `recover` or `orElse`.',
-      rethrowAbort:
-        'Rethrow the abort before the catch block handles the error. Fix: Add a check of the run signal that rethrows the error as the first statement of the catch block.',
-    },
+    messages: messagesOf('no-signal-swallow'),
   },
   defaultOptions: [],
   createOnce: (context) => {
