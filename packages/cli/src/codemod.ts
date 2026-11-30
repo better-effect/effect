@@ -13,7 +13,7 @@ import { loadMappingTable, loadMessageKeys } from './mapping-table.ts';
 import type { Ports } from './ports.ts';
 import { detectFormatter, mergeImports } from './tidy.ts';
 import type { FormatterName } from './tidy.ts';
-import type { SiteDraft } from './types.ts';
+import type { IdempotentMark, SiteDraft } from './types.ts';
 
 /** Upper bound of fix passes when the caller gives none. */
 export const DEFAULT_MAX_PASSES = 10;
@@ -101,6 +101,8 @@ export interface CodemodResult {
   readonly residual: readonly SiteDraft[];
   /** Sites a migrate rule offered a fix for in the first pass (the rewrites); optional so fake results may omit it. */
   readonly applied?: readonly SiteDraft[];
+  /** Every `idempotent(...)` the codemod wrote (SP-17); optional so fake results may omit it. */
+  readonly idempotentMarks?: readonly IdempotentMark[];
   readonly maxPassesReached: boolean;
   readonly errors: readonly CodemodWriteError[];
   /** Formatter that ran over the changed files; `none` when the project has none. Optional so fake results may omit it. */
