@@ -14,6 +14,7 @@ import { opNameAt, withOpName } from './migrate-combinators/naming.ts';
 import { opBlock, queryOf } from './migrate-combinators/suggest.ts';
 import { loggerFactory, standaloneLoggerBlock } from './migrate-logging/logger.ts';
 import { LEVEL_OF, loggerArguments } from './migrate-logging/message.ts';
+import { LAYER_MERGE_MEMBERS, layerCallMember } from './migrate-services/layers.ts';
 import { enclosingFunction, logBodyEdits, LOGGER_TYPE } from './migrate-logging/op-body.ts';
 import type { LogStatement } from './migrate-logging/op-body.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -247,15 +248,29 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
       return true;
     };
 
-    /** True when `call` is the deps argument of `Effect.provide(op, call)`: deps hold the service itself. */
+    /**
+     * True when `call` is the deps of `Effect.provide(op, deps)` or of the data-last `Effect.provide(deps)`, directly or
+     * as an argument of `Layer.merge`-like calls (any depth) that are those deps: migrate-services spreads such a merge
+     * into plain deps, which hold the service itself.
+     */
     const isProvideDeps = (call: NodeRecord): boolean => {
-      const parent = parentOf(call);
+      let deps = call;
+      let parent = parentOf(deps);
+      while (
+        parent !== undefined &&
+        (parent['arguments'] as readonly unknown[] | undefined)?.includes(deps) === true &&
+        LAYER_MERGE_MEMBERS.has(layerCallMember(parent, bindings) ?? '')
+      ) {
+        deps = parent;
+        parent = parentOf(deps);
+      }
       const callee = parent?.['callee'];
       if (parent?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
       if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return false;
       const used = resolveEffectMember(asNode(callee), bindings);
       const args = parent['arguments'] as readonly NodeRecord[];
-      return used?.module === 'Effect' && used.member === 'provide' && args[1] === call;
+      const isDeps = args.length === 1 ? args[0] === deps : args[1] === deps;
+      return used?.module === 'Effect' && used.member === 'provide' && isDeps;
     };
 
     const loggerCall = (node: Node, record: NodeRecord, use: EffectMember): void => {
@@ -284,7 +299,12 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
         resolveEffectMember(asNode(make['callee']), bindings) === undefined;
       const factory =
         args.length === 1 && isMake
-          ? loggerFactory(context.sourceCode, make, lineIndent(context.sourceCode, record))
+          ? loggerFactory(
+              context.sourceCode,
+              make,
+              lineIndent(context.sourceCode, record),
+              isProvideDeps(record),
+            )
           : args.length === 1 && projectLogger
             ? `{ log: ${isProvideDeps(record) ? '' : '() => '}${context.sourceCode.getText(asNode(make))} }`
             : undefined;
