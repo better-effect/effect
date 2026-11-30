@@ -668,6 +668,54 @@ export const a = op<{ errors: Gone }>()(async ({ use, fail }) => {
 });
 ```
 
+## Namespace use of a name that is also an effect module (T-1320)
+
+`Clock` is both a better-effect type name and an effect module. An unbound `Clock` that is the object of a member access (`Clock.currentTimeMillis`) is the effect module used as a namespace, so it is never imported as the type; the owning rule (`migrate-time`) rewrites the member, and a later pass adds `Clock` only if a type use of it is left.
+
+```gherkin
+@rule:migrate-imports @fix:none @T-1320
+Scenario: an unbound effect module used as a namespace is not imported as a type
+  Given the source below, where `Clock` has no binding and its member is read
+  When the rule runs with --fix
+  Then there is no report and no import is added (no `import type { Clock }`)
+```
+```ts
+export const read = Clock.currentTimeMillis;
+```
+
+```gherkin
+@rule:migrate-imports @fix:auto @T-1320
+Scenario: an unbound Clock used as a type is still imported
+  Given the source below, where `Clock` is only a type annotation
+  When the rule runs with --fix
+  Then it reports `autoAddImport` at 1:19 with data name `Clock` and source `@better-effect/core`
+  And the output is the second block
+```
+```ts
+export type Reader = Clock;
+```
+```ts
+import type { Clock } from '@better-effect/core';
+export type Reader = Clock;
+```
+
+```gherkin
+@rule:migrate-imports @fix:auto @T-1320
+Scenario: a namespace read next to a type use of the same unbound name imports the type once (exceptional)
+  Given the source below uses `Clock` as a type and `Clock.currentTimeMillis` as a namespace
+  When the rule runs with --fix
+  Then the type import is added once and the namespace use does not add a second name
+```
+```ts
+export type Reader = Clock;
+export const read = Clock.currentTimeMillis;
+```
+```ts
+import type { Clock } from '@better-effect/core';
+export type Reader = Clock;
+export const read = Clock.currentTimeMillis;
+```
+
 ## Reports without a fix (fallback; code stays valid)
 
 ```gherkin
@@ -823,9 +871,32 @@ const valid: ValidCase[] = [
       '});',
     ),
   },
+  {
+    name: '[migrate-imports] an unbound effect module used as a namespace is not imported as a type',
+    code: 'export const read = Clock.currentTimeMillis;',
+  },
 ];
 
 const invalid: InvalidCase[] = [
+  {
+    name: '[migrate-imports] an unbound Clock used as a type is still imported',
+    code: 'export type Reader = Clock;',
+    errors: [report('autoAddImport', { name: 'Clock', source: '@better-effect/core' })],
+    output: lines(
+      "import type { Clock } from '@better-effect/core';",
+      'export type Reader = Clock;',
+    ),
+  },
+  {
+    name: '[migrate-imports] a namespace read next to a type use of the same unbound name imports the type once (exceptional)',
+    code: lines('export type Reader = Clock;', 'export const read = Clock.currentTimeMillis;'),
+    errors: [report('autoAddImport', { name: 'Clock', source: '@better-effect/core' })],
+    output: lines(
+      "import type { Clock } from '@better-effect/core';",
+      'export type Reader = Clock;',
+      'export const read = Clock.currentTimeMillis;',
+    ),
+  },
   {
     name: '[migrate-imports] a core name introduced by another fixer is imported and the dead effect declaration is dropped',
     code: lines("import { Effect } from 'effect';", 'export const one = op()(async () => 1);'),

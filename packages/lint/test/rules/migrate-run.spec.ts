@@ -11,7 +11,7 @@ Rewrites:
 - Inside an op body the failure is read with `use`, never with `unwrap` (the rule leaves a call whose operand still has pending inner use unchanged, `autoRun` without a fix).
 - The deps argument is filled with `{}`. Options `{ signal }` move to the third argument; an options identifier is copied as is.
 - Inside `expect(...)` (tests) the subject is not an edge, so the call becomes `run(p, {}).then(expectOk)`: `expectOk` returns the value or throws an AssertionError carrying the failure message and the original error as `cause` (C-TEST expect, PT-12).
-- `Effect.flip` directly inside a runner (tests) becomes `expectFailure(await run(op, {}), 'Tag')`; the tag comes from a following `toBeInstanceOf(Class)` or `_tag` assertion on the same variable, otherwise the call is left unchanged and `fallbackFlipTag` is reported (`expectFailure` needs the tag, C-TEST expect).
+- `Effect.flip` directly inside a runner (tests) becomes `expectFailure(await run(op, {}), 'Tag')`; the tag comes from a following `toBeInstanceOf(Class)` or `_tag` assertion on the same variable. When no tag can be found (T-1316: the failure comes from a service method, so the type does not name it) the awaited call still becomes a plain failure read, `await run(op, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)))`: the failure itself when the result is a failure, and the rejection the flipped promise would have raised otherwise (a defect, an abort). Only a flip that is not awaited at the call reports `fallbackFlipTag`, code unchanged.
 - `runPromiseExit` becomes `run`; its exit usage is rewritten by recognised patterns: `Exit.isFailure(e)` gives `e.kind !== 'ok'`, `Exit.isSuccess(e)` gives `e.kind === 'ok'`, `Cause.squash(e.cause)` gives `e.kind === 'aborted' ? e.reason : e.kind === 'defect' ? e.defect : e.error` (the three non-ok kinds each read their own member: `reason` for aborted, `defect` for defect, `error` for failure). Other exit usage keeps working as a value (the value is now a result read by `kind`) and gets the fallback report `fallbackExitUsage`.
 - Synchronous runners: a call whose operand was already turned into a plain function in the same file (migrate-gen produced a function without `op(`) is unwrapped to the plain call; otherwise, when the enclosing function is already async, `unwrap(await run(...))` in place; otherwise report `fallbackRunSync` (code unchanged, R-01). A `runSync` whose operand is still an `Effect.gen` waits for migrate-gen (`pendingInner`).
 - `runFork` has no counterpart yet (D-05 open): report `fallbackRunFork`, code unchanged.
@@ -24,8 +24,8 @@ Message ids and texts (agent-facing: what is wrong, then Fix):
 - `autoRunExit`: "The exit value of Effect is a cause tree, `run` returns a flat result read by `kind`. Fix: use `run` and switch on `kind` (`ok`, `failure`, `defect`, `aborted`)."
 - `autoRunSyncUnwrap`: "The operand of the synchronous runner is already a plain function. Fix: call it directly."
 - `fallbackExitUsage`: "This use of the exit value has no automatic rewrite. Fix: switch on `kind` (`ok`, `failure`, `defect`, `aborted`) instead."
-- `fallbackFlipTag`: "`expectFailure` needs the failure tag and none could be found. Fix: write `expectFailure(await run(op, {}), 'Tag')` yourself."
-- `fallbackRunSync`: "An op is async and cannot be run synchronously. Fix: make the caller async and `await run(...)`, or make the operand a plain function."
+- `fallbackFlipTag`: "The flipped failure is not awaited where it is run, so no failure read can be written. Fix: write `await run(op, {})` and read `error` when `kind` is `'failure'` yourself; see `#running`."
+- `fallbackRunSync`: "An op is async and cannot be run synchronously. Fix: make the caller async and write `unwrap(await run(op, {}))`, or, when the operand is a plain function, call it directly; see `#running`." The text names both edits because the rule cannot see into an imported operand (T-1316).
 - `fallbackRunFork`: "`run` has no background fork. Fix: run inside `scope` with `s.spawn` or await `run(...)`."
 - `pendingInner`: "The operand is still an `Effect.gen`. Fix: none needed here; `migrate-gen` converts it first, then run this rule again."
 - `autoRunFactoryDeps`: "A factory map is not a deps object. Fix: build it with `wire(map)` and run the op with the built deps."
@@ -229,15 +229,59 @@ expect(error).toBeInstanceOf(SecretWriteFailed);
 ```
 
 ```gherkin
-@rule:migrate-run @fix:none @phase3 @D-02 @map:Effect.flip
-Scenario: flip inside a runner whose failure tag cannot be found
+@rule:migrate-run @fix:auto @T-1316 @map:Effect.flip @pr55:test/aws-secrets.test.ts:25
+Scenario: flip inside a runner whose failure tag cannot be found becomes a plain failure read
   Given the test file `src/sample.test.ts` and no assertion that names the failure class
   When the rule runs with --fix
-  Then it reports `fallbackFlipTag` and changes nothing (`expectFailure` needs the tag; a placeholder would not type-check)
+  Then the awaited call becomes `await run(write, {}).then(...)` that yields the failure when the result kind is `failure` and unwraps any other result
+  And no `expectFailure` and no invented tag appear
 ```
 ```ts
 const error = await Effect.runPromise(Effect.flip(write));
 log(error);
+```
+```ts
+const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));
+log(error);
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @T-1316 @map:Effect.flip
+Scenario: a tagless flip keeps its options and a provided deps object
+  Given the test file with `await Effect.runPromise(Effect.flip(write), { signal })` and no tag assertion
+  When the rule runs with --fix
+  Then the options move to the third argument of `run`, as for any other runner call
+```
+```ts
+const error = await Effect.runPromise(Effect.flip(write), { signal });
+log(error);
+```
+```ts
+const error = await run(write, {}, { signal }).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));
+log(error);
+```
+
+```gherkin
+@rule:migrate-run @fix:none @T-1316 @map:Effect.flip
+Scenario: a flip whose promise is not awaited at the call still reports
+  Given the test file `src/sample.test.ts` and `Effect.runPromise(Effect.flip(write)).then(log)`
+  When the rule runs with --fix
+  Then it reports `fallbackFlipTag` and changes nothing (exceptional: there is no awaited value to replace)
+```
+```ts
+Effect.runPromise(Effect.flip(write)).then(log);
+```
+
+```gherkin
+@rule:migrate-run @fix:none @T-1316 @map:Effect.runSync @pr55:test/endpoint.test.ts:79
+Scenario: runSync of an imported operand inside an assertion arrow reports and changes nothing
+  Given the test file `src/sample.test.ts` with `expect(() => Effect.runSync(requireKey(k))).toThrow(/x/)` where `requireKey` is imported
+  When the rule runs with --fix
+  Then it reports `fallbackRunSync` and the text does not change (the arrow is not async and the operand cannot be inspected)
+  And the message names both edits: `unwrap(await run(op, {}))` or a direct call of a plain function
+```
+```ts
+expect(() => Effect.runSync(requireKey(k))).toThrow(/x/);
 ```
 
 ```gherkin
@@ -988,12 +1032,48 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[migrate-run] flip inside a runner whose failure tag cannot be found',
+    name: '[migrate-run] flip inside a runner whose failure tag cannot be found becomes a plain failure read',
     code: withHeader(
       lines('const error = await Effect.runPromise(Effect.flip(write));', 'log(error);'),
     ),
     filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        "const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));",
+        'log(error);',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] a tagless flip keeps its options and a provided deps object',
+    code: withHeader(
+      lines(
+        'const error = await Effect.runPromise(Effect.flip(write), { signal });',
+        'log(error);',
+      ),
+    ),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        "const error = await run(write, {}, { signal }).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));",
+        'log(error);',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] a flip whose promise is not awaited at the call still reports',
+    code: withHeader('Effect.runPromise(Effect.flip(write)).then(log);'),
+    filename: 'src/sample.test.ts',
     errors: [report('fallbackFlipTag')],
+    output: null,
+  },
+  {
+    name: '[migrate-run] runSync of an imported operand inside an assertion arrow reports and changes nothing',
+    code: withHeader('expect(() => Effect.runSync(requireKey(k))).toThrow(/x/);'),
+    filename: 'src/sample.test.ts',
+    errors: [report('fallbackRunSync')],
     output: null,
   },
   {
