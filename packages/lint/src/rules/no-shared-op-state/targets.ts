@@ -16,33 +16,35 @@ function rootIdentifier(node: unknown): NodeRecord | undefined {
   return isRecord(current) && current['type'] === 'Identifier' ? current : undefined;
 }
 
+/** Pattern nodes that hold a list of sub-patterns, by the key that holds the list. */
+const LIST_KEYS: ReadonlyMap<string, string> = new Map([
+  ['ObjectPattern', 'properties'],
+  ['ArrayPattern', 'elements'],
+]);
+
+/** Pattern nodes that wrap one sub-pattern, by the key that holds it. */
+const WRAPPED_KEYS: ReadonlyMap<string, string> = new Map([
+  ['Property', 'value'],
+  ['AssignmentPattern', 'left'],
+  ['RestElement', 'argument'],
+]);
+
 /** Identifiers a write to `target` reaches: plain identifiers, roots of member chains, and those inside destructuring patterns. */
 export function writtenIdentifiers(target: unknown): readonly NodeRecord[] {
   if (!isRecord(target)) return [];
-  switch (target['type']) {
-    case 'Identifier':
-      return [target];
-    case 'MemberExpression': {
-      const root = rootIdentifier(target);
-      return root === undefined ? [] : [root];
-    }
-    case 'ObjectPattern':
-      return Array.isArray(target['properties'])
-        ? (target['properties'] as readonly unknown[]).flatMap(writtenIdentifiers)
-        : [];
-    case 'ArrayPattern':
-      return Array.isArray(target['elements'])
-        ? (target['elements'] as readonly unknown[]).flatMap(writtenIdentifiers)
-        : [];
-    case 'Property':
-      return writtenIdentifiers(target['value']);
-    case 'AssignmentPattern':
-      return writtenIdentifiers(target['left']);
-    case 'RestElement':
-      return writtenIdentifiers(target['argument']);
-    default:
-      return [];
+  const type = String(target['type']);
+  if (type === 'Identifier') return [target];
+  if (type === 'MemberExpression') {
+    const root = rootIdentifier(target);
+    return root === undefined ? [] : [root];
   }
+  const listKey = LIST_KEYS.get(type);
+  if (listKey !== undefined) {
+    const list = target[listKey];
+    return Array.isArray(list) ? (list as readonly unknown[]).flatMap(writtenIdentifiers) : [];
+  }
+  const wrappedKey = WRAPPED_KEYS.get(type);
+  return wrappedKey === undefined ? [] : writtenIdentifiers(target[wrappedKey]);
 }
 
 /** True when an initialiser is `new Map(...)`-like, an array literal or an object literal. */

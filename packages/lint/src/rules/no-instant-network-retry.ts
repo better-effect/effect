@@ -104,18 +104,21 @@ export const noInstantNetworkRetryRule: YagniRule = defineYagniRule({
       return entry !== undefined && entry.source.split('/').includes(AIRLOCK_DIR);
     };
 
+    /** A retried call: an airlock call, a network op build, or a call of a same-file op factory. */
+    const isNetworkCall = (target: NodeRecord): boolean => {
+      const callee = target['callee'];
+      if (!isRecord(callee)) return false;
+      if (isAirlockCallee(callee)) return true;
+      if (isOpBuildCall(target)) return buildsNetworkOp(target);
+      if (callee['type'] !== 'Identifier') return false;
+      const bound = bindings.get(String(callee['name']));
+      return bound !== undefined && isFunctionNode(bound) && buildsNetworkOp(bound);
+    };
+
     /** The retried expression is a network target (airlock call, network op, or a call of an op factory). */
     const isNetworkTarget = (target: NodeRecord, depth = 0): boolean => {
       if (depth > 2) return false;
-      if (target['type'] === 'CallExpression') {
-        const callee = target['callee'];
-        if (!isRecord(callee)) return false;
-        if (isAirlockCallee(callee)) return true;
-        if (isOpBuildCall(target)) return buildsNetworkOp(target);
-        if (callee['type'] !== 'Identifier') return false;
-        const bound = bindings.get(String(callee['name']));
-        return bound !== undefined && isFunctionNode(bound) && buildsNetworkOp(bound);
-      }
+      if (target['type'] === 'CallExpression') return isNetworkCall(target);
       if (target['type'] === 'Identifier') {
         const bound = bindings.get(String(target['name']));
         return bound !== undefined && !isFunctionNode(bound) && isNetworkTarget(bound, depth + 1);
