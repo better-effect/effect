@@ -47,7 +47,7 @@ Scenario: a factory op reads the deps built so far
 Scenario: two failing factories built in parallel report the first failure and keep the other
   Given independent factory ops `a` failing `ConfigInvalid` after 10 ms and `b` failing `TlsUnavailable` after 20 ms
   When deps runs and the clock advances 20 ms
-  Then the outcome is a failure with ConfigInvalid, the TlsUnavailable failure is listed in `suppressed`, and the unrelated built entries are disposed
+  Then the outcome is a failure with ConfigInvalid, the TlsUnavailable failure is listed in `errors`, and the unrelated built entries are disposed
   And a slower sibling that is still pending when the first failure arrives has its signal aborted
 
 @DL-32 @new
@@ -56,10 +56,10 @@ Scenario: the union of errors across factories
   Then `app.deps` has error type `ConfigInvalid | TlsUnavailable` (type test), and `recover(app.deps, { ConfigInvalid, TlsUnavailable })` handles both exhaustively
 
 @DL-32 @new
-Scenario: a typed failure whose cleanup throws becomes a defect with the failure suppressed
+Scenario: a typed failure whose cleanup throws becomes a defect with the failure errors
   Given `a` whose disposer throws 'cleanup bad' and a later factory op failing ConfigInvalid
   When deps runs
-  Then the outcome is a defect with 'cleanup bad' and the ConfigInvalid failure in `suppressed`
+  Then the outcome is a defect with 'cleanup bad' and the ConfigInvalid failure in `errors`
 
 @DL-32 @pr55 @new
 Scenario: router config from the environment as an inline op
@@ -260,7 +260,7 @@ describe('wire/typed-failures', () => {
     expect(valueOf(outcome)).toBe('config:URL');
   });
 
-  it('[DL-32] a typed failure whose cleanup throws becomes a defect with the failure suppressed', async () => {
+  it('[DL-32] a typed failure whose cleanup throws becomes a defect with the failure errors', async () => {
     const log: string[] = [];
     const app = wire({
       a: () => failingRelease(log, 'a', 'cleanup bad'),

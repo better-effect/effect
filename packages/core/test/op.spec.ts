@@ -7,9 +7,9 @@ Feature: core/op
   Governing rules: S-core-01..05, 07, 08, 09, 15, 29..33. Decisions: D-30, D-36, D-09, D-11, D-57, D-61.
   Test helpers RED-SPEC will build: manual clock, deferred, gate.
   Reading note (phase 3, T-611, DL-27): calling an op directly, "op(deps, ctx)", is the internal call protocol: it
-  resolves a Result ({ ok: true, value } or { ok: false, error }) and rejects with a thrown value (a defect) or with
+  resolves a Result ({ kind: 'ok', value } or { kind: 'failure', error }) and rejects with a thrown value (a defect) or with
   the abort reason. The public edge is different: "run(op)" and "settle(op)" never reject and report the same four
-  kinds, { kind: "defect", error } for a thrown value (the field is `error`, CF-04). Scenarios below that say the op
+  kinds, { kind: "defect", defect } for a thrown value (the field is `defect`, DL-62). Scenarios below that say the op
   "resolves to { ok ... }" or "rejects" describe the call protocol; scenarios that say "outcome" describe run or settle.
   The scenarios marked @phase3 replace the "no abort noticed within one macrotask" rule (#28): an op never ends before
   its body has settled; an abort is a request (DL-15 guarantee 3, CC-02 rules 2 to 4, DV-06, DL-17).
@@ -86,20 +86,20 @@ Feature: core/op
   Scenario: the body's return value becomes the ok result
     Given a body that returns the object { n: 1 }
     When the op runs
-    Then the promise resolves to { ok: true, value: { n: 1 } } and value is the same returned object
+    Then the promise resolves to { kind: 'ok', value: { n: 1 } } and value is the same returned object
 
   @B-Effect-coreconc01-11 @S-core-04 @upstream:Effect.test.ts:552
   Scenario: a failed Result is converted to a typed failure inside a body
     Given r = err(new NotFound({ id: "1" }))
-    And a body "if (!r.ok) return fail(r.error); return r.value"
+    And a body "if (r.kind !== 'ok') return fail(r.error); return r.value"
     When the op runs
-    Then it resolves to { ok: false, error: r.error } with the same object
+    Then it resolves to { kind: 'failure', error: r.error } with the same object
 
   @B-Effect-coreconc01-11 @upstream:Effect.test.ts:558
   Scenario: a successful Result is read as a value
     Given r = ok(7) and the same body
     When the op runs
-    Then it resolves to { ok: true, value: 7 }
+    Then it resolves to { kind: 'ok', value: 7 }
 
   @B-Effect-coreconc02-02 @S-core-04
   Scenario: fail after an earlier success reports the failure and stops the body
@@ -120,7 +120,7 @@ Feature: core/op
   Scenario: a non-Error value thrown synchronously is passed through untouched
     Given a body that throws the object { message: "boom" } before any await
     When I settle the op
-    Then the outcome is { kind: "defect", error } and error is the same object (Object.is)
+    Then the outcome is { kind: "defect", defect } and defect is the same object (Object.is)
     And no unhandled rejection or uncaught exception is reported while the test runs
 
   @B-Effect-coreconc01-01 @S-core-05
@@ -154,14 +154,14 @@ Feature: core/op
   Scenario: a typed failure of a sub-op stops the enclosing body at that await
     Given a sub-op that ends in the typed failure e, and a body "try { await use(sub); log.push('after') } finally { log.push('cleanup') }"
     When I run the enclosing op
-    Then it resolves to { ok: false, error: e } with the same object
+    Then it resolves to { kind: 'failure', error: e } with the same object
     And the log is ["cleanup"] and "after" was never logged
 
   @B-Effect-coreconc02-02 @S-core-04
   Scenario: any value can be the failure
     Given bodies returning fail("text"), fail(undefined), fail(0) and fail(an object)
     When each op runs
-    Then each resolves to { ok: false, error } with exactly the given value
+    Then each resolves to { kind: 'failure', error } with exactly the given value
 
   # ---------------------------------------------------------------- sequencing recipes (no config module)
 
@@ -416,7 +416,7 @@ Feature: core/op
   Scenario: the same body released with a rejection ends as a defect with the abort reason kept
     Given the same gate, body and controller but the body is released by rejecting the gate with d = new Error("late failure")
     When the controller aborts with "stop" and then the test rejects the gate with d
-    Then the op rejects with d (call protocol) and settle gives { kind: "defect", error: d, suppressed: ["stop"] }
+    Then the op rejects with d (call protocol) and settle gives { kind: "defect", error: d, errors: ["stop"] }
 
   @new @DV-06 @phase3
   Scenario: settle of an ignoring body stays pending and then reports the body's own ending
@@ -446,11 +446,11 @@ Feature: core/op
     And settle gives { kind: "aborted", reason: "stop" }
 
   @new @DL-15 @CC-01 @phase3
-  Scenario: a body that fails with a typed failure after the abort ends as that failure with the reason in suppressed
+  Scenario: a body that fails with a typed failure after the abort ends as that failure with the reason in errors
     Given a gate and a body that waits on the gate and then returns fail(e) with e = new NotFound({ id: "1" })
     And a controller aborted with "halt" while the body waits
     When the test opens the gate
-    Then settle gives { kind: "failure", error: e, suppressed: ["halt"] } with e identical
+    Then settle gives { kind: "failure", error: e, errors: ["halt"] } with e identical
 
   @new @DL-25 @phase3
   Scenario: sleep hands the clock an options object with the run's signal
@@ -509,7 +509,7 @@ Unit tests are generated from this BDD description.
 import { describe, expect, it } from '@rstest/core';
 import { err, ok } from '../src/result.ts';
 import type { Result } from '../src/result.ts';
-import type { Clock, Op, Outcome, RunContext } from '../src/types.ts';
+import type { Clock, Op, RunContext } from '../src/types.ts';
 import { op } from '../src/op.ts';
 import { Tagged } from '../src/tagged.ts';
 import { deferred } from './support/deferred.ts';
@@ -532,18 +532,16 @@ async function settle<A, E, R>(
   target: Op<A, E, R>,
   deps: R,
   ctx?: RunContext,
-): Promise<Outcome<A, E>> {
+): Promise<Result<A, E>> {
   try {
     const result = await target(deps, ctx);
-    return result.ok
-      ? { kind: 'ok', value: result.value }
-      : { kind: 'failure', error: result.error };
+    return result;
   } catch (thrown) {
     const signal = ctx?.signal;
     if (signal?.aborted === true && Object.is(thrown, signal.reason)) {
       return { kind: 'aborted', reason: thrown };
     }
-    return { kind: 'defect', error: thrown };
+    return { kind: 'defect', defect: thrown };
   }
 }
 
@@ -580,7 +578,7 @@ describe('core/op', () => {
     expect(counter).toBe(0);
     const wrapped: Op<number, never, object> = async (deps, ctx) => {
       const result = await built(deps, ctx);
-      return result.ok ? ok(result.value + 1) : result;
+      return result.kind === 'ok' ? ok(result.value + 1) : result;
     };
     expect(typeof wrapped).toBe('function');
     expect(counter).toBe(0);
@@ -698,29 +696,31 @@ describe('core/op', () => {
     const value = { n: 1 };
     const main = op()(async () => Promise.resolve(value));
     const result = await main(NONE);
-    expect(result).toEqual({ ok: true, value: { n: 1 } });
-    expect(result.ok && result.value).toBe(value);
+    expect(result).toEqual({ kind: 'ok', value: { n: 1 } });
+    expect(result.kind === 'ok' && result.value).toBe(value);
   });
 
   it('[B-Effect-coreconc01-11] a failed Result is converted to a typed failure inside a body', async () => {
     const r = ((): Result<number, NotFound> => err(new NotFound({ id: '1' })))();
     const main = op<{ errors: NotFound }>()(async ({ fail }) => {
-      if (!r.ok) return Promise.resolve(fail(r.error));
+      if (r.kind === 'failure') return Promise.resolve(fail(r.error));
+      if (r.kind !== 'ok') throw new Error(`unexpected ${r.kind}`);
       return r.value;
     });
     const result = await main(NONE);
-    expect(result.ok).toBe(false);
-    expect(!result.ok && result.error).toBe(!r.ok && r.error);
-    expect(Object.keys(result).sort()).toEqual(['error', 'ok']);
+    expect(result.kind === 'ok').toBe(false);
+    expect(result.kind === 'failure' && result.error).toBe(r.kind === 'failure' && r.error);
+    expect(Object.keys(result).sort()).toEqual(['error', 'kind']);
   });
 
   it('[B-Effect-coreconc01-11] a successful Result is read as a value', async () => {
     const r = ((): Result<number, NotFound> => ok(7))();
     const main = op<{ errors: NotFound }>()(async ({ fail }) => {
-      if (!r.ok) return Promise.resolve(fail(r.error));
+      if (r.kind === 'failure') return Promise.resolve(fail(r.error));
+      if (r.kind !== 'ok') throw new Error(`unexpected ${r.kind}`);
       return r.value;
     });
-    expect(await main(NONE)).toEqual({ ok: true, value: 7 });
+    expect(await main(NONE)).toEqual({ kind: 'ok', value: 7 });
   });
 
   it('[B-Effect-coreconc02-02] fail after an earlier success reports the failure and stops the body', async () => {
@@ -747,9 +747,9 @@ describe('core/op', () => {
       pending = main(NONE);
     }).not.toThrow();
     await expect(pending).rejects.toBe(boom);
-    expect(await settle(main, NONE)).toEqual({ kind: 'defect', error: boom });
+    expect(await settle(main, NONE)).toEqual({ kind: 'defect', defect: boom });
     const outcome = await settle(main, NONE);
-    expect(outcome.kind === 'defect' && outcome.error).toBe(boom);
+    expect(outcome.kind === 'defect' && outcome.defect).toBe(boom);
   });
 
   it('[B-Effect-coreconc01-01] a non-Error value thrown synchronously is passed through untouched', async () => {
@@ -764,7 +764,7 @@ describe('core/op', () => {
       const main = op()((): Promise<number> => throwValue(thrown));
       const outcome = await settle(main, NONE);
       expect(outcome.kind).toBe('defect');
-      expect(outcome.kind === 'defect' && Object.is(outcome.error, thrown)).toBe(true);
+      expect(outcome.kind === 'defect' && Object.is(outcome.defect, thrown)).toBe(true);
       await flush();
       await flush();
       expect(reports).toEqual([]);
@@ -780,7 +780,7 @@ describe('core/op', () => {
       await use(sub);
       return throwValue('late');
     });
-    expect(await settle(main, NONE)).toEqual({ kind: 'defect', error: 'late' });
+    expect(await settle(main, NONE)).toEqual({ kind: 'defect', defect: 'late' });
   });
 
   const thrownValues: readonly (readonly [string, () => unknown])[] = [
@@ -829,8 +829,8 @@ describe('core/op', () => {
       }
     });
     const result = await main(NONE);
-    expect(result).toEqual({ ok: false, error });
-    expect(!result.ok && result.error).toBe(error);
+    expect(result).toEqual({ kind: 'failure', error });
+    expect(result.kind === 'failure' && result.error).toBe(error);
     expect(log).toEqual(['cleanup']);
   });
 
@@ -844,8 +844,8 @@ describe('core/op', () => {
     it(`[B-Effect-coreconc02-02] any value can be the failure (${label})`, async () => {
       const main = op<{ errors: unknown }>()(async ({ fail }) => Promise.resolve(fail(value)));
       const result = await main(NONE);
-      expect(result.ok).toBe(false);
-      expect(!result.ok && Object.is(result.error, value)).toBe(true);
+      expect(result.kind === 'ok').toBe(false);
+      expect(result.kind === 'failure' && Object.is(result.error, value)).toBe(true);
     });
   }
 
@@ -1057,7 +1057,7 @@ describe('core/op', () => {
     const broken = { db: undefined } as unknown as { db: Db };
     const outcome = await settle(querying, broken);
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && outcome.error).toBeInstanceOf(TypeError);
+    expect(outcome.kind === 'defect' && outcome.defect).toBeInstanceOf(TypeError);
     expect(await idle(broken)).toEqual(ok('idle'));
   });
 
@@ -1065,7 +1065,7 @@ describe('core/op', () => {
     const deps = { n: 1 };
     const main = op<{ deps: { n: number } }>()(async (ctx) => Promise.resolve(ctx.deps));
     const result = await main(deps);
-    expect(result.ok && result.value).toBe(deps);
+    expect(result.kind === 'ok' && result.value).toBe(deps);
     expect(Object.isFrozen(deps)).toBe(false);
   });
 
@@ -1076,8 +1076,8 @@ describe('core/op', () => {
     const before = Date.now();
     const result = await main(NONE);
     const after = Date.now();
-    expect(result.ok).toBe(true);
-    const value = result.ok ? result.value : Number.NaN;
+    expect(result.kind === 'ok').toBe(true);
+    const value = result.kind === 'ok' ? result.value : Number.NaN;
     expect(value).toBeGreaterThanOrEqual(before);
     expect(value).toBeLessThanOrEqual(after);
   });
@@ -1102,7 +1102,7 @@ describe('core/op', () => {
     }
     const result = await running;
     expect(result).toEqual(ok([5000, 9000, 1000]));
-    const last = result.ok ? (result.value[2] ?? 0) : 0;
+    const last = result.kind === 'ok' ? (result.value[2] ?? 0) : 0;
     expect(BigInt(last) * 1_000_000n).toBe(1_000_000_000n);
   });
 
@@ -1113,7 +1113,7 @@ describe('core/op', () => {
     ): Promise<Result<Clock | undefined, never>> => Promise.resolve(ok(ctx?.clock));
     const main = op()(async ({ use }) => use(probe));
     const result = await main(NONE);
-    const clock = result.ok ? result.value : undefined;
+    const clock = result.kind === 'ok' ? result.value : undefined;
     expect(typeof clock?.monotonic).toBe('function');
     let previous = clock?.monotonic?.() ?? Number.NaN;
     for (let i = 0; i < 1000; i += 1) {
@@ -1156,8 +1156,10 @@ describe('core/op', () => {
     );
     const first = await main(NONE);
     const second = await main(NONE);
-    expect(first.ok && [first.value[0], first.value[1]]).toEqual([false, true]);
-    expect(first.ok && second.ok && Object.is(first.value[2], second.value[2])).toBe(true);
+    expect(first.kind === 'ok' && [first.value[0], first.value[1]]).toEqual([false, true]);
+    expect(
+      first.kind === 'ok' && second.kind === 'ok' && Object.is(first.value[2], second.value[2]),
+    ).toBe(true);
   });
 
   it('[S-core-31] default random is Math.random in [0, 1)', async () => {
@@ -1171,7 +1173,7 @@ describe('core/op', () => {
     }
     for (let i = 0; i < 200; i += 1) {
       const result = await main(NONE);
-      const value = result.ok ? result.value : Number.NaN;
+      const value = result.kind === 'ok' ? result.value : Number.NaN;
       expect(value).toBeGreaterThanOrEqual(0);
       expect(value).toBeLessThan(1);
     }
@@ -1404,7 +1406,7 @@ describe('core/op', () => {
       settleController.abort('stop');
       gate.reject(d);
       await expect(calling).rejects.toBe(d);
-      expect(await settling).toEqual({ kind: 'defect', error: d, suppressed: ['stop'] });
+      expect(await settling).toEqual({ kind: 'defect', defect: d, errors: ['stop'] });
     });
   }, 5000);
 
@@ -1483,7 +1485,7 @@ describe('core/op', () => {
     });
   }, 5000);
 
-  it('[new] a body that fails with a typed failure after the abort ends as that failure with the reason in suppressed', async () => {
+  it('[new] a body that fails with a typed failure after the abort ends as that failure with the reason in errors', async () => {
     await withGate(async (gate) => {
       const e = new NotFound({ id: '1' });
       const main = op<{ errors: NotFound }>()(async (ctx) => {
@@ -1497,7 +1499,7 @@ describe('core/op', () => {
       await flush();
       gate.resolve(undefined);
       const outcome = await settling;
-      expect(outcome).toEqual({ kind: 'failure', error: e, suppressed: ['halt'] });
+      expect(outcome).toEqual({ kind: 'failure', error: e, errors: ['halt'] });
       expect(outcome.kind === 'failure' && outcome.error === e).toBe(true);
     });
   }, 5000);
@@ -1647,7 +1649,7 @@ describe('core/op', () => {
         Promise.resolve(fail(new Missing({ id: '1' }))),
       );
       const failure = await failing(NONE);
-      expect(failure.ok).toBe(false);
+      expect(failure.kind === 'ok').toBe(false);
       expect(counting.count()).toBe(1);
       const throwing = op()((): Promise<number> => throwValue(new Error('x')));
       const outcome = await settle(throwing, NONE);

@@ -5,7 +5,7 @@ import { linkAbort } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { invoke } from './internal/invoke.ts';
 import { err, ok } from './result.ts';
-import type { Result } from './result.ts';
+import type { OpResult } from './result.ts';
 import type { AnyOp, DepsOfAll, ErrorOf, Op, RunContext, ValueOf } from './types.ts';
 
 export const LOSER_ABORT_MESSAGE = 'a competing op has already decided the race';
@@ -33,7 +33,7 @@ async function runRace(
   input: unknown,
   deps: unknown,
   ctx: RunContext | undefined,
-): Promise<Result<unknown, unknown>> {
+): Promise<OpResult<unknown, unknown>> {
   const caller = ctx?.signal;
   if (isAborted(caller)) {
     throw caller?.reason;
@@ -58,12 +58,12 @@ async function runRace(
       racer.abort(reason);
     }
   };
-  const onResult = (racer: AbortController, result: Result<unknown, unknown>): void => {
+  const onResult = (racer: AbortController, result: OpResult<unknown, unknown>): void => {
     live.delete(racer);
     if (state.decided) {
       return;
     }
-    if (result.ok) {
+    if (result.kind === 'ok') {
       state.winner = { value: result.value };
       decide();
     } else if (mode === 'race') {
@@ -144,7 +144,7 @@ async function runRace(
   if (state.winner !== undefined) {
     return ok(state.winner.value);
   }
-  // First success found nothing: the last typed failure ends the run, earlier ones are suppressed.
+  // First success found nothing: the last typed failure ends the run, earlier ones are errors.
   const lastFailure = endings.findLast((ending) => ending.kind === 'failure');
   const ordered =
     lastFailure === undefined
@@ -156,9 +156,9 @@ async function runRace(
 function finish(
   ctx: RunContext | undefined,
   endings: readonly ObservedEnding[],
-): Result<never, unknown> {
+): OpResult<never, unknown> {
   const combined = combineEndings(endings);
-  if (combined.suppressed.length > 0) {
+  if (combined.errors.length > 0) {
     reportEnding(ctx, combined);
   }
   if (combined.kind === 'failure') {
