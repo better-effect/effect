@@ -127,8 +127,8 @@ const brief = (o: Result<unknown, unknown>): unknown => (o.kind === 'ok' ? { kin
 const thrown = new Error('socket hang up');
 const unknown = new UnknownFailure({ cause: thrown });
 
-const failing = op<{ errors: string }>()(async ({ fail }) => fail('boom'));
-const succeeding = op()(async () => 7);
+const failing = op<{ errors: string }>('failing')(async ({ fail }) => fail('boom'));
+const succeeding = op('succeeding')(async () => 7);
 const flippedFailing = brief(await run(flip(failing)));
 const flippedOk = brief(await run(flip(succeeding)));
 
@@ -151,12 +151,12 @@ class Busy extends Tagged('Busy')<{ retryAfter: number }> {}
 const app = wire({ greeting: () => 'hello' });
 const context = (ms: number) => ({ getRemainingTimeInMillis: (): number => ms });
 const event = { body: 'world' };
-const okHandler = lambdaHandler({ app, abandonAfter: 50, handle: (e: { body: string }) => op<{ deps: { greeting: string } }>()(async ({ deps }) => deps.greeting + ' ' + e.body) });
-const failHandler = lambdaHandler({ app, abandonAfter: 50, handle: (_e: { body: string }) => op<{ errors: Busy }>()(async ({ fail }) => fail(new Busy({ retryAfter: 3 }))) });
-const defectHandler = lambdaHandler({ app, abandonAfter: 50, handle: (_e: { body: string }) => op()(async (): Promise<string> => { throw new Error('kaput'); }) });
-const hangHandler = lambdaHandler({ app, abandonAfter: 50, handle: (_e: { body: string }) => op()(async (): Promise<string> => new Promise<string>(() => {})) });
+const okHandler = lambdaHandler({ app, abandonAfter: 50, handle: (e: { body: string }) => op<{ deps: { greeting: string } }>('okHandler')(async ({ deps }) => deps.greeting + ' ' + e.body) });
+const failHandler = lambdaHandler({ app, abandonAfter: 50, handle: (_e: { body: string }) => op<{ errors: Busy }>('failHandler')(async ({ fail }) => fail(new Busy({ retryAfter: 3 }))) });
+const defectHandler = lambdaHandler({ app, abandonAfter: 50, handle: (_e: { body: string }) => op('defectHandler')(async (): Promise<string> => { throw new Error('kaput'); }) });
+const hangHandler = lambdaHandler({ app, abandonAfter: 50, handle: (_e: { body: string }) => op('hangHandler')(async (): Promise<string> => new Promise<string>(() => {})) });
 // @ts-expect-error abandonAfter is required
-lambdaHandler({ app, handle: (_e: { body: string }) => op()(async () => 'x') });
+lambdaHandler({ app, handle: (_e: { body: string }) => op('abandonCheck')(async () => 'x') });
 
 const settled = async (promise: Promise<unknown>): Promise<unknown> => promise.then((value) => ({ resolved: value }), (error: unknown) => ({ rejected: error instanceof Error ? error.message : String(error) }));
 const lambda = {
