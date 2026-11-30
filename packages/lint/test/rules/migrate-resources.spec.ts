@@ -213,6 +213,25 @@ op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof use>>; deps: Deps<
 });
 ```
 
+```gherkin
+@rule:migrate-resources @fix:auto @phase3 @DV-21 @T-883 @map:Effect.acquireUseRelease
+Scenario: an inline op acquire, a use parameter and a release arrow that returns an op call
+  Given `Effect.acquireUseRelease(op()(async () => { events.push('open'); return { events }; }), use, (h) => op()(async () => { h.events.push('close'); }))` where `use` is a function parameter
+  When the rule runs with --fix
+  Then it reports `autoResource` at 2:1 (not a fallback) and the output is the second block
+  And the inline acquire is copied as written and adds nothing to the spec (a parameterless op thunk cannot fail with a typed error or need services), so the spec reads only the use step
+  And `use` is taken by the user code, so the op context member is renamed `use: useOp`; the release arrow becomes the async release `async (h) => { h.events.push('close'); }`
+```
+```ts
+Effect.acquireUseRelease(op()(async () => { events.push('open'); return { events }; }), use, (h) => op()(async () => { h.events.push('close'); }));
+```
+```ts
+op<{ errors: ErrorOf<ReturnType<typeof use>>; deps: Deps<ReturnType<typeof use>> }>()(async ({ use: useOp }) => {
+  await using h = await useOp(resource(op()(async () => { events.push('open'); return { events }; }), async (h) => { h.events.push('close'); }));
+  return await useOp(use(h.value));
+});
+```
+
 ## Fallback reports (code stays valid)
 
 ```gherkin
@@ -467,6 +486,21 @@ const invalid: InvalidCase[] = [
     code: withHeader('export const main = Effect.scoped(job);'),
     errors: [report('autoScoped')],
     output: withHeader('export const main = job;'),
+  },
+  {
+    name: '[migrate-resources] an inline op acquire, a use parameter and a release arrow that returns an op call',
+    code: withHeader(
+      "Effect.acquireUseRelease(op()(async () => { events.push('open'); return { events }; }), use, (h) => op()(async () => { h.events.push('close'); }));",
+    ),
+    errors: [reportAt('autoResource', 2, 1)],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<ReturnType<typeof use>>; deps: Deps<ReturnType<typeof use>> }>()(async ({ use: useOp }) => {',
+        "  await using h = await useOp(resource(op()(async () => { events.push('open'); return { events }; }), async (h) => { h.events.push('close'); }));",
+        '  return await useOp(use(h.value));',
+        '});',
+      ),
+    ),
   },
   {
     name: '[migrate-resources] a release that reads the exit argument',
