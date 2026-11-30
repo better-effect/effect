@@ -88,6 +88,24 @@ function importsName(program: NodeRecord, name: string): boolean {
   );
 }
 
+/** The `try` and `catch` properties of a lifter option object; undefined unless it has exactly those two plain properties. */
+function tryCatchProperties(
+  options: NodeRecord,
+): { readonly tryProperty: NodeRecord; readonly catchProperty: NodeRecord } | undefined {
+  const byName = new Map<string, NodeRecord>();
+  for (const property of options['properties'] as readonly NodeRecord[]) {
+    const name = property['type'] === 'Property' ? propertyName(property) : undefined;
+    if (name === undefined || byName.has(name)) return undefined;
+    byName.set(name, property);
+  }
+  const tryProperty = byName.get('try');
+  const catchProperty = byName.get('catch');
+  if (byName.size !== 2 || tryProperty === undefined || catchProperty === undefined) {
+    return undefined;
+  }
+  return { tryProperty, catchProperty };
+}
+
 /** Rewrites `Effect.tryPromise` / `Effect.try` / `Effect.promise` / `Effect.callback` into inline airlock calls. */
 export const migratePromiseInteropRule: YagniRule = defineYagniRule({
   name: 'migrate-promise-interop',
@@ -140,64 +158,32 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
         return edits;
       };
 
-    const check = (node: Node): void => {
-      const call = asRecord(node);
-      const used = resolveCall(call, bindings);
-      if (used?.module !== 'Effect' || !LIFTERS.has(used.member)) return;
-      const member = used.member;
-      const source = context.sourceCode.text;
-      const args = call['arguments'] as readonly NodeRecord[];
-      const first = args[0];
-      if (args.length !== 1 || first === undefined) return;
-      const argText = source.slice(...rangeOf(first));
+    const checkCallback = (node: Node, call: NodeRecord, first: NodeRecord): void => {
+      const result = callbackReplacement(call, first, context.sourceCode, bindings);
+      if (result === undefined) return;
+      if ('problem' in result) {
+        context.report({
+          node,
+          messageId: result.problem === 'resume' ? 'fallbackResumeEffect' : 'fallbackFinalizer',
+        });
+        return;
+      }
+      context.report({
+        node,
+        messageId: 'autoCallback',
+        fix: replaceWith(call, result.text, false),
+      });
+    };
 
-      if (member === 'callback') {
-        const result = callbackReplacement(call, first, context.sourceCode, bindings);
-        if (result === undefined) return;
-        if ('problem' in result) {
-          context.report({
-            node,
-            messageId: result.problem === 'resume' ? 'fallbackResumeEffect' : 'fallbackFinalizer',
-          });
-        } else {
-          context.report({
-            node,
-            messageId: 'autoCallback',
-            fix: replaceWith(call, result.text, false),
-          });
-        }
-        return;
-      }
-      if (member === 'promise') {
-        context.report({
-          node,
-          messageId: 'autoAirlock',
-          fix: replaceWith(call, airlockCall(RETHROW_CLASSIFY, argText), false),
-        });
-        return;
-      }
-      if (first['type'] !== 'ObjectExpression') {
-        if (!FUNCTION_TYPES.has(String(first['type']))) return;
-        context.report({
-          node,
-          messageId: 'autoAirlock',
-          fix: replaceWith(call, airlockCall(UNKNOWN_CLASSIFY, argText), true),
-        });
-        return;
-      }
-      const byName = new Map<string, NodeRecord>();
-      for (const property of first['properties'] as readonly NodeRecord[]) {
-        const name = property['type'] === 'Property' ? propertyName(property) : undefined;
-        if (name === undefined || byName.has(name)) return;
-        byName.set(name, property);
-      }
-      const tryProperty = byName.get('try');
-      const catchProperty = byName.get('catch');
-      if (byName.size !== 2 || tryProperty === undefined || catchProperty === undefined) return;
+    const checkOptions = (node: Node, call: NodeRecord, options: NodeRecord): void => {
+      const properties = tryCatchProperties(options);
+      if (properties === undefined) return;
+      const { tryProperty, catchProperty } = properties;
       if (returnsEffect(catchProperty['value'])) {
         context.report({ node, messageId: 'fallbackCatchEffect' });
         return;
       }
+      const source = context.sourceCode.text;
       const tryText = propertyFunctionText(source, tryProperty);
       const catchText = propertyFunctionText(source, catchProperty);
       if (tryText === undefined || catchText === undefined) return;
@@ -206,6 +192,33 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
         messageId: 'autoAirlock',
         fix: replaceWith(call, airlockCall(catchText, tryText), false),
       });
+    };
+
+    const check = (node: Node): void => {
+      const call = asRecord(node);
+      const used = resolveCall(call, bindings);
+      if (used?.module !== 'Effect' || !LIFTERS.has(used.member)) return;
+      const args = call['arguments'] as readonly NodeRecord[];
+      const first = args[0];
+      if (args.length !== 1 || first === undefined) return;
+      const argText = context.sourceCode.text.slice(...rangeOf(first));
+      if (used.member === 'callback') {
+        checkCallback(node, call, first);
+      } else if (used.member === 'promise') {
+        context.report({
+          node,
+          messageId: 'autoAirlock',
+          fix: replaceWith(call, airlockCall(RETHROW_CLASSIFY, argText), false),
+        });
+      } else if (first['type'] === 'ObjectExpression') {
+        checkOptions(node, call, first);
+      } else if (FUNCTION_TYPES.has(String(first['type']))) {
+        context.report({
+          node,
+          messageId: 'autoAirlock',
+          fix: replaceWith(call, airlockCall(UNKNOWN_CLASSIFY, argText), true),
+        });
+      }
     };
 
     return {

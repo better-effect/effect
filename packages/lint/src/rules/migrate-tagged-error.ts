@@ -55,6 +55,18 @@ function isJsonStringify(callee: unknown): boolean {
   );
 }
 
+/** True when `used` is `Data.<member>`. */
+function isDataMember(used: EffectMember | undefined, member: string): boolean {
+  return used?.module === 'Data' && used.member === member;
+}
+
+/** True for a heritage callee that is itself a call of `Schema.TaggedError`. */
+function isSchemaTaggedError(callee: unknown, bindings: Bindings): boolean {
+  if (!isRecord(callee) || callee['type'] !== 'CallExpression') return false;
+  const inner = resolve(callee['callee'], bindings);
+  return inner?.module === 'Schema' && inner.member === 'TaggedError';
+}
+
 /** Rewrites Effect tagged errors and data classes into `Tagged(tag)` classes and plain classes. */
 export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
   name: 'migrate-tagged-error',
@@ -101,52 +113,49 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
       replaceRange(node, messageId, start, end, rewrite.text);
       if (tag === undefined) context.report({ node, messageId: 'noteEquality' });
     };
+    const visitTaggedClass = (klass: NodeRecord, superClass: NodeRecord): void => {
+      const args = superClass['arguments'];
+      const tag =
+        Array.isArray(args) && args.length === 1 && isRecord(args[0]) ? args[0] : undefined;
+      if (tag === undefined) {
+        context.report({ node: asNode(superClass), messageId: 'fallbackDataFields' });
+        return;
+      }
+      plainClass(klass, superClass, context.sourceCode.getText(asNode(tag)), 'autoTaggedClass');
+    };
+    const visitCallHeritage = (klass: NodeRecord, superClass: NodeRecord): void => {
+      const callee = superClass['callee'];
+      const used = resolve(callee, bindings);
+      if (isDataMember(used, 'TaggedError') && isRecord(callee)) {
+        const [start, end] = rangeOf(callee);
+        replaceRange(asNode(superClass), 'autoTaggedError', start, end, 'Tagged');
+      } else if (isDataMember(used, 'TaggedClass')) {
+        visitTaggedClass(klass, superClass);
+      } else if (isSchemaTaggedError(callee, bindings)) {
+        context.report({ node: asNode(superClass), messageId: 'fallbackSchemaError' });
+      }
+    };
+    const visitBareHeritage = (klass: NodeRecord, superClass: NodeRecord): void => {
+      const used = resolve(superClass, bindings);
+      if (isDataMember(used, 'Class')) {
+        plainClass(klass, superClass, undefined, 'autoDataClass');
+        return;
+      }
+      if (!isDataMember(used, 'Error')) return;
+      const name = tagName(klass);
+      if (name === undefined) {
+        context.report({ node: asNode(superClass), messageId: 'fallbackAnonymous' });
+        return;
+      }
+      const [start, end] = rangeOf(superClass);
+      replaceRange(asNode(superClass), 'autoDataError', start, end, `Tagged('${name}')`);
+    };
     const visitClass = (node: Node): void => {
       const klass = asRecord(node);
       const superClass = klass['superClass'];
       if (!isRecord(superClass)) return;
-      const superNode = asNode(superClass);
-      if (superClass['type'] === 'CallExpression') {
-        const callee = superClass['callee'];
-        const used = resolve(callee, bindings);
-        if (used?.module === 'Data' && used.member === 'TaggedError' && isRecord(callee)) {
-          const [start, end] = rangeOf(callee);
-          replaceRange(superNode, 'autoTaggedError', start, end, 'Tagged');
-        } else if (used?.module === 'Data' && used.member === 'TaggedClass') {
-          const args = superClass['arguments'];
-          const tag =
-            Array.isArray(args) && args.length === 1 && isRecord(args[0]) ? args[0] : undefined;
-          if (tag === undefined) {
-            context.report({ node: superNode, messageId: 'fallbackDataFields' });
-          } else {
-            plainClass(
-              klass,
-              superClass,
-              context.sourceCode.getText(asNode(tag)),
-              'autoTaggedClass',
-            );
-          }
-        } else if (isRecord(callee) && callee['type'] === 'CallExpression') {
-          const inner = resolve(callee['callee'], bindings);
-          if (inner?.module === 'Schema' && inner.member === 'TaggedError') {
-            context.report({ node: superNode, messageId: 'fallbackSchemaError' });
-          }
-        }
-        return;
-      }
-      const used = resolve(superClass, bindings);
-      if (used?.module !== 'Data') return;
-      if (used.member === 'Class') {
-        plainClass(klass, superClass, undefined, 'autoDataClass');
-      } else if (used.member === 'Error') {
-        const name = tagName(klass);
-        if (name === undefined) {
-          context.report({ node: superNode, messageId: 'fallbackAnonymous' });
-          return;
-        }
-        const [start, end] = rangeOf(superClass);
-        replaceRange(superNode, 'autoDataError', start, end, `Tagged('${name}')`);
-      }
+      if (superClass['type'] === 'CallExpression') visitCallHeritage(klass, superClass);
+      else visitBareHeritage(klass, superClass);
     };
     return {
       Program(program: Node): void {
