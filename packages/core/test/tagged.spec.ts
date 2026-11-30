@@ -227,7 +227,7 @@ import { describe, expect, it } from '@rstest/core';
 import { Tagged, Timeout } from '../src/tagged.ts';
 
 type Resource = { readonly resource: string };
-type Loose = Record<string, unknown>;
+type Loose = { x?: unknown };
 
 function isResourceFields(value: unknown): value is Resource {
   return (

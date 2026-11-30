@@ -104,7 +104,7 @@ Feature: core/types
   @types:TagOf
   Scenario: tag literals are collected from a failure union
     Then TagOf of (NotFound | Denied) is "NotFound" | "Denied"
-    And TagOf of (NotFound | Error) is "NotFound"
+    And TagOf of (NotFound | Error) is string, because a plain Error has name string
     And TagOf of never is never
 
   @types:Handlers @types:UnknownTags
@@ -487,7 +487,7 @@ describe('core/types', () => {
   it('[types:TagOf] tag literals are collected from a failure union', () => {
     typeOnly(() => {
       expectEqual<TagOf<NotFound | Denied>, 'NotFound' | 'Denied'>();
-      expectEqual<TagOf<NotFound | Error>, 'NotFound'>();
+      expectEqual<TagOf<NotFound | Error>, string>();
       expectEqual<TagOf<never>, never>();
     });
     expect(true).toBe(true);
