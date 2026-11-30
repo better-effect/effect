@@ -10,6 +10,7 @@ import type { Edit } from '../kit/edits.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
+import { opNameAt, withOpName } from './migrate-combinators/naming.ts';
 import { opBlock, queryOf } from './migrate-combinators/suggest.ts';
 import { loggerFactory, standaloneLoggerBlock } from './migrate-logging/logger.ts';
 import { LEVEL_OF, loggerArguments } from './migrate-logging/message.ts';
@@ -158,7 +159,10 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
         node,
         record,
         'autoLog',
-        `op<{ deps: { log: ${LOGGER_TYPE} } }>()(async ({ deps }) => { deps.log.${level}(${rendered}); })`,
+        withOpName(
+          `op<{ deps: { log: ${LOGGER_TYPE} } }>()(async ({ deps }) => { deps.log.${level}(${rendered}); })`,
+          opNameAt(record, context.filename, context.sourceCode.text),
+        ),
       );
     };
 
@@ -188,6 +192,7 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
         [`Deps<${query}> & { log: ${LOGGER_TYPE} }`],
         ['use', 'deps'],
         [`return await use(provide(${text(body)}, { log: deps.log.child(${text(attributes)}) }));`],
+        opNameAt(record, context.filename, context.sourceCode.text),
       );
       replaceCall(
         node,

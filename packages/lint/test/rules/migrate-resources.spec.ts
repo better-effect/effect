@@ -47,7 +47,7 @@ Scenario: acquireUseRelease with an ignored release
 Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => Effect.ignore(Effect.sync(() => rm(dir))));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async ({ use }) => {
+op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async function sample_L1({ use }) {
   await using dir = await use(resource(makeTemp, (dir) => { try { rm(dir); } catch {} }));
   return await use(write(dir.value));
 });
@@ -64,7 +64,7 @@ Scenario: a release that is a sync effect
 Effect.acquireUseRelease(open, (f) => read(f), (f) => Effect.sync(() => f.close()));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async ({ use }) => {
+op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function sample_L1({ use }) {
   await using f = await use(resource(open, (f) => { f.close(); }));
   return await use(read(f.value));
 });
@@ -81,7 +81,7 @@ Scenario: a release that returns a promise-yielding effect becomes an async rele
 Effect.acquireUseRelease(connect, (c) => query(c), (c) => Effect.promise(() => c.end()));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof connect> | ErrorOf<ReturnType<typeof query>>; deps: Deps<typeof connect> & Deps<ReturnType<typeof query>> }>()(async ({ use }) => {
+op<{ errors: ErrorOf<typeof connect> | ErrorOf<ReturnType<typeof query>>; deps: Deps<typeof connect> & Deps<ReturnType<typeof query>> }>()(async function sample_L1({ use }) {
   await using c = await use(resource(connect, async (c) => { await c.end(); }));
   return await use(query(c.value));
 });
@@ -99,7 +99,7 @@ Scenario: ensuring runs the cleanup shielded in a finally block
 Effect.ensuring(x, cleanup);
 ```
 ```ts
-op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async ({ use }) => {
+op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async function sample_L1({ use }) {
   try { return await use(x); } finally { await use(shield(cleanup)); }
 });
 ```
@@ -173,7 +173,7 @@ Scenario: a release that is an already migrated op call becomes an async release
 Effect.acquireUseRelease(open, (f) => read(f), (f) => op()(async () => { f.close(); }));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async ({ use }) => {
+op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function sample_L1({ use }) {
   await using f = await use(resource(open, async (f) => { f.close(); }));
   return await use(read(f.value));
 });
@@ -191,7 +191,7 @@ Scenario: a release or acquire that is a named function op becomes a plain relea
 Effect.acquireUseRelease(op()(async function open_L1() { return makeFile(); }), (f) => read(f), (f) => op()(async function close_L1() { f.close(); }));
 ```
 ```ts
-op<{ errors: ErrorOf<ReturnType<typeof read>>; deps: Deps<ReturnType<typeof read>> }>()(async ({ use }) => {
+op<{ errors: ErrorOf<ReturnType<typeof read>>; deps: Deps<ReturnType<typeof read>> }>()(async function sample_L1({ use }) {
   await using f = await use(resource(op()(async function open_L1() { return makeFile(); }), async (f) => { f.close(); }));
   return await use(read(f.value));
 });
@@ -221,7 +221,7 @@ Scenario: an op release whose body uses `this` keeps its arrow thunk (exceptiona
 Effect.acquireUseRelease(open, (f) => read(f), (f) => op()(async () => { this.log(f); }));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async ({ use }) => {
+op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function sample_L1({ use }) {
   await using f = await use(resource(open, async (f) => { this.log(f); }));
   return await use(read(f.value));
 });
@@ -238,7 +238,7 @@ Scenario: the use step is an identifier, the binding comes from the release para
 Effect.acquireUseRelease(open, consume, (f) => Effect.sync(() => f.close()));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof consume>>; deps: Deps<typeof open> & Deps<ReturnType<typeof consume>> }>()(async ({ use }) => {
+op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof consume>>; deps: Deps<typeof open> & Deps<ReturnType<typeof consume>> }>()(async function sample_L1({ use }) {
   await using f = await use(resource(open, (f) => { f.close(); }));
   return await use(consume(f.value));
 });
@@ -255,7 +255,7 @@ Scenario: the use step is named `use`, the op context member is renamed
 Effect.acquireUseRelease(open, use, (f) => Effect.sync(() => f.close()));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof use>>; deps: Deps<typeof open> & Deps<ReturnType<typeof use>> }>()(async ({ use: useOp }) => {
+op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof use>>; deps: Deps<typeof open> & Deps<ReturnType<typeof use>> }>()(async function sample_L1({ use: useOp }) {
   await using f = await useOp(resource(open, (f) => { f.close(); }));
   return await useOp(use(f.value));
 });
@@ -274,7 +274,7 @@ Scenario: an inline op acquire, a use parameter and a release arrow that returns
 Effect.acquireUseRelease(op()(async () => { events.push('open'); return { events }; }), use, (h) => op()(async () => { h.events.push('close'); }));
 ```
 ```ts
-op<{ errors: ErrorOf<ReturnType<typeof use>>; deps: Deps<ReturnType<typeof use>> }>()(async ({ use: useOp }) => {
+op<{ errors: ErrorOf<ReturnType<typeof use>>; deps: Deps<ReturnType<typeof use>> }>()(async function sample_L1({ use: useOp }) {
   await using h = await useOp(resource(op()(async () => { events.push('open'); return { events }; }), async (h) => { h.events.push('close'); }));
   return await useOp(use(h.value));
 });
@@ -352,6 +352,110 @@ Scenario Outline: Same output in oxlint, ESLint and rslint
     | rslint |
 ```
 
+## Named ops (SP-15, DL-50, DV-37, T-1054)
+
+Every op this rule writes (`acquireUseRelease`, `ensuring`) is named where it is defined, as a named async function body, because core `op()` has no name argument yet and `name-your-ops` (error in `recommended`) accepts a named body. The shared block renderer `opBlock` (`migrate-combinators/suggest.ts`) takes the name from its caller. The name is, in order: the const the op is initialised to, the const that holds the arrow function whose body is the op, the property key the op is the value of; otherwise the fallback site name `<file stem>_L<line>` (SP-15 gives `<file>:<line>`, which is not an identifier). A name that the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` stays an unnamed arrow. Naming is shared with migrate-combinators (`migrate-combinators/naming.ts`).
+
+```gherkin
+@rule:migrate-resources @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.acquireUseRelease
+Scenario: acquireUseRelease initialised to a const is named by it
+  Given `const load = Effect.acquireUseRelease(open, (g) => read(g), (g) => Effect.sync(() => g.close()))` in `src/sample.ts`
+  When the rule runs with --fix
+  Then the op body is `async function load({ use })`
+```
+```ts
+const load = Effect.acquireUseRelease(open, (g) => read(g), (g) => Effect.sync(() => g.close()));
+```
+```ts
+const load = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function load({ use }) {
+  await using g = await use(resource(open, (g) => { g.close(); }));
+  return await use(read(g.value));
+});
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.acquireUseRelease
+Scenario: a binding name the body already mentions gets the Op suffix
+  Given `const f = Effect.acquireUseRelease(open, (f) => read(f), ...)`, whose written body mentions `f`
+  When the rule runs with --fix
+  Then the op body is `async function fOp({ use })`
+```
+```ts
+const f = Effect.acquireUseRelease(open, (f) => read(f), (f) => Effect.sync(() => f.close()));
+```
+```ts
+const f = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function fOp({ use }) {
+  await using f = await use(resource(open, (f) => { f.close(); }));
+  return await use(read(f.value));
+});
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.ensuring
+Scenario: ensuring in an arrow-bound const takes the const name
+  Given `const guarded = () => Effect.ensuring(x, cleanup)`
+  When the rule runs with --fix
+  Then the op body is `async function guarded({ use })`
+```
+```ts
+const guarded = () => Effect.ensuring(x, cleanup);
+```
+```ts
+const guarded = () => op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async function guarded({ use }) {
+  try { return await use(x); } finally { await use(shield(cleanup)); }
+});
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.ensuring
+Scenario: ensuring as an object property value takes the property key
+  Given `const jobs = { run: Effect.ensuring(x, cleanup) }`
+  When the rule runs with --fix
+  Then the op body is `async function run({ use })`
+```
+```ts
+const jobs = { run: Effect.ensuring(x, cleanup) };
+```
+```ts
+const jobs = { run: op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async function run({ use }) {
+  try { return await use(x); } finally { await use(shield(cleanup)); }
+}) };
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.ensuring
+Scenario: an op without a binding gets the file and line name of its call
+  Given `Effect.ensuring(x, cleanup);` on line 3 of `src/sample.ts`
+  When the rule runs with --fix
+  Then the op body is `async function sample_L3({ use })`
+```
+```ts
+const first = 1;
+Effect.ensuring(x, cleanup);
+```
+```ts
+const first = 1;
+op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async function sample_L3({ use }) {
+  try { return await use(x); } finally { await use(shield(cleanup)); }
+});
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.ensuring
+Scenario: an op whose body uses this keeps its arrow
+  Given `Effect.ensuring(load(this.id), cleanup)`
+  When the rule runs with --fix
+  Then the op body stays the arrow `async ({ use }) => { ... }` (a function expression would rebind `this`)
+```
+```ts
+Effect.ensuring(load(this.id), cleanup);
+```
+```ts
+op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> & Deps<typeof cleanup> }>()(async ({ use }) => {
+  try { return await use(load(this.id)); } finally { await use(shield(cleanup)); }
+});
+```
+
 Unit tests are generated from this BDD description.
 */
 
@@ -389,13 +493,14 @@ const valid: ValidCase[] = [
 const invalid: InvalidCase[] = [
   {
     name: '[migrate-resources] a release that is an already migrated op call becomes an async release',
+    filename: 'src/sample.ts',
     code: withHeader(
       'Effect.acquireUseRelease(open, (f) => read(f), (f) => op()(async () => { f.close(); }));',
     ),
     errors: [report('autoResource')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async ({ use }) => {',
+        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function sample_L2({ use }) {',
         '  await using f = await use(resource(open, async (f) => { f.close(); }));',
         '  return await use(read(f.value));',
         '});',
@@ -404,13 +509,14 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-resources] the use step is an identifier, the binding comes from the release parameter',
+    filename: 'src/sample.ts',
     code: withHeader(
       'Effect.acquireUseRelease(open, consume, (f) => Effect.sync(() => f.close()));',
     ),
     errors: [report('autoResource')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof consume>>; deps: Deps<typeof open> & Deps<ReturnType<typeof consume>> }>()(async ({ use }) => {',
+        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof consume>>; deps: Deps<typeof open> & Deps<ReturnType<typeof consume>> }>()(async function sample_L2({ use }) {',
         '  await using f = await use(resource(open, (f) => { f.close(); }));',
         '  return await use(consume(f.value));',
         '});',
@@ -419,11 +525,12 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-resources] the use step is named use, the op context member is renamed',
+    filename: 'src/sample.ts',
     code: withHeader('Effect.acquireUseRelease(open, use, (f) => Effect.sync(() => f.close()));'),
     errors: [report('autoResource')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof use>>; deps: Deps<typeof open> & Deps<ReturnType<typeof use>> }>()(async ({ use: useOp }) => {',
+        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof use>>; deps: Deps<typeof open> & Deps<ReturnType<typeof use>> }>()(async function sample_L2({ use: useOp }) {',
         '  await using f = await useOp(resource(open, (f) => { f.close(); }));',
         '  return await useOp(use(f.value));',
         '});',
@@ -432,13 +539,14 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-resources] acquireUseRelease with an ignored release',
+    filename: 'src/sample.ts',
     code: withHeader(
       'Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => Effect.ignore(Effect.sync(() => rm(dir))));',
     ),
     errors: [reportAt('autoResource', 2, 1)],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async ({ use }) => {',
+        'op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async function sample_L2({ use }) {',
         '  await using dir = await use(resource(makeTemp, (dir) => { try { rm(dir); } catch {} }));',
         '  return await use(write(dir.value));',
         '});',
@@ -447,13 +555,14 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-resources] a release that is a sync effect',
+    filename: 'src/sample.ts',
     code: withHeader(
       'Effect.acquireUseRelease(open, (f) => read(f), (f) => Effect.sync(() => f.close()));',
     ),
     errors: [report('autoResource')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async ({ use }) => {',
+        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function sample_L2({ use }) {',
         '  await using f = await use(resource(open, (f) => { f.close(); }));',
         '  return await use(read(f.value));',
         '});',
@@ -462,13 +571,14 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-resources] a release that returns a promise-yielding effect becomes an async release',
+    filename: 'src/sample.ts',
     code: withHeader(
       'Effect.acquireUseRelease(connect, (c) => query(c), (c) => Effect.promise(() => c.end()));',
     ),
     errors: [report('autoResource')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof connect> | ErrorOf<ReturnType<typeof query>>; deps: Deps<typeof connect> & Deps<ReturnType<typeof query>> }>()(async ({ use }) => {',
+        'op<{ errors: ErrorOf<typeof connect> | ErrorOf<ReturnType<typeof query>>; deps: Deps<typeof connect> & Deps<ReturnType<typeof query>> }>()(async function sample_L2({ use }) {',
         '  await using c = await use(resource(connect, async (c) => { await c.end(); }));',
         '  return await use(query(c.value));',
         '});',
@@ -477,11 +587,12 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-resources] ensuring runs the cleanup shielded in a finally block',
+    filename: 'src/sample.ts',
     code: withHeader('Effect.ensuring(x, cleanup);'),
     errors: [report('autoEnsuring')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async ({ use }) => {',
+        'op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async function sample_L2({ use }) {',
         '  try { return await use(x); } finally { await use(shield(cleanup)); }',
         '});',
       ),
@@ -538,13 +649,14 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-resources] an inline op acquire, a use parameter and a release arrow that returns an op call',
+    filename: 'src/sample.ts',
     code: withHeader(
       "Effect.acquireUseRelease(op()(async () => { events.push('open'); return { events }; }), use, (h) => op()(async () => { h.events.push('close'); }));",
     ),
     errors: [reportAt('autoResource', 2, 1)],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<ReturnType<typeof use>>; deps: Deps<ReturnType<typeof use>> }>()(async ({ use: useOp }) => {',
+        'op<{ errors: ErrorOf<ReturnType<typeof use>>; deps: Deps<ReturnType<typeof use>> }>()(async function sample_L2({ use: useOp }) {',
         "  await using h = await useOp(resource(op()(async () => { events.push('open'); return { events }; }), async (h) => { h.events.push('close'); }));",
         '  return await useOp(use(h.value));',
         '});',
@@ -553,13 +665,14 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-resources] a release or acquire that is a named function op becomes a plain release',
+    filename: 'src/sample.ts',
     code: withHeader(
       'Effect.acquireUseRelease(op()(async function open_L1() { return makeFile(); }), (f) => read(f), (f) => op()(async function close_L1() { f.close(); }));',
     ),
     errors: [reportAt('autoResource', 2, 1)],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<ReturnType<typeof read>>; deps: Deps<ReturnType<typeof read>> }>()(async ({ use }) => {',
+        'op<{ errors: ErrorOf<ReturnType<typeof read>>; deps: Deps<ReturnType<typeof read>> }>()(async function sample_L2({ use }) {',
         '  await using f = await use(resource(op()(async function open_L1() { return makeFile(); }), async (f) => { f.close(); }));',
         '  return await use(read(f.value));',
         '});',
@@ -611,6 +724,91 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('fallbackRelease'), report('fallbackRelease')],
     output: null,
+  },
+  {
+    name: '[migrate-resources] the op takes the name of the const it is initialised to (SP-15)',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      'const load = Effect.acquireUseRelease(open, (g) => read(g), (g) => Effect.sync(() => g.close()));',
+    ),
+    errors: [report('autoResource')],
+    output: withHeader(
+      lines(
+        'const load = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function load({ use }) {',
+        '  await using g = await use(resource(open, (g) => { g.close(); }));',
+        '  return await use(read(g.value));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] a name the body already mentions gets the Op suffix',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      'const f = Effect.acquireUseRelease(open, (f) => read(f), (f) => Effect.sync(() => f.close()));',
+    ),
+    errors: [report('autoResource')],
+    output: withHeader(
+      lines(
+        'const f = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function fOp({ use }) {',
+        '  await using f = await use(resource(open, (f) => { f.close(); }));',
+        '  return await use(read(f.value));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] ensuring in an arrow-bound const takes the const name',
+    filename: 'src/sample.ts',
+    code: withHeader('const guarded = () => Effect.ensuring(x, cleanup);'),
+    errors: [report('autoEnsuring')],
+    output: withHeader(
+      lines(
+        'const guarded = () => op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async function guarded({ use }) {',
+        '  try { return await use(x); } finally { await use(shield(cleanup)); }',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] ensuring as an object property value takes the property key',
+    filename: 'src/sample.ts',
+    code: withHeader('const jobs = { run: Effect.ensuring(x, cleanup) };'),
+    errors: [report('autoEnsuring')],
+    output: withHeader(
+      lines(
+        'const jobs = { run: op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async function run({ use }) {',
+        '  try { return await use(x); } finally { await use(shield(cleanup)); }',
+        '}) };',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] an op without a binding gets the file and line name of its call',
+    filename: 'src/sample.ts',
+    code: withHeader(lines('const first = 1;', 'Effect.ensuring(x, cleanup);')),
+    errors: [reportAt('autoEnsuring', 3, 1)],
+    output: withHeader(
+      lines(
+        'const first = 1;',
+        'op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async function sample_L3({ use }) {',
+        '  try { return await use(x); } finally { await use(shield(cleanup)); }',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] an op whose body uses this keeps its arrow',
+    filename: 'src/sample.ts',
+    code: withHeader('Effect.ensuring(load(this.id), cleanup);'),
+    errors: [report('autoEnsuring')],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> & Deps<typeof cleanup> }>()(async ({ use }) => {',
+        '  try { return await use(load(this.id)); } finally { await use(shield(cleanup)); }',
+        '});',
+      ),
+    ),
   },
 ];
 

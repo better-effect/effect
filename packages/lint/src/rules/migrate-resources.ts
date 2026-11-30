@@ -10,6 +10,7 @@ import type { Edit } from '../kit/edits.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
+import { opNameAt } from './migrate-combinators/naming.ts';
 import { opBlock, queryOf } from './migrate-combinators/suggest.ts';
 import { enclosingFunction, planBody, spanFix } from './migrate-resources/body.ts';
 import type { BodyPlan } from './migrate-resources/body.ts';
@@ -167,6 +168,7 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
           `await using ${binding} = await ${useName}(resource(${text(acquire)}, ${released.text}));`,
           `return await ${useName}(${useText});`,
         ],
+        opNameAt(record, context.filename, context.sourceCode.text),
       );
       replaceCall(node, record, 'autoResource', indented(record, block));
     };
@@ -204,6 +206,7 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
         [
           `try { return await use(${text(operand)}); } finally { await use(shield(${text(cleanup)})); }`,
         ],
+        opNameAt(record, context.filename, context.sourceCode.text),
       );
       replaceCall(node, record, 'autoEnsuring', indented(record, block));
     };
