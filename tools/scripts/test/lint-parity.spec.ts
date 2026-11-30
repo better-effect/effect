@@ -54,9 +54,9 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
   after --fix the file holds `import { op }` only (no `import type { Clock }` left unused), in all three hosts. EXPECTED lists the
   `migrate-gen` finding (1:18).
 
-  T-1337: the `migrate` fixture also holds `import-name-clash.ts`, a file that declares its own `run` around `Effect.runPromise`; after --fix
-  the body calls the core run under the alias (`runOp(...).then(unwrap)`) and the import reads `run as runOp`, in all three hosts. The same
-  scenarios above cover it; its findings file lists the run finding (5:35).
+  T-1330: the `migrate` fixture also holds `gen-nested-yield.ts`, an `Effect.gen` with `yield* sink({ ms: (yield* Clock.currentTimeMillis) - 5 })`,
+  a yield inside another yield's operand; after --fix the inner read is `now()` and the outer is `await use(sink({ ms: (now()) - 5 }))`,
+  with no generator left, in all three hosts. EXPECTED lists the `migrate-gen` finding (2:18).
 
   Scenario: the allow-list names the four typed rows as typed-only (no-leaky-failure-body, no-orphan-promise, no-tag-on-data, no-unmapped-failure)
 
