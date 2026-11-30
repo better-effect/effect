@@ -68,18 +68,18 @@ function isImported(context: Context, node: NodeRecord, name: string): boolean {
   return false;
 }
 
-function isEffectPipeFunction(context: Context, callee: NodeRecord, bindings: Bindings): boolean {
-  if (callee['type'] === 'Identifier') {
-    const name = String(callee['name']);
-    const binding = bindings.get(name);
-    if (binding === undefined || binding.shape !== 'named') return false;
-    if (binding.source === 'effect') {
-      return binding.module === 'pipe' && isImported(context, callee, name);
-    }
-    const resolved = resolveEffectMember(asNode(callee), bindings);
-    return resolved?.module === 'Function' && resolved.member === 'pipe';
+function isEffectPipeIdentifier(context: Context, callee: NodeRecord, bindings: Bindings): boolean {
+  const name = String(callee['name']);
+  const binding = bindings.get(name);
+  if (binding === undefined || binding.shape !== 'named') return false;
+  if (binding.source === 'effect') {
+    return binding.module === 'pipe' && isImported(context, callee, name);
   }
-  if (callee['type'] !== 'MemberExpression') return false;
+  const resolved = resolveEffectMember(asNode(callee), bindings);
+  return resolved?.module === 'Function' && resolved.member === 'pipe';
+}
+
+function isEffectPipeMember(callee: NodeRecord, bindings: Bindings): boolean {
   const resolved = resolveEffectMember(asNode(callee), bindings);
   return (
     resolved !== undefined &&
@@ -88,46 +88,73 @@ function isEffectPipeFunction(context: Context, callee: NodeRecord, bindings: Bi
   );
 }
 
-function classify(context: Context, call: NodeRecord, bindings: Bindings): Shape {
-  const callee = call['callee'];
-  if (!isRecord(callee)) return { kind: 'none' };
-  const args = call['arguments'] as readonly NodeRecord[];
-  let receiver: NodeRecord | undefined;
-  let rest: readonly NodeRecord[];
-  let certain = false;
-  if (
+function isEffectPipeFunction(context: Context, callee: NodeRecord, bindings: Bindings): boolean {
+  if (callee['type'] === 'Identifier') return isEffectPipeIdentifier(context, callee, bindings);
+  return callee['type'] === 'MemberExpression' && isEffectPipeMember(callee, bindings);
+}
+
+function isMethodPipeCallee(callee: NodeRecord): boolean {
+  return (
     callee['type'] === 'MemberExpression' &&
     callee['computed'] !== true &&
     isRecord(callee['property']) &&
     callee['property']['name'] === 'pipe' &&
     isRecord(callee['object'])
-  ) {
-    if (isEffectPipeFunction(context, callee, bindings)) {
-      receiver = args[0];
-      rest = args.slice(1);
-      certain = true;
-    } else {
-      receiver = callee['object'];
-      rest = args;
-    }
-  } else if (isEffectPipeFunction(context, callee, bindings)) {
-    receiver = args[0];
-    rest = args.slice(1);
-    certain = true;
-  } else return { kind: 'none' };
-  if (receiver === undefined || receiver['type'] === 'SpreadElement') return { kind: 'none' };
+  );
+}
+
+interface PipeSplit {
+  readonly receiver: NodeRecord | undefined;
+  readonly rest: readonly NodeRecord[];
+  readonly certain: boolean;
+}
+
+/** Splits a call into receiver and operators; undefined when it is no pipe call. */
+function splitPipeCall(
+  context: Context,
+  callee: NodeRecord,
+  args: readonly NodeRecord[],
+  bindings: Bindings,
+): PipeSplit | undefined {
+  const functionForm: PipeSplit = { receiver: args[0], rest: args.slice(1), certain: true };
+  if (isMethodPipeCallee(callee)) {
+    if (isEffectPipeFunction(context, callee, bindings)) return functionForm;
+    const object = callee['object'];
+    return { receiver: isRecord(object) ? object : undefined, rest: args, certain: false };
+  }
+  return isEffectPipeFunction(context, callee, bindings) ? functionForm : undefined;
+}
+
+function isRecognisedPipe(
+  split: PipeSplit & { readonly receiver: NodeRecord },
+  bindings: Bindings,
+): boolean {
+  const { receiver, rest, certain } = split;
+  if (certain) return true;
   const operatorCount = rest.filter(
     (arg) => arg['type'] !== 'SpreadElement' && isOperator(arg, bindings),
   ).length;
+  if (operatorCount > 0) return true;
+  if (rest.length === 0 && bindings.size > 0) return true;
   const receiverIsEffectCall =
     isOperator(receiver, bindings) && receiver['type'] === 'CallExpression';
+  return receiverIsEffectCall && rest.some((arg) => arg['type'] === 'SpreadElement');
+}
+
+function classify(context: Context, call: NodeRecord, bindings: Bindings): Shape {
+  const callee = call['callee'];
+  if (!isRecord(callee)) return { kind: 'none' };
+  const split = splitPipeCall(
+    context,
+    callee,
+    call['arguments'] as readonly NodeRecord[],
+    bindings,
+  );
+  if (split === undefined) return { kind: 'none' };
+  const { receiver, rest, certain } = split;
+  if (receiver === undefined || receiver['type'] === 'SpreadElement') return { kind: 'none' };
+  if (!isRecognisedPipe({ receiver, rest, certain }, bindings)) return { kind: 'none' };
   const spread = rest.some((arg) => arg['type'] === 'SpreadElement');
-  const recognised =
-    certain ||
-    operatorCount > 0 ||
-    (rest.length === 0 && bindings.size > 0) ||
-    (spread && receiverIsEffectCall);
-  if (!recognised) return { kind: 'none' };
   if (spread || (!certain && isOptionalChain(callee))) return { kind: 'shape' };
   const offending = rest.filter((arg) => !isOperator(arg, bindings));
   if (offending.length > 0) return { kind: 'args', offending };
