@@ -30,7 +30,8 @@ const SPEC_PRESERVING: ReadonlySet<string> = new Set(['map', 'tap', 'shield']);
  * `Effect.catchTag(op, tag, handler)` become `recover(op, { ... })`.
  */
 const EFFECT_FOR_EACH = 'Effect.forEach';
-const EFFECT_RECOVERING: ReadonlySet<string> = new Set(['Effect.catchTags', 'Effect.catchTag']);
+const EFFECT_CATCH_TAG = 'Effect.catchTag';
+const EFFECT_RECOVERING: ReadonlySet<string> = new Set(['Effect.catchTags', EFFECT_CATCH_TAG]);
 /** Classifier key of any other member of an `effect` module: a call of it has no query (never `typeof Effect.x`). */
 const EFFECT_OPAQUE = 'effect:*';
 
@@ -40,7 +41,7 @@ const RECOVERING: ReadonlySet<string> = new Set(['recover', ...EFFECT_RECOVERING
 /**
  * Generic core combinators whose result spec the syntax cannot state: `ReturnType<typeof f>` of one loses its type
  * arguments, so the caller falls back. `mapError`/`orElse` take the new failure from the return type of a callback;
- * `recover` needs the return types of its handlers (and `Recovered` is not a name the codemod imports).
+ * `recover` needs the return types of its handlers, so it is read only when every handler is named (T-1383).
  */
 const SPEC_UNKNOWN: ReadonlySet<string> = new Set([
   'mapError',
@@ -73,6 +74,15 @@ export function effectFormOf(used: EffectMember | undefined): string | undefined
 }
 
 type Args = readonly NodeRecord[];
+
+/** What a `use(call)` of a call adds to an op spec: the failure and deps type texts (each may be absent). */
+export interface CallSpec {
+  readonly error: string;
+  readonly deps: string | undefined;
+}
+
+/** A `CallSpec` whose failure and deps are both stated. */
+type CallSpecParts = CallSpec & { readonly deps: string };
 
 function opText(errors: string, deps: string): string {
   return `Op<unknown, ${errors}, ${deps}>`;
@@ -157,14 +167,18 @@ function forEachQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | u
   return query === undefined ? undefined : opText(`ErrorOf<${query}>`, `Deps<${query}>`);
 }
 
+/** `'name'` for a string that needs no escaping; undefined for anything else. */
+function quoted(name: unknown): string | undefined {
+  return typeof name !== 'string' || /['\\\n]/.test(name) ? undefined : `'${name}'`;
+}
+
 /** `'name'` for a plain or string-literal key that needs no escaping; undefined for any other property. */
 function literalKeyText(property: NodeRecord): string | undefined {
   const key = property['key'];
   if (property['type'] !== 'Property' || property['computed'] === true || !isRecord(key)) {
     return undefined;
   }
-  const name = key['type'] === 'Identifier' ? key['name'] : key['value'];
-  return typeof name !== 'string' || /['\\\n]/.test(name) ? undefined : `'${name}'`;
+  return quoted(key['type'] === 'Identifier' ? key['name'] : key['value']);
 }
 
 /** Union of the literal keys an object literal provides, `keyof typeof path` for a path; undefined otherwise. */
@@ -256,6 +270,78 @@ function combinatorQuery(
   }
 }
 
+/** Query of a combinator call: a recover read through its named handlers, none for any other `SPEC_UNKNOWN` call. */
+function readableCombinatorQuery(
+  core: string,
+  args: Args,
+  coreOf: CoreCallee,
+  text?: TextOf,
+): string | undefined {
+  if (RECOVERING.has(core)) {
+    const parts = recoveredParts(core, args, coreOf, text);
+    return parts === undefined ? undefined : opText(parts.error, parts.deps);
+  }
+  return SPEC_UNKNOWN.has(core) ? undefined : combinatorQuery(core, args, coreOf, text);
+}
+
+/** `[tag, query]` of each handler a recover names: the tag text (`'Boom'`) and `ReturnType<typeof handler>`. */
+type HandlerQueries = readonly (readonly [string, string])[];
+
+/** Query of a handler given as a path (not a combinator or an `effect` member); undefined for anything else. */
+function handlerQuery(handler: unknown, coreOf: CoreCallee): string | undefined {
+  return isRecord(handler) ? pathCallQuery(handler, coreOf) : undefined;
+}
+
+/** Handler queries of a `{ Tag: handler, ... }` literal; undefined when one entry cannot be named or there is none. */
+function objectHandlers(handlers: NodeRecord, coreOf: CoreCallee): HandlerQueries | undefined {
+  if (handlers['type'] !== 'ObjectExpression') return undefined;
+  const entries: (readonly [string, string])[] = [];
+  for (const property of handlers['properties'] as readonly NodeRecord[]) {
+    const tag = literalKeyText(property);
+    const query = tag === undefined ? undefined : handlerQuery(property['value'], coreOf);
+    if (tag === undefined || query === undefined) return undefined;
+    entries.push([tag, query]);
+  }
+  return entries.length === 0 ? undefined : entries;
+}
+
+/** Handler queries of `Effect.catchTag(op, 'Tag', handler)`, `recover(op, handlers)` and `Effect.catchTags(op, handlers)`. */
+function recoverHandlers(core: string, args: Args, coreOf: CoreCallee): HandlerQueries | undefined {
+  const [, second, third] = args;
+  if (core === EFFECT_CATCH_TAG) {
+    const tag =
+      args.length === 3 && second?.['type'] === 'Literal' ? quoted(second['value']) : undefined;
+    const query = tag === undefined ? undefined : handlerQuery(third, coreOf);
+    return tag === undefined || query === undefined ? undefined : [[tag, query]];
+  }
+  return args.length === 2 && second !== undefined ? objectHandlers(second, coreOf) : undefined;
+}
+
+/**
+ * What core's `Recovered` type gives a recover of an op by named handlers, spelled with names the codemod imports:
+ * the operand's errors minus the recovered tags plus `ErrorOf` of each handler's return type, the operand's deps plus
+ * `ReturnedDeps` of each (a handler may return a plain value, whose deps are `{}`). Undefined when the operand has no
+ * query or a handler cannot be named (an inline function, a computed or spread entry, a non-literal tag).
+ */
+function recoveredParts(
+  core: string,
+  args: Args,
+  coreOf: CoreCallee,
+  text?: TextOf,
+): CallSpecParts | undefined {
+  const inner = innerQuery(args, coreOf, text);
+  const handlers = inner === undefined ? undefined : recoverHandlers(core, args, coreOf);
+  if (inner === undefined || handlers === undefined) return undefined;
+  const tags = handlers.map(([tag]) => tag).join(' | ');
+  return {
+    error: [
+      `Exclude<ErrorOf<${inner}>, { readonly name: ${tags} }>`,
+      ...handlers.map(([, query]) => `ErrorOf<${query}>`),
+    ].join(' | '),
+    deps: [`Deps<${inner}>`, ...handlers.map(([, query]) => `ReturnedDeps<${query}>`)].join(' & '),
+  };
+}
+
 /** Source text of a node. */
 export type TextOf = (node: NodeRecord) => string;
 
@@ -279,8 +365,9 @@ function migratedOpQuery(call: NodeRecord, text: TextOf): string | undefined {
  * `ReturnType<typeof map>` of a GENERIC function drops its type arguments (`Op<unknown, unknown, {}>`), so a call of a
  * generic core combinator (one bound to `@better-effect/core`, see `coreCalleeOf`) is read from its op arguments:
  * `map(inner, f)` is the query of `inner`, `settle`/`timeout`/`provide`/`all`/`race`/`any` an op type built from the
- * queries of their ops, and a combinator whose result the syntax cannot state (`mapError`, `orElse`, `recover`, ...)
- * has no query at all: the caller falls back instead of writing a wrong spec. A call of any other function,
+ * queries of their ops, `recover` by named handlers the op type of core's `Recovered`, and a combinator whose result
+ * the syntax cannot state (`mapError`, `orElse`, a recover with an inline handler, ...) has no query at all: the
+ * caller falls back instead of writing a wrong spec. A call of any other function,
  * including an own function named `map`, keeps `ReturnType<typeof f>`. A `coreOf` composed with `effectFormOf` also
  * reads the Effect forms of those combinators (T-1370) and gives no query for a call of any other `effect` member.
  */
@@ -290,8 +377,7 @@ export function queryOf(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): st
     if (migrated !== undefined) return migrated;
     const core = coreOf(node['callee']);
     if (core !== undefined && COMBINATORS.has(core)) {
-      if (SPEC_UNKNOWN.has(core)) return undefined;
-      return combinatorQuery(core, node['arguments'] as Args, coreOf, text);
+      return readableCombinatorQuery(core, node['arguments'] as Args, coreOf, text);
     }
     const path = entityPath(node['callee']);
     return path === undefined ? undefined : `ReturnType<typeof ${path}>`;
@@ -405,29 +491,27 @@ export function textOf(sourceCode: SourceCode, node: NodeRecord): string {
   return sourceCode.getText(asNode(node));
 }
 
-/** What a `use(call)` of a call adds to an op spec: the failure and deps type texts (each may be absent). */
-export interface CallSpec {
-  readonly error: string;
-  readonly deps: string | undefined;
-}
-
 /**
  * Spec entries for a called operand. A call of a function, or of a combinator whose result the syntax can state, reads
- * its query (`ErrorOf<q>`, `Deps<q>`). `recover(op, handlers)` keeps the deps of `op` (its errors depend on the
- * handlers and stay out), and so do `Effect.catchTags`/`Effect.catchTag` under a `coreOf` with `effectFormOf`. Any other core combinator call states nothing: `ReturnType<typeof all>` of a generic function
- * erases its type arguments, so naming it would declare the wrong deps. Undefined when the callee is not a path.
+ * its query (`ErrorOf<q>`, `Deps<q>`). `recover(op, handlers)` (and `Effect.catchTags`/`Effect.catchTag` under a
+ * `coreOf` with `effectFormOf`) whose handlers are all named gets the entries of core's `Recovered` (T-1383); with a
+ * handler it cannot name it keeps the deps of `op` and no errors entry, so the repair stage adds what tsc reports. Any
+ * other core combinator call states nothing: `ReturnType<typeof all>` of a generic function erases its type
+ * arguments, so naming it would declare the wrong deps. Undefined when the callee is not a path.
  */
 export function callSpecOf(
   node: NodeRecord,
   coreOf: CoreCallee,
   text?: TextOf,
 ): CallSpec | undefined {
+  const core = coreOf(node['callee']);
+  const args = node['arguments'] as Args;
+  const recovering = core !== undefined && RECOVERING.has(core);
+  const recovered = recovering ? recoveredParts(core, args, coreOf, text) : undefined;
+  if (recovered !== undefined) return recovered;
   const query = queryOf(node, coreOf, text);
   if (query !== undefined) return { error: `ErrorOf<${query}>`, deps: `Deps<${query}>` };
-  const core = coreOf(node['callee']);
   if (core === undefined || !COMBINATORS.has(core)) return undefined;
-  const inner = RECOVERING.has(core)
-    ? innerQuery(node['arguments'] as Args, coreOf, text)
-    : undefined;
+  const inner = recovering ? innerQuery(args, coreOf, text) : undefined;
   return { error: '', deps: inner === undefined ? undefined : `Deps<${inner}>` };
 }

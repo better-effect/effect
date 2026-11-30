@@ -107,6 +107,12 @@ export const migrateGenRule: YagniRule = defineYagniRule({
       get sourceCode() {
         return context.sourceCode;
       },
+      referencesOf: (declarator) =>
+        context.sourceCode
+          .getDeclaredVariables(declarator as unknown as DeclaredNode)
+          .flatMap((variable) =>
+            variable.references.map((reference) => reference.identifier as unknown as NodeRecord),
+          ),
       get bindings() {
         return bindings;
       },
@@ -131,13 +137,7 @@ export const migrateGenRule: YagniRule = defineYagniRule({
 
     const syncFunctionTexts = (): ReadonlyMap<NodeRecord, string> => {
       if (syncTexts !== undefined) return syncTexts;
-      const referencesOf = (declarator: NodeRecord): readonly NodeRecord[] =>
-        context.sourceCode
-          .getDeclaredVariables(declarator as unknown as DeclaredNode)
-          .flatMap((variable) =>
-            variable.references.map((reference) => reference.identifier as unknown as NodeRecord),
-          );
-      syncTexts = program === undefined ? new Map() : syncFunctions(program, env, referencesOf);
+      syncTexts = program === undefined ? new Map() : syncFunctions(program, env);
       return syncTexts;
     };
 
