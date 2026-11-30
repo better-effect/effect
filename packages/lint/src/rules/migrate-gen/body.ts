@@ -6,8 +6,9 @@ import { durationToMs } from '../../kit/duration.ts';
 import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
 import type { EffectBinding, EffectMember } from '../../kit/effect-bindings.ts';
 import { coreCalleeOf } from '../../kit/core-callee.ts';
+import type { CoreCallee } from '../../kit/core-callee.ts';
 import { depKey } from '../../kit/names.ts';
-import { callSpecOf } from '../migrate-combinators/suggest.ts';
+import { callSpecOf, effectFormOf } from '../migrate-combinators/suggest.ts';
 import { newState } from './spec.ts';
 import type { SpecState } from './spec.ts';
 import type { ContextMember } from '../../kit/text.ts';
@@ -312,9 +313,14 @@ class Renderer {
   private readonly env: BodyEnv;
   /** Body locals bound by `const local = yield* memo`, to the memo name (T-1261). */
   private readonly memoLocals = new Map<string, string>();
+  /** Core callees, then `effect` members: an operand still in its Effect form is read as its core form (T-1370). */
+  private readonly combinatorOf: CoreCallee;
 
   constructor(env: BodyEnv, body: NodeRecord) {
     this.env = env;
+    const coreOf = coreCalleeOf(env.sourceCode);
+    this.combinatorOf = (callee) =>
+      coreOf(callee) ?? effectFormOf(effectMemberOf(callee, env.bindings));
     const locals = bodyLocals(body);
     for (const member of CONTEXT_NAMES) {
       if (locals.has(member)) this.state.aliases.set(member, `ctx${capitalised(member)}`);
@@ -515,15 +521,17 @@ class Renderer {
     if (leaf !== undefined && first !== undefined) return leaf(first, parent);
     const memo = this.cacheGetMemo(used, args);
     if (memo !== undefined) return this.memoCall(memo, call);
-    if (used !== undefined) return this.use(call, '', undefined);
     return this.plainCall(call, callee);
   }
 
-  /** A call of a memo-bound local, or a call typed by the core callee rules. */
+  /**
+   * A call of a memo-bound local, or a call typed by the combinator rules: an `effect` member call gets the entries of
+   * its core form when it has one (`Effect.forEach`, `Effect.catchTags`, ...), else none.
+   */
   private plainCall(call: NodeRecord, callee: unknown): string | undefined {
     const memo = this.boundMemo(callee);
     if (memo !== undefined) return this.memoCall(memo, call);
-    const spec = callSpecOf(call, coreCalleeOf(this.env.sourceCode), (node) => this.text(node));
+    const spec = callSpecOf(call, this.combinatorOf, (node) => this.text(node));
     return spec === undefined ? undefined : this.use(call, spec.error, spec.deps);
   }
 
