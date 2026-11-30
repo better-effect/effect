@@ -98,6 +98,13 @@ Feature: Rule catalogue
     Then the fix tells the user to write `readonly kind = 'T'` on the plain class
     And the fix does not mention `_tag`, which no-tag-on-data and no-underscore-tag flag
 
+  @DL-58 @T-1172
+  Scenario: the migrate-tagged-error row has a message for a rewritten tag read and a note for a serialised failure
+    Given the row migrate-tagged-error
+    Then it holds autoErrorTagRead, which says errors are told apart by `name` and shows `e.name === 'Name'` and `switch (e.name)`
+    And it holds noteErrorWire, which says the new failure has `name` where the old one had `_tag` and tells the user to check the wire format
+    And its other message ids stay as they were
+
   @DL-50 @DL-49
   Scenario: name-your-ops shows the named form
     Given the row name-your-ops
@@ -117,6 +124,14 @@ Feature: Rule catalogue
     Given the row unwrap-at-edges
     Then the what part says `unwrap` throws inside an op body, so the typed failure is lost
     And the fix shows `await use(sub)` for inside an op and `unwrap(await run(op, deps, { signal }))` for edges
+
+  @T-1167 @SP-13
+  Scenario: the run and settle fallbacks name the four kinds and never an Outcome type
+    Given the migrate-run row autoRunExit and the migrate-error-handling rows fallbackExitUsage and fallbackCause
+    Then autoRunExit says the exit value is a cause tree while `run` returns a flat result read by `kind`, and the fix says to switch on `kind` (`ok`, `failure`, `defect`, `aborted`)
+    And fallbackExitUsage tells to switch on the four kinds
+    And fallbackCause tells to switch on `kind` of the result and read `error`, `defect`, `reason` or `errors`
+    And no what or fix text of any row contains the word Outcome (a text that does is the exceptional case the check must catch)
 
   @DL-58 @DL-49
   Scenario: no-underscore-tag says what to type
@@ -1057,6 +1072,32 @@ describe('catalogue H7 texts', () => {
     expect(fix).not.toContain('as const');
   });
 
+  it('[DL-58][T-1172] migrate-tagged-error has the tag-read message and the wire note, its other ids stay', () => {
+    const row = rowOf('migrate-tagged-error');
+    expect(Object.keys(row?.messages ?? {}).sort()).toEqual([
+      'autoDataClass',
+      'autoDataError',
+      'autoErrorTagRead',
+      'autoTaggedClass',
+      'autoTaggedError',
+      'fallbackAnonymous',
+      'fallbackDataFields',
+      'fallbackSchemaError',
+      'noteEquality',
+      'noteErrorWire',
+    ]);
+    expect(row?.messages['autoErrorTagRead']).toEqual({
+      what: 'A failure is told apart by `name`, not by the old `_tag` field',
+      fix: "Compare `e.name === 'Name'` or `switch (e.name)`; see `#tagged-errors`",
+    });
+    expect(row?.messages['noteErrorWire']).toEqual({
+      what: 'This failure is serialised as a whole, and the new failure has `name` where the old one had `_tag`',
+      fix: 'Check the wire format and write the encoder for the fields it needs by hand; see `#tagged-errors`',
+    });
+    expect(row?.fix).toBe('fix');
+    expect(row?.needs).toBe('syntax-subset');
+  });
+
   it('[DL-50] name-your-ops shows the named form op<Spec>(name)', () => {
     const fix = fixOf('name-your-ops', 'unnamedOp');
     expect(fix).toContain("op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) =>");
@@ -1316,6 +1357,40 @@ describe('formatFinding', () => {
   it('[T-1289] the span check catches onExit outside a scope( span (exceptional)', () => {
     const spans = "State `onExit: 'abort'`".match(/`[^`]*`/g) ?? [];
     expect(spans.some((span) => /\bonExit\b/.test(span) && !span.includes('scope('))).toBe(true);
+  });
+
+  it('[T-1167] migrate-run autoRunExit names the flat result and the four kinds', () => {
+    expect(whatOf('migrate-run', 'autoRunExit')).toBe(
+      'The exit value of Effect is a cause tree, while `run` returns a flat result read by `kind`',
+    );
+    expect(fixOf('migrate-run', 'autoRunExit')).toBe(
+      'Use `run` and switch on `kind` (`ok`, `failure`, `defect`, `aborted`); see `#running`',
+    );
+  });
+
+  it('[T-1167] migrate-error-handling fallbacks name the kinds and the members of the result', () => {
+    expect(fixOf('migrate-error-handling', 'fallbackExitUsage')).toBe(
+      'Switch on `kind` (`ok`, `failure`, `defect`, `aborted`) instead; see `#error-handling`',
+    );
+    expect(fixOf('migrate-error-handling', 'fallbackCause')).toBe(
+      'Switch on `kind` of the result and read `error`, `defect`, `reason` or `errors` yourself; see `#compensation-settle`',
+    );
+  });
+
+  it('[T-1167] no catalogue text names an Outcome type', () => {
+    const offenders = CATALOGUE.flatMap((row) =>
+      Object.entries(row.messages)
+        .filter(
+          ([, message]) => /\bOutcome\b/.test(message.what) || /\bOutcome\b/.test(message.fix),
+        )
+        .map(([id]) => `${row.id}.${id}`),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('[T-1167] the Outcome check catches the word in a text (exceptional)', () => {
+    expect(/\bOutcome\b/.test('returns a flat Outcome')).toBe(true);
+    expect(/\bOutcome\b/.test('returns a flat result read by `kind`')).toBe(false);
   });
 
   it('[catalogue] formats a warning without the autofix suffix', () => {

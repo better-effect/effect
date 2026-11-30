@@ -8,6 +8,7 @@ import type { RuleId } from '../mapping.ts';
 export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = {
   'migrate-imports/autoAddImport': 'Imports.add',
   'migrate-imports/autoRemoveSpecifier': 'Imports.remove',
+  'migrate-tagged-error/autoErrorTagRead': 'Data.TaggedError',
   'migrate-pipe/autoPipe': 'Function.pipe',
   'migrate-pipe/manualPipeArg': 'Function.pipe',
   'migrate-pipe/manualPipeShape': 'Function.pipe',

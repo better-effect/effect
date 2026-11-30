@@ -8,7 +8,11 @@ import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
+import { coreNames } from '../kit/core-ops.ts';
+import { isComparedRead, isTagKey, renameTagRead } from '../kit/failure-provenance.ts';
 import { plainClassRewrite } from './migrate-tagged-error/data-class.ts';
+import { failureClassNames, isProvenFailure } from './migrate-tagged-error/reads.ts';
+import type { FailureScope } from './migrate-tagged-error/reads.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -36,6 +40,21 @@ function tagName(klass: NodeRecord): string | undefined {
     : undefined;
 }
 
+/** True for the callee `JSON.stringify`. */
+function isJsonStringify(callee: unknown): boolean {
+  if (!isRecord(callee) || callee['type'] !== 'MemberExpression' || callee['computed'] === true) {
+    return false;
+  }
+  const { object, property } = callee;
+  return (
+    isRecord(object) &&
+    object['type'] === 'Identifier' &&
+    object['name'] === 'JSON' &&
+    isRecord(property) &&
+    property['name'] === 'stringify'
+  );
+}
+
 /** Rewrites Effect tagged errors and data classes into `Tagged(tag)` classes and plain classes. */
 export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
   name: 'migrate-tagged-error',
@@ -52,6 +71,7 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
   defaultOptions: [],
   createOnce: (context) => {
     let bindings: Bindings = new Map();
+    let scope: FailureScope = { classes: new Set(), bindings, names: new Map() };
     const replaceRange = (
       node: Node,
       messageId: string,
@@ -134,6 +154,22 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
           context.sourceCode,
           program as unknown as ESTree.Program,
         );
+        const names = coreNames(program);
+        scope = { classes: failureClassNames(program, bindings, names), bindings, names };
+      },
+      MemberExpression(node: Node): void {
+        const member = asRecord(node);
+        const property = member['property'];
+        if (!isRecord(property) || !isTagKey(property, member['computed'])) return;
+        if (!isComparedRead(member) || !isProvenFailure(member['object'], scope)) return;
+        const [start, end, text] = renameTagRead(context.sourceCode.text, member, property);
+        replaceRange(asNode(property), 'autoErrorTagRead', start, end, text);
+      },
+      CallExpression(node: Node): void {
+        const call = asRecord(node);
+        const args = call['arguments'];
+        if (!isJsonStringify(call['callee']) || !Array.isArray(args)) return;
+        if (isProvenFailure(args[0], scope)) context.report({ node, messageId: 'noteErrorWire' });
       },
       ClassDeclaration: visitClass,
       ClassExpression: visitClass,
