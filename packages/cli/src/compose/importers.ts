@@ -706,3 +706,15 @@ function definingTargetOfImport(
   const binding = importer.imports.get(local);
   return binding === undefined ? undefined : definingTarget(modules, binding.from, binding.name);
 }
+
+/** What the clock-runtime scan finds: factory exports by module and the local names that modules import them as. */
+export interface ClockRuntimeHints {
+  readonly exports: ReadonlyMap<string, readonly string[]>;
+  readonly imports: ReadonlyMap<string, readonly string[]>;
+}
+
+/** Stub (T-1360 red): the scan arrives with the green commit. */
+export function scanClockRuntimeFactories(sources: ReadonlyMap<string, string>): ClockRuntimeHints {
+  const none = new Map<string, readonly string[]>();
+  return { exports: none, imports: sources.size < 0 ? none : new Map() };
+}
