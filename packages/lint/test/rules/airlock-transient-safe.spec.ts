@@ -357,11 +357,12 @@ function invalid1(
 
 /** 1-based position of the first whole-word `name` at or after the first `transient` of the body. */
 function entry(body: readonly string[], name: string, id: Id = 'transientUnjustified'): Expect {
-  const first = body.findIndex((row) => row.includes('transient'));
-  if (first < 0) throw new Error('no transient in body');
+  const first = body.findIndex((row) => row.includes('transient') && !row.includes('transient ='));
+  if (first < 0) throw new Error('no transient list in body');
   for (let index = first; index < body.length; index += 1) {
     const row = body[index] ?? '';
-    const from = index === first ? row.indexOf('transient') + 'transient'.length : 0;
+    const mark = index === first ? row.indexOf('transient') : -1;
+    const from = mark < 0 ? 0 : mark + 'transient'.length;
     const found = row
       .slice(from)
       .search(new RegExp(`(?<![\\w$])${name.replace(/\./g, '\\.')}(?![\\w$])`));
