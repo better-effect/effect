@@ -960,6 +960,65 @@ Scenario: the option shape is validated
   And it rejects `{ memoExports: 'makeItemCache' }`, `{ memoExports: [1] }` and an unknown key `{ memos: [] }`
 ```
 
+## Cache.get on a memo local (T-1275, MG-11, DL-56)
+
+The Effect-era read `yield* Cache.get(cache, key)` on a local bound by a memo read is the same call as `yield* cache(key)` (migrate-cache rewrites it afterwards): the spec is typed from the memo, exactly as for the direct call. A `Cache.get` on a local that no memo read bound keeps the T-872 behaviour (an `await use(...)` operand with no spec ref).
+
+```gherkin
+@rule:migrate-gen @fix:auto @MG-11 @DL-56 @T-1275 @e2e:e2e-sample/test/sample.test.ts:56
+Scenario: a Cache.get on a same-file memo local is typed from the memo
+  Given `const makeItemCache = Cache.makeWith(...)` in the file and a generator that reads `const cache = yield* makeItemCache` then `yield* Cache.get(cache, 'a')` twice
+  When the rule runs with --fix
+  Then the read is `const cache = makeItemCache` and each get is `await use(Cache.get(cache, 'a'))` for migrate-cache to rewrite
+  And the spec is `ErrorOf<ReturnType<typeof makeItemCache>>` / `Deps<ReturnType<typeof makeItemCache>>` (listed once), not `op()`
+```
+```ts
+import { Cache, Effect } from 'effect';
+const makeItemCache = Cache.makeWith((id: string) => Effect.succeed(id.length), { capacity: 16 });
+const program = Effect.gen(function* () {
+  const cache = yield* makeItemCache;
+  const first = yield* Cache.get(cache, 'a');
+  const second = yield* Cache.get(cache, 'a');
+  return first + second;
+});
+```
+```ts
+import { Cache, Effect } from 'effect';
+const makeItemCache = Cache.makeWith((id: string) => Effect.succeed(id.length), { capacity: 16 });
+const program = op<{ errors: ErrorOf<ReturnType<typeof makeItemCache>>; deps: Deps<ReturnType<typeof makeItemCache>> }>()(async function program({ use }) {
+  const cache = makeItemCache;
+  const first = await use(Cache.get(cache, 'a'));
+  const second = await use(Cache.get(cache, 'a'));
+  return first + second;
+});
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @MG-11 @DL-56 @T-1275 @e2e:e2e-sample/test/sample.test.ts:56
+Scenario Outline: a Cache.get on a listed cross-file memo local is typed from the memo
+  Given the option `{ memoExports: ['<local>'] }`, the import `<import>` and the same generator reading `<local>`
+  When the rule runs with --fix
+  Then the spec is `ErrorOf<ReturnType<typeof <local>>>` / `Deps<ReturnType<typeof <local>>>`
+  Examples:
+    | import                                                    | local         |
+    | import { makeItemCache } from './lookup.ts';              | makeItemCache |
+    | import { makeItemCache as itemCache } from './lookup.ts'; | itemCache     |
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @MG-11 @DL-56 @T-1275
+Scenario: a Cache.get on a local that no memo read bound adds no spec ref
+  Given the option `{ memoExports: ['makeItemCache'] }` and a generator that only reads `yield* Cache.get(store, 'a')` where `store` is a parameter
+  When the rule runs with --fix
+  Then the get is `await use(Cache.get(store, 'a'))` and the generic stays `op()`
+```
+```ts
+const program = (store: Store) => op()(async function program({ use }) {
+  const first = await use(Cache.get(store, 'a'));
+  return first;
+});
+```
+
 Unit tests are generated from this BDD description.
 */
 
@@ -1728,10 +1787,72 @@ const memoInvalid: InvalidCase[] = [
   })),
 ];
 
+// T-1275: `yield* Cache.get(<memo local>, key)` is the Effect-era spelling of `yield* cache(key)` (migrate-cache
+// rewrites it afterwards), so the spec is typed from the memo too. A get on an unbound local keeps T-872.
+const cacheGetProgram = (local: string): string =>
+  lines(
+    'const program = Effect.gen(function* () {',
+    `  const cache = yield* ${local};`,
+    "  const first = yield* Cache.get(cache, 'a');",
+    "  const second = yield* Cache.get(cache, 'a');",
+    '  return first + second;',
+    '});',
+  );
+const cacheGetOutput = (local: string): string =>
+  lines(
+    `const program = op<{ errors: ErrorOf<ReturnType<typeof ${local}>>; deps: Deps<ReturnType<typeof ${local}>> }>()(async function program({ use }) {`,
+    `  const cache = ${local};`,
+    "  const first = await use(Cache.get(cache, 'a'));",
+    "  const second = await use(Cache.get(cache, 'a'));",
+    '  return first + second;',
+    '});',
+  );
+const CACHE_HEADER = "import { Cache, Effect } from 'effect';";
+const cacheGetInvalid: InvalidCase[] = [
+  {
+    name: '[migrate-gen] T-1275 a Cache.get on a same-file memo local is typed from the memo',
+    filename: 'src/sample.ts',
+    code: lines(SAME_FILE_MEMO, cacheGetProgram('makeItemCache')),
+    errors: [report('autoGen')],
+    output: lines(SAME_FILE_MEMO, cacheGetOutput('makeItemCache')),
+  },
+  ...[
+    { imported: "import { makeItemCache } from './lookup.ts';", local: 'makeItemCache' },
+    { imported: RENAMED_IMPORT, local: 'itemCache' },
+  ].map(({ imported, local }): InvalidCase => ({
+    name: `[migrate-gen] T-1275 a Cache.get on a listed cross-file memo local (${local}) is typed from the memo`,
+    filename: 'src/sample.ts',
+    options: [{ memoExports: [local] }],
+    code: lines(CACHE_HEADER, imported, cacheGetProgram(local)),
+    errors: [report('autoGen')],
+    output: lines(CACHE_HEADER, imported, cacheGetOutput(local)),
+  })),
+  {
+    name: '[migrate-gen] T-1275 a Cache.get on a local that no memo read bound adds no spec ref',
+    filename: 'src/sample.ts',
+    options: [{ memoExports: ['makeItemCache'] }],
+    code: lines(
+      CACHE_HEADER,
+      'const program = (store: Store) => Effect.gen(function* () {',
+      "  const first = yield* Cache.get(store, 'a');",
+      '  return first;',
+      '});',
+    ),
+    errors: [report('autoGen')],
+    output: lines(
+      CACHE_HEADER,
+      'const program = (store: Store) => op()(async function program({ use }) {',
+      "  const first = await use(Cache.get(store, 'a'));",
+      '  return first;',
+      '});',
+    ),
+  },
+];
+
 runRuleCases(
   'migrate-gen',
   migrateGenRule,
-  { valid: [], invalid: memoInvalid },
+  { valid: [], invalid: [...memoInvalid, ...cacheGetInvalid] },
   { hosts: ['eslint', 'oxlint'] },
 );
 

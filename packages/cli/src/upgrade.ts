@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { writeAtomic } from './atomic-write.ts';
 import { BenchError } from './bench/types.ts';
-import type { Worktree } from './bench/types.ts';
 import { check } from './check.ts';
 import { runCodemod } from './codemod.ts';
 import { compose } from './compose.ts';
@@ -27,6 +26,7 @@ import { resolveSite } from './report-sites.ts';
 import type { DraftFate } from './report-sites.ts';
 import type { ImportStyle, ProjectInfo, SiteDraft } from './types.ts';
 import { addBeforeWorktree, removeWorktree } from './worktree.ts';
+import type { BeforeWorktree } from './worktree.ts';
 
 /** How `timeout` semantics are migrated (`--semantics timeout=...`). */
 export type TimeoutSemantics = 'wait-for-cleanup' | 'deadline';
@@ -289,7 +289,7 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
     allowed: false,
   };
   let harness: HarnessResult | undefined;
-  let before: Worktree | undefined;
+  let before: BeforeWorktree | undefined;
 
   const writeRecord = async (code: ExitCode): Promise<void> => {
     const filesRewritten = changed.size > 0 && code !== ExitCode.OK;
@@ -503,6 +503,6 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
     }
     return code;
   } finally {
-    if (before !== undefined) await removeWorktree(cwd, before.path, ports);
+    if (before !== undefined) await removeWorktree(cwd, before.root, ports);
   }
 }
