@@ -206,9 +206,17 @@ export const KNOWN_NAMES: readonly KnownName[] = [
     'unwrap',
     'DEFAULT_RELEASE_DEADLINE_MS',
   ].map((name): KnownName => ({ name, from: '@better-effect/core', typeOnly: false })),
-  ...['Op', 'AnyOp', 'ValueOf', 'ErrorOf', 'Deps', 'Result', 'RunContext', 'Clock'].map(
-    (name): KnownName => ({ name, from: '@better-effect/core', typeOnly: true }),
-  ),
+  ...[
+    'Op',
+    'AnyOp',
+    'ValueOf',
+    'ErrorOf',
+    'Deps',
+    'ReturnedDeps',
+    'Result',
+    'RunContext',
+    'Clock',
+  ].map((name): KnownName => ({ name, from: '@better-effect/core', typeOnly: true })),
   ...['retry', 'exponential', 'repeat'].map((name): KnownName => ({
     name,
     from: '@better-effect/schedule',
