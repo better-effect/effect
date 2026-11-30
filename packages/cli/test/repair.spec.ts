@@ -19,6 +19,11 @@ Feature: repair stage (type-check loop after the rewrite)
     Then the spec of the enclosing op lists ErrorOf of that argument
     And 1 round ran, the next tsc output is clean and the exit code is 0
 
+  Scenario: a failure from a service-local member call never adds an out-of-scope typeof
+    Given a diagnostic "use: error not declared: NotFound" at `store.load('x')` where store is a local of the op body typed by an interface Store
+    When repairLoop runs
+    Then no `typeof store` appears in the spec, because that local is not in scope at the spec position
+
   Scenario: a deps member missing from an op spec is added
     Given a diagnostic "use: dep not declared: db" at the argument of a `use` call
     When repairLoop runs
@@ -85,6 +90,19 @@ const DEPS_SOURCE = [
   '  op<{ deps: { db: { run(sql: string): string } } }>()(async ({ deps }) => deps.db.run(sql));',
   'export const main = op<{ deps: { log: { info(m: string): void } } }>()(async ({ use }) => {',
   "  return await use(query('select 1'));",
+  '});',
+  '',
+].join('\n');
+
+const STORE_LOCAL_SOURCE = [
+  "import { op } from '@better-effect/core';",
+  "import type { Op } from '@better-effect/core';",
+  "class NotFound extends Error { readonly _tag = 'NotFound'; }",
+  'interface Store { load(id: string): Op<string, NotFound, {}>; }',
+  'declare function makeStore(): Store;',
+  'export const main = op<{ errors: never }>()(async ({ use }) => {',
+  '  const store = makeStore();',
+  "  return await use(store.load('x'));",
   '});',
   '',
 ].join('\n');
@@ -171,6 +189,15 @@ describe('repair', () => {
     expect(result.remaining).toEqual([]);
     expect(result.exitCode).toBe(0);
     expect(calls).toHaveLength(2);
+  });
+
+  it('[repair] a service-local member call does not add an out-of-scope typeof (T-877)', async () => {
+    const dir = await makeProject({ 'src/a.ts': STORE_LOCAL_SOURCE });
+    const at = locate(STORE_LOCAL_SOURCE, "store.load('x')");
+    const message = `Argument of type 'Op<string, NotFound, {}>' is not assignable to parameter of type '"use: error not declared: NotFound"'.`;
+    const { ports } = scriptedTsc([diagnostic('src/a.ts', at, 2345, message), '']);
+    await repairLoop(await projectInfo(dir), ports);
+    expect(await readFileText(dir, 'src/a.ts')).not.toContain('typeof store');
   });
 
   it('[repair] a missing deps member is added', async () => {
