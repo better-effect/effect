@@ -19,6 +19,9 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
   T-1172: the `migrate` fixture also holds `tagged-error.ts`: a `Data.TaggedError` class and a comparison of `e._tag` on a parameter
   typed with it; after --fix the class extends `Tagged` and the comparison reads `e.name`, identical in the three hosts.
 
+  T-1317: the `migrate` fixture also holds `cache-hoist.ts`: an op body that builds a cache with `Cache.make` and reads only module names;
+  after --fix the memo sits at module level before the op, the declaration is gone from the op body, identical in the three hosts.
+
   T-990 (integration RED step): the `recommended` fixture also holds one source and expected pair per autofix rule of the backlog
   (`no-nonexhaustive-tag-switch`, `no-instanceof-failure`, `no-use-in-stream-callback`, `no-platform-duplicate`; text from the rule
   features' first invalid scenario) and report-only sources (expected equals source) for `no-empty-catch`, `no-shared-op-state`
@@ -68,6 +71,7 @@ const EXPECTED: Readonly<Record<FixtureName, readonly ParityFinding[]>> = {
     { rule: '@better-effect/migrate-gen', file: 'src/gen.ts', line: 1, col: 20 },
     { rule: '@better-effect/migrate-run', file: 'src/run-exit.ts', line: 7, col: 19 },
     { rule: '@better-effect/migrate-time', file: 'src/time.ts', line: 2, col: 24 },
+    { rule: '@better-effect/migrate-cache', file: 'src/cache-hoist.ts', line: 4, col: 27 },
     { rule: '@better-effect/migrate-tagged-error', file: 'src/tagged-error.ts', line: 3, col: 31 },
     { rule: '@better-effect/migrate-resources', file: 'src/resources.ts', line: 1, col: 30 },
   ],

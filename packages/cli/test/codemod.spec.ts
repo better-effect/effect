@@ -66,6 +66,14 @@ Feature: codemod stage (in-process ESLint fix loop with the migrate rules)
     And the migrate-tagged-error autoErrorTagRead draft of the comparison line has the key Data.TaggedError
     And a read of `_tag` on a value that is not provably a failure is left as written
 
+  Scenario: a cache built in a generator is created once outside the op it becomes (T-1317)
+    Given a file with `const cache = yield* Cache.makeWith(...)` in an `Effect.gen` whose lookup reads only module names
+    When the codemod runs with the real migrate rules
+    Then the output has `const cache = memo(` before the op and no `use(memo(` anywhere
+    And the op reads the cache as `await use(cache('a'))`
+    And a migrate-cache draft for the construction has the key Cache.makeWith
+    And every applied draft key is the key of a row of the lint mapping table
+
   Scenario: a diagnostic without a mapping row keeps no invented key (T-1002)
     Given a plugin rule that reports a fixable site whose message quotes a name no mapping row has
     When the codemod runs
@@ -197,6 +205,16 @@ const MEMO_READ = [
   'export const program = Effect.gen(function* () {',
   '  const cache = yield* makeItemCache;',
   "  return yield* cache('a');",
+  '});',
+  '',
+].join('\n');
+
+const CACHE_IN_OP = [
+  "import { Cache, Effect } from 'effect';",
+  'const load = (id: string) => Effect.succeed(id);',
+  'export const program = Effect.gen(function* () {',
+  '  const cache = yield* Cache.makeWith((id: string) => load(id), { capacity: 4 });',
+  "  return yield* Cache.get(cache, 'a');",
   '});',
   '',
 ].join('\n');
@@ -367,6 +385,26 @@ describe('codemod', () => {
     );
     expect(read).toEqual(expect.objectContaining({ file: 'src/m.ts', key: 'Cache.makeWith' }));
     expect(applied.filter((draft) => draft.key === undefined || !known.has(draft.key))).toEqual([]);
+  });
+
+  it('[codemod] a cache built in a generator is created once outside the op it becomes (T-1317)', async () => {
+    const dir = await makeProject({ 'src/h.ts': CACHE_IN_OP });
+    const plugin = await loadRealPlugin();
+    const result = await runCodemod({ cwd: dir, files: ['src/h.ts'], plugin }, realPorts);
+    const text = await readFileText(dir, 'src/h.ts');
+    expect(text).not.toContain('use(memo(');
+    expect(text).toContain("await use(cache('a'))");
+    const memoAt = text.indexOf('const cache = memo(');
+    expect(memoAt).toBeGreaterThan(-1);
+    expect(memoAt).toBeLessThan(text.indexOf('export const program'));
+    const hoist = (result.applied ?? []).find(
+      (draft) => draft.rule === 'migrate-cache' && draft.messageId === 'autoMemoHoist',
+    );
+    expect(hoist).toEqual(expect.objectContaining({ file: 'src/h.ts', key: 'Cache.makeWith' }));
+    const known = new Set(MAPPING.map((entry) => entry.key));
+    expect((result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key))).toEqual(
+      [],
+    );
   });
 
   it("[codemod] a failure's tag read becomes name and its site keeps the Data.TaggedError key (T-1172)", async () => {
