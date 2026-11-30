@@ -16,7 +16,7 @@ export const noUnfilteredRetryRule: YagniRule = defineYagniRule({
     docs: { description: 'Report a retry that does not filter failures with retryOnError.' },
     messages: {
       unfilteredRetry:
-        '`retry` without `retryOnError` retries permanent failures such as `NotFound`. Fix: Add `retryOnError` with the transient tags',
+        '`retry` without `retryOnError` retries permanent failures such as `NotFound`. Fix: Add `retryOnError` with the names of the transient errors',
     },
   },
   defaultOptions: [],

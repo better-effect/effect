@@ -68,6 +68,66 @@ Feature: Rule catalogue
     Then they have the status built (config only) and their kind stays borrowed
     And every built borrowed row has its full third-party id in borrowed.recommended or borrowed.typed
 
+  @DL-58 @DL-49
+  Scenario: failure rows tell errors apart by name
+    Given the rows no-nonexhaustive-tag-switch, unique-tag, no-instanceof-failure, no-tag-class-mismatch, no-tag-on-data, no-unfiltered-retry, no-empty-catch and no-catch-all-in-op
+    Then their message texts say `name` and kind, where they used to say tag
+    And the fix of no-instanceof-failure tells the user to compare `e.name === 'Name'`
+    And none of these messages contains `_tag`, except those of no-tag-on-data
+
+  @DL-58
+  Scenario: the rows that flag the old field still name it, next to the new one
+    Given no-tag-on-data and no-underscore-tag
+    Then each message that mentions `_tag` also says that errors are told apart by `name`
+    And no-tag-on-data tells the user to use a `kind` field for data unions
+
+  @DL-50 @DL-49
+  Scenario: name-your-ops shows the named form
+    Given the row name-your-ops
+    Then the unnamed-op fix shows `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`
+    And it mentions `traced('name', x)` only for an extra span
+    And the what part says the span, the stack frame and `liveOps` cannot tell which op it is
+
+  @DL-54
+  Scenario: airlock-transient-safe names the flag and the statement-level deadlock
+    Given the row airlock-transient-safe
+    Then the what part says the list names a class without the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement
+    And the fix says to list only classes declared with the `transient` flag, or to list a deadlock on the airlock that wraps the whole transaction, or to remove the entry
+    And the message ids stay as they are
+
+  @DL-62 @DL-49
+  Scenario: unwrap-at-edges says what to type
+    Given the row unwrap-at-edges
+    Then the what part says `unwrap` throws inside an op body, so the typed failure is lost
+    And the fix shows `await use(sub)` for inside an op and `unwrap(await run(op, deps, { signal }))` for edges
+
+  @DL-58 @DL-49
+  Scenario: no-underscore-tag says what to type
+    Given the row no-underscore-tag
+    Then the fix shows `class NotFound extends Tagged('NotFound')<{ id: string }> {}`, `e.name === 'NotFound'` and keying `recover` by `name`
+
+  @G8-EA-07
+  Scenario: no-unused-deps exists as a backlog row in no preset
+    Given the new row no-unused-deps
+    Then it is a warning of kind enforce that needs syntax-subset, offers a suggestion, runs in L1 and has status backlog
+    And it is in no preset and has no placeholder message id found
+    And its message says an op spec declares a dep that the body never reads, and the fix says to remove it from the spec or read it from `deps`
+
+  @DL-58 @G8-EA-07
+  Scenario: the plan ids are counted again
+    Given the 55 plan ids and the flagged rows race-semantics, unwrap-at-edges, no-underscore-tag, consistent-dep-names and no-unused-deps
+    Then there are 60 plan ids with a row
+    And explicit-concurrency still has its row until its removal task lands
+
+  Scenario: rows cite the plan section and row number
+    Given the touched rows
+    Then each docRow names the plan section and the row number, for example "lint-and-tooling-plan §3.2c #59"
+    And no preset membership changes with the citation
+
+  Scenario: texts only (exceptional)
+    Given the touched rows
+    Then severity, needs, fix kind, engine and preset letter of every row other than no-unused-deps are as before this change
+
 Unit tests are generated from this BDD description.
 */
 import { existsSync } from 'node:fs';
@@ -210,7 +270,49 @@ const FLAGGED_IDS: readonly string[] = [
   'unwrap-at-edges',
   'no-underscore-tag',
   'consistent-dep-names',
+  'no-unused-deps',
 ];
+
+/** Rows whose texts the H7 pass changed. */
+const FAILURE_NAME_IDS: readonly string[] = [
+  'no-nonexhaustive-tag-switch',
+  'unique-tag',
+  'no-instanceof-failure',
+  'no-tag-class-mismatch',
+  'no-tag-on-data',
+  'no-unfiltered-retry',
+  'no-empty-catch',
+  'no-catch-all-in-op',
+];
+
+/** Row id to the plan citation its docRow must carry. */
+const DOC_ROWS: Readonly<Record<string, string>> = {
+  'no-nonexhaustive-tag-switch': 'lint-and-tooling-plan §3.1 #3',
+  'unique-tag': 'lint-and-tooling-plan §3.1 #4',
+  'no-instanceof-failure': 'lint-and-tooling-plan §3.1 #8',
+  'no-tag-class-mismatch': 'lint-and-tooling-plan §3.1 #9',
+  'no-tag-on-data': 'lint-and-tooling-plan §3.1 #10',
+  'no-unfiltered-retry': 'lint-and-tooling-plan §3.1 #22',
+  'no-empty-catch': 'lint-and-tooling-plan §3.2 #39',
+  'no-catch-all-in-op': 'lint-and-tooling-plan §3.2 #40',
+  'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
+  'airlock-transient-safe': 'lint-and-tooling-plan §3.2 #48',
+  'unwrap-at-edges': 'lint-and-tooling-plan §3.2c #57',
+  'no-underscore-tag': 'lint-and-tooling-plan §3.2c #58',
+  'no-unused-deps': 'lint-and-tooling-plan §3.2c #59',
+};
+
+function textsOf(id: string): readonly string[] {
+  return Object.values(rowOf(id)?.messages ?? {}).flatMap((m) => [m.what, m.fix]);
+}
+
+function fixOf(id: string, messageId: string): string {
+  return rowOf(id)?.messages[messageId]?.fix ?? '';
+}
+
+function whatOf(id: string, messageId: string): string {
+  return rowOf(id)?.messages[messageId]?.what ?? '';
+}
 
 /** Repository-only rules: in the internal preset only (plan BP 18). */
 const REPO_ONLY_IDS: readonly string[] = ['core-mcwa-only', 'no-top-level-await'];
@@ -268,8 +370,8 @@ const MESSAGE_CONTRACTS: MessageTable = {
   },
   'name-your-ops': {
     unnamedOp: [
-      'An op has no name, so traces and stack frames show an anonymous function',
-      "pass a name (`op('chargeCard')(...)`) or use a named function as the body",
+      'An op is defined without a name, so its span, its stack frame and `liveOps` cannot say which op it is',
+      "name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span",
     ],
     nameFromBinding: [
       'The constant that holds the op already has a good name',
@@ -299,7 +401,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
   'no-catch-all-in-op': {
     catchAllToFailure: [
       'A bare `catch` turns every error, including defects, into a typed failure',
-      'use `recover` and list the tags you handle; let defects pass through',
+      'use `recover` and list the error names you handle; let defects pass through',
     ],
   },
   'no-detached-work': {
@@ -323,7 +425,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
   'no-empty-catch': {
     emptyCatch: [
       'A `catch` block is empty or swallows the error, so the outcome is lost',
-      'handle the error (convert it with `recover` by tag), or rethrow it',
+      'handle the error (convert it with `recover`, keyed by error `name`), or rethrow it',
     ],
     rethrow: ['The caught error is dropped', 'rethrow it with `throw` and the caught name'],
   },
@@ -358,7 +460,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
   'no-instanceof-failure': {
     instanceofFailure: [
       '`instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy',
-      "compare `e._tag === 'Name'`",
+      "compare `e.name === 'Name'`",
     ],
   },
   'no-leaked-secret': {
@@ -389,7 +491,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
   },
   'no-nonexhaustive-tag-switch': {
     nonExhaustiveSwitch: [
-      'A `switch` on `_tag` or `kind` has no exhaustive default, so a new failure falls through silently',
+      "A `switch` on an error's `name` or on `kind` has no exhaustive default, so a new failure falls through silently",
       'add `default: return x satisfies never;`',
     ],
   },
@@ -455,7 +557,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
   },
   'no-tag-on-data': {
     tagOnData: [
-      'A `_tag` union is used for plain data, but `_tag` is for failures',
+      'A `_tag` union is used for plain data, and errors here are told apart by `name`, not `_tag`',
       'use a `kind` field for data unions',
     ],
   },
@@ -499,15 +601,15 @@ const MESSAGE_CONTRACTS: MessageTable = {
   },
   'no-underscore-tag': {
     underscoreTag: [
-      'The `_tag` field tells errors apart, but the platform `name` field is the discriminant',
-      'use `name` instead of `_tag`',
+      'A `_tag` field is declared on an error class or read from an error, but errors here are told apart by the platform `name` field',
+      "declare the class with `class NotFound extends Tagged('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`",
     ],
     useName: ['This reads `_tag`', 'read `name` instead'],
   },
   'no-unfiltered-retry': {
     unfilteredRetry: [
       '`retry` without `retryOnError` retries permanent failures such as `NotFound`',
-      'Add `retryOnError` with the transient tags',
+      'Add `retryOnError` with the names of the transient errors',
     ],
   },
   'no-unlisted-secret': {
@@ -560,14 +662,49 @@ const MESSAGE_CONTRACTS: MessageTable = {
   },
   'unique-tag': {
     duplicateTag: [
-      'Two failure classes use the same tag string, so they merge in `recover` and on the wire',
-      'rename one class; the tag equals the class name',
+      'Two failure classes carry the same `name` string, so they merge in `recover` and on the wire',
+      'rename one class; the `name` equals the class name',
     ],
   },
   'unwrap-at-edges': {
     unwrapInOp: [
-      '`unwrap` throws the failure as an error, and inside an op that throw becomes a defect instead of a typed failure',
-      'keep `unwrap` for edges such as handlers, scripts and the `airlocks` directory, and let an op pass the failure on with `use`',
+      '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
+      'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
+    ],
+  },
+  'no-unused-deps': {
+    unusedDep: [
+      'The spec of this op declares a dep that its body never reads, so every caller has to provide something the op does not use',
+      'remove the dep from the spec, or read it from `deps`',
+    ],
+  },
+  'no-tag-class-mismatch': {
+    tagMismatch: [
+      'The class name and the string given to `Tagged` differ, so logs and `name` disagree',
+      'make the two equal',
+    ],
+    extendsError: [
+      'A failure class extends an error class directly',
+      'Use `Tagged(name)` as the base class instead of the error class',
+    ],
+    notTagged: ['This class still extends an Effect tagged error', 'Rewrite it to `Tagged(name)`'],
+    renameTag: [
+      'The string given to `Tagged` differs from the class name',
+      'Replace the string with the class name',
+    ],
+    extendTagged: [
+      'The class does not extend `Tagged`',
+      "Use `Tagged('<ClassName>')<{}>` as the base class",
+    ],
+  },
+  'airlock-transient-safe': {
+    transientUnjustified: [
+      'The `transient` list names an error class that does not carry the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement, so a retry could repeat a side effect or one statement of a lost transaction',
+      'list only classes declared with the `transient` flag; retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry',
+    ],
+    transientNotLiteral: [
+      '`transient` is not a literal list, so the rule cannot check each error',
+      'Write the errors out in an array literal of classes declared with the `transient` flag',
     ],
   },
 };
@@ -642,6 +779,14 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'backlog',
     presets: [],
   },
+  'no-unused-deps': {
+    severity: 'warn',
+    needs: 'syntax-subset',
+    fix: 'suggestion',
+    engine: 'L1',
+    status: 'backlog',
+    presets: [],
+  },
 };
 
 const CK05_IDS: readonly string[] = [
@@ -710,6 +855,17 @@ describe('catalogue rows', () => {
     for (const id of [...PLAN_IDS, ...ROUTER_IDS, ...FLAGGED_IDS]) {
       expect(rowOf(id)?.id).toBe(id);
     }
+  });
+
+  it('[DL-58] [G8-EA-07] counts 60 plan ids and keeps the dropped explicit-concurrency row', () => {
+    const counted = [...PLAN_IDS, ...FLAGGED_IDS.filter((id) => id !== 'explicit-concurrency')];
+    expect(counted).toHaveLength(60);
+    for (const id of counted) expect(rowOf(id)?.id, id).toBe(id);
+    expect(rowOf('explicit-concurrency')?.id).toBe('explicit-concurrency');
+  });
+
+  it('[docRow] every touched row cites the plan section and row number', () => {
+    for (const [id, doc] of Object.entries(DOC_ROWS)) expect(rowOf(id)?.docRow, id).toBe(doc);
   });
 
   it('[catalogue] has a row for every migrate rule', () => {
@@ -844,6 +1000,105 @@ describe('catalogue messages', () => {
     const upstream = existsSync(upstreamRoot) ? api.collectLines(upstreamRoot, 40) : new Map();
     for (const sentence of sentences) {
       if (sentence.length >= 40) expect(upstream.has(sentence)).toBe(false);
+    }
+  });
+});
+
+describe('catalogue H7 texts', () => {
+  it('[DL-58] failure rows say name and kind, never _tag', () => {
+    for (const id of FAILURE_NAME_IDS) {
+      expect(textsOf(id).length, id).toBeGreaterThan(0);
+      if (id === 'no-tag-on-data') continue;
+      for (const text of textsOf(id)) expect(text.includes('_tag'), `${id}: ${text}`).toBe(false);
+    }
+    expect(whatOf('no-nonexhaustive-tag-switch', 'nonExhaustiveSwitch')).toContain('`name`');
+    expect(whatOf('unique-tag', 'duplicateTag')).toContain('`name`');
+    expect(whatOf('no-tag-class-mismatch', 'tagMismatch')).toContain('`name`');
+    expect(fixOf('no-empty-catch', 'emptyCatch')).toContain('`name`');
+    expect(fixOf('no-catch-all-in-op', 'catchAllToFailure')).toContain('error names');
+  });
+
+  it('[DL-49] the fix of no-instanceof-failure tells the user what to type', () => {
+    expect(fixOf('no-instanceof-failure', 'instanceofFailure')).toBe("compare `e.name === 'Name'`");
+  });
+
+  it('[DL-58] rows that flag the old field still name it, next to name', () => {
+    for (const [id, messageId] of [
+      ['no-tag-on-data', 'tagOnData'],
+      ['no-underscore-tag', 'underscoreTag'],
+    ] as const) {
+      expect(whatOf(id, messageId), id).toContain('_tag');
+      expect(whatOf(id, messageId), id).toContain('`name`');
+    }
+    expect(fixOf('no-tag-on-data', 'tagOnData')).toBe('use a `kind` field for data unions');
+  });
+
+  it('[DL-50] name-your-ops shows the named form op<Spec>(name)', () => {
+    const fix = fixOf('name-your-ops', 'unnamedOp');
+    expect(fix).toContain("op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) =>");
+    expect(fix).toContain("`traced('name', x)` only for an extra span");
+    expect(whatOf('name-your-ops', 'unnamedOp')).toContain('`liveOps`');
+    expect(fix).not.toContain("op('chargeCard')");
+  });
+
+  it('[DL-54] airlock-transient-safe names the flag and the statement-level deadlock', () => {
+    const row = rowOf('airlock-transient-safe');
+    expect(Object.keys(row?.messages ?? {}).sort()).toEqual([
+      'transientNotLiteral',
+      'transientUnjustified',
+    ]);
+    expect(whatOf('airlock-transient-safe', 'transientUnjustified')).toContain('`transient` flag');
+    expect(whatOf('airlock-transient-safe', 'transientUnjustified')).toContain('one SQL statement');
+    expect(fixOf('airlock-transient-safe', 'transientUnjustified')).toContain('whole transaction');
+  });
+
+  it('[DL-62] unwrap-at-edges says what to type inside an op and at an edge', () => {
+    const fix = fixOf('unwrap-at-edges', 'unwrapInOp');
+    expect(fix).toContain('`await use(sub)`');
+    expect(fix).toContain('`unwrap(await run(op, deps, { signal }))`');
+    expect(whatOf('unwrap-at-edges', 'unwrapInOp')).toContain('typed failure is lost');
+  });
+
+  it('[DL-58] no-underscore-tag shows the class, the comparison and the recover key', () => {
+    const fix = fixOf('no-underscore-tag', 'underscoreTag');
+    expect(fix).toContain("class NotFound extends Tagged('NotFound')<{ id: string }> {}");
+    expect(fix).toContain("`e.name === 'NotFound'`");
+    expect(fix).toContain('key `recover` by `name`');
+  });
+
+  it('[G8-EA-07] no-unused-deps is a backlog row in no preset with its own messages', () => {
+    const row = rowOf('no-unused-deps');
+    expect(row?.status).toBe('backlog');
+    expect(row?.kind).toBe('enforce');
+    expect(row?.presets).toEqual([]);
+    expect(Object.keys(row?.messages ?? {})).not.toContain('found');
+    for (const preset of PRESETS) expect(membersOf(preset)).not.toContain('no-unused-deps');
+    expect(registeredNames).not.toContain('no-unused-deps');
+  });
+
+  it('[texts-only] severity, needs, fix, engine and letter of the other touched rows stay as before (exceptional)', () => {
+    const before: Readonly<Record<string, readonly [string, string, string, string]>> = {
+      'no-nonexhaustive-tag-switch': ['warn', 'syntax', 'fix', 'L1'],
+      'unique-tag': ['error', 'syntax', 'none', 'L1+L3'],
+      'no-instanceof-failure': ['error', 'syntax-subset', 'fix', 'L1'],
+      'no-tag-class-mismatch': ['error', 'syntax', 'suggestion', 'L1'],
+      'no-tag-on-data': ['warn', 'types', 'none', 'L2'],
+      'no-unfiltered-retry': ['warn', 'syntax', 'none', 'L1'],
+      'no-empty-catch': ['error', 'syntax', 'suggestion', 'L1'],
+      'no-catch-all-in-op': ['error', 'syntax-subset', 'none', 'L1'],
+      'name-your-ops': ['error', 'syntax', 'suggestion', 'L1'],
+      'airlock-transient-safe': ['error', 'syntax', 'none', 'L1'],
+      'unwrap-at-edges': ['error', 'syntax-subset', 'none', 'L1'],
+      'no-underscore-tag': ['warn', 'syntax', 'suggestion', 'L1'],
+    };
+    for (const [id, [severity, needs, fix, engine]] of Object.entries(before)) {
+      const row = rowOf(id);
+      expect([row?.severity, row?.needs, row?.fix, row?.engine], id).toEqual([
+        severity,
+        needs,
+        fix,
+        engine,
+      ]);
     }
   });
 });
