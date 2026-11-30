@@ -1,6 +1,6 @@
 import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
-import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, childNodes, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -25,7 +25,7 @@ import {
 import type { ClockContext } from './migrate-time/clock.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { isClockFixture } from './migrate-time/clock-fixture.ts';
-import { clockEntryRemoval, clockOptionPlan } from './migrate-time/clock-option.ts';
+import { clockEntryBody, clockEntryRemoval, clockOptionPlan } from './migrate-time/clock-option.ts';
 import { constructorToMs, durationArgument, memberOf } from './migrate-time/duration.ts';
 import type { Plan } from './migrate-time/plan.ts';
 
@@ -105,36 +105,57 @@ function typePlan(node: NodeRecord, context: ClockContext): Plan | undefined {
     : undefined;
 }
 
+function fallbackClock(): Plan {
+  return { messageId: 'fallbackClock', auto: false };
+}
+
+/** True when the `TestClock.<member>` callee belongs to a mover or test layer call that carries the report. */
+function isOwnedTestClockCallee(node: NodeRecord, context: ClockContext): boolean {
+  const parent = parentOf(node);
+  if (parent === undefined || parent['callee'] !== node) return false;
+  return isMoverCall(parent, context) || isTestClockLayerCall(parent, context.bindings);
+}
+
+/** True when the `Clock.Clock` reference belongs to a clock layer call that carries the report. */
+function isOwnedClockService(node: NodeRecord, context: ClockContext): boolean {
+  const parent = parentOf(node);
+  if (parent === undefined) return false;
+  if (argsOf(parent)[0] === node && isClockLayerCall(parent, context)) return true;
+  return isClockEffectLayerPart(node, context);
+}
+
+function currentTimePlan(node: NodeRecord, context: ClockContext): Plan | undefined {
+  if (isInsideEffectGenerator(asNode(node), context.bindings)) return undefined;
+  return replacement(
+    node,
+    'autoNow',
+    named(node, context, nowOpText(emittedName(context.sourceCode, 'op'))),
+  );
+}
+
+function durationMemberPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
+  if (isAbsorbedBySleep(node, context)) return undefined;
+  const text = constructorToMs(node, context.bindings, context.sourceCode);
+  return text === undefined ? undefined : replacement(node, 'autoDuration', text);
+}
+
+function clockMemberPlan(
+  node: NodeRecord,
+  member: string,
+  context: ClockContext,
+): Plan | undefined {
+  if (member === 'Clock') return isOwnedClockService(node, context) ? undefined : fallbackClock();
+  return member === 'currentTimeMillis' ? currentTimePlan(node, context) : undefined;
+}
+
 function memberPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
   const use = memberOf(node, context.bindings);
   if (use === undefined) return undefined;
-  const parent = parentOf(node);
   if (use.module === 'TestClock') {
-    const ownedByCall =
-      parent !== undefined &&
-      parent['callee'] === node &&
-      (isMoverCall(parent, context) || isTestClockLayerCall(parent, context.bindings));
-    return ownedByCall ? undefined : { messageId: 'fallbackClock', auto: false };
+    return isOwnedTestClockCallee(node, context) ? undefined : fallbackClock();
   }
-  if (use.module === 'Clock' && use.member === 'Clock') {
-    const ownedByLayer =
-      parent !== undefined &&
-      ((argsOf(parent)[0] === node && isClockLayerCall(parent, context)) ||
-        isClockEffectLayerPart(node, context));
-    return ownedByLayer ? undefined : { messageId: 'fallbackClock', auto: false };
-  }
-  if (use.module === 'Clock' && use.member === 'currentTimeMillis') {
-    return isInsideEffectGenerator(asNode(node), context.bindings)
-      ? undefined
-      : replacement(
-          node,
-          'autoNow',
-          named(node, context, nowOpText(emittedName(context.sourceCode, 'op'))),
-        );
-  }
-  if (use.module !== 'Duration' || isAbsorbedBySleep(node, context)) return undefined;
-  const text = constructorToMs(node, context.bindings, context.sourceCode);
-  return text === undefined ? undefined : replacement(node, 'autoDuration', text);
+  if (use.module === 'Clock') return clockMemberPlan(node, use.member, context);
+  return use.module === 'Duration' ? durationMemberPlan(node, context) : undefined;
 }
 
 /** Plan of an object entry `clock: () => <clock fixture>`: a clock is a run option, so the entry stays a manual item. */
@@ -143,30 +164,54 @@ function clockEntryPlan(
   context: ClockContext,
   factories: ReadonlySet<string>,
 ): Plan | undefined {
-  const parent = parentOf(node);
-  const value = node['value'];
-  if (
-    parent?.['type'] !== 'ObjectExpression' ||
-    node['computed'] === true ||
-    node['shorthand'] === true ||
-    !isRecord(node['key']) ||
-    node['key']['type'] !== 'Identifier' ||
-    node['key']['name'] !== 'clock' ||
-    !isRecord(value) ||
-    value['type'] !== 'ArrowFunctionExpression' ||
-    !Array.isArray(value['params']) ||
-    value['params'].length !== 0 ||
-    !isRecord(value['body']) ||
-    !isClockFixture(value['body'], context.sourceCode, context.bindings)
-  ) {
+  const body = clockEntryBody(node);
+  if (body === undefined || !isClockFixture(body, context.sourceCode, context.bindings)) {
     return undefined;
   }
-  return (
-    clockEntryRemoval(node, factories) ?? {
-      messageId: 'fallbackClock',
-      auto: false,
-    }
+  return clockEntryRemoval(node, factories) ?? fallbackClock();
+}
+
+/** Plan of `Duration.toMillis(d)` (the argument already holds milliseconds) or of a `Duration` constructor call. */
+function durationCallPlan(
+  node: NodeRecord,
+  member: string,
+  context: ClockContext,
+): Plan | undefined {
+  const args = argsOf(node);
+  const first = args[0];
+  if (member === 'toMillis' && args.length === 1 && first !== undefined) {
+    const text = context.sourceCode.getText(asNode(first));
+    return replacement(
+      node,
+      'autoDuration',
+      wrapped(node, first['type'] === 'SequenceExpression' ? `(${text})` : text),
+    );
+  }
+  if (isAbsorbedBySleep(node, context)) return undefined;
+  const text = constructorToMs(node, context.bindings, context.sourceCode);
+  return text === undefined ? undefined : replacement(node, 'autoDuration', wrapped(node, text));
+}
+
+/** Plan of an `Effect.sleep(d)` call outside a generator: a sleeping op, or a fallback when the duration has no rewrite. */
+function sleepCallPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
+  const args = argsOf(node);
+  const first = args[0];
+  if (args.length !== 1 || first === undefined) return undefined;
+  if (isInsideEffectGenerator(asNode(node), context.bindings)) return undefined;
+  const duration = durationArgument(first, context.bindings, context.sourceCode);
+  if (duration === undefined) return fallbackClock();
+  return replacement(
+    node,
+    duration.parsed ? 'autoParseDuration' : 'autoDuration',
+    named(node, context, sleepText(duration.text, emittedName(context.sourceCode, 'op'))),
   );
+}
+
+function timeCallPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
+  const use = memberOf(node['callee'], context.bindings);
+  if (use?.module === 'Duration') return durationCallPlan(node, use.member, context);
+  const isSleep = use?.module === 'Effect' && use.member === 'sleep';
+  return isSleep ? sleepCallPlan(node, context) : undefined;
 }
 
 function callPlan(
@@ -175,53 +220,15 @@ function callPlan(
   movers: ReadonlyMap<NodeRecord, Plan>,
   factories: ReadonlySet<string>,
 ): Plan | undefined {
-  const optioned = clockOptionPlan(node, context.sourceCode, factories);
-  if (optioned !== undefined) return optioned;
-  const layer = clockLayerPlan(node, context) ?? clockEffectLayerPlan(node, context);
-  if (layer !== undefined) return layer;
-  const testLayer = testClockLayerPlan(node, context);
-  if (testLayer !== undefined) return testLayer;
-  const provided = provideClockPlan(node, context);
-  if (provided !== undefined) return provided;
-  const mover = movers.get(node);
-  if (mover !== undefined) return mover;
-  const use = memberOf(node['callee'], context.bindings);
-  const args = argsOf(node);
-  const first = args[0];
-  if (
-    use?.module === 'Duration' &&
-    use.member === 'toMillis' &&
-    args.length === 1 &&
-    first !== undefined
-  ) {
-    const text = context.sourceCode.getText(asNode(first));
-    return replacement(
-      node,
-      'autoDuration',
-      wrapped(node, first['type'] === 'SequenceExpression' ? `(${text})` : text),
-    );
-  }
-  if (use?.module === 'Duration') {
-    if (isAbsorbedBySleep(node, context)) return undefined;
-    const text = constructorToMs(node, context.bindings, context.sourceCode);
-    return text === undefined ? undefined : replacement(node, 'autoDuration', wrapped(node, text));
-  }
-  if (
-    use?.module === 'Effect' &&
-    use.member === 'sleep' &&
-    args.length === 1 &&
-    first !== undefined &&
-    !isInsideEffectGenerator(asNode(node), context.bindings)
-  ) {
-    const duration = durationArgument(first, context.bindings, context.sourceCode);
-    if (duration === undefined) return { messageId: 'fallbackClock', auto: false };
-    return replacement(
-      node,
-      duration.parsed ? 'autoParseDuration' : 'autoDuration',
-      named(node, context, sleepText(duration.text, emittedName(context.sourceCode, 'op'))),
-    );
-  }
-  return undefined;
+  return (
+    clockOptionPlan(node, context.sourceCode, factories) ??
+    clockLayerPlan(node, context) ??
+    clockEffectLayerPlan(node, context) ??
+    testClockLayerPlan(node, context) ??
+    provideClockPlan(node, context) ??
+    movers.get(node) ??
+    timeCallPlan(node, context)
+  );
 }
 
 /** Rewrites Duration and Clock usage to plain milliseconds, op context members and fake clocks. */
