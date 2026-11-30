@@ -490,7 +490,7 @@ After (real code, type-checked and run by the test suite; the example is `docs/m
 
 ```ts
 import { Tagged, op, run } from '@better-effect/core';
-import type { Outcome } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
 
 class NotFound extends Tagged('not-found')<{ readonly id: number }> {}
 
@@ -501,8 +501,8 @@ const lookup = (id: number) =>
     return id * 7;
   });
 
-// run never rejects: it resolves an outcome that is read by its `kind`.
-function describe(outcome: Outcome<number, NotFound>): string {
+// run never rejects: it resolves a Result that is read by its `kind`.
+function describe(outcome: Result<number, NotFound>): string {
   if (outcome.kind === 'ok') return `ok:${String(outcome.value)}`;
   if (outcome.kind === 'failure') return `err:${outcome.error.name}`;
   return outcome.kind;
@@ -896,7 +896,7 @@ After (real code, type-checked and run by the test suite; the example is `docs/m
 
 ```ts
 import { Tagged, op, run, settle } from '@better-effect/core';
-import type { Op, Outcome } from '@better-effect/core';
+import type { Op, Result } from '@better-effect/core';
 
 class Bad extends Tagged('bad') {}
 
@@ -907,12 +907,12 @@ const broken = op()(async (): Promise<number> => {
 });
 
 // settle turns every ending of an op into a value; the settled op itself cannot fail.
-async function settled<A, E>(target: Op<A, E, object>): Promise<Outcome<A, E> | undefined> {
+async function settled<A, E>(target: Op<A, E, object>): Promise<Result<A, E> | undefined> {
   const outer = await run(settle(target));
   return outer.kind === 'ok' ? outer.value : undefined;
 }
 
-function show(outcome: Outcome<number, Bad> | undefined): string {
+function show(outcome: Result<number, Bad> | undefined): string {
   if (outcome?.kind === 'ok') return `ok:${String(outcome.value)}`;
   if (outcome?.kind === 'failure') return `err:${outcome.error.name}`;
   return outcome?.kind ?? 'none';
