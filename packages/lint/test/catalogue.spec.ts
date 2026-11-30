@@ -532,7 +532,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
   },
   'no-result-in-factory': {
     resultInFactory: [
-      'A `wire` factory returns `ok(...)` or `err(...)`, which would be stored as the dependency itself',
+      'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
       'Return the value, or raise a typed failure through the factory context `fail`',
     ],
   },
