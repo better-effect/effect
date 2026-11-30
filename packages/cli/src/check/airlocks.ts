@@ -75,7 +75,7 @@ export async function checkAirlocks(
       probes.push({ airlock, probe });
     }
     if (probes.length === 0) return findings;
-    const { command, args } = tscCommand(project);
+    const { command, args } = tscCommand(project.cwd);
     const result = await ports.exec.run(
       command,
       [...args, '--noEmit', '--pretty', 'false', '-p', project.tsconfig],

@@ -52,8 +52,8 @@ export function parseTscOutput(text: string): readonly TsDiagnostic[] {
 }
 
 /** The project's own `tsc` entry when it resolves, else the compiler this CLI runs with. */
-export function tscCommand(project: ProjectInfo): { command: string; args: readonly string[] } {
-  const roots = [join(project.cwd, 'package.json'), import.meta.url];
+export function tscCommand(cwd: string): { command: string; args: readonly string[] } {
+  const roots = [join(cwd, 'package.json'), import.meta.url];
   for (const root of roots) {
     try {
       const entry = createRequire(root).resolve('typescript/bin/tsc');
@@ -66,7 +66,7 @@ export function tscCommand(project: ProjectInfo): { command: string; args: reado
 }
 
 async function typeCheck(project: ProjectInfo, ports: Ports): Promise<readonly TsDiagnostic[]> {
-  const { command, args } = tscCommand(project);
+  const { command, args } = tscCommand(project.cwd);
   const result = await ports.exec.run(
     command,
     [...args, '--noEmit', '--pretty', 'false', '-p', project.tsconfig],
