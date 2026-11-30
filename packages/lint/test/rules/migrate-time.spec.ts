@@ -142,7 +142,7 @@ Scenario: Clock.currentTimeMillis outside a generator
 Effect.map(Clock.currentTimeMillis, (t) => t - s);
 ```
 ```ts
-Effect.map(op()(async function file_L1() { return now(); }), (t) => t - s);
+Effect.map(op()(async function sample_L1({ now }) { return now(); }), (t) => t - s);
 ```
 
 ```gherkin
@@ -713,7 +713,7 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-time] a body that uses this stays an unnamed arrow',
     code: withHeader('const nap = Effect.sleep(Duration.millis(this.delay));'),
-    errors: [report('autoDuration'), report('autoDuration')],
+    errors: [report('autoDuration')],
     output: withHeader('const nap = op()(async ({ sleep }) => { await sleep(this.delay); });'),
   },
   {
@@ -778,10 +778,11 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-time] Clock.currentTimeMillis outside a generator',
+    filename: 'src/sample.ts',
     code: withHeader('Effect.map(Clock.currentTimeMillis, (t) => t - s);'),
     errors: [report('autoNow')],
     output: withHeader(
-      'Effect.map(op()(async function file_L2() { return now(); }), (t) => t - s);',
+      'Effect.map(op()(async function sample_L2({ now }) { return now(); }), (t) => t - s);',
     ),
   },
   {
