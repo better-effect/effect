@@ -81,7 +81,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     type: false,
     core: true,
     replacement:
-      '`const rs = await use(allSettled(xs.map(f))); const ok = rs.flatMap((r) => (r.ok ? [r.value] : [])); const failed = rs.flatMap((r) => (r.ok ? [] : [r.error]))`',
+      "`const rs = await use(allSettled(xs.map(f))); const ok = rs.flatMap((r) => (r.kind === 'ok' ? [r.value] : [])); const failed = rs.flatMap((r) => (r.kind === 'ok' ? [] : [r.error]))`",
     line: 2479,
   },
   {
@@ -96,7 +96,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     type: false,
     core: true,
     replacement:
-      '`const rs = await use(allSettled(items.map(check))); const errors = rs.flatMap((r) => (r.ok ? [] : [r.error])); if (errors.length) return fail(new Invalid({ errors }))`',
+      "`const rs = await use(allSettled(items.map(check), { concurrency: 1 })); const errors = rs.flatMap((r) => (r.kind === 'ok' ? [] : [r.error])); if (errors.length) return fail(new Invalid({ errors }))`",
     line: 2481,
   },
   {
@@ -148,7 +148,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     type: false,
     core: true,
     replacement:
-      '`airlock({ classify: (cause) => new AwsCallFailed({ cause }) })((signal) => client.send(cmd, { abortSignal: signal }))`',
+      "`airlock({ classify: (cause) => new AwsCallFailed({ cause }), retry: false })((signal) => client.send(cmd, { abortSignal: signal }))` (`retry: false` keeps Effect's no-retry behaviour; new code gets the airlock default retry only for errors flagged `transient`, DL-54)",
     line: 2488,
   },
   { member: 'succeed', type: false, core: false, replacement: '`return value`', line: 2489 },
@@ -306,7 +306,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     member: 'fromResult',
     type: false,
     core: true,
-    replacement: '`if (!r.ok) return fail(r.error); const value = r.value`',
+    replacement: "`if (r.kind !== 'ok') return fail(r.error); const value = r.value`",
     line: 2514,
   },
   {
@@ -421,14 +421,16 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     member: 'zip',
     type: false,
     core: true,
-    replacement: '`const [a, b] = await use(all([x, y]))`',
+    replacement:
+      '`const [a, b] = await use(all([x, y], { concurrency: 1 }))` (migration writes `concurrency: 1`, DL-59; drop it to run both at once)',
     line: 2530,
   },
   {
     member: 'zipWith',
     type: false,
     core: true,
-    replacement: '`const [a, b] = await use(all([x, y])); return f(a, b)`',
+    replacement:
+      '`const [a, b] = await use(all([x, y], { concurrency: 1 })); return f(a, b)` (migration writes `concurrency: 1`, DL-59)',
     line: 2531,
   },
   {
@@ -457,7 +459,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     type: false,
     core: false,
     replacement:
-      "`recover(sub, { AiError: (e) => { switch (e.reason._tag) { case 'RateLimit': return retryLater(); default: return fail(e) } } })`",
+      "`recover(sub, { AiError: (e) => { switch (e.reason.name) { case 'RateLimit': return retryLater(); default: return fail(e) } } })`",
     line: 2535,
   },
   {
@@ -465,14 +467,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     type: false,
     core: false,
     replacement:
-      "`recover(sub, { AiError: (e) => { switch (e.reason._tag) { case 'RateLimit': return retryLater(); default: return fail(e) } } })`",
+      "`recover(sub, { AiError: (e) => { switch (e.reason.name) { case 'RateLimit': return retryLater(); default: return fail(e) } } })`",
     line: 2536,
   },
   {
     member: 'TagsWithReason',
     type: true,
     core: false,
-    replacement: "`Extract<E, { reason: { _tag: string } }>['_tag']`",
+    replacement: "`Extract<E, { reason: { name: string } }>['name']`",
     line: 2537,
   },
   {
@@ -480,7 +482,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     type: false,
     core: false,
     replacement:
-      "`recover(sub, { AiError: (e) => { switch (e.reason._tag) { case 'RateLimit': return retryLater(); default: return fail(e) } } })`",
+      "`recover(sub, { AiError: (e) => { switch (e.reason.name) { case 'RateLimit': return retryLater(); default: return fail(e) } } })`",
     line: 2538,
   },
   {
@@ -560,14 +562,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     member: 'tapError',
     type: false,
     core: true,
-    replacement: '`mapError(sub, (e) => { deps.log.warn(e._tag); return e })`',
+    replacement: '`mapError(sub, (e) => { deps.log.warn(e.name); return e })`',
     line: 2549,
   },
   {
     member: 'tapErrorTag',
     type: false,
     core: true,
-    replacement: '`mapError(sub, (e) => { deps.log.warn(e._tag); return e })`',
+    replacement: '`mapError(sub, (e) => { deps.log.warn(e.name); return e })`',
     line: 2550,
   },
   {
@@ -724,9 +726,9 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
   {
     member: 'raceAllFirst',
     type: false,
-    core: false,
+    core: true,
     replacement:
-      "Q-C08-03: is first-to-settle the default `race`, an option (`race(ops, { until: 'settled' })`), or absent?",
+      "`const first = await use(race([a, b, c]))`: first to settle, like `Promise.race` (decided DL-59, closes the old question); Effect's `race` (first success) is `any`",
     line: 2573,
   },
   {
@@ -739,9 +741,9 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
   {
     member: 'raceFirst',
     type: false,
-    core: false,
+    core: true,
     replacement:
-      "Q-C08-03: is first-to-settle the default `race`, an option (`race(ops, { until: 'settled' })`), or absent?",
+      "`const first = await use(race([a, b, c]))`: first to settle, like `Promise.race` (decided DL-59, closes the old question); Effect's `race` (first success) is `any`",
     line: 2575,
   },
   {
@@ -858,14 +860,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     member: 'isFailure',
     type: false,
     core: true,
-    replacement: '`!(await run(op, deps)).ok` at the edge; in a body: Q-C08-02',
+    replacement: "`(await run(op, deps)).kind !== 'ok'` at the edge; in a body: Q-C08-02",
     line: 2591,
   },
   {
     member: 'isSuccess',
     type: false,
     core: true,
-    replacement: '`(await run(op, deps)).ok`',
+    replacement: "`(await run(op, deps)).kind === 'ok'`",
     line: 2592,
   },
   {
@@ -1354,7 +1356,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     type: false,
     core: false,
     replacement:
-      'Q-C08-04: sanctioned detached work (application-lifetime scope from `wire()`, `waitUntil` in adapters) or banned?',
+      'Q-C08-04: sanctioned detached work (application-lifetime scope from `wire()`, `waitUntil` in recipes) or banned?',
     line: 2660,
   },
   {
