@@ -1,7 +1,13 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { coreCalleeOf } from '../../kit/core-callee.ts';
 import { newClassOf, opBlock, queryOf, renamed, textOf } from './suggest.ts';
+
+/** Query of an effect expression, reading `@better-effect/core` combinators by their import in this file. */
+function queryIn(sourceCode: SourceCode, node: NodeRecord): string | undefined {
+  return queryOf(node, coreCalleeOf(sourceCode));
+}
 
 /**
  * Syntactic test for a callback body that yields an effect: a call or an identifier, or a conditional with such a branch
@@ -62,8 +68,8 @@ export function callbackBody(
   const body = expressionBodyOf(callback);
   if (params.length > 1 || body === undefined || !isPlainFunction(callback)) return undefined;
   const bind = params[0] === undefined ? '' : `const ${textOf(sourceCode, params[0])} = `;
-  const first = queryOf(source);
-  const second = queryOf(body);
+  const first = queryIn(sourceCode, source);
+  const second = queryIn(sourceCode, body);
   return opBlock(
     present([wrapped('ErrorOf', first), wrapped('ErrorOf', second)]),
     present([wrapped('Deps', first), wrapped('Deps', second)]),
@@ -82,7 +88,7 @@ export function sequenceBody(
   next: NodeRecord,
   failure: { readonly klass: string | undefined; readonly text: string } | undefined,
 ): string {
-  const first = queryOf(source);
+  const first = queryIn(sourceCode, source);
   const sourceErrors = first === undefined ? [] : [`ErrorOf<${first}>`];
   if (failure !== undefined) {
     return opBlock(
@@ -92,7 +98,7 @@ export function sequenceBody(
       [`await use(${textOf(sourceCode, source)});`, `return fail(${failure.text});`],
     );
   }
-  const second = queryOf(next);
+  const second = queryIn(sourceCode, next);
   return opBlock(
     [...sourceErrors, ...(second === undefined ? [] : [`ErrorOf<${second}>`])],
     [
@@ -160,7 +166,7 @@ function planFailure(
     return { failure, klass: newClassOf(parts.body) };
   }
   if (!isReference(orFail)) return undefined;
-  const path = queryOf(orFail);
+  const path = queryIn(sourceCode, orFail);
   return {
     failure: `${pathText(sourceCode, orFail)}(${name})`,
     klass: path === undefined ? undefined : `ReturnType<${path}>`,
@@ -174,7 +180,7 @@ export function filterBody(
   predicate: NodeRecord,
   orFail: NodeRecord,
 ): string | undefined {
-  const query = queryOf(source);
+  const query = queryIn(sourceCode, source);
   const test = planPredicate(sourceCode, predicate);
   if (test === undefined) return undefined;
   const { name } = test;
