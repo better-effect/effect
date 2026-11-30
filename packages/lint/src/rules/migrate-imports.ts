@@ -167,6 +167,17 @@ function useAt(
   }
 }
 
+/** An unbound name that is also an effect module (`Clock`) and is the object of a member access is the module, not the type. */
+function isNamespaceUse(identifier: NodeRecord, name: string): boolean {
+  if (!MODULES_WITH_ENTRIES.has(name) || name in globalThis) return false;
+  const parent = parentOf(identifier);
+  return (
+    parent !== undefined &&
+    ((parent['type'] === 'MemberExpression' && parent['object'] === identifier) ||
+      (parent['type'] === 'TSQualifiedName' && parent['left'] === identifier))
+  );
+}
+
 function moduleFate(module: string): string {
   const fate = fateOf(module);
   return fate === undefined ? 'unmapped' : `${fate.disposition}: ${fate.target}`;
@@ -273,7 +284,10 @@ function collectFindings(
         messageId: 'retiredName',
         data: { name },
       });
-    } else if (KNOWN_BY_NAME.has(name) || GENERATED_BY_NAME.has(name)) {
+    } else if (
+      (KNOWN_BY_NAME.has(name) || GENERATED_BY_NAME.has(name)) &&
+      !isNamespaceUse(identifier, name)
+    ) {
       const known = firstUse.get(name);
       if (known === undefined || rangeOf(identifier)[0] < rangeOf(known)[0]) {
         firstUse.set(name, identifier);
