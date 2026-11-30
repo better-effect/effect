@@ -138,7 +138,8 @@ export const migrateGenRule: YagniRule = defineYagniRule({
         site.name ??
         bindingNameOf(call) ??
         siteNameOf(context.filename, source.slice(0, start).split('\n').length);
-      const named = (text: string): string => (site.name === undefined ? withOpName(text, opName) : text);
+      const named = (text: string): string =>
+        site.name === undefined ? withOpName(text, opName) : text;
       const fixText = wrap(named(opText(result.state, result.body, undefined, site.name)));
       const suggest: {
         messageId: string;
