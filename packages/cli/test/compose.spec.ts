@@ -85,7 +85,7 @@ const HANDLER = [
 ].join('\n');
 
 const ROUTER_INDEX = [
-  "import { op, provide, run } from '@better-effect/core';",
+  "import { op, provide, run, unwrap } from '@better-effect/core';",
   "import { wire } from '@better-effect/wire';",
   "import { awsFactories } from './aws.ts';",
   "import { configFactories } from './config.ts';",
@@ -94,9 +94,7 @@ const ROUTER_INDEX = [
   'const layer = { ...configFactories, ...awsFactories };',
   'const rt = wire(layer);',
   'export const handler = async (event: AlbEvent): Promise<string> => {',
-  '  const r = await run(op()(async ({ use }) => use(provide(routeWebhook(event), await use(rt.deps)))), {});',
-  "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
-  '  return r.value;',
+  '  return unwrap(await run(op()(async ({ use }) => use(provide(routeWebhook(event), await use(rt.deps)))), {}));',
   '};',
   '',
 ].join('\n');
