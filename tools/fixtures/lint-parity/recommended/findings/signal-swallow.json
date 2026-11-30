@@ -1,0 +1,8 @@
+[
+  {
+    "rule": "@better-effect/no-signal-swallow",
+    "file": "src/signal-swallow.ts",
+    "line": 9,
+    "col": 5
+  }
+]
