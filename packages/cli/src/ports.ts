@@ -17,6 +17,8 @@ export interface Fs {
   /** Atomic replace: the target is either the old or the new content, never a mix. */
   rename(from: string, to: string): Promise<void>;
   remove(path: string): Promise<void>;
+  /** Resolves symlinks; optional so a port without it keeps the plain path. */
+  realpath?(path: string): Promise<string>;
 }
 
 export interface Git {
