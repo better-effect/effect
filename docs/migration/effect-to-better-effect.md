@@ -329,6 +329,8 @@ How each Effect name is rewritten, with the outcome and the confidence of the re
 | `Exit.isSuccess` | @better-effect/core | exact | high | MG-01 | DV-02 |
 | `Fiber` | @better-effect/core | defaulted | medium | MG-01 | DV-05, DV-06 |
 | `Function.pipe` | platform | exact | high | MG-01 | DV-13 |
+| `Imports.add` | @better-effect/core | exact | high | IL |  |
+| `Imports.remove` | platform | exact | high | IL |  |
 | `Layer.effect` | @better-effect/wire | inferred | medium | MG-07 | DV-18, DV-19 |
 | `Layer.merge` | @better-effect/wire | inferred | medium | MG-07 | DV-18, DV-19 |
 | `Layer.mergeAll` | @better-effect/wire | inferred | medium | MG-07 | DV-18, DV-19 |

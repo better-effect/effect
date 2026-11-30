@@ -288,7 +288,7 @@ const importSiteEntries: readonly MappingEntry[] = [
     replacement: 'import the better-effect name the rewrite introduced',
     fix: 'auto',
     rule: 'migrate-imports',
-    anchor: 'imports',
+    anchor: 'not-yet-covered',
     source: 'docs/architecture/plans/migration-automatic.md',
   }),
   build('Imports', 'remove', {
@@ -296,7 +296,7 @@ const importSiteEntries: readonly MappingEntry[] = [
     target: 'platform',
     fix: 'auto',
     rule: 'migrate-imports',
-    anchor: 'imports',
+    anchor: 'not-yet-covered',
     source: 'docs/architecture/plans/migration-automatic.md',
   }),
 ];
