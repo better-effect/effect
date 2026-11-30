@@ -5,6 +5,7 @@ import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { depKey } from '../../kit/names.ts';
 import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
+import { WIRE_OPTIONS } from '../../kit/wire-options.ts';
 import { descendantsOf, enclosingFunction, identifierName, spanningReplacement } from './edits.ts';
 import type { Edit } from './edits.ts';
 
@@ -48,9 +49,6 @@ function plainDepsEntry(
 
 /** Name of the function that builds the dependency handle. */
 export const WIRE_NAME = 'wire';
-
-/** Options text of every migrated `wire` call: a failed build is memoised by the layers it replaces (SP-14). */
-export const WIRE_OPTIONS = '{ retryFailedBuild: false }';
 
 /** `Layer.*` members that merge layers into one. */
 export const LAYER_MERGE_MEMBERS: ReadonlySet<string> = new Set([
