@@ -101,6 +101,18 @@ export const noSharedOpStateRule: YagniRule = defineYagniRule({
       }
     };
 
+    /** The identifier a mutating-method call `object.method(...)` is made on, or undefined. */
+    const mutatedObject = (call: NodeRecord): NodeRecord | undefined => {
+      const callee = call['callee'];
+      if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return undefined;
+      if (callee['computed'] === true) return undefined;
+      const object = callee['object'];
+      const property = callee['property'];
+      if (!isRecord(object) || object['type'] !== 'Identifier') return undefined;
+      if (!isRecord(property) || !mutating.has(String(property['name']))) return undefined;
+      return object;
+    };
+
     return {
       before(): void {
         const [options] = readOptions<readonly [NoSharedOpStateOptions]>(context, [
@@ -119,13 +131,8 @@ export const noSharedOpStateRule: YagniRule = defineYagniRule({
       },
       CallExpression(node: Node): void {
         const call = asRecord(node);
-        const callee = call['callee'];
-        if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return;
-        if (callee['computed'] === true) return;
-        const object = callee['object'];
-        const property = callee['property'];
-        if (!isRecord(object) || object['type'] !== 'Identifier') return;
-        if (!isRecord(property) || !mutating.has(String(property['name']))) return;
+        const object = mutatedObject(call);
+        if (object === undefined) return;
         const body = opBodyAt(call, names);
         if (body === undefined) return;
         const variable = outerVariable(node, object, body);

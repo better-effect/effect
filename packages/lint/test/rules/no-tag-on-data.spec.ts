@@ -184,6 +184,89 @@ Scenario: same diagnostics in every host with type information
 export type Event = { readonly _tag: 'Opened'; readonly at: number } | { readonly _tag: 'Closed'; readonly at: number };
 ```
 
+## H7 addendum (T-1126): failures are told apart by `name`, data by `kind`
+
+Since H7 a failure class carries its discriminant in `name` (a string literal, with `message` next to it), and `_tag` survives only on the wire and in not yet migrated code. Plain data discriminated by `name` is therefore not the rule's business: a `name` field on data is an ordinary field (a person, a file, a plugin all have a name). Only the legacy key `_tag` on a union of plain data still means "this data is dressed as a failure". The message says: data unions use `kind`; failures use `name`. The rule stays type-driven, so computed keys and spread/intersection shapes are judged by the type the checker computes, not by how the source spells the key.
+
+```gherkin
+@rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
+Scenario: typed: a union of plain data objects discriminated by a `name` literal is valid
+  Given type information is available and the source below
+  When the rule runs
+  Then it reports nothing, because `name` on data is an ordinary field and not a failure discriminant
+```
+```ts
+export type Plugin = { readonly name: 'alpha'; readonly version: number } | { readonly name: 'beta'; readonly build: string };
+```
+
+```gherkin
+@rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
+Scenario: typed: a union of H7 failure classes discriminated by `name` is valid
+  Given type information is available and the source below
+  When the rule runs
+  Then it reports nothing
+```
+```ts
+import { Tagged } from '@better-effect/core';
+class NotFound extends Tagged('NotFound')<{ id: string }> {}
+class Denied extends Tagged('Denied')<{ who: string }> {}
+export type Failure = NotFound | Denied;
+```
+
+```gherkin
+@rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
+Scenario: typed: a data union that carries both a `name` literal and a legacy `_tag` literal is still reported
+  Given type information is available and the source below
+  When the rule runs
+  Then it reports `tagOnData` at 1:13 covering "Node", because the legacy `_tag` discriminant is on plain data
+```
+```ts
+export type Node = { readonly _tag: 'Leaf'; readonly name: 'leaf' } | { readonly _tag: 'Branch'; readonly name: 'branch' };
+```
+
+```gherkin
+@rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
+Scenario: exceptional, typed: a `_tag` key written as a computed key is judged by its resolved type
+  Given type information is available and the source below
+  When the rule runs
+  Then it reports `tagOnData` at 2:13 covering "Token"
+```
+```ts
+const key = '_tag';
+export type Token = { readonly [key]: 'Word'; readonly text: string } | { readonly [key]: 'Space' };
+```
+
+```gherkin
+@rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
+Scenario: exceptional, typed: members built by intersection with a shared base are judged by the resulting shape
+  Given type information is available and the source below
+  When the rule runs
+  Then it reports `tagOnData` at 2:13 covering "Message"
+```
+```ts
+type Base = { readonly at: number };
+export type Message = (Base & { readonly _tag: 'Ping' }) | (Base & { readonly _tag: 'Pong' });
+```
+
+```gherkin
+@rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
+Scenario: exceptional, typed: a union of data objects with a `name` literal and a non-literal `_tag` is valid
+  Given type information is available and the source below
+  When the rule runs
+  Then it reports nothing
+```
+```ts
+export type Entry = { readonly _tag: string; readonly name: 'a' } | { readonly _tag: string; readonly name: 'b' };
+```
+
+```gherkin
+@rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
+Scenario: the message names `kind` for data and `name` for failures
+  Given the catalogue text of `tagOnData`
+  Then it says that the `_tag` union is used for plain data and that errors are told apart by `name`, not `_tag`
+  And its fix says to use a `kind` field for data unions
+```
+
 Unit tests are generated from this BDD description.
 */
 
@@ -192,6 +275,7 @@ import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
+import { messagesOf } from '../../src/catalogue.ts';
 import { noTagOnDataRule } from '../../src/rules/no-tag-on-data.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -255,6 +339,30 @@ const valid: ValidCase[] = [
       "export type Loose = { readonly _tag: string; readonly a: number } | { readonly _tag: 'B'; readonly b: number };",
     ),
   },
+  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
+  {
+    name: '[no-tag-on-data] typed: a union of plain data objects discriminated by a `name` literal is valid',
+    code: lines(
+      "export type Plugin = { readonly name: 'alpha'; readonly version: number } | { readonly name: 'beta'; readonly build: string };",
+    ),
+  },
+  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
+  {
+    name: '[no-tag-on-data] typed: a union of H7 failure classes discriminated by `name` is valid',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "class Denied extends Tagged('Denied')<{ who: string }> {}",
+      'export type Failure = NotFound | Denied;',
+    ),
+  },
+  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
+  {
+    name: '[no-tag-on-data] exceptional, typed: a union of data objects with a `name` literal and a non-literal `_tag` is valid',
+    code: lines(
+      "export type Entry = { readonly _tag: string; readonly name: 'a' } | { readonly _tag: string; readonly name: 'b' };",
+    ),
+  },
 ];
 
 const invalid: InvalidCase[] = [
@@ -305,6 +413,35 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('tagOnData', 1, 13)],
     output: null,
   },
+  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
+  {
+    name: '[no-tag-on-data] typed: a data union that carries both a `name` literal and a legacy `_tag` literal is still reported',
+    code: lines(
+      "export type Node = { readonly _tag: 'Leaf'; readonly name: 'leaf' } | { readonly _tag: 'Branch'; readonly name: 'branch' };",
+    ),
+    errors: [reportAt('tagOnData', 1, 13)],
+    output: null,
+  },
+  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
+  {
+    name: '[no-tag-on-data] exceptional, typed: a `_tag` key written as a computed key is judged by its resolved type',
+    code: lines(
+      "const key = '_tag';",
+      "export type Token = { readonly [key]: 'Word'; readonly text: string } | { readonly [key]: 'Space' };",
+    ),
+    errors: [reportAt('tagOnData', 2, 13)],
+    output: null,
+  },
+  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
+  {
+    name: '[no-tag-on-data] exceptional, typed: members built by intersection with a shared base are judged by the resulting shape',
+    code: lines(
+      'type Base = { readonly at: number };',
+      "export type Message = (Base & { readonly _tag: 'Ping' }) | (Base & { readonly _tag: 'Pong' });",
+    ),
+    errors: [reportAt('tagOnData', 2, 13)],
+    output: null,
+  },
 ];
 
 // Typed table: ESLint only, against the typed fixture project (type information through projectService).
@@ -351,5 +488,13 @@ describe('no-tag-on-data options', () => {
   it('[no-tag-on-data] the rule takes no options: any option object is rejected', () => {
     expect(acceptsOptions('no-tag-on-data', noTagOnDataRule, [{ keys: ['_tag'] }])).toBe(false);
     expect(acceptsOptions('no-tag-on-data', noTagOnDataRule, [{}])).toBe(false);
+  });
+
+  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
+  it('[no-tag-on-data] the message names `kind` for data and `name` for failures', () => {
+    const text = messagesOf('no-tag-on-data')['tagOnData'];
+    expect(text).toContain('`_tag` union is used for plain data');
+    expect(text).toContain('`name`, not `_tag`');
+    expect(text).toContain('use a `kind` field for data unions');
   });
 });

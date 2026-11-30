@@ -32,6 +32,22 @@ function bare(source: string): string {
   return source.startsWith('node:') ? source.slice('node:'.length) : source;
 }
 
+/** The local name and binding one import specifier introduces, or undefined for a malformed one. */
+function specifierBinding(
+  source: string,
+  specifier: unknown,
+): readonly [string, ImportBinding] | undefined {
+  if (!isRecord(specifier)) return undefined;
+  const local = specifier['local'];
+  if (!isRecord(local) || typeof local['name'] !== 'string') return undefined;
+  const imported = specifier['imported'];
+  const importedName =
+    specifier['type'] === 'ImportSpecifier' && isRecord(imported)
+      ? String(imported['name'] ?? imported['value'])
+      : '*';
+  return [local['name'], { source, imported: importedName }];
+}
+
 /** Local name to binding for every import of the file. */
 export function importBindings(body: readonly unknown[]): ReadonlyMap<string, ImportBinding> {
   const bindings = new Map<string, ImportBinding>();
@@ -43,15 +59,8 @@ export function importBindings(body: readonly unknown[]): ReadonlyMap<string, Im
       ? (statement['specifiers'] as readonly unknown[])
       : [];
     for (const specifier of specifiers) {
-      if (!isRecord(specifier)) continue;
-      const local = specifier['local'];
-      if (!isRecord(local) || typeof local['name'] !== 'string') continue;
-      const imported = specifier['imported'];
-      const importedName =
-        specifier['type'] === 'ImportSpecifier' && isRecord(imported)
-          ? String(imported['name'] ?? imported['value'])
-          : '*';
-      bindings.set(local['name'], { source: source['value'], imported: importedName });
+      const entry = specifierBinding(source['value'], specifier);
+      if (entry !== undefined) bindings.set(entry[0], entry[1]);
     }
   }
   return bindings;
@@ -59,6 +68,28 @@ export function importBindings(body: readonly unknown[]): ReadonlyMap<string, Im
 
 function targetOf(entry: SignalFunction): SignalTarget {
   return { name: entry.name, option: entry.option ?? 'signal', argIndex: entry.argIndex };
+}
+
+/** Whether a plain identifier call `local(...)` refers to the entry. */
+function identifierMatches(
+  entry: SignalFunction,
+  local: string,
+  binding: ImportBinding | undefined,
+): boolean {
+  if (entry.module === undefined) return entry.name === local;
+  return (
+    binding !== undefined &&
+    binding.imported === entry.name &&
+    bare(binding.source) === bare(entry.module)
+  );
+}
+
+/** Whether a member call `object.<name>(...)` (name already equal) refers to the entry. */
+function memberMatches(entry: SignalFunction, binding: ImportBinding | undefined): boolean {
+  if (entry.module === undefined) return entry.member === true;
+  return (
+    binding !== undefined && binding.imported === '*' && bare(binding.source) === bare(entry.module)
+  );
 }
 
 /** The listed function a call refers to, or undefined. */
@@ -70,18 +101,8 @@ export function matchListed(
   if (callee['type'] === 'Identifier') {
     const local = String(callee['name']);
     const binding = imports.get(local);
-    for (const entry of entries) {
-      if (entry.module === undefined) {
-        if (entry.name === local) return targetOf(entry);
-      } else if (
-        binding !== undefined &&
-        binding.imported === entry.name &&
-        bare(binding.source) === bare(entry.module)
-      ) {
-        return targetOf(entry);
-      }
-    }
-    return undefined;
+    const found = entries.find((entry) => identifierMatches(entry, local, binding));
+    return found === undefined ? undefined : targetOf(found);
   }
   const object = callee['object'];
   const property = callee['property'];
@@ -92,17 +113,8 @@ export function matchListed(
     isRecord(object) && object['type'] === 'Identifier'
       ? imports.get(String(object['name']))
       : undefined;
-  for (const entry of entries) {
-    if (entry.name !== propertyName) continue;
-    if (entry.module === undefined) {
-      if (entry.member === true) return targetOf(entry);
-    } else if (
-      binding !== undefined &&
-      binding.imported === '*' &&
-      bare(binding.source) === bare(entry.module)
-    ) {
-      return targetOf(entry);
-    }
-  }
-  return undefined;
+  const found = entries.find(
+    (entry) => entry.name === propertyName && memberMatches(entry, binding),
+  );
+  return found === undefined ? undefined : targetOf(found);
 }

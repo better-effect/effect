@@ -1,7 +1,6 @@
 import type { YagniRule } from '../kit/create-rule.ts';
 import { airlockTransientSafeRule } from './airlock-transient-safe.ts';
 import { coreMcwaOnlyRule } from './core-mcwa-only.ts';
-import { explicitConcurrencyRule } from './explicit-concurrency.ts';
 import { explicitReturnTypeRule } from './explicit-return-type.ts';
 import { explicitScopeExitRule } from './explicit-scope-exit.ts';
 import { forwardSignalRule } from './forward-signal.ts';
@@ -79,7 +78,6 @@ import { unwrapAtEdgesRule } from './unwrap-at-edges.ts';
 export const rules: Readonly<Record<string, YagniRule>> = {
   'airlock-transient-safe': airlockTransientSafeRule,
   'core-mcwa-only': coreMcwaOnlyRule,
-  'explicit-concurrency': explicitConcurrencyRule,
   'explicit-return-type': explicitReturnTypeRule,
   'explicit-scope-exit': explicitScopeExitRule,
   'forward-signal': forwardSignalRule,
