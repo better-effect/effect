@@ -33,6 +33,15 @@ export default defineConfig([
     },
   },
   ...configs.recommended,
+  // EA-01 limits (D-H7-06, T-1144): no allow-list, no per-file disables; core source is held to 8, its tests to 10.
+  {
+    files: ['packages/**/*.ts', 'tools/**/*.ts'],
+    rules: { complexity: ['error', 10], 'max-depth': ['error', 3] },
+  },
+  {
+    files: ['packages/core/src/**/*.ts'],
+    rules: { complexity: ['error', 8] },
+  },
   // Test code builds floating ops, Effect-shaped data and plain failure classes on purpose.
   {
     files: ['**/test/**', '**/*.spec.ts'],
