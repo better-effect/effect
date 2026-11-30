@@ -2,7 +2,7 @@
 // Test code only; frozen once committed.
 /* eslint-disable @typescript-eslint/prefer-promise-reject-errors -- abort reasons are arbitrary values by design */
 import { op, run } from '@better-effect/core';
-import type { Op, OpContext, Outcome, RunContext } from '@better-effect/core';
+import type { Op, OpContext, Result, RunContext } from '@better-effect/core';
 
 /** Lets promise continuations and queued macrotasks run. */
 export function flush(): Promise<void> {
@@ -41,7 +41,7 @@ export function untilAborted(signal: AbortSignal): Promise<never> {
 }
 
 /** Runs an op that needs no deps. */
-export function call<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Outcome<A, E>> {
+export function call<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Result<A, E>> {
   return run(target, {}, ctx);
 }
 
