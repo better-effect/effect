@@ -8,7 +8,7 @@ export async function scenario(): Promise<readonly string[]> {
   // A factory with arguments names its key; equal keys share one stored result.
   const lookup = memo(
     (_id: number) =>
-      op()(async () => {
+      op('lookup')(async () => {
         calls += 1;
         return calls;
       }),

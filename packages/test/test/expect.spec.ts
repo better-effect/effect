@@ -164,7 +164,7 @@ describe('test/expect', () => {
   });
 
   it('[new] expectOk keeps the failure message for rejects.toThrow matchers', async () => {
-    const target = op<{ errors: NotFound }>()((ctx) => ctx.fail(new NotFound({ id: 'x' })));
+    const target = op<{ errors: NotFound }>('target')((ctx) => ctx.fail(new NotFound({ id: 'x' })));
     await expect(run(target, {}).then(expectOk)).rejects.toThrow(/no such id x/);
   });
 
@@ -198,7 +198,9 @@ describe('test/expect', () => {
   });
 
   it('[new] aws-secrets style check of a failing write', async () => {
-    const write = op<{ errors: SecretWriteFailed }>()((ctx) => ctx.fail(new SecretWriteFailed()));
+    const write = op<{ errors: SecretWriteFailed }>('write')((ctx) =>
+      ctx.fail(new SecretWriteFailed()),
+    );
     const failure = expectFailure(await run(write, {}), 'SecretWriteFailed');
     expect(failure).toBeInstanceOf(SecretWriteFailed);
   });
@@ -251,7 +253,7 @@ describe('test/expect', () => {
   it('[new] only a Result is accepted', async () => {
     const literal = { kind: 'ok', value: 1 } as const;
     const outcome = succeeded(1);
-    const target = op()(() => Promise.resolve(1));
+    const target = op('target')(() => Promise.resolve(1));
     expect(expectOk(literal)).toBe(1);
     // @ts-expect-error a Promise of a result is not a Result
     const fromPromise = () => expectOk(Promise.resolve(outcome));

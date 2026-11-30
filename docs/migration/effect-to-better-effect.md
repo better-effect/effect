@@ -498,7 +498,7 @@ class NotFound extends Tagged('not-found')<{ readonly id: number }> {}
 
 // A body is a native async function; a typed failure is raised through the context.
 const lookup = (id: number) =>
-  op<{ errors: NotFound }>()(async (c) => {
+  op<{ errors: NotFound }>('lookup')(async (c) => {
     if (id <= 0) return c.fail(new NotFound({ id }));
     return id * 7;
   });
@@ -603,7 +603,7 @@ class MirrorDown extends Tagged('mirror-down') {}
 
 // An op that never finishes on its own: it only ends when the run aborts it.
 function hang(name: string, aborted: string[]) {
-  return op()(async (c) => {
+  return op('hang')(async (c) => {
     await new Promise<never>((_resolve, reject) => {
       c.signal.addEventListener('abort', () => {
         aborted.push(name);
@@ -614,9 +614,9 @@ function hang(name: string, aborted: string[]) {
   });
 }
 
-const fast = op()(async () => 'fast');
-const down = op<{ errors: MirrorDown }>()(async (c) => c.fail(new MirrorDown()));
-const second = op()(async () => 'second');
+const fast = op('fast')(async () => 'fast');
+const down = op<{ errors: MirrorDown }>('down')(async (c) => c.fail(new MirrorDown()));
+const second = op('second')(async () => 'second');
 
 /** Observable log of the first success wins, losers are aborted example, one line per step. */
 export async function scenario(): Promise<readonly string[]> {
@@ -653,8 +653,8 @@ After (real code, type-checked and run by the test suite; the example is `docs/m
 import { op, run, timeout } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 
-const quick = op()(async () => 'ok');
-const slow = op()(async (c) => {
+const quick = op('quick')(async () => 'ok');
+const slow = op('slow')(async (c) => {
   await c.sleep(1000);
   return 'late';
 });
@@ -701,7 +701,7 @@ interface Connection {
 /** Observable log of the release a resource on every exit example, one line per step. */
 export async function scenario(): Promise<readonly string[]> {
   const log: string[] = [];
-  const open = op()(async (): Promise<Connection> => {
+  const open = op('open')(async (): Promise<Connection> => {
     log.push('acquire');
     return { query: (sql) => sql };
   });
@@ -758,7 +758,7 @@ export async function scenario(): Promise<readonly string[]> {
   const log: string[] = [];
   // times: 2 means two more tries after the first, so three attempts at most.
   let calls = 0;
-  const flaky = op<{ errors: Flaky }>()(async (c) => {
+  const flaky = op<{ errors: Flaky }>('flaky')(async (c) => {
     calls += 1;
     if (calls < 3) return c.fail(new Flaky({ message: 'boom' }));
     return 'ok';
@@ -767,7 +767,7 @@ export async function scenario(): Promise<readonly string[]> {
   log.push(`attempts:${String(calls)}`);
   if (recovered.kind === 'ok') log.push(`value:${recovered.value}`);
   calls = 0;
-  const hopeless = op<{ errors: Flaky }>()(async (c) => {
+  const hopeless = op<{ errors: Flaky }>('hopeless')(async (c) => {
     calls += 1;
     return c.fail(new Flaky({ message: 'boom' }));
   });
@@ -805,7 +805,7 @@ export async function scenario(): Promise<readonly string[]> {
   // A factory with arguments names its key; equal keys share one stored result.
   const lookup = memo(
     (_id: number) =>
-      op()(async () => {
+      op('lookup')(async () => {
         calls += 1;
         return calls;
       }),
@@ -902,9 +902,9 @@ import type { Op, Result } from '@better-effect/core';
 
 class Bad extends Tagged('bad') {}
 
-const failing = op<{ errors: Bad }>()(async (c) => c.fail(new Bad()));
-const fine = op()(async () => 1);
-const broken = op()(async (): Promise<number> => {
+const failing = op<{ errors: Bad }>('failing')(async (c) => c.fail(new Bad()));
+const fine = op('fine')(async () => 1);
+const broken = op('broken')(async (): Promise<number> => {
   throw new Error('defect');
 });
 
@@ -1001,9 +1001,9 @@ interface LogPort {
 
 class Boom extends Tagged('boom')<{ readonly message: string }> {}
 
-const risky = op<{ errors: Boom }>()(async (c) => c.fail(new Boom({ message: 'boom' })));
+const risky = op<{ errors: Boom }>('risky')(async (c) => c.fail(new Boom({ message: 'boom' })));
 
-const task = op<{ deps: { readonly log: LogPort } }>()(async (c) => {
+const task = op<{ deps: { readonly log: LogPort } }>('task')(async (c) => {
   c.deps.log.info('started');
   const outcome = await run(risky);
   if (outcome.kind === 'failure') c.deps.log.error('failed', outcome.error);
