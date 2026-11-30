@@ -83,3 +83,32 @@ export async function listSourceFiles(cwd: string, ports: Ports): Promise<readon
   await walk(cwd, '', ports, found);
   return found;
 }
+
+async function readOrEmpty(ports: Ports, path: string): Promise<string> {
+  try {
+    return await ports.fs.readText(path);
+  } catch {
+    return '';
+  }
+}
+
+const EFFECT_IMPORT = /(?:from|import)\s*\(?\s*['"]((?:effect|@effect\/[^'"/]+)(?:\/[^'"]*)?)['"]/g;
+
+/** Effect packages (`effect`, `@effect/x`) that any of the files still imports, subpaths folded into their package. */
+export async function effectStillImported(
+  cwd: string,
+  files: readonly string[],
+  ports: Ports,
+): Promise<readonly string[]> {
+  const found = new Set<string>();
+  for (const file of files) {
+    const text = await readOrEmpty(ports, join(cwd, file));
+    for (const match of text.matchAll(EFFECT_IMPORT)) {
+      const specifier = match[1];
+      if (specifier === undefined) continue;
+      const parts = specifier.split('/');
+      found.add(specifier.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? specifier));
+    }
+  }
+  return [...found].sort();
+}

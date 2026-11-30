@@ -40,18 +40,21 @@ function collect(value: unknown, field: string, found: Place[]): void {
   }
 }
 
-/** CK-02: Effect packages in any dependency-like field of package.json. */
+/** CK-02: Effect packages in any dependency-like field of package.json, except the ones in `keep` (still imported by a source; the import is the finding). */
 export function checkPackageJson(
   packageJson: Readonly<Record<string, unknown>>,
   file: string,
+  keep: ReadonlySet<string> = new Set(),
 ): readonly CheckFinding[] {
   const places: Place[] = [];
   for (const field of DEPENDENCY_FIELDS) collect(packageJson[field], field, places);
   const pnpm = packageJson['pnpm'];
   if (isRecord(pnpm)) collect(pnpm['overrides'], 'pnpm.overrides', places);
-  return places.map(({ field, key }) => ({
-    rule: 'CK-02',
-    file,
-    message: `\`${key}\` is still listed in \`${field}\`; remove it (better-effect has no Effect dependency).`,
-  }));
+  return places
+    .filter(({ key }) => !keep.has(nameOfKey(key)))
+    .map(({ field, key }) => ({
+      rule: 'CK-02',
+      file,
+      message: `\`${key}\` is still listed in \`${field}\`; remove it (better-effect has no Effect dependency).`,
+    }));
 }

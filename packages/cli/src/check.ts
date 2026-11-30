@@ -4,6 +4,7 @@ import { checkConfigs } from './check/configs.ts';
 import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { checkPackageJson } from './check/package-json.ts';
+import { effectStillImported, listSourceFiles } from './project.ts';
 import type { Ports } from './ports.ts';
 import type { CheckFinding, CheckResult, ProjectInfo } from './types.ts';
 
@@ -56,7 +57,11 @@ export async function check(
   ports: Ports,
 ): Promise<CheckResult> {
   const source = await lintSources(project.cwd);
-  const manifest = checkPackageJson(project.packageJson, 'package.json');
+  // a listed Effect package that a source still imports is kept on purpose (T-873); the residue is the finding
+  const imported = new Set(
+    await effectStillImported(project.cwd, await listSourceFiles(project.cwd, ports), ports),
+  );
+  const manifest = checkPackageJson(project.packageJson, 'package.json', imported);
   const lockfile = await lockfileFindings(project, ports);
   const configs = await checkConfigs(project.cwd, ports);
   const airlocks = await checkAirlocks(project, ports);

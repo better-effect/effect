@@ -14,7 +14,7 @@ import { DEFAULT_HARNESS_RUNS, runHarness } from './harness.ts';
 import type { HarnessResult } from './harness.ts';
 import type { Ports } from './ports.ts';
 import { preflight } from './preflight.ts';
-import { bundlerEntriesOf, listSourceFiles, loadProject } from './project.ts';
+import { bundlerEntriesOf, effectStillImported, listSourceFiles, loadProject } from './project.ts';
 import { REPORT_DIR, buildReport, renderMarkdown, writeReport } from './report.ts';
 import type { DependencyRecord, MappingRow, SiteInput } from './report.ts';
 import { repairLoop } from './repair.ts';
@@ -254,27 +254,6 @@ async function usedImports(
     specifier,
     production: isProduction,
   }));
-}
-
-const EFFECT_IMPORT = /(?:from|import)\s*\(?\s*['"]((?:effect|@effect\/[^'"/]+)(?:\/[^'"]*)?)['"]/g;
-
-/** Effect packages (`effect`, `@effect/x`) that any of the files still imports, subpaths folded into their package. */
-async function effectStillImported(
-  cwd: string,
-  files: readonly string[],
-  ports: Ports,
-): Promise<readonly string[]> {
-  const found = new Set<string>();
-  for (const file of files) {
-    const text = await readOr(ports, join(cwd, file), '');
-    for (const match of text.matchAll(EFFECT_IMPORT)) {
-      const specifier = match[1];
-      if (specifier === undefined) continue;
-      const parts = specifier.split('/');
-      found.add(specifier.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? specifier));
-    }
-  }
-  return [...found].sort();
 }
 
 async function hashes(
