@@ -3,7 +3,7 @@
 
 Task T-757 (phase 3 re-plan; supersedes T-340/T-341/T-342). Rule kind: migration. Mode: syntax. Fix: automatic everywhere; where the shape cannot be converted the rule still emits valid code and reports a fallback line (no suggestion, no manual item). Rule name in configs: `@better-effect/migrate-run`.
 
-Target (C-RUN, `ai-plans/bdd/core/run.feature.md`): `run(op, deps, { signal?, clock? })` never rejects and resolves one of `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }`, `{ kind: 'aborted', reason }`. `runOrThrow`, `OpFailure` and `settle`-based exit wrapping are gone from this rule (DL-27, DV-01, DV-03).
+Target (C-RUN, `ai-plans/bdd/core/run.feature.md`): `run(op, deps, { signal?, clock? })` never rejects and resolves one of `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }`, `{ kind: 'aborted', reason }`. `runOrThrow`, `OpFailure` and `settle`-based exit wrapping are gone from this rule (DL-27, DV-01, DV-03).
 
 Rewrites:
 - Effect's rejecting runner becomes `run` wrapped in `unwrap` from the core (DL-62, DV-36, T-1165): `unwrap(await run(op, deps))`. `unwrap` is for edges only (a try/catch, a `.catch` chain, a framework handler, a query function) where the caller relied on the rejection: it returns the value, rethrows a failure that is an `Error` as it is (a non-Error failure is wrapped in an `Error` that carries it as `cause`), and throws the defect or the abort reason as they are, so `catch` blocks reading `name` and `.rejects.toThrow(/msg/)` matchers keep working (DV-03). The wrapper is written in place, so nothing is hoisted and no outcome variable is introduced.
@@ -12,7 +12,7 @@ Rewrites:
 - The deps argument is filled with `{}`. Options `{ signal }` move to the third argument; an options identifier is copied as is.
 - Inside `expect(...)` (tests) the subject is not an edge, so the call becomes `run(p, {}).then(expectOk)`: `expectOk` returns the value or throws an AssertionError carrying the failure message and the original error as `cause` (C-TEST expect, PT-12).
 - `Effect.flip` directly inside a runner (tests) becomes `expectFailure(await run(op, {}), 'Tag')`; the tag comes from a following `toBeInstanceOf(Class)` or `_tag` assertion on the same variable, otherwise the call is left unchanged and `fallbackFlipTag` is reported (`expectFailure` needs the tag, C-TEST expect).
-- `runPromiseExit` becomes `run`; its exit usage is rewritten by recognised patterns: `Exit.isFailure(e)` gives `e.kind !== 'ok'`, `Exit.isSuccess(e)` gives `e.kind === 'ok'`, `Cause.squash(e.cause)` gives `e.kind === 'aborted' ? e.reason : e.error` (three kinds collapse to two branches because failure and defect share `error`). Other exit usage keeps working as a value (the value is now an Outcome) and gets the fallback report `fallbackExitUsage`.
+- `runPromiseExit` becomes `run`; its exit usage is rewritten by recognised patterns: `Exit.isFailure(e)` gives `e.kind !== 'ok'`, `Exit.isSuccess(e)` gives `e.kind === 'ok'`, `Cause.squash(e.cause)` gives `e.kind === 'aborted' ? e.reason : e.kind === 'defect' ? e.defect : e.error` (the three non-ok kinds each read their own member: `reason` for aborted, `defect` for defect, `error` for failure). Other exit usage keeps working as a value (the value is now a result read by `kind`) and gets the fallback report `fallbackExitUsage`.
 - Synchronous runners: a call whose operand was already turned into a plain function in the same file (migrate-gen produced a function without `op(`) is unwrapped to the plain call; otherwise, when the enclosing function is already async, `unwrap(await run(...))` in place; otherwise report `fallbackRunSync` (code unchanged, R-01). A `runSync` whose operand is still an `Effect.gen` waits for migrate-gen (`pendingInner`).
 - `runFork` has no counterpart yet (D-05 open): report `fallbackRunFork`, code unchanged.
 - Position: the wrapper replaces the call (or `await call`) where it stands, so conditional operands, short-circuits and try blocks keep their evaluation order; an existing variable named `r` is never touched.
@@ -21,7 +21,7 @@ Rewrites:
 Message ids and texts (agent-facing: what is wrong, then Fix):
 - `autoRun`: "Effect's runner rejects on failure, `run` never rejects. Fix: write `unwrap(await run(op, deps))` where the caller relied on the rejection, or switch on the result kind."
 - `autoRunProvide`: "`run` takes the deps as its second argument. Fix: write `run(op, deps)` instead of providing them with `Effect.provide`."
-- `autoRunExit`: "The exit value of Effect is a cause tree, `run` returns a flat Outcome. Fix: use `run` and check `kind`."
+- `autoRunExit`: "The exit value of Effect is a cause tree, `run` returns a flat result read by `kind`. Fix: use `run` and switch on `kind` (`ok`, `failure`, `defect`, `aborted`)."
 - `autoRunSyncUnwrap`: "The operand of the synchronous runner is already a plain function. Fix: call it directly."
 - `fallbackExitUsage`: "This use of the exit value has no automatic rewrite. Fix: switch on `kind` (`ok`, `failure`, `defect`, `aborted`) instead."
 - `fallbackFlipTag`: "`expectFailure` needs the failure tag and none could be found. Fix: write `expectFailure(await run(op, {}), 'Tag')` yourself."
@@ -247,7 +247,7 @@ Scenario: runPromiseExit with recognised exit usage
   When the rule runs with --fix
   Then it reports `autoRunExit`, the run becomes `run(main, {})`
   And `Exit.isFailure(exit)` becomes `exit.kind !== 'ok'`
-  And `Cause.squash(exit.cause)` becomes `exit.kind === 'aborted' ? exit.reason : exit.error`
+  And `Cause.squash(exit.cause)` becomes `exit.kind === 'aborted' ? exit.reason : exit.kind === 'defect' ? exit.defect : exit.error`
 ```
 ```ts
 async function cli() {
@@ -262,9 +262,33 @@ async function cli() {
 async function cli() {
   const exit = await run(main, {});
   if (exit.kind !== 'ok') {
-    const error = exit.kind === 'aborted' ? exit.reason : exit.error;
+    const error = exit.kind === 'aborted' ? exit.reason : exit.kind === 'defect' ? exit.defect : exit.error;
     report(error);
   }
+}
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @phase3 @DV-02 @SP-13 @map:Effect.runPromiseExit @map:Cause.squash
+Scenario: Cause.squash inside a conditional keeps its three-kind read in parentheses (exceptional)
+  Given `Cause.squash(exit.cause)` is the branch of a conditional expression
+  When the rule runs with --fix
+  Then the run becomes `run(main, {})`
+  And the squash becomes the read of the aborted reason, the defect or the failure error, wrapped in parentheses so the surrounding conditional keeps its meaning
+  And running the fix again changes nothing
+```
+```ts
+async function cli() {
+  const exit = await Effect.runPromiseExit(main);
+  const error = flag ? Cause.squash(exit.cause) : undefined;
+  report(error);
+}
+```
+```ts
+async function cli() {
+  const exit = await run(main, {});
+  const error = flag ? (exit.kind === 'aborted' ? exit.reason : exit.kind === 'defect' ? exit.defect : exit.error) : undefined;
+  report(error);
 }
 ```
 
@@ -294,7 +318,7 @@ Scenario: runPromiseExit with other exit usage keeps valid code and reports a fa
   Given the exit value is passed to `Exit.match`
   When the rule runs with --fix
   Then the run call becomes `run(main, {})` and the exit usage is left as written
-  And it reports `fallbackExitUsage` at the `Exit.match` call (the value is an Outcome now; the line asks for a `kind` switch)
+  And it reports `fallbackExitUsage` at the `Exit.match` call (the value is a result read by `kind` now; the line asks for a `kind` switch)
 ```
 ```ts
 async function go() {
@@ -991,9 +1015,31 @@ const invalid: InvalidCase[] = [
         'async function cli() {',
         '  const exit = await run(main, {});',
         "  if (exit.kind !== 'ok') {",
-        "    const error = exit.kind === 'aborted' ? exit.reason : exit.error;",
+        "    const error = exit.kind === 'aborted' ? exit.reason : exit.kind === 'defect' ? exit.defect : exit.error;",
         '    report(error);',
         '  }',
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] Cause.squash inside a conditional keeps its three-kind read in parentheses (exceptional)',
+    code: withHeader(
+      lines(
+        'async function cli() {',
+        '  const exit = await Effect.runPromiseExit(main);',
+        '  const error = flag ? Cause.squash(exit.cause) : undefined;',
+        '  report(error);',
+        '}',
+      ),
+    ),
+    errors: [report('autoRunExit')],
+    output: withHeader(
+      lines(
+        'async function cli() {',
+        '  const exit = await run(main, {});',
+        "  const error = flag ? (exit.kind === 'aborted' ? exit.reason : exit.kind === 'defect' ? exit.defect : exit.error) : undefined;",
+        '  report(error);',
         '}',
       ),
     ),

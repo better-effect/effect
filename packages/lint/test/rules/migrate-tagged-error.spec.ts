@@ -3,13 +3,15 @@
 
 Task T-775 (phase 3 re-plan; supersedes T-310/T-311/T-312). Rule kind: migration. Mode: syntax. Fix: automatic everywhere; where the shape cannot be converted the rule leaves valid code and reports a fallback line (no suggestion, no manual item, DL-24). Rule name in configs: `@better-effect/migrate-tagged-error`.
 
-Target (`ai-plans/bdd/core/tagged.feature.md`, core `Tagged`): `class X extends Tagged('X')<Fields> {}` from `@better-effect/core`. The failure discriminant stays the string field `_tag` (C4 open: any later rename would be one change in the tag base). Imports are never touched (D-YE-06): `Tagged` is added and `Data` dropped by migrate-imports.
+Target (`ai-plans/bdd/core/tagged.feature.md`, core `Tagged`): `class X extends Tagged('X')<Fields> {}` from `@better-effect/core`. The failure discriminant is the string field `name` (T-1101, DL-58); the class form `Tagged('X')` sets it, so a class conversion needs no field of its own. Data classes keep their own discriminant `kind`. Imports are never touched (D-YE-06): `Tagged` is added and `Data` dropped by migrate-imports.
 
 Rewrites:
 - `Data.TaggedError(tag)` becomes `Tagged(tag)`; the optional type argument list (fields) and every class member stay as written. The type arguments are read through the kit helper `superTypeArgs(node)`, which hides the AST difference between `superTypeArguments` (typescript-eslint 8, oxc) and the legacy `superTypeParameters`.
 - `Data.Error<F>` gets the CLASS NAME as tag: `class Oops extends Data.Error<F> {}` becomes `class Oops extends Tagged('Oops')<F> {}` (the tag equals the class name, so the enforcer `no-tag-class-mismatch` stays quiet). A class expression assigned to a const uses the const name; a class expression with no name at all (an argument, a default export) has no tag to take and reports `fallbackAnonymous` (MG-01, MG-14).
 - `Data.TaggedClass('T')<F>` becomes a plain class that gets `readonly kind = 'T';` (data unions discriminate by `kind`, H7; the literal type is inferred from the readonly initializer, no `as const`; readers of `_tag` on the class are not rewritten), declares each field of the type literal `F` as a readonly property and assigns them in a constructor that takes one `fields` argument (erasable syntax, no parameter properties, MG-14). Existing class members are kept after the constructor. A type argument that is not an object type literal (a named type, an intersection) or a literal with method members has no field list to copy: `fallbackDataFields`.
 - `Data.Class<F>` becomes the same plain class without `kind`. The old class compared by structure; the plain class compares by reference. The fix is applied and the report carries the note `noteEquality` (confidence medium).
+- Reads of the old discriminant (T-1172): a comparison `e._tag === 'X'` (also `!==`, `==`, `!=`, and the optional and bracket forms) or `switch (e._tag)` becomes `e.name === 'X'` / `switch (e.name)`, but only when the file proves `e` is a failure: (a) a parameter annotated with a failure class declared in the same file (`Data.TaggedError`, `Data.Error` or `Tagged` heritage), (b) a variable inside the branch of `e instanceof C` for such a class `C` (if, conditional, right side of `&&`), (c) `this` in an instance member of such a class, (d) the first parameter of a handler passed to core `recover`, (e) `<value>.error` in a branch where `<value>.kind === 'failure'` (the provenance helpers of T-1133, kit `failure-provenance`). Every other read (unknown value, a data class, a plain object, a read that is not compared) is left alone: no type information, no guess. Only the key changes, the rest of the expression is byte-identical. The report is `autoErrorTagRead`, the site key is the one of `Data.TaggedError`.
+- Serialisation (T-1172, D-H7-13): `JSON.stringify(x)` where `x` is proven a failure by the same shapes is reported with the note `noteErrorWire`, nothing is rewritten (a wire format that must keep `_tag` is written by hand; the generated encoders do not exist yet).
 - `Schema.TaggedError` stays reported with the guide link (MG-09, backlog): `fallbackSchemaError`, code unchanged.
 
 Message ids and texts (what is wrong, then Fix):
@@ -20,6 +22,8 @@ Message ids and texts (what is wrong, then Fix):
 - `noteEquality`: "The old class compared by structure, the plain class compares by reference. Fix: compare the fields yourself where equality matters."
 - `fallbackAnonymous`: "An anonymous class has no name to use as the tag. Fix: name the class, then `Tagged('Name')`."
 - `fallbackDataFields`: "The fields of this data class are not an object type literal. Fix: write the fields as readonly properties and a constructor by hand."
+- `autoErrorTagRead`: "A failure is told apart by `name`, not by the old `_tag` field. Fix: compare `e.name === 'Name'` or `switch (e.name)`."
+- `noteErrorWire`: "This failure is serialised as a whole, and the new failure has `name` where the old one had `_tag`. Fix: check the wire format and write the encoder for the fields it needs by hand."
 - `fallbackSchemaError`: "A schema-backed error has no automatic rewrite. Fix: a `Tagged` class plus a plain decoder, see the guide."
 
 Guide anchor `#tagged-errors`. How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
@@ -348,6 +352,190 @@ Scenario: Schema.TaggedError is reported with a guide link
 class P extends Schema.TaggedError<P>()('P', {}) {}
 ```
 
+## Auto (T-1172: reads of the failure tag become `name`)
+
+```gherkin
+@rule:migrate-tagged-error @fix:auto @T-1172 @DL-58 @SP-16
+Scenario: a comparison on a parameter typed with a same-file failure class
+  Given a failure class and a function whose parameter is annotated with it
+  When the rule runs with --fix
+  Then it reports `autoTaggedError` and `autoErrorTagRead` and the output is the second block
+  And only the class heritage and the key `_tag` change
+```
+```ts
+class NotFound extends Data.TaggedError('NotFound')<{ id: string }> {}
+function isMissing(e: NotFound): boolean {
+  return e._tag === 'NotFound';
+}
+```
+```ts
+class NotFound extends Tagged('NotFound')<{ id: string }> {}
+function isMissing(e: NotFound): boolean {
+  return e.name === 'NotFound';
+}
+```
+
+```gherkin
+@rule:migrate-tagged-error @fix:auto @T-1172 @DL-58
+Scenario: a switch on the tag of an instanceof-narrowed value, in the branch only
+  Given a failure class and a function that narrows with instanceof
+  When the rule runs with --fix
+  Then the read in the narrowed branch is rewritten
+  And the same read outside the branch is untouched (the value may be anything there)
+```
+```ts
+class Gone extends Tagged('Gone') {}
+export function code(e: unknown): number {
+  if (e instanceof Gone) {
+    switch (e._tag) {
+      case 'Gone':
+        return 1;
+    }
+  }
+  return e._tag === 'Gone' ? 2 : 0;
+}
+```
+```ts
+class Gone extends Tagged('Gone') {}
+export function code(e: unknown): number {
+  if (e instanceof Gone) {
+    switch (e.name) {
+      case 'Gone':
+        return 1;
+    }
+  }
+  return e._tag === 'Gone' ? 2 : 0;
+}
+```
+
+```gherkin
+@rule:migrate-tagged-error @fix:auto @T-1172 @DL-58
+Scenario: an instanceof guard joined with && and a conditional expression
+  Given a failure class and two guarded reads
+  When the rule runs with --fix
+  Then both reads are rewritten
+```
+```ts
+class Gone extends Tagged('Gone') {}
+export const a = (e: unknown) => e instanceof Gone && e._tag === 'Gone';
+export const b = (e: unknown) => (e instanceof Gone ? e._tag !== 'Gone' : false);
+```
+```ts
+class Gone extends Tagged('Gone') {}
+export const a = (e: unknown) => e instanceof Gone && e.name === 'Gone';
+export const b = (e: unknown) => (e instanceof Gone ? e.name !== 'Gone' : false);
+```
+
+```gherkin
+@rule:migrate-tagged-error @fix:auto @T-1172 @DL-58
+Scenario: `this` in an instance member of a failure class
+  Given a failure class with a getter that compares `this._tag`
+  When the rule runs with --fix
+  Then the key becomes `name`
+```
+```ts
+class Gone extends Data.Error {
+  get isGone() {
+    return this._tag === 'Gone';
+  }
+}
+```
+```ts
+class Gone extends Tagged('Gone') {
+  get isGone() {
+    return this.name === 'Gone';
+  }
+}
+```
+
+```gherkin
+@rule:migrate-tagged-error @fix:auto @T-1172 @DL-58 @SP-16
+Scenario: the optional and bracket forms keep their shape
+  Given a parameter typed with a failure class, read as `e?._tag` and `e['_tag']`
+  When the rule runs with --fix
+  Then they become `e?.name` and `e.name`
+```
+```ts
+class Gone extends Tagged('Gone') {}
+export const a = (e: Gone) => e?._tag === 'Gone';
+export const b = (e: Gone) => e['_tag'] === 'Gone';
+```
+```ts
+class Gone extends Tagged('Gone') {}
+export const a = (e: Gone) => e?.name === 'Gone';
+export const b = (e: Gone) => e.name === 'Gone';
+```
+
+```gherkin
+@rule:migrate-tagged-error @fix:auto @T-1172 @DL-58
+Scenario: a handler of core recover and a failed outcome
+  Given a `recover` handler and a `kind === 'failure'` branch
+  When the rule runs with --fix
+  Then both comparisons are rewritten by this rule too
+```
+```ts
+import { recover } from '@better-effect/core';
+export const safe = recover(load, {
+  NotFound: (e) => (e._tag === 'NotFound' ? 'missing' : 'other'),
+});
+export function code(r: Outcome<string, Fail>): boolean {
+  return r.kind === 'failure' && r.error._tag === 'Gone';
+}
+```
+```ts
+import { recover } from '@better-effect/core';
+export const safe = recover(load, {
+  NotFound: (e) => (e.name === 'NotFound' ? 'missing' : 'other'),
+});
+export function code(r: Outcome<string, Fail>): boolean {
+  return r.kind === 'failure' && r.error.name === 'Gone';
+}
+```
+
+```gherkin
+@rule:migrate-tagged-error @fix:auto @T-1172 @DL-58
+Scenario: a data class keeps its read: data uses `kind`, failures use `name`
+  Given a tagged data class and a function whose parameter is typed with it
+  When the rule runs with --fix
+  Then only the class is converted, the `_tag` read on the data value is not touched
+```
+```ts
+class Circle extends Data.TaggedClass('Circle')<{ r: number }> {}
+function isCircle(c: Circle): boolean {
+  return c._tag === 'Circle';
+}
+```
+```ts
+class Circle {
+  readonly kind = 'Circle';
+  readonly r: number;
+  constructor(fields: { r: number }) {
+    this.r = fields.r;
+  }
+}
+function isCircle(c: Circle): boolean {
+  return c._tag === 'Circle';
+}
+```
+
+## Serialisation notes (T-1172, D-H7-13)
+
+```gherkin
+@rule:migrate-tagged-error @fix:none @T-1172 @D-H7-13
+Scenario: JSON.stringify of a proven failure is a note only
+  Given a failed outcome checked with `kind === 'failure'`, and a failure class instance narrowed by instanceof
+  When the rule runs
+  Then it reports `noteErrorWire` on each call and the text does not change
+```
+```ts
+class Gone extends Tagged('Gone') {}
+export function wire(r: Outcome<string, Fail>, e: unknown): string[] {
+  const a = r.kind === 'failure' ? JSON.stringify(r.error) : '';
+  const b = e instanceof Gone ? JSON.stringify(e) : '';
+  return [a, b];
+}
+```
+
 ## Valid, idempotency, host parity
 
 ```gherkin
@@ -371,6 +559,54 @@ Scenario: a class that extends something unrelated named TaggedError
 ```ts
 const Base = { TaggedError: (t: string) => class {} };
 class X extends Base.TaggedError('X') {}
+```
+
+```gherkin
+@rule:migrate-tagged-error @fix:none @T-1172 @DL-58
+Scenario: a read on a value of unknown provenance is left alone
+  Given comparisons on parameters with no annotation, an interface, or a class that is not a failure class
+  When the rule runs
+  Then there is no report
+```
+```ts
+interface Plain { _tag: string }
+class Box {
+  readonly _tag = 'Box';
+  same() { return this._tag === 'Box'; }
+}
+export const a = (x: unknown) => x._tag === 'A';
+export const b = (x: Plain) => x._tag === 'A';
+export const c = (x: Box) => x._tag === 'Box';
+```
+
+```gherkin
+@rule:migrate-tagged-error @fix:none @T-1172 @DL-58
+Scenario: a read that is not a comparison or a switch is left alone (exceptional)
+  Given a failure-class parameter whose tag is copied into a variable, and a static member that reads `this._tag`
+  When the rule runs
+  Then there is no report on the reads (only `no-underscore-tag` suggests there)
+```
+```ts
+class Gone extends Tagged('Gone') {
+  static kind() { return this._tag === 'Gone'; }
+}
+export const a = (e: Gone) => e._tag;
+```
+
+```gherkin
+@rule:migrate-tagged-error @fix:none @T-1172 @DL-58
+Scenario: a guard that does not narrow, a nested function and a shadowing name are not proofs (exceptional)
+  Given an instanceof test on an unrelated class, a read in a callback of the guarded branch, and a parameter annotated with a type that is not a failure class
+  When the rule runs
+  Then there is no report
+```
+```ts
+class Gone extends Tagged('Gone') {}
+export function f(e: unknown, g: unknown, h: Other) {
+  if (e instanceof Other) return e._tag === 'Gone';
+  if (g instanceof Gone) return [1].map(() => g._tag === 'Gone');
+  return h._tag === 'Gone';
+}
 ```
 
 ```gherkin
@@ -414,6 +650,43 @@ const valid: ValidCase[] = [
       'const Base = { TaggedError: (t: string) => class {} };',
       "class X extends Base.TaggedError('X') {}",
     ),
+  },
+  {
+    name: '[migrate-tagged-error] a read on a value of unknown provenance is left alone',
+    code: lines(
+      'interface Plain { _tag: string }',
+      'class Box {',
+      "  readonly _tag = 'Box';",
+      "  same() { return this._tag === 'Box'; }",
+      '}',
+      "export const a = (x: unknown) => x._tag === 'A';",
+      "export const b = (x: Plain) => x._tag === 'A';",
+      "export const c = (x: Box) => x._tag === 'Box';",
+    ),
+  },
+  {
+    name: '[migrate-tagged-error] a read that is not a comparison or a switch is left alone (exceptional)',
+    code: lines(
+      "class Gone extends Tagged('Gone') {",
+      "  static kind() { return this._tag === 'Gone'; }",
+      '}',
+      'export const a = (e: Gone) => e._tag;',
+    ),
+  },
+  {
+    name: '[migrate-tagged-error] a guard that does not narrow, a nested function and a non-failure annotation are not proofs (exceptional)',
+    code: lines(
+      "class Gone extends Tagged('Gone') {}",
+      'export function f(e: unknown, g: unknown, h: Other) {',
+      "  if (e instanceof Other) return e._tag === 'Gone';",
+      "  if (g instanceof Gone) return [1].map(() => g._tag === 'Gone');",
+      "  return h._tag === 'Gone';",
+      '}',
+    ),
+  },
+  {
+    name: '[migrate-tagged-error] JSON.stringify of a value of unknown provenance is not noted',
+    code: 'export const a = (x: unknown) => JSON.stringify(x);',
   },
 ];
 
@@ -586,6 +859,153 @@ const invalid: InvalidCase[] = [
     name: '[migrate-tagged-error] Schema.TaggedError is reported with a guide link',
     code: "class P extends Schema.TaggedError<P>()('P', {}) {}",
     errors: [report('fallbackSchemaError')],
+    output: null,
+  },
+  {
+    name: '[migrate-tagged-error] a comparison on a parameter typed with a same-file failure class',
+    code: lines(
+      "class NotFound extends Data.TaggedError('NotFound')<{ id: string }> {}",
+      'function isMissing(e: NotFound): boolean {',
+      "  return e._tag === 'NotFound';",
+      '}',
+    ),
+    errors: [report('autoTaggedError'), report('autoErrorTagRead')],
+    output: lines(
+      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      'function isMissing(e: NotFound): boolean {',
+      "  return e.name === 'NotFound';",
+      '}',
+    ),
+  },
+  {
+    name: '[migrate-tagged-error] a switch on the tag of an instanceof-narrowed value, in the branch only',
+    code: lines(
+      "class Gone extends Tagged('Gone') {}",
+      'export function code(e: unknown): number {',
+      '  if (e instanceof Gone) {',
+      '    switch (e._tag) {',
+      "      case 'Gone':",
+      '        return 1;',
+      '    }',
+      '  }',
+      "  return e._tag === 'Gone' ? 2 : 0;",
+      '}',
+    ),
+    errors: [report('autoErrorTagRead')],
+    output: lines(
+      "class Gone extends Tagged('Gone') {}",
+      'export function code(e: unknown): number {',
+      '  if (e instanceof Gone) {',
+      '    switch (e.name) {',
+      "      case 'Gone':",
+      '        return 1;',
+      '    }',
+      '  }',
+      "  return e._tag === 'Gone' ? 2 : 0;",
+      '}',
+    ),
+  },
+  {
+    name: '[migrate-tagged-error] an instanceof guard joined with && and a conditional expression',
+    code: lines(
+      "class Gone extends Tagged('Gone') {}",
+      "export const a = (e: unknown) => e instanceof Gone && e._tag === 'Gone';",
+      "export const b = (e: unknown) => (e instanceof Gone ? e._tag !== 'Gone' : false);",
+    ),
+    errors: [report('autoErrorTagRead'), report('autoErrorTagRead')],
+    output: lines(
+      "class Gone extends Tagged('Gone') {}",
+      "export const a = (e: unknown) => e instanceof Gone && e.name === 'Gone';",
+      "export const b = (e: unknown) => (e instanceof Gone ? e.name !== 'Gone' : false);",
+    ),
+  },
+  {
+    name: '[migrate-tagged-error] `this` in an instance member of a failure class',
+    code: lines(
+      'class Gone extends Data.Error {',
+      '  get isGone() {',
+      "    return this._tag === 'Gone';",
+      '  }',
+      '}',
+    ),
+    errors: [report('autoDataError'), report('autoErrorTagRead')],
+    output: lines(
+      "class Gone extends Tagged('Gone') {",
+      '  get isGone() {',
+      "    return this.name === 'Gone';",
+      '  }',
+      '}',
+    ),
+  },
+  {
+    name: '[migrate-tagged-error] the optional and bracket forms keep their shape',
+    code: lines(
+      "class Gone extends Tagged('Gone') {}",
+      "export const a = (e: Gone) => e?._tag === 'Gone';",
+      "export const b = (e: Gone) => e['_tag'] === 'Gone';",
+    ),
+    errors: [report('autoErrorTagRead'), report('autoErrorTagRead')],
+    output: lines(
+      "class Gone extends Tagged('Gone') {}",
+      "export const a = (e: Gone) => e?.name === 'Gone';",
+      "export const b = (e: Gone) => e.name === 'Gone';",
+    ),
+  },
+  {
+    name: '[migrate-tagged-error] a handler of core recover and a failed outcome',
+    code: lines(
+      "import { recover } from '@better-effect/core';",
+      'export const safe = recover(load, {',
+      "  NotFound: (e) => (e._tag === 'NotFound' ? 'missing' : 'other'),",
+      '});',
+      'export function code(r: Outcome<string, Fail>): boolean {',
+      "  return r.kind === 'failure' && r.error._tag === 'Gone';",
+      '}',
+    ),
+    errors: [report('autoErrorTagRead'), report('autoErrorTagRead')],
+    output: lines(
+      "import { recover } from '@better-effect/core';",
+      'export const safe = recover(load, {',
+      "  NotFound: (e) => (e.name === 'NotFound' ? 'missing' : 'other'),",
+      '});',
+      'export function code(r: Outcome<string, Fail>): boolean {',
+      "  return r.kind === 'failure' && r.error.name === 'Gone';",
+      '}',
+    ),
+  },
+  {
+    name: '[migrate-tagged-error] a data class keeps its read: data uses kind, failures use name',
+    code: lines(
+      "class Circle extends Data.TaggedClass('Circle')<{ r: number }> {}",
+      'function isCircle(c: Circle): boolean {',
+      "  return c._tag === 'Circle';",
+      '}',
+    ),
+    errors: [report('autoTaggedClass')],
+    output: lines(
+      'class Circle {',
+      "  readonly kind = 'Circle';",
+      '  readonly r: number;',
+      '  constructor(fields: { r: number }) {',
+      '    this.r = fields.r;',
+      '  }',
+      '}',
+      'function isCircle(c: Circle): boolean {',
+      "  return c._tag === 'Circle';",
+      '}',
+    ),
+  },
+  {
+    name: '[migrate-tagged-error] JSON.stringify of a proven failure is a note only',
+    code: lines(
+      "class Gone extends Tagged('Gone') {}",
+      'export function wire(r: Outcome<string, Fail>, e: unknown): string[] {',
+      "  const a = r.kind === 'failure' ? JSON.stringify(r.error) : '';",
+      "  const b = e instanceof Gone ? JSON.stringify(e) : '';",
+      '  return [a, b];',
+      '}',
+    ),
+    errors: [report('noteErrorWire'), report('noteErrorWire')],
     output: null,
   },
 ];

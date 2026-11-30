@@ -65,7 +65,7 @@ function soleArgument(call: NodeRecord): NodeRecord | undefined {
 export interface ExitUsage {
   /** Replacements for the uses that have a direct rewrite. */
   readonly edits: readonly ExitEdit[];
-  /** Nodes of the uses that have no automatic rewrite (the value stays an Outcome there). */
+  /** Nodes of the uses that have no automatic rewrite (the value stays a result read by `kind` there). */
   readonly unrecognised: readonly NodeRecord[];
 }
 
@@ -121,7 +121,7 @@ export function exitUsage(
         soleArgument(squash) === parent &&
         memberOf(squash, bindings) === 'Cause.squash'
       ) {
-        const text = `${name}.kind === 'aborted' ? ${name}.reason : ${name}.error`;
+        const text = `${name}.kind === 'aborted' ? ${name}.reason : ${name}.kind === 'defect' ? ${name}.defect : ${name}.error`;
         edits.push({ range: rangeOf(squash), text: wrap(squash, text, TERNARY_SAFE) });
       } else unrecognised.push(parent);
     } else unrecognised.push(parent);

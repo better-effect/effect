@@ -66,6 +66,42 @@ function exitTagTest(node: NodeRecord, param: string): string | undefined {
   return positive ? okTest(true) : okTest(false);
 }
 
+/** True for the member chain `<param>.<path[0]>.<path[1]>...` read without computed access. */
+function isParamChain(node: unknown, param: string, path: readonly string[]): boolean {
+  let current = node;
+  for (let index = path.length - 1; index >= 0; index -= 1) {
+    if (
+      !isRecord(current) ||
+      current['type'] !== 'MemberExpression' ||
+      current['computed'] === true ||
+      !isRecord(current['property']) ||
+      current['property']['name'] !== path[index]
+    ) {
+      return false;
+    }
+    current = current['object'];
+  }
+  return isRecord(current) && current['type'] === 'Identifier' && current['name'] === param;
+}
+
+/** The `result.kind` form of a comparison between `<param>.cause._tag` and `'Fail'`, or undefined for any other node. */
+function causeTagTest(node: NodeRecord, param: string): string | undefined {
+  if (node['type'] !== 'BinaryExpression' || !TAG_OPERATORS.has(String(node['operator']))) {
+    return undefined;
+  }
+  const sides = [node['left'], node['right']];
+  const literal = sides.find((side) => isRecord(side) && side['type'] === 'Literal');
+  if (
+    !sides.some((side) => isParamChain(side, param, ['cause', '_tag'])) ||
+    !isRecord(literal) ||
+    literal['value'] !== 'Fail'
+  ) {
+    return undefined;
+  }
+  const positive = String(node['operator']).startsWith('=');
+  return `${TTL_RESULT_PARAM}.kind ${positive ? '===' : '!=='} 'failure'`;
+}
+
 /** True for `Exit.isSuccess(<param>)`. */
 function isSuccessTest(node: NodeRecord, param: string | undefined, bindings: Bindings): boolean {
   const use = resolved(node, bindings);
@@ -112,7 +148,8 @@ function collect(
     edits.push({ range: rangeOfNode(node), text: ms });
     return true;
   }
-  const tagTest = param === undefined ? undefined : exitTagTest(node, param);
+  const tagTest =
+    param === undefined ? undefined : (exitTagTest(node, param) ?? causeTagTest(node, param));
   if (tagTest !== undefined) {
     edits.push({ range: rangeOfNode(node), text: tagTest });
     return true;
@@ -120,6 +157,10 @@ function collect(
   if (node['type'] === 'Literal' && typeof node['value'] === 'string') {
     const ms = durationToMs(asNode(node), bindings, sourceCode);
     if (ms !== undefined) edits.push({ range: rangeOfNode(node), text: ms });
+    return true;
+  }
+  if (param !== undefined && isParamChain(node, param, ['cause', 'error', '_tag'])) {
+    edits.push({ range: rangeOfNode(node), text: `${TTL_RESULT_PARAM}.error.name` });
     return true;
   }
   if (node['type'] === 'MemberExpression' && node['computed'] !== true && param !== undefined) {
@@ -181,7 +222,7 @@ function isNumericConstant(sourceCode: SourceCode, identifier: NodeRecord): bool
 /**
  * Converts the `timeToLive` value of an Effect cache into the text of a `ttl` option, or undefined when it is not
  * convertible: a constant duration becomes milliseconds (a numeric constant is copied); a callback over an Exit may only use `Exit.isSuccess(exit)`,
- * `exit._tag === 'Success' | 'Failure'`, `exit.value` and duration constructors.
+ * `exit._tag === 'Success' | 'Failure'`, `exit.cause._tag === 'Fail'`, the error tag `exit.cause.error._tag` (read as `result.error.name`), `exit.value` and duration constructors.
  */
 export function ttlText(
   sourceCode: SourceCode,
