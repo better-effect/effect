@@ -161,12 +161,12 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       'Switch on `kind` (`ok`, `failure`, `defect`, `aborted`) instead; see `#running`',
     ],
     fallbackFlipTag: [
-      '`expectFailure` needs the failure tag and none could be found',
-      "Write `expectFailure(await run(op, {}), 'Tag')` yourself",
+      'The flipped failure is not awaited where it is run, so no failure read can be written',
+      "Write `await run(op, {})` and read `error` when `kind` is `'failure'` yourself; see `#running`",
     ],
     fallbackRunSync: [
       'An op is async and cannot be run synchronously',
-      'Make the caller async and `await run(...)`, or make the operand a plain function; see `#running`',
+      'Make the caller async and write `unwrap(await run(op, {}))`, or, when the operand is a plain function, call it directly; see `#running`',
     ],
     fallbackRunFork: [
       '`run` has no background fork',
@@ -330,6 +330,14 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       autoManagedRuntime: [
         'A managed runtime is a `wire` handle, built lazily on first use',
         'Use `wire(factories)` and `run(op, deps)` with the kind check; see `#services-wire`',
+      ],
+      autoStaticLayerUse: [
+        'A static layer of a service class is an exported factory constant',
+        'Use the constant named after the service and the member, and import it; see `#services-wire`',
+      ],
+      autoServiceImport: [
+        'An imported service class is only a type now',
+        'Import it with a `type` specifier, and add the factory constants that the file uses; see `#services-wire`',
       ],
       fallbackLayer: [
         'This layer use has no per-file rewrite',

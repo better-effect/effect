@@ -61,6 +61,28 @@ function staticLayerOf(member: NodeRecord, bindings: Bindings): StaticLayer | un
   return { name: key['name'], member: kind, value };
 }
 
+/** Name of the exported factory constant of a static layer member (`Delivery` and `alb` give `deliveryAlb`). */
+export function factoryConstName(className: string, member: string): string {
+  return `${depKey(className)}${member.charAt(0).toUpperCase()}${member.slice(1)}`;
+}
+
+/** Names of the static layer members of a class whose members all become factory constants; undefined for any other class. */
+export function staticLayerNames(
+  sourceCode: SourceCode,
+  className: string,
+  members: readonly NodeRecord[],
+  bindings: Bindings,
+): readonly string[] | undefined {
+  if (members.length === 0 || !members.every((member) => isStaticLayerMember(member, bindings))) {
+    return undefined;
+  }
+  if (factoryConstants(sourceCode, className, members, bindings) === undefined) return undefined;
+  return members.flatMap((member) => {
+    const name = staticLayerOf(member, bindings)?.name;
+    return name === undefined ? [] : [name];
+  });
+}
+
 /**
  * Text of one exported factory constant per static layer member (`export const deliveryAlb = { delivery: () => ... };`),
  * one per line, or undefined when a member has another shape. The effect text is copied as it is (migrate-gen owns it).
@@ -78,7 +100,7 @@ export function factoryConstants(
     if (layer === undefined) return undefined;
     const entry = entryFor(layer.member, key, sourceCode.getText(asNode(layer.value)));
     if (entry === undefined) return undefined;
-    const constant = `${key}${layer.name.charAt(0).toUpperCase()}${layer.name.slice(1)}`;
+    const constant = factoryConstName(className, layer.name);
     lines.push(`export const ${constant} = {\n  ${entry},\n};`);
   }
   return lines.join('\n');

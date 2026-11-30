@@ -4,7 +4,7 @@ class MirrorDown extends Tagged('mirror-down') {}
 
 // An op that never finishes on its own: it only ends when the run aborts it.
 function hang(name: string, aborted: string[]) {
-  return op()(async (c) => {
+  return op('hang')(async (c) => {
     await new Promise<never>((_resolve, reject) => {
       c.signal.addEventListener('abort', () => {
         aborted.push(name);
@@ -15,9 +15,9 @@ function hang(name: string, aborted: string[]) {
   });
 }
 
-const fast = op()(async () => 'fast');
-const down = op<{ errors: MirrorDown }>()(async (c) => c.fail(new MirrorDown()));
-const second = op()(async () => 'second');
+const fast = op('fast')(async () => 'fast');
+const down = op<{ errors: MirrorDown }>('down')(async (c) => c.fail(new MirrorDown()));
+const second = op('second')(async () => 'second');
 
 /** Observable log of the first success wins, losers are aborted example, one line per step. */
 export async function scenario(): Promise<readonly string[]> {

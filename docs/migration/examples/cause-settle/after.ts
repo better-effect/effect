@@ -3,9 +3,9 @@ import type { Op, Result } from '@better-effect/core';
 
 class Bad extends Tagged('bad') {}
 
-const failing = op<{ errors: Bad }>()(async (c) => c.fail(new Bad()));
-const fine = op()(async () => 1);
-const broken = op()(async (): Promise<number> => {
+const failing = op<{ errors: Bad }>('failing')(async (c) => c.fail(new Bad()));
+const fine = op('fine')(async () => 1);
+const broken = op('broken')(async (): Promise<number> => {
   throw new Error('defect');
 });
 

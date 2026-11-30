@@ -1,7 +1,7 @@
 import { op } from '@better-effect/core';
 
-const sub = op()(async () => 1);
+const sub = op('sub')(async () => 1);
 
-export const main = op()(async ({ use }) => {
+export const main = op('main')(async ({ use }) => {
   use(sub);
 });
