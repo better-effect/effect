@@ -27,7 +27,7 @@ function converted(use: string, query: string): string {
   return withHeader(
     lines(
       `op<{ errors: ErrorOf<typeof open> | ErrorOf<${query}>; deps: Deps<typeof open> & Deps<${query}> }>('sample_L2')(async ({ use }) => {`,
-      '  await using d = await use(resource(open, (d) => { d.close(); }));',
+      '  await using d = await use(resource(open, (d2) => { d2.close(); }));',
       `  return await use(${use});`,
       '});',
     ),
