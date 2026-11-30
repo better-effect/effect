@@ -12,9 +12,11 @@ import {
   clockLayerPlan,
   isClockLayerCall,
   isMoverCall,
+  isTestClockLayerCall,
   planMovers,
   provideClockPlan,
   singleFakeClockName,
+  testClockLayerPlan,
 } from './migrate-time/clock.ts';
 import type { ClockContext } from './migrate-time/clock.ts';
 import { constructorToMs, durationArgument, memberOf } from './migrate-time/duration.ts';
@@ -93,7 +95,9 @@ function memberPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
   const parent = parentOf(node);
   if (use.module === 'TestClock') {
     const ownedByCall =
-      parent !== undefined && parent['callee'] === node && isMoverCall(parent, context);
+      parent !== undefined &&
+      parent['callee'] === node &&
+      (isMoverCall(parent, context) || isTestClockLayerCall(parent, context.bindings));
     return ownedByCall ? undefined : { messageId: 'fallbackClock', auto: false };
   }
   if (use.module === 'Clock' && use.member === 'Clock') {
@@ -118,6 +122,8 @@ function callPlan(
 ): Plan | undefined {
   const layer = clockLayerPlan(node, context);
   if (layer !== undefined) return layer;
+  const testLayer = testClockLayerPlan(node, context);
+  if (testLayer !== undefined) return testLayer;
   const provided = provideClockPlan(node, context);
   if (provided !== undefined) return provided;
   const mover = movers.get(node);
@@ -222,7 +228,7 @@ export const migrateTimeRule: YagniRule = defineYagniRule({
         const current: ClockContext = {
           bindings,
           sourceCode,
-          clockName: singleFakeClockName(root),
+          clockName: singleFakeClockName(root, bindings),
         };
         clock = current;
         movers = new Map();

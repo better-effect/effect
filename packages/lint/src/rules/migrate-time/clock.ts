@@ -44,8 +44,26 @@ function argumentsOf(call: NodeRecord): readonly NodeRecord[] {
   return Array.isArray(call['arguments']) ? (call['arguments'] as readonly NodeRecord[]) : [];
 }
 
+/** True for `TestClock.layer()` without arguments, the virtual-time clock layer of the test module. */
+export function isTestClockLayerCall(node: NodeRecord, bindings: Bindings): boolean {
+  if (node['type'] !== 'CallExpression') return false;
+  const use = memberOf(node['callee'], bindings);
+  return use?.module === 'TestClock' && use.member === 'layer';
+}
+
+/** Plan of `TestClock.layer()`: a virtual fake clock that starts at 0, like the test clock; a fallback when it has arguments. */
+export function testClockLayerPlan(call: NodeRecord, context: ClockContext): Plan | undefined {
+  if (!isTestClockLayerCall(call, context.bindings)) return undefined;
+  if (argumentsOf(call).length > 0) return { messageId: 'fallbackClock', auto: false };
+  return {
+    messageId: 'autoFakeClock',
+    auto: true,
+    fix: { range: rangeOf(call), text: `${FAKE_CLOCK_NAME}({ sleep: 'virtual' })` },
+  };
+}
+
 /** Name of the only `const x = fakeClock(...)` binding of a program; undefined for none or several. */
-export function singleFakeClockName(program: NodeRecord): string | undefined {
+export function singleFakeClockName(program: NodeRecord, bindings: Bindings): string | undefined {
   const names: string[] = [];
   const stack: NodeRecord[] = [program];
   while (stack.length > 0) {
@@ -55,7 +73,9 @@ export function singleFakeClockName(program: NodeRecord): string | undefined {
       const init = current['init'];
       const id = nameOf(current['id']);
       if (id !== undefined && isRecord(init) && init['type'] === 'CallExpression') {
-        if (nameOf(init['callee']) === FAKE_CLOCK_NAME) names.push(id);
+        if (nameOf(init['callee']) === FAKE_CLOCK_NAME || isTestClockLayerCall(init, bindings)) {
+          names.push(id);
+        }
       }
     }
     stack.push(...childNodes(current));
@@ -168,7 +188,7 @@ function runOptionsEdit(
   const provide = isRecord(program) ? argumentsOf(program) : [];
   const programText = provide[0];
   if (program === undefined || programText === undefined) return undefined;
-  const option = `clock: ${clockName}`;
+  const option = clockName === 'clock' ? 'clock' : `clock: ${clockName}`;
   const [programStart, programEnd] = rangeOf(program);
   const unwrapped = textOf(context, programText);
   const second = args[1];
