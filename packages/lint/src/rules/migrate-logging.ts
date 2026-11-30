@@ -10,7 +10,7 @@ import type { Edit } from '../kit/edits.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
-import { opNameAt, withOpName } from './migrate-combinators/naming.ts';
+import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { opBlock, queryOf } from './migrate-combinators/suggest.ts';
 import { loggerFactory, standaloneLoggerBlock } from './migrate-logging/logger.ts';
 import { LEVEL_OF, loggerArguments } from './migrate-logging/message.ts';

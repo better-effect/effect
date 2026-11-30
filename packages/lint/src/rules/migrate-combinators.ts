@@ -22,7 +22,7 @@ import {
   sequenceBody,
 } from './migrate-combinators/bodies.ts';
 import { failureTypeOf, newClassOf, textOf } from './migrate-combinators/suggest.ts';
-import { bindingNameOf, siteNameOf, withOpName } from './migrate-combinators/naming.ts';
+import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -121,16 +121,10 @@ export const migrateCombinatorsRule: YagniRule = defineYagniRule({
       return member !== undefined && member.startsWith('run');
     };
 
-    /** The op text named at its definition (SP-15): binding, property or function name, else the site name. */
+    /** The op text named at its definition (SP-15): span wrapper, binding, property key, else the site name. */
     const namedOp = (messageId: string, text: string, call: NodeRecord): string => {
       if (messageId !== 'autoOp' && messageId !== 'autoBody') return text;
-      const name =
-        bindingNameOf(call) ??
-        siteNameOf(
-          context.filename,
-          context.sourceCode.text.slice(0, rangeOf(call)[0]).split('\n').length,
-        );
-      return withOpName(text, name);
+      return withOpName(text, opNameAt(call, context.filename, context.sourceCode.text));
     };
 
     const check = (node: Node): void => {

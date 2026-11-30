@@ -429,7 +429,7 @@ client.retry(x, { times: 3 });
 
 ## Modernize (option `{ modernize: true }`, suggestion only)
 
-The op that the `retryOnValue` suggestion rewrites is named where it is defined (SP-15, DL-50, DV-37, T-1162), as a named async function body, because core `op()` has no name argument yet and `name-your-ops` (error in `recommended`) accepts a named body. The name is the const the op is initialised to (the pattern is only recognised for an op held by a top-level const). A name that the rewritten body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` stays an unnamed arrow. Naming is shared with migrate-combinators (`migrate-combinators/naming.ts`). Behaviour never changes (DL-56): only the body function gets a name.
+The op that the `retryOnValue` suggestion rewrites is named where it is defined (SP-15, DL-50, DV-37, T-1162), in its final SP-15 form, `op<Spec>('name')(async (ctx) => …)`: the name is the string argument of `op` and the body stays an arrow. The name is the const the op is initialised to (the pattern is only recognised for an op held by a top-level const). A name that the rewritten body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` stays an arrow and is named like any other op. Naming is shared with migrate-combinators (`kit/op-naming.ts`). Behaviour never changes (DL-56): only the body function gets a name.
 
 ```gherkin
 @rule:migrate-schedule @fix:suggest @modernize @phase3 @Q-MIG-09 @map:Effect.retry @pr55:src/delivery.ts:131
@@ -438,7 +438,7 @@ Scenario: the fake-error retry-on-value pattern with modernize enabled
   When the rule runs with suggestions applied
   Then it reports `suggestRetryOnValue`, the autofix output equals the input
   And suggestion `retryOnValue` turns the check into `retryIf` on the value, removes the `recover` wrapper and the now useless `retryOnError`, and deletes the local `Retryable` class when it has no other use
-  And the rewritten op body is the async function named after its const, `attempt`
+  And the rewritten op is named after its const, `'attempt'`
 ```
 ```ts
 const attempt = op<{ errors: Retryable }>()(async ({ fail }) => {
@@ -449,7 +449,7 @@ const attempt = op<{ errors: Retryable }>()(async ({ fail }) => {
 export const out = recover(retry(attempt, { times: 1, delay: 250, retryOnError: () => true }), { Retryable: (e) => e.outcome });
 ```
 ```ts
-const attempt = op()(async function attempt() {
+const attempt = op('attempt')(async () => {
   const last = await send();
   return last;
 });
@@ -461,7 +461,7 @@ export const out = retry(attempt, { times: 1, delay: 250, retryIf: (last) => isR
 Scenario: modernize names the rewritten op with the Op suffix when its body already uses the const name
   Given the same pattern where the op body keeps the value in a local variable that has the op's const name `attempt`, and `modernize: true`
   When the rule runs with suggestions applied
-  Then suggestion `retryOnValue` writes the op body as the async function `attemptOp`, so the local `attempt` is not shadowed
+  Then suggestion `retryOnValue` names the op `'attemptOp'`, so the local `attempt` is not shadowed
   And the `retryIf` parameter takes the local variable's name
 ```
 ```ts
@@ -473,7 +473,7 @@ const attempt = op<{ errors: Retryable }>()(async ({ fail }) => {
 export const out = recover(retry(attempt, { times: 1, delay: 250, retryOnError: () => true }), { Retryable: (e) => e.outcome });
 ```
 ```ts
-const attempt = op()(async function attemptOp() {
+const attempt = op('attemptOp')(async () => {
   const attempt = await send();
   return attempt;
 });
@@ -1086,7 +1086,7 @@ const invalid: InvalidCase[] = [
           messageId: 'retryOnValue',
           output: withHeader(
             lines(
-              'const attempt = op()(async function attempt() {',
+              "const attempt = op('attempt')(async () => {",
               '  const last = await send();',
               '  return last;',
               '});',
@@ -1117,7 +1117,7 @@ const invalid: InvalidCase[] = [
           messageId: 'retryOnValue',
           output: withHeader(
             lines(
-              'const attempt = op()(async function attemptOp() {',
+              "const attempt = op('attemptOp')(async () => {",
               '  const attempt = await send();',
               '  return attempt;',
               '});',

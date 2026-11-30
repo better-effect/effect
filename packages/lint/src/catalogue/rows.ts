@@ -335,6 +335,10 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
         'A `Layer.Layer<X, E>` return type has no factory map counterpart, because the error comes from the factory',
         'Drop the annotation and let the type be inferred; see `#services-wire`',
       ],
+      autoLayerParamType: [
+        'A `Layer.Layer<...>` parameter holds a factory map now, and a map has no error or requirement arguments',
+        'Write `Record<string, (deps: never) => unknown>` as the parameter type; see `#services-wire`',
+      ],
       autoManagedRuntime: [
         'A managed runtime is a `wire` handle, built lazily on first use',
         'Use `wire(factories, { retryFailedBuild: false })` and `unwrap(await run(op, deps))`; see `#services-wire`',
@@ -419,11 +423,11 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
     ],
     autoBody: [
       'A callback that returns an effect becomes an op body',
-      'Write `op<Spec>()(async ({ use, fail }) => { ... })` with `await use(...)`; see `#combinators`',
+      "Write `op<Spec>('name')(async ({ use, fail }) => { ... })` with `await use(...)`; see `#combinators`",
     ],
     autoOp: [
       'A standalone value, failure or defect is an op',
-      'Write `op()(async ({ fail }) => fail(e))` or `op()(async () => { throw e; })`; see `#combinators`',
+      "Write `op('name')(async ({ fail }) => fail(e))` or `op('name')(async () => { throw e; })`; see `#combinators`",
     ],
     autoFlip: ['`flip` has no core counterpart', 'Import the generated `flip` helper; see `#flip`'],
     fallbackCombinator: [
@@ -520,7 +524,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
   migrate('migrate-gen', 'Effect generators become async op bodies and plain functions', 'fix', {
     autoGen: [
       'A generator is an Effect-style op body',
-      'Write `op<Spec>()(async ({ use }) => ...)` with `await use(...)`, a named `Effect.fn` keeps its name as the function name; see `#generators`',
+      "Write `op<Spec>('name')(async ({ use }) => ...)` with `await use(...)`, a named `Effect.fn` keeps its span string as the op name; see `#generators`",
     ],
     autoSyncFunction: [
       'This generator only runs synchronously and has no async step',
@@ -562,7 +566,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       ],
       autoFinalizer: [
         'A scope finalizer has no counterpart',
-        'Put a resource with a no-op acquire in its place: `await using f = await use(resource(op()(async () => undefined), release))`; see `#resources`',
+        "Put a resource with a no-op acquire in its place: `await using f = await use(resource(op('name')(async () => undefined), release))`; see `#resources`",
       ],
       autoScoped: [
         'A scope is the body of an op',

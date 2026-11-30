@@ -159,7 +159,7 @@ const AFTER_A = [
   "import { airlock, map, op, run, unwrap } from '@better-effect/core';",
   'export const load = (id: string) =>',
   '  map(airlock({ classify: (e) => new Error(String(e)), retry: false })(() => fetch(id)), (r) => r.status);',
-  'export const main = op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> }>()(async function main({ use }) {',
+  "export const main = op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> }>('main')(async ({ use }) => {",
   "  const s = await use(load('x'));",
   '  return s + 1;',
   '});',
@@ -175,7 +175,7 @@ const EFFECT_B = [
 
 const AFTER_B = [
   "import { op, run, unwrap } from '@better-effect/core';",
-  'export const plain = () => run(op()(async function b_L2() { return 1; }), {}).then(unwrap);',
+  "export const plain = () => run(op('b_L2')(async () => 1), {}).then(unwrap);",
   '',
 ].join('\n');
 

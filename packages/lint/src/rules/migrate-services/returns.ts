@@ -40,3 +40,22 @@ export function bodyReplacement(
   const wrapped = /\(\s*$/.test(source.slice(0, range[0])) && /^\s*\)/.test(source.slice(range[1]));
   return { range, text: wrapped ? text : `(${text})` };
 }
+
+/** Type of a factory map held by a parameter that used to hold a layer: every entry is a `wire` factory (T-1312). */
+export const FACTORY_MAP_TYPE = 'Record<string, (deps: never) => unknown>';
+
+/** True when the type reference `ref` is the annotation of a function parameter (with or without a default value). */
+export function isParameterAnnotation(ref: NodeRecord): boolean {
+  const annotation = parentOf(ref);
+  if (annotation?.['type'] !== 'TSTypeAnnotation') return false;
+  const param = parentOf(annotation);
+  if (param?.['type'] !== 'Identifier' || param['typeAnnotation'] !== annotation) return false;
+  const holder = parentOf(param);
+  const owner = holder?.['type'] === 'AssignmentPattern' ? parentOf(holder) : holder;
+  const fn = asFunction(owner);
+  const params = fn?.['params'];
+  return (
+    Array.isArray(params) &&
+    params.includes(holder?.['type'] === 'AssignmentPattern' ? holder : param)
+  );
+}

@@ -10,7 +10,7 @@ Rewrites:
 - A service class whose static members are layers (`static readonly alb = Layer.effect(this, ...)`) becomes the interface plus an exported factory constant `<key><Member>` next to it, holding the entry; `this` as the tag is dropped.
 - `Layer.succeed(X, impl)` becomes the factory entry `{ x: () => impl }`; `Layer.sync(X, f)` becomes `{ x: f }`; `Layer.effect(X, eff)` becomes `{ x: () => eff }` where `eff` is the already migrated op (wire runs it with the deps built so far; its typed failure joins the error type of `deps`, so nothing is thrown).
 - `Layer.mergeAll(a, b)`, `Layer.merge(a, b)`, `Layer.provide(a, b)` and `Layer.provideMerge(a, b)` become spreads of factory maps in the order of the arguments (wire resolves the graph from the keys that factories read).
-- `ManagedRuntime.make(layer)` becomes `wire(layer, { retryFailedBuild: false })` (T-1180, SP-14, DV-34): an Effect layer memoises a failed build, so the migrated handle keeps that behaviour instead of the `wire` default that builds again on the next run (DL-56). Every `wire` this rule writes carries the option. `runtime.runPromise(x)` becomes the run over the handle, `run(op()(async function <file stem>_L<line>({ use }) { return use(provide(x, await use(rt.deps))); }), {})`, unwrapped at the edge: `unwrap(await run(...))` where the call was awaited, `run(...).then(unwrap)` where it was not (T-1180: `unwrap` carries failure, defect and abort alike, so no hand-written kind check is left); `runtime.dispose()` becomes `await rt[Symbol.asyncDispose]()`.
+- `ManagedRuntime.make(layer)` becomes `wire(layer, { retryFailedBuild: false })` (T-1180, SP-14, DV-34): an Effect layer memoises a failed build, so the migrated handle keeps that behaviour instead of the `wire` default that builds again on the next run (DL-56). Every `wire` this rule writes carries the option. `runtime.runPromise(x)` becomes the run over the handle, `run(op('<file stem>_L<line>')(async ({ use }) => use(provide(x, await use(rt.deps)))), {})`, unwrapped at the edge: `unwrap(await run(...))` where the call was awaited, `run(...).then(unwrap)` where it was not (T-1180: `unwrap` carries failure, defect and abort alike, so no hand-written kind check is left); `runtime.dispose()` becomes `await rt[Symbol.asyncDispose]()`.
 - Layer types, `Layer.scoped` and layers used as values elsewhere are reported (`fallbackLayer`). A static member that is not a layer is reported (`fallbackServiceMember`): there is no mechanical place for it.
 - Cross-file work (entry-point graph, the `src/index.ts` composition root, the Lambda inbound recipe) is NOT done here: the CLI compose stage (T-828, T-829) owns it. This rule emits code that type-checks per file. `yield* X` is handled by migrate-gen (it becomes `deps.x`).
 - Option `providedDepsExports` (T-1187, T-1000 part 2; type `RuleHints` of `@better-effect/lint`): `{ providedDepsExports?: string[] }`, default none; the CLI importer scan (T-1186) fills it with the names of exports of this file whose call result another file passes as deps. A listed export built from `Layer.succeed` (a constant, or a function whose result it is) gets the plain deps value (`{ store: Store }` / `{ store: impl }`), exactly as if the same file had provided it; any other layer stays the factory thunk (`{ store: () => ... }`, T-880). Entries are strings, other keys and shapes are a schema error. The rule never reads other files.
@@ -233,7 +233,7 @@ export const handler = (e: Ev) => rt.runPromise(route(e));
 ```
 ```ts
 const rt = wire(layer, { retryFailedBuild: false });
-export const handler = (e: Ev) => run(op()(async function sample_L3({ use }) { return use(provide(route(e), await use(rt.deps))); }), {}).then(unwrap);
+export const handler = (e: Ev) => run(op('sample_L3')(async ({ use }) => use(provide(route(e), await use(rt.deps)))), {}).then(unwrap);
 ```
 
 ```gherkin
@@ -413,7 +413,7 @@ export async function check(ids: string[]) {
 ```ts
 const rt = wire(layer, { retryFailedBuild: false });
 export async function check(ids: string[]) {
-  const out = unwrap(await run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}));
+  const out = unwrap(await run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}));
   await rt[Symbol.asyncDispose]();
   return out;
 }
@@ -439,7 +439,7 @@ export async function check(ids: string[]) {
 const makeRuntime = () => wire(layer, { retryFailedBuild: false });
 export async function check(ids: string[]) {
   const rt = makeRuntime();
-  const out = unwrap(await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}));
+  const out = unwrap(await run(op('sample_L5')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}));
   await rt[Symbol.asyncDispose]();
   return out;
 }
@@ -605,7 +605,7 @@ export async function check(ids: string[]) {
 import { makeRuntime } from './app.ts';
 export async function check(ids: string[]) {
   const rt = makeRuntime(items);
-  const out = unwrap(await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}));
+  const out = unwrap(await run(op('sample_L5')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}));
   await rt[Symbol.asyncDispose]();
   return out;
 }
@@ -760,14 +760,14 @@ Scenario: the plain deps option shape is checked by the rule schema
 
 ## Named ops (SP-15, DL-50, DV-37, T-1053c)
 
-The only op this rule writes is the run wrapper of a managed runtime (`runtime.runPromise(x)`, message `autoManagedRuntime`): `op()(async ({ use }) => use(provide(x, await use(rt.deps))))`. It is named where it is defined, as a named async function body, because core `op()` has no name argument yet and `name-your-ops` (error in `recommended`) accepts a named body. The wrapper is an argument of `run`, so it has no binding of its own and is always named by the fallback site name `<file stem>_L<line>` (SP-15 gives `<file>:<line>`, which is not an identifier), the line being that of the `runPromise` call in the source; a const that receives the run result (`const out = await rt.runPromise(...)`) holds a value, not the op, so it never lends its name. A name that the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` stays an unnamed arrow. Naming is shared with migrate-combinators and migrate-run (`migrate-combinators/naming.ts`). The scenarios of this feature that write the wrapper run on the file `src/sample.ts` (the ManagedRuntime scenarios above show `sample_L3`, `sample_L4` and `sample_L5`).
+The only op this rule writes is the run wrapper of a managed runtime (`runtime.runPromise(x)`, message `autoManagedRuntime`): `op()(async ({ use }) => use(provide(x, await use(rt.deps))))`. It is named where it is defined, in its final SP-15 form, `op<Spec>('name')(async (ctx) => …)`: the name is the string argument of `op` and the body stays an arrow. The wrapper is an argument of `run`, so it has no binding of its own and is always named by the fallback site name `<file stem>_L<line>`, the line being that of the `runPromise` call in the source; a const that receives the run result (`const out = await rt.runPromise(...)`) holds a value, not the op, so it never lends its name. A name that the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` stays an arrow and is named like any other op. Naming is shared with migrate-combinators and migrate-run (`kit/op-naming.ts`). The scenarios of this feature that write the wrapper run on the file `src/sample.ts` (the ManagedRuntime scenarios above show `sample_L3`, `sample_L4` and `sample_L5`).
 
 ```gherkin
 @rule:migrate-services @fix:auto @SP-15 @DL-50 @DV-37 @T-1053c @map:ManagedRuntime.make
 Scenario: a runPromise that cannot be hoisted is named in its then form too
   Given `src/sample.ts` with `const rt = ManagedRuntime.make(layer)` and `return rt.runPromise(handler(ids))` on line 4 inside a function that is not async
   When the rule runs with --fix
-  Then the wrapper body is `async function sample_L4({ use })` and the run keeps its `.then` form: `.then(unwrap)`
+  Then the op is named `'sample_L4'` and the run keeps its `.then` form: `.then(unwrap)`
 ```
 ```ts
 const rt = ManagedRuntime.make(layer);
@@ -778,7 +778,7 @@ export function start(ids: string[]) {
 ```ts
 const rt = wire(layer, { retryFailedBuild: false });
 export function start(ids: string[]) {
-  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then(unwrap);
+  return run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}).then(unwrap);
 }
 ```
 
@@ -795,12 +795,12 @@ export const handler = (e: Ev) => rt.runPromise(sample_L3);
 ```
 ```ts
 const rt = wire(layer, { retryFailedBuild: false });
-export const handler = (e: Ev) => run(op()(async function sample_L3Op({ use }) { return use(provide(sample_L3, await use(rt.deps))); }), {}).then(unwrap);
+export const handler = (e: Ev) => run(op('sample_L3Op')(async ({ use }) => use(provide(sample_L3, await use(rt.deps)))), {}).then(unwrap);
 ```
 
 ```gherkin
 @rule:migrate-services @fix:auto @SP-15 @DL-50 @DV-37 @T-1053c @map:ManagedRuntime.make
-Scenario: an operand that uses this keeps the unnamed arrow (exceptional)
+Scenario: an operand that uses this keeps the arrow and is named (exceptional)
   Given `rt.runPromise(this.route(e))`, whose body would change meaning as a function expression
   When the rule runs with --fix
   Then the wrapper keeps `async ({ use }) =>`
@@ -811,7 +811,7 @@ export const handler = (e: Ev) => rt.runPromise(this.route(e));
 ```
 ```ts
 const rt = wire(layer, { retryFailedBuild: false });
-export const handler = (e: Ev) => run(op()(async ({ use }) => use(provide(this.route(e), await use(rt.deps)))), {}).then(unwrap);
+export const handler = (e: Ev) => run(op('sample_L3')(async ({ use }) => use(provide(this.route(e), await use(rt.deps)))), {}).then(unwrap);
 ```
 
 ```gherkin
@@ -831,7 +831,7 @@ export async function warm(ids: string[]) {
 ```ts
 const rt = wire(layer, { retryFailedBuild: false });
 export async function warm(ids: string[]) {
-  unwrap(await run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}));
+  unwrap(await run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}));
 }
 ```
 
@@ -852,7 +852,7 @@ export async function start(ids: string[]) {
 ```ts
 const rt = wire(layer, { retryFailedBuild: false });
 export async function start(ids: string[]) {
-  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then(unwrap);
+  return run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}).then(unwrap);
 }
 ```
 
@@ -1333,7 +1333,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
-        'export const handler = (e: Ev) => run(op()(async function sample_L3({ use }) { return use(provide(route(e), await use(rt.deps))); }), {}).then(unwrap);',
+        "export const handler = (e: Ev) => run(op('sample_L3')(async ({ use }) => use(provide(route(e), await use(rt.deps)))), {}).then(unwrap);",
       ),
     ),
   },
@@ -1505,7 +1505,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
         'export async function check(ids: string[]) {',
-        '  const out = unwrap(await run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}));',
+        "  const out = unwrap(await run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}));",
         '  await rt[Symbol.asyncDispose]();',
         '  return out;',
         '}',
@@ -1532,7 +1532,7 @@ const invalid: InvalidCase[] = [
         'const makeRuntime = () => wire(layer, { retryFailedBuild: false });',
         'export async function check(ids: string[]) {',
         '  const rt = makeRuntime();',
-        '  const out = unwrap(await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}));',
+        "  const out = unwrap(await run(op('sample_L5')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}));",
         '  await rt[Symbol.asyncDispose]();',
         '  return out;',
         '}',
@@ -1595,7 +1595,7 @@ const invalid: InvalidCase[] = [
         "import { makeRuntime } from './app.ts';",
         'export async function check(ids: string[]) {',
         '  const rt = makeRuntime(items);',
-        '  const out = unwrap(await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}));',
+        "  const out = unwrap(await run(op('sample_L5')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}));",
         '  await rt[Symbol.asyncDispose]();',
         '  return out;',
         '}',
@@ -1907,7 +1907,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
         'export function start(ids: string[]) {',
-        '  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then(unwrap);',
+        "  return run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}).then(unwrap);",
         '}',
       ),
     ),
@@ -1925,12 +1925,12 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
-        'export const handler = (e: Ev) => run(op()(async function sample_L3Op({ use }) { return use(provide(sample_L3, await use(rt.deps))); }), {}).then(unwrap);',
+        "export const handler = (e: Ev) => run(op('sample_L3Op')(async ({ use }) => use(provide(sample_L3, await use(rt.deps)))), {}).then(unwrap);",
       ),
     ),
   },
   {
-    name: '[migrate-services] an operand that uses this keeps the unnamed arrow (exceptional)',
+    name: '[migrate-services] an operand that uses this keeps the arrow and is named (exceptional)',
     filename: 'src/sample.ts',
     code: withHeader(
       lines(
@@ -1942,7 +1942,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
-        'export const handler = (e: Ev) => run(op()(async ({ use }) => use(provide(this.route(e), await use(rt.deps)))), {}).then(unwrap);',
+        "export const handler = (e: Ev) => run(op('sample_L3')(async ({ use }) => use(provide(this.route(e), await use(rt.deps)))), {}).then(unwrap);",
       ),
     ),
   },
@@ -1962,7 +1962,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
         'export async function warm(ids: string[]) {',
-        '  unwrap(await run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}));',
+        "  unwrap(await run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}));",
         '}',
       ),
     ),
@@ -1983,7 +1983,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
         'export async function start(ids: string[]) {',
-        '  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then(unwrap);',
+        "  return run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}).then(unwrap);",
         '}',
       ),
     ),

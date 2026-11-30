@@ -22,6 +22,9 @@ import {
   LAYER_MERGE_MEMBERS,
   managedRuntimeFix,
   mergeItems,
+  pipeCopiedParts,
+  pipeItems,
+  pipeRole,
   plainDepsOf,
 } from './migrate-services/layers.ts';
 import type { PlainDeps } from './migrate-services/layers.ts';
@@ -36,7 +39,13 @@ import type { StaticHints } from './migrate-services/statics.ts';
 import { layerTypeFix, serviceDepsFix, typeArgCount } from './migrate-services/types.ts';
 import { messagesOf } from '../catalogue.ts';
 import { depKey } from '../kit/names.ts';
-import { asFunction, bodyReplacement, returnedExpression } from './migrate-services/returns.ts';
+import {
+  asFunction,
+  bodyReplacement,
+  FACTORY_MAP_TYPE,
+  isParameterAnnotation,
+  returnedExpression,
+} from './migrate-services/returns.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 type Options = readonly [
@@ -104,17 +113,14 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
       fixed(node, messageId, body.range, body.text);
     };
 
-    const pending = (node: Node, call: NodeRecord): boolean => {
-      if (
-        !copiedParts(call, bindings).some((part) =>
-          hasPendingInnerUse(asNode(part), bindings, true),
-        )
-      ) {
-        return false;
-      }
+    const pendingIn = (node: Node, parts: readonly NodeRecord[]): boolean => {
+      if (!parts.some((part) => hasPendingInnerUse(asNode(part), bindings, true))) return false;
       context.report({ node, messageId: 'pendingInner' });
       return true;
     };
+
+    const pending = (node: Node, call: NodeRecord): boolean =>
+      pendingIn(node, copiedParts(call, bindings));
 
     const checkClass = (node: Node): void => {
       const record = asRecord(node);
@@ -158,6 +164,11 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
 
     const checkLayerCall = (node: Node, record: NodeRecord, member: string): void => {
       if (isInsideLayerMerge(record, bindings) || isManagedRuntimeLayer(record, bindings)) return;
+      const role = pipeRole(context.sourceCode, record, bindings, plain);
+      if (role !== undefined) {
+        if (role.items === undefined) context.report({ node, messageId: 'fallbackLayer' });
+        return;
+      }
       if (LAYER_MERGE_MEMBERS.has(member)) {
         const items = mergeItems(context.sourceCode, record, bindings, plain);
         if (items === undefined) context.report({ node, messageId: 'fallbackLayer' });
@@ -196,6 +207,16 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
         return;
       }
       if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return;
+      const items = pipeItems(context.sourceCode, record, bindings, plain);
+      if (items !== undefined) {
+        if (
+          isManagedRuntimeLayer(record, bindings) ||
+          pendingIn(node, pipeCopiedParts(record, bindings))
+        )
+          return;
+        fixedLayer(node, 'autoLayerMerge', record, `{ ${items.join(', ')} }`);
+        return;
+      }
       const use = resolveEffectMember(asNode(callee), bindings);
       if (use?.module === 'ManagedRuntime' && use.member === 'make') {
         const fix = managedRuntimeFix(
@@ -209,6 +230,13 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
         if (fix === undefined) context.report({ node, messageId: 'fallbackLayer' });
         else if (layer !== undefined && layerCallMember(layer, bindings) !== undefined) {
           if (!pending(node, layer)) fixed(node, 'autoManagedRuntime', fix.range, fix.text);
+        } else if (
+          layer !== undefined &&
+          pipeItems(context.sourceCode, layer, bindings, plain) !== undefined
+        ) {
+          if (!pendingIn(node, pipeCopiedParts(layer, bindings))) {
+            fixed(node, 'autoManagedRuntime', fix.range, fix.text);
+          }
         } else fixed(node, 'autoManagedRuntime', fix.range, fix.text);
         return;
       }
@@ -229,7 +257,9 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
     const isRewritableLayer = (call: unknown): boolean => {
       if (!isRecord(call)) return false;
       const member = layerCallMember(call, bindings);
-      if (member === undefined) return false;
+      if (member === undefined) {
+        return pipeItems(context.sourceCode, call, bindings, plain) !== undefined;
+      }
       if (LAYER_MERGE_MEMBERS.has(member)) {
         return mergeItems(context.sourceCode, call, bindings, plain) !== undefined;
       }
@@ -267,7 +297,10 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
         parent?.['type'] === 'TSTypeReference' && parent['typeName'] === asRecord(node)
           ? layerTypeFix(parent, layerTypeIsDeps(parent, bindings, hinted))
           : undefined;
-      if (fix === undefined) context.report({ node, messageId: 'fallbackLayer' });
+      const isRef = parent?.['type'] === 'TSTypeReference' && parent['typeName'] === asRecord(node);
+      if (fix === undefined && isRef && isParameterAnnotation(parent)) {
+        fixed(node, 'autoLayerParamType', rangeOf(parent), FACTORY_MAP_TYPE);
+      } else if (fix === undefined) context.report({ node, messageId: 'fallbackLayer' });
       else fixed(node, 'autoLayerType', fix.range, fix.text);
     };
 

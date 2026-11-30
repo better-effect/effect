@@ -48,6 +48,19 @@ Feature: compose stage (one composition root per application entry point)
     When compose runs again
     Then no file changes
 
+  Scenario: [DV-34] the composed root keeps a failed build for good
+    Given an entry that builds its wired app with wire over spread factory maps
+    When compose runs
+    Then the wire call that now takes the merged factories also carries the option retryFailedBuild set to false
+    And a Lambda root built from the recipe carries the same option on its app
+    And a second run still changes nothing and does not repeat the option
+
+  Scenario: [SP-14] an options argument the author already wrote is left alone
+    Given an entry whose wire call already passes its own options as a second argument
+    When compose runs
+    Then the merged factories replace only the first argument
+    And the author's options text is kept as written and no second options argument is added
+
 Unit tests are generated from this BDD description.
 */
 import { join } from 'node:path';
@@ -211,7 +224,7 @@ describe('compose', () => {
     );
     expect(index).toMatch(/export const handler = lambdaHandler\(\{/);
     expect(index.match(/export const handler\b/g)).toHaveLength(1);
-    expect(index).toMatch(/app: wire\(factories\)/);
+    expect(index).toMatch(/app: wire\(factories, \{ retryFailedBuild: false \}\)/);
     expect(index).toMatch(/handle: routeWebhook\b/);
     expect(index).toMatch(/abandonAfter: [A-Z][A-Z0-9_]*\b/);
     expect(index).toMatch(/const [A-Z][A-Z0-9_]* = \d[\d_]*;/);
@@ -234,10 +247,37 @@ describe('compose', () => {
     for (const file of ['src/a.ts', 'src/b.ts']) {
       const text = await readFileText(dir, file);
       expect(text.match(/satisfies Factories</g)).toHaveLength(1);
-      expect(text).toMatch(/wire\(factories\)/);
+      expect(text).toContain('wire(factories, { retryFailedBuild: false })');
     }
     expect(await readFileText(dir, 'src/config.ts')).toBe(CONFIG);
     expect(await readFileText(dir, 'src/aws.ts')).toBe(AWS);
+  });
+
+  it('[DV-34] the composed root carries retryFailedBuild: false once and stays stable', async () => {
+    const dir = await makeProject(TWO_ENTRY_FILES);
+    const project = await projectInfo(dir);
+    await compose(project, realPorts);
+    const once = await snapshot(dir, ['src/a.ts', 'src/b.ts']);
+    for (const text of Object.values(once)) {
+      expect(text.match(/retryFailedBuild/g)).toHaveLength(1);
+    }
+    await compose(project, realPorts);
+    expect(await snapshot(dir, ['src/a.ts', 'src/b.ts'])).toEqual(once);
+  });
+
+  it('[SP-14] an options argument the author already wrote is kept as written', async () => {
+    const dir = await makeProject({
+      ...TWO_ENTRY_FILES,
+      'src/a.ts': mainEntry('...configFactories').replace(
+        'wire(layer)',
+        'wire(layer, { retryFailedBuild: true })',
+      ),
+    });
+    const result = await compose(await projectInfo(dir), realPorts);
+    expect(result.changedFiles).toContain('src/a.ts');
+    const text = await readFileText(dir, 'src/a.ts');
+    expect(text).toContain('wire(factories, { retryFailedBuild: true })');
+    expect(text.match(/retryFailedBuild/g)).toHaveLength(1);
   });
 
   it('[compose] a dependency cycle between factories is a fallback and changes no file', async () => {

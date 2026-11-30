@@ -182,7 +182,7 @@ describe('consistent dep names', () => {
     const aliased = [
       HEAD,
       `export type Db = ${QUERY};`,
-      'export const a = op<{ deps: { db: Db } }>()(async function a() { return 1; });',
+      "export const a = op<{ deps: { db: Db } }>('a')(async () => 1);",
       '',
     ].join('\n');
     expect(await run({ 'src/a.ts': aliased, 'src/b.ts': opWith('b', QUERY) })).toEqual([]);
@@ -191,7 +191,7 @@ describe('consistent dep names', () => {
   it('[SP-56] different names with different types are silent', async () => {
     const cache = [
       HEAD,
-      `export const b = op<{ deps: { cache: ${FIND} } }>()(async function b() { return 1; });`,
+      `export const b = op<{ deps: { cache: ${FIND} } }>('b')(async () => 1);`,
       '',
     ].join('\n');
     expect(await run({ 'src/a.ts': opWith('a', QUERY), 'src/b.ts': cache })).toEqual([]);
@@ -226,7 +226,7 @@ describe('consistent dep names', () => {
     const named = [
       HEAD,
       `type Spec = { deps: { db: ${QUERY} } };`,
-      'export const a = op<Spec>()(async function a() { return 1; });',
+      "export const a = op<Spec>('a')(async () => 1);",
       '',
     ].join('\n');
     const found = await run({ 'src/a.ts': named, 'src/b.ts': opWith('b', FIND) });
@@ -238,7 +238,7 @@ describe('consistent dep names', () => {
     const broken = [
       "import type { Missing } from './does-not-exist.ts';",
       HEAD,
-      'export const a = op<{ deps: { db: Missing } }>()(async function a() { return 1; });',
+      "export const a = op<{ deps: { db: Missing } }>('a')(async () => 1);",
       '',
     ].join('\n');
     expect(await run({ 'src/a.ts': broken, 'src/b.ts': opWith('b', FIND) })).toEqual([]);
@@ -247,8 +247,8 @@ describe('consistent dep names', () => {
   it('[SP-56] ops without deps or without a literal spec are ignored', async () => {
     const plain = [
       HEAD,
-      'export const a = op<{ errors: never }>()(async function a() { return 1; });',
-      'export const b = op()(async function b() { return 1; });',
+      "export const a = op<{ errors: never }>('a')(async () => 1);",
+      "export const b = op('b')(async () => 1);",
       '',
     ].join('\n');
     expect(await run({ 'src/a.ts': plain, 'src/b.ts': opWith('b', FIND) })).toEqual([]);

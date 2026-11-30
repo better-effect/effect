@@ -11,7 +11,7 @@ export interface GenSite {
   readonly kind: 'gen' | 'fn';
   /** The generator function expression. */
   readonly fn: NodeRecord;
-  /** Function name of the op body: the span name or the generator's own name, when it is a usable identifier. */
+  /** Name of the op (SP-15): the `'span'` string of `Effect.fn('span')`, else the generator's own name. */
   readonly name: string | undefined;
 }
 
@@ -25,69 +25,11 @@ const NONE: SiteLookup = { kind: 'none' };
 const SHAPE: SiteLookup = { kind: 'manual', messageId: 'fallbackGenShape' };
 const YIELD: SiteLookup = { kind: 'manual', messageId: 'fallbackYield' };
 
-const RESERVED: ReadonlySet<string> = new Set([
-  'arguments',
-  'await',
-  'break',
-  'case',
-  'catch',
-  'class',
-  'const',
-  'continue',
-  'debugger',
-  'default',
-  'delete',
-  'do',
-  'else',
-  'enum',
-  'eval',
-  'export',
-  'extends',
-  'false',
-  'finally',
-  'for',
-  'function',
-  'if',
-  'import',
-  'in',
-  'instanceof',
-  'new',
-  'null',
-  'return',
-  'super',
-  'switch',
-  'this',
-  'throw',
-  'true',
-  'try',
-  'typeof',
-  'var',
-  'void',
-  'while',
-  'with',
-  'yield',
-  'let',
-  'static',
-  'implements',
-  'interface',
-  'package',
-  'private',
-  'protected',
-  'public',
-]);
-
-/** Identifier built from a span name: non-identifier characters removed, the next letter upper-cased; undefined when none is usable. */
-export function functionNameOf(text: string): string | undefined {
-  const parts = text.split(/[^A-Za-z0-9_$]+/).filter((part) => part !== '');
-  const name = parts
-    .map((part, index) => (index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)))
-    .join('');
-  return /^[A-Za-z_$][\w$]*$/.test(name) && !RESERVED.has(name) ? name : undefined;
-}
-
 function generatorName(fn: NodeRecord): string | undefined {
   const id = fn['id'];
-  return isRecord(id) && typeof id['name'] === 'string' ? functionNameOf(id['name']) : undefined;
+  return isRecord(id) && typeof id['name'] === 'string' && id['name'] !== ''
+    ? id['name']
+    : undefined;
 }
 
 /** `function* () {...}.bind(x)`: the usual way to carry `this` into a generator. */
@@ -120,12 +62,12 @@ function fromArgs(args: readonly unknown[], kind: 'gen' | 'fn', span?: string): 
   return { kind: 'site', site: { kind, fn, name } };
 }
 
-/** Function name from the `'span'` argument of `Effect.fn('span')`. */
+/** The `'span'` string of `Effect.fn('span')`, verbatim. */
 function spanName(call: NodeRecord): string | undefined {
   const args = call['arguments'] as readonly unknown[];
   const first = args[0];
   if (args.length !== 1 || !isRecord(first) || typeof first['value'] !== 'string') return undefined;
-  return functionNameOf(first['value']);
+  return first['value'] === '' ? undefined : first['value'];
 }
 
 /** Classifies a call as a rewritable generator site, a manual shape, or something this rule ignores. */

@@ -1,7 +1,7 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { withOpName } from './naming.ts';
+import { withOpName } from '../../kit/op-naming.ts';
 
 function nameOf(node: unknown): string | undefined {
   return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
@@ -60,7 +60,7 @@ export function failureTypeOf(node: unknown): string | undefined {
 }
 
 /**
- * Renders `op<{ errors; deps }>()(async function name({ ... }) { body })` with the given context members. The
+ * Renders `op<{ errors; deps }>('name')(async ({ ... }) => { body })` with the given context members. The
  * caller passes the SP-15 name of the op (`opNameAt`); without one the body stays an anonymous arrow.
  */
 export function opBlock(
