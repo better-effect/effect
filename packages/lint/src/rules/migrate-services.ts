@@ -158,7 +158,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
         return;
       }
       if (isRecord(callee) && callee['type'] === 'Identifier') {
-        const handle = importedRuntimeFix(context.sourceCode, record);
+        const handle = importedRuntimeFix(context.sourceCode, context.filename, record);
         if (handle !== undefined) {
           fixed(asNode(handle.node), 'autoManagedRuntime', handle.range, handle.text);
         }
@@ -167,7 +167,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
       if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return;
       const use = resolveEffectMember(asNode(callee), bindings);
       if (use?.module === 'ManagedRuntime' && use.member === 'make') {
-        const fix = managedRuntimeFix(context.sourceCode, record, bindings);
+        const fix = managedRuntimeFix(context.sourceCode, context.filename, record, bindings);
         const layer = (record['arguments'] as readonly NodeRecord[])[0];
         if (fix === undefined) context.report({ node, messageId: 'fallbackLayer' });
         else if (layer !== undefined && layerCallMember(layer, bindings) !== undefined) {
