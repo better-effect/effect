@@ -1,4 +1,8 @@
 // Internal precedence helper: several endings observed in order become one winner plus the rest as errors.
+import { err } from '../result.ts';
+import type { OpResult } from '../result.ts';
+import type { RunContext } from '../types.ts';
+import { reportEnding } from './ending.ts';
 import type { EndingKind } from './ending.ts';
 
 export interface ObservedEnding {
@@ -39,4 +43,19 @@ export function combineEndings(observed: readonly ObservedEnding[]): CombinedEnd
     value: winner.value,
     errors: observed.filter((ending) => ending !== winner).map((e) => e.value),
   };
+}
+
+// The shared tail of every combinator run: report the combined ending, then fail with it or throw it.
+export function endWith(
+  ctx: RunContext | undefined,
+  observed: readonly ObservedEnding[],
+): OpResult<never, unknown> {
+  const combined = combineEndings(observed);
+  if (combined.errors.length > 0) {
+    reportEnding(ctx, combined);
+  }
+  if (combined.kind === 'failure') {
+    return err(combined.value);
+  }
+  throw combined.value;
 }
