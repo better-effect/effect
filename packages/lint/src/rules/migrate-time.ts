@@ -2,7 +2,7 @@ import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { defineYagniRule } from '../kit/create-rule.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { isInsideEffectGenerator } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
@@ -25,10 +25,13 @@ import {
 import type { ClockContext } from './migrate-time/clock.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { isClockFixture } from './migrate-time/clock-fixture.ts';
+import { clockEntryRemoval, clockOptionPlan } from './migrate-time/clock-option.ts';
 import { constructorToMs, durationArgument, memberOf } from './migrate-time/duration.ts';
 import type { Plan } from './migrate-time/plan.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
+type Options = readonly [{ readonly runtimeFactoryImports: readonly string[] }];
+const DEFAULT_OPTIONS: Options = [{ runtimeFactoryImports: [] }];
 
 /** Source text of an op that reads the clock through the context. */
 export function nowOpText(opName: string): string {
@@ -135,7 +138,11 @@ function memberPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
 }
 
 /** Plan of an object entry `clock: () => <clock fixture>`: a clock is a run option, so the entry stays a manual item. */
-function clockEntryPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
+function clockEntryPlan(
+  node: NodeRecord,
+  context: ClockContext,
+  factories: ReadonlySet<string>,
+): Plan | undefined {
   const parent = parentOf(node);
   const value = node['value'];
   if (
@@ -154,14 +161,22 @@ function clockEntryPlan(node: NodeRecord, context: ClockContext): Plan | undefin
   ) {
     return undefined;
   }
-  return { messageId: 'fallbackClock', auto: false };
+  return (
+    clockEntryRemoval(node, factories) ?? {
+      messageId: 'fallbackClock',
+      auto: false,
+    }
+  );
 }
 
 function callPlan(
   node: NodeRecord,
   context: ClockContext,
   movers: ReadonlyMap<NodeRecord, Plan>,
+  factories: ReadonlySet<string>,
 ): Plan | undefined {
+  const optioned = clockOptionPlan(node, context.sourceCode, factories);
+  if (optioned !== undefined) return optioned;
   const layer = clockLayerPlan(node, context) ?? clockEffectLayerPlan(node, context);
   if (layer !== undefined) return layer;
   const testLayer = testClockLayerPlan(node, context);
@@ -215,7 +230,13 @@ export const migrateTimeRule: YagniRule = defineYagniRule({
   meta: {
     type: 'problem',
     fixable: 'code',
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: { runtimeFactoryImports: { type: 'array', items: { type: 'string' } } },
+        additionalProperties: false,
+      },
+    ],
     docs: {
       description:
         'Replace Effect durations and clock access with milliseconds, op context members and fake clocks.',
@@ -223,16 +244,17 @@ export const migrateTimeRule: YagniRule = defineYagniRule({
     },
     messages: messagesOf('migrate-time'),
   },
-  defaultOptions: [],
+  defaultOptions: DEFAULT_OPTIONS,
   createOnce: (context) => {
+    let factories: ReadonlySet<string> = new Set();
     let clock: ClockContext | undefined;
     let movers: ReadonlyMap<NodeRecord, Plan> = new Map();
     const planOf = (node: NodeRecord, current: ClockContext): Plan | undefined => {
       const type = node['type'];
       if (type === 'TSQualifiedName') return typePlan(node, current);
       if (type === 'MemberExpression') return memberPlan(node, current);
-      if (type === 'Property') return clockEntryPlan(node, current);
-      return type === 'CallExpression' ? callPlan(node, current, movers) : undefined;
+      if (type === 'Property') return clockEntryPlan(node, current, factories);
+      return type === 'CallExpression' ? callPlan(node, current, movers, factories) : undefined;
     };
     const hasPlannedDescendant = (root: NodeRecord, current: ClockContext): boolean => {
       const stack: NodeRecord[] = [...childNodes(root)];
@@ -261,6 +283,10 @@ export const migrateTimeRule: YagniRule = defineYagniRule({
       });
     };
     return {
+      before(): void {
+        const [options] = readOptions<Options>(context, DEFAULT_OPTIONS);
+        factories = new Set(options.runtimeFactoryImports);
+      },
       Program(program: Node): void {
         const sourceCode: SourceCode = context.sourceCode;
         const bindings: Bindings = withTestingBindings(

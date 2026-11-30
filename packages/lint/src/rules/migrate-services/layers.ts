@@ -7,9 +7,11 @@ import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { depKey } from '../../kit/names.ts';
 import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
 import { WIRE_OPTIONS } from '../../kit/wire-options.ts';
+import { clockRuntimePlan } from './clock-runtime.ts';
 import { isClockFixture } from '../migrate-time/clock-fixture.ts';
 import { descendantsOf, enclosingFunction, identifierName, spanningReplacement } from './edits.ts';
 import type { Edit } from './edits.ts';
+import type { ClockRuntimePlan } from './clock-runtime.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 /** Local names of imported plain deps factories (T-1187) to their dependency key (option `plainDepsImports`, T-1270). */
@@ -497,6 +499,7 @@ function declaredRuntimeFix(
   program: NodeRecord,
   declarator: NodeRecord,
   wireEdit: Edit,
+  clock?: ClockRuntimePlan,
 ): RuntimeFix | undefined {
   const declaration = parentOf(declarator);
   const name = identifierName(declarator['id']);
@@ -507,8 +510,21 @@ function declaredRuntimeFix(
   ) {
     return undefined;
   }
-  const used = runtimeUseEdits(sourceCode, filename, program, name, new Set([declarator['id']]));
-  return used === undefined ? undefined : spanningReplacement(sourceCode.text, [wireEdit, ...used]);
+  const used = runtimeUseEdits(
+    sourceCode,
+    filename,
+    program,
+    name,
+    new Set([declarator['id']]),
+    clock?.name,
+  );
+  return used === undefined
+    ? undefined
+    : spanningReplacement(sourceCode.text, [
+        wireEdit,
+        ...(clock === undefined ? [] : [clock.edit]),
+        ...used,
+      ]);
 }
 
 /**
@@ -522,6 +538,7 @@ export function managedRuntimeFix(
   make: NodeRecord,
   bindings: Bindings,
   plain: PlainDeps = NO_PLAIN_DEPS,
+  clockExports: ReadonlySet<string> = new Set(),
 ): RuntimeFix | undefined {
   const declarator = parentOf(make);
   const layerText = managedLayerText(sourceCode, make, bindings, plain);
@@ -535,7 +552,14 @@ export function managedRuntimeFix(
   if (declarator?.['type'] !== 'VariableDeclarator' || declarator['init'] !== make) {
     return heldRuntimeFix(sourceCode, filename, program, make, wireEdit);
   }
-  return declaredRuntimeFix(sourceCode, filename, program, declarator, wireEdit);
+  return declaredRuntimeFix(
+    sourceCode,
+    filename,
+    program,
+    declarator,
+    wireEdit,
+    clockRuntimePlan(sourceCode, make, clockExports),
+  );
 }
 
 /** The runtime variable declared by `const rt = <init>` as the only declarator of its statement, or undefined. */
@@ -667,6 +691,7 @@ function runPromiseEdit(
   name: string,
   call: NodeRecord,
   operand: NodeRecord,
+  runOptions = '{}',
 ): Edit {
   const site = siteNameOf(filename, sourceCode.getLocFromIndex(rangeOf(call)[0]).line);
   const wrapper = withOpName(
@@ -675,7 +700,7 @@ function runPromiseEdit(
   );
   const runName = emittedName(sourceCode, 'run');
   const unwrapName = emittedName(sourceCode, 'unwrap');
-  const runText = `${runName}(${wrapper}, {})`;
+  const runText = `${runName}(${wrapper}, {}${runOptions === '{}' ? '' : `, ${runOptions}`})`;
   const parent = parentOf(call);
   return parent?.['type'] === 'AwaitExpression'
     ? { range: rangeOf(parent), text: `${unwrapName}(await ${runText})` }
@@ -690,6 +715,7 @@ function methodUseEdits(
   member: NodeRecord,
   call: NodeRecord,
   args: readonly unknown[],
+  runOptions?: string,
 ): readonly Edit[] | undefined {
   const method = identifierName(member['property']);
   if (method === 'dispose' && args.length === 0) {
@@ -697,7 +723,7 @@ function methodUseEdits(
   }
   const operand: unknown = args[0];
   if (method !== 'runPromise' || args.length !== 1 || !isRecord(operand)) return undefined;
-  return [runPromiseEdit(sourceCode, filename, name, call, operand)];
+  return [runPromiseEdit(sourceCode, filename, name, call, operand, runOptions)];
 }
 
 /** True when `member` is the non-computed member expression `node.<property>`. */
@@ -715,6 +741,7 @@ function referenceUseEdits(
   filename: string,
   name: string,
   node: NodeRecord,
+  runOptions?: string,
 ): readonly Edit[] | undefined {
   const member = parentOf(node);
   if (member === undefined) return undefined;
@@ -725,7 +752,7 @@ function referenceUseEdits(
   if (call?.['type'] !== 'CallExpression' || call['callee'] !== member || !Array.isArray(args)) {
     return undefined;
   }
-  return methodUseEdits(sourceCode, filename, name, member, call, args);
+  return methodUseEdits(sourceCode, filename, name, member, call, args, runOptions);
 }
 
 /** Edits turning the uses of the runtime `name` (`runPromise`, `dispose`) into run and dispose of the wired deps; undefined when it is used in another way. */
@@ -735,11 +762,12 @@ function runtimeUseEdits(
   program: NodeRecord,
   name: string,
   skip: ReadonlySet<unknown>,
+  runOptions?: string,
 ): readonly Edit[] | undefined {
   const edits: Edit[] = [];
   for (const node of descendantsOf(program)) {
     if (identifierName(node) !== name || skip.has(node)) continue;
-    const used = referenceUseEdits(sourceCode, filename, name, node);
+    const used = referenceUseEdits(sourceCode, filename, name, node, runOptions);
     if (used === undefined) return undefined;
     edits.push(...used);
   }
