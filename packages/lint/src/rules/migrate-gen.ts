@@ -1,10 +1,11 @@
 import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { defineYagniRule } from '../kit/create-rule.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
+import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import { guideUrl } from '../mapping.ts';
@@ -19,9 +20,29 @@ import { typeOnlyImportAfterGen } from './migrate-gen/type-import.ts';
 import { printRef } from './migrate-gen/typed-inline.ts';
 import { messagesOf } from '../catalogue.ts';
 import { bindingNameOf, siteNameOf, withOpName } from './migrate-combinators/naming.ts';
+import { descendantsOf } from './migrate-services/edits.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 type DeclaredNode = Parameters<SourceCode['getDeclaredVariables']>[0];
+type Options = readonly [{ readonly memoExports: RuleHints['memoExports'] }];
+const DEFAULT_OPTIONS: Options = [{ memoExports: [] }];
+
+/** Names declared in the file as `const name = Cache.make(...)` / `Cache.makeWith(...)` (T-887, T-1261). */
+function cacheConstructions(program: NodeRecord, bindings: Bindings): readonly string[] {
+  return descendantsOf(program).flatMap((node) => {
+    const init = node['init'];
+    const id = node['id'];
+    if (node['type'] !== 'VariableDeclarator' || !isRecord(init) || !isRecord(id)) return [];
+    const callee = init['callee'];
+    if (init['type'] !== 'CallExpression' || !isRecord(callee) || id['type'] !== 'Identifier')
+      return [];
+    if (callee['type'] !== 'MemberExpression') return [];
+    const used = resolveEffectMember(asNode(callee), bindings);
+    return used?.module === 'Cache' && (used.member === 'make' || used.member === 'makeWith')
+      ? [String(id['name'])]
+      : [];
+  });
+}
 
 const TYPE_NAMES: Readonly<Record<string, string>> = {
   Effect: 'Op',
@@ -54,16 +75,24 @@ export const migrateGenRule: YagniRule = defineYagniRule({
     type: 'problem',
     fixable: 'code',
     hasSuggestions: true,
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: { memoExports: { type: 'array', items: { type: 'string' } } },
+        additionalProperties: false,
+      },
+    ],
     docs: {
       description: 'Replace Effect generators and Effect types with op and Op.',
       url: guideUrl('generators'),
     },
     messages: messagesOf('migrate-gen'),
   },
-  defaultOptions: [],
+  defaultOptions: DEFAULT_OPTIONS,
   createOnce: (context) => {
     let bindings: Bindings = new Map();
+    let listed: readonly string[] = [];
+    let memos: ReadonlySet<string> | undefined;
     let lookups = new WeakMap<object, SiteLookup>();
     let analyses = new WeakMap<object, Analysis>();
     let program: NodeRecord | undefined;
@@ -82,6 +111,13 @@ export const migrateGenRule: YagniRule = defineYagniRule({
       },
       get bindings() {
         return bindings;
+      },
+      get memos() {
+        memos ??= new Set([
+          ...listed,
+          ...(program === undefined ? [] : cacheConstructions(program, bindings)),
+        ]);
+        return memos;
       },
       lookup,
       analyze(call) {
@@ -214,7 +250,12 @@ export const migrateGenRule: YagniRule = defineYagniRule({
     };
 
     return {
+      before(): void {
+        const [options] = readOptions<Options>(context, DEFAULT_OPTIONS);
+        listed = options.memoExports;
+      },
       Program(programNode: Node): void {
+        memos = undefined;
         lookups = new WeakMap();
         analyses = new WeakMap();
         syncTexts = undefined;
