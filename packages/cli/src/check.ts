@@ -2,6 +2,7 @@ import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { join } from 'node:path';
 import { PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
 import { checkConfigs } from './check/configs.ts';
+import { checkDepNames } from './check/dep-names.ts';
 import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { checkPackageJson } from './check/package-json.ts';
@@ -65,7 +66,7 @@ async function lockfileFindings(
   return found;
 }
 
-/** Runs CK-01 to CK-06 on a project; resolves with the findings (never throws for findings). */
+/** Runs CK-01 to CK-06 and the whole-program dep-name check on a project; resolves with the findings (never throws for findings). */
 export async function check(
   project: ProjectInfo,
   options: CheckOptions,
@@ -80,12 +81,14 @@ export async function check(
   const lockfile = await lockfileFindings(project, ports);
   const configs = await checkConfigs(project.cwd, ports);
   const airlocks = await checkAirlocks(project, ports);
+  const depNames = await checkDepNames(project, ports);
   const findings = [
     ...source.findings,
     ...manifest,
     ...(options.strict ? lockfile : []),
     ...configs,
     ...airlocks,
+    ...depNames,
   ];
   const warnings = [...source.warnings, ...(options.strict ? [] : lockfile)];
   return {

@@ -22,6 +22,27 @@ export const PROMISE_COMBINATORS: ReadonlySet<string> = new Set([
   'any',
 ]);
 
+/** The `Promise.<combinator>` callee: the `Promise` identifier and the combinator name, or undefined. */
+function promiseCombinatorOf(
+  callee: unknown,
+): { readonly object: NodeRecord; readonly name: string } | undefined {
+  if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return undefined;
+  const object = callee['object'];
+  const property = callee['property'];
+  if (
+    !isRecord(object) ||
+    object['type'] !== 'Identifier' ||
+    object['name'] !== 'Promise' ||
+    callee['computed'] === true ||
+    !isRecord(property) ||
+    typeof property['name'] !== 'string' ||
+    !PROMISE_COMBINATORS.has(property['name'])
+  ) {
+    return undefined;
+  }
+  return { object, name: property['name'] };
+}
+
 /** Reports `Promise.all`, `allSettled`, `race` and `any` inside an op body. */
 export const noPromiseAllInOpRule: YagniRule = defineYagniRule({
   name: 'no-promise-all-in-op',
@@ -74,6 +95,21 @@ export const noPromiseAllInOpRule: YagniRule = defineYagniRule({
       return undefined;
     };
 
+    /** Text of the only argument of an element that is a `use(<arg>)` call, or undefined for any other element. */
+    const useArgumentText = (element: unknown, useText: string): string | undefined => {
+      if (!isRecord(element) || element['type'] !== 'CallExpression') return undefined;
+      const args = element['arguments'] as readonly NodeRecord[];
+      const only = args[0];
+      const callee = element['callee'];
+      if (args.length !== 1 || only === undefined || only['type'] === 'SpreadElement') {
+        return undefined;
+      }
+      if (!isRecord(callee) || context.sourceCode.getText(asNode(callee)) !== useText) {
+        return undefined;
+      }
+      return context.sourceCode.getText(asNode(only));
+    };
+
     /** `use(<arg>)` calls of the op context, as the texts of their arguments; undefined when any element differs. */
     const useArguments = (
       array: NodeRecord,
@@ -83,19 +119,31 @@ export const noPromiseAllInOpRule: YagniRule = defineYagniRule({
       if (useText === undefined || elements.length === 0) return undefined;
       const texts: string[] = [];
       for (const element of elements) {
-        if (!isRecord(element) || element['type'] !== 'CallExpression') return undefined;
-        const args = element['arguments'] as readonly NodeRecord[];
-        const only = args[0];
-        const callee = element['callee'];
-        if (args.length !== 1 || only === undefined || only['type'] === 'SpreadElement') {
-          return undefined;
-        }
-        if (!isRecord(callee) || context.sourceCode.getText(asNode(callee)) !== useText) {
-          return undefined;
-        }
-        texts.push(context.sourceCode.getText(asNode(only)));
+        const text = useArgumentText(element, useText);
+        if (text === undefined) return undefined;
+        texts.push(text);
       }
       return texts;
+    };
+
+    /** The rewrite `use(combinator([...]))` of the call, or undefined when it cannot be built. */
+    const rewriteOf = (
+      call: NodeRecord,
+      judge: NodeRecord,
+      combinator: string,
+    ):
+      | { readonly useText: string; readonly local: string; readonly texts: readonly string[] }
+      | undefined => {
+      const local = localOf(combinator);
+      const args = call['arguments'] as readonly NodeRecord[];
+      const array = args[0];
+      const useText = contextAccessOf(judge)?.text;
+      const texts =
+        args.length === 1 && array !== undefined && array['type'] === 'ArrayExpression'
+          ? useArguments(array, useText)
+          : undefined;
+      if (local === undefined || texts === undefined || useText === undefined) return undefined;
+      return { useText, local, texts };
     };
 
     return {
@@ -105,35 +153,17 @@ export const noPromiseAllInOpRule: YagniRule = defineYagniRule({
       },
       CallExpression(node: Node): void {
         const call = asRecord(node);
-        const callee = call['callee'];
-        if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return;
-        const object = callee['object'];
-        const property = callee['property'];
-        if (
-          !isRecord(object) ||
-          object['type'] !== 'Identifier' ||
-          object['name'] !== 'Promise' ||
-          callee['computed'] === true ||
-          !isRecord(property) ||
-          typeof property['name'] !== 'string' ||
-          !PROMISE_COMBINATORS.has(property['name'])
-        ) {
-          return;
-        }
+        const combinator = promiseCombinatorOf(call['callee']);
+        if (combinator === undefined) return;
+        const { object, name } = combinator;
         const judge = judgeOf(call);
         if (judge === undefined || isShadowed(object)) return;
-        const local = localOf(property['name']);
-        const args = call['arguments'] as readonly NodeRecord[];
-        const array = args[0];
-        const texts =
-          args.length === 1 && array !== undefined && array['type'] === 'ArrayExpression'
-            ? useArguments(array, contextAccessOf(judge)?.text)
-            : undefined;
-        const useText = contextAccessOf(judge)?.text;
-        if (local === undefined || texts === undefined || useText === undefined) {
+        const rewrite = rewriteOf(call, judge, name);
+        if (rewrite === undefined) {
           context.report({ node, messageId: 'promiseCombinator' });
           return;
         }
+        const { useText, local, texts } = rewrite;
         const [start, end] = rangeOf(call) as [number, number];
         context.report({
           node,
