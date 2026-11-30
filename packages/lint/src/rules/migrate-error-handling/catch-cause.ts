@@ -4,6 +4,7 @@ import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.t
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import { contextAccessOf, localNameOf } from '../../kit/core-ops.ts';
 import { canIntroduceName } from '../../kit/names.ts';
 import { withOpName } from '../../kit/op-naming.ts';
 import { wrapTernary } from '../migrate-run/exit-usage.ts';
@@ -168,26 +169,6 @@ function guardOf(
   return { test, rethrow };
 }
 
-/** Names of the keys of an object pattern. */
-function patternKeys(pattern: NodeRecord): ReadonlySet<string> {
-  const keys = new Set<string>();
-  for (const property of pattern['properties'] as readonly NodeRecord[]) {
-    const key = property['key'];
-    if (property['type'] === 'Property' && isRecord(key) && typeof key['name'] === 'string') {
-      keys.add(key['name']);
-    }
-  }
-  return keys;
-}
-
-/** True when `fn` destructures `use` (and `fail` when needed) from its first parameter. */
-function providesContext(fn: NodeRecord | undefined, needFail: boolean): boolean {
-  const param = (fn?.['params'] as readonly NodeRecord[] | undefined)?.[0];
-  if (param === undefined || param['type'] !== 'ObjectPattern') return false;
-  const keys = patternKeys(param);
-  return keys.has('use') && (!needFail || keys.has('fail'));
-}
-
 function enclosingFunction(from: NodeRecord): NodeRecord | undefined {
   let current = parentOf(from);
   while (current !== undefined && !FUNCTION_TYPES.has(String(current['type']))) {
@@ -198,6 +179,22 @@ function enclosingFunction(from: NodeRecord): NodeRecord | undefined {
 
 type Variable = ReturnType<SourceCode['getDeclaredVariables']>[number];
 type Guard = { readonly test: NodeRecord; readonly rethrow: NodeRecord };
+
+/** Local names the rewritten body calls the op context members by. */
+interface ContextNames {
+  readonly use: string;
+  readonly fail: string;
+}
+
+/** The names of an op context that is written together with the body (`{ use, fail }`). */
+const DEFAULT_NAMES: ContextNames = { use: 'use', fail: 'fail' };
+
+/** An op body that already provides `use`: the `return` that holds the catch, and the names the body binds. */
+interface InlineSite {
+  readonly statement: NodeRecord;
+  readonly names: ContextNames;
+  readonly hasFail: boolean;
+}
 
 /** The pieces of a `catchCause(op, (cause) => ...)` call that can be rewritten. */
 interface ParsedCatch {
@@ -307,15 +304,27 @@ function returnStatements(statements: readonly NodeRecord[], skip: number): read
 }
 
 /** Edit for a returned `Effect.fail(new C(..))`: `fail(..)`, remembering the class `C`. */
-function mapFail(value: NodeRecord, wrapped: NodeRecord, edits: Edit[], errors: string[]): void {
+function mapFail(
+  value: NodeRecord,
+  wrapped: NodeRecord,
+  names: ContextNames,
+  edits: Edit[],
+  errors: string[],
+): void {
   const callee = value['callee'];
-  if (isRecord(callee)) edits.push({ range: rangeOf(callee), text: 'fail' });
+  if (isRecord(callee)) edits.push({ range: rangeOf(callee), text: names.fail });
   const klass = wrapped['type'] === 'NewExpression' ? entityPath(wrapped['callee']) : undefined;
   if (klass !== undefined && !errors.includes(klass)) errors.push(klass);
 }
 
 /** Edits for one returned value: unwrap `Effect.succeed`, turn `Effect.fail` into `fail`, else `await use(..)`. */
-function mapReturned(value: NodeRecord, bindings: Bindings, edits: Edit[], errors: string[]): void {
+function mapReturned(
+  value: NodeRecord,
+  bindings: Bindings,
+  names: ContextNames,
+  edits: Edit[],
+  errors: string[],
+): void {
   const shape = memberOf(value, bindings);
   const wrapped = soleArgument(value);
   const [start, end] = rangeOf(value);
@@ -323,9 +332,12 @@ function mapReturned(value: NodeRecord, bindings: Bindings, edits: Edit[], error
     const [argStart, argEnd] = rangeOf(wrapped);
     edits.push({ range: [start, argStart], text: '' }, { range: [argEnd, end], text: '' });
   } else if (shape === 'Effect.fail' && wrapped !== undefined) {
-    mapFail(value, wrapped, edits, errors);
+    mapFail(value, wrapped, names, edits, errors);
   } else {
-    edits.push({ range: [start, start], text: 'await use(' }, { range: [end, end], text: ')' });
+    edits.push(
+      { range: [start, start], text: `await ${names.use}(` },
+      { range: [end, end], text: ')' },
+    );
   }
 }
 
@@ -335,16 +347,17 @@ function mapAllReturned(
   statements: readonly NodeRecord[],
   skip: number,
   bindings: Bindings,
+  names: ContextNames,
   edits: Edit[],
   errors: string[],
 ): void {
   if (body['type'] !== 'BlockStatement') {
-    mapReturned(body, bindings, edits, errors);
+    mapReturned(body, bindings, names, edits, errors);
     return;
   }
   for (const statement of returnStatements(statements, skip)) {
     const value = statement['argument'];
-    if (isRecord(value)) mapReturned(value, bindings, edits, errors);
+    if (isRecord(value)) mapReturned(value, bindings, names, edits, errors);
   }
 }
 
@@ -354,9 +367,10 @@ function preludeOf(
   outcome: string,
   hasGuard: boolean,
   settleName: string,
+  useName: string,
 ): readonly string[] {
   return [
-    `const ${outcome} = await use(${settleName}(${operandText}));`,
+    `const ${outcome} = await ${useName}(${settleName}(${operandText}));`,
     `if (${outcome}.kind === 'ok') return ${outcome}.value;`,
     ...(hasGuard ? [`if (${outcome}.kind === 'aborted') throw ${outcome}.reason;`] : []),
   ];
@@ -385,17 +399,33 @@ function bodyLinesOf(
   };
 }
 
-/** The `return` statement that holds `await use(<call>)` inside a function that provides `use`, or undefined. */
-function inlineTargetOf(call: NodeRecord, usesFail: boolean): NodeRecord | undefined {
+/** The `return` statement that holds `await <use>(<call>)`, when `use` is the call's own wrapper callee. */
+function returnedUseOf(call: NodeRecord, useName: string): NodeRecord | undefined {
   const callParent = parentOf(call);
-  if (callParent?.['type'] !== 'CallExpression' || nameOf(callParent['callee']) !== 'use') {
+  if (callParent?.['type'] !== 'CallExpression' || nameOf(callParent['callee']) !== useName) {
     return undefined;
   }
   const awaited = parentOf(callParent);
   if (awaited?.['type'] !== 'AwaitExpression') return undefined;
   const returnStatement = parentOf(awaited);
-  if (returnStatement?.['type'] !== 'ReturnStatement') return undefined;
-  return providesContext(enclosingFunction(call), usesFail) ? returnStatement : undefined;
+  return returnStatement?.['type'] === 'ReturnStatement' ? returnStatement : undefined;
+}
+
+/**
+ * The op body that returns `await <use>(<call>)` and destructures `use` from its context under any local name
+ * (`{ use: step }`, a name another rule renamed), with the names the rewritten body must call.
+ */
+function inlineSiteOf(call: NodeRecord): InlineSite | undefined {
+  const fn = enclosingFunction(call);
+  const params = fn?.['params'];
+  const param = Array.isArray(params) ? (params[0] as NodeRecord | undefined) : undefined;
+  if (fn === undefined || param?.['type'] !== 'ObjectPattern') return undefined;
+  if (contextAccessOf(fn, 'use') === undefined) return undefined;
+  const names = { use: localNameOf(fn, 'use'), fail: localNameOf(fn, 'fail') };
+  const statement = returnedUseOf(call, names.use);
+  return statement === undefined
+    ? undefined
+    : { statement, names, hasFail: contextAccessOf(fn, 'fail') !== undefined };
 }
 
 /** Joins prelude and body lines, re-indenting the body lines from the source indent to `bodyIndent`. */
@@ -427,10 +457,89 @@ function opSpec(errors: readonly string[], operand: NodeRecord): string {
 
 const FALLBACK: CausePlan = { kind: 'fallback' };
 
+/** What every rendering of one `catchCause` call shares: the parsed call, its guard, the outcome name and the squash edits. */
+interface CatchEnv {
+  readonly sourceCode: SourceCode;
+  readonly bindings: Bindings;
+  readonly call: NodeRecord;
+  readonly parsed: ParsedCatch;
+  readonly guard: Guard | undefined;
+  readonly outcome: string;
+  readonly squash: readonly Edit[];
+  readonly opName: string;
+}
+
+/** The settle statements of `parsed` as one text, with the errors the handler fails with. */
+function settleStatements(
+  env: CatchEnv,
+  names: ContextNames,
+  site: InlineSite | undefined,
+): { readonly joined: string; readonly errors: readonly string[]; readonly usesFail: boolean } {
+  const { sourceCode, call, parsed, guard, outcome } = env;
+  const { operand, body } = parsed;
+  const statements =
+    body['type'] === 'BlockStatement' ? (body['body'] as readonly NodeRecord[]) : [];
+  const skip = guard === undefined ? 0 : 1;
+  const edits = [...env.squash];
+  const errors: string[] = [];
+  mapAllReturned(body, statements, skip, env.bindings, names, edits, errors);
+  const usesFail = errors.length > 0 || edits.some((edit) => edit.text === names.fail);
+  const prelude = preludeOf(
+    sourceCode.getText(asNode(operand)),
+    outcome,
+    guard !== undefined,
+    emittedName(sourceCode, 'settle'),
+    names.use,
+  );
+  const { lines, sourceIndent } = bodyLinesOf(
+    sourceCode,
+    body,
+    statements,
+    statements[skip],
+    edits,
+  );
+  const indent = indentOf(sourceCode, site?.statement ?? call);
+  const bodyIndent = site === undefined ? `${indent}  ` : indent;
+  return {
+    joined: joinLines(prelude, lines, sourceIndent, bodyIndent, site !== undefined),
+    errors,
+    usesFail,
+  };
+}
+
+/**
+ * Renders the settle body with the context names `names`. With an inline `site` the statements replace its `return`;
+ * undefined when the body needs `fail` and the site's context has none (the caller then writes an op of its own).
+ */
+function renderCatch(
+  env: CatchEnv,
+  names: ContextNames,
+  site: InlineSite | undefined,
+): CausePlan | undefined {
+  const { sourceCode, call, parsed } = env;
+  const { joined, errors, usesFail } = settleStatements(env, names, site);
+  if (site !== undefined) {
+    return usesFail && !site.hasFail
+      ? undefined
+      : { kind: 'fix', range: rangeOf(site.statement), text: joined };
+  }
+  const indent = indentOf(sourceCode, call);
+  const context = usesFail ? '{ use, fail }' : '{ use }';
+  return {
+    kind: 'fix',
+    range: rangeOf(call),
+    text: withOpName(
+      `${emittedName(sourceCode, 'op')}${opSpec(errors, parsed.operand)}()(async (${context}) => {\n${joined}\n${indent}})`,
+      env.opName,
+    ),
+  };
+}
+
 /**
  * Plans the settle body for `Effect.catchCause(op, (cause) => ...)` / `Effect.catchAllCause(...)`. The handler may only
  * use its parameter in `Cause.squash(cause)` and in a leading interrupt guard; other uses are a fallback. The body
- * replaces the returned `use(...)` of an op body when it can, otherwise it is wrapped as an op.
+ * replaces the returned `use(...)` of an op body when it can (calling the context members by the local names that
+ * body binds, `{ use: step }` included), otherwise it is wrapped as an op that destructures `{ use, fail }` itself.
  */
 export function planCatchCause(
   sourceCode: SourceCode,
@@ -440,40 +549,19 @@ export function planCatchCause(
 ): CausePlan {
   const parsed = parseCatch(sourceCode, call);
   if (parsed === undefined) return FALLBACK;
-  const { operand, body } = parsed;
-  const statements =
-    body['type'] === 'BlockStatement' ? (body['body'] as readonly NodeRecord[]) : [];
-  const guard = guardOf(statements[0], parsed.cause, bindings);
-  const skip = guard === undefined ? 0 : 1;
-  const outcome = freshOutcome(sourceCode, call, parsed);
-  const edits = squashEdits(parsed, guard, bindings, outcome);
-  if (edits === undefined) return FALLBACK;
-
-  const errors: string[] = [];
-  mapAllReturned(body, statements, skip, bindings, edits, errors);
-  const usesFail = errors.length > 0 || edits.some((edit) => edit.text === 'fail');
-  const prelude = preludeOf(
-    sourceCode.getText(asNode(operand)),
-    outcome,
-    guard !== undefined,
-    emittedName(sourceCode, 'settle'),
+  const guard = guardOf(
+    (parsed.body['type'] === 'BlockStatement'
+      ? (parsed.body['body'] as readonly NodeRecord[])
+      : []
+    )[0],
+    parsed.cause,
+    bindings,
   );
-  const first = statements[skip];
-  const { lines, sourceIndent } = bodyLinesOf(sourceCode, body, statements, first, edits);
-
-  const inlineTarget = inlineTargetOf(call, usesFail);
-  const indent = indentOf(sourceCode, inlineTarget ?? call);
-  const bodyIndent = inlineTarget === undefined ? `${indent}  ` : indent;
-  const joined = joinLines(prelude, lines, sourceIndent, bodyIndent, inlineTarget !== undefined);
-  if (inlineTarget !== undefined)
-    return { kind: 'fix', range: rangeOf(inlineTarget), text: joined };
-  const context = usesFail ? '{ use, fail }' : '{ use }';
-  return {
-    kind: 'fix',
-    range: rangeOf(call),
-    text: withOpName(
-      `${emittedName(sourceCode, 'op')}${opSpec(errors, operand)}()(async (${context}) => {\n${joined}\n${indent}})`,
-      opName,
-    ),
-  };
+  const outcome = freshOutcome(sourceCode, call, parsed);
+  const squash = squashEdits(parsed, guard, bindings, outcome);
+  if (squash === undefined) return FALLBACK;
+  const env: CatchEnv = { sourceCode, bindings, call, parsed, guard, outcome, squash, opName };
+  const site = inlineSiteOf(call);
+  const inline = site === undefined ? undefined : renderCatch(env, site.names, site);
+  return inline ?? renderCatch(env, DEFAULT_NAMES, undefined) ?? FALLBACK;
 }
