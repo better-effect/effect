@@ -5,7 +5,7 @@ import { linkAbort } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { invoke } from './internal/invoke.ts';
 import { err, ok } from './result.ts';
-import type { Result } from './result.ts';
+import type { OpResult, Result } from './result.ts';
 import type {
   AllOptions,
   DepsOfAll,
@@ -100,7 +100,7 @@ function sourceOf(input: unknown): Source {
 }
 
 function shapeOf(
-  slots: readonly (Result<unknown, unknown> | undefined)[],
+  slots: readonly (OpResult<unknown, unknown> | undefined)[],
   keys: PropertyKey[] | undefined,
   settled: boolean,
 ): unknown {
@@ -108,7 +108,7 @@ function shapeOf(
     if (settled) {
       return slot;
     }
-    return slot !== undefined && slot.ok ? slot.value : undefined;
+    return slot !== undefined && slot.kind === 'ok' ? slot.value : undefined;
   });
   if (keys === undefined) {
     return values;
@@ -126,7 +126,7 @@ async function runCollection(
   options: AllOptions | undefined,
   deps: unknown,
   ctx: RunContext | undefined,
-): Promise<Result<unknown, unknown>> {
+): Promise<OpResult<unknown, unknown>> {
   const limit = limitOf(options);
   const source = sourceOf(input);
   const settled = mode === 'settled';
@@ -141,7 +141,7 @@ async function runCollection(
   const unlink = caller === undefined ? () => undefined : linkAbort(caller, controller);
   const childCtx: RunContext = { ...ctx, signal: controller.signal };
 
-  const slots: (Result<unknown, unknown> | undefined)[] = [];
+  const slots: (OpResult<unknown, unknown> | undefined)[] = [];
   const observed: ObservedEnding[] = [];
   const producerErrors: unknown[] = [];
   let running = 0;
@@ -177,9 +177,9 @@ async function runCollection(
     observed.push({ kind, value });
   };
 
-  const onValue = (entry: Entry, result: Result<unknown, unknown>): void => {
+  const onValue = (entry: Entry, result: OpResult<unknown, unknown>): void => {
     slots[entry.index] = result;
-    if (!result.ok && !settled) {
+    if (result.kind !== 'ok' && !settled) {
       record('failure', result.error);
       stop(result.error);
     }
@@ -259,7 +259,7 @@ async function runCollection(
     return ok(shapeOf(slots, source.keys, settled));
   }
   const combined = combineEndings(endings);
-  if (combined.suppressed.length > 0) {
+  if (combined.errors.length > 0) {
     reportEnding(ctx, combined);
   }
   if (combined.kind === 'failure') {
@@ -290,5 +290,5 @@ export function allSettled<A, E, R>(
 ): NoInfer<Op<Result<A, E>[], never, R>>;
 export function allSettled(ops: unknown, options?: AllOptions): Op<unknown, never, never> {
   return (deps: unknown, ctx?: RunContext) =>
-    runCollection('settled', ops, options, deps, ctx) as Promise<Result<unknown, never>>;
+    runCollection('settled', ops, options, deps, ctx) as Promise<OpResult<unknown, never>>;
 }

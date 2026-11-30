@@ -4,7 +4,7 @@
 `memo(factory, { key, ttl, shareInFlight, capacity })` takes an op factory `(...args) => op` and returns the same shape.
 - A factory with no arguments needs no `key`; its key is the constant `DEFAULT_MEMO_KEY`. Keys are strings or numbers (D-s2-07).
 - `ttl` is a number or a function `(result, key) => number`, evaluated once per completed load from its Result; a value of 0, a negative number or NaN means "deliver but do not store".
-- Phase 3 (QG-15 / DL-26, Q-RP-03, CF-13): with no `ttl` the default is Infinity for EVERY completed result, so a typed failure is cached exactly like a value (Effect parity; ledger B-Cache-coreconc01-03). Old D-s2-08 (failures dropped by default) is superseded. Success-only caching is written by the caller: `ttl: (r) => r.ok ? ms : 0`.
+- Phase 3 (QG-15 / DL-26, Q-RP-03, CF-13): with no `ttl` the default is Infinity for EVERY completed result, so a typed failure is cached exactly like a value (Effect parity; ledger B-Cache-coreconc01-03). Old D-s2-08 (failures dropped by default) is superseded. Success-only caching is written by the caller: `ttl: (r) => r.kind === 'ok' ? ms : 0`.
 - DEFAULT_MEMO_CAPACITY is 1000 with least-recently-used eviction; DEFAULT_SHARE_IN_FLIGHT is true (D-s2-09).
 - Aborted runs and defects are never stored (a defect is never a cacheable Result). Expiry uses the clock of the run that stored the entry.
 - A shared load uses its own signal, the deps and clock of the caller that started it, and is aborted only when every waiter has aborted (D-s2-10).
@@ -58,13 +58,13 @@ Scenario: a fixed numeric ttl stores failures and successes for that long
 
 @phase3 @DL-26 @new
 Scenario: success-only caching is the caller's choice
-  Given `ttl: (r) => r.ok ? 60000 : 0` and a loader that fails with F1 then succeeds with 7
+  Given `ttl: (r) => r.kind === 'ok' ? 60000 : 0` and a loader that fails with F1 then succeeds with 7
   When called three times in sequence
   Then the first returns F1 and stores nothing, the second loads again and returns 7, the third is a hit (loads = 2)
 
 @B-Cache-coreconc01-03 @B-Request-coreother04-10 @B-Cache-coreconc01-04 @upstream:Cache.test.ts:46
 Scenario: result dependent ttl replays failures and expires successes
-  Given `ttl: (r) => r.ok ? 3600000 : 1000`
+  Given `ttl: (r) => r.kind === 'ok' ? 3600000 : 1000`
   When a failing load completes, then a call within 1 s is replayed with no new load (count 1) and a call after 1 s loads again
   And a success is served at 30 minutes and at 59 minutes, and loaded again at 61 minutes
   And every entry expires by its own load's result
@@ -87,7 +87,7 @@ Scenario: a zero ttl delivers to waiters but stores nothing
 
 @pr55 @phase3 @DL-26 @Q-RP-03
 Scenario: secret cache stores only a non-empty success
-  Given `memo((arn) => fetchSecret(arn), { key: (arn) => arn, capacity: 1, ttl: (r) => r.ok && r.value ? SECRET_CACHE_MS : 0 })`
+  Given `memo((arn) => fetchSecret(arn), { key: (arn) => arn, capacity: 1, ttl: (r) => r.kind === 'ok' && r.value ? SECRET_CACHE_MS : 0 })`
   When a non-empty secret is fetched, then again before SECRET_CACHE_MS, then after it
   Then the second call is a hit and the third fetches again
   And an empty-string secret is not cached: the next call fetches again
@@ -95,13 +95,13 @@ Scenario: secret cache stores only a non-empty success
 
 @pr55 @D-s2-07 @phase3 @DL-26
 Scenario: discovery cache with a zero argument factory
-  Given `memo(() => queryActiveItems, { ttl: (r) => r.ok ? DISCOVERY_CACHE_MS : 0 })` and `capacity: 1`
+  Given `memo(() => queryActiveItems, { ttl: (r) => r.kind === 'ok' ? DISCOVERY_CACHE_MS : 0 })` and `capacity: 1`
   When it is called twice, then fails with DiscoveryFailed once
   Then the success is cached under DEFAULT_MEMO_KEY, DiscoveryFailed is not cached, and the next call loads again
 
 @B-WorkloadIdentity-ai04-01 @upstream:WorkloadIdentity.test.ts:12
 Scenario: ttl derived from the value with a safety margin
-  Given `ttl: (r) => r.ok ? r.value.expiresInMs - 60000 : 0` and a token with expiresInMs 3600000
+  Given `ttl: (r) => r.kind === 'ok' ? r.value.expiresInMs - 60000 : 0` and a token with expiresInMs 3600000
   When called at 0 s, at 3539 s and at 3541 s
   Then the first two return the same token and the third loads a new one
 
@@ -419,7 +419,10 @@ describe('cache/memo', () => {
     const F1 = failure(1);
     const clock = fakeClock();
     const l = loader<string, number, Failure>((_k, n) => (n === 1 ? failWith(F1) : succeed(7)));
-    const m = memo(l.factory, { key: id, ttl: (r: Result<number, Failure>) => (r.ok ? 60000 : 0) });
+    const m = memo(l.factory, {
+      key: id,
+      ttl: (r: Result<number, Failure>) => (r.kind === 'ok' ? 60000 : 0),
+    });
     const first = await call(m('k'), { clock });
     const second = await call(m('k'), { clock });
     const third = await call(m('k'), { clock });
@@ -430,7 +433,7 @@ describe('cache/memo', () => {
   });
 
   it('[B-Cache-coreconc01-04] result dependent ttl replays failures and expires successes', async () => {
-    const ttl = (r: Result<number, Failure>): number => (r.ok ? HOUR : SECOND);
+    const ttl = (r: Result<number, Failure>): number => (r.kind === 'ok' ? HOUR : SECOND);
     const clock = fakeClock();
     const bad = loader<string, number, Failure>(always(failWith(failure(1))));
     const mb = memo(bad.factory, { key: id, ttl });
@@ -466,7 +469,7 @@ describe('cache/memo', () => {
     const calls: { readonly result: Result<string, Failure>; readonly key: string | number }[] = [];
     const ttl = (result: Result<string, Failure>, key: string | number): number => {
       calls.push({ result, key });
-      if (!result.ok) return SECOND;
+      if (result.kind !== 'ok') return SECOND;
       return key === 'short' ? MINUTE : HOUR;
     };
     const clock = fakeClock();
@@ -477,7 +480,7 @@ describe('cache/memo', () => {
     for (const k of ['short', 'long', 'bad']) await call(m(k), { clock });
     for (const k of ['short', 'long', 'bad']) await call(m(k), { clock });
     expect(calls).toHaveLength(3);
-    expect(calls.map((c) => [c.result.ok, c.key])).toEqual([
+    expect(calls.map((c) => [c.result.kind === 'ok', c.key])).toEqual([
       [true, 'short'],
       [true, 'long'],
       [false, 'bad'],
@@ -546,7 +549,8 @@ describe('cache/memo', () => {
     const m = memo((arn: string) => l.factory(arn), {
       key: (arn: string) => arn,
       capacity: 1,
-      ttl: (r: Result<string, SecretUnavailable>) => (r.ok && r.value !== '' ? SECRET_CACHE_MS : 0),
+      ttl: (r: Result<string, SecretUnavailable>) =>
+        r.kind === 'ok' && r.value !== '' ? SECRET_CACHE_MS : 0,
     });
     await call(m('arn'), { clock });
     await clock.advance(SECRET_CACHE_MS - 1);
@@ -575,7 +579,7 @@ describe('cache/memo', () => {
       capacity: 1,
       ttl: (r: Result<readonly string[], DiscoveryFailed>, key: string | number) => {
         keys.push(key);
-        return r.ok ? DISCOVERY_CACHE_MS : 0;
+        return r.kind === 'ok' ? DISCOVERY_CACHE_MS : 0;
       },
     });
     await call(m(), { clock });
@@ -598,7 +602,7 @@ describe('cache/memo', () => {
     const l = loader<string, Token, never>(() => succeed({ expiresInMs: HOUR }));
     const m = memo(l.factory, {
       key: id,
-      ttl: (r: Result<Token, never>) => (r.ok ? r.value.expiresInMs - MINUTE : 0),
+      ttl: (r: Result<Token, never>) => (r.kind === 'ok' ? r.value.expiresInMs - MINUTE : 0),
     });
     const first = await call(m('k'), { clock });
     await clock.advance(3539 * SECOND);
@@ -690,7 +694,7 @@ describe('cache/memo', () => {
     await flush();
     await clock.advance(10);
     for (const outcome of await Promise.all(waiters)) {
-      expect(outcome.kind === 'defect' && outcome.error).toBe(kaboom);
+      expect(outcome.kind === 'defect' && outcome.defect).toBe(kaboom);
     }
     const again = call(m('k'), { clock });
     await flush();
@@ -951,7 +955,7 @@ describe('cache/memo', () => {
     const throwing = loader<string, number, never>(always(succeed(1)));
     const mt = memo(throwing.factory, { key: id, ttl: () => throwNow(boom) });
     const outcome = await call(mt('k'));
-    expect(outcome.kind === 'defect' && outcome.error).toBe(boom);
+    expect(outcome.kind === 'defect' && outcome.defect).toBe(boom);
     await call(mt('k'));
     expect(throwing.loads).toHaveLength(2);
   });

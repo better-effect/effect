@@ -105,7 +105,7 @@ const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 
 const PROBE = String.raw`
 import { op, run } from '@better-effect/core';
-import type { Outcome } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
 import { Tagged } from '@better-effect/core';
 import { wire } from '@better-effect/wire';
 import { UnknownFailure } from './airlocks/unknown.ts';
@@ -116,7 +116,7 @@ import { consoleLogger } from './src/migrated/log.ts';
 
 declare const process: { readonly stdout: { write(text: string): void }; exit(code: number): never };
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-const brief = (o: Outcome<unknown, unknown>): unknown => (o.kind === 'ok' ? { kind: o.kind, value: o.value } : o.kind === 'failure' ? { kind: o.kind, error: o.error } : { kind: o.kind });
+const brief = (o: Result<unknown, unknown>): unknown => (o.kind === 'ok' ? { kind: o.kind, value: o.value } : o.kind === 'failure' ? { kind: o.kind, error: o.error } : { kind: o.kind });
 
 const thrown = new Error('socket hang up');
 const unknown = new UnknownFailure({ cause: thrown });
