@@ -5,8 +5,13 @@ import { err, ok } from './result.ts';
 import type { OpResult } from './result.ts';
 import type { Op, RunContext } from './types.ts';
 
-export interface AirlockOptions<E> {
+export interface AirlockBaseOptions<E> {
   readonly classify: (thrown: unknown) => E;
+}
+
+// `retry: false` is the explicit "never retry" marker; without a transient list nothing retries either way.
+export interface AirlockOptions<E> extends AirlockBaseOptions<E> {
+  readonly retry?: false;
 }
 
 export type Airlock<E> = <A>(call: (signal: AbortSignal) => PromiseLike<A> | A) => Op<A, E>;

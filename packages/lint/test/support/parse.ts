@@ -58,6 +58,8 @@ export function parse(text: string): Parsed {
   };
 }
 
+const SKIPPED_KEYS: ReadonlySet<string> = new Set(['parent', 'tokens', 'comments', 'loc']);
+
 /** All nodes under `root` (inclusive, depth-first) that satisfy `test`. */
 export function findAll(root: Node, test: (node: Node) => boolean): Node[] {
   const found: Node[] = [];
@@ -67,12 +69,11 @@ export function findAll(root: Node, test: (node: Node) => boolean): Node[] {
       for (const child of value as unknown[]) collectFrom(child);
       return;
     }
-    if (typeof value['type'] === 'string') {
-      if (test(value as unknown as Node)) found.push(value as unknown as Node);
+    if (typeof value['type'] === 'string' && test(value as unknown as Node)) {
+      found.push(value as unknown as Node);
     }
     for (const [key, child] of Object.entries(value)) {
-      if (key === 'parent' || key === 'tokens' || key === 'comments' || key === 'loc') continue;
-      collectFrom(child);
+      if (!SKIPPED_KEYS.has(key)) collectFrom(child);
     }
   }
   collectFrom(root);

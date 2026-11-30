@@ -201,36 +201,48 @@ function bindingNames(name: ts.BindingName): ts.Identifier[] {
   );
 }
 
+/** Names of an `export { a, b as c }` or `export * as ns from` declaration. */
+function exportDeclarationNames(statement: ts.ExportDeclaration): ts.Node[] {
+  const clause = statement.exportClause;
+  if (clause === undefined) {
+    return [];
+  }
+  return ts.isNamedExports(clause) ? clause.elements.map((element) => element.name) : [clause.name];
+}
+
+/** Name of an exported function, class, interface, type alias, enum or namespace. */
+function declarationNameOf(statement: ts.Statement): ts.Node | undefined {
+  return ts.isFunctionDeclaration(statement) ||
+    ts.isClassDeclaration(statement) ||
+    ts.isInterfaceDeclaration(statement) ||
+    ts.isTypeAliasDeclaration(statement) ||
+    ts.isEnumDeclaration(statement) ||
+    ts.isModuleDeclaration(statement)
+    ? statement.name
+    : undefined;
+}
+
+/** Names of one statement with the `export` modifier. */
+function exportedStatementNames(statement: ts.Statement): ts.Node[] {
+  if (ts.isVariableStatement(statement)) {
+    return statement.declarationList.declarations.flatMap((declaration) =>
+      bindingNames(declaration.name),
+    );
+  }
+  const name = declarationNameOf(statement);
+  return name === undefined ? [] : [name];
+}
+
+function statementExportNames(statement: ts.Statement): ts.Node[] {
+  if (ts.isExportDeclaration(statement)) {
+    return exportDeclarationNames(statement);
+  }
+  return hasExport(statement) ? exportedStatementNames(statement) : [];
+}
+
 /** Name nodes of the exports of one module (its public names). */
 function exportedNames(source: ts.SourceFile): ts.Node[] {
-  const names: ts.Node[] = [];
-  for (const statement of source.statements) {
-    if (ts.isExportDeclaration(statement)) {
-      const clause = statement.exportClause;
-      if (clause !== undefined && ts.isNamedExports(clause)) {
-        names.push(...clause.elements.map((element) => element.name));
-      } else if (clause !== undefined) {
-        names.push(clause.name);
-      }
-    } else if (hasExport(statement)) {
-      if (ts.isVariableStatement(statement)) {
-        for (const declaration of statement.declarationList.declarations) {
-          names.push(...bindingNames(declaration.name));
-        }
-      } else if (
-        (ts.isFunctionDeclaration(statement) ||
-          ts.isClassDeclaration(statement) ||
-          ts.isInterfaceDeclaration(statement) ||
-          ts.isTypeAliasDeclaration(statement) ||
-          ts.isEnumDeclaration(statement) ||
-          ts.isModuleDeclaration(statement)) &&
-        statement.name !== undefined
-      ) {
-        names.push(statement.name);
-      }
-    }
-  }
-  return names;
+  return source.statements.flatMap(statementExportNames);
 }
 
 function sourceLines(text: string): string[] {
@@ -259,29 +271,33 @@ function onExitHit(file: string, line: number, source: string): Hit {
   return { file, line, word: ON_EXIT, source };
 }
 
+/** Declarations and members whose `name` can be spelled `onExit`. */
+function hasDeclaredName(node: ts.Node): node is ts.Node & { readonly name: ts.Node } {
+  return NAMED_DECLARATION_GUARDS.some((guard) => guard(node));
+}
+
+const NAMED_DECLARATION_GUARDS: readonly ((node: ts.Node) => boolean)[] = [
+  ts.isPropertySignature,
+  ts.isPropertyDeclaration,
+  ts.isMethodSignature,
+  ts.isMethodDeclaration,
+  ts.isPropertyAssignment,
+  ts.isShorthandPropertyAssignment,
+  ts.isParameter,
+  ts.isVariableDeclaration,
+  ts.isFunctionDeclaration,
+  ts.isClassDeclaration,
+  ts.isInterfaceDeclaration,
+  ts.isTypeAliasDeclaration,
+  ts.isEnumMember,
+  ts.isGetAccessorDeclaration,
+  ts.isSetAccessorDeclaration,
+  ts.isExportSpecifier,
+];
+
 /** Name node of a declaration or object member, when the node has one that can be spelled `onExit`. */
 function declaredName(node: ts.Node): ts.Node | undefined {
-  if (
-    ts.isPropertySignature(node) ||
-    ts.isPropertyDeclaration(node) ||
-    ts.isMethodSignature(node) ||
-    ts.isMethodDeclaration(node) ||
-    ts.isPropertyAssignment(node) ||
-    ts.isShorthandPropertyAssignment(node) ||
-    ts.isParameter(node) ||
-    ts.isVariableDeclaration(node) ||
-    ts.isFunctionDeclaration(node) ||
-    ts.isClassDeclaration(node) ||
-    ts.isInterfaceDeclaration(node) ||
-    ts.isTypeAliasDeclaration(node) ||
-    ts.isEnumMember(node) ||
-    ts.isGetAccessorDeclaration(node) ||
-    ts.isSetAccessorDeclaration(node) ||
-    ts.isExportSpecifier(node)
-  ) {
-    return node.name;
-  }
-  return undefined;
+  return hasDeclaredName(node) ? node.name : undefined;
 }
 
 function isScopeOptionsMember(node: ts.Node): boolean {
@@ -357,6 +373,25 @@ function onExitProseLine(text: string): boolean {
   return [...text.matchAll(ON_EXIT_NAME)].some((match) => !inScopeSpan(text, match.index));
 }
 
+const FENCE_MARKER = /^(```+|~~~+)(.*)$/;
+
+/** A fence line closes the open fence when it repeats the marker and carries no info string. */
+function closesFence(open: string, trimmed: string, marker: RegExpExecArray | null): boolean {
+  return marker !== null && trimmed.startsWith(open) && (marker[2] ?? '').trim() === '';
+}
+
+function openFence(
+  marker: RegExpExecArray,
+  start: number,
+): { readonly marker: string; readonly language: string; readonly start: number } {
+  const language = (marker[2] ?? '').trim().split(/\s+/)[0] ?? '';
+  return {
+    marker: (marker[1] ?? '').slice(0, 3),
+    language: language.toLowerCase(),
+    start,
+  };
+}
+
 /** `onExit` in prose lines: accepted only inside a code span that calls `scope(`; fenced blocks are judged as a whole. */
 function onExitProseHits(file: string, lines: readonly string[], firstLine: number): Hit[] {
   const hits: Hit[] = [];
@@ -381,19 +416,13 @@ function onExitProseHits(file: string, lines: readonly string[], firstLine: numb
     fence = undefined;
   };
   lines.forEach((text, index) => {
-    const trimmed = text.trimStart();
-    const marker = /^(```+|~~~+)(.*)$/.exec(trimmed);
+    const marker = FENCE_MARKER.exec(text.trimStart());
     if (fence !== undefined) {
-      if (marker !== null && trimmed.startsWith(fence.marker) && (marker[2] ?? '').trim() === '') {
+      if (closesFence(fence.marker, text.trimStart(), marker)) {
         closeFence(index);
       }
     } else if (marker !== null) {
-      const language = (marker[2] ?? '').trim().split(/\s+/)[0] ?? '';
-      fence = {
-        marker: (marker[1] ?? '').slice(0, 3),
-        language: language.toLowerCase(),
-        start: index,
-      };
+      fence = openFence(marker, index);
     } else if (onExitProseLine(text)) {
       hits.push(onExitHit(file, firstLine + index, text));
     }

@@ -32,15 +32,29 @@ export function propertyKeyName(property: NodeRecord): string | undefined {
   return undefined;
 }
 
-/** The property named `key` (non-computed identifier or string-literal key) of an object literal. */
+/** The property named `key` (identifier, string-literal or bracketed string-literal key) of an object literal. */
 export function objectProperty(object: NodeRecord, key: string): NodeRecord | undefined {
   const properties = object['properties'];
   if (!Array.isArray(properties)) return undefined;
   for (const property of properties as readonly unknown[]) {
-    if (!isRecord(property) || property['computed'] === true) continue;
-    if (propertyKeyName(property) === key) return property;
+    if (isRecord(property) && propertyKeyName(property) === key) return property;
   }
   return undefined;
+}
+
+/** True when the object literal has a bracketed key that is not a string literal (`[k]`, `[f()]`): it may name any key. */
+export function hasOpaqueKey(object: NodeRecord): boolean {
+  const properties = object['properties'];
+  return (
+    Array.isArray(properties) &&
+    (properties as readonly unknown[]).some(
+      (property) =>
+        isRecord(property) &&
+        property['type'] === 'Property' &&
+        property['computed'] === true &&
+        propertyKeyName(property) === undefined,
+    )
+  );
 }
 
 /** True when the object literal contains a spread element. */

@@ -6,20 +6,20 @@ Task T-757 (phase 3 re-plan; supersedes T-340/T-341/T-342). Rule kind: migration
 Target (C-RUN, `ai-plans/bdd/core/run.feature.md`): `run(op, deps, { signal?, clock? })` never rejects and resolves one of `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }`, `{ kind: 'aborted', reason }`. `runOrThrow`, `OpFailure` and `settle`-based exit wrapping are gone from this rule (DL-27, DV-01, DV-03).
 
 Rewrites:
-- Effect's rejecting runner becomes `run` plus an explicit hoisted check that reproduces the rejection with the ORIGINAL value (failure, defect or abort reason), so `catch` blocks reading `_tag` and `.rejects.toThrow(/msg/)` matchers keep working (DV-03):
-  `if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;`
-  Failure and defect share the field `error` (CF-04); an abort carries `reason`.
+- Effect's rejecting runner becomes `run` wrapped in `unwrap` from the core (DL-62, DV-36, T-1165): `unwrap(await run(op, deps))`. `unwrap` is for edges only (a try/catch, a `.catch` chain, a framework handler, a query function) where the caller relied on the rejection: it returns the value, rethrows a failure that is an `Error` as it is (a non-Error failure is wrapped in an `Error` that carries it as `cause`), and throws the defect or the abort reason as they are, so `catch` blocks reading `name` and `.rejects.toThrow(/msg/)` matchers keep working (DV-03). The wrapper is written in place, so nothing is hoisted and no outcome variable is introduced.
+- When the promise is not awaited at the call (`.catch(...)` chain, a returned promise, an arrow body such as a query function), the call becomes `run(op, deps).then(unwrap)`.
+- Inside an op body the failure is read with `use`, never with `unwrap` (the rule leaves a call whose operand still has pending inner use unchanged, `autoRun` without a fix).
 - The deps argument is filled with `{}`. Options `{ signal }` move to the third argument; an options identifier is copied as is.
-- Inside `expect(...)` (tests) a statement cannot be hoisted, so the call becomes `run(p, {}).then(expectOk)`: `expectOk` returns the value or throws an AssertionError carrying the failure message and the original error as `cause` (C-TEST expect, PT-12).
+- Inside `expect(...)` (tests) the subject is not an edge, so the call becomes `run(p, {}).then(expectOk)`: `expectOk` returns the value or throws an AssertionError carrying the failure message and the original error as `cause` (C-TEST expect, PT-12).
 - `Effect.flip` directly inside a runner (tests) becomes `expectFailure(await run(op, {}), 'Tag')`; the tag comes from a following `toBeInstanceOf(Class)` or `_tag` assertion on the same variable, otherwise the call is left unchanged and `fallbackFlipTag` is reported (`expectFailure` needs the tag, C-TEST expect).
 - `runPromiseExit` becomes `run`; its exit usage is rewritten by recognised patterns: `Exit.isFailure(e)` gives `e.kind !== 'ok'`, `Exit.isSuccess(e)` gives `e.kind === 'ok'`, `Cause.squash(e.cause)` gives `e.kind === 'aborted' ? e.reason : e.error` (three kinds collapse to two branches because failure and defect share `error`). Other exit usage keeps working as a value (the value is now an Outcome) and gets the fallback report `fallbackExitUsage`.
-- Synchronous runners: a call whose operand was already turned into a plain function in the same file (migrate-gen produced a function without `op(`) is unwrapped to the plain call; otherwise a hoisted `await run` plus check when the enclosing function is already async; otherwise report `fallbackRunSync` (code unchanged, R-01). A `runSync` whose operand is still an `Effect.gen` waits for migrate-gen (`pendingInner`).
+- Synchronous runners: a call whose operand was already turned into a plain function in the same file (migrate-gen produced a function without `op(`) is unwrapped to the plain call; otherwise, when the enclosing function is already async, `unwrap(await run(...))` in place; otherwise report `fallbackRunSync` (code unchanged, R-01). A `runSync` whose operand is still an `Effect.gen` waits for migrate-gen (`pendingInner`).
 - `runFork` has no counterpart yet (D-05 open): report `fallbackRunFork`, code unchanged.
-- Hoisting: the check is emitted as statements right before the statement that contains the call, in the same block, using the name `r` (next free of `r`, `r2`, ...). When hoisting is impossible in app code (operand of a conditional expression or of a short-circuit) the call becomes an inline `await run(...).then(...)` expression.
+- Position: the wrapper replaces the call (or `await call`) where it stands, so conditional operands, short-circuits and try blocks keep their evaluation order; an existing variable named `r` is never touched.
 - Arguments (pipes, provided layers) are not touched here: migrate-pipe, migrate-combinators and migrate-services act first (inner-first). Imports are not edited here (D-YE-06). Examples keep the written argument text.
 
 Message ids and texts (agent-facing: what is wrong, then Fix):
-- `autoRun`: "Effect's runner rejects on failure, `run` never rejects. Fix: use `run(op, deps)` and an explicit kind check that rethrows the original error."
+- `autoRun`: "Effect's runner rejects on failure, `run` never rejects. Fix: write `unwrap(await run(op, deps))` where the caller relied on the rejection, or switch on the result kind."
 - `autoRunProvide`: "`run` takes the deps as its second argument. Fix: write `run(op, deps)` instead of providing them with `Effect.provide`."
 - `autoRunExit`: "The exit value of Effect is a cause tree, `run` returns a flat Outcome. Fix: use `run` and check `kind`."
 - `autoRunSyncUnwrap`: "The operand of the synchronous runner is already a plain function. Fix: call it directly."
@@ -44,12 +44,11 @@ Background:
 
 ```gherkin
 @rule:migrate-run @fix:auto @phase3 @DV-01 @DV-03 @map:Effect.runPromise @pr55:src/cli/ensure-endpoint.ts:121
-Scenario: runPromise in app code becomes run plus an explicit kind check
+Scenario: runPromise in app code becomes unwrap of an awaited run
   Given the source below
   When the rule runs with --fix
   Then it reports `autoRun` at 2:13
-  And the check is hoisted before the statement and throws the original value
-  And the value is read from the narrowed outcome
+  And the value is read in place, with no outcome variable
 ```
 ```ts
 async function main() {
@@ -59,9 +58,7 @@ async function main() {
 ```
 ```ts
 async function main() {
-  const r = await run(p, {});
-  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
-  const v = r.value;
+  const v = unwrap(await run(p, {}));
   use(v);
 }
 ```
@@ -71,7 +68,7 @@ async function main() {
 Scenario: return await of the runner
   Given the call is the argument of `return await`
   When the rule runs with --fix
-  Then the check is hoisted and the function returns `r.value`
+  Then the function returns `unwrap(await run(p, {}))`
 ```
 ```ts
 async function load() {
@@ -80,18 +77,16 @@ async function load() {
 ```
 ```ts
 async function load() {
-  const r = await run(p, {});
-  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
-  return r.value;
+  return unwrap(await run(p, {}));
 }
 ```
 
 ```gherkin
 @rule:migrate-run @fix:auto @phase3 @DV-01 @map:Effect.runPromise
-Scenario: a call used as an expression statement keeps only the check
+Scenario: a call used as an expression statement inside try stays inside try
   Given the result is not used and the call is inside a try block whose catch reads the tag
   When the rule runs with --fix
-  Then the check is hoisted inside the same try block, so the catch still sees the original error (no wrapper object, DV-03) and nothing reports an info diagnostic
+  Then the unwrap stays inside the same try block, so the catch still sees the original error (no wrapper object, DV-03) and nothing reports an info diagnostic
 ```
 ```ts
 async function go() {
@@ -105,8 +100,7 @@ async function go() {
 ```ts
 async function go() {
   try {
-    const r = await run(x, {});
-    if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
+    unwrap(await run(x, {}));
   } catch (error) {
     if (error._tag === 'Gone') retire();
   }
@@ -127,8 +121,7 @@ async function go(signal: AbortSignal) {
 ```
 ```ts
 async function go(signal: AbortSignal) {
-  const r = await run(p, {}, { signal });
-  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
+  unwrap(await run(p, {}, { signal }));
 }
 ```
 
@@ -146,17 +139,16 @@ async function go(opts: { signal: AbortSignal }) {
 ```
 ```ts
 async function go(opts: { signal: AbortSignal }) {
-  const r = await run(p, {}, opts);
-  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
+  unwrap(await run(p, {}, opts));
 }
 ```
 
 ```gherkin
 @rule:migrate-run @fix:auto @phase3 @DV-01 @map:Effect.runPromise
-Scenario: the hoisted name avoids a name that is already taken
+Scenario: a variable named r in the same block is left alone
   Given `r` is already declared in the same block
   When the rule runs with --fix
-  Then the next free name `r2` is used for the outcome
+  Then the value is unwrapped in place and `r` is neither renamed nor shadowed
 ```
 ```ts
 async function go() {
@@ -168,19 +160,17 @@ async function go() {
 ```ts
 async function go() {
   const r = 1;
-  const r2 = await run(p, {});
-  if (r2.kind !== 'ok') throw r2.kind === 'failure' ? r2.error : r2.kind === 'defect' ? r2.defect : r2.reason;
-  const v = r2.value;
+  const v = unwrap(await run(p, {}));
   return r + v;
 }
 ```
 
 ```gherkin
 @rule:migrate-run @fix:auto @phase3 @DV-01 @map:Effect.runPromise
-Scenario: hoisting is impossible, the call is an operand of a conditional
+Scenario: the call is an operand of a conditional
   Given the call is the consequent of a conditional expression
   When the rule runs with --fix
-  Then the call becomes an inline awaited expression that checks the kind inside a callback and returns the value
+  Then the call becomes `unwrap(await run(p, {}))` in the same position, so the other branch still does not run it
 ```
 ```ts
 async function pick(flag: boolean) {
@@ -189,7 +179,7 @@ async function pick(flag: boolean) {
 ```
 ```ts
 async function pick(flag: boolean) {
-  return flag ? await run(p, {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason; return r.value; }) : 0;
+  return flag ? unwrap(await run(p, {})) : 0;
 }
 ```
 
@@ -362,7 +352,7 @@ expect(parseKey(k)).toBe('a');
 Scenario: runSync of an op inside an already async function
   Given the operand is an op value and the enclosing function is async
   When the rule runs with --fix
-  Then the sync runner becomes an awaited `run` with the kind check hoisted
+  Then the sync runner becomes `unwrap(await run(makeKey, {}))` in place
 ```
 ```ts
 async function go() {
@@ -372,9 +362,7 @@ async function go() {
 ```
 ```ts
 async function go() {
-  const r = await run(makeKey, {});
-  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
-  const key = r.value;
+  const key = unwrap(await run(makeKey, {}));
   use(key);
 }
 ```
@@ -458,6 +446,58 @@ const clock = fakeClock({ sleep: 'virtual' });
 expect(await run(Effect.provide(p, clock), {}).then(expectOk)).toBe(1);
 ```
 
+```gherkin
+@rule:migrate-run @fix:auto @T-1165 @DL-62 @DV-36 @DV-03 @map:Effect.runPromise
+Scenario: a catch chain on the promise keeps the rejection through then(unwrap)
+  Given `Effect.runPromise(p).catch(handle)`, where the promise is not awaited at the call
+  When the rule runs with --fix
+  Then it reports `autoRun` and the call becomes `run(p, {}).then(unwrap)`, so `handle` still receives the rejection
+```
+```ts
+Effect.runPromise(p).catch(handle);
+```
+```ts
+run(p, {}).then(unwrap).catch(handle);
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @T-1165 @DL-62 @DV-36 @map:Effect.runPromise
+Scenario: a framework handler or query function that returns the promise
+  Given a query function `() => Effect.runPromise(p)` and a handler that returns `Effect.runPromise(p)`
+  When the rule runs with --fix
+  Then both become `run(p, {}).then(unwrap)`, a promise that rejects like before, which is what the framework expects
+```
+```ts
+const queryFn = () => Effect.runPromise(p);
+function handler() {
+  return Effect.runPromise(p);
+}
+```
+```ts
+const queryFn = () => run(p, {}).then(unwrap);
+function handler() {
+  return run(p, {}).then(unwrap);
+}
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @T-1165 @DL-62 @DV-36 @map:Effect.runSync
+Scenario: runSync in an async function nested in a conditional keeps its position
+  Given `Effect.runSync(makeKey)` as the consequent of a conditional inside an async function
+  When the rule runs with --fix
+  Then the call becomes `unwrap(await run(makeKey, {}))` right there, with no hoisted statement
+```
+```ts
+async function pick(flag: boolean) {
+  return flag ? Effect.runSync(makeKey) : 'none';
+}
+```
+```ts
+async function pick(flag: boolean) {
+  return flag ? unwrap(await run(makeKey, {})) : 'none';
+}
+```
+
 ## Fallback reports (code stays valid)
 
 ```gherkin
@@ -514,7 +554,7 @@ const r = await run(p, deps);
 ```gherkin
 @rule:migrate-run @fix:none @phase3 @DV-01
 Scenario: already migrated
-  Given `run(p, {})` with the explicit kind check
+  Given `unwrap(await run(p, {}))`, or `run(p, {})` with a hand-written kind check
   When the rule runs
   Then it reports 0 diagnostics
 ```
@@ -523,6 +563,20 @@ async function go() {
   const r = await run(p, {});
   if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
   return r.value;
+}
+```
+
+```gherkin
+@rule:migrate-run @fix:none @T-1165 @DL-62 @DV-36
+Scenario: the unwrap form is already migrated
+  Given `unwrap(await run(p, {}))` and `run(p, {}).then(unwrap)`
+  When the rule runs
+  Then it reports 0 diagnostics
+```
+```ts
+async function go() {
+  const a = unwrap(await run(p, {}));
+  return run(p, {}).then(unwrap);
 }
 ```
 
@@ -684,7 +738,6 @@ Scenario: a run whose deps are a plain object is left alone
 const deps = { store: impl };
 const r = await run(p, deps);
 ```
-
 Unit tests are generated from this BDD description.
 */
 
@@ -714,6 +767,17 @@ const valid: ValidCase[] = [
         '  const r = await run(p, {});',
         "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '  return r.value;',
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] the unwrap form is already migrated',
+    code: withHeader(
+      lines(
+        'async function go() {',
+        '  const a = unwrap(await run(p, {}));',
+        '  return run(p, {}).then(unwrap);',
         '}',
       ),
     ),
@@ -751,38 +815,23 @@ const invalid: InvalidCase[] = [
     output: withHeader('expect(await run(p, deps).then(expectOk)).toBe(1);'),
   },
   {
-    name: '[migrate-run] runPromise in app code becomes run plus an explicit kind check',
+    name: '[migrate-run] runPromise in app code becomes unwrap of an awaited run',
     code: withHeader(
       lines('async function main() {', '  const v = await Effect.runPromise(p);', '  use(v);', '}'),
     ),
     errors: [reportAt('autoRun', 3, 13)],
     output: withHeader(
-      lines(
-        'async function main() {',
-        '  const r = await run(p, {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
-        '  const v = r.value;',
-        '  use(v);',
-        '}',
-      ),
+      lines('async function main() {', '  const v = unwrap(await run(p, {}));', '  use(v);', '}'),
     ),
   },
   {
     name: '[migrate-run] return await of the runner',
     code: withHeader(lines('async function load() {', '  return await Effect.runPromise(p);', '}')),
     errors: [report('autoRun')],
-    output: withHeader(
-      lines(
-        'async function load() {',
-        '  const r = await run(p, {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
-        '  return r.value;',
-        '}',
-      ),
-    ),
+    output: withHeader(lines('async function load() {', '  return unwrap(await run(p, {}));', '}')),
   },
   {
-    name: '[migrate-run] a call used as an expression statement keeps only the check',
+    name: '[migrate-run] a call used as an expression statement stays inside try',
     code: withHeader(
       lines(
         'async function go() {',
@@ -799,8 +848,7 @@ const invalid: InvalidCase[] = [
       lines(
         'async function go() {',
         '  try {',
-        '    const r = await run(x, {});',
-        "    if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
+        '    unwrap(await run(x, {}));',
         '  } catch (error) {',
         "    if (error._tag === 'Gone') retire();",
         '  }',
@@ -821,8 +869,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'async function go(signal: AbortSignal) {',
-        '  const r = await run(p, {}, { signal });',
-        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
+        '  unwrap(await run(p, {}, { signal }));',
         '}',
       ),
     ),
@@ -840,14 +887,13 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'async function go(opts: { signal: AbortSignal }) {',
-        '  const r = await run(p, {}, opts);',
-        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
+        '  unwrap(await run(p, {}, opts));',
         '}',
       ),
     ),
   },
   {
-    name: '[migrate-run] the hoisted name avoids a name that is already taken',
+    name: '[migrate-run] a variable named r in the same block is left alone',
     code: withHeader(
       lines(
         'async function go() {',
@@ -862,16 +908,14 @@ const invalid: InvalidCase[] = [
       lines(
         'async function go() {',
         '  const r = 1;',
-        '  const r2 = await run(p, {});',
-        "  if (r2.kind !== 'ok') throw r2.kind === 'failure' ? r2.error : r2.kind === 'defect' ? r2.defect : r2.reason;",
-        '  const v = r2.value;',
+        '  const v = unwrap(await run(p, {}));',
         '  return r + v;',
         '}',
       ),
     ),
   },
   {
-    name: '[migrate-run] hoisting is impossible, the call is an operand of a conditional',
+    name: '[migrate-run] the call is an operand of a conditional',
     code: withHeader(
       lines(
         'async function pick(flag: boolean) {',
@@ -883,7 +927,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'async function pick(flag: boolean) {',
-        "  return flag ? await run(p, {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason; return r.value; }) : 0;",
+        '  return flag ? unwrap(await run(p, {})) : 0;',
         '}',
       ),
     ),
@@ -1039,10 +1083,52 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'async function go() {',
-        '  const r = await run(makeKey, {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
-        '  const key = r.value;',
+        '  const key = unwrap(await run(makeKey, {}));',
         '  use(key);',
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] a catch chain on the promise keeps the rejection through then(unwrap)',
+    code: withHeader('Effect.runPromise(p).catch(handle);'),
+    errors: [report('autoRun')],
+    output: withHeader('run(p, {}).then(unwrap).catch(handle);'),
+  },
+  {
+    name: '[migrate-run] a framework handler or query function that returns the promise',
+    code: withHeader(
+      lines(
+        'const queryFn = () => Effect.runPromise(p);',
+        'function handler() {',
+        '  return Effect.runPromise(p);',
+        '}',
+      ),
+    ),
+    errors: [report('autoRun'), report('autoRun')],
+    output: withHeader(
+      lines(
+        'const queryFn = () => run(p, {}).then(unwrap);',
+        'function handler() {',
+        '  return run(p, {}).then(unwrap);',
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] runSync in an async function nested in a conditional keeps its position',
+    code: withHeader(
+      lines(
+        'async function pick(flag: boolean) {',
+        "  return flag ? Effect.runSync(makeKey) : 'none';",
+        '}',
+      ),
+    ),
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        'async function pick(flag: boolean) {',
+        "  return flag ? unwrap(await run(makeKey, {})) : 'none';",
         '}',
       ),
     ),

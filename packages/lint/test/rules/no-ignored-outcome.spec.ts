@@ -6,8 +6,9 @@ Task T-934 (lint backlog batch C, REPLAN-lint-backlog-2026-11-30). Catalogue row
 `run` never throws (DL-27): it resolves one of four outcomes told apart by `kind` (`ok`, `failure`, `defect`, `aborted`). A result that is awaited and then dropped, or stored and never looked at, loses the failure with no signal. The same holds for the outcome an op body gets from `use(settle(x))`. The rule finds those dropped or unchecked outcomes. It has no autofix; in test files it offers one editor suggestion.
 
 Rule contract:
-- Message `ignoredOutcome` (report): "The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost. Fix: handle every `kind`, pass the result on, or in a test wrap it in `expectOk`."
+- Message `ignoredOutcome` (report): "The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost. Fix: check `kind`, pass the result to `unwrap` or another function, or in a test wrap it in `expectOk`."
 - Message `expectOk` (suggestion): "A test drops the result of `run` or `settle`. Fix: wrap the awaited call in `expectOk(...)`."
+- Check: the check is on `kind` (or `unwrap` at an edge); `r.ok` is not a check, the run result has no `ok` member at run time (DL-62, T-1137).
 - Options: none (schema is an empty array: `[]`).
 - Recognised outcome producers: `run` imported from `@better-effect/core` (alias aware), and `use(settle(x))` / `ctx.use(settle(x))` inside an op body where `settle` is imported from `@better-effect/core` (alias aware). Anything else (a `run` of another package, a local function named `run`) is not judged.
 - Shape 1, dropped: an expression statement whose expression is `await <producer>`. Reported on the await expression (without the trailing semicolon).
@@ -352,6 +353,39 @@ export async function check(): Promise<void> {
 }
 ```
 
+```gherkin
+@rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @DL-62 @T-1137
+Scenario: a stored result that is only read through `.ok` is reported on the declarator
+  Given the source below
+  When the rule runs
+  Then it reports `ignoredOutcome` at 5:9 covering "r = await run(job, {})", because `.ok` is not a member of the run result and is not a check
+```
+```ts
+import { op, run } from '@better-effect/core';
+declare function log(value: unknown): void;
+const job = op()(async () => 1);
+export async function main(): Promise<void> {
+  const r = await run(job, {});
+  if (r.ok) log('fine');
+}
+```
+
+```gherkin
+@rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @DL-62 @T-1137
+Scenario: valid, a stored result handed to `unwrap` is accepted
+  Given the source below
+  When the rule runs
+  Then it reports nothing
+```
+```ts
+import { op, run, unwrap } from '@better-effect/core';
+const job = op()(async () => 1);
+export async function edge(): Promise<number> {
+  const r = await run(job, {});
+  return unwrap(r);
+}
+```
+
 Unit tests are generated from this BDD description.
 */
 
@@ -371,6 +405,18 @@ const suggest = (
 ): ExpectedReport => ({ ...base, suggestions });
 
 const valid: ValidCase[] = [
+  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @DL-62 @T-1137
+  {
+    name: '[no-ignored-outcome] valid, a stored result handed to unwrap is accepted',
+    code: lines(
+      "import { op, run, unwrap } from '@better-effect/core';",
+      'const job = op()(async () => 1);',
+      'export async function edge(): Promise<number> {',
+      '  const r = await run(job, {});',
+      '  return unwrap(r);',
+      '}',
+    ),
+  },
   // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @QG-10 @DL-27
   {
     name: '[no-ignored-outcome] valid, results that are branched on kind are accepted',
@@ -485,6 +531,21 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
+  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @DL-62 @T-1137
+  {
+    name: '[no-ignored-outcome] a result read only through .ok is reported on the declarator',
+    code: lines(
+      "import { op, run } from '@better-effect/core';",
+      'declare function log(value: unknown): void;',
+      'const job = op()(async () => 1);',
+      'export async function main(): Promise<void> {',
+      '  const r = await run(job, {});',
+      "  if (r.ok) log('fine');",
+      '}',
+    ),
+    errors: [reportAt('ignoredOutcome', 5, 9)],
+    output: null,
+  },
   // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @QG-10 @DL-27
   {
     name: '[no-ignored-outcome] an awaited run whose result is dropped is reported',

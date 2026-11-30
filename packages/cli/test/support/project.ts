@@ -67,7 +67,12 @@ export async function listDir(dir: string, path: string): Promise<readonly strin
 
 /** Removes every project made by `makeProject`. */
 export async function cleanupProjects(): Promise<void> {
-  await Promise.all(created.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+  // T-1285: under load a late pipeline write can race the removal (ENOTEMPTY), so retry.
+  await Promise.all(
+    created
+      .splice(0)
+      .map((dir) => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })),
+  );
 }
 
 /** Makes `@better-effect/<name>` resolvable from the project (symlinks to the workspace packages). */
@@ -148,20 +153,27 @@ export async function loadMappingTable(): Promise<ReadonlyMap<string, MappingFac
   if (typeof loaded !== 'object' || loaded === null || !('MAPPING' in loaded)) {
     throw new Error('lint mapping module has no `MAPPING` export');
   }
-  const table = new Map<string, MappingFacts>();
   const rows: unknown = loaded.MAPPING;
   if (!Array.isArray(rows)) throw new Error('MAPPING is not an array');
+  const table = new Map<string, MappingFacts>();
   for (const row of rows as unknown[]) {
-    if (typeof row !== 'object' || row === null) continue;
-    const { key, group, outcome, confidence } = { ...row } as Record<string, unknown>;
-    if (
-      typeof key === 'string' &&
-      typeof group === 'string' &&
-      typeof outcome === 'string' &&
-      typeof confidence === 'string'
-    ) {
-      table.set(key, { group, outcome, confidence });
-    }
+    const entry = readMappingRow(row);
+    if (entry !== undefined) table.set(entry.key, entry.facts);
   }
   return table;
+}
+
+/** One mapping row as `[key, facts]`, or undefined when the row is not a fully string-typed record. */
+function readMappingRow(row: unknown): { key: string; facts: MappingFacts } | undefined {
+  if (typeof row !== 'object' || row === null) return undefined;
+  const { key, group, outcome, confidence } = { ...row } as Record<string, unknown>;
+  if (
+    typeof key !== 'string' ||
+    typeof group !== 'string' ||
+    typeof outcome !== 'string' ||
+    typeof confidence !== 'string'
+  ) {
+    return undefined;
+  }
+  return { key, facts: { group, outcome, confidence } };
 }

@@ -9,9 +9,13 @@ import {
 import { isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { factoriesOfWireCall, returnedExpressions } from './no-result-in-factory/factories.ts';
+import {
+  factoriesOfWireCall,
+  isResultShapedObject,
+  returnedExpressions,
+} from './no-result-in-factory/factories.ts';
 
-/** Reports a `wire` factory that returns `ok(...)` or `err(...)` . */
+/** Reports a `wire` factory that returns `ok(...)`, `err(...)` or an object literal in the `Result` shape (`kind`). */
 export const noResultInFactoryRule: YagniRule = defineYagniRule({
   name: 'no-result-in-factory',
   meta: {
@@ -20,7 +24,7 @@ export const noResultInFactoryRule: YagniRule = defineYagniRule({
     docs: { description: 'Report a wire factory that returns a Result instead of the dependency.' },
     messages: {
       resultInFactory:
-        'A `wire` factory returns `ok(...)` or `err(...)`, which would be stored as the dependency itself. Fix: Return the value, or raise a typed failure through the factory context `fail`',
+        'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself. Fix: Return the value, or raise a typed failure through the factory context `fail`',
     },
   },
   defaultOptions: [],
@@ -40,7 +44,7 @@ export const noResultInFactoryRule: YagniRule = defineYagniRule({
       const walk = (node: NodeRecord): void => {
         for (const factory of factoriesOfWireCall(node, isWire)) {
           for (const expression of returnedExpressions(factory, isFunctionNode)) {
-            if (isResultCall(expression)) {
+            if (isResultCall(expression) || isResultShapedObject(expression)) {
               context.report({ node: asNode(expression), messageId: 'resultInFactory' });
             }
           }
