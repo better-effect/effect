@@ -1,0 +1,279 @@
+/**
+ * @better-effect/schedule — public type surface (API spec, phase 2 step 2).
+ *
+ * Status: specification, not an implementation. Every place marked ⚑ uses a recommended
+ * answer from R5 (reconcile/R5-decision-list.md) or a batch assumption that is NOT decided.
+ * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
+ * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
+ *
+ * Runtime exports: 7 (proposed budget 12, Q-API-schedule-04). Type-only exports: 15.
+ *
+ * Propagation pass, 29 Nov 2026 evening (DL-33, retry defaults match Effect): `times` counts
+ * extra tries; there is no wait between tries unless `delay` or `policy` is given (PT-20
+ * backoff is opt-in); a `Retry-After` hint on the failure is honoured; every wait is a whole
+ * number of milliseconds. Lint `no-instant-network-retry` (warning) flags a retry with no
+ * wait around a network call.
+ * Not shipped (⚑ D-22): cron policies, circuit breaker, rate limiter (recipes on "Retry and repeat").
+ */
+import type { AnyOp, Deps, ErrorOf, Op, Intersect, TagOf, TaggedError, ValueOf } from "./core.js";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 1. Policies: plain functions of the decision info
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * What a policy is told at each decision ("should there be another run, and after how long?").
+ *
+ * - `attempt`: runs made so far, so 1 at the first decision (⚑ D-12 / Q-C08-13).
+ * - `elapsed`: ms since the first run started, on the run's clock (`monotonic()` when present).
+ * - `startedAt`: epoch ms (`clock.now()`) when the first run started; `startedAt + elapsed`
+ *   is "now" for calendar-aligned recipes (⚑ D-52 / Q-U-P02-40).
+ * - `error`: the typed failure of the run just finished (`retry`, `fallback`), else absent.
+ * - `value`: the value of the run just finished when it succeeded (`repeat`, or `retry` with
+ *   `retryIf`), else absent.
+ * - `random()`: the run's random source, a number in [0, 1) (⚑ D-09 / Q-C10-05; D-52 / Q-B-coreconc03-11).
+ *
+ * Generic in the op's failure and value types, inferred from the op (⚑ D-52 / Q-P03-06).
+ */
+export interface PolicyInfo<E = unknown, A = unknown> {
+  readonly attempt: number;
+  readonly elapsed: number;
+  readonly startedAt: number;
+  readonly error?: E;
+  readonly value?: A;
+  random(): number;
+}
+
+/**
+ * A policy: returns the delay in ms before the next run, or `undefined` to stop.
+ * Integer-millisecond timing (DL-33): a fractional delay is rounded up to the next whole ms
+ * before the wait; `0` means "no wait" for `retry`.
+ * Synchronous, no deps, cannot fail; a throw is a defect of the op that uses it (DL-27).
+ * A negative or `NaN` delay is a defect (`RangeError`); `Infinity` is a defect too (use `undefined`).
+ */
+export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
+
+/** Options of `exponential`. All in ms except `factor`. */
+export interface ExponentialOptions {
+  /** Delay before the first retry (attempt 1). Positive finite number. */
+  readonly base: number;
+  /** Growth per attempt. Default 2. Must be ≥ 1. */
+  readonly factor?: number;
+  /** Upper bound of a single delay. Default `Infinity` (no cap). */
+  readonly maxDelay?: number;
+}
+
+/**
+ * `base * factor ** (attempt - 1)`, capped at `maxDelay`. Never stops by itself: the number of
+ * runs is bounded by `times` (⚑ Q-API-schedule-02: `max` in old snippets meant a count).
+ * Invalid options throw `RangeError` when `exponential(…)` is called (misuse, DL-27).
+ */
+export declare function exponential(options: ExponentialOptions): Policy<unknown, unknown>;
+
+/**
+ * Full jitter: each delay `d` of the wrapped policy becomes `Math.floor(d * info.random())`,
+ * a value in [0, d). A stop stays a stop; a delay never becomes a stop.
+ * ⚑ D-52 / Q-B-coreconc03-11 (full jitter where PT-20 is silent; recommended, not decided).
+ */
+export declare function jitter<E, A>(policy: Policy<E, A>): Policy<E, A>;
+
+/**
+ * Stops once `info.elapsed` is greater than `ms`; at `elapsed === ms` the wrapped policy still
+ * decides (inclusive limit). Otherwise returns the wrapped policy's answer unchanged.
+ */
+export declare function maxElapsed<E, A>(policy: Policy<E, A>, ms: number): Policy<E, A>;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2. Attempt events (observability hook shared by retry, repeat and fallback)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Position of a run. All counters start at 1 except `step`, which is an index (⚑ D-52 / Q-B-coreother02-07). */
+export interface AttemptPosition {
+  /** Run number across the whole call (1 for the first run). */
+  readonly attempt: number;
+  /** Index of the `fallback` step (0 for `retry` and `repeat`). */
+  readonly step: number;
+  /** Run number inside the current step (equals `attempt` for `retry` and `repeat`). */
+  readonly stepAttempt: number;
+}
+
+/**
+ * One event per run start and exactly one end event per started run, in order.
+ * A data union, so the discriminant is `kind` (D-29). End kinds mirror `Outcome` (D-01).
+ * `delay`: ms until the next run, or `undefined` when no run follows (⚑ D-52 / Q-C01-03).
+ * An abort is its own event, never a failure (⚑ D-52 / Q-B-coreother02-09).
+ */
+export type AttemptEvent<A, E> =
+  | (AttemptPosition & { readonly kind: "start" })
+  | (AttemptPosition & { readonly kind: "ok"; readonly value: A; readonly durationMs: number; readonly delay: number | undefined })
+  | (AttemptPosition & { readonly kind: "failure"; readonly error: E; readonly durationMs: number; readonly delay: number | undefined })
+  | (AttemptPosition & { readonly kind: "defect"; readonly defect: unknown; readonly durationMs: number })
+  | (AttemptPosition & { readonly kind: "aborted"; readonly reason: unknown; readonly durationMs: number });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 3. retry
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Which typed failures may be retried: one tag, a list of tags, or a predicate. Default: every typed failure. */
+export type RetryOnError<E> =
+  | TagOf<E>
+  | readonly TagOf<E>[]
+  | ((error: E) => boolean | PromiseLike<boolean>);
+
+/** `delay` (constant ms) or `policy`, never both. */
+export type Spacing<E, A> =
+  | { readonly delay?: number; readonly policy?: never }
+  | { readonly delay?: never; readonly policy?: Policy<E, A> };
+
+/** Options of `retry` (the `RetryOptions` type of the conversion ledger). */
+export type RetryOptions<A, E> = Spacing<E, A> & {
+  /**
+   * Number of extra tries after the first run, so at most `times + 1` runs (DL-33: decided,
+   * like Effect; was ⚑ D-52 / Q-B-coreconc01-08).
+   * Default 3 (⚑ Q-API-schedule-01: the number is proposed, not decided). A non-negative safe
+   * integer; anything else (including `Infinity`) throws `RangeError` when `retry(…)` is
+   * called: every retry is bounded (CC-06).
+   */
+  readonly times?: number;
+  /** Failures that may be retried. A predicate that throws or rejects is a defect. */
+  readonly retryOnError?: RetryOnError<E>;
+  /**
+   * Treat a successful value as a failed run (R3 B-01: "failures in disguise", for example a
+   * 503 `Response`). When the retries are used up, the last value is returned as `ok`.
+   * A predicate that throws or rejects is a defect.
+   */
+  readonly retryIf?: (value: A) => boolean | PromiseLike<boolean>;
+  /**
+   * Reads a "do not try again before" hint, in ms, from the failure of the run just finished
+   * (DL-33: `Retry-After` is honoured). The wait before the next try is the larger of this hint
+   * and the delay from `delay` / `policy` (or 0 when neither is given), so a hint applies even
+   * to a retry with no policy. Default: the failure's own `retryAfterMs` field when it is a
+   * non-negative finite number, else no hint. `false` turns the hint off.
+   * ⚑ Q-API-schedule-08 (new, open): the field name `retryAfterMs`, and whether a hint is capped.
+   */
+  readonly retryAfter?: false | ((error: E) => number | undefined);
+  /** Called synchronously for every event. A throw is ignored (⚑ Q-API-schedule-05). */
+  readonly onAttempt?: (event: AttemptEvent<A, E>) => void;
+};
+
+/**
+ * Runs `op`, and again after a retryable typed failure (or a value matched by `retryIf`)
+ * while the budget and the policy allow. Same deps and context for every run.
+ *
+ * - Default spacing when neither `delay` nor `policy` is given: none. The next try starts at
+ *   once (DL-33, like Effect). Backoff is opt-in: `policy: jitter(exponential({ base: 100 }))`
+ *   is the PT-20 spelling. Lint `no-instant-network-retry` (warning) flags a `retry` without
+ *   `delay` or `policy` around an op that calls the network.
+ * - A `Retry-After` hint on the failure is honoured (`retryAfter` option).
+ * - Ends with the outcome of the last run. Defects are never retried; an abort ends at once.
+ * - Waits on the run's clock (`sleep`) and its signal (⚑ D-11).
+ * - Options are checked against the op: the type parameter is the op itself (`O`), and the
+ *   options are typed from `ValueOf<O>` / `ErrorOf<O>`, so the op alone fixes the types. A
+ *   policy typed for fewer failures than the op can produce is a compile error on the policy,
+ *   not on the op. This form also infers when the op is built inline by a generic factory,
+ *   `retry(transaction(body), { retryOnError: isTransient })` (consistency pass, 29 Nov: the
+ *   earlier `<A, E, R>` + `NoInfer` form failed there on tsc 5.9.3 and 7.0.2, Q-API-sql-14,
+ *   Q-API-ai-12; typetest fixture "inline generic op").
+ */
+export declare function retry<O extends AnyOp>(
+  op: O,
+  options?: RetryOptions<ValueOf<O>, ErrorOf<O>>,
+): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 4. repeat
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Options of `repeat` (the `RepeatOptions` type of the conversion ledger). */
+export type RepeatOptions<A> = Spacing<never, A> & {
+  /**
+   * Number of repeats after the first run, so at most `times + 1` runs.
+   * Default `Infinity`: the loop ends by `until`, the policy, a failure or the signal
+   * (⚑ D-52 / Q-U-P02-41). Otherwise a non-negative safe integer, or `RangeError`.
+   */
+  readonly times?: number;
+  /** Stop when this returns true for the latest value; that value is the result (⚑ D-52 / Q-P03-07). */
+  readonly until?: (value: A) => boolean | PromiseLike<boolean>;
+  /** As in `retry`. */
+  readonly onAttempt?: (event: AttemptEvent<A, never>) => void;
+};
+
+/**
+ * Runs `op`, then again after each success, until a limit says stop; ends `ok` with the last
+ * value. The first typed failure ends the loop with that failure. Default spacing: none
+ * (the next run starts after a yield to the event loop).
+ */
+export declare function repeat<O extends AnyOp>(op: O, options?: RepeatOptions<ValueOf<O>>): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 5. fallback (N-C09-01)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The failure a step reports when its deps factory rejected and no later step succeeded.
+ * `step` is the step index; `cause` is the rejection value (same reference).
+ * ⚑ D-52 / Q-B-coreother02-08 (a failed factory is a failed attempt), Q-API-schedule-06 (this tag).
+ */
+export declare class StepUnavailable extends Error implements TaggedError<"StepUnavailable"> {
+  constructor(fields: { readonly step: number; readonly cause: unknown });
+  readonly _tag: "StepUnavailable";
+  readonly name: "StepUnavailable";
+  readonly step: number;
+  readonly cause: unknown;
+  toJSON(): { readonly _tag: "StepUnavailable"; readonly [field: string]: unknown };
+}
+
+/** Deps of a step: a partial deps object, or a factory that builds it for this step's first run. */
+export type StepDeps<R> = Partial<R> | ((signal: AbortSignal) => PromiseLike<Partial<R>>);
+
+/** One step of a `fallback`: deps to put in front of the caller's, and the retry rules of that step. */
+export type FallbackStep<A, E, R> = Spacing<E, A> & {
+  readonly deps?: StepDeps<R>;
+  /** Retries inside this step (⚑ D-52 / Q-B-coreother02-06). Default 0: one run. */
+  readonly times?: number;
+  readonly retryOnError?: RetryOnError<E>;
+  readonly retryIf?: (value: A) => boolean | PromiseLike<boolean>;
+};
+
+/** Options of `fallback`. */
+export interface FallbackOptions<A, E> {
+  readonly onAttempt?: (event: AttemptEvent<A, E | StepUnavailable>) => void;
+}
+
+/** Deps object a step provides (the factory's resolved type for a factory). */
+export type ProvidedBy<S> = S extends { readonly deps: infer D }
+  ? D extends (signal: AbortSignal) => PromiseLike<infer P> ? P : D
+  : {};
+
+/** Keys that every step provides; the caller no longer has to. */
+export type ProvidedByAll<S extends readonly unknown[]> = Intersect<
+  { [I in keyof S]: { readonly k: keyof ProvidedBy<S[I]> } }[number]
+> extends { readonly k: infer K extends PropertyKey } ? K : never;
+
+/** `StepUnavailable` when any step uses a deps factory, else `never`. */
+export type FactoryFailure<S extends readonly unknown[]> = true extends {
+  [I in keyof S]: S[I] extends { readonly deps: (signal: AbortSignal) => PromiseLike<unknown> } ? true : false;
+}[number]
+  ? StepUnavailable
+  : never;
+
+/**
+ * Tries `op` under each step in order: the step's deps are spread over the caller's
+ * (`{ ...callerDeps, ...stepDeps }`), runs are retried inside the step by its own rules, and
+ * the next step starts only after the step's retries are used up (failover follows exhaustion).
+ *
+ * - A failure the step does not retry (`retryOnError` false) is final: no further step
+ *   (⚑ D-52 / Q-B-coreother02-10).
+ * - A defect or an abort is final at once.
+ * - Ends with the first success, or with the last step's last outcome.
+ * - `steps` must be non-empty; an empty list or an invalid `times` throws `RangeError` when
+ *   `fallback(…)` is called.
+ */
+export declare function fallback<
+  O extends AnyOp,
+  const S extends readonly [FallbackStep<ValueOf<O>, ErrorOf<O>, Deps<O>>, ...FallbackStep<ValueOf<O>, ErrorOf<O>, Deps<O>>[]],
+>(
+  op: O,
+  steps: S,
+  options?: FallbackOptions<ValueOf<O>, ErrorOf<O>>,
+): Op<ValueOf<O>, ErrorOf<O> | FactoryFailure<S>, Omit<Deps<O>, ProvidedByAll<S>>>;
