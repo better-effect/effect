@@ -15,6 +15,7 @@ import { migrateScheduleRule } from './migrate-schedule.ts';
 import { migrateServicesRule } from './migrate-services.ts';
 import { migrateTaggedErrorRule } from './migrate-tagged-error.ts';
 import { migrateTimeRule } from './migrate-time.ts';
+import { noEffectImportRule } from './no-effect-import.ts';
 import { noTagClassMismatchRule } from './no-tag-class-mismatch.ts';
 
 /** All rules of the plugin by name; each rule RED-SPEC adds one entry. */
@@ -35,5 +36,6 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'migrate-services': migrateServicesRule,
   'migrate-tagged-error': migrateTaggedErrorRule,
   'migrate-time': migrateTimeRule,
+  'no-effect-import': noEffectImportRule,
   'no-tag-class-mismatch': noTagClassMismatchRule,
 };

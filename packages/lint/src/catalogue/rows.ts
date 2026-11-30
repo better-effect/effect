@@ -1157,8 +1157,15 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'none',
     letter: 'M',
+    status: 'built',
     what: 'This file still imports Effect (`effect`, `@effect/*`)',
     how: 'Run the migration codemod, or rewrite it with the Effect to better-effect table in the agent guide',
+    messages: {
+      effectImport: [
+        'This file still imports Effect (`effect`, `@effect/*`)',
+        'Run the migration codemod, or rewrite it with the Effect to better-effect table in the agent guide',
+      ],
+    },
   }),
   plan({
     id: 'no-effect-construct',
