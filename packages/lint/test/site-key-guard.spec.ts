@@ -76,9 +76,6 @@ const KNOWN_GAPS: readonly KnownGap[] = [
     since: '2026-11-30',
     fixedBy: 'T-1293 follow-up',
   },
-  { site: 'migrate-run/autoRunFactoryDeps', since: '2026-11-30', fixedBy: 'T-1293 follow-up' },
-  { site: 'migrate-run/autoRunProvide', since: '2026-11-30', fixedBy: 'T-1293 follow-up' },
-  { site: 'migrate-run/fallbackExitUsage', since: '2026-11-30', fixedBy: 'T-1293 follow-up' },
 ];
 
 const ROW_KEYS: ReadonlySet<string> = new Set(MAPPING.map((entry) => entry.key));
