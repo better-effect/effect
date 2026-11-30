@@ -28,6 +28,22 @@ export const DEFAULT_NO_NONEXHAUSTIVE_TAG_SWITCH_OPTIONS: NoNonexhaustiveTagSwit
   keys: DEFAULT_TAG_SWITCH_KEYS,
 };
 
+/** True when a missing default can be appended safely after the last clause. */
+function canInsertDefault(
+  statement: NodeRecord,
+  target: NodeRecord,
+  fallback: NodeRecord | undefined,
+  last: NodeRecord | undefined,
+): last is NodeRecord {
+  return (
+    fallback === undefined &&
+    last !== undefined &&
+    enclosingFunction(statement) !== undefined &&
+    isSideEffectFree(target) &&
+    endsInExit(last)
+  );
+}
+
 /** Reports a `switch` on a failure tag or a result `kind` that has no exhaustive default. */
 export const noNonexhaustiveTagSwitchRule: YagniRule = defineYagniRule({
   name: 'no-nonexhaustive-tag-switch',
@@ -65,12 +81,7 @@ export const noNonexhaustiveTagSwitchRule: YagniRule = defineYagniRule({
         const fallback = clauses.find((clause) => clause['test'] === null);
         if (fallback !== undefined && endsExhaustively(fallback)) return;
         const last = clauses[clauses.length - 1];
-        const fixable =
-          fallback === undefined &&
-          last !== undefined &&
-          enclosingFunction(statement) !== undefined &&
-          isSideEffectFree(target) &&
-          endsInExit(last);
+        const fixable = canInsertDefault(statement, target, fallback, last);
         const text = context.sourceCode.text;
         context.report({
           node,

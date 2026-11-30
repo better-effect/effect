@@ -35,6 +35,19 @@ function classDeclarations(program: Node): ReadonlyMap<string, NodeRecord> {
   return classes;
 }
 
+/** Local names bound by an import declaration whose module is listed in `modules`. */
+function importLocals(statement: NodeRecord, modules: ReadonlySet<string>): readonly string[] {
+  const source = statement['source'];
+  if (!isRecord(source) || typeof source['value'] !== 'string') return [];
+  if (!modules.has(source['value']) || !Array.isArray(statement['specifiers'])) return [];
+  const locals: string[] = [];
+  for (const specifier of statement['specifiers'] as readonly unknown[]) {
+    const local = isRecord(specifier) ? specifier['local'] : undefined;
+    if (isRecord(local) && typeof local['name'] === 'string') locals.push(local['name']);
+  }
+  return locals;
+}
+
 /** Local names of classes imported from a module listed in `modules`. */
 function importedFrom(program: Node, modules: ReadonlySet<string>): ReadonlySet<string> {
   const found = new Set<string>();
@@ -42,13 +55,7 @@ function importedFrom(program: Node, modules: ReadonlySet<string>): ReadonlySet<
   if (!Array.isArray(body)) return found;
   for (const statement of body as readonly unknown[]) {
     if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') continue;
-    const source = statement['source'];
-    if (!isRecord(source) || typeof source['value'] !== 'string') continue;
-    if (!modules.has(source['value']) || !Array.isArray(statement['specifiers'])) continue;
-    for (const specifier of statement['specifiers'] as readonly unknown[]) {
-      const local = isRecord(specifier) ? specifier['local'] : undefined;
-      if (isRecord(local) && typeof local['name'] === 'string') found.add(local['name']);
-    }
+    for (const local of importLocals(statement, modules)) found.add(local);
   }
   return found;
 }
@@ -59,6 +66,16 @@ function baseOf(declaration: NodeRecord): NodeRecord | undefined {
   if (!isRecord(base)) return undefined;
   const inner = base['expression'];
   return base['type'] === 'TSInstantiationExpression' && isRecord(inner) ? inner : base;
+}
+
+/** True when `base` is a core `Tagged(...)` call or an identifier of an already tagged class. */
+function isTaggedBase(base: NodeRecord, tagged: ReadonlySet<string>, names: CoreNames): boolean {
+  const callee = base['type'] === 'CallExpression' ? base['callee'] : undefined;
+  const viaCore =
+    isRecord(callee) &&
+    callee['type'] === 'Identifier' &&
+    names.get(String(callee['name'])) === 'Tagged';
+  return viaCore || (base['type'] === 'Identifier' && tagged.has(String(base['name'])));
 }
 
 /** Names of same-file classes that extend `Tagged(...)` from core, directly or through another such class. */
@@ -73,17 +90,9 @@ function taggedClasses(
     for (const [name, declaration] of classes) {
       if (tagged.has(name)) continue;
       const base = baseOf(declaration);
-      if (base === undefined) continue;
-      const callee = base['type'] === 'CallExpression' ? base['callee'] : undefined;
-      const viaCore =
-        isRecord(callee) &&
-        callee['type'] === 'Identifier' &&
-        names.get(String(callee['name'])) === 'Tagged';
-      const viaClass = base['type'] === 'Identifier' && tagged.has(String(base['name']));
-      if (viaCore || viaClass) {
-        tagged.add(name);
-        grew = true;
-      }
+      if (base === undefined || !isTaggedBase(base, tagged, names)) continue;
+      tagged.add(name);
+      grew = true;
     }
   }
   return tagged;

@@ -3,6 +3,7 @@ import { durationTemplate } from './templates/duration.ts';
 import { flipTemplate } from './templates/flip.ts';
 import { lambdaTemplate } from './templates/lambda.ts';
 import { logTemplate } from './templates/log.ts';
+import { mainTemplate } from './templates/main.ts';
 import { unknownTemplate } from './templates/unknown.ts';
 import type { Ports } from './ports.ts';
 import type {
@@ -27,6 +28,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = {
   'src/migrated/duration.ts': durationTemplate,
   'src/migrated/log.ts': logTemplate,
   'airlocks/lambda.ts': lambdaTemplate,
+  'airlocks/main.ts': mainTemplate,
 };
 
 const IMPORT_SPECIFIER = /(?:from|import)\s*\(?\s*(['"])(\.{1,2}\/[^'"]+)\1/g;

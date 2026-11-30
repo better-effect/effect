@@ -24,6 +24,15 @@ export const DEFAULT_NO_INSTANCEOF_FAILURE_OPTIONS: NoInstanceofFailureOptions =
   failureClasses: DEFAULT_FAILURE_CLASSES,
 };
 
+/** True when `parent` is `!<binary>`. */
+function isNegation(parent: NodeRecord | undefined, binary: NodeRecord): boolean {
+  return (
+    parent?.['type'] === 'UnaryExpression' &&
+    parent['operator'] === '!' &&
+    parent['argument'] === binary
+  );
+}
+
 /** Reports `instanceof` on a failure class and rewrites it to a tag comparison when that is certain to compile. */
 export const noInstanceofFailureRule: YagniRule = defineYagniRule({
   name: 'no-instanceof-failure',
@@ -63,11 +72,8 @@ export const noInstanceofFailureRule: YagniRule = defineYagniRule({
       const name = String(left['name']);
       if (!isTypedFailureOperand(scopeOf(left), name, classes)) return undefined;
       const parent = parentOf(binary);
-      const negated =
-        parent?.['type'] === 'UnaryExpression' &&
-        parent['operator'] === '!' &&
-        parent['argument'] === binary;
-      const outer = negated ? parent : binary;
+      const negated = isNegation(parent, binary);
+      const outer = negated && parent !== undefined ? parent : binary;
       const comparison = `${name}.${key} ${negated ? '!==' : '==='} '${found.tag}'`;
       const text = needsParens(parentOf(outer), outer) ? `(${comparison})` : comparison;
       return { range: rangeOf(outer), text };

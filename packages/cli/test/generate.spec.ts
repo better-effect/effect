@@ -6,7 +6,7 @@ Feature: generate stage (modules that migrated code imports but the project does
 
   Background:
     Given a project in a temp directory
-    And templates for airlocks/unknown.ts, src/migrated/flip.ts, src/migrated/duration.ts, src/migrated/log.ts and airlocks/lambda.ts
+    And templates for airlocks/unknown.ts, src/migrated/flip.ts, src/migrated/duration.ts, src/migrated/log.ts , airlocks/lambda.ts and airlocks/main.ts
 
   Scenario: an import of a generated module with no file writes it from the template
     Given src/a.ts imports ./migrated/flip.ts and that file does not exist
@@ -76,6 +76,11 @@ Feature: generate stage (modules that migrated code imports but the project does
     Then the invocation rejects instead of hanging
     And omitting abandonAfter is a compile error (require-abandon-after)
 
+  Scenario: the process-main recipe is a template and type-checks with the others
+    Given airlocks/main.ts among the templates written into the fixture project
+    When tsc --noEmit runs
+    Then it exits with code 0 and prints nothing
+
   Scenario: import style kit changes the specifiers inside templates
     Given each template rendered with importStyle kit and with importStyle packages
     Then kit text imports only from @better-effect/kit and packages text never does
@@ -110,6 +115,7 @@ import { Tagged } from '@better-effect/core';
 import { wire } from '@better-effect/wire';
 import { UnknownFailure } from './airlocks/unknown.ts';
 import { lambdaHandler } from './airlocks/lambda.ts';
+import { runMain } from './airlocks/main.ts';
 import { flip } from './src/migrated/flip.ts';
 import { parseDurationMs } from './src/migrated/duration.ts';
 import { consoleLogger } from './src/migrated/log.ts';
@@ -159,6 +165,8 @@ const lambda = {
   defect: await settled(defectHandler(event, context(1000))),
   hang: await Promise.race([settled(hangHandler(event, context(60))), sleep(3000).then(() => 'stuck')]),
 };
+
+void runMain;
 
 process.stdout.write(JSON.stringify({
   unknown: { tag: unknown.name, isError: unknown instanceof Error, sameCause: unknown.cause === thrown },

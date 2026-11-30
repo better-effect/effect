@@ -247,6 +247,10 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       "Effect's schedule options map to explicit `retry` options",
       'Write `times`, `delay` or `policy`, and `retryOnError`; see `#retry`',
     ],
+    autoRetryIdempotent: [
+      'A retry around a deadline needs the `idempotent` mark',
+      'Check that the call is safe to repeat, or remove the retry; see `#retry`',
+    ],
     autoRepeat: [
       "Effect's `repeat` options map to `repeat(op, { times, delay })`",
       'Write the count and the wait explicitly; see `#retry`',
