@@ -737,7 +737,7 @@ describe('wire/build', () => {
     const outcome = await run(app.deps);
     if (outcome.kind === 'defect') {
       expect(
-        String(outcome.error instanceof Error ? outcome.error.message : outcome.error),
+        String(outcome.defect instanceof Error ? outcome.defect.message : outcome.defect),
       ).toContain('disposed');
     } else {
       expect(outcome.kind).toBe('aborted');

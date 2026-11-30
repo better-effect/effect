@@ -2,7 +2,7 @@
 # core/resource
 
 Source: T-145, rewritten by T-620 (phase 3, wave P3-A). Contract: docs/architecture/phase2/core.d.ts (`resource`, `Resource`, `ResourceOptions`, `DEFAULT_RELEASE_DEADLINE_MS`), core.md S-core-14, S-core-53, S-core-54, S-core-55.
-Phase 3 notes (T-620): `run` never rejects (DL-27), so every Then line about a run uses the outcome forms { kind: 'ok', value }, { kind: 'failure', error }, { kind: 'defect', error } (the field is `error`, CF-04) and { kind: 'aborted', reason }; settle and run report the same four kinds. Release errors are kept the way the platform's SuppressedError keeps them, and they take part in the precedence defect > failure > abort (DL-15(4), DL-15(6), CC-05, DV-21). Flag CF-14: QS-17 says "the outcome stays the typed failure" and CC-05 says a release error "does not replace the outcome", while DL-15(6) and CC-01 put a defect above a typed failure; we keep the precedence (core-A14): a release error after a typed failure is a defect and the failure is suppressed. Flag D-39: release receives the value only. Flag V-26: the name DEFAULT_RELEASE_DEADLINE_MS is kept until the rename pass. Native-first note (DL-34): `await using` with a plain disposable or an AsyncDisposableStack is the native path; `resource` adds a typed acquire failure and a shielded acquire. Every release, acquire or body that has to ignore a signal is released by a gate or deferred that the scenario opens itself before it ends, so no spec can hang. Scenarios marked @phase3 changed or are new; the others keep their text.
+Phase 3 notes (T-620): `run` never rejects (DL-27), so every Then line about a run uses the outcome forms { kind: 'ok', value }, { kind: 'failure', error }, { kind: 'defect', defect } (the field is `defect`, DL-62) and { kind: 'aborted', reason }; settle and run report the same four kinds. Release errors are kept the way the platform's SuppressedError keeps them, and they take part in the precedence defect > failure > abort (DL-15(4), DL-15(6), CC-05, DV-21). Flag CF-14: QS-17 says "the outcome stays the typed failure" and CC-05 says a release error "does not replace the outcome", while DL-15(6) and CC-01 put a defect above a typed failure; we keep the precedence (core-A14): a release error after a typed failure is a defect and the failure is errors. Flag D-39: release receives the value only. Flag V-26: the name DEFAULT_RELEASE_DEADLINE_MS is kept until the rename pass. Native-first note (DL-34): `await using` with a plain disposable or an AsyncDisposableStack is the native path; `resource` adds a typed acquire failure and a shielded acquire. Every release, acquire or body that has to ignore a signal is released by a gate or deferred that the scenario opens itself before it ends, so no spec can hang. Scenarios marked @phase3 changed or are new; the others keep their text.
 Test support assumed (RED-SPEC): manual clock, `deferred()`, `gate()`, a `log` array, a `mkResource(label)` helper returning acquire and release functions that log "<label>:acquire" / "<label>:release" and hand out a fresh object `{ id: label }` as the value.
 Notation: "using block" = the op body that does `await using r = await use(resource(acquire, release))` and then its own code.
 
@@ -89,7 +89,7 @@ Feature: core/resource
     Given the using code returns 1 and release throws Error("close-failed")
     When settle(usingOp) runs
     Then the outcome is { kind: "defect", error: that same Error instance }
-    And no suppressed list is present
+    And no errors list is present
 
   @B-Effect-coreconc01-77 @upstream:Effect.test.ts:3591 @D-39
   Scenario: release that rejects asynchronously is a defect, same as a throw
@@ -101,7 +101,7 @@ Feature: core/resource
   Scenario Outline: an invalid releaseDeadline is a misuse defect at run time
     Given resource(acquire, release, { releaseDeadline: <ms> })
     When the resource op runs
-    Then the run resolves { kind: 'defect', error } where error is a RangeError
+    Then the run resolves { kind: 'defect', defect } where defect is a RangeError
     And acquire was never called
 
     Examples:
@@ -165,7 +165,7 @@ Feature: core/resource
   Scenario: a release that exceeds releaseDeadline is a defect naming the deadline
     Given a manual clock, resource(acquire, release, { releaseDeadline: 500 }) and release waits on a gate that stays closed until the end of the scenario
     When the using block finishes and the clock advances by 500 ms
-    Then settle's outcome is { kind: "defect", error } whose error is a plain Error (not a Tagged one) with a message containing "500"
+    Then settle's outcome is { kind: "defect", defect } whose defect is a plain Error (not a Tagged one) with a message containing "500"
     And error._tag is undefined
     And the test opens the gate afterwards so that the release can end (nothing is left hanging)
 
@@ -224,23 +224,23 @@ Feature: core/resource
   # ------------------------------------------------------------ combined endings
 
   @B-Effect-coreconc01-78 @upstream:Effect.test.ts:3568 @D-04 @Q-P01-06 @DL-15 @CC-05 @CF-14 @phase3
-  Scenario: the using code fails and release throws as well: the defect is primary, the failure suppressed
+  Scenario: the using code fails and release throws as well: the defect is primary, the failure errors
     Given the using code fails with "usage failure" and release throws Error("release-failed")
     When settle(usingOp) runs
-    Then the outcome is { kind: "defect", error: that Error, suppressed: [ "usage failure" ] }
+    Then the outcome is { kind: "defect", error: that Error, errors: [ "usage failure" ] }
     # re-base: the statement kept the usage failure as primary; precedence is defect > failure (flag CF-14: QS-17 wording says the failure stays, DL-15(6) says the defect wins; the defect is kept)
 
   @B-Scope-coreconc03-04 @upstream:Scope.test.ts:172 @D-04 @Q-P01-06 @DL-15 @CF-14 @phase3
   Scenario: a failing body with a throwing cleanup has the same shape
     Given the body fails with "error" and the only cleanup throws "release" (a thrown string)
     When settle(usingOp) runs
-    Then the outcome is { kind: "defect", error: "release", suppressed: [ "error" ] }
+    Then the outcome is { kind: "defect", error: "release", errors: [ "error" ] }
 
   @B-Effect-coreconc01-78 @D-04 @core-A14 @Q-P01-06 @DL-15 @QS-17 @phase3
-  Scenario: abort plus a throwing release is a defect with the abort reason suppressed
+  Scenario: abort plus a throwing release is a defect with the abort reason errors
     Given the using code waits on its signal and release throws Error("release-failed")
     When the controller aborts with "halt"
-    Then settle reports { kind: "defect", error: that Error, suppressed: [ "halt" ] }
+    Then settle reports { kind: "defect", error: that Error, errors: [ "halt" ] }
 
   @B-Scope-coreconc03-04 @D-04 @Q-P01-06
   Scenario: two throwing releases still end as one defect and neither error is lost
@@ -248,7 +248,7 @@ Feature: core/resource
     When settle(usingOp) runs
     Then both releases ran, b first and then a
     And the outcome kind is "defect"
-    And ea and eb are both reachable from the outcome (the defect itself and its suppressed list) without either being modified
+    And ea and eb are both reachable from the outcome (the defect itself and its errors list) without either being modified
     # exact placement (which is primary) follows the native SuppressedError chain handled by core-A14; RED-SPEC pins it once GREEN decides
 
   # ------------------------------------------------------------ phase 3 additions
@@ -257,7 +257,7 @@ Feature: core/resource
   Scenario: the error chain of a failed block and a throwing release follows the platform's SuppressedError shape
     Given a using block that throws Error("body") and a release that throws Error("release")
     When settle(usingOp) runs
-    Then the outcome is { kind: "defect", error: Error("release"), suppressed: [ Error("body") ] }
+    Then the outcome is { kind: "defect", error: Error("release"), errors: [ Error("body") ] }
     And the pair matches what a native "await using" block reports: a SuppressedError whose error is the release Error and whose suppressed is the body Error
 
   @B-Effect-coreconc01-77 @DL-34 @DL-15 @phase3
@@ -349,7 +349,8 @@ import { op } from '../src/op.ts';
 import { DEFAULT_RELEASE_DEADLINE_MS, resource } from '../src/resource.ts';
 import { run } from '../src/run.ts';
 import { shield } from '../src/shield.ts';
-import type { Op, OpContext, Outcome, Resource, RunContext } from '../src/types.ts';
+import type { Result } from '../src/result.ts';
+import type { Op, OpContext, Resource, RunContext } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import type { Deferred } from './support/deferred.ts';
 import { manualClock } from './support/manual-clock.ts';
@@ -450,8 +451,8 @@ function handleOf(id: string): Handle {
   return { id };
 }
 
-/** Collects an error and everything reachable through suppressed lists and SuppressedError links. */
-function reachable(outcome: Outcome<unknown, unknown>): unknown[] {
+/** Collects an error and everything reachable through errors lists and SuppressedError links. */
+function reachable(outcome: Result<unknown, unknown>): unknown[] {
   const seen: unknown[] = [];
   const collect = (value: unknown): void => {
     seen.push(value);
@@ -460,7 +461,7 @@ function reachable(outcome: Outcome<unknown, unknown>): unknown[] {
       collect(value.suppressed);
     }
   };
-  if (outcome.kind === 'defect') collect(outcome.error);
+  if (outcome.kind === 'defect') collect(outcome.defect);
   for (const entry of suppressedOf(outcome) ?? []) collect(entry);
   return seen;
 }
@@ -526,7 +527,7 @@ describe('core/resource', () => {
     readonly ending: string;
     readonly body: (ctx: Ctx) => Promise<unknown>;
     readonly abort: boolean;
-    readonly expected: (thrown: Error) => Outcome<unknown, unknown>;
+    readonly expected: (thrown: Error) => Result<unknown, unknown>;
   }> = [
     {
       ending: 'returning "v"',
@@ -544,7 +545,7 @@ describe('core/resource', () => {
       ending: 'throwing Error("d")',
       body: () => throwNow(new Error('d')),
       abort: false,
-      expected: (thrown) => ({ kind: 'defect', error: thrown }),
+      expected: (thrown) => ({ kind: 'defect', defect: thrown }),
     },
     {
       ending: 'being aborted with "a"',
@@ -627,7 +628,7 @@ describe('core/resource', () => {
     const outcome = await run(block);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(closed);
-    expect('suppressed' in outcome).toBe(false);
+    expect('errors' in outcome).toBe(false);
   });
 
   it('[B-Effect-coreconc01-77] release that rejects asynchronously is a defect, same as a throw', async () => {
@@ -1016,7 +1017,7 @@ describe('core/resource', () => {
 
   // ------------------------------------------------------------------ combined endings
 
-  it('[B-Effect-coreconc01-78] the using code fails and release throws as well: the defect is primary, the failure suppressed', async () => {
+  it('[B-Effect-coreconc01-78] the using code fails and release throws as well: the defect is primary, the failure errors', async () => {
     const releaseFailed = new Error('release-failed');
     const block = usingBlock(
       resource(returning(handleOf('db')), () => throwNow(releaseFailed)),
@@ -1025,8 +1026,8 @@ describe('core/resource', () => {
     const outcome = await run(block);
     expect(outcome).toEqual({
       kind: 'defect',
-      error: releaseFailed,
-      suppressed: ['usage failure'],
+      defect: releaseFailed,
+      errors: ['usage failure'],
     });
     expect(defectOf(outcome)).toBe(releaseFailed);
   });
@@ -1036,11 +1037,11 @@ describe('core/resource', () => {
       resource(returning(handleOf('db')), () => throwNow('release')),
       (_value, ctx) => Promise.resolve(ctx.fail('error')),
     );
-    expect(await run(block)).toEqual({ kind: 'defect', error: 'release', suppressed: ['error'] });
+    expect(await run(block)).toEqual({ kind: 'defect', defect: 'release', errors: ['error'] });
   });
 
   it(
-    '[B-Effect-coreconc01-78] abort plus a throwing release is a defect with the abort reason suppressed',
+    '[B-Effect-coreconc01-78] abort plus a throwing release is a defect with the abort reason errors',
     async () => {
       const controller = new AbortController();
       const releaseFailed = new Error('release-failed');
@@ -1051,7 +1052,7 @@ describe('core/resource', () => {
       const { pending } = await started(block, { signal: controller.signal });
       controller.abort('halt');
       const outcome = await pending;
-      expect(outcome).toEqual({ kind: 'defect', error: releaseFailed, suppressed: ['halt'] });
+      expect(outcome).toEqual({ kind: 'defect', defect: releaseFailed, errors: ['halt'] });
       expect(defectOf(outcome)).toBe(releaseFailed);
     },
     SPEC_TIMEOUT_MS,
@@ -1089,7 +1090,7 @@ describe('core/resource', () => {
       () => throwNow(bodyError),
     );
     const outcome = await run(block);
-    expect(outcome).toEqual({ kind: 'defect', error: releaseError, suppressed: [bodyError] });
+    expect(outcome).toEqual({ kind: 'defect', defect: releaseError, errors: [bodyError] });
     let native: unknown;
     try {
       await using disposable: AsyncDisposable = {
@@ -1166,11 +1167,11 @@ describe('core/resource', () => {
 
   const tempRows: ReadonlyArray<{
     readonly ending: string;
-    readonly expected: Outcome<unknown, unknown>;
+    readonly expected: Result<unknown, unknown>;
   }> = [
     { ending: 'by returning "v"', expected: { kind: 'ok', value: 'v' } },
     { ending: 'by failing with "e"', expected: { kind: 'failure', error: 'e' } },
-    { ending: 'by throwing Error("d")', expected: { kind: 'defect', error: new Error('d') } },
+    { ending: 'by throwing Error("d")', expected: { kind: 'defect', defect: new Error('d') } },
     { ending: 'because the run is aborted with "a"', expected: { kind: 'aborted', reason: 'a' } },
   ];
   for (const row of tempRows) {
@@ -1192,7 +1193,7 @@ describe('core/resource', () => {
             existedInside = await exists(dir);
             bodyStarted.resolve(undefined);
             if (row.expected.kind === 'failure') return ctx.fail('e');
-            if (row.expected.kind === 'defect') throw row.expected.error;
+            if (row.expected.kind === 'defect') throw row.expected.defect;
             if (row.expected.kind === 'aborted') return untilAborted(ctx.signal);
             return 'v';
           });

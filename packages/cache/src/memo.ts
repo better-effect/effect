@@ -1,7 +1,9 @@
 // memo: caches the outcome of an op factory per key (values and typed failures alike), with LRU capacity and shared in-flight loads.
 /* eslint-disable @typescript-eslint/prefer-promise-reject-errors -- abort reasons are arbitrary values by design */
 import { err, ok, settle } from '@better-effect/core';
-import type { Op, Outcome, Result, RunContext } from '@better-effect/core';
+import type { Err, Ok, Op, Result, RunContext } from '@better-effect/core';
+
+type Done<A, E> = Ok<A> | Err<E>;
 
 /** Entries kept at most when `capacity` is not given; the least recently used one goes first. */
 export const DEFAULT_MEMO_CAPACITY = 1000;
@@ -36,7 +38,7 @@ type Key = string | number;
 interface Load<A, E> {
   readonly key: Key;
   readonly controller: AbortController;
-  readonly settled: Promise<Result<A, E>>;
+  readonly settled: Promise<Done<A, E>>;
   waiters: number;
   cancelled: boolean;
   slot?: Slot<A, E>;
@@ -44,16 +46,16 @@ interface Load<A, E> {
 
 type Slot<A, E> =
   | { readonly kind: 'pending'; readonly load: Load<A, E> }
-  | { readonly kind: 'stored'; readonly result: Result<A, E>; readonly expiresAt: number };
+  | { readonly kind: 'stored'; readonly result: Done<A, E>; readonly expiresAt: number };
 
 function clockNow(ctx: RunContext | undefined): number {
   return ctx?.clock?.now() ?? Date.now();
 }
 
-function deliver<A, E>(outcome: Outcome<A, E>): Result<A, E> {
+function deliver<A, E>(outcome: Result<A, E>): Done<A, E> {
   if (outcome.kind === 'ok') return ok(outcome.value);
   if (outcome.kind === 'failure') return err(outcome.error);
-  throw outcome.kind === 'defect' ? outcome.error : outcome.reason;
+  throw outcome.kind === 'defect' ? outcome.defect : outcome.reason;
 }
 
 // The shared load keeps the starter's clock and random, but never its signal or ending records.
@@ -89,7 +91,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     }
   };
 
-  const join = (load: Load<A, E>, signal: AbortSignal | undefined): Promise<Result<A, E>> => {
+  const join = (load: Load<A, E>, signal: AbortSignal | undefined): Promise<Done<A, E>> => {
     load.waiters += 1;
     if (signal === undefined) return load.settled;
     return new Promise((resolve, reject) => {
@@ -118,11 +120,11 @@ export function memo<Args extends readonly unknown[], A, E, R>(
 
   // Decides what a finished load leaves behind; a ttl that throws turns the load into a defect.
   const finish = (
-    outcome: Outcome<A, E>,
+    outcome: Result<A, E>,
     key: Key,
     load: Load<A, E> | undefined,
     now: number,
-  ): Outcome<A, E> => {
+  ): Result<A, E> => {
     if (load?.cancelled === true) return outcome;
     const current = load === undefined || slots.get(key) === load.slot;
     let settled = outcome;
@@ -132,7 +134,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
       try {
         ms = typeof ttl === 'function' ? ttl(result, key) : ttl;
       } catch (error) {
-        settled = { kind: 'defect', error };
+        settled = { kind: 'defect', defect: error };
       }
       if (ms > 0 && current) {
         put(key, { kind: 'stored', result, expiresAt: now + ms });
@@ -147,17 +149,19 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     args: Args,
     deps: R,
     runCtx: RunContext | undefined,
-  ): Promise<Outcome<A, E>> => {
+  ): Promise<Result<A, E>> => {
     try {
       const done = await settle(factory(...args))(deps, runCtx);
-      return done.ok ? done.value : done.error;
+      return done.kind === 'ok'
+        ? done.value
+        : { kind: 'defect', defect: new TypeError('settle failed') };
     } catch (error) {
-      return { kind: 'defect', error };
+      return { kind: 'defect', defect: error };
     }
   };
 
   return (...args: Args): Op<A, E, R> =>
-    (deps: R, ctx?: RunContext): Promise<Result<A, E>> => {
+    (deps: R, ctx?: RunContext): Promise<Done<A, E>> => {
       const signal = ctx?.signal;
       if (signal?.aborted === true) return Promise.reject(signal.reason);
       const key = options?.key?.(...args) ?? DEFAULT_MEMO_KEY;
@@ -177,9 +181,9 @@ export function memo<Args extends readonly unknown[], A, E, R>(
         );
       }
       const controller = new AbortController();
-      let resolveLoad: (result: Result<A, E>) => void = () => undefined;
+      let resolveLoad: (result: Done<A, E>) => void = () => undefined;
       let rejectLoad: (thrown: unknown) => void = () => undefined;
-      const settled = new Promise<Result<A, E>>((resolve, reject) => {
+      const settled = new Promise<Done<A, E>>((resolve, reject) => {
         resolveLoad = resolve;
         rejectLoad = reject;
       });

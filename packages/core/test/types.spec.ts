@@ -1,5 +1,5 @@
 /*
-# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Outcome: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `suppressed`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; inside asResult / allSettled data the Result shape `{ ok, value|error }` is unchanged.
+# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Result: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `errors`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; since DL-62 asResult / allSettled data use the same kind forms (only `ok` and `failure` there).
 Feature: core/types
   As a library user
   I want the type-only surface of the core package to infer the right shapes
@@ -76,29 +76,29 @@ Feature: core/types
     Then a plain async function of the same call shape and an op built with op() have identical type text
     And two structurally equal Op types from different declarations are mutually assignable
 
-  @types:Outcome @S-core-21 @D-29
-  Scenario: Outcome narrows on kind
-    Given o of type Outcome<number, NotFound>
+  @types:Result @S-core-21 @D-29
+  Scenario: Result narrows on kind
+    Given o of type Result<number, NotFound>
     Then inside "o.kind === 'ok'" the field value is number
     And inside "o.kind === 'failure'" the field error is NotFound
-    And inside "o.kind === 'defect'" the field error is unknown (renamed from defect, DL-27 / CF-04)
+    And inside "o.kind === 'defect'" the field defect is unknown (DL-62)
     And inside "o.kind === 'aborted'" the field reason is unknown
 
-  @types:Outcome
+  @types:Result
   Scenario: fields exist only on their own kind
-    Given o of type Outcome<number, NotFound> narrowed to kind "failure"
+    Given o of type Result<number, NotFound> narrowed to kind "failure"
     Then reading o.value is a type error
-    And reading o.defect (the pre-DL-27 field name) is a type error; the defect kind carries `error`
+    And reading o.defect is a type error; the field belongs to the defect kind
     And reading o.reason is a type error
 
-  @types:Outcome @D-04
-  Scenario: only losing kinds carry suppressed
-    Then the "ok" branch has no "suppressed" field
-    And the "failure", "defect" and "aborted" branches have an optional readonly suppressed array of unknown
+  @types:Result @D-04
+  Scenario: only losing kinds carry errors
+    Then the "ok" branch has no "errors" field
+    And the "failure", "defect" and "aborted" branches have an optional readonly errors array of unknown
 
-  @types:Outcome @S-core-21
-  Scenario: Outcome uses kind and never _tag
-    Then "_tag" is not a key of any Outcome branch
+  @types:Result @S-core-21
+  Scenario: Result uses kind and never _tag
+    Then "_tag" is not a key of any Result branch
     And an exhaustive switch over o.kind ending in "const never: never = o" compiles
 
   @types:TagOf
@@ -204,7 +204,7 @@ Feature: core/types
 
   @types:Scope @types:Task @types:SpawnOptions @D-38
   Scenario: scope handle and task shapes
-    Then Task<number, NotFound>.done is Promise<Outcome<number, NotFound>>
+    Then Task<number, NotFound>.done is Promise<Result<number, NotFound>>
     And Task.abort accepts an optional reason and returns void
     And Scope.size is a readonly number and Scope.signal is an AbortSignal
     And SpawnOptions has optional key (PropertyKey) and optional signal (AbortSignal)
@@ -250,11 +250,10 @@ import type {
   MemberOf,
   Op,
   OpContext,
-  Outcome,
+  Result,
   Recovered,
   Resource,
   ResourceOptions,
-  Result,
   ResultsOf,
   ReturnedDeps,
   ReturnedError,
@@ -414,25 +413,25 @@ describe('core/types', () => {
     expect(typeof built).toBe('function');
   });
 
-  it('[types:Outcome] Outcome narrows on kind', () => {
+  it('[types:Result] Result narrows on kind', () => {
     typeOnly(() => {
-      typeOnly((o: Outcome<number, NotFound>) => {
+      typeOnly((o: Result<number, NotFound>) => {
         if (o.kind === 'ok') expectType<number>()(o.value);
         if (o.kind === 'failure') expectType<NotFound>()(o.error);
-        if (o.kind === 'defect') expectType<unknown>()(o.error);
+        if (o.kind === 'defect') expectType<unknown>()(o.defect);
         if (o.kind === 'aborted') expectType<unknown>()(o.reason);
       });
     });
     expect(true).toBe(true);
   });
 
-  it('[types:Outcome] fields exist only on their own kind', () => {
+  it('[types:Result] fields exist only on their own kind', () => {
     typeOnly(() => {
-      typeOnly((o: Outcome<number, NotFound>) => {
+      typeOnly((o: Result<number, NotFound>) => {
         if (o.kind === 'failure') {
           // @ts-expect-error value belongs to kind "ok"
           void o.value;
-          // @ts-expect-error the pre-DL-27 field name defect no longer exists
+          // @ts-expect-error defect belongs to kind "defect"
           void o.defect;
           // @ts-expect-error reason belongs to kind "aborted"
           void o.reason;
@@ -442,30 +441,30 @@ describe('core/types', () => {
     expect(true).toBe(true);
   });
 
-  it('[types:Outcome] only losing kinds carry suppressed', () => {
-    type O = Outcome<number, NotFound>;
+  it('[types:Result] only losing kinds carry errors', () => {
+    type O = Result<number, NotFound>;
     type Ok = Extract<O, { kind: 'ok' }>;
     type Failure = Extract<O, { kind: 'failure' }>;
     type Defect = Extract<O, { kind: 'defect' }>;
     type Aborted = Extract<O, { kind: 'aborted' }>;
     typeOnly(() => {
-      expectEqual<'suppressed' extends keyof Ok ? true : false, false>();
-      expectEqual<Failure['suppressed'], readonly unknown[] | undefined>();
-      expectEqual<Defect['suppressed'], readonly unknown[] | undefined>();
-      expectEqual<Aborted['suppressed'], readonly unknown[] | undefined>();
-      expectEqual<{} extends Pick<Failure, 'suppressed'> ? true : false, true>();
+      expectEqual<'errors' extends keyof Ok ? true : false, false>();
+      expectEqual<Failure['errors'], readonly unknown[] | undefined>();
+      expectEqual<Defect['errors'], readonly unknown[] | undefined>();
+      expectEqual<Aborted['errors'], readonly unknown[] | undefined>();
+      expectEqual<{} extends Pick<Failure, 'errors'> ? true : false, true>();
       typeOnly((f: Failure) => {
-        // @ts-expect-error suppressed is readonly
-        f.suppressed = [];
+        // @ts-expect-error errors is readonly
+        f.errors = [];
       });
     });
     expect(true).toBe(true);
   });
 
-  it('[types:Outcome] Outcome uses kind and never _tag', () => {
+  it('[types:Result] Result uses kind and never _tag', () => {
     typeOnly(() => {
-      expectEqual<'_tag' extends KeysOfUnion<Outcome<number, NotFound>> ? true : false, false>();
-      typeOnly((o: Outcome<number, NotFound>) => {
+      expectEqual<'_tag' extends KeysOfUnion<Result<number, NotFound>> ? true : false, false>();
+      typeOnly((o: Result<number, NotFound>) => {
         switch (o.kind) {
           case 'ok':
             return 1;
@@ -701,7 +700,7 @@ describe('core/types', () => {
 
   it('[types:Scope] scope handle and task shapes', () => {
     typeOnly(() => {
-      expectEqual<Task<number, NotFound>['done'], Promise<Outcome<number, NotFound>>>();
+      expectEqual<Task<number, NotFound>['done'], Promise<Result<number, NotFound>>>();
       expectEqual<Task<number, NotFound>['abort'], (reason?: unknown) => void>();
       expectEqual<Scope<NotFound, {}>['size'], number>();
       expectEqual<Scope<NotFound, {}>['signal'], AbortSignal>();

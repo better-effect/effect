@@ -2,7 +2,7 @@
 // that is not built yet is parked until that key is built and then restarted (documented limit: code before
 // its first such read may run twice). Entries are adopted into a native AsyncDisposableStack in completion order.
 /* eslint-disable @typescript-eslint/only-throw-error, @typescript-eslint/prefer-promise-reject-errors -- failures, defects and abort reasons are arbitrary values thrown as-is by design */
-import { err, ok } from '@better-effect/core';
+import { err, ok, unwrap } from '@better-effect/core';
 import type {
   AnyOp,
   Deps,
@@ -70,7 +70,7 @@ export const OP_ARITY = 2;
 
 // Thrown by the deps proxy to stop a factory that read a key still being built.
 const PARK = Symbol('park');
-// Precedence like the core runner: a defect beats a failure, which beats an abort; the rest is kept as suppressed.
+// Precedence like the core runner: a defect beats a failure, which beats an abort; the rest is kept as errors.
 const ORDER = ['defect', 'failure', 'aborted'];
 
 interface Ending {
@@ -80,7 +80,7 @@ interface Ending {
 interface Final {
   readonly kind: 'ok' | Ending['kind'];
   readonly value: unknown;
-  readonly suppressed: readonly unknown[];
+  readonly errors: readonly unknown[];
   readonly stack?: AsyncDisposableStack;
 }
 interface Build {
@@ -153,11 +153,12 @@ function startBuild(
             ...starter,
             signal,
           });
-          if (!result.ok) {
+          if (result.kind === 'failure') {
             close({ kind: 'failure', value: result.error });
             throw signal.reason;
           }
-          value = result.value;
+          // A defect or an abort reported as data (a hand-written op) is thrown like a rejection.
+          value = unwrap(result);
         }
       } catch (caught) {
         thrown = caught;
@@ -199,7 +200,7 @@ function startBuild(
     state.finished = true;
     if (!state.closed) {
       const deps = Object.fromEntries(Object.keys(factories).map((k) => [k, built.get(k)]));
-      return { kind: 'ok', value: deps, suppressed: [], stack };
+      return { kind: 'ok', value: deps, errors: [], stack };
     }
     state.sealed = true;
     let cleanup: unknown[] = [];
@@ -210,12 +211,12 @@ function startBuild(
       (a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind),
     );
     const lost = rest.map((ending) => ending.value);
-    if (cleanup.length === 0) return { ...main, suppressed: lost, stack };
+    if (cleanup.length === 0) return { ...main, errors: lost, stack };
     const defect = main.kind === 'defect';
     return {
       kind: 'defect',
       value: defect ? new SuppressedError(cleanup[0], main.value) : cleanup[0],
-      suppressed: defect ? lost : [main.value, ...lost],
+      errors: defect ? lost : [main.value, ...lost],
       stack,
     };
   })();
@@ -241,7 +242,8 @@ function conclude(ctx: RunContext | undefined, final: Final): Result<unknown, un
   const sink = (ctx as { readonly [ENDING_SINK]?: (record: unknown) => void } | undefined)?.[
     ENDING_SINK
   ];
-  sink?.({ kind: final.kind, value: final.value, suppressed: final.suppressed });
+  // The final ending already has the record's fields (kind, value, errors).
+  sink?.(final);
   if (final.kind === 'failure') return err(final.value);
   throw final.value;
 }
@@ -263,7 +265,7 @@ export function wire<F extends Record<string, AnyFactory>>(
     const signal = ctx?.signal;
     if (signal?.aborted === true) throw signal.reason;
     if (disposed) {
-      return conclude(ctx, { kind: 'aborted', value: new Error(DISPOSED_MESSAGE), suppressed: [] });
+      return conclude(ctx, { kind: 'aborted', value: new Error(DISPOSED_MESSAGE), errors: [] });
     }
     if (current === undefined) {
       const fresh = startBuild(map, options?.signal, ctx);

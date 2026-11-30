@@ -4,7 +4,7 @@
 Package `@better-effect/core`, unit `shield`: let an op finish although the caller is aborted, then end the caller aborted.
 
 ```gherkin
-# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Outcome: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `suppressed`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; inside asResult / allSettled data the Result shape `{ ok, value|error }` is unchanged.
+# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Result: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `errors`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; since DL-62 asResult / allSettled data use the same kind forms (only `ok` and `failure` there).
 Feature: core/shield
   As a developer with a step that must not be cut in half (a commit, a release, a flush)
   I want to run it to completion even when the caller aborts
@@ -31,7 +31,7 @@ Feature: core/shield
       | source                  | outcome                     |
       | returns 7               | { kind: 'ok', value: 7 }    |
       | fails with 'bad'        | { kind: 'failure', error: 'bad' } |
-      | throws the Error X      | { kind: 'defect', error: X } |
+      | throws the Error X      | { kind: 'defect', defect: X } |
 
   @B-Effect-coreconc01-55 @D-38
   Scenario: inside the shield the signal never aborts
@@ -117,14 +117,14 @@ Feature: core/shield
     Given a shielded op that waits at the gate and then throws the error X
     And a controller aborted with 123 while it waits
     When the gate opens and the run is settled
-    Then the outcome is `{ kind: 'defect', error: X }` with the identical instance
-    And `suppressed` is [123]
+    Then the outcome is `{ kind: 'defect', defect: X }` with the identical instance
+    And `errors` is [123]
 
   @B-Effect-coreconc01-55 @D-38
   Scenario: a throwing cleanup inside the shield is a defect even without a pending abort
     Given a shielded op whose `finally` throws C after returning 'v'
     When it is settled without abort
-    Then the outcome is `{ kind: 'defect', error: C }`
+    Then the outcome is `{ kind: 'defect', defect: C }`
 
   @B-Effect-coreconc01-55 @D-38
   Scenario: the caller is already aborted on entry
@@ -166,7 +166,8 @@ import { run } from '../src/run.ts';
 import { shield } from '../src/shield.ts';
 import { Tagged } from '../src/tagged.ts';
 import { orElse } from '../src/transform.ts';
-import type { Op, Outcome } from '../src/types.ts';
+import type { Result } from '../src/result.ts';
+import type { Op } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import type { Deferred } from './support/deferred.ts';
 import { abortListenerCount } from './support/listeners.ts';
@@ -254,7 +255,7 @@ describe('core/shield', () => {
   const transparentRows: ReadonlyArray<{
     readonly name: string;
     readonly source: () => Op<unknown, string>;
-    readonly expected: Outcome<unknown, string>;
+    readonly expected: Result<unknown, string>;
   }> = [
     {
       name: 'returns 7',
@@ -269,7 +270,7 @@ describe('core/shield', () => {
     {
       name: 'throws the Error X',
       source: () => throwing(failureX),
-      expected: { kind: 'defect', error: failureX },
+      expected: { kind: 'defect', defect: failureX },
     },
   ];
   for (const row of transparentRows) {
