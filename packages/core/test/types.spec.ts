@@ -19,7 +19,7 @@ Feature: core/types
 
   @types:ValueOf @types:ErrorOf @types:Deps
   Scenario: an op without declared failures or deps
-    Given an op built by op()(async () => "x")
+    Given an op built by op('types-22')(async () => "x")
     Then ValueOf is string, ErrorOf is never and Deps is {}
 
   @types:SpecErrors @types:SpecDeps
@@ -73,7 +73,7 @@ Feature: core/types
 
   @types:Op
   Scenario: an op has no brand
-    Then a plain async function of the same call shape and an op built with op() have identical type text
+    Then a plain async function of the same call shape and an op built with op('types-76') have identical type text
     And two structurally equal Op types from different declarations are mutually assignable
 
   @types:Result @S-core-21 @D-29
@@ -193,7 +193,7 @@ Feature: core/types
 
   @types:OpContext @D-30
   Scenario: fail needs declared errors
-    Given a body of op() with no type argument
+    Given a body of op('types-196') with no type argument
     Then the type of its fail parameter's argument is never
     And a body with spec { errors: NotFound } accepts fail(new NotFound(...)) and rejects fail("text")
 
@@ -309,7 +309,7 @@ describe('core/types', () => {
   });
 
   it('[types:ErrorOf] an op without declared failures or deps', () => {
-    const built = op()(async () => 'x');
+    const built = op('built')(async () => 'x');
     typeOnly(() => {
       expectEqual<ValueOf<typeof built>, string>();
       expectEqual<ErrorOf<typeof built>, never>();
@@ -399,7 +399,7 @@ describe('core/types', () => {
   });
 
   it('[types:Op] an op has no brand', () => {
-    const built = op<{ deps: { n: number } }>()(async (ctx) => ctx.deps.n);
+    const built = op<{ deps: { n: number } }>('built')(async (ctx) => ctx.deps.n);
     type Plain = (deps: { n: number }, ctx?: RunContext) => Promise<Result<number, never>>;
     type Other = {
       (deps: { n: number }, ctx?: RunContext): Promise<Result<number, never>>;
@@ -645,7 +645,7 @@ describe('core/types', () => {
       subNet: Op<number, NotFound, { net: Net }>,
       settled: Result<number, NotFound>,
     ) =>
-      op<{ errors: NotFound; deps: { db: Db } }>()(async (ctx) => {
+      op<{ errors: NotFound; deps: { db: Db } }>('types-648')(async (ctx) => {
         await ctx.use(subOk);
         // @ts-expect-error Denied is not declared
         await ctx.use(subDenied);
@@ -659,7 +659,7 @@ describe('core/types', () => {
       expectEqual<OpContext<NotFound, { db: Db }>['deps'], { db: Db }>();
       expectEqual<ReturnType<typeof body>, Op<number, NotFound, { db: Db }>>();
     });
-    const built = op<{ errors: NotFound }>()(async (ctx) => ctx.random());
+    const built = op<{ errors: NotFound }>('built')(async (ctx) => ctx.random());
     expect(typeof built).toBe('function');
   });
 
@@ -668,18 +668,18 @@ describe('core/types', () => {
       expectEqual<Parameters<OpContext<never, {}>['fail']>[0], never>();
       expectEqual<Parameters<OpContext<NotFound, {}>['fail']>[0], NotFound>();
       typeOnly((notFound: NotFound) =>
-        op<{ errors: NotFound }>()(async (ctx) => {
+        op<{ errors: NotFound }>('types-671')(async (ctx) => {
           // @ts-expect-error only declared failures can be raised
           ctx.fail('text');
           return ctx.fail(notFound);
         }),
       );
-      op()(async (ctx) => {
+      op('types-677')(async (ctx) => {
         // @ts-expect-error no errors declared
         return ctx.fail(new Error('x'));
       });
     });
-    const built = op()(async () => 1);
+    const built = op('built')(async () => 1);
     expect(typeof built).toBe('function');
   });
 

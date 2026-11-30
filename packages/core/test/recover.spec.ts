@@ -310,9 +310,10 @@ function failureOf<A, E>(outcome: Result<A, E>): E {
   return outcome.error;
 }
 
-const returns = <A>(value: A): Op<A> => op()(() => Promise.resolve(value));
-const failsWith = <E>(error: E): Op<never, E> => op<{ errors: E }>()(({ fail }) => fail(error));
-const throws = (thrown: Error): Op<never> => op()(() => Promise.reject(thrown));
+const returns = <A>(value: A): Op<A> => op('returns')(() => Promise.resolve(value));
+const failsWith = <E>(error: E): Op<never, E> =>
+  op<{ errors: E }>('failsWith')(({ fail }) => fail(error));
+const throws = (thrown: Error): Op<never> => op('throws')(() => Promise.reject(thrown));
 
 /** Settles only through the signal: rejects with the abort reason. */
 function waitForAbort(signal: AbortSignal): Promise<never> {
@@ -349,7 +350,7 @@ const decodeLike = (
   log: string[],
   options: DecodeOptions = {},
 ): Op<string, ParseError> =>
-  op<{ errors: ParseError }>()(({ fail }) => {
+  op<{ errors: ParseError }>('recover-352')(({ fail }) => {
     log.push('transform');
     if (input === 'bad') {
       return fail(new ParseError({ input }));
@@ -365,7 +366,7 @@ type Defaults = { defaults: { fallback: string } };
 
 /** Needs deps.defaults and returns its fallback. */
 const lookupDefault = (): Op<string, never, Defaults> =>
-  op<{ deps: Defaults }>()(({ deps }) => Promise.resolve(deps.defaults.fallback));
+  op<{ deps: Defaults }>('lookupDefault')(({ deps }) => Promise.resolve(deps.defaults.fallback));
 
 type InheritedTag = { name: string };
 
@@ -440,7 +441,7 @@ describe('core/recover', () => {
   it('[B-SchemaTransformation-schema03-02] a handler may return an op and its deps join the result', async () => {
     const log: string[] = [];
     const seen: { signal?: AbortSignal; at?: number } = {};
-    const lookup = op<{ deps: Defaults }>()(({ deps, signal, now }) => {
+    const lookup = op<{ deps: Defaults }>('lookup')(({ deps, signal, now }) => {
       seen.signal = signal;
       seen.at = now();
       return Promise.resolve(deps.defaults.fallback);
@@ -499,7 +500,7 @@ describe('core/recover', () => {
   it('[B-SchemaTransformation-schema03-01] invalid input is replaced by the handler value, also when it is asynchronous', async () => {
     const clock = manualClock();
     const handler = spy<[ParseError], Op<string>>(() =>
-      op()(async ({ sleep }) => {
+      op('handler')(async ({ sleep }) => {
         await sleep(100);
         return 'b';
       }),
@@ -547,7 +548,7 @@ describe('core/recover', () => {
     const reraise = (e: ParseError): Op<string, ParseError> | string =>
       e.input === 'bad' ? 'recovered' : failsWith(e);
     const mixed = (input: string): Op<string, ParseError> =>
-      op<{ errors: ParseError }>()(({ fail }) => fail(new ParseError({ input })));
+      op<{ errors: ParseError }>('mixed')(({ fail }) => fail(new ParseError({ input })));
     expect(await run(recover(mixed('bad'), { ParseError: reraise }), {})).toEqual({
       kind: 'ok',
       value: 'recovered',
@@ -688,7 +689,7 @@ describe('core/recover', () => {
   // ---------------------------------------------------------------- exceptional
 
   const cleaningOp = (log: string[]): Op<never, FailA> =>
-    op<{ errors: FailA }>()(async ({ signal }) => {
+    op<{ errors: FailA }>('cleaningOp')(async ({ signal }) => {
       try {
         return await waitForAbort(signal);
       } finally {
@@ -736,7 +737,7 @@ describe('core/recover', () => {
   it('[B-Effect-coreconc01-59] a using disposal also runs when the op is aborted under recover', async () => {
     const log: string[] = [];
     const handler = spy<[FailA], string>(() => 'handled');
-    const source = op<{ errors: FailA }>()(async ({ signal }) => {
+    const source = op<{ errors: FailA }>('source')(async ({ signal }) => {
       await using res = {
         [Symbol.asyncDispose]: (): Promise<void> => {
           log.push('disposed');
@@ -790,7 +791,7 @@ describe('core/recover', () => {
   it('[B-Effect-coreconc01-81] building a recovered op runs nothing, each run calls the handler at most once', async () => {
     const handler = spy<[FailA], string>(() => 'handled');
     const sourceCalls: number[] = [];
-    const source: Op<never, FailA> = op<{ errors: FailA }>()(({ fail }) => {
+    const source: Op<never, FailA> = op<{ errors: FailA }>('source')(({ fail }) => {
       sourceCalls.push(1);
       return fail(new FailA({ n: 1 }));
     });
