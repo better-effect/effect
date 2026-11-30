@@ -1,6 +1,6 @@
 // op: builder for typed ops. The body is a native async function; typed failures travel as Result values.
 /* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/only-throw-error, @typescript-eslint/prefer-promise-reject-errors -- {} is the empty deps default; abort reasons and failure sentinels are thrown as-is by design */
-import { NEVER_ABORTED_SIGNAL, resolveContext } from './internal/context.ts';
+import { resolveContext } from './internal/context.ts';
 import type { ResolvedContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { FailSignal, isFailSignal } from './internal/fail-signal.ts';
@@ -16,43 +16,6 @@ import type {
   SpecDeps,
   SpecErrors,
 } from './types.ts';
-
-// Settles with the body. When the signal fires and the body has not noticed it (no abort-aware call rejected)
-// by the next macrotask, rejects with the abort reason so an oblivious body cannot hang the run.
-function raceAbort<A>(
-  pending: Promise<A>,
-  signal: AbortSignal,
-  noticed: () => boolean,
-): Promise<A> {
-  if (signal === NEVER_ABORTED_SIGNAL) {
-    return pending;
-  }
-  return new Promise<A>((resolve, reject) => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const onAbort = (): void => {
-      timer = setTimeout(() => {
-        if (!noticed()) {
-          reject(signal.reason);
-        }
-      }, 0);
-    };
-    const cleanup = (): void => {
-      signal.removeEventListener('abort', onAbort);
-      clearTimeout(timer);
-    };
-    signal.addEventListener('abort', onAbort, { once: true });
-    pending.then(
-      (value) => {
-        cleanup();
-        resolve(value);
-      },
-      (thrown: unknown) => {
-        cleanup();
-        reject(thrown);
-      },
-    );
-  });
-}
 
 // Cleanup throws replace the ending they ran after. The thrown value stays the defect; what it replaced is reported as suppressed.
 function boundaryDefect(
@@ -107,8 +70,6 @@ export function op<Spec extends OpSpec = {}>(): <A>(
         throw resolved.signal.reason;
       }
       let failed: FailSignal | undefined;
-      let observed = false;
-      let usesInFlight = 0;
       const bodyCtx: OpContext<E, R> = {
         deps,
         signal: resolved.signal,
@@ -116,15 +77,7 @@ export function op<Spec extends OpSpec = {}>(): <A>(
           if (resolved.signal.aborted) {
             throw resolved.signal.reason;
           }
-          usesInFlight += 1;
-          const result = await invoke(sub, deps, resolved)
-            .catch((thrown: unknown) => {
-              observed ||= resolved.signal.aborted;
-              throw thrown;
-            })
-            .finally(() => {
-              usesInFlight -= 1;
-            });
+          const result = await invoke(sub, deps, resolved);
           if (result.ok) {
             return result.value;
           }
@@ -139,10 +92,7 @@ export function op<Spec extends OpSpec = {}>(): <A>(
         sleep(ms: number, options?: SleepOptions): Promise<void> {
           const signal =
             options?.signal === null ? undefined : (options?.signal ?? resolved.signal);
-          return resolved.clock.sleep(ms, { signal }).catch((thrown: unknown) => {
-            observed ||= resolved.signal.aborted;
-            throw thrown;
-          });
+          return resolved.clock.sleep(ms, { signal });
         },
         random: () => resolved.random(),
       };
@@ -166,7 +116,7 @@ export function op<Spec extends OpSpec = {}>(): <A>(
       };
       let value: A;
       try {
-        value = await raceAbort(pending, resolved.signal, () => observed || usesInFlight > 0);
+        value = await pending;
       } catch (thrown) {
         if (isFailSignal(thrown)) {
           return failure(thrown.error as E);
