@@ -1,5 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, isRecord } from '../../kit/ast.ts';
+import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -9,10 +9,12 @@ type Bindings = ReadonlyMap<string, EffectBinding>;
 
 /** What a class that extends an Effect context constructor looks like. */
 export interface ServiceClass {
-  /** `Context.Reference` classes have defaults and no automatic migration. */
+  /** `Context.Reference` classes carry a default value that becomes an exported factory entry. */
   readonly kind: 'service' | 'reference';
   /** Second type argument of the service (the shape), when present. */
   readonly shape: NodeRecord | undefined;
+  /** `defaultValue` option of a `Context.Reference`, when present. */
+  readonly defaultValue: NodeRecord | undefined;
 }
 
 function contextMember(node: unknown, bindings: Bindings): string | undefined {
@@ -21,18 +23,81 @@ function contextMember(node: unknown, bindings: Bindings): string | undefined {
   return use?.module === 'Context' ? use.member : undefined;
 }
 
-/** Reads `extends Context.Service<X, S>()('k')`, `extends Context.Tag('k')<X, S>()` and `extends Context.Reference<X>(...)`. */
+function defaultValueOf(options: unknown): NodeRecord | undefined {
+  if (!isRecord(options) || options['type'] !== 'ObjectExpression') return undefined;
+  for (const property of options['properties'] as readonly NodeRecord[]) {
+    const key = property['key'];
+    if (
+      property['type'] === 'Property' &&
+      property['computed'] !== true &&
+      isRecord(key) &&
+      key['name'] === 'defaultValue' &&
+      isRecord(property['value'])
+    ) {
+      return property['value'];
+    }
+  }
+  return undefined;
+}
+
+/** Reads `extends Context.Service<X, S>()('k')`, `extends Context.Tag('k')<X, S>()` and `extends Context.Reference<X, S>()('k', { defaultValue })`. */
 export function readServiceClass(node: NodeRecord, bindings: Bindings): ServiceClass | undefined {
   const outer = node['superClass'];
   if (!isRecord(outer) || outer['type'] !== 'CallExpression') return undefined;
-  const reference = contextMember(outer['callee'], bindings);
-  if (reference === 'Reference') return { kind: 'reference', shape: undefined };
   const inner = outer['callee'];
   if (!isRecord(inner) || inner['type'] !== 'CallExpression') return undefined;
   const head = contextMember(inner['callee'], bindings);
-  if (head === 'Service') return { kind: 'service', shape: callTypeArgs(inner)[1] };
-  if (head === 'Tag') return { kind: 'service', shape: callTypeArgs(outer)[1] };
+  if (head === 'Service') {
+    return { kind: 'service', shape: callTypeArgs(inner)[1], defaultValue: undefined };
+  }
+  if (head === 'Tag') {
+    return { kind: 'service', shape: callTypeArgs(outer)[1], defaultValue: undefined };
+  }
+  if (head === 'Reference') {
+    const options = (outer['arguments'] as readonly unknown[])[1];
+    return {
+      kind: 'reference',
+      shape: callTypeArgs(inner)[1],
+      defaultValue: defaultValueOf(options),
+    };
+  }
   return undefined;
+}
+
+/**
+ * Alias text for `const X = Context.GenericTag<Shape>('k')` (or `<Id, Shape>`), and the range of the whole
+ * declaration, or undefined when the call has another shape.
+ */
+export function genericTagReplacement(
+  sourceCode: SourceCode,
+  call: NodeRecord,
+  bindings: Bindings,
+):
+  | { readonly range: readonly [number, number]; readonly text: string; readonly id: NodeRecord }
+  | undefined {
+  if (contextMember(call['callee'], bindings) !== 'GenericTag') return undefined;
+  const declarator = parentOf(call);
+  const declaration = declarator === undefined ? undefined : parentOf(declarator);
+  const id = declarator?.['id'];
+  const typeArgs = callTypeArgs(call);
+  const shape = typeArgs.length === 1 ? typeArgs[0] : typeArgs[1];
+  if (
+    declarator?.['type'] !== 'VariableDeclarator' ||
+    declarator['init'] !== call ||
+    declaration?.['type'] !== 'VariableDeclaration' ||
+    (declaration['declarations'] as readonly unknown[]).length !== 1 ||
+    !isRecord(id) ||
+    id['type'] !== 'Identifier' ||
+    typeof id['name'] !== 'string' ||
+    shape === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    range: rangeOf(declaration),
+    text: `type ${id['name']} = ${sourceCode.getText(asNode(shape))};`,
+    id,
+  };
 }
 
 /** Interface or alias declaration text for a service class with the given shape. */

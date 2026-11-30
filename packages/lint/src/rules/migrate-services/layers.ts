@@ -3,22 +3,22 @@ import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
-import { depKey } from '../../kit/names.ts';
+import { canIntroduceName, depKey } from '../../kit/names.ts';
+import { kindCheckThrow } from '../../kit/outcome-text.ts';
+import { hoistedLines, inlineThen, planHoist } from '../migrate-run/hoist-run.ts';
 import { descendantsOf, enclosingFunction, identifierName, spanningReplacement } from './edits.ts';
 import type { Edit } from './edits.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-/** Name of the lazily built dependency getter that replaces a managed runtime. */
-export const GET_DEPS_NAME = 'getDeps';
-
-/** Name of the factory map the generated `wire` call reads. */
-export const FACTORIES_NAME = 'factories';
+/** Name of the function that builds the dependency handle. */
+export const WIRE_NAME = 'wire';
 
 /** `Layer.*` members that merge layers into one. */
 export const LAYER_MERGE_MEMBERS: ReadonlySet<string> = new Set([
   'mergeAll',
   'merge',
+  'provide',
   'provideMerge',
 ]);
 
@@ -36,12 +36,19 @@ export function layerCallMember(node: unknown, bindings: Bindings): string | und
   return use?.module === 'Layer' ? use.member : undefined;
 }
 
-/** Factory map entry (`key: factory`) for `Layer.succeed|sync|effect(Service, value)`, or undefined. */
-export function entryText(
-  sourceCode: SourceCode,
+/** Factory map entry (`key: factory`) for the layer constructor `member` and its value, or undefined for another member. */
+export function entryFor(member: string, key: string, valueText: string): string | undefined {
+  if (member === 'succeed') return `${key}: () => ${valueText}`;
+  if (member === 'sync') return `${key}: ${valueText}`;
+  if (member === 'effect') return `${key}: () => ${valueText}`;
+  return undefined;
+}
+
+/** The service identifier and value node of a two-argument entry layer call, or undefined. */
+function entryParts(
   call: NodeRecord,
   bindings: Bindings,
-): string | undefined {
+): { readonly member: string; readonly key: string; readonly value: NodeRecord } | undefined {
   const member = layerCallMember(call, bindings);
   const args = call['arguments'] as readonly NodeRecord[];
   const [service, value] = args;
@@ -52,11 +59,38 @@ export function entryText(
   if (name === undefined || value === undefined || value['type'] === 'SpreadElement') {
     return undefined;
   }
-  const text = sourceCode.getText(asNode(value));
-  const key = depKey(name);
-  if (member === 'succeed') return `${key}: () => ${text}`;
-  if (member === 'sync') return `${key}: ${text}`;
-  return `${key}: async () => runOrThrow(${text})`;
+  return { member, key: depKey(name), value };
+}
+
+/** Factory map entry (`key: factory`) for `Layer.succeed|sync|effect(Service, value)`, or undefined. */
+export function entryText(
+  sourceCode: SourceCode,
+  call: NodeRecord,
+  bindings: Bindings,
+): string | undefined {
+  const parts = entryParts(call, bindings);
+  return parts === undefined
+    ? undefined
+    : entryFor(parts.member, parts.key, sourceCode.getText(asNode(parts.value)));
+}
+
+/**
+ * The expressions a layer rewrite copies as they are: the value of an entry layer and every argument of a merge that
+ * is not itself a layer call. Used to wait for inner rules (inner-first ownership).
+ */
+export function copiedParts(call: NodeRecord, bindings: Bindings): readonly NodeRecord[] {
+  const member = layerCallMember(call, bindings);
+  if (member !== undefined && LAYER_ENTRY_MEMBERS.has(member)) {
+    const parts = entryParts(call, bindings);
+    return parts === undefined ? [] : [parts.value];
+  }
+  const out: NodeRecord[] = [];
+  for (const arg of call['arguments'] as readonly NodeRecord[]) {
+    const inner = layerCallMember(arg, bindings);
+    if (inner === undefined) out.push(arg);
+    else out.push(...copiedParts(arg, bindings));
+  }
+  return out;
 }
 
 /** Spread items of a merge call; nested merges are flattened and entry layers become map entries. */
@@ -77,6 +111,8 @@ export function mergeItems(
       const entry = entryText(sourceCode, arg, bindings);
       if (entry === undefined) return undefined;
       items.push(entry);
+    } else if (member !== undefined) {
+      return undefined;
     } else {
       items.push(`...${sourceCode.getText(asNode(arg))}`);
     }
@@ -92,9 +128,33 @@ export function isInsideLayerMerge(call: NodeRecord, bindings: Bindings): boolea
   return member !== undefined && LAYER_MERGE_MEMBERS.has(member);
 }
 
+const RUNTIME_RUN_NAME = 'r';
+
+type ScopeArgument = Parameters<SourceCode['getScope']>[0];
+
+function indentOf(sourceCode: SourceCode, node: NodeRecord): string {
+  const [start] = rangeOf(node);
+  const text = sourceCode.text;
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+  return /^[ \t]*/.exec(text.slice(lineStart, start))?.[0] ?? '';
+}
+
+function isNonReference(node: NodeRecord, parent: NodeRecord): boolean {
+  return (
+    (parent['type'] === 'MemberExpression' &&
+      parent['property'] === node &&
+      parent['computed'] !== true) ||
+    (parent['type'] === 'Property' &&
+      parent['key'] === node &&
+      parent['computed'] !== true &&
+      parent['shorthand'] !== true)
+  );
+}
+
 /**
- * Replacement for `const rt = ManagedRuntime.make(layer)` and every `rt.runPromise(x)`: one `lazy(() => wire(...))`
- * getter and `runOrThrow(x, await getDeps())` in async functions. Undefined when the runtime is used in another way.
+ * Replacement for `const rt = ManagedRuntime.make(layer)` and the uses of `rt`: `wire(layer)` for the handle,
+ * `rt.runPromise(x)` as the run of an op that provides the built deps (hoisted with the kind check, or `.then` when it
+ * cannot be hoisted) and `rt.dispose()` as `rt[Symbol.asyncDispose]()`. Undefined when the runtime is used in another way.
  */
 export function managedRuntimeFix(
   sourceCode: SourceCode,
@@ -103,12 +163,17 @@ export function managedRuntimeFix(
   const declarator = parentOf(make);
   const declaration = declarator === undefined ? undefined : parentOf(declarator);
   const name = identifierName(declarator?.['id']);
+  const makeArgs = make['arguments'] as readonly NodeRecord[];
+  const layer = makeArgs[0];
   if (
     declarator?.['type'] !== 'VariableDeclarator' ||
     declarator['init'] !== make ||
     declaration?.['type'] !== 'VariableDeclaration' ||
     (declaration['declarations'] as readonly unknown[]).length !== 1 ||
-    name === undefined
+    name === undefined ||
+    makeArgs.length !== 1 ||
+    layer === undefined ||
+    layer['type'] === 'SpreadElement'
   ) {
     return undefined;
   }
@@ -116,40 +181,80 @@ export function managedRuntimeFix(
   while (program !== undefined && program['type'] !== 'Program') program = parentOf(program);
   if (program === undefined) return undefined;
   const edits: Edit[] = [
-    {
-      range: rangeOf(declaration),
-      text: `${String(declaration['kind'])} ${GET_DEPS_NAME} = lazy(() => wire(${FACTORIES_NAME}));`,
-    },
+    { range: rangeOf(make), text: `${WIRE_NAME}(${sourceCode.getText(asNode(layer))})` },
   ];
-  const asyncMade = new Set<NodeRecord>();
+  const claimed = new Set<string>();
+  const outcomeName = (at: NodeRecord): string => {
+    const scope = sourceCode.getScope(asNode(at) as unknown as ScopeArgument);
+    let candidate = RUNTIME_RUN_NAME;
+    for (
+      let counter = 2;
+      claimed.has(candidate) || !canIntroduceName(scope, candidate);
+      counter += 1
+    ) {
+      candidate = `${RUNTIME_RUN_NAME}${String(counter)}`;
+    }
+    claimed.add(candidate);
+    return candidate;
+  };
   for (const node of descendantsOf(program)) {
     if (identifierName(node) !== name || node === declarator['id']) continue;
     const member = parentOf(node);
-    const call = member === undefined ? undefined : parentOf(member);
+    if (member === undefined) return undefined;
+    if (isNonReference(node, member)) continue;
+    const call = parentOf(member);
     const args = call?.['arguments'];
+    const method = identifierName(member['property']);
     if (
-      member?.['type'] !== 'MemberExpression' ||
+      member['type'] !== 'MemberExpression' ||
       member['object'] !== node ||
-      identifierName(member['property']) !== 'runPromise' ||
+      member['computed'] === true ||
       call?.['type'] !== 'CallExpression' ||
       call['callee'] !== member ||
-      !Array.isArray(args) ||
-      args.length !== 1 ||
-      !isRecord(args[0])
+      !Array.isArray(args)
     ) {
       return undefined;
     }
-    const fn = enclosingFunction(call);
-    if (fn === undefined) return undefined;
-    if (fn['async'] !== true && !asyncMade.has(fn)) {
-      asyncMade.add(fn);
-      const start = rangeOf(fn)[0];
-      edits.push({ range: [start, start], text: 'async ' });
+    if (method === 'dispose' && args.length === 0) {
+      edits.push({ range: rangeOf(member), text: `${name}[Symbol.asyncDispose]` });
+      continue;
     }
-    edits.push({
-      range: rangeOf(call),
-      text: `runOrThrow(${sourceCode.getText(asNode(args[0]))}, await ${GET_DEPS_NAME}())`,
-    });
+    const operand: unknown = args[0];
+    if (method !== 'runPromise' || args.length !== 1 || !isRecord(operand)) return undefined;
+    const runText = `run(op()(async ({ use }) => use(provide(${sourceCode.getText(asNode(operand))}, await use(${name}.deps)))), {})`;
+    const fn = enclosingFunction(call);
+    const parent = parentOf(call);
+    const awaited = parent?.['type'] === 'AwaitExpression' ? parent : undefined;
+    const plan =
+      awaited === undefined || fn?.['async'] !== true ? undefined : planHoist(call, awaited);
+    if (fn?.['type'] === 'ArrowFunctionExpression' && fn['body'] === call) {
+      const outcome = outcomeName(call);
+      const indent = indentOf(sourceCode, fn);
+      const inner = `${indent}  `;
+      if (fn['async'] !== true) {
+        const start = rangeOf(fn)[0];
+        edits.push({ range: [start, start], text: 'async ' });
+      }
+      edits.push({
+        range: rangeOf(call),
+        text: `{\n${inner}const ${outcome} = await ${runText};\n${inner}${kindCheckThrow(outcome)}\n${inner}return ${outcome}.value;\n${indent}}`,
+      });
+    } else if (plan !== undefined) {
+      const outcome = outcomeName(call);
+      const indent = indentOf(sourceCode, plan.statement);
+      const lines = hoistedLines(outcome, runText, indent);
+      if (plan.standalone) edits.push({ range: rangeOf(plan.statement), text: lines });
+      else {
+        const start = rangeOf(plan.statement)[0];
+        edits.push(
+          { range: [start, start], text: `${lines}\n${indent}` },
+          { range: rangeOf(plan.valueNode), text: `${outcome}.value` },
+        );
+      }
+    } else {
+      const outcome = outcomeName(call);
+      edits.push({ range: rangeOf(call), text: `${runText}.then(${inlineThen(outcome)})` });
+    }
   }
   return spanningReplacement(sourceCode.text, edits);
 }

@@ -275,45 +275,39 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
   migrate(
     'migrate-services',
     'Service classes, layers and runtimes become interfaces, factories and wire',
-    'suggestion',
+    'fix',
     {
       autoServiceInterface: [
-        'A service class has a direct form as an interface or type alias',
-        'Replace it with an interface or type alias; see `#services-wire`',
+        'A service class is a plain interface in the deps object',
+        'Declare an interface and read it as `deps.<key>`; see `#services-wire`',
       ],
-      suggestServiceFactory: [
-        'A service class has a better-effect form as an interface and a factory',
-        'Replace it with an interface and a factory; see `#services-wire`',
+      autoServiceFactory: [
+        'The static layer becomes a factory entry',
+        'Write an exported map entry `{ key: factory }` for `wire`; see `#services-wire`',
       ],
-      toFactory: [
-        'The service is a class',
-        'Rewrite it into an interface plus an exported factory',
+      autoLayerEntry: [
+        'A layer becomes a factory entry',
+        'Write `{ key: () => value }` and pass the map to `wire`; see `#services-wire`',
       ],
-      suggestLayerEntry: [
-        'A layer has a better-effect form as a factory entry',
-        'Replace it with a factory entry; see `#services-wire`',
+      autoLayerMerge: [
+        'Merged layers are merged factory maps',
+        'Put the maps into one object with spreads; see `#services-wire`',
       ],
-      toFactoryEntry: ['The layer is built the Effect way', 'Rewrite it into a factory map entry'],
-      suggestLayerMerge: [
-        'A layer merge has a better-effect form as a spread',
-        'Replace it with a spread of factory maps; see `#services-wire`',
+      autoManagedRuntime: [
+        'A managed runtime is a `wire` handle, built lazily on first use',
+        'Use `wire(factories)` and `run(op, deps)` with the kind check; see `#services-wire`',
       ],
-      toFactoryMap: [
-        'The layers are merged the Effect way',
-        'Rewrite them into a spread of factory maps',
+      fallbackLayer: [
+        'This layer use has no per-file rewrite',
+        'Write the dependency by hand as a factory function; see `#services-wire`',
       ],
-      suggestManagedRuntime: [
-        'A managed runtime has a better-effect form',
-        'Replace it with `lazy(() => wire(...))`; see `#runtime-lazy`',
+      fallbackServiceMember: [
+        'This service member has no counterpart on an interface',
+        'Move it to a plain function or constant by hand; see `#services-wire`',
       ],
-      toLazyWire: ['The runtime is built the Effect way', 'Rewrite it into `lazy` and `wire`'],
-      manualLayerType: [
-        'Layer types and scoped layers have no automatic migration',
-        'Rewrite them by hand; see `#services-wire`',
-      ],
-      manualServiceMember: [
-        'This service member has no automatic migration',
-        'Rewrite it by hand; see `#services-wire`',
+      pendingInner: [
+        'An argument still holds an Effect call that another migration rule rewrites first',
+        'Keep this call as it is, because the inner rule converts it first, then run this rule again',
       ],
     },
   ),

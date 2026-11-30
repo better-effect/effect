@@ -7,8 +7,10 @@ import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
-import { factoryText, isStaticLayerMember } from './migrate-services/factory.ts';
+import { hasPendingInnerUse } from '../kit/ownership.ts';
+import { factoryConstants, isStaticLayerMember } from './migrate-services/factory.ts';
 import {
+  copiedParts,
   entryText,
   isInsideLayerMerge,
   layerCallMember,
@@ -17,8 +19,13 @@ import {
   managedRuntimeFix,
   mergeItems,
 } from './migrate-services/layers.ts';
-import { declarationText, readServiceClass } from './migrate-services/service-class.ts';
+import {
+  declarationText,
+  genericTagReplacement,
+  readServiceClass,
+} from './migrate-services/service-class.ts';
 import { messagesOf } from '../catalogue.ts';
+import { depKey } from '../kit/names.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -28,7 +35,6 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
   meta: {
     type: 'problem',
     fixable: 'code',
-    hasSuggestions: true,
     schema: [],
     docs: {
       description: 'Replace Effect services and layers with interfaces, factories and wire.',
@@ -43,58 +49,84 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
     const replacing = (range: readonly [number, number], text: string) => (fixer: Fixer) =>
       fixer.replaceTextRange([range[0], range[1]], text);
 
+    const fixed = (
+      node: Node,
+      messageId: string,
+      range: readonly [number, number],
+      text: string,
+    ) => {
+      context.report({ node, messageId, fix: replacing(range, text) });
+    };
+
+    const pending = (node: Node, call: NodeRecord): boolean => {
+      if (
+        !copiedParts(call, bindings).some((part) =>
+          hasPendingInnerUse(asNode(part), bindings, true),
+        )
+      ) {
+        return false;
+      }
+      context.report({ node, messageId: 'pendingInner' });
+      return true;
+    };
+
     const checkClass = (node: Node): void => {
       const record = asRecord(node);
       const service = readServiceClass(record, bindings);
       if (service === undefined) return;
       const id = record['id'];
       const target = isRecord(id) ? asNode(id) : node;
-      if (service.kind === 'reference') {
-        context.report({ node: target, messageId: 'manualServiceMember' });
-        return;
-      }
+      const name = isRecord(id) ? String(id['name']) : '';
       const members = (asRecord(record['body'] as Node)['body'] ?? []) as readonly NodeRecord[];
       const implemented = record['implements'];
       const declaration =
         service.shape === undefined
           ? undefined
           : declarationText(context.sourceCode, record, service.shape);
+      if (
+        declaration === undefined ||
+        (Array.isArray(implemented) && implemented.length > 0) ||
+        (service.kind === 'reference' && (service.defaultValue === undefined || members.length > 0))
+      ) {
+        context.report({ node: target, messageId: 'fallbackServiceMember' });
+        return;
+      }
+      if (service.kind === 'reference' && service.defaultValue !== undefined) {
+        const entry = `export const ${depKey(name)}Default = { ${depKey(name)}: ${context.sourceCode.getText(asNode(service.defaultValue))} };`;
+        fixed(target, 'autoServiceInterface', rangeOf(record), `${declaration}\n${entry}`);
+        return;
+      }
       if (members.length === 0) {
-        if (declaration === undefined || (Array.isArray(implemented) && implemented.length > 0)) {
-          context.report({ node: target, messageId: 'manualServiceMember' });
-          return;
+        fixed(target, 'autoServiceInterface', rangeOf(record), declaration);
+        return;
+      }
+      const factories = members.every((member) => isStaticLayerMember(member, bindings))
+        ? factoryConstants(context.sourceCode, name, members, bindings)
+        : undefined;
+      if (factories === undefined) {
+        context.report({ node: target, messageId: 'fallbackServiceMember' });
+        return;
+      }
+      fixed(target, 'autoServiceFactory', rangeOf(record), `${declaration}\n${factories}`);
+    };
+
+    const checkLayerCall = (node: Node, record: NodeRecord, member: string): void => {
+      if (isInsideLayerMerge(record, bindings)) return;
+      if (LAYER_MERGE_MEMBERS.has(member)) {
+        const items = mergeItems(context.sourceCode, record, bindings);
+        if (items === undefined) context.report({ node, messageId: 'fallbackLayer' });
+        else if (!pending(node, record)) {
+          fixed(node, 'autoLayerMerge', rangeOf(record), `{ ${items.join(', ')} }`);
         }
-        context.report({
-          node: target,
-          messageId: 'autoServiceInterface',
-          fix: replacing(rangeOf(record), declaration),
-        });
-        return;
+      } else if (LAYER_ENTRY_MEMBERS.has(member)) {
+        const entry = entryText(context.sourceCode, record, bindings);
+        if (entry === undefined) context.report({ node, messageId: 'fallbackLayer' });
+        else if (!pending(node, record)) {
+          fixed(node, 'autoLayerEntry', rangeOf(record), `{ ${entry} }`);
+        }
+      } else {
+        context.report({ node, messageId: 'fallbackLayer' });
       }
-      if (!members.every((member) => isStaticLayerMember(member, bindings))) {
-        context.report({ node: target, messageId: 'manualServiceMember' });
-        return;
-      }
-      const only = members.length === 1 ? members[0] : undefined;
-      const name = isRecord(id) ? String(id['name']) : '';
-      const factory =
-        only === undefined || declaration === undefined || isRecord(record['typeParameters'])
-          ? undefined
-          : factoryText(context.sourceCode, name, only, bindings);
-      context.report({
-        node: target,
-        messageId: 'suggestServiceFactory',
-        ...(factory === undefined || declaration === undefined
-          ? {}
-          : {
-              suggest: [
-                {
-                  messageId: 'toFactory',
-                  fix: replacing(rangeOf(record), `${declaration}\n${factory}`),
-                },
-              ],
-            }),
-      });
     };
 
     const checkCall = (node: Node): void => {
@@ -104,59 +136,27 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
       const use = resolveEffectMember(asNode(callee), bindings);
       if (use?.module === 'ManagedRuntime' && use.member === 'make') {
         const fix = managedRuntimeFix(context.sourceCode, record);
-        context.report({
-          node,
-          messageId: 'suggestManagedRuntime',
-          ...(fix === undefined
-            ? {}
-            : { suggest: [{ messageId: 'toLazyWire', fix: replacing(fix.range, fix.text) }] }),
-        });
+        if (fix === undefined) context.report({ node, messageId: 'fallbackLayer' });
+        else fixed(node, 'autoManagedRuntime', fix.range, fix.text);
+        return;
+      }
+      if (use?.module === 'Context' && use.member === 'GenericTag') {
+        const alias = genericTagReplacement(context.sourceCode, record, bindings);
+        if (alias === undefined) context.report({ node, messageId: 'fallbackServiceMember' });
+        else fixed(asNode(alias.id), 'autoServiceInterface', alias.range, alias.text);
         return;
       }
       const member = layerCallMember(record, bindings);
       if (member === undefined) return;
       const args = record['arguments'] as readonly NodeRecord[];
       if (args[0]?.['type'] === 'ThisExpression') return;
-      if (LAYER_MERGE_MEMBERS.has(member)) {
-        if (isInsideLayerMerge(record, bindings)) return;
-        const items = mergeItems(context.sourceCode, record, bindings);
-        context.report({
-          node,
-          messageId: 'suggestLayerMerge',
-          ...(items === undefined
-            ? {}
-            : {
-                suggest: [
-                  {
-                    messageId: 'toFactoryMap',
-                    fix: replacing(rangeOf(record), `{ ${items.join(', ')} }`),
-                  },
-                ],
-              }),
-        });
-      } else if (LAYER_ENTRY_MEMBERS.has(member)) {
-        if (isInsideLayerMerge(record, bindings)) return;
-        const entry = entryText(context.sourceCode, record, bindings);
-        context.report({
-          node,
-          messageId: 'suggestLayerEntry',
-          ...(entry === undefined
-            ? {}
-            : {
-                suggest: [
-                  { messageId: 'toFactoryEntry', fix: replacing(rangeOf(record), `{ ${entry} }`) },
-                ],
-              }),
-        });
-      } else {
-        context.report({ node, messageId: 'manualLayerType' });
-      }
+      checkLayerCall(node, record, member);
     };
 
     const checkType = (node: Node): void => {
       const use = resolveEffectMember(node, bindings);
       if (use?.module === 'Layer' && use.member === 'Layer') {
-        context.report({ node, messageId: 'manualLayerType' });
+        context.report({ node, messageId: 'fallbackLayer' });
       }
     };
 
