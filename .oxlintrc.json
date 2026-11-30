@@ -11,7 +11,7 @@
   "categories": {
     "correctness": "error"
   },
-  "ignorePatterns": ["**/dist/**", "**/out-tsc/**", "ai-plans/**", "artifacts/**"],
+  "ignorePatterns": ["**/dist/**", "**/.work-*/**", "**/out-tsc/**", "ai-plans/**", "artifacts/**"],
   "rules": {
     "typescript/no-explicit-any": "error",
     "typescript/no-non-null-assertion": "error",

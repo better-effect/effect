@@ -3,7 +3,9 @@
   "defaultBase": "main",
   "neverConnectToCloud": true,
   "analytics": false,
-  "tui": { "enabled": false },
+  "tui": {
+    "enabled": false
+  },
   "namedInputs": {
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
@@ -29,22 +31,40 @@
   "plugins": [
     {
       "plugin": "@nx/js/typescript",
-      "options": { "typecheck": { "targetName": "typecheck" }, "build": false }
+      "options": {
+        "typecheck": {
+          "targetName": "typecheck"
+        },
+        "build": false
+      }
     }
   ],
-  "sync": { "applyChanges": true },
+  "sync": {
+    "applyChanges": true
+  },
   "targetDefaults": {
-    "typecheck": { "cache": true },
+    "typecheck": {
+      "cache": true
+    },
     "build": {
       "cache": true,
       "dependsOn": ["typecheck", "^build"],
       "inputs": ["production", "^production"],
       "outputs": ["{projectRoot}/dist"]
     },
-    "test": { "cache": true, "inputs": ["default", "^production"] },
+    "test": {
+      "cache": true,
+      "inputs": ["default", "^production"]
+    },
     "lint": {
       "cache": true,
-      "dependsOn": ["^typecheck"],
+      "dependsOn": [
+        "^typecheck",
+        {
+          "projects": ["lint"],
+          "target": "build"
+        }
+      ],
       "inputs": ["default", "lintConfig", "^production"]
     },
     "size": {
@@ -56,11 +76,23 @@
         "{workspaceRoot}/tools/scripts/size-budgets.json"
       ]
     },
-    "format-check": { "cache": false },
-    "boundaries": { "cache": false },
-    "clean-room": { "cache": false },
-    "behaviour-coverage": { "cache": false },
-    "frozen-tests": { "cache": false },
-    "pack": { "cache": false }
+    "format-check": {
+      "cache": false
+    },
+    "boundaries": {
+      "cache": false
+    },
+    "clean-room": {
+      "cache": false
+    },
+    "behaviour-coverage": {
+      "cache": false
+    },
+    "frozen-tests": {
+      "cache": false
+    },
+    "pack": {
+      "cache": false
+    }
   }
 }

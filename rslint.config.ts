@@ -5,6 +5,7 @@ export default defineConfig([
   globalIgnores([
     '**/node_modules/**',
     '**/dist/**',
+    '**/.work-*/**',
     '**/out-tsc/**',
     'ai-plans/**',
     'artifacts/**',
