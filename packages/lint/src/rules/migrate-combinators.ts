@@ -21,7 +21,7 @@ import {
   looksLikeEffect,
   sequenceBody,
 } from './migrate-combinators/bodies.ts';
-import { newClassOf, textOf } from './migrate-combinators/suggest.ts';
+import { failureTypeOf, newClassOf, textOf } from './migrate-combinators/suggest.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -205,8 +205,8 @@ export const migrateCombinatorsRule: YagniRule = defineYagniRule({
       } else if (member === 'orDie' && args.length === 1 && a !== undefined) {
         report('autoCombinator', `orElse(${textOf(code, a)}, (e) => { throw e; })`);
       } else if (member === 'fail' && args.length === 1 && a !== undefined) {
-        const klass = newClassOf(a);
-        const spec = klass === undefined ? '' : `<{ errors: ${klass} }>`;
+        const failure = failureTypeOf(a);
+        const spec = failure === undefined ? '' : `<{ errors: ${failure} }>`;
         report('autoOp', `op${spec}()(async ({ fail }) => fail(${textOf(code, a)}))`);
       } else if (member === 'die' && args.length === 1 && a !== undefined) {
         report('autoOp', `op()(async () => { throw ${textOf(code, a)}; })`);
