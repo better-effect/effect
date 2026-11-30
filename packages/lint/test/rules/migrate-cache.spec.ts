@@ -328,6 +328,31 @@ Scenario Outline: Same output in oxlint, ESLint and rslint
     | rslint |
 ```
 
+## Gap scenario from the e2e re-run #3 (T-887)
+
+```gherkin
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @T-887 @map:Cache.makeWith @e2e:e2e-sample/test/sample.test.ts:63
+Scenario: a construction effect read with yield star becomes the memoised function itself
+  Given `const makeItemCache = Cache.makeWith(...)` and `const cache = yield* makeItemCache` in a generator of the same file
+  When the rule runs with --fix
+  Then it reports `autoMemo` for the construction (2:23) and for the read (4:17)
+  And the read becomes `const cache = makeItemCache;`: the memoised function is not an op, so it is never read through `yield*` (or `use`), and later `cache('a')` is the op to run
+```
+```ts
+const makeItemCache = Cache.makeWith((id: string) => load(id), { capacity: 16, timeToLive: (exit) => (exit._tag === 'Success' ? '1 minute' : '0 seconds') });
+const program = Effect.gen(function* () {
+  const cache = yield* makeItemCache;
+  return cache;
+});
+```
+```ts
+const makeItemCache = memo((id: string) => load(id), { key: (id) => id, capacity: 16, ttl: (result) => (result.ok ? 60_000 : 0) });
+const program = Effect.gen(function* () {
+  const cache = makeItemCache;
+  return cache;
+});
+```
+
 Unit tests are generated from this BDD description.
 */
 
@@ -518,6 +543,28 @@ const invalid: InvalidCase[] = [
     code: withHeader(lines('Cache.refresh(c, k);', 'Cache.set(c, k, v);')),
     errors: [report('fallbackCacheMember'), report('fallbackCacheMember')],
     output: null,
+  },
+  {
+    name: '[migrate-cache] a construction effect read with yield star becomes the memoised function itself',
+    code: withHeader(
+      lines(
+        "const makeItemCache = Cache.makeWith((id: string) => load(id), { capacity: 16, timeToLive: (exit) => (exit._tag === 'Success' ? '1 minute' : '0 seconds') });",
+        'const program = Effect.gen(function* () {',
+        '  const cache = yield* makeItemCache;',
+        '  return cache;',
+        '});',
+      ),
+    ),
+    errors: [reportAt('autoMemo', 2, 23), reportAt('autoMemo', 4, 17)],
+    output: withHeader(
+      lines(
+        'const makeItemCache = memo((id: string) => load(id), { key: (id) => id, capacity: 16, ttl: (result) => (result.ok ? 60_000 : 0) });',
+        'const program = Effect.gen(function* () {',
+        '  const cache = makeItemCache;',
+        '  return cache;',
+        '});',
+      ),
+    ),
   },
 ];
 
