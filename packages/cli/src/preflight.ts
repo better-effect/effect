@@ -57,58 +57,91 @@ interface Bound {
   readonly version: Triple;
 }
 
-/** Bounds of one range token (`^20.1`, `~20`, `>=20`, `20.x`, `*`); `undefined` when the token is not understood. */
-function boundsOf(token: string): readonly Bound[] | undefined {
-  const match =
-    /^(\^|~|>=|<=|>|<|=)?\s*v?([\dxX*]+)?(?:\.([\dxX*]+))?(?:\.([\dxX*]+))?(?:[-+].*)?$/.exec(
-      token,
-    );
+/** A range token cut into its operator and the (possibly partial) version it names. */
+interface RangeParts {
+  readonly op: string;
+  readonly major: number | undefined;
+  readonly minor: number | undefined;
+  readonly patch: number | undefined;
+}
+
+/** A partial version with a known major, plus the versions derived from it. */
+interface Partial3 {
+  readonly major: number;
+  readonly minor: number | undefined;
+  readonly patch: number | undefined;
+  readonly low: Triple;
+  /** The first version after everything the partial version names. */
+  readonly after: Triple;
+  readonly nextMajor: Triple;
+  readonly nextMinor: Triple;
+}
+
+const RANGE_TOKEN =
+  /^(\^|~|>=|<=|>|<|=)?\s*v?([\dxX*]+)?(?:\.([\dxX*]+))?(?:\.([\dxX*]+))?(?:[-+].*)?$/;
+
+function wildcardPart(text: string | undefined): number | undefined {
+  return text === undefined || /^[xX*]$/.test(text) ? undefined : Number(text);
+}
+
+function rangePartsOf(token: string): RangeParts | undefined {
+  const match = RANGE_TOKEN.exec(token);
   if (match === null) return undefined;
-  const op = match[1] ?? '=';
-  const part = (text: string | undefined): number | undefined =>
-    text === undefined || /^[xX*]$/.test(text) ? undefined : Number(text);
-  const major = part(match[2]);
-  const minor = part(match[3]);
-  const patch = part(match[4]);
-  if (major === undefined) return op === '<' ? undefined : [];
-  const low: Triple = [major, minor ?? 0, patch ?? 0];
+  return {
+    op: match[1] ?? '=',
+    major: wildcardPart(match[2]),
+    minor: wildcardPart(match[3]),
+    patch: wildcardPart(match[4]),
+  };
+}
+
+function partialOf(major: number, minor: number | undefined, patch: number | undefined): Partial3 {
   const nextMajor: Triple = [major + 1, 0, 0];
   const nextMinor: Triple = [major, (minor ?? 0) + 1, 0];
-  /** The first version after everything the partial version names. */
   const after: Triple =
     minor === undefined ? nextMajor : patch === undefined ? nextMinor : [major, minor, patch + 1];
-  switch (op) {
-    case '>=':
-      return [{ op: '>=', version: low }];
-    case '>':
-      return patch === undefined ? [{ op: '>=', version: after }] : [{ op: '>', version: low }];
-    case '<':
-      return [{ op: '<', version: low }];
-    case '<=':
-      return patch === undefined ? [{ op: '<', version: after }] : [{ op: '<=', version: low }];
-    case '~':
-      return [
-        { op: '>=', version: low },
-        { op: '<', version: minor === undefined ? nextMajor : nextMinor },
-      ];
-    case '^': {
-      const upper: Triple =
-        major > 0 || minor === undefined
-          ? nextMajor
-          : minor > 0 || patch === undefined
-            ? nextMinor
-            : [0, 0, patch + 1];
-      return [
-        { op: '>=', version: low },
-        { op: '<', version: upper },
-      ];
-    }
-    default:
-      return [
-        { op: '>=', version: low },
-        { op: '<', version: after },
-      ];
-  }
+  return { major, minor, patch, low: [major, minor ?? 0, patch ?? 0], after, nextMajor, nextMinor };
+}
+
+/** Exclusive upper bound of a caret range: the leftmost non-zero part is the one that may not change. */
+function caretUpper(p: Partial3): Triple {
+  if (p.major > 0 || p.minor === undefined) return p.nextMajor;
+  if (p.minor > 0 || p.patch === undefined) return p.nextMinor;
+  return [0, 0, p.patch + 1];
+}
+
+const between = (p: Partial3, upper: Triple): readonly Bound[] => [
+  { op: '>=', version: p.low },
+  { op: '<', version: upper },
+];
+
+type BoundsBuilder = (p: Partial3) => readonly Bound[];
+
+const BOUNDS_BY_OP: ReadonlyMap<string, BoundsBuilder> = new Map<string, BoundsBuilder>([
+  ['>=', (p) => [{ op: '>=', version: p.low }]],
+  [
+    '>',
+    (p) =>
+      p.patch === undefined ? [{ op: '>=', version: p.after }] : [{ op: '>', version: p.low }],
+  ],
+  ['<', (p) => [{ op: '<', version: p.low }]],
+  [
+    '<=',
+    (p) =>
+      p.patch === undefined ? [{ op: '<', version: p.after }] : [{ op: '<=', version: p.low }],
+  ],
+  ['~', (p) => between(p, p.minor === undefined ? p.nextMajor : p.nextMinor)],
+  ['^', (p) => between(p, caretUpper(p))],
+]);
+
+/** Bounds of one range token (`^20.1`, `~20`, `>=20`, `20.x`, `*`); `undefined` when the token is not understood. */
+function boundsOf(token: string): readonly Bound[] | undefined {
+  const parts = rangePartsOf(token);
+  if (parts === undefined) return undefined;
+  if (parts.major === undefined) return parts.op === '<' ? undefined : [];
+  const partial = partialOf(parts.major, parts.minor, parts.patch);
+  const build = BOUNDS_BY_OP.get(parts.op) ?? ((p: Partial3) => between(p, p.after));
+  return build(partial);
 }
 
 function holds(version: Triple, bound: Bound): boolean {
@@ -151,6 +184,50 @@ function enginesNode(packageJson: Readonly<Record<string, unknown>>): string | u
   return typeof node === 'string' ? node : undefined;
 }
 
+async function gitState(
+  project: ProjectInfo,
+  ports: Ports,
+): Promise<{ readonly clean: boolean; readonly gitSha: string }> {
+  let clean = false;
+  try {
+    clean = await ports.git.isClean(project.cwd);
+  } catch {
+    clean = false;
+  }
+  let gitSha = '';
+  try {
+    gitSha = await ports.git.headSha(project.cwd);
+  } catch {
+    gitSha = '';
+  }
+  return { clean, gitSha };
+}
+
+async function findLockfile(project: ProjectInfo, ports: Ports): Promise<boolean> {
+  let found = false;
+  for (const name of LOCKFILE_NAMES) {
+    if (await ports.fs.exists(join(project.cwd, name))) found = true;
+  }
+  return found;
+}
+
+function nodeProblem(version: string, engines: string): string {
+  return `Node ${version.replace(/^v/, '')} does not satisfy engines.node "${engines}"; use a matching Node or pass --allow-node-mismatch.`;
+}
+
+function nodeStatus(
+  project: ProjectInfo,
+  version: string,
+  options: PreflightOptions | undefined,
+): PreflightResult['node'] & { readonly problem: string | undefined } {
+  const engines = enginesNode(project.packageJson);
+  const mismatch = engines !== undefined && !satisfiesRange(version, engines);
+  const allowed = mismatch && options?.allowNodeMismatch === true;
+  const problem =
+    engines !== undefined && mismatch && !allowed ? nodeProblem(version, engines) : undefined;
+  return { version, engines, mismatch, allowed, problem };
+}
+
 /** Checks the git tree is clean, a lockfile exists and the running Node satisfies `engines.node`; nothing is written. */
 export async function preflight(
   project: ProjectInfo,
@@ -160,43 +237,22 @@ export async function preflight(
   const problems: string[] = [];
   const version = options?.nodeVersion ?? process.version;
 
-  let clean = false;
-  try {
-    clean = await ports.git.isClean(project.cwd);
-  } catch {
-    clean = false;
-  }
+  const { clean, gitSha } = await gitState(project, ports);
   if (!clean)
     problems.push('The git working tree is not clean; commit or revert your changes first.');
-  let gitSha = '';
-  try {
-    gitSha = await ports.git.headSha(project.cwd);
-  } catch {
-    gitSha = '';
-  }
 
   if (!(await ports.fs.exists(join(project.cwd, 'package.json')))) {
     problems.push('package.json was not found in the project root.');
   }
 
-  let hasLockfile = false;
-  for (const name of LOCKFILE_NAMES) {
-    if (await ports.fs.exists(join(project.cwd, name))) hasLockfile = true;
-  }
-  if (!hasLockfile) {
+  if (!(await findLockfile(project, ports))) {
     problems.push(
       `No lockfile found (looked for ${LOCKFILE_NAMES.join(', ')}); a frozen install needs one.`,
     );
   }
 
-  const engines = enginesNode(project.packageJson);
-  const mismatch = engines !== undefined && !satisfiesRange(version, engines);
-  const allowed = mismatch && options?.allowNodeMismatch === true;
-  if (mismatch && !allowed) {
-    problems.push(
-      `Node ${version.replace(/^v/, '')} does not satisfy engines.node "${engines}"; use a matching Node or pass --allow-node-mismatch.`,
-    );
-  }
+  const { engines, mismatch, allowed, problem } = nodeStatus(project, version, options);
+  if (problem !== undefined) problems.push(problem);
 
   const ok = problems.length === 0;
   return {

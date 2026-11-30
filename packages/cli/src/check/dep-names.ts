@@ -11,7 +11,7 @@ import {
   readConfigFile,
   sys,
 } from 'typescript';
-import type { Node, Program, Type, TypeChecker } from 'typescript';
+import type { Node, Program, SourceFile, Symbol, Type, TypeChecker } from 'typescript';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, ProjectInfo } from '../types.ts';
 
@@ -48,6 +48,34 @@ function same(checker: TypeChecker, a: Type, b: Type): boolean {
   return checker.isTypeAssignableTo(a, b) && checker.isTypeAssignableTo(b, a);
 }
 
+/** One dep property of a spec type: its declared type and place, or `undefined` when unresolved or external. */
+function declaredDep(
+  program: Program,
+  checker: TypeChecker,
+  property: Symbol,
+  argument: Node,
+  cwd: string,
+): readonly [string, Declared] | undefined {
+  const type = checker.getTypeOfSymbolAtLocation(property, argument);
+  if (!isResolved(type)) return undefined;
+  const declaration = property.declarations?.[0];
+  const origin =
+    declaration !== undefined && !declaration.getSourceFile().isDeclarationFile
+      ? declaration
+      : argument;
+  const source = origin.getSourceFile();
+  if (program.isSourceFileFromExternalLibrary(source)) return undefined;
+  return [
+    property.getName(),
+    {
+      type,
+      text: checker.typeToString(type, undefined, TypeFormatFlags.NoTruncation),
+      file: toRelative(cwd, source.fileName),
+      line: source.getLineAndCharacterOfPosition(origin.getStart(source)).line + 1,
+    },
+  ];
+}
+
 /** The deps declared by the spec type argument of one `op<…>()` call: name to declared type and place. */
 function declaredDeps(
   program: Program,
@@ -62,24 +90,8 @@ function declaredDeps(
   if (deps === undefined) return [];
   const found: (readonly [string, Declared])[] = [];
   for (const property of checker.getTypeOfSymbolAtLocation(deps, argument).getProperties()) {
-    const type = checker.getTypeOfSymbolAtLocation(property, argument);
-    if (!isResolved(type)) continue;
-    const declaration = property.declarations?.[0];
-    const origin =
-      declaration !== undefined && !declaration.getSourceFile().isDeclarationFile
-        ? declaration
-        : argument;
-    const source = origin.getSourceFile();
-    if (program.isSourceFileFromExternalLibrary(source)) continue;
-    found.push([
-      property.getName(),
-      {
-        type,
-        text: checker.typeToString(type, undefined, TypeFormatFlags.NoTruncation),
-        file: toRelative(cwd, source.fileName),
-        line: source.getLineAndCharacterOfPosition(origin.getStart(source)).line + 1,
-      },
-    ]);
+    const entry = declaredDep(program, checker, property, argument, cwd);
+    if (entry !== undefined) found.push(entry);
   }
   return found;
 }
@@ -123,19 +135,26 @@ function conflictFinding(name: string, places: readonly Declared[]): CheckFindin
   };
 }
 
-/** L3 step: one dep name has one declared type per package; one finding per conflicting name. */
-export async function checkDepNames(
-  project: ProjectInfo,
-  ports: Ports,
-): Promise<readonly CheckFinding[]> {
-  const configPath = join(project.cwd, project.tsconfig);
-  if (!(await ports.fs.exists(configPath))) return [];
-  const config = readConfigFile(configPath, (path) => sys.readFile(path));
-  const parsed = parseJsonConfigFileContent(config.config ?? {}, sys, project.cwd);
-  const program = createProgram({ rootNames: parsed.fileNames, options: parsed.options });
-  const checker = program.getTypeChecker();
-  const packages = new Map<string, Map<string, Declared[]>>();
-  const dirCache = new Map<string, string>();
+type DeclaredTable = Map<string, Map<string, Declared[]>>;
+
+function isProjectSource(program: Program, source: SourceFile): boolean {
+  if (source.isDeclarationFile || program.isSourceFileFromExternalLibrary(source)) return false;
+  return !source.fileName.split('/').includes('node_modules');
+}
+
+interface CollectContext {
+  readonly program: Program;
+  readonly checker: TypeChecker;
+  readonly project: ProjectInfo;
+  readonly ports: Ports;
+  /** Package dir, then dep name, to the places it is declared. */
+  readonly packages: DeclaredTable;
+  readonly dirCache: Map<string, string>;
+}
+
+/** Records every `op<…>()` dep below `root` in `context.packages`. */
+async function collectDeclared(root: Node, context: CollectContext): Promise<void> {
+  const { program, checker, project, ports, packages, dirCache } = context;
   const visit = async (node: Node): Promise<void> => {
     if (isOpBuilder(node)) {
       for (const [name, declared] of declaredDeps(program, checker, node, project.cwd)) {
@@ -151,11 +170,10 @@ export async function checkDepNames(
     });
     for (const child of children) await visit(child);
   };
-  for (const source of program.getSourceFiles()) {
-    if (source.isDeclarationFile || program.isSourceFileFromExternalLibrary(source)) continue;
-    if (source.fileName.split('/').includes('node_modules')) continue;
-    await visit(source);
-  }
+  await visit(root);
+}
+
+function conflictsOf(checker: TypeChecker, packages: DeclaredTable): readonly CheckFinding[] {
   const findings: CheckFinding[] = [];
   for (const table of packages.values()) {
     for (const [name, places] of table) {
@@ -166,4 +184,30 @@ export async function checkDepNames(
     }
   }
   return findings;
+}
+
+/** L3 step: one dep name has one declared type per package; one finding per conflicting name. */
+export async function checkDepNames(
+  project: ProjectInfo,
+  ports: Ports,
+): Promise<readonly CheckFinding[]> {
+  const configPath = join(project.cwd, project.tsconfig);
+  if (!(await ports.fs.exists(configPath))) return [];
+  const config = readConfigFile(configPath, (path) => sys.readFile(path));
+  const parsed = parseJsonConfigFileContent(config.config ?? {}, sys, project.cwd);
+  const program = createProgram({ rootNames: parsed.fileNames, options: parsed.options });
+  const checker = program.getTypeChecker();
+  const packages: DeclaredTable = new Map();
+  const context: CollectContext = {
+    program,
+    checker,
+    project,
+    ports,
+    packages,
+    dirCache: new Map<string, string>(),
+  };
+  for (const source of program.getSourceFiles()) {
+    if (isProjectSource(program, source)) await collectDeclared(source, context);
+  }
+  return conflictsOf(checker, packages);
 }

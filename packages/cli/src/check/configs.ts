@@ -45,28 +45,39 @@ function lineOf(text: string, needle: string): number | undefined {
   return index < 0 ? undefined : index + 1;
 }
 
+type ConfigName = { what: string; name: string };
+
+const EFFECT_PATH_TARGET = /(^|\/)(@effect\/|effect(\/|$))/;
+
+function pathNames(paths: unknown): readonly ConfigName[] {
+  if (!isRecord(paths)) return [];
+  const names: ConfigName[] = [];
+  for (const [alias, targets] of Object.entries(paths)) {
+    if (isEffectPackage(alias.replace(/\/\*$/, ''))) names.push({ what: 'paths', name: alias });
+    for (const target of Array.isArray(targets) ? (targets as readonly unknown[]) : []) {
+      if (typeof target === 'string' && EFFECT_PATH_TARGET.test(target)) {
+        names.push({ what: 'paths', name: target });
+      }
+    }
+  }
+  return names;
+}
+
+function pluginNames(plugins: unknown): readonly ConfigName[] {
+  const names: ConfigName[] = [];
+  for (const plugin of Array.isArray(plugins) ? (plugins as readonly unknown[]) : []) {
+    const name = isRecord(plugin) ? plugin['name'] : undefined;
+    if (typeof name === 'string' && isEffectPackage(name)) names.push({ what: 'plugins', name });
+  }
+  return names;
+}
+
 /** `paths` keys and values and `compilerOptions.plugins` of a tsconfig that name Effect. */
 function tsconfigFindings(file: string, text: string): readonly CheckFinding[] {
   const parsed: unknown = parseConfigFileTextToJson(file, text).config;
   const options = isRecord(parsed) ? parsed['compilerOptions'] : undefined;
   if (!isRecord(options)) return [];
-  const names: { what: string; name: string }[] = [];
-  const paths = options['paths'];
-  if (isRecord(paths)) {
-    for (const [alias, targets] of Object.entries(paths)) {
-      if (isEffectPackage(alias.replace(/\/\*$/, ''))) names.push({ what: 'paths', name: alias });
-      for (const target of Array.isArray(targets) ? (targets as readonly unknown[]) : []) {
-        if (typeof target === 'string' && /(^|\/)(@effect\/|effect(\/|$))/.test(target)) {
-          names.push({ what: 'paths', name: target });
-        }
-      }
-    }
-  }
-  const plugins = options['plugins'];
-  for (const plugin of Array.isArray(plugins) ? (plugins as readonly unknown[]) : []) {
-    const name = isRecord(plugin) ? plugin['name'] : undefined;
-    if (typeof name === 'string' && isEffectPackage(name)) names.push({ what: 'plugins', name });
-  }
+  const names = [...pathNames(options['paths']), ...pluginNames(options['plugins'])];
   return names.map(({ what, name }) => {
     const line = lineOf(text, name);
     return {
