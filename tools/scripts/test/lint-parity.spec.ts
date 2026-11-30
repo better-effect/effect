@@ -32,6 +32,10 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
   same file; after --fix the class is an interface plus the constant `deliveryAlb` and the use reads that constant, in all three hosts.
   The same scenarios above cover it; EXPECTED lists the class finding (1:14) and the use finding (4:21).
 
+  T-1320: the `migrate` fixture also holds `clock-yield.ts`, an `Effect.gen` that reads `yield* Clock.currentTimeMillis` with no imports;
+  after --fix the file holds `import { op }` only (no `import type { Clock }` left unused), in all three hosts. EXPECTED lists the
+  `migrate-gen` finding (1:18).
+
   Scenario: the allow-list names the four typed rows as typed-only (no-leaky-failure-body, no-orphan-promise, no-tag-on-data, no-unmapped-failure)
 
   Added scenarios (same feature, our words):
@@ -75,6 +79,7 @@ const EXPECTED: Readonly<Record<FixtureName, readonly ParityFinding[]>> = {
     { rule: '@better-effect/no-effect-import', file: 'src/effect-import.ts', line: 1, col: 46 },
     { rule: '@better-effect/migrate-gen', file: 'src/gen.ts', line: 1, col: 20 },
     { rule: '@better-effect/migrate-gen', file: 'src/gen-yields.ts', line: 1, col: 18 },
+    { rule: '@better-effect/migrate-gen', file: 'src/clock-yield.ts', line: 1, col: 18 },
     { rule: '@better-effect/migrate-run', file: 'src/run-exit.ts', line: 7, col: 19 },
     { rule: '@better-effect/migrate-run', file: 'src/run-flip.test.ts', line: 8, col: 17 },
     { rule: '@better-effect/migrate-run', file: 'src/run-flip.test.ts', line: 13, col: 16 },
