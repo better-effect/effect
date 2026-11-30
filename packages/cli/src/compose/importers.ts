@@ -807,6 +807,7 @@ export function scanClockRuntimeFactories(sources: ReadonlyMap<string, string>):
         .map(([file, names]) => [file, [...names].sort(byText)]),
     );
   return { exports: sorted(exports), imports: sorted(imports) };
+}
 
 /** Deepest chain of constants, calls and spreads followed when looking for a factory map. */
 const MAX_FACTORY_DEPTH = 4;
