@@ -3,6 +3,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { writeAtomic } from './atomic-write.ts';
+import { scanImporters, scanMemoReads } from './compose/importers.ts';
 import { loadMappingTable, loadMessageKeys } from './mapping-table.ts';
 import type { Ports } from './ports.ts';
 import { detectFormatter, mergeImports } from './tidy.ts';
@@ -34,11 +35,34 @@ export interface CodemodOptions {
 /** Options one file gets from the importer scan, keyed by rule name without the plugin prefix. */
 export type FileHintOptions = Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
 
+/** Rule that takes the provided-deps hint; it fixes the module that exports the layer factory. */
+const SERVICES_RULE = 'migrate-services';
+/** Rule that takes the memo hint; it fixes the module that reads the memo, by its local name. */
+const CACHE_RULE = 'migrate-cache';
+
 /** Per-file rule options derived from how the given sources (absolute posix path to text) import each other. */
 export function hintRuleOptions(
   sources: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, FileHintOptions> {
-  throw new Error(`not implemented (${String(sources.size)} sources)`);
+  const options = new Map<string, Record<string, Readonly<Record<string, readonly string[]>>>>();
+  const entry = (file: string): Record<string, Readonly<Record<string, readonly string[]>>> => {
+    const found = options.get(file) ?? {};
+    options.set(file, found);
+    return found;
+  };
+  for (const [file, hints] of scanImporters(sources)) {
+    if (hints.providedDepsExports.length > 0) {
+      entry(file)[SERVICES_RULE] = { providedDepsExports: hints.providedDepsExports };
+    }
+  }
+  for (const [file, names] of scanMemoReads(sources)) {
+    if (names.length > 0) entry(file)[CACHE_RULE] = { memoExports: names };
+  }
+  return new Map(
+    [...options.keys()]
+      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+      .map((file) => [file, options.get(file) ?? {}]),
+  );
 }
 
 /** A file the codemod could not read, parse or write. */
@@ -173,11 +197,37 @@ function buildRules(
   return rules;
 }
 
+/** Escapes the glob characters of a literal relative path. */
+function literalGlob(file: string): string {
+  return file.replace(/[\\*?[\]{}()!+@]/gu, (char) => `\\${char}`);
+}
+
+/** One flat-config entry per hinted file; the hint is merged over the run-wide options of the rule. */
+function hintEntries(
+  hints: ReadonlyMap<string, FileHintOptions>,
+  ruleOptions: Readonly<Record<string, unknown>>,
+  rules: Linter.RulesRecord,
+): Linter.Config[] {
+  return [...hints].flatMap(([file, byRule]) => {
+    const fileRules: Linter.RulesRecord = {};
+    for (const [rule, hint] of Object.entries(byRule)) {
+      const id = `${PLUGIN_NAMESPACE}/${rule}`;
+      if (rules[id] === undefined) continue;
+      const base = ruleOptions[rule];
+      fileRules[id] = ['error', isRecord(base) ? { ...base, ...hint } : hint];
+    }
+    return Object.keys(fileRules).length === 0
+      ? []
+      : [{ files: [literalGlob(file)], rules: fileRules }];
+  });
+}
+
 function createEslint(
   cwd: string,
   plugin: ESLint.Plugin,
   rules: Linter.RulesRecord,
   fix: boolean,
+  perFile: readonly Linter.Config[] = [],
 ): ESLint {
   return new ESLint({
     cwd,
@@ -194,8 +244,28 @@ function createEslint(
           parserOptions: { projectService: true, tsconfigRootDir: cwd },
         },
       },
+      ...perFile,
     ],
   });
+}
+
+/** Reads every listed file that exists (absolute path to text) and turns the importer scan into per-file entries keyed by relative path. */
+async function readHints(
+  cwd: string,
+  files: readonly string[],
+  ports: Ports,
+): Promise<ReadonlyMap<string, FileHintOptions>> {
+  const sources = new Map<string, string>();
+  for (const file of files) {
+    const absolute = resolve(cwd, file);
+    const text = await ports.fs.readText(absolute).catch(() => undefined);
+    if (text !== undefined) sources.set(absolute.split(sep).join('/'), text);
+  }
+  const hints = new Map<string, FileHintOptions>();
+  for (const [absolute, options] of hintRuleOptions(sources)) {
+    hints.set(toRelative(cwd, absolute), options);
+  }
+  return hints;
 }
 
 /** Merges same-module imports in every changed file, then formats those files with the project's own formatter. */
@@ -237,6 +307,12 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
   const maxPasses = options.maxPasses ?? DEFAULT_MAX_PASSES;
   const plugin = options.plugin ?? (await loadDefaultPlugin());
   const rules = buildRules(plugin, options.ruleOptions ?? {});
+  // Hints come from every listed file, also those that --only leaves unrewritten.
+  const perFile = hintEntries(
+    await readHints(cwd, options.files, ports),
+    options.ruleOptions ?? {},
+    rules,
+  );
 
   const errors = new Map<string, CodemodWriteError>();
   const changed = new Set<string>();
@@ -263,7 +339,7 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
   while (active.length > 0 && passes < maxPasses) {
     passes += 1;
     if (passes === 1) {
-      const probe = await createEslint(cwd, plugin, rules, false).lintFiles(
+      const probe = await createEslint(cwd, plugin, rules, false, perFile).lintFiles(
         active.map((file) => resolve(cwd, file)),
       );
       for (const result of probe) {
@@ -275,7 +351,7 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
         }
       }
     }
-    const eslint = createEslint(cwd, plugin, rules, true);
+    const eslint = createEslint(cwd, plugin, rules, true, perFile);
     const results = await eslint.lintFiles(active.map((file) => resolve(cwd, file)));
     const failed = new Set<string>();
     let fixedAny = false;
