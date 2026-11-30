@@ -12,6 +12,8 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import { opNameAt } from '../kit/op-naming.ts';
+import { coreCalleeOf } from '../kit/core-callee.ts';
+import type { CoreCallee } from '../kit/core-callee.ts';
 import { opBlock, queryOf } from './migrate-combinators/suggest.ts';
 import { enclosingFunction, planBody, spanFix } from './migrate-resources/body.ts';
 import type { BodyPlan } from './migrate-resources/body.ts';
@@ -170,6 +172,8 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
       context.report({ node, messageId, fix: fixOf(rangeOf(record), text) });
     };
     const text = (node: NodeRecord): string => context.sourceCode.getText(asNode(node));
+    /** Core export of a callee; resolved per file (the source code is not readable while the rule is created). */
+    const coreOf: CoreCallee = (callee) => coreCalleeOf(context.sourceCode)(callee);
     const indented = (record: NodeRecord, block: string): string =>
       block.split('\n').join(`\n${lineIndent(context.sourceCode, record)}`);
 
@@ -184,8 +188,8 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
     ): { acquireQuery: string | undefined; useQuery: string; useLines: string[] } | undefined => {
       const { acquire, use, result, statements, useIsName, binding } = shape;
       const inlineAcquire = migratedOpThunk(acquire) !== undefined;
-      const acquireQuery = inlineAcquire ? undefined : queryOf(acquire);
-      const bodyQuery = queryOf(result);
+      const acquireQuery = inlineAcquire ? undefined : queryOf(acquire, coreOf);
+      const bodyQuery = queryOf(result, coreOf);
       const useQuery =
         useIsName && bodyQuery !== undefined ? `ReturnType<${bodyQuery}>` : bodyQuery;
       const names = new Set([binding]);
@@ -230,7 +234,8 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
         return;
       }
       const { acquireQuery, useQuery, useLines } = parts;
-      const releaseQuery = released.operand === undefined ? undefined : queryOf(released.operand);
+      const releaseQuery =
+        released.operand === undefined ? undefined : queryOf(released.operand, coreOf);
       const block = opBlock(
         context.sourceCode,
         [...optional(acquireQuery, 'ErrorOf'), `ErrorOf<${useQuery}>`],
@@ -262,8 +267,8 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
         context.report({ node, messageId: 'pendingInner' });
         return;
       }
-      const operandQuery = queryOf(operand);
-      const cleanupQuery = queryOf(cleanup);
+      const operandQuery = queryOf(operand, coreOf);
+      const cleanupQuery = queryOf(cleanup, coreOf);
       if (operandQuery === undefined || cleanupQuery === undefined) {
         context.report({ node, messageId: 'fallbackResourceShape' });
         return;

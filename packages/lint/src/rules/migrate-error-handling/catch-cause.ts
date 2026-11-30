@@ -1,9 +1,9 @@
 import type { SourceCode } from '@oxlint/plugins';
+import { emittedName } from '../../kit/emitted-names.ts';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
-import { emittedName } from '../../kit/emitted-names.ts';
 import { canIntroduceName } from '../../kit/names.ts';
 import { withOpName } from '../../kit/op-naming.ts';
 import { wrapTernary } from '../migrate-run/exit-usage.ts';
@@ -120,12 +120,8 @@ function applyEdits(source: string, start: number, end: number, edits: readonly 
   return out + source.slice(cursor, end);
 }
 
-/** The interrupt guard: `if (Cause.hasInterruptsOnly(c)) return Effect.failCause(c);` (statement and the two calls). */
-function guardOf(
-  statement: NodeRecord | undefined,
-  cause: string,
-  bindings: Bindings,
-): { readonly test: NodeRecord; readonly rethrow: NodeRecord } | undefined {
+/** Statement `return ...;` that a guard `if` runs (the `if` has no `else`), or undefined. */
+function guardReturn(statement: NodeRecord | undefined): NodeRecord | undefined {
   if (
     statement === undefined ||
     statement['type'] !== 'IfStatement' ||
@@ -138,34 +134,57 @@ function guardOf(
     isRecord(consequent) && consequent['type'] === 'BlockStatement'
       ? (consequent['body'] as readonly NodeRecord[])[0]
       : consequent;
+  return isRecord(returned) && returned['type'] === 'ReturnStatement' ? returned : undefined;
+}
+
+/** True for `member(cause)`: a call of the Effect member whose sole argument is the cause parameter. */
+function isCauseCall(
+  node: unknown,
+  member: string,
+  cause: string,
+  bindings: Bindings,
+): node is NodeRecord {
+  return (
+    isRecord(node) && memberOf(node, bindings) === member && nameOf(soleArgument(node)) === cause
+  );
+}
+
+/** The interrupt guard: `if (Cause.hasInterruptsOnly(c)) return Effect.failCause(c);` (statement and the two calls). */
+function guardOf(
+  statement: NodeRecord | undefined,
+  cause: string,
+  bindings: Bindings,
+): { readonly test: NodeRecord; readonly rethrow: NodeRecord } | undefined {
+  const returned = guardReturn(statement);
+  if (statement === undefined || returned === undefined) return undefined;
   const test = statement['test'];
-  const rethrow = isRecord(returned) ? returned['argument'] : undefined;
+  const rethrow = returned['argument'];
   if (
-    !isRecord(returned) ||
-    returned['type'] !== 'ReturnStatement' ||
-    !isRecord(test) ||
-    !isRecord(rethrow) ||
-    memberOf(test, bindings) !== 'Cause.hasInterruptsOnly' ||
-    nameOf(soleArgument(test)) !== cause ||
-    memberOf(rethrow, bindings) !== 'Effect.failCause' ||
-    nameOf(soleArgument(rethrow)) !== cause
+    !isCauseCall(test, 'Cause.hasInterruptsOnly', cause, bindings) ||
+    !isCauseCall(rethrow, 'Effect.failCause', cause, bindings)
   ) {
     return undefined;
   }
   return { test, rethrow };
 }
 
-/** True when `fn` destructures `use` (and `fail` when needed) from its first parameter. */
-function providesContext(fn: NodeRecord | undefined, needFail: boolean): boolean {
-  const param = (fn?.['params'] as readonly NodeRecord[] | undefined)?.[0];
-  if (param === undefined || param['type'] !== 'ObjectPattern') return false;
+/** Names of the keys of an object pattern. */
+function patternKeys(pattern: NodeRecord): ReadonlySet<string> {
   const keys = new Set<string>();
-  for (const property of param['properties'] as readonly NodeRecord[]) {
+  for (const property of pattern['properties'] as readonly NodeRecord[]) {
     const key = property['key'];
     if (property['type'] === 'Property' && isRecord(key) && typeof key['name'] === 'string') {
       keys.add(key['name']);
     }
   }
+  return keys;
+}
+
+/** True when `fn` destructures `use` (and `fail` when needed) from its first parameter. */
+function providesContext(fn: NodeRecord | undefined, needFail: boolean): boolean {
+  const param = (fn?.['params'] as readonly NodeRecord[] | undefined)?.[0];
+  if (param === undefined || param['type'] !== 'ObjectPattern') return false;
+  const keys = patternKeys(param);
   return keys.has('use') && (!needFail || keys.has('fail'));
 }
 
@@ -176,6 +195,237 @@ function enclosingFunction(from: NodeRecord): NodeRecord | undefined {
   }
   return current;
 }
+
+type Variable = ReturnType<SourceCode['getDeclaredVariables']>[number];
+type Guard = { readonly test: NodeRecord; readonly rethrow: NodeRecord };
+
+/** The pieces of a `catchCause(op, (cause) => ...)` call that can be rewritten. */
+interface ParsedCatch {
+  readonly operand: NodeRecord;
+  readonly handler: NodeRecord;
+  readonly param: NodeRecord;
+  readonly cause: string;
+  readonly variable: Variable;
+  readonly body: NodeRecord;
+}
+
+/** The sole parameter of a handler, or undefined when it has none or several. */
+function soleParam(handler: NodeRecord): NodeRecord | undefined {
+  const params = handler['params'];
+  return Array.isArray(params) && params.length === 1 ? (params[0] as NodeRecord) : undefined;
+}
+
+/** Operand and handler of a two-argument call whose handler is a sync arrow with one parameter. */
+function handlerShape(call: NodeRecord): [NodeRecord, NodeRecord, NodeRecord] | undefined {
+  const args = call['arguments'] as readonly NodeRecord[];
+  const [operand, handler] = args;
+  if (args.length !== 2 || operand === undefined || handler === undefined) return undefined;
+  if (operand['type'] === 'SpreadElement' || handler['type'] !== 'ArrowFunctionExpression') {
+    return undefined;
+  }
+  const param = handler['async'] === true ? undefined : soleParam(handler);
+  return param === undefined ? undefined : [operand, handler, param];
+}
+
+function parseCatch(sourceCode: SourceCode, call: NodeRecord): ParsedCatch | undefined {
+  const shape = handlerShape(call);
+  if (shape === undefined) return undefined;
+  const [operand, handler, param] = shape;
+  const cause = nameOf(param);
+  if (cause === undefined) return undefined;
+  const variable = sourceCode
+    .getDeclaredVariables(handler as unknown as DeclaredNode)
+    .find((candidate) => candidate.name === cause);
+  const body = handler['body'];
+  if (variable === undefined || !isRecord(body)) return undefined;
+  return { operand, handler, param, cause, variable, body };
+}
+
+/** The outcome name: `o`, or `o2`, `o3`, ... when taken in the handler, the operand or the scope. */
+function freshOutcome(sourceCode: SourceCode, call: NodeRecord, parsed: ParsedCatch): string {
+  const taken = new Set<string>();
+  allIdentifierNames(parsed.handler, taken);
+  allIdentifierNames(parsed.operand, taken);
+  const scope = sourceCode.getScope(asNode(call) as unknown as ScopeArgument);
+  let outcome = OUTCOME_BASE;
+  for (let counter = 2; taken.has(outcome) || !canIntroduceName(scope, outcome); counter += 1) {
+    outcome = `${OUTCOME_BASE}${String(counter)}`;
+  }
+  return outcome;
+}
+
+/** True when a reference of the cause is one of the two calls of the leading guard. */
+function isGuardUse(
+  guard: Guard | undefined,
+  parent: NodeRecord | undefined,
+  member: string | undefined,
+): boolean {
+  if (guard === undefined || (parent !== guard.test && parent !== guard.rethrow)) return false;
+  return member === 'Cause.hasInterruptsOnly' || member === 'Effect.failCause';
+}
+
+/**
+ * Edits for every use of the cause: `Cause.squash(cause)` becomes the outcome's error. Undefined when the cause is
+ * used any other way. After the settle checks only the kinds with a member are left; each squash reads all of them.
+ */
+function squashEdits(
+  parsed: ParsedCatch,
+  guard: Guard | undefined,
+  bindings: Bindings,
+  outcome: string,
+): Edit[] | undefined {
+  const edits: Edit[] = [];
+  const failureOrDefect = `${outcome}.kind === 'defect' ? ${outcome}.defect : ${outcome}.error`;
+  const replacement =
+    guard === undefined
+      ? `${outcome}.kind === 'aborted' ? ${outcome}.reason : ${failureOrDefect}`
+      : failureOrDefect;
+  for (const reference of parsed.variable.references) {
+    const identifier = reference.identifier as unknown as NodeRecord;
+    if (identifier === parsed.param) continue;
+    const parent = parentOf(identifier);
+    const member = parent === undefined ? undefined : memberOf(parent, bindings);
+    if (parent !== undefined && member === 'Cause.squash' && soleArgument(parent) === identifier) {
+      edits.push({ range: rangeOf(parent), text: wrapTernary(parent, replacement) });
+    } else if (!isGuardUse(guard, parent, member)) {
+      return undefined;
+    }
+  }
+  return edits;
+}
+
+/** Every `return` of a block body (after the guard), not entering nested functions. */
+function returnStatements(statements: readonly NodeRecord[], skip: number): readonly NodeRecord[] {
+  const returns: NodeRecord[] = [];
+  for (const statement of statements.slice(skip)) {
+    if (statement['type'] === 'ReturnStatement') returns.push(statement);
+    for (const node of ownNodes(statement)) {
+      if (node['type'] === 'ReturnStatement') returns.push(node);
+    }
+  }
+  return returns;
+}
+
+/** Edit for a returned `Effect.fail(new C(..))`: `fail(..)`, remembering the class `C`. */
+function mapFail(value: NodeRecord, wrapped: NodeRecord, edits: Edit[], errors: string[]): void {
+  const callee = value['callee'];
+  if (isRecord(callee)) edits.push({ range: rangeOf(callee), text: 'fail' });
+  const klass = wrapped['type'] === 'NewExpression' ? entityPath(wrapped['callee']) : undefined;
+  if (klass !== undefined && !errors.includes(klass)) errors.push(klass);
+}
+
+/** Edits for one returned value: unwrap `Effect.succeed`, turn `Effect.fail` into `fail`, else `await use(..)`. */
+function mapReturned(value: NodeRecord, bindings: Bindings, edits: Edit[], errors: string[]): void {
+  const shape = memberOf(value, bindings);
+  const wrapped = soleArgument(value);
+  const [start, end] = rangeOf(value);
+  if (shape === 'Effect.succeed' && wrapped !== undefined) {
+    const [argStart, argEnd] = rangeOf(wrapped);
+    edits.push({ range: [start, argStart], text: '' }, { range: [argEnd, end], text: '' });
+  } else if (shape === 'Effect.fail' && wrapped !== undefined) {
+    mapFail(value, wrapped, edits, errors);
+  } else {
+    edits.push({ range: [start, start], text: 'await use(' }, { range: [end, end], text: ')' });
+  }
+}
+
+/** Edits for every value the handler returns: each `return` of a block body, or the expression of an arrow body. */
+function mapAllReturned(
+  body: NodeRecord,
+  statements: readonly NodeRecord[],
+  skip: number,
+  bindings: Bindings,
+  edits: Edit[],
+  errors: string[],
+): void {
+  if (body['type'] !== 'BlockStatement') {
+    mapReturned(body, bindings, edits, errors);
+    return;
+  }
+  for (const statement of returnStatements(statements, skip)) {
+    const value = statement['argument'];
+    if (isRecord(value)) mapReturned(value, bindings, edits, errors);
+  }
+}
+
+/** The settle lines that start the rewritten body. */
+function preludeOf(
+  operandText: string,
+  outcome: string,
+  hasGuard: boolean,
+  settleName: string,
+): readonly string[] {
+  return [
+    `const ${outcome} = await use(${settleName}(${operandText}));`,
+    `if (${outcome}.kind === 'ok') return ${outcome}.value;`,
+    ...(hasGuard ? [`if (${outcome}.kind === 'aborted') throw ${outcome}.reason;`] : []),
+  ];
+}
+
+/** The rewritten handler body as lines, and the indent its source lines had. */
+function bodyLinesOf(
+  sourceCode: SourceCode,
+  body: NodeRecord,
+  statements: readonly NodeRecord[],
+  first: NodeRecord | undefined,
+  edits: readonly Edit[],
+): { readonly lines: readonly string[]; readonly sourceIndent: string } {
+  const source = sourceCode.text;
+  if (body['type'] !== 'BlockStatement') {
+    const [from, to] = rangeOf(body);
+    return { lines: [`return ${applyEdits(source, from, to, edits)};`], sourceIndent: '' };
+  }
+  const last = statements[statements.length - 1];
+  if (first === undefined || last === undefined) return { lines: [], sourceIndent: '' };
+  const [from] = rangeOf(first);
+  const [, to] = rangeOf(last);
+  return {
+    lines: applyEdits(source, from, to, edits).split('\n'),
+    sourceIndent: indentOf(sourceCode, first),
+  };
+}
+
+/** The `return` statement that holds `await use(<call>)` inside a function that provides `use`, or undefined. */
+function inlineTargetOf(call: NodeRecord, usesFail: boolean): NodeRecord | undefined {
+  const callParent = parentOf(call);
+  if (callParent?.['type'] !== 'CallExpression' || nameOf(callParent['callee']) !== 'use') {
+    return undefined;
+  }
+  const awaited = parentOf(callParent);
+  if (awaited?.['type'] !== 'AwaitExpression') return undefined;
+  const returnStatement = parentOf(awaited);
+  if (returnStatement?.['type'] !== 'ReturnStatement') return undefined;
+  return providesContext(enclosingFunction(call), usesFail) ? returnStatement : undefined;
+}
+
+/** Joins prelude and body lines, re-indenting the body lines from the source indent to `bodyIndent`. */
+function joinLines(
+  prelude: readonly string[],
+  bodyLines: readonly string[],
+  sourceIndent: string,
+  bodyIndent: string,
+  inline: boolean,
+): string {
+  const reindented = bodyLines.map((line, index) => {
+    if (index === 0) return line;
+    return line.startsWith(sourceIndent) ? `${bodyIndent}${line.slice(sourceIndent.length)}` : line;
+  });
+  const lines = [...prelude, ...(reindented.length === 0 ? [] : [reindented[0] ?? ''])]
+    .map((line) => `${bodyIndent}${line}`)
+    .concat(reindented.slice(1));
+  const joined = lines.join('\n');
+  return inline ? joined.slice(bodyIndent.length) : joined;
+}
+
+/** The `op<{ errors; deps }>` type arguments for the classes the handler fails with. */
+function opSpec(errors: readonly string[], operand: NodeRecord): string {
+  if (errors.length === 0) return '';
+  const operandQuery = queryOf(operand);
+  const deps = operandQuery === undefined ? '' : `; deps: Deps<${operandQuery}>`;
+  return `<{ errors: ${errors.join(' | ')}${deps} }>`;
+}
+
+const FALLBACK: CausePlan = { kind: 'fallback' };
 
 /**
  * Plans the settle body for `Effect.catchCause(op, (cause) => ...)` / `Effect.catchAllCause(...)`. The handler may only
@@ -188,164 +438,41 @@ export function planCatchCause(
   call: NodeRecord,
   opName: string,
 ): CausePlan {
-  const fallback: CausePlan = { kind: 'fallback' };
-  const args = call['arguments'] as readonly NodeRecord[];
-  const [operand, handler] = args;
-  const params = handler?.['params'] as readonly NodeRecord[] | undefined;
-  if (
-    args.length !== 2 ||
-    operand === undefined ||
-    handler === undefined ||
-    operand['type'] === 'SpreadElement' ||
-    handler['type'] !== 'ArrowFunctionExpression' ||
-    handler['async'] === true ||
-    params?.length !== 1
-  ) {
-    return fallback;
-  }
-  const cause = nameOf(params[0]);
-  const variable =
-    cause === undefined
-      ? undefined
-      : sourceCode
-          .getDeclaredVariables(handler as unknown as DeclaredNode)
-          .find((candidate) => candidate.name === cause);
-  const body = handler['body'];
-  if (cause === undefined || variable === undefined || !isRecord(body)) return fallback;
-  const block = body['type'] === 'BlockStatement';
-  const statements = block ? (body['body'] as readonly NodeRecord[]) : [];
-  const guard = block ? guardOf(statements[0], cause, bindings) : undefined;
-  const hasGuard = guard !== undefined;
-
-  const taken = new Set<string>();
-  allIdentifierNames(handler, taken);
-  allIdentifierNames(operand, taken);
-  const scope = sourceCode.getScope(asNode(call) as unknown as ScopeArgument);
-  let outcome = OUTCOME_BASE;
-  for (let counter = 2; taken.has(outcome) || !canIntroduceName(scope, outcome); counter += 1) {
-    outcome = `${OUTCOME_BASE}${String(counter)}`;
-  }
-
-  const edits: Edit[] = [];
-  // After the settle checks only the kinds with a member are left; each squash reads all of them.
-  const failureOrDefect = `${outcome}.kind === 'defect' ? ${outcome}.defect : ${outcome}.error`;
-  const squashed = (node: NodeRecord): string =>
-    wrapTernary(
-      node,
-      hasGuard
-        ? failureOrDefect
-        : `${outcome}.kind === 'aborted' ? ${outcome}.reason : ${failureOrDefect}`,
-    );
-  for (const reference of variable.references) {
-    const identifier = reference.identifier as unknown as NodeRecord;
-    if (identifier === params[0]) continue;
-    const parent = parentOf(identifier);
-    const member = parent === undefined ? undefined : memberOf(parent, bindings);
-    if (parent !== undefined && member === 'Cause.squash' && soleArgument(parent) === identifier) {
-      edits.push({ range: rangeOf(parent), text: squashed(parent) });
-    } else if (
-      guard === undefined ||
-      (parent !== guard.test && parent !== guard.rethrow) ||
-      (member !== 'Cause.hasInterruptsOnly' && member !== 'Effect.failCause')
-    ) {
-      return fallback;
-    }
-  }
+  const parsed = parseCatch(sourceCode, call);
+  if (parsed === undefined) return FALLBACK;
+  const { operand, body } = parsed;
+  const statements =
+    body['type'] === 'BlockStatement' ? (body['body'] as readonly NodeRecord[]) : [];
+  const guard = guardOf(statements[0], parsed.cause, bindings);
+  const skip = guard === undefined ? 0 : 1;
+  const outcome = freshOutcome(sourceCode, call, parsed);
+  const edits = squashEdits(parsed, guard, bindings, outcome);
+  if (edits === undefined) return FALLBACK;
 
   const errors: string[] = [];
-  const returns: NodeRecord[] = [];
-  if (block) {
-    for (const statement of statements.slice(hasGuard ? 1 : 0)) {
-      if (statement['type'] === 'ReturnStatement') returns.push(statement);
-      for (const node of ownNodes(statement)) {
-        if (node['type'] === 'ReturnStatement') returns.push(node);
-      }
-    }
-  }
-  const mapReturned = (value: NodeRecord): void => {
-    const shape = memberOf(value, bindings);
-    const wrapped = soleArgument(value);
-    const [start, end] = rangeOf(value);
-    if (shape === 'Effect.succeed' && wrapped !== undefined) {
-      const [argStart, argEnd] = rangeOf(wrapped);
-      edits.push({ range: [start, argStart], text: '' }, { range: [argEnd, end], text: '' });
-    } else if (shape === 'Effect.fail' && wrapped !== undefined) {
-      const callee = value['callee'];
-      if (isRecord(callee)) edits.push({ range: rangeOf(callee), text: 'fail' });
-      const klass = wrapped['type'] === 'NewExpression' ? entityPath(wrapped['callee']) : undefined;
-      if (klass !== undefined && !errors.includes(klass)) errors.push(klass);
-    } else {
-      edits.push({ range: [start, start], text: 'await use(' }, { range: [end, end], text: ')' });
-    }
-  };
-  for (const statement of returns) {
-    const value = statement['argument'];
-    if (isRecord(value)) mapReturned(value);
-  }
-  if (!block) mapReturned(body);
-
+  mapAllReturned(body, statements, skip, bindings, edits, errors);
   const usesFail = errors.length > 0 || edits.some((edit) => edit.text === 'fail');
-  const text = (node: NodeRecord): string => sourceCode.getText(asNode(node));
-  const prelude = [
-    `const ${outcome} = await use(${emittedName(sourceCode, 'settle')}(${text(operand)}));`,
-    `if (${outcome}.kind === 'ok') return ${outcome}.value;`,
-    ...(hasGuard ? [`if (${outcome}.kind === 'aborted') throw ${outcome}.reason;`] : []),
-  ];
-  const first = block ? statements[hasGuard ? 1 : 0] : undefined;
-  const last = statements[statements.length - 1];
-  const source = sourceCode.text;
-  let bodyLines: string[];
-  let sourceIndent = '';
-  if (block) {
-    if (first !== undefined && last !== undefined) {
-      const [from] = rangeOf(first);
-      const [, to] = rangeOf(last);
-      sourceIndent = indentOf(sourceCode, first);
-      bodyLines = applyEdits(source, from, to, edits).split('\n');
-    } else bodyLines = [];
-  } else {
-    const [from, to] = rangeOf(body);
-    bodyLines = [`return ${applyEdits(source, from, to, edits)};`];
-  }
+  const prelude = preludeOf(
+    sourceCode.getText(asNode(operand)),
+    outcome,
+    guard !== undefined,
+    emittedName(sourceCode, 'settle'),
+  );
+  const first = statements[skip];
+  const { lines, sourceIndent } = bodyLinesOf(sourceCode, body, statements, first, edits);
 
-  const callParent = parentOf(call);
-  const awaited = callParent === undefined ? undefined : parentOf(callParent);
-  const returnStatement = awaited === undefined ? undefined : parentOf(awaited);
-  const callee = callParent?.['callee'];
-  const inlineTarget =
-    callParent?.['type'] === 'CallExpression' &&
-    isRecord(callee) &&
-    nameOf(callee) === 'use' &&
-    awaited?.['type'] === 'AwaitExpression' &&
-    returnStatement?.['type'] === 'ReturnStatement' &&
-    providesContext(enclosingFunction(call), usesFail)
-      ? returnStatement
-      : undefined;
-  const inline = inlineTarget !== undefined;
+  const inlineTarget = inlineTargetOf(call, usesFail);
   const indent = indentOf(sourceCode, inlineTarget ?? call);
-  const bodyIndent = inline ? indent : `${indent}  `;
-  const reindented = bodyLines.map((line, index) => {
-    if (index === 0) return line;
-    return line.startsWith(sourceIndent) ? `${bodyIndent}${line.slice(sourceIndent.length)}` : line;
-  });
-  const lines = [...prelude, ...(reindented.length === 0 ? [] : [reindented[0] ?? ''])]
-    .map((line) => `${bodyIndent}${line}`)
-    .concat(reindented.slice(1));
-  const joined = inline ? lines.join('\n').slice(bodyIndent.length) : lines.join('\n');
-  if (inlineTarget !== undefined) {
+  const bodyIndent = inlineTarget === undefined ? `${indent}  ` : indent;
+  const joined = joinLines(prelude, lines, sourceIndent, bodyIndent, inlineTarget !== undefined);
+  if (inlineTarget !== undefined)
     return { kind: 'fix', range: rangeOf(inlineTarget), text: joined };
-  }
-  const operandQuery = queryOf(operand);
-  const spec =
-    errors.length === 0
-      ? ''
-      : `<{ errors: ${errors.join(' | ')}${operandQuery === undefined ? '' : `; deps: Deps<${operandQuery}>`} }>`;
   const context = usesFail ? '{ use, fail }' : '{ use }';
   return {
     kind: 'fix',
     range: rangeOf(call),
     text: withOpName(
-      `${emittedName(sourceCode, 'op')}${spec}()(async (${context}) => {\n${joined}\n${indent}})`,
+      `${emittedName(sourceCode, 'op')}${opSpec(errors, operand)}()(async (${context}) => {\n${joined}\n${indent}})`,
       opName,
     ),
   };
