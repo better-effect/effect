@@ -55,3 +55,16 @@ export type {
   SiteRecord,
   TargetKind,
 } from './report.ts';
+export { BenchError } from './bench/types.ts';
+export type { Worktree } from './bench/types.ts';
+export { assertionsUnchanged, compareTests, runTests } from './bench/tests.ts';
+export type {
+  AssertionChange,
+  AssertionDiff,
+  RunnerName,
+  TestCase,
+  TestComparison,
+  TestDifference,
+  TestRun,
+  TestStatus,
+} from './bench/tests.ts';
