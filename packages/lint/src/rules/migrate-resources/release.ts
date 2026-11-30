@@ -39,11 +39,33 @@ function onlyArgument(call: NodeRecord): NodeRecord | undefined {
   return args.length === 1 ? args[0] : undefined;
 }
 
+/** Async thunk of an already migrated `op()(async () => ...)` call, when `node` is such a call. */
+function migratedOpThunk(node: unknown): NodeRecord | undefined {
+  if (!isRecord(node) || node['type'] !== 'CallExpression') return undefined;
+  const callee = node['callee'];
+  const inner = isRecord(callee) ? callee['callee'] : undefined;
+  const thunk = onlyArgument(node);
+  const isOp =
+    isRecord(callee) &&
+    callee['type'] === 'CallExpression' &&
+    isRecord(inner) &&
+    inner['type'] === 'Identifier' &&
+    inner['name'] === 'op';
+  return isOp &&
+    thunk !== undefined &&
+    thunk['type'] === 'ArrowFunctionExpression' &&
+    thunk['async'] === true &&
+    (thunk['params'] as readonly unknown[]).length === 0
+    ? thunk
+    : undefined;
+}
+
 /**
  * Release callback of a resource as a plain release function: `Effect.sync(() => body)` becomes the statements,
  * `Effect.promise(() => call)` an async release awaiting the call, and `Effect.ignore(...)` around either wraps them
  * in `try { ... } catch {}`. `names` are earlier resource bindings read as `<name>.value`. A release that takes the
- * exit (a second parameter) is `exit`; any other shape is `unsupported`.
+ * exit (a second parameter) is `exit`; any other shape is `unsupported`. An already migrated `op()(async () => ...)`
+ * release (an inner rule converted the `Effect.sync` first) becomes the async release with the same body.
  */
 export function releaseText(
   sourceCode: SourceCode,
@@ -56,6 +78,19 @@ export function releaseText(
   if (params.length > 1) return { kind: 'exit' };
   const body = release['body'];
   if (!isRecord(body)) return UNSUPPORTED;
+  const migrated = migratedOpThunk(body);
+  if (migrated !== undefined) {
+    const thunkBody = migrated['body'] as NodeRecord;
+    const migratedText = valueReadText(sourceCode, thunkBody, names);
+    if (migratedText === undefined) return UNSUPPORTED;
+    const statements =
+      thunkBody['type'] === 'BlockStatement'
+        ? migratedText.slice(1, -1).trim()
+        : `${migratedText};`;
+    const migratedParam =
+      params[0] === undefined ? '' : sourceCode.text.slice(...rangeOf(params[0]));
+    return { kind: 'ok', text: `async (${migratedParam}) => { ${statements} }` };
+  }
   let wrapper: NodeRecord | undefined = body;
   const ignored = effectMember(body, bindings) === 'ignore';
   if (ignored) wrapper = onlyArgument(body);

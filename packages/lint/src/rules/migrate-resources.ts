@@ -14,10 +14,13 @@ import { opBlock, queryOf } from './migrate-combinators/suggest.ts';
 import { enclosingFunction, planBody, spanFix } from './migrate-resources/body.ts';
 import type { BodyPlan } from './migrate-resources/body.ts';
 import { releaseText } from './migrate-resources/release.ts';
-import { valueReadText } from './migrate-resources/rename.ts';
+import { identifierNames, valueReadText } from './migrate-resources/rename.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
+
+/** Name of the op context member `use` when the user code already has an identifier `use`. */
+const USE_ALIAS = 'useOp';
 
 const RESOURCE_MEMBERS: ReadonlySet<string> = new Set([
   'acquireUseRelease',
@@ -100,22 +103,25 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
         context.report({ node, messageId });
         return;
       }
-      const params = isPlainFunction(use) ? (use['params'] as readonly NodeRecord[]) : [];
+      const useIsName = use?.['type'] === 'Identifier';
+      const source = useIsName ? release : use;
+      const params = isPlainFunction(source) ? (source['params'] as readonly NodeRecord[]) : [];
       const first = params[0];
       if (
         args.length !== 3 ||
         acquire === undefined ||
+        use === undefined ||
         acquire['type'] === 'SpreadElement' ||
-        !isPlainFunction(use) ||
+        !isPlainFunction(source) ||
         params.length !== 1 ||
         first?.['type'] !== 'Identifier' ||
-        (use['body'] as NodeRecord)['type'] === 'BlockStatement' ||
+        (!useIsName && (use['body'] as NodeRecord)['type'] === 'BlockStatement') ||
         released.kind !== 'ok'
       ) {
         context.report({ node, messageId: 'fallbackResourceShape' });
         return;
       }
-      const useBody = use['body'] as NodeRecord;
+      const useBody = useIsName ? use : (use['body'] as NodeRecord);
       const binding = String(first['name']);
       if (
         hasPendingInnerUse(asNode(acquire), bindings, true) ||
@@ -125,19 +131,31 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
         return;
       }
       const acquireQuery = queryOf(acquire);
-      const useQuery = queryOf(useBody);
-      const useText = valueReadText(context.sourceCode, useBody, new Set([binding]));
+      const bodyQuery = queryOf(useBody);
+      const useQuery =
+        useIsName && bodyQuery !== undefined ? `ReturnType<${bodyQuery}>` : bodyQuery;
+      const useText = useIsName
+        ? `${text(use)}(${binding}.value)`
+        : valueReadText(context.sourceCode, useBody, new Set([binding]));
       if (acquireQuery === undefined || useQuery === undefined || useText === undefined) {
         context.report({ node, messageId: 'fallbackResourceShape' });
         return;
       }
+      const taken = identifierNames(record);
+      let useName = 'use';
+      if (taken.has('use')) {
+        useName = USE_ALIAS;
+        for (let counter = 2; taken.has(useName); counter += 1) {
+          useName = `${USE_ALIAS}${String(counter)}`;
+        }
+      }
       const block = opBlock(
         [`ErrorOf<${acquireQuery}>`, `ErrorOf<${useQuery}>`],
         [`Deps<${acquireQuery}>`, `Deps<${useQuery}>`],
-        ['use'],
+        [useName === 'use' ? 'use' : `use: ${useName}`],
         [
-          `await using ${binding} = await use(resource(${text(acquire)}, ${released.text}));`,
-          `return await use(${useText});`,
+          `await using ${binding} = await ${useName}(resource(${text(acquire)}, ${released.text}));`,
+          `return await ${useName}(${useText});`,
         ],
       );
       replaceCall(node, record, 'autoResource', indented(record, block));
