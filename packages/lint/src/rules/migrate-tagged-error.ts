@@ -1,5 +1,5 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -8,6 +8,7 @@ import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
+import { plainClassRewrite } from './migrate-tagged-error/data-class.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -23,16 +24,27 @@ function className(klass: NodeRecord): string | undefined {
   return isRecord(id) && typeof id['name'] === 'string' ? id['name'] : undefined;
 }
 
-/** Rewrites `Data.TaggedError(tag)` heritage into `Tagged(tag)`. */
+/** Name that a class gets as tag: its own name, or the const it is assigned to. */
+function tagName(klass: NodeRecord): string | undefined {
+  const own = className(klass);
+  if (own !== undefined) return own;
+  const parent = parentOf(klass);
+  if (parent === undefined || parent['type'] !== 'VariableDeclarator') return undefined;
+  const id = parent['id'];
+  return isRecord(id) && id['type'] === 'Identifier' && typeof id['name'] === 'string'
+    ? id['name']
+    : undefined;
+}
+
+/** Rewrites Effect tagged errors and data classes into `Tagged(tag)` classes and plain classes. */
 export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
   name: 'migrate-tagged-error',
   meta: {
     type: 'problem',
     fixable: 'code',
-    hasSuggestions: true,
     schema: [],
     docs: {
-      description: 'Replace Effect tagged error classes with Tagged.',
+      description: 'Replace Effect tagged error and data classes with Tagged and plain classes.',
       url: guideUrl('tagged-errors'),
     },
     messages: messagesOf('migrate-tagged-error'),
@@ -40,6 +52,35 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
   defaultOptions: [],
   createOnce: (context) => {
     let bindings: Bindings = new Map();
+    const replaceRange = (
+      node: Node,
+      messageId: string,
+      start: number,
+      end: number,
+      text: string,
+    ): void => {
+      context.report({
+        node,
+        messageId,
+        fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], text),
+      });
+    };
+    const plainClass = (
+      klass: NodeRecord,
+      superClass: NodeRecord,
+      tag: string | undefined,
+      messageId: string,
+    ): void => {
+      const rewrite = plainClassRewrite(klass, superClass, tag, context.sourceCode);
+      const node = asNode(superClass);
+      if (rewrite === undefined) {
+        context.report({ node, messageId: 'fallbackDataFields' });
+        return;
+      }
+      const [start, end] = rewrite.range;
+      replaceRange(node, messageId, start, end, rewrite.text);
+      if (tag === undefined) context.report({ node, messageId: 'noteEquality' });
+    };
     const visitClass = (node: Node): void => {
       const klass = asRecord(node);
       const superClass = klass['superClass'];
@@ -50,17 +91,25 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
         const used = resolve(callee, bindings);
         if (used?.module === 'Data' && used.member === 'TaggedError' && isRecord(callee)) {
           const [start, end] = rangeOf(callee);
-          context.report({
-            node: superNode,
-            messageId: 'autoTaggedError',
-            fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], 'Tagged'),
-          });
+          replaceRange(superNode, 'autoTaggedError', start, end, 'Tagged');
         } else if (used?.module === 'Data' && used.member === 'TaggedClass') {
-          context.report({ node: superNode, messageId: 'manualTaggedClass' });
+          const args = superClass['arguments'];
+          const tag =
+            Array.isArray(args) && args.length === 1 && isRecord(args[0]) ? args[0] : undefined;
+          if (tag === undefined) {
+            context.report({ node: superNode, messageId: 'fallbackDataFields' });
+          } else {
+            plainClass(
+              klass,
+              superClass,
+              context.sourceCode.getText(asNode(tag)),
+              'autoTaggedClass',
+            );
+          }
         } else if (isRecord(callee) && callee['type'] === 'CallExpression') {
           const inner = resolve(callee['callee'], bindings);
           if (inner?.module === 'Schema' && inner.member === 'TaggedError') {
-            context.report({ node: superNode, messageId: 'manualSchemaError' });
+            context.report({ node: superNode, messageId: 'fallbackSchemaError' });
           }
         }
         return;
@@ -68,24 +117,15 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
       const used = resolve(superClass, bindings);
       if (used?.module !== 'Data') return;
       if (used.member === 'Class') {
-        context.report({ node: superNode, messageId: 'manualTaggedClass' });
+        plainClass(klass, superClass, undefined, 'autoDataClass');
       } else if (used.member === 'Error') {
-        const name = className(klass);
+        const name = tagName(klass);
+        if (name === undefined) {
+          context.report({ node: superNode, messageId: 'fallbackAnonymous' });
+          return;
+        }
         const [start, end] = rangeOf(superClass);
-        context.report({
-          node: superNode,
-          messageId: 'suggestTaggedFromError',
-          suggest:
-            name === undefined
-              ? []
-              : [
-                  {
-                    messageId: 'useTagged',
-                    fix: (fixer: Fixer) =>
-                      fixer.replaceTextRange([start, end], `Tagged('${name}')`),
-                  },
-                ],
-        });
+        replaceRange(superNode, 'autoDataError', start, end, `Tagged('${name}')`);
       }
     };
     return {

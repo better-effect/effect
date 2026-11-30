@@ -420,28 +420,45 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       ],
     },
   ),
-  migrate('migrate-tagged-error', 'Tagged error classes become Tagged(tag) classes', 'fix', {
-    autoTaggedError: [
-      'A tagged error class extends `Data.TaggedError(tag)`',
-      'Use `Tagged(tag)` as the base class; see `#tagged-errors`',
-    ],
-    suggestTaggedFromError: [
-      '`Data.Error` carries no tag',
-      'Use `Tagged(name)` if the error needs a tag; see `#tagged-errors`',
-    ],
-    useTagged: [
-      'The class does not extend `Tagged`',
-      'Use `Tagged` as the base class with the class name as tag',
-    ],
-    manualSchemaError: [
-      '`Schema.TaggedError` has no automatic migration',
-      'Rewrite it by hand; see `#tagged-errors`',
-    ],
-    manualTaggedClass: [
-      'Tagged data classes have no automatic migration',
-      'Rewrite them by hand; see `#tagged-errors`',
-    ],
-  }),
+  migrate(
+    'migrate-tagged-error',
+    'Tagged error and data classes become Tagged(tag) and plain classes',
+    'fix',
+    {
+      autoTaggedError: [
+        "This failure class extends Effect's tagged error",
+        "Write `class X extends Tagged('X')<Fields> {}` from `@better-effect/core`; see `#tagged-errors`",
+      ],
+      autoDataError: [
+        "This class extends Effect's untagged error",
+        "Write `class X extends Tagged('X')<Fields> {}` with the class name as tag; see `#tagged-errors`",
+      ],
+      autoTaggedClass: [
+        'A tagged data class has no counterpart',
+        "Write a plain class with `readonly _tag = 'T' as const` and readonly fields set in the constructor; see `#tagged-errors`",
+      ],
+      autoDataClass: [
+        'A data class has no counterpart',
+        'Write a plain class with readonly fields set in the constructor; see `#tagged-errors`',
+      ],
+      noteEquality: [
+        'The old class compared by structure, the plain class compares by reference',
+        'Compare the fields yourself where equality matters; see `#tagged-errors`',
+      ],
+      fallbackAnonymous: [
+        'An anonymous class has no name to use as the tag',
+        "Name the class, then write `Tagged('Name')`; see `#tagged-errors`",
+      ],
+      fallbackDataFields: [
+        'The fields of this data class are not an object type literal',
+        'Write the fields as readonly properties and a constructor by hand; see `#tagged-errors`',
+      ],
+      fallbackSchemaError: [
+        'A schema-backed error has no automatic rewrite',
+        'Write a `Tagged` class plus a plain decoder; see `#tagged-errors`',
+      ],
+    },
+  ),
   migrate('migrate-gen', 'Effect generators become async op bodies', 'fix', {
     autoGen: [
       'An Effect generator has a direct better-effect form',
