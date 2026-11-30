@@ -1181,6 +1181,8 @@ describe('core/resource', () => {
           const controller = new AbortController();
           let path = '';
           let existedInside = false;
+          // the abort row waits until the body has started, so the abort never lands during the shielded acquire
+          const bodyStarted = Promise.withResolvers<undefined>();
           const tempDir = resource(
             op()(() => mkdtemp(join(parent, 'prefix-'))),
             (dir) => rm(dir, { recursive: true, force: true }),
@@ -1188,13 +1190,17 @@ describe('core/resource', () => {
           const block = usingBlock(tempDir, async (dir, ctx) => {
             path = dir;
             existedInside = await exists(dir);
+            bodyStarted.resolve(undefined);
             if (row.expected.kind === 'failure') return ctx.fail('e');
             if (row.expected.kind === 'defect') throw row.expected.error;
             if (row.expected.kind === 'aborted') return untilAborted(ctx.signal);
             return 'v';
           });
           const { pending } = await started(block, { signal: controller.signal });
-          if (row.expected.kind === 'aborted') controller.abort('a');
+          if (row.expected.kind === 'aborted') {
+            await bodyStarted.promise;
+            controller.abort('a');
+          }
           const outcome = await pending;
           expect(existedInside).toBe(true);
           expect(path.startsWith(join(parent, 'prefix-'))).toBe(true);
