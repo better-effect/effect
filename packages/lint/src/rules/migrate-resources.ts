@@ -7,6 +7,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { applyEdits } from '../kit/edits.ts';
+import { replacedImportEdits } from '../kit/import-kind.ts';
 import type { Edit } from '../kit/edits.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
@@ -18,7 +19,9 @@ import { opBlock, queryOf } from './migrate-combinators/suggest.ts';
 import { enclosingFunction, planBody, spanFix } from './migrate-resources/body.ts';
 import type { BodyPlan } from './migrate-resources/body.ts';
 import { migratedOpThunk, releaseText } from './migrate-resources/release.ts';
+import type { ReleaseContext } from './migrate-resources/release.ts';
 import { identifierNames, valueReadText } from './migrate-resources/rename.ts';
+import { spanningReplacement } from './migrate-services/edits.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -76,6 +79,11 @@ function linesThen(lines: readonly (string | undefined)[], last: string): string
   }
   out.push(last);
   return out;
+}
+
+/** Where the release of a three-argument call is written: through `useName`, for the binding the shape declares. */
+function releaseContextOf(shape: ResourceShape | undefined, useName: string): ReleaseContext {
+  return shape === undefined ? { useName } : { useName, hidden: shape.binding };
 }
 
 /** Name of the op context member for a body that already has the identifiers `taken`: `use`, else `useOp`, `useOp2`, ... */
@@ -175,10 +183,17 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
       plans.set(fn, plan);
       return plan;
     };
+    /** The replacement, plus the removal of a better-effect import whose last use it rewrites (T-1390). */
     const fixOf =
       (range: readonly [number, number], text: string) =>
-      (fixer: Fixer): ReturnType<Fixer['replaceTextRange']> =>
-        fixer.replaceTextRange([range[0], range[1]], text);
+      (fixer: Fixer): ReturnType<Fixer['replaceTextRange']> => {
+        const source = context.sourceCode.text;
+        const program = asRecord(context.sourceCode.ast);
+        const leftovers = replacedImportEdits(source, program, range, text);
+        const spanned = spanningReplacement(source, [{ range, text }, ...leftovers]);
+        const edit = spanned ?? { range, text };
+        return fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text);
+      };
     const replaceCall = (node: Node, record: NodeRecord, messageId: string, text: string): void => {
       context.report({ node, messageId, fix: fixOf(rangeOf(record), text) });
     };
@@ -220,13 +235,19 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
     const acquireUseRelease = (node: Node, record: NodeRecord): void => {
       const args = record['arguments'] as readonly NodeRecord[];
       const useName = freshUseName(identifierNames(record));
-      const released = releaseText(context.sourceCode, bindings, args[2], new Set(), useName);
+      const shape = resourceShape(args);
+      const released = releaseText(
+        context.sourceCode,
+        bindings,
+        args[2],
+        new Set(),
+        releaseContextOf(shape, useName),
+      );
       if (args.length === 3 && released.kind !== 'ok') {
         const messageId = released.kind === 'exit' ? 'fallbackReleaseExit' : 'fallbackRelease';
         context.report({ node, messageId });
         return;
       }
-      const shape = resourceShape(args);
       if (shape === undefined || released.kind !== 'ok') {
         context.report({ node, messageId: 'fallbackResourceShape' });
         return;

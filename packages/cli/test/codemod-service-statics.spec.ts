@@ -58,7 +58,7 @@ Feature: codemod tells a file that imports a service class how to read its stati
     Given a real project with delivery.ts (Delivery with the static layer alb) and handler.ts that merges Delivery.alb with Layer.mergeAll
     When the codemod runs over both files
     Then delivery.ts holds the interface Delivery and the exported constant deliveryAlb
-    And handler.ts imports deliveryAlb and Delivery as a type, reads deliveryAlb and no longer mentions Delivery.alb
+    And handler.ts imports deliveryAlb only (nothing names Delivery any more, so no `type Delivery` is left, T-1390), reads deliveryAlb and no longer mentions Delivery.alb
 
   @T-1350 @e2e:router/src/handler.ts:167
   Scenario: the constant import is added when another rule rewrote the import block in the same pass
@@ -260,7 +260,7 @@ describe('codemod with service imports', () => {
     expect(delivery).toContain('export const deliveryAlb');
     expect(delivery).not.toContain('static readonly alb');
     const handler = await readFileText(dir, 'src/handler.ts');
-    expect(handler).toContain('{ type Delivery, deliveryAlb }');
+    expect(handler).toContain("import { deliveryAlb } from './delivery.ts';");
     expect(handler).toContain('{ ...deliveryAlb }');
     expect(handler).not.toContain('Delivery.alb');
   });

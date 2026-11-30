@@ -6,7 +6,7 @@ Task T-779 (phase 3 re-plan; the resources half split out of `migrate-resources-
 Target (C-RES, `ai-plans/bdd/core/resource.feature.md`): `resource(acquire, release, { releaseDeadline? })` yields an op of a `Resource<T>` (`{ value }` plus async disposal) bound with `await using` (LIFO release when the block ends, once, also on failure, defect and abort); `release(value)` receives only the value (D-39), may be async, and its error is a defect. Plain `try/finally` is used where there is no acquired value (`ensuring`). The block where the old program closed its scope becomes the `await using` block (T-05); references to the acquired value become `<name>.value`.
 
 Rewrites:
-- `Effect.acquireUseRelease(acquire, (x) => use(x), (x) => release(x))` becomes an op body: `await using x = await use(resource(acquire, (x) => { <release body> }))` then `return await use(<use body with x replaced by x.value>)`. The spec is built from type queries over acquire and use (D-YE-04). The release callback is converted when it is an arrow function whose body is `Effect.sync(() => body)` (body kept as statements), `Effect.promise(() => call)` (an `async` release that awaits the call) or either wrapped in `Effect.ignore(...)` (the release error is swallowed: `try { body } catch {}`, so a release failure never masks the result of the old code).
+- `Effect.acquireUseRelease(acquire, (x) => use(x), (x) => release(x))` becomes an op body: `await using x = await use(resource(acquire, (x2) => { <release body> }))` then `return await use(<use body with x replaced by x.value>)`; a release parameter named like the binding becomes `x2`, so it does not shadow it (T-1391). The spec is built from type queries over acquire and use (D-YE-04). The release callback is converted when it is an arrow function whose body is `Effect.sync(() => body)` (body kept as statements), `Effect.promise(() => call)` (an `async` release that awaits the call) or either wrapped in `Effect.ignore(...)` (the release error is swallowed: `try { body } catch {}`, so a release failure never masks the result of the old code).
 - `Effect.acquireRelease(acquire, release)` bound inside an op body (after migrate-gen: `const c = await use(Effect.acquireRelease(...))`) becomes `await using c = await use(resource(acquire, release))`; later references to `c` become `c.value`.
 - `Effect.ensuring(x, cleanup)` becomes `try { return await use(x); } finally { await use(shield(cleanup)); }` inside an op body: the finalizer of Effect cannot be interrupted, so the cleanup runs inside `shield`.
 - `Effect.addFinalizer(f)` inside a scoped body becomes a resource with a no-op acquire: `await using finalizer = await use(resource(op('<file>_L<line>')(async () => undefined), () => { <body of f> }))` (the no-op acquire is a named op, SP-15; names `finalizer`, `finalizer2`, ... in source order); it releases in LIFO order with the other resources.
@@ -50,7 +50,7 @@ Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => Effect.ignore(E
 ```
 ```ts
 op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>('sample_L1')(async ({ use }) => {
-  await using dir = await use(resource(makeTemp, (dir) => { try { rm(dir); } catch {} }));
+  await using dir = await use(resource(makeTemp, (dir2) => { try { rm(dir2); } catch {} }));
   return await use(write(dir.value));
 });
 ```
@@ -67,7 +67,7 @@ Effect.acquireUseRelease(open, (f) => read(f), (f) => Effect.sync(() => f.close(
 ```
 ```ts
 op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('sample_L1')(async ({ use }) => {
-  await using f = await use(resource(open, (f) => { f.close(); }));
+  await using f = await use(resource(open, (f2) => { f2.close(); }));
   return await use(read(f.value));
 });
 ```
@@ -84,7 +84,7 @@ Effect.acquireUseRelease(connect, (c) => query(c), (c) => Effect.promise(() => c
 ```
 ```ts
 op<{ errors: ErrorOf<typeof connect> | ErrorOf<ReturnType<typeof query>>; deps: Deps<typeof connect> & Deps<ReturnType<typeof query>> }>('sample_L1')(async ({ use }) => {
-  await using c = await use(resource(connect, async (c) => { await c.end(); }));
+  await using c = await use(resource(connect, async (c2) => { await c2.end(); }));
   return await use(query(c.value));
 });
 ```
@@ -176,7 +176,7 @@ Effect.acquireUseRelease(open, (f) => read(f), (f) => op()(async () => { f.close
 ```
 ```ts
 op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('sample_L1')(async ({ use }) => {
-  await using f = await use(resource(open, async (f) => { f.close(); }));
+  await using f = await use(resource(open, async (f2) => { f2.close(); }));
   return await use(read(f.value));
 });
 ```
@@ -194,7 +194,7 @@ Effect.acquireUseRelease(op('open_L1')(async () => makeFile()), (f) => read(f), 
 ```
 ```ts
 op<{ errors: ErrorOf<ReturnType<typeof read>>; deps: Deps<ReturnType<typeof read>> }>('sample_L1')(async ({ use }) => {
-  await using f = await use(resource(op('open_L1')(async () => makeFile()), async (f) => { f.close(); }));
+  await using f = await use(resource(op('open_L1')(async () => makeFile()), async (f2) => { f2.close(); }));
   return await use(read(f.value));
 });
 ```
@@ -224,7 +224,7 @@ Effect.acquireUseRelease(open, (f) => read(f), (f) => op()(async () => { this.lo
 ```
 ```ts
 op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('sample_L1')(async ({ use }) => {
-  await using f = await use(resource(open, async (f) => { this.log(f); }));
+  await using f = await use(resource(open, async (f2) => { this.log(f2); }));
   return await use(read(f.value));
 });
 ```
@@ -241,7 +241,7 @@ Effect.acquireUseRelease(open, consume, (f) => Effect.sync(() => f.close()));
 ```
 ```ts
 op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof consume>>; deps: Deps<typeof open> & Deps<ReturnType<typeof consume>> }>('sample_L1')(async ({ use }) => {
-  await using f = await use(resource(open, (f) => { f.close(); }));
+  await using f = await use(resource(open, (f2) => { f2.close(); }));
   return await use(consume(f.value));
 });
 ```
@@ -258,7 +258,7 @@ Effect.acquireUseRelease(open, use, (f) => Effect.sync(() => f.close()));
 ```
 ```ts
 op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof use>>; deps: Deps<typeof open> & Deps<ReturnType<typeof use>> }>('sample_L1')(async ({ use: useOp }) => {
-  await using f = await useOp(resource(open, (f) => { f.close(); }));
+  await using f = await useOp(resource(open, (f2) => { f2.close(); }));
   return await useOp(use(f.value));
 });
 ```
@@ -277,7 +277,7 @@ Effect.acquireUseRelease(op()(async () => { events.push('open'); return { events
 ```
 ```ts
 op<{ errors: ErrorOf<ReturnType<typeof use>>; deps: Deps<ReturnType<typeof use>> }>('sample_L1')(async ({ use: useOp }) => {
-  await using h = await useOp(resource(op()(async () => { events.push('open'); return { events }; }), async (h) => { h.events.push('close'); }));
+  await using h = await useOp(resource(op()(async () => { events.push('open'); return { events }; }), async (h2) => { h2.events.push('close'); }));
   return await useOp(use(h.value));
 });
 ```
@@ -296,7 +296,7 @@ Effect.acquireUseRelease(makeTemp, (dir) => { const file = join(dir, 'secret.txt
 ```
 ```ts
 op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>('sample_L2')(async ({ use }) => {
-  await using dir = await use(resource(makeTemp, (dir) => { rm(dir); }));
+  await using dir = await use(resource(makeTemp, (dir2) => { rm(dir2); }));
   const file = join(dir.value, 'secret.txt');
   return await use(write(file));
 });
@@ -314,7 +314,7 @@ const secrets = { write: (id) => Effect.acquireUseRelease(makeTemp, (dir) => { r
 ```
 ```ts
 const secrets = { write: (id) => op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof put>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof put>> }>('sample_L2')(async ({ use }) => {
-  await using dir = await use(resource(makeTemp, (dir) => { rm(dir); }));
+  await using dir = await use(resource(makeTemp, (dir2) => { rm(dir2); }));
   return await use(put(id, dir.value));
 }) };
 ```
@@ -420,7 +420,7 @@ const load = Effect.acquireUseRelease(open, (g) => read(g), (g) => Effect.sync((
 ```
 ```ts
 const load = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('load')(async ({ use }) => {
-  await using g = await use(resource(open, (g) => { g.close(); }));
+  await using g = await use(resource(open, (g2) => { g2.close(); }));
   return await use(read(g.value));
 });
 ```
@@ -437,7 +437,7 @@ const f = Effect.acquireUseRelease(open, (f) => read(f), (f) => Effect.sync(() =
 ```
 ```ts
 const f = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('fOp')(async ({ use }) => {
-  await using f = await use(resource(open, (f) => { f.close(); }));
+  await using f = await use(resource(open, (f2) => { f2.close(); }));
   return await use(read(f.value));
 });
 ```
@@ -548,7 +548,7 @@ Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => removeDir(dir).
 ```
 ```ts
 op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('sample_L1')(async ({ use }) => {
-  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));
+  await using dir = await use(resource(makeTemp, async (dir2) => { void await use(settle(shield(removeDir(dir2)))); }));
   return await use(write(dir.value));
 });
 ```
@@ -566,11 +566,11 @@ Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => orElse(removeDi
 ```
 ```ts
 op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('sample_L1')(async ({ use }) => {
-  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));
+  await using dir = await use(resource(makeTemp, async (dir2) => { void await use(settle(shield(removeDir(dir2)))); }));
   return await use(write(dir.value));
 });
 op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('sample_L5')(async ({ use }) => {
-  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));
+  await using dir = await use(resource(makeTemp, async (dir2) => { void await use(settle(shield(removeDir(dir2)))); }));
   return await use(write(dir.value));
 });
 ```
@@ -665,7 +665,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('sample_L2')(async ({ use }) => {",
-        '  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));',
+        '  await using dir = await use(resource(makeTemp, async (dir2) => { void await use(settle(shield(removeDir(dir2)))); }));',
         '  return await use(write(dir.value));',
         '});',
       ),
@@ -684,11 +684,11 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('sample_L2')(async ({ use }) => {",
-        '  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));',
+        '  await using dir = await use(resource(makeTemp, async (dir2) => { void await use(settle(shield(removeDir(dir2)))); }));',
         '  return await use(write(dir.value));',
         '});',
         "op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('sample_L3')(async ({ use }) => {",
-        '  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));',
+        '  await using dir = await use(resource(makeTemp, async (dir2) => { void await use(settle(shield(removeDir(dir2)))); }));',
         '  return await use(write(dir.value));',
         '});',
       ),
@@ -704,7 +704,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>('sample_L2')(async ({ use }) => {",
-        '  await using dir = await use(resource(makeTemp, (dir) => { rm(dir); }));',
+        '  await using dir = await use(resource(makeTemp, (dir2) => { rm(dir2); }));',
         "  const file = join(dir.value, 'secret.txt');",
         '  return await use(write(file));',
         '});',
@@ -721,7 +721,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "const secrets = { write: (id) => op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof put>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof put>> }>('sample_L2')(async ({ use }) => {",
-        '  await using dir = await use(resource(makeTemp, (dir) => { rm(dir); }));',
+        '  await using dir = await use(resource(makeTemp, (dir2) => { rm(dir2); }));',
         '  return await use(put(id, dir.value));',
         '}) };',
       ),
@@ -789,7 +789,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('sample_L2')(async ({ use }) => {",
-        '  await using f = await use(resource(open, async (f) => { f.close(); }));',
+        '  await using f = await use(resource(open, async (f2) => { f2.close(); }));',
         '  return await use(read(f.value));',
         '});',
       ),
@@ -805,7 +805,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof consume>>; deps: Deps<typeof open> & Deps<ReturnType<typeof consume>> }>('sample_L2')(async ({ use }) => {",
-        '  await using f = await use(resource(open, (f) => { f.close(); }));',
+        '  await using f = await use(resource(open, (f2) => { f2.close(); }));',
         '  return await use(consume(f.value));',
         '});',
       ),
@@ -819,7 +819,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof use>>; deps: Deps<typeof open> & Deps<ReturnType<typeof use>> }>('sample_L2')(async ({ use: useOp }) => {",
-        '  await using f = await useOp(resource(open, (f) => { f.close(); }));',
+        '  await using f = await useOp(resource(open, (f2) => { f2.close(); }));',
         '  return await useOp(use(f.value));',
         '});',
       ),
@@ -835,7 +835,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>('sample_L2')(async ({ use }) => {",
-        '  await using dir = await use(resource(makeTemp, (dir) => { try { rm(dir); } catch {} }));',
+        '  await using dir = await use(resource(makeTemp, (dir2) => { try { rm(dir2); } catch {} }));',
         '  return await use(write(dir.value));',
         '});',
       ),
@@ -851,7 +851,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('sample_L2')(async ({ use }) => {",
-        '  await using f = await use(resource(open, (f) => { f.close(); }));',
+        '  await using f = await use(resource(open, (f2) => { f2.close(); }));',
         '  return await use(read(f.value));',
         '});',
       ),
@@ -867,7 +867,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof connect> | ErrorOf<ReturnType<typeof query>>; deps: Deps<typeof connect> & Deps<ReturnType<typeof query>> }>('sample_L2')(async ({ use }) => {",
-        '  await using c = await use(resource(connect, async (c) => { await c.end(); }));',
+        '  await using c = await use(resource(connect, async (c2) => { await c2.end(); }));',
         '  return await use(query(c.value));',
         '});',
       ),
@@ -945,7 +945,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<ReturnType<typeof use>>; deps: Deps<ReturnType<typeof use>> }>('sample_L2')(async ({ use: useOp }) => {",
-        "  await using h = await useOp(resource(op()(async () => { events.push('open'); return { events }; }), async (h) => { h.events.push('close'); }));",
+        "  await using h = await useOp(resource(op()(async () => { events.push('open'); return { events }; }), async (h2) => { h2.events.push('close'); }));",
         '  return await useOp(use(h.value));',
         '});',
       ),
@@ -961,7 +961,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<ReturnType<typeof read>>; deps: Deps<ReturnType<typeof read>> }>('sample_L2')(async ({ use }) => {",
-        "  await using f = await use(resource(op('open_L1')(async () => makeFile()), async (f) => { f.close(); }));",
+        "  await using f = await use(resource(op('open_L1')(async () => makeFile()), async (f2) => { f2.close(); }));",
         '  return await use(read(f.value));',
         '});',
       ),
@@ -989,7 +989,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('sample_L2')(async ({ use }) => {",
-        '  await using f = await use(resource(open, async (f) => { this.log(f); }));',
+        '  await using f = await use(resource(open, async (f2) => { this.log(f2); }));',
         '  return await use(read(f.value));',
         '});',
       ),
@@ -1024,7 +1024,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "const load = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('load')(async ({ use }) => {",
-        '  await using g = await use(resource(open, (g) => { g.close(); }));',
+        '  await using g = await use(resource(open, (g2) => { g2.close(); }));',
         '  return await use(read(g.value));',
         '});',
       ),
@@ -1040,7 +1040,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "const f = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('fOp')(async ({ use }) => {",
-        '  await using f = await use(resource(open, (f) => { f.close(); }));',
+        '  await using f = await use(resource(open, (f2) => { f2.close(); }));',
         '  return await use(read(f.value));',
         '});',
       ),

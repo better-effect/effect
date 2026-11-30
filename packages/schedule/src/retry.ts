@@ -7,6 +7,7 @@ import type {
   Idempotent,
   Op,
   OpContext,
+  Result,
   RunContext,
   TagOf,
   ValueOf,
@@ -97,35 +98,58 @@ function hint(error: unknown): number | undefined {
   return typeof ms === 'number' && ms >= 0 && Number.isFinite(ms) ? Math.ceil(ms) : undefined;
 }
 
+type Rc = OpContext<never, object>;
+type Retriable<A, E> = Extract<Result<A, E>, { readonly kind: 'ok' | 'failure' }>;
+
+function infoOf<A, E>(result: Retriable<A, E>, attempt: number, start: number, rc: Rc) {
+  const base = { attempt, elapsed: rc.now() - start, random: () => rc.random() };
+  const info: RetryInfo<A, E> =
+    result.kind === 'ok' ? { ...base, value: result.value } : { ...base, error: result.error };
+  return info;
+}
+
+// Milliseconds to sleep before the next attempt; undefined when the policy says to stop.
+function waitOf<A, E>(
+  result: Retriable<A, E>,
+  info: RetryInfo<A, E>,
+  { delay, policy }: RetryOptions<A, E>,
+): number | undefined {
+  const planned = policy === undefined ? delay : policy(info);
+  if (planned === undefined) return policy === undefined ? 0 : undefined;
+  const asked = result.kind === 'ok' ? undefined : hint(result.error);
+  return asked ?? (planned > 0 ? Math.ceil(planned) : 0);
+}
+
+async function wantsAgain<A, E>(
+  result: Retriable<A, E>,
+  { retryIf, retryOnError }: RetryOptions<A, E>,
+): Promise<boolean> {
+  if (result.kind === 'ok') return retryIf !== undefined && (await retryIf(result.value));
+  return wanted(retryOnError, result.error);
+}
+
 export function retry<O extends AnyOp>(
   target: O,
   options: RetryOptions<ValueOf<O>, ErrorOf<O>>,
   ..._idempotency: RetrySafe<O>
 ): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>): Op<A, E, R> {
-  const { times, delay, policy, retryIf, retryOnError, onAttempt } = options;
+  const { times, delay, onAttempt } = options;
   if (!wholeNumber(times)) throw new RangeError(INVALID_TIMES_MESSAGE);
   if (!wholeNumber(delay)) throw new RangeError(INVALID_DELAY_MESSAGE);
   return async (deps: R, ctx?: RunContext) => {
     const seen = await environment({}, ctx);
-    const rc = (seen as { value: OpContext<never, object> }).value;
+    const rc = (seen as { value: Rc }).value;
     const start = rc.now();
     for (let attempt = 1; ; attempt += 1) {
       const result = await target(deps, ctx);
       if (result.kind === 'defect' || result.kind === 'aborted') return result;
-      const again =
-        result.kind === 'ok'
-          ? retryIf !== undefined && (await retryIf(result.value))
-          : await wanted(retryOnError, result.error);
-      if (!again || (times !== undefined && attempt > times)) return result;
-      const base = { attempt, elapsed: rc.now() - start, random: () => rc.random() };
-      const info: RetryInfo<A, E> =
-        result.kind === 'ok' ? { ...base, value: result.value } : { ...base, error: result.error };
+      if (!(await wantsAgain(result, options))) return result;
+      if (times !== undefined && attempt > times) return result;
+      const info = infoOf(result, attempt, start, rc);
       onAttempt?.(info);
-      const planned = policy === undefined ? delay : policy(info);
-      if (planned === undefined && policy !== undefined) return result;
-      const asked = result.kind === 'ok' ? undefined : hint(result.error);
-      const wait = planned === undefined ? 0 : (asked ?? (planned > 0 ? Math.ceil(planned) : 0));
+      const wait = waitOf(result, info, options);
+      if (wait === undefined) return result;
       if (wait > 0) await rc.sleep(wait, { signal: rc.signal });
     }
   };

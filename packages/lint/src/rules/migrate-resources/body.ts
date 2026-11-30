@@ -8,6 +8,7 @@ import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
 import { quoteOpName, siteNameOf } from '../../kit/op-naming.ts';
 import { releaseText } from './release.ts';
+import type { ReleaseContext } from './release.ts';
 import { identifierNames, valueReadEdits, valueReadText } from './rename.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -157,6 +158,11 @@ function siteArguments(site: Site): {
   };
 }
 
+/** Where the release of a site is written: an acquire site names the binding its release parameter must not hide. */
+function releaseContextOf(site: Site): ReleaseContext {
+  return site.kind === 'acquire' && site.binding !== undefined ? { hidden: site.binding } : {};
+}
+
 /** Plans the rewrite of one `acquireRelease` or `addFinalizer` site: an edit, or the reason it stays as it is. */
 function planSite(
   sourceCode: SourceCode,
@@ -168,7 +174,7 @@ function planSite(
   const { args, isAcquire, acquire, release } = siteArguments(site);
   const acquireText =
     acquire === undefined ? undefined : valueReadText(sourceCode, acquire, state.bound);
-  const released = releaseText(sourceCode, bindings, release, state.bound);
+  const released = releaseText(sourceCode, bindings, release, state.bound, releaseContextOf(site));
   if (hasWrongShape(args, isAcquire, acquire, acquireText)) {
     state.sites.set(site.call, { messageId: 'fallbackResourceShape', auto: false });
     return;

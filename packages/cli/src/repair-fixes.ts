@@ -75,13 +75,39 @@ function isNamedCall(node: ts.Node, name: string): node is ts.CallExpression {
   );
 }
 
+/** Local name a binding element `{ use }` / `{ use: use2 }` gives to `use`, if it destructures `use`. */
+function useLocalOf(element: ts.BindingElement): string | undefined {
+  const key = element.propertyName ?? element.name;
+  const isUse = ts.isIdentifier(key) && key.text === 'use';
+  return isUse && ts.isIdentifier(element.name) ? element.name.text : undefined;
+}
+
+/** Local name that the context parameter of the function `at` binds to `use` (`{ use }` or `{ use: use2 }`), if any. */
+function contextUseLocal(at: ts.Node): string | undefined {
+  if (!ts.isArrowFunction(at) && !ts.isFunctionExpression(at)) return undefined;
+  const param = at.parameters[0]?.name;
+  if (param === undefined || !ts.isObjectBindingPattern(param)) return undefined;
+  return param.elements.map(useLocalOf).find((name) => name !== undefined);
+}
+
+/** True for a call of the op context member `use`: named `use`, or the local an enclosing context parameter binds it to (T-1391). */
+function isUseCall(node: ts.Node): node is ts.CallExpression {
+  if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression)) return false;
+  const name = node.expression.text;
+  if (name === 'use') return true;
+  for (let at: ts.Node = node.parent; !ts.isSourceFile(at); at = at.parent) {
+    if (contextUseLocal(at) === name) return true;
+  }
+  return false;
+}
+
 /** The `use(arg)` call whose argument contains `position`, with that argument. */
 function useCallAt(
   file: ts.SourceFile,
   position: number,
 ): { readonly call: ts.CallExpression; readonly arg: ts.Expression } | undefined {
   const call = closest(nodeAt(file, position), (node) => {
-    if (!isNamedCall(node, 'use')) return false;
+    if (!isUseCall(node)) return false;
     const first = node.arguments[0];
     return first !== undefined && position >= first.getStart(file) && position < first.getEnd();
   });

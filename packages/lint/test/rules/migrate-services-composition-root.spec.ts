@@ -14,6 +14,7 @@ Scenario: the router composition function
   When the rule runs with --fix
   Then it reports `autoLayerParamType` at both parameter annotations, `autoLayerReturnType` at the return annotation and `autoLayerMerge` at the pipe call
   And the parameters are typed `Record<string, (deps: never) => unknown>`, the return annotation is gone and the function returns `{ ...discovery, ...secret, ...delivery, ...adapters }`
+  And the type parameter `<E>` that nothing reads any more is dropped (T-1391)
 ```
 ```ts
 export function routerLayer<E>(adapters: Layer.Layer<Adapters, E>, delivery: Layer.Layer<Delivery, never, Config> = deliveryAlb): Layer.Layer<Services, E> {
@@ -21,7 +22,7 @@ export function routerLayer<E>(adapters: Layer.Layer<Adapters, E>, delivery: Lay
 }
 ```
 ```ts
-export function routerLayer<E>(adapters: Record<string, (deps: never) => unknown>, delivery: Record<string, (deps: never) => unknown> = deliveryAlb) {
+export function routerLayer(adapters: Record<string, (deps: never) => unknown>, delivery: Record<string, (deps: never) => unknown> = deliveryAlb) {
   return { ...discovery, ...secret, ...delivery, ...adapters };
 }
 ```
@@ -74,6 +75,7 @@ Scenario: a runtime over a layer parameter
   Given `async function start(layer: Layer.Layer<Services, E>) { const rt = ManagedRuntime.make(layer); await rt.dispose(); }`
   When the rule runs with --fix
   Then the parameter is typed `Record<string, (deps: never) => unknown>` and the runtime is `wire(layer, { retryFailedBuild: false })`, so `wire` receives a map
+  And the unread type parameter `<E>` is dropped (T-1391)
 ```
 ```ts
 export async function start<E>(layer: Layer.Layer<Services, E>) {
@@ -82,7 +84,7 @@ export async function start<E>(layer: Layer.Layer<Services, E>) {
 }
 ```
 ```ts
-export async function start<E>(layer: Record<string, (deps: never) => unknown>) {
+export async function start(layer: Record<string, (deps: never) => unknown>) {
   const rt = wire(layer, { retryFailedBuild: false });
   await rt[Symbol.asyncDispose]();
 }
@@ -220,7 +222,7 @@ const invalid: InvalidCase[] = [
     ],
     output: withHeader(
       lines(
-        `export function routerLayer<E>(adapters: ${MAP}, delivery: ${MAP} = deliveryAlb) {`,
+        `export function routerLayer(adapters: ${MAP}, delivery: ${MAP} = deliveryAlb) {`,
         '  return { ...discovery, ...secret, ...delivery, ...adapters };',
         '}',
       ),
@@ -259,7 +261,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoLayerParamType'), report('autoManagedRuntime')],
     output: withHeader(
       lines(
-        `export async function start<E>(layer: ${MAP}) {`,
+        `export async function start(layer: ${MAP}) {`,
         '  const rt = wire(layer, { retryFailedBuild: false });',
         '  await rt[Symbol.asyncDispose]();',
         '}',

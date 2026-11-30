@@ -154,7 +154,6 @@ const EFFECT_A = [
 ].join('\n');
 
 const AFTER_A = [
-  "import { pipe } from 'effect';",
   "import type { Deps, ErrorOf } from '@better-effect/core';",
   "import { airlock, map, op, run, unwrap } from '@better-effect/core';",
   'export const load = (id: string) =>',
@@ -166,6 +165,9 @@ const AFTER_A = [
   'export const go = () => run(main, {}).then(unwrap);',
   '',
 ].join('\n');
+
+/** The migrated tree of EFFECT_A that still imports a module with no automatic path (T-1399). */
+const LEFTOVER_A = `import { Stream } from 'effect';\n${AFTER_A}`;
 
 const EFFECT_B = [
   "import { Effect } from 'effect';",
@@ -386,7 +388,7 @@ describe('codemod', () => {
   });
 
   it('[codemod] residual diagnostics become site drafts with mapping key and message id', async () => {
-    const dir = await makeProject({ 'src/a.ts': AFTER_A });
+    const dir = await makeProject({ 'src/a.ts': LEFTOVER_A });
     const plugin = await loadRealPlugin();
     const result = await runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, realPorts);
     expect(result.residual).toEqual([
@@ -396,10 +398,10 @@ describe('codemod', () => {
         file: 'src/a.ts',
         line: 1,
         column: 10,
-        key: 'pipe',
+        key: 'Stream',
       }),
     ]);
-    expect(await readFileText(dir, 'src/a.ts')).toBe(AFTER_A);
+    expect(await readFileText(dir, 'src/a.ts')).toBe(LEFTOVER_A);
   });
 
   it('[codemod] every applied draft key is the key of a mapping row (T-1002)', async () => {
