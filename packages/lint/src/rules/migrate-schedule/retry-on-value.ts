@@ -1,6 +1,7 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { withOpName } from '../migrate-combinators/naming.ts';
 
 interface Edit {
   readonly range: readonly [number, number];
@@ -251,7 +252,16 @@ export function buildRetryOnValueFix(
   const [guardStart, guardEnd] = rangeOf(guard);
   const [recoverStart, recoverEnd] = rangeOf(parentOf(recover.retryCall) ?? recover.retryCall);
   const [paramStart, paramEnd] = rangeOf(onlyParam ?? body);
-  const typedRange = rangeOf(typed);
+  const [, typedEnd] = rangeOf(typed);
+  const [guardLineStart, guardLineEnd] = wholeLines(text, guardStart, guardEnd);
+  // A guard that shares its line with the parameter cannot be cut as whole lines.
+  if (guardLineStart < paramEnd) return undefined;
+  const opRange = rangeOf(outerCall);
+  // SP-15: the rewritten op body is named after the const that holds it.
+  const opText = withOpName(
+    `op()${text.slice(typedEnd, paramStart)}${text.slice(paramEnd, guardLineStart)}${text.slice(guardLineEnd, opRange[1])}`,
+    recover.operand,
+  );
   const [optionsStart, optionsEnd] = rangeOf(recover.options);
   const keptOptions = (recover.options['properties'] as readonly NodeRecord[])
     .filter((property) => !isRetryAll(property))
@@ -260,9 +270,7 @@ export function buildRetryOnValueFix(
     ...(classified.remaining || classNode === undefined
       ? []
       : [{ range: wholeLines(text, ...rangeOf(classNode)), text: '' }]),
-    { range: typedRange, text: 'op()' },
-    { range: [paramStart, paramEnd], text: '' },
-    { range: wholeLines(text, guardStart, guardEnd), text: '' },
+    { range: opRange, text: opText },
     {
       range: [recoverStart, recoverEnd],
       text: `${text.slice(rangeOf(recover.retryCall)[0], optionsStart)}{ ${[
