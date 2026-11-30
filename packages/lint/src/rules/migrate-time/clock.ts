@@ -116,7 +116,7 @@ function thunkBody(node: unknown): NodeRecord | undefined {
   return noParams && isRecord(body) && body['type'] !== 'BlockStatement' ? body : undefined;
 }
 
-/** The constant a migrated op `op()(async function name() { return x; })` returns; undefined for any other shape. */
+/** The constant a migrated op `op('name')(async () => x)` returns; undefined for any other shape. */
 function migratedOpTime(call: NodeRecord): NodeRecord | undefined {
   const callee = call['callee'];
   const args = argumentsOf(call);
@@ -125,7 +125,7 @@ function migratedOpTime(call: NodeRecord): NodeRecord | undefined {
     !isRecord(callee) ||
     callee['type'] !== 'CallExpression' ||
     nameOf(callee['callee']) !== 'op' ||
-    argumentsOf(callee).length !== 0 ||
+    argumentsOf(callee).length > 1 ||
     args.length !== 1 ||
     fn === undefined ||
     (fn['type'] !== 'ArrowFunctionExpression' && fn['type'] !== 'FunctionExpression')

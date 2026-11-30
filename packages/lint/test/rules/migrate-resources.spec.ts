@@ -9,7 +9,7 @@ Rewrites:
 - `Effect.acquireUseRelease(acquire, (x) => use(x), (x) => release(x))` becomes an op body: `await using x = await use(resource(acquire, (x) => { <release body> }))` then `return await use(<use body with x replaced by x.value>)`. The spec is built from type queries over acquire and use (D-YE-04). The release callback is converted when it is an arrow function whose body is `Effect.sync(() => body)` (body kept as statements), `Effect.promise(() => call)` (an `async` release that awaits the call) or either wrapped in `Effect.ignore(...)` (the release error is swallowed: `try { body } catch {}`, so a release failure never masks the result of the old code).
 - `Effect.acquireRelease(acquire, release)` bound inside an op body (after migrate-gen: `const c = await use(Effect.acquireRelease(...))`) becomes `await using c = await use(resource(acquire, release))`; later references to `c` become `c.value`.
 - `Effect.ensuring(x, cleanup)` becomes `try { return await use(x); } finally { await use(shield(cleanup)); }` inside an op body: the finalizer of Effect cannot be interrupted, so the cleanup runs inside `shield`.
-- `Effect.addFinalizer(f)` inside a scoped body becomes a resource with a no-op acquire: `await using finalizer = await use(resource(op()(async function <file>_L<line>() { return undefined; }), () => { <body of f> }))` (the no-op acquire is a named op, SP-15; names `finalizer`, `finalizer2`, ... in source order); it releases in LIFO order with the other resources.
+- `Effect.addFinalizer(f)` inside a scoped body becomes a resource with a no-op acquire: `await using finalizer = await use(resource(op('<file>_L<line>')(async () => undefined), () => { <body of f> }))` (the no-op acquire is a named op, SP-15; names `finalizer`, `finalizer2`, ... in source order); it releases in LIFO order with the other resources.
 - `Effect.scoped(body)` becomes `body`: the op body is the scope, every `await using` inside it is released when it ends.
 - A release whose body is an effect-valued call that swallows its own failure is converted too (T-1314): `call.pipe(Effect.ignore)`, `Effect.ignore(call)` and, after the error-handling rule ran first, `orElse(call, () => undefined)`. The release becomes `async (x) => { void await use(settle(shield(call))); }` (T-1321): `run` would be flagged by `no-nested-run` inside the op body, so the release reaches the run context through the `use` of the enclosing op body (the call's deps are then passed by `use`, and its deps join the op spec), `shield` lets the call finish, and `settle` turns its failure or defect into a value, so the swallowing is kept and the release cannot fail; the leading `void` states that the outcome is dropped on purpose (a bare `await` is flagged by `no-ignored-outcome`; a `catch` would be flagged by `no-signal-swallow`). A call without the swallowing, a longer pipeline, or an `orElse` whose fallback is not `undefined` still falls back (`fallbackRelease`).
 - A release that reads the exit argument (`(dir, exit) => ...`) cannot be converted, because `release` receives only the value (D-39): `fallbackReleaseExit`. A release that is not an arrow function (an identifier or a call: its result may be an effect) cannot be converted either: `fallbackRelease`. Both keep the text.
@@ -18,7 +18,7 @@ Rewrites:
 Message ids and texts (what is wrong, then Fix):
 - `autoResource`: "Acquire and release of Effect have a counterpart. Fix: `await using x = await use(resource(acquire, release))`; read the value as `x.value`."
 - `autoEnsuring`: "A finalizer of Effect has no counterpart. Fix: `try { ... } finally { await use(shield(cleanup)); }`."
-- `autoFinalizer`: "A scope finalizer has no counterpart. Fix: bind a resource with a no-op acquire: `await using f = await use(resource(op()(async () => undefined), release))`."
+- `autoFinalizer`: "A scope finalizer has no counterpart. Fix: bind a resource with a no-op acquire: `await using f = await use(resource(op('name')(async () => undefined), release))`."
 - `autoScoped`: "A scope is the body of an op. Fix: drop `Effect.scoped`; `await using` releases at the end of the body."
 - `fallbackReleaseExit`: "`release` receives only the value, never the exit. Fix: decide inside the using code (`try`/`catch`) and release by value."
 - `fallbackRelease`: "The release is not a function literal, so its effect cannot be seen. Fix: write `resource(acquire, (x) => { ... })` with a plain or async body."
@@ -48,7 +48,7 @@ Scenario: acquireUseRelease with an ignored release
 Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => Effect.ignore(Effect.sync(() => rm(dir))));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async function sample_L1({ use }) {
+op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>('sample_L1')(async ({ use }) => {
   await using dir = await use(resource(makeTemp, (dir) => { try { rm(dir); } catch {} }));
   return await use(write(dir.value));
 });
@@ -65,7 +65,7 @@ Scenario: a release that is a sync effect
 Effect.acquireUseRelease(open, (f) => read(f), (f) => Effect.sync(() => f.close()));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function sample_L1({ use }) {
+op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('sample_L1')(async ({ use }) => {
   await using f = await use(resource(open, (f) => { f.close(); }));
   return await use(read(f.value));
 });
@@ -82,7 +82,7 @@ Scenario: a release that returns a promise-yielding effect becomes an async rele
 Effect.acquireUseRelease(connect, (c) => query(c), (c) => Effect.promise(() => c.end()));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof connect> | ErrorOf<ReturnType<typeof query>>; deps: Deps<typeof connect> & Deps<ReturnType<typeof query>> }>()(async function sample_L1({ use }) {
+op<{ errors: ErrorOf<typeof connect> | ErrorOf<ReturnType<typeof query>>; deps: Deps<typeof connect> & Deps<ReturnType<typeof query>> }>('sample_L1')(async ({ use }) => {
   await using c = await use(resource(connect, async (c) => { await c.end(); }));
   return await use(query(c.value));
 });
@@ -100,7 +100,7 @@ Scenario: ensuring runs the cleanup shielded in a finally block
 Effect.ensuring(x, cleanup);
 ```
 ```ts
-op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async function sample_L1({ use }) {
+op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>('sample_L1')(async ({ use }) => {
   try { return await use(x); } finally { await use(shield(cleanup)); }
 });
 ```
@@ -144,7 +144,7 @@ const job = Effect.scoped(op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof o
 ```ts
 const job = op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {
   await using conn = await use(resource(open, (c) => { c.end(); }));
-  await using finalizer = await use(resource(op()(async function sample_L4() { return undefined; }), () => { audit(conn.value); }));
+  await using finalizer = await use(resource(op('sample_L4')(async () => undefined), () => { audit(conn.value); }));
   return await use(query(conn.value));
 });
 ```
@@ -174,7 +174,7 @@ Scenario: a release that is an already migrated op call becomes an async release
 Effect.acquireUseRelease(open, (f) => read(f), (f) => op()(async () => { f.close(); }));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function sample_L1({ use }) {
+op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('sample_L1')(async ({ use }) => {
   await using f = await use(resource(open, async (f) => { f.close(); }));
   return await use(read(f.value));
 });
@@ -183,17 +183,17 @@ op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps
 ```gherkin
 @rule:migrate-resources @fix:auto @phase3 @DV-21 @T-1052 @map:Effect.acquireUseRelease @e2e:sample/src/resource.ts:13
 Scenario: a release or acquire that is a named function op becomes a plain release (valid, named form)
-  Given a release `(f) => op()(async function close_L1() { f.close(); })` and an acquire `op()(async function open_L1() { return makeFile(); })` (migrate-combinators names ops, SP-15)
+  Given a release `(f) => op('close_L1')(async () => { f.close(); })` and an acquire `op('open_L1')(async () => makeFile())` (migrate-combinators names ops, SP-15)
   When the rule runs with --fix
   Then the named function body is read like the arrow body: the `op()(...)` wrapper is removed and its block body becomes the body of an `async` release function
   And the named acquire stays as written inside `resource(...)`
 ```
 ```ts
-Effect.acquireUseRelease(op()(async function open_L1() { return makeFile(); }), (f) => read(f), (f) => op()(async function close_L1() { f.close(); }));
+Effect.acquireUseRelease(op('open_L1')(async () => makeFile()), (f) => read(f), (f) => op('close_L1')(async () => { f.close(); }));
 ```
 ```ts
-op<{ errors: ErrorOf<ReturnType<typeof read>>; deps: Deps<ReturnType<typeof read>> }>()(async function sample_L1({ use }) {
-  await using f = await use(resource(op()(async function open_L1() { return makeFile(); }), async (f) => { f.close(); }));
+op<{ errors: ErrorOf<ReturnType<typeof read>>; deps: Deps<ReturnType<typeof read>> }>('sample_L1')(async ({ use }) => {
+  await using f = await use(resource(op('open_L1')(async () => makeFile()), async (f) => { f.close(); }));
   return await use(read(f.value));
 });
 ```
@@ -208,7 +208,7 @@ Scenario: other op shapes as a release still fall back (invalid)
 ```ts
 Effect.acquireUseRelease(open, use, (f) => op()(function close_L1() { f.close(); }));
 Effect.acquireUseRelease(open, use, (f) => op()(async function* close_L2() { f.close(); }));
-Effect.acquireUseRelease(open, use, (f) => op()(async function close_L3(extra) { f.close(); }));
+Effect.acquireUseRelease(open, use, (f) => op('close_L3')(async (extra) => { f.close(); }));
 ```
 
 ```gherkin
@@ -222,7 +222,7 @@ Scenario: an op release whose body uses `this` keeps its arrow thunk (exceptiona
 Effect.acquireUseRelease(open, (f) => read(f), (f) => op()(async () => { this.log(f); }));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function sample_L1({ use }) {
+op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('sample_L1')(async ({ use }) => {
   await using f = await use(resource(open, async (f) => { this.log(f); }));
   return await use(read(f.value));
 });
@@ -239,7 +239,7 @@ Scenario: the use step is an identifier, the binding comes from the release para
 Effect.acquireUseRelease(open, consume, (f) => Effect.sync(() => f.close()));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof consume>>; deps: Deps<typeof open> & Deps<ReturnType<typeof consume>> }>()(async function sample_L1({ use }) {
+op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof consume>>; deps: Deps<typeof open> & Deps<ReturnType<typeof consume>> }>('sample_L1')(async ({ use }) => {
   await using f = await use(resource(open, (f) => { f.close(); }));
   return await use(consume(f.value));
 });
@@ -256,7 +256,7 @@ Scenario: the use step is named `use`, the op context member is renamed
 Effect.acquireUseRelease(open, use, (f) => Effect.sync(() => f.close()));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof use>>; deps: Deps<typeof open> & Deps<ReturnType<typeof use>> }>()(async function sample_L1({ use: useOp }) {
+op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof use>>; deps: Deps<typeof open> & Deps<ReturnType<typeof use>> }>('sample_L1')(async ({ use: useOp }) => {
   await using f = await useOp(resource(open, (f) => { f.close(); }));
   return await useOp(use(f.value));
 });
@@ -275,7 +275,7 @@ Scenario: an inline op acquire, a use parameter and a release arrow that returns
 Effect.acquireUseRelease(op()(async () => { events.push('open'); return { events }; }), use, (h) => op()(async () => { h.events.push('close'); }));
 ```
 ```ts
-op<{ errors: ErrorOf<ReturnType<typeof use>>; deps: Deps<ReturnType<typeof use>> }>()(async function sample_L1({ use: useOp }) {
+op<{ errors: ErrorOf<ReturnType<typeof use>>; deps: Deps<ReturnType<typeof use>> }>('sample_L1')(async ({ use: useOp }) => {
   await using h = await useOp(resource(op()(async () => { events.push('open'); return { events }; }), async (h) => { h.events.push('close'); }));
   return await useOp(use(h.value));
 });
@@ -355,20 +355,20 @@ Scenario Outline: Same output in oxlint, ESLint and rslint
 
 ## Named ops (SP-15, DL-50, DV-37, T-1054)
 
-Every op this rule writes (`acquireUseRelease`, `ensuring`) is named where it is defined, as a named async function body, because core `op()` has no name argument yet and `name-your-ops` (error in `recommended`) accepts a named body. The shared block renderer `opBlock` (`migrate-combinators/suggest.ts`) takes the name from its caller. The name is, in order: the const the op is initialised to, the const that holds the arrow function whose body is the op, the property key the op is the value of; otherwise the fallback site name `<file stem>_L<line>` (SP-15 gives `<file>:<line>`, which is not an identifier). A name that the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` stays an unnamed arrow. Naming is shared with migrate-combinators (`migrate-combinators/naming.ts`).
+Every op this rule writes (`acquireUseRelease`, `ensuring`) is named where it is defined, in its final SP-15 form, `op<Spec>('name')(async (ctx) => …)`: the name is the string argument of `op` and the body stays an arrow. The shared block renderer `opBlock` (`migrate-combinators/suggest.ts`) takes the name from its caller. The name is, in order: the string of a `withSpan('name')` wrapped around the whole call, the const the op is initialised to, the const that holds the arrow function whose body is the op, the property key the op is the value of; otherwise the fallback site name `<file stem>_L<line>`. A name that the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` stays an arrow and is named like any other op. Naming is shared with migrate-combinators (`kit/op-naming.ts`).
 
 ```gherkin
 @rule:migrate-resources @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.acquireUseRelease
 Scenario: acquireUseRelease initialised to a const is named by it
   Given `const load = Effect.acquireUseRelease(open, (g) => read(g), (g) => Effect.sync(() => g.close()))` in `src/sample.ts`
   When the rule runs with --fix
-  Then the op body is `async function load({ use })`
+  Then the op is named `'load'`
 ```
 ```ts
 const load = Effect.acquireUseRelease(open, (g) => read(g), (g) => Effect.sync(() => g.close()));
 ```
 ```ts
-const load = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function load({ use }) {
+const load = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('load')(async ({ use }) => {
   await using g = await use(resource(open, (g) => { g.close(); }));
   return await use(read(g.value));
 });
@@ -379,13 +379,13 @@ const load = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>
 Scenario: a binding name the body already mentions gets the Op suffix
   Given `const f = Effect.acquireUseRelease(open, (f) => read(f), ...)`, whose written body mentions `f`
   When the rule runs with --fix
-  Then the op body is `async function fOp({ use })`
+  Then the op is named `'fOp'`
 ```
 ```ts
 const f = Effect.acquireUseRelease(open, (f) => read(f), (f) => Effect.sync(() => f.close()));
 ```
 ```ts
-const f = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function fOp({ use }) {
+const f = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('fOp')(async ({ use }) => {
   await using f = await use(resource(open, (f) => { f.close(); }));
   return await use(read(f.value));
 });
@@ -396,13 +396,13 @@ const f = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; 
 Scenario: ensuring in an arrow-bound const takes the const name
   Given `const guarded = () => Effect.ensuring(x, cleanup)`
   When the rule runs with --fix
-  Then the op body is `async function guarded({ use })`
+  Then the op is named `'guarded'`
 ```
 ```ts
 const guarded = () => Effect.ensuring(x, cleanup);
 ```
 ```ts
-const guarded = () => op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async function guarded({ use }) {
+const guarded = () => op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>('guarded')(async ({ use }) => {
   try { return await use(x); } finally { await use(shield(cleanup)); }
 });
 ```
@@ -412,13 +412,13 @@ const guarded = () => op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Dep
 Scenario: ensuring as an object property value takes the property key
   Given `const jobs = { run: Effect.ensuring(x, cleanup) }`
   When the rule runs with --fix
-  Then the op body is `async function run({ use })`
+  Then the op is named `'run'`
 ```
 ```ts
 const jobs = { run: Effect.ensuring(x, cleanup) };
 ```
 ```ts
-const jobs = { run: op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async function run({ use }) {
+const jobs = { run: op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>('run')(async ({ use }) => {
   try { return await use(x); } finally { await use(shield(cleanup)); }
 }) };
 ```
@@ -428,7 +428,7 @@ const jobs = { run: op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<
 Scenario: an op without a binding gets the file and line name of its call
   Given `Effect.ensuring(x, cleanup);` on line 3 of `src/sample.ts`
   When the rule runs with --fix
-  Then the op body is `async function sample_L3({ use })`
+  Then the op is named `'sample_L3'`
 ```
 ```ts
 const first = 1;
@@ -436,7 +436,7 @@ Effect.ensuring(x, cleanup);
 ```
 ```ts
 const first = 1;
-op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async function sample_L3({ use }) {
+op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>('sample_L3')(async ({ use }) => {
   try { return await use(x); } finally { await use(shield(cleanup)); }
 });
 ```
@@ -446,13 +446,13 @@ op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()
 Scenario: an op whose body uses this keeps its arrow
   Given `Effect.ensuring(load(this.id), cleanup)`
   When the rule runs with --fix
-  Then the op body stays the arrow `async ({ use }) => { ... }` (a function expression would rebind `this`)
+  Then the op body stays the arrow `async ({ use }) => { ... }` and the op is still named like any other
 ```
 ```ts
 Effect.ensuring(load(this.id), cleanup);
 ```
 ```ts
-op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> & Deps<typeof cleanup> }>()(async ({ use }) => {
+op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> & Deps<typeof cleanup> }>('sample_L2')(async ({ use }) => {
   try { return await use(load(this.id)); } finally { await use(shield(cleanup)); }
 });
 ```
@@ -496,7 +496,7 @@ Scenario: a release that is a helper call piped into ignore becomes an async rel
 Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => removeDir(dir).pipe(Effect.ignore));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>()(async function sample_L1({ use }) {
+op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('sample_L1')(async ({ use }) => {
   await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));
   return await use(write(dir.value));
 });
@@ -514,11 +514,11 @@ Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => Effect.ignore(r
 Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => orElse(removeDir(dir), () => undefined));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>()(async function sample_L1({ use }) {
+op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('sample_L1')(async ({ use }) => {
   await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));
   return await use(write(dir.value));
 });
-op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>()(async function sample_L5({ use }) {
+op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('sample_L5')(async ({ use }) => {
   await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));
   return await use(write(dir.value));
 });
@@ -613,7 +613,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoResource')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>()(async function sample_L2({ use }) {',
+        "op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('sample_L2')(async ({ use }) => {",
         '  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));',
         '  return await use(write(dir.value));',
         '});',
@@ -632,11 +632,11 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoResource', 2, 1), reportAt('autoResource', 3, 1)],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>()(async function sample_L2({ use }) {',
+        "op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('sample_L2')(async ({ use }) => {",
         '  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));',
         '  return await use(write(dir.value));',
         '});',
-        'op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>()(async function sample_L3({ use }) {',
+        "op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('sample_L3')(async ({ use }) => {",
         '  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));',
         '  return await use(write(dir.value));',
         '});',
@@ -689,7 +689,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoResource')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function sample_L2({ use }) {',
+        "op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('sample_L2')(async ({ use }) => {",
         '  await using f = await use(resource(open, async (f) => { f.close(); }));',
         '  return await use(read(f.value));',
         '});',
@@ -705,7 +705,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoResource')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof consume>>; deps: Deps<typeof open> & Deps<ReturnType<typeof consume>> }>()(async function sample_L2({ use }) {',
+        "op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof consume>>; deps: Deps<typeof open> & Deps<ReturnType<typeof consume>> }>('sample_L2')(async ({ use }) => {",
         '  await using f = await use(resource(open, (f) => { f.close(); }));',
         '  return await use(consume(f.value));',
         '});',
@@ -719,7 +719,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoResource')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof use>>; deps: Deps<typeof open> & Deps<ReturnType<typeof use>> }>()(async function sample_L2({ use: useOp }) {',
+        "op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof use>>; deps: Deps<typeof open> & Deps<ReturnType<typeof use>> }>('sample_L2')(async ({ use: useOp }) => {",
         '  await using f = await useOp(resource(open, (f) => { f.close(); }));',
         '  return await useOp(use(f.value));',
         '});',
@@ -735,7 +735,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoResource', 2, 1)],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async function sample_L2({ use }) {',
+        "op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>('sample_L2')(async ({ use }) => {",
         '  await using dir = await use(resource(makeTemp, (dir) => { try { rm(dir); } catch {} }));',
         '  return await use(write(dir.value));',
         '});',
@@ -751,7 +751,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoResource')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function sample_L2({ use }) {',
+        "op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('sample_L2')(async ({ use }) => {",
         '  await using f = await use(resource(open, (f) => { f.close(); }));',
         '  return await use(read(f.value));',
         '});',
@@ -767,7 +767,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoResource')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof connect> | ErrorOf<ReturnType<typeof query>>; deps: Deps<typeof connect> & Deps<ReturnType<typeof query>> }>()(async function sample_L2({ use }) {',
+        "op<{ errors: ErrorOf<typeof connect> | ErrorOf<ReturnType<typeof query>>; deps: Deps<typeof connect> & Deps<ReturnType<typeof query>> }>('sample_L2')(async ({ use }) => {",
         '  await using c = await use(resource(connect, async (c) => { await c.end(); }));',
         '  return await use(query(c.value));',
         '});',
@@ -781,7 +781,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoEnsuring')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async function sample_L2({ use }) {',
+        "op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>('sample_L2')(async ({ use }) => {",
         '  try { return await use(x); } finally { await use(shield(cleanup)); }',
         '});',
       ),
@@ -824,7 +824,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const job = op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {',
         '  await using conn = await use(resource(open, (c) => { c.end(); }));',
-        '  await using finalizer = await use(resource(op()(async function sample_L4() { return undefined; }), () => { audit(conn.value); }));',
+        "  await using finalizer = await use(resource(op('sample_L4')(async () => undefined), () => { audit(conn.value); }));",
         '  return await use(query(conn.value));',
         '});',
       ),
@@ -845,7 +845,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoResource', 2, 1)],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<ReturnType<typeof use>>; deps: Deps<ReturnType<typeof use>> }>()(async function sample_L2({ use: useOp }) {',
+        "op<{ errors: ErrorOf<ReturnType<typeof use>>; deps: Deps<ReturnType<typeof use>> }>('sample_L2')(async ({ use: useOp }) => {",
         "  await using h = await useOp(resource(op()(async () => { events.push('open'); return { events }; }), async (h) => { h.events.push('close'); }));",
         '  return await useOp(use(h.value));',
         '});',
@@ -856,13 +856,13 @@ const invalid: InvalidCase[] = [
     name: '[migrate-resources] a release or acquire that is a named function op becomes a plain release',
     filename: 'src/sample.ts',
     code: withHeader(
-      'Effect.acquireUseRelease(op()(async function open_L1() { return makeFile(); }), (f) => read(f), (f) => op()(async function close_L1() { f.close(); }));',
+      "Effect.acquireUseRelease(op('open_L1')(async () => makeFile()), (f) => read(f), (f) => op('close_L1')(async () => { f.close(); }));",
     ),
     errors: [reportAt('autoResource', 2, 1)],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<ReturnType<typeof read>>; deps: Deps<ReturnType<typeof read>> }>()(async function sample_L2({ use }) {',
-        '  await using f = await use(resource(op()(async function open_L1() { return makeFile(); }), async (f) => { f.close(); }));',
+        "op<{ errors: ErrorOf<ReturnType<typeof read>>; deps: Deps<ReturnType<typeof read>> }>('sample_L2')(async ({ use }) => {",
+        "  await using f = await use(resource(op('open_L1')(async () => makeFile()), async (f) => { f.close(); }));",
         '  return await use(read(f.value));',
         '});',
       ),
@@ -874,7 +874,7 @@ const invalid: InvalidCase[] = [
       lines(
         'Effect.acquireUseRelease(open, use, (f) => op()(function close_L1() { f.close(); }));',
         'Effect.acquireUseRelease(open, use, (f) => op()(async function* close_L2() { f.close(); }));',
-        'Effect.acquireUseRelease(open, use, (f) => op()(async function close_L3(extra) { f.close(); }));',
+        "Effect.acquireUseRelease(open, use, (f) => op('close_L3')(async (extra) => { f.close(); }));",
       ),
     ),
     errors: [report('fallbackRelease'), report('fallbackRelease'), report('fallbackRelease')],
@@ -882,13 +882,14 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-resources] an op release whose body uses this keeps its arrow thunk',
+    filename: 'src/sample.ts',
     code: withHeader(
       'Effect.acquireUseRelease(open, (f) => read(f), (f) => op()(async () => { this.log(f); }));',
     ),
     errors: [report('autoResource')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async ({ use }) => {',
+        "op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('sample_L2')(async ({ use }) => {",
         '  await using f = await use(resource(open, async (f) => { this.log(f); }));',
         '  return await use(read(f.value));',
         '});',
@@ -923,7 +924,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoResource')],
     output: withHeader(
       lines(
-        'const load = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function load({ use }) {',
+        "const load = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('load')(async ({ use }) => {",
         '  await using g = await use(resource(open, (g) => { g.close(); }));',
         '  return await use(read(g.value));',
         '});',
@@ -939,7 +940,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoResource')],
     output: withHeader(
       lines(
-        'const f = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async function fOp({ use }) {',
+        "const f = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('fOp')(async ({ use }) => {",
         '  await using f = await use(resource(open, (f) => { f.close(); }));',
         '  return await use(read(f.value));',
         '});',
@@ -953,7 +954,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoEnsuring')],
     output: withHeader(
       lines(
-        'const guarded = () => op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async function guarded({ use }) {',
+        "const guarded = () => op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>('guarded')(async ({ use }) => {",
         '  try { return await use(x); } finally { await use(shield(cleanup)); }',
         '});',
       ),
@@ -966,7 +967,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoEnsuring')],
     output: withHeader(
       lines(
-        'const jobs = { run: op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async function run({ use }) {',
+        "const jobs = { run: op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>('run')(async ({ use }) => {",
         '  try { return await use(x); } finally { await use(shield(cleanup)); }',
         '}) };',
       ),
@@ -980,7 +981,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const first = 1;',
-        'op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async function sample_L3({ use }) {',
+        "op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>('sample_L3')(async ({ use }) => {",
         '  try { return await use(x); } finally { await use(shield(cleanup)); }',
         '});',
       ),
@@ -993,7 +994,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoEnsuring')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> & Deps<typeof cleanup> }>()(async ({ use }) => {',
+        "op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> & Deps<typeof cleanup> }>('sample_L2')(async ({ use }) => {",
         '  try { return await use(load(this.id)); } finally { await use(shield(cleanup)); }',
         '});',
       ),
@@ -1013,7 +1014,7 @@ runRuleCases(
 const CONVERTED_RELEASE = lines(
   "import { op, resource, settle, shield } from '@better-effect/core';",
   "import type { Deps, ErrorOf } from '@better-effect/core';",
-  'export const cleaned = op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>()(async function cleaned({ use }) {',
+  "export const cleaned = op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('cleaned')(async ({ use }) => {",
   '  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));',
   '  return await use(write(dir.value));',
   '});',

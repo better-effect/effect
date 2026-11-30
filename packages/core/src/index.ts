@@ -6,6 +6,7 @@ export type { Airlock, AirlockBaseOptions, AirlockOptions } from './airlock.ts';
 export { all, allSettled } from './all.ts';
 export { race, any } from './race-any.ts';
 export { op } from './op.ts';
+export { idempotent } from './idempotent.ts';
 export type { Idempotent } from './idempotent.ts';
 export { settle, asResult } from './outcome.ts';
 export { provide } from './provide.ts';

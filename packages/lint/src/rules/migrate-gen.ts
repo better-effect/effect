@@ -19,7 +19,7 @@ import type { ResolvedRef } from './migrate-gen/spec.ts';
 import { typeOnlyImportAfterGen } from './migrate-gen/type-import.ts';
 import { printRef } from './migrate-gen/typed-inline.ts';
 import { messagesOf } from '../catalogue.ts';
-import { bindingNameOf, siteNameOf, withOpName } from './migrate-combinators/naming.ts';
+import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -68,7 +68,7 @@ function needsParens(call: NodeRecord): boolean {
   );
 }
 
-/** Rewrites `Effect.gen` / `Effect.fn` generators into `op()(async (...) => ...)`. */
+/** Rewrites `Effect.gen` / `Effect.fn` generators into `op('name')(async (...) => ...)`. */
 export const migrateGenRule: YagniRule = defineYagniRule({
   name: 'migrate-gen',
   meta: {
@@ -170,10 +170,7 @@ export const migrateGenRule: YagniRule = defineYagniRule({
         return site.kind === 'fn' && needsParens(call) ? `(${full})` : full;
       };
       const [start, end] = rangeOf(call);
-      const opName =
-        site.name ??
-        bindingNameOf(call) ??
-        siteNameOf(context.filename, source.slice(0, start).split('\n').length);
+      const opName = opNameAt(call, context.filename, source);
       const named = (text: string): string =>
         site.name === undefined ? withOpName(text, opName) : text;
       const fixText = wrap(named(opText(result.state, result.body, undefined, site.name)));

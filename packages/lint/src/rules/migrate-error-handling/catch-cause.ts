@@ -4,7 +4,7 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { canIntroduceName } from '../../kit/names.ts';
-import { withOpName } from '../migrate-combinators/naming.ts';
+import { withOpName } from '../../kit/op-naming.ts';
 import { wrapTernary } from '../migrate-run/exit-usage.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;

@@ -1,7 +1,7 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { withOpName } from '../migrate-combinators/naming.ts';
+import { withOpName } from '../../kit/op-naming.ts';
 
 interface Edit {
   readonly range: readonly [number, number];

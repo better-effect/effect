@@ -118,7 +118,7 @@ Scenario: Effect.log outside an op body becomes a standalone op using deps.log
 const note = Effect.log('hello');
 ```
 ```ts
-const note = op<{ deps: { log: MigratedLogger } }>()(async function note({ deps }) { deps.log.info('hello'); });
+const note = op<{ deps: { log: MigratedLogger } }>('note')(async ({ deps }) => { deps.log.info('hello'); });
 ```
 
 ```gherkin
@@ -172,7 +172,7 @@ Scenario: annotateLogs with an object literal becomes a child logger
 const tagged = Effect.annotateLogs(body, { k: 'v' });
 ```
 ```ts
-const tagged = op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogger } }>()(async function tagged({ use, deps }) {
+const tagged = op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogger } }>('tagged')(async ({ use, deps }) => {
   return await use(provide(body, { log: deps.log.child({ k: 'v' }) }));
 });
 ```
@@ -443,14 +443,14 @@ const logged = Effect.provide(p, Layer.merge(okStore, { log: () => collectLogs(l
 
 ## Named ops (SP-15, DL-50, DV-37, T-1054)
 
-Every op this rule writes (a standalone `Effect.log`, and `Effect.annotateLogs` through the shared `opBlock` of `migrate-combinators/suggest.ts`) is named where it is defined, as a named async function body, because core `op()` has no name argument yet and `name-your-ops` (error in `recommended`) accepts a named body. The name is, in order: the const the op is initialised to, the const that holds the arrow function whose body is the op, the property key the op is the value of; otherwise the fallback site name `<file stem>_L<line>` (SP-15 gives `<file>:<line>`, which is not an identifier). A name that the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` stays an unnamed arrow. Naming is shared with migrate-combinators (`migrate-combinators/naming.ts`). The existing scenarios `Effect.log outside an op body ...` (named `note`) and `annotateLogs with an object literal ...` (named `tagged`) show the const-name case.
+Every op this rule writes (a standalone `Effect.log`, and `Effect.annotateLogs` through the shared `opBlock` of `migrate-combinators/suggest.ts`) is named where it is defined, in its final SP-15 form, `op<Spec>('name')(async (ctx) => …)`: the name is the string argument of `op` and the body stays an arrow. The name is, in order: the string of a `withSpan('name')` wrapped around the whole call, the const the op is initialised to, the const that holds the arrow function whose body is the op, the property key the op is the value of; otherwise the fallback site name `<file stem>_L<line>`. A name that the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` stays an arrow and is named like any other op. Naming is shared with migrate-combinators (`kit/op-naming.ts`). The existing scenarios `Effect.log outside an op body ...` (named `note`) and `annotateLogs with an object literal ...` (named `tagged`) show the const-name case.
 
 ```gherkin
 @rule:migrate-logging @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.annotateLogs
 Scenario: an annotateLogs op without a binding gets the file and line name of its call
   Given `Effect.annotateLogs(body, { k: 'v' });` on line 3 of `src/sample.ts`
   When the rule runs with --fix
-  Then the op body is `async function sample_L3({ use, deps })`
+  Then the op is named `'sample_L3'`
 ```
 ```ts
 const first = 1;
@@ -458,7 +458,7 @@ Effect.annotateLogs(body, { k: 'v' });
 ```
 ```ts
 const first = 1;
-op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogger } }>()(async function sample_L3({ use, deps }) {
+op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogger } }>('sample_L3')(async ({ use, deps }) => {
   return await use(provide(body, { log: deps.log.child({ k: 'v' }) }));
 });
 ```
@@ -468,13 +468,13 @@ op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogg
 Scenario: an annotateLogs op as an object property value takes the property key
   Given `const jobs = { tagged: Effect.annotateLogs(body, { k: 'v' }) }`
   When the rule runs with --fix
-  Then the op body is `async function tagged({ use, deps })`
+  Then the op is named `'tagged'`
 ```
 ```ts
 const jobs = { tagged: Effect.annotateLogs(body, { k: 'v' }) };
 ```
 ```ts
-const jobs = { tagged: op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogger } }>()(async function tagged({ use, deps }) {
+const jobs = { tagged: op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogger } }>('tagged')(async ({ use, deps }) => {
   return await use(provide(body, { log: deps.log.child({ k: 'v' }) }));
 }) };
 ```
@@ -484,7 +484,7 @@ const jobs = { tagged: op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body
 Scenario: a standalone log op without a binding gets the file and line name of its call
   Given `Effect.log('hello');` on line 3 of `src/sample.ts`
   When the rule runs with --fix
-  Then the op body is `async function sample_L3({ deps })`
+  Then the op is named `'sample_L3'`
 ```
 ```ts
 const first = 1;
@@ -492,7 +492,7 @@ Effect.log('hello');
 ```
 ```ts
 const first = 1;
-op<{ deps: { log: MigratedLogger } }>()(async function sample_L3({ deps }) { deps.log.info('hello'); });
+op<{ deps: { log: MigratedLogger } }>('sample_L3')(async ({ deps }) => { deps.log.info('hello'); });
 ```
 
 ```gherkin
@@ -500,13 +500,13 @@ op<{ deps: { log: MigratedLogger } }>()(async function sample_L3({ deps }) { dep
 Scenario: a name the body already mentions gets the Op suffix
   Given `const deps = Effect.annotateLogs(body, { k: 'v' })`, whose written body mentions `deps`
   When the rule runs with --fix
-  Then the op body is `async function depsOp({ use, deps })`
+  Then the op is named `'depsOp'`
 ```
 ```ts
 const deps = Effect.annotateLogs(body, { k: 'v' });
 ```
 ```ts
-const deps = op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogger } }>()(async function depsOp({ use, deps }) {
+const deps = op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogger } }>('depsOp')(async ({ use, deps }) => {
   return await use(provide(body, { log: deps.log.child({ k: 'v' }) }));
 });
 ```
@@ -658,7 +658,7 @@ const invalid: InvalidCase[] = [
     code: withHeader("const note = Effect.log('hello');"),
     errors: [report('autoLog')],
     output: withHeader(
-      "const note = op<{ deps: { log: MigratedLogger } }>()(async function note({ deps }) { deps.log.info('hello'); });",
+      "const note = op<{ deps: { log: MigratedLogger } }>('note')(async ({ deps }) => { deps.log.info('hello'); });",
     ),
   },
   {
@@ -705,7 +705,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoLogChild')],
     output: withHeader(
       lines(
-        'const tagged = op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogger } }>()(async function tagged({ use, deps }) {',
+        "const tagged = op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogger } }>('tagged')(async ({ use, deps }) => {",
         "  return await use(provide(body, { log: deps.log.child({ k: 'v' }) }));",
         '});',
       ),
@@ -772,7 +772,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const first = 1;',
-        'op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogger } }>()(async function sample_L3({ use, deps }) {',
+        "op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogger } }>('sample_L3')(async ({ use, deps }) => {",
         "  return await use(provide(body, { log: deps.log.child({ k: 'v' }) }));",
         '});',
       ),
@@ -785,7 +785,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoLogChild')],
     output: withHeader(
       lines(
-        'const jobs = { tagged: op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogger } }>()(async function tagged({ use, deps }) {',
+        "const jobs = { tagged: op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogger } }>('tagged')(async ({ use, deps }) => {",
         "  return await use(provide(body, { log: deps.log.child({ k: 'v' }) }));",
         '}) };',
       ),
@@ -799,7 +799,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const first = 1;',
-        "op<{ deps: { log: MigratedLogger } }>()(async function sample_L3({ deps }) { deps.log.info('hello'); });",
+        "op<{ deps: { log: MigratedLogger } }>('sample_L3')(async ({ deps }) => { deps.log.info('hello'); });",
       ),
     ),
   },
@@ -810,7 +810,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoLogChild')],
     output: withHeader(
       lines(
-        'const deps = op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogger } }>()(async function depsOp({ use, deps }) {',
+        "const deps = op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogger } }>('depsOp')(async ({ use, deps }) => {",
         "  return await use(provide(body, { log: deps.log.child({ k: 'v' }) }));",
         '});',
       ),
