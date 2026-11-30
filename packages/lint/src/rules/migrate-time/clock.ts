@@ -138,7 +138,8 @@ function migratedOpTime(call: NodeRecord): NodeRecord | undefined {
   if (!isRecord(body)) return undefined;
   if (body['type'] !== 'BlockStatement') return isConstantTime(body) ? body : undefined;
   const statements = body['body'];
-  const only = Array.isArray(statements) && statements.length === 1 ? statements[0] : undefined;
+  const only: unknown =
+    Array.isArray(statements) && statements.length === 1 ? (statements[0] as unknown) : undefined;
   if (!isRecord(only) || only['type'] !== 'ReturnStatement') return undefined;
   const result = only['argument'];
   return isRecord(result) && isConstantTime(result) ? result : undefined;
