@@ -1,18 +1,16 @@
-import { childNodes, isRecord, parentOf } from '../../kit/ast.ts';
+import { isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
-import { declaredBy } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import { inScopeAt } from '../../kit/spec-scope.ts';
 import { queryOf } from '../migrate-combinators/suggest.ts';
 import type { TextOf } from '../migrate-combinators/suggest.ts';
 import { cacheGetMemoOf } from '../migrate-cache/memo-names.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-/** Root name of every `typeof <path>` in a type text. */
-const TYPEOF_ROOT = /typeof ([A-Za-z_$][\w$]*)/g;
-
+/** The generator function `node` stands in, or undefined. */
 function enclosingGenerator(node: NodeRecord): NodeRecord | undefined {
   for (let up = parentOf(node); up !== undefined; up = parentOf(up)) {
     if (up['generator'] === true) return up;
@@ -20,21 +18,13 @@ function enclosingGenerator(node: NodeRecord): NodeRecord | undefined {
   return undefined;
 }
 
-/** True when `node` or anything inside it declares `name` (a parameter, a local, a catch binding). */
-function declaresWithin(node: NodeRecord, name: string): boolean {
-  return (
-    declaredBy(node).has(name) || childNodes(node).some((child) => declaresWithin(child, name))
-  );
-}
-
 /**
  * True when the op spec of the generator around `call` may name every root of `query`: the spec stands where the
- * generator does, so a name the generator declares (a parameter, a local) is out of scope there.
+ * generator does, so a name the generator declares (a parameter, a local) is out of scope there (T-1395).
  */
 function readableAtSpec(call: NodeRecord, query: string): boolean {
   const generator = enclosingGenerator(call);
-  const roots = [...query.matchAll(TYPEOF_ROOT)].map(([, root]) => root ?? '');
-  return generator === undefined || roots.every((root) => !declaresWithin(generator, root));
+  return generator === undefined || inScopeAt(query, generator) !== undefined;
 }
 
 /**
