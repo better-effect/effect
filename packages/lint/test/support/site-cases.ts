@@ -163,6 +163,11 @@ export const SITE_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-gen',
+    messageId: 'autoOpContext',
+    code: "import { op } from '@better-effect/core';\nexport const a = op('a')(async ({ use }) => 1);",
+  },
+  {
+    rule: 'migrate-gen',
     messageId: 'fallbackGenShape',
     code: "import { Clock, Duration, Effect } from 'effect';\nEffect.gen({ self: this }, function* () { return 1; });",
   },
