@@ -72,7 +72,7 @@ function nameEnd(klass: NodeRecord): number {
 
 /**
  * Plain class replacing `class X extends Data.TaggedClass('T')<F> { ... }` (`tag` given) or `Data.Class<F>`
- * (`tag` undefined): `_tag` when tagged, a readonly property per field of `F`, a constructor taking `fields`,
+ * (`tag` undefined): `kind` (H7, literal type inferred from the readonly initializer) when tagged, a readonly property per field of `F`, a constructor taking `fields`,
  * then the existing members. Undefined when the type argument is not an object type literal of simple properties.
  */
 export function plainClassRewrite(
@@ -97,7 +97,7 @@ export function plainClassRewrite(
   const indent = lineIndent(sourceCode, klass);
   const inner = indent + STEP;
   const rows: string[] = [];
-  if (tag !== undefined) rows.push(`${inner}readonly _tag = ${tag} as const;`);
+  if (tag !== undefined) rows.push(`${inner}readonly kind = ${tag};`);
   for (const field of fields) {
     rows.push(`${inner}readonly ${field.name}${field.optional ? '?' : ''}: ${field.type};`);
   }

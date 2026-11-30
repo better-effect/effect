@@ -92,6 +92,12 @@ Feature: Rule catalogue
     Then each message that mentions `_tag` also says that errors are told apart by `name`
     And no-tag-on-data tells the user to use a `kind` field for data unions
 
+  @DL-58 @T-1287
+  Scenario: the migrate-tagged-error data-class fix does not suggest the flagged field
+    Given the row migrate-tagged-error and its autoTaggedClass message
+    Then the fix tells the user to write `readonly kind = 'T'` on the plain class
+    And the fix does not mention `_tag`, which no-tag-on-data and no-underscore-tag flag
+
   @DL-50 @DL-49
   Scenario: name-your-ops shows the named form
     Given the row name-your-ops
@@ -138,6 +144,13 @@ Feature: Rule catalogue
   Scenario: texts only (exceptional)
     Given the touched rows
     Then severity, needs, fix kind, engine and preset letter of every row other than no-unused-deps are as before this change
+
+  Scenario: onExit appears only next to scope (T-1289, DL-55)
+    Given the what and fix text of every row
+    Then every mention of onExit sits inside a code span that also contains scope(
+    And the explicit-scope-exit fixes show the whole call, scope(fn, { onExit: 'abort' }) and scope(fn, { onExit: 'join' })
+    And a text with no onExit at all is valid
+    And a text with onExit in a span without scope( is the exceptional case the check must catch
 
 Unit tests are generated from this BDD description.
 */
@@ -409,6 +422,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
       'A bare `catch` turns every error, including defects, into a typed failure',
       'use `recover` and list the error names you handle; let defects pass through',
     ],
+    narrowByName: ['This catch handles every error', 'add a check on `name` and rethrow the rest'],
   },
   'no-detached-work': {
     detachedWork: [
@@ -456,7 +470,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
   'no-ignored-outcome': {
     ignoredOutcome: [
       'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
-      'handle every `kind`, pass the result on, or in a test wrap it in `expectOk`',
+      'check `kind`, pass the result to `unwrap` or another function, or in a test wrap it in `expectOk`',
     ],
     expectOk: [
       'A test drops the result of `run` or `settle`',
@@ -525,7 +539,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
   },
   'no-result-in-factory': {
     resultInFactory: [
-      'A `wire` factory returns `ok(...)` or `err(...)`, which would be stored as the dependency itself',
+      'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
       'Return the value, or raise a typed failure through the factory context `fail`',
     ],
   },
@@ -732,7 +746,7 @@ interface Attributes {
 const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
   'no-instant-network-retry': { needs: 'syntax-subset' },
   'name-your-ops': { severity: 'error' },
-  'no-catch-all-in-op': { fix: 'none' },
+  'no-catch-all-in-op': { fix: 'suggestion' },
   'core-mcwa-only': {
     severity: 'error',
     needs: 'syntax',
@@ -768,7 +782,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
   'no-underscore-tag': {
     severity: 'warn',
     needs: 'syntax',
-    fix: 'suggestion',
+    fix: 'fix',
     engine: 'L1',
     status: 'built',
     presets: [],
@@ -1035,6 +1049,13 @@ describe('catalogue H7 texts', () => {
     expect(fixOf('no-tag-on-data', 'tagOnData')).toBe('use a `kind` field for data unions');
   });
 
+  it('[DL-58][T-1287] the migrate-tagged-error data-class fix uses kind, not the flagged _tag', () => {
+    const fix = fixOf('migrate-tagged-error', 'autoTaggedClass');
+    expect(fix).toContain("`readonly kind = 'T'`");
+    expect(fix).not.toContain('_tag');
+    expect(fix).not.toContain('as const');
+  });
+
   it('[DL-50] name-your-ops shows the named form op<Spec>(name)', () => {
     const fix = fixOf('name-your-ops', 'unnamedOp');
     expect(fix).toContain("op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) =>");
@@ -1087,11 +1108,10 @@ describe('catalogue H7 texts', () => {
       'no-tag-on-data': ['warn', 'types', 'none', 'L2'],
       'no-unfiltered-retry': ['warn', 'syntax', 'none', 'L1'],
       'no-empty-catch': ['error', 'syntax', 'suggestion', 'L1'],
-      'no-catch-all-in-op': ['error', 'syntax-subset', 'none', 'L1'],
+      'no-catch-all-in-op': ['error', 'syntax-subset', 'suggestion', 'L1'],
       'name-your-ops': ['error', 'syntax', 'suggestion', 'L1'],
       'airlock-transient-safe': ['error', 'syntax-subset', 'none', 'L1'],
       'unwrap-at-edges': ['error', 'syntax-subset', 'none', 'L1'],
-      'no-underscore-tag': ['warn', 'syntax', 'suggestion', 'L1'],
     };
     for (const [id, [severity, needs, fix, engine]] of Object.entries(before)) {
       const row = rowOf(id);
@@ -1258,6 +1278,43 @@ describe('formatFinding', () => {
         .map(([id]) => `${row.id}.${id}`),
     );
     expect(offenders).toEqual([]);
+  });
+
+  it('[T-1289] onExit appears only inside a code span that contains scope(', () => {
+    const offenders = CATALOGUE.flatMap((row) =>
+      Object.entries(row.messages)
+        .flatMap(([id, message]) => [
+          [`${row.id}.${id}.what`, message.what],
+          [`${row.id}.${id}.fix`, message.fix],
+        ])
+        .filter(([, text]) => /\bonExit\b/.test(text ?? ''))
+        .filter(([, text]) => {
+          const spans = (text ?? '').match(/`[^`]*`/g) ?? [];
+          return spans.some((span) => /\bonExit\b/.test(span) && !span.includes('scope('));
+        })
+        .map(([where]) => where),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('[T-1289] the explicit-scope-exit fixes show the whole scope call', () => {
+    expect(fixOf('explicit-scope-exit', 'missingOnExit')).toBe(
+      "Pass `scope(fn, { onExit: 'abort' })` (aborts children still running, then waits, like Effect) or `scope(fn, { onExit: 'join' })` (waits for them)",
+    );
+    expect(fixOf('explicit-scope-exit', 'addOnExitAbort')).toBe(
+      "State `scope(fn, { onExit: 'abort' })`",
+    );
+    expect(fixOf('explicit-scope-exit', 'addOnExitJoin')).toBe(
+      "State `scope(fn, { onExit: 'join' })`",
+    );
+    expect(whatOf('explicit-scope-exit', 'missingOnExit')).toBe(
+      'A `scope(...)` call does not state how it ends its children, so that is a silent default',
+    );
+  });
+
+  it('[T-1289] the span check catches onExit outside a scope( span (exceptional)', () => {
+    const spans = "State `onExit: 'abort'`".match(/`[^`]*`/g) ?? [];
+    expect(spans.some((span) => /\bonExit\b/.test(span) && !span.includes('scope('))).toBe(true);
   });
 
   it('[catalogue] formats a warning without the autofix suffix', () => {

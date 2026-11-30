@@ -45,11 +45,17 @@ export function isSideEffectFree(node: NodeRecord): boolean {
   return isRecord(object) && isSideEffectFree(object);
 }
 
-function lastStatement(clause: NodeRecord): NodeRecord | undefined {
-  const body = clause['consequent'];
+function lastOf(body: unknown): NodeRecord | undefined {
   if (!Array.isArray(body) || body.length === 0) return undefined;
   const last: unknown = body[body.length - 1];
   return isRecord(last) ? last : undefined;
+}
+
+/** The last statement of a clause, looking through nested `{ }` blocks. */
+function lastStatement(clause: NodeRecord): NodeRecord | undefined {
+  let last = lastOf(clause['consequent']);
+  while (last !== undefined && last['type'] === 'BlockStatement') last = lastOf(last['body']);
+  return last;
 }
 
 function isSatisfiesNever(node: unknown): boolean {
@@ -76,12 +82,7 @@ const EXITS: ReadonlySet<string> = new Set([
 
 /** True when a clause ends in an unconditional exit (so a new clause after it is not reached by fall-through). */
 export function endsInExit(clause: NodeRecord): boolean {
-  let last = lastStatement(clause);
-  while (last !== undefined && last['type'] === 'BlockStatement') {
-    const body = last['body'];
-    const inner: unknown = Array.isArray(body) ? body[body.length - 1] : undefined;
-    last = isRecord(inner) ? inner : undefined;
-  }
+  const last = lastStatement(clause);
   return last !== undefined && EXITS.has(String(last['type']));
 }
 

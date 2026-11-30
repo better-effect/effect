@@ -126,14 +126,14 @@ const EFFECT_A = [
 const AFTER_A = [
   "import { pipe } from 'effect';",
   "import type { Deps, ErrorOf } from '@better-effect/core';",
-  "import { airlock, map, op, run } from '@better-effect/core';",
+  "import { airlock, map, op, run, unwrap } from '@better-effect/core';",
   'export const load = (id: string) =>',
   '  map(airlock({ classify: (e) => new Error(String(e)) })(() => fetch(id)), (r) => r.status);',
   'export const main = op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> }>()(async function main({ use }) {',
   "  const s = await use(load('x'));",
   '  return s + 1;',
   '});',
-  "export const go = () => run(main, {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason; return r.value; });",
+  'export const go = () => run(main, {}).then(unwrap);',
   '',
 ].join('\n');
 
@@ -144,8 +144,8 @@ const EFFECT_B = [
 ].join('\n');
 
 const AFTER_B = [
-  "import { op, run } from '@better-effect/core';",
-  "export const plain = () => run(op()(async function b_L2() { return 1; }), {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason; return r.value; });",
+  "import { op, run, unwrap } from '@better-effect/core';",
+  'export const plain = () => run(op()(async function b_L2() { return 1; }), {}).then(unwrap);',
   '',
 ].join('\n');
 

@@ -143,7 +143,10 @@ describe('[harness]', () => {
   it('[harness] a gate miss is recorded without --gate and exits 0', async () => {
     const result = await run({ afterBundle: 150 }, false);
     expect(result.exitCode).toBe(0);
-    expect(result.gateMisses.map((m) => [m.gate, m.entry])).toEqual([['bundle', 'lambda']]);
+    expect(result.gateMisses.map((m) => [m.gate, m.entry])).toEqual([
+      ['bundle', 'lambda'],
+      ['bundle', 'lambda'],
+    ]);
   });
 
   it('[harness] a gate miss exits 5 with --gate', async () => {
@@ -153,7 +156,7 @@ describe('[harness]', () => {
   it('[harness] differing tests win over a gate miss', async () => {
     const result = await run({ afterTests: 'failed', afterBundle: 150 }, true);
     expect(result.exitCode).toBe(4);
-    expect(result.gateMisses).toHaveLength(1);
+    expect(result.gateMisses).toHaveLength(2);
   });
 
   it('[harness] the type-check gate allows up to 1.30 times before', async () => {

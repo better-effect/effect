@@ -158,6 +158,12 @@ Feature: @better-effect/no-unbounded-repeat
     And no host crashes or needs type information
 ```
 
+```gherkin
+Scenario: bracketed keys (T-1286, kit-computed-keys.feature.md)
+  Given repeat(poll, { ['times']: 3 }) or repeat(poll, { [key]: 3 }) then it reports nothing (a bracketed literal is the key; an unreadable key is not inspected)
+  And run(repeat(poll), deps, { ['signal']: signal }) and run(repeat(poll), deps, { [key]: 1 }) exempt the repeat
+  And repeat(poll, { ['delay']: 5 }) still reports unboundedRepeat at 1:1
+```
 Unit tests are generated from this BDD description.
 */
 
@@ -239,6 +245,16 @@ const valid: ValidCase[] = [
     "repeat(poll, { 'times': 3 })",
     'repeat(poll, { times })',
   ]),
+  valid1('a bracketed bound key counts and an unreadable computed key is not inspected', [
+    'declare const key: string;',
+    "repeat(poll, { ['times']: 3 })",
+    'repeat(poll, { [key]: 3 })',
+  ]),
+  valid1('a bracketed signal key, or an unreadable computed key, exempts the run', [
+    'declare const key: string;',
+    "run(repeat(poll), deps, { ['signal']: signal })",
+    'run(repeat(poll), deps, { [key]: 1 })',
+  ]),
   valid1('a signal stated in the run options ends the repeat', [
     'run(repeat(poll, { delay: 1_000 }), deps, { signal })',
     'run(repeat(poll), deps, { signal: controller.signal })',
@@ -259,6 +275,11 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
+  invalid1(
+    'a bracketed key that is not a bound does not bound the repeat',
+    ["repeat(poll, { ['delay']: 5 })"],
+    [[1, 1, "repeat(poll, { ['delay']: 5 })"]],
+  ),
   invalid1(
     'repeat without options and with a delay only',
     ['const a = repeat(poll)', 'const b = repeat(poll, { delay: 1_000 })'],

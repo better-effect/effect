@@ -13,32 +13,8 @@
   },
   {
     "file": "docs/migration/effect-to-better-effect.md",
-    "text": "`scope` with `onExit: 'abort'`",
-    "reason": "generated migration guide describes the scope option `onExit` in code spans that do not repeat `scope(`; reword the source (arc42 effect-deviations.md, packages/lint/src/catalogue/rows.ts) and regenerate (follow-up of T-1141)",
-    "expires": "2026-12-31"
-  },
-  {
-    "file": "docs/migration/effect-to-better-effect.md",
-    "text": "does not state `onExit`",
-    "reason": "generated migration guide describes the scope option `onExit` in code spans that do not repeat `scope(`; reword the source (arc42 effect-deviations.md, packages/lint/src/catalogue/rows.ts) and regenerate (follow-up of T-1141)",
-    "expires": "2026-12-31"
-  },
-  {
-    "file": "docs/migration/effect-to-better-effect.md",
     "text": "every `scope` must **state** `onExit`",
-    "reason": "generated migration guide describes the scope option `onExit` in code spans that do not repeat `scope(`; reword the source (arc42 effect-deviations.md, packages/lint/src/catalogue/rows.ts) and regenerate (follow-up of T-1141)",
-    "expires": "2026-12-31"
-  },
-  {
-    "file": "docs/migration/effect-to-better-effect.md",
-    "text": "states that out loud with `onExit: 'abort'`",
-    "reason": "generated migration guide describes the scope option `onExit` in code spans that do not repeat `scope(`; reword the source (arc42 effect-deviations.md, packages/lint/src/catalogue/rows.ts) and regenerate (follow-up of T-1141)",
-    "expires": "2026-12-31"
-  },
-  {
-    "file": "docs/migration/effect-to-better-effect.md",
-    "text": "Fix: Pass `{ onExit: 'abort' }`",
-    "reason": "generated migration guide describes the scope option `onExit` in code spans that do not repeat `scope(`; reword the source (arc42 effect-deviations.md, packages/lint/src/catalogue/rows.ts) and regenerate (follow-up of T-1141)",
+    "reason": "DV-05 row comes from the read-only Drive copy docs/architecture/arc42/effect-deviations.md (not editable); keep until the Drive source is reworded (follow-up of T-1141, T-1289)",
     "expires": "2026-12-31"
   }
 ]

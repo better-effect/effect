@@ -62,12 +62,16 @@ export interface MachineInfo {
   readonly gitAfter: string;
 }
 
+const BUNDLE_MEASURES = ['min', 'minGzip'] as const;
+
 /** A gate of section 7.5 that after missed. */
 export interface GateMiss {
   /** `bundle`, `typecheck`, `throughput`, `loop`, `heap` or `coldStart`. */
   readonly gate: string;
   /** Entry name for per-entry gates. */
   readonly entry?: string;
+  /** Bundle gate only: the size measure that grew. */
+  readonly measure?: 'min' | 'minGzip';
   readonly before: number;
   readonly after: number;
   readonly limit: number;
@@ -164,14 +168,18 @@ function gateMisses(before: SideMeasure, after: SideMeasure): readonly GateMiss[
   for (const [entry, was] of Object.entries(before.bundle)) {
     const now = after.bundle[entry];
     if (now === undefined) continue;
-    if (now.minGzip > was.minGzip * GATE_LIMITS.bundle || now.min > was.min * GATE_LIMITS.bundle) {
-      misses.push({
-        gate: 'bundle',
-        entry,
-        before: was.minGzip,
-        after: now.minGzip,
-        limit: was.minGzip * GATE_LIMITS.bundle,
-      });
+    for (const measure of BUNDLE_MEASURES) {
+      const limit = was[measure] * GATE_LIMITS.bundle;
+      if (now[measure] > limit) {
+        misses.push({
+          gate: 'bundle',
+          entry,
+          measure,
+          before: was[measure],
+          after: now[measure],
+          limit,
+        });
+      }
     }
   }
   atMost(
