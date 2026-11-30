@@ -464,6 +464,10 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
         'This duration text is not a plain literal of the duration grammar',
         'Wrap it in `parseDurationMs(text)` from the generated duration helper; see `#time`',
       ],
+      fallbackDuration: [
+        'This duration has no automatic rewrite',
+        'Write the number of milliseconds by hand, e.g. `5_000`; see `#time`',
+      ],
       fallbackClock: [
         'This clock use has no automatic rewrite',
         'Create `const clock = fakeClock({ now, sleep })` and pass `{ clock }` as the third argument of `run`; see `#time`',

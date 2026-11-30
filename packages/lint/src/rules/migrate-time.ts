@@ -25,8 +25,18 @@ import {
 import type { ClockContext } from './migrate-time/clock.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { isClockFixture } from './migrate-time/clock-fixture.ts';
-import { clockEntryBody, clockEntryRemoval, clockOptionPlan } from './migrate-time/clock-option.ts';
-import { constructorToMs, durationArgument, memberOf } from './migrate-time/duration.ts';
+import {
+  clockEntryBody,
+  clockEntryRemoval,
+  clockOptionPlan,
+  hasFactoryCallAround,
+} from './migrate-time/clock-option.ts';
+import {
+  constructorToMs,
+  durationArgument,
+  isUnreadableUnitCall,
+  memberOf,
+} from './migrate-time/duration.ts';
 import type { Plan } from './migrate-time/plan.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -158,15 +168,20 @@ function memberPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
   return use.module === 'Duration' ? durationMemberPlan(node, context) : undefined;
 }
 
-/** Plan of an object entry `clock: () => <clock fixture>`: a clock is a run option, so the entry stays a manual item. */
+/**
+ * Plan of an object entry `clock: () => <body>`: a clock is a run option, so a clock fixture entry stays a manual item
+ * until its factory call carries the option. Any other body is not known to be a clock: it is never moved, and it is
+ * reported only where a runtime factory call would take the option (T-1375).
+ */
 function clockEntryPlan(
   node: NodeRecord,
   context: ClockContext,
   factories: ReadonlySet<string>,
 ): Plan | undefined {
   const body = clockEntryBody(node);
-  if (body === undefined || !isClockFixture(body, context.sourceCode, context.bindings)) {
-    return undefined;
+  if (body === undefined) return undefined;
+  if (!isClockFixture(body, context.sourceCode, context.bindings)) {
+    return hasFactoryCallAround(node, factories) ? fallbackClock() : undefined;
   }
   return clockEntryRemoval(node, factories) ?? fallbackClock();
 }
@@ -189,7 +204,10 @@ function durationCallPlan(
   }
   if (isAbsorbedBySleep(node, context)) return undefined;
   const text = constructorToMs(node, context.bindings, context.sourceCode);
-  return text === undefined ? undefined : replacement(node, 'autoDuration', wrapped(node, text));
+  if (text !== undefined) return replacement(node, 'autoDuration', wrapped(node, text));
+  return isUnreadableUnitCall(node, context.bindings)
+    ? { messageId: 'fallbackDuration', auto: false }
+    : undefined;
 }
 
 /** Plan of an `Effect.sleep(d)` call outside a generator: a sleeping op, or a fallback when the duration has no rewrite. */
@@ -221,7 +239,7 @@ function callPlan(
   factories: ReadonlySet<string>,
 ): Plan | undefined {
   return (
-    clockOptionPlan(node, context.sourceCode, factories) ??
+    clockOptionPlan(node, context, factories) ??
     clockLayerPlan(node, context) ??
     clockEffectLayerPlan(node, context) ??
     testClockLayerPlan(node, context) ??

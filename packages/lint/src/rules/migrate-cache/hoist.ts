@@ -1,6 +1,14 @@
 import type { Node, SourceCode } from '@oxlint/plugins';
 import { isEmitted } from '../../kit/emitted-names.ts';
-import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  isRecord,
+  parentOf,
+  rangeOf,
+  stringTextOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { coreNames, isFunctionNode } from '../../kit/core-ops.ts';
 import type { CoreNames } from '../../kit/core-ops.ts';
@@ -26,11 +34,30 @@ export function programOf(node: NodeRecord): NodeRecord | undefined {
   return current;
 }
 
-/** The name a callee calls: an identifier, or the property of a non-computed member access. */
+/** The name a callee calls: an identifier, or the property of a member access (a computed one only by a string key). */
 function calledName(callee: NodeRecord): unknown {
   if (callee['type'] === 'Identifier') return callee['name'];
-  if (callee['type'] !== 'MemberExpression' || callee['computed'] === true) return undefined;
-  return (callee['property'] as NodeRecord | undefined)?.['name'];
+  if (callee['type'] !== 'MemberExpression') return undefined;
+  const property = callee['property'] as NodeRecord | undefined;
+  return callee['computed'] === true ? stringTextOf(property) : property?.['name'];
+}
+
+/**
+ * True when `call` is an argument of `<object>[use](...)`: a computed key read from a variable named `use`, which may or
+ * may not be the op runner, so no rewrite of the call is safe.
+ */
+export function isUnresolvedUse(call: NodeRecord): boolean {
+  const outer = parentOf(call);
+  const callee = outer?.['callee'];
+  if (outer?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
+  const property = callee['property'];
+  return (
+    callee['type'] === 'MemberExpression' &&
+    callee['computed'] === true &&
+    isRecord(property) &&
+    property['type'] === 'Identifier' &&
+    property['name'] === 'use'
+  );
 }
 
 /** The `await use(<call>)` expression around a construction, or undefined. */
