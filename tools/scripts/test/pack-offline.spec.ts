@@ -42,6 +42,26 @@ Feature: Offline package tarballs
   Scenario: [PK-08] SHA256SUMS format is stable
     Then formatSums([{ file: "b.tgz", sha256: "<64 x b>" }, { file: "a.tgz", sha256: "<64 x a>" }]) lists a.tgz first, two spaces between hash and name, and ends with a newline
 
+  Scenario: [PK-09] a glob subpath export is matched against the packed file list (T-1005)
+    Given publishConfig.exports has "./presets/oxlint/*.json": "./presets/oxlint/*.json" and the tarball contains presets/oxlint/recommended.json and presets/oxlint/strict.json
+    When the packed contents are validated
+    Then validation reports nothing for that export (the pattern is not looked up as a literal file name)
+
+  Scenario: [PK-10] a glob export that matches no packed file is still an error (T-1005)
+    Given the same glob export and a tarball with no file under presets/oxlint/ ending in .json (or only files with another extension)
+    When the packed contents are validated
+    Then validation reports "./presets/oxlint/*.json"
+
+  Scenario: [PK-11] a non-glob export behaves as before (T-1005)
+    Given a literal export "./package.json" present in the tarball and a literal export "./dist/missing.js" absent from it, in a manifest that also has a glob export
+    When the packed contents are validated
+    Then only "./dist/missing.js" is reported
+
+  Scenario: [PK-12] a glob export with several stars or a star in the directory part is matched too (T-1005)
+    Given the export target "./data/" + star + "/index.json" and a tarball containing data/a/index.json
+    When the packed contents are validated
+    Then nothing is reported, and a tarball containing only data/a/other.json reports "./data/" + star + "/index.json"
+
 Unit tests are generated from this BDD description.
 */
 
@@ -197,6 +217,51 @@ describe('pack-offline', () => {
     const text = problems.join('\n');
     expect(text).toContain('src/index.ts');
     expect(text).toContain('test/a.spec.ts');
+  });
+
+  it('[PK-09] a glob subpath export is matched against the packed file list (T-1005)', () => {
+    const manifest = {
+      ...GOOD_MANIFEST,
+      exports: { ...EXPORTS, './presets/oxlint/*.json': './presets/oxlint/*.json' },
+    };
+    const files = [...GOOD_FILES, 'presets/oxlint/recommended.json', 'presets/oxlint/strict.json'];
+    expect(validatePacked(manifest, files)).toEqual([]);
+  });
+
+  it('[PK-10] a glob export that matches no packed file is still an error (T-1005)', () => {
+    const manifest = {
+      ...GOOD_MANIFEST,
+      exports: { ...EXPORTS, './presets/oxlint/*.json': './presets/oxlint/*.json' },
+    };
+    expect(validatePacked(manifest, GOOD_FILES).join('\n')).toContain('./presets/oxlint/*.json');
+    const other = [...GOOD_FILES, 'presets/oxlint/readme.md'];
+    expect(validatePacked(manifest, other).join('\n')).toContain('./presets/oxlint/*.json');
+  });
+
+  it('[PK-11] a non-glob export behaves as before next to a glob export (T-1005)', () => {
+    const manifest = {
+      ...GOOD_MANIFEST,
+      exports: {
+        ...EXPORTS,
+        './package.json': './package.json',
+        './missing': './dist/missing.js',
+        './presets/oxlint/*.json': './presets/oxlint/*.json',
+      },
+    };
+    const files = [...GOOD_FILES, 'presets/oxlint/recommended.json'];
+    const problems = validatePacked(manifest, files);
+    expect(problems).toHaveLength(1);
+    expect(problems.join('\n')).toContain('./dist/missing.js');
+  });
+
+  it('[PK-12] a glob export with a star in the directory part is matched too (T-1005)', () => {
+    const manifest = {
+      ...GOOD_MANIFEST,
+      exports: { ...EXPORTS, './data/*': './data/*/index.json' },
+    };
+    expect(validatePacked(manifest, [...GOOD_FILES, 'data/a/index.json'])).toEqual([]);
+    const problems = validatePacked(manifest, [...GOOD_FILES, 'data/a/other.json']);
+    expect(problems.join('\n')).toContain('./data/*/index.json');
   });
 
   it('[PK-07] a package without build output is an environment error', async () => {
