@@ -138,6 +138,7 @@ Feature: Rule catalogue
   Scenario: texts only (exceptional)
     Given the touched rows
     Then severity, needs, fix kind, engine and preset letter of every row other than no-unused-deps are as before this change
+    And the fix kind of no-tag-class-mismatch is `fix` since T-1125 (H7 plan row 9: the string given to `Tagged` is autofixed to the class name)
 
 Unit tests are generated from this BDD description.
 */
@@ -1103,7 +1104,8 @@ describe('catalogue H7 texts', () => {
       'no-nonexhaustive-tag-switch': ['warn', 'syntax', 'fix', 'L1'],
       'unique-tag': ['error', 'syntax', 'none', 'L1+L3'],
       'no-instanceof-failure': ['error', 'syntax-subset', 'fix', 'L1'],
-      'no-tag-class-mismatch': ['error', 'syntax', 'suggestion', 'L1'],
+      // T-1125: H7 plan row 9 makes the tag fix an autofix.
+      'no-tag-class-mismatch': ['error', 'syntax', 'fix', 'L1'],
       'no-tag-on-data': ['warn', 'types', 'none', 'L2'],
       'no-unfiltered-retry': ['warn', 'syntax', 'none', 'L1'],
       'no-empty-catch': ['error', 'syntax', 'suggestion', 'L1'],
