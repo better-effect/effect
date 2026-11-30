@@ -88,9 +88,7 @@ function identifierMatches(
 function memberMatches(entry: SignalFunction, binding: ImportBinding | undefined): boolean {
   if (entry.module === undefined) return entry.member === true;
   return (
-    binding !== undefined &&
-    binding.imported === '*' &&
-    bare(binding.source) === bare(entry.module)
+    binding !== undefined && binding.imported === '*' && bare(binding.source) === bare(entry.module)
   );
 }
 
