@@ -1,5 +1,7 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, parentOf, rangeOf } from '../../kit/ast.ts';
+import { parentOf, rangeOf } from '../../kit/ast.ts';
+import { importRewriteEdits, nameUseOf } from '../../kit/import-kind.ts';
+import type { SpecifierFate } from '../../kit/import-kind.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { descendantsOf, identifierName } from '../migrate-services/edits.ts';
 import type { Edit } from '../migrate-services/edits.ts';
@@ -10,60 +12,53 @@ function rootOf(node: NodeRecord): NodeRecord | undefined {
   return current;
 }
 
-/** Whether `node` (an identifier named like the service) is a value read rather than a type name or a property label. */
-function isValueRead(node: NodeRecord): boolean {
+/** Whether `node` is a `yield* name` operand inside `site`, which the generator rewrite replaces. */
+function isReplacedYield(node: NodeRecord, site: readonly [number, number]): boolean {
+  const start = rangeOf(node)[0];
   const parent = parentOf(node);
-  if (parent === undefined) return true;
-  if (parent['type'] === 'TSTypeReference' && parent['typeName'] === node) return false;
-  if (parent['type'] === 'MemberExpression' && parent['property'] === node) {
-    return parent['computed'] === true;
-  }
-  if (parent['type'] === 'Property' && parent['key'] === node && parent['computed'] !== true) {
-    return parent['shorthand'] === true;
-  }
-  return true;
+  return (
+    start >= site[0] &&
+    start < site[1] &&
+    parent?.['type'] === 'YieldExpression' &&
+    parent['argument'] === node
+  );
+}
+
+/** The specifier of `name` in `statement` when it may become type-only: a plain named value specifier. */
+function convertible(statement: NodeRecord, name: string): NodeRecord | undefined {
+  if (statement['type'] !== 'ImportDeclaration' || statement['importKind'] === 'type')
+    return undefined;
+  const specifiers = statement['specifiers'] as readonly NodeRecord[];
+  const target = specifiers.find((s) => identifierName(s['local']) === name);
+  if (target === undefined || target['type'] !== 'ImportSpecifier') return undefined;
+  return target['importKind'] === 'type' ? undefined : target;
 }
 
 /**
- * Edit that turns the import of `name` type-only once the generator at `site` no longer reads it as a value:
- * the only value uses left are `yield* name` operands inside `site`, which the rewrite replaces. Undefined when
- * the name is read elsewhere, is not a plain named import, or is already type-only.
+ * Edits that turn the imports of `names` type-only once the generator at `site` no longer reads them as values:
+ * the only value uses left are `yield* name` operands inside `site`, which the rewrite replaces (its spec then names
+ * each service as a type). One edit set per declaration: inline `type` specifiers, or `import type { ... }` when no
+ * value specifier is left (T-1390). A name read elsewhere, not a plain named import, or already type-only is skipped.
  */
 export function typeOnlyImportAfterGen(
   sourceCode: SourceCode,
   site: NodeRecord,
-  name: string,
-): Edit | undefined {
+  names: readonly string[],
+): readonly Edit[] {
   const program = rootOf(site);
-  if (program === undefined) return undefined;
-  const [siteFrom, siteTo] = rangeOf(site);
+  if (program === undefined) return [];
+  const siteRange = rangeOf(site);
+  const nodes = descendantsOf(program);
+  const replaced = (node: NodeRecord): boolean => isReplacedYield(node, siteRange);
+  const edits: Edit[] = [];
   for (const statement of program['body'] as readonly NodeRecord[]) {
-    if (statement['type'] !== 'ImportDeclaration' || statement['importKind'] === 'type') continue;
-    const specifiers = statement['specifiers'] as readonly NodeRecord[];
-    const target = specifiers.find((s) => identifierName(s['local']) === name);
-    if (target === undefined) continue;
-    if (target['type'] !== 'ImportSpecifier' || target['importKind'] === 'type') return undefined;
-    const [from, to] = rangeOf(statement);
-    const stillRead = descendantsOf(program).some((node) => {
-      if (identifierName(node) !== name) return false;
-      const start = rangeOf(node)[0];
-      if (start >= from && start < to) return false;
-      if (!isValueRead(node)) return false;
-      const parent = parentOf(node);
-      const replaced =
-        start >= siteFrom &&
-        start < siteTo &&
-        parent?.['type'] === 'YieldExpression' &&
-        parent['argument'] === node;
-      return !replaced;
-    });
-    if (stillRead) return undefined;
-    const text = sourceCode.getText(asNode(statement));
-    if (specifiers.length === 1) {
-      return { range: [from, to], text: text.replace(/^import\s+/, 'import type ') };
+    const fates = new Map<NodeRecord, SpecifierFate>();
+    for (const name of names) {
+      const target = convertible(statement, name);
+      if (target === undefined) continue;
+      if (nameUseOf(nodes, statement, name, replaced) !== 'value') fates.set(target, 'type');
     }
-    const [specifierFrom] = rangeOf(target);
-    return { range: [specifierFrom, specifierFrom], text: 'type ' };
+    if (fates.size > 0) edits.push(...importRewriteEdits(sourceCode.text, statement, fates));
   }
-  return undefined;
+  return edits;
 }

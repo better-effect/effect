@@ -77,7 +77,7 @@ export function useWrapperOf(call: NodeRecord): NodeRecord | undefined {
  * function: `<object>[use](call)` (T-1376), or `call` as an argument of a `use` call other than the `await use(call)` the
  * rewrite removes, such as a `use` that is not awaited or has more arguments (T-1381).
  */
-export function reachesUse(call: NodeRecord): boolean {
+function reachesUse(call: NodeRecord): boolean {
   if (isUnresolvedUse(call)) return true;
   const outer = parentOf(call);
   const callee = outer?.['callee'];
@@ -86,6 +86,35 @@ export function reachesUse(call: NodeRecord): boolean {
   }
   const args = outer['arguments'] as readonly NodeRecord[];
   return args.includes(call) && useWrapperOf(call) === undefined;
+}
+
+/**
+ * True for a callee that names core `run`: imported from core under any local name, or, before the import is added,
+ * spelled `run` or the alias `runOp<N>` that the codemod writes when the file declares its own `run`.
+ */
+function isCoreRun(callee: NodeRecord, program: NodeRecord | undefined): boolean {
+  if (callee['type'] !== 'Identifier' || program === undefined) return false;
+  const local = String(callee['name']);
+  const names = coreNames(asNode(program));
+  return names.get(local) === 'run' || (!names.has(local) && isEmitted(local, 'run'));
+}
+
+/** True when `call` is an argument of a core `run` call (T-1386): `run` would then receive a plain function. */
+function reachesRun(call: NodeRecord): boolean {
+  const outer = parentOf(call);
+  const callee = outer?.['callee'];
+  if (outer?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
+  const args = outer['arguments'] as readonly NodeRecord[];
+  return args.includes(call) && isCoreRun(callee, programOf(call));
+}
+
+/**
+ * True when a memo written in place of `call` would be handed to something that runs ops: a `use` call the rewrite
+ * cannot remove (T-1376, T-1381), or the op runner `run` (T-1386). `runOrThrow` was dropped (DL-26), so `run` is the
+ * only runner.
+ */
+export function reachesRunner(call: NodeRecord): boolean {
+  return reachesUse(call) || reachesRun(call);
 }
 
 /** The local name of `factory` in `factory(...)(fn)` when `fn` is its first argument; undefined otherwise. */

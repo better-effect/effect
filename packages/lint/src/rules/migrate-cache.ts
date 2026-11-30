@@ -13,10 +13,11 @@ import {
   hoistEdits,
   planHoist,
   programOf,
-  reachesUse,
+  reachesRunner,
   useWrapperOf,
 } from './migrate-cache/hoist.ts';
 import type { HoistPlan } from './migrate-cache/hoist.ts';
+import { effectRunnerOf } from './migrate-cache/runner.ts';
 import { ttlText } from './migrate-cache/ttl.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -198,6 +199,22 @@ function isDestructured(value: NodeRecord): boolean {
   return isRecord(target) && PATTERNS.has(String(target['type']));
 }
 
+/**
+ * The expression the memo replaces: the Effect runner that only yields the cache (T-1394), else the `await use(...)`
+ * wrapper, else the `yield*`, else the construction. Undefined when the memo would be destructured or handed to something
+ * that runs ops or reads an `Exit`, a promise or a fiber (T-1376, T-1381, T-1386, T-1394): a memo is one function.
+ */
+function replacedBy(
+  node: NodeRecord,
+  wrapper: NodeRecord | undefined,
+  bindings: Bindings,
+): NodeRecord | undefined {
+  const runner = effectRunnerOf(node, bindings);
+  if (runner?.kind === 'fallback' || reachesRunner(node)) return undefined;
+  const replaced = runner?.replaced ?? wrapper ?? delegatedYield(node) ?? node;
+  return isDestructured(replaced) ? undefined : replaced;
+}
+
 /** Reports a construction that cannot become `memo`: an unreadable time to live on its value, else the construction. */
 function reportMakeProblem(context: Context, node: NodeRecord, problem: MakeProblem): void {
   if (problem.kind === 'ttl') {
@@ -238,9 +255,8 @@ function migrateMake(
     return;
   }
   const wrapper = useWrapperOf(node);
-  const replaced = wrapper ?? delegatedYield(node) ?? node;
-  // A memo is one function: it can be neither destructured nor handed to a `use` (T-1376, T-1381).
-  if (reachesUse(node) || isDestructured(replaced)) {
+  const replaced = replacedBy(node, wrapper, file.bindings);
+  if (replaced === undefined) {
     reportMakeProblem(context, node, SHAPE_PROBLEM);
     return;
   }

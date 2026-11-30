@@ -11,6 +11,7 @@ import type { CheckResult, ProjectInfo } from '../types.ts';
 import type { UpgradePolish, UpgradeStages } from '../upgrade.ts';
 import { addBeforeWorktree } from '../worktree.ts';
 import { depSource, hashes, usedImports } from './files.ts';
+import { formatChanged, formatPolished, formatRecord, formatReports } from './format-stage.ts';
 import { reportStage } from './report-stage.ts';
 import { StageFailure, exitCodeOf, messageOf, writeRecord } from './run.ts';
 import type { Run } from './run.ts';
@@ -168,6 +169,7 @@ async function polishStage(
   for (const round of polished.result.rounds) {
     for (const file of round.filesChanged) run.changed.add(file);
   }
+  await formatPolished(run, polished.result);
   const after = await runCheck();
   run.results.push(...polishCodes(polished.exitCode, after.exitCode));
   return after;
@@ -220,6 +222,7 @@ export async function runPipeline(run: Run): Promise<ExitCode> {
   const generated = await generateStage(run, preflighted.project);
   const deps = await depsStage(run, preflighted.project);
   const repaired = await repairStage(run, deps.project);
+  await formatChanged(run);
   const checked = await checkStage(run, deps.project);
   await harnessStage(run);
   run.ran.push('report');
@@ -239,18 +242,29 @@ export async function runPipeline(run: Run): Promise<ExitCode> {
     repaired,
     checked,
   });
+  await formatReports(run);
   await writeRecord(run, code);
+  await formatRecord(run);
   return code;
 }
 
-/** A thrown stage failure ends the run with its own exit code (else 7); the record is still written when it can be. */
+/**
+ * A thrown stage failure ends the run with its own exit code (else 7); the record is still written when it can be.
+ * The files the stages wrote and the record are formatted like in a finished run (T-1396); the formatter never
+ * changes the exit code.
+ */
 export async function failRun(run: Run, cause: unknown): Promise<ExitCode> {
   const code = exitCodeOf([
     ...run.results,
     cause instanceof StageFailure ? cause.exitCode : ExitCode.INTERNAL,
   ]);
   run.notes.push(messageOf(cause));
+  await formatChanged(run).catch(() => undefined);
   // the exit code still tells the story when the record cannot be written
-  await writeRecord(run, code).catch(() => undefined);
+  const written = await writeRecord(run, code).then(
+    () => true,
+    () => false,
+  );
+  if (written) await formatRecord(run).catch(() => undefined);
   return code;
 }

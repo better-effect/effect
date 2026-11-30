@@ -142,7 +142,7 @@ function declaredByLoopHead(field: unknown, names: Set<string>): void {
 }
 
 /** Names declared directly by `scopeNode` (function parameters, block-level declarations, catch and loop bindings). */
-function declaredBy(scopeNode: NodeRecord): ReadonlySet<string> {
+export function declaredBy(scopeNode: NodeRecord): ReadonlySet<string> {
   const names = new Set<string>();
   const type = String(scopeNode['type']);
   if (FUNCTION_SCOPES.has(type)) declaredByFunction(scopeNode, names);

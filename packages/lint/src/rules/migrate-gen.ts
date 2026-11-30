@@ -217,10 +217,9 @@ export const migrateGenRule: YagniRule = defineYagniRule({
           });
         }
       }
-      const importEdits = [...result.state.services.values()].flatMap((klass) => {
-        const edit = typeOnlyImportAfterGen(context.sourceCode, call, klass);
-        return edit === undefined ? [] : [edit];
-      });
+      const importEdits = typeOnlyImportAfterGen(context.sourceCode, call, [
+        ...result.state.services.values(),
+      ]);
       context.report({
         node,
         messageId: 'autoGen',
