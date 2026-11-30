@@ -11,9 +11,9 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
 import {
   hoistEdits,
-  isUnresolvedUse,
   planHoist,
   programOf,
+  reachesUse,
   useWrapperOf,
 } from './migrate-cache/hoist.ts';
 import type { HoistPlan } from './migrate-cache/hoist.ts';
@@ -239,8 +239,8 @@ function migrateMake(
   }
   const wrapper = useWrapperOf(node);
   const replaced = wrapper ?? delegatedYield(node) ?? node;
-  // A memo is one function: it can be neither destructured nor handed to a `use` that may be the op runner (T-1376).
-  if (isUnresolvedUse(node) || isDestructured(replaced)) {
+  // A memo is one function: it can be neither destructured nor handed to a `use` (T-1376, T-1381).
+  if (reachesUse(node) || isDestructured(replaced)) {
     reportMakeProblem(context, node, SHAPE_PROBLEM);
     return;
   }

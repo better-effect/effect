@@ -46,7 +46,7 @@ function calledName(callee: NodeRecord): unknown {
  * True when `call` is an argument of `<object>[use](...)`: a computed key read from a variable named `use`, which may or
  * may not be the op runner, so no rewrite of the call is safe.
  */
-export function isUnresolvedUse(call: NodeRecord): boolean {
+function isUnresolvedUse(call: NodeRecord): boolean {
   const outer = parentOf(call);
   const callee = outer?.['callee'];
   if (outer?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
@@ -70,6 +70,22 @@ export function useWrapperOf(call: NodeRecord): NodeRecord | undefined {
   if (calledName(callee) !== 'use') return undefined;
   const wrapper = parentOf(outer);
   return wrapper?.['type'] === 'AwaitExpression' ? wrapper : undefined;
+}
+
+/**
+ * True when a memo written in place of `call` would be handed to a `use` call, which runs ops and cannot run a plain
+ * function: `<object>[use](call)` (T-1376), or `call` as an argument of a `use` call other than the `await use(call)` the
+ * rewrite removes, such as a `use` that is not awaited or has more arguments (T-1381).
+ */
+export function reachesUse(call: NodeRecord): boolean {
+  if (isUnresolvedUse(call)) return true;
+  const outer = parentOf(call);
+  const callee = outer?.['callee'];
+  if (outer?.['type'] !== 'CallExpression' || !isRecord(callee) || calledName(callee) !== 'use') {
+    return false;
+  }
+  const args = outer['arguments'] as readonly NodeRecord[];
+  return args.includes(call) && useWrapperOf(call) === undefined;
 }
 
 /** The local name of `factory` in `factory(...)(fn)` when `fn` is its first argument; undefined otherwise. */
