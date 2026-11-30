@@ -21,39 +21,44 @@ function readsKind(member: NodeRecord): boolean {
   return property['type'] === 'Identifier' && property['name'] === KIND_MEMBER;
 }
 
+/** Parent node types that count as handing the outcome on, whatever the reference's position. */
+const HANDING_PARENTS: ReadonlySet<string> = new Set([
+  'ReturnStatement',
+  'ThrowStatement',
+  'AwaitExpression',
+  'YieldExpression',
+  'SpreadElement',
+  'ArrayExpression',
+]);
+
+/** The child slot of a parent type in which the identifier counts as handed on. */
+const HANDING_SLOTS: ReadonlyMap<string, string> = new Map([
+  ['Property', 'value'],
+  ['AssignmentExpression', 'right'],
+  ['VariableDeclarator', 'init'],
+  ['ArrowFunctionExpression', 'body'],
+]);
+
+/** True when the identifier is one of the arguments of a call or `new`. */
+function isArgument(parent: NodeRecord, identifier: NodeRecord): boolean {
+  return (
+    Array.isArray(parent['arguments']) &&
+    (parent['arguments'] as readonly unknown[]).some((argument) => sameNode(argument, identifier))
+  );
+}
+
 /** True when one reference of the outcome binding counts as looking at it (reads `kind` or hands it on). */
 export function isCheckingReference(identifier: NodeRecord): boolean {
   const parent = identifier['parent'];
   if (!isRecord(parent)) return false;
-  switch (parent['type']) {
-    case 'MemberExpression':
-      return sameNode(parent['object'], identifier) && readsKind(parent);
-    case 'CallExpression':
-    case 'NewExpression':
-      return (
-        Array.isArray(parent['arguments']) &&
-        (parent['arguments'] as readonly unknown[]).some((argument) =>
-          sameNode(argument, identifier),
-        )
-      );
-    case 'ReturnStatement':
-    case 'ThrowStatement':
-    case 'AwaitExpression':
-    case 'YieldExpression':
-    case 'SpreadElement':
-    case 'ArrayExpression':
-      return true;
-    case 'Property':
-      return sameNode(parent['value'], identifier);
-    case 'AssignmentExpression':
-      return sameNode(parent['right'], identifier);
-    case 'VariableDeclarator':
-      return sameNode(parent['init'], identifier);
-    case 'ArrowFunctionExpression':
-      return sameNode(parent['body'], identifier);
-    default:
-      return false;
+  const type = String(parent['type']);
+  if (type === 'MemberExpression') {
+    return sameNode(parent['object'], identifier) && readsKind(parent);
   }
+  if (type === 'CallExpression' || type === 'NewExpression') return isArgument(parent, identifier);
+  if (HANDING_PARENTS.has(type)) return true;
+  const slot = HANDING_SLOTS.get(type);
+  return slot !== undefined && sameNode(parent[slot], identifier);
 }
 
 /** True when an object pattern names `kind` as a property key. */

@@ -31,6 +31,32 @@ function isFailureType(type: unknown, classes: ReadonlyMap<string, FailureClass>
   );
 }
 
+interface BindingDef {
+  readonly type?: unknown;
+  readonly name?: unknown;
+  readonly parent?: unknown;
+}
+
+/** True when a binding definition is a parameter or a non-`var` variable. */
+function isTypedBindingKind(def: BindingDef | undefined): def is BindingDef {
+  if (def === undefined || (def.type !== 'Parameter' && def.type !== 'Variable')) return false;
+  if (def.type !== 'Variable') return true;
+  const declaration = def.parent;
+  return isRecord(declaration) && declaration['kind'] !== 'var';
+}
+
+/** True when the binding's identifier carries a failure-class type annotation. */
+function hasFailureAnnotation(
+  def: BindingDef | undefined,
+  classes: ReadonlyMap<string, FailureClass>,
+): boolean {
+  if (!isTypedBindingKind(def)) return false;
+  const id: unknown = def.name;
+  if (!isRecord(id) || id['type'] !== 'Identifier') return false;
+  const annotation = id['typeAnnotation'];
+  return isRecord(annotation) && isFailureType(annotation['typeAnnotation'], classes);
+}
+
 /**
  * True when the identifier is bound to a parameter or a `const` / `let` whose type annotation is a failure class
  * or a union of them (so reading its tag compiles).
@@ -44,18 +70,7 @@ export function isTypedFailureOperand(
   while (current !== null) {
     const variable = current.set.get(name);
     if (variable !== undefined) {
-      const def = variable.defs[0] as
-        | { readonly type?: unknown; readonly name?: unknown; readonly parent?: unknown }
-        | undefined;
-      if (def === undefined || (def.type !== 'Parameter' && def.type !== 'Variable')) return false;
-      if (def.type === 'Variable') {
-        const declaration = def.parent;
-        if (!isRecord(declaration) || declaration['kind'] === 'var') return false;
-      }
-      const id: unknown = def.name;
-      if (!isRecord(id) || id['type'] !== 'Identifier') return false;
-      const annotation = id['typeAnnotation'];
-      return isRecord(annotation) && isFailureType(annotation['typeAnnotation'], classes);
+      return hasFailureAnnotation(variable.defs[0], classes);
     }
     current = current.upper;
   }

@@ -1,25 +1,33 @@
 import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
+function isFunctionValue(value: unknown): value is NodeRecord {
+  return (
+    isRecord(value) &&
+    (value['type'] === 'ArrowFunctionExpression' || value['type'] === 'FunctionExpression')
+  );
+}
+
+/** The object-literal map passed as first argument of a `wire(...)` call, or undefined. */
+function wireMapOf(call: NodeRecord, isWire: (callee: unknown) => boolean): NodeRecord | undefined {
+  if (call['type'] !== 'CallExpression' || !isWire(call['callee'])) return undefined;
+  const args = call['arguments'];
+  const map: unknown = Array.isArray(args) ? args[0] : undefined;
+  return isRecord(map) && map['type'] === 'ObjectExpression' ? map : undefined;
+}
+
 /** Function values (arrow, function expression, method shorthand) of the object-literal map of a `wire(...)` call. */
 export function factoriesOfWireCall(
   call: NodeRecord,
   isWire: (callee: unknown) => boolean,
 ): readonly NodeRecord[] {
-  if (call['type'] !== 'CallExpression' || !isWire(call['callee'])) return [];
-  const args = call['arguments'];
-  const map: unknown = Array.isArray(args) ? args[0] : undefined;
-  if (!isRecord(map) || map['type'] !== 'ObjectExpression') return [];
+  const map = wireMapOf(call, isWire);
+  if (map === undefined) return [];
   const found: NodeRecord[] = [];
   for (const property of (map['properties'] as readonly unknown[] | undefined) ?? []) {
     if (!isRecord(property) || property['type'] !== 'Property') continue;
     const value = property['value'];
-    if (
-      isRecord(value) &&
-      (value['type'] === 'ArrowFunctionExpression' || value['type'] === 'FunctionExpression')
-    ) {
-      found.push(value);
-    }
+    if (isFunctionValue(value)) found.push(value);
   }
   return found;
 }
@@ -54,22 +62,28 @@ export function returnedExpressions(
 /** The `kind` values of the one `Result` union. */
 export const RESULT_KINDS: readonly string[] = ['ok', 'failure', 'defect', 'aborted'];
 
+function isKindKey(key: NodeRecord): boolean {
+  return (
+    (key['type'] === 'Identifier' && key['name'] === 'kind') ||
+    (key['type'] === 'Literal' && key['value'] === 'kind')
+  );
+}
+
+/** True for a plain property `kind: '<result kind>'`. */
+function isResultKindProperty(property: unknown): boolean {
+  if (!isRecord(property) || property['type'] !== 'Property' || property['computed'] === true) {
+    return false;
+  }
+  const key = property['key'];
+  const value = property['value'];
+  if (!isRecord(key) || !isRecord(value)) return false;
+  return (
+    isKindKey(key) && value['type'] === 'Literal' && RESULT_KINDS.includes(String(value['value']))
+  );
+}
+
 /** An object literal with a plain (non-computed) `kind` property holding one of the `Result` kinds as a string literal. */
 export function isResultShapedObject(node: NodeRecord): boolean {
   if (node['type'] !== 'ObjectExpression') return false;
-  for (const property of (node['properties'] as readonly unknown[] | undefined) ?? []) {
-    if (!isRecord(property) || property['type'] !== 'Property' || property['computed'] === true) {
-      continue;
-    }
-    const key = property['key'];
-    const value = property['value'];
-    if (!isRecord(key) || !isRecord(value)) continue;
-    const isKindKey =
-      (key['type'] === 'Identifier' && key['name'] === 'kind') ||
-      (key['type'] === 'Literal' && key['value'] === 'kind');
-    if (isKindKey && value['type'] === 'Literal' && RESULT_KINDS.includes(String(value['value']))) {
-      return true;
-    }
-  }
-  return false;
+  return ((node['properties'] as readonly unknown[] | undefined) ?? []).some(isResultKindProperty);
 }

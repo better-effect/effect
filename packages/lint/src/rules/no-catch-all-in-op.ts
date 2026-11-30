@@ -13,6 +13,27 @@ import {
 import { narrowByName } from './no-catch-all-in-op/suggest.ts';
 import { messagesOf } from '../catalogue.ts';
 
+/** The `catch` member name of `<expr>.catch(...)` with exactly one argument, or undefined. */
+function catchProperty(call: NodeRecord): NodeRecord | undefined {
+  const callee = call['callee'];
+  if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return undefined;
+  const property = callee['property'];
+  if (callee['computed'] === true || !isRecord(property) || property['name'] !== 'catch') {
+    return undefined;
+  }
+  return Array.isArray(call['arguments']) && call['arguments'].length === 1 ? property : undefined;
+}
+
+/** The function-expression callback passed to a one-argument call, or undefined. */
+function catchCallback(call: NodeRecord): NodeRecord | undefined {
+  const args: unknown = call['arguments'];
+  const callback: unknown = Array.isArray(args) ? args[0] : undefined;
+  if (!isRecord(callback)) return undefined;
+  const isFunction =
+    callback['type'] === 'ArrowFunctionExpression' || callback['type'] === 'FunctionExpression';
+  return isFunction ? callback : undefined;
+}
+
 /** Reports a catch inside an op body that turns every caught error into `return fail(...)`; suggests narrowing by `name`. */
 export const noCatchAllInOpRule: YagniRule = defineYagniRule({
   name: 'no-catch-all-in-op',
@@ -61,26 +82,9 @@ export const noCatchAllInOpRule: YagniRule = defineYagniRule({
       },
       CallExpression(node: Node): void {
         const call = asRecord(node);
-        const callee = call['callee'];
-        if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return;
-        const property = callee['property'];
-        if (
-          callee['computed'] === true ||
-          !isRecord(property) ||
-          property['name'] !== 'catch' ||
-          !Array.isArray(call['arguments']) ||
-          call['arguments'].length !== 1
-        ) {
-          return;
-        }
-        const callback: unknown = call['arguments'][0];
-        if (
-          !isRecord(callback) ||
-          (callback['type'] !== 'ArrowFunctionExpression' &&
-            callback['type'] !== 'FunctionExpression')
-        ) {
-          return;
-        }
+        const property = catchProperty(call);
+        const callback = catchCallback(call);
+        if (property === undefined || callback === undefined) return;
         const access = failAccessAt(call);
         if (access === undefined || !bodyYieldsFail(callback['body'], access)) return;
         const params = callback['params'];
