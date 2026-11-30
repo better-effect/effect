@@ -199,15 +199,46 @@ function partOf(node: unknown, file: ScheduleFile): Part | Problem {
     : build(node['arguments'] as readonly NodeRecord[], file);
 }
 
+/** Key name and value of a plain `key: value` entry (shorthand included). */
+interface PlainEntry {
+  readonly name: unknown;
+  readonly value: NodeRecord;
+}
+
+/**
+ * T-1374: the entry when it is a plain `key: value`; undefined for a spread, a computed key, a method or an accessor.
+ * A method or accessor value is the function without its key, so copying its text after `<key>: ` would not parse.
+ */
+function plainEntry(property: NodeRecord): PlainEntry | undefined {
+  if (property['type'] !== 'Property' || property['computed'] === true) return undefined;
+  if (property['method'] === true || property['kind'] !== 'init') return undefined;
+  const key = property['key'];
+  const value = property['value'];
+  return isRecord(key) && isRecord(value) ? { name: key['name'], value } : undefined;
+}
+
+/** Node types of a function value: a function is not a count. */
+const FUNCTION_VALUES: ReadonlySet<unknown> = new Set([
+  'ArrowFunctionExpression',
+  'FunctionExpression',
+]);
+
+/** Part of a `times` value: the count as written, unless it is a function. */
+function timesPart(value: NodeRecord, file: ScheduleFile): Part | Problem {
+  return FUNCTION_VALUES.has(value['type'])
+    ? SCHEDULE_PROBLEM
+    : { slot: 'times', text: sourceText(file, value) };
+}
+
 /** Part of one entry of an options object, or the reason it has none. */
 function entryPart(property: NodeRecord, file: ScheduleFile): Part | Problem {
-  const key = property['key'];
-  const name = isRecord(key) && property['computed'] !== true ? key['name'] : undefined;
-  const value = property['value'];
-  if (property['type'] !== 'Property' || !isRecord(value)) return SCHEDULE_PROBLEM;
-  if (name === 'times') return { slot: 'times', text: sourceText(file, value) };
-  if (name === 'schedule') return partOf(value, file);
-  return name === 'while' ? { slot: 'filter', text: sourceText(file, value) } : SCHEDULE_PROBLEM;
+  const entry = plainEntry(property);
+  if (entry === undefined) return SCHEDULE_PROBLEM;
+  if (entry.name === 'times') return timesPart(entry.value, file);
+  if (entry.name === 'schedule') return partOf(entry.value, file);
+  return entry.name === 'while'
+    ? { slot: 'filter', text: sourceText(file, entry.value) }
+    : SCHEDULE_PROBLEM;
 }
 
 /** Option text pieces (in source order), or the reason the options are not convertible. */
