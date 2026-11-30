@@ -1,7 +1,8 @@
 import type { Fixer, SourceCode } from '@oxlint/plugins';
 import { isRecord, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import type { Edit } from '../../kit/edits.ts';
+
+type Edit = ReturnType<Fixer['replaceTextRange']>;
 
 /** One suggestion of the rule: a message id and the fix that applies it. */
 export interface NarrowSuggestion {
@@ -29,7 +30,7 @@ export function narrowByName(
     return undefined;
   }
   const name = isRecord(param) ? String(param['name']) : 'error';
-  const [blockStart] = rangeOf(block as NodeRecord);
+  const [blockStart] = rangeOf(block);
   const [firstStart] = rangeOf(first);
   const between = sourceCode.text.slice(blockStart + 1, firstStart);
   const check = `if (!(${name} instanceof Error && ${name}.name === 'Error')) throw ${name};`;
