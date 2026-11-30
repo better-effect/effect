@@ -661,8 +661,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'suggestion',
     letter: 'R',
     renamedFrom: 'no-dropped-signal',
+    status: 'built',
     what: 'This call can be cancelled but the run signal is not passed, so cancelling will not stop it',
     how: 'Add `{ signal }` to the call options (options go last)',
+    messages: {
+      missingSignal: [
+        'This call can be cancelled but the run signal is not passed, so cancelling will not stop it',
+        'Add `{ signal }` to the call options (options go last)',
+      ],
+      addSignal: ['The run signal is not passed', 'Pass the run signal in the call options'],
+    },
   }),
   plan({
     id: 'no-nonexhaustive-tag-switch',

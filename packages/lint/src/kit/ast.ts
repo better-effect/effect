@@ -60,3 +60,9 @@ export function rangeOf(node: NodeRecord): readonly [number, number] {
   }
   return [Number(node['start']), Number(node['end'])];
 }
+
+/** Mutable `[start, end]` of a node, the shape fixers take. */
+export function span(node: NodeRecord): [number, number] {
+  const [start, end] = rangeOf(node);
+  return [start, end];
+}

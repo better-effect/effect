@@ -1,7 +1,13 @@
-import type { Fixer, Node, Range } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import type { Fixer, Node } from '@oxlint/plugins';
+import { asNode, asRecord, isRecord, parentOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { accessOfParam, coreNames, isFunctionNode, isOpBody } from '../kit/core-ops.ts';
+import {
+  accessOfParam,
+  coreNames,
+  emptyParens,
+  isFunctionNode,
+  isOpBody,
+} from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -92,22 +98,6 @@ function nearestFunction(node: NodeRecord): NodeRecord | undefined {
     current = parentOf(current);
   }
   return undefined;
-}
-
-/** Mutable `[start, end]` of a node, the shape fixers take. */
-function span(node: NodeRecord): Range {
-  const [start, end] = rangeOf(node);
-  return [start, end];
-}
-
-/** Range of the `()` of a function without parameters. */
-function emptyParens(fn: NodeRecord, sourceText: string): Range | undefined {
-  const [start] = rangeOf(fn);
-  const body = fn['body'];
-  if (!isRecord(body)) return undefined;
-  const [bodyStart] = rangeOf(body);
-  const match = /\(\s*\)/.exec(sourceText.slice(start, bodyStart));
-  return match === null ? undefined : [start + match.index, start + match.index + match[0].length];
 }
 
 /** Reports a thrown Tagged failure inside an op body; the suggestion returns it with `fail`. */

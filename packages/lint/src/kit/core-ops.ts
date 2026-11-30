@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { asRecord, isRecord, parentOf } from './ast.ts';
+import { asRecord, isRecord, parentOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 
 const CORE_SOURCE = '@better-effect/core';
@@ -131,4 +131,58 @@ export function enclosingFunction(node: NodeRecord): NodeRecord | undefined {
     current = parentOf(current);
   }
   return undefined;
+}
+
+/** Names of top-level constants initialised by an `airlock(...)` call (airlock wrappers of this file). */
+export function airlockWrappers(program: Node, names: CoreNames): ReadonlySet<string> {
+  const wrappers = new Set<string>();
+  const body = asRecord(program)['body'];
+  if (!Array.isArray(body)) return wrappers;
+  for (const statement of body as readonly unknown[]) {
+    if (!isRecord(statement)) continue;
+    const declaration =
+      statement['type'] === 'ExportNamedDeclaration' ? statement['declaration'] : statement;
+    if (!isRecord(declaration) || !Array.isArray(declaration['declarations'])) continue;
+    for (const declarator of declaration['declarations'] as readonly unknown[]) {
+      if (!isRecord(declarator)) continue;
+      const id = declarator['id'];
+      const init = declarator['init'];
+      if (
+        isRecord(id) &&
+        id['type'] === 'Identifier' &&
+        isRecord(init) &&
+        init['type'] === 'CallExpression' &&
+        coreExportOf(init['callee'], names) === 'airlock'
+      ) {
+        wrappers.add(String(id['name']));
+      }
+    }
+  }
+  return wrappers;
+}
+
+/** True when the function is the callback of `airlock(...)(cb)` or of a call of an airlock wrapper constant. */
+export function isAirlockCallback(
+  fn: NodeRecord,
+  names: CoreNames,
+  wrappers: ReadonlySet<string>,
+): boolean {
+  const call = parentOf(fn);
+  const args = call?.['arguments'];
+  if (call === undefined || call['type'] !== 'CallExpression') return false;
+  if (!Array.isArray(args) || args[0] !== fn) return false;
+  const callee = call['callee'];
+  if (!isRecord(callee)) return false;
+  if (callee['type'] === 'Identifier') return wrappers.has(String(callee['name']));
+  return callee['type'] === 'CallExpression' && coreExportOf(callee['callee'], names) === 'airlock';
+}
+
+/** `[start, end]` of the `()` of a function without parameters, found in the function head. */
+export function emptyParens(fn: NodeRecord, sourceText: string): [number, number] | undefined {
+  const [start] = rangeOf(fn);
+  const body = fn['body'];
+  if (!isRecord(body)) return undefined;
+  const [bodyStart] = rangeOf(body);
+  const match = /\(\s*\)/.exec(sourceText.slice(start, bodyStart));
+  return match === null ? undefined : [start + match.index, start + match.index + match[0].length];
 }
