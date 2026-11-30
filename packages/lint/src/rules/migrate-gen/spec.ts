@@ -46,27 +46,42 @@ export interface ResolvedRef {
   readonly deps: string | undefined;
 }
 
+/** The `{ key: Service }` deps entry of the service tags, or nothing when the body reads none. */
+function serviceDeps(state: SpecState): string[] {
+  if (state.services.size === 0) return [];
+  const entries = [...state.services].map(([key, klass]) => `${key}: ${klass}`);
+  return [`{ ${entries.join('; ')} }`];
+}
+
+/** Texts of one ref: resolved in typed mode when it has an operand, else its type queries. */
+function refTexts(ref: SpecRef, resolve: ((ref: SpecRef) => ResolvedRef) | undefined): ResolvedRef {
+  return resolve === undefined || ref.operand === undefined
+    ? { error: ref.error, deps: ref.deps }
+    : resolve(ref);
+}
+
+function pushText(into: string[], text: string | undefined): void {
+  if (text !== undefined && text !== '') into.push(text);
+}
+
+/** `key: a <separator> b` for a non-empty list, or nothing. */
+function listMember(key: string, items: readonly string[], separator: string): string[] {
+  return items.length > 0 ? [`${key}: ${items.join(separator)}`] : [];
+}
+
 /** Builds the `<{ errors: ...; deps: ... }>` text, or an empty string when the spec has no members. */
 export function specText(state: SpecState, resolve?: (ref: SpecRef) => ResolvedRef): string {
   const errors = [...state.errorClasses];
-  const deps: string[] = [];
-  if (state.services.size > 0) {
-    const entries = [...state.services].map(([key, klass]) => `${key}: ${klass}`);
-    deps.push(`{ ${entries.join('; ')} }`);
-  }
+  const deps = serviceDeps(state);
   for (const ref of state.refs) {
-    const resolved: ResolvedRef =
-      resolve === undefined || ref.operand === undefined
-        ? { error: ref.error, deps: ref.deps }
-        : resolve(ref);
-    if (resolved.error !== undefined && resolved.error !== '') errors.push(resolved.error);
-    if (resolved.deps !== undefined && resolved.deps !== '') deps.push(resolved.deps);
+    const resolved = refTexts(ref, resolve);
+    pushText(errors, resolved.error);
+    pushText(deps, resolved.deps);
   }
-  const members: string[] = [];
-  const errorList = unique(errors);
-  const depList = unique(deps);
-  if (errorList.length > 0) members.push(`errors: ${errorList.join(' | ')}`);
-  if (depList.length > 0) members.push(`deps: ${depList.join(' & ')}`);
+  const members = [
+    ...listMember('errors', unique(errors), ' | '),
+    ...listMember('deps', unique(deps), ' & '),
+  ];
   return members.length === 0 ? '' : `<{ ${members.join('; ')} }>`;
 }
 

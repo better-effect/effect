@@ -1,7 +1,7 @@
-import { asNode, isRecord } from '../../kit/ast.ts';
+import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { resolveEffectMember } from '../../kit/effect-bindings.ts';
-import type { EffectBinding, EffectMember } from '../../kit/effect-bindings.ts';
+import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
+import type { EffectBinding } from '../../kit/effect-bindings.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -46,12 +46,6 @@ export function isGeneratorFn(node: unknown): node is NodeRecord {
   return isRecord(node) && node['type'] === 'FunctionExpression' && node['generator'] === true;
 }
 
-function resolveCallee(callee: unknown, bindings: Bindings): EffectMember | undefined {
-  if (!isRecord(callee)) return undefined;
-  if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return undefined;
-  return resolveEffectMember(asNode(callee), bindings);
-}
-
 function fromArgs(args: readonly unknown[], kind: 'gen' | 'fn', span?: string): SiteLookup {
   const fn: unknown = args[0];
   if (args.length === 1 && isBoundGenerator(fn)) return YIELD;
@@ -70,21 +64,23 @@ function spanName(call: NodeRecord): string | undefined {
   return first['value'] === '' ? undefined : first['value'];
 }
 
+/** `Effect.gen(...)`, `Effect.fnUntraced(...)` or `Effect.fn(function* ...)` by the Effect member called. */
+function memberSite(member: string, args: readonly unknown[]): SiteLookup {
+  if (member === 'gen') return fromArgs(args, 'gen');
+  if (member === 'fnUntraced') return fromArgs(args, 'fn');
+  return member === 'fn' && isGeneratorFn(args[0]) ? fromArgs(args, 'fn') : NONE;
+}
+
 /** Classifies a call as a rewritable generator site, a manual shape, or something this rule ignores. */
 export function lookupSite(call: NodeRecord, bindings: Bindings): SiteLookup {
   if (call['type'] !== 'CallExpression') return NONE;
   const args = call['arguments'] as readonly unknown[];
   const callee = call['callee'];
   if (isRecord(callee) && callee['type'] === 'CallExpression') {
-    const inner = resolveCallee(callee['callee'], bindings);
-    return inner?.module === 'Effect' && inner.member === 'fn'
+    return isMember(effectMemberOf(callee['callee'], bindings), 'Effect', 'fn')
       ? fromArgs(args, 'fn', spanName(callee))
       : NONE;
   }
-  const used = resolveCallee(callee, bindings);
-  if (used?.module !== 'Effect') return NONE;
-  if (used.member === 'gen') return fromArgs(args, 'gen');
-  if (used.member === 'fnUntraced') return fromArgs(args, 'fn');
-  if (used.member === 'fn' && isGeneratorFn(args[0])) return fromArgs(args, 'fn');
-  return NONE;
+  const used = effectMemberOf(callee, bindings);
+  return used?.module === 'Effect' ? memberSite(used.member, args) : NONE;
 }

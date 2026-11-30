@@ -18,6 +18,52 @@ function expectSubject(call: NodeRecord): NodeRecord | undefined {
   return isRecord(first) ? first : undefined;
 }
 
+/** The parts of `expect(<subject>).<matcher>(<argument>, ...)`. */
+interface Expectation {
+  readonly matcher: string;
+  readonly subject: NodeRecord;
+  readonly argument: unknown;
+}
+
+/** The parts of an expectation call (dot-spelled matcher), or undefined for any other call. */
+function expectationOf(call: NodeRecord): Expectation | undefined {
+  const callee = call['callee'];
+  if (!isRecord(callee) || callee['type'] !== 'MemberExpression' || callee['computed'] === true) {
+    return undefined;
+  }
+  const matcher = nameOf(callee['property']);
+  const subject = isRecord(callee['object']) ? expectSubject(callee['object']) : undefined;
+  if (subject === undefined || matcher === undefined) return undefined;
+  const args = call['arguments'];
+  return { matcher, subject, argument: Array.isArray(args) ? args[0] : undefined };
+}
+
+function stringLiteralValue(node: unknown): string | undefined {
+  return isRecord(node) && node['type'] === 'Literal' && typeof node['value'] === 'string'
+    ? node['value']
+    : undefined;
+}
+
+/** True for `expect(name._tag).toBe(..)` (or `toEqual` / `toStrictEqual`). */
+function isTagAssertion(expectation: Expectation, name: string): boolean {
+  const subject = expectation.subject;
+  return (
+    TAG_MATCHERS.has(expectation.matcher) &&
+    subject['type'] === 'MemberExpression' &&
+    nameOf(subject['object']) === name &&
+    nameOf(subject['property']) === '_tag'
+  );
+}
+
+/** Tag asserted by `expect(name).toBeInstanceOf(Class)` or `expect(name._tag).toBe('Tag')`. */
+function assertedTag(expectation: Expectation, name: string): string | undefined {
+  if (expectation.matcher === 'toBeInstanceOf' && nameOf(expectation.subject) === name) {
+    const className = nameOf(expectation.argument);
+    if (className !== undefined) return className;
+  }
+  return isTagAssertion(expectation, name) ? stringLiteralValue(expectation.argument) : undefined;
+}
+
 /** Tag asserted by `expect(name).toBeInstanceOf(Class)` or `expect(name._tag).toBe('Tag')` inside `scope`. */
 function tagInStatement(scope: NodeRecord, name: string): string | undefined {
   const stack: NodeRecord[] = [scope];
@@ -25,33 +71,27 @@ function tagInStatement(scope: NodeRecord, name: string): string | undefined {
     const current = stack.pop();
     if (current === undefined) break;
     stack.push(...childNodes(current));
-    if (current['type'] !== 'CallExpression') continue;
-    const callee = current['callee'];
-    if (!isRecord(callee) || callee['type'] !== 'MemberExpression' || callee['computed'] === true) {
-      continue;
-    }
-    const matcher = nameOf(callee['property']);
-    const subject = isRecord(callee['object']) ? expectSubject(callee['object']) : undefined;
-    const args = current['arguments'];
-    const argument: unknown = Array.isArray(args) ? args[0] : undefined;
-    if (subject === undefined || matcher === undefined) continue;
-    if (matcher === 'toBeInstanceOf' && nameOf(subject) === name) {
-      const className = nameOf(argument);
-      if (className !== undefined) return className;
-    }
-    if (
-      TAG_MATCHERS.has(matcher) &&
-      subject['type'] === 'MemberExpression' &&
-      nameOf(subject['object']) === name &&
-      nameOf(subject['property']) === '_tag' &&
-      isRecord(argument) &&
-      argument['type'] === 'Literal' &&
-      typeof argument['value'] === 'string'
-    ) {
-      return argument['value'];
-    }
+    const expectation = current['type'] === 'CallExpression' ? expectationOf(current) : undefined;
+    const tag = expectation === undefined ? undefined : assertedTag(expectation, name);
+    if (tag !== undefined) return tag;
   }
   return undefined;
+}
+
+/** The variable `declarator` binds and the statements after its declaration in the same block. */
+interface FollowingStatements {
+  readonly name: string;
+  readonly statements: readonly NodeRecord[];
+}
+
+function statementsAfter(declarator: NodeRecord): FollowingStatements | undefined {
+  const declaration = parentOf(declarator);
+  const block = declaration === undefined ? undefined : parentOf(declaration);
+  const name = nameOf(declarator['id']);
+  const body = block?.['body'];
+  if (name === undefined || declaration === undefined || !Array.isArray(body)) return undefined;
+  const statements = body as readonly NodeRecord[];
+  return { name, statements: statements.slice(statements.indexOf(declaration) + 1) };
 }
 
 /**
@@ -59,15 +99,10 @@ function tagInStatement(scope: NodeRecord, name: string): string | undefined {
  * block, from a `toBeInstanceOf(Class)` or a `_tag` assertion on the variable. Undefined when none names one.
  */
 export function flippedFailureTag(declarator: NodeRecord): string | undefined {
-  const id = declarator['id'];
-  const declaration = parentOf(declarator);
-  const block = declaration === undefined ? undefined : parentOf(declaration);
-  const name = nameOf(id);
-  const body = block?.['body'];
-  if (name === undefined || declaration === undefined || !Array.isArray(body)) return undefined;
-  const statements = body as readonly NodeRecord[];
-  for (const statement of statements.slice(statements.indexOf(declaration) + 1)) {
-    const tag = tagInStatement(statement, name);
+  const following = statementsAfter(declarator);
+  if (following === undefined) return undefined;
+  for (const statement of following.statements) {
+    const tag = tagInStatement(statement, following.name);
     if (tag !== undefined) return tag;
   }
   return undefined;
@@ -104,35 +139,52 @@ function expectedObject(argument: unknown): NodeRecord | undefined {
   return undefined;
 }
 
-/** Edits for `expect(name).<matcher>(..)` when the expectation names the `_tag` key: top-level object key, or the first argument of `toHaveProperty`. */
-function expectationEdits(call: NodeRecord, name: string, sourceText: string): readonly TextEdit[] {
-  const callee = call['callee'];
-  if (!isRecord(callee) || callee['type'] !== 'MemberExpression' || callee['computed'] === true) {
-    return [];
-  }
-  const matcher = nameOf(callee['property']);
-  const subject = isRecord(callee['object']) ? expectSubject(callee['object']) : undefined;
-  const args = call['arguments'];
-  const argument: unknown = Array.isArray(args) ? args[0] : undefined;
-  if (matcher === undefined || nameOf(subject) !== name || !isRecord(argument)) return [];
-  if (matcher === 'toHaveProperty') {
-    if (argument['type'] !== 'Literal' || argument['value'] !== '_tag') return [];
-    const [start, end] = rangeOf(argument);
-    return [[start, end, `${sourceText.charAt(start)}name${sourceText.charAt(start)}`]];
-  }
-  const expected = OBJECT_MATCHERS.has(matcher) ? expectedObject(argument) : undefined;
+/** `toHaveProperty('_tag')`: the key string becomes `'name'`, in the same quotes. */
+function havePropertyEdits(argument: NodeRecord, sourceText: string): readonly TextEdit[] {
+  if (argument['type'] !== 'Literal' || argument['value'] !== '_tag') return [];
+  const [start, end] = rangeOf(argument);
+  return [[start, end, `${sourceText.charAt(start)}name${sourceText.charAt(start)}`]];
+}
+
+/** Key node of a `_tag` property of an object literal, or undefined. */
+function tagKeyOf(property: unknown): NodeRecord | undefined {
+  if (!isRecord(property) || property['type'] !== 'Property') return undefined;
+  const key = property['key'];
+  return isRecord(key) && isTagKey(key, property['computed']) ? key : undefined;
+}
+
+/** Every top-level `_tag` key of `expected` becomes `name`. */
+function tagKeyEdits(expected: NodeRecord | undefined): readonly TextEdit[] {
   const properties = expected?.['properties'];
   if (!Array.isArray(properties)) return [];
   const edits: TextEdit[] = [];
   for (const property of properties as readonly unknown[]) {
-    if (!isRecord(property) || property['type'] !== 'Property') continue;
-    const key = property['key'];
-    if (isRecord(key) && isTagKey(key, property['computed'])) {
-      const [start, end] = rangeOf(key);
-      edits.push([start, end, 'name']);
-    }
+    const key = tagKeyOf(property);
+    if (key === undefined) continue;
+    const [start, end] = rangeOf(key);
+    edits.push([start, end, 'name']);
   }
   return edits;
+}
+
+/** Edits for `expect(name).<matcher>(..)` when the expectation names the `_tag` key: top-level object key, or the first argument of `toHaveProperty`. */
+function expectationEdits(call: NodeRecord, name: string, sourceText: string): readonly TextEdit[] {
+  const expectation = expectationOf(call);
+  if (expectation === undefined || nameOf(expectation.subject) !== name) return [];
+  const { matcher, argument } = expectation;
+  if (!isRecord(argument)) return [];
+  if (matcher === 'toHaveProperty') return havePropertyEdits(argument, sourceText);
+  return tagKeyEdits(OBJECT_MATCHERS.has(matcher) ? expectedObject(argument) : undefined);
+}
+
+/** Edits at one node: a `_tag` read of `name`, or the `_tag` keys of an expectation on it. */
+function tagEditsAt(node: NodeRecord, name: string, sourceText: string): readonly TextEdit[] {
+  const read = tagReadOf(node, name);
+  if (read !== undefined) {
+    const property = read['property'];
+    return [renameTagRead(sourceText, read, isRecord(property) ? property : read)];
+  }
+  return node['type'] === 'CallExpression' ? expectationEdits(node, name, sourceText) : [];
 }
 
 /**
@@ -141,25 +193,15 @@ function expectationEdits(call: NodeRecord, name: string, sourceText: string): r
  * (`toMatchObject`, `toEqual`, `toStrictEqual`, `toHaveProperty`). The flipped value is a failure, which carries `name`.
  */
 export function flippedTagEdits(declarator: NodeRecord, sourceText: string): readonly TextEdit[] {
-  const declaration = parentOf(declarator);
-  const block = declaration === undefined ? undefined : parentOf(declaration);
-  const name = nameOf(declarator['id']);
-  const body = block?.['body'];
-  if (name === undefined || declaration === undefined || !Array.isArray(body)) return [];
-  const statements = body as readonly NodeRecord[];
+  const following = statementsAfter(declarator);
+  if (following === undefined) return [];
   const edits: TextEdit[] = [];
-  const stack: NodeRecord[] = statements.slice(statements.indexOf(declaration) + 1);
+  const stack: NodeRecord[] = [...following.statements];
   while (stack.length > 0) {
     const current = stack.pop();
     if (current === undefined) break;
     stack.push(...childNodes(current));
-    const read = tagReadOf(current, name);
-    if (read !== undefined) {
-      const property = read['property'];
-      edits.push(renameTagRead(sourceText, read, isRecord(property) ? property : read));
-    } else if (current['type'] === 'CallExpression') {
-      edits.push(...expectationEdits(current, name, sourceText));
-    }
+    edits.push(...tagEditsAt(current, following.name, sourceText));
   }
   return edits;
 }
