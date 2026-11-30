@@ -10,6 +10,7 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import { buildRetryOnValueFix, recoverOverRetry } from './migrate-schedule/retry-on-value.ts';
+import { DEFAULT_MIN_MS } from './no-suspicious-duration.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -28,6 +29,11 @@ export const RETRY_ALL_FAILURES = 'retryOnError: () => true';
 
 /** Policy written for an `Effect.retry` with neither a bound nor a wait: retry without waiting, without a limit. */
 export const UNBOUNDED_NO_WAIT_POLICY = 'policy: () => 0';
+
+/** Unit comment written after a small number that was written in milliseconds (read by `no-suspicious-duration`). */
+const MS_UNIT_COMMENT = ' /* ms */';
+
+const MILLIS_STRING = /^\d+ millis$/;
 
 /** Default of the rule option that offers the retry-on-value modernisation as a suggestion. */
 export const DEFAULT_MODERNIZE = false;
@@ -73,11 +79,35 @@ export const migrateScheduleRule: YagniRule = defineYagniRule({
     let bindings: Bindings = new Map();
     let modernize = DEFAULT_MODERNIZE;
 
+    /** True when the duration names milliseconds as its unit: `'<n> millis'` or `Duration.millis(<number>)`. */
+    const isMillisUnit = (node: NodeRecord): boolean => {
+      if (node['type'] === 'Literal') {
+        return typeof node['value'] === 'string' && MILLIS_STRING.test(node['value']);
+      }
+      if (node['type'] !== 'CallExpression' || !isRecord(node['callee'])) return false;
+      const use = resolveEffectMember(asNode(node['callee']), bindings);
+      const [amount] = node['arguments'] as readonly NodeRecord[];
+      return (
+        use?.module === 'Duration' &&
+        use.member === 'millis' &&
+        amount?.['type'] === 'Literal' &&
+        typeof amount['value'] === 'number'
+      );
+    };
+
+    /** Converted milliseconds, with the unit comment when the source said millis and the number looks like seconds. */
+    const marked = (node: NodeRecord, converted: string): string => {
+      const value = Number(converted);
+      return isMillisUnit(node) && value > 0 && value < DEFAULT_MIN_MS
+        ? `${converted}${MS_UNIT_COMMENT}`
+        : converted;
+    };
+
     /** Milliseconds text of a delay argument: a converted duration, or an identifier / member kept as written. */
     const delayText = (node: NodeRecord | undefined): string | undefined => {
       if (node === undefined || node['type'] === 'SpreadElement') return undefined;
       const converted = durationToMs(asNode(node), bindings, context.sourceCode);
-      if (converted !== undefined) return converted;
+      if (converted !== undefined) return marked(node, converted);
       return node['type'] === 'Identifier' || node['type'] === 'MemberExpression'
         ? context.sourceCode.getText(asNode(node))
         : undefined;
