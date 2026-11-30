@@ -14,6 +14,7 @@
     "pack:offline": "nx run tools:pack"
   },
   "devDependencies": {
+    "@better-effect/lint": "workspace:*",
     "@nx/js": "catalog:",
     "@oxlint/plugins": "catalog:",
     "@rslib/core": "catalog:",

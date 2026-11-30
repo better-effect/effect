@@ -1,3 +1,4 @@
+import { configs } from '@better-effect/lint';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
@@ -43,5 +44,26 @@ export default defineConfig([
         },
       ],
     },
+  },
+  ...configs.recommended,
+  // Test code builds floating ops, Effect-shaped data and plain failure classes on purpose.
+  {
+    files: ['**/test/**', '**/*.spec.ts'],
+    rules: {
+      '@better-effect/no-floating-op': 'off',
+      '@better-effect/forward-signal': 'off',
+      '@better-effect/no-effect-data-shape': 'off',
+      '@better-effect/no-tag-class-mismatch': 'off',
+    },
+  },
+  // Tagged itself, the test assertion error, the CLI and repo scripts define plain Error subclasses.
+  {
+    files: [
+      'packages/core/src/tagged.ts',
+      'packages/test/src/expect.ts',
+      'packages/cli/src/**',
+      'tools/scripts/**',
+    ],
+    rules: { '@better-effect/no-tag-class-mismatch': 'off' },
   },
 ]);
