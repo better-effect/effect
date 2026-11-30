@@ -134,17 +134,6 @@ function arrowQuery(mapper: NodeRecord, coreOf: CoreCallee, text?: TextOf): stri
     : undefined;
 }
 
-/**
- * Query of the members of `xs.map((x) => op(x))`: every member has the op type of the arrow's expression body, so one
- * query states them all. Undefined for any other shape (a block body, a function reference, a spread).
- */
-function mappedQuery(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
-  if (node['type'] !== 'CallExpression' || !isMapMember(node['callee'])) return undefined;
-  const args = node['arguments'] as Args;
-  const [mapper] = args;
-  return args.length === 1 && mapper !== undefined ? arrowQuery(mapper, coreOf, text) : undefined;
-}
-
 /** `ReturnType<typeof f>` of a callback given as a path `f` that is not a combinator; undefined otherwise. */
 function pathCallQuery(mapper: NodeRecord, coreOf: CoreCallee): string | undefined {
   const path = entityPath(mapper);
@@ -155,15 +144,36 @@ function pathCallQuery(mapper: NodeRecord, coreOf: CoreCallee): string | undefin
 }
 
 /**
+ * Query of every member a callback maps to: the arrow's expression body (`(x) => op(x)`) or the calls of a path
+ * callback (`f`, `svc.f`). Undefined for any other callback (a block body, a call, a combinator, a missing one).
+ */
+function memberQuery(
+  mapper: NodeRecord | undefined,
+  coreOf: CoreCallee,
+  text?: TextOf,
+): string | undefined {
+  return mapper === undefined
+    ? undefined
+    : (arrowQuery(mapper, coreOf, text) ?? pathCallQuery(mapper, coreOf));
+}
+
+/**
+ * Query of the members of `xs.map(f)`: every member has the op type `memberQuery` reads from the callback, so one
+ * query states them all, the same as for `Effect.forEach(xs, f)` (T-1382). Undefined for any other shape (a block
+ * body, a computed `map`, a second argument, a spread).
+ */
+function mappedQuery(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
+  if (node['type'] !== 'CallExpression' || !isMapMember(node['callee'])) return undefined;
+  const args = node['arguments'] as Args;
+  return args.length === 1 ? memberQuery(args[0], coreOf, text) : undefined;
+}
+
+/**
  * `Effect.forEach(xs, f, options?)`, which becomes `all(xs.map(f), options)`: the op type of every member, read from
  * an arrow's expression body or from the calls of a path callback.
  */
 function forEachQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | undefined {
-  const [, mapper] = args;
-  const query =
-    mapper === undefined
-      ? undefined
-      : (arrowQuery(mapper, coreOf, text) ?? pathCallQuery(mapper, coreOf));
+  const query = memberQuery(args[1], coreOf, text);
   return query === undefined ? undefined : opText(`ErrorOf<${query}>`, `Deps<${query}>`);
 }
 
