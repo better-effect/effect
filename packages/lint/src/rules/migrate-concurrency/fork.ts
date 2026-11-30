@@ -203,7 +203,7 @@ function referenceEdits(
 function fiberIdOf(holder: Holder): NodeRecord | undefined {
   const id = holder.declarator?.['id'];
   return isRecord(id) && id['type'] === 'Identifier' && typeof id['name'] === 'string'
-    ? asNode(id)
+    ? id
     : undefined;
 }
 

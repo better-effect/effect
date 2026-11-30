@@ -191,12 +191,7 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
       return plan;
     };
 
-    const reportGrouped = (
-      node: Node,
-      record: NodeRecord,
-      edits: readonly Edit[],
-      isOwner: boolean,
-    ): void => {
+    const reportGrouped = (node: Node, edits: readonly Edit[], isOwner: boolean): void => {
       if (!isOwner) {
         context.report({ node, messageId: 'autoLog' });
         return;
@@ -218,7 +213,7 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
       const fn = statement === undefined ? undefined : enclosingFunction(statement);
       const group = fn === undefined ? undefined : groupOf(fn);
       if (group?.edits !== undefined) {
-        reportGrouped(node, record, group.edits, group.owner === record);
+        reportGrouped(node, group.edits, group.owner === record);
         return;
       }
       const level = LEVEL_OF[member] ?? 'info';
