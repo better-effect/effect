@@ -161,7 +161,7 @@ const lambda = {
 };
 
 process.stdout.write(JSON.stringify({
-  unknown: { tag: unknown._tag, isError: unknown instanceof Error, sameCause: unknown.cause === thrown },
+  unknown: { tag: unknown.name, isError: unknown instanceof Error, sameCause: unknown.cause === thrown },
   flippedFailing, flippedOk, durations, durationThrows, calls, lambda,
 }));
 process.exit(0);
