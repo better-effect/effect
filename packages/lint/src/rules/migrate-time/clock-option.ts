@@ -1,7 +1,8 @@
-import type { SourceCode } from '@oxlint/plugins';
 import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { descendantsOf, enclosingFunction } from '../migrate-services/edits.ts';
+import { isClockFixture } from './clock-fixture.ts';
+import type { ClockContext } from './clock.ts';
 import type { Plan } from './plan.ts';
 
 /** True for a plain (not computed, not shorthand) `clock` key. */
@@ -57,14 +58,24 @@ function factoryCallsAround(
       );
 }
 
+/** True when the function holding `entry` calls a runtime factory that the importer scan lists. */
+export function hasFactoryCallAround(entry: NodeRecord, factories: ReadonlySet<string>): boolean {
+  return factoryCallsAround(entry, factories).length > 0;
+}
+
+/** True for an entry `clock: () => <body>` whose body is a known clock fixture (T-1375: no other body moves). */
+function isFixtureEntry(node: NodeRecord, context: ClockContext): boolean {
+  const body = clockEntryBody(node);
+  return body !== undefined && isClockFixture(body, context.sourceCode, context.bindings);
+}
+
 /** The clock entries `clock: () => <fixture>` that sit in the function holding `call`. */
-function entriesAround(call: NodeRecord): readonly NodeRecord[] {
+function entriesAround(call: NodeRecord, context: ClockContext): readonly NodeRecord[] {
   const fn = enclosingFunction(call);
   return fn === undefined
     ? []
     : descendantsOf(fn).filter(
-        (candidate) =>
-          clockEntryBody(candidate) !== undefined && enclosingFunction(candidate) === fn,
+        (candidate) => isFixtureEntry(candidate, context) && enclosingFunction(candidate) === fn,
       );
 }
 
@@ -83,19 +94,19 @@ function hasClockOption(call: NodeRecord): boolean {
 
 /**
  * Plan for `factory(layer)` where the importer scan lists `factory` as a runtime factory that takes run options and the
- * function holds exactly one `clock: () => <fixture>` entry: the fixture becomes `{ clock: <fixture> }`, the second
+ * function holds exactly one `clock: () => <fixture>` entry (a known clock fixture, T-1375): the fixture becomes `{ clock: <fixture> }`, the second
  * argument (a clock is a run option, never a dependency; T-1360).
  */
 export function clockOptionPlan(
   call: NodeRecord,
-  sourceCode: SourceCode,
+  context: ClockContext,
   factories: ReadonlySet<string>,
 ): Plan | undefined {
   const args = call['arguments'] as readonly NodeRecord[];
   const first = args[0];
   if (!isFactoryCall(call, factories) || args.length !== 1 || first === undefined) return undefined;
   if (first['type'] === 'SpreadElement') return undefined;
-  const entries = entriesAround(call);
+  const entries = entriesAround(call, context);
   const body =
     entries.length === 1 && entries[0] !== undefined ? clockEntryBody(entries[0]) : undefined;
   if (body === undefined || factoryCallsAround(call, factories).length !== 1) return undefined;
@@ -103,7 +114,7 @@ export function clockOptionPlan(
   return {
     messageId: 'autoFakeClock',
     auto: true,
-    fix: { range: [end, end], text: `, { clock: ${sourceCode.getText(asNode(body))} }` },
+    fix: { range: [end, end], text: `, { clock: ${context.sourceCode.getText(asNode(body))} }` },
   };
 }
 
