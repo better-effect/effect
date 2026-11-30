@@ -4,9 +4,13 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { coreCalleeOf } from '../../kit/core-callee.ts';
 import { newClassOf, opBlock, queryOf, renamed, textOf } from './suggest.ts';
 
-/** Query of an effect expression, reading `@better-effect/core` combinators by their import in this file. */
-function queryIn(sourceCode: SourceCode, node: NodeRecord): string | undefined {
-  return queryOf(node, coreCalleeOf(sourceCode));
+/**
+ * Query of an effect expression, reading `@better-effect/core` combinators by their import in this file; undefined
+ * when it names something declared inside `site` (the callback around `node`, else `node` itself), which is out of
+ * scope at the op spec (T-1395).
+ */
+function queryIn(sourceCode: SourceCode, node: NodeRecord, site = node): string | undefined {
+  return queryOf(node, coreCalleeOf(sourceCode), undefined, site);
 }
 
 /**
@@ -69,7 +73,7 @@ export function callbackBody(
   if (params.length > 1 || body === undefined || !isPlainFunction(callback)) return undefined;
   const bind = params[0] === undefined ? '' : `const ${textOf(sourceCode, params[0])} = `;
   const first = queryIn(sourceCode, source);
-  const second = queryIn(sourceCode, body);
+  const second = queryIn(sourceCode, body, callback);
   return opBlock(
     sourceCode,
     present([wrapped('ErrorOf', first), wrapped('ErrorOf', second)]),

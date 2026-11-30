@@ -8,6 +8,7 @@ import {
   scanFactoryMapImports,
   scanImporters,
   scanMemoReads,
+  scanOpImports,
   scanPlainDepsImports,
   scanServiceImports,
 } from './compose/importers.ts';
@@ -48,7 +49,7 @@ const SERVICES_RULE = 'migrate-services';
 /** Rule that takes the clock runtime import hint: it passes the fixture clock to the factory (T-1360). */
 const TIME_RULE = 'migrate-time';
 
-/** Rule that takes the factory map hint; it is read again before every pass, because earlier passes make the factory maps (T-1361). */
+/** Rule that takes the factory map hint and the op hint; both are read again before every pass, because earlier passes make the factory maps (T-1361) and the ops (T-1410). */
 const RUN_RULE = 'migrate-run';
 /** Rule that takes the memo hint; it fixes the module that reads the memo, by its local name. */
 const CACHE_RULE = 'migrate-cache';
@@ -102,7 +103,11 @@ export function hintRuleOptions(
   );
 }
 
-/** The factory map hint of every listed file as its current text reads, keyed by relative path (T-1361). */
+/**
+ * The hints that are read again before every pass, of every listed file as its current text reads, keyed by relative
+ * path: the factory map hint (T-1361) and the op hint (T-1410). Both depend on what earlier passes made of the exporting
+ * module: a layer becomes a factory map, a generator becomes `op(...)`.
+ */
 async function readFactoryHints(
   cwd: string,
   files: readonly string[],
@@ -114,11 +119,15 @@ async function readFactoryHints(
     const text = await ports.fs.readText(absolute).catch(() => undefined);
     if (text !== undefined) texts.set(absolute.split(sep).join('/'), text);
   }
-  const hints = new Map<string, FileHintOptions>();
-  for (const [absolute, names] of scanFactoryMapImports(texts)) {
-    hints.set(toRelative(cwd, absolute), { [RUN_RULE]: { factoryMapImports: names } });
-  }
-  return hints;
+  const found = new Map<string, Record<string, readonly string[]>>();
+  const add = (absolute: string, key: string, names: readonly string[]): void => {
+    const file = toRelative(cwd, absolute);
+    found.set(file, { ...found.get(file), [key]: names });
+  };
+  for (const [absolute, names] of scanFactoryMapImports(texts))
+    add(absolute, 'factoryMapImports', names);
+  for (const [absolute, names] of scanOpImports(texts)) add(absolute, 'opImports', names);
+  return new Map([...found].map(([file, options]) => [file, { [RUN_RULE]: options }]));
 }
 
 /** A file the codemod could not read, parse or write. */
