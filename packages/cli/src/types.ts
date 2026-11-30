@@ -74,3 +74,26 @@ export interface TsDiagnostic {
   readonly code: number;
   readonly message: string;
 }
+
+/** One problem found by `be check` (shape of migration-automatic section 5.1). */
+export interface CheckFinding {
+  /** Rule id such as `@better-effect/no-effect-import` or `CK-02`. */
+  readonly rule: string;
+  /** Path relative to the project root, with `/` separators. */
+  readonly file: string;
+  readonly line?: number;
+  /** What is wrong and how to fix it, in plain words for agents. */
+  readonly message: string;
+}
+
+/** Outcome of `be check`. */
+export interface CheckResult {
+  readonly findings: readonly CheckFinding[];
+  readonly warnings: readonly CheckFinding[];
+  /** True when `findings` is empty. */
+  readonly clean: boolean;
+  /** Per-file progress: source files with Effect left over the files scanned. */
+  readonly progress: { readonly files: number; readonly filesWithEffect: number };
+  /** 0 clean, 1 findings left. */
+  readonly exitCode: 0 | 1;
+}

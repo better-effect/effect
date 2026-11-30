@@ -22,6 +22,8 @@ export { MAX_REPAIR_ROUNDS, parseTscOutput, repairLoop } from './repair.ts';
 export type { RepairResult } from './repair.ts';
 export type { Ports } from './ports.ts';
 export type {
+  CheckFinding,
+  CheckResult,
   DependencyChange,
   GeneratedFile,
   GeneratedModuleId,
@@ -31,3 +33,5 @@ export type {
   SiteDraft,
   TsDiagnostic,
 } from './types.ts';
+export { PROBE_SUFFIX, check, formatFinding, parseCheckArgs, runCheckCommand } from './check.ts';
+export type { CheckCommandOutcome, CheckOptions, ParsedCheckArgs } from './check.ts';
