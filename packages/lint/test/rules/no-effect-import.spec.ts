@@ -1,7 +1,7 @@
 /*
 # Feature: yagni-effect/no-effect-import (packages/lint, src/rules/no-effect-import.ts)
 
-Task T-789 (phase 3 re-plan, REPLAN §3.3 row 50). Catalogue row: #50 `no-effect-import` (proposed, QG-03; CK-01 and MR-01 of the migration plan), severity error, needs syntax, fix none, letter M. Part of the preset `migrate-from-effect`: "done" means zero findings (QG-03.3), and `be check` reuses the rule (CK-01). Rule name in configs: `@better-effect/no-effect-import` (until PT-01 the prefix is `yagni-effect/`). Unit tests are generated from this BDD description.
+Task T-789 (phase 3 re-plan, REPLAN §3.3 row 50). Catalogue row: #50 `no-effect-import` (proposed, QG-03; CK-01 and MR-01 of the migration plan), severity error, needs syntax, fix none, letter M. Part of the preset `migrate-from-effect`: "done" means zero findings (QG-03.3), and `better-effect check` reuses the rule (CK-01). Rule name in configs: `@better-effect/no-effect-import` (until PT-01 the prefix is `yagni-effect/`). Unit tests are generated from this BDD description.
 
 Check-only rule: it finds every way a file can still pull in Effect and never rewrites (the rewrite is the `migrate-*` rules and the codemod). It is separate from `migrate-imports`, which rewrites static declarations; this rule additionally sees dynamic `import()`, `require`, `export ... from`, type-position `import()` and registry specifiers.
 

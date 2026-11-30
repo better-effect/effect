@@ -1,6 +1,6 @@
 /*
 Feature: upgrade preflight
-  As a developer about to run be upgrade
+  As a developer about to run better-effect upgrade
   I want the run refused when it could not be reproduced
   So that the before and after measurements and the report can be trusted
 

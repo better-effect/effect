@@ -59,8 +59,8 @@ import {
   betterEffectNames,
   importsEffect,
   isBeCall,
-} from '../../src/kit/be-imports.ts';
-import type { BeName } from '../../src/kit/be-imports.ts';
+} from '../../src/kit/better-effect-imports.ts';
+import type { BeName } from '../../src/kit/better-effect-imports.ts';
 import { asRecord } from '../../src/kit/ast.ts';
 import { parse } from '../support/parse.ts';
 

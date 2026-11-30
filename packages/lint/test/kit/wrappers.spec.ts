@@ -62,7 +62,7 @@ Feature: Wrapper chains
 Unit tests are generated from this BDD description.
 */
 import { describe, expect, it } from '@rstest/core';
-import { betterEffectNamespaces, betterEffectNames } from '../../src/kit/be-imports.ts';
+import { betterEffectNamespaces, betterEffectNames } from '../../src/kit/better-effect-imports.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import {
   DEFAULT_WRAPPERS,
