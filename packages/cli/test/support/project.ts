@@ -67,7 +67,12 @@ export async function listDir(dir: string, path: string): Promise<readonly strin
 
 /** Removes every project made by `makeProject`. */
 export async function cleanupProjects(): Promise<void> {
-  await Promise.all(created.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+  // T-1285: under load a late pipeline write can race the removal (ENOTEMPTY), so retry.
+  await Promise.all(
+    created
+      .splice(0)
+      .map((dir) => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })),
+  );
 }
 
 /** Makes `@better-effect/<name>` resolvable from the project (symlinks to the workspace packages). */
