@@ -1,13 +1,13 @@
 // provide: supplies some deps to an op for exactly as long as it runs; the nearest provider wins.
 import { invoke } from './internal/invoke.ts';
-import type { Result } from './result.ts';
+import type { OpResult } from './result.ts';
 import type { Op, RunContext } from './types.ts';
 
 export function provide<A, E, R, P extends Partial<R>>(
   op: Op<A, E, R>,
   deps: P,
 ): NoInfer<Op<A, E, Omit<R, keyof P>>> {
-  return async (outer: Omit<R, keyof P>, ctx?: RunContext): Promise<Result<A, E>> => {
+  return async (outer: Omit<R, keyof P>, ctx?: RunContext): Promise<OpResult<A, E>> => {
     // The inner op may ignore the signal, so the check happens here before it starts.
     ctx?.signal?.throwIfAborted();
     const merged = { ...outer, ...deps } as R;

@@ -67,7 +67,7 @@ Scenario: defects are never retried
   Given an op whose body throws the error "kaboom"
   When retried with `times: 5`
   Then it ran once and the retry settles as a defect outcome carrying that same error
-  And a typed failure whose cleanup throws is also not retried; the outcome is a defect with the thrown cleanup error and the typed failure in `suppressed`
+  And a typed failure whose cleanup throws is also not retried; the outcome is a defect with the thrown cleanup error and the typed failure in `errors`
 
 @B-Schedule-coreconc03-04 @upstream:Schedule.test.ts:423 @DL-33 @CF-18
 Scenario: one retry with a fixed delay waits exactly that delay
@@ -216,7 +216,7 @@ Scenario: router delivery retries only the retryable failure once with a 250 ms 
 Unit tests are generated from this BDD description.
 */
 import { op, run, Tagged } from '@better-effect/core';
-import type { Op, Outcome } from '@better-effect/core';
+import type { Op, Result } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { retry } from '../src/index.ts';
@@ -381,15 +381,15 @@ describe('schedule/retry', () => {
     const failing = scripted(sequence([failWith(fail(1))]));
     const thrown = await run(retry(failing.op, { times: 3, retryOnError: () => throwNow(boom) }));
     expect(failing.runs()).toBe(1);
-    expect(thrown).toEqual({ kind: 'defect', error: boom });
-    expect(thrown.kind === 'defect' && thrown.error).toBe(boom);
+    expect(thrown).toEqual({ kind: 'defect', defect: boom });
+    expect(thrown.kind === 'defect' && thrown.defect).toBe(boom);
 
     const rejecting = scripted(sequence([failWith(fail(1))]));
     const rejected = await run(
       retry(rejecting.op, { times: 3, retryOnError: () => Promise.reject(boom) }),
     );
     expect(rejecting.runs()).toBe(1);
-    expect(rejected.kind === 'defect' && rejected.error).toBe(boom);
+    expect(rejected.kind === 'defect' && rejected.defect).toBe(boom);
 
     const valueBoom = new Error('value predicate boom');
     const succeeding = scripted(sequence([succeed(1)]));
@@ -397,7 +397,7 @@ describe('schedule/retry', () => {
       retry(succeeding.op, { times: 3, retryIf: () => throwNow(valueBoom) }),
     );
     expect(succeeding.runs()).toBe(1);
-    expect(onValue.kind === 'defect' && onValue.error).toBe(valueBoom);
+    expect(onValue.kind === 'defect' && onValue.defect).toBe(valueBoom);
   });
 
   it('[B-Effect-coreconc01-38] defects are never retried', async () => {
@@ -405,7 +405,7 @@ describe('schedule/retry', () => {
     const crashing = scripted(sequence([blow(kaboom)]));
     const outcome = await run(retry(crashing.op, { times: 5 }));
     expect(crashing.runs()).toBe(1);
-    expect(outcome.kind === 'defect' && outcome.error).toBe(kaboom);
+    expect(outcome.kind === 'defect' && outcome.defect).toBe(kaboom);
 
     const cleanupError = new Error('cleanup failed');
     const typed = fail(1);
@@ -423,8 +423,8 @@ describe('schedule/retry', () => {
     const second = await run(retry(leaky, { times: 5 }));
     expect(started).toBe(1);
     expect(second.kind).toBe('defect');
-    expect(second.kind === 'defect' && second.error).toBe(cleanupError);
-    expect(second.kind === 'defect' ? second.suppressed : undefined).toEqual([typed]);
+    expect(second.kind === 'defect' && second.defect).toBe(cleanupError);
+    expect(second.kind === 'defect' ? second.errors : undefined).toEqual([typed]);
   });
 
   it('[B-Schedule-coreconc03-04] one retry with a fixed delay waits exactly that delay', async () => {
@@ -833,7 +833,7 @@ describe('schedule/retry', () => {
       const third = run(retry(repeating.op, options), {}, { clock: repeatClock });
       await flush();
       await repeatClock.advance(250);
-      const last: Outcome<string, Delivery> = await third;
+      const last: Result<string, Delivery> = await third;
       expect(repeating.runs()).toBe(2);
       expect(last.kind === 'failure' && last.error._tag).toBe('RetryableOutcome');
     });
