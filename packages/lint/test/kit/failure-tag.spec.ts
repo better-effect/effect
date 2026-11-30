@@ -4,9 +4,10 @@ Feature: Failure tag recogniser
   I want one recogniser for tagged failure classes and tag reads
   So that the core rename from _tag to name (DL-58) is a one-constant change
 
+  @DL-58 @D-H7-04
   Scenario: tag keys constant
-    Given the current core
-    Then FAILURE_TAG_KEYS is ['_tag']
+    Given the H7 core discriminant name and not yet migrated code that still uses _tag
+    Then FAILURE_TAG_KEYS is ['name', '_tag'], the H7 key first
 
   Scenario: class declaration
     Given class NotFound extends Tagged('NotFound')<{ id: string }>() {}
@@ -52,9 +53,25 @@ Feature: Failure tag recogniser
     Given one class per form
     Then both are returned in source order
 
-  Scenario: tag reads
-    Given e._tag, e['_tag'], e.tag, e[key] and e['name']
-    Then isTagRead is true for the first two and false for the others
+  @DL-58 @D-H7-04
+  Scenario: tag reads of the H7 key
+    Given e.name, e['name'] and a switch discriminant switch (e.name) { ... }
+    Then isTagRead is true for the member read in each
+
+  @DL-58 @D-H7-04
+  Scenario: tag reads of the legacy key
+    Given e._tag, e['_tag'] and switch (e._tag) { ... } in not yet migrated code
+    Then isTagRead is still true for the member read in each
+
+  @DL-58
+  Scenario: reads that are not a tag key
+    Given e.tag, e[key], e[`name`] and a computed numeric e[0]
+    Then isTagRead is false for each, and a non-member node is false too
+
+  @DL-58 @D-H7-04
+  Scenario: name on a value without failure evidence
+    Given a plain object read such as config.name with no Tagged class or failure type behind it
+    Then the kit only answers whether the member spells a tag key; deciding that the receiver is a failure stays with the rule (type or Tagged evidence), so the kit makes no claim about the receiver
 
 Unit tests are generated from this BDD description.
 */
@@ -83,8 +100,8 @@ function memberOf(code: string): NodeRecord {
 }
 
 describe('FAILURE_TAG_KEYS', () => {
-  it('is the _tag key until the core rename (DL-58)', () => {
-    expect(FAILURE_TAG_KEYS).toEqual(['_tag']);
+  it('is the H7 name key first and the legacy _tag key second (DL-58, D-H7-04)', () => {
+    expect(FAILURE_TAG_KEYS).toEqual(['name', '_tag']);
   });
 });
 
@@ -196,14 +213,34 @@ describe('taggedClasses', () => {
 });
 
 describe('isTagRead', () => {
-  it('is true for a dot read and a string-computed read of the tag key', () => {
-    expect(isTagRead(memberOf('e._tag;'))).toBe(true);
-    expect(isTagRead(memberOf("e['_tag'];"))).toBe(true);
+  it('[DL-58] is true for a dot read and a string-computed read of the name key', () => {
+    expect(isTagRead(memberOf('e.name;'))).toBe(true);
+    expect(isTagRead(memberOf("e['name'];"))).toBe(true);
   });
 
-  it('is false for other keys and for a dynamic key', () => {
+  it('[DL-58] is true for the name key as a switch discriminant', () => {
+    expect(isTagRead(memberOf('switch (e.name) { default: break; }'))).toBe(true);
+  });
+
+  it('[DL-58] is still true for a dot read and a string-computed read of the legacy _tag key', () => {
+    expect(isTagRead(memberOf('e._tag;'))).toBe(true);
+    expect(isTagRead(memberOf("e['_tag'];"))).toBe(true);
+    expect(isTagRead(memberOf('switch (e._tag) { default: break; }'))).toBe(true);
+  });
+
+  it('[DL-58] is false for other keys, a dynamic key and a template key', () => {
     expect(isTagRead(memberOf('e.tag;'))).toBe(false);
     expect(isTagRead(memberOf('e[key];'))).toBe(false);
-    expect(isTagRead(memberOf("e['name'];"))).toBe(false);
+    expect(isTagRead(memberOf('e[`name`];'))).toBe(false);
+    expect(isTagRead(memberOf('e[0];'))).toBe(false);
+  });
+
+  it('[DL-58] is false for a node that is not a member expression', () => {
+    const { program } = parse('e.name;');
+    expect(isTagRead(program as unknown as NodeRecord)).toBe(false);
+  });
+
+  it('[D-H7-04] only judges the member key, leaving the receiver to the rule', () => {
+    expect(isTagRead(memberOf('config.name;'))).toBe(true);
   });
 });
