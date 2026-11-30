@@ -1,0 +1,8 @@
+[
+  {
+    "rule": "@better-effect/no-handle-in-op-body",
+    "file": "src/handle-in-factory-op.ts",
+    "line": 16,
+    "col": 17
+  }
+]
