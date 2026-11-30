@@ -4,9 +4,5 @@
   "singleQuote": true,
   "semi": true,
   "trailingComma": "all",
-  "ignorePatterns": [
-    "pnpm-lock.yaml",
-    "docs/architecture/phase2/**",
-    "tools/lint-fixtures/violations/**"
-  ]
+  "ignorePatterns": ["pnpm-lock.yaml", "docs/architecture/**", "tools/lint-fixtures/violations/**"]
 }
