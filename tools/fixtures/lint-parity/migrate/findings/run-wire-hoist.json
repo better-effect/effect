@@ -1,0 +1,8 @@
+[
+  {
+    "rule": "@better-effect/migrate-run",
+    "file": "src/run-wire-hoist.ts",
+    "line": 6,
+    "col": 27
+  }
+]

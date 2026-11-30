@@ -12,6 +12,7 @@ Rule contract:
 - Options: `{ names?: string[] }`, default constant `DEFAULT_HANDLE_NAMES = ['memo', 'batch', 'lazy', 'keyed', 'wire']`. A custom array replaces the default (names are exported names, not local aliases). Entries are strings; no other keys.
 - Not reported: a handle created at module level or in a `wire` factory outside any op body, a function of the same name from another library (React `memo`), a local function or a shadowing local binding of that name, a call whose exported name is not in `names`, a handle that is only used inside the op (`cached(id)` is a call of the handle, not its creation).
 - Q: a handle created inside a `wire` factory that itself sits inside an op body is reported (the op body is the enclosing scope), the same as any other creation there.
+- Factory op (T-1334, router upgrade T-852 run 2): `wire` runs an op that a factory returns once per build, with the deps of the build, so the body of that op is the factory body and a handle made directly there is made once per wiring. Migration writes factories in this form (`signingSecret: () => op('name')(async ({ use, deps }) => { const cache = memo(...); return { ... } })`), because the factory reads its deps from the op context. A factory op is an `op(...)(body)` call that is the value of an arrow (expression body, or the `return` of its block) or of a function expression, which is itself the value of a member of an object literal whose members are all functions (a factory map, spreads allowed), and that map is the first argument of `wire(...)`, the initializer of a variable, or the value an arrow or function returns (`satisfies` and `as` wrappers are looked through). The call is not reported when the nearest op body around it is a factory op. An op nested in a factory op, such as the service member `get: op(...)(...)`, is an op as before and still reports. A map that holds a non-function member, an object that is an argument of another call, and an op built by a plain function that no map holds are not factory ops.
 
 ```gherkin
 @rule:no-handle-in-op-body @phase3 @catalogue:20 @DL-32 @enforcer
@@ -137,6 +138,69 @@ Feature: @better-effect/no-handle-in-op-body
       """
     When the rule runs
     Then it reports nothing
+
+  @fix:none @rule:no-handle-in-op-body @T-1334 @router:src/secrets.ts:26
+  Scenario: a memo created in the op that a wire factory returns is valid
+    Given the source
+      """ts
+      const app = wire({
+        secret: () => op('secret')(async ({ deps }) => {
+          const cache = memo(load)
+          return { read: (key) => cache(key) }
+        }),
+      })
+      """
+    When the rule runs
+    Then it reports nothing
+
+  @fix:none @rule:no-handle-in-op-body @T-1334 @router:src/targets.ts:122
+  Scenario: the factory map is a constant, a returned map or a satisfies expression
+    Given the sources
+      """ts
+      export const layer = {
+        table: () => op('table')(async () => memo(load)),
+      }
+      export const make = () => ({
+        table: function () {
+          return op('table')(async () => memo(load))
+        },
+      })
+      export const typed = {
+        table: () => { return op('table')(async () => wire(factories)) },
+      } satisfies Factories
+      """
+    When the rule runs
+    Then it reports nothing
+
+  @fix:none @rule:no-handle-in-op-body @T-1334
+  Scenario: an op nested in the factory op still reports its handle
+    Given the source
+      """ts
+      export const layer = {
+        secret: () => op('secret')(async () => {
+          return {
+            get: op('get')(async () => {
+              const hit = memo(load)
+              return hit
+            }),
+          }
+        }),
+      }
+      """
+    When the rule runs
+    Then it reports handleInOpBody at 5:21 covering "memo(load)"
+    And there is exactly one report
+
+  @fix:none @rule:no-handle-in-op-body @T-1334
+  Scenario: an op that only looks like a factory entry still reports (exceptional)
+    Given the sources
+      """ts
+      const handlers = { count: 1, build: () => op('build')(async () => memo(load)) }
+      register({ build: () => op('build')(async () => memo(load)) })
+      const build = () => op('build')(async () => memo(load))
+      """
+    When the rule runs
+    Then it reports handleInOpBody at 1:67, 2:49 and 3:45, each covering "memo(load)", for the three memo calls: a map with a value member that is not a function, an object handed to another call, and a function that no map holds
 
   @fix:none @rule:no-handle-in-op-body @phase3 @catalogue:20 @DL-32
   Scenario: a memo of another library is valid
@@ -268,6 +332,7 @@ const DECLS = [
   'declare function makeThing(): unknown;',
   'declare function makePool(): unknown;',
   'declare const factories: unknown;',
+  'type Factories = Record<string, () => unknown>;',
   'declare const Component: unknown;',
   'declare const ids: readonly number[];',
   'declare const id: number;',
@@ -324,6 +389,27 @@ function valid1(name: string, body: readonly string[], extra: Extra = {}): Valid
 }
 
 const valid: ValidCase[] = [
+  valid1('a memo created in the op that a wire factory returns is valid', [
+    'const app = wire({',
+    "  secret: () => op('secret')(async ({ deps }) => {",
+    '    const cache = memo(load)',
+    '    return { read: (key) => cache(key) }',
+    '  }),',
+    '})',
+  ]),
+  valid1('the factory map is a constant, a returned map or a satisfies expression', [
+    'export const layer = {',
+    "  table: () => op('table')(async () => memo(load)),",
+    '}',
+    'export const make = () => ({',
+    '  table: function () {',
+    "    return op('table')(async () => memo(load))",
+    '  },',
+    '})',
+    'export const typed = {',
+    "  table: () => { return op('table')(async () => wire(factories)) },",
+    '} satisfies Factories',
+  ]),
   valid1('a handle created once at module level or in a wire factory is valid', [
     'const cached = memo(load)',
     'const deps = wire({',
@@ -362,6 +448,36 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
+  invalid1(
+    'an op nested in the factory op still reports its handle',
+    [
+      'export const layer = {',
+      "  secret: () => op('secret')(async () => {",
+      '    return {',
+      "      get: op('get')(async () => {",
+      '        const hit = memo(load)',
+      '        return hit',
+      '      }),',
+      '    }',
+      '  }),',
+      '}',
+    ],
+    [[5, 21, 'memo(load)']],
+  ),
+  invalid1(
+    'an op that only looks like a factory entry still reports',
+    [
+      "const handlers = { count: 1, build: () => op('build')(async () => memo(load)) }",
+      "register({ build: () => op('build')(async () => memo(load)) })",
+      "const build = () => op('build')(async () => memo(load))",
+    ],
+    [
+      [1, 67, 'memo(load)'],
+      [2, 49, 'memo(load)'],
+      [3, 45, 'memo(load)'],
+    ],
+    { head: [...HEAD, 'declare function register(...args: unknown[]): unknown;'] },
+  ),
   invalid1(
     'a memo is created inside an op body',
     [
