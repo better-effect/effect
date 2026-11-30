@@ -3,7 +3,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { writeAtomic } from './atomic-write.ts';
-import { scanImporters, scanMemoReads } from './compose/importers.ts';
+import { scanImporters, scanMemoReads, scanPlainDepsImports } from './compose/importers.ts';
 import { loadMappingTable, loadMessageKeys } from './mapping-table.ts';
 import type { Ports } from './ports.ts';
 import { detectFormatter, mergeImports } from './tidy.ts';
@@ -54,6 +54,9 @@ export function hintRuleOptions(
     if (hints.providedDepsExports.length > 0) {
       entry(file)[SERVICES_RULE] = { providedDepsExports: hints.providedDepsExports };
     }
+  }
+  for (const [file, plainDepsImports] of scanPlainDepsImports(sources)) {
+    entry(file)[SERVICES_RULE] = { ...entry(file)[SERVICES_RULE], plainDepsImports };
   }
   for (const [file, names] of scanMemoReads(sources)) {
     if (names.length > 0) entry(file)[CACHE_RULE] = { memoExports: names };

@@ -11,6 +11,42 @@ import { descendantsOf, enclosingFunction, identifierName, spanningReplacement }
 import type { Edit } from './edits.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
+/** Local names of imported plain deps factories (T-1187) to their dependency key (option `plainDepsImports`, T-1270). */
+export type PlainDeps = ReadonlyMap<string, string>;
+
+const NO_PLAIN_DEPS: PlainDeps = new Map();
+
+/**
+ * Reads the `plainDepsImports` entries (`"<local name>:<Service>"`) into local name to dependency key; an entry without
+ * a name or a service is ignored.
+ */
+export function plainDepsOf(entries: readonly string[]): PlainDeps {
+  const out = new Map<string, string>();
+  for (const entry of entries) {
+    const [name, service, ...rest] = entry.split(':');
+    if (
+      name !== undefined &&
+      name !== '' &&
+      service !== undefined &&
+      service !== '' &&
+      rest.length === 0
+    )
+      out.set(name, depKey(service));
+  }
+  return out;
+}
+
+/** Factory entry `key: () => E.key` for a merge item `E` that is a listed plain deps name or a call of one, else undefined. */
+function plainDepsEntry(
+  sourceCode: SourceCode,
+  item: NodeRecord,
+  plain: PlainDeps,
+): string | undefined {
+  const named = item['type'] === 'CallExpression' ? item['callee'] : item;
+  const name = identifierName(named);
+  const key = name === undefined ? undefined : plain.get(name);
+  return key === undefined ? undefined : `${key}: () => ${sourceCode.getText(asNode(item))}.${key}`;
+}
 
 /** Name of the function that builds the dependency handle. */
 export const WIRE_NAME = 'wire';
@@ -121,13 +157,14 @@ export function mergeItems(
   sourceCode: SourceCode,
   call: NodeRecord,
   bindings: Bindings,
+  plain: PlainDeps = NO_PLAIN_DEPS,
 ): readonly string[] | undefined {
   const items: string[] = [];
   for (const arg of call['arguments'] as readonly NodeRecord[]) {
     if (arg['type'] === 'SpreadElement') return undefined;
     const member = layerCallMember(arg, bindings);
     if (member !== undefined && LAYER_MERGE_MEMBERS.has(member)) {
-      const nested = mergeItems(sourceCode, arg, bindings);
+      const nested = mergeItems(sourceCode, arg, bindings, plain);
       if (nested === undefined) return undefined;
       items.push(...nested);
     } else if (member !== undefined && LAYER_ENTRY_MEMBERS.has(member)) {
@@ -137,7 +174,7 @@ export function mergeItems(
     } else if (member !== undefined) {
       return undefined;
     } else {
-      items.push(`...${sourceCode.getText(asNode(arg))}`);
+      items.push(plainDepsEntry(sourceCode, arg, plain) ?? `...${sourceCode.getText(asNode(arg))}`);
     }
   }
   return items;
@@ -177,11 +214,15 @@ export function layerValueText(
   sourceCode: SourceCode,
   layer: NodeRecord,
   bindings: Bindings,
+  plain: PlainDeps = NO_PLAIN_DEPS,
 ): string | undefined {
   const member = layerCallMember(layer, bindings);
-  if (member === undefined) return sourceCode.getText(asNode(layer));
+  if (member === undefined) {
+    const entry = plainDepsEntry(sourceCode, layer, plain);
+    return entry === undefined ? sourceCode.getText(asNode(layer)) : `{ ${entry} }`;
+  }
   if (LAYER_MERGE_MEMBERS.has(member)) {
-    const items = mergeItems(sourceCode, layer, bindings);
+    const items = mergeItems(sourceCode, layer, bindings, plain);
     return items === undefined ? undefined : `{ ${items.join(', ')} }`;
   }
   if (LAYER_ENTRY_MEMBERS.has(member)) {
@@ -224,6 +265,7 @@ export function managedRuntimeFix(
   filename: string,
   make: NodeRecord,
   bindings: Bindings,
+  plain: PlainDeps = NO_PLAIN_DEPS,
 ): { readonly range: readonly [number, number]; readonly text: string } | undefined {
   const declarator = parentOf(make);
   const declaration = declarator === undefined ? undefined : parentOf(declarator);
@@ -233,7 +275,7 @@ export function managedRuntimeFix(
   const layerText =
     layer === undefined || layer['type'] === 'SpreadElement' || makeArgs.length !== 1
       ? undefined
-      : layerValueText(sourceCode, layer, bindings);
+      : layerValueText(sourceCode, layer, bindings, plain);
   if (layerText === undefined) return undefined;
   const wireEdit: Edit = { range: rangeOf(make), text: `${WIRE_NAME}(${layerText})` };
   const direct = declarator?.['type'] === 'VariableDeclarator' && declarator['init'] === make;
