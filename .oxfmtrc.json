@@ -4,5 +4,10 @@
   "singleQuote": true,
   "semi": true,
   "trailingComma": "all",
-  "ignorePatterns": ["pnpm-lock.yaml", "docs/architecture/**", "tools/lint-fixtures/violations/**"]
+  "ignorePatterns": [
+    "pnpm-lock.yaml",
+    "docs/architecture/**",
+    "docs/migration/effect-to-better-effect.md",
+    "tools/lint-fixtures/violations/**"
+  ]
 }
