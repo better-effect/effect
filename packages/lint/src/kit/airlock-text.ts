@@ -1,7 +1,12 @@
+/** `--semantics airlockTransient=...`: `preserve` writes `retry: false` (Effect never retried), `enable` leaves it out. */
+export type AirlockTransientSemantics = 'preserve' | 'enable';
+
 /** Options of `airlockCall`. */
 export interface AirlockCallOptions {
   /** Add an empty `transient: []` entry (core wave B only). */
   readonly withTransient?: boolean;
+  /** Whether `retry: false` is written; `preserve` when absent. */
+  readonly airlockTransient?: AirlockTransientSemantics;
   /** Indentation of the line the call starts on; continuation lines of both texts are prefixed with it. */
   readonly indent?: string;
 }
