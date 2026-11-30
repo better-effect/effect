@@ -217,7 +217,7 @@ Scenario: forkChild joined in the same body becomes a scope with an explicit exi
   Given an op body (post-generator text) that forks a child and later joins it
   When the rule runs with --fix
   Then it reports `autoScope`, the remainder of the body moves into `scope(async (s) => ..., { onExit: 'abort' })`
-  And the fork becomes `s.spawn(child)` and the join becomes `await task.done` plus the kind check that rethrows the original value
+  And the fork becomes `s.spawn(child)` and the join becomes `unwrap(await task.done)`, which returns the value or throws (the failure, the defect or the abort reason) and never reads a result field by hand
 ```
 ```ts
 const job = op()(async ({ use }) => {
@@ -230,10 +230,42 @@ const job = op()(async ({ use }) => {
 const job = op()(async ({ use }) => {
   return await use(scope(async (s) => {
     const child = s.spawn(work);
-    const o = await child.done;
-    if (o.kind !== 'ok') throw o.kind === 'failure' ? o.error : o.kind === 'defect' ? o.defect : o.reason;
-    const out = o.value;
+    const out = unwrap(await child.done);
     return out;
+  }, { onExit: 'abort' }));
+});
+```
+
+```gherkin
+@rule:migrate-concurrency @fix:auto @phase3 @DV-05 @SP-03 @SP-11 @SP-13 @map:Effect.fork @map:Fiber.join
+Scenario: a join whose value is not used still rethrows, and a returned join stays a return
+  Given one body that joins a child as a statement and another that returns the join
+  When the rule runs with --fix
+  Then the statement join becomes the statement `unwrap(await task.done);` so a failed child still throws
+  And the returned join becomes `return unwrap(await task.done)`
+  And no helper text that inspects `kind` or reads `error`, `defect` or `reason` is generated
+```
+```ts
+const a = op()(async ({ use }) => {
+  const child = await use(Effect.fork(work));
+  await use(Fiber.join(child));
+});
+const b = op()(async ({ use }) => {
+  const child = await use(Effect.fork(work));
+  return await use(Fiber.join(child));
+});
+```
+```ts
+const a = op()(async ({ use }) => {
+  await use(scope(async (s) => {
+    const child = s.spawn(work);
+    unwrap(await child.done);
+  }, { onExit: 'abort' }));
+});
+const b = op()(async ({ use }) => {
+  return await use(scope(async (s) => {
+    const child = s.spawn(work);
+    return unwrap(await child.done);
   }, { onExit: 'abort' }));
 });
 ```
@@ -593,10 +625,40 @@ const invalid: InvalidCase[] = [
         'const job = op()(async ({ use }) => {',
         '  return await use(scope(async (s) => {',
         '    const child = s.spawn(work);',
-        '    const o = await child.done;',
-        "    if (o.kind !== 'ok') throw o.kind === 'failure' ? o.error : o.kind === 'defect' ? o.defect : o.reason;",
-        '    const out = o.value;',
+        '    const out = unwrap(await child.done);',
         '    return out;',
+        "  }, { onExit: 'abort' }));",
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-concurrency] a join whose value is not used still rethrows, and a returned join stays a return',
+    code: withHeader(
+      lines(
+        'const a = op()(async ({ use }) => {',
+        '  const child = await use(Effect.fork(work));',
+        '  await use(Fiber.join(child));',
+        '});',
+        'const b = op()(async ({ use }) => {',
+        '  const child = await use(Effect.fork(work));',
+        '  return await use(Fiber.join(child));',
+        '});',
+      ),
+    ),
+    errors: [report('autoScope'), report('autoScope')],
+    output: withHeader(
+      lines(
+        'const a = op()(async ({ use }) => {',
+        '  await use(scope(async (s) => {',
+        '    const child = s.spawn(work);',
+        '    unwrap(await child.done);',
+        "  }, { onExit: 'abort' }));",
+        '});',
+        'const b = op()(async ({ use }) => {',
+        '  return await use(scope(async (s) => {',
+        '    const child = s.spawn(work);',
+        '    return unwrap(await child.done);',
         "  }, { onExit: 'abort' }));",
         '});',
       ),
