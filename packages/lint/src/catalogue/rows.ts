@@ -1307,8 +1307,15 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'none',
     letter: 'R',
     docRow: 'REPLAN-tooling §3.3 (A4)',
+    status: 'built',
     what: 'A retry of a network call has no delay, so a failing service is hit again at once',
-    how: 'Add a `delay` to the retry options',
+    how: 'Add `delay: <milliseconds>` or a `policy` to the retry options',
+    messages: {
+      instantNetworkRetry: [
+        'A retry of a network call has no delay, so a failing service is hit again at once',
+        'Add `delay: <milliseconds>` or a `policy` to the retry options',
+      ],
+    },
   }),
   plan({
     id: 'no-duration-string',
