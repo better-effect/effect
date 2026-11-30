@@ -3,6 +3,7 @@ import { emittedName } from '../../kit/emitted-names.ts';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
+import type { EffectMember } from '../../kit/effect-bindings.ts';
 import { withOpName } from '../../kit/op-naming.ts';
 
 function nameOf(node: unknown): string | undefined {
@@ -23,11 +24,53 @@ function entityPath(node: unknown): string | undefined {
 const SPEC_PRESERVING: ReadonlySet<string> = new Set(['map', 'tap', 'shield']);
 
 /**
+ * Classifier keys of the Effect members the codemod rewrites into a core combinator (T-1370): a generator can be
+ * converted while its `yield*` operand is still in the Effect form, so the operand is read as its core form.
+ * `Effect.forEach(xs, f, options)` becomes `all(xs.map(f), options)`; `Effect.catchTags(op, handlers)` and
+ * `Effect.catchTag(op, tag, handler)` become `recover(op, { ... })`.
+ */
+const EFFECT_FOR_EACH = 'Effect.forEach';
+const EFFECT_RECOVERING: ReadonlySet<string> = new Set(['Effect.catchTags', 'Effect.catchTag']);
+/** Classifier key of any other member of an `effect` module: a call of it has no query (never `typeof Effect.x`). */
+const EFFECT_OPAQUE = 'effect:*';
+
+/** Combinators that keep the deps of their first (op) argument and take their errors from handlers. */
+const RECOVERING: ReadonlySet<string> = new Set(['recover', ...EFFECT_RECOVERING]);
+
+/**
  * Generic core combinators whose result spec the syntax cannot state: `ReturnType<typeof f>` of one loses its type
  * arguments, so the caller falls back. `mapError`/`orElse` take the new failure from the return type of a callback;
  * `recover` needs the return types of its handlers (and `Recovered` is not a name the codemod imports).
  */
-const SPEC_UNKNOWN: ReadonlySet<string> = new Set(['mapError', 'orElse', 'recover']);
+const SPEC_UNKNOWN: ReadonlySet<string> = new Set([
+  'mapError',
+  'orElse',
+  ...RECOVERING,
+  EFFECT_OPAQUE,
+]);
+
+/** Callees `queryOf` reads through their operands instead of `ReturnType<typeof callee>`. */
+const COMBINATORS: ReadonlySet<string> = new Set([
+  ...SPEC_PRESERVING,
+  ...SPEC_UNKNOWN,
+  'settle',
+  'timeout',
+  'provide',
+  'all',
+  'race',
+  'any',
+  EFFECT_FOR_EACH,
+]);
+
+/**
+ * Classifier key of a resolved `effect` member for `queryOf`/`callSpecOf` (compose it after a `CoreCallee`): the key
+ * of an Effect form with a core counterpart, `EFFECT_OPAQUE` for any other member, undefined when nothing resolved.
+ */
+export function effectFormOf(used: EffectMember | undefined): string | undefined {
+  if (used === undefined) return undefined;
+  const key = `${used.module}.${used.member}`;
+  return key === EFFECT_FOR_EACH || EFFECT_RECOVERING.has(key) ? key : EFFECT_OPAQUE;
+}
 
 type Args = readonly NodeRecord[];
 
@@ -73,14 +116,12 @@ function isMapMember(callee: unknown): boolean {
   );
 }
 
-/** Expression body of the only argument when it is an arrow; undefined for a block body or any other argument list. */
-function arrowExpressionBody(args: Args): NodeRecord | undefined {
-  const [mapper] = args;
-  if (args.length !== 1 || mapper === undefined || mapper['type'] !== 'ArrowFunctionExpression') {
-    return undefined;
-  }
-  const body = mapper['body'];
-  return isRecord(body) && body['type'] !== 'BlockStatement' ? body : undefined;
+/** Query of the expression body of an arrow callback; undefined for a block body or any other callback. */
+function arrowQuery(mapper: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
+  const body = mapper['type'] === 'ArrowFunctionExpression' ? mapper['body'] : undefined;
+  return isRecord(body) && body['type'] !== 'BlockStatement'
+    ? queryOf(body, coreOf, text)
+    : undefined;
 }
 
 /**
@@ -89,8 +130,31 @@ function arrowExpressionBody(args: Args): NodeRecord | undefined {
  */
 function mappedQuery(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
   if (node['type'] !== 'CallExpression' || !isMapMember(node['callee'])) return undefined;
-  const body = arrowExpressionBody(node['arguments'] as Args);
-  return body === undefined ? undefined : queryOf(body, coreOf, text);
+  const args = node['arguments'] as Args;
+  const [mapper] = args;
+  return args.length === 1 && mapper !== undefined ? arrowQuery(mapper, coreOf, text) : undefined;
+}
+
+/** `ReturnType<typeof f>` of a callback given as a path `f` that is not a combinator; undefined otherwise. */
+function pathCallQuery(mapper: NodeRecord, coreOf: CoreCallee): string | undefined {
+  const path = entityPath(mapper);
+  const core = coreOf(mapper);
+  return path === undefined || (core !== undefined && COMBINATORS.has(core))
+    ? undefined
+    : `ReturnType<typeof ${path}>`;
+}
+
+/**
+ * `Effect.forEach(xs, f, options?)`, which becomes `all(xs.map(f), options)`: the op type of every member, read from
+ * an arrow's expression body or from the calls of a path callback.
+ */
+function forEachQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | undefined {
+  const [, mapper] = args;
+  const query =
+    mapper === undefined
+      ? undefined
+      : (arrowQuery(mapper, coreOf, text) ?? pathCallQuery(mapper, coreOf));
+  return query === undefined ? undefined : opText(`ErrorOf<${query}>`, `Deps<${query}>`);
 }
 
 /** `'name'` for a plain or string-literal key that needs no escaping; undefined for any other property. */
@@ -185,21 +249,12 @@ function combinatorQuery(
     case 'race':
     case 'any':
       return collectionQuery(name, args, coreOf, text);
+    case EFFECT_FOR_EACH:
+      return forEachQuery(args, coreOf, text);
     default:
       return undefined;
   }
 }
-
-const COMBINATORS: ReadonlySet<string> = new Set([
-  ...SPEC_PRESERVING,
-  ...SPEC_UNKNOWN,
-  'settle',
-  'timeout',
-  'provide',
-  'all',
-  'race',
-  'any',
-]);
 
 /** Source text of a node. */
 export type TextOf = (node: NodeRecord) => string;
@@ -226,7 +281,8 @@ function migratedOpQuery(call: NodeRecord, text: TextOf): string | undefined {
  * `map(inner, f)` is the query of `inner`, `settle`/`timeout`/`provide`/`all`/`race`/`any` an op type built from the
  * queries of their ops, and a combinator whose result the syntax cannot state (`mapError`, `orElse`, `recover`, ...)
  * has no query at all: the caller falls back instead of writing a wrong spec. A call of any other function,
- * including an own function named `map`, keeps `ReturnType<typeof f>`.
+ * including an own function named `map`, keeps `ReturnType<typeof f>`. A `coreOf` composed with `effectFormOf` also
+ * reads the Effect forms of those combinators (T-1370) and gives no query for a call of any other `effect` member.
  */
 export function queryOf(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
   if (node['type'] === 'CallExpression') {
@@ -358,7 +414,7 @@ export interface CallSpec {
 /**
  * Spec entries for a called operand. A call of a function, or of a combinator whose result the syntax can state, reads
  * its query (`ErrorOf<q>`, `Deps<q>`). `recover(op, handlers)` keeps the deps of `op` (its errors depend on the
- * handlers and stay out). Any other core combinator call states nothing: `ReturnType<typeof all>` of a generic function
+ * handlers and stay out), and so do `Effect.catchTags`/`Effect.catchTag` under a `coreOf` with `effectFormOf`. Any other core combinator call states nothing: `ReturnType<typeof all>` of a generic function
  * erases its type arguments, so naming it would declare the wrong deps. Undefined when the callee is not a path.
  */
 export function callSpecOf(
@@ -370,7 +426,8 @@ export function callSpecOf(
   if (query !== undefined) return { error: `ErrorOf<${query}>`, deps: `Deps<${query}>` };
   const core = coreOf(node['callee']);
   if (core === undefined || !COMBINATORS.has(core)) return undefined;
-  const inner =
-    core === 'recover' ? innerQuery(node['arguments'] as Args, coreOf, text) : undefined;
+  const inner = RECOVERING.has(core)
+    ? innerQuery(node['arguments'] as Args, coreOf, text)
+    : undefined;
   return { error: '', deps: inner === undefined ? undefined : `Deps<${inner}>` };
 }
