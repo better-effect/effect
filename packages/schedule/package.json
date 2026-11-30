@@ -1,6 +1,6 @@
 {
   "name": "@better-effect/schedule",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Retry, repeat and fallback policies for @better-effect/core ops.",
   "license": "MIT",
   "files": [

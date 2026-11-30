@@ -107,7 +107,7 @@ export interface UpgradeRecord {
 }
 
 /** Version of this CLI as written into reports. */
-export const CLI_VERSION = '0.0.0';
+export const CLI_VERSION = '0.1.0';
 
 /** Written as the mapping hash while the lint plugin exposes none. */
 export const MAPPINGS_HASH_UNAVAILABLE = 'unavailable';

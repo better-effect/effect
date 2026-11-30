@@ -70,7 +70,7 @@ function manifest(options: PackageOptions): string {
   return toJson(
     {
       name: npmName(options),
-      version: '0.0.0',
+      version: '0.1.0',
       description: options.description,
       license: 'MIT',
       files: ['dist', 'README.md'],

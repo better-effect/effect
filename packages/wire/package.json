@@ -1,6 +1,6 @@
 {
   "name": "@better-effect/wire",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Composition root: wire, lazy and background deps for @better-effect/core.",
   "license": "MIT",
   "files": [

@@ -5,12 +5,12 @@ import type { DependencyChange, ProjectInfo } from './types.ts';
 
 /** Exact versions of the `@better-effect/*` packages this CLI release installs from the registry. */
 export const RELEASE_VERSIONS: Readonly<Record<string, string>> = {
-  '@better-effect/core': '0.0.0',
-  '@better-effect/wire': '0.0.0',
-  '@better-effect/cache': '0.0.0',
-  '@better-effect/schedule': '0.0.0',
-  '@better-effect/test': '0.0.0',
-  '@better-effect/kit': '0.0.0',
+  '@better-effect/core': '0.1.0',
+  '@better-effect/wire': '0.1.0',
+  '@better-effect/cache': '0.1.0',
+  '@better-effect/schedule': '0.1.0',
+  '@better-effect/test': '0.1.0',
+  '@better-effect/kit': '0.1.0',
 };
 
 /** Where the better-effect packages come from; `files` are the `.tgz` names found in `dir` (the caller lists the directory). */
