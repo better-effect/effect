@@ -1,18 +1,30 @@
 /*
-# Feature: @better-effect/migrate-promise-interop (packages/lint, src/rules/migrate-promise-interop.ts)
+# Feature: yagni-effect/migrate-promise-interop (packages/lint, src/rules/migrate-promise-interop.ts)
 
-Task T-316. Rule kind: migration. Mode: syntax. Fix: auto for `Effect.tryPromise({ try, catch })`, `Effect.try({ try, catch })` and `Effect.promise`; suggestion for the function form of `tryPromise` and for `Effect.callback`; manual for the rest. Target: `fromPromise(f, mapError)` (core.d.ts section 4): `f` receives the run's signal, a rejection or sync throw goes through `mapError`, and `mapError` is required.
+Task T-759 (phase 3 re-plan; supersedes T-316/T-317/T-318). Rule kind: migration. Mode: syntax. Fix: automatic everywhere; shapes that cannot be converted are reported as fallbacks and left unchanged. Rule name in configs: `@better-effect/migrate-promise-interop`.
 
-Facts the rewrites rely on:
-- `fromPromise` accepts `PromiseLike<A> | A`, so a sync thunk (`Effect.try`) fits without wrapping.
-- A `mapError` that throws makes the rejection a defect; `Effect.promise` (rejection is a defect) is therefore `fromPromise(f, (cause) => { throw cause })`.
-- Generic type arguments on the effect call (`Effect.tryPromise<A, E>`) are dropped, inference replaces them.
-- Inside an `Effect.gen` / `Effect.fn` body the generator rule owns the surrounding `yield*`; this rule rewrites only the call, which migrate-gen then wraps in `await use(...)` (inner-first, D-YE-05).
-- Imports are not edited here (D-YE-06).
+Target (C-AIR, `ai-plans/bdd/core/airlock.feature.md`): the inline form
+`airlock({ classify: (cause) => <mapped> })((signal) => <call>)`.
+`fromPromise` is retired (DL-29); the airlock is applied once, inline, as a one-off. `classify` is required and called once per failure; the call may return a value or a thenable; a synchronous throw is classified too; a `classify` that throws makes the failure a defect. There is no `transient` key (it exists only from core wave B, T-652 to T-654, so omission keeps Effect's no-retry behaviour, DV-14, SP-09).
 
-Message ids: `autoFromPromise` (auto), `suggestFromPromise` (suggestion id `fromPromiseDefaultError`), `suggestCallback` (suggestion id `callbackToPromise`), `manualCallback` (no fix), `manualCatchEffect` (no fix). Guide anchor `#promise-interop`.
+Rewrites:
+- `Effect.tryPromise({ try, catch })` becomes `airlock({ classify: <catch> })(<try>)`; the `catch` function text is copied as `classify`, the `try` function text is copied as the call. The `signal` parameter exists only when the old `try` declared it (no guessing where to pass it; the lint rule `forward-signal` reports the rest).
+- `Effect.tryPromise(f)` (function form, no catch) widens to the typed failure `UnknownFailure`: `classify: (cause) => new UnknownFailure({ cause })`, and the rule adds `import { UnknownFailure } from './airlocks/unknown.ts';` (path relative to the file, generated file `airlocks/unknown.ts`, P-07, F2, Q-MIG-05). `Effect.try(f)` without catch is handled the same.
+- `Effect.try({ try, catch })` is the same airlock with a synchronous thunk (the call may return a plain value).
+- `Effect.promise(f)`: a rejection is a defect, so `classify: (cause) => { throw cause; }`.
+- `Effect.callback((resume, signal) => body)` becomes a Promise executor: `airlock({ classify })((signal) => new Promise<A>((resolve, reject) => body))`. `resume(Effect.succeed(v))` becomes `resolve(v)`, `resume(Effect.fail(e))` and `resume(Effect.die(d))` become `reject(e)` / `reject(d)`. `reject` is a parameter only when used. `classify` returns the cause when its `_tag` equals one of the tags of the failure classes constructed in the executor (a tag comparison, never `instanceof`), otherwise it rethrows (defect). A returned `Effect.sync(f)` finalizer becomes `signal.addEventListener('abort', f, { once: true })`; the `signal` parameter is added when the old callback did not declare it.
+- Generic type arguments of the effect call are dropped (the callback form keeps its type argument on `Promise`).
+- Inside a generator the call that is the operand of `yield*` is rewritten as a whole; migrate-gen later turns `yield*` into `await use(...)` (inner-first).
+- Imports are not edited here except `UnknownFailure` (D-YE-06 otherwise).
 
-How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
+Message ids and texts (what is wrong, then Fix):
+- `autoAirlock`: "Effect's promise lifters have no counterpart. Fix: wrap the call once in an inline `airlock({ classify })` that names the failure."
+- `autoCallback`: "Effect.callback is replaced by a Promise executor inside an airlock. Fix: resolve or reject, and classify tagged failures."
+- `fallbackResumeEffect`: "`resume` receives an effect that is not a plain succeed, fail or die. Fix: resolve the value yourself inside the executor."
+- `fallbackCatchEffect`: "The catch mapping returns an effect, but `classify` must return an error value. Fix: return the error object itself."
+- `fallbackFinalizer`: "The callback returns a finalizer that is not `Effect.sync`. Fix: register an abort listener on the signal by hand."
+
+Guide anchor `#promise-interop`. How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
 
 Background:
 ```gherkin
@@ -25,40 +37,128 @@ Background:
 ## Auto
 
 ```gherkin
-@rule:migrate-promise-interop @fix:auto @map:Effect.tryPromise @D-YE-05 @pr55:src/aws.ts:13
+@rule:migrate-promise-interop @fix:auto @phase3 @DL-29 @MG-01 @map:Effect.tryPromise @pr55:src/aws.ts:13
 Scenario: object form with a signal
   Given the source below
   When the rule runs with --fix
-  Then it reports `autoFromPromise` at 1:1 and the output is the second block
-  And the two function expressions keep their text and the `try` function gets the signal parameter unchanged
+  Then it reports `autoAirlock` at 1:1 and the output is the second block
+  And the `catch` function is the `classify` and the `try` function keeps its signal parameter
 ```
 ```ts
 Effect.tryPromise({ try: (signal) => sdk.send(cmd, { abortSignal: signal }), catch: (cause) => new AwsCallFailed({ cause }) });
 ```
 ```ts
-fromPromise((signal) => sdk.send(cmd, { abortSignal: signal }), (cause) => new AwsCallFailed({ cause }));
+airlock({ classify: (cause) => new AwsCallFailed({ cause }) })((signal) => sdk.send(cmd, { abortSignal: signal }));
 ```
 
 ```gherkin
-@rule:migrate-promise-interop @fix:auto @map:Effect.try @D-YE-05 @pr55:src/config.ts:84
-Scenario: Effect.try becomes fromPromise with a sync thunk
+@rule:migrate-promise-interop @fix:auto @phase3 @DL-29 @MG-01 @map:Effect.tryPromise
+Scenario: no signal in the old try means no signal parameter
+  Given the old `try` takes no parameter and `catch` is a function reference
+  When the rule runs with --fix
+  Then the call is `() => get()` without a signal parameter and `classify` is the reference
+```
+```ts
+Effect.tryPromise({ try: () => get(), catch: toErr });
+```
+```ts
+airlock({ classify: toErr })(() => get());
+```
+
+```gherkin
+@rule:migrate-promise-interop @fix:auto @phase3 @DL-29 @map:Effect.tryPromise
+Scenario: try and catch given as method shorthand
+  Given the properties are written as methods
+  When the rule runs with --fix
+  Then each becomes a function expression, keeping parameters and body
+```
+```ts
+Effect.tryPromise({ try(signal) { return f(signal); }, catch(e) { return new E({ e }); } });
+```
+```ts
+airlock({ classify: function (e) { return new E({ e }); } })(function (signal) { return f(signal); });
+```
+
+```gherkin
+@rule:migrate-promise-interop @fix:auto @phase3 @DL-29 @map:Effect.tryPromise
+Scenario: properties given in the opposite order
+  Given `catch` is written before `try`
+  When the rule runs with --fix
+  Then the output is the same airlock, classify first and the call second
+```
+```ts
+Effect.tryPromise({ catch: (e) => new E({ e }), try: () => f() });
+```
+```ts
+airlock({ classify: (e) => new E({ e }) })(() => f());
+```
+
+```gherkin
+@rule:migrate-promise-interop @fix:auto @phase3 @DL-29 @map:Effect.tryPromise
+Scenario: generic type arguments are dropped
+  Given the call carries explicit type arguments
+  When the rule runs with --fix
+  Then the output has no type argument list (classify gives the error type, the call gives the value type)
+```
+```ts
+Effect.tryPromise<Res, Failed>({ try: () => get(), catch: () => new Failed() });
+```
+```ts
+airlock({ classify: () => new Failed() })(() => get());
+```
+
+```gherkin
+@rule:migrate-promise-interop @fix:auto @phase3 @F2 @P-07 @Q-MIG-05 @MG-01 @map:Effect.tryPromise @pr55:src/cli/ensure-endpoint.ts
+Scenario: function form without catch widens to UnknownFailure
+  Given `Effect.tryPromise(() => fetch(url))`
+  When the rule runs with --fix
+  Then the failure is the typed `UnknownFailure` carrying the cause
+  And the import of `UnknownFailure` from the generated `airlocks/unknown.ts` is added
+```
+```ts
+const call = Effect.tryPromise(() => fetch(url));
+```
+```ts
+import { UnknownFailure } from './airlocks/unknown.ts';
+const call = airlock({ classify: (cause) => new UnknownFailure({ cause }) })(() => fetch(url));
+```
+
+```gherkin
+@rule:migrate-promise-interop @fix:auto @phase3 @F2 @MG-01 @map:Effect.try
+Scenario: Effect.try function form widens to UnknownFailure too, and an existing import is reused
+  Given the file already imports `UnknownFailure`
+  When the rule runs with --fix
+  Then no second import is added
+```
+```ts
+import { UnknownFailure } from './airlocks/unknown.ts';
+const parsed = Effect.try(() => JSON.parse(text));
+```
+```ts
+import { UnknownFailure } from './airlocks/unknown.ts';
+const parsed = airlock({ classify: (cause) => new UnknownFailure({ cause }) })(() => JSON.parse(text));
+```
+
+```gherkin
+@rule:migrate-promise-interop @fix:auto @phase3 @DL-29 @MG-01 @map:Effect.promise @pr55:test/fixtures.ts:121
+Scenario: Effect.promise keeps a rejection a defect
   Given the source below
   When the rule runs with --fix
-  Then the output is the second block
+  Then the generated `classify` rethrows its argument
 ```
 ```ts
-Effect.try({ try: () => readConfig(env), catch: (e) => new ConfigInvalid({ message: String(e) }) });
+Effect.promise(() => send(r));
 ```
 ```ts
-fromPromise(() => readConfig(env), (e) => new ConfigInvalid({ message: String(e) }));
+airlock({ classify: (cause) => { throw cause; } })(() => send(r));
 ```
 
 ```gherkin
-@rule:migrate-promise-interop @fix:auto @map:Effect.try @D-YE-05 @pr55:src/cli/aws-secrets.ts:16
-Scenario: the try thunk is a block with a multi-line body
+@rule:migrate-promise-interop @fix:auto @phase3 @DL-29 @map:Effect.try @pr55:src/cli/aws-secrets.ts:16
+Scenario: Effect.try with a block body keeps the block verbatim
   Given a `try` arrow function with a block body spanning lines
   When the rule runs with --fix
-  Then the body text and its indentation are unchanged
+  Then the body text and its indentation are copied unchanged and the sync thunk is accepted by the airlock
 ```
 ```ts
 Effect.try({
@@ -70,70 +170,121 @@ Effect.try({
 });
 ```
 ```ts
-fromPromise(() => {
+airlock({ classify: (cause) => new OperatorCallFailed({ cause }) })(() => {
     const out = execFileSync('aws', args);
     return String(out);
-  }, (cause) => new OperatorCallFailed({ cause }));
+  });
 ```
 
 ```gherkin
-@rule:migrate-promise-interop @fix:auto @map:Effect.promise @D-YE-05 @pr55:test/fixtures.ts:20
-Scenario: Effect.promise keeps a rejection a defect
-  Given the source below
+@rule:migrate-promise-interop @fix:auto @phase3 @DL-29 @map:Effect.callback @pr55:src/delivery.ts:61
+Scenario: callback with succeed-only resumes forwards the signal to the request
+  Given a callback whose listeners only resume with `Effect.succeed` and that passes the signal to `http.request`
   When the rule runs with --fix
-  Then the generated `mapError` rethrows its argument
+  Then it reports `autoCallback`
+  And the executor has only `resolve`, the signal stays a parameter of the call, and `classify` rethrows
 ```
 ```ts
-Effect.promise(() => import('./x.ts'));
+Effect.callback<Out>((resume, signal) => {
+  const req = http.request(url, { signal }, (res) => {
+    resume(Effect.succeed(read(res)));
+  });
+  req.end();
+});
 ```
 ```ts
-fromPromise(() => import('./x.ts'), (cause) => { throw cause; });
+airlock({ classify: (cause) => { throw cause; } })((signal) => new Promise<Out>((resolve) => {
+  const req = http.request(url, { signal }, (res) => {
+    resolve(read(res));
+  });
+  req.end();
+}));
 ```
 
 ```gherkin
-@rule:migrate-promise-interop @fix:auto @map:Effect.tryPromise @D-YE-05
-Scenario: generic type arguments are dropped
-  Given the call carries explicit type arguments
+@rule:migrate-promise-interop @fix:auto @phase3 @DL-29 @map:Effect.callback @pr55:src/delivery.ts:61
+Scenario: a transport error that the router models as a success value
+  Given a helper that resumes with `Effect.succeed({ status: 0, error })` on a socket error
   When the rule runs with --fix
-  Then the output has no type argument list on `fromPromise`
+  Then it resolves with the same object (the router models transport errors as values, not failures)
 ```
 ```ts
-Effect.tryPromise<Res, Failed>({ try: () => get(), catch: () => new Failed() });
+Effect.callback<SendOutcome>((resume) => {
+  const failed = (e: unknown) => resume(Effect.succeed({ status: 0, error: code(e) }));
+  out.on('error', failed);
+});
 ```
 ```ts
-fromPromise(() => get(), () => new Failed());
+airlock({ classify: (cause) => { throw cause; } })(() => new Promise<SendOutcome>((resolve) => {
+  const failed = (e: unknown) => resolve({ status: 0, error: code(e) });
+  out.on('error', failed);
+}));
 ```
 
 ```gherkin
-@rule:migrate-promise-interop @fix:auto @map:Effect.tryPromise @D-YE-05
-Scenario: try and catch given as method shorthand
-  Given the properties are written as methods
+@rule:migrate-promise-interop @fix:auto @phase3 @DL-29 @map:Effect.callback
+Scenario: callback with fail resumes of tagged classes
+  Given resumes of `Effect.fail(new Closed())` and `Effect.fail(new Refused())` next to a succeed
   When the rule runs with --fix
-  Then each becomes a function expression, keeping parameters and body
+  Then `Effect.fail(x)` becomes `reject(x)` and `classify` returns the cause when its `_tag` is `Closed` or `Refused` (no `instanceof`), else rethrows
 ```
 ```ts
-Effect.tryPromise({ try(signal) { return f(signal); }, catch(e) { return new E({ e }); } });
+Effect.callback<string, Closed | Refused>((resume) => {
+  sock.on('close', () => resume(Effect.fail(new Closed())));
+  sock.on('refused', () => resume(Effect.fail(new Refused())));
+  sock.on('data', (d) => resume(Effect.succeed(String(d))));
+});
 ```
 ```ts
-fromPromise(function (signal) { return f(signal); }, function (e) { return new E({ e }); });
+airlock({ classify: (cause) => { if (typeof cause === 'object' && cause !== null && '_tag' in cause && (cause._tag === 'Closed' || cause._tag === 'Refused')) return cause as Closed | Refused; throw cause; } })(() => new Promise<string>((resolve, reject) => {
+  sock.on('close', () => reject(new Closed()));
+  sock.on('refused', () => reject(new Refused()));
+  sock.on('data', (d) => resolve(String(d)));
+}));
 ```
 
 ```gherkin
-@rule:migrate-promise-interop @fix:auto @map:Effect.tryPromise @D-YE-05
-Scenario: properties given in the opposite order
-  Given `catch` is written before `try`
+@rule:migrate-promise-interop @fix:auto @phase3 @DL-29 @map:Effect.callback
+Scenario: resume with die rejects with the original value, which classify rethrows
+  Given `resume(Effect.die(d))` and no fail resume
   When the rule runs with --fix
-  Then the arguments are emitted in the order `try`, `catch`
+  Then the value goes to `reject(d)` and `classify` rethrows (a defect keeps the original object, DV-03)
 ```
 ```ts
-Effect.tryPromise({ catch: (e) => new E({ e }), try: () => f() });
+Effect.callback<number>((resume) => {
+  job.on('crash', (d) => resume(Effect.die(d)));
+  job.on('done', (n) => resume(Effect.succeed(n)));
+});
 ```
 ```ts
-fromPromise(() => f(), (e) => new E({ e }));
+airlock({ classify: (cause) => { throw cause; } })(() => new Promise<number>((resolve, reject) => {
+  job.on('crash', (d) => reject(d));
+  job.on('done', (n) => resolve(n));
+}));
 ```
 
 ```gherkin
-@rule:migrate-promise-interop @fix:auto @map:Effect.tryPromise @D-YE-05
+@rule:migrate-promise-interop @fix:auto @phase3 @DL-29 @map:Effect.callback
+Scenario: callback returning a sync finalizer becomes an abort listener
+  Given the callback returns `Effect.sync(() => clearTimeout(t))`
+  When the rule runs with --fix
+  Then the finalizer is registered once on the signal and the signal is a parameter of the call
+```
+```ts
+Effect.callback<void>((resume, signal) => {
+  const t = setTimeout(() => resume(Effect.succeed(undefined)), ms);
+  return Effect.sync(() => clearTimeout(t));
+});
+```
+```ts
+airlock({ classify: (cause) => { throw cause; } })((signal) => new Promise<void>((resolve) => {
+  const t = setTimeout(() => resolve(undefined), ms);
+  signal.addEventListener('abort', () => clearTimeout(t), { once: true });
+}));
+```
+
+```gherkin
+@rule:migrate-promise-interop @fix:auto @phase3 @DL-29 @map:Effect.tryPromise
 Scenario: a call that is the operand of yield star inside a generator
   Given the call sits under `yield*` in an `Effect.gen`
   When the rule runs with --fix in pass 1
@@ -143,95 +294,39 @@ Scenario: a call that is the operand of yield star inside a generator
 Effect.gen(function* () { return yield* Effect.tryPromise({ try: () => f(), catch: toErr }); });
 ```
 ```ts
-Effect.gen(function* () { return yield* fromPromise(() => f(), toErr); });
+Effect.gen(function* () { return yield* airlock({ classify: toErr })(() => f()); });
 ```
 
-## Suggest
-
-```gherkin
-@rule:migrate-promise-interop @fix:suggest @map:Effect.tryPromise @D-YE-05
-Scenario: the function form of tryPromise (no catch)
-  Given `Effect.tryPromise(() => fetch(url))`
-  When the rule runs with suggestions applied
-  Then it reports `suggestFromPromise`, the autofix output equals the input
-  And suggestion `fromPromiseDefaultError` makes the failure the raw cause, which the guide asks the reader to replace by a tagged error
-```
-```ts
-Effect.tryPromise(() => fetch(url));
-```
-```ts
-fromPromise(() => fetch(url), (cause) => cause);
-```
+## Fallback reports (no edit)
 
 ```gherkin
-@rule:migrate-promise-interop @fix:suggest @map:Effect.callback @D-YE-05 @pr55:src/delivery.ts:61
-Scenario: callback whose resume calls are all succeed or fail
-  Given a callback registering listeners that call `resume(Effect.succeed(...))`
-  When the rule runs with suggestions applied
-  Then it reports `suggestCallback`
-  And suggestion `callbackToPromise` wraps the body in `new Promise`, replaces `resume(Effect.succeed(v))` by `resolve(v)` and `resume(Effect.fail(e))` by `reject(e)`, and takes the signal as the `f` parameter
-```
-```ts
-Effect.callback<Out>((resume, signal) => {
-  req.on('end', () => resume(Effect.succeed(v)));
-});
-```
-```ts
-fromPromise((signal) => new Promise<Out>((resolve, reject) => {
-  req.on('end', () => resolve(v));
-}), (cause) => { throw cause; });
-```
-
-```gherkin
-@rule:migrate-promise-interop @fix:suggest @map:Effect.callback @D-YE-05 @pr55:src/delivery.ts:61
-Scenario: a failure value that the router turns into a success outcome
-  Given a helper `failed` that calls `resume(Effect.succeed({ status: 0, error }))`
-  When the rule runs with suggestions applied
-  Then the suggestion resolves with the same object, because the router models transport errors as values, not failures
-```
-```ts
-Effect.callback<SendOutcome>((resume, signal) => {
-  const failed = (e: unknown) => resume(Effect.succeed({ status: 0, error: code(e) }));
-  out.on('error', failed);
-});
-```
-```ts
-fromPromise((signal) => new Promise<SendOutcome>((resolve, reject) => {
-  const failed = (e: unknown) => resolve({ status: 0, error: code(e) });
-  out.on('error', failed);
-}), (cause) => { throw cause; });
-```
-
-## Manual
-
-```gherkin
-@rule:migrate-promise-interop @fix:manual @map:Effect.callback @D-YE-05
-Scenario: callback returning a finalizer
-  Given a callback body that returns an Effect to run on interruption
-  When the rule runs
-  Then it reports `manualCallback` and offers no fix
-```
-```ts
-Effect.callback((resume) => { start(resume); return Effect.sync(cancel); });
-```
-
-```gherkin
-@rule:migrate-promise-interop @fix:manual @map:Effect.callback @D-YE-05
+@rule:migrate-promise-interop @fix:none @phase3 @DL-29 @map:Effect.callback
 Scenario: resume with an arbitrary effect
-  Given `resume(next)` where `next` is not a literal succeed or fail
+  Given `resume(next)` where `next` is not a literal succeed, fail or die
   When the rule runs
-  Then it reports `manualCallback` and offers no fix
+  Then it reports `fallbackResumeEffect` and the text does not change (an `await run(...).then(expectOk)` is not allowed in app code)
 ```
 ```ts
 Effect.callback((resume) => { cb(() => resume(next)); });
 ```
 
 ```gherkin
-@rule:migrate-promise-interop @fix:manual @map:Effect.tryPromise @D-YE-05
+@rule:migrate-promise-interop @fix:none @phase3 @DL-29 @map:Effect.callback
+Scenario: callback returning a finalizer that is not Effect.sync
+  Given a callback body that returns a finalizer built from another effect
+  When the rule runs
+  Then it reports `fallbackFinalizer` and the text does not change
+```
+```ts
+Effect.callback((resume) => { start(resume); return cleanupEffect; });
+```
+
+```gherkin
+@rule:migrate-promise-interop @fix:none @phase3 @DL-29 @map:Effect.tryPromise
 Scenario: a catch mapping that returns an Effect
   Given `catch` returns `Effect.fail(...)` instead of an error value
   When the rule runs
-  Then it reports `manualCatchEffect` and offers no fix
+  Then it reports `fallbackCatchEffect` and the text does not change
 ```
 ```ts
 Effect.tryPromise({ try: () => f(), catch: (e) => Effect.fail(new E({ e })) });
@@ -240,18 +335,18 @@ Effect.tryPromise({ try: () => f(), catch: (e) => Effect.fail(new E({ e })) });
 ## Valid, idempotency, host parity
 
 ```gherkin
-@rule:migrate-promise-interop @fix:none @D-YE-05
-Scenario: already fromPromise
-  Given `fromPromise((s) => f(s), toErr)`
+@rule:migrate-promise-interop @fix:none @phase3 @DL-29
+Scenario: already an airlock call
+  Given `airlock({ classify: toErr })((s) => f(s))`
   When the rule runs
   Then it reports 0 diagnostics
 ```
 ```ts
-fromPromise((s) => f(s), toErr);
+airlock({ classify: toErr })((s) => f(s));
 ```
 
 ```gherkin
-@rule:migrate-promise-interop @fix:none @D-YE-05
+@rule:migrate-promise-interop @fix:none @phase3 @DL-29
 Scenario: an unrelated object with a tryPromise method
   Given `client.tryPromise(...)` where `client` is not the effect namespace
   When the rule runs
@@ -262,7 +357,7 @@ client.tryPromise({ try: a, catch: b });
 ```
 
 ```gherkin
-@rule:migrate-promise-interop @fix:none @D-YE-05
+@rule:migrate-promise-interop @fix:none @phase3 @DL-29
 Scenario: Idempotent second pass
   Given the output of every auto scenario above
   When the rule runs with --fix a second time
@@ -270,11 +365,11 @@ Scenario: Idempotent second pass
 ```
 
 ```gherkin
-@rule:migrate-promise-interop @fix:auto @D-YE-01
+@rule:migrate-promise-interop @fix:auto @phase3 @D-YE-01
 Scenario Outline: Same output in oxlint, ESLint and rslint
   Given the source `Effect.try({ try: () => g(), catch: (e) => new E({ e }) })`
   When the rule runs with --fix in <host>
-  Then the output is `fromPromise(() => g(), (e) => new E({ e }))` byte for byte
+  Then the output is `airlock({ classify: (e) => new E({ e }) })(() => g())` byte for byte
   Examples:
     | host   |
     | oxlint |
@@ -287,19 +382,20 @@ Unit tests are generated from this BDD description.
 
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
-import { report, reportAt, reportWithSuggestions } from '../support/cases.ts';
+import { report, reportAt } from '../support/cases.ts';
 import { migratePromiseInteropRule } from '../../src/rules/migrate-promise-interop.ts';
 
-// The scenarios omit imports; the Background says `Effect` is imported from effect.
-// This header is prepended to code and output of every case (so reports sit on line 2).
+// The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
+// code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
+// rule (D-YE-06), so the header is identical in the output.
 const HEADER = "import { Effect } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
   {
-    name: '[migrate-promise-interop] already fromPromise',
-    code: withHeader('fromPromise((s) => f(s), toErr);'),
+    name: '[migrate-promise-interop] already an airlock call',
+    code: withHeader('airlock({ classify: toErr })((s) => f(s));'),
   },
   {
     name: '[migrate-promise-interop] an unrelated object with a tryPromise method',
@@ -307,170 +403,239 @@ const valid: ValidCase[] = [
   },
 ];
 
-/** One auto scenario: a single `autoFromPromise` report and the rewritten source. */
-function auto(title: string, code: string, output: string): InvalidCase {
-  return {
-    name: `[migrate-promise-interop] ${title}`,
-    code: withHeader(code),
-    errors: [report('autoFromPromise')],
-    output: withHeader(output),
-  };
-}
-
-/** One manual scenario: a single report of `messageId` and no fix. */
-function manual(title: string, messageId: string, code: string): InvalidCase {
-  return {
-    name: `[migrate-promise-interop] ${title}`,
-    code: withHeader(code),
-    errors: [report(messageId)],
-    output: null,
-  };
-}
-
 const invalid: InvalidCase[] = [
   {
     name: '[migrate-promise-interop] object form with a signal',
     code: withHeader(
       'Effect.tryPromise({ try: (signal) => sdk.send(cmd, { abortSignal: signal }), catch: (cause) => new AwsCallFailed({ cause }) });',
     ),
-    errors: [reportAt('autoFromPromise', 2, 1)],
+    errors: [reportAt('autoAirlock', 2, 1)],
     output: withHeader(
-      'fromPromise((signal) => sdk.send(cmd, { abortSignal: signal }), (cause) => new AwsCallFailed({ cause }));',
+      'airlock({ classify: (cause) => new AwsCallFailed({ cause }) })((signal) => sdk.send(cmd, { abortSignal: signal }));',
     ),
   },
-  auto(
-    'Effect.try becomes fromPromise with a sync thunk',
-    'Effect.try({ try: () => readConfig(env), catch: (e) => new ConfigInvalid({ message: String(e) }) });',
-    'fromPromise(() => readConfig(env), (e) => new ConfigInvalid({ message: String(e) }));',
-  ),
-  auto(
-    'the try thunk is a block with a multi-line body',
-    lines(
-      'Effect.try({',
-      '  try: () => {',
-      "    const out = execFileSync('aws', args);",
-      '    return String(out);',
-      '  },',
-      '  catch: (cause) => new OperatorCallFailed({ cause }),',
-      '});',
-    ),
-    lines(
-      'fromPromise(() => {',
-      "    const out = execFileSync('aws', args);",
-      '    return String(out);',
-      '  }, (cause) => new OperatorCallFailed({ cause }));',
-    ),
-  ),
-  auto(
-    'Effect.promise keeps a rejection a defect',
-    "Effect.promise(() => import('./x.ts'));",
-    "fromPromise(() => import('./x.ts'), (cause) => { throw cause; });",
-  ),
-  auto(
-    'generic type arguments are dropped',
-    'Effect.tryPromise<Res, Failed>({ try: () => get(), catch: () => new Failed() });',
-    'fromPromise(() => get(), () => new Failed());',
-  ),
-  auto(
-    'try and catch given as method shorthand',
-    'Effect.tryPromise({ try(signal) { return f(signal); }, catch(e) { return new E({ e }); } });',
-    'fromPromise(function (signal) { return f(signal); }, function (e) { return new E({ e }); });',
-  ),
-  auto(
-    'properties given in the opposite order',
-    'Effect.tryPromise({ catch: (e) => new E({ e }), try: () => f() });',
-    'fromPromise(() => f(), (e) => new E({ e }));',
-  ),
-  auto(
-    'a call that is the operand of yield star inside a generator',
-    'Effect.gen(function* () { return yield* Effect.tryPromise({ try: () => f(), catch: toErr }); });',
-    'Effect.gen(function* () { return yield* fromPromise(() => f(), toErr); });',
-  ),
-  auto(
-    'same output in every host for Effect.try',
-    'Effect.try({ try: () => g(), catch: (e) => new E({ e }) })',
-    'fromPromise(() => g(), (e) => new E({ e }))',
-  ),
   {
-    name: '[migrate-promise-interop] the function form of tryPromise (no catch)',
-    code: withHeader('Effect.tryPromise(() => fetch(url));'),
-    errors: [
-      reportWithSuggestions('suggestFromPromise', [
-        {
-          messageId: 'fromPromiseDefaultError',
-          output: withHeader('fromPromise(() => fetch(url), (cause) => cause);'),
-        },
-      ]),
-    ],
-    output: null,
+    name: '[migrate-promise-interop] no signal in the old try means no signal parameter',
+    code: withHeader('Effect.tryPromise({ try: () => get(), catch: toErr });'),
+    errors: [report('autoAirlock')],
+    output: withHeader('airlock({ classify: toErr })(() => get());'),
   },
   {
-    name: '[migrate-promise-interop] callback whose resume calls are all succeed or fail',
+    name: '[migrate-promise-interop] try and catch given as method shorthand',
+    code: withHeader(
+      'Effect.tryPromise({ try(signal) { return f(signal); }, catch(e) { return new E({ e }); } });',
+    ),
+    errors: [report('autoAirlock')],
+    output: withHeader(
+      'airlock({ classify: function (e) { return new E({ e }); } })(function (signal) { return f(signal); });',
+    ),
+  },
+  {
+    name: '[migrate-promise-interop] properties given in the opposite order',
+    code: withHeader('Effect.tryPromise({ catch: (e) => new E({ e }), try: () => f() });'),
+    errors: [report('autoAirlock')],
+    output: withHeader('airlock({ classify: (e) => new E({ e }) })(() => f());'),
+  },
+  {
+    name: '[migrate-promise-interop] generic type arguments are dropped',
+    code: withHeader(
+      'Effect.tryPromise<Res, Failed>({ try: () => get(), catch: () => new Failed() });',
+    ),
+    errors: [report('autoAirlock')],
+    output: withHeader('airlock({ classify: () => new Failed() })(() => get());'),
+  },
+  {
+    name: '[migrate-promise-interop] function form without catch widens to UnknownFailure',
+    code: withHeader('const call = Effect.tryPromise(() => fetch(url));'),
+    errors: [report('autoAirlock')],
+    output: withHeader(
+      lines(
+        "import { UnknownFailure } from './airlocks/unknown.ts';",
+        'const call = airlock({ classify: (cause) => new UnknownFailure({ cause }) })(() => fetch(url));',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-promise-interop] Effect.try function form widens to UnknownFailure too, and an existing import is reused',
     code: withHeader(
       lines(
-        'Effect.callback<Out>((resume, signal) => {',
-        "  req.on('end', () => resume(Effect.succeed(v)));",
+        "import { UnknownFailure } from './airlocks/unknown.ts';",
+        'const parsed = Effect.try(() => JSON.parse(text));',
+      ),
+    ),
+    errors: [report('autoAirlock')],
+    output: withHeader(
+      lines(
+        "import { UnknownFailure } from './airlocks/unknown.ts';",
+        'const parsed = airlock({ classify: (cause) => new UnknownFailure({ cause }) })(() => JSON.parse(text));',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-promise-interop] Effect.promise keeps a rejection a defect',
+    code: withHeader('Effect.promise(() => send(r));'),
+    errors: [report('autoAirlock')],
+    output: withHeader('airlock({ classify: (cause) => { throw cause; } })(() => send(r));'),
+  },
+  {
+    name: '[migrate-promise-interop] Effect.try with a block body keeps the block verbatim',
+    code: withHeader(
+      lines(
+        'Effect.try({',
+        '  try: () => {',
+        "    const out = execFileSync('aws', args);",
+        '    return String(out);',
+        '  },',
+        '  catch: (cause) => new OperatorCallFailed({ cause }),',
         '});',
       ),
     ),
-    errors: [
-      reportWithSuggestions('suggestCallback', [
-        {
-          messageId: 'callbackToPromise',
-          output: withHeader(
-            lines(
-              'fromPromise((signal) => new Promise<Out>((resolve, reject) => {',
-              "  req.on('end', () => resolve(v));",
-              '}), (cause) => { throw cause; });',
-            ),
-          ),
-        },
-      ]),
-    ],
-    output: null,
+    errors: [report('autoAirlock')],
+    output: withHeader(
+      lines(
+        'airlock({ classify: (cause) => new OperatorCallFailed({ cause }) })(() => {',
+        "    const out = execFileSync('aws', args);",
+        '    return String(out);',
+        '  });',
+      ),
+    ),
   },
   {
-    name: '[migrate-promise-interop] a failure value that the router turns into a success outcome',
+    name: '[migrate-promise-interop] callback with succeed-only resumes forwards the signal to the request',
     code: withHeader(
       lines(
-        'Effect.callback<SendOutcome>((resume, signal) => {',
+        'Effect.callback<Out>((resume, signal) => {',
+        '  const req = http.request(url, { signal }, (res) => {',
+        '    resume(Effect.succeed(read(res)));',
+        '  });',
+        '  req.end();',
+        '});',
+      ),
+    ),
+    errors: [report('autoCallback')],
+    output: withHeader(
+      lines(
+        'airlock({ classify: (cause) => { throw cause; } })((signal) => new Promise<Out>((resolve) => {',
+        '  const req = http.request(url, { signal }, (res) => {',
+        '    resolve(read(res));',
+        '  });',
+        '  req.end();',
+        '}));',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-promise-interop] a transport error that the router models as a success value',
+    code: withHeader(
+      lines(
+        'Effect.callback<SendOutcome>((resume) => {',
         '  const failed = (e: unknown) => resume(Effect.succeed({ status: 0, error: code(e) }));',
         "  out.on('error', failed);",
         '});',
       ),
     ),
-    errors: [
-      reportWithSuggestions('suggestCallback', [
-        {
-          messageId: 'callbackToPromise',
-          output: withHeader(
-            lines(
-              'fromPromise((signal) => new Promise<SendOutcome>((resolve, reject) => {',
-              '  const failed = (e: unknown) => resolve({ status: 0, error: code(e) });',
-              "  out.on('error', failed);",
-              '}), (cause) => { throw cause; });',
-            ),
-          ),
-        },
-      ]),
-    ],
+    errors: [report('autoCallback')],
+    output: withHeader(
+      lines(
+        'airlock({ classify: (cause) => { throw cause; } })(() => new Promise<SendOutcome>((resolve) => {',
+        '  const failed = (e: unknown) => resolve({ status: 0, error: code(e) });',
+        "  out.on('error', failed);",
+        '}));',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-promise-interop] callback with fail resumes of tagged classes',
+    code: withHeader(
+      lines(
+        'Effect.callback<string, Closed | Refused>((resume) => {',
+        "  sock.on('close', () => resume(Effect.fail(new Closed())));",
+        "  sock.on('refused', () => resume(Effect.fail(new Refused())));",
+        "  sock.on('data', (d) => resume(Effect.succeed(String(d))));",
+        '});',
+      ),
+    ),
+    errors: [report('autoCallback')],
+    output: withHeader(
+      lines(
+        "airlock({ classify: (cause) => { if (typeof cause === 'object' && cause !== null && '_tag' in cause && (cause._tag === 'Closed' || cause._tag === 'Refused')) return cause as Closed | Refused; throw cause; } })(() => new Promise<string>((resolve, reject) => {",
+        "  sock.on('close', () => reject(new Closed()));",
+        "  sock.on('refused', () => reject(new Refused()));",
+        "  sock.on('data', (d) => resolve(String(d)));",
+        '}));',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-promise-interop] resume with die rejects with the original value, which classify rethrows',
+    code: withHeader(
+      lines(
+        'Effect.callback<number>((resume) => {',
+        "  job.on('crash', (d) => resume(Effect.die(d)));",
+        "  job.on('done', (n) => resume(Effect.succeed(n)));",
+        '});',
+      ),
+    ),
+    errors: [report('autoCallback')],
+    output: withHeader(
+      lines(
+        'airlock({ classify: (cause) => { throw cause; } })(() => new Promise<number>((resolve, reject) => {',
+        "  job.on('crash', (d) => reject(d));",
+        "  job.on('done', (n) => resolve(n));",
+        '}));',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-promise-interop] callback returning a sync finalizer becomes an abort listener',
+    code: withHeader(
+      lines(
+        'Effect.callback<void>((resume, signal) => {',
+        '  const t = setTimeout(() => resume(Effect.succeed(undefined)), ms);',
+        '  return Effect.sync(() => clearTimeout(t));',
+        '});',
+      ),
+    ),
+    errors: [report('autoCallback')],
+    output: withHeader(
+      lines(
+        'airlock({ classify: (cause) => { throw cause; } })((signal) => new Promise<void>((resolve) => {',
+        '  const t = setTimeout(() => resolve(undefined), ms);',
+        "  signal.addEventListener('abort', () => clearTimeout(t), { once: true });",
+        '}));',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-promise-interop] a call that is the operand of yield star inside a generator',
+    code: withHeader(
+      'Effect.gen(function* () { return yield* Effect.tryPromise({ try: () => f(), catch: toErr }); });',
+    ),
+    errors: [report('autoAirlock')],
+    output: withHeader(
+      'Effect.gen(function* () { return yield* airlock({ classify: toErr })(() => f()); });',
+    ),
+  },
+  {
+    name: '[migrate-promise-interop] resume with an arbitrary effect',
+    code: withHeader('Effect.callback((resume) => { cb(() => resume(next)); });'),
+    errors: [report('fallbackResumeEffect')],
     output: null,
   },
-  manual(
-    'callback returning a finalizer',
-    'manualCallback',
-    'Effect.callback((resume) => { start(resume); return Effect.sync(cancel); });',
-  ),
-  manual(
-    'resume with an arbitrary effect',
-    'manualCallback',
-    'Effect.callback((resume) => { cb(() => resume(next)); });',
-  ),
-  manual(
-    'a catch mapping that returns an Effect',
-    'manualCatchEffect',
-    'Effect.tryPromise({ try: () => f(), catch: (e) => Effect.fail(new E({ e })) });',
-  ),
+  {
+    name: '[migrate-promise-interop] callback returning a finalizer that is not Effect.sync',
+    code: withHeader('Effect.callback((resume) => { start(resume); return cleanupEffect; });'),
+    errors: [report('fallbackFinalizer')],
+    output: null,
+  },
+  {
+    name: '[migrate-promise-interop] a catch mapping that returns an Effect',
+    code: withHeader(
+      'Effect.tryPromise({ try: () => f(), catch: (e) => Effect.fail(new E({ e })) });',
+    ),
+    errors: [report('fallbackCatchEffect')],
+    output: null,
+  },
 ];
 
 runRuleCases(
