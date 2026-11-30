@@ -289,6 +289,9 @@ importers:
       '@better-effect/lint':
         specifier: workspace:*
         version: link:../lint
+      '@rslib/core':
+        specifier: 'catalog:'
+        version: 1.0.7(typescript@5.9.3)
 
   packages/core: {}
 
