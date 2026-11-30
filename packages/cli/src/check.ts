@@ -8,6 +8,7 @@ import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { checkPackageJson } from './check/package-json.ts';
 import { effectStillImported, listSourceFiles } from './project.ts';
 import type { Ports } from './ports.ts';
+import type { FixMessagePlugin } from '@better-effect/lint';
 import type { CheckFinding, CheckResult, ProjectInfo } from './types.ts';
 
 export { PROBE_SUFFIX };
@@ -71,7 +72,9 @@ export async function check(
   project: ProjectInfo,
   options: CheckOptions,
   ports: Ports,
+  plugin?: FixMessagePlugin,
 ): Promise<CheckResult> {
+  await Promise.resolve(plugin); // RED stub: T-1291 green wires checkFixMessages
   const source = await lintSources(project.cwd);
   // a listed Effect package that a source still imports is kept on purpose (T-873); the residue is the finding
   const imported = new Set(
