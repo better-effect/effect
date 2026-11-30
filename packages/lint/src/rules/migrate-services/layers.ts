@@ -1,3 +1,4 @@
+import { emittedName } from '../../kit/emitted-names.ts';
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -610,11 +611,13 @@ function runPromiseEdit(
     `op()(async ({ use }) => use(provide(${sourceCode.getText(asNode(operand))}, await use(${name}.deps))))`,
     site,
   );
-  const runText = `run(${wrapper}, {})`;
+  const runName = emittedName(sourceCode, 'run');
+  const unwrapName = emittedName(sourceCode, 'unwrap');
+  const runText = `${runName}(${wrapper}, {})`;
   const parent = parentOf(call);
   return parent?.['type'] === 'AwaitExpression'
-    ? { range: rangeOf(parent), text: `unwrap(await ${runText})` }
-    : { range: rangeOf(call), text: `${runText}.then(unwrap)` };
+    ? { range: rangeOf(parent), text: `${unwrapName}(await ${runText})` }
+    : { range: rangeOf(call), text: `${runText}.then(${unwrapName})` };
 }
 
 /** Edits for one `name.<method>(...args)` call, or undefined when the method is not `dispose` or `runPromise`. */
