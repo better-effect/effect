@@ -487,6 +487,14 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
         'A schema-backed error has no automatic rewrite',
         'Write a `Tagged` class plus a plain decoder; see `#tagged-errors`',
       ],
+      autoErrorTagRead: [
+        'A failure is told apart by `name`, not by the old `_tag` field',
+        "Compare `e.name === 'Name'` or `switch (e.name)`; see `#tagged-errors`",
+      ],
+      noteErrorWire: [
+        'This failure is serialised as a whole, and the new failure has `name` where the old one had `_tag`',
+        'Check the wire format and write the encoder for the fields it needs by hand; see `#tagged-errors`',
+      ],
     },
   ),
   migrate('migrate-gen', 'Effect generators become async op bodies and plain functions', 'fix', {
