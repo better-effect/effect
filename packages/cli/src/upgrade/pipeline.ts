@@ -11,6 +11,7 @@ import type { CheckResult, ProjectInfo } from '../types.ts';
 import type { UpgradePolish, UpgradeStages } from '../upgrade.ts';
 import { addBeforeWorktree } from '../worktree.ts';
 import { depSource, hashes, usedImports } from './files.ts';
+import { formatChanged, formatRecord, formatReports } from './format-stage.ts';
 import { reportStage } from './report-stage.ts';
 import { StageFailure, exitCodeOf, messageOf, writeRecord } from './run.ts';
 import type { Run } from './run.ts';
@@ -220,6 +221,7 @@ export async function runPipeline(run: Run): Promise<ExitCode> {
   const generated = await generateStage(run, preflighted.project);
   const deps = await depsStage(run, preflighted.project);
   const repaired = await repairStage(run, deps.project);
+  await formatChanged(run);
   const checked = await checkStage(run, deps.project);
   await harnessStage(run);
   run.ran.push('report');
@@ -239,7 +241,9 @@ export async function runPipeline(run: Run): Promise<ExitCode> {
     repaired,
     checked,
   });
+  await formatReports(run);
   await writeRecord(run, code);
+  await formatRecord(run);
   return code;
 }
 
