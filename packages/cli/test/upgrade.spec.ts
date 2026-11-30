@@ -103,6 +103,11 @@ Feature: be upgrade
     And a subpath import such as effect/testing in a test file keeps it too
     And once no source imports effect any more, effect is removed as before
 
+  Scenario: the report counts the sites the codemod rewrote, not only the fallbacks
+    Given a tiny Effect project that the real codemod rewrites
+    When upgrade runs
+    Then report.json has sites with outcome exact, inferred or defaulted, and the summary counts them
+
   Scenario: the arguments are parsed into options
     When parseUpgradeArgs reads no flags, all flags, an unknown flag, a missing value or a bad enum
     Then defaults, the parsed options, or a usage message naming the problem
@@ -625,6 +630,45 @@ describe('[upgrade]', () => {
     };
     expect(report.exitCode).toBe(0);
     expect(report.problems).toEqual([]);
+  });
+
+  it('[upgrade] the report counts rewritten sites as exact, inferred or defaulted', async () => {
+    const dir = await makeProject({
+      'package.json': JSON.stringify({
+        name: 'sample',
+        type: 'module',
+        engines: { node: '>=20' },
+        dependencies: { effect: '3.0.0' },
+      }),
+      'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+      'src/index.ts':
+        "import { Effect } from 'effect';\nexport const plain = () => Effect.runPromise(Effect.succeed(1));\n",
+    });
+    await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
+    const plugin = await loadRealPlugin();
+    const ports = {
+      ...realPorts,
+      git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+    };
+    await upgrade(
+      {
+        ...BASE,
+        cwd: dir,
+        install: false,
+        stages: { codemod: (options, p) => runCodemod({ ...options, plugin }, p) },
+      },
+      ports,
+    );
+    expect(await readFileText(dir, 'src/index.ts')).not.toContain("from 'effect'");
+    const report = JSON.parse(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8')) as {
+      summary: { sites: number; byOutcome: Record<string, number> };
+    };
+    const applied =
+      (report.summary.byOutcome['exact'] ?? 0) +
+      (report.summary.byOutcome['inferred'] ?? 0) +
+      (report.summary.byOutcome['defaulted'] ?? 0);
+    expect(applied).toBeGreaterThan(0);
+    expect(report.summary.sites).toBeGreaterThanOrEqual(applied);
   });
 });
 
