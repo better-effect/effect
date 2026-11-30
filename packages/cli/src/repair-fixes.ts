@@ -90,12 +90,20 @@ function typeOfArgument(
   file: ts.SourceFile,
 ): string | undefined {
   if (ts.isCallExpression(arg)) {
+    if (!isTypeofPath(arg.expression)) return undefined;
     if (isLocalToOp(rootIdentifier(arg.expression), arg)) return undefined;
     return `${wrapper}<ReturnType<typeof ${arg.expression.getText(file)}>>`;
   }
   if (ts.isIdentifier(arg))
     return isLocalToOp(arg, arg) ? undefined : `${wrapper}<typeof ${arg.text}>`;
   return undefined;
+}
+
+/** True for an identifier or a property-access chain ending in one: the only callees valid after `typeof`. */
+function isTypeofPath(expression: ts.Expression): boolean {
+  let at = expression;
+  while (ts.isPropertyAccessExpression(at)) at = at.expression;
+  return ts.isIdentifier(at);
 }
 
 function rootIdentifier(expression: ts.Expression): ts.Identifier | undefined {
