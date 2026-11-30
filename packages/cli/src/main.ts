@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { argv } from 'node:process';
 import { runBenchCommand } from './bench-command.ts';
 import { runCheckCommand, parseCheckArgs } from './check.ts';
@@ -44,7 +44,32 @@ async function runUpgrade(args: readonly string[], io: Io): Promise<ExitCode> {
     io.err(`${parsed.message}\n`);
     return ExitCode.USAGE;
   }
-  return upgrade({ ...parsed.options, cwd: io.cwd }, io);
+  const code = await upgrade({ ...parsed.options, cwd: io.cwd }, io);
+  io.out(await summaryOf(code, parsed.options.reportDir, io));
+  return code;
+}
+
+interface SummaryCounts {
+  readonly summary?: { readonly byOutcome?: Readonly<Record<string, number>> };
+}
+
+/** Five lines at most: the exit code, the site counts by outcome and where the report is. */
+async function summaryOf(code: ExitCode, reportDir: string, io: Io): Promise<string> {
+  const lines = [`be upgrade: exit code ${String(code)}`];
+  try {
+    const parsed: unknown = JSON.parse(
+      await io.fs.readText(join(io.cwd, reportDir, 'report.json')),
+    );
+    const counts = (parsed as SummaryCounts).summary?.byOutcome ?? {};
+    const text = ['exact', 'inferred', 'defaulted', 'fallback']
+      .map((name) => `${name} ${String(counts[name] ?? 0)}`)
+      .join(' · ');
+    lines.push(`sites: ${text}`);
+  } catch {
+    lines.push('sites: no report was written');
+  }
+  lines.push(`report: ${posix.join(reportDir, 'report.md')}`);
+  return `${lines.join('\n')}\n`;
 }
 
 async function runReport(io: Io): Promise<ExitCode> {

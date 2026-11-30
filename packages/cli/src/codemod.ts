@@ -40,6 +40,8 @@ export interface CodemodResult {
   readonly passes: number;
   readonly changedFiles: readonly string[];
   readonly residual: readonly SiteDraft[];
+  /** Sites a migrate rule offered a fix for in the first pass (the rewrites); optional so fake results may omit it. */
+  readonly applied?: readonly SiteDraft[];
   readonly maxPassesReached: boolean;
   readonly errors: readonly CodemodWriteError[];
 }
@@ -82,6 +84,18 @@ function ruleName(ruleId: string): string {
   return ruleId.startsWith(prefix) ? ruleId.slice(prefix.length) : ruleId;
 }
 
+function draftOf(file: string, message: Linter.LintMessage): SiteDraft {
+  return {
+    rule: ruleName(message.ruleId ?? ''),
+    messageId: message.messageId ?? '',
+    file,
+    line: message.line,
+    column: message.column,
+    key: mappingKey(message.message),
+    message: message.message,
+  };
+}
+
 function buildRules(
   plugin: ESLint.Plugin,
   ruleOptions: Readonly<Record<string, unknown>>,
@@ -95,12 +109,17 @@ function buildRules(
   return rules;
 }
 
-function createEslint(cwd: string, plugin: ESLint.Plugin, rules: Linter.RulesRecord): ESLint {
+function createEslint(
+  cwd: string,
+  plugin: ESLint.Plugin,
+  rules: Linter.RulesRecord,
+  fix: boolean,
+): ESLint {
   return new ESLint({
     cwd,
     overrideConfigFile: true,
     ignore: false,
-    fix: true,
+    fix,
     overrideConfig: [
       {
         files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
@@ -138,10 +157,23 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
   let passes = 0;
   let maxPassesReached = false;
   let residual: SiteDraft[] = [];
+  const applied: SiteDraft[] = [];
 
   while (active.length > 0 && passes < maxPasses) {
     passes += 1;
-    const eslint = createEslint(cwd, plugin, rules);
+    if (passes === 1) {
+      const probe = await createEslint(cwd, plugin, rules, false).lintFiles(
+        active.map((file) => resolve(cwd, file)),
+      );
+      for (const result of probe) {
+        const file = toRelative(cwd, result.filePath);
+        for (const message of result.messages) {
+          if (message.ruleId === null || message.fix === undefined) continue;
+          applied.push(draftOf(file, message));
+        }
+      }
+    }
+    const eslint = createEslint(cwd, plugin, rules, true);
     const results = await eslint.lintFiles(active.map((file) => resolve(cwd, file)));
     const failed = new Set<string>();
     let fixedAny = false;
@@ -156,15 +188,7 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
       }
       for (const message of result.messages) {
         if (message.ruleId === null) continue;
-        residual.push({
-          rule: ruleName(message.ruleId),
-          messageId: message.messageId ?? '',
-          file,
-          line: message.line,
-          column: message.column,
-          key: mappingKey(message.message),
-          message: message.message,
-        });
+        residual.push(draftOf(file, message));
       }
       if (result.output === undefined) continue;
       fixedAny = true;
@@ -191,6 +215,7 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
     passes,
     changedFiles: options.files.filter((file) => changed.has(file)),
     residual,
+    applied: applied.filter((draft) => changed.has(draft.file)),
     maxPassesReached,
     errors: options.files.flatMap((file) => {
       const error = errors.get(file);

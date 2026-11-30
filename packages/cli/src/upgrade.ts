@@ -112,6 +112,9 @@ export const CLI_VERSION = '0.1.0';
 /** Written as the mapping hash while the lint plugin exposes none. */
 export const MAPPINGS_HASH_UNAVAILABLE = 'unavailable';
 
+/** Group of the mapping row that stands in for a site the codemod rewrote. */
+export const APPLIED_GROUP = 'codemod';
+
 /** Group of the mapping row that stands in for a residual site the codemod left in place. */
 export const RESIDUAL_GROUP = 'unmapped';
 
@@ -431,9 +434,28 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
     const hashAfter = await hashes(cwd, sourceAfter, ports);
     const finishedAt = new Date(ports.clock.nowMs()).toISOString();
     const rows: Record<string, MappingRow> = {};
-    const sites: SiteInput[] = codemod.residual.map((draft) => {
+    const rewritten: SiteInput[] = (codemod.applied ?? []).map((draft) => {
       const key = draft.key ?? `${draft.rule}/${draft.messageId}`;
       rows[key] = {
+        group: APPLIED_GROUP,
+        outcome: 'inferred',
+        confidence: 'medium',
+        semantics: [],
+        decisions: [],
+        row: { id: key, ref: draft.rule },
+      };
+      return {
+        file: draft.file,
+        line: draft.line,
+        column: draft.column,
+        from: { module: key, name: draft.rule },
+        to: { kind: 'better-effect' },
+        key,
+      };
+    });
+    const leftover: SiteInput[] = codemod.residual.map((draft) => {
+      const key = draft.key ?? `${draft.rule}/${draft.messageId}`;
+      rows[key] ??= {
         group: RESIDUAL_GROUP,
         outcome: 'fallback',
         confidence: 'low',
@@ -451,6 +473,7 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
         fallback: { kind: 'F3', reason: draft.message },
       };
     });
+    const sites: SiteInput[] = [...rewritten, ...leftover];
     const added: DependencyRecord[] = outcome.changes
       .filter((change) => change.action === 'added')
       .map((change) => ({
