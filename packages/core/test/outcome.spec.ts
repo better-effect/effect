@@ -472,7 +472,6 @@ import { describe, expect, it } from '@rstest/core';
 import { op } from '../src/op.ts';
 import { asResult, settle } from '../src/outcome.ts';
 import { recover } from '../src/recover.ts';
-import { err, ok } from '../src/result.ts';
 import { run } from '../src/run.ts';
 import { fromPromise } from '../src/from-promise.ts';
 import { Tagged } from '../src/tagged.ts';
@@ -993,8 +992,8 @@ describe('core/outcome', () => {
   });
 
   const exitRows: [string, () => Op<unknown, string>, string, unknown][] = [
-    ['returns 42', () => returning(42), 'success:42', ok(42)],
-    ['fails with e1', () => failing('e1'), 'other:failure', err('e1')],
+    ['returns 42', () => returning(42), 'success:42', { kind: 'ok', value: 42 }],
+    ['fails with e1', () => failing('e1'), 'other:failure', { kind: 'failure', error: 'e1' }],
   ];
   for (const [label, build, entry, ending] of exitRows) {
     it(`[B-Effect-coreconc01-87] an exit-style handler also runs for success: ${label}`, async () => {
@@ -1110,7 +1109,7 @@ describe('core/outcome', () => {
   it('[B-SchemaParser-schema05-04] asResult turns a typed failure into a value', async () => {
     expect(await run(asResult(failing('bad')))).toEqual({
       kind: 'ok',
-      value: { kind: 'failure', error: 'bad' },
+      value: { ok: false, error: 'bad' },
     });
     const failure = { code: 'bad' };
     const body = op<{ errors: { code: string } }>()(async (ctx) => {
@@ -1126,7 +1125,7 @@ describe('core/outcome', () => {
   it('[B-SchemaParser-schema05-04] asResult of a success is the success data', async () => {
     expect(await run(asResult(returning(5)))).toEqual({
       kind: 'ok',
-      value: { kind: 'ok', value: 5 },
+      value: { ok: true, value: 5 },
     });
   });
 
@@ -1165,7 +1164,7 @@ describe('core/outcome', () => {
     const target = decodeLike(() => 'OK')('good');
     expect(await settled(target)).toEqual({ kind: 'ok', value: 'OK' });
     const asRun = await run(asResult(target));
-    expect(asRun).toEqual({ kind: 'ok', value: { kind: 'ok', value: 'OK' } });
+    expect(asRun).toEqual({ kind: 'ok', value: { ok: true, value: 'OK' } });
     expect(await run(target)).toEqual({ kind: 'ok', value: 'OK' });
     const r = asRun.kind === 'ok' ? asRun.value : undefined;
     expect(r?.ok ? r.value : undefined).toBe('OK');

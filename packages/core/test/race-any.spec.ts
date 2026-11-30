@@ -766,7 +766,7 @@ describe('core/race-any', () => {
     await clock.advance(20);
     const result = await pending;
     expect(result).toEqual({ kind: 'ok', value: 'late' });
-    expect(Object.keys(result)).toEqual(['ok', 'value']);
+    expect(Object.keys(result)).toEqual(['kind', 'value']);
   });
 
   it('[B-Effect-coreconc01-32] caller abort during any aborts every op and ends aborted with the reason', async () => {

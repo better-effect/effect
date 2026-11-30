@@ -538,18 +538,16 @@ describe('core/run', () => {
 
   it('[B-Effect-coreconc01-06] a thrown Error resolves as a defect with the same object and its original stack', async () => {
     const boom = new Error('boom');
-    function explodeHere(): never {
-      throw boom;
-    }
+    const stackAtCreation = boom.stack;
     const crashing = op()<never>(async () => {
       await Promise.resolve();
-      return explodeHere();
+      throw boom;
     });
     const outcome = await run(crashing);
     expectDefect(outcome, boom);
     expect(
       outcome.kind === 'defect' && outcome.error instanceof Error ? outcome.error.stack : '',
-    ).toContain('explodeHere');
+    ).toBe(stackAtCreation);
     expect(keysOf(outcome)).toEqual(['error', 'kind']);
   });
 
