@@ -16,6 +16,7 @@ import {
 import { generateModules } from './generate.ts';
 import { DEFAULT_HARNESS_RUNS, runHarness } from './harness.ts';
 import type { HarnessResult } from './harness.ts';
+import type { PolishGit, PolishHarness } from './polish.ts';
 import type { Ports } from './ports.ts';
 import { preflight } from './preflight.ts';
 import { bundlerEntriesOf, effectStillImported, listSourceFiles, loadProject } from './project.ts';
@@ -61,6 +62,14 @@ export const DEFAULT_STAGES: UpgradeStages = {
   writeReport,
 };
 
+/** Polish loop settings of `upgrade`; absent means the loop is off. */
+export interface UpgradePolish {
+  readonly harness: PolishHarness;
+  readonly maxRounds?: number;
+  readonly git?: PolishGit;
+  readonly markedTests?: ReadonlySet<string>;
+}
+
 /** Options of `better-effect upgrade` (flags of the task, already parsed). */
 export interface UpgradeOptions {
   /** Absolute project root (the working tree is the after side). */
@@ -85,6 +94,8 @@ export interface UpgradeOptions {
   readonly allowNodeMismatch: boolean;
   /** Node version to test against `engines.node` (`process.version` when absent). */
   readonly nodeVersion?: string;
+  /** The optional harness polish loop (off when absent). */
+  readonly polish?: UpgradePolish;
   /** Stages to use instead of `DEFAULT_STAGES` (partial overrides). */
   readonly stages?: Partial<UpgradeStages>;
 }

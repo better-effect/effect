@@ -121,3 +121,4 @@ export { UNMAPPED_GROUP, resolveSite } from './report-sites.ts';
 export type { DraftFate, GeneratedNameRow, ResolvedSite } from './report-sites.ts';
 export { parseBenchArgs, runBenchCommand } from './bench-command.ts';
 export type { BenchOptions, ParsedBenchArgs } from './bench-command.ts';
+export { MIGRATION_DEFAULTS } from './polish.ts';
