@@ -1,10 +1,11 @@
 import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { defineYagniRule } from '../kit/create-rule.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
+import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
 import { ttlText } from './migrate-cache/ttl.ts';
@@ -12,6 +13,8 @@ import { descendantsOf } from './migrate-services/edits.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
+type Options = readonly [{ readonly memoExports: RuleHints['memoExports'] }];
+const DEFAULT_OPTIONS: Options = [{ memoExports: [] }];
 
 /** Parameter name of the generated `key` function when the lookup does not name one. */
 export const DEFAULT_KEY_PARAM = 'k';
@@ -43,16 +46,23 @@ export const migrateCacheRule: YagniRule = defineYagniRule({
   meta: {
     type: 'problem',
     fixable: 'code',
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: { memoExports: { type: 'array', items: { type: 'string' } } },
+        additionalProperties: false,
+      },
+    ],
     docs: {
       description: 'Replace Effect Cache with a memoised factory built by memo.',
       url: guideUrl('cache-memo'),
     },
     messages: messagesOf('migrate-cache'),
   },
-  defaultOptions: [],
+  defaultOptions: DEFAULT_OPTIONS,
   createOnce: (context) => {
     let bindings: Bindings = new Map();
+    let hinted: ReadonlySet<string> = new Set();
 
     const text = (node: NodeRecord): string => context.sourceCode.getText(asNode(node));
 
@@ -204,18 +214,17 @@ export const migrateCacheRule: YagniRule = defineYagniRule({
       });
     };
 
+    /** True when `node` is an identifier the option lists or a construction declared in this file. */
+    const isMemoRead = (node: unknown, from: NodeRecord): node is NodeRecord =>
+      isRecord(node) &&
+      node['type'] === 'Identifier' &&
+      (hinted.has(String(node['name'])) || isCacheConstruction(from, String(node['name'])));
+
     /** `yield* construction` reads the memoised function itself: the memo is not an op. */
     const checkYield = (node: Node): void => {
       const record = asRecord(node);
       const argument = record['argument'];
-      if (
-        record['delegate'] !== true ||
-        !isRecord(argument) ||
-        argument['type'] !== 'Identifier' ||
-        !isCacheConstruction(record, String(argument['name']))
-      ) {
-        return;
-      }
+      if (record['delegate'] !== true || !isMemoRead(argument, record)) return;
       context.report({
         node,
         messageId: 'autoMemo',
@@ -223,8 +232,34 @@ export const migrateCacheRule: YagniRule = defineYagniRule({
       });
     };
 
+    /** `await use(listed)` (a read migrate-gen already rewrote) is the memoised function itself too. */
+    const checkAwait = (node: Node): void => {
+      const record = asRecord(node);
+      const call = record['argument'];
+      if (!isRecord(call) || call['type'] !== 'CallExpression') return;
+      const callee = call['callee'];
+      const args = call['arguments'] as readonly NodeRecord[];
+      const [only] = args;
+      if (
+        !isRecord(callee) ||
+        callee['type'] !== 'Identifier' ||
+        callee['name'] !== 'use' ||
+        args.length !== 1 ||
+        only?.['type'] !== 'Identifier' ||
+        !hinted.has(String(only['name']))
+      ) {
+        return;
+      }
+      context.report({ node, messageId: 'autoMemo', fix: replaceFix(record, text(only)) });
+    };
+
     return {
+      before(): void {
+        const [options] = readOptions<Options>(context, DEFAULT_OPTIONS);
+        hinted = new Set(options.memoExports);
+      },
       YieldExpression: checkYield,
+      AwaitExpression: checkAwait,
       Program(program: Node): void {
         bindings = collectBindingsWithGlobals(
           context.sourceCode,
