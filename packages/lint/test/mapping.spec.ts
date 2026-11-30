@@ -103,6 +103,34 @@ Feature: Migration mapping table
     And a list with a duplicate name is detected as invalid
     And an unknown name has no generated module
 
+  [h7-content] Scenario: no stale token in any replacement text (SP-16, DL-58)
+    Given every MAPPING replacement and every MODULE_FATES target
+    Then none contains a ".ok" property access, an "_tag" access or the word "adapter"
+    And none still carries the open question Q-C08-03
+
+  [h7-content] Scenario: the stale-token check itself (invalid and exceptional input)
+    Given a text with "r.ok", one with "e._tag", one with "an adapter", one with "Q-C08-03" and an empty text
+    Then the check flags the first four and accepts the empty text and a text with "r.kind === 'ok'"
+
+  [h7-content] Scenario: raceFirst and raceAllFirst are decided (DL-59)
+    Then both rows are core rows that show race, say first to settle like Promise.race and name Effect's race as any
+    And both carry DL-59, and so do Effect.race and Effect.raceAll
+
+  [h7-content] Scenario: result checks read the kind (SP-16)
+    Then Effect.isSuccess, Effect.isFailure, Effect.fromResult, Effect.partition, Effect.validate, Exit.isSuccess and Exit.isFailure all mention a "kind" check
+
+  [h7-content] Scenario: error discriminants read name (SP-16)
+    Then Effect.catchReason, catchReasons, unwrapReason, tapError, tapErrorTag and TagsWithReason read "name"
+    And the Filter and Result module fates say "x.name" and "r.kind === 'ok'"
+
+  [h7-content] Scenario: sequential zips and airlock without retry (DL-59, DL-54)
+    Then Effect.zip and Effect.zipWith show "concurrency: 1"
+    And Effect.tryPromise shows "retry: false" and DL-54
+
+  [h7-content] Scenario: entry points and detached work live in recipes
+    Then the Runtime module fate names the process-main recipe airlocks/main.ts
+    And Effect.forkDetach names recipes for waitUntil
+
 Unit tests are generated from this BDD description.
 */
 import { readFileSync } from 'node:fs';
@@ -719,5 +747,98 @@ describe('mapping provenance', () => {
   it('points every module fate at its Module disposition line', () => {
     const offenders = fateOffenders();
     expect(offenders.slice(0, 20), `${String(offenders.length)} offenders`).toEqual([]);
+  });
+});
+
+const STALE_TOKENS: readonly RegExp[] = [/\.ok\b/, /_tag/, /adapter/i, /Q-C08-03/];
+
+function staleTokens(text: string): readonly string[] {
+  return STALE_TOKENS.filter((token) => token.test(text)).map((token) => token.source);
+}
+
+describe('mapping H7 content', () => {
+  it('[h7-content] no stale token in any replacement text', () => {
+    const offenders = [
+      ...MAPPING.filter((entry) => staleTokens(entry.replacement).length > 0).map(
+        (entry) => entry.key,
+      ),
+      ...MODULE_FATES.filter((fate) => staleTokens(fate.target).length > 0).map(
+        (fate) => fate.module,
+      ),
+    ];
+    expect(offenders).toEqual([]);
+  });
+
+  it('[h7-content] the stale-token check flags stale text and accepts current text', () => {
+    expect(staleTokens('if (!r.ok) return')).toHaveLength(1);
+    expect(staleTokens('warn(e._tag)')).toHaveLength(1);
+    expect(staleTokens('waitUntil in adapters')).toHaveLength(1);
+    expect(staleTokens('Q-C08-03: open')).toHaveLength(1);
+    expect(staleTokens('')).toEqual([]);
+    expect(staleTokens("if (r.kind === 'ok') return")).toEqual([]);
+  });
+
+  it('[h7-content] raceFirst and raceAllFirst are decided by DL-59', () => {
+    for (const member of ['raceFirst', 'raceAllFirst']) {
+      const entry = entryOf('Effect', member);
+      expect(entry.target, member).toBe('@better-effect/core');
+      expect(entry.replacement, member).toContain('race([a, b, c])');
+      expect(entry.replacement, member).toContain('Promise.race');
+      expect(entry.replacement, member).toMatch(/`race` \(first success\) is `any`/);
+      expect(entry.decisions, member).toContain('DL-59');
+    }
+    for (const member of ['race', 'raceAll']) {
+      expect(entryOf('Effect', member).decisions, member).toContain('DL-59');
+    }
+  });
+
+  it('[h7-content] result checks read the kind', () => {
+    const keys = [
+      ['Effect', 'isSuccess'],
+      ['Effect', 'isFailure'],
+      ['Effect', 'fromResult'],
+      ['Effect', 'partition'],
+      ['Effect', 'validate'],
+      ['Exit', 'isSuccess'],
+      ['Exit', 'isFailure'],
+    ] as const;
+    for (const [module, member] of keys) {
+      expect(entryOf(module, member).replacement, `${module}.${member}`).toMatch(
+        /kind (===|!==) 'ok'/,
+      );
+    }
+  });
+
+  it('[h7-content] error discriminants read name', () => {
+    const members = [
+      'catchReason',
+      'catchReasons',
+      'unwrapReason',
+      'tapError',
+      'tapErrorTag',
+      'TagsWithReason',
+    ];
+    for (const member of members) {
+      expect(entryOf('Effect', member).replacement, member).toMatch(/\bname\b/);
+    }
+    expect(MODULE_FATES.find((fate) => fate.module === 'Filter')?.target).toContain('`x.name`');
+    expect(MODULE_FATES.find((fate) => fate.module === 'Result')?.target).toContain(
+      "`if (r.kind === 'ok')`",
+    );
+  });
+
+  it('[h7-content] sequential zips and airlock without retry', () => {
+    expect(entryOf('Effect', 'zip').replacement).toContain('concurrency: 1');
+    expect(entryOf('Effect', 'zipWith').replacement).toContain('concurrency: 1');
+    const tryPromise = entryOf('Effect', 'tryPromise');
+    expect(tryPromise.replacement).toContain('retry: false');
+    expect(tryPromise.replacement).toContain('DL-54');
+  });
+
+  it('[h7-content] entry points and detached work live in recipes', () => {
+    const runtime = MODULE_FATES.find((fate) => fate.module === 'Runtime');
+    expect(runtime?.target).toContain('process-main recipe');
+    expect(runtime?.target).toContain('airlocks/main.ts');
+    expect(entryOf('Effect', 'forkDetach').replacement).toContain('`waitUntil` in recipes');
   });
 });
