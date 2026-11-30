@@ -1,5 +1,5 @@
 /*
-# Feature: yagni-effect/migrate-schedule (packages/eslint-plugin-yagni-effect, src/rules/migrate-schedule.ts)
+# Feature: @better-effect/migrate-schedule (packages/lint, src/rules/migrate-schedule.ts)
 
 Task T-331. Rule kind: migration. Mode: syntax. Fix: auto and suggest. Target: `retry(op, { times, delay | policy, retryIf, retryOnError })` and `repeat(op, ...)` from `@better-effect/schedule`, plus the policy constructors `exponential`, `fixed`, `jitter` (see `ai-plans/bdd/schedule/retry.feature.md`, `policies.feature.md`).
 
@@ -16,7 +16,7 @@ Message ids: `autoRetry`, `autoRepeat` (auto), `suggestRetryOnValue` (suggestion
 Background:
 ```gherkin
 Background:
-  Given the rule `yagni-effect/migrate-schedule` is enabled at severity error
+  Given the rule `@better-effect/migrate-schedule` is enabled at severity error
   And the file under lint is `src/sample.ts` with `Effect`, `Schedule`, `Duration` imported from effect
   And the host is any of oxlint, ESLint 10 or rslint
 ```

@@ -1,5 +1,5 @@
 /*
-# Feature: yagni-effect/migrate-resources-logging (packages/eslint-plugin-yagni-effect, src/rules/migrate-resources-logging.ts)
+# Feature: @better-effect/migrate-resources-logging (packages/lint, src/rules/migrate-resources-logging.ts)
 
 Task T-343. Rule kind: migration. Mode: syntax. Fix: suggest and manual only: resource and logging code changes shape, so the reader accepts each rewrite. Targets (core.d.ts section 8): `resource(acquire, release, options?)` which yields a `Resource<T>` (`{ value }` plus async disposal) used with `await using`; plain `try/finally`; and an injected log port instead of Effect's logger.
 
@@ -15,7 +15,7 @@ Message ids: `suggestResource` (suggestion id `toResource`, guide `#resources`),
 Background:
 ```gherkin
 Background:
-  Given the rule `yagni-effect/migrate-resources-logging` is enabled at severity error
+  Given the rule `@better-effect/migrate-resources-logging` is enabled at severity error
   And the file under lint is `src/sample.ts` with `Effect`, `Logger` imported from effect
   And the host is any of oxlint, ESLint 10 or rslint
 ```

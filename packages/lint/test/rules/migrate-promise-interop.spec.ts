@@ -1,5 +1,5 @@
 /*
-# Feature: yagni-effect/migrate-promise-interop (packages/eslint-plugin-yagni-effect, src/rules/migrate-promise-interop.ts)
+# Feature: @better-effect/migrate-promise-interop (packages/lint, src/rules/migrate-promise-interop.ts)
 
 Task T-316. Rule kind: migration. Mode: syntax. Fix: auto for `Effect.tryPromise({ try, catch })`, `Effect.try({ try, catch })` and `Effect.promise`; suggestion for the function form of `tryPromise` and for `Effect.callback`; manual for the rest. Target: `fromPromise(f, mapError)` (core.d.ts section 4): `f` receives the run's signal, a rejection or sync throw goes through `mapError`, and `mapError` is required.
 
@@ -17,7 +17,7 @@ How to read this file: each scenario is a gherkin block followed by fenced `ts` 
 Background:
 ```gherkin
 Background:
-  Given the rule `yagni-effect/migrate-promise-interop` is enabled at severity error
+  Given the rule `@better-effect/migrate-promise-interop` is enabled at severity error
   And the file under lint is `src/sample.ts` with `Effect` imported from effect
   And the host is any of oxlint, ESLint 10 or rslint
 ```

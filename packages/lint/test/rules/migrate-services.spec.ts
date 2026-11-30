@@ -1,5 +1,5 @@
 /*
-# Feature: yagni-effect/migrate-services (packages/eslint-plugin-yagni-effect, src/rules/migrate-services.ts)
+# Feature: @better-effect/migrate-services (packages/lint, src/rules/migrate-services.ts)
 
 Task T-337. Rule kind: migration. Mode: syntax. Fix: auto (service class with an empty body), suggest, manual.
 
@@ -18,7 +18,7 @@ Message ids: `autoServiceInterface` (auto), `suggestServiceFactory` (suggestion 
 Background:
 ```gherkin
 Background:
-  Given the rule `yagni-effect/migrate-services` is enabled at severity error
+  Given the rule `@better-effect/migrate-services` is enabled at severity error
   And the file under lint is `src/sample.ts` with `Context`, `Layer`, `Effect`, `ManagedRuntime` imported from effect
   And the host is any of oxlint, ESLint 10 or rslint
 ```

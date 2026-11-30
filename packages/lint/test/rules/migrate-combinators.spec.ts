@@ -1,5 +1,5 @@
 /*
-# Feature: yagni-effect/migrate-combinators (packages/eslint-plugin-yagni-effect, src/rules/migrate-combinators.ts)
+# Feature: @better-effect/migrate-combinators (packages/lint, src/rules/migrate-combinators.ts)
 
 Task T-319. Rule kind: migration. Mode: syntax. Decision D-YE-09: value combinators and constructors outside generators: map, tap, as, asVoid, andThen, flatMap, succeed, sync, fail, die, provideService, filterOrFail, ignore, orDie, flip.
 
@@ -19,7 +19,7 @@ How to read this file: each scenario is a gherkin block followed by fenced `ts` 
 Background:
 ```gherkin
 Background:
-  Given the rule `yagni-effect/migrate-combinators` is enabled at severity error
+  Given the rule `@better-effect/migrate-combinators` is enabled at severity error
   And the file under lint is `src/sample.ts` with `Effect` imported from effect
   And the host is any of oxlint, ESLint 10 or rslint
 ```

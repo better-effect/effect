@@ -1,5 +1,5 @@
 /*
-# Feature: yagni-effect/migrate-pipe (packages/eslint-plugin-yagni-effect, src/rules/migrate-pipe.ts)
+# Feature: @better-effect/migrate-pipe (packages/lint, src/rules/migrate-pipe.ts)
 
 Task T-307. Rule kind: migration. Mode: syntax. Fix: auto. Decision D-YE-08: pipelines become nested data-first calls, so every pass still yields valid Effect code and each other rule rewrites one call at a time.
 
@@ -14,7 +14,7 @@ How to read this file: each scenario is a gherkin block followed by fenced `ts` 
 Background:
 ```gherkin
 Background:
-  Given the rule `yagni-effect/migrate-pipe` is enabled at severity error
+  Given the rule `@better-effect/migrate-pipe` is enabled at severity error
   And the file under lint is `src/sample.ts` with `Effect`, `Layer`, `Schedule` and `pipe` imported from effect
   And the host is any of oxlint, ESLint 10 or rslint
 ```

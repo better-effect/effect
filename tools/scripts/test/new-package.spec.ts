@@ -22,8 +22,8 @@ Feature: Package skeleton generator
     And project.json tags are ["scope:lib","type:package"]
 
   Scenario: [NP-05] the plugin kind is unscoped, Node-typed and has no size target
-    When renderPackage runs for name "eslint-plugin-yagni-effect", kind "plugin"
-    Then package.json name is "eslint-plugin-yagni-effect"
+    When renderPackage runs for name "@better-effect/lint", kind "plugin"
+    Then package.json name is "@better-effect/lint"
     And project.json tags are ["scope:tooling","type:plugin"] and there is no size target
     And tsconfig.lib.json compilerOptions.types is ["node"]
 
@@ -223,8 +223,8 @@ describe('new-package', () => {
   });
 
   it('[NP-05] the plugin kind is unscoped, Node-typed and has no size target', () => {
-    const files = render({ name: 'eslint-plugin-yagni-effect', kind: 'plugin' });
-    expect(json(files, 'package.json')['name']).toBe('eslint-plugin-yagni-effect');
+    const files = render({ name: '@better-effect/lint', kind: 'plugin' });
+    expect(json(files, 'package.json')['name']).toBe('@better-effect/lint');
     const project = json(files, 'project.json');
     expect(project['tags']).toEqual(['scope:tooling', 'type:plugin']);
     expect(Object.keys(child(project, 'targets'))).not.toContain('size');

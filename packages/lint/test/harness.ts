@@ -108,7 +108,10 @@ export function runRuleCases(
     EslintRuleTester.describe = describe;
     EslintRuleTester.it = it;
     EslintRuleTester.itOnly = it;
-    const plugin = eslintCompatPlugin({ meta: { name: 'yagni-harness' }, rules: { [name]: rule } });
+    const plugin = eslintCompatPlugin({
+      meta: { name: 'better-effect-lint-harness' },
+      rules: { [name]: rule },
+    });
     const eslintRule = plugin.rules[name] as unknown as Rule.RuleModule;
     const tester = new EslintRuleTester({
       languageOptions: {

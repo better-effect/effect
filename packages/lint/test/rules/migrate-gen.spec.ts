@@ -1,5 +1,5 @@
 /*
-# Feature: yagni-effect/migrate-gen (packages/eslint-plugin-yagni-effect, src/rules/migrate-gen.ts)
+# Feature: @better-effect/migrate-gen (packages/lint, src/rules/migrate-gen.ts)
 
 Task T-313. Rule kind: migration. Mode: syntax, plus typed suggestions where type information exists. Fix: auto when the generator is self-contained, otherwise suggest (typed) or manual.
 
@@ -26,7 +26,7 @@ How to read this file: each scenario is a gherkin block followed by fenced `ts` 
 Background:
 ```gherkin
 Background:
-  Given the rule `yagni-effect/migrate-gen` is enabled at severity error
+  Given the rule `@better-effect/migrate-gen` is enabled at severity error
   And the file under lint is `src/sample.ts` with `Effect`, `Clock`, `Duration` imported from effect
   And the host is any of oxlint, ESLint 10 or rslint, without type information unless a scenario says "typed"
 ```

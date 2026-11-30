@@ -1,5 +1,5 @@
 /*
-# Feature: yagni-effect/migrate-tagged-error (packages/eslint-plugin-yagni-effect, src/rules/migrate-tagged-error.ts)
+# Feature: @better-effect/migrate-tagged-error (packages/lint, src/rules/migrate-tagged-error.ts)
 
 Task T-310. Rule kind: migration. Mode: syntax. Fix: auto (and suggestion for `Data.Error`). Target: `class X extends Tagged('X')<Fields> {}` from `@better-effect/core` (core.d.ts section 5).
 
@@ -12,7 +12,7 @@ How to read this file: each scenario is a gherkin block followed by fenced `ts` 
 Background:
 ```gherkin
 Background:
-  Given the rule `yagni-effect/migrate-tagged-error` is enabled at severity error
+  Given the rule `@better-effect/migrate-tagged-error` is enabled at severity error
   And the file under lint is `src/sample.ts` with `Data`, `Schema` imported from effect
   And the host is any of oxlint, ESLint 10 or rslint
 ```

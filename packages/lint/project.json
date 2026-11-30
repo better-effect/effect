@@ -1,8 +1,8 @@
 {
-  "name": "eslint-plugin-yagni-effect",
+  "name": "lint",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "library",
-  "sourceRoot": "packages/eslint-plugin-yagni-effect/src",
+  "sourceRoot": "packages/lint/src",
   "tags": ["scope:tooling", "type:plugin"],
   "targets": {
     "build": {

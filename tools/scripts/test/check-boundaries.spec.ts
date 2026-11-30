@@ -17,7 +17,7 @@ Feature: Module boundaries between workspace projects
     And given cache depends on test, that edge passes
 
   Scenario: [BD-04] the plugin must not depend on library projects
-    Given eslint-plugin-yagni-effect (scope:tooling,type:plugin) depends on core
+    Given @better-effect/lint (scope:tooling,type:plugin) depends on core
     Then it exits 1
 
   Scenario: [BD-05] library projects must not depend on tooling
@@ -96,8 +96,8 @@ const CACHE: Proj = { name: 'cache', root: 'packages/cache', tags: ['scope:lib',
 const TEST: Proj = { name: 'test', root: 'packages/test', tags: ['scope:lib', 'type:package'] };
 const TOOLS: Proj = { name: 'tools', root: 'tools', tags: ['scope:tooling'] };
 const PLUGIN: Proj = {
-  name: 'eslint-plugin-yagni-effect',
-  root: 'packages/eslint-plugin-yagni-effect',
+  name: '@better-effect/lint',
+  root: 'packages/lint',
   tags: ['scope:tooling', 'type:plugin'],
 };
 
@@ -225,9 +225,7 @@ describe('check-boundaries', () => {
   });
 
   it('[BD-04] the plugin must not depend on library projects', async () => {
-    const result = await run(
-      makeWorkspace([CORE, PLUGIN], [['eslint-plugin-yagni-effect', 'core']]),
-    );
+    const result = await run(makeWorkspace([CORE, PLUGIN], [['@better-effect/lint', 'core']]));
     expect(result.code).toBe(1);
   });
 

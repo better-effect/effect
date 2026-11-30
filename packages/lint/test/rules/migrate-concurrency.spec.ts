@@ -1,5 +1,5 @@
 /*
-# Feature: yagni-effect/migrate-concurrency (packages/eslint-plugin-yagni-effect, src/rules/migrate-concurrency.ts)
+# Feature: @better-effect/migrate-concurrency (packages/lint, src/rules/migrate-concurrency.ts)
 
 Task T-328. Rule kind: migration. Mode: syntax. Fix: auto, suggest and manual.
 
@@ -20,7 +20,7 @@ Imports are not edited here (D-YE-06). How to read this file: each scenario is a
 Background:
 ```gherkin
 Background:
-  Given the rule `yagni-effect/migrate-concurrency` is enabled at severity error
+  Given the rule `@better-effect/migrate-concurrency` is enabled at severity error
   And the file under lint is `src/sample.ts` with `Effect`, `Duration`, `Fiber` imported from effect
   And the host is any of oxlint, ESLint 10 or rslint, without type information unless a scenario says "typed"
 ```

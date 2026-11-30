@@ -1,5 +1,5 @@
 /*
-# yagni-effect/explicit-return-type
+# @better-effect/explicit-return-type
 
 Enforcer rule. Exported functions and exported arrow-function constants must declare their return type, so the public surface of a migrated module does not depend on inference. Code under check follows `docs/architecture/phase2/core.d.ts` (an op factory returns `Op<A, E, R>`).
 
@@ -13,10 +13,10 @@ Rule contract:
 
 ```gherkin
 @rule:explicit-return-type @enforcer
-Feature: yagni-effect/explicit-return-type
+Feature: @better-effect/explicit-return-type
 
   Background:
-    Given the rule "yagni-effect/explicit-return-type" is enabled at severity error
+    Given the rule "@better-effect/explicit-return-type" is enabled at severity error
     And the file under lint is "src/sample.ts"
     And the host is any of oxlint, ESLint or rslint unless a scenario says otherwise
 

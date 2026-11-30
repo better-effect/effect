@@ -1,5 +1,5 @@
 /*
-# Feature: yagni-effect/migrate-time (packages/eslint-plugin-yagni-effect, src/rules/migrate-time.ts)
+# Feature: @better-effect/migrate-time (packages/lint, src/rules/migrate-time.ts)
 
 Task T-325. Rule kind: migration. Mode: syntax. Fix: auto and manual. Core facts (core.d.ts section 3): all durations are plain milliseconds (D-21); `now()` and `sleep(ms)` are members of the op context, not standalone exports (VERIFY V-13), so a time effect outside an op body gets wrapped in `op()(async ({ now, sleep }) => ...)`.
 
@@ -16,7 +16,7 @@ Message ids: `autoDuration`, `autoDurationType`, `autoSleep`, `autoClock` (auto)
 Background:
 ```gherkin
 Background:
-  Given the rule `yagni-effect/migrate-time` is enabled at severity error
+  Given the rule `@better-effect/migrate-time` is enabled at severity error
   And the file under lint is `src/sample.ts` with `Effect`, `Clock`, `Duration`, `Layer` imported from effect
   And the host is any of oxlint, ESLint 10 or rslint
 ```

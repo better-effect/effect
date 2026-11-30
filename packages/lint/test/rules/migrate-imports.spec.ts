@@ -1,5 +1,5 @@
 /*
-# Feature: yagni-effect/migrate-imports (packages/eslint-plugin-yagni-effect, src/rules/migrate-imports.ts)
+# Feature: @better-effect/migrate-imports (packages/lint, src/rules/migrate-imports.ts)
 
 Task T-304. Rule kind: migration. Mode: syntax. Fix: auto (import declarations) plus manual reports. Guide: `docs/migration/effect-to-better-effect.md`.
 
@@ -24,7 +24,7 @@ Ordering: `import type` declaration first, then value declaration, per package; 
 Background:
 ```gherkin
 Background:
-  Given the rule `yagni-effect/migrate-imports` is enabled at severity error
+  Given the rule `@better-effect/migrate-imports` is enabled at severity error
   And the file under lint is `src/sample.ts`
   And the host is any of oxlint, ESLint 10 or rslint (syntax-only, no type information is used)
   And "better-effect packages" means `@better-effect/core`, `@better-effect/schedule`, `@better-effect/cache`, `@better-effect/wire`, `@better-effect/test`

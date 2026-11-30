@@ -1,5 +1,5 @@
 /*
-# Feature: yagni-effect/migrate-run (packages/eslint-plugin-yagni-effect, src/rules/migrate-run.ts)
+# Feature: @better-effect/migrate-run (packages/lint, src/rules/migrate-run.ts)
 
 Task T-340. Rule kind: migration. Mode: syntax. Fix: auto, suggest, manual. Targets (core.d.ts section 4): `runOrThrow(op, deps?, ctx?)` (value, or throws), `settle(op)` (an op that yields an `Outcome` with `kind` `ok | failure | defect | aborted`).
 
@@ -15,7 +15,7 @@ Message ids: `autoRunOrThrow`, `autoRunExit` (auto), `suggestRunExit` (suggestio
 Background:
 ```gherkin
 Background:
-  Given the rule `yagni-effect/migrate-run` is enabled at severity error
+  Given the rule `@better-effect/migrate-run` is enabled at severity error
   And the file under lint is `src/sample.ts` with `Effect`, `Exit`, `Cause` imported from effect
   And the host is any of oxlint, ESLint 10 or rslint
 ```

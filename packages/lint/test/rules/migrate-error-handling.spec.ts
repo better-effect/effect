@@ -1,5 +1,5 @@
 /*
-# Feature: yagni-effect/migrate-error-handling (packages/eslint-plugin-yagni-effect, src/rules/migrate-error-handling.ts)
+# Feature: @better-effect/migrate-error-handling (packages/lint, src/rules/migrate-error-handling.ts)
 
 Task T-322. Rule kind: migration. Mode: syntax. Fix: auto for the direct equivalents, suggestion for `catchCause` / `exit` shaped code, manual for variadic and exotic forms.
 
@@ -20,7 +20,7 @@ Imports are not edited here (D-YE-06). How to read this file: each scenario is a
 Background:
 ```gherkin
 Background:
-  Given the rule `yagni-effect/migrate-error-handling` is enabled at severity error
+  Given the rule `@better-effect/migrate-error-handling` is enabled at severity error
   And the file under lint is `src/sample.ts` with `Effect`, `Cause`, `Exit` imported from effect
   And the host is any of oxlint, ESLint 10 or rslint
 ```

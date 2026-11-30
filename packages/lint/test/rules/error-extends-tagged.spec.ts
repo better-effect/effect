@@ -1,5 +1,5 @@
 /*
-# yagni-effect/error-extends-tagged
+# @better-effect/error-extends-tagged
 
 Enforcer rule. Every failure class a project defines must extend `Tagged(tag)` from `@better-effect/core` (see `core.d.ts` section 5), and the tag must equal the class name, so `_tag` discrimination in `recover` works.
 
@@ -12,10 +12,10 @@ Rule contract:
 
 ```gherkin
 @rule:error-extends-tagged @enforcer
-Feature: yagni-effect/error-extends-tagged
+Feature: @better-effect/error-extends-tagged
 
   Background:
-    Given the rule "yagni-effect/error-extends-tagged" is enabled at severity error
+    Given the rule "@better-effect/error-extends-tagged" is enabled at severity error
     And the file under lint is "src/sample.ts"
     And the host is any of oxlint, ESLint or rslint
 

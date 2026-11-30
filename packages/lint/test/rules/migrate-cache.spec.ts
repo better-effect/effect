@@ -1,5 +1,5 @@
 /*
-# Feature: yagni-effect/migrate-cache (packages/eslint-plugin-yagni-effect, src/rules/migrate-cache.ts)
+# Feature: @better-effect/migrate-cache (packages/lint, src/rules/migrate-cache.ts)
 
 Task T-334. Rule kind: migration. Mode: syntax. Fix: suggest only (the move changes the shape from a cache object to a memoised factory, so a human accepts it). Target: `memo(factory, { key, ttl, shareInFlight, capacity })` from `@better-effect/cache` (see `ai-plans/bdd/cache/memo.feature.md`).
 
@@ -16,7 +16,7 @@ Message ids: `suggestMemo` (suggestion id `toMemo`), `suggestCacheGet` (suggesti
 Background:
 ```gherkin
 Background:
-  Given the rule `yagni-effect/migrate-cache` is enabled at severity error
+  Given the rule `@better-effect/migrate-cache` is enabled at severity error
   And the file under lint is `src/sample.ts` with `Cache`, `Duration`, `Effect`, `Exit` imported from effect
   And the host is any of oxlint, ESLint 10 or rslint
 ```
