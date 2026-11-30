@@ -183,37 +183,40 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
     'fix',
     {
       autoAll: [
-        'An Effect `all` call has a direct better-effect form',
-        'Replace it with `all`; see `#concurrency`',
+        'Effect runs this one at a time unless told otherwise, while `all` is concurrent by default',
+        'Pass `concurrency` explicitly, where `1` keeps the old behaviour; see `#concurrency`',
       ],
-      autoRace: [
-        'An Effect `race` call has a direct better-effect form',
-        'Replace it with `race`; see `#concurrency`',
+      autoAny: [
+        "Effect's `race` returns the first success, which is `any` here, while our `race` returns the first to settle",
+        'Use `any([...])`; see `#concurrency`',
       ],
-      autoTimeoutOrElse: [
-        'A timeout with a fallback has a direct better-effect form',
-        'Replace it with `timeout(op, ms, { orElse })`; see `#timeout`',
+      autoTimeout: [
+        '`timeout` takes milliseconds and waits for the aborted operation to stop',
+        'Pass a number and, for a fallback, `{ orElse }`; see `#timeout`',
       ],
-      suggestTimeout: [
-        'The failure type of a timeout becomes `Timeout`',
-        'Update the failure handling; see `#timeout`',
+      autoScope: [
+        'A forked fiber is a child of a `scope`',
+        "Spawn it with `s.spawn` inside `scope(..., { onExit: 'abort' })`; see `#concurrency`",
       ],
-      timeout: ['The timeout wraps an op in the Effect way', 'Rewrite it into `timeout(op, ms)`'],
-      suggestSpreadIterable: [
-        'The iterable is not an array',
-        'Convert it into an array before `.map`',
+      fallbackTimeoutFallback: [
+        'The `orElse` fallback is not a plain value',
+        'Rewrite it by hand as `() => value` or an op; see `#timeout`',
       ],
-      spreadIterable: [
-        'The iterable is not an array',
-        'Convert the iterable into an array before `.map`',
+      fallbackTimeoutShape: [
+        'This timeout has a shape without an automatic rewrite',
+        'Write `timeout(op, ms, { orElse })` by hand with the duration in milliseconds; see `#timeout`',
       ],
-      manualConcurrency: [
-        'This concurrency form has no automatic migration',
-        'Rewrite it by hand; see `#concurrency`',
+      fallbackFiber: [
+        'The fiber escapes this block (stored, returned or passed on)',
+        'Write the child with `scope` and `s.spawn` yourself; see `#concurrency`',
       ],
-      manualFork: [
-        'Fibers have no better-effect counterpart',
-        'Use `scope` and `s.spawn` instead; see `#concurrency`',
+      fallbackConcurrency: [
+        'This option has no direct counterpart',
+        'Write the concurrency by hand, because `allSettled` has a different result shape; see `#concurrency`',
+      ],
+      pendingInner: [
+        'An argument still holds an Effect call that another migration rule rewrites first',
+        'Keep this call as it is, because the inner rule converts it first, then run this rule again',
       ],
     },
   ),
