@@ -1,10 +1,11 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { defineYagniRule } from '../kit/create-rule.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
+import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
@@ -33,6 +34,8 @@ import { messagesOf } from '../catalogue.ts';
 import { depKey } from '../kit/names.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
+type Options = readonly [{ readonly providedDepsExports: RuleHints['providedDepsExports'] }];
+const DEFAULT_OPTIONS: Options = [{ providedDepsExports: [] }];
 
 /** Rewrites Effect services and layers (Context.Service, Layer.*, ManagedRuntime) into interfaces, factories and `wire`. */
 export const migrateServicesRule: YagniRule = defineYagniRule({
@@ -40,16 +43,23 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
   meta: {
     type: 'problem',
     fixable: 'code',
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: { providedDepsExports: { type: 'array', items: { type: 'string' } } },
+        additionalProperties: false,
+      },
+    ],
     docs: {
       description: 'Replace Effect services and layers with interfaces, factories and wire.',
       url: guideUrl('services-wire'),
     },
     messages: messagesOf('migrate-services'),
   },
-  defaultOptions: [],
+  defaultOptions: DEFAULT_OPTIONS,
   createOnce: (context) => {
     let bindings: Bindings = new Map();
+    let hinted: ReadonlySet<string> = new Set();
 
     const replacing = (range: readonly [number, number], text: string) => (fixer: Fixer) =>
       fixer.replaceTextRange([range[0], range[1]], text);
@@ -128,7 +138,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
           context.sourceCode,
           record,
           bindings,
-          member === 'succeed' && layerValueIsDeps(record, bindings),
+          member === 'succeed' && layerValueIsDeps(record, bindings, hinted),
         );
         if (entry === undefined) context.report({ node, messageId: 'fallbackLayer' });
         else if (!pending(node, record)) {
@@ -184,7 +194,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
       const parent = parentOf(asRecord(node));
       const fix =
         parent?.['type'] === 'TSTypeReference' && parent['typeName'] === asRecord(node)
-          ? layerTypeFix(parent, layerTypeIsDeps(parent, bindings))
+          ? layerTypeFix(parent, layerTypeIsDeps(parent, bindings, hinted))
           : undefined;
       if (fix === undefined) context.report({ node, messageId: 'fallbackLayer' });
       else fixed(node, 'autoLayerType', fix.range, fix.text);
@@ -196,6 +206,10 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
     };
 
     return {
+      before(): void {
+        const [options] = readOptions<Options>(context, DEFAULT_OPTIONS);
+        hinted = new Set(options.providedDepsExports);
+      },
       Program(program: Node): void {
         bindings = collectBindingsWithGlobals(
           context.sourceCode,
