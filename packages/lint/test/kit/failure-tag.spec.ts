@@ -40,6 +40,18 @@ Feature: Failure tag recogniser
     Given two tagged classes
     Then both are returned in source order
 
+  Scenario: no-call form
+    Given class X extends Tagged('T')<F> {} with no call after the type arguments, as in the canonical core form
+    Then the class is found with tag T and the tag literal node, in the declaration, const class expression, aliased and namespace forms
+
+  Scenario: no-call form with a dynamic tag
+    Given class X extends Tagged(name)<F> {}
+    Then the class is found with tag undefined
+
+  Scenario: both forms side by side
+    Given one class per form
+    Then both are returned in source order
+
   Scenario: tag reads
     Given e._tag, e['_tag'], e.tag, e[key] and e['name']
     Then isTagRead is true for the first two and false for the others
@@ -130,6 +142,49 @@ describe('taggedClasses', () => {
   it('ignores classes that are not tagged', () => {
     expect(classesOf(`${IMPORT}class A {}\nclass B extends Base {}`)).toEqual([]);
     expect(classesOf(`class A extends Tagged('A')() {}`)).toEqual([]);
+  });
+
+  it("finds the no-call form `extends Tagged('T')<F> {}`", () => {
+    const [found, ...rest] = classesOf(`${IMPORT}class X extends Tagged('T')<{ id: string }> {}`);
+    expect(rest).toEqual([]);
+    expect(found?.className).toBe('X');
+    expect(found?.tag).toBe('T');
+    expect(found?.tagNode?.['type']).toBe('Literal');
+  });
+
+  it('finds the no-call form in the const class expression, aliased and namespace forms', () => {
+    const [expression] = classesOf(`${IMPORT}const G = class extends Tagged('G')<{}> {};`);
+    expect(expression?.className).toBe('G');
+    expect(expression?.tag).toBe('G');
+    const [aliased] = classesOf(
+      `import { Tagged as T } from '@better-effect/core';\nclass A extends T('A')<{}> {}`,
+    );
+    expect(aliased?.tag).toBe('A');
+    const [viaNamespace] = classesOf(
+      `import * as be from '@better-effect/core';\nclass B extends be.Tagged('B')<{}> {}`,
+    );
+    expect(viaNamespace?.tag).toBe('B');
+  });
+
+  it('reports an undefined tag for the no-call form with a dynamic tag', () => {
+    const [found] = classesOf(`${IMPORT}class A extends Tagged(name)<{}> {}`);
+    expect(found?.className).toBe('A');
+    expect(found?.tag).toBeUndefined();
+    expect(found?.tagNode).toBeDefined();
+  });
+
+  it('ignores the no-call form of another library and a bare Tagged reference', () => {
+    expect(
+      classesOf(`import { Tagged } from 'other-lib';\nclass A extends Tagged('A')<{}> {}`),
+    ).toEqual([]);
+    expect(classesOf(`${IMPORT}class A extends Tagged {}`)).toEqual([]);
+  });
+
+  it('returns both forms in source order', () => {
+    const found = classesOf(
+      `${IMPORT}class A extends Tagged('A')<{}>() {}\nclass B extends Tagged('B')<{}> {}`,
+    );
+    expect(found.map((entry) => entry.className)).toEqual(['A', 'B']);
   });
 
   it('returns several classes in source order', () => {

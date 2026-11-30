@@ -54,14 +54,24 @@ Feature: Wrapper chains
     Then chainKey is "timeout(1000)>retry({ times: 3 })>·"
     And an empty chain has the key "·"
 
+  Scenario: literal shapes (exported for suggest-extract)
+    Given literals, plain templates, unary minus, arrays and plain-key objects of those
+    Then isLiteralShape is true
+    And an identifier, a call, a template with an expression, a shorthand, computed or spread property, a method and a non-node value give false
+
 Unit tests are generated from this BDD description.
 */
 import { describe, expect, it } from '@rstest/core';
 import { betterEffectNamespaces, betterEffectNames } from '../../src/kit/be-imports.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
-import { DEFAULT_WRAPPERS, chainKey, wrapperChain } from '../../src/kit/wrappers.ts';
+import {
+  DEFAULT_WRAPPERS,
+  chainKey,
+  isLiteralShape,
+  wrapperChain,
+} from '../../src/kit/wrappers.ts';
 import type { WrapperLink } from '../../src/kit/wrappers.ts';
-import { parse } from '../support/parse.ts';
+import { nodeOf, parse } from '../support/parse.ts';
 
 const IMPORTS = `import { timeout, shield, recover } from '@better-effect/core';
 import { retry } from '@better-effect/schedule';
@@ -178,5 +188,47 @@ describe('chainKey', () => {
 
   it('keys an empty chain as the wrapped op alone', () => {
     expect(chainKey([], { text: '' })).toBe('·');
+  });
+});
+
+describe('isLiteralShape', () => {
+  function shapeOf(code: string): boolean {
+    const parsed = parse(`const x = ${code};`);
+    const declarator = nodeOf(parsed, 'VariableDeclarator');
+    return isLiteralShape((declarator as unknown as NodeRecord)['init']);
+  }
+
+  it('is true for literals, plain templates, unary, arrays and plain-key objects of those', () => {
+    for (const code of [
+      '1',
+      "'a'",
+      '`plain`',
+      '-5',
+      '[1, "a", [true]]',
+      '{ times: 3, nested: { a: [1] } }',
+    ]) {
+      expect(shapeOf(code), code).toBe(true);
+    }
+  });
+
+  it('is false for identifiers, calls, templates with expressions and unusual properties', () => {
+    for (const code of [
+      'id',
+      'f()',
+      '`a${b}`',
+      '{ a }',
+      '{ [k]: 1 }',
+      '{ ...rest }',
+      '{ m() {} }',
+      '[a]',
+    ]) {
+      expect(shapeOf(code), code).toBe(false);
+    }
+  });
+
+  it('is false for values that are not nodes (exceptional)', () => {
+    expect(isLiteralShape(undefined)).toBe(false);
+    expect(isLiteralShape(null)).toBe(false);
+    expect(isLiteralShape('x')).toBe(false);
   });
 });

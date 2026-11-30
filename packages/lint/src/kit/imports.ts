@@ -1,5 +1,6 @@
-import type { Node, Scope } from '@oxlint/plugins';
+import type { Context, Node, Scope } from '@oxlint/plugins';
 import { asRecord, isRecord } from './ast.ts';
+import type { NodeRecord } from './ast.ts';
 
 /** One local name bound by an import declaration. */
 export interface ImportedName {
@@ -55,4 +56,32 @@ export function resolvesToImport(scope: Scope | null, name: string): boolean {
     current = current.upper;
   }
   return false;
+}
+
+/** Local import name to the module specifier it comes from (every specifier style). */
+export function importSources(program: Node): ReadonlyMap<string, string> {
+  void program;
+  throw new Error('not implemented');
+}
+
+/**
+ * True when `identifier` is imported from a `@better-effect/*` module according to `imports` and the name still
+ * resolves to that import from the identifier's scope (not shadowed).
+ */
+export function isImportedFromBetterEffect(
+  context: Context,
+  imports: ReadonlyMap<string, ImportedName>,
+  identifier: NodeRecord,
+): boolean {
+  void context;
+  void imports;
+  void identifier;
+  throw new Error('not implemented');
+}
+
+/** True when the root identifier of a callee (`f` or `ns.f`) resolves to an import and is not shadowed. */
+export function isImportedCallee(context: Context, callee: NodeRecord): boolean {
+  void context;
+  void callee;
+  throw new Error('not implemented');
 }

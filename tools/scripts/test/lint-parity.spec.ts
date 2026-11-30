@@ -16,6 +16,13 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
   Scenario: typed-only behaviour is absent in oxlint and present in ESLint (expected difference listed in an allow-list file)
   Scenario: a host missing from node_modules fails with a message naming the host (exceptional)
 
+  T-990 (integration RED step): the `recommended` fixture also holds one source and expected pair per autofix rule of the backlog
+  (`no-nonexhaustive-tag-switch`, `no-instanceof-failure`, `no-use-in-stream-callback`, `no-platform-duplicate`; text from the rule
+  features' first invalid scenario) and report-only sources (expected equals source) for `no-empty-catch`, `no-shared-op-state`
+  and `no-signal-swallow`. The same scenarios above cover them; EXPECTED lists their findings.
+
+  Scenario: the allow-list names the four typed rows as typed-only (no-leaky-failure-body, no-orphan-promise, no-tag-on-data, no-unmapped-failure)
+
   Added scenarios (same feature, our words):
   Scenario: compareHosts reports a finding that one host lacks
     Given the same findings from every host but one missing finding in one host
@@ -62,6 +69,33 @@ const EXPECTED: Readonly<Record<FixtureName, readonly ParityFinding[]>> = {
     { rule: '@better-effect/no-duration-string', file: 'src/duration-string.ts', line: 4, col: 15 },
     { rule: '@better-effect/no-floating-op', file: 'src/floating-op.ts', line: 6, col: 3 },
     { rule: '@better-effect/no-pipe-chains', file: 'src/pipe-chain.ts', line: 5, col: 31 },
+    {
+      rule: '@better-effect/no-nonexhaustive-tag-switch',
+      file: 'src/nonexhaustive-tag-switch.ts',
+      line: 6,
+      col: 3,
+    },
+    {
+      rule: '@better-effect/no-instanceof-failure',
+      file: 'src/instanceof-failure.ts',
+      line: 7,
+      col: 7,
+    },
+    {
+      rule: '@better-effect/no-use-in-stream-callback',
+      file: 'src/use-in-stream-callback.ts',
+      line: 8,
+      col: 40,
+    },
+    {
+      rule: '@better-effect/no-platform-duplicate',
+      file: 'src/platform-duplicate.ts',
+      line: 2,
+      col: 43,
+    },
+    { rule: '@better-effect/no-empty-catch', file: 'src/empty-catch.ts', line: 6, col: 5 },
+    { rule: '@better-effect/no-shared-op-state', file: 'src/shared-op-state.ts', line: 6, col: 3 },
+    { rule: '@better-effect/no-signal-swallow', file: 'src/signal-swallow.ts', line: 9, col: 5 },
   ],
 };
 
@@ -142,6 +176,18 @@ describe('[lint-host-parity] compareHosts', () => {
 
   it('[lint-host-parity] exceptional: no findings anywhere is identical', () => {
     expect(compareHosts(everyHost([]))).toEqual({ identical: true, differences: [] });
+  });
+
+  it('[lint-host-parity] the allow-list names the four typed rows as typed-only', async () => {
+    const allow = JSON.parse(await readFile(ALLOW_LIST_FILE, 'utf8')) as {
+      typedOnly: { rules: string[] };
+    };
+    expect([...allow.typedOnly.rules].sort()).toEqual([
+      '@better-effect/no-leaky-failure-body',
+      '@better-effect/no-orphan-promise',
+      '@better-effect/no-tag-on-data',
+      '@better-effect/no-unmapped-failure',
+    ]);
   });
 
   it('[lint-host-parity] typed-only behaviour is absent in oxlint and present in ESLint (expected difference listed in an allow-list file)', async () => {

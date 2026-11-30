@@ -36,6 +36,18 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: borrowed.recommended holds @typescript-eslint/no-namespace
   Scenario: every borrowed rule of every list has a non-empty agent note
 
+  T-990 (integration, RED step): the 43 backlog rules are registered, so the members are pinned LITERALLY (a count alone hides a swap):
+  Scenario: recommended holds exactly the 46 listed rules, with the listed 18 at warn and the rest at error
+  Scenario: strict holds recommended plus no-dynamic-span-name, no-leaky-failure-body, no-tag-on-data, no-unbounded-capacity, no-unlisted-secret, suggest-extract (52), all at error
+  Scenario: migrate-from-effect holds recommended plus no-effect-import and the 15 migrate-* rules (62), all at error
+  Scenario: typed holds exactly the four needs-types rows
+  Scenario: internal holds strict plus core-mcwa-only and no-top-level-await (54), all at error
+  Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (44 and 60) with the preset levels, and nothing else
+  Scenario: the flagged rows (explicit-concurrency, race-semantics, unwrap-at-edges, no-underscore-tag) are registered and built, and in no preset
+  Scenario: the three backlog rows (consistent-dep-names, no-retry-if, no-effect-construct) are not registered and in no preset
+  Scenario: explicit-return-type stays registered and in no preset (PT-15)
+  Scenario: every built plugin row is registered and every registered rule has a built row (no unregistered drift)
+
   Plan 2026-11-30 (T-991, REPLAN-lint-backlog §2.1, §4.1, §5): the new cases use synthetic rows only, so they stay valid when rows are built.
 
 Unit tests are generated from this BDD description.
@@ -134,19 +146,20 @@ describe('[presets] generated presets', () => {
   it('[presets] strict raises every warn to error', () => {
     const { recommended, strict } = presets;
     expect(Object.keys(recommended).length).toBeGreaterThan(0);
-    expect(Object.keys(strict).sort()).toEqual(Object.keys(recommended).sort());
+    // strict also holds the S rows (letter S), so it is a superset of recommended
+    for (const id of Object.keys(recommended)) expect(Object.keys(strict), id).toContain(id);
     for (const [id, level] of Object.entries(recommended)) {
       expect(strict[id], id).toBe(level === 'warn' ? 'error' : level);
     }
     expect(Object.values(strict).includes('warn')).toBe(false);
   });
 
-  it('[presets] typed contains only needs:types rows (empty today)', () => {
+  it('[presets] typed contains only needs:types rows', () => {
     const typedRows = CATALOGUE.filter(
       (r) => r.status === 'built' && r.needs === 'types' && r.kind !== 'borrowed',
     );
     expect(Object.keys(presets.typed).sort()).toEqual(typedRows.map((r) => fullId(r.id)).sort());
-    expect(typedRows).toHaveLength(0);
+    expect(typedRows).toHaveLength(4);
   });
 
   it('[presets] borrowed.repo contains the wildcard and type-import rules with their agent notes', () => {
@@ -198,8 +211,13 @@ describe('[presets] generated presets', () => {
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       const generated: PresetRules = presets[name];
       const json = oxlintJson(name).rules;
-      for (const [id, level] of Object.entries(generated))
-        expect(json[id], `${name}: ${id}`).toBe(level);
+      const typed = new Set(
+        CATALOGUE.filter((candidate) => candidate.needs === 'types').map((r) => fullId(r.id)),
+      );
+      for (const [id, level] of Object.entries(generated)) {
+        // oxlint has no type program: the rows that need one are left out of its JSON
+        expect(json[id], `${name}: ${id}`).toBe(typed.has(id) ? undefined : level);
+      }
     }
   });
 
@@ -325,6 +343,227 @@ describe('[presets] borrowed lists', () => {
     const all = Object.values(lists).flatMap((list) => list ?? []);
     expect(all.length).toBeGreaterThanOrEqual(7);
     for (const rule of all) expect(rule.note.trim().length, rule.id).toBeGreaterThan(0);
+  });
+});
+
+const RECOMMENDED_IDS: readonly string[] = [
+  'airlock-transient-safe',
+  'explicit-scope-exit',
+  'forward-signal',
+  'loop-checks-signal',
+  'max-wrapper-depth',
+  'name-your-ops',
+  'no-ambient-clock',
+  'no-ambient-deps',
+  'no-catch-all-in-op',
+  'no-detached-work',
+  'no-duration-string',
+  'no-effect-data-shape',
+  'no-empty-catch',
+  'no-escaping-lease-value',
+  'no-fail-without-return',
+  'no-floating-op',
+  'no-floating-spawn',
+  'no-generator-ops',
+  'no-handle-in-op-body',
+  'no-ignored-outcome',
+  'no-instanceof-failure',
+  'no-instant-network-retry',
+  'no-leaked-secret',
+  'no-manual-release',
+  'no-nested-run',
+  'no-nonexhaustive-tag-switch',
+  'no-orphan-promise',
+  'no-pipe-chains',
+  'no-platform-duplicate',
+  'no-promise-all-in-op',
+  'no-raw-throwing-call',
+  'no-result-in-factory',
+  'no-shared-op-state',
+  'no-signal-swallow',
+  'no-suspicious-duration',
+  'no-tag-class-mismatch',
+  'no-throw-failure',
+  'no-throwing-parse',
+  'no-unannotated-factory',
+  'no-unbounded-repeat',
+  'no-unfiltered-retry',
+  'no-unmapped-failure',
+  'no-use-in-stream-callback',
+  'require-abandon-after',
+  'require-using',
+  'unique-tag',
+];
+
+const RECOMMENDED_WARN: readonly string[] = [
+  'loop-checks-signal',
+  'no-ambient-clock',
+  'no-ambient-deps',
+  'no-escaping-lease-value',
+  'no-handle-in-op-body',
+  'no-ignored-outcome',
+  'no-instant-network-retry',
+  'no-manual-release',
+  'no-nonexhaustive-tag-switch',
+  'no-promise-all-in-op',
+  'no-raw-throwing-call',
+  'no-shared-op-state',
+  'no-signal-swallow',
+  'no-suspicious-duration',
+  'no-throwing-parse',
+  'no-unbounded-repeat',
+  'no-unfiltered-retry',
+  'no-use-in-stream-callback',
+];
+
+const STRICT_EXTRA: readonly string[] = [
+  'no-dynamic-span-name',
+  'no-leaky-failure-body',
+  'no-tag-on-data',
+  'no-unbounded-capacity',
+  'no-unlisted-secret',
+  'suggest-extract',
+];
+
+const MIGRATE_EXTRA: readonly string[] = [
+  'migrate-cache',
+  'migrate-combinators',
+  'migrate-concurrency',
+  'migrate-error-handling',
+  'migrate-gen',
+  'migrate-imports',
+  'migrate-logging',
+  'migrate-pipe',
+  'migrate-promise-interop',
+  'migrate-resources',
+  'migrate-run',
+  'migrate-schedule',
+  'migrate-services',
+  'migrate-tagged-error',
+  'migrate-time',
+  'no-effect-import',
+];
+
+const INTERNAL_EXTRA: readonly string[] = ['core-mcwa-only', 'no-top-level-await'];
+
+const TYPES_ROWS: readonly string[] = [
+  'no-leaky-failure-body',
+  'no-orphan-promise',
+  'no-tag-on-data',
+  'no-unmapped-failure',
+];
+
+const FLAGGED_IDS: readonly string[] = [
+  'explicit-concurrency',
+  'race-semantics',
+  'unwrap-at-edges',
+  'no-underscore-tag',
+];
+
+const BACKLOG_IDS: readonly string[] = [
+  'consistent-dep-names',
+  'no-retry-if',
+  'no-effect-construct',
+];
+
+function sorted(ids: readonly string[]): string[] {
+  return [...ids].sort();
+}
+
+function plainIds(rulesOfPreset: PresetRules): string[] {
+  return sorted(Object.keys(rulesOfPreset).map((id) => id.slice(`${PLUGIN_PREFIX}/`.length)));
+}
+
+describe('[presets] literal member lists (T-990 drift test)', () => {
+  it('[presets] recommended holds exactly the listed rules with the listed warnings', () => {
+    expect(RECOMMENDED_IDS).toHaveLength(46);
+    expect(plainIds(presets.recommended)).toEqual(sorted(RECOMMENDED_IDS));
+    for (const id of RECOMMENDED_IDS) {
+      expect(presets.recommended[fullId(id)], id).toBe(
+        RECOMMENDED_WARN.includes(id) ? 'warn' : 'error',
+      );
+    }
+  });
+
+  it('[presets] strict holds recommended plus the six strict rows, all at error', () => {
+    expect(plainIds(presets.strict)).toEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
+    expect(Object.keys(presets.strict)).toHaveLength(52);
+    expect(new Set(Object.values(presets.strict))).toEqual(new Set(['error']));
+  });
+
+  it('[presets] migrate-from-effect holds recommended plus no-effect-import and the 15 migrate rules', () => {
+    expect(MIGRATE_EXTRA).toHaveLength(16);
+    expect(plainIds(presets['migrate-from-effect'])).toEqual(
+      sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
+    );
+    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(62);
+    expect(new Set(Object.values(presets['migrate-from-effect']))).toEqual(new Set(['error']));
+  });
+
+  it('[presets] typed holds exactly the four needs-types rows', () => {
+    expect(plainIds(presets.typed)).toEqual(sorted(TYPES_ROWS));
+  });
+
+  it('[presets] internal holds strict plus core-mcwa-only and no-top-level-await, all at error', () => {
+    expect(plainIds(presets.internal)).toEqual(
+      sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA, ...INTERNAL_EXTRA]),
+    );
+    expect(Object.keys(presets.internal)).toHaveLength(54);
+    expect(new Set(Object.values(presets.internal))).toEqual(new Set(['error']));
+  });
+
+  it('[presets] the oxlint JSON presets hold the preset minus the needs-types rows, with the preset levels', () => {
+    const cases: readonly (readonly [PluginPresetName, readonly string[]])[] = [
+      ['recommended', RECOMMENDED_IDS],
+      ['migrate-from-effect', [...RECOMMENDED_IDS, ...MIGRATE_EXTRA]],
+    ];
+    for (const [name, ids] of cases) {
+      const expected = sorted(ids.filter((id) => !TYPES_ROWS.includes(id)));
+      const json = oxlintJson(name).rules;
+      expect(
+        sorted(Object.keys(json).map((id) => id.slice(`${PLUGIN_PREFIX}/`.length))),
+        name,
+      ).toEqual(expected);
+      for (const id of expected)
+        expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
+    }
+    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(44);
+    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(60);
+  });
+
+  it('[presets] the flagged rows are registered and built, and in no preset', () => {
+    for (const id of FLAGGED_IDS) {
+      expect(Object.keys(rules), id).toContain(id);
+      expect(row(id).status, id).toBe('built');
+      for (const name of [...PRESET_NAMES, 'internal'] as const) {
+        expect(Object.keys(presets[name]), `${name}: ${id}`).not.toContain(fullId(id));
+      }
+    }
+  });
+
+  it('[presets] the backlog rows are not registered and in no preset (exceptional)', () => {
+    for (const id of BACKLOG_IDS) {
+      expect(Object.keys(rules), id).not.toContain(id);
+      expect(row(id).status, id).toBe('backlog');
+      for (const name of [...PRESET_NAMES, 'internal'] as const) {
+        expect(Object.keys(presets[name]), `${name}: ${id}`).not.toContain(fullId(id));
+      }
+    }
+  });
+
+  it('[presets] explicit-return-type is registered and in no preset (PT-15)', () => {
+    expect(Object.keys(rules)).toContain('explicit-return-type');
+    for (const name of [...PRESET_NAMES, 'internal'] as const) {
+      expect(Object.keys(presets[name]), name).not.toContain(fullId('explicit-return-type'));
+    }
+  });
+
+  it('[presets] every built plugin row is registered and every registered rule has a built row', () => {
+    const built = CATALOGUE.filter((r) => r.status === 'built' && r.kind !== 'borrowed').map(
+      (r) => r.id,
+    );
+    expect(sorted(Object.keys(rules))).toEqual(sorted(built));
+    expect(built).toHaveLength(Object.keys(rules).length);
   });
 });
 

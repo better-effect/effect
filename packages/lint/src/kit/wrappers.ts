@@ -41,7 +41,8 @@ export function wrapperChain(
   return chain;
 }
 
-function isLiteralShape(node: unknown): boolean {
+/** True for a literal-only expression: literals, plain templates, unary of those, arrays and plain-key objects of those. */
+export function isLiteralShape(node: unknown): boolean {
   if (!isRecord(node)) return false;
   switch (node['type']) {
     case 'Literal':
