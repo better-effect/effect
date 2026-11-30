@@ -28,13 +28,13 @@ Scenario: a single-service annotation keeps its factory map type and the body is
   Given an arrow function with the return type `Layer.Layer<Store>` whose expression body is `Layer.succeed(Store)({ load })`
   When the rule runs with --fix
   Then it reports `autoLayerType` at 2:39 and `autoLayerEntry` at 2:61
-  And the return type is `{ store: () => Store }` and the body is `({ store: () => ({ load: (id) => f(id) }) })`
+  And the return type is `{ store: () => Store }` and the body is `({ store: (): Store => ({ load: (id) => f(id) }) })`
 ```
 ```ts
 export const storeLayer = (f: Fetch): Layer.Layer<Store> => Layer.succeed(Store)({ load: (id) => f(id) });
 ```
 ```ts
-export const storeLayer = (f: Fetch): { store: () => Store } => ({ store: () => ({ load: (id) => f(id) }) });
+export const storeLayer = (f: Fetch): { store: () => Store } => ({ store: (): Store => ({ load: (id) => f(id) }) });
 ```
 
 ```gherkin
@@ -171,7 +171,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [reportAt('autoLayerType', 2, 39), reportAt('autoLayerEntry', 2, 61)],
     output: withHeader(
-      'export const storeLayer = (f: Fetch): { store: () => Store } => ({ store: () => ({ load: (id) => f(id) }) });',
+      'export const storeLayer = (f: Fetch): { store: () => Store } => ({ store: (): Store => ({ load: (id) => f(id) }) });',
     ),
   },
   {
