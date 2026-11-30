@@ -113,7 +113,7 @@ import type { GeneratedModuleId, MappingEntry, RuleId } from '../src/mapping.ts'
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../../..');
-const PHASE2 = resolve(REPO_ROOT, 'docs/architecture/phase2');
+const ARCH = resolve(REPO_ROOT, 'docs/architecture');
 const BUNDLES = [
   'C08-effect-core-01.md',
   'C09-effect-core-02.md',
@@ -317,7 +317,7 @@ function mentionsName(entry: MappingEntry, name: string): boolean {
 }
 
 function readText(...segments: readonly string[]): string {
-  return readFileSync(resolve(PHASE2, ...segments), 'utf8');
+  return readFileSync(resolve(ARCH, ...segments), 'utf8');
 }
 
 function bundleModules(): ReadonlySet<string> {
@@ -335,7 +335,7 @@ function bundleModules(): ReadonlySet<string> {
 
 function coreNames(): ReadonlySet<string> {
   const names = new Set<string>();
-  for (const line of readText('core.d.ts').split('\n')) {
+  for (const line of readText('specs', 'api-sources', 'core.d.ts').split('\n')) {
     const match = /^export (?:declare (?:function|const|class)|type|interface) (\w+)/.exec(line);
     if (match?.[1] !== undefined) {
       names.add(match[1]);
