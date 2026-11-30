@@ -1254,13 +1254,28 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   plan({
     id: 'explicit-scope-exit',
     goal: 'Scope exits are explicit after migration (DV-05)',
-    severity: 'warn',
+    severity: 'error',
     needs: 'syntax',
-    fix: 'none',
+    fix: 'suggestion',
     letter: 'R',
     docRow: 'REPLAN-tooling §3.3 (A4)',
-    what: 'A scope ends without a stated exit, so the way it closes is implicit',
-    how: 'State the exit of the scope in the call options',
+    status: 'built',
+    what: 'A `scope` call does not state `onExit`, so how it ends its children is a silent default',
+    how: "Pass `{ onExit: 'abort' }` (aborts children still running, then waits, like Effect) or `{ onExit: 'join' }` (waits for them)",
+    messages: {
+      missingOnExit: [
+        'A `scope` call does not state `onExit`, so how it ends its children is a silent default',
+        "Pass `{ onExit: 'abort' }` (aborts children still running, then waits, like Effect) or `{ onExit: 'join' }` (waits for them)",
+      ],
+      addOnExitAbort: [
+        'This scope aborts the children still running when its body returns, then waits for them',
+        "State `onExit: 'abort'`",
+      ],
+      addOnExitJoin: [
+        'This scope waits for the children still running when its body returns',
+        "State `onExit: 'join'`",
+      ],
+    },
   }),
   plan({
     id: 'no-instant-network-retry',

@@ -1,6 +1,7 @@
 import type { YagniRule } from '../kit/create-rule.ts';
 import { airlockTransientSafeRule } from './airlock-transient-safe.ts';
 import { explicitReturnTypeRule } from './explicit-return-type.ts';
+import { explicitScopeExitRule } from './explicit-scope-exit.ts';
 import { forwardSignalRule } from './forward-signal.ts';
 import { migrateCacheRule } from './migrate-cache.ts';
 import { migrateCombinatorsRule } from './migrate-combinators.ts';
@@ -30,6 +31,7 @@ import { noTagClassMismatchRule } from './no-tag-class-mismatch.ts';
 export const rules: Readonly<Record<string, YagniRule>> = {
   'airlock-transient-safe': airlockTransientSafeRule,
   'explicit-return-type': explicitReturnTypeRule,
+  'explicit-scope-exit': explicitScopeExitRule,
   'forward-signal': forwardSignalRule,
   'migrate-cache': migrateCacheRule,
   'migrate-combinators': migrateCombinatorsRule,
