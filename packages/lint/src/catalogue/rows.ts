@@ -1700,7 +1700,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     goal: 'The `name` field, not `_tag`, tells errors apart (⚑ LB-02, DL-58)',
     severity: 'warn',
     needs: 'syntax',
-    fix: 'suggestion',
+    fix: 'fix',
     letter: 'flag',
     docRow: 'lint-and-tooling-plan §3.2c #58',
     messages: {
