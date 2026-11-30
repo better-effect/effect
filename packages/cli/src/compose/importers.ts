@@ -42,6 +42,7 @@ import type {
   ImportDeclaration,
   NamedImportBindings,
   Node,
+  ObjectLiteralExpression,
   PropertyDeclaration,
   SourceFile,
   Statement,
@@ -743,30 +744,59 @@ const isRuntimeMake = (call: CallExpression): boolean =>
   call.expression.expression.text === RUNTIME_NAMESPACE &&
   call.expression.name.text === RUNTIME_MAKE;
 
+/** Name of an exported function declaration with a body that builds `ManagedRuntime.make(<own parameter>)`. */
+function declaredRuntimeFactory(module: ModuleInfo, statement: Statement): string | undefined {
+  if (
+    !isFunctionDeclaration(statement) ||
+    statement.name === undefined ||
+    statement.body === undefined
+  ) {
+    return undefined;
+  }
+  const name = statement.name.text;
+  return module.exported.has(name) &&
+    buildsRuntimeOver(statement.body, parameterNames(statement.parameters))
+    ? name
+    : undefined;
+}
+
+/** True when the exported constant `name` is an arrow that builds `ManagedRuntime.make(<own parameter>)`. */
+function isArrowRuntimeFactory(module: ModuleInfo, name: string, init: Expression): boolean {
+  const value = unwrap(init);
+  return (
+    module.exported.has(name) &&
+    isArrowFunction(value) &&
+    buildsRuntimeOver(value.body, parameterNames(value.parameters))
+  );
+}
+
 /** Exported functions of a module that build `ManagedRuntime.make(<own parameter>)`. */
 function runtimeFactories(module: ModuleInfo): ReadonlySet<string> {
   const found = new Set<string>();
   for (const statement of module.source.statements) {
-    if (isFunctionDeclaration(statement) && statement.name !== undefined && statement.body) {
-      if (
-        module.exported.has(statement.name.text) &&
-        buildsRuntimeOver(statement.body, parameterNames(statement.parameters))
-      ) {
-        found.add(statement.name.text);
-      }
-    }
+    const name = declaredRuntimeFactory(module, statement);
+    if (name !== undefined) found.add(name);
   }
   for (const [name, init] of module.variables) {
-    const value = unwrap(init);
-    if (
-      module.exported.has(name) &&
-      isArrowFunction(value) &&
-      buildsRuntimeOver(value.body, parameterNames(value.parameters))
-    ) {
-      found.add(name);
-    }
+    if (isArrowRuntimeFactory(module, name, init)) found.add(name);
   }
   return found;
+}
+
+/** Adds `name` to the set kept under `file`, creating the set on first use. */
+function addName(found: Map<string, Set<string>>, file: string, name: string): void {
+  (found.get(file) ?? found.set(file, new Set()).get(file))?.add(name);
+}
+
+/** `found` in path order, each set as a sorted list. */
+function sortedByFile(
+  found: ReadonlyMap<string, ReadonlySet<string>>,
+): ReadonlyMap<string, readonly string[]> {
+  return new Map(
+    [...found.entries()]
+      .sort(([a], [b]) => byText(a, b))
+      .map(([file, names]) => [file, [...names].sort(byText)]),
+  );
 }
 
 /** Text that marks a module as pinning a clock: a clock layer or a fake clock. */
@@ -790,23 +820,11 @@ export function scanClockRuntimeFactories(sources: ReadonlyMap<string, string>):
     for (const [local, binding] of importer.imports) {
       const target = definingTarget(modules, binding.from, binding.name);
       if (target === undefined || factories.get(target.file)?.has(target.name) !== true) continue;
-      (exports.get(target.file) ?? exports.set(target.file, new Set()).get(target.file))?.add(
-        target.name,
-      );
-      (imports.get(importer.file) ?? imports.set(importer.file, new Set()).get(importer.file))?.add(
-        local,
-      );
+      addName(exports, target.file, target.name);
+      addName(imports, importer.file, local);
     }
   }
-  const sorted = (
-    found: ReadonlyMap<string, ReadonlySet<string>>,
-  ): ReadonlyMap<string, readonly string[]> =>
-    new Map(
-      [...found.entries()]
-        .sort(([a], [b]) => byText(a, b))
-        .map(([file, names]) => [file, [...names].sort(byText)]),
-    );
-  return { exports: sorted(exports), imports: sorted(imports) };
+  return { exports: sortedByFile(exports), imports: sortedByFile(imports) };
 }
 
 /** Deepest chain of constants, calls and spreads followed when looking for a factory map. */
@@ -823,27 +841,54 @@ const isFunctionValue = (node: Node): boolean =>
 function isFactoryMapExpression(module: ModuleInfo, node: Expression, depth: number): boolean {
   const value = unwrap(node);
   if (depth > MAX_FACTORY_DEPTH) return false;
-  if (isObjectLiteralExpression(value)) {
-    return (
-      value.properties.length > 0 &&
-      value.properties.every((property) =>
-        isSpreadAssignment(property)
-          ? isFactoryMapExpression(module, property.expression, depth + 1)
-          : isMethodDeclaration(property) ||
-            (isPropertyAssignment(property) && isFunctionValue(unwrap(property.initializer))),
-      )
-    );
-  }
+  if (isObjectLiteralExpression(value)) return isFactoryMapObject(module, value, depth);
   if (isIdentifier(value)) {
     const init = module.variables.get(value.text);
     return init !== undefined && isFactoryMapExpression(module, init, depth + 1);
   }
+  return isFactoryMapCall(module, value, depth);
+}
+
+/** True when an object literal is a factory map: not empty, every member a function or a spread of a factory map. */
+function isFactoryMapObject(
+  module: ModuleInfo,
+  value: ObjectLiteralExpression,
+  depth: number,
+): boolean {
+  return (
+    value.properties.length > 0 &&
+    value.properties.every((property) =>
+      isSpreadAssignment(property)
+        ? isFactoryMapExpression(module, property.expression, depth + 1)
+        : isMethodDeclaration(property) ||
+          (isPropertyAssignment(property) && isFunctionValue(unwrap(property.initializer))),
+    )
+  );
+}
+
+/** True when `value` calls a local arrow function whose expression body is a factory map. */
+function isFactoryMapCall(module: ModuleInfo, value: Expression, depth: number): boolean {
   if (!isCallExpression(value) || !isIdentifier(value.expression)) return false;
   const init = module.variables.get(value.expression.text);
   const fn = init === undefined ? undefined : unwrap(init);
   return fn !== undefined && isArrowFunction(fn) && !isBlock(fn.body)
     ? isFactoryMapExpression(module, fn.body, depth + 1)
     : false;
+}
+
+/** True when the import `local` names a factory map, or an arrow returning one, in the module that defines it. */
+function importsFactoryMap(
+  modules: ReadonlyMap<string, ModuleInfo>,
+  importer: ModuleInfo,
+  local: string,
+): boolean {
+  const target = definingTargetOfImport(modules, importer, local);
+  const defining = target === undefined ? undefined : modules.get(target.file);
+  const init = defining?.variables.get(target?.name ?? '');
+  if (defining === undefined || init === undefined) return false;
+  const value = unwrap(init);
+  const factory = isArrowFunction(value) && !isBlock(value.body) ? value.body : value;
+  return isFactoryMapExpression(defining, factory, 0);
 }
 
 /**
@@ -858,16 +903,9 @@ export function scanFactoryMapImports(
   const { modules } = collect(sources);
   const result = new Map<string, readonly string[]>();
   for (const importer of modules.values()) {
-    const found: string[] = [];
-    for (const [local, binding] of importer.imports) {
-      const target = definingTarget(modules, binding.from, binding.name);
-      const defining = target === undefined ? undefined : modules.get(target.file);
-      const init = defining?.variables.get(target?.name ?? '');
-      if (defining === undefined || init === undefined) continue;
-      const value = unwrap(init);
-      const factory = isArrowFunction(value) && !isBlock(value.body) ? value.body : value;
-      if (isFactoryMapExpression(defining, factory, 0)) found.push(local);
-    }
+    const found = [...importer.imports.keys()].filter((local) =>
+      importsFactoryMap(modules, importer, local),
+    );
     if (found.length > 0) result.set(importer.file, found.sort(byText));
   }
   return new Map([...result.entries()].sort(([a], [b]) => byText(a, b)));
