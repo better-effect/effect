@@ -1,27 +1,39 @@
 /*
-# Feature: @better-effect/migrate-time (packages/lint, src/rules/migrate-time.ts)
+# Feature: yagni-effect/migrate-time (packages/lint, src/rules/migrate-time.ts)
 
-Task T-325. Rule kind: migration. Mode: syntax. Fix: auto and manual. Core facts (core.d.ts section 3): all durations are plain milliseconds (D-21); `now()` and `sleep(ms)` are members of the op context, not standalone exports (VERIFY V-13), so a time effect outside an op body gets wrapped in `op()(async ({ now, sleep }) => ...)`.
+Task T-773 (phase 3 re-plan; supersedes T-325/T-326/T-327 and the D-YE-21 string subset). Rule kind: migration. Mode: syntax. Fix: automatic everywhere; where the shape cannot be converted the rule still leaves valid code and reports a fallback line (no suggestion, no manual item, DL-24). Rule name in configs: `@better-effect/migrate-time`.
+
+Targets (C-TEST fakeClock in `ai-plans/bdd/test/fake-clock.feature.md`, C-RUN in `ai-plans/bdd/core/run.feature.md`, core context `now()` / `sleep(ms)` in `ai-plans/bdd/core/clock.feature.md`): all durations are plain milliseconds (SP-06, D-21); `now()` and `sleep(ms)` are members of the op context, so a time effect outside an op body is wrapped in `op()(async ({ now, sleep }) => ...)`. A fake clock is `fakeClock({ now?, sleep: 'virtual' | 'real' })` from `@better-effect/test`, passed per run as the third argument `run(op, deps, { clock })`. Its movers are `advance(ms)` and `set(time)` and both are ASYNC: the output awaits them (decision #19 `tick` is dropped).
 
 Rewrites:
-- `Duration.millis(n)` becomes `n`; `Duration.seconds(n)` becomes `n * 1_000`; `Duration.minutes(n)` becomes `n * 60_000`; `Duration.zero` becomes `0`; `Duration.toMillis(d)` becomes `d` (a duration already is a number). A numeric literal argument is folded: `Duration.seconds(2)` becomes `2_000`. A non-trivial argument expression is parenthesised before multiplying.
-- Strings are converted only for the form `'<int> millis|seconds|minutes'` with singular or plural unit (D-YE-21). Any other string (templates, other units, compound forms) is manual.
+- `Duration.millis(n)` becomes `n`; `seconds`, `minutes`, `hours`, `days`, `weeks` multiply by `1_000`, `60_000`, `3_600_000`, `86_400_000`, `604_800_000`; `Duration.zero` becomes `0`; `Duration.infinity` becomes `Infinity`; `Duration.toMillis(d)` becomes `d`. A numeric literal argument is folded (`Duration.seconds(2)` gives `2_000`); a non-trivial argument expression is parenthesised before multiplying. Nested constructors are rewritten inner-first.
+- Duration strings use the full grammar of SP-06: `<number>[ ]<unit>` with the units nanos, micros, millis, seconds, minutes, hours, days, weeks (singular or plural, decimals allowed, one optional space) and the word `Infinity`. A literal in the grammar is folded to its millisecond value; sub-millisecond units give decimals. A string literal outside the grammar (a compound text such as `'1 minute 30 seconds'`, an unknown unit) and any non-literal string expression become `parseDurationMs(x)` from the generated module `src/migrated/duration.ts` (written by the CLI, which reads the whole grammar at run time and throws a `RangeError` on text it cannot read, the moment Effect's own decoder would have thrown). This rule only adds the call; the import comes from migrate-imports (D-YE-06).
 - The type `Duration.Duration` becomes `number`.
-- `Effect.sleep(d)` outside a generator becomes `op()(async ({ sleep }) => { await sleep(<ms>); })`. `Clock.currentTimeMillis` outside a generator becomes `op()(async ({ now }) => now())`. Inside `Effect.gen` / `Effect.fn` the generator rule owns both (D-YE-05).
-- The `Clock.Clock` service, `TestClock` and a layer that provides them are manual: the run takes `{ clock }` in its context.
-- Nested constructors are rewritten inner-first: `Duration.toMillis(Duration.seconds(2))` first gives `Duration.toMillis(2_000)`, then `2_000`.
+- `Effect.sleep(d)` outside a generator becomes `op()(async ({ sleep }) => { await sleep(<ms>); })`; `Clock.currentTimeMillis` outside a generator becomes `op()(async ({ now }) => now())`. Inside `Effect.gen` / `Effect.fn` migrate-gen owns both (D-YE-05).
+- A clock layer that pins the wall time to a constant and keeps the real sleep (a `Layer.succeed(Clock.Clock, { ...base, currentTimeMillis: <constant effect> })`, the router fixture) becomes `fakeClock({ now: <constant>, sleep: 'real' })` (DL-08, D-53 a). The constant may be written `Effect.succeed(x)`, `Effect.sync(() => x)` or `() => x`.
+- `Effect.provide(program, <that clock>)` that is the first argument of an already migrated `run(...)` becomes the third argument of the run: `run(program, deps, { clock })` (migrate-run owns the run call; the option object is merged when one exists).
+- `TestClock.adjust(d)` becomes `await clock.advance(ms)` and `TestClock.setTime(t)` becomes `await clock.set(t)`, where `clock` is the name of the one `fakeClock(...)` binding of the same file (inside an op body `await use(TestClock.adjust(d))` loses its `use`). Without such a binding the call stays and `fallbackClock` is reported.
 
-Message ids: `autoDuration`, `autoDurationType`, `autoSleep`, `autoClock` (auto), `manualClock`, `manualDuration` (no fix). Guide anchor `#time`. Imports are not edited here (D-YE-06). How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
+Message ids and texts (what is wrong, then Fix):
+- `autoDuration`: "A duration is a number of milliseconds. Fix: write the millisecond value, e.g. `5_000`."
+- `autoNow`: "The ambient clock is `now()` in the op context. Fix: read `now()` instead of `Clock.currentTimeMillis`."
+- `autoFakeClock`: "A pinned clock layer is a fake clock passed to the run. Fix: use `fakeClock({ now, sleep: 'real' })` and `run(op, deps, { clock })`."
+- `autoClockMover`: "TestClock moves with async mover calls. Fix: `await clock.advance(ms)` or `await clock.set(time)`."
+- `autoParseDuration`: "This duration text is not a plain literal in the grammar. Fix: `parseDurationMs(text)` from the generated duration helper."
+- `fallbackClock`: "This clock use has no automatic rewrite. Fix: create `const clock = fakeClock({ now, sleep })` and pass `{ clock }` as the third argument of `run`."
+- `pendingInner`: "The clock is provided to a runner that is not migrated yet. Fix: none needed here; `migrate-run` converts the runner first, then run this rule again."
+
+Guide anchor `#time`. How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
 
 Background:
 ```gherkin
 Background:
   Given the rule `@better-effect/migrate-time` is enabled at severity error
-  And the file under lint is `src/sample.ts` with `Effect`, `Clock`, `Duration`, `Layer` imported from effect
+  And the file under lint is `src/sample.ts` with `Effect`, `Clock`, `Duration`, `Layer`, `TestClock` imported from effect
   And the host is any of oxlint, ESLint 10 or rslint
 ```
 
-## Auto
+## Auto (kept from the earlier wave)
 
 ```gherkin
 @rule:migrate-time @fix:auto @map:Duration.millis @D-YE-21 @pr55:src/delivery.ts:31
@@ -92,7 +104,7 @@ const limit = request.timeoutMs;
 Scenario: string durations of the simple form
   Given `Effect.sleep('250 millis')` outside any generator
   When the rule runs with --fix
-  Then it reports `autoSleep` and the output is the second block
+  Then it reports `autoDuration` and the output is the second block
 ```
 ```ts
 const nap = Effect.sleep('250 millis');
@@ -104,9 +116,9 @@ const nap = op()(async ({ sleep }) => { await sleep(250); });
 ```gherkin
 @rule:migrate-time @fix:auto @map:Effect.sleep @D-YE-21
 Scenario: singular and plural units
-  Given `'1 second'`, `'2 minutes'` and `'30 seconds'`
+  Given `'1 second'`, `'2 minutes'` and `Duration.seconds(30)`
   When the rule runs with --fix
-  Then each string becomes its millisecond value
+  Then each becomes its millisecond value
 ```
 ```ts
 const a = Effect.sleep('1 second');
@@ -179,51 +191,232 @@ const RETRY_DELAY = Duration.millis(250);
 const RETRY_DELAY = 250;
 ```
 
-## Manual
+## Auto (phase 3)
 
 ```gherkin
-@rule:migrate-time @fix:manual @map:Clock.Clock @D-YE-05 @pr55:test/fixtures.ts:12
-Scenario: Clock service layer and TestClock
-  Given the fixed-clock fixture layer
-  When the rule runs
-  Then it reports `manualClock` at 1:15 with link `#time`, hint "pass { clock } in the RunContext", and offers no fix
+@rule:migrate-time @fix:auto @phase3 @SP-06 @map:Duration.hours @map:Duration.days @map:Duration.weeks
+Scenario: hours, days and weeks constructors and the infinite duration
+  Given literal and identifier arguments of the larger units and `Duration.infinity`
+  When the rule runs with --fix
+  Then literals are folded, identifiers are multiplied by the unit in milliseconds and `Duration.infinity` becomes `Infinity`
 ```
 ```ts
-const fixedClockLayer = Layer.succeed(Clock.Clock, fixed);
-```
-
-```gherkin
-@rule:migrate-time @fix:manual @map:TestClock @D-YE-05
-Scenario: TestClock members are reported
-  Given `TestClock.adjust(1000)`
-  When the rule runs
-  Then it reports `manualClock` and the hint names `fakeClock` from `@better-effect/test`
+const H = Duration.hours(2);
+const D = Duration.days(d);
+const W = Duration.weeks(1);
+const NEVER = Duration.infinity;
 ```
 ```ts
-TestClock.adjust(1000);
+const H = 7_200_000;
+const D = d * 86_400_000;
+const W = 604_800_000;
+const NEVER = Infinity;
 ```
 
 ```gherkin
-@rule:migrate-time @fix:manual @map:Effect.sleep @D-YE-21
-Scenario: a non-literal string duration
+@rule:migrate-time @fix:auto @phase3 @SP-06 @map:Effect.sleep
+Scenario: every unit and decimals of the duration grammar in literal strings
+  Given literal strings with the units hours, days, weeks, decimals, micros and no space before the unit
+  When the rule runs with --fix
+  Then each is folded to its millisecond value and sub-millisecond units give decimals
+```
+```ts
+const a = Effect.sleep('1.5 hours');
+const b = Effect.sleep('2 days');
+const c = Effect.sleep('1 week');
+const d = Effect.sleep('500 micros');
+const e = Effect.sleep('10seconds');
+```
+```ts
+const a = op()(async ({ sleep }) => { await sleep(5_400_000); });
+const b = op()(async ({ sleep }) => { await sleep(172_800_000); });
+const c = op()(async ({ sleep }) => { await sleep(604_800_000); });
+const d = op()(async ({ sleep }) => { await sleep(0.5); });
+const e = op()(async ({ sleep }) => { await sleep(10_000); });
+```
+
+```gherkin
+@rule:migrate-time @fix:auto @phase3 @SP-06 @map:Effect.sleep
+Scenario: the word Infinity is a duration
+  Given `Effect.sleep('Infinity')`
+  When the rule runs with --fix
+  Then the sleep argument is `Infinity`
+```
+```ts
+const forever = Effect.sleep('Infinity');
+```
+```ts
+const forever = op()(async ({ sleep }) => { await sleep(Infinity); });
+```
+
+```gherkin
+@rule:migrate-time @fix:auto @phase3 @SP-06 @MG-01 @map:Effect.sleep
+Scenario: a non-literal string duration goes through the generated parser
   Given a template literal duration
-  When the rule runs
-  Then it reports `manualDuration` and offers no fix
+  When the rule runs with --fix
+  Then it reports `autoParseDuration` and the argument is wrapped in `parseDurationMs(...)`
+  And the import of `parseDurationMs` is left to migrate-imports (generated module `src/migrated/duration.ts`)
 ```
 ```ts
 const nap = Effect.sleep(`${n} seconds`);
 ```
+```ts
+const nap = op()(async ({ sleep }) => { await sleep(parseDurationMs(`${n} seconds`)); });
+```
 
 ```gherkin
-@rule:migrate-time @fix:manual @map:Duration.seconds @D-YE-21
-Scenario: a compound or unsupported duration string
-  Given `'1 hour'` and `'1 minute 30 seconds'`
-  When the rule runs
-  Then each reports `manualDuration`
+@rule:migrate-time @fix:auto @phase3 @SP-06 @map:Effect.sleep
+Scenario: a compound or unsupported duration literal goes through the generated parser
+  Given `'1 minute 30 seconds'` and `'1 fortnight'`, which are not `<number>[ ]<unit>`
+  When the rule runs with --fix
+  Then each reports `autoParseDuration` and keeps the written text inside `parseDurationMs(...)`
 ```
 ```ts
-const a = Effect.sleep('1 hour');
-const b = Effect.sleep('1 minute 30 seconds');
+const a = Effect.sleep('1 minute 30 seconds');
+const b = Effect.sleep('1 fortnight');
+```
+```ts
+const a = op()(async ({ sleep }) => { await sleep(parseDurationMs('1 minute 30 seconds')); });
+const b = op()(async ({ sleep }) => { await sleep(parseDurationMs('1 fortnight')); });
+```
+
+```gherkin
+@rule:migrate-time @fix:auto @phase3 @DL-08 @D-53 @map:Clock.Clock @pr55:test/fixtures.ts:12
+Scenario: a fixed-wall-time clock layer with real sleep becomes fakeClock
+  Given the router fixture layer that pins `currentTimeMillis` to a constant and spreads a base clock for the rest
+  When the rule runs with --fix
+  Then it reports `autoFakeClock` at 2:20 and the whole `Layer.succeed(...)` call is replaced by `fakeClock({ now: NOW_MS, sleep: 'real' })`
+```
+```ts
+const NOW_MS = Date.UTC(2026, 0, 1);
+const fixedClock = Layer.succeed(Clock.Clock, { ...realClock, currentTimeMillis: Effect.succeed(NOW_MS) });
+```
+```ts
+const NOW_MS = Date.UTC(2026, 0, 1);
+const fixedClock = fakeClock({ now: NOW_MS, sleep: 'real' });
+```
+
+```gherkin
+@rule:migrate-time @fix:auto @phase3 @DL-08 @D-53 @map:Clock.Clock
+Scenario: the constant written as a thunk or as Effect.sync
+  Given the pinned time is `() => x` in one layer and `Effect.sync(() => x)` in another
+  When the rule runs with --fix
+  Then both become `fakeClock({ now: x, sleep: 'real' })`
+```
+```ts
+const a = Layer.succeed(Clock.Clock, { ...realClock, currentTimeMillis: () => T0 });
+const b = Layer.succeed(Clock.Clock, { ...realClock, currentTimeMillis: Effect.sync(() => T0) });
+```
+```ts
+const a = fakeClock({ now: T0, sleep: 'real' });
+const b = fakeClock({ now: T0, sleep: 'real' });
+```
+
+```gherkin
+@rule:migrate-time @fix:auto @phase3 @DL-08 @D-53 @map:Clock.Clock @map:Effect.provide
+Scenario: providing the clock to a migrated run becomes a run option
+  Given the clock constant of this file and a run whose first argument provides it
+  When the rule runs with --fix
+  Then it reports `autoFakeClock` and the provide is removed: the program is the first argument and `{ clock: fixedClock }` is the third
+```
+```ts
+const fixedClock = fakeClock({ now: NOW_MS, sleep: 'real' });
+const r = await run(Effect.provide(program, fixedClock), {});
+```
+```ts
+const fixedClock = fakeClock({ now: NOW_MS, sleep: 'real' });
+const r = await run(program, {}, { clock: fixedClock });
+```
+
+```gherkin
+@rule:migrate-time @fix:auto @phase3 @DL-08 @D-53 @map:Clock.Clock @map:Effect.provide
+Scenario: an existing run options object gets the clock added
+  Given the run already passes `{ signal }`
+  When the rule runs with --fix
+  Then `clock` is added to the same object literal
+```
+```ts
+const fixedClock = fakeClock({ now: NOW_MS, sleep: 'real' });
+const r = await run(Effect.provide(program, fixedClock), {}, { signal });
+```
+```ts
+const fixedClock = fakeClock({ now: NOW_MS, sleep: 'real' });
+const r = await run(program, {}, { signal, clock: fixedClock });
+```
+
+```gherkin
+@rule:migrate-time @fix:auto @phase3 @D-53 @MG-19 @map:TestClock.adjust @map:TestClock.setTime
+Scenario: TestClock members become awaited mover calls on the file's fake clock
+  Given a file with exactly one `fakeClock(...)` binding named `clock` and TestClock calls in an op body (after migrate-gen)
+  When the rule runs with --fix
+  Then `await use(TestClock.adjust(1000))` becomes `await clock.advance(1000)` and `await use(TestClock.setTime(t))` becomes `await clock.set(t)`
+  And a duration string is folded, and the `use` wrapper is gone (`use` stays destructured only when still used)
+  And it reports `autoClockMover` for each call
+```
+```ts
+const clock = fakeClock({ now: NOW_MS });
+const t = op()(async ({ use }) => {
+  await use(TestClock.adjust(1000));
+  await use(TestClock.adjust('2 seconds'));
+  await use(TestClock.setTime(NOW_MS));
+});
+```
+```ts
+const clock = fakeClock({ now: NOW_MS });
+const t = op()(async () => {
+  await clock.advance(1000);
+  await clock.advance(2_000);
+  await clock.set(NOW_MS);
+});
+```
+
+## Fallback reports (code stays valid)
+
+```gherkin
+@rule:migrate-time @fix:none @phase3 @DL-24 @map:Clock.Clock
+Scenario: a clock implementation that is not a pinned constant
+  Given a clock layer whose `currentTimeMillis` reads another source
+  When the rule runs with --fix
+  Then it reports `fallbackClock` at 1:16 and the text does not change
+```
+```ts
+const skewed = Layer.succeed(Clock.Clock, { ...realClock, currentTimeMillis: Effect.sync(() => Date.now() + skew) });
+```
+
+```gherkin
+@rule:migrate-time @fix:none @phase3 @DL-24 @map:TestClock.adjust
+Scenario: TestClock with no fake clock binding in the file
+  Given `TestClock.adjust(1000)` and no `fakeClock(...)` binding in the file
+  When the rule runs with --fix
+  Then it reports `fallbackClock` and the text does not change
+```
+```ts
+await use(TestClock.adjust(1000));
+```
+
+```gherkin
+@rule:migrate-time @fix:none @phase3 @DL-24 @map:TestClock.adjust
+Scenario: TestClock with two fake clock bindings is ambiguous
+  Given two `fakeClock(...)` bindings in the file
+  When the rule runs with --fix
+  Then it reports `fallbackClock` and the text does not change
+```
+```ts
+const a = fakeClock();
+const b = fakeClock();
+await use(TestClock.adjust(1000));
+```
+
+```gherkin
+@rule:migrate-time @fix:none @phase3 @DL-08 @map:Effect.provide
+Scenario: the clock is provided to a runner that is not migrated yet
+  Given `Effect.runPromise(Effect.provide(program, fixedClock))`
+  When the rule runs with --fix
+  Then it reports `pendingInner` and changes nothing (migrate-run converts the runner first, then this rule moves the clock)
+```
+```ts
+const fixedClock = fakeClock({ now: NOW_MS, sleep: 'real' });
+const v = await Effect.runPromise(Effect.provide(program, fixedClock));
 ```
 
 ## Valid, idempotency, host parity
@@ -242,12 +435,13 @@ Effect.gen(function* () { const t = yield* Clock.currentTimeMillis; return t; })
 ```gherkin
 @rule:migrate-time @fix:none @D-YE-05
 Scenario: already migrated
-  Given `const D = 250`
+  Given `const D = 250` and an op reading `now()`
   When the rule runs
   Then it reports 0 diagnostics
 ```
 ```ts
 const D = 250;
+const t = op()(async ({ now }) => now());
 ```
 
 ```gherkin
@@ -260,6 +454,18 @@ Scenario: a Duration helper from another library
 ```ts
 import { Duration } from 'luxon';
 const d = Duration.fromMillis(250);
+```
+
+```gherkin
+@rule:migrate-time @fix:none @phase3 @D-53
+Scenario: a fake clock that is already a fakeClock call
+  Given `fakeClock({ now: NOW_MS, sleep: 'real' })` and a string that is not passed to a sleep
+  When the rule runs
+  Then there is no report
+```
+```ts
+const clock = fakeClock({ now: NOW_MS, sleep: 'real' });
+const label = '5 seconds';
 ```
 
 ```gherkin
@@ -288,13 +494,15 @@ Unit tests are generated from this BDD description.
 
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
-import { report } from '../support/cases.ts';
+import { report, reportAt } from '../support/cases.ts';
 import { migrateTimeRule } from '../../src/rules/migrate-time.ts';
 
-// The feature omits imports from its examples and says the file imports Effect, Clock, Duration and Layer
-// from effect (Background); this header is prepended to code and output of those scenarios.
-const HEADER = "import { Clock, Duration, Effect, Layer } from 'effect';\n";
+// The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
+// code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
+// rule (D-YE-06), so the header is identical in the output.
+const HEADER = "import { Clock, Duration, Effect, Layer, TestClock } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
+const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
   {
@@ -303,10 +511,22 @@ const valid: ValidCase[] = [
       'Effect.gen(function* () { const t = yield* Clock.currentTimeMillis; return t; });',
     ),
   },
-  { name: '[migrate-time] already migrated', code: 'const D = 250;' },
+  {
+    name: '[migrate-time] already migrated',
+    code: withHeader(lines('const D = 250;', 'const t = op()(async ({ now }) => now());')),
+  },
   {
     name: '[migrate-time] a Duration helper from another library',
-    code: ["import { Duration } from 'luxon';", 'const d = Duration.fromMillis(250);'].join('\n'),
+    code: lines("import { Duration } from 'luxon';", 'const d = Duration.fromMillis(250);'),
+  },
+  {
+    name: '[migrate-time] a fake clock that is already a fakeClock call',
+    code: withHeader(
+      lines(
+        "const clock = fakeClock({ now: NOW_MS, sleep: 'real' });",
+        "const label = '5 seconds';",
+      ),
+    ),
   },
 ];
 
@@ -314,28 +534,26 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-time] Duration constructors',
     code: withHeader(
-      [
+      lines(
         'const D = Duration.millis(250);',
         'const S = Duration.seconds(n);',
         'const Z = Duration.zero;',
-      ].join('\n'),
+      ),
     ),
     errors: [report('autoDuration'), report('autoDuration'), report('autoDuration')],
-    output: withHeader(['const D = 250;', 'const S = n * 1_000;', 'const Z = 0;'].join('\n')),
+    output: withHeader(lines('const D = 250;', 'const S = n * 1_000;', 'const Z = 0;')),
   },
   {
     name: '[migrate-time] minutes and literal folding',
     code: withHeader(
-      [
+      lines(
         'const A = Duration.minutes(2);',
         'const B = Duration.minutes(m);',
         'const C = Duration.seconds(5);',
-      ].join('\n'),
+      ),
     ),
     errors: [report('autoDuration'), report('autoDuration'), report('autoDuration')],
-    output: withHeader(
-      ['const A = 120_000;', 'const B = m * 60_000;', 'const C = 5_000;'].join('\n'),
-    ),
+    output: withHeader(lines('const A = 120_000;', 'const B = m * 60_000;', 'const C = 5_000;')),
   },
   {
     name: '[migrate-time] a complex argument expression is parenthesised',
@@ -352,31 +570,31 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-time] string durations of the simple form',
     code: withHeader("const nap = Effect.sleep('250 millis');"),
-    errors: [report('autoSleep')],
+    errors: [report('autoDuration')],
     output: withHeader('const nap = op()(async ({ sleep }) => { await sleep(250); });'),
   },
   {
     name: '[migrate-time] singular and plural units',
     code: withHeader(
-      [
+      lines(
         "const a = Effect.sleep('1 second');",
         "const b = Effect.sleep('2 minutes');",
         'const c = Effect.sleep(Duration.seconds(30));',
-      ].join('\n'),
+      ),
     ),
-    errors: [report('autoSleep'), report('autoSleep'), report('autoSleep')],
+    errors: [report('autoDuration'), report('autoDuration'), report('autoDuration')],
     output: withHeader(
-      [
+      lines(
         'const a = op()(async ({ sleep }) => { await sleep(1_000); });',
         'const b = op()(async ({ sleep }) => { await sleep(120_000); });',
         'const c = op()(async ({ sleep }) => { await sleep(30_000); });',
-      ].join('\n'),
+      ),
     ),
   },
   {
     name: '[migrate-time] Clock.currentTimeMillis outside a generator',
     code: withHeader('Effect.map(Clock.currentTimeMillis, (t) => t - s);'),
-    errors: [report('autoClock')],
+    errors: [report('autoNow')],
     output: withHeader('Effect.map(op()(async ({ now }) => now()), (t) => t - s);'),
   },
   {
@@ -387,7 +605,7 @@ const invalid: InvalidCase[] = [
     followUp: true,
   },
   {
-    name: '[migrate-time] nested toMillis is rewritten inner-first (pass 2 removes toMillis)',
+    name: '[migrate-time] nested toMillis is rewritten inner-first (pass 2)',
     code: withHeader('const ms = Duration.toMillis(2_000);'),
     errors: [report('autoDuration')],
     output: withHeader('const ms = 2_000;'),
@@ -395,7 +613,7 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-time] Duration type annotations become number',
     code: withHeader('function wait(d: Duration.Duration): Duration.Duration { return d; }'),
-    errors: [report('autoDurationType'), report('autoDurationType')],
+    errors: [report('autoDuration'), report('autoDuration')],
     output: withHeader('function wait(d: number): number { return d; }'),
   },
   {
@@ -405,31 +623,211 @@ const invalid: InvalidCase[] = [
     output: withHeader('const RETRY_DELAY = 250;'),
   },
   {
-    name: '[migrate-time] Clock service layer and TestClock',
-    code: withHeader('const fixedClockLayer = Layer.succeed(Clock.Clock, fixed);'),
-    errors: [report('manualClock')],
-    output: null,
-  },
-  {
-    name: '[migrate-time] TestClock members are reported',
-    code: withHeader('TestClock.adjust(1000);'),
-    errors: [report('manualClock')],
-    output: null,
-  },
-  {
-    name: '[migrate-time] a non-literal string duration',
-    code: withHeader('const nap = Effect.sleep(`${n} seconds`);'),
-    errors: [report('manualDuration')],
-    output: null,
-  },
-  {
-    name: '[migrate-time] a compound or unsupported duration string',
+    name: '[migrate-time] hours, days and weeks constructors and the infinite duration',
     code: withHeader(
-      ["const a = Effect.sleep('1 hour');", "const b = Effect.sleep('1 minute 30 seconds');"].join(
-        '\n',
+      lines(
+        'const H = Duration.hours(2);',
+        'const D = Duration.days(d);',
+        'const W = Duration.weeks(1);',
+        'const NEVER = Duration.infinity;',
       ),
     ),
-    errors: [report('manualDuration'), report('manualDuration')],
+    errors: [
+      report('autoDuration'),
+      report('autoDuration'),
+      report('autoDuration'),
+      report('autoDuration'),
+    ],
+    output: withHeader(
+      lines(
+        'const H = 7_200_000;',
+        'const D = d * 86_400_000;',
+        'const W = 604_800_000;',
+        'const NEVER = Infinity;',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-time] every unit and decimals of the duration grammar in literal strings',
+    code: withHeader(
+      lines(
+        "const a = Effect.sleep('1.5 hours');",
+        "const b = Effect.sleep('2 days');",
+        "const c = Effect.sleep('1 week');",
+        "const d = Effect.sleep('500 micros');",
+        "const e = Effect.sleep('10seconds');",
+      ),
+    ),
+    errors: [
+      report('autoDuration'),
+      report('autoDuration'),
+      report('autoDuration'),
+      report('autoDuration'),
+      report('autoDuration'),
+    ],
+    output: withHeader(
+      lines(
+        'const a = op()(async ({ sleep }) => { await sleep(5_400_000); });',
+        'const b = op()(async ({ sleep }) => { await sleep(172_800_000); });',
+        'const c = op()(async ({ sleep }) => { await sleep(604_800_000); });',
+        'const d = op()(async ({ sleep }) => { await sleep(0.5); });',
+        'const e = op()(async ({ sleep }) => { await sleep(10_000); });',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-time] the word Infinity is a duration',
+    code: withHeader("const forever = Effect.sleep('Infinity');"),
+    errors: [report('autoDuration')],
+    output: withHeader('const forever = op()(async ({ sleep }) => { await sleep(Infinity); });'),
+  },
+  {
+    name: '[migrate-time] a non-literal string duration goes through the generated parser',
+    code: withHeader('const nap = Effect.sleep(`${n} seconds`);'),
+    errors: [report('autoParseDuration')],
+    output: withHeader(
+      'const nap = op()(async ({ sleep }) => { await sleep(parseDurationMs(`${n} seconds`)); });',
+    ),
+  },
+  {
+    name: '[migrate-time] a compound or unsupported duration literal goes through the generated parser',
+    code: withHeader(
+      lines(
+        "const a = Effect.sleep('1 minute 30 seconds');",
+        "const b = Effect.sleep('1 fortnight');",
+      ),
+    ),
+    errors: [report('autoParseDuration'), report('autoParseDuration')],
+    output: withHeader(
+      lines(
+        "const a = op()(async ({ sleep }) => { await sleep(parseDurationMs('1 minute 30 seconds')); });",
+        "const b = op()(async ({ sleep }) => { await sleep(parseDurationMs('1 fortnight')); });",
+      ),
+    ),
+  },
+  {
+    name: '[migrate-time] a fixed-wall-time clock layer with real sleep becomes fakeClock',
+    code: withHeader(
+      lines(
+        'const NOW_MS = Date.UTC(2026, 0, 1);',
+        'const fixedClock = Layer.succeed(Clock.Clock, { ...realClock, currentTimeMillis: Effect.succeed(NOW_MS) });',
+      ),
+    ),
+    errors: [reportAt('autoFakeClock', 3, 20)],
+    output: withHeader(
+      lines(
+        'const NOW_MS = Date.UTC(2026, 0, 1);',
+        "const fixedClock = fakeClock({ now: NOW_MS, sleep: 'real' });",
+      ),
+    ),
+  },
+  {
+    name: '[migrate-time] the constant written as a thunk or as Effect.sync',
+    code: withHeader(
+      lines(
+        'const a = Layer.succeed(Clock.Clock, { ...realClock, currentTimeMillis: () => T0 });',
+        'const b = Layer.succeed(Clock.Clock, { ...realClock, currentTimeMillis: Effect.sync(() => T0) });',
+      ),
+    ),
+    errors: [report('autoFakeClock'), report('autoFakeClock')],
+    output: withHeader(
+      lines(
+        "const a = fakeClock({ now: T0, sleep: 'real' });",
+        "const b = fakeClock({ now: T0, sleep: 'real' });",
+      ),
+    ),
+  },
+  {
+    name: '[migrate-time] providing the clock to a migrated run becomes a run option',
+    code: withHeader(
+      lines(
+        "const fixedClock = fakeClock({ now: NOW_MS, sleep: 'real' });",
+        'const r = await run(Effect.provide(program, fixedClock), {});',
+      ),
+    ),
+    errors: [report('autoFakeClock')],
+    output: withHeader(
+      lines(
+        "const fixedClock = fakeClock({ now: NOW_MS, sleep: 'real' });",
+        'const r = await run(program, {}, { clock: fixedClock });',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-time] an existing run options object gets the clock added',
+    code: withHeader(
+      lines(
+        "const fixedClock = fakeClock({ now: NOW_MS, sleep: 'real' });",
+        'const r = await run(Effect.provide(program, fixedClock), {}, { signal });',
+      ),
+    ),
+    errors: [report('autoFakeClock')],
+    output: withHeader(
+      lines(
+        "const fixedClock = fakeClock({ now: NOW_MS, sleep: 'real' });",
+        'const r = await run(program, {}, { signal, clock: fixedClock });',
+      ),
+    ),
+  },
+  {
+    name: "[migrate-time] TestClock members become awaited mover calls on the file's fake clock",
+    code: withHeader(
+      lines(
+        'const clock = fakeClock({ now: NOW_MS });',
+        'const t = op()(async ({ use }) => {',
+        '  await use(TestClock.adjust(1000));',
+        "  await use(TestClock.adjust('2 seconds'));",
+        '  await use(TestClock.setTime(NOW_MS));',
+        '});',
+      ),
+    ),
+    errors: [report('autoClockMover'), report('autoClockMover'), report('autoClockMover')],
+    output: withHeader(
+      lines(
+        'const clock = fakeClock({ now: NOW_MS });',
+        'const t = op()(async () => {',
+        '  await clock.advance(1000);',
+        '  await clock.advance(2_000);',
+        '  await clock.set(NOW_MS);',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-time] a clock implementation that is not a pinned constant',
+    code: withHeader(
+      'const skewed = Layer.succeed(Clock.Clock, { ...realClock, currentTimeMillis: Effect.sync(() => Date.now() + skew) });',
+    ),
+    errors: [reportAt('fallbackClock', 2, 16)],
+    output: null,
+  },
+  {
+    name: '[migrate-time] TestClock with no fake clock binding in the file',
+    code: withHeader('await use(TestClock.adjust(1000));'),
+    errors: [report('fallbackClock')],
+    output: null,
+  },
+  {
+    name: '[migrate-time] TestClock with two fake clock bindings is ambiguous',
+    code: withHeader(
+      lines(
+        'const a = fakeClock();',
+        'const b = fakeClock();',
+        'await use(TestClock.adjust(1000));',
+      ),
+    ),
+    errors: [report('fallbackClock')],
+    output: null,
+  },
+  {
+    name: '[migrate-time] the clock is provided to a runner that is not migrated yet',
+    code: withHeader(
+      lines(
+        "const fixedClock = fakeClock({ now: NOW_MS, sleep: 'real' });",
+        'const v = await Effect.runPromise(Effect.provide(program, fixedClock));',
+      ),
+    ),
+    errors: [report('pendingInner')],
     output: null,
   },
 ];
