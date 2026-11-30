@@ -92,3 +92,21 @@ export type {
   RuntimeOptions,
   RuntimeSeries,
 } from './bench/runtime.ts';
+export { LOCKFILE_NAMES, preflight } from './preflight.ts';
+export type { PreflightOptions, PreflightResult } from './preflight.ts';
+export { runHarness } from './harness.ts';
+export type {
+  GateMiss,
+  HarnessMeasures,
+  HarnessOptions,
+  HarnessResult,
+  MachineInfo,
+} from './harness.ts';
+export { DEFAULT_STAGES, exitCodeOf, parseUpgradeArgs, upgrade } from './upgrade.ts';
+export type {
+  ParsedUpgradeArgs,
+  TimeoutSemantics,
+  UpgradeOptions,
+  UpgradeRecord,
+  UpgradeStages,
+} from './upgrade.ts';
