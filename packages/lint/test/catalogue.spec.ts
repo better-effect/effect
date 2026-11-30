@@ -118,6 +118,14 @@ Feature: Rule catalogue
     Then the what part says `unwrap` throws inside an op body, so the typed failure is lost
     And the fix shows `await use(sub)` for inside an op and `unwrap(await run(op, deps, { signal }))` for edges
 
+  @T-1167 @SP-13
+  Scenario: the run and settle fallbacks name the four kinds and never an Outcome type
+    Given the migrate-run row autoRunExit and the migrate-error-handling rows fallbackExitUsage and fallbackCause
+    Then autoRunExit says the exit value is a cause tree while `run` returns a flat result read by `kind`, and the fix says to switch on `kind` (`ok`, `failure`, `defect`, `aborted`)
+    And fallbackExitUsage tells to switch on the four kinds
+    And fallbackCause tells to switch on `kind` of the result and read `error`, `defect`, `reason` or `errors`
+    And no what or fix text of any row contains the word Outcome (a text that does is the exceptional case the check must catch)
+
   @DL-58 @DL-49
   Scenario: no-underscore-tag says what to type
     Given the row no-underscore-tag
@@ -1316,6 +1324,40 @@ describe('formatFinding', () => {
   it('[T-1289] the span check catches onExit outside a scope( span (exceptional)', () => {
     const spans = "State `onExit: 'abort'`".match(/`[^`]*`/g) ?? [];
     expect(spans.some((span) => /\bonExit\b/.test(span) && !span.includes('scope('))).toBe(true);
+  });
+
+  it('[T-1167] migrate-run autoRunExit names the flat result and the four kinds', () => {
+    expect(whatOf('migrate-run', 'autoRunExit')).toBe(
+      'The exit value of Effect is a cause tree, while `run` returns a flat result read by `kind`',
+    );
+    expect(fixOf('migrate-run', 'autoRunExit')).toBe(
+      'Use `run` and switch on `kind` (`ok`, `failure`, `defect`, `aborted`); see `#running`',
+    );
+  });
+
+  it('[T-1167] migrate-error-handling fallbacks name the kinds and the members of the result', () => {
+    expect(fixOf('migrate-error-handling', 'fallbackExitUsage')).toBe(
+      'Switch on `kind` (`ok`, `failure`, `defect`, `aborted`) instead; see `#error-handling`',
+    );
+    expect(fixOf('migrate-error-handling', 'fallbackCause')).toBe(
+      'Switch on `kind` of the result and read `error`, `defect`, `reason` or `errors` yourself; see `#compensation-settle`',
+    );
+  });
+
+  it('[T-1167] no catalogue text names an Outcome type', () => {
+    const offenders = CATALOGUE.flatMap((row) =>
+      Object.entries(row.messages)
+        .filter(
+          ([, message]) => /\bOutcome\b/.test(message.what) || /\bOutcome\b/.test(message.fix),
+        )
+        .map(([id]) => `${row.id}.${id}`),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('[T-1167] the Outcome check catches the word in a text (exceptional)', () => {
+    expect(/\bOutcome\b/.test('returns a flat Outcome')).toBe(true);
+    expect(/\bOutcome\b/.test('returns a flat result read by `kind`')).toBe(false);
   });
 
   it('[catalogue] formats a warning without the autofix suffix', () => {

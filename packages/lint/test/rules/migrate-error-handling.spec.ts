@@ -1,16 +1,16 @@
 /*
 # Feature: yagni-effect/migrate-error-handling (packages/lint, src/rules/migrate-error-handling.ts)
 
-Task T-769 (phase 3 re-plan; supersedes T-322, which left cause and exit shapes to suggestions and manual items). Rule kind: migration. Mode: syntax. Fix: automatic everywhere (MG-01, MG-02); only handlers that inspect the cause structure beyond what `Outcome` can say are reported as fallbacks and left unchanged. Rule name in configs: `@better-effect/migrate-error-handling`.
+Task T-769 (phase 3 re-plan; supersedes T-322, which left cause and exit shapes to suggestions and manual items). Rule kind: migration. Mode: syntax. Fix: automatic everywhere (MG-01, MG-02); only handlers that inspect the cause structure beyond what a result's `kind` can say are reported as fallbacks and left unchanged. Rule name in configs: `@better-effect/migrate-error-handling`.
 
-Targets (C-SETTLE, `ai-plans/bdd/core/`): `recover(op, { Tag: handler })`, `orElse(op, handler)`, `mapError(op, f)`, `asResult(op)`, `settle(op)` (an op that always succeeds with an Outcome `{ kind: 'ok', value } | { kind: 'failure', error } | { kind: 'defect', error } | { kind: 'aborted', reason }`). The cause tree is flat (DV-02): failure and defect share the field `error` (CF-04), other outcomes of the same run are in `suppressed` (DV-04).
+Targets (C-SETTLE, `ai-plans/bdd/core/`): `recover(op, { Tag: handler })`, `orElse(op, handler)`, `mapError(op, f)`, `asResult(op)`, `settle(op)` (an op that always succeeds with a result `{ kind: 'ok', value } | { kind: 'failure', error } | { kind: 'defect', defect } | { kind: 'aborted', reason }`). The cause tree is flat (DV-02): each kind reads its own member (`error`, `defect`, `reason`; CF-04), other results of the same run are in `errors` (DV-04).
 
 Rewrites kept from the earlier wave (auto, unchanged): `catchTag` / `catchTags` become `recover`; `catch` / `catchAll` / `orElseSucceed` become `orElse`; `mapError` stays `mapError`; `result` / `either` become `asResult`. A handler returning `Effect.succeed(v)` becomes the plain value; handler keys keep their quoting; handlers given as variables are passed through.
 
 New or changed in phase 3:
 - A handler returning `Effect.fail(e)` becomes a failing op in place (`op<{ errors: E }>()(async function Name({ fail }) { return fail(e); })`, named as below); variadic `catchTag(x, 'A', 'B', h)` becomes `recover(x, { A: h, B: h })`.
 - `Effect.catchCause(op, (cause) => ...)` and `Effect.catchAllCause` whose handler only uses `Cause.hasInterruptsOnly(cause)` (interrupt passthrough) and `Cause.squash(cause)` become the settle body: `const o = await use(settle(op)); if (o.kind === 'ok') return o.value; if (o.kind === 'aborted') throw o.reason;` and the compensation statements with `Cause.squash(cause)` replaced by `o.error` (defect and failure share the field). Without an interrupt check, `Cause.squash(cause)` becomes `o.kind === 'aborted' ? o.reason : o.error` and the aborted case is not rethrown. When the call is the returned operand of an op body (`return await use(...)`) the statements replace it; elsewhere the same body is wrapped as `op<Spec>()(async function Name({ use, fail }) { ... })` (spec by type queries, D-YE-04).
-- `Effect.exit(op)` becomes `settle(op)`; later uses of the exit value follow the exit recogniser of migrate-run (`Exit.isFailure(e)` gives `e.kind !== 'ok'`, `Exit.isSuccess(e)` gives `e.kind === 'ok'`, `Cause.squash(e.cause)` gives `e.kind === 'aborted' ? e.reason : e.error`); other uses keep working as an Outcome value and are reported (`fallbackExitUsage`).
+- `Effect.exit(op)` becomes `settle(op)`; later uses of the exit value follow the exit recogniser of migrate-run (`Exit.isFailure(e)` gives `e.kind !== 'ok'`, `Exit.isSuccess(e)` gives `e.kind === 'ok'`, `Cause.squash(e.cause)` gives `e.kind === 'aborted' ? e.reason : e.kind === 'defect' ? e.defect : e.error`); other uses keep working as a result value and are reported (`fallbackExitUsage`).
 - `Effect.catchIf(op, pred, h)` becomes `orElse(op, (e) => <op>)` whose body returns `h(e)` when `pred(e)` and otherwise fails again with `e` (declared errors: the source errors plus the handler's). Every op written here is named (SP-15, section Named ops).
 - `Effect.sandbox` and a `catchAllCause` handler that reads the cause structure beyond `squash` / `hasInterruptsOnly` (failures, defects as lists, `isDie`, `pretty`) are reported (`fallbackCause`) and left unchanged.
 - Inside a generator, only whole calls in a yield operand are rewritten; `yield*` is left to migrate-gen (inner-first). Imports are not edited here (D-YE-06). Guide anchors `#error-handling`, `#compensation-settle`.
@@ -21,8 +21,8 @@ Message ids and texts (what is wrong, then Fix):
 - `autoSettleBody`: "Effect's cause handler becomes a settle body. Fix: `use(settle(op))`, then branch on `kind` (`ok`, `failure`, `defect`, `aborted`)."
 - `autoSettleExit`: "`Effect.exit` is `settle`. Fix: `use(settle(op))` and read `kind`."
 - `autoCatchIf`: "`catchIf` is a handler that fails again when the predicate is false. Fix: write `orElse` with that branch."
-- `fallbackExitUsage`: "This use of the exit value has no automatic rewrite. Fix: switch on `kind` instead."
-- `fallbackCause`: "This handler reads the cause structure, which is flat here. Fix: read `kind`, `error` and `suppressed` of the Outcome yourself."
+- `fallbackExitUsage`: "This use of the exit value has no automatic rewrite. Fix: switch on `kind` (`ok`, `failure`, `defect`, `aborted`) instead."
+- `fallbackCause`: "This handler reads the cause structure, which is flat here. Fix: switch on `kind` of the result and read `error`, `defect`, `reason` or `errors` yourself."
 
 How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
 
@@ -311,7 +311,7 @@ const probe = op()(async ({ use }) => {
 ```ts
 const probe = op()(async ({ use }) => {
   const exit = await use(settle(x));
-  if (exit.kind !== 'ok') report(exit.kind === 'aborted' ? exit.reason : exit.error);
+  if (exit.kind !== 'ok') report(exit.kind === 'aborted' ? exit.reason : exit.kind === 'defect' ? exit.defect : exit.error);
 });
 ```
 
@@ -320,7 +320,7 @@ const probe = op()(async ({ use }) => {
 Scenario: exit without further recognised use keeps valid code and reports a fallback
   Given `Effect.exit(x)` whose result is passed to unknown code
   When the rule runs with --fix
-  Then it becomes `settle(x)` and it reports `fallbackExitUsage` at the later use (the value is an Outcome now)
+  Then it becomes `settle(x)` and it reports `fallbackExitUsage` at the later use (the value is a result read by `kind` now)
 ```
 ```ts
 const exit = Effect.exit(x);
@@ -679,7 +679,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const probe = op()(async ({ use }) => {',
         '  const exit = await use(settle(x));',
-        "  if (exit.kind !== 'ok') report(exit.kind === 'aborted' ? exit.reason : exit.error);",
+        "  if (exit.kind !== 'ok') report(exit.kind === 'aborted' ? exit.reason : exit.kind === 'defect' ? exit.defect : exit.error);",
         '});',
       ),
     ),
