@@ -33,7 +33,8 @@ const FUNCTIONS: ReadonlySet<string> = new Set([
 
 const SERVICE_NAME = /^[A-Z]/;
 
-function nameOf(node: unknown): string | undefined {
+/** Name of an identifier node. */
+export function nameOf(node: unknown): string | undefined {
   return isRecord(node) && node['type'] === 'Identifier' && typeof node['name'] === 'string'
     ? node['name']
     : undefined;
@@ -58,7 +59,8 @@ function serviceMember(operand: NodeRecord): { klass: string; member: string } |
   return klass === undefined || member === undefined ? undefined : { klass, member };
 }
 
-function positionOk(node: NodeRecord): boolean {
+/** True when a `yield*` sits where its value can be rewritten in place. */
+export function positionOk(node: NodeRecord): boolean {
   const parent = parentOf(node);
   if (parent === undefined) return false;
   switch (parent['type']) {
@@ -84,12 +86,13 @@ function positionOk(node: NodeRecord): boolean {
   }
 }
 
-interface Collected {
+export interface Collected {
   readonly issues: NodeRecord[];
   pending: boolean;
 }
 
-function collect(site: GenSite, env: BodyEnv): Collected {
+/** Shapes inside a generator body that block the rewrite, and whether an inner generator is still pending. */
+export function collect(site: GenSite, env: BodyEnv): Collected {
   const found: Collected = { issues: [], pending: false };
   const walk = (node: NodeRecord, thisOk: boolean): void => {
     const type = String(node['type']);
@@ -120,7 +123,8 @@ function collect(site: GenSite, env: BodyEnv): Collected {
   return found;
 }
 
-function topYields(node: NodeRecord): NodeRecord[] {
+/** `yield` expressions of a body that are not inside a nested function, in source order. */
+export function topYields(node: NodeRecord): NodeRecord[] {
   const out: NodeRecord[] = [];
   const walk = (current: NodeRecord): void => {
     for (const child of childNodes(current)) {
@@ -134,7 +138,8 @@ function topYields(node: NodeRecord): NodeRecord[] {
   return out.sort((a, b) => rangeOf(a)[0] - rangeOf(b)[0]);
 }
 
-function entityPath(node: unknown): string | undefined {
+/** Dotted path of an identifier or non-computed member chain. */
+export function entityPath(node: unknown): string | undefined {
   if (!isRecord(node)) return undefined;
   const name = nameOf(node);
   if (name !== undefined) return name;

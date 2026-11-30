@@ -1,4 +1,4 @@
-import type { ESTree, Fixer, Node } from '@oxlint/plugins';
+import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
 import { asNode, asRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
@@ -13,11 +13,13 @@ import type { Analysis, BodyEnv } from './migrate-gen/body.ts';
 import { lookupSite } from './migrate-gen/site.ts';
 import type { GenSite, SiteLookup } from './migrate-gen/site.ts';
 import { opText } from './migrate-gen/spec.ts';
+import { syncFunctions } from './migrate-gen/sync.ts';
 import type { ResolvedRef } from './migrate-gen/spec.ts';
 import { printRef } from './migrate-gen/typed-inline.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
+type DeclaredNode = Parameters<SourceCode['getDeclaredVariables']>[0];
 
 const TYPE_NAMES: Readonly<Record<string, string>> = {
   Effect: 'Op',
@@ -62,6 +64,8 @@ export const migrateGenRule: YagniRule = defineYagniRule({
     let bindings: Bindings = new Map();
     let lookups = new WeakMap<object, SiteLookup>();
     let analyses = new WeakMap<object, Analysis>();
+    let program: NodeRecord | undefined;
+    let syncTexts: ReadonlyMap<NodeRecord, string> | undefined;
 
     const lookup = (call: NodeRecord): SiteLookup => {
       const cached = lookups.get(call);
@@ -89,11 +93,33 @@ export const migrateGenRule: YagniRule = defineYagniRule({
       },
     };
 
+    const syncFunctionTexts = (): ReadonlyMap<NodeRecord, string> => {
+      if (syncTexts !== undefined) return syncTexts;
+      const referencesOf = (declarator: NodeRecord): readonly NodeRecord[] =>
+        context.sourceCode
+          .getDeclaredVariables(declarator as unknown as DeclaredNode)
+          .flatMap((variable) =>
+            variable.references.map((reference) => reference.identifier as unknown as NodeRecord),
+          );
+      syncTexts = program === undefined ? new Map() : syncFunctions(program, env, referencesOf);
+      return syncTexts;
+    };
+
     const reportSite = (node: Node, call: NodeRecord, site: GenSite): void => {
+      const syncText = syncFunctionTexts().get(call);
+      if (syncText !== undefined) {
+        const [syncStart, syncEnd] = rangeOf(call);
+        context.report({
+          node,
+          messageId: 'autoSyncFunction',
+          fix: (fixer: Fixer) => fixer.replaceTextRange([syncStart, syncEnd], syncText),
+        });
+        return;
+      }
       const result = env.analyze(call);
       if (result.kind === 'manual') {
         for (const issue of result.nodes)
-          context.report({ node: asNode(issue), messageId: 'manualGenShape' });
+          context.report({ node: asNode(issue), messageId: 'fallbackYield' });
         return;
       }
       if (result.kind === 'pending') {
@@ -106,7 +132,7 @@ export const migrateGenRule: YagniRule = defineYagniRule({
         return site.kind === 'fn' && needsParens(call) ? `(${full})` : full;
       };
       const [start, end] = rangeOf(call);
-      const fixText = wrap(opText(result.state, result.body));
+      const fixText = wrap(opText(result.state, result.body, undefined, site.name));
       const suggest: {
         messageId: string;
         fix: (fixer: Fixer) => ReturnType<Fixer['replaceTextRange']>;
@@ -122,7 +148,7 @@ export const migrateGenRule: YagniRule = defineYagniRule({
           }
           return printed;
         };
-        const inlineText = wrap(opText(result.state, result.body, resolve));
+        const inlineText = wrap(opText(result.state, result.body, resolve, site.name));
         if (state.complete && inlineText !== fixText) {
           suggest.push({
             messageId: 'inlineSpec',
@@ -143,7 +169,7 @@ export const migrateGenRule: YagniRule = defineYagniRule({
       const found = lookup(call);
       if (found.kind === 'none') return;
       if (found.kind === 'manual') {
-        context.report({ node, messageId: 'manualGenShape' });
+        context.report({ node, messageId: found.messageId });
         return;
       }
       reportSite(node, call, found.site);
@@ -171,12 +197,14 @@ export const migrateGenRule: YagniRule = defineYagniRule({
     };
 
     return {
-      Program(program: Node): void {
+      Program(programNode: Node): void {
         lookups = new WeakMap();
         analyses = new WeakMap();
+        syncTexts = undefined;
+        program = asRecord(programNode);
         bindings = collectBindingsWithGlobals(
           context.sourceCode,
-          program as unknown as ESTree.Program,
+          programNode as unknown as ESTree.Program,
         );
       },
       CallExpression: checkCall,

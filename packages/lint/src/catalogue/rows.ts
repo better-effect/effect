@@ -459,26 +459,34 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       ],
     },
   ),
-  migrate('migrate-gen', 'Effect generators become async op bodies', 'fix', {
+  migrate('migrate-gen', 'Effect generators become async op bodies and plain functions', 'fix', {
     autoGen: [
-      'An Effect generator has a direct better-effect form',
-      'Replace it with `op()(async (...) => ...)`; see `#generators`',
+      'A generator is an Effect-style op body',
+      'Write `op<Spec>()(async ({ use }) => ...)` with `await use(...)`, a named `Effect.fn` keeps its name as the function name; see `#generators`',
+    ],
+    autoSyncFunction: [
+      'This generator only runs synchronously and has no async step',
+      'Write a plain function that throws the tagged error; see `#generators`',
     ],
     autoEffectType: [
-      'An Effect type has a better-effect counterpart',
-      'Replace it with the better-effect type; see `#generators`',
+      'The Effect type has a counterpart',
+      'Use `Op<A, E, R>`, `ValueOf`, `ErrorOf` or `Deps`; see `#generators`',
     ],
     inlineSpec: [
-      'The spec types are written as type queries',
-      'Replace the type queries with the resolved spec types',
+      'The spec is written with type queries',
+      'Replace the type queries with the resolved types',
+    ],
+    fallbackYield: [
+      'This `yield` position has no automatic rewrite',
+      'Write `await use(x)` by hand; see `#generators`',
+    ],
+    fallbackGenShape: [
+      'This generator call has extra arguments or options with no automatic rewrite',
+      'Convert the generator by hand and apply the extra step to the resulting op; see `#generators`',
     ],
     pendingInner: [
       'An inner generator is not converted yet',
-      'Convert the inner generator first; see `#generators`',
-    ],
-    manualGenShape: [
-      'This generator shape has no automatic migration',
-      'Rewrite it by hand; see `#generators`',
+      'Keep this call as it is, because the inner one is rewritten first, then run this rule again',
     ],
   }),
   migrate(

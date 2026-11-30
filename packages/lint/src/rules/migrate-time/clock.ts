@@ -3,8 +3,9 @@ import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.t
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isInsideEffectGenerator } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
-import { applyEdits } from './plan.ts';
-import type { Edit, Fix, Plan } from './plan.ts';
+import { applyEdits } from '../../kit/edits.ts';
+import type { Edit } from '../../kit/edits.ts';
+import type { Fix, Plan } from './plan.ts';
 import { durationArgument, memberOf } from './duration.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;

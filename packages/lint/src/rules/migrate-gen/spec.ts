@@ -66,12 +66,18 @@ export function specText(state: SpecState, resolve?: (ref: SpecRef) => ResolvedR
   return members.length === 0 ? '' : `<{ ${members.join('; ')} }>`;
 }
 
-/** The final `op<...>()(async (...) => body)` text. */
+/**
+ * The final `op<...>()(async (...) => body)` text; a `name` makes the body a named async function expression
+ * (`async function name(...) { ... }`, the body then being a block).
+ */
 export function opText(
   state: SpecState,
   body: string,
   resolve?: (ref: SpecRef) => ResolvedRef,
+  name?: string,
 ): string {
   const context = state.context.size === 0 ? '()' : `(${contextDestructuring(state.context)})`;
-  return `op${specText(state, resolve)}()(async ${context} => ${body})`;
+  const fn =
+    name === undefined ? `async ${context} => ${body}` : `async function ${name}${context} ${body}`;
+  return `op${specText(state, resolve)}()(${fn})`;
 }
