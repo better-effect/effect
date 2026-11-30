@@ -1,9 +1,14 @@
 /*
-# Feature: @better-effect/migrate-gen (packages/lint, src/rules/migrate-gen.ts)
+# Feature: yagni-effect/migrate-gen (packages/lint, src/rules/migrate-gen.ts)
 
-Task T-313. Rule kind: migration. Mode: syntax, plus typed suggestions where type information exists. Fix: auto when the generator is self-contained, otherwise suggest (typed) or manual.
+Task T-777 (phase 3 re-plan; supersedes T-313/T-314/T-315). Rule kind: migration. Mode: syntax, plus a typed editor suggestion where type information exists (kept: it is an editor helper, not part of the migration). Fix: automatic everywhere; a generator shape with no safe rewrite keeps its text and reports a fallback line (DL-24, R-01). Rule name in configs: `@better-effect/migrate-gen`.
 
-Target (core.d.ts section 3): `op<Spec>()(async ({ use, fail, deps, signal, now, sleep }) => body)`, with `Spec = { errors?: ...; deps?: ... }`.
+Target (`ai-plans/bdd/core/op.feature.md`): `op<Spec>()(async ({ use, fail, deps, signal, now, sleep }) => body)`, with `Spec = { errors?: ...; deps?: ... }` DECLARED from the old effect's own type (DV-12, T-01); native `async`/`await` instead of generators (DV-13).
+
+New in phase 3:
+- `Effect.fn('name')(function* ...)` keeps the name as the NAME of the async function expression that is the op body: `op()(async function name({ use }) { ... })`. The span is not created (Q-P3-06 open, DV-23: spans come from `traced`), but stack frames and `name-your-ops` see the name (QG-02). A name that is not an identifier is camel-cased (`'cli.verify'` gives `cliVerify`). `Effect.gen` and an anonymous `Effect.fnUntraced` stay anonymous arrows; a NAMED generator function passed to `Effect.fnUntraced` keeps its name.
+- A generator that is sync-proven (see the section below) becomes a plain function and `yield* new X()` becomes `throw new X()` (migration-automatic section 2.6, T-01).
+- Unsupported shapes are fallback reports with valid code, never manual items.
 
 What the rule owns (D-YE-05): every `Effect.gen(function* () {...})`, `Effect.fn('name')(function* (...) {...})` and `Effect.fnUntraced(function* (...) {...})`, the `yield*` expressions inside them and each yield's leaf, and the types `Effect.Effect<A, E, R>`, `Effect.Success`, `Effect.Error`, `Effect.Services`. Other rules skip nodes inside generators, except whole sub-expressions that are calls they own (inner-first).
 
@@ -15,11 +20,20 @@ Rewrite of a `yield*` operand `x`:
 
 Spec is built from type queries so it stays syntax-only and type-correct (D-YE-04): `errors` is the union of `ErrorOf<typeof ref>` / `ErrorOf<ReturnType<typeof fn>>` for used operands and of the classes passed to `fail`; `deps` is the intersection of `Deps<...>` queries plus `{ key: Service }` entries for service tags. A spec key with no members is omitted; with no members at all the call is `op()`.
 
-Context members are destructured only when used, always in the order `use, fail, deps, signal, now, sleep` (`random` is never produced). The span name of `Effect.fn('name')` is dropped, no comment is left (D-YE-07).
+Context members are destructured only when used, always in the order `use, fail, deps, signal, now, sleep` (`random` is never produced). The span name of `Effect.fn('name')` is not kept as a span; it becomes the function name of the op body (see above, DV-23); no comment is left.
 
 Imports are not edited here (D-YE-06). Examples omit them.
 
-Message ids: `autoGen` (auto), `autoEffectType` (auto), `suggestInlineSpec` (typed suggestion id `inlineSpec`), `pendingInner` (no fix, inner-first), `manualGenShape` (no fix). Guide anchor `#generators`.
+Message ids and texts (what is wrong, then Fix):
+- `autoGen`: "A generator is an Effect-style op body. Fix: `op<Spec>()(async ({ use }) => ...)` with `await use(...)`; a named `Effect.fn` keeps its name as the function name."
+- `autoSyncFunction`: "This generator only runs synchronously and has no async step. Fix: a plain function that throws the tagged error."
+- `autoEffectType`: "The Effect type has a counterpart. Fix: `Op<A, E, R>`, `ValueOf`, `ErrorOf`, `Deps`."
+- `suggestInlineSpec` (typed suggestion id `inlineSpec`): "The spec is written with type queries. Fix: inline the resolved types."
+- `fallbackYield`: "This `yield` position has no automatic rewrite. Fix: write `await use(x)` by hand."
+- `fallbackGenShape`: "This generator call has extra arguments or options with no automatic rewrite. Fix: convert the generator by hand and apply the extra step to the resulting op."
+- `pendingInner`: "An inner generator is not converted yet. Fix: none needed here; the inner one is rewritten first, then run this rule again."
+
+Guide anchor `#generators`.
 
 How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
 
@@ -49,11 +63,11 @@ const one = op()(async () => { return 1; });
 ```
 
 ```gherkin
-@rule:migrate-gen @fix:auto @map:Effect.fn @D-YE-07 @D-YE-05 @pr55:src/signature.ts:59
-Scenario: Effect.fn with parameters becomes a function returning an op, span name dropped
+@rule:migrate-gen @fix:auto @phase3 @QG-02 @DV-12 @DV-23 @MG-01 @map:Effect.fn @D-YE-05 @pr55:src/signature.ts:59
+Scenario: Effect.fn with a name becomes a function returning an op with a named async function body
   Given the source below
   When the rule runs with --fix
-  Then the parameters move to an outer arrow function and the span name `'verify'` is gone
+  Then the parameters move to an outer arrow function and the span name `'verify'` becomes the NAME of the async function expression that is the op body (stack frames show `verify`, rule `name-your-ops`; no span is created, Q-P3-06 open)
   And `Clock.currentTimeMillis` became `now()` and `yield* new Rejected(...)` became `return fail(...)`
   And the spec lists `Rejected` as the only error
 ```
@@ -65,7 +79,7 @@ const verify = Effect.fn('verify')(function* (input: In) {
 });
 ```
 ```ts
-const verify = (input: In) => op<{ errors: Rejected }>()(async ({ fail, now }) => {
+const verify = (input: In) => op<{ errors: Rejected }>()(async function verify({ fail, now }) {
   const t = now();
   if (!ok(input, t)) return fail(new Rejected({ reason: 'x' }));
   return t;
@@ -73,17 +87,61 @@ const verify = (input: In) => op<{ errors: Rejected }>()(async ({ fail, now }) =
 ```
 
 ```gherkin
-@rule:migrate-gen @fix:auto @map:Effect.fnUntraced @D-YE-05
-Scenario: Effect.fnUntraced is handled like Effect.fn without a name
+@rule:migrate-gen @fix:auto @phase3 @QG-02 @DV-23 @map:Effect.fn
+Scenario: Effect.fn without parameters
+  Given `Effect.fn('boot')(function* () {...})`
+  When the rule runs with --fix
+  Then the outer function has an empty parameter list and the body is named `boot`
+```
+```ts
+const boot = Effect.fn('boot')(function* () { return 1; });
+```
+```ts
+const boot = () => op()(async function boot() { return 1; });
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @phase3 @QG-02 @DV-23 @map:Effect.fn
+Scenario: a span name that is not an identifier is camel-cased
+  Given the span names `'cli.verify'` and `'fan-out'`
+  When the rule runs with --fix
+  Then the function names are `cliVerify` and `fanOut` (non-identifier characters removed, the next letter upper-cased)
+```
+```ts
+const a = Effect.fn('cli.verify')(function* (n: number) { return n; });
+const b = Effect.fn('fan-out')(function* (n: number) { return n; });
+```
+```ts
+const a = (n: number) => op()(async function cliVerify() { return n; });
+const b = (n: number) => op()(async function fanOut() { return n; });
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @phase3 @DV-23 @map:Effect.fnUntraced @D-YE-05
+Scenario: Effect.fnUntraced with an anonymous generator stays anonymous
   Given the source below
   When the rule runs with --fix
-  Then the output is the second block
+  Then the output is the second block and the async function has no name
 ```
 ```ts
 const double = Effect.fnUntraced(function* (n: number) { return n * 2; });
 ```
 ```ts
 const double = (n: number) => op()(async () => { return n * 2; });
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @phase3 @QG-02 @DV-23 @map:Effect.fnUntraced
+Scenario: Effect.fnUntraced with a named generator keeps the name
+  Given the generator function is named `triple`
+  When the rule runs with --fix
+  Then the async function expression is named `triple`
+```
+```ts
+const triple = Effect.fnUntraced(function* triple(n: number) { return n * 3; });
+```
+```ts
+const triple = (n: number) => op()(async function triple() { return n * 3; });
 ```
 
 ```gherkin
@@ -297,17 +355,17 @@ op<{ errors: ErrorOf<typeof a>; deps: Deps<typeof a> }>()(async ({ use }) => {
 ```
 
 ```gherkin
-@rule:migrate-gen @fix:auto @map:Effect.gen @D-YE-05
+@rule:migrate-gen @fix:auto @phase3 @QG-02 @map:Effect.gen @D-YE-05
 Scenario: parameter destructuring of Effect.fn is kept
   Given `Effect.fn` with a destructured parameter and a default
   When the rule runs with --fix
-  Then the parameter list text is copied unchanged to the arrow function
+  Then the parameter list text is copied unchanged to the arrow function and the body is named `f`
 ```
 ```ts
 const f = Effect.fn('f')(function* ({ id, n = 1 }: In) { return id + n; });
 ```
 ```ts
-const f = ({ id, n = 1 }: In) => op()(async () => { return id + n; });
+const f = ({ id, n = 1 }: In) => op()(async function f() { return id + n; });
 ```
 
 ```gherkin
@@ -334,6 +392,117 @@ op<{ errors: RetryableOutcome | ErrorOf<Delivery['send']>; deps: { delivery: Del
   if (isRetryable(last)) return fail(new RetryableOutcome({ outcome: last }));
   return last;
 });
+```
+
+## Auto: sync-proven generators become plain functions (migration-automatic section 2.6)
+
+A generator is sync-proven when it is bound to a const in this file, every reference to that const is the operand of a synchronous runner, and its body yields only sync leaves (`Effect.succeed`, `Effect.sync`, `Effect.fail`, `new X()` of a tagged failure class) or calls of other sync-proven functions of the same file, with no service tag, no `Effect.sleep`, no `Clock` and no other operand. Such a body becomes a plain function: a `yield*` of a failure becomes `throw`, a sub-call becomes the call itself. The runner call itself is left for migrate-run (`autoRunSyncUnwrap`), which unwraps it because the operand is now a plain function.
+
+```gherkin
+@rule:migrate-gen @fix:auto @phase3 @MG-01 @DV-12 @DV-13 @map:Effect.fn @map:Effect.runSync @pr55:src/cli/endpoint.ts:91
+Scenario: a generator run only by runSync becomes a plain function that throws the tagged error
+  Given the generator is referenced only by `Effect.runSync`
+  When the rule runs with --fix
+  Then it reports `autoSyncFunction` and the output is the second block: a plain arrow function, `yield* new KeyRejected()` became `throw new KeyRejected()`
+  And the `runSync` call is unchanged here (migrate-run unwraps it afterwards)
+```
+```ts
+const requireTestModeKey = Effect.fn('requireTestModeKey')(function* (k: string) {
+  if (!k.startsWith('sk_test_')) return yield* new KeyRejected();
+  return k;
+});
+expect(() => Effect.runSync(requireTestModeKey(k))).toThrow(/x/);
+```
+```ts
+const requireTestModeKey = (k: string) => {
+  if (!k.startsWith('sk_test_')) throw new KeyRejected();
+  return k;
+};
+expect(() => Effect.runSync(requireTestModeKey(k))).toThrow(/x/);
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @phase3 @MG-01 @DV-13 @map:Effect.gen @map:Effect.runSync
+Scenario: sync leaves and calls of other sync-proven functions are plain expressions
+  Given a runSync-only generator that yields `Effect.succeed`, `Effect.sync` and a call of a sync-proven function of the same file
+  When the rule runs with --fix
+  Then `yield* Effect.succeed(x)` is `x`, `yield* Effect.sync(f)` is `f()` and the sub-call is the call itself
+```
+```ts
+const parseKey = Effect.fn('parseKey')(function* (k: string) { return k.trim(); });
+const readKey = Effect.fn('readKey')(function* (k: string) {
+  const a = yield* parseKey(k);
+  const b = yield* Effect.sync(() => lookup(a));
+  const c = yield* Effect.succeed(b);
+  return c;
+});
+const v = Effect.runSync(readKey(k));
+```
+```ts
+const parseKey = (k: string) => { return k.trim(); };
+const readKey = (k: string) => {
+  const a = parseKey(k);
+  const b = lookup(a);
+  const c = b;
+  return c;
+};
+const v = Effect.runSync(readKey(k));
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @phase3 @MG-01 @DV-13 @map:Effect.fn @map:Effect.runSync @map:Effect.runPromise
+Scenario: a generator also run asynchronously stays an op
+  Given the generator is referenced by `Effect.runSync` and by `Effect.runPromise`
+  When the rule runs with --fix
+  Then it becomes a named op, not a plain function (an async runner needs an op)
+```
+```ts
+const f = Effect.fn('f')(function* (n: number) { return n; });
+const a = Effect.runSync(f(1));
+const b = await Effect.runPromise(f(2));
+```
+```ts
+const f = (n: number) => op()(async function f() { return n; });
+const a = Effect.runSync(f(1));
+const b = await Effect.runPromise(f(2));
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @phase3 @MG-01 @DV-13 @map:Effect.fn @map:Effect.runSync
+Scenario: a runSync generator that yields a service stays an op
+  Given a runSync-only generator that yields a service tag
+  When the rule runs with --fix
+  Then the body needs `deps`, so it becomes a named op and migrate-run decides about the runner
+```
+```ts
+const g = Effect.fn('g')(function* () {
+  const cfg = yield* RouterConfig;
+  return cfg.port;
+});
+const p = Effect.runSync(g());
+```
+```ts
+const g = () => op<{ deps: { routerConfig: RouterConfig } }>()(async function g({ deps }) {
+  const cfg = deps.routerConfig;
+  return cfg.port;
+});
+const p = Effect.runSync(g());
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @phase3 @MG-01 @map:Effect.fn
+Scenario: a sync generator that no runSync refers to stays an op
+  Given a generator with only sync leaves whose references are not runSync operands
+  When the rule runs with --fix
+  Then it becomes a named op
+```
+```ts
+const h = Effect.fn('h')(function* (n: number) { return n + 1; });
+export const out = h(1);
+```
+```ts
+const h = (n: number) => op()(async function h() { return n + 1; });
+export const out = h(1);
 ```
 
 ## Suggest (typed)
@@ -363,69 +532,71 @@ Scenario: Typed suggestions appear only when type information exists
   And a missing type checker is never an error
 ```
 
-## Manual and pending
+## Fallback reports (code stays valid)
+
+Shapes with no safe rewrite keep their text and report a fallback line with a Fix (DL-24, R-01); the typecheck step of the loop and the final report list them.
 
 ```gherkin
-@rule:migrate-gen @fix:manual @map:Effect.fn @D-YE-05
+@rule:migrate-gen @fix:none @phase3 @DL-24 @map:Effect.fn @D-YE-05
 Scenario: Effect.fn with pipeable extra arguments
   Given `Effect.fn('x')(function* () {...}, Effect.catchTag('A', h))`
-  When the rule runs
-  Then it reports `manualGenShape` at 1:1 with guide link `#generators` and offers no fix
+  When the rule runs with --fix
+  Then it reports `fallbackGenShape` at 1:11 with guide link `#generators` and the text does not change
 ```
 ```ts
 const x = Effect.fn('x')(function* () { return 1; }, Effect.catchTag('A', h));
 ```
 
 ```gherkin
-@rule:migrate-gen @fix:manual @map:Effect.gen @D-YE-05
+@rule:migrate-gen @fix:none @phase3 @DL-24 @map:Effect.gen @D-YE-05
 Scenario: this inside the generator
   Given a generator whose body reads `this`
-  When the rule runs
-  Then it reports `manualGenShape` and offers no fix, because the arrow function would change `this` binding semantics in the guide's view
+  When the rule runs with --fix
+  Then it reports `fallbackYield` and the text does not change, because the arrow function would change the `this` binding
 ```
 ```ts
 class S { run() { return Effect.gen(function* () { return this.v; }.bind(this)); } }
 ```
 
 ```gherkin
-@rule:migrate-gen @fix:manual @map:Effect.gen @D-YE-05
+@rule:migrate-gen @fix:none @phase3 @DL-24 @map:Effect.gen @D-YE-05
 Scenario: yield without a star and yield in an unsupported position
   Given a bare `yield x` and `foo(yield* a)` where the yield is an argument of an unknown call
-  When the rule runs
-  Then each reports `manualGenShape` and the generator is not rewritten
+  When the rule runs with --fix
+  Then each reports `fallbackYield` and the generator is not rewritten
 ```
 ```ts
 Effect.gen(function* () { const v = yield x; return foo(yield* a); });
 ```
 
 ```gherkin
-@rule:migrate-gen @fix:manual @map:Effect.gen @D-YE-05
+@rule:migrate-gen @fix:none @phase3 @DL-24 @map:Effect.gen @D-YE-05
 Scenario: yield star inside a nested arrow function stays and is reported
-  Given a callback inside the generator that itself contains `yield*` through a nested `Effect.gen`
-  When the rule runs
-  Then the nested generator is converted first (inner-first) and a `yield*` that remains directly inside a plain arrow is reported `manualGenShape`
+  Given a callback inside the generator that itself contains `yield*` through a nested generator
+  When the rule runs with --fix
+  Then a `yield*` that remains directly inside a plain nested function is reported `fallbackYield` and nothing is rewritten around it
 ```
 ```ts
 Effect.gen(function* () { items.forEach((i) => { void (function* () { yield* step(i); })(); }); });
 ```
 
 ```gherkin
-@rule:migrate-gen @fix:manual @map:Effect.gen @D-YE-05
+@rule:migrate-gen @fix:none @phase3 @DL-24 @map:Effect.gen @D-YE-05
 Scenario: async generator function
   Given `Effect.gen(async function* () {...})`
-  When the rule runs
-  Then it reports `manualGenShape` and offers no fix
+  When the rule runs with --fix
+  Then it reports `fallbackYield` and the text does not change
 ```
 ```ts
 Effect.gen(async function* () { return 1; });
 ```
 
 ```gherkin
-@rule:migrate-gen @fix:manual @map:Effect.gen @D-YE-05
+@rule:migrate-gen @fix:none @phase3 @DL-24 @map:Effect.gen @D-YE-05
 Scenario: an options object as first argument
   Given `Effect.gen({ self: this }, function* () {...})`
-  When the rule runs
-  Then it reports `manualGenShape` and offers no fix
+  When the rule runs with --fix
+  Then it reports `fallbackGenShape` and the text does not change
 ```
 ```ts
 Effect.gen({ self: this }, function* () { return 1; });
@@ -492,8 +663,9 @@ import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report, reportAt, reportWithSuggestions } from '../support/cases.ts';
 import { migrateGenRule } from '../../src/rules/migrate-gen.ts';
 
-// The scenarios omit imports; the Background says `Effect`, `Clock`, `Duration` are imported from effect.
-// This header is prepended to code and output of every case (so reports sit on line 2).
+// The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
+// code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
+// rule (D-YE-06), so the header is identical in the output.
 const HEADER = "import { Clock, Duration, Effect } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -503,31 +675,7 @@ const valid: ValidCase[] = [
     name: '[migrate-gen] a plain generator that is not an Effect.gen argument',
     code: withHeader(lines('function* ids() { yield 1; }', 'for (const i of ids()) use(i);')),
   },
-  {
-    name: '[migrate-gen] an already migrated op',
-    code: withHeader('const one = op()(async () => { return 1; });'),
-  },
 ];
-
-/** One auto scenario: a single `autoGen` report and the rewritten source. */
-function auto(title: string, code: string, output: string): InvalidCase {
-  return {
-    name: `[migrate-gen] ${title}`,
-    code: withHeader(code),
-    errors: [report('autoGen')],
-    output: withHeader(output),
-  };
-}
-
-/** One manual scenario: `manualGenShape` reports and no fix. */
-function manual(title: string, code: string, count = 1): InvalidCase {
-  return {
-    name: `[migrate-gen] ${title}`,
-    code: withHeader(code),
-    errors: Array.from({ length: count }, () => report('manualGenShape')),
-    output: null,
-  };
-}
 
 const invalid: InvalidCase[] = [
   {
@@ -536,106 +684,169 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoGen', 2, 13)],
     output: withHeader('const one = op()(async () => { return 1; });'),
   },
-  auto(
-    'Effect.fn with parameters becomes a function returning an op, span name dropped',
-    lines(
-      "const verify = Effect.fn('verify')(function* (input: In) {",
-      '  const t = yield* Clock.currentTimeMillis;',
-      "  if (!ok(input, t)) return yield* new Rejected({ reason: 'x' });",
-      '  return t;',
-      '});',
+  {
+    name: '[migrate-gen] Effect.fn with a name becomes a function returning an op with a named async function body',
+    code: withHeader(
+      lines(
+        "const verify = Effect.fn('verify')(function* (input: In) {",
+        '  const t = yield* Clock.currentTimeMillis;',
+        "  if (!ok(input, t)) return yield* new Rejected({ reason: 'x' });",
+        '  return t;',
+        '});',
+      ),
     ),
-    lines(
-      'const verify = (input: In) => op<{ errors: Rejected }>()(async ({ fail, now }) => {',
-      '  const t = now();',
-      "  if (!ok(input, t)) return fail(new Rejected({ reason: 'x' }));",
-      '  return t;',
-      '});',
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        'const verify = (input: In) => op<{ errors: Rejected }>()(async function verify({ fail, now }) {',
+        '  const t = now();',
+        "  if (!ok(input, t)) return fail(new Rejected({ reason: 'x' }));",
+        '  return t;',
+        '});',
+      ),
     ),
-  ),
-  auto(
-    'Effect.fnUntraced is handled like Effect.fn without a name',
-    'const double = Effect.fnUntraced(function* (n: number) { return n * 2; });',
-    'const double = (n: number) => op()(async () => { return n * 2; });',
-  ),
-  auto(
-    'sub-effects become await use(sub) with the spec from type queries',
-    lines(
-      'Effect.gen(function* () {',
-      '  const s = yield* verify(x);',
-      '  const p = yield* load;',
-      '  return s + p;',
-      '});',
+  },
+  {
+    name: '[migrate-gen] Effect.fn without parameters',
+    code: withHeader("const boot = Effect.fn('boot')(function* () { return 1; });"),
+    errors: [report('autoGen')],
+    output: withHeader('const boot = () => op()(async function boot() { return 1; });'),
+  },
+  {
+    name: '[migrate-gen] a span name that is not an identifier is camel-cased',
+    code: withHeader(
+      lines(
+        "const a = Effect.fn('cli.verify')(function* (n: number) { return n; });",
+        "const b = Effect.fn('fan-out')(function* (n: number) { return n; });",
+      ),
     ),
-    lines(
-      'op<{ errors: ErrorOf<ReturnType<typeof verify>> | ErrorOf<typeof load>; deps: Deps<ReturnType<typeof verify>> & Deps<typeof load> }>()(async ({ use }) => {',
-      '  const s = await use(verify(x));',
-      '  const p = await use(load);',
-      '  return s + p;',
-      '});',
+    errors: [report('autoGen'), report('autoGen')],
+    output: withHeader(
+      lines(
+        'const a = (n: number) => op()(async function cliVerify() { return n; });',
+        'const b = (n: number) => op()(async function fanOut() { return n; });',
+      ),
     ),
-  ),
-  auto(
-    'service yields become deps entries with lowerCamel keys',
-    lines(
-      'Effect.gen(function* () {',
-      '  const cfg = yield* RouterConfig;',
-      '  return cfg.port;',
-      '});',
+  },
+  {
+    name: '[migrate-gen] Effect.fnUntraced with an anonymous generator stays anonymous',
+    code: withHeader('const double = Effect.fnUntraced(function* (n: number) { return n * 2; });'),
+    errors: [report('autoGen')],
+    output: withHeader('const double = (n: number) => op()(async () => { return n * 2; });'),
+  },
+  {
+    name: '[migrate-gen] Effect.fnUntraced with a named generator keeps the name',
+    code: withHeader(
+      'const triple = Effect.fnUntraced(function* triple(n: number) { return n * 3; });',
     ),
-    lines(
-      'op<{ deps: { routerConfig: RouterConfig } }>()(async ({ deps }) => {',
-      '  const cfg = deps.routerConfig;',
-      '  return cfg.port;',
-      '});',
+    errors: [report('autoGen')],
+    output: withHeader(
+      'const triple = (n: number) => op()(async function triple() { return n * 3; });',
     ),
-  ),
-  auto(
-    'a leading acronym in the service name is fully lower-cased',
-    lines('Effect.gen(function* () {', '  const c = yield* SQSClient;', '  return c;', '});'),
-    lines(
-      'op<{ deps: { sqsClient: SQSClient } }>()(async ({ deps }) => {',
-      '  const c = deps.sqsClient;',
-      '  return c;',
-      '});',
+  },
+  {
+    name: '[migrate-gen] sub-effects become await use(sub) with the spec from type queries',
+    code: withHeader(
+      lines(
+        'Effect.gen(function* () {',
+        '  const s = yield* verify(x);',
+        '  const p = yield* load;',
+        '  return s + p;',
+        '});',
+      ),
     ),
-  ),
-  auto(
-    'a member effect of a service',
-    lines(
-      'Effect.gen(function* () {',
-      '  const secret = yield* (yield* SigningSecret).get;',
-      '  return secret;',
-      '});',
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<ReturnType<typeof verify>> | ErrorOf<typeof load>; deps: Deps<ReturnType<typeof verify>> & Deps<typeof load> }>()(async ({ use }) => {',
+        '  const s = await use(verify(x));',
+        '  const p = await use(load);',
+        '  return s + p;',
+        '});',
+      ),
     ),
-    lines(
-      "op<{ errors: ErrorOf<SigningSecret['get']>; deps: { signingSecret: SigningSecret } }>()(async ({ use, deps }) => {",
-      '  const secret = await use(deps.signingSecret.get);',
-      '  return secret;',
-      '});',
+  },
+  {
+    name: '[migrate-gen] service yields become deps entries with lowerCamel keys',
+    code: withHeader(
+      lines(
+        'Effect.gen(function* () {',
+        '  const cfg = yield* RouterConfig;',
+        '  return cfg.port;',
+        '});',
+      ),
     ),
-  ),
-  auto(
-    'leaf rewrites inside the body',
-    lines(
-      'Effect.gen(function* () {',
-      '  const a = yield* Effect.succeed(x);',
-      '  const b = yield* Effect.sync(f);',
-      '  yield* Effect.sleep(Duration.millis(250));',
-      '  if (a) return yield* Effect.fail(new Gone());',
-      '  return b;',
-      '});',
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        'op<{ deps: { routerConfig: RouterConfig } }>()(async ({ deps }) => {',
+        '  const cfg = deps.routerConfig;',
+        '  return cfg.port;',
+        '});',
+      ),
     ),
-    lines(
-      'op<{ errors: Gone }>()(async ({ fail, sleep }) => {',
-      '  const a = x;',
-      '  const b = f();',
-      '  await sleep(250);',
-      '  if (a) return fail(new Gone());',
-      '  return b;',
-      '});',
+  },
+  {
+    name: '[migrate-gen] a leading acronym in the service name is fully lower-cased',
+    code: withHeader(
+      lines('Effect.gen(function* () {', '  const c = yield* SQSClient;', '  return c;', '});'),
     ),
-  ),
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        'op<{ deps: { sqsClient: SQSClient } }>()(async ({ deps }) => {',
+        '  const c = deps.sqsClient;',
+        '  return c;',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] a member effect of a service',
+    code: withHeader(
+      lines(
+        'Effect.gen(function* () {',
+        '  const secret = yield* (yield* SigningSecret).get;',
+        '  return secret;',
+        '});',
+      ),
+    ),
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        "op<{ errors: ErrorOf<SigningSecret['get']>; deps: { signingSecret: SigningSecret } }>()(async ({ use, deps }) => {",
+        '  const secret = await use(deps.signingSecret.get);',
+        '  return secret;',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] leaf rewrites inside the body',
+    code: withHeader(
+      lines(
+        'Effect.gen(function* () {',
+        '  const a = yield* Effect.succeed(x);',
+        '  const b = yield* Effect.sync(f);',
+        '  yield* Effect.sleep(Duration.millis(250));',
+        '  if (a) return yield* Effect.fail(new Gone());',
+        '  return b;',
+        '});',
+      ),
+    ),
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        'op<{ errors: Gone }>()(async ({ fail, sleep }) => {',
+        '  const a = x;',
+        '  const b = f();',
+        '  await sleep(250);',
+        '  if (a) return fail(new Gone());',
+        '  return b;',
+        '});',
+      ),
+    ),
+  },
   {
     name: '[migrate-gen] the Effect type in a return annotation becomes Op',
     code: withHeader('function send(r: Req): Effect.Effect<Out, never, Dep> { return impl(r); }'),
@@ -660,104 +871,248 @@ const invalid: InvalidCase[] = [
       ),
     ),
   },
-  auto(
-    'the context lists only used members in the fixed order',
-    lines(
-      'Effect.gen(function* () {',
-      '  const t = yield* Clock.currentTimeMillis;',
-      '  if (t < 0) return yield* new Neg();',
-      '  return t;',
-      '});',
+  {
+    name: '[migrate-gen] the context lists only used members in the fixed order',
+    code: withHeader(
+      lines(
+        'Effect.gen(function* () {',
+        '  const t = yield* Clock.currentTimeMillis;',
+        '  if (t < 0) return yield* new Neg();',
+        '  return t;',
+        '});',
+      ),
     ),
-    lines(
-      'op<{ errors: Neg }>()(async ({ fail, now }) => {',
-      '  const t = now();',
-      '  if (t < 0) return fail(new Neg());',
-      '  return t;',
-      '});',
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        'op<{ errors: Neg }>()(async ({ fail, now }) => {',
+        '  const t = now();',
+        '  if (t < 0) return fail(new Neg());',
+        '  return t;',
+        '});',
+      ),
     ),
-  ),
-  auto(
-    'yield inside loops and labels is a straight rewrite',
-    lines(
-      'Effect.gen(function* () {',
-      '  outer: for (const t of ts) {',
-      '    const r = yield* send(t);',
-      '    if (r.done) break outer;',
-      '  }',
-      '});',
+  },
+  {
+    name: '[migrate-gen] yield inside loops and labels is a straight rewrite',
+    code: withHeader(
+      lines(
+        'Effect.gen(function* () {',
+        '  outer: for (const t of ts) {',
+        '    const r = yield* send(t);',
+        '    if (r.done) break outer;',
+        '  }',
+        '});',
+      ),
     ),
-    lines(
-      'op<{ errors: ErrorOf<ReturnType<typeof send>>; deps: Deps<ReturnType<typeof send>> }>()(async ({ use }) => {',
-      '  outer: for (const t of ts) {',
-      '    const r = await use(send(t));',
-      '    if (r.done) break outer;',
-      '  }',
-      '});',
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<ReturnType<typeof send>>; deps: Deps<ReturnType<typeof send>> }>()(async ({ use }) => {',
+        '  outer: for (const t of ts) {',
+        '    const r = await use(send(t));',
+        '    if (r.done) break outer;',
+        '  }',
+        '});',
+      ),
     ),
-  ),
-  auto(
-    'try and finally around a yield',
-    lines('Effect.gen(function* () {', '  try { yield* a; } finally { cleanup(); }', '});'),
-    lines(
-      'op<{ errors: ErrorOf<typeof a>; deps: Deps<typeof a> }>()(async ({ use }) => {',
-      '  try { await use(a); } finally { cleanup(); }',
-      '});',
+  },
+  {
+    name: '[migrate-gen] try and finally around a yield',
+    code: withHeader(
+      lines('Effect.gen(function* () {', '  try { yield* a; } finally { cleanup(); }', '});'),
     ),
-  ),
-  auto(
-    'parameter destructuring of Effect.fn is kept',
-    "const f = Effect.fn('f')(function* ({ id, n = 1 }: In) { return id + n; });",
-    'const f = ({ id, n = 1 }: In) => op()(async () => { return id + n; });',
-  ),
-  auto(
-    'a router-style body with closures and a retryable fake error',
-    lines(
-      'Effect.gen(function* () {',
-      '  const delivery = yield* Delivery;',
-      '  let last = NOT_ATTEMPTED;',
-      '  last = yield* delivery.send(req);',
-      '  if (isRetryable(last)) return yield* new RetryableOutcome({ outcome: last });',
-      '  return last;',
-      '});',
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<typeof a>; deps: Deps<typeof a> }>()(async ({ use }) => {',
+        '  try { await use(a); } finally { cleanup(); }',
+        '});',
+      ),
     ),
-    lines(
-      "op<{ errors: RetryableOutcome | ErrorOf<Delivery['send']>; deps: { delivery: Delivery } }>()(async ({ use, fail, deps }) => {",
-      '  const delivery = deps.delivery;',
-      '  let last = NOT_ATTEMPTED;',
-      '  last = await use(delivery.send(req));',
-      '  if (isRetryable(last)) return fail(new RetryableOutcome({ outcome: last }));',
-      '  return last;',
-      '});',
+  },
+  {
+    name: '[migrate-gen] parameter destructuring of Effect.fn is kept',
+    code: withHeader("const f = Effect.fn('f')(function* ({ id, n = 1 }: In) { return id + n; });"),
+    errors: [report('autoGen')],
+    output: withHeader(
+      'const f = ({ id, n = 1 }: In) => op()(async function f() { return id + n; });',
     ),
-  ),
-  auto(
-    'same output in every host for succeed',
-    'Effect.gen(function* () { return yield* Effect.succeed(1); })',
-    'op()(async () => { return 1; })',
-  ),
-  manual(
-    'Effect.fn with pipeable extra arguments',
-    "const x = Effect.fn('x')(function* () { return 1; }, Effect.catchTag('A', h));",
-  ),
-  manual(
-    'this inside the generator',
-    'class S { run() { return Effect.gen(function* () { return this.v; }.bind(this)); } }',
-  ),
-  manual(
-    'yield without a star and yield in an unsupported position',
-    'Effect.gen(function* () { const v = yield x; return foo(yield* a); });',
-    2,
-  ),
-  manual(
-    'yield star inside a nested arrow function stays and is reported',
-    'Effect.gen(function* () { items.forEach((i) => { void (function* () { yield* step(i); })(); }); });',
-  ),
-  manual('async generator function', 'Effect.gen(async function* () { return 1; });'),
-  manual(
-    'an options object as first argument',
-    'Effect.gen({ self: this }, function* () { return 1; });',
-  ),
+  },
+  {
+    name: '[migrate-gen] a router-style body with closures and a retryable fake error',
+    code: withHeader(
+      lines(
+        'Effect.gen(function* () {',
+        '  const delivery = yield* Delivery;',
+        '  let last = NOT_ATTEMPTED;',
+        '  last = yield* delivery.send(req);',
+        '  if (isRetryable(last)) return yield* new RetryableOutcome({ outcome: last });',
+        '  return last;',
+        '});',
+      ),
+    ),
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        "op<{ errors: RetryableOutcome | ErrorOf<Delivery['send']>; deps: { delivery: Delivery } }>()(async ({ use, fail, deps }) => {",
+        '  const delivery = deps.delivery;',
+        '  let last = NOT_ATTEMPTED;',
+        '  last = await use(delivery.send(req));',
+        '  if (isRetryable(last)) return fail(new RetryableOutcome({ outcome: last }));',
+        '  return last;',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] a generator run only by runSync becomes a plain function that throws the tagged error',
+    code: withHeader(
+      lines(
+        "const requireTestModeKey = Effect.fn('requireTestModeKey')(function* (k: string) {",
+        "  if (!k.startsWith('sk_test_')) return yield* new KeyRejected();",
+        '  return k;',
+        '});',
+        'expect(() => Effect.runSync(requireTestModeKey(k))).toThrow(/x/);',
+      ),
+    ),
+    errors: [report('autoSyncFunction')],
+    output: withHeader(
+      lines(
+        'const requireTestModeKey = (k: string) => {',
+        "  if (!k.startsWith('sk_test_')) throw new KeyRejected();",
+        '  return k;',
+        '};',
+        'expect(() => Effect.runSync(requireTestModeKey(k))).toThrow(/x/);',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] sync leaves and calls of other sync-proven functions are plain expressions',
+    code: withHeader(
+      lines(
+        "const parseKey = Effect.fn('parseKey')(function* (k: string) { return k.trim(); });",
+        "const readKey = Effect.fn('readKey')(function* (k: string) {",
+        '  const a = yield* parseKey(k);',
+        '  const b = yield* Effect.sync(() => lookup(a));',
+        '  const c = yield* Effect.succeed(b);',
+        '  return c;',
+        '});',
+        'const v = Effect.runSync(readKey(k));',
+      ),
+    ),
+    errors: [report('autoSyncFunction'), report('autoSyncFunction')],
+    output: withHeader(
+      lines(
+        'const parseKey = (k: string) => { return k.trim(); };',
+        'const readKey = (k: string) => {',
+        '  const a = parseKey(k);',
+        '  const b = lookup(a);',
+        '  const c = b;',
+        '  return c;',
+        '};',
+        'const v = Effect.runSync(readKey(k));',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] a generator also run asynchronously stays an op',
+    code: withHeader(
+      lines(
+        "const f = Effect.fn('f')(function* (n: number) { return n; });",
+        'const a = Effect.runSync(f(1));',
+        'const b = await Effect.runPromise(f(2));',
+      ),
+    ),
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        'const f = (n: number) => op()(async function f() { return n; });',
+        'const a = Effect.runSync(f(1));',
+        'const b = await Effect.runPromise(f(2));',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] a runSync generator that yields a service stays an op',
+    code: withHeader(
+      lines(
+        "const g = Effect.fn('g')(function* () {",
+        '  const cfg = yield* RouterConfig;',
+        '  return cfg.port;',
+        '});',
+        'const p = Effect.runSync(g());',
+      ),
+    ),
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        'const g = () => op<{ deps: { routerConfig: RouterConfig } }>()(async function g({ deps }) {',
+        '  const cfg = deps.routerConfig;',
+        '  return cfg.port;',
+        '});',
+        'const p = Effect.runSync(g());',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] a sync generator that no runSync refers to stays an op',
+    code: withHeader(
+      lines(
+        "const h = Effect.fn('h')(function* (n: number) { return n + 1; });",
+        'export const out = h(1);',
+      ),
+    ),
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        'const h = (n: number) => op()(async function h() { return n + 1; });',
+        'export const out = h(1);',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] Effect.fn with pipeable extra arguments',
+    code: withHeader(
+      "const x = Effect.fn('x')(function* () { return 1; }, Effect.catchTag('A', h));",
+    ),
+    errors: [reportAt('fallbackGenShape', 2, 11)],
+    output: null,
+  },
+  {
+    name: '[migrate-gen] this inside the generator',
+    code: withHeader(
+      'class S { run() { return Effect.gen(function* () { return this.v; }.bind(this)); } }',
+    ),
+    errors: [report('fallbackYield')],
+    output: null,
+  },
+  {
+    name: '[migrate-gen] yield without a star and yield in an unsupported position',
+    code: withHeader('Effect.gen(function* () { const v = yield x; return foo(yield* a); });'),
+    errors: [report('fallbackYield'), report('fallbackYield')],
+    output: null,
+  },
+  {
+    name: '[migrate-gen] yield star inside a nested arrow function stays and is reported',
+    code: withHeader(
+      'Effect.gen(function* () { items.forEach((i) => { void (function* () { yield* step(i); })(); }); });',
+    ),
+    errors: [report('fallbackYield')],
+    output: null,
+  },
+  {
+    name: '[migrate-gen] async generator function',
+    code: withHeader('Effect.gen(async function* () { return 1; });'),
+    errors: [report('fallbackYield')],
+    output: null,
+  },
+  {
+    name: '[migrate-gen] an options object as first argument',
+    code: withHeader('Effect.gen({ self: this }, function* () { return 1; });'),
+    errors: [report('fallbackGenShape')],
+    output: null,
+  },
   {
     name: '[migrate-gen] a pending inner generator is converted first (pass 1)',
     code: withHeader(
@@ -769,11 +1124,16 @@ const invalid: InvalidCase[] = [
     ),
     followUp: true,
   },
-  auto(
-    'a pending inner generator is converted first (pass 2: an inline op contributes no type query)',
-    'Effect.gen(function* () { const a = yield* op()(async () => { return 1; }); });',
-    'op()(async ({ use }) => { const a = await use(op()(async () => { return 1; })); });',
-  ),
+  {
+    name: '[migrate-gen] a pending inner generator is converted first (pass 2)',
+    code: withHeader(
+      'Effect.gen(function* () { const a = yield* op()(async () => { return 1; }); });',
+    ),
+    errors: [report('autoGen')],
+    output: withHeader(
+      'op()(async ({ use }) => { const a = await use(op()(async () => { return 1; })); });',
+    ),
+  },
 ];
 
 runRuleCases('migrate-gen', migrateGenRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
