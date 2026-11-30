@@ -643,6 +643,68 @@ Scenario: Idempotent second pass
 ```
 
 ```gherkin
+@rule:migrate-gen @fix:auto @map:Clock.currentTimeMillis @D-YE-05 @gap:T-870
+Scenario: a local named now keeps its name and the context member is aliased
+  Given `const now = yield* Clock.currentTimeMillis` inside `Effect.gen` (e2e src/clock.ts)
+  When the rule runs with --fix
+  Then the destructured member is aliased as `now: ctxNow` (alias = `ctx` plus the capitalised member name) and the call reads `ctxNow()`, so `const now = ctxNow()` does not redeclare `now` (no TS2300)
+```
+```ts
+const stamp = (label: string) => Effect.gen(function* () {
+  const now: number = yield* Clock.currentTimeMillis;
+  return `${label}@${now}`;
+});
+```
+```ts
+const stamp = (label: string) => op()(async ({ now: ctxNow }) => {
+  const now: number = ctxNow();
+  return `${label}@${now}`;
+});
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @map:Effect.gen @D-YE-05 @gap:T-870
+Scenario: every context member whose name is taken by a body-level local is aliased
+  Given a body that declares `const use = yield* load(id)` and reads `Clock.currentTimeMillis`
+  When the rule runs with --fix
+  Then `use` is aliased as `use: ctxUse`, the await call reads `ctxUse(load(id))`, and `now` stays unaliased because no local is named `now`
+```
+```ts
+Effect.gen(function* () {
+  const use = yield* load(id);
+  const t = yield* Clock.currentTimeMillis;
+  return [use, t];
+});
+```
+```ts
+op<{ errors: ErrorOf<typeof load>; deps: Deps<typeof load> }>()(async ({ use: ctxUse, now }) => {
+  const use = await ctxUse(load(id));
+  const t = now();
+  return [use, t];
+});
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @map:Clock.currentTimeMillis @D-YE-05 @gap:T-870
+Scenario: a nested function parameter named now does not trigger an alias
+  Given `(now) => now + 1` inside the body next to `yield* Clock.currentTimeMillis`
+  When the rule runs with --fix
+  Then the inner parameter shadows only inside the arrow, so the context member keeps the name `now`
+```
+```ts
+Effect.gen(function* () {
+  const t = yield* Clock.currentTimeMillis;
+  return [1].map((now) => now + t);
+});
+```
+```ts
+op()(async ({ now }) => {
+  const t = now();
+  return [1].map((now) => now + t);
+});
+```
+
+```gherkin
 @rule:migrate-gen @fix:auto @D-YE-01
 Scenario Outline: Same output in oxlint, ESLint and rslint
   Given the source `Effect.gen(function* () { return yield* Effect.succeed(1); })`
@@ -1132,6 +1194,68 @@ const invalid: InvalidCase[] = [
     errors: [report('autoGen')],
     output: withHeader(
       'op()(async ({ use }) => { const a = await use(op()(async () => { return 1; })); });',
+    ),
+  },
+  {
+    name: '[migrate-gen] a local named now keeps its name and the context member is aliased',
+    code: withHeader(
+      lines(
+        'const stamp = (label: string) => Effect.gen(function* () {',
+        '  const now: number = yield* Clock.currentTimeMillis;',
+        '  return `${label}@${now}`;',
+        '});',
+      ),
+    ),
+    errors: [reportAt('autoGen', 2, 34)],
+    output: withHeader(
+      lines(
+        'const stamp = (label: string) => op()(async ({ now: ctxNow }) => {',
+        '  const now: number = ctxNow();',
+        '  return `${label}@${now}`;',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] every context member whose name is taken by a body-level local is aliased',
+    code: withHeader(
+      lines(
+        'Effect.gen(function* () {',
+        '  const use = yield* load(id);',
+        '  const t = yield* Clock.currentTimeMillis;',
+        '  return [use, t];',
+        '});',
+      ),
+    ),
+    errors: [reportAt('autoGen', 2, 1)],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<typeof load>; deps: Deps<typeof load> }>()(async ({ use: ctxUse, now }) => {',
+        '  const use = await ctxUse(load(id));',
+        '  const t = now();',
+        '  return [use, t];',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] a nested function parameter named now does not trigger an alias',
+    code: withHeader(
+      lines(
+        'Effect.gen(function* () {',
+        '  const t = yield* Clock.currentTimeMillis;',
+        '  return [1].map((now) => now + t);',
+        '});',
+      ),
+    ),
+    errors: [reportAt('autoGen', 2, 1)],
+    output: withHeader(
+      lines(
+        'op()(async ({ now }) => {',
+        '  const t = now();',
+        '  return [1].map((now) => now + t);',
+        '});',
+      ),
     ),
   },
 ];
