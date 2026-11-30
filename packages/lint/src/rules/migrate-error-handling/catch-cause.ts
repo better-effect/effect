@@ -226,10 +226,15 @@ export function planCatchCause(
   }
 
   const edits: Edit[] = [];
+  // After the settle checks only the kinds with a member are left; each squash reads all of them.
+  const failureOrDefect = `${outcome}.kind === 'defect' ? ${outcome}.defect : ${outcome}.error`;
   const squashed = (node: NodeRecord): string =>
-    hasGuard
-      ? `${outcome}.error`
-      : wrapTernary(node, `${outcome}.kind === 'aborted' ? ${outcome}.reason : ${outcome}.error`);
+    wrapTernary(
+      node,
+      hasGuard
+        ? failureOrDefect
+        : `${outcome}.kind === 'aborted' ? ${outcome}.reason : ${failureOrDefect}`,
+    );
   for (const reference of variable.references) {
     const identifier = reference.identifier as unknown as NodeRecord;
     if (identifier === params[0]) continue;

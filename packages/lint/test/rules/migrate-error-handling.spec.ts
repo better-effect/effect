@@ -9,7 +9,7 @@ Rewrites kept from the earlier wave (auto, unchanged): `catchTag` / `catchTags` 
 
 New or changed in phase 3:
 - A handler returning `Effect.fail(e)` becomes a failing op in place (`op<{ errors: E }>('Name')(async ({ fail }) => fail(e))`, named as below); variadic `catchTag(x, 'A', 'B', h)` becomes `recover(x, { A: h, B: h })`.
-- `Effect.catchCause(op, (cause) => ...)` and `Effect.catchAllCause` whose handler only uses `Cause.hasInterruptsOnly(cause)` (interrupt passthrough) and `Cause.squash(cause)` become the settle body: `const o = await use(settle(op)); if (o.kind === 'ok') return o.value; if (o.kind === 'aborted') throw o.reason;` and the compensation statements with `Cause.squash(cause)` replaced by `o.error` (defect and failure share the field). Without an interrupt check, `Cause.squash(cause)` becomes `o.kind === 'aborted' ? o.reason : o.error` and the aborted case is not rethrown. When the call is the returned operand of an op body (`return await use(...)`) the statements replace it; elsewhere the same body is wrapped as `op<Spec>('Name')(async ({ use, fail }) => { ... })` (spec by type queries, D-YE-04).
+- `Effect.catchCause(op, (cause) => ...)` and `Effect.catchAllCause` whose handler only uses `Cause.hasInterruptsOnly(cause)` (interrupt passthrough) and `Cause.squash(cause)` become the settle body: `const o = await use(settle(op)); if (o.kind === 'ok') return o.value; if (o.kind === 'aborted') throw o.reason;` and the compensation statements with `Cause.squash(cause)` replaced by `o.kind === 'defect' ? o.defect : o.error` (what is left after the settle checks is a failure or a defect, each in its own member). Without an interrupt check, `Cause.squash(cause)` becomes `o.kind === 'aborted' ? o.reason : o.kind === 'defect' ? o.defect : o.error` and the aborted case is not rethrown. When the call is the returned operand of an op body (`return await use(...)`) the statements replace it; elsewhere the same body is wrapped as `op<Spec>('Name')(async ({ use, fail }) => { ... })` (spec by type queries, D-YE-04).
 - `Effect.exit(op)` becomes `settle(op)`; later uses of the exit value follow the exit recogniser of migrate-run (`Exit.isFailure(e)` gives `e.kind !== 'ok'`, `Exit.isSuccess(e)` gives `e.kind === 'ok'`, `Cause.squash(e.cause)` gives `e.kind === 'aborted' ? e.reason : e.kind === 'defect' ? e.defect : e.error`); other uses keep working as a result value and are reported (`fallbackExitUsage`).
 - `Effect.catchIf(op, pred, h)` becomes `orElse(op, (e) => <op>)` whose body returns `h(e)` when `pred(e)` and otherwise fails again with `e` (declared errors: the source errors plus the handler's). Every op written here is named (SP-15, section Named ops).
 - `Effect.sandbox` and a `catchAllCause` handler that reads the cause structure beyond `squash` / `hasInterruptsOnly` (failures, defects as lists, `isDie`, `pretty`) are reported (`fallbackCause`) and left unchanged.
@@ -232,7 +232,7 @@ Scenario: catchCause compensation with interrupt passthrough and squash, as the 
   Given the rollback shape inside an op body: pass an interrupt-only cause through, otherwise squash and fail with a new error
   When the rule runs with --fix
   Then it reports `autoSettleBody` and the statements replace the returned `use(...)`
-  And `Cause.squash(cause)` becomes `o.error` (defect and failure share the field) and the interrupt passthrough becomes the aborted rethrow
+  And `Cause.squash(cause)` becomes `o.kind === 'defect' ? o.defect : o.error` (a failure keeps `error`, a defect reads `defect`) and the interrupt passthrough becomes the aborted rethrow
 ```
 ```ts
 const rollback = op<{ errors: SeedFailed; deps: Deps<typeof write> }>()(async ({ use, fail }) => {
@@ -248,8 +248,30 @@ const rollback = op<{ errors: SeedFailed; deps: Deps<typeof write> }>()(async ({
   const o = await use(settle(write));
   if (o.kind === 'ok') return o.value;
   if (o.kind === 'aborted') throw o.reason;
-  const error = o.error;
+  const error = o.kind === 'defect' ? o.defect : o.error;
   return fail(new SeedFailed({ cause: error }));
+});
+```
+
+```gherkin
+@rule:migrate-error-handling @fix:auto @phase3 @DV-02 @MG-01 @map:Effect.catchCause @map:Cause.squash
+Scenario: a guarded squash that is not a whole statement keeps all four kinds and is parenthesised
+  Given a handler with the interrupt check whose squash is read inside a larger expression (`Cause.squash(cause) + '!'`)
+  When the rule runs with --fix
+  Then the squash becomes `(o.kind === 'defect' ? o.defect : o.error)`, so a defect is read from `defect` and the expression keeps its meaning
+```
+```ts
+const tagged = Effect.catchCause(write, (cause) => {
+  if (Cause.hasInterruptsOnly(cause)) return Effect.failCause(cause);
+  return Effect.succeed(Cause.squash(cause) + '!');
+});
+```
+```ts
+const tagged = op('tagged')(async ({ use }) => {
+  const o = await use(settle(write));
+  if (o.kind === 'ok') return o.value;
+  if (o.kind === 'aborted') throw o.reason;
+  return (o.kind === 'defect' ? o.defect : o.error) + '!';
 });
 ```
 
@@ -272,7 +294,7 @@ const rollback = op<{ errors: SeedFailed; deps: Deps<typeof write> }>('rollback'
   const o = await use(settle(write));
   if (o.kind === 'ok') return o.value;
   if (o.kind === 'aborted') throw o.reason;
-  const error = o.error;
+  const error = o.kind === 'defect' ? o.defect : o.error;
   return fail(new SeedFailed({ cause: error }));
 });
 ```
@@ -291,7 +313,7 @@ const described = Effect.catchAllCause(x, (cause) => Effect.succeed(describe(Cau
 const described = op('described')(async ({ use }) => {
   const o = await use(settle(x));
   if (o.kind === 'ok') return o.value;
-  return describe(o.kind === 'aborted' ? o.reason : o.error);
+  return describe(o.kind === 'aborted' ? o.reason : o.kind === 'defect' ? o.defect : o.error);
 });
 ```
 
@@ -436,7 +458,7 @@ const rollback = Effect.catchCause(write, (cause) => {
 const rollback = op('rollback')(async ({ use }) => {
   const o = await use(settle(write));
   if (o.kind === 'ok') return o.value;
-  this.report(o.kind === 'aborted' ? o.reason : o.error);
+  this.report(o.kind === 'aborted' ? o.reason : o.kind === 'defect' ? o.defect : o.error);
   return 0;
 });
 ```
@@ -618,8 +640,30 @@ const invalid: InvalidCase[] = [
         '  const o = await use(settle(write));',
         "  if (o.kind === 'ok') return o.value;",
         "  if (o.kind === 'aborted') throw o.reason;",
-        '  const error = o.error;',
+        "  const error = o.kind === 'defect' ? o.defect : o.error;",
         '  return fail(new SeedFailed({ cause: error }));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-error-handling] a guarded squash that is not a whole statement keeps all four kinds and is parenthesised',
+    code: withHeader(
+      lines(
+        'const tagged = Effect.catchCause(write, (cause) => {',
+        '  if (Cause.hasInterruptsOnly(cause)) return Effect.failCause(cause);',
+        "  return Effect.succeed(Cause.squash(cause) + '!');",
+        '});',
+      ),
+    ),
+    errors: [report('autoSettleBody')],
+    output: withHeader(
+      lines(
+        "const tagged = op('tagged')(async ({ use }) => {",
+        '  const o = await use(settle(write));',
+        "  if (o.kind === 'ok') return o.value;",
+        "  if (o.kind === 'aborted') throw o.reason;",
+        "  return (o.kind === 'defect' ? o.defect : o.error) + '!';",
         '});',
       ),
     ),
@@ -642,7 +686,7 @@ const invalid: InvalidCase[] = [
         '  const o = await use(settle(write));',
         "  if (o.kind === 'ok') return o.value;",
         "  if (o.kind === 'aborted') throw o.reason;",
-        '  const error = o.error;',
+        "  const error = o.kind === 'defect' ? o.defect : o.error;",
         '  return fail(new SeedFailed({ cause: error }));',
         '});',
       ),
@@ -659,7 +703,7 @@ const invalid: InvalidCase[] = [
         "const described = op('described')(async ({ use }) => {",
         '  const o = await use(settle(x));',
         "  if (o.kind === 'ok') return o.value;",
-        "  return describe(o.kind === 'aborted' ? o.reason : o.error);",
+        "  return describe(o.kind === 'aborted' ? o.reason : o.kind === 'defect' ? o.defect : o.error);",
         '});',
       ),
     ),
@@ -749,7 +793,7 @@ const invalid: InvalidCase[] = [
         "const rollback = op('rollback')(async ({ use }) => {",
         '  const o = await use(settle(write));',
         "  if (o.kind === 'ok') return o.value;",
-        "  this.report(o.kind === 'aborted' ? o.reason : o.error);",
+        "  this.report(o.kind === 'aborted' ? o.reason : o.kind === 'defect' ? o.defect : o.error);",
         '  return 0;',
         '});',
       ),
