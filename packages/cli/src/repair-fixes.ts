@@ -20,7 +20,15 @@ export interface FileFix {
 const MESSAGE_ERROR = /use: error not declared: /;
 const MESSAGE_DEP = /use: dep not declared: /;
 
-type Addition = { readonly kind: 'errors' | 'deps'; readonly type: string };
+const TAG_IN_MESSAGE = /use: error not declared: ([^"]+)"/;
+const PLAIN_NAME = /^[A-Za-z_$][\w$]*$/;
+
+/** `needs` is the core type the added text refers to (so its import is added), absent for a plain tag name. */
+type Addition = {
+  readonly kind: 'errors' | 'deps';
+  readonly type: string;
+  readonly needs?: 'ErrorOf' | 'Deps';
+};
 
 /** Walks from `node` to the root and returns the first ancestor (or the node itself) that satisfies `test`. */
 function closest(node: ts.Node, test: (candidate: ts.Node) => boolean): ts.Node | undefined {
@@ -104,6 +112,34 @@ function isTypeofPath(expression: ts.Expression): boolean {
   let at = expression;
   while (ts.isPropertyAccessExpression(at)) at = at.expression;
   return ts.isIdentifier(at);
+}
+
+/** Names declared at the top of `file` or imported into it: the only names valid at an op spec. */
+function moduleNames(file: ts.SourceFile): ReadonlySet<string> {
+  const names = new Set(importedNames(file));
+  for (const statement of file.statements) {
+    if (
+      (ts.isClassDeclaration(statement) ||
+        ts.isInterfaceDeclaration(statement) ||
+        ts.isTypeAliasDeclaration(statement) ||
+        ts.isEnumDeclaration(statement)) &&
+      statement.name !== undefined
+    )
+      names.add(statement.name.text);
+  }
+  return names;
+}
+
+/**
+ * Fallback for an argument whose type cannot be named with `typeof` (an inline call, a ternary): the tag(s) the
+ * diagnostic itself names, accepted only when each is a plain name declared or imported in the file.
+ */
+function tagsOfMessage(message: string, file: ts.SourceFile): readonly string[] | undefined {
+  const text = TAG_IN_MESSAGE.exec(message)?.[1];
+  if (text === undefined) return undefined;
+  const tags = text.split('|').map((tag) => tag.trim());
+  const known = moduleNames(file);
+  return tags.every((tag) => PLAIN_NAME.test(tag) && known.has(tag)) ? tags : undefined;
 }
 
 function rootIdentifier(expression: ts.Expression): ts.Identifier | undefined {
@@ -276,13 +312,18 @@ export function fixSpecs(
     const position = file.getPositionOfLineAndCharacter(diagnostic.line - 1, diagnostic.column - 1);
     const used = useCallAt(file, position);
     const target = used === undefined ? undefined : enclosingOp(used.call);
-    const type =
-      used === undefined
-        ? undefined
-        : typeOfArgument(used.arg, kind === 'errors' ? 'ErrorOf' : 'Deps', file);
-    if (target === undefined || type === undefined) continue;
+    if (target === undefined || used === undefined) continue;
+    const wrapper = kind === 'errors' ? 'ErrorOf' : 'Deps';
+    const type = typeOfArgument(used.arg, wrapper, file);
+    const found: readonly Addition[] =
+      type !== undefined
+        ? [{ kind, type, needs: wrapper }]
+        : kind === 'errors'
+          ? (tagsOfMessage(diagnostic.message, file) ?? []).map((tag) => ({ kind, type: tag }))
+          : [];
+    if (found.length === 0) continue;
     const entry = bySpec.get(target.builder) ?? { target, additions: [] };
-    entry.additions.push({ kind, type });
+    entry.additions.push(...found);
     bySpec.set(target.builder, entry);
   }
   const edits: TextEdit[] = [];
@@ -291,7 +332,9 @@ export function fixSpecs(
     const edit = specEdit(file, target, additions);
     if (edit === undefined) continue;
     edits.push(edit);
-    for (const addition of additions) wanted.add(addition.kind === 'errors' ? 'ErrorOf' : 'Deps');
+    for (const addition of additions) {
+      if (addition.needs !== undefined) wanted.add(addition.needs);
+    }
   }
   if (edits.length === 0) return undefined;
   const have = importedNames(file);
