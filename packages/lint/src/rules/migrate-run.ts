@@ -1,6 +1,5 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
-import { renameTagRead } from '../kit/failure-provenance.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -15,7 +14,7 @@ import { wireCall } from '../kit/wire-options.ts';
 import { guideUrl } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import { declaratorOfAwaitedRun, exitUsage } from './migrate-run/exit-usage.ts';
-import { flippedFailureTag, flippedTagReads } from './migrate-run/flip-tag.ts';
+import { flippedFailureTag, flippedTagEdits } from './migrate-run/flip-tag.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
 import { countRunMaps, planWiring } from './migrate-run/wire-hoist.ts';
 import { callsSyncPlainFunction, enclosingFunction } from './migrate-run/run-sync.ts';
@@ -220,21 +219,15 @@ export const migrateRunRule: YagniRule = defineYagniRule({
           ? `await ${text}.then((r) => (r.kind === 'failure' ? r.error : ${unwrapName()}(r)))`
           : `${emitted('expectFailure')}(await ${text}, '${tag}')`;
       const renames =
-        declarator?.['type'] === 'VariableDeclarator' ? flippedTagReads(declarator) : [];
+        declarator?.['type'] === 'VariableDeclarator'
+          ? flippedTagEdits(declarator, context.sourceCode.text)
+          : [];
       context.report({
         node: asNode(awaited),
         messageId: 'autoRun',
         fix: (fixer: Fixer) => [
           fixer.replaceTextRange([...rangeOf(awaited)], read),
-          ...renames.map((member) => {
-            const property = member['property'];
-            const [start, end, text] = renameTagRead(
-              context.sourceCode.text,
-              member,
-              isRecord(property) ? property : member,
-            );
-            return fixer.replaceTextRange([start, end], text);
-          }),
+          ...renames.map(([start, end, text]) => fixer.replaceTextRange([start, end], text)),
         ],
       });
     };
