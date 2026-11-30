@@ -1,6 +1,6 @@
 // Internal run-context helpers: default clock, default random, defaults resolution, abort linking.
 /* eslint-disable @typescript-eslint/prefer-promise-reject-errors -- abort reasons and defects are arbitrary values by design */
-import type { Clock, RunContext } from '../types.ts';
+import type { Clock, RunContext, SleepOptions } from '../types.ts';
 
 export const NEVER_ABORTED_SIGNAL: AbortSignal = new AbortController().signal;
 
@@ -8,7 +8,8 @@ function abortReason(signal: AbortSignal): unknown {
   return signal.reason;
 }
 
-function sleepOn(ms: number, signal?: AbortSignal): Promise<void> {
+function sleepOn(ms: number, options?: SleepOptions): Promise<void> {
+  const signal = options?.signal ?? undefined;
   return new Promise<void>((resolve, reject) => {
     if (signal?.aborted === true) {
       reject(abortReason(signal));

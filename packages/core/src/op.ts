@@ -139,7 +139,7 @@ export function op<Spec extends OpSpec = {}>(): <A>(
         sleep(ms: number, options?: SleepOptions): Promise<void> {
           const signal =
             options?.signal === null ? undefined : (options?.signal ?? resolved.signal);
-          return resolved.clock.sleep(ms, signal).catch((thrown: unknown) => {
+          return resolved.clock.sleep(ms, { signal }).catch((thrown: unknown) => {
             observed ||= resolved.signal.aborted;
             throw thrown;
           });

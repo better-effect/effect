@@ -13,7 +13,7 @@ export type Outcome<A, E> =
 
 export interface Clock {
   now(): number;
-  sleep(ms: number, signal?: AbortSignal): Promise<void>;
+  sleep(ms: number, options?: SleepOptions): Promise<void>;
   monotonic?(): number;
 }
 

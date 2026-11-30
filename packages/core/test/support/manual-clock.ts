@@ -48,7 +48,8 @@ export function manualClock(startWall = 0): ManualClock {
       wall = ms;
     },
     pending: () => timers.length,
-    sleep(ms, signal) {
+    sleep(ms, options) {
+      const signal = options?.signal ?? undefined;
       if (signal?.aborted === true) {
         const rejected = deferred<undefined>();
         rejected.reject(signal.reason);

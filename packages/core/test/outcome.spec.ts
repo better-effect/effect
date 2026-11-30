@@ -471,7 +471,7 @@ import { run, runOrThrow, OpFailure } from '../src/run.ts';
 import { fromPromise } from '../src/from-promise.ts';
 import { Tagged } from '../src/tagged.ts';
 import { map, orElse } from '../src/transform.ts';
-import type { Op, OpContext, Outcome, RunContext } from '../src/types.ts';
+import type { Op, OpContext, Outcome, RunContext, SleepOptions } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import { manualClock } from './support/manual-clock.ts';
 
@@ -865,9 +865,9 @@ describe('core/outcome', () => {
         reads.fn();
         return clock.now();
       },
-      sleep: (ms: number, signal?: AbortSignal) => {
+      sleep: (ms: number, options?: SleepOptions) => {
         reads.fn();
-        return clock.sleep(ms, signal);
+        return clock.sleep(ms, options);
       },
     };
     const target = op()(async (ctx) => {
