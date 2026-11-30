@@ -24,6 +24,7 @@ import { countRunMaps, planWiring } from './migrate-run/wire-hoist.ts';
 import { callsSyncPlainFunction, enclosingFunction } from './migrate-run/run-sync.ts';
 import { hintedRunSyncEdits, isHintedOpCall } from './migrate-run/run-sync-op.ts';
 import { siteNameOf, withOpName } from '../kit/op-naming.ts';
+import { quoteString } from '../kit/text.ts';
 import { coreCalleeOf } from '../kit/core-callee.ts';
 import { specText, wrapperSpecOf } from './migrate-run/wrapper-spec.ts';
 import type { WrapperSpec } from './migrate-run/wrapper-spec.ts';
@@ -214,7 +215,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       const read =
         tag === undefined
           ? `await ${text}.then((r) => (r.kind === 'failure' ? r.error : ${unwrapName()}(r)))`
-          : `${emitted('expectFailure')}(await ${text}, '${tag}')`;
+          : `${emitted('expectFailure')}(await ${text}, ${quoteString(tag)})`;
       const renames =
         declarator?.['type'] === 'VariableDeclarator'
           ? flippedTagEdits(declarator, context.sourceCode.text)

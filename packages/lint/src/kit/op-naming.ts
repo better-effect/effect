@@ -1,5 +1,6 @@
 import { isRecord, parentOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { quoteString } from './text.ts';
 
 /** Suffix that keeps a derived op name from shadowing an identifier the body already uses. */
 export const OP_NAME_SUFFIX = 'Op';
@@ -105,12 +106,7 @@ export function spanWrapperNameOf(call: NodeRecord): string | undefined {
 
 /** The name argument of an op, as source text: a single-quoted string literal. */
 export function quoteOpName(name: string): string {
-  const escaped = name
-    .replace(/\\/g, '\\\\')
-    .replace(/'/g, "\\'")
-    .replace(/\n/g, '\\n')
-    .replace(/\r/g, '\\r');
-  return `'${escaped}'`;
+  return quoteString(name);
 }
 
 /**

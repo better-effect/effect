@@ -44,7 +44,31 @@ export function superTypeArgs(node: Node): readonly Node[] {
   return [];
 }
 
-/** Quoted string literal for `text`: stub until GREEN (T-1397). */
+const SHORT_ESCAPES: Readonly<Record<string, string>> = {
+  '\\': '\\\\',
+  "'": "\\'",
+  '\n': '\\n',
+  '\r': '\\r',
+  '\t': '\\t',
+};
+
+/** Characters besides controls and lone surrogates that a single-quoted literal writes as escapes: DEL, U+2028, U+2029. */
+const ESCAPED_SEPARATORS: ReadonlySet<string> = new Set(['\u007f', '\u2028', '\u2029']);
+
+function needsEscape(char: string): boolean {
+  const code = char.codePointAt(0) ?? 0;
+  const loneSurrogate = code >= 0xd800 && code <= 0xdfff;
+  return code < 0x20 || loneSurrogate || ESCAPED_SEPARATORS.has(char) || char in SHORT_ESCAPES;
+}
+
+function escapeChar(char: string): string {
+  return SHORT_ESCAPES[char] ?? `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`;
+}
+
+/**
+ * Source text of a single-quoted string literal that holds `text`. Writes the quote, the backslash, every control
+ * character, DEL, U+2028 / U+2029 and lone surrogates as escapes, so the literal is one line and reads back as `text`.
+ */
 export function quoteString(text: string): string {
-  throw new Error(`not implemented: ${text}`);
+  return `'${Array.from(text, (char) => (needsEscape(char) ? escapeChar(char) : char)).join('')}'`;
 }
