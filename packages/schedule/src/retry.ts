@@ -54,7 +54,7 @@ function wholeNumber(n: number | undefined): boolean {
 
 function tagOf(error: unknown): unknown {
   return typeof error === 'object' && error !== null
-    ? (error as { _tag?: unknown })._tag
+    ? (error as { name?: unknown }).name
     : undefined;
 }
 

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unused-vars -- the rest parameter exists only for the type check */
-// recover: handles typed failures by their _tag; handled tags leave the failure union.
+// recover: handles typed failures by their name; handled tags leave the failure union.
 import { invoke } from './internal/invoke.ts';
 import { runReturned } from './internal/returned.ts';
 import type { OpResult } from './result.ts';
@@ -9,7 +9,7 @@ function tagOf(error: unknown): string | undefined {
   if ((typeof error !== 'object' && typeof error !== 'function') || error === null) {
     return undefined;
   }
-  const tag: unknown = (error as { readonly _tag?: unknown })._tag;
+  const tag: unknown = (error as { readonly name?: unknown }).name;
   return typeof tag === 'string' ? tag : undefined;
 }
 

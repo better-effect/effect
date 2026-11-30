@@ -29,9 +29,9 @@ function describeValue(value: unknown): string {
   }
 }
 
-/** `${_tag}: ${message}`; the tag alone when the message is empty or equals the tag. */
+/** `${name}: ${message}`; the tag alone when the message is empty or equals the tag. */
 function describeFailure(error: unknown): string {
-  const tag = read(error, '_tag');
+  const tag = read(error, 'name');
   const message = read(error, 'message');
   const text = typeof message === 'string' ? message : '';
   if (typeof tag !== 'string') return describeValue(error);
@@ -67,9 +67,9 @@ export function expectOk<A, E>(outcome: Result<A, E>): A {
 export function expectFailure<A, E, T extends TagOf<E>>(
   outcome: Result<A, E>,
   tag: T,
-): Extract<E, { readonly _tag: T }> {
+): Extract<E, { readonly name: T }> {
   if (outcome.kind !== 'failure') return fail(describeOutcome(outcome), causeOf(outcome));
-  const actual = read(outcome.error, '_tag');
+  const actual = read(outcome.error, 'name');
   if (actual === undefined)
     return fail(
       `failure has no tag (expected ${tag}): ${describeValue(outcome.error)}`,
@@ -77,5 +77,5 @@ export function expectFailure<A, E, T extends TagOf<E>>(
     );
   if (actual !== tag)
     return fail(`expected failure ${tag} but got ${describeValue(actual)}`, outcome.error);
-  return outcome.error as Extract<E, { readonly _tag: T }>;
+  return outcome.error as Extract<E, { readonly name: T }>;
 }
