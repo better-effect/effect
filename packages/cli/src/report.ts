@@ -281,7 +281,9 @@ export function buildReport(parts: ReportParts): MigrationReport {
     ...(parts.polish === undefined
       ? {}
       : { polish: parts.polish, testsRewritten: parts.testsRewritten ?? [] }),
-    idempotentMarks: [],
+    idempotentMarks: [...(parts.idempotentMarks ?? [])].sort(
+      (a, b) => compare(a.file, b.file) || a.line - b.line,
+    ),
     problems,
     exitCode: problems.length > 0 ? 7 : parts.check.exitCode,
   };
@@ -397,6 +399,16 @@ export function renderMarkdown(report: MigrationReport): string {
     }
     lines.push('');
   }
+  lines.push(
+    '## Marked idempotent, not proven',
+    ...(report.idempotentMarks.length === 0
+      ? ['-']
+      : report.idempotentMarks.map(
+          (mark) =>
+            `- ${mark.file}:${String(mark.line)} ${mark.op} · was \`${mark.oldRetry.replace(/\s+/gu, ' ')}\``,
+        )),
+    '',
+  );
   const decisions = [...new Set(sites.flatMap(({ site }) => site.decisions))].sort(compare);
   if (decisions.length > 0) {
     lines.push('## Decisions used (recommended, not decided)', decisions.join(', '), '');

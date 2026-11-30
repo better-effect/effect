@@ -536,6 +536,7 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
           .map((file) => file.path),
       },
       repairRounds: repaired.rounds,
+      idempotentMarks: codemod.idempotentMarks ?? [],
       check: checked,
       ...(polished === undefined
         ? {}
