@@ -917,6 +917,7 @@ Scenario: an imported static layer becomes the constant, the import gets it and 
   When the rule runs with --fix
   Then it reports `autoServiceImport` at 2:1 and `autoStaticLayerUse` at 3:21
   And the import is `import { type Delivery, makeRequest, deliveryAlb }` and the use reads `deliveryAlb`
+  And the next pass drops `type Delivery`, which nothing names any more (T-1390, `ai-plans/bdd/lint/import-hygiene.feature.md`)
 ```
 ```ts
 import { Delivery, makeRequest } from './delivery.ts';
@@ -1772,6 +1773,8 @@ const invalid: InvalidCase[] = [
         'export const live = deliveryAlb;',
       ),
     ),
+    // T-1390: the next pass drops the type specifier that nothing names any more.
+    followUp: true,
   },
   {
     name: '[migrate-services] [T-1310] a renamed import is read through its alias and keeps the alias in the type specifier',
@@ -1786,6 +1789,8 @@ const invalid: InvalidCase[] = [
         'export const live = deliveryAlb;',
       ),
     ),
+    // T-1390: the next pass drops the type specifier that nothing names any more.
+    followUp: true,
   },
   {
     name: '[migrate-services] [T-1310] two classes of one import are both handled in one edit of the declaration',
@@ -1812,6 +1817,8 @@ const invalid: InvalidCase[] = [
         'export const live = [deliveryAlb, discoveryLayer];',
       ),
     ),
+    // T-1390: the next pass drops the type specifier that nothing names any more.
+    followUp: true,
   },
   {
     name: '[migrate-services] [T-1310] the constant is already imported, so only the use and the type specifier change',
@@ -1829,6 +1836,8 @@ const invalid: InvalidCase[] = [
         'export const live = deliveryAlb;',
       ),
     ),
+    // T-1390: the next pass drops the type specifier that nothing names any more.
+    followUp: true,
   },
   {
     name: '[migrate-services] [T-1310] a class that is still read as a value keeps its value import and only gains the constant',
@@ -1862,6 +1871,8 @@ const invalid: InvalidCase[] = [
         'export const live = deliveryAlb;',
       ),
     ),
+    // T-1390: the next pass drops the type specifier that nothing names any more.
+    followUp: true,
   },
   {
     name: '[migrate-services] [T-1310] an imported service class that is only named in types becomes a type import',
