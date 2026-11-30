@@ -1,6 +1,6 @@
 // Examples of the @better-effect/schedule API spec (§6). Type-checked with the same tsc command as schedule.d.ts.
 // In the spec the imports read "@better-effect/core", "@better-effect/schedule", "@better-effect/otel".
-import { Tagged, op, run, scope } from "./core.js";
+import { Tagged, op, run, scope, asResult } from "./core.js";
 import type { Op } from "./core.js";
 import { retry, repeat, fallback, exponential, jitter, maxElapsed } from "./schedule.js";
 import type { Policy } from "./schedule.js";
@@ -17,7 +17,7 @@ declare const charge: (amount: number) => Op<Charge, HttpStatusError | NetworkEr
 // a policy is a plain function; info.error is typed by the op (⚑ D-52)
 const backoff = jitter(exponential({ base: 200, maxDelay: 5_000 }));
 const respectRetryAfter: Policy<HttpStatusError | NetworkError> = (info) => {
-  const hint = info.error?._tag === "HttpStatusError" ? info.error.retryAfterMs : undefined;
+  const hint = info.error?.name === "HttpStatusError" ? info.error.retryAfterMs : undefined;
   const d = backoff(info);
   return d === undefined ? undefined : Math.max(d, hint ?? 0);
 };
@@ -26,7 +26,7 @@ export const chargeWithRetry = (amount: number) =>
   traced("charge", retry(traced("charge.attempt", charge(amount)), {
     times: 4,
     policy: maxElapsed(respectRetryAfter, 30_000),
-    retryOnError: (e) => e._tag === "NetworkError" || e.status === 429 || e.status >= 500,
+    retryOnError: (e) => e.name === "NetworkError" || e.status === 429 || e.status >= 500,
   }));
 // #endregion ex1
 
@@ -57,7 +57,7 @@ declare const primary: Model;
 declare const backup: Model;
 
 const ask = (prompt: string) =>
-  op<{ errors: ModelDown; deps: { model: Model } }>()(async ({ deps, signal, fail }) =>
+  op<{ errors: ModelDown; deps: { model: Model } }>("ask")(async ({ deps, signal, fail }) =>
     deps.model.complete(prompt, { signal }).catch((e: { status?: number }) => fail(new ModelDown({ status: e.status ?? 0 }))));
 
 export const answer = (prompt: string, log: Log) =>
@@ -72,12 +72,13 @@ export const answer = (prompt: string, log: Log) =>
 
 // #region ex5
 // 5. Background refresh of a lazy value (N-C09-05) inside a scope; a failed refresh must not stop the loop
-declare const flags: { (): Promise<Record<string, boolean>>; refresh(): Promise<void> };
-declare const report: (e: unknown) => void;
+// `flags` is a `lazy` handle of @better-effect/wire: an op, with the op `refresh` (DL-61)
+declare class FlagsUnavailable extends Error { readonly name: "FlagsUnavailable"; }
+declare const flags: Op<Record<string, boolean>, FlagsUnavailable, {}> & { readonly refresh: Op<void, FlagsUnavailable, {}> };
 declare const serve: Op<void, never, {}>;
 export const app = scope(async (s) => {
-  const refreshOnce = op()(async () => { await flags.refresh().catch(report); }); // keeps the last good value
-  const refresher = s.spawn(repeat(refreshOnce, { delay: 60_000 })); // unbounded: its signal ends it
+  // asResult turns a failed refresh into a value, so one failure does not end the loop; the last good value stays
+  const refresher = s.spawn(repeat(asResult(flags.refresh), { delay: 60_000 })); // unbounded: its signal ends it
   const server = s.spawn(serve);
   await server.done;
   refresher.abort(); // a child aborted through its handle does not fail the scope
@@ -90,7 +91,7 @@ export async function main(deps: { fetch: typeof fetch }) {
   const outcome = await run(chargeWithRetry(1_000), deps);
   switch (outcome.kind) {
     case "ok": return outcome.value.id;
-    case "failure": return `failed: ${outcome.error._tag}`;
+    case "failure": return `failed: ${outcome.error.name}`;
     case "defect": throw outcome.defect;
     case "aborted": return "aborted";
   }

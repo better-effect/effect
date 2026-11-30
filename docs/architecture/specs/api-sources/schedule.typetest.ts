@@ -3,8 +3,8 @@
 // Every `@ts-expect-error` is a compile-time guarantee: if the line stops being an error, tsc fails.
 // Erasable syntax only (C-09). Nothing here runs.
 
-import { Tagged, op } from "./core.js";
-import type { Op } from "./core.js";
+import { Tagged, op, timeout, idempotent, recover } from "./core.js";
+import type { Op, Timeout } from "./core.js";
 import { retry, repeat, fallback, exponential, jitter, maxElapsed, StepUnavailable } from "./schedule.js";
 import type { Policy, AttemptEvent } from "./schedule.js";
 
@@ -35,11 +35,11 @@ retry(charge, { retryOnError: ["Transient", "NotFound"] });
 // @ts-expect-error "Timeout" is not a tag of E
 retry(charge, { retryOnError: "Timeout" });
 // predicate form receives E
-retry(charge, { retryOnError: (e) => e._tag === "Transient" });
+retry(charge, { retryOnError: (e) => e.name === "Transient" });
 
 // generic policy: info.error is E, info.value is A (⚑ D-52 / Q-P03-06)
 retry(charge, {
-  policy: ({ attempt, error }) => (error?._tag === "Transient" ? (error.retryAfterMs ?? 100 * 2 ** (attempt - 1)) : undefined),
+  policy: ({ attempt, error }) => (error?.name === "Transient" ? (error.retryAfterMs ?? 100 * 2 ** (attempt - 1)) : undefined),
 });
 // @ts-expect-error E has no `status` member, so the generic policy catches the typo
 retry(charge, { policy: ({ error }) => error?.status });
@@ -64,13 +64,13 @@ expectType<Op<{ status: "pending" | "done" }, Transient, {}>>()(
   repeat(poll, { delay: 1_000, until: (v) => v.status === "done" }),
 );
 // @ts-expect-error repeat policies never see a failure (E is never)
-repeat(poll, { policy: ({ error }) => error!._tag.length });
+repeat(poll, { policy: ({ error }) => error!.name.length });
 
 // ── policies are plain functions ─────────────────────────────────────────────
 const custom: Policy<Transient> = ({ attempt, error }) => (attempt <= 5 ? (error?.retryAfterMs ?? attempt * 200) : undefined);
 // @ts-expect-error a policy written for Transient only cannot judge NotFound (options do not widen E)
 retry(charge, { policy: maxElapsed(custom, 30_000) });
-const both: Policy<Transient | NotFound> = ({ error }) => (error?._tag === "Transient" ? 500 : undefined);
+const both: Policy<Transient | NotFound> = ({ error }) => (error?.name === "Transient" ? 500 : undefined);
 retry(charge, { policy: maxElapsed(both, 30_000) });
 const p: Policy = maxElapsed(jitter(exponential({ base: 250, maxDelay: 10_000 })), 60_000);
 void p;
@@ -97,7 +97,7 @@ const events: AttemptEvent<string, ModelDown>[] = [];
 fallback(ask, [{ deps: { model: primary } }], { onAttempt: (e) => void events.push(e as AttemptEvent<string, ModelDown>) });
 
 // retry composes inside op bodies like any op
-export const handler = op<{ errors: Transient | NotFound; deps: { stripe: unknown } }>()(async ({ use }) => {
+export const handler = op<{ errors: Transient | NotFound; deps: { stripe: unknown } }>("handler")(async ({ use }) => {
   const c = await use(retry(charge, { times: 2 }));
   return c.id;
 });
@@ -107,15 +107,34 @@ export const handler = op<{ errors: Transient | NotFound; deps: { stripe: unknow
 // the earlier `<A, E, R>` + `NoInfer` form fixed A, E, R to `unknown` here on tsc 5.9.3 and 7.0.2.
 declare function chargeFor<T>(input: T): Op<T, Transient | NotFound, { stripe: unknown }>;
 declare function inTransaction<A, E, R>(body: Op<A, E, R>): Op<A, E | Transient, R & { db: unknown }>;
-const isTransient = (e: Transient | NotFound): boolean => e._tag === "Transient";
+const isTransient = (e: Transient | NotFound): boolean => e.name === "Transient";
 expectType<Op<number, Transient | NotFound, { stripe: unknown }>>()(retry(chargeFor(1), { retryOnError: "Transient" }));
 expectType<Op<number, Transient | NotFound, { stripe: unknown }>>()(retry(chargeFor(1), { times: 2, retryOnError: ["Transient"] }));
 expectType<Op<{ id: string }, Transient | NotFound, { stripe: unknown } & { db: unknown }>>()(
   retry(inTransaction(charge), { times: 5, retryOnError: isTransient }),
 );
-retry(chargeFor("x"), { policy: ({ error }) => (error?._tag === "Transient" ? error.retryAfterMs : undefined) });
-// @ts-expect-error unknown tag, still caught inline
+retry(chargeFor("x"), { policy: ({ error }) => (error?.name === "Transient" ? error.retryAfterMs : undefined) });
+// @ts-expect-error unknown failure name, still caught inline
 retry(chargeFor(1), { retryOnError: "Nope" });
+
+// ── idempotency is a type (DL-48; G6 QS-45) ──────────────────────────────────
+// A timed-out call may still be running: retrying it compiles only for an op marked idempotent.
+// @ts-expect-error charge is not marked idempotent and can fail with Timeout
+retry(timeout(charge, 2_000), { times: 2 });
+// @ts-expect-error the same guard on fallback
+fallback(timeout(charge, 2_000), [{ times: 1 }]);
+// @ts-expect-error the guard holds with no options as well
+retry(timeout(chargeFor(1), 2_000));
+// marked: compiles, and the result types are unchanged
+expectType<Op<{ id: string }, Transient | NotFound | Timeout, { stripe: unknown }>>()(retry(timeout(idempotent(charge), 2_000), { times: 2 }));
+retry(idempotent(timeout(charge, 2_000)), { times: 2, retryOnError: "Timeout" });
+fallback(timeout(idempotent(charge), 2_000), [{ times: 1 }]);
+// Timeout handled before the retry: nothing timed out can be repeated, so no marker is needed
+retry(recover(timeout(charge, 2_000), { Timeout: () => ({ id: "none" }) }), { times: 2 });
+// the timeout outside the retry: each try is not a timed-out call
+timeout(retry(charge, { times: 2 }), 5_000);
+// an op without Timeout in its failures needs no marker
+retry(charge, { times: 2 });
 // @ts-expect-error retryIf sees the inferred value type
 retry(chargeFor(1), { retryIf: (v: string) => v === "" });
 fallback(chargeFor(1), [{ times: 1, retryOnError: "Transient" }, { deps: { stripe: 2 } }]);

@@ -19,7 +19,7 @@
  *
  * In the published package the core import below reads `"@better-effect/core"`.
  */
-import type { Clock, Outcome, Result, TagOf } from "./core.js";
+import type { Clock, Result, TagOf } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. fakeClock
@@ -178,28 +178,28 @@ export interface TestAssertionError extends Error {
  * Returns the value of an `ok` result: `const user = expectOk(await run(loadUser(id), deps))`.
  * This is the test spelling of "run and unwrap" since `run` never rejects (DL-27).
  *
- * Accepts what `run` resolves to (an `Outcome`, four kinds) and also a plain `Result`
- * (the value of `asResult`). Throws a `TestAssertionError` when the argument is:
- * - a typed failure: the message names its `_tag` and message; `actual` is the argument;
+ * Accepts a `Result` (the one result type, DL-62): what `run` resolves to, and the value of
+ * `asResult` or `settle`. Throws a `TestAssertionError` when the argument is:
+ * - a typed failure: the message names its `name` and message; `actual` is the argument;
  * - a defect: the message names the thrown value, and `cause` is that original object, so the
  *   test runner prints the real stack;
  * - aborted: the message names the reason; `cause` is the reason;
- * - neither shape: the message points at a missing `await` when it is a promise.
+ * - not a result: the message points at a missing `await` when it is a promise.
  * ⚑ D-53 / Q-C40-03 (recommended, not decided).
  */
-export declare function expectOk<A>(result: Outcome<A, unknown> | Result<A, unknown>): A;
+export declare function expectOk<A>(result: Result<A, unknown>): A;
 
 /**
- * Returns the typed failure of a failed result, narrowed to `tag` when one is given.
- * Accepts what `run` resolves to (an `Outcome`) and a plain `Result`.
+ * Returns the typed failure of a failed result, narrowed to the class called `name` when one is given.
+ * Accepts a `Result` (DL-62).
  * Throws a `TestAssertionError` when the result is `ok`, when it is a defect or aborted (with
- * the thrown value or the reason as `cause`), when its failure has another `_tag` (the message
- * names both tags), or when the argument has neither shape.
- * `tag` must be a tag of the result's failure union (compile-time check).
+ * the thrown value or the reason as `cause`), when its failure has another `name` (the message
+ * names both), or when the argument is not a result.
+ * `name` must be a failure name of the result's failure union (compile-time check; DL-58).
  * ⚑ D-53 / Q-C40-03 (recommended, not decided).
  */
-export declare function expectFailure<E>(result: Outcome<unknown, E> | Result<unknown, E>): E;
+export declare function expectFailure<E>(result: Result<unknown, E>): E;
 export declare function expectFailure<E, T extends TagOf<E>>(
-  result: Outcome<unknown, E> | Result<unknown, E>,
-  tag: T,
-): Extract<E, { readonly _tag: T }>;
+  result: Result<unknown, E>,
+  name: T,
+): Extract<E, { readonly name: T }>;

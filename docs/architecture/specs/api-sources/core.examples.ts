@@ -21,7 +21,7 @@ const User = v.object({ id: v.string(), admin: v.boolean() }); // valibot here; 
 type User = v.InferOutput<typeof User>;
 
 const loadUser = (id: string) =>
-  op<{ errors: NotFound | DbError; deps: { db: Db } }>()(async ({ deps, signal, fail, use }) => {
+  op<{ errors: NotFound | DbError; deps: { db: Db } }>("loadUser")(async ({ deps, signal, fail, use }) => {
     const rows = await deps.db
       .query("select * from users where id = $1", [id], { signal })
       .catch((cause) => fail(new DbError({ cause })));
@@ -31,7 +31,7 @@ const loadUser = (id: string) =>
   });
 
 const adminPage = (id: string) =>
-  traced("adminPage", op<{ errors: NotFound | DbError | Forbidden; deps: { db: Db } }>()(async ({ use, fail, now }) => {
+  traced("adminPage", op<{ errors: NotFound | DbError | Forbidden; deps: { db: Db } }>("adminPage")(async ({ use, fail, now }) => {
     const user = await use(loadUser(id));
     if (!user.admin) return fail(new Forbidden());
     return { user, at: now() };
@@ -47,7 +47,7 @@ export async function handler(db: Db, request: { signal: AbortSignal }) {
   const outcome = await run(page, { db }, { signal: request.signal });
   switch (outcome.kind) {
     case "ok": return { status: 200, body: outcome.value };
-    case "failure": return { status: outcome.error._tag === "NotFound" ? 404 : 503 };
+    case "failure": return { status: outcome.error.name === "NotFound" ? 404 : 503 };
     case "aborted": return { status: 499 };
     case "defect":
       reportError(outcome.defect); // the original thrown object, its own stack; the edge decides who hears about it
@@ -65,12 +65,12 @@ class OutOfStock extends Tagged("OutOfStock")<{ sku: string }> {}
 declare const reserve: (orderId: string) => ReturnType<ReturnType<typeof op<{ errors: OutOfStock; deps: { db: Db } }>>>;
 
 const charge = (orderId: string) =>
-  op<{ errors: ChargeFailed; deps: { pay: Payments } }>()(async ({ deps, use }) =>
+  op<{ errors: ChargeFailed; deps: { pay: Payments } }>("charge")(async ({ deps, use }) =>
     // a one-off outside call: an inline airlock, classifier only, no transient list, so no retry (DL-29)
     use(airlock({ classify: (cause) => new ChargeFailed({ cause }) })((signal) => deps.pay.charge(orderId, { signal }))));
 
 const placeOrder = (orderId: string) =>
-  op<{ errors: ChargeFailed | OutOfStock; deps: { pay: Payments; db: Db } }>()(async ({ use, fail, deps }) => {
+  op<{ errors: ChargeFailed | OutOfStock; deps: { pay: Payments; db: Db } }>("placeOrder")(async ({ use, fail, deps }) => {
     const chargeId = await use(charge(orderId));
     const reserved = await use(settle(reserve(orderId)));
     if (reserved.kind !== "ok") await deps.pay.refund(chargeId); // undo on failure, defect and abort alike
@@ -84,20 +84,21 @@ const placeOrder = (orderId: string) =>
 
 // asResult when only the typed failure matters
 const tryCharge = (orderId: string) =>
-  op<{ deps: { pay: Payments } }>()(async ({ use }) => {
+  op<{ deps: { pay: Payments } }>("tryCharge")(async ({ use }) => {
     const r = await use(asResult(charge(orderId)));
-    return r.ok ? { paid: true as const, chargeId: r.value } : { paid: false as const, why: r.error._tag };
+    if (r.kind === "ok") return { paid: true as const, chargeId: r.value };
+    return { paid: false as const, why: r.kind === "failure" ? r.error.name : r.kind };
   });
 // #endregion ex3
 
 // #region ex4
-// 4. Concurrency: all (concurrent by default, ⚑ D-61), a deadline (⚑ D-03), and a scope (RT-02)
+// 4. Concurrency: all (parallel by default, DL-59), a deadline (⚑ D-03), and a scope (RT-02)
 const dashboard = (ids: readonly string[]) =>
-  op<{ errors: NotFound | DbError; deps: { db: Db } }>()(async ({ use }) => {
+  op<{ errors: NotFound | DbError; deps: { db: Db } }>("dashboard")(async ({ use }) => {
     // at most 4 at a time; the first failure aborts the rest
     const users = await use(all(ids.map(loadUser), { concurrency: 4 }));
 
-    // Timeout is a typed failure: handle it by tag, here with a fallback value
+    // Timeout is a typed failure: handle it by name, here with a fallback value
     const first = await use(recover(timeout(loadUser(ids[0] ?? ""), 2_000), { Timeout: () => undefined }));
 
     // onExit is always stated (lint explicit-scope-exit). 'join': the scope waits for the children
@@ -106,7 +107,7 @@ const dashboard = (ids: readonly string[]) =>
     const count = await use(scope(async (s) => {
       const warm = s.spawn(map(loadUser("warm-up"), () => undefined));
       for (const id of ids) s.spawn(loadUser(id), { key: id });
-      const outcome = await warm.done; // Outcome: { kind: 'ok' | 'failure' | 'defect' | 'aborted' }
+      const outcome = await warm.done; // Result: { kind: 'ok' | 'failure' | 'defect' | 'aborted' }
       return outcome.kind === "ok" ? s.size : 0;
     }, { onExit: "join" }));
 
@@ -126,7 +127,7 @@ const connect = (url: string) =>
     (conn) => conn.close(), // runs once, on success, failure, defect and abort
   );
 
-const countUsers = op<{ errors: ConnectFailed }>()(async ({ use }) => {
+const countUsers = op<{ errors: ConnectFailed }>("countUsers")(async ({ use }) => {
   await using lease = await use(connect("db://primary"));
   const rows = await lease.value.query("select count(*) from users");
   return rows.length;
@@ -135,7 +136,7 @@ const countUsers = op<{ errors: ConnectFailed }>()(async ({ use }) => {
 
 // #region ex6
 // 6. Time is ambient and overridable per run (DL-08; ⚑ D-11): no real waiting in tests
-const poll = op()(async ({ now, sleep }) => {
+const poll = op("poll")(async ({ now, sleep }) => {
   const started = now();
   await sleep(5 * 60_000); // durations are milliseconds (⚑ D-21)
   return now() - started;

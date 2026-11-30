@@ -27,7 +27,7 @@ Package fate: see package summary
 | `GlobalOptions` | interface | `out-of-scope` | `pbt.configureGlobal({ numRuns: 200 })` in the test setup file | better-effect keeps no global state (G2 3.1); the test library may |
 | `configureGlobal` | const | `out-of-scope` | `pbt.configureGlobal({ numRuns: 200 })` in the test setup file | better-effect keeps no global state (G2 3.1); the test library may |
 | `ReturnedFalse` | interface | `out-of-scope` | `return false` from the property body; the library reports it |  |
-| `PropertyError` | interface | `out-of-scope` | `const r = await run(op(x), deps); if (!r.ok) throw new Error(r.error._tag)` in the property body | A typed failure is visible as `Result` `{ ok: false, error }` |
+| `PropertyError` | interface | `out-of-scope` | `const r = await run(op(x), deps); if (r.kind !== 'ok') throw new Error(r.error.name)` in the property body | A typed failure is visible as `Result` `{ ok: false, error }` |
 | `PropertyFailure` | type | `out-of-scope` | `const details = await pbt.check(prop)`; inspect `details.failed`, `details.counterexample` | Run details belong to the library |
 | `Passed` | interface | `out-of-scope` | `const details = await pbt.check(prop)`; inspect `details.failed`, `details.counterexample` | Run details belong to the library |
 | `Falsified` | interface | `out-of-scope` | `const details = await pbt.check(prop)`; inspect `details.failed`, `details.counterexample` | Run details belong to the library |
@@ -44,7 +44,7 @@ Package fate: see package summary
 | `flatMap` | const | `out-of-scope` | `arb.chain(f)` |  |
 | `all` | function | `out-of-scope` | `pbt.record({ a: arbA, b: arbB })` / `pbt.tuple(arbA, arbB)` |  |
 | `sampleEffect` | function | `out-of-scope` | `pbt.sample(arb, 10)` | Sampling is synchronous; no Op involved |
-| `checkEffect` | function | `out-of-scope` | `await pbt.assert(pbt.asyncProperty(arb, async (x) => (await run(op(x), deps)).ok))` | An Op is a Promise-returning function (QG-03), so async properties work unchanged |
+| `checkEffect` | function | `out-of-scope` | `await pbt.assert(pbt.asyncProperty(arb, async (x) => (await run(op(x), deps)).kind === 'ok'))` | An Op is a Promise-returning function (QG-03), so async properties work unchanged |
 
 ## You already have this
 A random-value generator inside an async-control-flow library. We will pass; the test ecosystem has had this solved for years.
@@ -66,7 +66,7 @@ A random-value generator inside an async-control-flow library. We will pass; the
 - `Arbitrary.CheckOptions` → `pbt.assert(prop, { numRuns, seed, path })`
 - `Arbitrary.GlobalOptions`, `Arbitrary.configureGlobal` → `pbt.configureGlobal({ numRuns: 200 })` in the test setup file
 - `Arbitrary.ReturnedFalse` → `return false` from the property body; the library reports it
-- `Arbitrary.PropertyError` → `const r = await run(op(x), deps); if (!r.ok) throw new Error(r.error._tag)` in the property body
+- `Arbitrary.PropertyError` → `const r = await run(op(x), deps); if (r.kind !== 'ok') throw new Error(r.error.name)` in the property body
 - `Arbitrary.PropertyFailure`, `Arbitrary.Passed`, `Arbitrary.Falsified`, `Arbitrary.ReplayMismatch`, `Arbitrary.CheckResult` → `const details = await pbt.check(prop)`; inspect `details.failed`, `details.counterexample`
 - `Arbitrary.formatCheckFailure` → `await pbt.assert(prop)` throws with the formatted counterexample; the test runner prints it
 - `Arbitrary.schema` → the generator add-on of your Standard Schema validator, e.g. `toArbitrary(UserSchema)`
@@ -78,7 +78,7 @@ A random-value generator inside an async-control-flow library. We will pass; the
 - `Arbitrary.flatMap` → `arb.chain(f)`
 - `Arbitrary.all` → `pbt.record({ a: arbA, b: arbB })` / `pbt.tuple(arbA, arbB)`
 - `Arbitrary.sampleEffect` → `pbt.sample(arb, 10)`
-- `Arbitrary.checkEffect` → `await pbt.assert(pbt.asyncProperty(arb, async (x) => (await run(op(x), deps)).ok))`
+- `Arbitrary.checkEffect` → `await pbt.assert(pbt.asyncProperty(arb, async (x) => (await run(op(x), deps)).kind === 'ok'))`
 
 ## Use these instead
 Random data generation, now available in your effect system. Or in the library that does only that, and does it well.
@@ -87,7 +87,7 @@ Random data generation, now available in your effect system. Or in the library t
 - [@fast-check/vitest](https://www.npmjs.com/package/@fast-check/vitest): `test.prop` bindings for the Vitest runner. Keeps properties next to ordinary tests; no better-effect glue needed.
 
 ## Notes and gaps
-- better-effect has no generator/shrinker of its own (DL-03: standards and ecosystem over own implementations). An async property is just `async (input) => (await run(op(input), deps)).ok`, so no adapter package is required.
+- better-effect has no generator/shrinker of its own (DL-03: standards and ecosystem over own implementations). An async property is just `async (input) => (await run(op(input), deps)).kind === 'ok'`, so no recipe package is required.
 - Snippets use `pbt` as a stand-in name for whichever property-testing library the project uses; method names follow the common shape of such libraries and must be checked against the chosen one.
 - Schema-derived generators depend on the chosen Standard Schema validator; several validators have companion generator packages. Standard Schema v1 itself has no generation contract, so this cannot be offered generically by `@better-effect/schema`.
 - Possible follow-up (not proposed now): a recipe page in `@better-effect/test` docs showing property tests over Ops with `fakeClock`.
@@ -203,8 +203,8 @@ Package fate: see package summary
 | `flatMap` | const | `platform` | `a.flatMap(f)` | The CC-08 naming ban concerns Op combinators, not the built-in array method |
 | `flatten` | const | `platform` | `a.flat()` |  |
 | `getSomes` | const | `platform` | `a.filter((x) => x != null)` | No Option; absent is `undefined` |
-| `getFailures` | const | `platform` | `results.flatMap((r) => (r.ok ? [] : [r.error]))` | Uses `Result` from `@better-effect/core` |
-| `getSuccesses` | const | `platform` | `results.flatMap((r) => (r.ok ? [r.value] : []))` | Uses `Result` from `@better-effect/core` |
+| `getFailures` | const | `platform` | `results.flatMap((r) => (r.kind === 'ok' ? [] : [r.error]))` | Uses `Result` from `@better-effect/core` |
+| `getSuccesses` | const | `platform` | `results.flatMap((r) => (r.kind === 'ok' ? [r.value] : []))` | Uses `Result` from `@better-effect/core` |
 | `filterMap` | const | `platform` | `a.flatMap((x) => (keep(x) ? [f(x)] : []))` |  |
 | `filter` | const | `platform` | `a.filter(pred)` |  |
 | `partition` | const | `platform` | two `filter` calls, or `Object.groupBy(a, (x) => (pred(x) ? 'pass' : 'fail'))` |  |
@@ -326,8 +326,8 @@ One hundred and thirty-eight functions, of which the language already ships abou
 - `Array.flatMap` → `a.flatMap(f)`
 - `Array.flatten` → `a.flat()`
 - `Array.getSomes` → `a.filter((x) => x != null)`
-- `Array.getFailures` → `results.flatMap((r) => (r.ok ? [] : [r.error]))`
-- `Array.getSuccesses` → `results.flatMap((r) => (r.ok ? [r.value] : []))`
+- `Array.getFailures` → `results.flatMap((r) => (r.kind === 'ok' ? [] : [r.error]))`
+- `Array.getSuccesses` → `results.flatMap((r) => (r.kind === 'ok' ? [r.value] : []))`
 - `Array.filterMap` → `a.flatMap((x) => (keep(x) ? [f(x)] : []))`
 - `Array.filter` → `a.filter(pred)`
 - `Array.partition` → two `filter` calls, or `Object.groupBy(a, (x) => (pred(x) ? 'pass' : 'fail'))`
@@ -868,11 +868,11 @@ Package fate: see package summary
 | `make` | const | `package` | `memo(op, { key, ttl: () => ms, capacity })` | Fixed TTL is the constant-function case |
 | `get` | const | `package` | `await use(memoised(key))` | Calling the memoised op is the lookup |
 | `getOption` | const | `new-in-be` | N-C08-01: `memoised.peek(key)` → cached `Result` or `undefined`, never triggers the loader | No Option; `undefined` means absent |
-| `getSuccess` | const | `new-in-be` | N-C08-01: `memoised.peek(key)` then `r?.ok ? r.value : undefined` | Same handle method |
+| `getSuccess` | const | `new-in-be` | N-C08-01: `memoised.peek(key)` then `r?.kind === 'ok' ? r.value : undefined` | Same handle method |
 | `set` | const | `new-in-be` | N-C08-01: `memoised.set(key, value)` | Seeding from a write path |
 | `has` | const | `open` | Q-C08-09: does the memo handle expose `has(key)` (or is `peek(key) !== undefined` enough)? | Introspection question |
 | `invalidate` | const | `new-in-be` | N-C08-01: `memoised.invalidate(key)` | Needed by R3 (drop a rejected secret) |
-| `invalidateWhen` | const | `new-in-be` | N-C08-01: `const r = memoised.peek(key); if (r?.ok && pred(r.value)) memoised.invalidate(key)` | Composition of two handle methods; no dedicated function |
+| `invalidateWhen` | const | `new-in-be` | N-C08-01: `const r = memoised.peek(key); if (r?.kind === 'ok' && pred(r.value)) memoised.invalidate(key)` | Composition of two handle methods; no dedicated function |
 | `refresh` | const | `new-in-be` | N-C08-01: `memoised.refresh(key)` → `Op` that reloads and replaces the entry |  |
 | `invalidateAll` | const | `new-in-be` | N-C08-01: `memoised.clear()` |  |
 | `size` | const | `open` | Q-C08-09: expose `size` on the memo handle? | Introspection question |
@@ -889,22 +889,22 @@ Package fate: see package summary
 - Covered by G1 parity row "Cache" and gap B-02 (result-dependent TTL, shared in-flight calls). Reading through the cache is simply calling the memoised op with `use`.
 - N-C08-01 (new-in-be): G2 describes `memo` only as a wrapper. Upstream also offers manual control. Proposal: the value returned by `memo` is the op function plus a small handle: `invalidate(key)`, `clear()`, `refresh(key)`, `peek(key)`, `set(key, value)`. Rationale: R3's router needs to drop a secret after a signature rejection; without `invalidate` the only way is a zero TTL trick.
 - Q-C08-09 (open): should the memo handle expose introspection (`size`, key/value/entry iteration, `has`) for metrics and debugging, or stay opaque and report through `@better-effect/otel` only? Opaque keeps the surface small (QG-01); introspection eases cache-hit dashboards.
-- Sketch (example only): `const getSecret = memo(loadSecret, { key: (id: string) => id, ttl: (r) => (r.ok && r.value ? 300_000 : 0), shareInFlight: true, capacity: 100 }); const s = await use(getSecret(id)); getSecret.invalidate(id);`
+- Sketch (example only): `const getSecret = memo(loadSecret, { key: (id: string) => id, ttl: (r) => (r.kind === 'ok' && r.value ? 300_000 : 0), shareInFlight: true, capacity: 100 }); const s = await use(getSecret(id)); getSecret.invalidate(id);`
 
 ---
 <!-- file: api/packages/effect/Cause.md -->
 
 # packages/effect/Cause → better-effect
 Upstream purpose: The full description of why an effect failed: a collection of reasons, each a typed failure, a defect or an interruption, with constructors, queries, pretty-printing and annotations. Also hosts a handful of built-in error classes (timeout, no-such-element, illegal argument, capacity, unknown) and the `Done` end-of-stream signal.
-Module disposition: not-needed → no cause tree (DL-07, CC-01); typed failures are `Result` errors, defects are native throws, interruption is an `AbortSignal` reason, and `settle` in `@better-effect/core` tells the four outcomes apart
+Module disposition: not-needed → no cause tree (DL-27, CC-01); typed failures are `Result` errors, defects are `defect` results that keep the original thrown value, interruption is an `AbortSignal` reason, and `settle` in `@better-effect/core` tells the four outcomes apart
 Package fate: see package summary
 
 ## Exports (75)
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `TypeId` | const | `not-needed` | nothing to write: delete the import | Runtime brands for types that do not exist (DL-07) |
-| `ReasonTypeId` | const | `not-needed` | nothing to write: delete the import | Runtime brands for types that do not exist (DL-07) |
-| `Cause` | interface | `not-needed` | `settle` outcome in `@better-effect/core` (`kind: 'ok' \| 'failure' \| 'defect' \| 'aborted'`) | No cause tree (DL-07, CC-01) |
+| `TypeId` | const | `not-needed` | nothing to write: delete the import | Runtime brands for types that do not exist (DL-27) |
+| `ReasonTypeId` | const | `not-needed` | nothing to write: delete the import | Runtime brands for types that do not exist (DL-27) |
+| `Cause` | interface | `not-needed` | `settle` outcome in `@better-effect/core` (`kind: 'ok' \| 'failure' \| 'defect' \| 'aborted'`) | No cause tree (DL-27, CC-01) |
 | `isCause` | const | `not-needed` | `'kind' in outcome` (it is a plain union from `settle`) | Nothing to detect |
 | `isReason` | const | `not-needed` | `'kind' in outcome` (it is a plain union from `settle`) | Nothing to detect |
 | `Reason` | type | `not-needed` | the `kind` discriminant of the `settle` outcome | One outcome, not a list of reasons |
@@ -913,13 +913,13 @@ Package fate: see package summary
 | `isInterruptReason` | const | `core` | `outcome.kind === 'aborted'` after `settle` | B-04 |
 | `Cause` | namespace | `not-needed` | `Extract<Settled<A, E>, { kind: 'failure' }>['error']` if you need the error type of an outcome | Type helpers for the cause tree |
 | `Reason` | namespace | `not-needed` | `Extract<Settled<A, E>, { kind: 'failure' }>['error']` if you need the error type of an outcome | Type helpers for the cause tree |
-| `Die` | interface | `platform` | a thrown `Error` (defect) with its native stack | DL-07 |
+| `Die` | interface | `platform` | a thrown `Error` (defect) with its native stack | DL-27 |
 | `Fail` | interface | `core` | `{ ok: false, error }` branch of `Result` | Failures are values |
 | `Interrupt` | interface | `platform` | `AbortSignal` abort with `signal.reason` | CC-02 |
 | `fromReasons` | const | `not-needed` | `fail(error)` for a failure, `throw error` for a defect, `controller.abort(reason)` for an abort | No cause value to construct |
 | `empty` | const | `not-needed` | `fail(error)` for a failure, `throw error` for a defect, `controller.abort(reason)` for an abort | No cause value to construct |
 | `fail` | const | `core` | `fail(error)` in a body; `err(error)` for a bare `Result` |  |
-| `die` | const | `platform` | `throw new Error(message, { cause })` | Defects stay native throws (DL-07) |
+| `die` | const | `platform` | `throw new Error(message, { cause })` | Defects stay native throws (DL-27) |
 | `interrupt` | const | `platform` | `controller.abort(reason)` | Cancellation is a signal, not a value |
 | `makeFailReason` | const | `not-needed` | `fail(error)` for a failure, `throw error` for a defect, `controller.abort(reason)` for an abort | No cause value to construct |
 | `makeDieReason` | const | `not-needed` | `fail(error)` for a failure, `throw error` for a defect, `controller.abort(reason)` for an abort | No cause value to construct |
@@ -928,10 +928,10 @@ Package fate: see package summary
 | `map` | const | `core` | `mapError(op, f)` | Only one typed error exists per outcome |
 | `combine` | const | `platform` | `new AggregateError([e1, e2])` | Concurrent failures (CC-01) |
 | `squash` | const | `core` | `settle` outcome: `error` when `failure`, `defect` when `defect`, `reason` when `aborted` | The outcome already holds exactly one value |
-| `hasFails` | const | `core` | `outcome.kind === 'failure'` then `outcome.error` (or `!result.ok` then `result.error`) | Nothing to search; no Option |
-| `findFail` | const | `core` | `outcome.kind === 'failure'` then `outcome.error` (or `!result.ok` then `result.error`) | Nothing to search; no Option |
-| `findError` | const | `core` | `outcome.kind === 'failure'` then `outcome.error` (or `!result.ok` then `result.error`) | Nothing to search; no Option |
-| `findErrorOption` | const | `core` | `outcome.kind === 'failure'` then `outcome.error` (or `!result.ok` then `result.error`) | Nothing to search; no Option |
+| `hasFails` | const | `core` | `outcome.kind === 'failure'` then `outcome.error` (or `result.kind !== 'ok'` then `result.error`) | Nothing to search; no Option |
+| `findFail` | const | `core` | `outcome.kind === 'failure'` then `outcome.error` (or `result.kind !== 'ok'` then `result.error`) | Nothing to search; no Option |
+| `findError` | const | `core` | `outcome.kind === 'failure'` then `outcome.error` (or `result.kind !== 'ok'` then `result.error`) | Nothing to search; no Option |
+| `findErrorOption` | const | `core` | `outcome.kind === 'failure'` then `outcome.error` (or `result.kind !== 'ok'` then `result.error`) | Nothing to search; no Option |
 | `hasDies` | const | `core` | `outcome.kind === 'defect'` then `outcome.defect` |  |
 | `findDie` | const | `core` | `outcome.kind === 'defect'` then `outcome.defect` |  |
 | `findDefect` | const | `core` | `outcome.kind === 'defect'` then `outcome.defect` |  |
@@ -1019,7 +1019,7 @@ The cause tree is replaced by a thing the language has had since ES3: an error w
 - Where upstream code inspects a cause for compensation (R3: `hasInterruptsOnly`, `squash`), better-effect uses the `settle` outcome `kind`: `'ok' | 'failure' | 'defect' | 'aborted'` (B-04). Field naming follows the sibling batch C09 (`kind`).
 - Q-C08-01 (open): what does `timeout(op, ms)` produce when no `orElse` is given? Option A: a typed `Timeout` tagged error added to `E` (a new `@better-effect/core` export, compile-time visible, `recover`-able). Option B: the run counts as aborted with the platform `DOMException` named `TimeoutError` from `AbortSignal.timeout` as reason (no new export, but invisible in `E`). G1 only shows the `orElse` form.
 - Design-doc inconsistency to resolve: G2 3.2/5.2 write `settle(op)`, while R3 section 3 writes `settle(use(…))` (a promise argument). The two shapes cannot both hold; this file assumes `settle` accepts an Op and is awaited through the body.
-- Pretty-printing and stack annotations are not rebuilt: defects keep native stacks (QG-02) and standard `Error.cause` chains, which error trackers already understand (DL-07).
+- Pretty-printing and stack annotations are not rebuilt: defects keep native stacks (QG-02) and standard `Error.cause` chains, which error trackers already understand (DL-27).
 
 ---
 <!-- file: api/packages/effect/Channel.md -->
@@ -1065,8 +1065,8 @@ Package fate: see package summary
 | `never` | const | `platform` | generator that awaits the abort of `signal` |  |
 | `fail` | const | `open` | Q-C08-10: how does a stream end with a typed failure? | See notes |
 | `failSync` | const | `open` | Q-C08-10: how does a stream end with a typed failure? | See notes |
-| `failCause` | const | `not-needed` | `throw defect` inside the generator | No Cause (DL-07) |
-| `failCauseSync` | const | `not-needed` | `throw defect` inside the generator | No Cause (DL-07) |
+| `failCause` | const | `not-needed` | `throw defect` inside the generator | No Cause (DL-27) |
+| `failCauseSync` | const | `not-needed` | `throw defect` inside the generator | No Cause (DL-27) |
 | `die` | const | `platform` | `throw` inside the generator | Defect |
 | `fromEffect` | const | `core` | `async function* () { yield await use(op) }` inside an op body (omit the `yield` to only run it) | `use` keeps the typed-failure rules of the enclosing op |
 | `fromEffectDone` | const | `core` | `return await use(op)` in the generator |  |
@@ -1127,9 +1127,9 @@ Package fate: see package summary
 | `catchIf` | const | `open` | Q-C08-10: typed stream failures decide whether these are `@better-effect/stream` operators or `recover`/`mapError` on the consuming op | See notes |
 | `catchFilter` | const | `open` | Q-C08-10: typed stream failures decide whether these are `@better-effect/stream` operators or `recover`/`mapError` on the consuming op | See notes |
 | `catchTag` | const | `open` | Q-C08-10: typed stream failures decide whether these are `@better-effect/stream` operators or `recover`/`mapError` on the consuming op | See notes |
-| `catchReason` | const | `not-needed` | `switch (error.reason._tag)` in the handler | Nested-reason helpers are sugar over a plain switch |
-| `catchReasons` | const | `not-needed` | `switch (error.reason._tag)` in the handler | Nested-reason helpers are sugar over a plain switch |
-| `unwrapReason` | const | `not-needed` | `switch (error.reason._tag)` in the handler | Nested-reason helpers are sugar over a plain switch |
+| `catchReason` | const | `not-needed` | `switch (error.reason.name)` in the handler | Nested-reason helpers are sugar over a plain switch |
+| `catchReasons` | const | `not-needed` | `switch (error.reason.name)` in the handler | Nested-reason helpers are sugar over a plain switch |
+| `unwrapReason` | const | `not-needed` | `switch (error.reason.name)` in the handler | Nested-reason helpers are sugar over a plain switch |
 | `mapError` | const | `open` | Q-C08-10: typed stream failures decide whether these are `@better-effect/stream` operators or `recover`/`mapError` on the consuming op | See notes |
 | `orDie` | const | `open` | Q-C08-10: typed stream failures decide whether these are `@better-effect/stream` operators or `recover`/`mapError` on the consuming op | See notes |
 | `ignore` | const | `open` | Q-C08-10: typed stream failures decide whether these are `@better-effect/stream` operators or `recover`/`mapError` on the consuming op | See notes |
@@ -1250,7 +1250,7 @@ One hundred and sixty-three exports to say "an async iterable, but ours".
 - `Channel.mapDone`, `Channel.mapDoneEffect` → wrap the generator and transform its return value
 - `Channel.mapInput`, `Channel.mapInputError`, `Channel.embedInput` → compose transforms: `g(f(source))` or `pipeThrough`
 - `Channel.combine` → write the stateful pull loop directly over two iterators
-- `Channel.catchReason`, `Channel.catchReasons`, `Channel.unwrapReason` → `switch (error.reason._tag)` in the handler
+- `Channel.catchReason`, `Channel.catchReasons`, `Channel.unwrapReason` → `switch (error.reason.name)` in the handler
 - `Channel.hasUpstreamFailure`, `Channel.upstreamFailureToDefect`, `Channel.unwrapUpstreamFailure`, `Channel.restoreUpstreamFailure` → `try { yield* upstream } catch (e) { … }` in the downstream generator
 - `Channel.contextWith`, `Channel.provideContext`, `Channel.provideService`, `Channel.provideServiceEffect`, `Channel.provide`, `Channel.updateContext`, `Channel.updateService` → the generator closes over `deps` of the enclosing op body
 - `Channel.Do`, `Channel.let`, `Channel.bind`, `Channel.bindTo` → `const a = …; const b = …` inside the generator
@@ -1717,7 +1717,7 @@ Twenty-odd config primitives that your validator also has, with different names.
 - Per-key config values composed with combinators (upstream style) are replaced by one object schema validated once at the composition root (`wire`), then passed as a dep. Reading config inside arbitrary ops is discouraged (CC-03: deps by name).
 - Coercion matters: env values are strings. `@better-effect/config` should document that the schema must coerce (validator coercion/transform), and must not add its own parsing rules (DL-03).
 - Secrets: upstream wraps secret values in `Redacted`. better-effect has no such wrapper in G2; whether `@better-effect/config` needs one is for the batch that contains the `Redacted` module.
-- Sketch (example only): `const loadConfig = config(AppConfig, envSource(process.env)); const cfg = await run(loadConfig, {}).then((r) => r.kind === 'ok' ? r.value : Promise.reject(r));`
+- Sketch (example only): `const loadConfig = config(AppConfig, envSource(process.env)); const cfg = unwrap(await run(loadConfig, {}));`
 
 ---
 <!-- file: api/packages/effect/ConfigProvider.md -->
@@ -1743,8 +1743,8 @@ Package fate: see package summary
 | `mapInput` | const | `platform` | `Object.fromEntries(Object.entries(src).map(([k, v]) => [f(k), v]))` |  |
 | `constantCase` | const | `package` | env-source option of `@better-effect/config` (`envSource(env, { prefix, separator })`) that maps schema keys to `CONSTANT_CASE` names | See notes |
 | `nested` | const | `package` | `prefix` option of the env source; for objects `src[name]` |  |
-| `layer` | const | `not-needed` | `wire({ config: () => run(config(schema, envSource(process.env)), {}).then((r) => r.kind === 'ok' ? r.value : Promise.reject(r)) })` | No layers; config is loaded once in `wire` and passed as a dep |
-| `layerAdd` | const | `not-needed` | `wire({ config: () => run(config(schema, envSource(process.env)), {}).then((r) => r.kind === 'ok' ? r.value : Promise.reject(r)) })` | No layers; config is loaded once in `wire` and passed as a dep |
+| `layer` | const | `not-needed` | `wire({ config: async () => unwrap(await run(config(schema, envSource(process.env)), {})) })` | No layers; config is loaded once in `wire` and passed as a dep |
+| `layerAdd` | const | `not-needed` | `wire({ config: async () => unwrap(await run(config(schema, envSource(process.env)), {})) })` | No layers; config is loaded once in `wire` and passed as a dep |
 | `fromUnknown` | function | `platform` | the object itself | Tests pass a literal |
 | `fromEnvRecord` | function | `package` | `envSource(record)` in `@better-effect/config` |  |
 | `fromEnv` | function | `package` | `envSource(process.env)` (Workers: the `env` bindings object) |  |
@@ -1767,7 +1767,7 @@ A provider tree for what is, on every runtime we target, an object of strings.
 
 - `ConfigProvider.Node`, `ConfigProvider.makeValue`, `ConfigProvider.makeRecord`, `ConfigProvider.makeArray`, `ConfigProvider.Path` → object literal: `{ db: { host: 'localhost', ports: ['5432'] } }`
 - `ConfigProvider.ConfigProvider` → `config(schema, source)`: pass the source as the second argument
-- `ConfigProvider.layer`, `ConfigProvider.layerAdd` → `wire({ config: () => run(config(schema, envSource(process.env)), {}).then((r) => r.kind === 'ok' ? r.value : Promise.reject(r)) })`
+- `ConfigProvider.layer`, `ConfigProvider.layerAdd` → `wire({ config: async () => unwrap(await run(config(schema, envSource(process.env)), {})) })`
 
 ## Notes and gaps
 - Assumed shape (G2 says only "from env or files"): a source is `Record<string, unknown>` or `(signal) => Promise<Record<string, unknown>>`. With that, fallback is object spread, nesting and key casing are key mapping, and tests pass a literal object. No provider service, no layer (CC-03).
@@ -1992,10 +1992,10 @@ Package fate: see package summary
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `Class` | const | `platform` | `type User = { readonly id: string; readonly name: string }` and an object literal; or a plain `class` | No structural equality (see Equal) |
-| `TaggedClass` | const | `platform` | `type Circle = { readonly kind: 'Circle'; readonly r: number }` | A discriminated-union member Data unions use a `kind` discriminant; `_tag` is reserved for Tagged failures (CONVENTIONS). Tagged for non-errors: Q-P01-01. |
-| `TaggedEnum` | type | `platform` | `type Shape = { _tag: 'Circle'; r: number } \| { _tag: 'Square'; side: number }` | Plain discriminated union |
-| `TaggedEnum` | namespace | `platform` | `Extract<Shape, { _tag: 'Circle' }>` for one member, `Shape['_tag']` for the tags |  |
-| `taggedEnum` | const | `platform` | `const circle = (r: number): Shape => ({ _tag: 'Circle', r })` and `switch (shape._tag) { … }` | Constructors and matchers are one line each |
+| `TaggedClass` | const | `platform` | `type Circle = { readonly kind: 'Circle'; readonly r: number }` | A discriminated-union member Data unions use a `kind` discriminant; failures are told apart by the platform `name` field (DL-58). Tagged for non-errors: Q-P01-01. |
+| `TaggedEnum` | type | `platform` | `type Shape = { kind: 'Circle'; r: number } \| { kind: 'Square'; side: number }` | Plain discriminated union |
+| `TaggedEnum` | namespace | `platform` | `Extract<Shape, { kind: 'Circle' }>` for one member, `Shape['kind']` for the tags |  |
+| `taggedEnum` | const | `platform` | `const circle = (r: number): Shape => ({ kind: 'Circle', r })` and `switch (shape.kind) { … }` | Constructors and matchers are one line each |
 | `Error` | const | `platform` | `class ConfigMissing extends Error { override name = 'ConfigMissing' }` for defects; use `Tagged` when it is an expected failure | Thrown errors are defects (CC-01) |
 | `TaggedError` | const | `core` | `class NotFound extends Tagged('NotFound')<{ id: string }> {}` | G1 parity table, R3 section 3 |
 
@@ -2006,16 +2006,16 @@ Structural equality by base class. TypeScript's `readonly` and a discriminated u
 
 - `Data.Class` → `type User = { readonly id: string; readonly name: string }` and an object literal; or a plain `class`
 - `Data.TaggedClass` → `type Circle = { readonly kind: 'Circle'; readonly r: number }`
-- `Data.TaggedEnum` → `type Shape = { _tag: 'Circle'; r: number } | { _tag: 'Square'; side: number }`
-- `Data.TaggedEnum` → `Extract<Shape, { _tag: 'Circle' }>` for one member, `Shape['_tag']` for the tags
-- `Data.taggedEnum` → `const circle = (r: number): Shape => ({ _tag: 'Circle', r })` and `switch (shape._tag) { … }`
+- `Data.TaggedEnum` → `type Shape = { kind: 'Circle'; r: number } | { kind: 'Square'; side: number }`
+- `Data.TaggedEnum` → `Extract<Shape, { kind: 'Circle' }>` for one member, `Shape['kind']` for the tags
+- `Data.taggedEnum` → `const circle = (r: number): Shape => ({ kind: 'Circle', r })` and `switch (shape.kind) { … }`
 - `Data.Error` → `class ConfigMissing extends Error { override name = 'ConfigMissing' }` for defects; use `Tagged` when it is an expected failure
 
 ## Notes and gaps
 - `Data.TaggedError` → `Tagged` is the first row of the G1 parity table and of R3's mapping (11 uses there).
 - Structural equality (two instances with equal fields are `Equal`) is not carried over: no `Equal` protocol exists (see Equal). Identity or explicit key functions (`memo`'s `key`) are used instead.
 - `Tagged` must stay erasable-syntax-only (C-09): fields come from a constructor object and are assigned in the body, no parameter properties.
-- Exhaustive matching over a tagged union is `switch (x._tag)` with a `never` check in `default`; for errors, `recover(op, { Tag: handler })` is exhaustive by type (and `@better-effect/lint` `exhaustive-recover`).
+- Exhaustive matching over a tagged union is `switch (x.name)` with a `never` check in `default`; for errors, `recover(op, { Tag: handler })` is exhaustive by type (and `@better-effect/lint` `exhaustive-recover`).
 
 ---
 <!-- file: api/packages/effect/DateTime.md -->
@@ -2458,7 +2458,7 @@ Time spans: one multiplication for machines, one Intl call for humans.
 # packages/effect/Effect → better-effect
 Upstream purpose: The central module: the `Effect<A, E, R>` type and roughly 250 functions to create effects, sequence them (generators, do-notation, pipeable combinators), handle errors and causes, retry and repeat, time out and race, manage requirements and scopes, fork fibers, trace, log and meter, run transactions, and finally run an effect as a promise, callback or synchronously.
 Module disposition: core → `@better-effect/core`: `Op`, `op`, `use`, `fail`, `recover`, `mapError`, `map`, `tap`, `orElse`, `provide`, `scope`/`spawn`, `all`, `race`, `timeout`, `settle`, `resource`, `airlock`, `run`, ambient `now`/`sleep`; resilience in `@better-effect/schedule`, caching in `@better-effect/cache`, telemetry through `@better-effect/otel` and the OpenTelemetry API
-Package fate: kept as `@better-effect/core` plus the S2–S4 packages of G2; the `effect` package's data-structure and product modules are platform, ecosystem or adapters (see the other module files)
+Package fate: kept as `@better-effect/core` plus the S2–S4 packages of G2; the `effect` package's data-structure and product modules are platform, ecosystem or recipes (see the other module files)
 
 ## Exports (250)
 | Export | Kind | Disposition | better-effect equivalent | Note |
@@ -2475,17 +2475,17 @@ Package fate: kept as `@better-effect/core` plus the S2–S4 packages of G2; the
 | `isEffect` | const | `not-needed` | `typeof x === 'function'`; no API accepts "value or op", so there is nothing to tell apart | One way per concept (DL-04) |
 | `EffectIterator` | interface | `not-needed` | nothing to write: delete the import | Unification, HKT, variance and generator-iterator plumbing; declared specs need none of it (DL-02) |
 | `All` | namespace | `not-needed` | nothing to write: `all` infers tuple and record result types itself | Type helper namespace |
-| `all` | const | `core` | `await use(all([a, b]))` / `all({ user, orders }, { concurrency: 4 })` | G1 parity table |
-| `partition` | const | `core` | `const rs = await use(allSettled(xs.map(f))); const ok = rs.flatMap((r) => (r.ok ? [r.value] : [])); const failed = rs.flatMap((r) => (r.ok ? [] : [r.error]))` | R-B: `allSettled` (core) accepted from the pages; was open on Q-C08-02 |
+| `all` | const | `core` | `await use(all([a, b], { concurrency: 1 }))` (migration keeps Effect's sequential default, DL-59); `await use(all([a, b]))` runs in parallel; `all({ user, orders }, { concurrency: 4 })` | G1 parity table |
+| `partition` | const | `core` | `const rs = await use(allSettled(xs.map(f))); const ok = rs.flatMap((r) => (r.kind === 'ok' ? [r.value] : [])); const failed = rs.flatMap((r) => (r.kind === 'ok' ? [] : [r.error]))` | R-B: `allSettled` (core) accepted from the pages; was open on Q-C08-02 |
 | `reduce` | const | `platform` | `let acc = init; for (const x of xs) acc = await use(step(acc, x))` |  |
-| `validate` | const | `core` | `const rs = await use(allSettled(items.map(check))); const errors = rs.flatMap((r) => (r.ok ? [] : [r.error])); if (errors.length) return fail(new Invalid({ errors }))` | R-B: `allSettled` (core) was accepted from the pages (CONVENTIONS); it is the non-short-circuiting form Q-C08-02 asked for here |
+| `validate` | const | `core` | `const rs = await use(allSettled(items.map(check), { concurrency: 1 })); const errors = rs.flatMap((r) => (r.kind === 'ok' ? [] : [r.error])); if (errors.length) return fail(new Invalid({ errors }))` | R-B: `allSettled` (core) was accepted from the pages (CONVENTIONS); it is the non-short-circuiting form Q-C08-02 asked for here |
 | `findFirst` | const | `platform` | `for (const x of xs) if (await use(check(x))) return x` |  |
 | `findFirstFilter` | const | `platform` | `for (const x of xs) if (await use(check(x))) return x` |  |
-| `forEach` | const | `core` | `await use(all(xs.map(f), { concurrency: 'unbounded' }))`; sequential: `for (const x of xs) await use(f(x))` | R3 mapping |
+| `forEach` | const | `core` | `await use(all(xs.map(f), { concurrency: 1 }))` (migration writes `concurrency: 1` where Effect had no option, DL-59); parallel: `await use(all(xs.map(f)))`; same as `for (const x of xs) await use(f(x))` when sequential | R3 mapping |
 | `head` | const | `platform` | `const [first] = await use(sub); if (first === undefined) return fail(new Empty())` |  |
 | `whileLoop` | const | `platform` | `while (cond()) { await use(step) }` | The keyword still works |
 | `promise` | const | `platform` | `await doThing(signal)` inside an op body | A rejection is a defect, exactly as upstream |
-| `tryPromise` | const | `core` | `airlock({ classify: (cause) => new AwsCallFailed({ cause }) })((signal) => client.send(cmd, { abortSignal: signal }))` | R3 mapping |
+| `tryPromise` | const | `core` | `airlock({ classify: (cause) => new AwsCallFailed({ cause }), retry: false })((signal) => client.send(cmd, { abortSignal: signal }))` (`retry: false` keeps Effect's no-retry behaviour; new code gets the airlock default retry only for errors flagged `transient`, DL-54) | R3 mapping |
 | `succeed` | const | `platform` | `return value` |  |
 | `succeedNone` | const | `platform` | `return undefined` | No Option |
 | `succeedSome` | const | `platform` | `return value` | No Option |
@@ -2499,19 +2499,19 @@ Package fate: kept as `@better-effect/core` plus the S2–S4 packages of G2; the
 | `bindTo` | const | `not-needed` | `const a = await use(x); const b = f(a);` | Do-notation is what `const` already does |
 | `let` | re-export | `not-needed` | `const a = await use(x); const b = f(a);` | Do-notation is what `const` already does |
 | `bind` | const | `not-needed` | `const a = await use(x); const b = f(a);` | Do-notation is what `const` already does |
-| `gen` | const | `core` | `op<{ errors: E; deps: R }>()(async ({ use, fail, deps, signal, now }) => { … })` | `await use(sub)` replaces `yield*` |
+| `gen` | const | `core` | `op<{ errors: E; deps: R }>('name')(async ({ use, fail, deps, signal, now }) => { … })` | `await use(sub)` replaces `yield*` |
 | `gen` | namespace | `not-needed` | nothing to write: delete the import | Type helpers for generator bodies |
 | `fail` | const | `core` | `return fail(new NotFound({ id }))` |  |
 | `failSync` | const | `core` | `return fail(new NotFound({ id }))` |  |
-| `failCause` | const | `not-needed` | `return fail(error)` for a failure, `throw defect` for a defect | No Cause (DL-07) |
-| `failCauseSync` | const | `not-needed` | `return fail(error)` for a failure, `throw defect` for a defect | No Cause (DL-07) |
+| `failCause` | const | `not-needed` | `return fail(error)` for a failure, `throw defect` for a defect | No Cause (DL-27) |
+| `failCauseSync` | const | `not-needed` | `return fail(error)` for a failure, `throw defect` for a defect | No Cause (DL-27) |
 | `die` | const | `platform` | `throw new Error('unreachable', { cause })` | Defects are native throws |
 | `try` | re-export | `platform` | `try { return JSON.parse(text) } catch (cause) { return fail(new BadJson({ cause })) }` |  |
 | `yieldNow` | const | `platform` | `await scheduler.yield()` where available, else `await new Promise((r) => setTimeout(r, 0))` | No fiber scheduler to yield to; this yields to the event loop |
 | `yieldNowWith` | const | `platform` | `await scheduler.postTask(() => {}, { priority: 'background' })` where available | Priorities belong to the platform scheduler |
 | `withFiber` | const | `not-needed` | nothing to write: there is no current fiber; the per-run handles are `signal` and the body context | No fibers (DL-01) |
 | `withFiberSucceed` | const | `not-needed` | nothing to write: there is no current fiber; the per-run handles are `signal` and the body context | No fibers (DL-01) |
-| `fromResult` | const | `core` | `if (!r.ok) return fail(r.error); const value = r.value` |  |
+| `fromResult` | const | `core` | `if (r.kind !== 'ok') return fail(r.error); const value = r.value` |  |
 | `fromOption` | const | `platform` | `if (x == null) return fail(new Missing())` | No Option |
 | `transposeOption` | const | `platform` | `const v = maybe === undefined ? undefined : await use(maybe)` |  |
 | `fromNullishOr` | const | `platform` | `if (x == null) return fail(new Missing())` | No Option |
@@ -2527,15 +2527,15 @@ Package fate: kept as `@better-effect/core` plus the S2–S4 packages of G2; the
 | `asSome` | const | `platform` | `return await use(sub)` | No Option |
 | `asVoid` | const | `platform` | `await use(sub); return` |  |
 | `flip` | const | `not-needed` | `const o = await settle(sub); if (o.kind === 'ok') return fail(new Unexpected({ value: o.value })); if (o.kind === 'failure') return o.error` | Rare; spelled out when needed |
-| `zip` | const | `core` | `const [a, b] = await use(all([x, y]))` |  |
-| `zipWith` | const | `core` | `const [a, b] = await use(all([x, y])); return f(a, b)` |  |
+| `zip` | const | `core` | `const [a, b] = await use(all([x, y], { concurrency: 1 }))` (migration writes `concurrency: 1`, DL-59; drop it to run both at once) |  |
+| `zipWith` | const | `core` | `const [a, b] = await use(all([x, y], { concurrency: 1 })); return f(a, b)` (migration writes `concurrency: 1`, DL-59) |  |
 | `catch` | re-export | `core` | `orElse(sub, (error) => fallback(error))` | G2 5.2 combinators |
 | `catchTag` | const | `core` | `recover(sub, { NotFound: () => guest, Forbidden: () => redirect('/login') })` | Handled tags leave `E` (G1 parity table) |
 | `catchTags` | const | `core` | `recover(sub, { NotFound: () => guest, Forbidden: () => redirect('/login') })` | Handled tags leave `E` (G1 parity table) |
-| `catchReason` | const | `not-needed` | `recover(sub, { AiError: (e) => { switch (e.reason._tag) { case 'RateLimit': return retryLater(); default: return fail(e) } } })` | Nested-reason helpers are a `switch` inside the handler |
-| `catchReasons` | const | `not-needed` | `recover(sub, { AiError: (e) => { switch (e.reason._tag) { case 'RateLimit': return retryLater(); default: return fail(e) } } })` | Nested-reason helpers are a `switch` inside the handler |
-| `TagsWithReason` | type | `not-needed` | `Extract<E, { reason: { _tag: string } }>['_tag']` | Type helper for the row above |
-| `unwrapReason` | const | `not-needed` | `recover(sub, { AiError: (e) => { switch (e.reason._tag) { case 'RateLimit': return retryLater(); default: return fail(e) } } })` | Nested-reason helpers are a `switch` inside the handler |
+| `catchReason` | const | `not-needed` | `recover(sub, { AiError: (e) => { switch (e.reason.name) { case 'RateLimit': return retryLater(); default: return fail(e) } } })` | Nested-reason helpers are a `switch` inside the handler |
+| `catchReasons` | const | `not-needed` | `recover(sub, { AiError: (e) => { switch (e.reason.name) { case 'RateLimit': return retryLater(); default: return fail(e) } } })` | Nested-reason helpers are a `switch` inside the handler |
+| `TagsWithReason` | type | `not-needed` | `Extract<E, { reason: { name: string } }>['name']` | Type helper for the row above |
+| `unwrapReason` | const | `not-needed` | `recover(sub, { AiError: (e) => { switch (e.reason.name) { case 'RateLimit': return retryLater(); default: return fail(e) } } })` | Nested-reason helpers are a `switch` inside the handler |
 | `catchCause` | const | `core` | `const o = await settle(sub); if (o.kind !== 'ok' && o.kind !== 'aborted') await use(compensate)` | R3 compensation mapping (B-04) |
 | `catchDefect` | const | `platform` | `try { await use(sub) } catch (defect) { … }` | The internal short-circuit sentinel must pass through such a `catch` untouched, or use `settle` (kind `'defect'`) |
 | `catchIf` | const | `core` | `orElse(sub, (e) => (isTransient(e) ? fallback : fail(e)))` | Assumes the `orElse` handler may re-fail |
@@ -2546,8 +2546,8 @@ Package fate: kept as `@better-effect/core` plus the S2–S4 packages of G2; the
 | `mapError` | const | `core` | `mapError(sub, (e) => new Wrapped({ cause: e }))` | G2 5.2 combinators |
 | `mapBoth` | const | `core` | `map(mapError(sub, onError), onValue)` |  |
 | `orDie` | const | `core` | `orElse(sub, (e) => { throw new Error('unexpected', { cause: e }) })` | Turns a failure into a defect on purpose |
-| `tapError` | const | `core` | `mapError(sub, (e) => { deps.log.warn(e._tag); return e })` | Observe and pass through |
-| `tapErrorTag` | const | `core` | `mapError(sub, (e) => { deps.log.warn(e._tag); return e })` | Observe and pass through |
+| `tapError` | const | `core` | `mapError(sub, (e) => { deps.log.warn(e.name); return e })` | Observe and pass through |
+| `tapErrorTag` | const | `core` | `mapError(sub, (e) => { deps.log.warn(e.name); return e })` | Observe and pass through |
 | `tapCause` | const | `core` | `const o = await settle(sub); if (o.kind === 'defect') deps.log.error(o.defect)` then continue with `o` |  |
 | `tapCauseIf` | const | `core` | `const o = await settle(sub); if (o.kind === 'defect') deps.log.error(o.defect)` then continue with `o` |  |
 | `tapCauseFilter` | const | `core` | `const o = await settle(sub); if (o.kind === 'defect') deps.log.error(o.defect)` then continue with `o` |  |
@@ -2569,10 +2569,10 @@ Package fate: kept as `@better-effect/core` plus the S2–S4 packages of G2; the
 | `delay` | const | `core` | `await sleep(250); return use(sub)` | Ambient `sleep` (CC-04) |
 | `sleep` | const | `core` | `await sleep(250)` | Honours the op's signal and `fakeClock` |
 | `timed` | const | `core` | `const t0 = now(); const a = await use(sub); const tookMs = now() - t0` | Monotonic variant: Q-C08-05 |
-| `raceAll` | const | `core` | `await use(race([a, b, c]))` | Losers are aborted through their signals; exact winner rule: Q-C08-03 |
-| `raceAllFirst` | const | `open` | Q-C08-03: is first-to-settle the default `race`, an option (`race(ops, { until: 'settled' })`), or absent? | See notes |
-| `race` | const | `core` | `await use(race([a, b, c]))` | Losers are aborted through their signals; exact winner rule: Q-C08-03 |
-| `raceFirst` | const | `open` | Q-C08-03: is first-to-settle the default `race`, an option (`race(ops, { until: 'settled' })`), or absent? | See notes |
+| `raceAll` | const | `core` | `await use(any([a, b, c]))` | Migration maps Effect's race (first success wins) to `any`; `race` is first to settle, like `Promise.race` (DL-59, DV-11). Losers are aborted through their signals |
+| `raceAllFirst` | const | `core` | `const first = await use(race([a, b, c]))`: first to settle, like `Promise.race` (decided DL-59, closes Q-C08-03); Effect's `race` (first success) is `any` | See notes |
+| `race` | const | `core` | `await use(any([a, b, c]))` | Migration maps Effect's race (first success wins) to `any`; `race` is first to settle, like `Promise.race` (DL-59, DV-11). Losers are aborted through their signals |
+| `raceFirst` | const | `core` | `const first = await use(race([a, b, c]))`: first to settle, like `Promise.race` (decided DL-59, closes Q-C08-03); Effect's `race` (first success) is `any` | See notes |
 | `filter` | const | `core` | `const keep = await use(all(xs.map(check), { concurrency: 8 })); return xs.filter((_, i) => keep[i])` |  |
 | `filterMap` | const | `core` | `(await use(all(xs.map(f)))).filter((y) => y !== undefined)` |  |
 | `filterMapEffect` | const | `core` | `(await use(all(xs.map(f)))).filter((y) => y !== undefined)` |  |
@@ -2588,8 +2588,8 @@ Package fate: kept as `@better-effect/core` plus the S2–S4 packages of G2; the
 | `matchCauseEffectEager` | const | `not-needed` | the non-eager row of the same name; e.g. `map(sub, f)` | "Eager" skips interpreter steps for already-resolved effects; there is no interpreter (DL-01) |
 | `matchCauseEffect` | const | `core` | `const o = await settle(sub); switch (o.kind) { case 'ok': …; case 'failure': …; case 'defect': …; case 'aborted': … }` |  |
 | `matchEffect` | const | `core` | `map(orElse(sub, (e) => onFailure(e)), onSuccess)`; in a body: branch on the `Result` (Q-C08-02) |  |
-| `isFailure` | const | `core` | `!(await run(op, deps)).ok` at the edge; in a body: Q-C08-02 |  |
-| `isSuccess` | const | `core` | `(await run(op, deps)).ok` |  |
+| `isFailure` | const | `core` | `(await run(op, deps)).kind !== 'ok'` at the edge; in a body: Q-C08-02 |  |
+| `isSuccess` | const | `core` | `(await run(op, deps)).kind === 'ok'` |  |
 | `context` | const | `core` | `async ({ deps }) => deps.db.query(…)` | Deps are a declared object (CC-03) |
 | `contextWith` | const | `core` | `async ({ deps }) => deps.db.query(…)` | Deps are a declared object (CC-03) |
 | `provide` | const | `core` | `provide(sub, { db })` | Narrows `R` (G2 5.2) |
@@ -2657,7 +2657,7 @@ Package fate: kept as `@better-effect/core` plus the S2–S4 packages of G2; the
 | `forkChild` | const | `core` | `scope(async (s) => { const task = s.spawn(sub); … }, { onExit: 'abort' })` | Children are joined or aborted by the scope (RT-02) |
 | `forkIn` | const | `core` | pass the scope handle: `(s) => s.spawn(sub)` |  |
 | `forkScoped` | const | `core` | `scope(async (s) => { const task = s.spawn(sub); … }, { onExit: 'abort' })` | Children are joined or aborted by the scope (RT-02) |
-| `forkDetach` | const | `open` | Q-C08-04: sanctioned detached work (application-lifetime scope from `wire()`, `waitUntil` in adapters) or banned? | See notes |
+| `forkDetach` | const | `open` | Q-C08-04: sanctioned detached work (application-lifetime scope from `wire()`, `waitUntil` in recipes) or banned? | See notes |
 | `awaitAllChildren` | const | `not-needed` | `scope(async (s) => { … }, { onExit: 'join' })`: waits for all children before it returns (opt-in; the default is abort, DL-28) | Opt-in `{ onExit: 'join' }`, not the default (DL-28) |
 | `fiber` | const | `not-needed` | nothing to write: there is no current fiber; the per-run handles are `signal` and the body context | No fibers (DL-01) |
 | `fiberId` | const | `not-needed` | nothing to write: there is no current fiber; the per-run handles are `signal` and the body context | No fibers (DL-01) |
@@ -2675,8 +2675,8 @@ Package fate: kept as `@better-effect/core` plus the S2–S4 packages of G2; the
 | `runSyncExit` | const | `not-needed` | `await run(op, deps)`; for a synchronous value call a plain function instead of an op | An op is async by definition (DL-01); see notes |
 | `runSyncExitWith` | const | `not-needed` | `await run(op, deps)`; for a synchronous value call a plain function instead of an op | An op is async by definition (DL-01); see notes |
 | `fn` | namespace | `not-needed` | `ReturnType<typeof loadUser>` | Type helpers |
-| `fnUntraced` | const | `core` | `const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>()(async ({ deps }) => { … })`; add `traced('loadUser', …)` for a span | A function returning an op; R3 mapping |
-| `fn` | const | `core` | `const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>()(async ({ deps }) => { … })`; add `traced('loadUser', …)` for a span | A function returning an op; R3 mapping |
+| `fnUntraced` | const | `core` | `const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>('loadUser')(async ({ deps }) => { … })`; add `traced('loadUser', …)` for a span | A function returning an op; R3 mapping |
+| `fn` | const | `core` | `const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>('loadUser')(async ({ deps }) => { … })`; add `traced('loadUser', …)` for a span | A function returning an op; R3 mapping |
 | `clockWith` | const | `core` | `async ({ now, sleep }) => { … }` | Ambient clock (DL-08) |
 | `logWithLevel` | const | `platform` | `deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)` | No bespoke logger (CC-07); OTel Logs if you want them correlated |
 | `log` | const | `platform` | `deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)` | No bespoke logger (CC-07); OTel Logs if you want them correlated |
@@ -2780,8 +2780,8 @@ Two hundred and fifty exports, most of them ways to avoid writing `await`, `if` 
 - `Effect.failCause`, `Effect.failCauseSync` → `return fail(error)` for a failure, `throw defect` for a defect
 - `Effect.withFiber`, `Effect.withFiberSucceed`, `Effect.fiber`, `Effect.fiberId` → nothing to write: there is no current fiber; the per-run handles are `signal` and the body context
 - `Effect.flip` → `const o = await settle(sub); if (o.kind === 'ok') return fail(new Unexpected({ value: o.value })); if (o.kind === 'failure') return o.error`
-- `Effect.catchReason`, `Effect.catchReasons`, `Effect.unwrapReason` → `recover(sub, { AiError: (e) => { switch (e.reason._tag) { case 'RateLimit': return retryLater(); default: return fail(e) } } })`
-- `Effect.TagsWithReason` → `Extract<E, { reason: { _tag: string } }>['_tag']`
+- `Effect.catchReason`, `Effect.catchReasons`, `Effect.unwrapReason` → `recover(sub, { AiError: (e) => { switch (e.reason.name) { case 'RateLimit': return retryLater(); default: return fail(e) } } })`
+- `Effect.TagsWithReason` → `Extract<E, { reason: { name: string } }>['name']`
 - `Effect.catchNoSuchElement` → `const x = await use(sub); if (x === undefined) …`
 - `Effect.eventually` → `retry(sub, { times: 5 })` from `@better-effect/schedule`: bounded on purpose
 - `Effect.matchEager`, `Effect.matchCauseEager`, `Effect.matchCauseEffectEager`, `Effect.mapEager`, `Effect.mapErrorEager`, `Effect.mapBothEager`, `Effect.flatMapEager`, `Effect.catchEager`, `Effect.fnUntracedEager` → the non-eager row of the same name; e.g. `map(sub, f)`
@@ -2806,10 +2806,10 @@ The control-flow half of this module ships with every JavaScript engine.
 - [p-map](https://www.npmjs.com/package/p-map): Concurrency-limited mapping over plain promises. For code that has not adopted ops yet; same `AbortSignal` model; MIT.
 
 ## Notes and gaps
-- How to read the table: about 60 exports map to named `@better-effect/core` APIs; about 90 dissolve into native syntax inside an `op` body (each row shows the line you write); the rest are fibers, causes and eager-evaluation variants that have no meaning without an interpreter (DL-01, DL-07).
+- How to read the table: about 60 exports map to named `@better-effect/core` APIs; about 90 dissolve into native syntax inside an `op` body (each row shows the line you write); the rest are fibers, causes and eager-evaluation variants that have no meaning without an interpreter (DL-01, DL-27).
 - Q-C08-02 (open): how does a body observe a sub-op's typed failure without short-circuiting? `use` short-circuits; `settle` gives four kinds including defect and aborted. Many upstream functions (`result`, `option`, `match`, `partition`, `validate`, `isFailure`) only need ok/failure. Proposal to decide: a context function `attempt(sub): Promise<Result<A, E>>` (same E/R subset check as `use`, defects and aborts still propagate). Related inconsistency: G2 writes `settle(op)` while R3 writes `settle(use(…))`; rows below write `settle(sub)` and assume it is called from a body.
-- Q-C08-03 (open): `race` semantics. Upstream has `race`/`raceAll` (first success wins; failures are ignored until all have failed) and `raceFirst`/`raceAllFirst` (first to settle wins, success or failure). G1 lists one `race`. Which one is it, and is the other an option (`race(ops, { until: 'success' | 'settled' })`)? Losers are aborted in both cases.
-- Q-C08-04 (open): detached work. `forkDetach` and `runFork` start work that outlives its caller. Structured concurrency (RT-02) has no place for that, yet serverless code needs "respond now, finish telemetry later" (`ctx.waitUntil` on Workers, similar on Lambda extensions). Is there a sanctioned form, for example an application-lifetime scope owned by `wire()` (`deps.background.spawn(op)`) plus adapter support for `waitUntil`, or is it banned with a lint rule (`no-floating-op`)? Related to Q-C09-01 (abort handle on spawn).
+- Q-C08-03 (decided DL-59, 30 Nov): upstream has `race`/`raceAll` (first success wins) and `raceFirst`/`raceAllFirst` (first to settle). better-effect keeps both meanings with JavaScript names: `race` is first to settle (like `Promise.race`), `any` is first success (like `Promise.any`). Migration maps Effect's `race`/`raceAll` to `any` and `raceFirst`/`raceAllFirst` to `race`. Losers are aborted in both cases.
+- Q-C08-04 (open): detached work. `forkDetach` and `runFork` start work that outlives its caller. Structured concurrency (RT-02) has no place for that, yet serverless code needs "respond now, finish telemetry later" (`ctx.waitUntil` on Workers, similar on Lambda extensions). Is there a sanctioned form, for example an application-lifetime scope owned by `wire()` (`deps.background.spawn(op)`) plus recipe support for `waitUntil`, or is it banned with a lint rule (`no-floating-op`)? Related to Q-C09-01 (abort handle on spawn).
 - N-C08-02 (new-in-be): `shield(op)` in `@better-effect/core`: run a sub-op with a signal that is not linked to the caller's, so a commit or compensation step finishes once started. Rationale: with cooperative cancellation (CC-02) this is the only meaning left of `uninterruptible`, and R3's compensation ("delete the endpoint if seeding failed") needs it when the trigger was an abort. Cost: one export.
 - N-C08-03 (new-in-be): type helpers `ValueOf<typeof op>` and `ErrorOf<typeof op>` next to the existing `Deps<op>` (G2 5.2). Rationale: library authors and `recover` handlers need to name these without re-declaring them; types only, zero bytes.
 - Q-C08-01 (see Cause): the result of `timeout` without `orElse`.
@@ -2831,23 +2831,23 @@ Package fate: see package summary
 ## Exports (3)
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `Prototype` | const | `not-needed` | nothing to write: `op<{ errors: E; deps: R }>()(async () => value)` creates an op; there is no prototype | No interpreted effect object (DL-01) |
-| `Class` | class | `not-needed` | `class Job { readonly run = op<{ deps: JobDeps }>()(async ({ deps }) => { … }) }` and `await use(job.run)` | Composition instead of inheritance from an effect base class |
-| `Mixin` | const | `not-needed` | `Object.assign(existing, { run: op<…>()(async () => …) })` | Attach an op as a property instead of mixing in a prototype |
+| `Prototype` | const | `not-needed` | nothing to write: `op<{ errors: E; deps: R }>('name')(async () => value)` creates an op; there is no prototype | No interpreted effect object (DL-01) |
+| `Class` | class | `not-needed` | `class Job { readonly run = op<{ deps: JobDeps }>('run')(async ({ deps }) => { … }) }` and `await use(job.run)` | Composition instead of inheritance from an effect base class |
+| `Mixin` | const | `not-needed` | `Object.assign(existing, { run: op<…>('run')(async () => …) })` | Attach an op as a property instead of mixing in a prototype |
 
 ## You already have this
 Three ways to make an object pretend to be an effect. An op is a function, so the pretending is over.
 
 **The concept is gone; this is what you write instead (`not-needed`, 3)**
 
-- `Effectable.Prototype` → nothing to write: `op<{ errors: E; deps: R }>()(async () => value)` creates an op; there is no prototype
-- `Effectable.Class` → `class Job { readonly run = op<{ deps: JobDeps }>()(async ({ deps }) => { … }) }` and `await use(job.run)`
-- `Effectable.Mixin` → `Object.assign(existing, { run: op<…>()(async () => …) })`
+- `Effectable.Prototype` → nothing to write: `op<{ errors: E; deps: R }>('name')(async () => value)` creates an op; there is no prototype
+- `Effectable.Class` → `class Job { readonly run = op<{ deps: JobDeps }>('run')(async ({ deps }) => { … }) }` and `await use(job.run)`
+- `Effectable.Mixin` → `Object.assign(existing, { run: op<…>('run')(async () => …) })`
 
 ## Use these instead
 There is nothing to install in order to write a function.
 
-- Nothing to install: `const loadUser = op<…>()(async (ctx) => …)`: the op is the value; put it on a class as a property if you like classes.
+- Nothing to install: `const loadUser = op<…>('loadUser')(async (ctx) => …)`: the op is the value; put it on a class as a property if you like classes.
 
 ## Notes and gaps
 - Upstream needs this because effects are interpreted data with a hidden prototype. With DL-01 there is no prototype to inherit; C-07 additionally rules out class-expression patterns in public APIs.
@@ -2898,7 +2898,7 @@ Deep equality is one function, and your test runner already brought one.
 - [es-toolkit](https://www.npmjs.com/package/es-toolkit): `isEqual(a, b)` deep comparison for runtime code on any platform. One tree-shakeable function, handles Map/Set/Date/typed arrays; MIT.
 
 ## Notes and gaps
-- better-effect never compares user values structurally: `memo` and `batch` take a `key` function returning a string or primitive, and `Tagged` errors are matched by `_tag`.
+- better-effect never compares user values structurally: `memo` and `batch` take a `key` function returning a string or primitive, and `Tagged` errors are matched by `name`.
 - Upstream collections keyed by structural equality (HashMap/HashSet) are replaced by `Map`/`Set` keyed by a derived primitive key: `new Map(items.map((x) => [keyOf(x), x]))`.
 
 ---

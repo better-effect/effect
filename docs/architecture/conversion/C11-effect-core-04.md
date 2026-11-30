@@ -40,10 +40,10 @@ Package fate: see package summary
 | `filterMap` | const | `platform` | `Object.fromEntries(Object.entries(r).flatMap(([k, v]) => { const b = f(v, k); return b === undefined ? [] : [[k, b]]; }))` |  |
 | `filter` | const | `platform` | `Object.fromEntries(Object.entries(r).filter(([k, v]) => pred(v, k)))` |  |
 | `getSomes` | const | `platform` | `Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined))` | Optional values are `T \| undefined` |
-| `getFailures` | const | `platform` | `Object.fromEntries(Object.entries(r).flatMap(([k, x]) => (x.ok ? [] : [[k, x.error]])))` | On a record of `Result`s |
-| `getSuccesses` | const | `platform` | `Object.fromEntries(Object.entries(r).flatMap(([k, x]) => (x.ok ? [[k, x.value]] : [])))` |  |
+| `getFailures` | const | `platform` | `Object.fromEntries(Object.entries(r).flatMap(([k, x]) => (x.kind === 'ok' ? [] : [[k, x.error]])))` | On a record of `Result`s |
+| `getSuccesses` | const | `platform` | `Object.fromEntries(Object.entries(r).flatMap(([k, x]) => (x.kind === 'ok' ? [[k, x.value]] : [])))` |  |
 | `partition` | const | `platform` | `const { yes = [], no = [] } = Object.groupBy(Object.entries(r), ([k, v]) => (pred(v, k) ? "yes" : "no"))`, then `Object.fromEntries` on each side |  |
-| `separate` | const | `platform` | `const { ok = [], bad = [] } = Object.groupBy(Object.entries(r), ([, x]) => (x.ok ? "ok" : "bad"))` |  |
+| `separate` | const | `platform` | `const { ok = [], bad = [] } = Object.groupBy(Object.entries(r), ([, x]) => (x.kind === 'ok' ? "ok" : "bad"))` |  |
 | `keys` | const | `platform` | `Object.keys(r)` |  |
 | `values` | const | `platform` | `Object.values(r)` |  |
 | `set` | const | `platform` | `{ ...r, [k]: v }` |  |
@@ -98,10 +98,10 @@ Forty-five functions for the thing `{}` already is. `Object.entries` and a sprea
 - `Record.filterMap` → `Object.fromEntries(Object.entries(r).flatMap(([k, v]) => { const b = f(v, k); return b === undefined ? [] : [[k, b]]; }))`
 - `Record.filter` → `Object.fromEntries(Object.entries(r).filter(([k, v]) => pred(v, k)))`
 - `Record.getSomes` → `Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined))`
-- `Record.getFailures` → `Object.fromEntries(Object.entries(r).flatMap(([k, x]) => (x.ok ? [] : [[k, x.error]])))`
-- `Record.getSuccesses` → `Object.fromEntries(Object.entries(r).flatMap(([k, x]) => (x.ok ? [[k, x.value]] : [])))`
+- `Record.getFailures` → `Object.fromEntries(Object.entries(r).flatMap(([k, x]) => (x.kind === 'ok' ? [] : [[k, x.error]])))`
+- `Record.getSuccesses` → `Object.fromEntries(Object.entries(r).flatMap(([k, x]) => (x.kind === 'ok' ? [[k, x.value]] : [])))`
 - `Record.partition` → `const { yes = [], no = [] } = Object.groupBy(Object.entries(r), ([k, v]) => (pred(v, k) ? "yes" : "no"))`, then `Object.fromEntries` on each side
-- `Record.separate` → `const { ok = [], bad = [] } = Object.groupBy(Object.entries(r), ([, x]) => (x.ok ? "ok" : "bad"))`
+- `Record.separate` → `const { ok = [], bad = [] } = Object.groupBy(Object.entries(r), ([, x]) => (x.kind === 'ok' ? "ok" : "bad"))`
 - `Record.keys` → `Object.keys(r)`
 - `Record.values` → `Object.values(r)`
 - `Record.set` → `{ ...r, [k]: v }`
@@ -376,7 +376,7 @@ Package fate: see package summary
 | `TracerSpanAnnotations` | const | `standard` | Resource attributes on the SDK for global ones; `trace.getActiveSpan()?.setAttributes({ tenant })` for local ones | Standard OTel |
 | `TracerSpanLinks` | const | `standard` | `tracer.startActiveSpan("job", { links: [{ context: origin.spanContext() }] }, fn)` | Standard OTel |
 | `TracerTimingEnabled` | const | `not-needed` | Nothing to write; OTel spans always carry start and end timestamps | No switch exists or is needed |
-| `UnhandledLogLevel` | const | `platform` | `process.on("unhandledRejection", (e) => log.error(e))` (Node); defects reject natively (DL-07) | The platform reports unhandled rejections |
+| `UnhandledLogLevel` | const | `platform` | `process.on("unhandledRejection", (e) => log.error(e))` (Node); a defect comes back from `run` as `kind: 'defect'` (DL-27) | The platform reports unhandled rejections |
 | `StackFrame` | interface | `platform` | `Error.captureStackTrace(target)` / `error.stack` | Native stacks |
 | `CurrentLoggers` | const | `not-needed` | `deps.log` (one logger port in deps); several destinations: `pino(pino.multistream([{ stream: process.stdout }, { stream: file }]))` | CC-03, CC-07 |
 | `LogToStderr` | const | `platform` | `pino(pino.destination(2))` or plain `console.error(…)` | File descriptor 2 |
@@ -401,7 +401,7 @@ Twenty dials on a runtime better-effect does not have. The ones that mattered we
 **The platform already does it** (`platform`, 4)
 
 - `References.CurrentStackFrame` → Native async stack traces: `new Error("x").stack` already shows the awaiting frames (QG-02)
-- `References.UnhandledLogLevel` → `process.on("unhandledRejection", (e) => log.error(e))` (Node); defects reject natively (DL-07)
+- `References.UnhandledLogLevel` → `process.on("unhandledRejection", (e) => log.error(e))` (Node); a defect comes back from `run` as `kind: 'defect'` (DL-27)
 - `References.StackFrame` → `Error.captureStackTrace(target)` / `error.stack`
 - `References.LogToStderr` → `pino(pino.destination(2))` or plain `console.error(…)`
 
@@ -503,7 +503,7 @@ Package fate: see package summary
 | `complete` | const | `package` | Return the answer from the loader: `return ids.map((id) => (rows.has(id) ? ok(rows.get(id)!) : err(new NotFound({ id }))))` | One `Result` per key (contract in Q-C11-02) |
 | `completeEffect` | const | `package` | Inside the loader: `return use(allSettled(ids.map(loadOne), { concurrency: 8 }))` | `allSettled` is the existing `@better-effect/core` proposal: one `Result` per input |
 | `fail` | const | `package` | `err(new NotFound({ id }))` at that key's position in the returned array |  |
-| `failCause` | const | `not-needed` | `throw new Error("loader bug")` inside the loader: a defect for every waiter (DL-07) | No Cause |
+| `failCause` | const | `not-needed` | `throw new Error("loader bug")` inside the loader: a defect for every waiter (DL-27) | No Cause |
 | `succeed` | const | `package` | `ok(row)` at that key's position in the returned array |  |
 | `Entry` | interface | `not-needed` | Nothing to write; the loader sees keys, not pending-entry records | Internal bookkeeping of `batch` |
 | `makeEntry` | const | `not-needed` | Nothing to write; tests call the loader directly: `await run(loadUsers(["a", "b"]), fakeDeps)` |  |
@@ -524,17 +524,17 @@ A class hierarchy for describing a function call you have not made yet. DataLoad
 - `Request.tagged` → `get({ kind: "user", id })` with `type Key = { kind: "user"; id: string } | { kind: "team"; id: string }`
 - `Request.Class` → `type UserKey = { id: string }` (a type alias, no class)
 - `Request.TaggedClass` → `type UserKey = { kind: "user"; id: string }`
-- `Request.failCause` → `throw new Error("loader bug")` inside the loader: a defect for every waiter (DL-07)
+- `Request.failCause` → `throw new Error("loader bug")` inside the loader: a defect for every waiter (DL-27)
 - `Request.Entry` → Nothing to write; the loader sees keys, not pending-entry records
 - `Request.makeEntry` → Nothing to write; tests call the loader directly: `await run(loadUsers(["a", "b"]), fakeDeps)`
 
 ## Notes and gaps
 
 - G1 parity row "Request batching → `batch(loader)` (DataLoader semantics)". There is no request object: `const getUser = batch(loadUsers)` gives a function, and `await use(getUser(id))` is the request. Calls made in the same window are collected and handed to the loader once.
-- Completion functions disappear because the loader returns its answers instead of imperatively completing entries. Proposed contract (to confirm, Q-C11-02): the loader receives `readonly K[]` and returns an `Op` of one `Result<A, E>` per key in key order; a failed loader op fails every waiter with that error; a throw is a defect for every waiter (DL-07).
+- Completion functions disappear because the loader returns its answers instead of imperatively completing entries. Proposed contract (to confirm, Q-C11-02): the loader receives `readonly K[]` and returns an `Op` of one `Result<A, E>` per key in key order; a failed loader op fails every waiter with that error; a throw is a defect for every waiter (DL-27).
 - Loaders that serve several kinds of query use a discriminated-union key (`{ kind: "user"; id: string } | { kind: "team"; id: string }`) and a `key` option that turns it into a string for de-duplication.
 - Q-C11-02 (open, recorded on RequestResolver): option names of `batch` (`key`, `maxBatch`, `windowMs`) and the per-key result contract.
-- Sketch (example only): `const getUser = batch((ids: readonly string[]) => op<{ errors: DbError; deps: { db: Db } }>()(async ({ deps, signal }) => { const rows = await deps.db.usersByIds(ids, signal); return ids.map((id) => (rows.has(id) ? ok(rows.get(id)!) : err(new NotFound({ id })))); }));`
+- Sketch (example only): `const getUser = batch((ids: readonly string[]) => op<{ errors: DbError; deps: { db: Db } }>('getUser')(async ({ deps, signal }) => { const rows = await deps.db.usersByIds(ids, signal); return ids.map((id) => (rows.has(id) ? ok(rows.get(id)!) : err(new NotFound({ id })))); }));`
 
 ---
 <!-- file: api/packages/effect/RequestResolver.md -->
@@ -639,7 +639,7 @@ Six exports for "load it once, reload it sometimes". The lazy handle already had
 
 Upstream purpose: A synchronous success-or-failure value with constructors, guards, mappers, extractors, combinators over several results, a generator-based do-notation and conversions from nullable values, Option and throwing code.
 
-Module disposition: core → `Result<A, E>`, `ok`, `err` in `@better-effect/core`; everything else is `if (r.ok)` and ordinary expressions
+Module disposition: core → `Result<A, E>`, `ok`, `err` in `@better-effect/core`; everything else is `if (r.kind === 'ok')` and ordinary expressions
 
 Package fate: see package summary
 
@@ -648,9 +648,9 @@ Package fate: see package summary
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `Result` | type | `core` | `Result<A, E>` from `@better-effect/core` |  |
-| `Failure` | interface | `core` | `{ ok: false; error: E }` (the failure branch of `Result`); narrow with `if (!r.ok)` | Can be named `Extract<Result<A, E>, { ok: false }>` |
+| `Failure` | interface | `core` | `{ ok: false; error: E }` (the failure branch of `Result`); narrow with `if (r.kind !== 'ok')` | Can be named `Extract<Result<A, E>, { ok: false }>` |
 | `ResultIterator` | interface | `not-needed` | Nothing to write; results are not iterable and there is no `yield*` protocol (DL-02) |  |
-| `Success` | interface | `core` | `{ ok: true; value: A }` (the success branch of `Result`); narrow with `if (r.ok)` |  |
+| `Success` | interface | `core` | `{ ok: true; value: A }` (the success branch of `Result`); narrow with `if (r.kind === 'ok')` |  |
 | `ResultUnify` | interface | `not-needed` | Nothing to write; a union of two `Result` types is an ordinary TS union |  |
 | `ResultUnifyIgnore` | interface | `not-needed` | Nothing to write; a union of two `Result` types is an ordinary TS union |  |
 | `ResultTypeLambda` | interface | `not-needed` | Nothing to write; no HKT encoding (CC-09) |  |
@@ -663,42 +663,42 @@ Package fate: see package summary
 | `fromOption` | const | `platform` | `x !== undefined ? ok(x) : err(new Missing())` | No Option; absent is `undefined` |
 | `try` | re-export | `platform` | `try { return ok(JSON.parse(text)); } catch (cause) { return err(new BadJson({ cause })); }`; async: `airlock({ classify: mapError })(f)` from `@better-effect/core` |  |
 | `isResult` | const | `platform` | `typeof r === "object" && r !== null && "ok" in r` |  |
-| `isFailure` | const | `platform` | `!r.ok` |  |
-| `isSuccess` | const | `platform` | `r.ok` |  |
-| `getSuccess` | const | `platform` | `r.ok ? r.value : undefined` |  |
-| `getFailure` | const | `platform` | `r.ok ? undefined : r.error` |  |
-| `makeEquivalence` | const | `not-needed` | `(a, b) => a.ok === b.ok && (a.ok ? sameValue(a.value, b.value) : sameError(a.error, b.error))` (narrow `b` the same way) | No Equivalence type class |
-| `mapBoth` | const | `platform` | `r.ok ? ok(f(r.value)) : err(g(r.error))` |  |
-| `mapError` | const | `platform` | `r.ok ? r : err(f(r.error))`; on an op: `mapError(op, f)` from `@better-effect/core` |  |
-| `map` | const | `platform` | `r.ok ? ok(f(r.value)) : r`; on an op: `map(op, f)` from `@better-effect/core` |  |
-| `match` | const | `platform` | `r.ok ? onOk(r.value) : onError(r.error)` |  |
+| `isFailure` | const | `platform` | `r.kind !== 'ok'` |  |
+| `isSuccess` | const | `platform` | `r.kind === 'ok'` |  |
+| `getSuccess` | const | `platform` | `r.kind === 'ok' ? r.value : undefined` |  |
+| `getFailure` | const | `platform` | `r.kind === 'ok' ? undefined : r.error` |  |
+| `makeEquivalence` | const | `not-needed` | `(a, b) => a.kind === b.kind && (a.kind === 'ok' ? sameValue(a.value, b.value) : sameError(a.error, b.error))` (narrow `b` the same way) | No Equivalence type class |
+| `mapBoth` | const | `platform` | `r.kind === 'ok' ? ok(f(r.value)) : err(g(r.error))` |  |
+| `mapError` | const | `platform` | `r.kind === 'ok' ? r : err(f(r.error))`; on an op: `mapError(op, f)` from `@better-effect/core` |  |
+| `map` | const | `platform` | `r.kind === 'ok' ? ok(f(r.value)) : r`; on an op: `map(op, f)` from `@better-effect/core` |  |
+| `match` | const | `platform` | `r.kind === 'ok' ? onOk(r.value) : onError(r.error)` |  |
 | `liftPredicate` | const | `platform` | `const check = (x: number) => (x > 0 ? ok(x) : err(new NotPositive({ x })))` |  |
-| `filterOrFail` | const | `platform` | `r.ok && !pred(r.value) ? err(new Rejected({ value: r.value })) : r` |  |
-| `merge` | const | `platform` | `r.ok ? r.value : r.error` |  |
-| `getOrElse` | const | `platform` | `r.ok ? r.value : fallback(r.error)` |  |
-| `getOrNull` | const | `platform` | `r.ok ? r.value : null` |  |
-| `getOrUndefined` | const | `platform` | `r.ok ? r.value : undefined` |  |
-| `getOrThrowWith` | const | `platform` | `if (!r.ok) throw toError(r.error); const value = r.value;` |  |
-| `getOrThrow` | const | `core` | `const r = await run(op, deps)` for an op (throws `OpFailure<E>`); for a value: `if (!r.ok) throw new OpFailure(r.error)` |  |
-| `orElse` | const | `platform` | `r.ok ? r : alternative(r.error)`; on an op: `orElse(op, f)` from `@better-effect/core` |  |
-| `flatMap` | const | `platform` | `r.ok ? next(r.value) : r` | The name is banned in the public API (CC-08); the expression is not |
-| `andThen` | const | `platform` | `r.ok ? next(r.value) : r` |  |
-| `all` | const | `platform` | `const bad = rs.find((r) => !r.ok); return bad ?? ok(rs.map((r) => (r as { value: A }).value));` | For ops: `all([...])` or `allSettled([...])` |
-| `flip` | const | `platform` | `r.ok ? err(r.value) : ok(r.error)` |  |
-| `gen` | const | `not-needed` | Plain statements with early return: `const a = parse(x); if (!a.ok) return a; const b = check(a.value); if (!b.ok) return b; return ok(build(a.value, b.value));` | No generator do-notation (DL-02) |
+| `filterOrFail` | const | `platform` | `r.kind === 'ok' && !pred(r.value) ? err(new Rejected({ value: r.value })) : r` |  |
+| `merge` | const | `platform` | `r.kind === 'ok' ? r.value : r.error` |  |
+| `getOrElse` | const | `platform` | `r.kind === 'ok' ? r.value : fallback(r.error)` |  |
+| `getOrNull` | const | `platform` | `r.kind === 'ok' ? r.value : null` |  |
+| `getOrUndefined` | const | `platform` | `r.kind === 'ok' ? r.value : undefined` |  |
+| `getOrThrowWith` | const | `platform` | `if (r.kind !== 'ok') throw toError(r.error); const value = r.value;` |  |
+| `getOrThrow` | const | `core` | `const r = await run(op, deps)` for an op (throws `E`); for a value: `unwrap(r)` |  |
+| `orElse` | const | `platform` | `r.kind === 'ok' ? r : alternative(r.error)`; on an op: `orElse(op, f)` from `@better-effect/core` |  |
+| `flatMap` | const | `platform` | `r.kind === 'ok' ? next(r.value) : r` | The name is banned in the public API (CC-08); the expression is not |
+| `andThen` | const | `platform` | `r.kind === 'ok' ? next(r.value) : r` |  |
+| `all` | const | `platform` | `const bad = rs.find((r) => r.kind !== 'ok'); return bad ?? ok(rs.map((r) => (r as { value: A }).value));` | For ops: `all([...])` or `allSettled([...])` |
+| `flip` | const | `platform` | `r.kind === 'ok' ? err(r.value) : ok(r.error)` |  |
+| `gen` | const | `not-needed` | Plain statements with early return: `const a = parse(x); if (a.kind !== 'ok') return a; const b = check(a.value); if (b.kind !== 'ok') return b; return ok(build(a.value, b.value));` | No generator do-notation (DL-02) |
 | `Do` | const | `not-needed` | `const a = …; const b = …;` (variables) | Do-notation is what `const` already does |
-| `bind` | const | `not-needed` | `const b = step(a); if (!b.ok) return b;` |  |
+| `bind` | const | `not-needed` | `const b = step(a); if (b.kind !== 'ok') return b;` |  |
 | `bindTo` | const | `not-needed` | `const user = r.value;` |  |
 | `let` | re-export | `not-needed` | `const total = a.value + b.value;` |  |
 | `transposeOption` | const | `not-needed` | `r === undefined ? ok(undefined) : r` | No Option; an optional result is `Result \| undefined` |
 | `transposeMapOption` | const | `not-needed` | `x === undefined ? ok(undefined) : f(x)` |  |
 | `succeedNone` | const | `core` | `ok(undefined)` |  |
 | `succeedSome` | const | `core` | `ok(value)` |  |
-| `tap` | const | `platform` | `if (r.ok) log(r.value);`; on an op: `tap(op, f)` from `@better-effect/core` |  |
+| `tap` | const | `platform` | `if (r.kind === 'ok') log(r.value);`; on an op: `tap(op, f)` from `@better-effect/core` |  |
 
 ## You already have this
 
-A two-case union with forty-eight exports. Most of them are spelled `r.ok ? … : …` in the original TypeScript.
+A two-case union with forty-eight exports. Most of them are spelled `r.kind === 'ok' ? … : …` in the original TypeScript.
 
 **The concept is gone; write this instead** (`not-needed`, 13)
 
@@ -707,10 +707,10 @@ A two-case union with forty-eight exports. Most of them are spelled `r.ok ? … 
 - `Result.ResultUnifyIgnore` → Nothing to write; a union of two `Result` types is an ordinary TS union
 - `Result.ResultTypeLambda` → Nothing to write; no HKT encoding (CC-09)
 - `Result.Result` (namespace) → `type ValueOfResult<R> = R extends { ok: true; value: infer A } ? A : never` if you need to pull a type out
-- `Result.makeEquivalence` → `(a, b) => a.ok === b.ok && (a.ok ? sameValue(a.value, b.value) : sameError(a.error, b.error))` (narrow `b` the same way)
-- `Result.gen` → Plain statements with early return: `const a = parse(x); if (!a.ok) return a; const b = check(a.value); if (!b.ok) return b; return ok(build(a.value, b.value));`
+- `Result.makeEquivalence` → `(a, b) => a.kind === b.kind && (a.kind === 'ok' ? sameValue(a.value, b.value) : sameError(a.error, b.error))` (narrow `b` the same way)
+- `Result.gen` → Plain statements with early return: `const a = parse(x); if (a.kind !== 'ok') return a; const b = check(a.value); if (b.kind !== 'ok') return b; return ok(build(a.value, b.value));`
 - `Result.Do` → `const a = …; const b = …;` (variables)
-- `Result.bind` → `const b = step(a); if (!b.ok) return b;`
+- `Result.bind` → `const b = step(a); if (b.kind !== 'ok') return b;`
 - `Result.bindTo` → `const user = r.value;`
 - `Result.let` → `const total = a.value + b.value;`
 - `Result.transposeOption` → `r === undefined ? ok(undefined) : r`
@@ -722,41 +722,41 @@ A two-case union with forty-eight exports. Most of them are spelled `r.ok ? … 
 - `Result.fromOption` → `x !== undefined ? ok(x) : err(new Missing())`
 - `Result.try` → `try { return ok(JSON.parse(text)); } catch (cause) { return err(new BadJson({ cause })); }`; async: `airlock({ classify: mapError })(f)` from `@better-effect/core`
 - `Result.isResult` → `typeof r === "object" && r !== null && "ok" in r`
-- `Result.isFailure` → `!r.ok`
-- `Result.isSuccess` → `r.ok`
-- `Result.getSuccess` → `r.ok ? r.value : undefined`
-- `Result.getFailure` → `r.ok ? undefined : r.error`
-- `Result.mapBoth` → `r.ok ? ok(f(r.value)) : err(g(r.error))`
-- `Result.mapError` → `r.ok ? r : err(f(r.error))`; on an op: `mapError(op, f)` from `@better-effect/core`
-- `Result.map` → `r.ok ? ok(f(r.value)) : r`; on an op: `map(op, f)` from `@better-effect/core`
-- `Result.match` → `r.ok ? onOk(r.value) : onError(r.error)`
+- `Result.isFailure` → `r.kind !== 'ok'`
+- `Result.isSuccess` → `r.kind === 'ok'`
+- `Result.getSuccess` → `r.kind === 'ok' ? r.value : undefined`
+- `Result.getFailure` → `r.kind === 'ok' ? undefined : r.error`
+- `Result.mapBoth` → `r.kind === 'ok' ? ok(f(r.value)) : err(g(r.error))`
+- `Result.mapError` → `r.kind === 'ok' ? r : err(f(r.error))`; on an op: `mapError(op, f)` from `@better-effect/core`
+- `Result.map` → `r.kind === 'ok' ? ok(f(r.value)) : r`; on an op: `map(op, f)` from `@better-effect/core`
+- `Result.match` → `r.kind === 'ok' ? onOk(r.value) : onError(r.error)`
 - `Result.liftPredicate` → `const check = (x: number) => (x > 0 ? ok(x) : err(new NotPositive({ x })))`
-- `Result.filterOrFail` → `r.ok && !pred(r.value) ? err(new Rejected({ value: r.value })) : r`
-- `Result.merge` → `r.ok ? r.value : r.error`
-- `Result.getOrElse` → `r.ok ? r.value : fallback(r.error)`
-- `Result.getOrNull` → `r.ok ? r.value : null`
-- `Result.getOrUndefined` → `r.ok ? r.value : undefined`
-- `Result.getOrThrowWith` → `if (!r.ok) throw toError(r.error); const value = r.value;`
-- `Result.orElse` → `r.ok ? r : alternative(r.error)`; on an op: `orElse(op, f)` from `@better-effect/core`
-- `Result.flatMap` → `r.ok ? next(r.value) : r`
-- `Result.andThen` → `r.ok ? next(r.value) : r`
-- `Result.all` → `const bad = rs.find((r) => !r.ok); return bad ?? ok(rs.map((r) => (r as { value: A }).value));`
-- `Result.flip` → `r.ok ? err(r.value) : ok(r.error)`
-- `Result.tap` → `if (r.ok) log(r.value);`; on an op: `tap(op, f)` from `@better-effect/core`
+- `Result.filterOrFail` → `r.kind === 'ok' && !pred(r.value) ? err(new Rejected({ value: r.value })) : r`
+- `Result.merge` → `r.kind === 'ok' ? r.value : r.error`
+- `Result.getOrElse` → `r.kind === 'ok' ? r.value : fallback(r.error)`
+- `Result.getOrNull` → `r.kind === 'ok' ? r.value : null`
+- `Result.getOrUndefined` → `r.kind === 'ok' ? r.value : undefined`
+- `Result.getOrThrowWith` → `if (r.kind !== 'ok') throw toError(r.error); const value = r.value;`
+- `Result.orElse` → `r.kind === 'ok' ? r : alternative(r.error)`; on an op: `orElse(op, f)` from `@better-effect/core`
+- `Result.flatMap` → `r.kind === 'ok' ? next(r.value) : r`
+- `Result.andThen` → `r.kind === 'ok' ? next(r.value) : r`
+- `Result.all` → `const bad = rs.find((r) => r.kind !== 'ok'); return bad ?? ok(rs.map((r) => (r as { value: A }).value));`
+- `Result.flip` → `r.kind === 'ok' ? err(r.value) : ok(r.error)`
+- `Result.tap` → `if (r.kind === 'ok') log(r.value);`; on an op: `tap(op, f)` from `@better-effect/core`
 
 ## Use these instead
 
 A full combinator kit for a two-branch union. The ternary operator is still in the language.
 
-- Nothing to install: a discriminated union and control-flow narrowing: `if (!r.ok) return r;`
+- Nothing to install: a discriminated union and control-flow narrowing: `if (r.kind !== 'ok') return r;`
 - [neverthrow](https://www.npmjs.com/package/neverthrow): a standalone `Result` with chaining helpers. Fits because: optional, for code that wants a `Result` without `@better-effect/core`; plain data, no runtime, MIT.
 
 ## Notes and gaps
 
 - `Result<A, E>` is `{ ok: true; value: A } | { ok: false; error: E }` (prototype `core.ts`, G2 5.2), built with `ok(value)` and `err(error)`. It is plain data, so TypeScript narrowing does the job of the guards, mappers and extractors.
-- No do-notation and no generator protocol (DL-02): inside an op, `await use(sub)` unwraps a sub-op; in plain code, `if (!r.ok) return r;` is the early exit.
-- `flatMap` is banned vocabulary (CC-08) and not needed: `r.ok ? next(r.value) : r`.
-- Combining many: `all` over results is a `find` for the first failure; collecting every failure is `rs.filter((r) => !r.ok)`. For ops, use `all` (stop at first failure) or the proposed `allSettled` (one `Result` per input).
+- No do-notation and no generator protocol (DL-02): inside an op, `await use(sub)` unwraps a sub-op; in plain code, `if (r.kind !== 'ok') return r;` is the early exit.
+- `flatMap` is banned vocabulary (CC-08) and not needed: `r.kind === 'ok' ? next(r.value) : r`.
+- Combining many: `all` over results is a `find` for the first failure; collecting every failure is `rs.filter((r) => r.kind !== 'ok')`. For ops, use `all` (stop at first failure) or the proposed `allSettled` (one `Result` per input).
 - Open detail carried from C08 (Q-C08-02): whether core exports an `attempt(op)` that returns the `Result` without short-circuiting, next to `settle(op)`.
 
 ---
@@ -777,10 +777,10 @@ Package fate: see package summary
 | `Teardown` | interface | `new-in-be` | The `exitCode` option of `runMain`: `(outcome) => number \| undefined` | Existing `runMain` proposal; `outcome` is the `settle` shape |
 | `InterruptExitCode` | class | `new-in-be` | `runMain(main, deps, { exitCode: (o) => (o.kind === "aborted" ? 130 : undefined) })` | An option, not a service |
 | `defaultTeardown` | const | `new-in-be` | Default of `runMain`: 0 ok, 1 failure/defect, 128 + signal number when aborted by a signal | Existing `runMain` proposal |
-| `makeRunMain` | const | `not-needed` | Without the adapter: `const c = new AbortController(); process.once("SIGTERM", () => c.abort()); process.exitCode = (await run(main, deps, { signal: c.signal })).ok ? 0 : 1;` | One `runMain` per platform adapter; no factory of runMains |
-| `errorExitCode` | type | `open` | Q-C11-04: can a `Tagged` error carry an exit code? Today: `exitCode: (o) => (o.kind === "failure" ? codes[o.error._tag] : undefined)` | Same family as Q-C09-02 |
+| `makeRunMain` | const | `not-needed` | Without the recipe: `const c = new AbortController(); process.once("SIGTERM", () => c.abort()); process.exitCode = (await run(main, deps, { signal: c.signal })).kind === 'ok' ? 0 : 1;` | One `runMain` per platform adapter; no factory of runMains |
+| `errorExitCode` | type | `open` | Q-C11-04: can a `Tagged` error carry an exit code? Today: `exitCode: (o) => (o.kind === "failure" ? codes[o.error.name] : undefined)` | Same family as Q-C09-02 |
 | `errorExitCode` | const | `open` | Q-C11-04. Today: `const codes = { ConfigInvalid: 78, NotFound: 2 } as const` | Same |
-| `getErrorExitCode` | const | `open` | Q-C11-04. Today: `codes[o.error._tag] ?? 1` | Would be internal to `runMain` |
+| `getErrorExitCode` | const | `open` | Q-C11-04. Today: `codes[o.error.name] ?? 1` | Would be internal to `runMain` |
 | `errorReported` | type | `open` | Q-C11-04: "already printed" marker on errors? Today: print in one place only, the `runMain` default reporter, or pass `{ report: false }` and print yourself | Avoids double printing |
 | `errorReported` | const | `open` | Q-C11-04. Today: `await runMain(main, deps, { report: false })` after logging the failure yourself | Same |
 | `getErrorReported` | const | `open` | Q-C11-04. Today: no check; one reporter owns printing | Would be internal to `runMain` |
@@ -791,16 +791,16 @@ Half of every `main()` is signal handling and exit codes, and everyone writes it
 
 **The concept is gone; write this instead** (`not-needed`, 1)
 
-- `Runtime.makeRunMain` → Without the adapter: `const c = new AbortController(); process.once("SIGTERM", () => c.abort()); process.exitCode = (await run(main, deps, { signal: c.signal })).ok ? 0 : 1;`
+- `Runtime.makeRunMain` → Without the recipe: `const c = new AbortController(); process.once("SIGTERM", () => c.abort()); process.exitCode = (await run(main, deps, { signal: c.signal })).kind === 'ok' ? 0 : 1;`
 
 ## Notes and gaps
 
 - Reuses the existing proposal: `runMain(op, deps, { exitCode? })` in the process-main recipe (`airlocks/main.ts`). It links SIGINT/SIGTERM to an `AbortController`, awaits disposal, sets `process.exitCode` from the outcome and prints a defect once.
 - There is no runtime object (DL-01); what upstream calls a runtime is `run(op, deps, { signal, clock })`. This module only covers the process-entry part.
 - Proposed default exit codes (to confirm with the open item already recorded for `runMain` options): 0 for ok, 1 for failure or defect, 130 for SIGINT and 143 for SIGTERM (128 + signal number), overridable with `exitCode: (outcome) => number` where `outcome` is the `settle` shape (`kind`: ok, failure, defect, aborted).
-- Q-C11-04 (open): should a `Tagged` error be able to carry process-level metadata that `runMain` reads (an exit code; an "already printed" flag), or is the `exitCode` callback mapping `_tag` to a code the only way? Same family as Q-C09-02 (errors carrying telemetry metadata); decide both together.
-- Other runtimes: Bun and Deno expose the same `process` API, so the same adapter works. Workers and Lambda have no `main`; their adapters own the entry point.
-- Sketch (example only): `await runMain(main, await getDeps(), { exitCode: (o) => (o.kind === "failure" && o.error._tag === "ConfigInvalid" ? 78 : undefined) });`
+- Q-C11-04 (open): should a `Tagged` error be able to carry process-level metadata that `runMain` reads (an exit code; an "already printed" flag), or is the `exitCode` callback mapping `name` to a code the only way? Same family as Q-C09-02 (errors carrying telemetry metadata); decide both together.
+- Other runtimes: Bun and Deno expose the same `process` API, so the same recipe works. Workers and Lambda have no `main`; their recipes own the entry point.
+- Sketch (example only): `await runMain(main, await getDeps(), { exitCode: (o) => (o.kind === "failure" && o.error.name === "ConfigInvalid" ? 78 : undefined) });`
 
 ---
 <!-- file: api/packages/effect/Schedule.md -->
@@ -959,7 +959,7 @@ A user-land scheduler, for when the engine's own one felt too built-in.
 
 # packages/effect/Schema → better-effect
 
-Upstream purpose: The upstream data-modelling library: schema constructors for every TypeScript shape, a large catalogue of ready-made schemas (strings, numbers, dates, binary, network addresses, DNS records, crypto keys, HTTP pieces, upstream data types), refinements and checks, transformations and codecs, class-based models, decoding and encoding in several result styles, and derivation of JSON Schema, formatters, equivalences, optics and Standard Schema adapters.
+Upstream purpose: The upstream data-modelling library: schema constructors for every TypeScript shape, a large catalogue of ready-made schemas (strings, numbers, dates, binary, network addresses, DNS records, crypto keys, HTTP pieces, upstream data types), refinements and checks, transformations and codecs, class-based models, decoding and encoding in several result styles, and derivation of JSON Schema, formatters, equivalences, optics and Standard Schema recipes.
 
 Module disposition: standard → any Standard Schema v1 validator, used through `@better-effect/schema` `decode(schema)` → `(input) => Op<A, ParseError>` (DL-03)
 
@@ -1000,21 +1000,21 @@ Package fate: see package summary (the Schema family inside `effect`: Schema, Sc
 | `revealCodec` | function | `not-needed` | `type User = v.InferOutput<typeof UserSchema>` | Hover helpers for a deep type hierarchy that does not exist here (CC-09) |
 | `Optic` | interface | `not-needed` | `{ ...user, name }` (spread update); no optics (see Optic) | No optics in better-effect |
 | `SchemaError` | class | `package` | `recover(decode(User)(input), { ParseError: (e) => badRequest(e.issues) })` | `ParseError` from `@better-effect/schema`: a `Tagged` error carrying the Standard Schema issues |
-| `isSchemaError` | function | `package` | `r.error._tag === "ParseError"` (after `if (!r.ok)`) | A tag check, like every other error (CC-01) |
+| `isSchemaError` | function | `package` | `r.error.name === "ParseError"` (after `if (r.kind !== 'ok')`) | A tag check, like every other error (CC-01) |
 | `toStandardSchemaV1` | function | `not-needed` | `User` (nothing to convert) | Already a Standard Schema: pass the validator schema itself to `decode` |
-| `toStandardJSONSchemaV1` | function | `open` | Q-C11-08: should `@better-effect/schema` export a `jsonSchema(schema, { target })` helper over the Standard JSON Schema interface? Today: `User["~standard"].jsonSchema.input({ target: "draft-2020-12" })` | Adapters (OpenAPI, tool definitions) need JSON Schema |
+| `toStandardJSONSchemaV1` | function | `open` | Q-C11-08: should `@better-effect/schema` export a `jsonSchema(schema, { target })` helper over the Standard JSON Schema interface? Today: `User["~standard"].jsonSchema.input({ target: "draft-2020-12" })` | Recipes (OpenAPI, tool definitions) need JSON Schema |
 | `is` | const | `standard` | `!("issues" in (await User["~standard"].validate(x)))` | Or the validator's `safeParse(x).success` |
 | `asserts` | const | `standard` | `const user = v.parse(User, x)` | The validator's throwing parse narrows by returning the typed value |
 | `decodeUnknownEffect` | function | `package` | `await use(decode(User)(input))` | `@better-effect/schema` `decode(schema)` gives `(input) => Op<A, ParseError>`; one function, the input is `unknown` |
 | `decodeEffect` | const | `package` | `await use(decode(User)(input))` | `@better-effect/schema` `decode(schema)` gives `(input) => Op<A, ParseError>`; one function, the input is `unknown` |
-| `decodeUnknownExit` | function | `package` | `const r = await run(decode(User)(input), {})` (then `if (!r.ok) …`) | A `Result<User, ParseError>`; no Exit |
-| `decodeExit` | const | `package` | `const r = await run(decode(User)(input), {})` (then `if (!r.ok) …`) | A `Result<User, ParseError>`; no Exit |
-| `decodeUnknownOption` | const | `package` | `const r = await run(decode(User)(input), {}); const user = r.ok ? r.value : undefined;` | No Option |
-| `decodeOption` | const | `package` | `const r = await run(decode(User)(input), {}); const user = r.ok ? r.value : undefined;` | No Option |
+| `decodeUnknownExit` | function | `package` | `const r = await run(decode(User)(input), {})` (then `if (r.kind !== 'ok') …`) | A `Result<User, ParseError>`; no Exit |
+| `decodeExit` | const | `package` | `const r = await run(decode(User)(input), {})` (then `if (r.kind !== 'ok') …`) | A `Result<User, ParseError>`; no Exit |
+| `decodeUnknownOption` | const | `package` | `const r = await run(decode(User)(input), {}); const user = r.kind === 'ok' ? r.value : undefined;` | No Option |
+| `decodeOption` | const | `package` | `const r = await run(decode(User)(input), {}); const user = r.kind === 'ok' ? r.value : undefined;` | No Option |
 | `decodeUnknownResult` | function | `standard` | `const r = await User["~standard"].validate(input)` | The raw Standard Schema result (`{ value }` or `{ issues }`); `await` covers validators that are async |
 | `decodeResult` | const | `standard` | `const r = await User["~standard"].validate(input)` | The raw Standard Schema result (`{ value }` or `{ issues }`); `await` covers validators that are async |
-| `decodeUnknownPromise` | function | `package` | `const user = await run(decode(User)(input), {}).then((r) => r.kind === 'ok' ? r.value : Promise.reject(r))` | Rejects with `OpFailure<ParseError>` |
-| `decodePromise` | const | `package` | `const user = await run(decode(User)(input), {}).then((r) => r.kind === 'ok' ? r.value : Promise.reject(r))` | Rejects with `OpFailure<ParseError>` |
+| `decodeUnknownPromise` | function | `package` | `const user = unwrap(await run(decode(User)(input), {}))` | Rejects with `ParseError` |
+| `decodePromise` | const | `package` | `const user = unwrap(await run(decode(User)(input), {}))` | Rejects with `ParseError` |
 | `decodeUnknownSync` | function | `standard` | `const user = v.parse(User, input)` | The validator's own throwing parse, for module top level and scripts; inside ops prefer `decode` |
 | `decodeSync` | const | `standard` | `const user = v.parse(User, input)` | The validator's own throwing parse, for module top level and scripts; inside ops prefer `decode` |
 | `encodeUnknownEffect` | function | `open` | Q-C08-11: does `@better-effect/schema` define an encode direction? Today, a plain mapper or the validator's codec: `const wire = toWire(user)` | Encode direction undecided (Q-C08-11) |
@@ -1165,12 +1165,12 @@ Package fate: see package summary (the Schema family inside `effect`: Schema, Sc
 | `tag` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.literal("Circle")` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `tag` | function | `standard` | `v.literal("Circle")` |  |
 | `tagDefaultOmit` | function | `standard` | `v.optional(v.literal("Circle"), "Circle")` |  |
-| `TaggedStruct` | type | `not-needed` | Nothing to declare: write `typeof TaggedStruct` after `const TaggedStruct = v.object({ _tag: v.literal("Circle"), radius: v.number() })`; the value type is `v.InferOutput<typeof TaggedStruct>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `TaggedStruct` | function | `standard` | `v.object({ _tag: v.literal("Circle"), radius: v.number() })` |  |
-| `toTaggedUnion` | type | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.variant("_tag", [Circle, Square])` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `toTaggedUnion` | function | `standard` | `v.variant("_tag", [Circle, Square])` | Match with `switch (shape._tag)` |
-| `TaggedUnion` | interface | `not-needed` | Nothing to declare: write `typeof TaggedUnion` after `const TaggedUnion = v.variant("_tag", [Circle, Square])`; the value type is `v.InferOutput<typeof TaggedUnion>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `TaggedUnion` | function | `standard` | `v.variant("_tag", [Circle, Square])` | Match with `switch (shape._tag)` |
+| `TaggedStruct` | type | `not-needed` | Nothing to declare: write `typeof TaggedStruct` after `const TaggedStruct = v.object({ kind: v.literal("Circle"), radius: v.number() })`; the value type is `v.InferOutput<typeof TaggedStruct>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `TaggedStruct` | function | `standard` | `v.object({ kind: v.literal("Circle"), radius: v.number() })` |  |
+| `toTaggedUnion` | type | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.variant("kind", [Circle, Square])` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `toTaggedUnion` | function | `standard` | `v.variant("kind", [Circle, Square])` | Match with `switch (shape.kind)` |
+| `TaggedUnion` | interface | `not-needed` | Nothing to declare: write `typeof TaggedUnion` after `const TaggedUnion = v.variant("kind", [Circle, Square])`; the value type is `v.InferOutput<typeof TaggedUnion>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `TaggedUnion` | function | `standard` | `v.variant("kind", [Circle, Square])` | Match with `switch (shape.kind)` |
 | `Opaque` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `const UserSchema = v.object({ id: v.string() }); interface User extends v.InferOutput<typeof UserSchema> {}` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `Opaque` | function | `standard` | `const UserSchema = v.object({ id: v.string() }); interface User extends v.InferOutput<typeof UserSchema> {}` | A named interface keeps hovers short (CC-09) |
 | `instanceOf` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.instance(Date)` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
@@ -1254,7 +1254,7 @@ Package fate: see package summary (the Schema family inside `effect`: Schema, Sc
 | `ErrorOptions` | interface | `package` | `new ParseError({ issues })` is built by `decode`; format with `issues.map((i) => i.path?.join(".") + ": " + i.message)` | `@better-effect/schema` |
 | `ErrorInstance` | function | `standard` | `v.instance(Error)` |  |
 | `Defect` | interface | `not-needed` | Nothing to declare: write `typeof Defect` after `const Defect = v.pipe(v.unknown(), v.transform((e) => (e instanceof Error ? { name: e.name, message: e.message } : { message: String(e) })))`; the value type is `v.InferOutput<typeof Defect>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Defect` | function | `standard` | `v.pipe(v.unknown(), v.transform((e) => (e instanceof Error ? { name: e.name, message: e.message } : { message: String(e) })))` | A defect is any thrown value (DL-07); on the wire reduce it to name and message |
+| `Defect` | function | `standard` | `v.pipe(v.unknown(), v.transform((e) => (e instanceof Error ? { name: e.name, message: e.message } : { message: String(e) })))` | A defect is any thrown value (DL-27); on the wire reduce it to name and message |
 | `$ReadonlyMap` | interface | `not-needed` | Nothing to declare: write `typeof ReadonlyMap` after `const ReadonlyMap = v.map(v.string(), v.number())`; the value type is `v.InferOutput<typeof ReadonlyMap>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `ReadonlyMapIso` | type | `not-needed` | `[...map]` (entries array) is the plain view of a `Map` | No Iso types |
 | `ReadonlyMap` | function | `standard` | `v.map(v.string(), v.number())` |  |
@@ -1337,12 +1337,12 @@ Package fate: see package summary (the Schema family inside `effect`: Schema, Sc
 | `ByteSizeFromBigInt` | const | `not-needed` | `v.pipe(v.bigint(), v.minValue(0n))` |  |
 | `ByteSizeFromNumber` | interface | `not-needed` | Nothing to declare: write `typeof ByteSizeFromNumber` after `const ByteSizeFromNumber = v.pipe(v.number(), v.integer(), v.minValue(0))`; the value type is `v.InferOutput<typeof ByteSizeFromNumber>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `ByteSizeFromNumber` | const | `not-needed` | `v.pipe(v.number(), v.integer(), v.minValue(0))` | A byte size is a number of bytes (see ByteSize) |
-| `CauseReason` | interface | `not-needed` | Nothing to declare: write `typeof CauseReason` after `const CauseReason = v.variant("_tag", [NotFoundWire, ForbiddenWire])`; the value type is `v.InferOutput<typeof CauseReason>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `CauseReasonIso` | type | `not-needed` | `{ _tag: "NotFound", id }`: a `Tagged` failure is already plain data | No Cause, no Iso types |
-| `CauseReason` | function | `not-needed` | `v.variant("_tag", [NotFoundWire, ForbiddenWire])` | No Cause (DL-07): what crosses a wire is the tagged failure |
-| `Cause` | interface | `not-needed` | Nothing to declare: write `typeof Cause` after `const Cause = v.variant("_tag", [NotFoundWire, ForbiddenWire])`; the value type is `v.InferOutput<typeof Cause>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `CauseIso` | type | `not-needed` | `{ _tag: "NotFound", id }` | Same |
-| `Cause` | function | `not-needed` | `v.variant("_tag", [NotFoundWire, ForbiddenWire])` | No Cause (DL-07): what crosses a wire is the tagged failure |
+| `CauseReason` | interface | `not-needed` | Nothing to declare: write `typeof CauseReason` after `const CauseReason = v.variant("name", [NotFoundWire, ForbiddenWire])`; the value type is `v.InferOutput<typeof CauseReason>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `CauseReasonIso` | type | `not-needed` | `{ name: "NotFound", id }`: a `Tagged` failure is already plain data | No Cause, no Iso types |
+| `CauseReason` | function | `not-needed` | `v.variant("name", [NotFoundWire, ForbiddenWire])` | No Cause (DL-27): what crosses a wire is the tagged failure |
+| `Cause` | interface | `not-needed` | Nothing to declare: write `typeof Cause` after `const Cause = v.variant("name", [NotFoundWire, ForbiddenWire])`; the value type is `v.InferOutput<typeof Cause>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `CauseIso` | type | `not-needed` | `{ name: "NotFound", id }` | Same |
+| `Cause` | function | `not-needed` | `v.variant("name", [NotFoundWire, ForbiddenWire])` | No Cause (DL-27): what crosses a wire is the tagged failure |
 | `Chunk` | interface | `not-needed` | Nothing to declare: write `typeof Chunk` after `const Chunk = v.array(v.string())`; the value type is `v.InferOutput<typeof Chunk>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `ChunkIso` | type | `not-needed` | `readonly T[]` | No Chunk |
 | `Chunk` | function | `not-needed` | `v.array(v.string())` | No Chunk; arrays |
@@ -1572,7 +1572,7 @@ Package fate: see package summary (the Schema family inside `effect`: Schema, Sc
 | `KeyWrapPrivateKeyFromFormat` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("pkcs8", material, { name: "RSA-OAEP", hash: "SHA-256" }, false, ["unwrapKey"])` | Formats are the Web Crypto ones: `"raw"`, `"jwk"`, `"spki"`, `"pkcs8"` |
 | `Exit` | interface | `not-needed` | Nothing to declare: write `typeof Exit` after `const Exit = v.variant("ok", [v.object({ ok: v.literal(true), value: Value }), v.object({ ok: v.literal(false), error: Failure })])`; the value type is `v.InferOutput<typeof Exit>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `ExitIso` | type | `not-needed` | `Result<A, E>` is already plain data: `{ ok: true, value } \| { ok: false, error }` | No Exit |
-| `Exit` | function | `not-needed` | `v.variant("ok", [v.object({ ok: v.literal(true), value: Value }), v.object({ ok: v.literal(false), error: Failure })])` | The wire shape of `Result<A, E>`; candidate helper `resultSchema(value, error)` in `@better-effect/schema` if adapters need it often |
+| `Exit` | function | `not-needed` | `v.variant("ok", [v.object({ ok: v.literal(true), value: Value }), v.object({ ok: v.literal(false), error: Failure })])` | The wire shape of `Result<A, E>`; candidate helper `resultSchema(value, error)` in `@better-effect/schema` if recipes need it often |
 | `EncodedGraph` | type | `out-of-scope` | `type GraphWire = { nodes: NodeData[]; edges: [number, number][] }` | No graph type (see Graph) |
 | `GraphIso` | type | `out-of-scope` | `{ nodes: NodeData[]; edges: [number, number][] }` | No graph type |
 | `Graph` | interface | `out-of-scope` | Nothing to declare: write `typeof Graph` after `const Graph = v.object({ nodes: v.array(NodeData), edges: v.array(v.tuple([v.number(), v.number()])) })`; the value type is `v.InferOutput<typeof Graph>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
@@ -1624,7 +1624,7 @@ Package fate: see package summary (the Schema family inside `effect`: Schema, Sc
 | `RedactedFromValue` | function | `package` | `v.pipe(v.string(), v.transform((s) => redacted(s)))` | `redacted` is the existing `@better-effect/config` proposal; issues must never echo the input for such fields R-B: consumer of the accepted `@better-effect/config` `redacted`/`reveal` proposal → `package` (same rule as `http/Headers#redact`, `http/UrlParams#redact`); the defining rows in `effect/Redacted` stay `new-in-be` until G2 lists them. |
 | `Result` | interface | `not-needed` | Nothing to declare: write `typeof Result` after `const Result = v.variant("ok", [v.object({ ok: v.literal(true), value: Value }), v.object({ ok: v.literal(false), error: Failure })])`; the value type is `v.InferOutput<typeof Result>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `ResultIso` | type | `not-needed` | `Result<A, E>` is already plain data | Nothing to convert |
-| `Result` | function | `not-needed` | `v.variant("ok", [v.object({ ok: v.literal(true), value: Value }), v.object({ ok: v.literal(false), error: Failure })])` | The wire shape of `Result<A, E>`; candidate helper `resultSchema(value, error)` in `@better-effect/schema` if adapters need it often |
+| `Result` | function | `not-needed` | `v.variant("ok", [v.object({ ok: v.literal(true), value: Value }), v.object({ ok: v.literal(false), error: Failure })])` | The wire shape of `Result<A, E>`; candidate helper `resultSchema(value, error)` in `@better-effect/schema` if recipes need it often |
 | `SemVer` | interface | `out-of-scope` | Nothing to declare: write `typeof SemVer` after `const SemVer = v.pipe(v.string(), v.check((s) => semver.valid(s) !== null, "not a semantic version"))`; the value type is `v.InferOutput<typeof SemVer>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `SemVer` | const | `out-of-scope` | `v.pipe(v.string(), v.check((s) => semver.valid(s) !== null, "not a semantic version"))` | See SemVer: a semver library |
 | `SemVerFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof SemVerFromString` after `const SemVerFromString = v.pipe(v.string(), v.check((s) => semver.valid(s) !== null, "not a semantic version"))`; the value type is `v.InferOutput<typeof SemVerFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
@@ -1636,9 +1636,9 @@ Package fate: see package summary (the Schema family inside `effect`: Schema, Sc
 | `Class` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `const User = v.object({ id: v.string(), name: v.string() }); type User = v.InferOutput<typeof User>;` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `makeClassTrusted` | function | `not-needed` | `const user: User = { id, name }` (a typed object literal skips validation by definition) | No class construction step to bypass |
 | `Class` | const | `standard` | `const User = v.object({ id: v.string(), name: v.string() }); type User = v.InferOutput<typeof User>;` | Data is a plain object type (C-07: no class-expression patterns); add functions next to it, not methods on it |
-| `TaggedClass` | const | `standard` | `const Circle = v.object({ _tag: v.literal("Circle"), radius: v.number() }); type Circle = v.InferOutput<typeof Circle>;` |  |
-| `Error` | const | `open` | Q-C11-09: does `Tagged` get a schema-backed variant? Today, class plus wire schema side by side: `class NotFound extends Tagged("NotFound")<{ id: string }> {}  const NotFoundWire = v.object({ _tag: v.literal("NotFound"), id: v.string() })` | Schema-backed errors that cross a process boundary |
-| `TaggedError` | const | `open` | Q-C11-09: does `Tagged` get a schema-backed variant? Today, class plus wire schema side by side: `class NotFound extends Tagged("NotFound")<{ id: string }> {}  const NotFoundWire = v.object({ _tag: v.literal("NotFound"), id: v.string() })` | Schema-backed errors that cross a process boundary |
+| `TaggedClass` | const | `standard` | `const Circle = v.object({ kind: v.literal("Circle"), radius: v.number() }); type Circle = v.InferOutput<typeof Circle>;` |  |
+| `Error` | const | `open` | Q-C11-09: does `Tagged` get a schema-backed variant? Today, class plus wire schema side by side: `class NotFound extends Tagged("NotFound")<{ id: string }> {}  const NotFoundWire = v.object({ name: v.literal("NotFound"), id: v.string() })` | Schema-backed errors that cross a process boundary |
+| `TaggedError` | const | `open` | Q-C11-09: does `Tagged` get a schema-backed variant? Today, class plus wire schema side by side: `class NotFound extends Tagged("NotFound")<{ id: string }> {}  const NotFoundWire = v.object({ name: v.literal("NotFound"), id: v.string() })` | Schema-backed errors that cross a process boundary |
 | `overrideToFormatter` | function | `platform` | `JSON.stringify(value, null, 2)` | No derived formatter; `util.inspect(value, { depth: 4 })` for diagnostics |
 | `toFormatter` | function | `platform` | `JSON.stringify(value, null, 2)`; for values that may hold bigint or cycles (`JSON.stringify` throws on both): `util.inspect(value, { depth: 4 })` or a safe replacer | No derived formatter; `util.inspect(value, { depth: 4 })` for diagnostics |
 | `overrideToEquivalence` | function | `platform` | `util.isDeepStrictEqual(a, b)` | No derived equivalence; outside Node use a deep-equal function from a utility library |
@@ -1758,9 +1758,9 @@ Seven hundred and nine exports, including a schema for IPv6 unique-local address
 - `Schema.withDecodingDefault` (interface) → Nothing to declare: the type is inferred from what you write, `v.object({ role: v.optional(v.string(), "member") })`
 - `Schema.withDecodingDefaultType` (interface) → Nothing to declare: the type is inferred from what you write, `v.object({ role: v.optional(v.string(), "member") })`
 - `Schema.tag` (interface) → Nothing to declare: the type is inferred from what you write, `v.literal("Circle")`
-- `Schema.TaggedStruct` (type) → Nothing to declare: write `typeof TaggedStruct` after `const TaggedStruct = v.object({ _tag: v.literal("Circle"), radius: v.number() })`; the value type is `v.InferOutput<typeof TaggedStruct>`
-- `Schema.toTaggedUnion` (type) → Nothing to declare: the type is inferred from what you write, `v.variant("_tag", [Circle, Square])`
-- `Schema.TaggedUnion` (interface) → Nothing to declare: write `typeof TaggedUnion` after `const TaggedUnion = v.variant("_tag", [Circle, Square])`; the value type is `v.InferOutput<typeof TaggedUnion>`
+- `Schema.TaggedStruct` (type) → Nothing to declare: write `typeof TaggedStruct` after `const TaggedStruct = v.object({ kind: v.literal("Circle"), radius: v.number() })`; the value type is `v.InferOutput<typeof TaggedStruct>`
+- `Schema.toTaggedUnion` (type) → Nothing to declare: the type is inferred from what you write, `v.variant("kind", [Circle, Square])`
+- `Schema.TaggedUnion` (interface) → Nothing to declare: write `typeof TaggedUnion` after `const TaggedUnion = v.variant("kind", [Circle, Square])`; the value type is `v.InferOutput<typeof TaggedUnion>`
 - `Schema.Opaque` (interface) → Nothing to declare: the type is inferred from what you write, `const UserSchema = v.object({ id: v.string() }); interface User extends v.InferOutput<typeof UserSchema> {}`
 - `Schema.instanceOf` (interface) → Nothing to declare: the type is inferred from what you write, `v.instance(Date)`
 - `Schema.Finite` (interface) → Nothing to declare: write `typeof Finite` after `const Finite = v.pipe(v.number(), v.finite())`; the value type is `v.InferOutput<typeof Finite>`
@@ -1814,12 +1814,12 @@ Seven hundred and nine exports, including a schema for IPv6 unique-local address
 - `Schema.ByteSizeFromBigInt` (const) → `v.pipe(v.bigint(), v.minValue(0n))`
 - `Schema.ByteSizeFromNumber` (interface) → Nothing to declare: write `typeof ByteSizeFromNumber` after `const ByteSizeFromNumber = v.pipe(v.number(), v.integer(), v.minValue(0))`; the value type is `v.InferOutput<typeof ByteSizeFromNumber>`
 - `Schema.ByteSizeFromNumber` (const) → `v.pipe(v.number(), v.integer(), v.minValue(0))`
-- `Schema.CauseReason` (interface) → Nothing to declare: write `typeof CauseReason` after `const CauseReason = v.variant("_tag", [NotFoundWire, ForbiddenWire])`; the value type is `v.InferOutput<typeof CauseReason>`
-- `Schema.CauseReasonIso` → `{ _tag: "NotFound", id }`: a `Tagged` failure is already plain data
-- `Schema.CauseReason` (function) → `v.variant("_tag", [NotFoundWire, ForbiddenWire])`
-- `Schema.Cause` (interface) → Nothing to declare: write `typeof Cause` after `const Cause = v.variant("_tag", [NotFoundWire, ForbiddenWire])`; the value type is `v.InferOutput<typeof Cause>`
-- `Schema.CauseIso` → `{ _tag: "NotFound", id }`
-- `Schema.Cause` (function) → `v.variant("_tag", [NotFoundWire, ForbiddenWire])`
+- `Schema.CauseReason` (interface) → Nothing to declare: write `typeof CauseReason` after `const CauseReason = v.variant("name", [NotFoundWire, ForbiddenWire])`; the value type is `v.InferOutput<typeof CauseReason>`
+- `Schema.CauseReasonIso` → `{ name: "NotFound", id }`: a `Tagged` failure is already plain data
+- `Schema.CauseReason` (function) → `v.variant("name", [NotFoundWire, ForbiddenWire])`
+- `Schema.Cause` (interface) → Nothing to declare: write `typeof Cause` after `const Cause = v.variant("name", [NotFoundWire, ForbiddenWire])`; the value type is `v.InferOutput<typeof Cause>`
+- `Schema.CauseIso` → `{ name: "NotFound", id }`
+- `Schema.Cause` (function) → `v.variant("name", [NotFoundWire, ForbiddenWire])`
 - `Schema.Chunk` (interface) → Nothing to declare: write `typeof Chunk` after `const Chunk = v.array(v.string())`; the value type is `v.InferOutput<typeof Chunk>`
 - `Schema.ChunkIso` → `readonly T[]`
 - `Schema.Chunk` (function) → `v.array(v.string())`
@@ -1991,9 +1991,9 @@ Seven hundred and nine exports, including a schema for IPv6 unique-local address
 - `Schema.withDecodingDefaultType` (function) → `v.object({ role: v.optional(v.string(), "member") })`
 - `Schema.tag` (function) → `v.literal("Circle")`
 - `Schema.tagDefaultOmit` → `v.optional(v.literal("Circle"), "Circle")`
-- `Schema.TaggedStruct` (function) → `v.object({ _tag: v.literal("Circle"), radius: v.number() })`
-- `Schema.toTaggedUnion` (function) → `v.variant("_tag", [Circle, Square])`
-- `Schema.TaggedUnion` (function) → `v.variant("_tag", [Circle, Square])`
+- `Schema.TaggedStruct` (function) → `v.object({ kind: v.literal("Circle"), radius: v.number() })`
+- `Schema.toTaggedUnion` (function) → `v.variant("kind", [Circle, Square])`
+- `Schema.TaggedUnion` (function) → `v.variant("kind", [Circle, Square])`
 - `Schema.Opaque` (function) → `const UserSchema = v.object({ id: v.string() }); interface User extends v.InferOutput<typeof UserSchema> {}`
 - `Schema.instanceOf` (function) → `v.instance(Date)`
 - `Schema.link` → `v.pipe(v.string(), v.transform((s) => s.split(",")))`
@@ -2112,7 +2112,7 @@ Seven hundred and nine exports, including a schema for IPv6 unique-local address
 - `Schema.DurationFromMillis` (const) → `v.pipe(v.number(), v.minValue(0))`
 - `Schema.DurationFromIsoString` (const) → `v.pipe(v.string(), v.regex(/^-?P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?!$)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/))`
 - `Schema.Class` (const) → `const User = v.object({ id: v.string(), name: v.string() }); type User = v.InferOutput<typeof User>;`
-- `Schema.TaggedClass` → `const Circle = v.object({ _tag: v.literal("Circle"), radius: v.number() }); type Circle = v.InferOutput<typeof Circle>;`
+- `Schema.TaggedClass` → `const Circle = v.object({ kind: v.literal("Circle"), radius: v.number() }); type Circle = v.InferOutput<typeof Circle>;`
 - `Schema.ToJsonSchemaOptions` → `{ target: "draft-2020-12" }` passed to the JSON Schema emitter
 - `Schema.toJsonSchemaDocument` → `toJsonSchema(User, { target: "draft-2020-12" })`
 - `Schema.toCodecJson` (const) → `const user = await use(decode(User)(JSON.parse(text)))`
@@ -2375,17 +2375,17 @@ A validation library, a codec framework, a network-address catalogue and a class
 
 ## Notes and gaps
 
-- G1 parity row "Schema → Standard Schema v1 adapter (any compliant validator); `decode(schema)` returns `Op<A, ParseError>`". better-effect ships no schema language. `@better-effect/schema` is the bridge: `decode(schema)` gives `(input: unknown) => Op<A, ParseError>`, where `ParseError` is a `Tagged` error carrying the Standard Schema issues.
+- G1 parity row "Schema → Standard Schema v1 recipe (any compliant validator); `decode(schema)` returns `Op<A, ParseError>`". better-effect ships no schema language. `@better-effect/schema` is the bridge: `decode(schema)` gives `(input: unknown) => Op<A, ParseError>`, where `ParseError` is a `Tagged` error carrying the Standard Schema issues.
 - Snippets use `v` as a stand-in for the project's validator, written in a Zod-like dialect because a concrete replacement needs a concrete syntax. Valibot and ArkType have the same features under other names; nothing in `@better-effect/schema` depends on which one is used.
 - Reading the table: constructor and schema rows show the line you write. Each upstream schema also exports an interface of the same name; those rows say "nothing to declare", because the type is inferred (`typeof X`, `v.InferOutput<typeof X>`) and every schema is a `StandardSchemaV1<In, Out>`.
 - The typed-input and unknown-input variants (`decodeEffect` vs `decodeUnknownEffect` and friends) collapse: boundaries receive `unknown`, and there is one `decode`.
 - Q-C08-11 (open, existing): the encode direction. Standard Schema v1 validates one way. Every `encode*` row is recorded as `open` under that question, with what works today: a plain mapper function (`toWire(user)`) or the validator's own codec. The same decision covers `flip`, `encodeTo` and the encoder types.
-- Q-C11-08 (open): JSON Schema. The Standard JSON Schema interface (`~standard.jsonSchema.input/output`) is now part of the spec family. Should `@better-effect/schema` export a thin `jsonSchema(schema, { target })` over it so adapters (OpenAPI, tool definitions) have one call, or do adapters read the interface themselves?
-- Q-C11-09 (open): schema-backed errors. Upstream `Schema.TaggedError` gives an error class that also knows its wire format, which RPC and workflow adapters rely on to send failures across processes. `Tagged("X")<{…}>` has no schema. Options: (a) keep them separate (class plus a wire schema, shown in the row); (b) `@better-effect/schema` `taggedSchema("NotFound", fields)` returning both the class and its schema; (c) leave it to each adapter. Decide before the RPC adapter work.
+- Q-C11-08 (open): JSON Schema. The Standard JSON Schema interface (`~standard.jsonSchema.input/output`) is now part of the spec family. Should `@better-effect/schema` export a thin `jsonSchema(schema, { target })` over it so recipes (OpenAPI, tool definitions) have one call, or do recipes read the interface themselves?
+- Q-C11-09 (open): schema-backed errors. Upstream `Schema.TaggedError` gives an error class that also knows its wire format, which RPC and workflow recipes rely on to send failures across processes. `Tagged("X")<{…}>` has no schema. Options: (a) keep them separate (class plus a wire schema, shown in the row); (b) `@better-effect/schema` `taggedSchema("NotFound", fields)` returning both the class and its schema; (c) leave it to each recipe. Decide before the RPC recipe work.
 - Scope leak worth seeing: about 250 exports are network addresses, DNS records, crypto key formats, cookies and HTTP headers. They are marked `out-of-scope` with the platform or library line that does the job (`URL`, `Headers`, `crypto.subtle.importKey`, an IP library). This is RC-3 ("standard library for everything") in one file.
 - Upstream data types (Option, Chunk, HashMap, Cause, Exit, Redacted, Duration, DateTime, BigDecimal) follow their own modules: absent values are `undefined`, collections are platform collections, failures are `Tagged` values, secrets use the `redacted` proposal, time is milliseconds or (in application code) Temporal.
 - Class-based models (`Schema.Class`, `TaggedClass`) become an object schema plus an inferred type. Behaviour lives in functions beside the data, not in methods on a validated class (C-07).
-- Sketch (example only): `const User = v.object({ id: v.uuid(), email: v.email(), role: v.optional(v.picklist(["admin", "member"]), "member") }); const createUser = (body: unknown) => op<{ errors: ParseError | DbError; deps: { db: Db } }>()(async ({ use, deps, signal }) => { const user = await use(decode(User)(body)); return deps.db.insert(user, { signal }); });`
+- Sketch (example only): `const User = v.object({ id: v.uuid(), email: v.email(), role: v.optional(v.picklist(["admin", "member"]), "member") }); const createUser = (body: unknown) => op<{ errors: ParseError | DbError; deps: { db: Db } }>('createUser')(async ({ use, deps, signal }) => { const user = await use(decode(User)(body)); return deps.db.insert(user, { signal }); });`
 
 ---
 <!-- file: api/packages/effect/SchemaAST.md -->
@@ -3068,7 +3068,7 @@ Package fate: see package summary
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `makeEffect` | function | `package` | `await use(decode(User)(input))` | Constructing a value through its schema is decoding it |
-| `makeOption` | function | `package` | `const r = await run(decode(User)(input), {}); const user = r.ok ? r.value : undefined;` | No Option |
+| `makeOption` | function | `package` | `const r = await run(decode(User)(input), {}); const user = r.kind === 'ok' ? r.value : undefined;` | No Option |
 | `make` | function | `standard` | `const user = v.parse(User, input)` | The validator's throwing parse |
 | `is` | function | `standard` | `v.safeParse(User, x).success`; validator-neutral: `!("issues" in (await User["~standard"].validate(x)))` |  |
 | `_is` | function | `not-needed` | Nothing to write; internal variant of `is` |  |
@@ -3076,12 +3076,12 @@ Package fate: see package summary
 | `asserts` | function | `standard` | `const user = v.parse(User, x)` (throws on invalid input, returns the typed value) |  |
 | `decodeUnknownEffect` | function | `package` | `await use(decode(User)(input))` | `@better-effect/schema` |
 | `decodeEffect` | const | `package` | `await use(decode(User)(input))` | Same function; input is `unknown` at boundaries |
-| `decodeUnknownPromise` | function | `package` | `await run(decode(User)(input), {}).then((r) => r.kind === 'ok' ? r.value : Promise.reject(r))` | Rejects with `OpFailure<ParseError>` |
-| `decodePromise` | function | `package` | `await run(decode(User)(input), {}).then((r) => r.kind === 'ok' ? r.value : Promise.reject(r))` | Same |
+| `decodeUnknownPromise` | function | `package` | `unwrap(await run(decode(User)(input), {}))` | Rejects with `ParseError` |
+| `decodePromise` | function | `package` | `unwrap(await run(decode(User)(input), {}))` | Same |
 | `decodeUnknownExit` | function | `package` | `const r = await run(decode(User)(input), {})` | `Result<User, ParseError>`; no Exit |
 | `decodeExit` | const | `package` | `const r = await run(decode(User)(input), {})` | Same |
-| `decodeUnknownOption` | function | `package` | `const r = await run(decode(User)(input), {}); const user = r.ok ? r.value : undefined;` | No Option |
-| `decodeOption` | const | `package` | `const r = await run(decode(User)(input), {}); const user = r.ok ? r.value : undefined;` | Same |
+| `decodeUnknownOption` | function | `package` | `const r = await run(decode(User)(input), {}); const user = r.kind === 'ok' ? r.value : undefined;` | No Option |
+| `decodeOption` | const | `package` | `const r = await run(decode(User)(input), {}); const user = r.kind === 'ok' ? r.value : undefined;` | Same |
 | `decodeUnknownResult` | function | `standard` | `const r = await User["~standard"].validate(input)` (`{ value }` or `{ issues }`) | The raw Standard Schema result |
 | `decodeResult` | const | `standard` | `const r = await User["~standard"].validate(input)` | Same |
 | `decodeUnknownSync` | function | `standard` | `const user = v.parse(User, input)` | Validator's own sync parse |
@@ -3099,7 +3099,7 @@ Package fate: see package summary
 | `encodeUnknownSync` | function | `open` | Q-C08-11 (encode direction). Today: `const wire = UserCodec.encode(user)` | Encode direction undecided |
 | `encodeSync` | const | `open` | Q-C08-11 (encode direction). Today: `const wire = UserCodec.encode(user)` | Encode direction undecided |
 | `run` | function | `standard` | `await schema["~standard"].validate(input)` | The one low-level entry point |
-| `asOption` | function | `platform` | `(x) => { const r = parse(x); return r.ok ? r.value : undefined; }` | No Option |
+| `asOption` | function | `platform` | `(x) => { const r = parse(x); return r.kind === 'ok' ? r.value : undefined; }` | No Option |
 | `makeClassSync` | function | `not-needed` | `const user: User = v.parse(User, { id, name })`, or a typed literal `{ id, name } satisfies User` | No class construction |
 | `Parser` | interface | `package` | `(input: unknown) => Op<A, ParseError>`: the return type of `decode(schema)` |  |
 | `Compiler` | interface | `not-needed` | Nothing to write; `decode` calls `validate`, there is no compile step to plug into | Validator-internal |
@@ -3117,7 +3117,7 @@ One decision ("is this data valid?") offered in six return types and two directi
 
 **The platform already does it** (`platform`, 1)
 
-- `SchemaParser.asOption` → `(x) => { const r = parse(x); return r.ok ? r.value : undefined; }`
+- `SchemaParser.asOption` → `(x) => { const r = parse(x); return r.kind === 'ok' ? r.value : undefined; }`
 
 **An open standard covers it** (`standard`, 8)
 
@@ -3132,7 +3132,7 @@ One decision ("is this data valid?") offered in six return types and two directi
 
 ## Notes and gaps
 
-- One function replaces the decode matrix. `decode(schema)(input)` is an `Op`; the caller picks the style: `await use(…)` inside an op, `await run(…, {})` for a `Result`, `await run(…, {}).then((r) => r.kind === 'ok' ? r.value : Promise.reject(r))` for a throwing promise.
+- One function replaces the decode matrix. `decode(schema)(input)` is an `Op`; the caller picks the style: `await use(…)` inside an op, `await run(…, {})` for a `Result`, `unwrap(await run(…, {}))` for a throwing promise.
 - Synchronous use (module top level, config constants) goes to the validator directly: `v.parse(User, input)`, or `schema["~standard"].validate(input)` when staying validator-neutral. Standard Schema allows `validate` to return a promise, so a portable sync path does not exist; `decode` always awaits.
 - All `encode*` rows are `open` under the existing Q-C08-11 (does `@better-effect/schema` define an encode direction?). Today: a plain mapper (`toWire(user)`) or the validator's codec API.
 - No Exit and no Option: those styles are a `Result` and `value | undefined`.
@@ -3241,8 +3241,8 @@ Package fate: see package summary
 | `OptionReviver` | const | `not-needed` | `inner.optional()` | No Option. No reviver registry: a schema is not rebuilt from a private serialised form |
 | `ResultReviver` | const | `not-needed` | `v.variant("ok", [v.object({ ok: v.literal(true), value }), v.object({ ok: v.literal(false), error })])` | Wire shape of `Result`. No reviver registry: a schema is not rebuilt from a private serialised form |
 | `RedactedReviver` | const | `package` | `v.pipe(v.string(), v.transform((s) => redacted(s)))` | Existing `@better-effect/config` `redacted` proposal. No reviver registry: a schema is not rebuilt from a private serialised form R-B: consumer of the accepted `@better-effect/config` `redacted`/`reveal` proposal → `package` (same rule as `http/Headers#redact`, `http/UrlParams#redact`); the defining rows in `effect/Redacted` stay `new-in-be` until G2 lists them. |
-| `CauseReasonReviver` | const | `not-needed` | `v.variant("_tag", [NotFoundWire, ForbiddenWire])` | No Cause. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `CauseReviver` | const | `not-needed` | `v.variant("_tag", [NotFoundWire, ForbiddenWire])` | No Cause. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `CauseReasonReviver` | const | `not-needed` | `v.variant("name", [NotFoundWire, ForbiddenWire])` | No Cause. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `CauseReviver` | const | `not-needed` | `v.variant("name", [NotFoundWire, ForbiddenWire])` | No Cause. No reviver registry: a schema is not rebuilt from a private serialised form |
 | `ErrorInstanceReviver` | const | `not-needed` | `v.pipe(v.object({ name: v.string(), message: v.string() }), v.transform((e) => Object.assign(new Error(e.message), { name: e.name })))` | An `Error` cannot be a JSON value; send name and message. No reviver registry: a schema is not rebuilt from a private serialised form |
 | `ExitReviver` | const | `not-needed` | `v.variant("ok", [v.object({ ok: v.literal(true), value }), v.object({ ok: v.literal(false), error })])` | No Exit. No reviver registry: a schema is not rebuilt from a private serialised form |
 | `ReadonlyMapReviver` | const | `not-needed` | `v.pipe(v.array(v.tuple([key, value])), v.transform((es) => new Map(es)))` | Maps travel as entry arrays. No reviver registry: a schema is not rebuilt from a private serialised form |
@@ -3295,7 +3295,7 @@ Package fate: see package summary
 | `toJsonMultiDocument` | function | `platform` | `JSON.stringify(toJsonSchemaDefs({ User, Team }))` |  |
 | `fromJson` | function | `standard` | `const validate = ajv.compile(JSON.parse(text))` | Validate against the document instead of rebuilding a schema |
 | `fromJsonMultiDocument` | function | `standard` | `const ajv = new Ajv(); ajv.addSchema(JSON.parse(text)); const validate = ajv.getSchema("#/$defs/User")` |  |
-| `fromRepresentation` | function | `standard` | `const validate = ajv.compile(doc)`; as an op: `op<{ errors: ParseError }>()(async ({ fail }) => (validate(input) ? (input as User) : fail(toParseError(validate.errors))))` |  |
+| `fromRepresentation` | function | `standard` | `const validate = ajv.compile(doc)`; as an op: `op<{ errors: ParseError }>('name')(async ({ fail }) => (validate(input) ? (input as User) : fail(toParseError(validate.errors))))` |  |
 | `fromRepresentations` | function | `standard` | `docs.map((d) => ajv.compile(d))` |  |
 | `fromJsonSchemaDocument` | function | `standard` | `ajv.compile(doc)` (valibot has no JSON Schema importer) |  |
 | `fromJsonSchemaMultiDocument` | function | `standard` | `ajv.addSchema(doc)` then `ajv.getSchema("#/$defs/User")` |  |
@@ -3390,8 +3390,8 @@ A private interchange format for schemas, with converters to and from the public
 - `SchemaRepresentation.isUniqueKeyReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.array(item), v.check((xs) => new Set(xs.map((x) => x.id)).size === xs.length))`
 - `SchemaRepresentation.OptionReviver` → `inner.optional()`
 - `SchemaRepresentation.ResultReviver` → `v.variant("ok", [v.object({ ok: v.literal(true), value }), v.object({ ok: v.literal(false), error })])`
-- `SchemaRepresentation.CauseReasonReviver` → `v.variant("_tag", [NotFoundWire, ForbiddenWire])`
-- `SchemaRepresentation.CauseReviver` → `v.variant("_tag", [NotFoundWire, ForbiddenWire])`
+- `SchemaRepresentation.CauseReasonReviver` → `v.variant("name", [NotFoundWire, ForbiddenWire])`
+- `SchemaRepresentation.CauseReviver` → `v.variant("name", [NotFoundWire, ForbiddenWire])`
 - `SchemaRepresentation.ErrorInstanceReviver` → `v.pipe(v.object({ name: v.string(), message: v.string() }), v.transform((e) => Object.assign(new Error(e.message), { name: e.name })))`
 - `SchemaRepresentation.ExitReviver` → `v.variant("ok", [v.object({ ok: v.literal(true), value }), v.object({ ok: v.literal(false), error })])`
 - `SchemaRepresentation.ReadonlyMapReviver` → `v.pipe(v.array(v.tuple([key, value])), v.transform((es) => new Map(es)))`
@@ -3447,7 +3447,7 @@ A private interchange format for schemas, with converters to and from the public
 - `SchemaRepresentation.toJsonSchemaMultiDocument` → `toJsonSchemaDefs({ User, Team }, { target: "draft-2020-12" })`
 - `SchemaRepresentation.fromJson` → `const validate = ajv.compile(JSON.parse(text))`
 - `SchemaRepresentation.fromJsonMultiDocument` → `const ajv = new Ajv(); ajv.addSchema(JSON.parse(text)); const validate = ajv.getSchema("#/$defs/User")`
-- `SchemaRepresentation.fromRepresentation` → `const validate = ajv.compile(doc)`; as an op: `op<{ errors: ParseError }>()(async ({ fail }) => (validate(input) ? (input as User) : fail(toParseError(validate.errors))))`
+- `SchemaRepresentation.fromRepresentation` → `const validate = ajv.compile(doc)`; as an op: `op<{ errors: ParseError }>('name')(async ({ fail }) => (validate(input) ? (input as User) : fail(toParseError(validate.errors))))`
 - `SchemaRepresentation.fromRepresentations` → `docs.map((d) => ajv.compile(d))`
 - `SchemaRepresentation.fromJsonSchemaDocument` → `ajv.compile(doc)` (valibot has no JSON Schema importer)
 - `SchemaRepresentation.fromJsonSchemaMultiDocument` → `ajv.addSchema(doc)` then `ajv.getSchema("#/$defs/User")`
@@ -3527,7 +3527,7 @@ Package fate: see package summary
 | `byteSizeFromBigInt` | const | `not-needed` | `v.pipe(v.bigint(), v.minValue(0n))` | No ByteSize type |
 | `byteSizeFromNumber` | const | `not-needed` | `v.pipe(v.number(), v.integer(), v.minValue(0))` | No ByteSize type |
 | `errorFromJsonError` | const | `standard` | `v.pipe(v.object({ name: v.string(), message: v.string() }), v.transform((e) => Object.assign(new Error(e.message), { name: e.name })))` |  |
-| `defectFromJson` | const | `standard` | `v.pipe(v.unknown(), v.transform((x) => (typeof x === "object" && x !== null && "message" in x ? new Error(String(x.message)) : x)))` | A defect is any thrown value (DL-07) |
+| `defectFromJson` | const | `standard` | `v.pipe(v.unknown(), v.transform((x) => (typeof x === "object" && x !== null && "message" in x ? new Error(String(x.message)) : x)))` | A defect is any thrown value (DL-27) |
 | `optionFromNullOr` | function | `not-needed` | `inner.nullable().transform((x) => x ?? undefined)` | No Option |
 | `optionFromUndefinedOr` | function | `not-needed` | `inner.optional()` | No Option |
 | `optionFromNullishOr` | function | `not-needed` | `inner.nullish().transform((x) => x ?? undefined)` | No Option |
@@ -4037,7 +4037,7 @@ Fourteen exports, most of them different ways to remember calling `release`. `us
 - `acquire` rejects with the abort reason when `signal` fires while waiting (CC-02), which replaces interruption of a waiting fiber.
 - Q-C11-06 (open): does `semaphore` support changing capacity at run time (`sem.resize(n)`), as upstream does? Use case: adaptive concurrency limits. Without it, the limit is fixed at construction.
 - For "run at most n of these ops at once" without holding a handle, `all(ops, { concurrency: n })` in `@better-effect/core` is simpler.
-- Sketch (example only): `const db = semaphore(5); const guarded = op<{ deps: { db: Db } }>()(async ({ use, signal }) => { using _permit = await db.acquire({ signal }); return use(query); });`
+- Sketch (example only): `const db = semaphore(5); const guarded = op<{ deps: { db: Db } }>('guarded')(async ({ use, signal }) => { using _permit = await db.acquire({ signal }); return use(query); });`
 
 ---
 <!-- file: api/packages/effect/Sink.md -->
@@ -4075,7 +4075,7 @@ Package fate: see package summary
 | `suspend` | const | `not-needed` | Nothing to write; a function is already lazy: `const consume = (src) => …` |  |
 | `fail` | const | `core` | `return fail(new Rejected())` in the op that consumes the stream |  |
 | `failSync` | const | `core` | `return fail(makeError())` |  |
-| `failCause` | const | `platform` | `throw new Error("bug")` (a defect, DL-07) |  |
+| `failCause` | const | `platform` | `throw new Error("bug")` (a defect, DL-27) |  |
 | `failCauseSync` | const | `platform` | `throw makeDefect()` |  |
 | `die` | const | `platform` | `throw new Error("unreachable")` |  |
 | `never` | const | `platform` | `await new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)))` | Wait until aborted |
@@ -4160,7 +4160,7 @@ Eighty exports to describe the body of a `for await` loop without writing one.
 - `Sink.fromWritableStream` → `await readable.pipeTo(writable, { signal })`
 - `Sink.fromTransform` → `readable.pipeThrough(transform).pipeTo(writable, { signal })`
 - `Sink.make` (const) → `const consume = (src: AsyncIterable<T>) => op()(async () => { let n = 0; for await (const x of src) n += size(x); return n; })`
-- `Sink.failCause` → `throw new Error("bug")` (a defect, DL-07)
+- `Sink.failCause` → `throw new Error("bug")` (a defect, DL-27)
 - `Sink.failCauseSync` → `throw makeDefect()`
 - `Sink.die` → `throw new Error("unreachable")`
 - `Sink.never` → `await new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)))`
@@ -4215,7 +4215,7 @@ A reified consumer type with leftovers, so that loops can be composed instead of
 - No chunks (see the Chunk module): elements arrive one at a time, so every `…Array` variant collapses into its element-wise sibling. Use the `batch` stream operator of N-C08-05 when you want arrays.
 - Typed failure of the consuming op is ordinary: `return fail(new TooLarge())` inside the op that runs the loop. How a failure raised by the source is typed remains Q-C08-10.
 - Observation for the Stream batch (not a new proposal here): the N-C08-05 operator list has `takeUntil(signal)` but no `take(n)` / `takeWhile(pred)`. The loop form below works today; whether those two join the operator set should be decided with the Stream module.
-- Sketch (example only): `const total = op<{ errors: TooLarge }>()(async ({ fail }) => { let bytes = 0; for await (const chunk of body) { bytes += chunk.byteLength; if (bytes > LIMIT) return fail(new TooLarge()); } return bytes; });`
+- Sketch (example only): `const total = op<{ errors: TooLarge }>('total')(async ({ fail }) => { let bytes = 0; for await (const chunk of body) { bytes += chunk.byteLength; if (bytes > LIMIT) return fail(new TooLarge()); } return bytes; });`
 
 ---
 <!-- file: api/packages/effect/StandardSchema.md -->
@@ -4262,9 +4262,9 @@ The types of an interoperability standard, re-exported under a house name. The s
 
 ## Notes and gaps
 
-- G1 parity row "Schema → Standard Schema v1 adapter" and G2 3.2 ("Validation: Standard Schema v1 `~standard.validate`"). `@better-effect/schema` depends on the spec types only (types are erased, so C-04's zero-dependency rule for core is untouched).
+- G1 parity row "Schema → Standard Schema v1 recipe" and G2 3.2 ("Validation: Standard Schema v1 `~standard.validate`"). `@better-effect/schema` depends on the spec types only (types are erased, so C-04's zero-dependency rule for core is untouched).
 - The spec recommends copying the interface or importing the type-only package; `@better-effect/schema` should import it (one source of truth) and re-export nothing.
-- JSON Schema: the Standard JSON Schema interface (`~standard.jsonSchema.input(…)` / `.output(…)`) is what adapters such as OpenAPI generators should read; see Q-C11-08 in the Schema module for whether `@better-effect/schema` wraps it.
+- JSON Schema: the Standard JSON Schema interface (`~standard.jsonSchema.input(…)` / `.output(…)`) is what recipes such as OpenAPI generators should read; see Q-C11-08 in the Schema module for whether `@better-effect/schema` wraps it.
 
 ---
 <!-- file: api/packages/effect/Stdio.md -->

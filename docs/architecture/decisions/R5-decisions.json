@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-29T21:03:26.616Z",
+ "generated": "2026-11-30T12:11:00.328Z",
  "status": "every recommendation is recommended, not decided; answers go to D1 as DL-xx",
  "totals": {
   "decisions": 64,
@@ -8,8 +8,8 @@
   "qIdsRegistryNumbered": 134,
   "qIdsRegistryUnnumbered": 66,
   "qIdsBehaviour": 235,
-  "openLedgerRows": 351,
-  "behaviourOpenRows": 691,
+  "openLedgerRows": 349,
+  "behaviourOpenRows": 677,
   "behaviourBatchesRead": [
    "B-ai-01",
    "B-ai-02",
@@ -37,8 +37,8 @@
    "B-schema-06"
   ],
   "fixes": 48,
-  "qIdsApiSpec": 175,
-  "qIdsApiSpecUserOwned": 5,
+  "qIdsApiSpec": 193,
+  "qIdsApiSpecUserOwned": 6,
   "decidedItems": [
    "D-17",
    "Q-RB-04",
@@ -47,7 +47,11 @@
    "D-18",
    "D-14",
    "Q-C09-04",
-   "Q-C29-01"
+   "Q-C29-01",
+   "D-04",
+   "D-08",
+   "D-25",
+   "D-26"
   ]
  },
  "sameAs": [
@@ -115,9 +119,9 @@
   "D-49",
   "D-60",
   "D-20",
-  "D-61",
   "D-59",
   "D-57",
+  "D-61",
   "D-52",
   "D-25",
   "D-34",
@@ -126,10 +130,10 @@
   "D-50",
   "D-27",
   "D-09",
-  "D-08",
   "D-41",
   "D-44",
   "D-55",
+  "D-08",
   "D-26",
   "D-05",
   "D-43",
@@ -401,41 +405,15 @@
    ],
    "sameAs": [],
    "openRows": {
-    "count": 2,
-    "ledgerIds": [
-     "C08:1163",
-     "C08:1165"
-    ],
-    "rows": [
-     {
-      "ref": "C08:1163",
-      "id": "packages/effect/Effect#raceAllFirst",
-      "kind": "api",
-      "q": "Q-C08-03"
-     },
-     {
-      "ref": "C08:1165",
-      "id": "packages/effect/Effect#raceFirst",
-      "kind": "api",
-      "q": "Q-C08-03"
-     }
-    ]
+    "count": 0,
+    "ledgerIds": [],
+    "rows": []
    },
    "behaviourRows": {
-    "count": 15,
+    "count": 5,
     "ids": [
-     "B-Cause-coreconc01-03",
-     "B-Channel-coreconc01-08",
-     "B-Effect-coreconc01-18",
-     "B-Effect-coreconc01-28",
-     "B-Effect-coreconc01-29",
-     "B-Effect-coreconc01-38",
-     "B-Effect-coreconc01-64",
-     "B-Effect-coreconc01-73",
-     "B-Effect-coreconc01-78",
      "B-Effect-coreconc01-88",
      "B-RcMap-coreconc03-01",
-     "B-Scope-coreconc03-04",
      "B-ScopedCache-coreconc03-23",
      "B-transaction-misc02-05",
      "B-transaction-misc02-11"
@@ -461,7 +439,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 30 Nov 2026 (DL-59, DL-46): keep `race` (first to settle, like Promise.race) and add `any` (first success, like Promise.any); `all` is parallel by default; when several children end badly, one main outcome is chosen by precedence (defect > failure > abort) and the rest are kept in the `errors` list. Migration maps Effect race → any and writes `concurrency: 1`.",
+   "decided": "Decided by the user, 30 Nov 2026 (DL-59, DL-46): keep `race` (first to settle, like Promise.race) and add `any` (first success, like Promise.any); `all` is parallel by default; when several children end badly, one main outcome is chosen by precedence (defect > failure > abort) and the rest are kept in the `errors` list. Migration maps Effect race → any and writes `concurrency: 1`.",
    "reasoning": "`all`, `allSettled`, `race` and `any` then match `Promise.all`, `Promise.allSettled`, `Promise.race` and `Promise.any` one to one, which is the cheapest thing to learn (QG-01) and the hardest to hallucinate (QG-07). For `all`: a defect always wins over a typed failure because defects must never be hidden (DL-07); if two or more children throw, `all` rejects with an `AggregateError` of the defects; a typed failure that lost to a defect is recorded on the span, not attached to the error.",
    "answers": [
     {
@@ -1348,9 +1327,8 @@
     ]
    },
    "behaviourRows": {
-    "count": 2,
+    "count": 1,
     "ids": [
-     "B-Layer-coreconc02-07",
      "B-LayerMap-coreconc02-03"
     ]
    },
@@ -1374,7 +1352,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 29–30 Nov 2026 (DL-32, DL-61): wire factories fail with typed errors; lazy and keyed too; a failed lazy build is not cached (`retryFailedBuild`, default true; migration writes false).",
+   "decided": "Decided by the user, 29–30 Nov 2026 (DL-32, DL-61): wire factories fail with typed errors; lazy and keyed too; a failed lazy build is not cached (`retryFailedBuild`, default true; migration writes false).",
    "reasoning": "Startup failure is almost always \"cannot run at all\", which is what a defect means (DL-07), and B-05 already makes the next invocation retry. Option b pays a permanent type and learning cost for a rare case. Option c is a compatible later addition if the first Zephyr worker needs a typed 503; record it as the upgrade path, not as part of 1.0.",
    "answers": [
     {
@@ -3658,7 +3637,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 29 Nov 2026 (DL-44, DL-55): one process-main recipe for Node, Bun and Deno (no package); its shutdown callback is `onShutdown`; it uses `wire(map, { eager: true })` and an `abandonAfter` bound at shutdown.",
+   "decided": "Decided by the user, 29 Nov 2026 (DL-44, DL-55): one process-main recipe for Node, Bun and Deno (no package); its shutdown callback is `onShutdown`; it uses `wire(map, { eager: true })` and an `abandonAfter` bound at shutdown.",
    "reasoning": "The three runtimes share the `process` signal surface, so one tested function is cheaper than three recipes (CC-16 Adapter conformance gives it a suite). `@better-effect/otel` exports no flush helper: the OpenTelemetry SDK already has `shutdown()` and `forceFlush()`, and `onExit` is where the app calls them (DL-03). Exit codes are mapped at the edge by a function, not carried on errors (D-35).",
    "answers": [
     {
@@ -3747,7 +3727,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 29 Nov 2026 (DL-30): separate `@better-effect/*` packages plus the umbrella `@better-effect/kit` with subpath exports, no barrel file.",
+   "decided": "Decided by the user, 29 Nov 2026 (DL-30): separate `@better-effect/*` packages plus the umbrella `@better-effect/kit` with subpath exports, no barrel file.",
    "reasoning": "Flat named exports are what TypeScript developers and code models guess first (QG-01, QG-07), tree-shake everywhere, and need no generator. Subpaths exist for the byte-counting cases C-06 cares about. The subpath is the export name with no extra folder: `@better-effect/core/<export>`.",
    "answers": [
     {
@@ -6734,10 +6715,9 @@
     ]
    },
    "behaviourRows": {
-    "count": 7,
+    "count": 6,
     "ids": [
      "B-Effect-coreconc01-37",
-     "B-Effect-coreconc01-41",
      "B-Schedule-coreconc03-07",
      "B-ExecutionPlan-coreother02-03",
      "B-ExecutionPlan-coreother02-06",
@@ -7815,14 +7795,13 @@
     "rows": []
    },
    "behaviourRows": {
-    "count": 12,
+    "count": 11,
     "ids": [
      "B-Deferred-coreconc01-03",
      "B-Deferred-coreconc01-04",
      "B-Effect-coreconc01-19",
      "B-Effect-coreconc01-56",
      "B-Effect-coreconc01-61",
-     "B-Effect-coreconc01-86",
      "B-Effect-coreconc02-09",
      "B-Effect-coreconc02-10",
      "B-Scheduler-coreconc03-01",
@@ -8081,7 +8060,7 @@
     "rows": []
    },
    "behaviourRows": {
-    "count": 246,
+    "count": 245,
     "ids": [
      "B-AiError-ai01-06",
      "B-AiError-ai01-07",
@@ -8165,7 +8144,6 @@
      "B-Request-coreother04-21",
      "B-Resource-coreother04-06",
      "B-Random-coreother04-02",
-     "B-Result-coreother04-04",
      "B-Tracer-coreother04-03",
      "B-Tracer-coreother04-04",
      "B-Tracer-coreother04-07",
@@ -9150,6 +9128,7 @@
    "qIds": [
     "Q-API-adapter-http-08",
     "Q-API-ai-10",
+    "Q-API-codemod-14",
     "Q-API-core-04",
     "Q-API-stream-01",
     "Q-API-stream-05"
@@ -9192,6 +9171,12 @@
      "q": "Q-API-ai-10",
      "question": "[adapter-ai.md; related D-14; user-owned: the spec row says user-owned] If MCP is promoted, name of the labs package (10 exports: 3 functions, 7 classes): `@better-effect/labs-mcp` (R5) or `@better-effect/adapter-mcp` (C07)? (user-owned: rides on ⚑ D-14 / Q-C07-02)",
      "recommended": "`@better-effect/labs-mcp`, only if the pilot needs `mcpTool`; recipe until then (Otherwise: `@better-effect/adapter-mcp` as in C07 N-C07-06 | yes (D-14 / Q-C07-02))",
+     "userOwned": true
+    },
+    {
+     "q": "Q-API-codemod-14",
+     "question": "[codemod.md; user-owned: the spec row says user-owned] The React hook recipe (DL-45): is it generated into the project by `init`, or only shown in the agent guide?",
+     "recommended": "Generated, as one user-owned file, because the rule for recipes is copy and own (DL-05) (Otherwise: Agent guide only: `init` writes nothing for React)",
      "userOwned": true
     },
     {
@@ -9298,6 +9283,9 @@
     "Q-API-codemod-08",
     "Q-API-codemod-09",
     "Q-API-codemod-10",
+    "Q-API-codemod-11",
+    "Q-API-codemod-12",
+    "Q-API-codemod-13",
     "Q-API-config-01",
     "Q-API-config-02",
     "Q-API-config-03",
@@ -9315,6 +9303,13 @@
     "Q-API-core-11",
     "Q-API-core-12",
     "Q-API-core-13",
+    "Q-API-core-14",
+    "Q-API-core-15",
+    "Q-API-core-16",
+    "Q-API-core-17",
+    "Q-API-core-18",
+    "Q-API-core-19",
+    "Q-API-core-20",
     "Q-API-drizzle-01",
     "Q-API-drizzle-02",
     "Q-API-drizzle-03",
@@ -9328,6 +9323,8 @@
     "Q-API-lint-06",
     "Q-API-lint-07",
     "Q-API-lint-08",
+    "Q-API-lint-09",
+    "Q-API-lint-10",
     "Q-API-otel-01",
     "Q-API-otel-02",
     "Q-API-otel-03",
@@ -9342,6 +9339,8 @@
     "Q-API-schedule-06",
     "Q-API-schedule-07",
     "Q-API-schedule-08",
+    "Q-API-schedule-09",
+    "Q-API-schedule-10",
     "Q-API-schema-01",
     "Q-API-schema-02",
     "Q-API-schema-03",
@@ -9386,6 +9385,7 @@
     "Q-API-test-06",
     "Q-API-test-07",
     "Q-API-test-08",
+    "Q-API-test-09",
     "Q-API-wire-01",
     "Q-API-wire-02",
     "Q-API-wire-03",
@@ -9396,7 +9396,9 @@
     "Q-API-wire-08",
     "Q-API-wire-09",
     "Q-API-wire-10",
-    "Q-API-wire-11"
+    "Q-API-wire-11",
+    "Q-API-wire-12",
+    "Q-API-wire-13"
    ],
    "sameAs": [],
    "openRows": {
@@ -9483,7 +9485,7 @@
     {
      "q": "Q-API-adapter-lambda-03",
      "question": "[adapter-lambda.md] Typed failure without `onFailure`",
-     "recommended": "Reject with an `OpFailure` built by the recipe, so the logs show `OpFailure` with the tag in the message (Otherwise: Reject with the failure object itself (its `name` is the tag, so the logs show the tag as the error type))",
+     "recommended": "Reject with the failure object itself, through `unwrap`: its `name` is the failure name, so the logs show it as the error type (Otherwise: — (the wrapper class the earlier draft built is removed from core))",
      "userOwned": false
     },
     {
@@ -9735,7 +9737,7 @@
     {
      "q": "Q-API-cache-01",
      "question": "[cache.md] May a batch loader return the wrapped form `Result<Result<V, E>[], E>` as well as a plain array?",
-     "recommended": "Yes: `run(loadOp(keys), deps, { signal })` then works as a loader without glue (since DL-27 `run` resolves to an `Outcome`, which `BatchResult` accepts as a third form: `failure` is the whole-batch failure, `defect` ends every waiting call with that defect), and a whole-batch typed failure has a spelling (Otherwise: Array only: op loaders need a three-line adapter; whole-batch failure is `keys.map(() => err(e))`)",
+     "recommended": "Yes: `run(loadOp(keys), deps, { signal })` then works as a loader without glue (since DL-27 `run` resolves to a `Result`, which `BatchResult` accepts as a third form: `failure` is the whole-batch failure, `defect` ends every waiting call with that defect), and a whole-batch typed failure has a spelling (Otherwise: Array only: op loaders need a three-line wrapper; whole-batch failure is `keys.map(() => err(e))`)",
      "userOwned": false
     },
     {
@@ -9853,6 +9855,24 @@
      "userOwned": false
     },
     {
+     "q": "Q-API-codemod-11",
+     "question": "[codemod.md] The bin name. DL-49 spells the pre-flight command `better-effect check`; this spec and the lint plan write `be init`, `be upgrade` (working name, Q-LT-07)",
+     "recommended": "The bin is `better-effect`, with `be` as a short alias; examples keep `be` for `init` / `upgrade` / `eject` until Q-LT-07 is answered (Otherwise: One name only: either rename every `be …` example, or accept `be check`)",
+     "userOwned": false
+    },
+    {
+     "q": "Q-API-codemod-12",
+     "question": "[codemod.md] The name the engine gives an op (DL-50) when the old code has none: an inline effect inside a pipeline, a callback",
+     "recommended": "The enclosing function's name plus a counter (`loadUser2`), listed in the report for a person or the polish loop to rename (Otherwise: Refuse to finish until every op has a hand-written name (against DL-24: never asks))",
+     "userOwned": false
+    },
+    {
+     "q": "Q-API-codemod-13",
+     "question": "[codemod.md] Where exactly does the workspace library of airlocks go in a monorepo (DL-43), and what is it called?",
+     "recommended": "Folder: where the workspace keeps libraries (`libs/` for Nx, the first non-app pattern of the workspace file otherwise); package name `airlocks` under the workspace's own scope; both printed and stored in the CLI config (Otherwise: Always ask for the name (against DL-24), or always `packages/airlocks`)",
+     "userOwned": false
+    },
+    {
      "q": "Q-API-config-01",
      "question": "[config.md] `constantCase`: the behaviour spec maps schema keys to variable names, which needs the schema's keys; Standard Schema cannot list them",
      "recommended": "Map names to camelCase keys (`DATABASE_HOST` → `databaseHost`); keys with dots, dashes or spaces are not reachable that way (write those names verbatim) (Otherwise: A `keys` option listing the schema's keys by hand; or a validator-specific helper (out of scope, DL-03). Re-bases B-ConfigProvider-coreother01-10)",
@@ -9861,7 +9881,7 @@
     {
      "q": "Q-API-config-02",
      "question": "[config.md; related D-50] `secret(schema)` returns a plain Standard Schema, and valibot / Zod object schemas accept only their own schema kinds as fields (found by `tsc` against valibot 1.5.0), so D-50's field wrapper cannot be nested there",
-     "recommended": "Keep `secret` for top-level and Standard-Schema-nesting validators; add `config(…, { secrets: paths })`, which scrubs issue messages at those paths; the value is wrapped by the validator's own transform (Otherwise: D-50 option b (no `secret`, wrap after decoding) plus the `secrets` option; or per-validator helpers in adapters (`@better-effect/adapter-valibot`?), against DL-03)",
+     "recommended": "Keep `secret` for top-level and Standard-Schema-nesting validators; add `config(…, { secrets: paths })`, which scrubs issue messages at those paths; the value is wrapped by the validator's own transform (Otherwise: D-50 option b (no `secret`, wrap after decoding) plus the `secrets` option; or per-validator helper packages (one for valibot, one for each other validator), against DL-03)",
      "userOwned": false
     },
     {
@@ -9897,13 +9917,13 @@
     {
      "q": "Q-API-core-03",
      "question": "[core.md] What does `any` fail with when every op fails with a typed failure?",
-     "recommended": "The failure that arrived last; the others in `suppressed` (Otherwise: A new `Tagged` `AllFailed { errors }` (+1 export, exact types), or `AggregateError` as a defect (mirrors `Promise.any`, loses typing))",
+     "recommended": "The failure that arrived last; the others in `errors` (Otherwise: A new `Tagged` `AllFailed { errors }` (+1 export, exact types), or `AggregateError` as a defect (mirrors `Promise.any`, loses typing))",
      "userOwned": false
     },
     {
      "q": "Q-API-core-05",
-     "question": "[core.md; related D-04, D-61] Where do the endings that lost go? The behaviour batches assume `suppressed` on the outcome; D-04's reasoning says a lost typed failure is \"recorded on the span, not attached to the error\"; D-61 attaches an abort reason as `cause`.",
-     "recommended": "`suppressed` on `Outcome` (seen through `settle` and `task.done`); the thrown defect object is not modified, except `cause` in the one case of S-core-14; `run` resolves to the winning outcome with the same `suppressed` list (DL-27). Core keeps a defect's list beside the thrown object (weak map), so a wrapper that rethrows the very same value (`traced`, S-otel-02) keeps it for an outer `settle` (S-core-13; otel states the same rule; conformance case in both suites) (Otherwise: No `suppressed` at all (spans only): `Outcome` loses the field and nine statements lose an assertion)",
+     "question": "[core.md; related D-04, D-61] Where do the endings that lost go? The behaviour batches assume `errors` on the outcome; D-04's reasoning says a lost typed failure is \"recorded on the span, not attached to the error\"; D-61 attaches an abort reason as `cause`.",
+     "recommended": "`errors` on `Result` (seen through `settle` and `task.done`); the thrown defect object is not modified, except `cause` in the one case of S-core-14; `run` resolves to the winning outcome with the same `errors` list (DL-27). Core keeps a defect's list beside the thrown object (weak map), so a wrapper that rethrows the very same value (`traced`, S-otel-02) keeps it for an outer `settle` (S-core-13; otel states the same rule; conformance case in both suites) (Otherwise: No `errors` list at all (spans only): `Result` loses the field and nine statements lose an assertion)",
      "userOwned": false
     },
     {
@@ -9944,14 +9964,56 @@
     },
     {
      "q": "Q-API-core-12",
-     "question": "[core.md] `OpFailure` was what the removed throwing runner threw. Does it stay a core export now that no core function throws it?",
-     "recommended": "Keep it (recipes-plan §1: \"core already, unchanged\"): inbound recipes that must reject a platform handler need one shared error class, and `expectOk` messages can name it (Otherwise: Drop it from core (−1 export) and let each recipe declare its own error; or move it to `@better-effect/test`)",
+     "question": "[core.md] `OpFailure` was what the removed throwing runner threw. Does it stay a core export?",
+     "recommended": "**No: removed.** An edge that has to throw uses `unwrap`, which throws the typed failure itself (Otherwise: —)",
      "userOwned": false
     },
     {
      "q": "Q-API-core-13",
      "question": "[core.md] DL-16 removes `transient` classes from the op's failure type. How does the op end when the transient tries are used up?",
-     "recommended": "A defect carrying the last classified transient error (the type has no room for it) (Otherwise: A typed `TransientExhausted { last, attempts }` failure added to the airlock's union (+1 export, visible to `recover`); or the transient classes stay in the union and only the retry is automatic. Tied to DV-14 (open) and Q-P3-08)",
+     "recommended": "A defect carrying the last classified transient error (the type has no room for it) (Otherwise: A typed `TransientExhausted { last, attempts }` failure added to the airlock's union (+1 export, visible to `recover`); or the transient classes stay in the union and only the retry is automatic. DV-14 and Q-P3-08 are decided (DL-54: retry on by default, `retry: false` keeps the classes in the union)",
+     "userOwned": false
+    },
+    {
+     "q": "Q-API-core-14",
+     "question": "[core.md] DL-62 gives one result type with four kinds. An op called directly, `asResult` and `allSettled` can only produce `ok` and `failure` (a defect or an abort rejects there). Should their types say so?",
+     "recommended": "No: they are typed `Result<A, E>` like everything else (one type to learn); code branches with `r.kind === 'failure'` (Otherwise: Type them `Ok<A> \\| Err<E>`: `if (r.kind !== 'ok') r.error` then compiles without a second check, at the price of a second spelling in hovers)",
+     "userOwned": false
+    },
+    {
+     "q": "Q-API-core-15",
+     "question": "[core.md] DL-46: for a logger the `errors` list becomes a native `AggregateError` (siblings) or `SuppressedError` (cleanup). Which function does the conversion, and does `unwrap` throw that native error when the result carries `errors`?",
+     "recommended": "No new export yet. `unwrap` throws the primary ending unchanged and attaches nothing; the conversion is written out in the logging recipe (`@better-effect/otel` records one event per entry, S-otel-13) (Otherwise: A core `toError(result)` (+1 export) that `unwrap` also uses: the thrown value then differs from the original defect object when `errors` is present)",
+     "userOwned": false
+    },
+    {
+     "q": "Q-API-core-16",
+     "question": "[core.md] `idempotent(op)` marks one op; `timeout` keeps the marker. Should `map`, `tap`, `provide`, `shield`, `traced` and the other pass-through combinators keep it too?",
+     "recommended": "No: only `timeout` keeps it; the op that is retried is marked (`retry(idempotent(…))`). An unmarked op is refused, never silently accepted (Otherwise: Keep it through every combinator that does not add a call: fewer re-marks, 10 more overloads, slower hovers (QG-05))",
+     "userOwned": false
+    },
+    {
+     "q": "Q-API-core-17",
+     "question": "[core.md; related D-35] How does a failure class carry the `transient` flag (DL-54)?",
+     "recommended": "An instance field: `class ConnectionLost extends Tagged('ConnectionLost') { readonly transient = true as const }`; the airlock's `transient` list accepts only such classes (Otherwise: A second argument, `Tagged('ConnectionLost', { transient: true })`: shorter, but `Tagged` gains an options bag (D-35 said no metadata on the class))",
+     "userOwned": false
+    },
+    {
+     "q": "Q-API-core-18",
+     "question": "[core.md] Ops are named at definition (DL-50), but an airlock call (`pg((signal) => …)`) builds an op without `op('name')`. Does it take a name?",
+     "recommended": "No: G3 CC-17 shows the call without one. Its spans and stack frames show the enclosing op; `name-your-ops` does not apply to airlock calls (Otherwise: `pg('listUsers', (signal) => …)`: every outside call is named in traces; every airlock snippet of the conversion changes)",
+     "userOwned": false
+    },
+    {
+     "q": "Q-API-core-19",
+     "question": "[core.md] The shim entry covers `AbortController` / `AbortSignal`. Fastly also lacks an async-iterable `ReadableStream` (matrix gap G-13), which `@better-effect/stream` needs",
+     "recommended": "Not in the core shim: core does not need it. A `@better-effect/stream/shim` entry is the candidate (Otherwise: One shim entry for every package: simpler to explain, larger for users of core alone)",
+     "userOwned": false
+    },
+    {
+     "q": "Q-API-core-20",
+     "question": "[core.md] With `name` as the discriminant (DL-58), a plain `Error` in an op's `E` has `name: string`, which widens the set of failure names to `string`: `recover` then accepts any key for that op. A stricter `TagOf` (dropping non-literal names) broke inference for ops built inline by a generic factory on tsc 5.9.3 and 7.0.2",
+     "recommended": "Keep the one-conditional `TagOf`; lint `no-underscore-tag` and the docs say \"failure unions hold `Tagged` classes only\" (Otherwise: Find a stricter form that keeps inference; or reject a non-literal `name` in `op<Spec>` (`SpecErrors`))",
      "userOwned": false
     },
     {
@@ -9987,7 +10049,7 @@
     {
      "q": "Q-API-lint-01",
      "question": "[lint.md] What did G2's `exhaustive-recover` mean?",
-     "recommended": "A hand-written `switch` over `_tag` or `kind` needs a `satisfies never` default: rule `no-nonexhaustive-tag-switch` (Otherwise: Rename or replace the rule; `recover` is partial by design (S-core-26))",
+     "recommended": "A hand-written `switch` over `name` or `kind` needs a `satisfies never` default: rule `no-nonexhaustive-tag-switch` (Otherwise: Rename or replace the rule; `recover` is partial by design (S-core-26))",
      "userOwned": false
     },
     {
@@ -10033,6 +10095,18 @@
      "userOwned": false
     },
     {
+     "q": "Q-API-lint-09",
+     "question": "[lint.md] This spec now has 40 of the lint plan's 60 rules. The 20 it lacks (for example `require-abandon-after`, `loop-checks-signal`, `no-raw-throwing-call`, the repository-only rules) are cited by other specs by name",
+     "recommended": "Left to the regeneration from the plan (Q-API-lint-08); the pass-4 list given to this area named seven rules (Otherwise: Add the 20 rows now, by hand, and keep two lists in step)",
+     "userOwned": false
+    },
+    {
+     "q": "Q-API-lint-10",
+     "question": "[lint.md] Where does `CHECK_DEFAULTS` live: in `@better-effect/lint` (here) or in `@better-effect/cli`, which owns the `check` command?",
+     "recommended": "Here, next to the catalogue and the sort order; the CLI imports it (Otherwise: In the CLI: lint stays free of anything about the command)",
+     "userOwned": false
+    },
+    {
      "q": "Q-API-otel-01",
      "question": "[otel.md; related D-36] How does a body reach its span on runtimes without a context manager (browsers)? The op body context has no `RunContext` fields.",
      "recommended": "Nothing in 1.0: `trace.getActiveSpan()` where a manager exists; attributes known up front go in `options.attributes` (Otherwise: (a) `onEnd(span, outcome)` option: result-dependent attributes everywhere, +1 option. (b) A factory form `traced(name, (span) => op)`: cannot be told apart from an op at run time (ops are plain functions, D-36), so it needs its own export)",
@@ -10064,7 +10138,7 @@
     },
     {
      "q": "Q-API-otel-06",
-     "question": "[otel.md] `error.type` for a typed failure without `_tag`, and for a non-`Error` defect",
+     "question": "[otel.md] `error.type` for a typed failure without `name`, and for a non-`Error` defect",
      "recommended": "`\"_OTHER\"` (the semantic-conventions fallback) (Otherwise: `typeof value`; or omit the attribute)",
      "userOwned": false
     },
@@ -10117,6 +10191,18 @@
      "userOwned": false
     },
     {
+     "q": "Q-API-schedule-09",
+     "question": "[schedule.md] How does the DL-48 guard report a missing `idempotent` marker? An intersection on the op parameter (`O & Idempotent`) broke inference for ops built inline by a generic factory (tsc 5.9.3 and 7.0.2)",
+     "recommended": "A rest argument that no value can fill, named `markTheOpIdempotent` (the pattern core's `recover` uses for unknown keys); message \"Expected 3 arguments\" (Otherwise: A branded error type on the options argument; or lint only (weaker than DL-48))",
+     "userOwned": false
+    },
+    {
+     "q": "Q-API-schedule-10",
+     "question": "[schedule.md] The guard keys on core's `Timeout` being in the op's failures. `mapError` can rename a `Timeout` and so hide it; a `timeout(…, { orElse })` has no `Timeout` at all",
+     "recommended": "Accepted: lint `no-instant-network-retry` and the docs cover the renamed case; with `orElse` nothing timed out is retried as a failure (Otherwise: Track \"was timed out\" as a second marker type that only `idempotent` clears)",
+     "userOwned": false
+    },
+    {
      "q": "Q-API-schema-01",
      "question": "[schema.md; related D-33] Name of the JSON Schema reader: `toJsonSchema` (behaviour spec, handoff) or `jsonSchema` (R5 D-33 wording)?",
      "recommended": "`toJsonSchema`, as the behaviour batches and the handoff spell it. Cost: `@valibot/to-json-schema` exports a function with the same name, so a file that uses both imports one under an alias (Otherwise: `jsonSchema`: no clash with the valibot converter's name; B-OpenApi-http03-{01–03} fit as written and the B-schema rows that say `toJsonSchema` are re-spelled)",
@@ -10160,8 +10246,8 @@
     },
     {
      "q": "Q-API-schema-08",
-     "question": "[schema.md] HTTP adapters assume `ParseError.slot` (`'params' \\| 'query' \\| 'headers' \\| 'body'`). Add it?",
-     "recommended": "No field; the adapter puts the slot first in each issue path (`['body', 'firstName']`) (Otherwise: A `slot?` field on `ParseError` used only by adapters; or an adapter-owned `RequestParseError`)",
+     "question": "[schema.md] HTTP route recipes assume `ParseError.slot` (`'params' \\| 'query' \\| 'headers' \\| 'body'`). Add it?",
+     "recommended": "No field; the recipe puts the slot first in each issue path (`['body', 'firstName']`) (Otherwise: A `slot?` field on `ParseError` used only by recipes; or a recipe-owned `RequestParseError`)",
      "userOwned": false
     },
     {
@@ -10185,7 +10271,7 @@
     {
      "q": "Q-API-sql-01",
      "question": "[adapter-sql-common.md] Where do the seven failure classes live?",
-     "recommended": "In a shared source module bundled into each adapter; each adapter exports its own copy. Match by `_tag` across adapters (as `ParseError`) (Otherwise: A tiny `@better-effect/sql-failures` package gives one class identity (`instanceof` across adapters) but contradicts \"no `@better-effect/sql`\" (C29))",
+     "recommended": "In a shared source module bundled into each adapter; each adapter exports its own copy. Match by `name` across adapters (as `ParseError`) (Otherwise: A tiny `@better-effect/sql-failures` package gives one class identity (`instanceof` across adapters) but contradicts \"no `@better-effect/sql`\" (C29))",
      "userOwned": false
     },
     {
@@ -10244,7 +10330,7 @@
     },
     {
      "q": "Q-API-sql-11",
-     "question": "[adapter-sql-common.md] Parameter type of `isTransient`: `unknown`, or a weak `{ _tag?: unknown }` that makes `retryIf: isTransient` a compile error?",
+     "question": "[adapter-sql-common.md] Parameter type of `isTransient`: `unknown`, or a weak `{ name?: unknown }` that makes `retryIf: isTransient` a compile error?",
      "recommended": "The weak type (`MaybeTagged`); a caught `unknown` is classified first: `isTransient(toDbFailure(e))` (Otherwise: `unknown`: any value accepted; the `retryIf` mistake compiles)",
      "userOwned": false
     },
@@ -10381,6 +10467,12 @@
      "userOwned": false
     },
     {
+     "q": "Q-API-test-09",
+     "question": "[test.md] New, pass 4: `unwrap` exists in core (DL-62). Is `expectOk` still needed beside it?",
+     "recommended": "Yes: `expectOk` throws a `TestAssertionError` that names the failure and keeps the argument as `actual`; `unwrap` throws the failure itself. Tests use `expectOk`, edges use `unwrap` (Otherwise: Drop `expectOk` and let tests call `unwrap` (one export less, poorer messages))",
+     "userOwned": false
+    },
+    {
      "q": "Q-API-wire-01",
      "question": "[wire.md] Factory inputs are declared (annotation, typed function, or `satisfies Factories<AppDeps>`); the check is in the return type",
      "recommended": "Factory inputs are declared (annotation, typed function, or `satisfies Factories<AppDeps>`); the check is in the return type (Otherwise: A curried `wire<AppDeps>()(factories)` (one more call shape, full contextual typing); or `any` inputs (no check, rejected))",
@@ -10436,14 +10528,26 @@
     },
     {
      "q": "Q-API-wire-10",
-     "question": "[wire.md] The call form of the lazy wiring. DL-32 fixes the behaviour, not the shape",
+     "question": "[wire.md] The call form of the wiring. DL-32 and DL-61 fix the behaviour, not the shape",
      "recommended": "`wire(map)` returns a `Wiring`: an op (`run(app)` / `use(app)`, `E` = union of declared build failures) that is also `AsyncDisposable`, plus `isBuilt`. No second runner, no new verb; a factory declares failures with `FactoryContext<E>` and raises them with `fail` / `use`, like an op body (Otherwise: (b) A handle with `app.run(op, { signal })`: one call per request, but a second runner beside `run` (against DL-27 \"one runner\"). (c) `await wire(map)` stays a promise of proxied deps built per key on first property read: keeps old call sites, needs a Proxy and makes every dep access async or throwi)",
      "userOwned": false
     },
     {
      "q": "Q-API-wire-11",
-     "question": "[wire.md] Do `lazy` and `keyed` factories get typed failures too? DL-32 names `wire`; the behaviour pass states B-RcRef-coreconc03-05, B-RcMap-coreconc03-09, B-ScopedCache-coreconc03-31 and -32 with a typed failure",
-     "recommended": "Not changed here: `lazy(build)` and `keyed(factory)` still take throwing factories (a failure is a defect, never cached). Recommended: yes for `keyed` (its `get` is already an op; add the factory's `E` to it), open for `lazy` (its call returns a promise) (Otherwise: `keyed<K, V, E>` with `get(key): Op<Lease<V>, KeyedAtCapacity \\| E, {}>`; `lazy` gains an op-shaped `get` or stays throwing)",
+     "question": "[wire.md] Do `lazy` and `keyed` factories get typed failures too?",
+     "recommended": "**Yes.** `keyed<K, V, E>` with `get(key): Op<Lease<V>, KeyedAtCapacity \\| E, {}>`; `lazy<T, E>` returns a handle that is an op (Otherwise: —)",
+     "userOwned": false
+    },
+    {
+     "q": "Q-API-wire-12",
+     "question": "[wire.md] The shape of a `lazy` handle now that its build can end in a typed failure. A typed failure travels in a `Result`, never as a rejection (DL-27), so the earlier promise-returning getter (`await handle(signal)`) cannot carry it",
+     "recommended": "The handle is an op, like a wiring: `await use(handle)` in an op, `unwrap(await run(handle, {}, { signal }))` at an edge; `lease` and `refresh` are ops too; the build function takes `FactoryContext<E>` instead of a bare signal (Otherwise: (b) Keep the promise getter for builds that declare no failure and add op members for the typed case: two ways for one task. (c) Keep the getter and reject with the typed failure: breaks \"typed failures never reject\")",
+     "userOwned": false
+    },
+    {
+     "q": "Q-API-wire-13",
+     "question": "[wire.md] `retryFailedBuild` is an option of `wire` (DL-61). `lazy` and `keyed` never keep a failed build (S-wire-10, S-wire-19). Do they get the option too, for code migrated from the upstream cached-failure types?",
+     "recommended": "No: `wire` only. Upstream keeps a failed `keyed` entry only while its first borrower's scope is open, which the migration cannot reproduce with a flag; those call sites are listed in the migration report (Otherwise: The same option on `lazy` and `keyed`)",
      "userOwned": false
     }
    ],

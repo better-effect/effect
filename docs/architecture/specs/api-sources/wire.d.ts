@@ -6,17 +6,27 @@
  * NOT decided. Clean room (ST-46): written from the better-effect design docs and the
  * behaviour spec only. Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 5 (`wire`, `lazy`, `keyed`, `KeyedAtCapacity`, `WIRE_DEFAULTS`).
+ * Runtime exports: 5 (`wire`, `lazy`, `keyed`, `KeyedAtCapacity`, `WIRE_DEFAULTS`); unchanged in pass 4.
  * Budget: G2 §5.1 names 2 (`wire`, `lazy`); N-C09-04 adds `keyed` and N-C10-03 its failure;
  * CC-15 requires the named defaults. Type-only exports do not count (⚑ D-36).
  *
  * Propagation pass, 29 Nov 2026 evening (DL-32): `wire` is lazy (built on first use), builds
  * independent deps in parallel, reports typed build failures (Q-C09-04 closed: yes) and closes in
  * reverse order. A failed build is never cached. `lazy(() => wire(…))` is no longer needed for a
- * warm container. Fail-fast boot is open (Q-P3-24).
+ * warm container.
+ *
+ * Pass 4, 30 Nov 2026 (DL-61):
+ * - `wire(map, { eager: true })` starts the build at once, for long-running servers (Q-P3-24 closed).
+ * - A failed build is not kept: the next run builds again. Option `retryFailedBuild`, default
+ *   `true`; `false` keeps the failed result, which is what Effect does and what the migration
+ *   writes (Q-P3-30 closed; deviation DV-34).
+ * - `lazy` and `keyed` factories have typed build failures too, declared like a `wire` factory's,
+ *   through `FactoryContext<E>` (Q-P3-35 closed). A `lazy` handle is therefore an op, as a wiring is.
+ * - Core scopes register no cleanup (Q-P3-29 closed): resources use `await using`.
  */
 
 import type { Clock, Op, Resource, Task, TaggedError } from "./core.js";
+// Pass 4: `lazy` and `keyed` take `FactoryContext<E>` (declared below) instead of a bare signal.
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 0. Named defaults (CC-15)
@@ -30,6 +40,8 @@ import type { Clock, Op, Resource, Task, TaggedError } from "./core.js";
  * - `keyedCapacity`: entries of a `keyed` handle (⚑ Q-API-wire-04; 1 000 proposed).
  * - `keyedIdleTtlMs`: 0, an entry is disposed when its last lease ends (⚑ D-40 / Q-B-coreconc03-05).
  * - `lazyIdleTtlMs`: `Infinity`, a `lazy` value lives as long as the handle (B-05).
+ * - `eager`: `false`, a wiring builds on first use (DL-32; `true` for servers, DL-61).
+ * - `retryFailedBuild`: `true`, a failed build is not kept (DL-61).
  */
 export declare const WIRE_DEFAULTS: {
   readonly backgroundCapacity: 1000;
@@ -38,18 +50,21 @@ export declare const WIRE_DEFAULTS: {
   readonly keyedCapacity: 1000;
   readonly keyedIdleTtlMs: 0;
   readonly lazyIdleTtlMs: number;
+  readonly eager: false;
+  readonly retryFailedBuild: true;
 };
 
 /** Where errors of background work go: disposal of idle values, abandoned builds, background tasks. */
 export type ErrorReporter = (error: unknown) => void;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. wire: the composition root (lazy, DL-32)
+// 1. wire: the composition root (lazy by default, DL-32; eager on request, DL-61)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Second argument of every factory. `E` is the union of typed failures this factory can end
- * the build with; annotate it (`ctx: FactoryContext<DbUnavailable>`) to use `fail` or `use`.
+ * Second argument of every factory of this package: `wire` factories, the `lazy` build function
+ * and the `keyed` factory (one rule, DL-61). `E` is the union of typed failures this factory can
+ * end the build with; annotate it (`ctx: FactoryContext<DbUnavailable>`) to use `fail` or `use`.
  * A factory that names no context, or the default `FactoryContext`, declares no typed failure.
  */
 export interface FactoryContext<E = never> {
@@ -57,7 +72,7 @@ export interface FactoryContext<E = never> {
   readonly signal: AbortSignal;
   /**
    * Ends this factory, and the build, with a typed failure (DL-32, Q-C09-04 closed: yes).
-   * Write `return fail(e)`. The wiring op resolves to `{ ok: false, error }` with the same object.
+   * Write `return fail(e)`. The wiring op resolves to `{ kind: "failure", error }` with the same object.
    */
   fail(error: E): never;
   /**
@@ -111,6 +126,23 @@ export type Factories<D, E = never> = {
 
 /** Options of `wire`. */
 export interface WireOptions {
+  /**
+   * `true`: the build starts when `wire(…)` is called instead of on the first run (DL-61, Q-P3-24
+   * closed). For long-running servers, so a broken configuration stops the process at start
+   * and not on the first request; the process-main recipe uses it. The wiring is still returned
+   * at once: the first run waits for that build and reports its result, typed failures included.
+   * Default `false` (`WIRE_DEFAULTS.eager`): lazy, the right choice for Lambda and edge workers.
+   */
+  readonly eager?: boolean;
+  /**
+   * What happens after a failed build (typed failure or defect). `true` (default,
+   * `WIRE_DEFAULTS.retryFailedBuild`): nothing is kept and the next run builds again. `false`:
+   * the failed result is kept and every later run gets the same failure or defect, without
+   * running a factory, until the wiring is disposed. Effect keeps a failed build, so code
+   * migrated from Effect is written with `retryFailedBuild: false` (DL-56, DV-34).
+   * A build that was abandoned (every caller left) is never kept.
+   */
+  readonly retryFailedBuild?: boolean;
   /**
    * One span per factory build: the build runs as `traced('wire.build <key>', …)` from
    * `@better-effect/otel` (optional peer, loaded only when this is true) (⚑ D-40 / Q-C09-05: opt-in;
@@ -166,9 +198,10 @@ export type WiredDeps<F> = Wired<F> & WireExtras<F>;
  * runs get the same deps object without building. `E` is the union of the factories' typed
  * failures (`BuildError<F>`).
  *
- * ⚑ Q-P3-30 (open, raised by the behaviour pass): the call form of the lazy `wire`. This spec's answer is
- *   Q-API-wire-10 (new, open): the handle is an op plus `AsyncDisposable` here. DL-32 fixes
- *   the behaviour (lazy, shared, parallel, typed failures, reverse close), not this shape.
+ * Q-P3-30 decided 30 Nov (DL-61): a failed build is not kept (`retryFailedBuild`, default `true`).
+ * ⚑ Q-API-wire-10 (open): the call form. The handle is an op plus `AsyncDisposable` here; DL-32
+ *   and DL-61 fix the behaviour (lazy or eager, shared, parallel, typed failures, reverse close),
+ *   not this shape.
  */
 export interface Wiring<F> extends Op<WiredDeps<F>, BuildError<F>, {}>, AsyncDisposable {
   /** `true` once a build has completed and its deps are current. Never builds. */
@@ -202,17 +235,18 @@ export type WireResult<F> = [BadInputs<F> | Extract<keyof F, "background">] exte
  * - Shared by key: every reader of a key receives the same instance (ST-09).
  * - Typed build failures (DL-32, Q-C09-04 closed: yes): a factory that calls `fail(e)`, or whose
  *   `use(op)` fails, ends the build with that typed failure: the wiring op resolves to
- *   `{ ok: false, error }`. A factory that throws ends the build with a defect (the thrown value).
+ *   `{ kind: "failure", error }`. A factory that throws ends the build with a defect (the thrown value).
  *   Either way the other builds are aborted through their signal and not awaited, values already
  *   built are disposed before the build ends, values that arrive later are disposed when they
- *   arrive, and nothing is cached: the next run builds again (B-05).
+ *   arrive, and nothing is cached: the next run builds again (B-05; DL-61 `retryFailedBuild`,
+ *   default `true`; with `false` the failed result is kept instead).
  * - Cleanup: a value that is `AsyncDisposable` or `Disposable` is disposed when the wiring is
  *   disposed, each once, in reverse order of build completion (⚑ D-40 / Q-U-P02-34). Background
  *   tasks are drained first. Disposing a wiring that never built disposes nothing.
  * - A cycle, or a read of an unbuilt key after the factory's first `await`, is a defect
  *   (`TypeError` naming the keys).
- * - Fail-fast boot of a long-running server (build at start instead of on the first request)
- *   is open: Q-P3-24. Nothing here decides it; running the wiring once at start is one candidate.
+ * - Fail-fast boot of a long-running server: `wire(map, { eager: true })` and one
+ *   `await run(app)` at start (DL-61, Q-P3-24 closed). Lambda and edge workers stay lazy.
  */
 export declare function wire<const F extends FactoryRecord>(factories: F, options?: WireOptions): WireResult<F>;
 
@@ -252,34 +286,46 @@ export interface LazyOptions extends HandleOptions {
 }
 
 /**
- * A getter that builds its value on first use, shares one build among concurrent callers,
+ * A handle that builds its value on first use, shares one build among concurrent callers,
  * and builds again after a failed build (B-05).
+ *
+ * It is an op, like a wiring (DL-61: its build can end in a typed failure, and a typed failure
+ * travels in a `Result`, never as a rejection): `const flags = await use(handle)` inside an op,
+ * `unwrap(await run(handle, {}, { signal }))` at an edge. `E` is the build function's declared
+ * failure union, `never` when it declares none.
+ * ⚑ Q-API-wire-12 (new, open): the earlier draft was a promise-returning getter
+ *   (`await handle(signal)`); typed build failures made it an op. Confirm the shape.
  */
-export interface Lazy<T> extends AsyncDisposable {
+export interface Lazy<T, E = never> extends Op<T, E, {}>, AsyncDisposable {
   /**
-   * Resolves to the current value, building it if needed. Holds no lease: for a value with an
-   * `idleTtl`, use `lease`. A caller's abort rejects only its own wait (⚑ D-40 / Q-B-coreconc02-07).
+   * An op that resolves to a lease on the current value, building it if needed. Running the
+   * handle itself holds no lease: for a value with an `idleTtl`, use `lease`. A caller's abort
+   * ends only its own wait (⚑ D-40 / Q-B-coreconc02-07).
    */
-  (signal?: AbortSignal): Promise<T>;
-  /** Resolves to a lease on the current value, building it if needed. */
-  lease(signal?: AbortSignal): Promise<Lease<T>>;
+  readonly lease: Op<Lease<T>, E, {}>;
   /**
-   * Builds a replacement now. On success the replacement becomes current and the old value is
-   * disposed once its leases have ended; on failure the old value stays current and `refresh`
-   * rejects with the factory's error. If disposing the old value throws, `refresh` rejects
-   * with that error and the replacement stays current (⚑ D-40 / Q-B-coreconc04-01).
+   * An op that builds a replacement now. On success the replacement becomes current and the old
+   * value is disposed once its leases have ended; on failure the old value stays current and
+   * `refresh` ends with the build's typed failure (or defect). If disposing the old value
+   * throws, `refresh` ends with that defect and the replacement stays current
+   * (⚑ D-40 / Q-B-coreconc04-01).
    */
-  refresh(signal?: AbortSignal): Promise<void>;
-  /** Forgets the current value: the next call builds again; the old value is disposed once unleased. */
+  readonly refresh: Op<void, E, {}>;
+  /** Forgets the current value: the next run builds again; the old value is disposed once unleased. */
   invalidate(): void;
 }
 
 /**
- * Creates a lazy handle (G2 B-05; N-C09-05). `build` receives a signal that aborts when every
- * caller waiting for this build has left, or when the handle is disposed.
- * Calls on a disposed handle reject with a `DOMException` named `AbortError` (⚑ D-40 / Q-B-coreconc03-07; Q-API-wire-06).
+ * Creates a lazy handle (G2 B-05; N-C09-05). `build` receives a `FactoryContext`: its `signal`
+ * aborts when every caller waiting for this build has left, or when the handle is disposed;
+ * `fail(e)` and `use(op)` end the build with a typed failure (DL-61), which every waiting
+ * caller receives and which is not kept. A throw is a defect, not kept either.
+ * A run on a disposed handle ends in a defect, a `DOMException` named `AbortError` (⚑ D-40 / Q-B-coreconc03-07; Q-API-wire-06).
  */
-export declare function lazy<T>(build: (signal: AbortSignal) => T | PromiseLike<T>, options?: LazyOptions): Lazy<T>;
+export declare function lazy<T, E = never>(
+  build: (ctx: FactoryContext<E>) => T | PromiseLike<T>,
+  options?: LazyOptions,
+): Lazy<T, E>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 4. keyed: one value per key, leased (N-C09-04, N-C10-03)
@@ -297,10 +343,9 @@ export interface KeyedAtCapacityFields {
  */
 export declare class KeyedAtCapacity extends Error implements TaggedError<"KeyedAtCapacity"> {
   constructor(fields: KeyedAtCapacityFields);
-  readonly _tag: "KeyedAtCapacity";
   readonly name: "KeyedAtCapacity";
   readonly capacity: number;
-  toJSON(): { readonly _tag: "KeyedAtCapacity"; readonly [field: string]: unknown };
+  toJSON(): { readonly name: "KeyedAtCapacity"; readonly [field: string]: unknown };
 }
 
 /** Options of `keyed`. */
@@ -317,22 +362,26 @@ export interface KeyedOptions<K, V> extends HandleOptions {
   readonly ttl?: number | ((value: V, key: K) => number);
 }
 
-/** A map of shared, leased values built on demand. Keys compare like `Map` keys (SameValueZero). */
-export interface Keyed<K, V> extends AsyncDisposable {
+/**
+ * A map of shared, leased values built on demand. Keys compare like `Map` keys (SameValueZero).
+ * `E` is the factory's declared failure union (DL-61), `never` when it declares none.
+ */
+export interface Keyed<K, V, E = never> extends AsyncDisposable {
   /**
    * An op that leases the value of `key`, building it if needed; concurrent callers share one
    * build. Fails with `KeyedAtCapacity` when a new entry is needed and every entry is leased
-   * (the least recently used idle entry is evicted otherwise). A factory throw rejects every
-   * waiting caller with that value and is not cached. A caller's abort rejects only its own wait.
+   * (the least recently used idle entry is evicted otherwise). A typed failure of the factory
+   * (`fail(e)`, or a failing `use`) is the failure of every waiting caller's op (same object); a
+   * factory throw is their defect. Neither is cached. A caller's abort ends only its own wait.
    * ⚑ Q-API-wire-02 (op rather than promise).
    */
-  get(key: K): Op<Lease<V>, KeyedAtCapacity, {}>;
+  get(key: K): Op<Lease<V>, KeyedAtCapacity | E, {}>;
   /**
    * An op that builds a replacement for `key` and makes it current on success; the old value is
    * disposed once unleased and stays current if the build fails (⚑ D-40 / Q-B-coreconc03-13).
    * Concurrent refreshes do not share a build.
    */
-  refresh(key: K): Op<void, KeyedAtCapacity, {}>;
+  refresh(key: K): Op<void, KeyedAtCapacity | E, {}>;
   /** A lease on a ready entry, or `undefined` (missing, building, expired, failed). Never builds or waits. Counts as use. */
   peek(key: K): Lease<V> | undefined;
   /** Whether a ready entry exists. Does not count as use. */
@@ -352,10 +401,11 @@ export interface Keyed<K, V> extends AsyncDisposable {
 
 /**
  * Creates a keyed handle (upstream RcMap, ScopedCache, LayerMap; N-C09-04, N-C10-03).
- * The factory closes over what it needs; a call passes only the key and a signal
+ * The factory closes over what it needs; a call passes only the key and a `FactoryContext`
+ * (`signal`, and `fail` / `use` for typed build failures, DL-61)
  * (⚑ D-40 / Q-B-coreconc03-12). No `preload` option (⚑ D-40 / Q-B-coreconc02-08).
  */
-export declare function keyed<K, V>(
-  factory: (key: K, signal: AbortSignal) => V | PromiseLike<V>,
+export declare function keyed<K, V, E = never>(
+  factory: (key: K, ctx: FactoryContext<E>) => V | PromiseLike<V>,
   options?: KeyedOptions<K, V>,
-): Keyed<K, V>;
+): Keyed<K, V, E>;

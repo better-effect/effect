@@ -21,7 +21,7 @@ declare const loadUser: (id: string) => Op<User, NotFound | DbError, { db: Db }>
 declare const exchange: Op<{ token: string; expiresInMs: number }, DbError, {}>;
 
 // ── memo: default key is the first argument ─────────────────────────────────
-const getUser = memo(loadUser, { ttl: (r) => (r.ok ? 3_600_000 : 5_000), capacity: 1_000 });
+const getUser = memo(loadUser, { ttl: (r) => (r.kind === "ok" ? 3_600_000 : 5_000), capacity: 1_000 });
 expectType<Memoised<[id: string], User, NotFound | DbError, { db: Db }, string>>()(getUser);
 expectType<Op<User, NotFound | DbError, { db: Db }>>()(getUser("u1"));
 getUser.invalidate("u1");
@@ -36,7 +36,7 @@ const h: boolean = getUser.has("u1");
 void n; void h;
 
 // ── memo: single op, zero-argument factory, key undefined ────────────────────
-const token = memo(() => exchange, { ttl: (r) => (r.ok ? r.value.expiresInMs - 60_000 : 0) });
+const token = memo(() => exchange, { ttl: (r) => (r.kind === "ok" ? r.value.expiresInMs - 60_000 : 0) });
 expectType<Op<{ token: string; expiresInMs: number }, DbError, {}>>()(token());
 token.invalidate(); // key argument optional when the key is undefined
 token.peek();
@@ -51,7 +51,7 @@ memo(search);
 memo(search, { key: (q) => q });
 
 // ── ttl sees the Result and the key ─────────────────────────────────────────
-memo(loadUser, { ttl: (r, key) => (key.startsWith("tmp") ? 0 : r.ok ? Infinity : 1_000) });
+memo(loadUser, { ttl: (r, key) => (key.startsWith("tmp") ? 0 : r.kind === "ok" ? Infinity : 1_000) });
 
 // ── Kv port: a Map and a Keyv-shaped object both fit ────────────────────────
 const asMap: Kv<StoredEntry> = new Map<string, StoredEntry>();
@@ -85,7 +85,7 @@ const getUserD = memo(getUserB, { ttl: () => 60_000, capacity: 1_000 });
 expectType<Op<User, NotFound, {}>>()(getUserD("u1"));
 
 // memoised ops are ops: they compose in bodies
-export const page = op<{ errors: NotFound | DbError; deps: { db: Db } }>()(async ({ use }) => {
+export const page = op<{ errors: NotFound | DbError; deps: { db: Db } }>("page")(async ({ use }) => {
   const u = await use(getUser("u1"));
   const t = await use(token());
   return `${u.name}:${t.token}`;

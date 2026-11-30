@@ -5,6 +5,11 @@
 // Spec: phase2/api/lint.md. Decisions: D-37 (rule set), D-21 (milliseconds only), CC-10 (tooling is optional).
 // Propagation pass, 29 Nov 2026 evening: + `explicit-scope-exit` (error, DL-28) and `no-instant-network-retry`
 // (warning, DL-33); 33 rule ids. The full rule plan after DL-12 is phase3/lint-and-tooling-plan.md.
+// Pass 4, 30 Nov 2026: + `name-your-ops` (error, DL-50), `unwrap-at-edges` (error, DL-62), `consistent-dep-names`
+// (error, whole program, DL-47), `no-underscore-tag` (error, DL-58), `no-unused-deps` (warning, G8 EA-07),
+// `airlock-transient-safe` (error, DL-54) and `race-semantics` (warning, `migrate-from-effect` preset only, DL-59);
+// 40 rule ids. Every rule carries a fix message (DL-49). `explicit-concurrency` was a proposal and is dropped (DL-59).
+// The names are the ones of the lint plan; whether rule ids follow the voice names or `no-…` is open (Q-P3-04).
 
 /** Every rule id, without the plugin namespace. In a config they appear as `@better-effect/<id>`. */
 export type RuleName =
@@ -40,7 +45,14 @@ export type RuleName =
   | "no-unlisted-secret"
   | "no-dynamic-span-name"
   | "no-unmapped-failure"
-  | "no-leaky-failure-body";
+  | "no-leaky-failure-body"
+  | "name-your-ops"
+  | "unwrap-at-edges"
+  | "consistent-dep-names"
+  | "no-underscore-tag"
+  | "no-unused-deps"
+  | "airlock-transient-safe"
+  | "race-semantics";
 
 /** Namespaced id as written in a flat config: `@better-effect/no-floating-op`. */
 export type QualifiedRuleName = `@better-effect/${RuleName}`;
@@ -64,7 +76,29 @@ export interface RuleMeta {
   readonly fix: FixKind;
   /** Spec rules and decisions that justify the rule, e.g. ["S-core-03", "D-37"]. */
   readonly cites: readonly string[];
+  /**
+   * What to do about a finding, written for an agent: one or more sentences that say what to type.
+   * Required and non-empty for every rule (DL-49). It is printed after "Fix:" in every message of the
+   * rule; the repository's own check `be/fix-message-missing` fails CI for a rule without one.
+   */
+  readonly fixMessage: string;
+  /**
+   * Presets other than tier that hold the rule. `"migrate-from-effect"`: on only in code that came
+   * from Effect (the preset `configs["migrate-from-effect"]`), not in `recommended`, `all` or `strict`.
+   */
+  readonly only?: "migrate-from-effect";
 }
+
+/**
+ * Named defaults of the pre-flight command `better-effect check` that concern lint output (DL-49, CC-15).
+ * `agentBatchSize`: how many findings `better-effect check --agent` prints per batch (10), before
+ * the line that says how many are left. The polish loop fixes a batch, commits and takes the next.
+ * The command itself is specified in codemod.md (the `@better-effect/cli` engine); the constant lives
+ * here because the catalogue and the sort order of findings do.
+ */
+export declare const CHECK_DEFAULTS: {
+  readonly agentBatchSize: 10;
+};
 
 /** Per-rule options. Rules not listed take no options. */
 export interface RuleOptions {
@@ -116,6 +150,18 @@ export interface RuleOptions {
     /** Treat a tag as unique per package (default) or per whole workspace. */
     readonly scope?: "package" | "workspace";
   };
+  "unwrap-at-edges": {
+    /** Globs of files that are edges even though they hold op bodies (default none): the airlock modules of inbound recipes. */
+    readonly edgeFiles?: readonly string[];
+  };
+  "consistent-dep-names": {
+    /** Compare dep names per package (default) or over the whole workspace. */
+    readonly scope?: "package" | "workspace";
+  };
+  "no-unused-deps": {
+    /** Dep names that may be declared without being read (default none), for example a dep kept for a subclass. */
+    readonly allow?: readonly string[];
+  };
 }
 
 /** A rule as the host loads it: structural, so any ESLint-compatible host (ESLint 9/10, oxlint JS plugins) accepts it. */
@@ -150,6 +196,11 @@ export interface BetterEffectLintPlugin {
     readonly all: readonly FlatConfigEntry[];
     /** `all`, with every warning raised to error (for CI). */
     readonly strict: readonly FlatConfigEntry[];
+    /**
+     * For code that came from Effect: `all` plus the rules marked `only: "migrate-from-effect"`
+     * (today `race-semantics`). "Done" for a migration is zero findings under this preset (DL-56).
+     */
+    readonly "migrate-from-effect": readonly FlatConfigEntry[];
   };
 }
 

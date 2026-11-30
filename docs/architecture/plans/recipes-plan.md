@@ -4,6 +4,8 @@ Applies D1 DL-05 (rewritten and confirmed by the user, 29 Nov 2026, `phase3/VOIC
 
 DL-05 in one paragraph: we never rebuild existing libraries or platforms; libraries are used directly. Everything outside meets better-effect through optional **airlocks in both directions**: **outbound** (calling a library that may throw: classify errors, pass the signal, transient retry) and **inbound** (a platform calling us: run the op with signal and deps, turn the result into a response). We ship **no adapter packages and no airlock packages**: airlocks for libraries and platforms are **recipes** (copy-paste, user-owned) in the docs and the agent guide. `airlock()` stays in `@better-effect/core` as the one primitive. The word "adapter" is retired.
 
+**Pass 4, 30 Nov 2026.** D1 §2b (DL-41 to DL-62) decided most of what this plan had left open for recipes. The new section 2a holds the rules every recipe now follows: the shared `policies` module (DL-42), placement by repository layout (DL-43), the airlock retry default and the `transient` flag (DL-54), the transaction-level SQL airlock (DL-54), `onShutdown` in the process-main recipe (DL-55), the React recipe (DL-45), `unwrap` at edges and one result type (DL-62), errors told apart by `name` (DL-58), named ops (DL-50), and `quick-lru` in place of `lru-cache` (DL-62). Rows of sections 1, 2, 5 and 6 that named an open question now say how it was decided; the old wording is kept after "Was:". The word "adapter" is banned in our API, docs and agent guide (DL-51); in this plan it remains only as the name of the phase 2 spec files and of the removed packages. Counts in section 0 are unchanged (they describe the phase 2 specs).
+
 - Inputs: `phase2/api/adapter-{hono,fastify,http,orpc,node,workers,lambda,kysely,drizzle,sql-common,ai}.md` (+ `adapter-ai.mcp.d.ts`), the behaviour ledgers `phase2/ledger/*.jsonl` (2 152 statements), the conversion ledgers `ledger/conv-*.jsonl` (13 683 rows), `reconcile/R5-decision-list.md`, `phase3/lint-and-tooling-plan.md`, `phase3/migration-automatic.md`, `phase3/G8-platform-conventions.md`.
 - Counting scripts (read-only, rerunnable): `phase3/scripts-recipes/families.mjs`, `count.mjs`, `disp.mjs`. Output: `phase3/scripts-recipes/families.json` (every affected B-id and conversion id per recipe family).
 - The phase 2 specs are not edited (rule for this pass). They stay as the source text of the recipes; a recipe page cites the S-rule ids it implements.
@@ -35,14 +37,15 @@ DL-05 in one paragraph: we never rebuild existing libraries or platforms; librar
 
 | Candidate | From | Decision state |
 |---|---|---|
-| `airlock({ classify, transient })` | voice decision (DL-16); replaces `toDbFailure`, `toAiFailure`, `toMcpFailure` as the place where a classifier is plugged in | **in core, decided** (DL-16, DL-05 "the one primitive") |
+| `airlock({ classify, transient })` | voice decision (DL-16); replaces `toDbFailure`, `toAiFailure`, `toMcpFailure` as the place where a classifier is plugged in | **in core, decided** (DL-16, DL-05 "the one primitive"). Since DL-54 it also takes `retry`: transient errors are retried by default (3 extra tries, 100 ms base, ×2 with jitter, cap 2 s, named constants), `retry: false` opts out, and only classes that carry the `transient` flag may be listed (section 2a) |
 | An inbound form of `airlock` (event → op → response with signal and deps) | the glue that `opRoute`, `opHandler`, `lambdaHandler`, `workerHandler`, `runMain`, `opTool`, `mcpTool` repeat | **open, Q-P3-14.** Inbound recipes are written with existing core exports (`run`, `settle`, `scope`) until it is answered |
 | A type-only helper for an exhaustive failure map (`FailureEntry`, `Failures`, `Reply` in the HTTP specs; `FailuresOption` in AI; MCP `failures`) | adapter-hono, -fastify, -orpc, -ai | **open, Q-P3-15.** Needed by the compiler check and by lint `no-unmapped-failure` to recognise the map in user code |
 | `formatUnknown` (never-throwing text of an unknown value) | D-61 Q-B-coreother02-12: "export only if adapters need it" | **open (premise changed):** recipes cannot import core internals; does the process-main recipe need it exported? |
 | `isTransient`, `toDbFailure`, `DbFailure` family | adapter-sql-common | **not moved.** The airlock's `transient` list replaces `isTransient`; `classify` in the SQL recipe replaces `toDbFailure`; the tags are recipe classes (DL-16) |
 | `AiFailure` family, `toAiFailure`, `McpFailure` family, `toMcpFailure`, `RpcUnavailable`, `ElicitationDeclined` | adapter-ai, adapter-orpc | **not moved:** recipe classes (DL-05) |
 | `LAMBDA_DEFAULTS`, `WORKER_DEFAULTS`, `RUN_MAIN_DEFAULTS` | runtime specs | **not moved:** named constants inside the recipes (CC-15 Defaults applies to recipe code) |
-| `OpFailure` | core already | unchanged |
+| `OpFailure` | core already | **Removed 30 Nov (DL-62):** there is one result type with four kinds (`ok`, `failure`, `defect`, `aborted`), told apart by `kind`; recipes read `r.kind`. Was: unchanged |
+| `unwrap(result)` | DL-62 | **in core, decided.** Inbound recipes whose platform expects a rejection use it at that edge (the React recipe with TanStack Query; a test). Recipes that build a response switch on `kind` instead |
 
 ## 2. Spec → recipes
 
@@ -75,8 +78,8 @@ Each row: the recipe it becomes, direction, what happens to every runtime export
 
 | Item | Plan |
 |---|---|
-| Recipes | **Inbound:** "Process main for Node, Bun and Deno" → `airlocks/main.ts` (was `runMain`): starts the root op with a signal aborted by SIGINT/SIGTERM, awaits it, disposes deps, sets the exit code, calls the app's flush; shutdown is a hard-deadline edge (`require-abandon-after`, DL-17). One recipe for three runtimes or one each: D-25 (open). **Outbound** (already recipe sections of the spec, §6.4 to §6.6): "File-system errors" → `airlocks/fs.ts` (`FsError`, Q-C09-03); "Running a command" → `airlocks/process.ts` (`CommandFailed`, Q-C30-01); "Sockets as Web Streams" (D-45, Q-C30-02) |
-| Runtime exports | `runMain` → recipe function; `RUN_MAIN_DEFAULTS` → recipe constant; types `ShutdownSignal`, `ExitInfo`, `ExitContext`, `RunMainOptions`, `RunMainArgs` → recipe types. The option named `onExit` clashes with `scope`'s `onExit` (Q-P3-11, open) |
+| Recipes | **Inbound:** "Process main for Node, Bun and Deno" → `airlocks/main.ts` (was `runMain`): starts the root op with a signal aborted by SIGINT/SIGTERM, awaits it, disposes deps, sets the exit code, calls the app's flush; shutdown is a hard-deadline edge (`require-abandon-after`, DL-17). **One recipe for the three runtimes (decided 30 Nov, DL-44).** It wires with `wire(map, { eager: true })`, so a server fails at boot and not on the first request (DL-61). Was: one recipe for three runtimes or one each: D-25 (open). **Outbound** (already recipe sections of the spec, §6.4 to §6.6): "File-system errors" → `airlocks/fs.ts` (`FsError`, Q-C09-03); "Running a command" → `airlocks/process.ts` (`CommandFailed`, Q-C30-01); "Sockets as Web Streams" (D-45, Q-C30-02) |
+| Runtime exports | `runMain` → recipe function; `RUN_MAIN_DEFAULTS` → recipe constant; types `ShutdownSignal`, `ExitInfo`, `ExitContext`, `RunMainOptions`, `RunMainArgs` → recipe types. **The callback is named `onShutdown` (decided 30 Nov, DL-55, PC-119):** `onExit` means only the exit mode of `scope`, and the banned-word check accepts it nowhere else. Was: the option named `onExit` clashes with `scope`'s `onExit` (Q-P3-11, open) |
 | Spec rules → recipe tests | 17 S-node |
 | Behaviour statements → recipe tests | 6 (the spec cites 11, the rest are core shutdown statements that stay core tests) |
 | Q-API | 8: adapter-node-01 to -08 |
@@ -114,7 +117,7 @@ Each row: the recipe it becomes, direction, what happens to every runtime export
 | Behaviour statements → recipe tests | 23 (15 name `transaction(body, options?)`, 8 name `toDbFailure` / `DbFailure`) |
 | Q-API | 21: sql-01 to -16, kysely-01, -02, drizzle-01 to -03 |
 | Conversion rows | 43 ids name these packages or exports; 92 SQL rows carry disposition `adapter` |
-| New question | Q-P3-19: deadlock and serialisation failures may be retried only for the whole transaction; transient only on a transaction-level airlock? |
+| Q-P3-19 | **Decided 30 Nov (DL-54): yes.** `Deadlock` and `SerializationFailure` are listed as transient only on the airlock that wraps the whole transaction (R-04). The statement-level airlocks (R-01 to R-03) classify them and never retry them; lint `airlock-transient-safe` rejects them there. Detail in section 2a. Was: a new question |
 
 ### 2.7 `adapter-ai` (AI part)
 
@@ -139,7 +142,7 @@ Each row: the recipe it becomes, direction, what happens to every runtime export
 
 ### 2.9 `adapter-react` (G2 §5.1 only; no phase 2 spec)
 
-Dropped as a package by DL-05 ("we ship no adapter packages"). What replaces `useOp(op, deps)` is open (Q-P3-16; D-27, Q-C26-01): a hook recipe, or `run` inside a query library's fetch function (R5 §4 item 35's one-line bridge). 2 conversion ids name it; 0 behaviour statements.
+Dropped as a package by DL-05 ("we ship no adapter packages"). **What replaces `useOp(op, deps)` is decided (30 Nov, DL-45; Q-P3-16 closed):** with TanStack Query installed, no recipe file at all: `run` goes inside the query's fetch function, with `unwrap` at that edge; without it, a hook recipe of about 15 lines. `cli init` detects which (section 2a). 2 conversion ids name it; 0 behaviour statements. Was: open, a hook recipe or `run` inside a query library's fetch function (R5 §4 item 35's one-line bridge).
 
 ### 2.10 Recipes that were already recipes
 
@@ -168,7 +171,49 @@ Kept as recipes, now under the airlock name: "HTTP client over `fetch`" → `air
 | R-17 | AWS Lambda handler | inbound | `airlocks/lambda.ts` | lambda |
 | R-18 | AI tool | inbound | `airlocks/ai-tools.ts` | ai |
 | R-19 | MCP tool | inbound | `airlocks/mcp-server.ts` | ai (MCP) |
-| R-20 | React (replacement for `useOp`) | inbound | open (Q-P3-16) | G2 only |
+| R-20 | React (replacement for `useOp`) | inbound | With TanStack Query: no file, a documented pattern (`run` + `unwrap` in the fetch function). Without it: the hook recipe, file name proposed `airlocks/react.ts` (DL-45; was: open, Q-P3-16) | G2 only |
+
+Companion module, not an airlock and not counted in the 20: the **`policies` module** (DL-42). It is user-owned, generated once by `cli init`, and every outbound recipe imports its retry policy from it (section 2a).
+
+## 2a. Pass 4 decisions that shape every recipe (30 Nov 2026)
+
+Each row is a user decision of D1 §2b. "Check" is how the rule is enforced on the recipe code we publish (PC-116) and on the user's copy.
+
+| # | Rule for recipes | Decision | Applies to | Check |
+|---|---|---|---|---|
+| RP-01 | **Which errors, here; how to retry, in one place.** An outbound recipe says which of its error classes are transient. It does not carry tries, delays or backoff numbers. Those live in one shared, user-owned `policies` module, and the recipe imports the entry it needs (`policies.network`, `policies.database`) | DL-42 | R-01 to R-11 | jscpd in `better-effect check` (lint plan step 5a, Q-LT-19 decided); recipe test: the recipe file contains no retry number |
+| RP-02 | **Retry is on by default in new code.** The airlock retries its `transient` errors: 3 extra tries, 100 ms base, ×2 with jitter, cap 2 s. The four numbers are named, exported constants of core; the `policies` entries are built from them. `retry: false` switches it off. A recipe generated by a migration from Effect carries `retry: false` (DL-56), because the old code did not retry | DL-54 | R-01 to R-11 | recipe test with a fake clock (CC-04): try count and waits; migration check CK-16 |
+| RP-03 | **Only flagged classes are transient.** A recipe's error class is listed in `transient` only when the class carries the `transient` flag. The ready classifiers mark theirs: for SQL `ConnectionFailed`, `DbTimeout`, `Deadlock`, `SerializationFailure` (the set is the phase 2 proposal, D-57 open); for HTTP the network error and the 429/502/503/504 statuses (Q-P3-28 area, open) | DL-54 (Q-P3-09 closed) | R-01 to R-08 | compiler (the type of `airlock` rejects an unflagged class); lint `airlock-transient-safe` |
+| RP-04 | **The SQL transaction airlock is the only place a deadlock is retried.** The statement-level airlocks (R-01 Postgres, R-02 MySQL, R-03 SQLite) classify `Deadlock` and `SerializationFailure` and do not list them as transient: after one of them the transaction is lost, so repeating the one statement is wrong. The transaction recipe (R-04, `transaction(body)`) is an airlock around the whole body and lists both; a retry runs the whole body again in a new transaction. The body must therefore be safe to run twice: no side effects outside the database before commit (the recipe page says so, and CC-06 / DL-48 apply) | DL-54 (Q-P3-19 closed) | R-01 to R-04 | lint `airlock-transient-safe` (rejects the two classes on a statement-level airlock); recipe test: a deadlock in statement 2 re-runs statements 1 and 2 |
+| RP-05 | **Placement follows the repository.** Monorepo (Nx, pnpm workspaces, Turborepo): all airlocks and the `policies` module go into one user-owned workspace library that the apps import. Single app: the `airlocks/` folder and `src/policies.ts`. `cli init` detects the layout and chooses; it never asks. The file names of section 2.11 are names inside that location | DL-43 | all recipes | `cli init` fixture repositories (migration plan MR-26); the "no airlock exists twice" check of `init` |
+| RP-06 | **`onShutdown`, not `onExit`.** The process-main recipe's callback is `onShutdown`. `onExit` is the exit mode of `scope` and nothing else | DL-55, PC-119 | R-15 | banned-word check with the context rule (lint plan §3.4) |
+| RP-07 | **Eager wiring in the process-main recipe, lazy in Lambda and Workers.** R-15 calls `wire(map, { eager: true })`. R-16 and R-17 stay lazy: the build happens on the first invocation of a warm container, and a failed build is not kept (`retryFailedBuild` default `true`) | DL-61 | R-15, R-16, R-17 | recipe tests: boot fails fast in R-15; a failed first invocation is followed by a good one in R-17 |
+| RP-08 | **React.** With TanStack Query: no recipe file. The pattern is `queryFn: async ({ signal }) => unwrap(await run(loadUser(id), deps, { signal }))`: the query library's signal is the run signal, and `unwrap` turns a failure into the rejection the library expects. Without TanStack Query: a hook of about 15 lines (run on mount, abort on unmount, the four result kinds as state). `cli init` detects which | DL-45 (Q-P3-16 closed) | R-20 | recipe test in a DOM test environment: unmount aborts the run; lint `unwrap-at-edges` accepts the fetch function |
+| RP-09 | **One result type; `unwrap` only at edges.** Inbound recipes that build a response `switch (r.kind)` over `ok`, `failure`, `defect`, `aborted`. A recipe uses `unwrap` only where the platform's contract is a rejection. No recipe reads `r.ok`, and `OpFailure` is gone | DL-62 | R-12 to R-20 | compiler; lint `unwrap-at-edges`, `no-ignored-outcome` |
+| RP-10 | **Errors are told apart by `name`.** Recipe classes are `class UniqueViolation extends Tagged('UniqueViolation')<{ … }> {}`; failure maps and `recover` are keyed by `name`; no recipe writes `_tag`. What a route recipe puts on the wire for a failure is the recipe's own mapping (the phase 2 specs used a `_tag` key there: Q-MIG-21 below) | DL-58 | all recipes | lint `no-underscore-tag`; banned-word check |
+| RP-11 | **Every op in a recipe is named at definition:** `op<Spec>('pg.query')(…)`. `traced` appears only for an extra span | DL-50 | all recipes | lint `name-your-ops` (error) |
+| RP-12 | **Shim on platforms without `AbortController`.** On Fastly Compute and Akamai, `cli init` adds `import '@better-effect/core/shim'` to the entry file. No recipe imports the shim itself | DL-62 | inbound recipes on those platforms (none in the catalogue yet) | core's feature check on first use fails with a message that names the shim |
+| RP-13 | **Pins move weekly, recipes publish only while their tests pass** | DL-53 (Q-P3-21 closed) | all recipes | Renovate PRs; docs CI |
+| RP-14 | **Caches: `quick-lru`, not `lru-cache`.** Where a recipe or a docs page suggests a bounded in-memory cache from npm, it names `quick-lru` (8.0.0, MIT, Node ≥ 22, no dependencies; checked 30 Nov with `npm view`). `lru-cache` 11.5.4 is BlueOak-1.0.0, which the licence rule excludes. Our own `memo` and `keyed` are still the first answer (native first, DL-34) | DL-62 (Q-P3-37 closed) | the caching pages; any recipe that caches clients or tokens (R-05, "Workload identity token exchange") | licence check of recipe dependencies in docs CI |
+
+The policies module, as `cli init` generates it (shape only; the names follow the core spec draft of this pass and move with it):
+
+```ts
+// policies.ts: user-owned. HOW to retry. Airlocks say WHICH errors are transient and import an entry from here.
+import { AIRLOCK_RETRY_BASE_MS, AIRLOCK_RETRY_MAX_DELAY_MS, AIRLOCK_RETRY_TIMES, type AirlockRetry } from '@better-effect/core';
+
+export const network = { times: AIRLOCK_RETRY_TIMES, base: AIRLOCK_RETRY_BASE_MS, maxDelay: AIRLOCK_RETRY_MAX_DELAY_MS } satisfies AirlockRetry;
+// Example values. The team owns them; they are named here once and nowhere else.
+export const database = { times: 2, base: 50, maxDelay: 1_000 } satisfies AirlockRetry;
+```
+
+Questions raised by writing these rules down (none decided here):
+
+| ID | Question | Recommended |
+|---|---|---|
+| Q-MIG-21 (defined in `phase3/migration-automatic.md` §10.2; listed here because recipes own the answer for new code) | The HTTP and RPC route recipes inherit the phase 2 wire shape `{ _tag, ...fields }` (D-24 option a). With DL-58, does a new application put `name` on the wire? The migration keeps `_tag` for old clients (migration plan SP-16, Q-MIG-21) | `name` in new recipes; the migration's generated encoder keeps `_tag` |
+| Q-LT-28 (numbered in this area's reserved range; listed in the lint plan §7.1) | RP-04 retries a whole transaction body. Is the body's op required to be marked `idempotent` (DL-48), so that a body with outside side effects does not compile inside `transaction`? | Yes if the core spec lets a recipe demand the mark; otherwise the recipe page states the rule and review enforces it |
+| Q-LT-29 (same note) | The proposed file name of the hook recipe (`airlocks/react.ts`) and whether a hook belongs under the airlocks location at all (it is inbound glue, but it is UI code) | Keep it with the other inbound recipes; one location is easier for agents to find |
 
 ## 3. Behaviour statements and spec rules → recipe tests
 
@@ -223,14 +268,15 @@ Rows affected: 598 mapped rows in MG-20 to MG-31, 23 in MG-02/-12/-17 (citations
 | 31 `no-leaky-failure-body` | numeric status shorthand of the HTTP adapters | applies to the HTTP route recipes R-12, R-13; same recognition question (Q-P3-15) | **applied** (`phase3/lint-and-tooling-plan.md` §3.1 row 31) |
 | 34 `require-abandon-after` | hard-deadline edges: Lambda and Workers handlers, `runMain` shutdown | the edges are recipes R-15, R-16, R-17 in user code; detection mechanism open (Q-P3-17); the fix message points to the recipe | **applied** (`phase3/lint-and-tooling-plan.md` §3.2 row 34) |
 | 46 `suggest-extract` | "create an airlock for the library" | message adds "copy the recipe for <library> from the agent guide into `airlocks/<library>.ts`" | **applied** (`phase3/lint-and-tooling-plan.md` §3.2 row 46) |
-| 48 `airlock-transient-safe` | justify or remove a `transient` entry | ready classifier recipes carry their known-safe list (Q-P3-09); transaction-level vs statement-level (Q-P3-19) | **applied** (`phase3/lint-and-tooling-plan.md` §3.2 row 48) |
+| 48 `airlock-transient-safe` | justify or remove a `transient` entry | ready classifier recipes carry their known-safe list (Q-P3-09); transaction-level vs statement-level (Q-P3-19) | **applied** (`phase3/lint-and-tooling-plan.md` §3.2 row 48). **Pass 4 (DL-54):** both questions are decided; the rule now checks the `transient` flag on the class and rejects deadlock and serialization errors on a statement-level airlock (section 2a RP-03, RP-04) |
+| Pass 4, new rows of the lint plan that recipes must pass | — | 42 `name-your-ops` (error), 57 `unwrap-at-edges`, 58 `no-underscore-tag`, 59 `no-unused-deps`, 56 `consistent-dep-names` (a recipe's `db` dep has one type across the user's ops); step 5a jscpd; banned words "adapter" and misplaced `onExit` | **applied 30 Nov** (`phase3/lint-and-tooling-plan.md` §3.2c, §3.4, §3.6) |
 | 49 `no-raw-throwing-call` | "wrap in the library's airlock or create `airlocks/<lib>.ts`" | same, plus "copy the recipe from the agent guide when one exists" | **applied** (`phase3/lint-and-tooling-plan.md` §3.2 row 49; the inline airlock of DL-29 added to the fix text) |
 | 7 `no-nested-run` (agent note) | `run` inside an op body | add to the agent note: inbound airlock modules call `run` legitimately (they are not op bodies); rule fixtures gain an inbound-recipe valid case | **applied** as a note in the message (`phase3/lint-and-tooling-plan.md` §3.1 row 7); the fixture case is written with the rule |
 | unicorn `no-process-exit` (borrowed, note) | "`runMain` handles shutdown" | "the process-main recipe (`airlocks/main.ts`) handles shutdown" | **applied** (`phase3/lint-and-tooling-plan.md` §4.3 row 25) |
 | unicorn `prefer-top-level-await` (rejected, reason) | "conflicts with `runMain`" | "conflicts with the process-main recipe" | **applied** (`phase3/lint-and-tooling-plan.md` §4.3; the reason now also cites the DL-37 ban) |
 | `phase2/api/lint.md` section "HTTP and RPC adapters" | section title | "Inbound airlock recipes (HTTP, RPC)" when `lint.md` is next revised | **not applied here:** `phase2/` belongs to the API area of the pass; recorded in `phase3/lint-and-tooling-plan.md` §3.5 |
 
-No rule is removed. The API check gains one candidate entry: the retired word "adapter" on the banned list (Q-P3-20, open). G8 platform-convention findings on adapter files (V-10, V-17, V-24, V-25, V-26, V-27, V-32, V-36) now apply to the recipe code we publish (D1 DL-25 note). **Applied 29 Nov (propagation pass):** `phase3/G8-platform-conventions.md` marks these eight rows in place and lists them in its §4.8; the new row PC-116 holds recipe code to the conventions. Q-P3-20 stays open.
+No rule is removed. The API check gains one entry: the word "adapter" on the banned list (**decided 30 Nov, DL-51; Q-P3-20 closed**; "ports and adapters" may be cited as the pattern's name; it was a candidate entry on 29 Nov). G8 platform-convention findings on adapter files (V-10, V-17, V-24, V-25, V-26, V-27, V-32, V-36) now apply to the recipe code we publish (D1 DL-25 note). **Applied 29 Nov (propagation pass):** `phase3/G8-platform-conventions.md` marks these eight rows in place and lists them in its §4.8; the new row PC-116 holds recipe code to the conventions. Q-P3-20 stayed open on 29 Nov and was closed on 30 Nov (DL-51).
 
 ## 6. R5 decisions closed or changed
 
@@ -239,8 +285,8 @@ No rule is removed. The API check gains one candidate entry: the retired word "a
 | R5 item | New state |
 |---|---|
 | **D-14** Adapters vs recipes | **Decided by DL-05:** recipes for every area, no adapter and no airlock packages. Covered questions: Q-C02-01, Q-C07-01 (AI: recipe, not package), Q-C26-01 (UI: recipe; `adapter-react` dropped, replacement Q-P3-16), Q-C07-02 (MCP: recipe; no `labs-mcp`), Q-C06-01, Q-C07-07, Q-C25-02, Q-C14-01, Q-C20-01, Q-C15-01, Q-C06-02, Q-C17-01, Q-C09-03, Q-U-P02-25, Q-C30-01, Q-C31-01 (recipe, as recommended), **Q-C29-01 (SQL helpers → recipe)**. Still open as recipe content: Q-C37-01 "Kysely on Durable Object SQLite: document Drizzle only, or a dialect recipe?" |
-| D-25 `runMain` | **Changed:** package part decided by DL-05 (inbound recipe R-15; Q-C33-01 "does the package keep its name" moot; Q-U-P02-27 package part moot). **Still open:** one recipe for Node, Bun, Deno or one each? Option names and exit codes (Q-U-P02-26)? Who flushes telemetry (Q-C24-01)? Shutdown order (Q-B-coreconc02-09)? Shutdown is a hard-deadline edge (DL-17) |
-| D-27 UI state | **Changed:** `adapter-react` is gone (DL-05). Still open: what replaces `useOp` (Q-P3-16), render-state type and invalidation hub (option b would add a type to core) |
+| D-25 `runMain` | **Changed:** package part decided by DL-05 (inbound recipe R-15; Q-C33-01 "does the package keep its name" moot; Q-U-P02-27 package part moot). **Decided 30 Nov:** one recipe for Node, Bun and Deno (DL-44); the callback is `onShutdown` (DL-55); eager wiring (DL-61). **Still open as recipe content** (was: still open, with "one recipe for Node, Bun, Deno or one each?" as the first item): Option names and exit codes (Q-U-P02-26)? Who flushes telemetry (Q-C24-01)? Shutdown order (Q-B-coreconc02-09)? Shutdown is a hard-deadline edge (DL-17) |
+| D-27 UI state | **Changed:** `adapter-react` is gone (DL-05). **Direction decided 30 Nov (DL-45):** `run` inside TanStack Query's fetch function when it is installed, else the hook recipe (section 2a RP-08). Still open: render-state type and invalidation hub (option b would add a type to core). Was: still open, what replaces `useOp` (Q-P3-16) |
 | D-28 AI extras | **Decided by DL-05 as to form:** options b (shared helper in `adapter-ai`) and c (`labs-ai` package) are packages over a library, which DL-05 excludes; option a (recipes only) remains. Still open as recipe content: Q-C03-01 / Q-C04-03 "SDK native credentials or the `lazy()` + `fetch` exchange?" |
 | D-05 detached work | **Changed premise:** "adapters pass the background scope to `waitUntil`" → the Lambda and Workers recipes do. Still open: Q-C08-04 "a sanctioned form of detached work: `deps.background.spawn(op)` on a `wire`-owned scope?" |
 | D-24 failures across a process boundary | **Changed premise:** the consumers are the oRPC, AI and MCP recipes, not packages; option c becomes "each recipe decides its own wire form". Still open: which option? |
@@ -282,7 +328,7 @@ State words: **moot** = closed by DL-05; **resolved** = already closed before DL
 | adapter-http-08 | **moot** | Was: which HTTP adapters are core-owned vs labs |
 | adapter-fastify-01 | recipe | `make(request, reply, input)` order? |
 | adapter-orpc-01 to -06 | recipe | Contract validation stays `BAD_REQUEST`; streaming end by `err(f)`; client stream items `Result`; path-traversal guard as interceptor; duplicate routes as app test; `RpcUnavailable.message` content |
-| adapter-node-01 | recipe | Option names of the process-main recipe (`exitCode`, `report`, `onExit`, `exitTimeoutMs`, `signals`)? (`onExit` clash: Q-P3-11) |
+| adapter-node-01 | recipe | Option names of the process-main recipe (`exitCode`, `report`, `onShutdown`, `exitTimeoutMs`, `signals`)? (`onShutdown` is decided, DL-55; it was `onExit`, the clash of Q-P3-11. The other names are open) |
 | adapter-node-02 | **moot** | Was: export budget of a runtime adapter |
 | adapter-node-03 to -06, -08 | recipe | Configurable signals; second signal; dispose deps and code on disposal error; no `process.exit`; abort reason after a signal (the "+1 export" alternative of -08 becomes "a recipe class") |
 | adapter-node-07 | **moot** | Was: helper process in a labs package (excluded); the recipe shows plain `spawn`/`execFile` |
@@ -310,9 +356,12 @@ Totals: moot 9 (adapter-http-02, adapter-http-08, adapter-node-02, adapter-node-
 | Q-P3-02 | **Closed by DL-05:** no adapter package stays |
 | Q-P3-03 | **Closed by DL-05:** `transaction(body)` lives in the SQL recipe |
 | Q-P3-10 | **Closed by DL-05:** ready classifiers are recipes only |
-| Q-P3-11 | Open, premise changed: the `onExit` callback belongs to the process-main recipe |
+| Q-P3-11 | **Closed 30 Nov (DL-55):** the callback of the process-main recipe is `onShutdown`. Was: open, premise changed: the `onExit` callback belongs to the process-main recipe |
 | Q-MIG-02, Q-MIG-06 | **Closed by DL-05** (§4) |
-| Q-P3-14 to Q-P3-21 | New (G2, G3, R1, this plan): inbound `airlock` form; type helper for failure maps; React; `require-abandon-after` detection; ledger disposition `adapter`; SQL transient level; "adapter" on the banned list; recipe pins and stamps |
+| Q-P3-14 to Q-P3-21 | New (G2, G3, R1, this plan): inbound `airlock` form; type helper for failure maps; React; `require-abandon-after` detection; ledger disposition `adapter`; SQL transient level; "adapter" on the banned list; recipe pins and stamps. **State after 30 Nov:** closed: Q-P3-16 (React, DL-45), Q-P3-19 (SQL transient level, DL-54), Q-P3-20 (banned word, DL-51), Q-P3-21 (pins, DL-53). Still open: Q-P3-14, Q-P3-15, Q-P3-17, Q-P3-18 |
+| Q-P3-08, Q-P3-09 | **Closed 30 Nov (DL-54):** the airlock retry default and the `transient` flag (section 2a RP-02, RP-03) |
+| Q-P3-24, Q-P3-30, Q-P3-35 | **Closed 30 Nov (DL-61):** eager wiring for servers, a failed lazy build is not kept, typed build failures for `lazy` and `keyed` (section 2a RP-07) |
+| Q-P3-31, Q-P3-36, Q-P3-37 | **Closed 30 Nov (DL-62):** one result type, `unwrap` at edges, `quick-lru` (section 2a RP-09, RP-14) |
 
 New question raised by this plan:
 
@@ -373,3 +422,9 @@ Source: `phase3/scripts-recipes/families.json` (field `B`). Each id is counted o
 - BP-03 Counts are text matches. Source type: tool verification (`phase3/scripts-recipes/*.mjs`). Caveat: a statement whose `beTarget` describes adapter behaviour without naming the package or an export is missed (Workers shows 0 for that reason; the spec cites 3 statements that are core). The per-spec citation count (362) is the upper bound.
 - BP-04 Recipes in user code are harder to lint. Source type: own analysis (Q-P3-15, Q-P3-17). Caveat: package imports made `opRoute`, `lambdaHandler` and `runMain` easy to find; user-owned copies may be renamed. A small type helper or a marker is the usual answer; whichever is chosen must itself be in the agent guide (DL-12).
 - BP-05 The ready classifiers are the most valuable recipes. Source type: own analysis (R3: the router's database errors; DL-16). Caveat: they also age fastest (driver codes change between majors, R1 RISK-10); they should be the first recipes to get pinned-version tests and a version stamp (Q-P3-21).
+- BP-06 A policies module only helps if recipes cannot carry numbers. Source type: user decision (DL-42) plus own analysis. Caveat: a copied recipe is user code, and the fastest fix for one slow service is a number typed into its airlock. The duplication check finds two equal copies, not one stray number; the recipe test "no retry number in the recipe file" covers what we publish, and review covers the user's copy.
+- BP-07 A default retry is safe only because of two guards. Source type: user decision (DL-54) plus own analysis. Caveat: the `transient` flag on the class and the statement-against-transaction rule are what make "on by default" safe. A classifier recipe that flags a class too freely (a timeout after the request was sent, for example) repeats side effects for every user of that recipe. Each flagged class needs a sentence in the recipe page saying why it is safe.
+- BP-08 Retrying a transaction re-runs code, not only SQL. Source type: industry practice (serialization-failure retry loops in Postgres documentation and ORMs) plus own analysis. Caveat: a body that sends an email or calls an API before commit sends it twice. The recipe page must say "database work only inside `transaction`", and Q-LT-28 asks whether the type system can say it.
+- BP-09 Detection that never asks must show its evidence. Source type: own analysis of DL-43 and DL-45. Caveat: `cli init` decides the placement and the React pattern from files it finds; a wrong guess is cheap to fix only on day one. The evidence line in its output and a config override are part of the recipe plan, not an extra.
+- BP-10 With TanStack Query the best recipe is no recipe. Source type: user decision (DL-45). Caveat: a one-line pattern is easy to get slightly wrong (dropping the query's `signal`, or returning the result object where the library expects a value or a rejection). Lint `forward-signal` and `unwrap-at-edges` cover both; the agent guide should show the line once, complete.
+- BP-11 A licence is checked per version, not per package name. Source type: verified with `npm view` (30 Nov 2026: `quick-lru` 8.0.0 MIT; `lru-cache` 11.5.4 BlueOak-1.0.0). Caveat: a package can change licence between majors, so the docs CI licence check must run on the pinned versions, weekly with the Renovate PRs (DL-53).

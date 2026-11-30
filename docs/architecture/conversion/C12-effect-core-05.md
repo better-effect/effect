@@ -50,7 +50,7 @@ Package fate: see package summary
 | `suspend` | const | `platform` | `const lazy = async function* () { yield* open(); }` | A generator function is already lazy |
 | `fail` | const | `open` | Today: the consuming op does `return fail(new SourceDown())`; a source that fails per element yields `Result<T, E>` values. Q-C08-10 | Typed stream failures are undecided |
 | `failSync` | const | `open` | Today: same as `fail`: `return fail(makeError())` in the consuming op. Q-C08-10 | Typed stream failures are undecided |
-| `failCause` | const | `platform` | `async function* () { throw defect; }` | Defects are throws; no Cause (DL-07) |
+| `failCause` | const | `platform` | `async function* () { throw defect; }` | Defects are throws; no Cause (DL-27) |
 | `die` | const | `platform` | `async function* () { throw new Error("unreachable"); }` | Defect |
 | `failCauseSync` | const | `platform` | `async function* () { throw makeDefect(); }` | Same |
 | `fromIteratorSucceed` | const | `platform` | `Iterator.from(iterator)` | ES2025; or use the iterable it came from |
@@ -137,23 +137,23 @@ Package fate: see package summary
 | `peel` | const | `platform` | `const it = src[Symbol.asyncIterator](); const head = await it.next(); const rest = { [Symbol.asyncIterator]: () => it };` | Read a header, keep the rest |
 | `buffer` | const | `package` | `buffer(src, { capacity: 16 })` | `@better-effect/stream` (N-C08-05); `overflow: "slide" \| "drop"` as for `channel` |
 | `bufferArray` | const | `not-needed` | `buffer(src, { capacity: 16 })` | Array-chunk variant; elements travel one at a time, group explicitly with `batch` |
-| `catchCause` | const | `platform` | `async function* () { try { yield* src; } catch (e) { yield* fallback(e); } }` | Defects are throws; no Cause (DL-07) |
-| `catchDefect` | const | `platform` | `async function* () { try { yield* src; } catch (e) { yield* fallback(e); } }` | Defects are throws; no Cause (DL-07) |
-| `tapCause` | const | `platform` | `async function* () { try { yield* src; } catch (e) { report(e); throw e; } }` | Defects are throws; no Cause (DL-07) |
+| `catchCause` | const | `platform` | `async function* () { try { yield* src; } catch (e) { yield* fallback(e); } }` | Defects are throws; no Cause (DL-27) |
+| `catchDefect` | const | `platform` | `async function* () { try { yield* src; } catch (e) { yield* fallback(e); } }` | Defects are throws; no Cause (DL-27) |
+| `tapCause` | const | `platform` | `async function* () { try { yield* src; } catch (e) { report(e); throw e; } }` | Defects are throws; no Cause (DL-27) |
 | `catch` | re-export | `open` | Today: `recover(consume, { SourceDown: () => fallbackValue })` on the op that consumes the stream. Q-C08-10 | Typed stream failures are undecided |
 | `tapError` | const | `open` | Today: `const r = await settle(consume); if (r.kind === "failure") log(r.error);` around the consuming op. Q-C08-10 | Typed stream failures are undecided |
-| `tapErrorTag` | const | `open` | Today: `if (r.kind === "failure" && r.error._tag === "SourceDown") log(r.error)` after `settle(consume)`. Q-C08-10 | Typed stream failures are undecided |
-| `tapDefect` | const | `platform` | `async function* () { try { yield* src; } catch (e) { report(e); throw e; } }` | Defects are throws; no Cause (DL-07) |
+| `tapErrorTag` | const | `open` | Today: `if (r.kind === "failure" && r.error.name === "SourceDown") log(r.error)` after `settle(consume)`. Q-C08-10 | Typed stream failures are undecided |
+| `tapDefect` | const | `platform` | `async function* () { try { yield* src; } catch (e) { report(e); throw e; } }` | Defects are throws; no Cause (DL-27) |
 | `catchIf` | const | `open` | Today: `recover(consume, { SourceDown: (e) => (e.transient ? fallbackValue : fail(e)) })`. Q-C08-10 | Typed stream failures are undecided |
 | `catchFilter` | const | `open` | Today: same as `catchIf`: decide inside the `recover` handler. Q-C08-10 | No Filter type |
 | `catchTag` | const | `open` | Today: `recover(consume, { SourceDown: () => fallbackValue })`. Q-C08-10 | Typed stream failures are undecided |
 | `catchTags` | const | `open` | Today: `recover(consume, { SourceDown: …, BadRow: … })`. Q-C08-10 | Typed stream failures are undecided |
-| `catchReason` | const | `not-needed` | `switch (error.reason._tag) { case "RateLimited": … }` inside the handler | Nested-reason helpers are a plain switch |
-| `catchReasons` | const | `not-needed` | `switch (error.reason._tag) { case "RateLimited": …; case "Expired": … }` inside the handler | Same |
+| `catchReason` | const | `not-needed` | `switch (error.reason.name) { case "RateLimited": … }` inside the handler | Nested-reason helpers are a plain switch |
+| `catchReasons` | const | `not-needed` | `switch (error.reason.name) { case "RateLimited": …; case "Expired": … }` inside the handler | Same |
 | `unwrapReason` | const | `not-needed` | `mapError(consume, (e) => e.reason)` | Promote the nested union by mapping the error |
 | `mapError` | const | `open` | Today: `mapError(consume, (e) => new ImportFailed({ cause: e }))` on the consuming op. Q-C08-10 | Typed stream failures are undecided |
-| `catchCauseIf` | const | `platform` | `async function* () { try { yield* src; } catch (e) { if (!isRecoverable(e)) throw e; yield* fallback(e); } }` | Defects are throws; no Cause (DL-07) |
-| `catchCauseFilter` | const | `platform` | `async function* () { try { yield* src; } catch (e) { if (!isRecoverable(e)) throw e; yield* fallback(e); } }` | Defects are throws; no Cause (DL-07) |
+| `catchCauseIf` | const | `platform` | `async function* () { try { yield* src; } catch (e) { if (!isRecoverable(e)) throw e; yield* fallback(e); } }` | Defects are throws; no Cause (DL-27) |
+| `catchCauseFilter` | const | `platform` | `async function* () { try { yield* src; } catch (e) { if (!isRecoverable(e)) throw e; yield* fallback(e); } }` | Defects are throws; no Cause (DL-27) |
 | `orElseIfEmpty` | const | `platform` | `async function* () { let seen = false; for await (const x of src) { seen = true; yield x; } if (!seen) yield* fallback; }` |  |
 | `orElseSucceed` | const | `open` | Today: `recover(consume, { SourceDown: () => defaultValue })`. Q-C08-10 | Typed stream failures are undecided |
 | `orDie` | const | `open` | Today: nothing to write under option (c): an undeclared failure cannot be raised; to turn a typed failure into a defect, `recover(consume, { SourceDown: (e) => { throw e; } })`. Q-C08-10 | Typed stream failures are undecided |
@@ -218,7 +218,7 @@ Package fate: see package summary
 | `intersperseAffixes` | const | `platform` | `async function* () { yield start; let first = true; for await (const x of src) { if (!first) yield middle; first = false; yield x; } yield end; }` |  |
 | `interleave` | const | `platform` | `async function* () { const its = [a, b].map((st) => st[Symbol.asyncIterator]()); while (its.length) for (const it of [...its]) { const r = await it.next(); if (r.done) its.splice(its.indexOf(it), 1); else yield r.value; } }` | Alternates; continues with whichever side is left |
 | `interleaveWith` | const | `platform` | `async function* () { const ia = a[Symbol.asyncIterator](), ib = b[Symbol.asyncIterator](); for await (const left of chooser) { const r = await (left ? ia : ib).next(); if (!r.done) yield r.value; } }` | A boolean stream picks the side |
-| `interruptWhen` | const | `package` | `const stop = new AbortController(); s.spawn(op<{}>()(async ({ use }) => { await use(trigger); stop.abort(); })); for await (const x of takeUntil(src, stop.signal)) …` | `takeUntil` (N-C08-05); when you already have a signal, pass it directly takeUntil(src, signal) aborts the in-flight pull; finishing the current element first is the loop recipe (B-Stream-coreconc04-51/52). |
+| `interruptWhen` | const | `package` | `const stop = new AbortController(); s.spawn(op<{}>('name')(async ({ use }) => { await use(trigger); stop.abort(); })); for await (const x of takeUntil(src, stop.signal)) …` | `takeUntil` (N-C08-05); when you already have a signal, pass it directly takeUntil(src, signal) aborts the in-flight pull; finishing the current element first is the loop recipe (B-Stream-coreconc04-51/52). |
 | `haltWhen` | const | `package` | `takeUntil(src, stop.signal)`; finish the current element first: `for await (const x of src) { yield x; if (stop.signal.aborted) return }` | `takeUntil(src, signal)` aborts the in-flight pull; the loop above is the variant that lets the current element finish (two upstream meanings; B-Stream-coreconc04-51/52) |
 | `onExit` | const | `platform` | `async function* () { let ok = false; try { yield* src; ok = true; } finally { await cleanup(ok); } }` |  |
 | `onError` | const | `platform` | `async function* () { try { yield* src; } catch (e) { await cleanup(e); throw e; } }` |  |
@@ -238,7 +238,7 @@ Package fate: see package summary
 | `bind` | const | `not-needed` | `const a = await use(loadA); const b = f(a);` inside the generator | Do-notation; local `const` in a generator |
 | `bindEffect` | const | `not-needed` | `const a = await use(loadA); const b = f(a);` inside the generator | Do-notation; local `const` in a generator |
 | `bindTo` | const | `not-needed` | `const a = await use(loadA); const b = f(a);` inside the generator | Do-notation; local `const` in a generator |
-| `run` | const | `package` | `await use(consume(src))` where `const consume = (src: AsyncIterable<T>) => op<{…}>()(async () => { … })` | A consumer is a function from an iterable to an op (see Sink, batch C11) |
+| `run` | const | `package` | `await use(consume(src))` where `const consume = (src: AsyncIterable<T>) => op<{…}>('consume')(async () => { … })` | A consumer is a function from an iterable to an op (see Sink, batch C11) |
 | `runCollect` | const | `package` | `const items = await use(collect(src))` | `@better-effect/stream` terminal (N-C08-05); or `await Array.fromAsync(src)` |
 | `runCount` | const | `platform` | `let n = 0; for await (const _ of src) n++;` |  |
 | `runSum` | const | `platform` | `let sum = 0; for await (const x of src) sum += x;` |  |
@@ -263,7 +263,7 @@ Package fate: see package summary
 | `runIntoPubSub` | const | `new-in-be` | `await use(forEach(src, (x) => t.publish(x, signal)))` | `topic` is N-C10-02 |
 | `toPubSub` | const | `new-in-be` | `const t = topic<T>({ capacity: 16 }); s.spawn(forEach(src, (x) => t.publish(x, signal)));` | N-C10-02; close the topic when the pump ends |
 | `toPubSubTake` | const | `not-needed` | The `toPubSub` code; `t.close()` marks the end | No `Take` envelope |
-| `toQueue` | const | `package` | `const ch = channel<T>({ capacity: 16 }); s.spawn(op<{}>()(async ({ use }) => { try { await use(forEach(src, (x) => ch.send(x, signal))); } finally { ch.close(); } }));` | Bounded channel gives backpressure |
+| `toQueue` | const | `package` | `const ch = channel<T>({ capacity: 16 }); s.spawn(op<{}>('name')(async ({ use }) => { try { await use(forEach(src, (x) => ch.send(x, signal))); } finally { ch.close(); } }));` | Bounded channel gives backpressure |
 | `runIntoQueue` | const | `package` | `try { await use(forEach(src, (x) => ch.send(x, signal))); } finally { ch.close(); }` |  |
 
 ## You already have this
@@ -294,8 +294,8 @@ Two hundred and forty-nine exports. Async generators shipped in 2018 and cover a
 - `Stream.flattenTake` → `async function* () { for await (const xs of src) yield* xs; }`
 - `Stream.zipWithArray` → `async function* () { const ia = a[Symbol.asyncIterator](), ib = b[Symbol.asyncIterator](); for (;;) { const [x, y] = await Promise.all([ia.next(), ib.next()]); if (x.done || y.done) return; yield f(x.value, y.value); } }`
 - `Stream.bufferArray` → `buffer(src, { capacity: 16 })`
-- `Stream.catchReason` → `switch (error.reason._tag) { case "RateLimited": … }` inside the handler
-- `Stream.catchReasons` → `switch (error.reason._tag) { case "RateLimited": …; case "Expired": … }` inside the handler
+- `Stream.catchReason` → `switch (error.reason.name) { case "RateLimited": … }` inside the handler
+- `Stream.catchReasons` → `switch (error.reason.name) { case "RateLimited": …; case "Expired": … }` inside the handler
 - `Stream.unwrapReason` → `mapError(consume, (e) => e.reason)`
 - `Stream.combine` → Write the pull loop over two iterators directly (see the `zip` rows)
 - `Stream.combineArray` → Write the pull loop over two iterators directly (see the `zip` rows)
@@ -447,7 +447,7 @@ Until `@better-effect/stream` ships, and for the long tail it will never carry, 
 - Concurrency inside a stream is always scoped: side work is `s.spawn(…)` in the `scope` that also runs the consumer, so it is aborted and joined with it (RT-02). Fan-out to several consumers is `topic` (N-C10-02); hand-off between a producer and one consumer is `channel`.
 - No implicit chunking (see Chunk, batch C08): every `…Array` variant collapses into its element-wise sibling, and explicit grouping is `batch`.
 - `flatMap` is not a better-effect name (CC-08). Sequential flattening is a nested `for await` with `yield*`; concurrent flattening is `merge`; latest-wins is `switchMap`.
-- Sketch (example only): `const importUsers = (file: string) => op<{ errors: ImportFailed; deps: { db: Db } }>()(async ({ use, signal }) => { await using fh = await open(file); const rows = map(splitLines(fh.readableWebStream().pipeThrough(new TextDecoderStream())), parseRow); await use(forEach(batch(rows, { size: 500 }), (chunk) => use(insertUsers(chunk)))); });`
+- Sketch (example only): `const importUsers = (file: string) => op<{ errors: ImportFailed; deps: { db: Db } }>('importUsers')(async ({ use, signal }) => { await using fh = await open(file); const rows = map(splitLines(fh.readableWebStream().pipeThrough(new TextDecoderStream())), parseRow); await use(forEach(batch(rows, { size: 500 }), (chunk) => use(insertUsers(chunk)))); });`
 
 ---
 <!-- file: api/packages/effect/String.md -->
@@ -778,7 +778,7 @@ For UI state the framework's own reactive primitive is the right tool; these are
 
 - Nothing to install: `EventTarget` + `CustomEvent` when no backpressure, replay or `for await` is needed
 - [@preact/signals-core](https://www.npmjs.com/package/@preact/signals-core): signals: a value, `effect`, `computed`, synchronous subscribers. Fits because: framework-independent, tiny, no async runtime of its own; MIT.
-- [nanostores](https://www.npmjs.com/package/nanostores): atom stores with `get`, `set`, `subscribe`, `listen`. Fits because: plain objects and callbacks, adapters for every UI framework; MIT.
+- [nanostores](https://www.npmjs.com/package/nanostores): atom stores with `get`, `set`, `subscribe`, `listen`. Fits because: plain objects and callbacks, recipes for every UI framework; MIT.
 - [rxjs](https://www.npmjs.com/package/rxjs): `BehaviorSubject`: current value plus a change stream. Fits because: the widely known form of this exact primitive; interops with `for await` through a small bridge; Apache-2.0.
 
 ## Notes and gaps
@@ -994,7 +994,7 @@ Package fate: see package summary
 | `Key` | interface | `platform` | The `key` argument of Node's `"keypress"` event: `{ name, ctrl, meta, shift, sequence }` | After `readline.emitKeypressEvents(process.stdin)` |
 | `UserInput` | interface | `platform` | `for await (const [str, key] of on(process.stdin, "keypress", { signal })) …` | `on` from `node:events`; `str` is `undefined` for non-printing keys |
 | `QuitError` | class | `core` | `class Quit extends Tagged("Quit") {}` | Your own tagged error, raised in `mapError` of `airlock` |
-| `isQuitError` | const | `core` | `recover(ask, { Quit: () => undefined })` | Or `error._tag === "Quit"` |
+| `isQuitError` | const | `core` | `recover(ask, { Quit: () => undefined })` | Or `error.name === "Quit"` |
 | `Terminal` | const | `not-needed` | Nothing to write; the dep is a named key: `deps: { term: Term }` | No service tags (CC-03) |
 | `make` | const | `platform` | `const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); const line = await rl.question("name? ", { signal })` | As a `wire()` factory, with `rl.close()` on disposal |
 
@@ -1051,7 +1051,7 @@ Package fate: see package summary
 | `Hunk` | interface | `out-of-scope` | An element of `structuredPatch(…).hunks`: `{ oldStart, oldLines, newStart, newLines, lines }` |  |
 | `HunkLine` | interface | `out-of-scope` | A string of `hunk.lines`, prefixed with `" "`, `"+"` or `"-"` | Unified-diff convention |
 | `TextDiffError` | class | `core` | `class PatchRejected extends Tagged("PatchRejected")<{ file: string }> {}` | Your own tagged error; raised when `applyPatch` returns `false` |
-| `isTextDiffError` | const | `core` | `recover(applyChanges, { PatchRejected: () => … })` | Or `error._tag === "PatchRejected"` |
+| `isTextDiffError` | const | `core` | `recover(applyChanges, { PatchRejected: () => … })` | Or `error.name === "PatchRejected"` |
 | `diffWith` | const | `out-of-scope` | `diffArrays(before, after, { comparator: (a, b) => a.id === b.id })` from the `diff` package |  |
 | `diff` | const | `out-of-scope` | `diffArrays(before, after)` from the `diff` package |  |
 | `lines` | const | `out-of-scope` | `diffLines(before, after)` from the `diff` package |  |
@@ -1139,7 +1139,7 @@ Package fate: see package summary
 
 ## You already have this
 
-A tracing interface shaped like OpenTelemetry, so that an adapter can translate it into OpenTelemetry.
+A tracing interface shaped like OpenTelemetry, so that a recipe can translate it into OpenTelemetry.
 
 **The concept is gone; write this instead** (`not-needed`, 6)
 
@@ -1182,7 +1182,7 @@ The upstream types mirror these one for one; skip the mirror.
 - Q-C12-02 (open): does `traced` take span options as a third argument, `traced("charge", op, { kind: SpanKind.CLIENT, attributes, links, root })`, or is `traced` name-only and anything else done with `tracer.startActiveSpan` by hand? G2 lists only `traced(name, op)`. Outgoing calls want `kind: CLIENT` and consumers want links, so name-only pushes common cases to the long form. Related: the P03 tracing page asks how `traced` makes its span active for nested ops (OTel context manager versus carrying the context on the op `ctx`).
 - Without a registered SDK the OTel API returns non-recording spans, which is the counterpart of upstream's built-in tracer: code runs, nothing is exported. Tests register a provider with `InMemorySpanExporter` and assert on finished spans.
 - Trace levels do not exist in OpenTelemetry. The control that does exist is sampling (`ParentBasedSampler`, `TraceIdRatioBasedSampler`) on the provider, plus not wrapping an op in `traced` when its span would be noise.
-- Incoming trace context is extracted from headers with `propagation.extract(context.active(), request.headers)` (W3C Trace Context, ST-17); adapters (the `airlocks/` recipes (DL-05)) do this at the edge.
+- Incoming trace context is extracted from headers with `propagation.extract(context.active(), request.headers)` (W3C Trace Context, ST-17); recipes (the `airlocks/` recipes (DL-05)) do this at the edge.
 
 ---
 <!-- file: api/packages/effect/Trie.md -->
@@ -2130,9 +2130,9 @@ Package fate: see package summary
 |---|---|---|---|---|
 | `TupleOf` | type | `platform` | `type Triple = readonly [number, number, number]` | Write the tuple; `FixedLengthArray<T, N>` in `type-fest` for a computed length |
 | `TupleOfAtLeast` | type | `platform` | `type AtLeastTwo<T> = readonly [T, T, ...T[]]` |  |
-| `Tags` | type | `platform` | `type Tags = MyError["_tag"]` | Indexed access on the union |
-| `ExcludeTag` | type | `platform` | `Exclude<MyError, { _tag: "NotFound" }>` |  |
-| `ExtractTag` | type | `platform` | `Extract<MyError, { _tag: "NotFound" }>` |  |
+| `Tags` | type | `platform` | `type Tags = MyError["name"]` | Indexed access on the union |
+| `ExcludeTag` | type | `platform` | `Exclude<MyError, { name: "NotFound" }>` |  |
+| `ExtractTag` | type | `platform` | `Extract<MyError, { name: "NotFound" }>` |  |
 | `UnionToIntersection` | type | `platform` | `type UnionToIntersection<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never` | Or from `type-fest`; not used in better-effect public types (CC-09) |
 | `Simplify` | type | `platform` | `type Simplify<T> = { [K in keyof T]: T[K] } & {}` |  |
 | `Equals` | type | `platform` | `type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false` | In tests: `expectTypeOf<A>().toEqualTypeOf<B>()` from the test runner |
@@ -2157,11 +2157,11 @@ Package fate: see package summary
 | `unhandled` | interface | `not-needed` | Nothing to write; unhandled tags stay in `E` of the op that `recover` returns | Marker for inference plumbing |
 | `IsUnion` | type | `platform` | `type IsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never` | Or from `type-fest` |
 | `ReasonOf` | type | `platform` | `MyError["reason"]` |  |
-| `ReasonTags` | type | `platform` | `MyError["reason"]["_tag"]` |  |
-| `ExtractReason` | type | `platform` | `Extract<MyError["reason"], { _tag: "RateLimited" }>` |  |
-| `NarrowReason` | type | `platform` | `MyError & { reason: Extract<MyError["reason"], { _tag: "RateLimited" }> }` |  |
-| `OmitReason` | type | `platform` | `Omit<MyError, "reason"> & { reason: Exclude<MyError["reason"], { _tag: "RateLimited" }> }` |  |
-| `ExcludeReason` | type | `platform` | `Exclude<MyError["reason"], { _tag: "RateLimited" }>` |  |
+| `ReasonTags` | type | `platform` | `MyError["reason"]["name"]` |  |
+| `ExtractReason` | type | `platform` | `Extract<MyError["reason"], { name: "RateLimited" }>` |  |
+| `NarrowReason` | type | `platform` | `MyError & { reason: Extract<MyError["reason"], { name: "RateLimited" }> }` |  |
+| `OmitReason` | type | `platform` | `Omit<MyError, "reason"> & { reason: Exclude<MyError["reason"], { name: "RateLimited" }> }` |  |
+| `ExcludeReason` | type | `platform` | `Exclude<MyError["reason"], { name: "RateLimited" }>` |  |
 | `RequiredKeys` | type | `platform` | `type RequiredKeys<T> = { [K in keyof T]-?: {} extends Pick<T, K> ? never : K }[keyof T]` | Or `RequiredKeysOf` from `type-fest` |
 
 ## You already have this
@@ -2183,9 +2183,9 @@ Thirty-five type aliases, a third of which TypeScript has since shipped under th
 
 - `Types.TupleOf` → `type Triple = readonly [number, number, number]`
 - `Types.TupleOfAtLeast` → `type AtLeastTwo<T> = readonly [T, T, ...T[]]`
-- `Types.Tags` → `type Tags = MyError["_tag"]`
-- `Types.ExcludeTag` → `Exclude<MyError, { _tag: "NotFound" }>`
-- `Types.ExtractTag` → `Extract<MyError, { _tag: "NotFound" }>`
+- `Types.Tags` → `type Tags = MyError["name"]`
+- `Types.ExcludeTag` → `Exclude<MyError, { name: "NotFound" }>`
+- `Types.ExtractTag` → `Extract<MyError, { name: "NotFound" }>`
 - `Types.UnionToIntersection` → `type UnionToIntersection<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never`
 - `Types.Simplify` → `type Simplify<T> = { [K in keyof T]: T[K] } & {}`
 - `Types.Equals` → `type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false`
@@ -2201,11 +2201,11 @@ Thirty-five type aliases, a third of which TypeScript has since shipped under th
 - `Types.NoExcessProperties` → `const x = { a: 1 } satisfies Config`
 - `Types.IsUnion` → `type IsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never`
 - `Types.ReasonOf` → `MyError["reason"]`
-- `Types.ReasonTags` → `MyError["reason"]["_tag"]`
-- `Types.ExtractReason` → `Extract<MyError["reason"], { _tag: "RateLimited" }>`
-- `Types.NarrowReason` → `MyError & { reason: Extract<MyError["reason"], { _tag: "RateLimited" }> }`
-- `Types.OmitReason` → `Omit<MyError, "reason"> & { reason: Exclude<MyError["reason"], { _tag: "RateLimited" }> }`
-- `Types.ExcludeReason` → `Exclude<MyError["reason"], { _tag: "RateLimited" }>`
+- `Types.ReasonTags` → `MyError["reason"]["name"]`
+- `Types.ExtractReason` → `Extract<MyError["reason"], { name: "RateLimited" }>`
+- `Types.NarrowReason` → `MyError & { reason: Extract<MyError["reason"], { name: "RateLimited" }> }`
+- `Types.OmitReason` → `Omit<MyError, "reason"> & { reason: Exclude<MyError["reason"], { name: "RateLimited" }> }`
+- `Types.ExcludeReason` → `Exclude<MyError["reason"], { name: "RateLimited" }>`
 - `Types.RequiredKeys` → `type RequiredKeys<T> = { [K in keyof T]-?: {} extends Pick<T, K> ? never : K }[keyof T]`
 
 ## Use these instead
@@ -2219,9 +2219,9 @@ Types cost nothing at run time, so a type library is the one dependency nobody h
 ## Notes and gaps
 
 - G1 keeps a short list of named aliases in `@better-effect/core` (`Op`, `Result`, `Deps<op>`, plus `ValueOf` / `ErrorOf` from N-C08-03). CC-09 limits public conditional-type depth to 2, so the heavier helpers here are deliberately not re-exported; an application that wants them takes them from a type library.
-- Tagged unions: `Extract<E, { _tag: "NotFound" }>` and `Exclude<E, { _tag: "NotFound" }>` are the whole of `ExtractTag` / `ExcludeTag`; `E["_tag"]` is `Tags<E>`. `recover` uses exactly these internally to remove handled tags.
+- Tagged unions: `Extract<E, { name: "NotFound" }>` and `Exclude<E, { name: "NotFound" }>` are the whole of `ExtractTag` / `ExcludeTag`; `E["name"]` is `Tags<E>`. `recover` uses exactly these internally to remove handled tags.
 - Variance markers exist upstream to make phantom type parameters behave. An `Op<A, E, R>` is a function type, so TypeScript derives variance structurally; where a marker is wanted, `in` / `out` annotations on the type parameter are the language feature.
-- The `Reason*` helpers support upstream errors that wrap a nested `reason` union. In better-effect a nested union is narrowed with `switch (error.reason._tag)` inside a `recover` handler, and the types fall out of control-flow narrowing.
+- The `Reason*` helpers support upstream errors that wrap a nested `reason` union. In better-effect a nested union is narrowed with `switch (error.reason.name)` inside a `recover` handler, and the types fall out of control-flow narrowing.
 - `Concurrency` maps to the option type of `all`: `{ concurrency: number | "unbounded" }` (R3 uses `"unbounded"`). Upstream also has `"inherit"`, which reads an ambient setting; there is no ambient setting to inherit.
 
 ---
@@ -2293,7 +2293,7 @@ Package fate: see package summary
 | `typeSymbol` | type | `not-needed` | Nothing to write; delete the import | Protocol key type |
 | `ignoreSymbol` | const | `not-needed` | Nothing to write; delete the import | Protocol key |
 | `ignoreSymbol` | type | `not-needed` | Nothing to write; delete the import | Protocol key type |
-| `Unify` | type | `not-needed` | `op<{ errors: NotFound \| DbError }>()(async ({ use }) => (cond ? await use(a) : await use(b)))` | The declared spec is the unified type |
+| `Unify` | type | `not-needed` | `op<{ errors: NotFound \| DbError }>('name')(async ({ use }) => (cond ? await use(a) : await use(b)))` | The declared spec is the unified type |
 | `unify` | const | `not-needed` | Nothing to write; give the function a declared return type | Identity at run time |
 
 ## You already have this
@@ -2308,7 +2308,7 @@ A protocol for teaching the compiler what you meant to return. Writing it down t
 - `Unify.typeSymbol` (type) → Nothing to write; delete the import
 - `Unify.ignoreSymbol` (const) → Nothing to write; delete the import
 - `Unify.ignoreSymbol` (type) → Nothing to write; delete the import
-- `Unify.Unify` → `op<{ errors: NotFound | DbError }>()(async ({ use }) => (cond ? await use(a) : await use(b)))`
+- `Unify.Unify` → `op<{ errors: NotFound | DbError }>('name')(async ({ use }) => (cond ? await use(a) : await use(b)))`
 - `Unify.unify` → Nothing to write; give the function a declared return type
 
 ## Use these instead
@@ -2342,7 +2342,7 @@ Package fate: see package summary
 |---|---|---|---|---|
 | `SingleShotGen` | class | `not-needed` | `const user = await use(loadUser(id))` | No generator protocol to adapt |
 | `Variance` | interface | `not-needed` | Nothing to write; delete the import | HKT variance marker (see HKT, batch C09) |
-| `Gen` | type | `not-needed` | `op<{ errors: E; deps: R }>()(async ({ use }) => …)` | The body is an async function; its type is ordinary |
+| `Gen` | type | `not-needed` | `op<{ errors: E; deps: R }>('name')(async ({ use }) => …)` | The body is an async function; its type is ordinary |
 | `internalCall` | const | `not-needed` | Nothing to write; call the function | Frame-marking trick for the upstream tracer |
 
 ## You already have this
@@ -2353,7 +2353,7 @@ The scaffolding behind `yield*`. With `await` the building stands up by itself.
 
 - `Utils.SingleShotGen` → `const user = await use(loadUser(id))`
 - `Utils.Variance` → Nothing to write; delete the import
-- `Utils.Gen` → `op<{ errors: E; deps: R }>()(async ({ use }) => …)`
+- `Utils.Gen` → `op<{ errors: E; deps: R }>('name')(async ({ use }) => …)`
 - `Utils.internalCall` → Nothing to write; call the function
 
 ## Use these instead

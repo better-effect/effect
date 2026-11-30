@@ -13,9 +13,13 @@
  * backoff is opt-in); a `Retry-After` hint on the failure is honoured; every wait is a whole
  * number of milliseconds. Lint `no-instant-network-retry` (warning) flags a retry with no
  * wait around a network call.
+ *
+ * Pass 4, 30 Nov 2026: `retry` and `fallback` check the `Idempotent` marker of core (DL-48):
+ * an op that can fail with `Timeout` and is not marked `idempotent(…)` is a compile error.
+ * Failures are matched by `name` (DL-58).
  * Not shipped (⚑ D-22): cron policies, circuit breaker, rate limiter (recipes on "Retry and repeat").
  */
-import type { AnyOp, Deps, ErrorOf, Op, Intersect, TagOf, TaggedError, ValueOf } from "./core.js";
+import type { AnyOp, Deps, ErrorOf, Op, Intersect, TagOf, TaggedError, ValueOf, Idempotent } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Policies: plain functions of the decision info
@@ -99,7 +103,7 @@ export interface AttemptPosition {
 
 /**
  * One event per run start and exactly one end event per started run, in order.
- * A data union, so the discriminant is `kind` (D-29). End kinds mirror `Outcome` (D-01).
+ * A data union, so the discriminant is `kind` (D-29). End kinds mirror `Result` (D-01).
  * `delay`: ms until the next run, or `undefined` when no run follows (⚑ D-52 / Q-C01-03).
  * An abort is its own event, never a failure (⚑ D-52 / Q-B-coreother02-09).
  */
@@ -114,7 +118,27 @@ export type AttemptEvent<A, E> =
 // 3. retry
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Which typed failures may be retried: one tag, a list of tags, or a predicate. Default: every typed failure. */
+/**
+ * Compile-time guard of `retry` and `fallback` (DL-48; G6 QS-45). When the op's failures include
+ * core's `Timeout`, a run that timed out may still be in progress on the other side, so running
+ * it again is only safe for an op marked with `idempotent(…)`. The guard then requires the
+ * marker: without it the call needs one more argument, named `markTheOpIdempotent`, that no
+ * value can fill (the pattern `recover` uses for unknown keys), so the compiler reports
+ * "Expected 3 arguments" and names it.
+ * Fixes: wrap the op that is retried, `retry(idempotent(timeout(x, ms)))`, when the call is safe
+ * to repeat (a read, or a write with an idempotency key, PT-34); or take `Timeout` out of the
+ * failures first, `retry(recover(timeout(x, ms), { Timeout: … }))`; or put the `timeout` outside
+ * the `retry`.
+ */
+export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
+  ? [] // failure type `any` (also the state of an inline generic op during inference): no check
+  : [Extract<ErrorOf<O>, { readonly name: "Timeout" }>] extends [never]
+    ? []
+    : O extends Idempotent
+      ? []
+      : [markTheOpIdempotent: never];
+
+/** Which typed failures may be retried: one failure name, a list of names, or a predicate. Default: every typed failure. */
 export type RetryOnError<E> =
   | TagOf<E>
   | readonly TagOf<E>[]
@@ -166,6 +190,8 @@ export type RetryOptions<A, E> = Spacing<E, A> & {
  *   `delay` or `policy` around an op that calls the network.
  * - A `Retry-After` hint on the failure is honoured (`retryAfter` option).
  * - Ends with the outcome of the last run. Defects are never retried; an abort ends at once.
+ * - Idempotency (DL-48): an op whose failures include `Timeout` must carry the `Idempotent`
+ *   marker (`RetrySafe`), otherwise the call does not compile.
  * - Waits on the run's clock (`sleep`) and its signal (⚑ D-11).
  * - Options are checked against the op: the type parameter is the op itself (`O`), and the
  *   options are typed from `ValueOf<O>` / `ErrorOf<O>`, so the op alone fixes the types. A
@@ -178,6 +204,7 @@ export type RetryOptions<A, E> = Spacing<E, A> & {
 export declare function retry<O extends AnyOp>(
   op: O,
   options?: RetryOptions<ValueOf<O>, ErrorOf<O>>,
+  ...idempotency: RetrySafe<O>
 ): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -216,11 +243,10 @@ export declare function repeat<O extends AnyOp>(op: O, options?: RepeatOptions<V
  */
 export declare class StepUnavailable extends Error implements TaggedError<"StepUnavailable"> {
   constructor(fields: { readonly step: number; readonly cause: unknown });
-  readonly _tag: "StepUnavailable";
   readonly name: "StepUnavailable";
   readonly step: number;
   readonly cause: unknown;
-  toJSON(): { readonly _tag: "StepUnavailable"; readonly [field: string]: unknown };
+  toJSON(): { readonly name: "StepUnavailable"; readonly [field: string]: unknown };
 }
 
 /** Deps of a step: a partial deps object, or a factory that builds it for this step's first run. */
@@ -266,6 +292,7 @@ export type FactoryFailure<S extends readonly unknown[]> = true extends {
  *   (⚑ D-52 / Q-B-coreother02-10).
  * - A defect or an abort is final at once.
  * - Ends with the first success, or with the last step's last outcome.
+ * - The same idempotency guard as `retry` (DL-48, `RetrySafe`).
  * - `steps` must be non-empty; an empty list or an invalid `times` throws `RangeError` when
  *   `fallback(…)` is called.
  */
@@ -276,4 +303,5 @@ export declare function fallback<
   op: O,
   steps: S,
   options?: FallbackOptions<ValueOf<O>, ErrorOf<O>>,
+  ...idempotency: RetrySafe<O>
 ): Op<ValueOf<O>, ErrorOf<O> | FactoryFailure<S>, Omit<Deps<O>, ProvidedByAll<S>>>;

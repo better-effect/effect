@@ -6,61 +6,98 @@
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 26 (budget QG-01: 60). Type-only exports do not count (⚑ D-36).
+ * Runtime exports: 31 (budget QG-01: 60). Type-only exports do not count (⚑ D-36).
  *
  * Propagation pass, 29 Nov 2026 evening: `run` never rejects and resolves to one of four kinds
  * (DL-27); the throwing runner and the promise-lifting helper of the earlier draft are removed
  * (DL-27, DL-29); `airlock` is the one way to bring a promise-returning call in (DL-16, DL-29);
  * `scope` takes `{ onExit: 'abort' | 'join' }`, default `'abort'` (DL-28), and `abandonAfter` (DL-17).
  * Count: 26 − 2 removed + `airlock` + `AbandonedWork` = 26.
+ *
+ * Pass 4, 30 Nov 2026 (voice decisions DL-41 to DL-62):
+ * - One result type, `Result`, with four kinds told apart by `kind`; the earlier two-shape
+ *   result (`ok: true | false`) and the error class that carried a typed failure are removed (DL-62).
+ * - The list of secondary endings is the field `errors` (DL-46).
+ * - Typed failures are told apart by the platform field `name` (DL-58 C4); `recover` keys by it.
+ * - `unwrap(result)`: value or throw, for edges only (DL-62, lint `unwrap-at-edges`).
+ * - Ops are named at definition, `op<Spec>('loadUser')(…)` (DL-50, lint `name-your-ops`).
+ * - `all` runs in parallel by default; `race` (first to settle) and `any` (first success) are both
+ *   exports (DL-59; D-61 and D-04 closed for these points).
+ * - `idempotent(op)`: the marker `timeout` keeps and `retry` checks (DL-48).
+ * - `airlock` retries the classes listed in `transient` by default, with the named constants
+ *   `AIRLOCK_RETRY_*`; `retry: false` opts out; only classes carrying `transient: true` may be
+ *   listed (DL-54).
+ * - Separate entry `@better-effect/core/shim` (core-shim.d.ts) and a platform-feature check on
+ *   first use (DL-62).
+ * Count: 26 − the removed error class + `unwrap` + `idempotent` + 4 airlock constants = 31.
  */
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. Result
+// 1. Result: one type, four kinds (DL-62)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Success branch of a `Result`. Plain data: no prototype, no hidden fields, no `toJSON`. */
-export type Ok<A> = { readonly ok: true; readonly value: A };
+/** The `ok` kind of a `Result`. Plain data: no prototype, no hidden fields, no `toJSON`. */
+export type Ok<A> = { readonly kind: "ok"; readonly value: A };
 
-/** Typed-failure branch of a `Result`. Plain data. */
-export type Err<E> = { readonly ok: false; readonly error: E };
+/** The `failure` kind of a `Result`: an expected (typed) failure. Plain data. */
+export type Err<E> = { readonly kind: "failure"; readonly error: E; readonly errors?: readonly unknown[] };
 
 /**
- * What an op resolves to: a value or an expected (typed) failure.
- * Defects and aborts are never inside a `Result`: inside an op they travel as a rejection of the
- * op's promise, and `run` captures them as the `defect` and `aborted` kinds (DL-27, supersedes DL-07).
- */
-export type Result<A, E> = Ok<A> | Err<E>;
-
-/** Builds `{ ok: true, value }`. `value` is stored by reference. `ok(undefined)` is the empty success. */
-export declare function ok<A>(value: A): Ok<A>;
-
-/** Builds `{ ok: false, error }`. `error` is stored by reference; any value is allowed. */
-export declare function err<E>(error: E): Err<E>;
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 2. Outcome (what `run` resolves to and `settle` reports)
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * The four ways an op can end. A data union, so the discriminant is `kind` (never `_tag`).
+ * The one result type (DL-62, Q-P3-31 closed): the four ways an op can end, told apart by
+ * `kind`. A data union, so the discriminant is `kind`; failure classes are told apart by `name`.
+ *
+ *     const r = await run(loadUser(id), deps, { signal });
+ *     if (r.kind === 'ok') return r.value;
+ *     switch (r.kind) { case 'failure': …; case 'defect': …; case 'aborted': … }
  *
  * - `ok`: the value.
  * - `failure`: the typed failure, same object that was passed to `fail`.
  * - `defect`: the thrown value, same object, never re-wrapped.
  * - `aborted`: `signal.reason` of the signal that stopped the op.
  *
- * `suppressed` lists the endings that lost to the reported one when several happened
- * together (order: as they were observed). It is absent when nothing was suppressed.
+ * `errors` (DL-46) lists the endings that lost to the reported one when several happened
+ * together (order: as they were observed). It is absent when there were none. Handed to a
+ * logger or an error tracker it maps to the platform's own shapes: endings of siblings are an
+ * `AggregateError`, an earlier ending replaced by a cleanup error is a `SuppressedError`
+ * (⚑ Q-API-core-15, new, open: which function does that conversion).
  *
- * ⚑ D-01 / Q-U-P02-03 (shape, recommended, not decided).
- * ⚑ D-04 / Q-P01-06 (`suppressed` and precedence defect > failure > aborted; recommended, not decided).
+ * Who produces which kinds:
+ * - `run` and `settle` report all four.
+ * - An op called directly as a function, `asResult` and `allSettled` only ever produce `ok` and
+ *   `failure`: there a defect or an abort travels as a rejection (⚑ Q-API-core-14, new, open:
+ *   whether their types should say so with `Ok<A> | Err<E>`).
+ *
+ * Precedence when several endings happen together: defect > failure > aborted (D-04 / Q-P01-06,
+ * confirmed with CC-01 on 29 Nov).
+ * ⚑ D-01 / Q-U-P02-03 (field names `value`, `error`, `defect`, `reason`; recommended, not decided).
  */
-export type Outcome<A, E> =
-  | { readonly kind: "ok"; readonly value: A }
-  | { readonly kind: "failure"; readonly error: E; readonly suppressed?: readonly unknown[] }
-  | { readonly kind: "defect"; readonly defect: unknown; readonly suppressed?: readonly unknown[] }
-  | { readonly kind: "aborted"; readonly reason: unknown; readonly suppressed?: readonly unknown[] };
+export type Result<A, E> =
+  | Ok<A>
+  | Err<E>
+  | { readonly kind: "defect"; readonly defect: unknown; readonly errors?: readonly unknown[] }
+  | { readonly kind: "aborted"; readonly reason: unknown; readonly errors?: readonly unknown[] };
+
+/** Builds `{ kind: 'ok', value }`. `value` is stored by reference. `ok(undefined)` is the empty success. */
+export declare function ok<A>(value: A): Ok<A>;
+
+/** Builds `{ kind: 'failure', error }`. `error` is stored by reference; any value is allowed. */
+export declare function err<E>(error: E): Err<E>;
+
+/**
+ * Edge helper (DL-62, Q-P3-36 closed): returns the value of an `ok` result and throws for the
+ * other three kinds, for a callback that has to reject (a TanStack Query fetch function, a
+ * platform handler, a test runner).
+ *
+ *     queryFn: async ({ signal }) => unwrap(await run(loadUser(id), deps, { signal }))
+ *
+ * - `failure`: throws the failure itself when it is an `Error` (every `Tagged` instance is one);
+ *   any other value is thrown as an `Error` whose `cause` is that value.
+ * - `defect`: throws the defect, same object. `aborted`: throws `reason`, same object.
+ * - The thrown object is never modified; a result's `errors` list is not attached to it.
+ * - Edges only: lint `unwrap-at-edges` (error) rejects it inside an op body, where `use` is the
+ *   way to take a value.
+ */
+export declare function unwrap<A, E>(result: Result<A, E>): A;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. Op, contexts, clock
@@ -110,8 +147,11 @@ export interface RunContext {
  *
  * - `A`: value on success. `E`: union of declared typed failures. `R`: object type of required deps.
  * - Calling it runs the body once; calling it again runs it again.
- * - Resolves to `Result<A, E>`. Rejects with the thrown value on a defect, and with
- *   `signal.reason` when it stopped because its signal aborted.
+ * - Called directly it resolves to `{ kind: 'ok' }` or `{ kind: 'failure' }`, rejects with the
+ *   thrown value on a defect, and with `signal.reason` when it stopped because its signal
+ *   aborted. `run` turns those two rejections into the `defect` and `aborted` kinds.
+ * - `name` (the platform's `Function.name`) is the name given at definition (DL-50); spans,
+ *   stack frames and `AbandonedWork` use it.
  * - Never throws synchronously.
  *
  * ⚑ D-36 (no brand; two copies of `@better-effect/core` interoperate; recommended, not decided).
@@ -170,7 +210,7 @@ export interface OpContext<E, R> {
    * - Compile time: the sub-op's failures must be a subset of `E` and its deps must be
    *   satisfied by `R` (DL-02). Anything else is a type error on the argument.
    * - Typed failure of the sub-op: the enclosing body stops at this `await` and the
-   *   enclosing op resolves to `{ ok: false, error }` with the same error object.
+   *   enclosing op resolves to `{ kind: "failure", error }` with the same error object.
    *   `finally` blocks and `using` disposals between here and the op boundary run.
    * - Defect or abort of the sub-op: rethrown unchanged.
    * - If this run's signal is already aborted, the sub-op is not started and `use`
@@ -182,7 +222,7 @@ export interface OpContext<E, R> {
 
   /**
    * Ends the body with a typed failure. Never returns; write `return fail(e)` so that
-   * control flow is visible. The op resolves to `{ ok: false, error }` with the same object.
+   * control flow is visible. The op resolves to `{ kind: "failure", error }` with the same object.
    * Not callable when the spec declares no errors (`E` is `never`).
    * ⚑ D-30 (errors are always declared; recommended, not decided).
    */
@@ -202,19 +242,23 @@ export interface OpContext<E, R> {
 }
 
 /**
- * Declares an op. Two calls: the first fixes the spec (type argument only), the second takes the body.
+ * Declares an op. Two calls: the first fixes the spec (type argument) and the op's name, the
+ * second takes the body (DL-50: an op is named at definition).
  *
  *     const loadUser = (id: string) =>
- *       op<{ errors: NotFound | DbError; deps: { db: Db } }>()(async ({ deps, fail, signal }) => { … });
+ *       op<{ errors: NotFound | DbError; deps: { db: Db } }>("loadUser")(async ({ deps, fail, signal }) => { … });
  *
- * - `op()` with no type argument declares no failures and no deps.
+ * - The name is required. It becomes the `name` of the returned function and feeds the span
+ *   (`@better-effect/otel`), the stack frame and the list of live ops; lint `name-your-ops`
+ *   (error) rejects an empty or computed name. `traced('name', x)` is only for extra spans.
+ * - `op('ping')` with no type argument declares no failures and no deps.
  * - The body is a native async function: breakpoints, stacks and `await` are the platform's (DL-01).
- * - The body's return value becomes `{ ok: true, value }`. A value thrown by the body is a
+ * - The body's return value becomes `{ kind: "ok", value }`. A value thrown by the body is a
  *   defect: the op's promise rejects with that same value, and `run` reports it as
  *   `{ kind: 'defect', defect }` with the same object (DL-27).
  * - Building an op runs nothing and allocates no `Error` (⚑ Q-B-coreother04-13, not in R5).
  */
-export declare function op<Spec extends OpSpec = {}>(): <A>(
+export declare function op<Spec extends OpSpec = {}>(name: string): <A>(
   body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>,
 ) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>>;
 
@@ -228,44 +272,68 @@ export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R,
 /**
  * Runs an op: `run(op, deps, { signal })`. The only runner (DL-27, one way per task).
  *
- * - Never rejects and never throws synchronously. Always resolves to an `Outcome<A, E>`:
+ * - Never rejects and never throws synchronously. Always resolves to a `Result<A, E>`:
  *   - `{ kind: 'ok', value }`;
  *   - `{ kind: 'failure', error }`: the typed failure, same object that was passed to `fail`;
  *   - `{ kind: 'defect', defect }`: the value the code threw, the original object with its own
  *     stack, never wrapped or copied;
  *   - `{ kind: 'aborted', reason }`: `signal.reason` of the run's signal. If the signal is already
  *     aborted on entry, the body is never called.
- * - At an edge: `const r = await run(x, deps); if (r.kind !== 'ok') …`. In tests:
+ * - At an edge: `const r = await run(x, deps); if (r.kind !== 'ok') …`, or
+ *   `unwrap(await run(x, deps))` when the edge has to throw. In tests:
  *   `expectOk(await run(x, deps))` from `@better-effect/test`.
  * - An edge that wants the platform's error channel to see a defect (a Lambda log, Sentry)
  *   reports or rethrows `r.defect` itself; `run` does not.
  * - Extra keys in `deps` are accepted (structural typing).
  *
  * ⚑ D-36 / Q-U-P02-11 (`run(op)` without deps when `R` is `{}`; recommended, not decided).
- * ⚑ D-01 (open): `run` and `settle` now report the same four kinds (premise changed by DL-27).
- * ⚑ Q-P3-31 (open): the field names of the run result (`value`, `error`, `defect`, `reason` here, as in `Outcome`).
+ * ⚑ D-01 (open): `run` and `settle` report the same four kinds (premise changed by DL-27).
+ * Q-P3-31 decided 30 Nov (DL-62): one result type; field names as in `Result`.
  */
-export declare function run<A, E, R>(op: Op<A, E, R>, ...args: RunArgs<R>): Promise<Outcome<A, E>>;
+export declare function run<A, E, R>(op: Op<A, E, R>, ...args: RunArgs<R>): Promise<Result<A, E>>;
+
+/** A class whose instances an airlock can classify into (any `Tagged` class qualifies). */
+export type FailureClass = abstract new (...args: any[]) => unknown;
 
 /**
- * An `Error` that carries a typed failure, for an edge that has to hand a failure to a channel
- * that only takes errors (a platform handler that must reject, a test runner).
- * Core never throws it (DL-27): an inbound airlock recipe constructs it when it needs one.
- * `error` and `cause` are the original failure object (same reference).
- * `message` names the failure's `_tag` when it has one.
- * ⚑ Q-B-coreother04-09 (fields `error` and `cause`; not in R5, batch assumption; not decided).
- * ⚑ Q-API-core-12 (new, open): does `OpFailure` stay a core export now that no core function throws it?
- *   The behaviour pass raised the same point as Q-P3-31, together with the field names of the run result.
+ * A failure class that is safe to repeat: its instances carry `transient: true` (DL-54, Q-P3-09
+ * closed). Only such classes may be listed in an airlock's `transient`; the ready classifiers of
+ * the recipes pre-mark theirs.
+ *
+ *     class ConnectionLost extends Tagged('ConnectionLost')<{ cause: unknown }> { readonly transient = true as const; }
+ *
+ * ⚑ Q-API-core-17 (new, open): the flag is an instance field here; a second argument of
+ *   `Tagged` is the alternative.
  */
-export declare class OpFailure<E = unknown> extends Error {
-  constructor(error: E);
-  readonly name: "OpFailure";
-  readonly error: E;
-  readonly cause: E;
-}
+export type TransientClass = abstract new (...args: any[]) => { readonly transient: true };
 
-/** A class whose instances an airlock may list as transient (any `Tagged` class qualifies). */
-export type FailureClass = abstract new (...args: any[]) => unknown;
+/** Extra tries an airlock makes after a transient failure (DL-54; CC-15: a named default). */
+export declare const AIRLOCK_RETRY_TIMES: 3;
+/** Wait before the first extra try, in ms; later waits grow by `AIRLOCK_RETRY_FACTOR` (DL-54). */
+export declare const AIRLOCK_RETRY_BASE_MS: 100;
+/** Growth of the wait per extra try (DL-54). */
+export declare const AIRLOCK_RETRY_FACTOR: 2;
+/** Upper bound of one wait, in ms (DL-54). */
+export declare const AIRLOCK_RETRY_MAX_DELAY_MS: 2000;
+
+/**
+ * How an airlock retries its transient failures. Every field has a named default. Each wait is
+ * `min(maxDelay, base * factor ** (try - 1))` with full jitter (a random value below it, PT-20),
+ * on the run's clock and random source.
+ * One shared, user-owned `policies` module holds these objects (DL-42): the airlock says WHICH
+ * errors are transient, the policy says HOW to retry, for example
+ * `export const network = { times: 3, base: 100, maxDelay: 2_000 } satisfies AirlockRetry`.
+ */
+export interface AirlockRetry {
+  /** Extra tries after the first call. Default `AIRLOCK_RETRY_TIMES`. A non-negative safe integer. */
+  readonly times?: number;
+  /** Default `AIRLOCK_RETRY_BASE_MS`. */
+  readonly base?: number;
+  /** Default `AIRLOCK_RETRY_FACTOR`. */
+  readonly factor?: number;
+  /** Default `AIRLOCK_RETRY_MAX_DELAY_MS`. */
+  readonly maxDelay?: number;
+}
 
 /** Options of `airlock` without a transient list: every classified error is a typed failure. */
 export interface AirlockOptions<C> {
@@ -278,26 +346,40 @@ export interface AirlockOptions<C> {
 }
 
 /** Options of `airlock` with a transient list. */
-export interface TransientAirlockOptions<C, T extends readonly FailureClass[]> extends AirlockOptions<C> {
+export interface TransientAirlockOptions<C, T extends readonly TransientClass[]> extends AirlockOptions<C> {
   /**
    * Classes of classified errors that are safe to repeat. A call that ends in one of them is
    * tried again, and these classes are removed from the returned op's failure type (DL-16).
-   * ⚑ Q-API-core-13 (new, open): DL-16 does not say how the op ends when the tries are used up.
-   *   The classes are gone from `E`, so this spec reports the last transient error as a defect
-   *   (the original classified object); a typed "exhausted" failure is the alternative.
-   *
-   * ⚑ DV-14 / DL-16 (open, re-check Q-P3-23): whether listing a class turns retry on by default
-   *   (DL-16, jittered backoff) or only marks it, with retry given explicitly, is NOT decided
-   *   after DL-33. The retry count and delays are open as well (Q-P3-08). This spec keeps the
-   *   DL-16 reading and does not fix numbers.
+   * Only classes whose instances carry `transient: true` are accepted (compile error otherwise);
+   * lint `airlock-transient-safe` (error) checks the call sites. A SQL deadlock or serialization
+   * failure is transient only on the airlock that wraps the whole transaction, never on a
+   * statement-level one (DL-54, Q-P3-19 closed).
+   * ⚑ Q-API-core-13 (open): how the op ends when the tries are used up. The classes are gone
+   *   from `E`, so this spec reports the last transient error as a defect (the original
+   *   classified object); a typed "exhausted" failure is the alternative.
    */
   readonly transient: T;
+  /**
+   * How the transient classes are retried. Default: on, with the `AIRLOCK_RETRY_*` constants
+   * (3 extra tries, 100 ms base, ×2 with jitter, cap 2 s; DL-54, Q-P3-08 closed).
+   * `false` turns retry off: the listed classes then stay in the failure type, as if no list
+   * were given. Code migrated from Effect is written with `retry: false` (DL-56), because
+   * Effect's promise wrapper does not retry.
+   */
+  readonly retry?: AirlockRetry;
+}
+
+/** The same list with retry switched off: nothing is repeated and nothing leaves the failure type. */
+export interface NoRetryAirlockOptions<C, T extends readonly TransientClass[]> extends AirlockOptions<C> {
+  readonly transient: T;
+  readonly retry: false;
 }
 
 /**
  * What `airlock` returns: a wrapper that turns one outside call into an op.
  * `call` receives the run's own signal (no new `AbortController` is allocated); pass it on when
- * the library accepts one.
+ * the library accepts one. The op it builds has no name of its own: spans and stack frames
+ * show the enclosing op (⚑ Q-API-core-18, new, open: should an airlock call take a name?).
  */
 export interface Airlock<E> {
   <A>(call: (signal: AbortSignal) => PromiseLike<A> | A): Op<A, E, {}>;
@@ -306,27 +388,31 @@ export interface Airlock<E> {
 /**
  * The one way to bring a promise-returning or throwing call into an op (DL-16, DL-29; CC-17).
  *
- *     // airlocks/pg.ts: one per library, user-owned, copied from a recipe (DL-05)
- *     export const pg = airlock({ classify, transient: [ConnectionLost] });
+ *     // airlocks/pg.ts: one per library, user-owned, copied from a recipe (DL-05).
+ *     // Placement (DL-43): a workspace library in a monorepo, `airlocks/` in a single app.
+ *     export const pg = airlock({ classify, transient: [ConnectionLost], retry: policies.network });
  *     const rows = await use(pg((signal) => deps.db.query(sql, { signal })));
  *
  *     // a one-off call: an inline airlock with a classifier and no transient list (no retry)
- *     const body = await use(airlock({ classify: (e) => new FetchFailed({ cause: e }) })((signal) => fetch(url, { signal })));
+ *     const res = await use(airlock({ classify: (e) => new FetchFailed({ cause: e }) })((signal) => fetch(url, { signal })));
  *
  * - Resolution → `ok`. A rejection, or a synchronous throw inside `call`, → `classify(thrown)`
  *   becomes the typed failure.
- * - Without `transient` nothing is retried: one call, one result (the behaviour Effect users
- *   know from its promise-wrapping helper, DL-29).
- * - When the signal aborts while `call` is pending, the op rejects with `signal.reason` at once
- *   and `classify` is not called; the abandoned promise's later result or rejection is ignored
- *   (⚑ D-61 / Q-B-coreconc01-10; recommended, not decided).
+ * - Without `transient` nothing is retried: one call, one result.
+ * - With `transient` the listed classes are retried by default (DL-54); `retry: false` opts out.
+ * - When the signal aborts while `call` is pending, or during a wait between tries, the op
+ *   rejects with `signal.reason` at once and `classify` is not called; the abandoned promise's
+ *   later result or rejection is ignored (⚑ D-61 / Q-B-coreconc01-10; recommended, not decided).
  * - The module that owns an airlock exports an explicit failure union; the compiler checks it
  *   against `classify` through the returned `Airlock<E>` type (DL-16).
  * - Outbound only. Inbound airlocks (platform → op) are recipes written with `run`; whether
  *   `airlock` gets an inbound form is open (Q-P3-14).
  */
 export declare function airlock<C>(options: AirlockOptions<C>): Airlock<C>;
-export declare function airlock<C, const T extends readonly FailureClass[]>(
+export declare function airlock<C, const T extends readonly TransientClass[]>(
+  options: NoRetryAirlockOptions<C, T>,
+): Airlock<C>;
+export declare function airlock<C, const T extends readonly TransientClass[]>(
   options: TransientAirlockOptions<C, T>,
 ): Airlock<Exclude<C, InstanceType<T[number]>>>;
 
@@ -335,37 +421,42 @@ export declare function airlock<C, const T extends readonly FailureClass[]>(
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Instance shape shared by every `Tagged` class: an `Error` with a literal `_tag`.
- * `name` equals `_tag`. `stack` is captured at construction
- * (⚑ D-61 / Q-B-coreother02-04; recommended, not decided).
+ * Instance shape shared by every `Tagged` class: an `Error` whose `name` is a literal (DL-58 C4:
+ * failures are told apart by the platform field `name`; there is no second discriminant field).
+ * `stack` is captured at construction (⚑ D-61 / Q-B-coreother02-04; recommended, not decided).
  */
 export interface TaggedError<Tag extends string> extends Error {
-  readonly _tag: Tag;
   readonly name: Tag;
   /**
-   * Wire form: `{ _tag, ...fields }`. No `stack`, no `cause` unless `cause` is a declared field.
+   * Wire form: `{ name, ...fields }`. No `stack`, no `cause` unless `cause` is a declared field.
    * ⚑ D-24 / Q-C11-09 (recommended, not decided).
    */
-  toJSON(): { readonly _tag: Tag; readonly [field: string]: unknown };
+  toJSON(): { readonly name: Tag; readonly [field: string]: unknown };
 }
 
-/** Constructor returned by `Tagged(tag)`. The type argument is the fields object. */
+/**
+ * Constructor returned by `Tagged(tag)`. The type argument is the fields object. It cannot
+ * declare a field called `name` (that is the discriminant): such a class cannot be constructed.
+ */
 export interface TaggedConstructor<Tag extends string> {
   new <Fields extends object = {}>(
-    ...args: {} extends Fields ? [fields?: Fields] : [fields: Fields]
+    ...args: "name" extends keyof Fields
+      ? [fieldsCannotDeclareName: never]
+      : {} extends Fields ? [fields?: Fields] : [fields: Fields]
   ): TaggedError<Tag> & Readonly<Fields>;
 }
 
 /**
  * Base for typed failures: `class NotFound extends Tagged('NotFound')<{ id: string }> {}`.
  *
- * - The instance is an `Error` with `_tag`, `name` and the given fields as own enumerable
- *   read-only properties. Only own enumerable keys of the fields object are copied; a key
- *   named `__proto__` is stored as data and never changes the prototype.
- * - A `message` field, when given, is the error message; otherwise the message is the tag.
+ * - The instance is an `Error` with `name === 'NotFound'` and the given fields as own enumerable
+ *   read-only properties: `e.name === 'NotFound'`, `switch (e.name)`, `recover(op, { NotFound: … })`.
+ *   Only own enumerable keys of the fields object are copied; a key named `__proto__` is stored
+ *   as data and never changes the prototype.
+ * - A `message` field, when given, is the error message; otherwise the message is the name.
  * - No fields type argument: the constructor takes no argument.
  * - For failures only: data unions use `kind` (⚑ D-29 / Q-P01-01). No metadata such as
- *   exit codes or telemetry levels (⚑ D-35).
+ *   exit codes or telemetry levels (⚑ D-35). The one flag core reads is `transient` (DL-54).
  */
 export declare function Tagged<Tag extends string>(tag: Tag): TaggedConstructor<Tag>;
 
@@ -376,10 +467,9 @@ export declare function Tagged<Tag extends string>(tag: Tag): TaggedConstructor<
  */
 export declare class Timeout extends Error implements TaggedError<"Timeout"> {
   constructor(fields: { readonly ms: number });
-  readonly _tag: "Timeout";
   readonly name: "Timeout";
   readonly ms: number;
-  toJSON(): { readonly _tag: "Timeout"; readonly [field: string]: unknown };
+  toJSON(): { readonly name: "Timeout"; readonly [field: string]: unknown };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -427,14 +517,19 @@ export declare function orElse<A, E, R, X>(
   handler: (error: E) => X,
 ): Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>>;
 
-/** `_tag` literals found in a failure union. */
-export type TagOf<E> = E extends { readonly _tag: infer T extends string } ? T : never;
+/**
+ * `name` literals found in a failure union (DL-58: the platform field `name` tells failures apart).
+ * A member whose `name` is only `string` (a plain `Error` in `E`) widens this to `string`, and
+ * the key check of `recover` is then lost for that op: keep failure unions to `Tagged` classes
+ * (⚑ Q-API-core-20, new, open: a stricter form broke inference for inline generic ops).
+ */
+export type TagOf<E> = E extends { readonly name: infer T extends string } ? T : never;
 
-/** One optional handler per tag of `E`. */
-export type Handlers<E> = { readonly [T in TagOf<E>]?: (error: Extract<E, { readonly _tag: T }>) => unknown };
+/** One optional handler per failure name of `E`. */
+export type Handlers<E> = { readonly [T in TagOf<E>]?: (error: Extract<E, { readonly name: T }>) => unknown };
 
 /**
- * Empty when every handler key is a tag of `E`; otherwise one required extra argument that
+ * Empty when every handler key is a failure name of `E`; otherwise one required extra argument that
  * names the unknown keys, so that a typo or a failure that cannot occur is a compile error.
  */
 export type UnknownTags<E, H> = [Exclude<keyof H, TagOf<E>>] extends [never]
@@ -445,13 +540,13 @@ export type UnknownTags<E, H> = [Exclude<keyof H, TagOf<E>>] extends [never]
 export type HandlerReturn<H> = { [K in keyof H]: H[K] extends (error: never) => infer X ? X : never }[keyof H];
 
 /**
- * Handles failures by `_tag` and removes the handled tags from `E` (G4 "recover").
- * When every tag is handled, `E` becomes `never`.
+ * Handles failures by `name` and removes the handled classes from `E` (G4 "recover"; DL-58).
+ * When every name is handled, `E` becomes `never`.
  *
- * - Only the handler whose key equals the failure's `_tag` runs, with that failure.
- * - A failure with another tag, or with no `_tag`, passes through unchanged.
+ * - Only the handler whose key equals the failure's `name` runs, with that failure.
+ * - A failure with another name, or with none, passes through unchanged.
  * - A handler returns a plain value or an op, as in `orElse`.
- * - A key that is not a tag of `E` is a type error (reported as a missing argument named `unknownTag`).
+ * - A key that is not a failure name of `E` is a type error (reported as a missing argument named `unknownTag`).
  * - Never called for a defect or an abort.
  */
 export declare function recover<O extends AnyOp, H extends Handlers<ErrorOf<O>>>(
@@ -467,7 +562,7 @@ export declare function recover<O extends AnyOp, H extends Handlers<ErrorOf<O>>>
  */
 export type Recovered<O, H> = Op<
   ValueOf<O> | ReturnedValue<HandlerReturn<H>>,
-  Exclude<ErrorOf<O>, { readonly _tag: keyof H }> | ReturnedError<HandlerReturn<H>>,
+  Exclude<ErrorOf<O>, { readonly name: keyof H }> | ReturnedError<HandlerReturn<H>>,
   Deps<O> & ReturnedDeps<HandlerReturn<H>>
 >;
 
@@ -483,7 +578,7 @@ export declare function provide<A, E, R, P extends Partial<R>>(op: Op<A, E, R>, 
 
 /**
  * Reports how an op ended instead of ending that way. The returned op always resolves `ok`
- * with an `Outcome`; it has no typed failures and does not reject for a defect or an abort
+ * with a `Result`; it has no typed failures and does not reject for a defect or an abort
  * of the wrapped op.
  *
  * In a body: `const o = await use(settle(sub))`. At the edge `run` already reports the same
@@ -492,12 +587,12 @@ export declare function provide<A, E, R, P extends Partial<R>>(op: Op<A, E, R>, 
  *
  * ⚑ D-01 / Q-C08-12 (combinator form; recommended, not decided).
  */
-export declare function settle<A, E, R>(op: Op<A, E, R>): Op<Outcome<A, E>, never, R>;
+export declare function settle<A, E, R>(op: Op<A, E, R>): Op<Result<A, E>, never, R>;
 
 /**
  * Turns the typed failure into a value: resolves `ok` with the op's `Result<A, E>`.
  * Defects and aborts still reject.
- * In a body: `const r = await use(asResult(sub)); if (!r.ok) …`.
+ * In a body: `const r = await use(asResult(sub)); if (r.kind === 'failure') …`.
  *
  * ⚑ D-02 / Q-C08-02 (recommended, not decided).
  */
@@ -533,7 +628,7 @@ export interface SpawnOptions {
  */
 export interface Task<A, E> {
   /** Resolves (never rejects) when the child has ended, cleanup included. */
-  readonly done: Promise<Outcome<A, E>>;
+  readonly done: Promise<Result<A, E>>;
   /** Aborts this child only. The scope does not fail because of it. */
   abort(reason?: unknown): void;
 }
@@ -632,8 +727,9 @@ export type ResultsOf<T> = { -readonly [K in keyof T]: Result<ValueOf<T[K]>, Err
 /** Options of `all` and `allSettled`. */
 export interface AllOptions {
   /**
-   * How many ops run at once. Default `'unbounded'`: all start immediately, like `Promise.all`.
-   * `1` is sequential. ⚑ D-61 / Q-B-coreconc01-11 (recommended, not decided).
+   * How many ops run at once. Default `'unbounded'`: all start immediately, like `Promise.all`
+   * (decided 30 Nov, DL-59; was ⚑ D-61 / Q-B-coreconc01-11). `1` is sequential.
+   * Code migrated from Effect is written with `concurrency: 1`, Effect's default (DL-56).
    */
   readonly concurrency?: number | "unbounded";
 }
@@ -644,8 +740,8 @@ export interface AllOptions {
  *
  * - Fail-fast: the first typed failure or defect aborts the ops still running; ops not yet
  *   started never start; `all` waits for the aborted ops' cleanup, then ends with that ending.
- * - Several endings at once: defect > typed failure > aborted; two or more defects reject
- *   as one `AggregateError` (⚑ D-04 / Q-P01-06).
+ * - Several endings at once: defect > typed failure > aborted; the ones that lost are listed
+ *   in `errors`; two or more defects reject as one `AggregateError` (D-04 / Q-P01-06, CC-01).
  * - Any iterable is accepted; under bounded concurrency the next op is pulled only when a
  *   slot frees (⚑ D-61 / Q-B-coreconc01-07).
  */
@@ -669,10 +765,11 @@ export declare function allSettled<A, E, R>(
 ): Op<Result<A, E>[], never, R>;
 
 /**
- * First to settle wins, success or typed failure, like `Promise.race`. The losers are
+ * First to settle wins, success or typed failure, like `Promise.race` (decided 30 Nov, DL-59:
+ * `race` keeps the JavaScript meaning and `any` is exported next to it). The losers are
  * aborted and awaited before `race` ends. Ops are started in order; once the race is
  * decided, ops not yet started never start. An empty input is a defect (`RangeError`).
- * ⚑ D-04 / Q-C08-03 (recommended, not decided).
+ * Effect's `race` waits for the first success: the migration writes `any` for it (DL-56).
  */
 export declare function race<const T extends readonly AnyOp[]>(
   ops: T,
@@ -682,14 +779,37 @@ export declare function race<A, E, R>(ops: Iterable<Op<A, E, R>>): Op<A, E, R>;
 /**
  * First success wins, like `Promise.any`; a typed failure does not end the race. The losers
  * are aborted and awaited. If every op fails, `any` fails with the failure that arrived
- * last and lists the earlier ones as `suppressed` on the outcome (⚑ Q-API-core-03, new).
+ * last and lists the earlier ones as `errors` on the result (⚑ Q-API-core-03).
  * A defect ends the race at once. An empty input is a defect (`RangeError`).
- * ⚑ D-04 / Q-C08-03 (recommended, not decided).
+ * Decided 30 Nov (DL-59): exported next to `race`; this is what Effect's `race` maps to.
  */
 export declare function any<const T extends readonly AnyOp[]>(
   ops: T,
 ): Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>;
 export declare function any<A, E, R>(ops: Iterable<Op<A, E, R>>): Op<A, E, R>;
+
+/**
+ * The marker of an op that is safe to run more than once (DL-48: idempotency is a type).
+ * A plain read-only property on the op function; nothing else about the op changes.
+ */
+export interface Idempotent {
+  readonly idempotent: true;
+}
+
+/**
+ * Marks an op as safe to repeat: `idempotent(charge(order))` when the call carries an
+ * idempotency key (PT-34), or for any read. Returns the same behaviour with the marker set.
+ *
+ * - `timeout` keeps the marker; `retry` and `fallback` (`@better-effect/schedule`) require it
+ *   when the op can fail with `Timeout`: retrying a timed-out call that is not idempotent does
+ *   not compile.
+ * - Other combinators return an unmarked op. Mark the op that is retried:
+ *   `retry(idempotent(timeout(map(x, f), 2_000)))`.
+ * - The marker is a promise by the author; nothing checks it at run time.
+ * ⚑ Q-API-core-16 (new, open): should `map`, `tap`, `provide`, `traced` and the other
+ *   pass-through combinators keep the marker?
+ */
+export declare function idempotent<O extends AnyOp>(op: O): O & Idempotent;
 
 /** Options of `timeout`. */
 export interface TimeoutOptions<X> {
@@ -711,8 +831,14 @@ export interface TimeoutOptions<X> {
  * - An op that can complete without waiting wins over a deadline of `0`.
  * - Caller abort: op (or running fallback) is aborted; rejects with the caller's reason.
  *
+ * - Idempotency (DL-48): a timed-out call may still be running on the other side. The result
+ *   keeps the `Idempotent` marker only when the op had it; `retry` and `fallback` of
+ *   `@better-effect/schedule` do not compile around an op that can fail with `Timeout` and has
+ *   no marker.
+ *
  * ⚑ D-03 / Q-C08-01 (`Timeout` in `E`), D-11 / Q-P03-04 (context clock); recommended, not decided.
  */
+export declare function timeout<A, E, R>(op: Op<A, E, R> & Idempotent, ms: number): Op<A, E | Timeout, R> & Idempotent;
 export declare function timeout<A, E, R>(op: Op<A, E, R>, ms: number): Op<A, E | Timeout, R>;
 export declare function timeout<A, E, R, X>(
   op: Op<A, E, R>,

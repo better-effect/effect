@@ -19,7 +19,7 @@ type Db = { selectUsers(ids: readonly string[], o: { signal: AbortSignal }): Pro
 // 1. memo with a result-dependent TTL (R3 B-02): users for an hour, failures for five seconds
 declare const loadUser: (id: string) => Op<User, NotFound | DbError, { db: Db }>;
 export const getUser = memo(loadUser, {
-  ttl: (r) => (r.ok ? 3_600_000 : 5_000),
+  ttl: (r) => (r.kind === "ok" ? 3_600_000 : 5_000),
   capacity: 10_000,
 });
 // in a body: const user = await use(getUser(id)); after a write: getUser.invalidate(id)
@@ -32,7 +32,7 @@ type Token = { accessToken: string; expiresInMs: number };
 declare const exchange: Op<Token, TokenExchangeFailed, {}>;
 
 export const accessToken = memo(() => exchange, {
-  ttl: (r) => (r.ok ? r.value.expiresInMs - 60_000 : 0), // refresh one minute early; never keep a failure
+  ttl: (r) => (r.kind === "ok" ? r.value.expiresInMs - 60_000 : 0), // refresh one minute early; never keep a failure
 });
 
 export const authFetch = (fetchImpl: typeof fetch) =>
@@ -42,7 +42,7 @@ export const authFetch = (fetchImpl: typeof fetch) =>
     const res = await fetchImpl(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${token.value.accessToken}` } });
     if (res.status === 401) {
       const current = accessToken.peek();
-      if (current?.ok && current.value.accessToken === token.value.accessToken) accessToken.invalidate();
+      if (current?.kind === "ok" && current.value.accessToken === token.value.accessToken) accessToken.invalidate();
     }
     return res;
   };
@@ -62,7 +62,7 @@ export const makeUserLoader = (db: Db) => {
       return ok(parsed.value);
     }));
   }, { maxBatch: 100, windowMs: 2 });
-  return memo(load, { ttl: (r) => (r.ok ? 60_000 : 0), capacity: 5_000 });
+  return memo(load, { ttl: (r) => (r.kind === "ok" ? 60_000 : 0), capacity: 5_000 });
 };
 // const users = makeUserLoader(db); await use(all(ids.map(users))) → one query per window
 // #endregion ex3
@@ -79,7 +79,7 @@ export const makeTracedLoader = (deps: { db: Db }) =>
 // 5. Beta: a shared second tier behind the in-process memo (⚑ D-23). Any Kv works: a Map in tests, Keyv in production.
 export const makeProfileCache = (kv: Kv<StoredEntry>) =>
   memo(loadUser, {
-    ttl: (r) => (r.ok ? 600_000 : 0),
+    ttl: (r) => (r.kind === "ok" ? 600_000 : 0),
     store: { kv, namespace: "profiles/v1", value: User },
   });
 export const inTests = makeProfileCache(new Map<string, StoredEntry>());
@@ -91,8 +91,8 @@ type Flags = Record<string, boolean>;
 declare const fetchFlags: (signal: AbortSignal) => Promise<Flags>;
 class FlagsUnavailable extends Tagged("FlagsUnavailable")<{ cause: unknown }> {}
 export const flags = memo(() => airlock({ classify: (cause) => new FlagsUnavailable({ cause }) })(fetchFlags), {
-  ttl: (r) => (r.ok ? 30_000 : 1_000),
+  ttl: (r) => (r.kind === "ok" ? 30_000 : 1_000),
 });
 export const isOn = (name: string) =>
-  op<{ errors: FlagsUnavailable }>()(async ({ use }) => (await use(flags()))[name] === true);
+  op<{ errors: FlagsUnavailable }>("isOn")(async ({ use }) => (await use(flags()))[name] === true);
 // #endregion ex6

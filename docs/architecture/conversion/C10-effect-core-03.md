@@ -100,7 +100,7 @@ A runtime you have to manage, for a language that already has one.
 
 ## Notes and gaps
 
-- This is the R3 mapping row verbatim: `const getDeps = lazy(() => wire({ … }))` at module level, and the handler does `run(routeWebhook(event), await getDeps()).then((r) => r.kind === 'ok' ? r.value : Promise.reject(r))`. The deps object is built on the first call, shared while the container is warm, and a failed build is retried on the next call (B-05).
+- This is the R3 mapping row verbatim: `const getDeps = lazy(() => wire({ … }))` at module level, and the handler does `unwrap(await run(routeWebhook(event), await getDeps()))`. The deps object is built on the first call, shared while the container is warm, and a failed build is retried on the next call (B-05).
 - Upstream's runtime object carries eight run methods (promise, promise-exit, sync, sync-exit, fork, callback and two more). better-effect has `run`; both take the deps as an argument, so there is nothing to "manage".
 - Disposal: the deps object from `wire` is `AsyncDisposable`. A process entry point uses `await using deps = await wire({…})` or the `runMain` proposal from the page batches (the process-main recipe (`airlocks/main.ts`)); a warm container never disposes. With the N-C09-05 handle, `getDeps.invalidate()` disposes and rebuilds.
 - Typed build errors (`ER` on the upstream type) depend on Q-C09-04 (can a `wire` factory fail with typed errors); nothing new is asked here.
@@ -123,15 +123,15 @@ Package fate: see package summary
 | `ValueFlavor` | type | `not-needed` | Nothing to write; a `switch` has no flavours | Phantom type that tells the two builder kinds apart |
 | `Matcher` | type | `not-needed` | `(x: Shape) => number` (the function containing the `switch`) | No builder object |
 | `TypeMatcher` | interface | `not-needed` | `(x: Shape) => number` | A matcher "for a type" is a function |
-| `ValueMatcher` | interface | `not-needed` | The `switch (x._tag) { … }` statement itself | A matcher "for a value" is the statement applied to it |
+| `ValueMatcher` | interface | `not-needed` | The `switch (x.name) { … }` statement itself | A matcher "for a value" is the statement applied to it |
 | `Case` | type | `not-needed` | `case 'Circle':` | Language syntax |
 | `When` | interface | `not-needed` | `case 'Circle':` or `if (pred(x))` | Language syntax |
 | `Not` | interface | `not-needed` | `if (!pred(x))`, or the `default:` branch | Language syntax |
-| `type` | const | `platform` | `const area = (s: Shape): number => { switch (s._tag) { … } }` | Declare a function |
-| `fn` | const | `platform` | `function area(s: Shape, unit: Unit): number { switch (s._tag) { … } }` | Extra arguments are ordinary parameters |
-| `value` | const | `platform` | `switch (shape._tag) { … }` inline, or call the function | Statement |
-| `valueTags` | const | `platform` | `({ Circle: (c) => …, Rect: (r) => … } satisfies Handlers<Shape>)[s._tag](s as never)`, or a `switch` | Handler record typed with a mapped type is exhaustive |
-| `typeTags` | const | `platform` | `const handlers: { [K in Shape['_tag']]: (s: Extract<Shape, { _tag: K }>) => number } = { … }` | Same record, declared once |
+| `type` | const | `platform` | `const area = (s: Shape): number => { switch (s.kind) { … } }` | Declare a function |
+| `fn` | const | `platform` | `function area(s: Shape, unit: Unit): number { switch (s.kind) { … } }` | Extra arguments are ordinary parameters |
+| `value` | const | `platform` | `switch (shape.name) { … }` inline, or call the function | Statement |
+| `valueTags` | const | `platform` | `({ Circle: (c) => …, Rect: (r) => … } satisfies Handlers<Shape>)[s.kind](s as never)`, or a `switch` | Handler record typed with a mapped type is exhaustive |
+| `typeTags` | const | `platform` | `const handlers: { [K in Shape['kind']]: (s: Extract<Shape, { kind: K }>) => number } = { … }` | Same record, declared once |
 | `withReturnType` | const | `platform` | Annotate the function: `(s: Shape): number => …` | Return type annotation |
 | `when` | const | `platform` | `if (x.age >= 18 && x.role === 'admin') return …` | Object patterns become conditions |
 | `whenOr` | const | `platform` | `case 'a': case 'b': return …` or `if (p(x) \|\| q(x))` | Fall-through cases |
@@ -141,10 +141,10 @@ Package fate: see package summary
 | `discriminatorStartsWith` | const | `platform` | `if (x.type.startsWith('user.')) …` | Add a one-line type guard if the branch must narrow a template-literal union |
 | `discriminators` | const | `platform` | `switch (x.type) { case 'A': …; case 'B': … }` | Partial switch |
 | `discriminatorsExhaustive` | const | `platform` | `switch (x.type) { …; default: return x satisfies never }` | Exhaustive switch |
-| `tag` | const | `platform` | `switch (x._tag) { case 'Circle': … }` | Same with the `_tag` field |
-| `tagStartsWith` | const | `platform` | `if (x._tag.startsWith('Http')) …` | String method |
-| `tags` | const | `platform` | `switch (x._tag) { case 'A': …; case 'B': … }` | Partial switch; for errors `recover(op, { A: …, B: … })` |
-| `tagsExhaustive` | const | `platform` | `switch (x._tag) { …; default: return x satisfies never }` | For errors: `recover` with every tag handled gives `E = never` |
+| `tag` | const | `platform` | `switch (x.kind) { case 'Circle': … }` | Same with the `kind` field |
+| `tagStartsWith` | const | `platform` | `if (x.name.startsWith('Http')) …` | String method |
+| `tags` | const | `platform` | `switch (x.name) { case 'A': …; case 'B': … }` | Partial switch; for errors `recover(op, { A: …, B: … })` |
+| `tagsExhaustive` | const | `platform` | `switch (x.name) { …; default: return x satisfies never }` | For errors: `recover` with every tag handled gives `E = never` |
 | `literals` | const | `platform` | `switch (status) { case 'open': …; case 'closed': … }` | A literal union is its own discriminant |
 | `literalsExhaustive` | const | `platform` | `switch (status) { …; default: return status satisfies never }` | Exhaustive switch |
 | `not` | const | `platform` | `if (x !== 'idle') return …` | Operator |
@@ -164,7 +164,7 @@ Package fate: see package summary
 | `instanceOf` | const | `platform` | `x instanceof HttpError` | `instanceof` narrows |
 | `instanceOfUnsafe` | const | `platform` | `x instanceof HttpError` | Same; the "unsafe" variant only differs in how upstream types the result |
 | `orElse` | const | `platform` | `default: return fallback(x)` | Default branch |
-| `orElseAbsurd` | const | `platform` | `default: throw new Error('unreachable: ' + String(x))` | A defect (DL-07) |
+| `orElseAbsurd` | const | `platform` | `default: throw new Error('unreachable: ' + String(x))` | A defect (DL-27) |
 | `result` | const | `platform` | `default: return undefined` and let the caller branch; or return `Result` with `ok(v)` / `err(x)` from `@better-effect/core` | No Either-style finisher |
 | `option` | const | `platform` | `default: return undefined` | No Option type |
 | `exhaustive` | const | `platform` | `default: return x satisfies never` | The compile error points at this line when a case is missing |
@@ -177,11 +177,11 @@ A fluent builder for the `switch` statement, which was not previously known to n
 
 **The platform already does it** (`platform`, 42)
 
-- `Match.type` → `const area = (s: Shape): number => { switch (s._tag) { … } }`
-- `Match.fn` → `function area(s: Shape, unit: Unit): number { switch (s._tag) { … } }`
-- `Match.value` → `switch (shape._tag) { … }` inline, or call the function
-- `Match.valueTags` → `({ Circle: (c) => …, Rect: (r) => … } satisfies Handlers<Shape>)[s._tag](s as never)`, or a `switch`
-- `Match.typeTags` → `const handlers: { [K in Shape['_tag']]: (s: Extract<Shape, { _tag: K }>) => number } = { … }`
+- `Match.type` → `const area = (s: Shape): number => { switch (s.kind) { … } }`
+- `Match.fn` → `function area(s: Shape, unit: Unit): number { switch (s.kind) { … } }`
+- `Match.value` → `switch (shape.name) { … }` inline, or call the function
+- `Match.valueTags` → `({ Circle: (c) => …, Rect: (r) => … } satisfies Handlers<Shape>)[s.kind](s as never)`, or a `switch`
+- `Match.typeTags` → `const handlers: { [K in Shape['kind']]: (s: Extract<Shape, { kind: K }>) => number } = { … }`
 - `Match.withReturnType` → Annotate the function: `(s: Shape): number => …`
 - `Match.when` → `if (x.age >= 18 && x.role === 'admin') return …`
 - `Match.whenOr` → `case 'a': case 'b': return …` or `if (p(x) || q(x))`
@@ -191,10 +191,10 @@ A fluent builder for the `switch` statement, which was not previously known to n
 - `Match.discriminatorStartsWith` → `if (x.type.startsWith('user.')) …`
 - `Match.discriminators` → `switch (x.type) { case 'A': …; case 'B': … }`
 - `Match.discriminatorsExhaustive` → `switch (x.type) { …; default: return x satisfies never }`
-- `Match.tag` → `switch (x._tag) { case 'Circle': … }`
-- `Match.tagStartsWith` → `if (x._tag.startsWith('Http')) …`
-- `Match.tags` → `switch (x._tag) { case 'A': …; case 'B': … }`
-- `Match.tagsExhaustive` → `switch (x._tag) { …; default: return x satisfies never }`
+- `Match.tag` → `switch (x.kind) { case 'Circle': … }`
+- `Match.tagStartsWith` → `if (x.name.startsWith('Http')) …`
+- `Match.tags` → `switch (x.name) { case 'A': …; case 'B': … }`
+- `Match.tagsExhaustive` → `switch (x.name) { …; default: return x satisfies never }`
 - `Match.literals` → `switch (status) { case 'open': …; case 'closed': … }`
 - `Match.literalsExhaustive` → `switch (status) { …; default: return status satisfies never }`
 - `Match.not` → `if (x !== 'idle') return …`
@@ -225,7 +225,7 @@ A fluent builder for the `switch` statement, which was not previously known to n
 - `Match.ValueFlavor` → Nothing to write; a `switch` has no flavours
 - `Match.Matcher` → `(x: Shape) => number` (the function containing the `switch`)
 - `Match.TypeMatcher` → `(x: Shape) => number`
-- `Match.ValueMatcher` → The `switch (x._tag) { … }` statement itself
+- `Match.ValueMatcher` → The `switch (x.name) { … }` statement itself
 - `Match.Case` → `case 'Circle':`
 - `Match.When` → `case 'Circle':` or `if (pred(x))`
 - `Match.Not` → `if (!pred(x))`, or the `default:` branch
@@ -235,15 +235,15 @@ A fluent builder for the `switch` statement, which was not previously known to n
 
 Optional. TypeScript has checked exhaustiveness in `switch` since 2016.
 
-- Nothing to install: `switch (x._tag) { … default: x satisfies never }`, `if`/`typeof`/`instanceof` narrowing, a record of handlers `({ A: …, B: … })[x._tag](x)`
+- Nothing to install: `switch (x.name) { … default: x satisfies never }`, `if`/`typeof`/`instanceof` narrowing, a record of handlers `({ A: …, B: … })[x.name](x)`
 - [ts-pattern](https://www.npmjs.com/package/ts-pattern): exhaustive pattern matching on nested shapes. Fits because: plain synchronous functions, no runtime, useful when the patterns are structural rather than one discriminant
 
 ## Notes and gaps
 
-- The rule for the docs: one discriminant (`_tag`, `type`, `kind`) → `switch` with `default: return x satisfies never`. The compiler reports a missing case at the `satisfies` line, and the debugger steps through it like any other statement (QG-02).
+- The rule for the docs: one discriminant (`name`, `type`, `kind`) → `switch` with `default: return x satisfies never`. The compiler reports a missing case at the `satisfies` line, and the debugger steps through it like any other statement (QG-02).
 - For tagged errors the equivalent already exists in `@better-effect/core`: `recover(op, { NotFound: …, DbError: … })` removes handled tags from `E` and is exhaustive when all are handled (G1 parity table). `@better-effect/lint` `exhaustive-recover` covers the lint side.
-- Sketch (example only): `const area = (s: Shape): number => { switch (s._tag) { case 'Circle': return Math.PI * s.r ** 2; case 'Rect': return s.w * s.h; default: return s satisfies never; } }`.
-- A handler-record form is the closest thing to upstream's `valueTags`/`typeTags`: `const handlers: { [K in Shape['_tag']]: (s: Extract<Shape, { _tag: K }>) => number } = { … }`. The mapped type makes it exhaustive.
+- Sketch (example only): `const area = (s: Shape): number => { switch (s.kind) { case 'Circle': return Math.PI * s.r ** 2; case 'Rect': return s.w * s.h; default: return s satisfies never; } }`.
+- A handler-record form is the closest thing to upstream's `valueTags`/`typeTags`: `const handlers: { [K in Shape['kind']]: (s: Extract<Shape, { kind: K }>) => number } = { … }`. The mapped type makes it exhaustive.
 - No Option or Result finishers: a non-matching path returns `undefined` or the function's declared fallback. The refinement constants (`Match.string`, `Match.number`, …) are `typeof` checks.
 
 ---
@@ -383,7 +383,7 @@ A metrics registry that has to be exported to the real metrics registry before a
 - Attributes are an argument of each recording call (or a small wrapper closure). Upstream's "current metric attributes" reference is ambient fiber state, which does not exist here (G2 5.2 lists the ambient values: `signal`, `now`, `sleep`).
 - Reading values back (`value`, `snapshot`, `dump`) is the SDK's job: a `MetricReader` or exporter. In tests use the SDK's in-memory exporter, or pass a fake meter in deps.
 - Summaries (client-side quantiles) have no OTel instrument in the stable API; the OTel answer is a histogram with suitable buckets and quantiles computed by the backend. `@prometheus-io/client` has a real `Summary` if one is required.
-- Open question Q-C10-01: should `@better-effect/otel` record metrics for named ops automatically (a duration histogram and a failure counter keyed by op name and error `_tag`), the way it creates spans automatically (CC-07)? Upstream's nearest feature is its fiber runtime metrics, which has no meaning without fibers, but "how many ops ran, how long, how many failed with which tag" is the same need. Options: (a) spans only, derive metrics in the collector (spanmetrics); (b) opt-in `traced(name, op, { metrics: true })`; (c) on by default when a meter provider is registered.
+- Open question Q-C10-01: should `@better-effect/otel` record metrics for named ops automatically (a duration histogram and a failure counter keyed by op name and error `name`), the way it creates spans automatically (CC-07)? Upstream's nearest feature is its fiber runtime metrics, which has no meaning without fibers, but "how many ops ran, how long, how many failed with which tag" is the same need. Options: (a) spans only, derive metrics in the collector (spanmetrics); (b) opt-in `traced(name, op, { metrics: true })`; (c) on by default when a meter provider is registered.
 
 ---
 <!-- file: api/packages/effect/MutableHashMap.md -->
@@ -868,15 +868,15 @@ Package fate: see package summary
 | `makeIso` | function | `not-needed` | `const celsius = { to: (f: number) => (f - 32) / 1.8, from: (c: number) => c * 1.8 + 32 }` | Object literal with two functions |
 | `Lens` | interface | `not-needed` | `user.address.city` to read; `{ ...user, address: { ...user.address, city } }` to write | Property access and spread |
 | `makeLens` | function | `not-needed` | `const setCity = (u: User, city: string): User => ({ ...u, address: { ...u.address, city } })` | A named update function, when the update repeats |
-| `Prism` | interface | `not-needed` | `shape._tag === 'Circle' ? shape.r : undefined` | Narrow, then read |
-| `makePrism` | function | `not-needed` | `const radius = (s: Shape) => (s._tag === 'Circle' ? s.r : undefined)` and `const circle = (r: number): Shape => ({ _tag: 'Circle', r })` | A partial getter and a constructor |
+| `Prism` | interface | `not-needed` | `shape.kind === 'Circle' ? shape.r : undefined` | Narrow, then read |
+| `makePrism` | function | `not-needed` | `const radius = (s: Shape) => (s.kind === 'Circle' ? s.r : undefined)` and `const circle = (r: number): Shape => ({ kind: 'Circle', r })` | A partial getter and a constructor |
 | `fromChecks` | function | `standard` | `const r = await run(decode(PositiveInt)(n), {})` with a Standard Schema validator | Validation lives in `@better-effect/schema` |
 | `Optional` | interface | `not-needed` | `user.address?.city` to read; `user.address ? { ...user, address: { ...user.address, city } } : user` to write | Optional chaining and a condition |
 | `makeOptional` | function | `not-needed` | `const setCity = (u: User, city: string) => (u.address ? { ...u, address: { ...u.address, city } } : u)` | Same, named |
 | `Traversal` | interface | `not-needed` | `order.items.map((i) => i.price)` to read; `{ ...order, items: order.items.map(f) }` to write | `map` |
 | `get` | const | `platform` | `user.address.city` | Property access |
 | `getResult` | const | `platform` | `user.address?.city` (`undefined` when absent) | Optional chaining; no Result |
-| `set` | const | `platform` | `({ _tag: 'Circle', r })` (build the whole from the part) | Object literal |
+| `set` | const | `platform` | `({ kind: 'Circle', r })` (build the whole from the part) | Object literal |
 | `replace` | const | `platform` | `{ ...user, name }`; arrays: `xs.with(i, v)` | Spread; returns the original shape untouched elsewhere |
 | `replaceResult` | const | `platform` | `user.address ? { ...user, address: { ...user.address, city } } : undefined` | `undefined` signals "no such part" |
 | `modify` | const | `platform` | `{ ...user, age: user.age + 1 }` | Spread with a computed field |
@@ -886,8 +886,8 @@ Package fate: see package summary
 | `entries` | function | `platform` | `Object.entries(rec)` and `Object.fromEntries(pairs)` | Built-in pair |
 | `some` | function | `platform` | `x` after `if (x !== undefined)` | No Option type |
 | `none` | function | `platform` | `x === undefined` | No Option type |
-| `success` | function | `platform` | `r.ok ? r.value : undefined` | `Result` from `@better-effect/core` is a plain union |
-| `failure` | function | `platform` | `r.ok ? undefined : r.error` | Same |
+| `success` | function | `platform` | `r.kind === 'ok' ? r.value : undefined` | `Result` from `@better-effect/core` is a plain union |
+| `failure` | function | `platform` | `r.kind === 'ok' ? undefined : r.error` | Same |
 
 ## You already have this
 
@@ -897,7 +897,7 @@ Five kinds of optic to avoid typing three dots.
 
 - `Optic.get` → `user.address.city`
 - `Optic.getResult` → `user.address?.city` (`undefined` when absent)
-- `Optic.set` → `({ _tag: 'Circle', r })` (build the whole from the part)
+- `Optic.set` → `({ kind: 'Circle', r })` (build the whole from the part)
 - `Optic.replace` → `{ ...user, name }`; arrays: `xs.with(i, v)`
 - `Optic.replaceResult` → `user.address ? { ...user, address: { ...user.address, city } } : undefined`
 - `Optic.modify` → `{ ...user, age: user.age + 1 }`
@@ -907,8 +907,8 @@ Five kinds of optic to avoid typing three dots.
 - `Optic.entries` → `Object.entries(rec)` and `Object.fromEntries(pairs)`
 - `Optic.some` → `x` after `if (x !== undefined)`
 - `Optic.none` → `x === undefined`
-- `Optic.success` → `r.ok ? r.value : undefined`
-- `Optic.failure` → `r.ok ? undefined : r.error`
+- `Optic.success` → `r.kind === 'ok' ? r.value : undefined`
+- `Optic.failure` → `r.kind === 'ok' ? undefined : r.error`
 
 **A standard already covers it** (`standard`, 1)
 
@@ -920,8 +920,8 @@ Five kinds of optic to avoid typing three dots.
 - `Optic.makeIso` → `const celsius = { to: (f: number) => (f - 32) / 1.8, from: (c: number) => c * 1.8 + 32 }`
 - `Optic.Lens` → `user.address.city` to read; `{ ...user, address: { ...user.address, city } }` to write
 - `Optic.makeLens` → `const setCity = (u: User, city: string): User => ({ ...u, address: { ...u.address, city } })`
-- `Optic.Prism` → `shape._tag === 'Circle' ? shape.r : undefined`
-- `Optic.makePrism` → `const radius = (s: Shape) => (s._tag === 'Circle' ? s.r : undefined)` and `const circle = (r: number): Shape => ({ _tag: 'Circle', r })`
+- `Optic.Prism` → `shape.kind === 'Circle' ? shape.r : undefined`
+- `Optic.makePrism` → `const radius = (s: Shape) => (s.kind === 'Circle' ? s.r : undefined)` and `const circle = (r: number): Shape => ({ kind: 'Circle', r })`
 - `Optic.Optional` → `user.address?.city` to read; `user.address ? { ...user, address: { ...user.address, city } } : user` to write
 - `Optic.makeOptional` → `const setCity = (u: User, city: string) => (u.address ? { ...u, address: { ...u.address, city } } : u)`
 - `Optic.Traversal` → `order.items.map((i) => i.price)` to read; `{ ...order, items: order.items.map(f) }` to write
@@ -972,8 +972,8 @@ Package fate: see package summary
 | `match` | const | `platform` | `x === undefined ? onNone() : onSome(x)` | Conditional expression |
 | `toRefinement` | const | `platform` | `(a: A): a is B => f(a) !== undefined` | One-line type guard |
 | `fromIterable` | const | `platform` | `const [first] = xs` (arrays: `xs[0]` or `xs.at(0)`) | First element or `undefined` |
-| `getSuccess` | const | `platform` | `r.ok ? r.value : undefined` | `Result` from `@better-effect/core` is a plain union |
-| `getFailure` | const | `platform` | `r.ok ? undefined : r.error` | Same |
+| `getSuccess` | const | `platform` | `r.kind === 'ok' ? r.value : undefined` | `Result` from `@better-effect/core` is a plain union |
+| `getFailure` | const | `platform` | `r.kind === 'ok' ? undefined : r.error` | Same |
 | `getOrElse` | const | `platform` | `x ?? fallback` | Nullish coalescing; lazy on the right-hand side already |
 | `orElse` | const | `platform` | `x ?? other()` | Same operator |
 | `orElseSome` | const | `platform` | `x ?? fallback` | Same operator |
@@ -986,7 +986,7 @@ Package fate: see package summary
 | `getOrNull` | const | `platform` | `x ?? null` | For JSON and SQL boundaries |
 | `getOrUndefined` | const | `platform` | `x` | Already the representation |
 | `liftThrowable` | const | `platform` | `(...args) => { try { return f(...args); } catch { return undefined; } }` | Prefer `airlock({ classify: mapError })(…)` when the failure matters |
-| `getOrThrowWith` | const | `platform` | `if (x === undefined) throw new Error('user missing');` | A defect (DL-07); for an expected case `return fail(new NotFound(…))` |
+| `getOrThrowWith` | const | `platform` | `if (x === undefined) throw new Error('user missing');` | A defect (DL-27); for an expected case `return fail(new NotFound(…))` |
 | `getOrThrow` | const | `platform` | `x!` when provably present, else `if (x === undefined) throw new Error(…)` | Non-null assertion is a compile-time claim only |
 | `map` | const | `platform` | `x === undefined ? undefined : f(x)` (property access: `x?.name`) | Conditional or `?.` |
 | `as` | const | `platform` | `x === undefined ? undefined : value` | Conditional |
@@ -1006,7 +1006,7 @@ Package fate: see package summary
 | `zipWith` | const | `platform` | `a !== undefined && b !== undefined ? f(a, b) : undefined` | Conditional |
 | `reduceCompact` | const | `platform` | `xs.filter((x) => x !== undefined).reduce(f, zero)` | Filter, then reduce |
 | `toArray` | const | `platform` | `x === undefined ? [] : [x]` | Same as `Array.fromOption` in batch C08 |
-| `partitionMap` | const | `platform` | `const r = x === undefined ? undefined : f(x); const pass = r?.ok ? r.value : undefined; const failed = r && !r.ok ? r.error : undefined;` | Rare; usually an `if`/`else` |
+| `partitionMap` | const | `platform` | `const r = x === undefined ? undefined : f(x); const pass = r?.kind === 'ok' ? r.value : undefined; const failed = r && r.kind !== 'ok' ? r.error : undefined;` | Rare; usually an `if`/`else` |
 | `filterMap` | const | `platform` | `x === undefined ? undefined : f(x)` | Same as `flatMap` |
 | `filter` | const | `platform` | `x !== undefined && pred(x) ? x : undefined` | Conditional |
 | `makeEquivalence` | const | `platform` | `(a, b) => a === undefined \|\| b === undefined ? a === b : eq(a, b)` | `===` when the value is primitive |
@@ -1042,8 +1042,8 @@ Package fate: see package summary
 - `Option.match` → `x === undefined ? onNone() : onSome(x)`
 - `Option.toRefinement` → `(a: A): a is B => f(a) !== undefined`
 - `Option.fromIterable` → `const [first] = xs` (arrays: `xs[0]` or `xs.at(0)`)
-- `Option.getSuccess` → `r.ok ? r.value : undefined`
-- `Option.getFailure` → `r.ok ? undefined : r.error`
+- `Option.getSuccess` → `r.kind === 'ok' ? r.value : undefined`
+- `Option.getFailure` → `r.kind === 'ok' ? undefined : r.error`
 - `Option.getOrElse` → `x ?? fallback`
 - `Option.orElse` → `x ?? other()`
 - `Option.orElseSome` → `x ?? fallback`
@@ -1076,7 +1076,7 @@ Package fate: see package summary
 - `Option.zipWith` → `a !== undefined && b !== undefined ? f(a, b) : undefined`
 - `Option.reduceCompact` → `xs.filter((x) => x !== undefined).reduce(f, zero)`
 - `Option.toArray` → `x === undefined ? [] : [x]`
-- `Option.partitionMap` → `const r = x === undefined ? undefined : f(x); const pass = r?.ok ? r.value : undefined; const failed = r && !r.ok ? r.error : undefined;`
+- `Option.partitionMap` → `const r = x === undefined ? undefined : f(x); const pass = r?.kind === 'ok' ? r.value : undefined; const failed = r && r.kind !== 'ok' ? r.error : undefined;`
 - `Option.filterMap` → `x === undefined ? undefined : f(x)`
 - `Option.filter` → `x !== undefined && pred(x) ? x : undefined`
 - `Option.makeEquivalence` → `(a, b) => a === undefined || b === undefined ? a === b : eq(a, b)`
@@ -1295,7 +1295,7 @@ A semaphore that takes turns. The fairness is worth keeping; the second type is 
 - Proposal N-C10-01 (new-in-be): fair partitioning as an option of the existing `@better-effect/sync` `semaphore`, not a second primitive (DL-04: one way per concept). `const sem = semaphore(10)`; `await using permit = await sem.acquire({ partition: tenantId, permits: 1, signal })`. Waiters without a partition share one default partition; when permits free up, partitions with waiters are served round-robin. Rationale: multi-tenant workers (Zephyr's case) need "N concurrent uploads in total, shared fairly between tenants", and a `Map` of per-key semaphores cannot express a shared total.
 - Assumed `semaphore` shape (G2 names the primitive but not its methods; to confirm in the `@better-effect/sync` design): `semaphore(permits)` returns `{ acquire(opts?): Promise<Disposable>, tryAcquire(opts?): Disposable | undefined, available: number, capacity: number }`. The permit is released by disposal (`using`, CC-05), so there is no public `release` to forget or call twice. `acquire` rejects when `signal` aborts (CC-02).
 - The provisional row in batch C09's index asked "keyed option on `semaphore`?". This file answers it as a proposal. The alternative (a `Map<K, Semaphore>` in user code) gives per-key limits, which is a different guarantee: it caps each key but not the total.
-- Sketch (example only): `const upload = (tenant: string, file: File) => op<{ errors: UploadFailed; deps: { sem: Semaphore; store: Store } }>()(async ({ deps, signal, use }) => { await using permit = await deps.sem.acquire({ partition: tenant, signal }); return use(putFile(file)); })`.
+- Sketch (example only): `const upload = (tenant: string, file: File) => op<{ errors: UploadFailed; deps: { sem: Semaphore; store: Store } }>('upload')(async ({ deps, signal, use }) => { await using permit = await deps.sem.acquire({ partition: tenant, signal }); return use(putFile(file)); })`.
 
 ---
 <!-- file: api/packages/effect/Path.md -->
@@ -1346,7 +1346,7 @@ Optional. Path functions are pure string functions and already in the runtime.
 
 - Path functions are pure and synchronous, so they are not a dependency: import and call. They never appear in an op's `deps` (CC-03 is for things a test would fake; nobody fakes `join`).
 - `resolveWithin` (reject a path that escapes its root) is the one export worth keeping as a snippet, because getting it wrong is a path-traversal bug: `const inside = (root: string, input: string) => { const p = path.resolve(root, input); return p === root || p.startsWith(root + path.sep) ? p : undefined; }`. It does not resolve symlinks; use `fs.realpath` first when that matters.
-- The two effectful members upstream (`fromFileUrl`, `toFileUrl`) fail with a typed bad-argument error. `fileURLToPath` throws a `TypeError` for a non-file URL: check `url.protocol === 'file:'` first, or let it be a defect (DL-07).
+- The two effectful members upstream (`fromFileUrl`, `toFileUrl`) fail with a typed bad-argument error. `fileURLToPath` throws a `TypeError` for a non-file URL: check `url.protocol === 'file:'` first, or let it be a defect (DL-27).
 - If Q-C09-03 (the process-main recipe (`airlocks/main.ts`)) is accepted, paths stay out of it: there is nothing to lift into an `Op`.
 
 ---
@@ -1487,11 +1487,11 @@ Package fate: see package summary
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `BadArgument` | class | `platform` | `throw new TypeError('path must be absolute')` | A wrong argument is a programming error, so a defect (DL-07), not a value in `E` |
+| `BadArgument` | class | `platform` | `throw new TypeError('path must be absolute')` | A wrong argument is a programming error, so a defect (DL-27), not a value in `E` |
 | `SystemErrorTag` | type | `platform` | Node's `err.code` strings (`'ENOENT'`, `'EEXIST'`, `'EACCES'`, …) | The platform's own taxonomy; no second one |
 | `SystemError` | class | `open` | Today: `class FsError extends Tagged('FsError')<{ code: string; path?: string; cause: unknown }> {}` in your project. Q-C09-03 | Does the process-main recipe (`airlocks/main.ts`) ship one tagged `FsError`, or does each project define its own? |
 | `PlatformError` | class | `core` | `class FsError extends Tagged('FsError')<{ code: string; path?: string; cause: unknown }> {}` | `Tagged` from `@better-effect/core`; one flat class instead of a wrapper with a `reason` inside |
-| `isPlatformError` | const | `platform` | `e instanceof FsError`, or `e._tag === 'FsError'` | `Tagged` classes are plain classes |
+| `isPlatformError` | const | `platform` | `e instanceof FsError`, or `e.name === 'FsError'` | `Tagged` classes are plain classes |
 | `systemError` | const | `open` | Today: `airlock({ classify: (e) => new FsError({ code: (e as NodeJS.ErrnoException).code ?? 'UNKNOWN', path: p, cause: e }) })((signal) => readFile(p, { signal }))`. Q-C09-03 | Same question: a shared `toFsError` mapper in the process-main recipe (`airlocks/main.ts`)? |
 | `badArgument` | const | `platform` | `throw new TypeError('invalid file URL: ' + url)` | Defect |
 
@@ -1503,7 +1503,7 @@ Package fate: see package summary
 
 - `PlatformError.BadArgument` → `throw new TypeError('path must be absolute')`
 - `PlatformError.SystemErrorTag` → Node's `err.code` strings (`'ENOENT'`, `'EEXIST'`, `'EACCES'`, …)
-- `PlatformError.isPlatformError` → `e instanceof FsError`, or `e._tag === 'FsError'`
+- `PlatformError.isPlatformError` → `e instanceof FsError`, or `e.name === 'FsError'`
 - `PlatformError.badArgument` → `throw new TypeError('invalid file URL: ' + url)`
 
 ## Notes and gaps
@@ -1567,9 +1567,9 @@ Until Q-C10-02 is answered, pooling is the client library's job, and it usually 
 ## Notes and gaps
 
 - Open question Q-C10-02 (carried over from the provisional `Pool` row in batch C09's index): does better-effect ship a resource pool? Options: (a) no pool; document "use the client's pool, or a generic pool library, and lift `acquire` with `airlock`" (consistent with DL-05 and PT-31 Native first); (b) `@better-effect/sync` `pool({ acquire, min, max, idleTtl, validate })` whose `await using item = await p.get(signal)` lease integrates with scopes, `AbortSignal` and typed acquire errors. Arguments for (b): typed acquisition failure in `E`, cancellation of a waiting borrower through `signal`, disposal with the composition root, and reuse of the lease shape already proposed for `keyed` (N-C09-04). Argument for (a): QG-01 surface, and most real pools are protocol-aware.
-- Recommendation recorded for the discussion: (a) for 1.0, with the docs page showing the lift below; revisit if two or more adapters end up writing their own pool.
+- Recommendation recorded for the discussion: (a) for 1.0, with the docs page showing the lift below; revisit if two or more recipes end up writing their own pool.
 - What exists today without any new API: a fixed number of interchangeable items is `semaphore(n)` plus an array of free items; "one shared resource, limited concurrency" is `semaphore(n)` alone; "build lazily, share, drop when idle" is `lazy()` or `keyed()` in `@better-effect/wire`.
-- Sketch of the lift (example only, generic pool library): `const withConn = <A, E>(body: (c: Conn) => Op<A, E, {}>) => op<{ errors: E | PoolTimeout }>()(async ({ use, fail, signal }) => { const c = await pool.acquire().promise.catch(() => fail(new PoolTimeout())); try { return await use(body(c)); } finally { pool.release(c); } })`.
+- Sketch of the lift (example only, generic pool library): `const withConn = <A, E>(body: (c: Conn) => Op<A, E, {}>) => op<{ errors: E | PoolTimeout }>('withConn')(async ({ use, fail, signal }) => { const c = await pool.acquire().promise.catch(() => fail(new PoolTimeout())); try { return await use(body(c)); } finally { pool.release(c); } })`.
 
 ---
 <!-- file: api/packages/effect/Predicate.md -->
@@ -1617,7 +1617,7 @@ Package fate: see package summary
 | `isReadonlyObject` | function | `platform` | `typeof x === 'object' && x !== null && !Array.isArray(x)` | Same check; readonly is a type-level difference |
 | `isObjectKeyword` | function | `platform` | `(typeof x === 'object' && x !== null) \|\| typeof x === 'function'` | Matches TypeScript's `object` type |
 | `hasProperty` | const | `platform` | `typeof x === 'object' && x !== null && 'id' in x` | The `in` operator narrows |
-| `isTagged` | const | `platform` | `x._tag === 'NotFound'` (on unknown input: `hasTag(x, 'NotFound')` as a three-line guard) | For ops use `recover(op, { NotFound: … })` |
+| `isTagged` | const | `platform` | `x.name === 'NotFound'` (on unknown input: `hasTag(x, 'NotFound')` as a three-line guard) | For ops use `recover(op, { NotFound: … })` |
 | `isError` | function | `platform` | `x instanceof Error` (`Error.isError(x)` across realms, ES2026) | Built-in |
 | `isUint8Array` | function | `platform` | `x instanceof Uint8Array` | `instanceof` |
 | `isDate` | function | `platform` | `x instanceof Date` | `instanceof` |
@@ -1675,7 +1675,7 @@ Package fate: see package summary
 - `Predicate.isReadonlyObject` → `typeof x === 'object' && x !== null && !Array.isArray(x)`
 - `Predicate.isObjectKeyword` → `(typeof x === 'object' && x !== null) || typeof x === 'function'`
 - `Predicate.hasProperty` → `typeof x === 'object' && x !== null && 'id' in x`
-- `Predicate.isTagged` → `x._tag === 'NotFound'` (on unknown input: `hasTag(x, 'NotFound')` as a three-line guard)
+- `Predicate.isTagged` → `x.name === 'NotFound'` (on unknown input: `hasTag(x, 'NotFound')` as a three-line guard)
 - `Predicate.isError` → `x instanceof Error` (`Error.isError(x)` across realms, ES2026)
 - `Predicate.isUint8Array` → `x instanceof Uint8Array`
 - `Predicate.isDate` → `x instanceof Date`
@@ -1718,7 +1718,7 @@ Optional. `typeof` and `instanceof` narrow by themselves; shapes belong to a val
 - Since TypeScript 5.5, an arrow like `(x) => x !== undefined` passed to `filter` is inferred as a type guard, which removes the main reason for `isNotUndefined`-style helpers.
 - Structural guards (`Struct`, `Tuple`, `hasProperty` chains) are validation. For data crossing a boundary use the Standard Schema validator through `@better-effect/schema` `decode(schema)`; inside the program the types are already known.
 - Predicate combinators are operators inside an arrow: `(x) => p(x) && !q(x)`. The combinator forms exist upstream to fit `pipe`; without `pipe` (CC-08) they have no job.
-- `isTagged` remains a common need for error handling; for ops it is `recover(op, { Tag: … })`, for plain values `x._tag === 'NotFound'`.
+- `isTagged` remains a common need for error handling; for ops it is `recover(op, { Tag: … })`, for plain values `x.name === 'NotFound'`.
 
 ---
 <!-- file: api/packages/effect/PrimaryKey.md -->
@@ -1976,7 +1976,7 @@ Package fate: see package summary
 | `isFull` | const | `package` | `ch.size >= ch.capacity` | Expression over two getters |
 | `sizeUnsafe` | const | `package` | `ch.size` | One accessor, no safe/unsafe pair |
 | `isFullUnsafe` | const | `package` | `ch.size >= ch.capacity` | Same |
-| `into` | const | `package` | `s.spawn(op<{}>()(async ({ use }) => { try { await use(producer(ch)); } finally { ch.close(); } }))` | Run the producer as a child of the scope and close the channel when it finishes; failure signalling depends on Q-C10-03 |
+| `into` | const | `package` | `s.spawn(op<{}>('name')(async ({ use }) => { try { await use(producer(ch)); } finally { ch.close(); } }))` | Run the producer as a child of the scope and close the channel when it finishes; failure signalling depends on Q-C10-03 |
 
 ## You already have this
 

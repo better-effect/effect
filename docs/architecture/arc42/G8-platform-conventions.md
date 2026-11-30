@@ -150,7 +150,7 @@ The user decided that the code-level principles apply to a library, each with a 
 
 \| ID \| Common name (R6 decision 11\) \| Status \| How better-effect applies it \| Check \|  
 \|---\|---\|---\|---\|---\|  
-\| EA-01 \| KISS \| Rule \| The smallest API and implementation that meets the requirement. Each export must name the user task it serves (QG-01, ≤ 60 core exports) \| API review row "task served"; export-count check; complexity lint (sonarjs cognitive complexity, max 15\) \|  
+\| EA-01 \| KISS \| Rule \| The smallest API and implementation that meets the requirement. Each export must name the user task it serves (QG-01, ≤ 60 core exports) \| API review row "task served"; export-count check; ESLint core \`complexity\` (cyclomatic, 10; 8 in core) and \`max-depth\` 3\. (\`eslint-plugin-sonarjs\` is LGPL-3.0-only, excluded by C-13; a cognitive-complexity check is open as Q-LT-20, e.g. Biome, MIT OR Apache-2.0) \|  
 \| EA-02 \| YAGNI \| Rule \| No speculative options, extension points or exports. Deferred items are listed as open questions, never built ahead \| API review; knip finds unused exports (QG-13) \|  
 \| EA-03 \| DRY within a package (R6 decision 2\) \| Rule \| One place per piece of knowledge inside a package. Across packages, share only through a published type, never by copying code. One meaning per term: G4 glossary, banned-word list \| jscpd in \`better-effect check\` (Q-LT-19); banned-word check (CC-08) \|  
 \| EA-04 \| Single responsibility \| Rule \| One reason to change per module; one capability per package (PC-114) \| Review; module size limit in lint (max-lines 400\) \|  

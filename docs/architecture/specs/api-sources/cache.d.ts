@@ -9,7 +9,7 @@
  * Runtime exports: 2 (proposed budget 12, Q-API-schedule-04). Type-only exports: 12.
  * Keyed resources with leases (upstream ScopedCache) live in `@better-effect/wire` `keyed` (N-C09-04).
  */
-import type { Clock, Op, Outcome, Result, RunContext } from "./core.js";
+import type { Clock, Op, Result, RunContext } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Key-value port (type only, ⚑ D-23 / Q-C25-01)
@@ -56,10 +56,13 @@ export interface StandardSchemaLike<Out> {
   };
 }
 
-/** What `memo` writes to a `Kv`: the `Result` as plain data plus its expiry (epoch ms, `null` = never). */
+/**
+ * What `memo` writes to a `Kv`: the `ok` or `failure` result as plain data plus its expiry
+ * (epoch ms, `null` = never). Same `kind` field as `Result` (DL-62); defects and aborts are never stored.
+ */
 export type StoredEntry =
-  | { readonly ok: true; readonly value: unknown; readonly expiresAt: number | null }
-  | { readonly ok: false; readonly error: unknown; readonly expiresAt: number | null };
+  | { readonly kind: "ok"; readonly value: unknown; readonly expiresAt: number | null }
+  | { readonly kind: "failure"; readonly error: unknown; readonly expiresAt: number | null };
 
 /**
  * Persistent second tier of a memo. Beta until D-24 settles the wire form of failures
@@ -81,7 +84,8 @@ export interface MemoOptions<Args extends readonly unknown[], A, E, K extends Me
   readonly key?: (...args: Args) => K;
   /**
    * Lifetime in ms of a completed load, called once per completed load (never on a hit,
-   * never for an aborted or defect ending) with the `Result` and the key. Default: `Infinity`.
+   * never for an aborted or defect ending) with the `Result` (kind `ok` or `failure`) and the key.
+   * Default: `Infinity`. Usual spelling: `ttl: (r) => (r.kind === 'ok' ? long : short)`.
    * `0`, a negative number or `NaN`: delivered to the waiting callers, not kept.
    */
   readonly ttl?: (result: Result<A, E>, key: K) => number;
@@ -143,16 +147,16 @@ export declare function memo<Args extends readonly [] | readonly [key: MemoKey],
 
 /**
  * What a loader returns: one `Result` per key, in key order; or one `Result` that wraps that
- * array (a whole-batch typed failure is `err(e)`); or what `run` resolves to for an op that
- * yields that array, so that `run(loadOp(keys), deps, { signal })` is a loader as it stands
- * (DL-27: `run` resolves to four kinds). For that last form: `failure` is the whole-batch typed
- * failure; `defect` ends every waiting call with that defect (same object); `aborted` is treated
- * as the loader's abort (⚑ D-49 / Q-C11-02; the wrapped forms are ⚑ Q-API-cache-01).
+ * array (a whole-batch typed failure is `err(e)`), which is also what `run` resolves to for an
+ * op that yields that array, so that `run(loadOp(keys), deps, { signal })` is a loader as it
+ * stands (DL-27, DL-62: one result type). For the wrapped form: `failure` is the whole-batch
+ * typed failure; `defect` ends every waiting call with that defect (same object); `aborted` is
+ * treated as the loader's abort. A per-key result of kind `defect` or `aborted` ends that
+ * key's callers the same way (⚑ D-49 / Q-C11-02; the wrapped form is ⚑ Q-API-cache-01).
  */
 export type BatchResult<V, E> =
   | readonly Result<V, E>[]
-  | Result<readonly Result<V, E>[], E>
-  | Outcome<readonly Result<V, E>[], E>;
+  | Result<readonly Result<V, E>[], E>;
 
 /**
  * What a loader is told about the call that opened its window: that call's run context without
