@@ -138,3 +138,11 @@ export type {
   PolishRound,
   TestRewrite,
 } from './polish.ts';
+export {
+  HARNESS_ORDER,
+  HARNESS_PROGRAM,
+  detectHarness,
+  launcherFor,
+  resolveHarness,
+} from './polish/launchers.ts';
+export type { DetectEnv, HarnessChoice } from './polish/launchers.ts';
