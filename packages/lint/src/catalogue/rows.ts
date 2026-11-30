@@ -698,6 +698,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
   plan({
     id: 'no-nonexhaustive-tag-switch',
+    docRow: 'lint-and-tooling-plan §3.1 #3',
     goal: 'New failures never fall through a tag switch (G1)',
     severity: 'warn',
     needs: 'syntax',
@@ -705,7 +706,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     letter: 'R',
     messages: {
       nonExhaustiveSwitch: [
-        'A `switch` on `_tag` or `kind` has no exhaustive default, so a new failure falls through silently',
+        "A `switch` on an error's `name` or on `kind` has no exhaustive default, so a new failure falls through silently",
         'add `default: return x satisfies never;`',
       ],
     },
@@ -713,6 +714,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
   plan({
     id: 'unique-tag',
+    docRow: 'lint-and-tooling-plan §3.1 #4',
     goal: 'Failure tags identify one class (G1)',
     severity: 'error',
     needs: 'syntax',
@@ -721,8 +723,8 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     letter: 'R',
     messages: {
       duplicateTag: [
-        'Two failure classes use the same tag string, so they merge in `recover` and on the wire',
-        'rename one class; the tag equals the class name',
+        'Two failure classes carry the same `name` string, so they merge in `recover` and on the wire',
+        'rename one class; the `name` equals the class name',
       ],
     },
     status: 'built',
@@ -787,6 +789,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
   plan({
     id: 'no-instanceof-failure',
+    docRow: 'lint-and-tooling-plan §3.1 #8',
     goal: 'Failures are compared by tag (G1)',
     severity: 'error',
     needs: 'syntax-subset',
@@ -795,13 +798,14 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     messages: {
       instanceofFailure: [
         '`instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy',
-        "compare `e._tag === 'Name'`",
+        "compare `e.name === 'Name'`",
       ],
     },
     status: 'built',
   }),
   plan({
     id: 'no-tag-class-mismatch',
+    docRow: 'lint-and-tooling-plan §3.1 #9',
     goal: 'A failure class and its tag agree (G1, QG-02)',
     severity: 'error',
     needs: 'syntax',
@@ -811,15 +815,21 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
     messages: {
       tagMismatch: [
-        'The tag of this failure class differs from the class name',
-        'Make the tag equal the class name',
+        'The class name and the string given to `Tagged` differ, so logs and `name` disagree',
+        'make the two equal',
       ],
       extendsError: [
         'A failure class extends an error class directly',
-        'Use `Tagged(tag)` as the base class instead of the error class',
+        'Use `Tagged(name)` as the base class instead of the error class',
       ],
-      notTagged: ['This class still extends an Effect tagged error', 'Rewrite it to `Tagged(tag)`'],
-      renameTag: ['The tag differs from the class name', 'Replace the tag with the class name'],
+      notTagged: [
+        'This class still extends an Effect tagged error',
+        'Rewrite it to `Tagged(name)`',
+      ],
+      renameTag: [
+        'The string given to `Tagged` differs from the class name',
+        'Replace the string with the class name',
+      ],
       extendTagged: [
         'The class does not extend `Tagged`',
         "Use `Tagged('<ClassName>')<{}>` as the base class",
@@ -828,6 +838,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
   plan({
     id: 'no-tag-on-data',
+    docRow: 'lint-and-tooling-plan §3.1 #10',
     goal: '_tag is reserved for failures',
     severity: 'warn',
     needs: 'types',
@@ -836,7 +847,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     letter: 'S',
     messages: {
       tagOnData: [
-        'A `_tag` union is used for plain data, but `_tag` is for failures',
+        'A `_tag` union is used for plain data, and errors here are told apart by `name`, not `_tag`',
         'use a `kind` field for data unions',
       ],
     },
@@ -1039,6 +1050,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
   plan({
     id: 'no-unfiltered-retry',
+    docRow: 'lint-and-tooling-plan §3.1 #22',
     goal: 'Retries skip permanent failures (G1)',
     severity: 'warn',
     needs: 'syntax',
@@ -1047,7 +1059,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     messages: {
       unfilteredRetry: [
         '`retry` without `retryOnError` retries permanent failures such as `NotFound`',
-        'Add `retryOnError` with the transient tags',
+        'Add `retryOnError` with the names of the transient errors',
       ],
     },
     status: 'built',
@@ -1321,6 +1333,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
   plan({
     id: 'no-empty-catch',
+    docRow: 'lint-and-tooling-plan §3.2 #39',
     goal: 'Errors are handled, not dropped (G6)',
     severity: 'error',
     needs: 'syntax',
@@ -1329,7 +1342,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     messages: {
       emptyCatch: [
         'A `catch` block is empty or swallows the error, so the outcome is lost',
-        'handle the error (convert it with `recover` by tag), or rethrow it',
+        'handle the error (convert it with `recover`, keyed by error `name`), or rethrow it',
       ],
       rethrow: ['The caught error is dropped', 'rethrow it with `throw` and the caught name'],
     },
@@ -1337,6 +1350,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
   plan({
     id: 'no-catch-all-in-op',
+    docRow: 'lint-and-tooling-plan §3.2 #40',
     goal: 'Defects stay defects (G6)',
     severity: 'error',
     needs: 'syntax-subset',
@@ -1345,7 +1359,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     messages: {
       catchAllToFailure: [
         'A bare `catch` turns every error, including defects, into a typed failure',
-        'use `recover` and list the tags you handle; let defects pass through',
+        'use `recover` and list the error names you handle; let defects pass through',
       ],
     },
     status: 'built',
@@ -1367,6 +1381,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
   plan({
     id: 'name-your-ops',
+    docRow: 'lint-and-tooling-plan §3.2 #42',
     goal: 'Ops have names in traces (QG-02)',
     severity: 'error',
     needs: 'syntax',
@@ -1374,8 +1389,8 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     letter: 'R',
     messages: {
       unnamedOp: [
-        'An op has no name, so traces and stack frames show an anonymous function',
-        "pass a name (`op('chargeCard')(...)`) or use a named function as the body",
+        'An op is defined without a name, so its span, its stack frame and `liveOps` cannot say which op it is',
+        "name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span",
       ],
       nameFromBinding: [
         'The constant that holds the op already has a good name',
@@ -1474,6 +1489,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
   plan({
     id: 'airlock-transient-safe',
+    docRow: 'lint-and-tooling-plan §3.2 #48',
     goal: 'Transient lists contain only repeat-safe errors (G7)',
     severity: 'error',
     needs: 'syntax',
@@ -1482,12 +1498,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
     messages: {
       transientUnjustified: [
-        '`transient` lists an error that is not known to be safe to repeat, so a retry could repeat a side effect',
-        'Justify it in a comment next to the entry, or remove it from `transient`',
+        'The `transient` list names an error class that does not carry the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement, so a retry could repeat a side effect or one statement of a lost transaction',
+        'list only classes declared with the `transient` flag; retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry',
       ],
       transientNotLiteral: [
         '`transient` is not a literal list, so the rule cannot check each error',
-        'Write the errors out in an array literal, each with a justification comment',
+        'Write the errors out in an array literal of classes declared with the `transient` flag',
       ],
     },
   }),
@@ -1687,11 +1703,11 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax-subset',
     fix: 'none',
     letter: 'flag',
-    docRow: 'D1 DL-62, DV-36',
+    docRow: 'lint-and-tooling-plan §3.2c #57',
     messages: {
       unwrapInOp: [
-        '`unwrap` throws the failure as an error, and inside an op that throw becomes a defect instead of a typed failure',
-        'keep `unwrap` for edges such as handlers, scripts and the `airlocks` directory, and let an op pass the failure on with `use`',
+        '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
+        'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
       ],
     },
     status: 'built',
@@ -1703,15 +1719,31 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'suggestion',
     letter: 'flag',
-    docRow: 'D1 DL-58, DV-35, PC-118',
+    docRow: 'lint-and-tooling-plan §3.2c #58',
     messages: {
       underscoreTag: [
-        'The `_tag` field tells errors apart, but the platform `name` field is the discriminant',
-        'use `name` instead of `_tag`',
+        'A `_tag` field is declared on an error class or read from an error, but errors here are told apart by the platform `name` field',
+        "declare the class with `class NotFound extends Tagged('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`",
       ],
       useName: ['This reads `_tag`', 'read `name` instead'],
     },
     status: 'built',
+  }),
+  plan({
+    id: 'no-unused-deps',
+    goal: 'An op declares only the deps its body reads (G2, G8 EA-07)',
+    severity: 'warn',
+    needs: 'syntax-subset',
+    fix: 'suggestion',
+    letter: 'flag',
+    docRow: 'lint-and-tooling-plan §3.2c #59',
+    messages: {
+      unusedDep: [
+        'The spec of this op declares a dep that its body never reads, so every caller has to provide something the op does not use',
+        'remove the dep from the spec, or read it from `deps`',
+      ],
+    },
+    status: 'backlog',
   }),
   plan({
     id: 'consistent-dep-names',
