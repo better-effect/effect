@@ -13,6 +13,7 @@ Rewrites:
 - `ManagedRuntime.make(layer)` becomes `wire(layer)`; `runtime.runPromise(x)` becomes the hoisted run over the handle, `run(op()(async ({ use }) => use(provide(x, await use(rt.deps)))), {})`, plus the kind check of migrate-run (`if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;`) (Q-RP-02); `runtime.dispose()` becomes `await rt[Symbol.asyncDispose]()`. The enclosing arrow function gets a block body when it had an expression body.
 - Layer types, `Layer.scoped` and layers used as values elsewhere are reported (`fallbackLayer`). A static member that is not a layer is reported (`fallbackServiceMember`): there is no mechanical place for it.
 - Cross-file work (entry-point graph, the `src/index.ts` composition root, the Lambda inbound recipe) is NOT done here: the CLI compose stage (T-828, T-829) owns it. This rule emits code that type-checks per file. `yield* X` is handled by migrate-gen (it becomes `deps.x`).
+- Option `providedDepsExports` (T-1187, T-1000 part 2; type `RuleHints` of `@better-effect/lint`): `{ providedDepsExports?: string[] }`, default none; the CLI importer scan (T-1186) fills it with the names of exports of this file whose call result another file passes as deps. A listed export built from `Layer.succeed` (a constant, or a function whose result it is) gets the plain deps value (`{ store: Store }` / `{ store: impl }`), exactly as if the same file had provided it; any other layer stays the factory thunk (`{ store: () => ... }`, T-880). Entries are strings, other keys and shapes are a schema error. The rule never reads other files.
 - Imports are not edited here (D-YE-06). Guide anchor `#services-wire`.
 
 Message ids and texts (what is wrong, then Fix):
@@ -623,12 +624,91 @@ export async function check(x: Job) {
 }
 ```
 
+## Cross-file deps hint (T-1187)
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @T-1187 @map:Layer.Layer @e2e:e2e-sample/src/store.ts:17
+Scenario: a listed layer function returns the plain service value although the file never provides it
+  Given the option `{ providedDepsExports: ['makeStoreLayer'] }` and a function annotated `Layer.Layer<Store>` that returns `Layer.succeed(Store)({ load: ... })`, with no `Effect.provide` in the file
+  When the rule runs with --fix
+  Then it reports `autoLayerType` at 2:43 and `autoLayerEntry` at 3:10
+  And the type becomes `{ store: Store }` and the body `{ store: { load: ... } }` (no thunk), the same output as when the file itself provides it
+```
+```ts
+export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {
+  return Layer.succeed(Store)({ load: (id) => f(id) });
+}
+```
+```ts
+export function makeStoreLayer(f: Fetch): { store: Store } {
+  return { store: { load: (id) => f(id) } };
+}
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @T-1187 @map:Layer.succeed @e2e:e2e-sample/test/sample.test.ts:33
+Scenario: a listed layer constant holds the plain service value
+  Given the option `{ providedDepsExports: ['storeLayer'] }` and `export const storeLayer = Layer.succeed(Store)({ load: ... })`
+  When the rule runs with --fix
+  Then it reports `autoLayerEntry` at 2:27 and the constant becomes `{ store: { load: ... } }`
+```
+```ts
+export const storeLayer = Layer.succeed(Store)({ load: (id) => f(id) });
+```
+```ts
+export const storeLayer = { store: { load: (id) => f(id) } };
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @T-1187 @T-880 @map:Layer.Layer
+Scenario: without a hint, or with an empty or unrelated list, the layer function stays a factory thunk
+  Given a function annotated `Layer.Layer<Store>` that returns `Layer.succeed(Store)({ load: ... })`, with no provide in the file
+  When the rule runs with the option `{ providedDepsExports: [] }`, or `{ providedDepsExports: ['otherLayer'] }`, or with no option
+  Then it reports `autoLayerType` at 2:43 and `autoLayerEntry` at 3:10
+  And the type becomes `{ store: () => Store }` and the body `{ store: () => ({ load: ... }) }` (behaviour of T-880 is unchanged)
+```
+```ts
+export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {
+  return Layer.succeed(Store)({ load: (id) => f(id) });
+}
+```
+```ts
+export function makeStoreLayer(f: Fetch): { store: () => Store } {
+  return { store: () => ({ load: (id) => f(id) }) };
+}
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @T-1187 @map:Layer.effect
+Scenario: a listed layer that is not built from a plain value keeps the factory thunk
+  Given the option `{ providedDepsExports: ['storeLayer'] }` and `export const storeLayer = Layer.effect(Store)(make)` (the service is built by an op, so there is no plain value to hand over)
+  When the rule runs with --fix
+  Then it reports `autoLayerEntry` at 2:27 and the constant becomes `{ store: () => make }`
+```
+```ts
+export const storeLayer = Layer.effect(Store)(make);
+```
+```ts
+export const storeLayer = { store: () => make };
+```
+
+```gherkin
+@rule:migrate-services @fix:none @phase3 @DL-56 @T-1187
+Scenario: the option shape is checked by the rule schema
+  Given the rule options `{ providedDepsExports: ['makeStoreLayer'] }`, `{ providedDepsExports: [] }` and `{}`
+  When the rule is configured
+  Then the host accepts each of them, and also a configuration without options
+  And `{ providedDepsExports: 'makeStoreLayer' }`, `{ providedDepsExports: [1] }` and the unknown key `{ provided: [] }` are rejected with a configuration error for the rule schema
+```
+
 Unit tests are generated from this BDD description.
 */
 
+import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report, reportAt } from '../support/cases.ts';
+import { acceptsOptions } from '../support/options.ts';
 import { migrateServicesRule } from '../../src/rules/migrate-services.ts';
 
 // The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
@@ -1065,6 +1145,61 @@ const invalid: InvalidCase[] = [
       ),
     ),
   },
+  {
+    name: '[migrate-services] a listed layer function returns the plain service value though the file never provides it',
+    options: [{ providedDepsExports: ['makeStoreLayer'] }],
+    code: withHeader(
+      lines(
+        'export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {',
+        '  return Layer.succeed(Store)({ load: (id) => f(id) });',
+        '}',
+      ),
+    ),
+    errors: [reportAt('autoLayerType', 2, 43), reportAt('autoLayerEntry', 3, 10)],
+    output: withHeader(
+      lines(
+        'export function makeStoreLayer(f: Fetch): { store: Store } {',
+        '  return { store: { load: (id) => f(id) } };',
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] a listed layer constant holds the plain service value',
+    options: [{ providedDepsExports: ['storeLayer'] }],
+    code: withHeader('export const storeLayer = Layer.succeed(Store)({ load: (id) => f(id) });'),
+    errors: [reportAt('autoLayerEntry', 2, 27)],
+    output: withHeader('export const storeLayer = { store: { load: (id) => f(id) } };'),
+  },
+  ...[
+    { label: 'an empty list', options: [{ providedDepsExports: [] }] },
+    { label: 'an unrelated list', options: [{ providedDepsExports: ['otherLayer'] }] },
+  ].map(({ label, options }): InvalidCase => ({
+    name: `[migrate-services] ${label} leaves the layer function a factory thunk`,
+    options,
+    code: withHeader(
+      lines(
+        'export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {',
+        '  return Layer.succeed(Store)({ load: (id) => f(id) });',
+        '}',
+      ),
+    ),
+    errors: [reportAt('autoLayerType', 2, 43), reportAt('autoLayerEntry', 3, 10)],
+    output: withHeader(
+      lines(
+        'export function makeStoreLayer(f: Fetch): { store: () => Store } {',
+        '  return { store: () => ({ load: (id) => f(id) }) };',
+        '}',
+      ),
+    ),
+  })),
+  {
+    name: '[migrate-services] a listed layer built by an op keeps the factory thunk',
+    options: [{ providedDepsExports: ['storeLayer'] }],
+    code: withHeader('export const storeLayer = Layer.effect(Store)(make);'),
+    errors: [reportAt('autoLayerEntry', 2, 27)],
+    output: withHeader('export const storeLayer = { store: () => make };'),
+  },
 ];
 
 runRuleCases(
@@ -1073,3 +1208,22 @@ runRuleCases(
   { valid, invalid },
   { hosts: ['eslint', 'oxlint'] },
 );
+
+describe('migrate-services options', () => {
+  const NAME = 'migrate-services';
+  it('[T-1187] accepts no option, an empty object and a list of export names', () => {
+    expect(acceptsOptions(NAME, migrateServicesRule, [])).toBe(true);
+    expect(acceptsOptions(NAME, migrateServicesRule, [{}])).toBe(true);
+    expect(acceptsOptions(NAME, migrateServicesRule, [{ providedDepsExports: [] }])).toBe(true);
+    expect(
+      acceptsOptions(NAME, migrateServicesRule, [{ providedDepsExports: ['makeStoreLayer'] }]),
+    ).toBe(true);
+  });
+  it('[T-1187] rejects a string, a non-string entry and an unknown key', () => {
+    expect(
+      acceptsOptions(NAME, migrateServicesRule, [{ providedDepsExports: 'makeStoreLayer' }]),
+    ).toBe(false);
+    expect(acceptsOptions(NAME, migrateServicesRule, [{ providedDepsExports: [1] }])).toBe(false);
+    expect(acceptsOptions(NAME, migrateServicesRule, [{ provided: [] }])).toBe(false);
+  });
+});
