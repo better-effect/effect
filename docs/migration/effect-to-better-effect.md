@@ -1063,7 +1063,7 @@ One heading per built rule of the preset migrate-from-effect, so the link in a f
 
 ### rule-airlock-transient-safe
 
-Transient lists contain only repeat-safe errors (G7). Severity: error. Fix: Justify it in a comment next to the entry, or remove it from `transient`.
+Transient lists contain only repeat-safe errors (G7). Severity: error. Fix: list only classes declared with the `transient` flag; retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry.
 
 ### rule-explicit-return-type
 
@@ -1147,7 +1147,7 @@ Durations, sleeps and clocks become milliseconds, op context calls and fake cloc
 
 ### rule-name-your-ops
 
-Ops have names in traces (QG-02). Severity: error. Fix: pass a name (`op('chargeCard')(...)`) or use a named function as the body.
+Ops have names in traces (QG-02). Severity: error. Fix: name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span.
 
 ### rule-no-ambient-clock
 
@@ -1159,7 +1159,7 @@ Ops declare every dependency they read (G2). Severity: warn. Fix: add it to the 
 
 ### rule-no-catch-all-in-op
 
-Defects stay defects (G6). Severity: error. Fix: use `recover` and list the tags you handle; let defects pass through.
+Defects stay defects (G6). Severity: error. Fix: use `recover` and list the error names you handle; let defects pass through.
 
 ### rule-no-detached-work
 
@@ -1179,7 +1179,7 @@ Migration is done when no Effect import remains (QG-03). Severity: error. Fix: R
 
 ### rule-no-empty-catch
 
-Errors are handled, not dropped (G6). Severity: error. Fix: handle the error (convert it with `recover` by tag), or rethrow it.
+Errors are handled, not dropped (G6). Severity: error. Fix: handle the error (convert it with `recover`, keyed by error `name`), or rethrow it.
 
 ### rule-no-escaping-lease-value
 
@@ -1215,7 +1215,7 @@ Settled outcomes are branched on kind (G6). Severity: warn. Fix: handle every `k
 
 ### rule-no-instanceof-failure
 
-Failures are compared by tag (G1). Severity: error. Fix: compare `e._tag === 'Name'`.
+Failures are compared by tag (G1). Severity: error. Fix: compare `e.name === 'Name'`.
 
 ### rule-no-instant-network-retry
 
@@ -1283,7 +1283,7 @@ Durations are written in milliseconds (QG-14). Severity: warn. Fix: Write the va
 
 ### rule-no-tag-class-mismatch
 
-A failure class and its tag agree (G1, QG-02). Severity: error. Fix: Make the tag equal the class name.
+A failure class and its tag agree (G1, QG-02). Severity: error. Fix: make the two equal.
 
 ### rule-no-throw-failure
 
@@ -1303,7 +1303,7 @@ Repeats are bounded (G3). Severity: warn. Fix: Add a bound, or run it with a sig
 
 ### rule-no-unfiltered-retry
 
-Retries skip permanent failures (G1). Severity: warn. Fix: Add `retryOnError` with the transient tags.
+Retries skip permanent failures (G1). Severity: warn. Fix: Add `retryOnError` with the names of the transient errors.
 
 ### rule-no-unmapped-failure
 
@@ -1323,7 +1323,7 @@ Resources, leases and permits are released (G4). Severity: error. Fix: Use `awai
 
 ### rule-unique-tag
 
-Failure tags identify one class (G1). Severity: error. Fix: rename one class; the tag equals the class name.
+Failure tags identify one class (G1). Severity: error. Fix: rename one class; the `name` equals the class name.
 
 ## offline-install
 
