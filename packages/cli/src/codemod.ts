@@ -9,11 +9,12 @@ import {
   scanPlainDepsImports,
   scanServiceImports,
 } from './compose/importers.ts';
+import { idempotentCalls, retryCalls } from './idempotent-marks.ts';
 import { loadMappingTable, loadMessageKeys } from './mapping-table.ts';
 import type { Ports } from './ports.ts';
 import { detectFormatter, mergeImports } from './tidy.ts';
 import type { FormatterName } from './tidy.ts';
-import type { SiteDraft } from './types.ts';
+import type { IdempotentMark, SiteDraft } from './types.ts';
 
 /** Upper bound of fix passes when the caller gives none. */
 export const DEFAULT_MAX_PASSES = 10;
@@ -101,6 +102,8 @@ export interface CodemodResult {
   readonly residual: readonly SiteDraft[];
   /** Sites a migrate rule offered a fix for in the first pass (the rewrites); optional so fake results may omit it. */
   readonly applied?: readonly SiteDraft[];
+  /** Every `idempotent(...)` the codemod wrote (SP-17); optional so fake results may omit it. */
+  readonly idempotentMarks?: readonly IdempotentMark[];
   readonly maxPassesReached: boolean;
   readonly errors: readonly CodemodWriteError[];
   /** Formatter that ran over the changed files; `none` when the project has none. Optional so fake results may omit it. */
@@ -332,6 +335,36 @@ async function tidyChanged(
   }
 }
 
+/** The `idempotent(` calls the run wrote (SP-17): read from the final text of each changed file, since the schedule rule marks a retry inside one of the engine's own passes, after the operand has been rewritten. The old retry is the original text of the retry at the same position among the file's retry calls; empty when the retry calls no longer pair one to one. */
+async function readMarks(
+  cwd: string,
+  before: ReadonlyMap<string, string>,
+  changed: ReadonlySet<string>,
+  ports: Ports,
+): Promise<readonly IdempotentMark[]> {
+  const marks: IdempotentMark[] = [];
+  for (const file of [...changed].sort()) {
+    const text = await ports.fs.readText(resolve(cwd, file)).catch(() => '');
+    const calls = idempotentCalls(text);
+    if (calls.length === 0) continue;
+    const after = retryCalls(text);
+    const olds = retryCalls(before.get(file) ?? '');
+    const paired = after.length === olds.length;
+    const wrapped = after.flatMap((retry, index) =>
+      retry.marked ? [olds[index]?.text ?? ''] : [],
+    );
+    calls.forEach((call, index) => {
+      marks.push({
+        file,
+        line: call.line,
+        op: call.op,
+        oldRetry: paired && wrapped.length === calls.length ? (wrapped[index] ?? '') : '',
+      });
+    });
+  }
+  return marks;
+}
+
 /** Runs the migrate rules with `fix: true` to a fixpoint and writes every changed file atomically through `ports.fs`. */
 export async function runCodemod(options: CodemodOptions, ports: Ports): Promise<CodemodResult> {
   const { cwd, only } = options;
@@ -366,6 +399,9 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
   let maxPassesReached = false;
   let residual: SiteDraft[] = [];
   const applied: SiteDraft[] = [];
+  const before = new Map<string, string>();
+  for (const file of active)
+    before.set(file, await ports.fs.readText(resolve(cwd, file)).catch(() => ''));
 
   while (active.length > 0 && passes < maxPasses) {
     passes += 1;
@@ -435,9 +471,12 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
 
   const { formatter, formatError } = await tidyChanged(cwd, [...changed], ports, fail);
 
+  const idempotentMarks = await readMarks(cwd, before, changed, ports);
+
   return {
     passes,
     formatter,
+    idempotentMarks,
     ...(formatError === undefined ? {} : { formatError }),
     changedFiles: options.files.filter((file) => changed.has(file)),
     residual,

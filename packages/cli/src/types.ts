@@ -34,6 +34,18 @@ export interface SiteDraft {
   readonly message: string;
 }
 
+/** One `idempotent(...)` call the codemod wrote around a retried op (SP-17): marked, not proven safe to repeat. */
+export interface IdempotentMark {
+  /** Path relative to the project root, with `/` separators. */
+  readonly file: string;
+  /** 1-based line of the written `idempotent(` call in the final file. */
+  readonly line: number;
+  /** Name of the enclosing op, else of the enclosing binding, else `-`. */
+  readonly op: string;
+  /** Text of the retry call as it stood before the mark was written; empty when it could not be recovered. */
+  readonly oldRetry: string;
+}
+
 /** Modules the generate stage can write, relative to the project root. */
 export type GeneratedModuleId =
   | 'airlocks/unknown.ts'
