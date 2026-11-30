@@ -10,5 +10,35 @@
     "text": "`waitUntil` in adapters",
     "reason": "open-question text Q-C08-04 in the mapping; reword to 'inbound airlocks' with T-1190 or a follow-up",
     "expires": "2026-12-31"
+  },
+  {
+    "file": "docs/migration/effect-to-better-effect.md",
+    "text": "`scope` with `onExit: 'abort'`",
+    "reason": "generated migration guide describes the scope option `onExit` in code spans that do not repeat `scope(`; reword the source (arc42 effect-deviations.md, packages/lint/src/catalogue/rows.ts) and regenerate (follow-up of T-1141)",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "docs/migration/effect-to-better-effect.md",
+    "text": "does not state `onExit`",
+    "reason": "generated migration guide describes the scope option `onExit` in code spans that do not repeat `scope(`; reword the source (arc42 effect-deviations.md, packages/lint/src/catalogue/rows.ts) and regenerate (follow-up of T-1141)",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "docs/migration/effect-to-better-effect.md",
+    "text": "every `scope` must **state** `onExit`",
+    "reason": "generated migration guide describes the scope option `onExit` in code spans that do not repeat `scope(`; reword the source (arc42 effect-deviations.md, packages/lint/src/catalogue/rows.ts) and regenerate (follow-up of T-1141)",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "docs/migration/effect-to-better-effect.md",
+    "text": "states that out loud with `onExit: 'abort'`",
+    "reason": "generated migration guide describes the scope option `onExit` in code spans that do not repeat `scope(`; reword the source (arc42 effect-deviations.md, packages/lint/src/catalogue/rows.ts) and regenerate (follow-up of T-1141)",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "docs/migration/effect-to-better-effect.md",
+    "text": "Fix: Pass `{ onExit: 'abort' }`",
+    "reason": "generated migration guide describes the scope option `onExit` in code spans that do not repeat `scope(`; reword the source (arc42 effect-deviations.md, packages/lint/src/catalogue/rows.ts) and regenerate (follow-up of T-1141)",
+    "expires": "2026-12-31"
   }
 ]
