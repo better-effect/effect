@@ -189,6 +189,113 @@ export function isInsideLayerMerge(call: NodeRecord, bindings: Bindings): boolea
   return member !== undefined && LAYER_MERGE_MEMBERS.has(member);
 }
 
+/** The `Layer.provide|provideMerge|merge|mergeAll(x)` operand calls of a `.pipe` call, or undefined when an argument is anything else. */
+function pipeOperands(call: NodeRecord, bindings: Bindings): readonly NodeRecord[] | undefined {
+  const callee = call['callee'];
+  if (
+    !isRecord(callee) ||
+    callee['type'] !== 'MemberExpression' ||
+    callee['computed'] === true ||
+    identifierName(callee['property']) !== 'pipe' ||
+    !isRecord(callee['object'])
+  ) {
+    return undefined;
+  }
+  const args = call['arguments'] as readonly NodeRecord[];
+  const operands = args.filter((arg) => {
+    const member = layerCallMember(arg, bindings);
+    const inner = arg['arguments'] as readonly NodeRecord[];
+    return (
+      member !== undefined &&
+      LAYER_MERGE_MEMBERS.has(member) &&
+      arg['type'] === 'CallExpression' &&
+      isRecord(arg['callee']) &&
+      arg['callee']['type'] === 'MemberExpression' &&
+      inner.length === 1 &&
+      inner[0]?.['type'] !== 'SpreadElement'
+    );
+  });
+  return args.length > 0 && operands.length === args.length ? operands : undefined;
+}
+
+/**
+ * Map items of `recv.pipe(Layer.provide(x), Layer.provideMerge(y), ...)`: the items of the receiver, then of each operand,
+ * in order. Undefined when the call is not such a pipe or a part has no map form (for instance `Layer.scoped(...)`).
+ */
+export function pipeItems(
+  sourceCode: SourceCode,
+  call: NodeRecord,
+  bindings: Bindings,
+  plain: PlainDeps = NO_PLAIN_DEPS,
+): readonly string[] | undefined {
+  const operands = pipeOperands(call, bindings);
+  const callee = call['callee'];
+  const receiver = isRecord(callee) ? callee['object'] : undefined;
+  if (operands === undefined || !isRecord(receiver)) return undefined;
+  const text = layerValueText(sourceCode, receiver, bindings, plain);
+  if (text === undefined) return undefined;
+  const items: string[] = [];
+  const converted = text !== sourceCode.getText(asNode(receiver));
+  const inner = text.slice(2, -2).trim();
+  if (!converted) items.push(`...${text}`);
+  else if (inner !== '') items.push(inner);
+  for (const operand of operands) {
+    const operandItems = mergeItems(sourceCode, operand, bindings, plain);
+    if (operandItems === undefined) return undefined;
+    items.push(...operandItems);
+  }
+  return items;
+}
+
+/** The expressions that the rewrite of a layer pipe copies as they are (see `copiedParts`). */
+export function pipeCopiedParts(call: NodeRecord, bindings: Bindings): readonly NodeRecord[] {
+  const callee = call['callee'];
+  const receiver = isRecord(callee) ? callee['object'] : undefined;
+  const out: NodeRecord[] = [];
+  if (isRecord(receiver)) {
+    out.push(
+      ...(layerCallMember(receiver, bindings) === undefined
+        ? [receiver]
+        : copiedParts(receiver, bindings)),
+    );
+  }
+  for (const operand of pipeOperands(call, bindings) ?? [])
+    out.push(...copiedParts(operand, bindings));
+  return out;
+}
+
+/**
+ * Where `node` sits in a `.pipe` call: `receiver` or `operand`, with that call and whether the whole pipe has a map
+ * form (`items`); undefined when `node` is not directly the receiver or an argument of a `.pipe` call.
+ */
+export function pipeRole(
+  sourceCode: SourceCode,
+  node: NodeRecord,
+  bindings: Bindings,
+  plain: PlainDeps = NO_PLAIN_DEPS,
+): { readonly call: NodeRecord; readonly items: readonly string[] | undefined } | undefined {
+  const holder = parentOf(node);
+  const asReceiver =
+    holder?.['type'] === 'MemberExpression' && holder['object'] === node
+      ? parentOf(holder)
+      : undefined;
+  const parent = asReceiver ?? holder;
+  if (parent === undefined || parent['type'] !== 'CallExpression') return undefined;
+  const callee = parent['callee'];
+  const isPipe =
+    isRecord(callee) &&
+    callee['type'] === 'MemberExpression' &&
+    callee['computed'] !== true &&
+    identifierName(callee['property']) === 'pipe';
+  if (!isPipe) return undefined;
+  const direct =
+    (asReceiver !== undefined && callee === holder) ||
+    (asReceiver === undefined && (parent['arguments'] as readonly unknown[]).includes(node));
+  return direct
+    ? { call: parent, items: pipeItems(sourceCode, parent, bindings, plain) }
+    : undefined;
+}
+
 /** True when `call` is the head `Layer.succeed(Tag)` of a curried entry call. */
 export function isCurriedHead(call: NodeRecord, bindings: Bindings): boolean {
   const parent = parentOf(call);
@@ -219,6 +326,8 @@ export function layerValueText(
 ): string | undefined {
   const member = layerCallMember(layer, bindings);
   if (member === undefined) {
+    const piped = pipeItems(sourceCode, layer, bindings, plain);
+    if (piped !== undefined) return `{ ${piped.join(', ')} }`;
     const entry = plainDepsEntry(sourceCode, layer, plain);
     return entry === undefined ? sourceCode.getText(asNode(layer)) : `{ ${entry} }`;
   }
