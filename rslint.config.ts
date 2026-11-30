@@ -60,6 +60,11 @@ export default defineConfig([
     ],
     rules: { '@better-effect/no-empty-catch': 'off' },
   },
+  // The switch over every Outcome kind is checked exhaustive by its return type; the file is frozen as a test path (T-990).
+  {
+    files: ['packages/test/src/expect.ts'],
+    rules: { '@better-effect/no-nonexhaustive-tag-switch': 'off' },
+  },
   // Tagged itself, the test assertion error, the CLI and repo scripts define plain Error subclasses.
   {
     files: [

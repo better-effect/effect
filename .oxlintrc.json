@@ -57,6 +57,12 @@
       "rules": {
         "@better-effect/no-empty-catch": "off"
       }
+    },
+    {
+      "files": ["packages/test/src/expect.ts"],
+      "rules": {
+        "@better-effect/no-nonexhaustive-tag-switch": "off"
+      }
     }
   ],
   "extends": ["./packages/lint/presets/oxlint/recommended.json"]
