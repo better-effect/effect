@@ -38,12 +38,11 @@ function quoteOf(tag: NodeRecord): string {
   return tag['type'] === 'TemplateLiteral' ? '`' : String(tag['raw']).charAt(0);
 }
 
-/** Requires failure classes to extend `Tagged(name)` with a string equal to the class name (H7: that string is `name`). */
+/** Requires failure classes to extend `Tagged(name)` with a string equal to the class name (H7: that string is `name`); the rename is only ever a suggestion (decision #63), it can break `recover(op, { OldName })` elsewhere. */
 export const noTagClassMismatchRule: YagniRule = defineYagniRule({
   name: 'no-tag-class-mismatch',
   meta: {
     type: 'problem',
-    fixable: 'code',
     hasSuggestions: true,
     schema: [
       {
@@ -101,7 +100,12 @@ export const noTagClassMismatchRule: YagniRule = defineYagniRule({
       context.report({
         node: asNode(first),
         messageId: 'tagMismatch',
-        fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], `${quote}${name}${quote}`),
+        suggest: [
+          {
+            messageId: 'renameTag',
+            fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], `${quote}${name}${quote}`),
+          },
+        ],
       });
     };
 
