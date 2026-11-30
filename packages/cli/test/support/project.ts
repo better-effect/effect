@@ -30,7 +30,7 @@ export const FIXTURE_TSCONFIG = JSON.stringify({
     allowImportingTsExtensions: true,
     skipLibCheck: true,
   },
-  include: ['src', 'airlocks'],
+  include: ['src', 'airlocks', '*.ts'],
 });
 
 const created: string[] = [];

@@ -5,6 +5,8 @@ export { nodeClock, nodeExec, nodeFs, nodeGit, nodeIo } from './node-ports.ts';
 export type { Clock, Exec, ExecResult, Fs, Git, Io } from './ports.ts';
 export { DEFAULT_MAX_PASSES, runCodemod } from './codemod.ts';
 export type { CodemodOptions, CodemodResult, CodemodWriteError } from './codemod.ts';
+export { TEMPLATES, generateModules } from './generate.ts';
+export type { Template } from './generate.ts';
 export type { Ports } from './ports.ts';
 export type {
   DependencyChange,
