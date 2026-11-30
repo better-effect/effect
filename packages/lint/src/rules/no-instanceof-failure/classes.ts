@@ -35,6 +35,33 @@ function declaredClasses(program: Node): readonly NodeRecord[] {
   return found;
 }
 
+/** Records the classes whose heritage is a core `Tagged(...)` call, with their literal tag. */
+function addTaggedClasses(
+  found: Map<string, FailureClass>,
+  classes: readonly NodeRecord[],
+  program: Node,
+): void {
+  for (const cls of classes) {
+    const name = classId(cls);
+    const call = heritageOf(cls, program);
+    if (name === undefined || call === undefined) continue;
+    const args = call['arguments'];
+    const first: unknown = Array.isArray(args) ? (args as readonly unknown[])[0] : undefined;
+    found.set(name, { tag: stringTextOf(first), derived: false });
+  }
+}
+
+/** Records `cls` as derived when it extends a known failure class and is not itself tagged; true when added. */
+function addDerived(found: Map<string, FailureClass>, cls: NodeRecord, program: Node): boolean {
+  const name = classId(cls);
+  const base = cls['superClass'];
+  if (name === undefined || found.get(name)?.derived === true) return false;
+  if (!isRecord(base) || base['type'] !== 'Identifier') return false;
+  if (!found.has(String(base['name'])) || heritageOf(cls, program) !== undefined) return false;
+  found.set(name, { tag: undefined, derived: true });
+  return true;
+}
+
 /**
  * Failure classes visible by name in the file: classes on core `Tagged`, classes derived from them, core
  * `Timeout` (by its local name) and the identifiers the option lists.
@@ -48,25 +75,12 @@ export function failureClassesOf(
   for (const name of listed) found.set(name, { tag: undefined, derived: false });
   for (const local of timeoutNames) found.set(local, { tag: TIMEOUT_TAG, derived: false });
   const classes = declaredClasses(program);
-  for (const cls of classes) {
-    const name = classId(cls);
-    const call = heritageOf(cls, program);
-    if (name === undefined || call === undefined) continue;
-    const args = call['arguments'];
-    const first: unknown = Array.isArray(args) ? (args as readonly unknown[])[0] : undefined;
-    found.set(name, { tag: stringTextOf(first), derived: false });
-  }
+  addTaggedClasses(found, classes, program);
   let changed = true;
   while (changed) {
     changed = false;
     for (const cls of classes) {
-      const name = classId(cls);
-      const base = cls['superClass'];
-      if (name === undefined || found.get(name)?.derived === true) continue;
-      if (!isRecord(base) || base['type'] !== 'Identifier') continue;
-      if (!found.has(String(base['name'])) || heritageOf(cls, program) !== undefined) continue;
-      found.set(name, { tag: undefined, derived: true });
-      changed = true;
+      if (addDerived(found, cls, program)) changed = true;
     }
   }
   return found;

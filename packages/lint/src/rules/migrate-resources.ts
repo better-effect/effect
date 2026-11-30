@@ -10,7 +10,7 @@ import type { Edit } from '../kit/edits.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
-import { opNameAt } from './migrate-combinators/naming.ts';
+import { opNameAt } from '../kit/op-naming.ts';
 import { opBlock, queryOf } from './migrate-combinators/suggest.ts';
 import { enclosingFunction, planBody, spanFix } from './migrate-resources/body.ts';
 import type { BodyPlan } from './migrate-resources/body.ts';

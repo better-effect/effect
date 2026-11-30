@@ -9,7 +9,7 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { canIntroduceName } from '../kit/names.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
-import { bindingNameOf, siteNameOf, withOpName } from './migrate-combinators/naming.ts';
+import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { planCatchCause, queryOf, returnQueryOf } from './migrate-error-handling/catch-cause.ts';
 import { exitUsage } from './migrate-run/exit-usage.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -82,12 +82,7 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
 
     /** SP-15 name of an op written at `call`: the explicit name, else the binding, else the site name. */
     const opNameFor = (call: NodeRecord, explicit?: string): string =>
-      explicit ??
-      bindingNameOf(call) ??
-      siteNameOf(
-        context.filename,
-        context.sourceCode.text.slice(0, rangeOf(call)[0]).split('\n').length,
-      );
+      explicit ?? opNameAt(call, context.filename, context.sourceCode.text);
 
     /** Name a handler gets from its key: an identifier, or a string literal that is one. */
     const keyName = (key: unknown): string | undefined => {

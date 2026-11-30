@@ -112,7 +112,7 @@ function isOrElseUndefined(callee: NodeRecord, args: readonly NodeRecord[]): boo
 }
 
 /**
- * Async thunk of an already migrated `op()(async () => ...)` or named `op()(async function name() { ... })` call
+ * Async thunk of an already migrated `op()(async () => ...)` or named `op('name')(async () => ...)` call
  * (SP-15), when `node` is such a call.
  */
 export function migratedOpThunk(node: unknown): NodeRecord | undefined {

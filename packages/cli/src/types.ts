@@ -40,7 +40,8 @@ export type GeneratedModuleId =
   | 'src/migrated/flip.ts'
   | 'src/migrated/duration.ts'
   | 'src/migrated/log.ts'
-  | 'airlocks/lambda.ts';
+  | 'airlocks/lambda.ts'
+  | 'airlocks/main.ts';
 
 /** One generated module and what happened to it. */
 export interface GeneratedFile {

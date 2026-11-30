@@ -521,7 +521,7 @@ expect(await run(p, deps).then(expectOk)).toBe(1);
 Scenario: a factory map handed to run as deps is built first
   Given a constant that is an object literal whose members are all arrow functions (a factory map left by migrate-services) and `run(p, flaky)`
   When the rule runs with --fix
-  Then it reports `autoRunFactoryDeps` at 3:17 and the deps argument becomes the built deps of `wire(flaky)`: `run(op()(async function sample_L3({ use }) { return use(provide(p, await use(wire(flaky).deps))); }), {})`
+  Then it reports `autoRunFactoryDeps` at 3:17 and the deps argument becomes the built deps of `wire(flaky)`: `run(op('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {})`
 ```
 ```ts
 const flaky = { store: () => impl };
@@ -529,7 +529,7 @@ const r = await run(p, flaky);
 ```
 ```ts
 const flaky = { store: () => impl };
-const r = await run(op()(async function sample_L3({ use }) { return use(provide(p, await use(wire(flaky).deps))); }), {});
+const r = await run(op('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});
 ```
 
 ```gherkin
@@ -547,7 +547,7 @@ const r = await run(p, flaky);
 ```ts
 function makeStoreLayer(): { store: () => Store } { return { store: () => impl }; }
 const flaky = makeStoreLayer();
-const r = await run(op()(async function sample_L4({ use }) { return use(provide(p, await use(wire(flaky).deps))); }), {});
+const r = await run(op('sample_L4')(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});
 ```
 
 ```gherkin
@@ -781,14 +781,14 @@ const logged = provide(loggedLoad('b'), { ...okStore, ...{ log: collectLogs(line
 
 ## Named ops (SP-15, DL-50, DV-37, T-1053b)
 
-The only op this rule writes is the wrapper of a factory map run (`autoRunFactoryDeps`): `op()(async ({ use }) => use(provide(operand, await use(wire(map).deps))))`. It is named where it is defined, as a named async function body, because core `op()` has no name argument yet and `name-your-ops` (error in `recommended`) accepts a named body. The wrapper is an argument of `run`, so it has no binding of its own and is always named by the fallback site name `<file stem>_L<line>` (SP-15 gives `<file>:<line>`, which is not an identifier), the line being that of the `run` call; the const that receives the `run` result is a promise, not the op, so it never lends its name. A name that the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` stays an unnamed arrow. Naming is shared with migrate-combinators (`migrate-combinators/naming.ts`).
+The only op this rule writes is the wrapper of a factory map run (`autoRunFactoryDeps`): `op()(async ({ use }) => use(provide(operand, await use(wire(map).deps))))`. It is named where it is defined, in its final SP-15 form, `op<Spec>('name')(async (ctx) => …)`: the name is the string argument of `op` and the body stays an arrow. The wrapper is an argument of `run`, so it has no binding of its own and is always named by the fallback site name `<file stem>_L<line>`, the line being that of the `run` call; the const that receives the `run` result is a promise, not the op, so it never lends its name. A name that the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` stays an arrow and is named like any other op. Naming is shared with migrate-combinators (`kit/op-naming.ts`).
 
 ```gherkin
 @rule:migrate-run @fix:auto @SP-15 @DL-50 @DV-37 @T-1053b @map:Layer.succeed
 Scenario: the wrapper op gets the fallback site name of its run call
   Given `src/sample.ts` with `const flaky = { store: () => impl }` on line 2 and `run(p, flaky)` on line 3
   When the rule runs with --fix
-  Then the wrapper body is `async function sample_L3({ use })` and the body keeps its `return` value
+  Then the op is named `'sample_L3'` and the body keeps its `return` value
 ```
 ```ts
 const flaky = { store: () => impl };
@@ -796,7 +796,7 @@ const r = await run(p, flaky);
 ```
 ```ts
 const flaky = { store: () => impl };
-const r = await run(op()(async function sample_L3({ use }) { return use(provide(p, await use(wire(flaky).deps))); }), {});
+const r = await run(op('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});
 ```
 
 ```gherkin
@@ -812,7 +812,7 @@ const pending = run(p, flaky);
 ```
 ```ts
 const flaky = { store: () => impl };
-const pending = run(op()(async function sample_L3({ use }) { return use(provide(p, await use(wire(flaky).deps))); }), {});
+const pending = run(op('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});
 ```
 
 ```gherkin
@@ -828,12 +828,12 @@ const r = await run(sample_L3, flaky);
 ```
 ```ts
 const flaky = { store: () => impl };
-const r = await run(op()(async function sample_L3Op({ use }) { return use(provide(sample_L3, await use(wire(flaky).deps))); }), {});
+const r = await run(op('sample_L3Op')(async ({ use }) => use(provide(sample_L3, await use(wire(flaky).deps)))), {});
 ```
 
 ```gherkin
 @rule:migrate-run @fix:auto @SP-15 @DL-50 @DV-37 @T-1053b @map:Layer.succeed
-Scenario: an operand that uses this keeps the unnamed arrow
+Scenario: an operand that uses this keeps the arrow and is named
   Given `run(this.build(), flaky)`, whose body would change meaning as a function expression
   When the rule runs with --fix
   Then the wrapper keeps `async ({ use }) =>`
@@ -844,7 +844,7 @@ const r = await run(this.build(), flaky);
 ```
 ```ts
 const flaky = { store: () => impl };
-const r = await run(op()(async ({ use }) => use(provide(this.build(), await use(wire(flaky).deps)))), {});
+const r = await run(op('sample_L3')(async ({ use }) => use(provide(this.build(), await use(wire(flaky).deps)))), {});
 ```
 
 ```gherkin
@@ -1407,7 +1407,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const flaky = { store: () => impl };',
-        'const r = await run(op()(async function sample_L3({ use }) { return use(provide(p, await use(wire(flaky).deps))); }), {});',
+        "const r = await run(op('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});",
       ),
     ),
   },
@@ -1426,7 +1426,7 @@ const invalid: InvalidCase[] = [
       lines(
         'function makeStoreLayer(): { store: () => Store } { return { store: () => impl }; }',
         'const flaky = makeStoreLayer();',
-        'const r = await run(op()(async function sample_L4({ use }) { return use(provide(p, await use(wire(flaky).deps))); }), {});',
+        "const r = await run(op('sample_L4')(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});",
       ),
     ),
   },
@@ -1440,7 +1440,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const flaky = { store: () => impl };',
-        'const pending = run(op()(async function sample_L3({ use }) { return use(provide(p, await use(wire(flaky).deps))); }), {});',
+        "const pending = run(op('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});",
       ),
     ),
   },
@@ -1454,12 +1454,12 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const flaky = { store: () => impl };',
-        'const r = await run(op()(async function sample_L3Op({ use }) { return use(provide(sample_L3, await use(wire(flaky).deps))); }), {});',
+        "const r = await run(op('sample_L3Op')(async ({ use }) => use(provide(sample_L3, await use(wire(flaky).deps)))), {});",
       ),
     ),
   },
   {
-    name: '[migrate-run] SP-15 an operand that uses this keeps the unnamed arrow',
+    name: '[migrate-run] SP-15 an operand that uses this keeps the arrow and is named',
     code: withHeader(
       lines('const flaky = { store: () => impl };', 'const r = await run(this.build(), flaky);'),
     ),
@@ -1468,7 +1468,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const flaky = { store: () => impl };',
-        'const r = await run(op()(async ({ use }) => use(provide(this.build(), await use(wire(flaky).deps)))), {});',
+        "const r = await run(op('sample_L3')(async ({ use }) => use(provide(this.build(), await use(wire(flaky).deps)))), {});",
       ),
     ),
   },
