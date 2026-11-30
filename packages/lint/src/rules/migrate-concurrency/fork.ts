@@ -50,19 +50,19 @@ function memberOf(call: NodeRecord, bindings: Bindings): string | undefined {
   return use === undefined ? undefined : `${use.module}.${use.member}`;
 }
 
+function isUseCallee(callee: unknown): boolean {
+  return isRecord(callee) && callee['type'] === 'Identifier' && callee['name'] === 'use';
+}
+
+function isSoleArgument(args: unknown, inner: NodeRecord): boolean {
+  return Array.isArray(args) && args.length === 1 && args[0] === inner;
+}
+
 /** The `use(<arg>)` call that directly wraps `inner` (`inner` is its only argument), if any. */
 function useCallOf(inner: NodeRecord): NodeRecord | undefined {
   const parent = parentOf(inner);
-  const callee = parent?.['callee'];
-  const args = parent?.['arguments'];
-  return parent !== undefined &&
-    parent['type'] === 'CallExpression' &&
-    isRecord(callee) &&
-    callee['type'] === 'Identifier' &&
-    callee['name'] === 'use' &&
-    Array.isArray(args) &&
-    args.length === 1 &&
-    args[0] === inner
+  if (parent === undefined || parent['type'] !== 'CallExpression') return undefined;
+  return isUseCallee(parent['callee']) && isSoleArgument(parent['arguments'], inner)
     ? parent
     : undefined;
 }
@@ -87,6 +87,15 @@ interface Holder {
   readonly declarator?: NodeRecord;
 }
 
+function isSingleConstDeclaration(declaration: NodeRecord | undefined): declaration is NodeRecord {
+  return (
+    declaration !== undefined &&
+    declaration['type'] === 'VariableDeclaration' &&
+    declaration['kind'] === 'const' &&
+    (declaration['declarations'] as readonly unknown[]).length === 1
+  );
+}
+
 function holderOf(awaited: NodeRecord): Holder | undefined {
   const parent = parentOf(awaited);
   if (parent === undefined) return undefined;
@@ -96,10 +105,7 @@ function holderOf(awaited: NodeRecord): Holder | undefined {
   if (
     parent['type'] === 'VariableDeclarator' &&
     parent['init'] === awaited &&
-    declaration !== undefined &&
-    declaration['type'] === 'VariableDeclaration' &&
-    declaration['kind'] === 'const' &&
-    (declaration['declarations'] as readonly unknown[]).length === 1
+    isSingleConstDeclaration(declaration)
   ) {
     return { kind: 'declared', statement: declaration, awaited, declarator: parent };
   }
@@ -143,75 +149,98 @@ function freshName(
 /** Rewrite of one fork: a single replacement of the fork statement through the end of its block. */
 export type ForkPlan = ForkEdit;
 
-/**
- * Plans the `scope` rewrite for `Effect.fork(x)` / `Effect.forkChild(x)` written `await use(...)` as a statement or
- * the initialiser of a `const`. The fiber may only be joined or interrupted by `await use(Fiber.join(f))` /
- * `await use(Fiber.interrupt(f))` statements of the same function; any other use makes the plan undefined
- * (reported as an escaping fiber). Every `Fiber` call that mentions the fiber is added to `env.consumed`.
- */
-export function planFork(env: ForkEnv, call: NodeRecord): ForkPlan | undefined {
-  const { sourceCode, bindings } = env;
+/** Where a fork sits: its holder statement, the statements from there to the block end, and the enclosing function. */
+interface ForkSite {
+  readonly operand: NodeRecord;
+  readonly holder: Holder;
+  readonly statements: readonly NodeRecord[];
+  readonly fn: NodeRecord;
+}
+
+/** The only argument of the fork call, unless the call has zero, several or a spread argument. */
+function soleOperand(call: NodeRecord): NodeRecord | undefined {
   const args = call['arguments'] as readonly NodeRecord[];
   const operand = args[0];
+  return args.length === 1 && operand !== undefined && operand['type'] !== 'SpreadElement'
+    ? operand
+    : undefined;
+}
+
+function forkSite(call: NodeRecord): ForkSite | undefined {
+  const operand = soleOperand(call);
   const awaited = awaitedUse(call);
   const holder = awaited === undefined ? undefined : holderOf(awaited);
-  if (args.length !== 1 || operand === undefined || operand['type'] === 'SpreadElement') {
+  if (operand === undefined || holder === undefined || holder.kind === 'returned') {
     return undefined;
   }
-  if (holder === undefined) return undefined;
   const block = parentOf(holder.statement);
   const fn = block === undefined ? undefined : parentOf(block);
-  if (
-    block === undefined ||
-    block['type'] !== 'BlockStatement' ||
-    holder.kind === 'returned' ||
-    !isFunction(fn)
-  ) {
+  if (block === undefined || block['type'] !== 'BlockStatement' || !isFunction(fn)) {
     return undefined;
   }
   const statements = block['body'] as readonly NodeRecord[];
-  const first = statements.indexOf(holder.statement);
-  if (first < 0) return undefined;
-  const rest = statements.slice(first);
+  return statements.includes(holder.statement) ? { operand, holder, statements, fn } : undefined;
+}
 
-  const claimed = new Set<string>();
-  const scopeName = freshName(sourceCode, call, SCOPE_NAME, claimed);
-  const edits: ForkEdit[] = [];
-  const spawn = `${scopeName}.spawn(${sourceCode.getText(asNode(operand))})`;
-  let fiberName: string | undefined;
-  let usable = true;
-
-  if (holder.kind === 'declared') {
-    const id = holder.declarator?.['id'];
-    if (!isRecord(id) || id['type'] !== 'Identifier' || typeof id['name'] !== 'string') {
-      return undefined;
-    }
-    fiberName = id['name'];
-    edits.push({ range: rangeOf(holder.statement), text: `const ${fiberName} = ${spawn};` });
-    const variable = sourceCode
-      .getDeclaredVariables(holder.declarator as unknown as DeclaredNode)
-      .find((candidate) => candidate.name === fiberName);
-    if (variable === undefined) return undefined;
-    for (const reference of variable.references) {
-      const identifier = reference.identifier as unknown as NodeRecord;
-      if (identifier === id) continue;
-      const fiberCall = parentOf(identifier);
-      const member = fiberCall === undefined ? undefined : memberOf(fiberCall, bindings);
-      if (fiberCall !== undefined && member?.startsWith('Fiber.') === true) {
-        env.consumed.add(fiberCall);
-      }
-      const edit =
-        fiberCall === undefined || reference.isWrite()
-          ? undefined
-          : fiberEdits(env, fiberCall, identifier, member, fn);
-      if (edit === undefined) usable = false;
-      else edits.push(...edit);
-    }
-  } else {
-    edits.push({ range: rangeOf(holder.statement), text: `${spawn};` });
+/** Edits for one reference to the fiber variable; undefined when the use is unsupported. */
+function referenceEdits(
+  env: ForkEnv,
+  reference: { readonly identifier: unknown; isWrite(): boolean },
+  fn: NodeRecord,
+): readonly ForkEdit[] | undefined {
+  const identifier = reference.identifier as NodeRecord;
+  const fiberCall = parentOf(identifier);
+  const member = fiberCall === undefined ? undefined : memberOf(fiberCall, env.bindings);
+  if (fiberCall !== undefined && member?.startsWith('Fiber.') === true) {
+    env.consumed.add(fiberCall);
   }
-  if (!usable) return undefined;
+  return fiberCall === undefined || reference.isWrite()
+    ? undefined
+    : fiberEdits(env, fiberCall, identifier, member, fn);
+}
 
+/** Name of the fiber variable of a `declared` holder, when its declarator is a plain identifier. */
+function fiberIdOf(holder: Holder): NodeRecord | undefined {
+  const id = holder.declarator?.['id'];
+  return isRecord(id) && id['type'] === 'Identifier' && typeof id['name'] === 'string'
+    ? id
+    : undefined;
+}
+
+/** Edits for the fiber variable of a `declared` holder, or undefined when any use is unsupported. */
+function declaredEdits(
+  env: ForkEnv,
+  site: ForkSite,
+  spawn: string,
+): readonly ForkEdit[] | undefined {
+  const { holder, fn } = site;
+  const id = fiberIdOf(holder);
+  if (id === undefined) return undefined;
+  const fiberName = String(id['name']);
+  const edits: ForkEdit[] = [
+    { range: rangeOf(holder.statement), text: `const ${fiberName} = ${spawn};` },
+  ];
+  const variable = env.sourceCode
+    .getDeclaredVariables(holder.declarator as unknown as DeclaredNode)
+    .find((candidate) => candidate.name === fiberName);
+  if (variable === undefined) return undefined;
+  let usable = true;
+  for (const reference of variable.references) {
+    if ((reference.identifier as unknown as NodeRecord) === id) continue;
+    const edit = referenceEdits(env, reference, fn);
+    if (edit === undefined) usable = false;
+    else edits.push(...edit);
+  }
+  return usable ? edits : undefined;
+}
+
+/** Applies the edits to the fork statement through the end of its block; undefined when they overlap. */
+function rewrittenBody(
+  sourceCode: SourceCode,
+  site: ForkSite,
+  edits: readonly ForkEdit[],
+): { readonly start: number; readonly end: number; readonly text: string } | undefined {
+  const { holder, statements } = site;
   const start = rangeOf(holder.statement)[0];
   const lastStatement = statements[statements.length - 1] ?? holder.statement;
   const end = rangeOf(lastStatement)[1];
@@ -224,16 +253,52 @@ export function planFork(env: ForkEnv, call: NodeRecord): ForkPlan | undefined {
     cursor = edit.range[1];
   }
   body += sourceCode.text.slice(cursor, end);
-  const shifted = body
+  return { start, end, text: body };
+}
+
+/**
+ * Plans the `scope` rewrite for `Effect.fork(x)` / `Effect.forkChild(x)` written `await use(...)` as a statement or
+ * the initialiser of a `const`. The fiber may only be joined or interrupted by `await use(Fiber.join(f))` /
+ * `await use(Fiber.interrupt(f))` statements of the same function; any other use makes the plan undefined
+ * (reported as an escaping fiber). Every `Fiber` call that mentions the fiber is added to `env.consumed`.
+ */
+export function planFork(env: ForkEnv, call: NodeRecord): ForkPlan | undefined {
+  const { sourceCode } = env;
+  const site = forkSite(call);
+  if (site === undefined) return undefined;
+  const { holder, statements, operand } = site;
+  const scopeName = freshName(sourceCode, call, SCOPE_NAME, new Set<string>());
+  const spawn = `${scopeName}.spawn(${sourceCode.getText(asNode(operand))})`;
+  const edits =
+    holder.kind === 'declared'
+      ? declaredEdits(env, site, spawn)
+      : [{ range: rangeOf(holder.statement), text: `${spawn};` }];
+  if (edits === undefined) return undefined;
+  const body = rewrittenBody(sourceCode, site, edits);
+  if (body === undefined) return undefined;
+  const shifted = body.text
     .split('\n')
     .map((line) => (line === '' ? line : `  ${line}`))
     .join('\n');
   const closing = indentOf(sourceCode, holder.statement);
+  const rest = statements.slice(statements.indexOf(holder.statement));
   const lead = returnsValue(rest) ? 'return await' : 'await';
   return {
-    range: [start, end],
+    range: [body.start, body.end],
     text: `${lead} use(${emittedName(sourceCode, 'scope')}(async (${scopeName}) => {\n${shifted}\n${closing}}, { onExit: 'abort' }));`,
   };
+}
+
+function isSupportedFiberUse(
+  fiberCall: NodeRecord,
+  identifier: NodeRecord,
+  member: string | undefined,
+  fn: NodeRecord,
+): boolean {
+  if (fiberCall['type'] !== 'CallExpression') return false;
+  if (member !== 'Fiber.join' && member !== 'Fiber.interrupt') return false;
+  const callArgs = fiberCall['arguments'] as readonly unknown[];
+  return callArgs.length === 1 && callArgs[0] === identifier && enclosingFunction(fiberCall) === fn;
 }
 
 /** Edits for one use of the fiber variable, or undefined when the use is not a supported join or interrupt. */
@@ -245,16 +310,7 @@ function fiberEdits(
   fn: NodeRecord,
 ): readonly ForkEdit[] | undefined {
   const { sourceCode } = env;
-  const callArgs = fiberCall['arguments'] as readonly unknown[];
-  if (
-    fiberCall['type'] !== 'CallExpression' ||
-    (member !== 'Fiber.join' && member !== 'Fiber.interrupt') ||
-    callArgs.length !== 1 ||
-    callArgs[0] !== identifier ||
-    enclosingFunction(fiberCall) !== fn
-  ) {
-    return undefined;
-  }
+  if (!isSupportedFiberUse(fiberCall, identifier, member, fn)) return undefined;
   const awaited = awaitedUse(fiberCall);
   const holder = awaited === undefined ? undefined : holderOf(awaited);
   if (holder === undefined) return undefined;

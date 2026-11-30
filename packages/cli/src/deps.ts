@@ -114,14 +114,11 @@ function tarballSpec(
   return `file:${directory === '' ? file : posix.join(directory, file)}`;
 }
 
-/** Decides which `@better-effect/*` packages to add (from the imports of migrated code) and which Effect entries to remove; throws when a needed tarball is missing. */
-export function planDependencies(
+/** Effect entries to remove from the manifest, and those kept because the code still imports them. */
+function planRemovals(
   project: ProjectInfo,
-  usedImports: readonly UsedImport[],
-  source: DepSource,
-  options?: { readonly install?: boolean; readonly stillImported?: readonly string[] },
-): DependencyPlan {
-  const stillImported = new Set(options?.stillImported ?? []);
+  stillImported: ReadonlySet<string>,
+): { readonly kept: Set<string>; readonly changes: DependencyChange[] } {
   const kept = new Set<string>();
   const changes: DependencyChange[] = [];
   const fields: readonly DependencyField[] = [...TOP_LEVEL_FIELDS, 'pnpm.overrides'];
@@ -132,39 +129,73 @@ export function planDependencies(
       else changes.push({ name, field, action: 'removed', spec });
     }
   }
+  return { kept, changes };
+}
 
+/** Packages the migrated code needs, each flagged true when any import of it is production code. */
+function neededPackages(
+  project: ProjectInfo,
+  usedImports: readonly UsedImport[],
+): Map<string, boolean> {
   const production = new Map<string, boolean>();
   for (const used of usedImports) {
     const name = project.importStyle === 'kit' ? KIT_PACKAGE : packageOf(used.specifier);
     if (name === undefined) continue;
     production.set(name, (production.get(name) ?? false) || used.production);
   }
+  return production;
+}
+
+/** Spec to write for a package: the release version, or a tarball file reference. */
+function specFor(project: ProjectInfo, source: DepSource, name: string): string {
+  const version = RELEASE_VERSIONS[name];
+  if (source.kind !== 'registry') return tarballSpec(project, source, name, version);
+  if (version === undefined)
+    throw new Error(`unknown better-effect package ${name}: no release version`);
+  return version;
+}
+
+/** Changes that bring one package to `spec` in the field it belongs to, given where it is declared now. */
+function additionChanges(
+  name: string,
+  field: DependencyField,
+  spec: string,
+  current: Readonly<Record<'dependencies' | 'devDependencies', ReadonlyMap<string, string>>>,
+): DependencyChange[] {
+  const have = current.dependencies.get(name) ?? current.devDependencies.get(name);
+  const haveField = current.dependencies.has(name) ? 'dependencies' : 'devDependencies';
+  if (have === undefined) return [{ name, field, action: 'added', spec }];
+  if (haveField === field || field === 'devDependencies') {
+    // Already declared where it belongs (a dependency also satisfies a test-only need).
+    if (have === spec) return [];
+    return [
+      { name, field: haveField, action: 'removed', spec: have },
+      { name, field: haveField, action: 'added', spec },
+    ];
+  }
+  return [
+    { name, field: haveField, action: 'removed', spec: have },
+    { name, field, action: 'added', spec },
+  ];
+}
+
+/** Decides which `@better-effect/*` packages to add (from the imports of migrated code) and which Effect entries to remove; throws when a needed tarball is missing. */
+export function planDependencies(
+  project: ProjectInfo,
+  usedImports: readonly UsedImport[],
+  source: DepSource,
+  options?: { readonly install?: boolean; readonly stillImported?: readonly string[] },
+): DependencyPlan {
+  const { kept, changes } = planRemovals(project, new Set(options?.stillImported ?? []));
+  const production = neededPackages(project, usedImports);
   const current = {
     dependencies: new Map(entriesOf(project.packageJson, 'dependencies')),
     devDependencies: new Map(entriesOf(project.packageJson, 'devDependencies')),
   };
   for (const name of [...production.keys()].sort()) {
-    const version = RELEASE_VERSIONS[name];
-    if (source.kind === 'registry' && version === undefined) {
-      throw new Error(`unknown better-effect package ${name}: no release version`);
-    }
-    const spec =
-      source.kind === 'registry' ? (version ?? '') : tarballSpec(project, source, name, version);
+    const spec = specFor(project, source, name);
     const field = production.get(name) === true ? 'dependencies' : 'devDependencies';
-    const have = current.dependencies.get(name) ?? current.devDependencies.get(name);
-    const haveField = current.dependencies.has(name) ? 'dependencies' : 'devDependencies';
-    if (have === undefined) {
-      changes.push({ name, field, action: 'added', spec });
-    } else if (haveField === field || field === 'devDependencies') {
-      // Already declared where it belongs (a dependency also satisfies a test-only need).
-      if (have !== spec) {
-        changes.push({ name, field: haveField, action: 'removed', spec: have });
-        changes.push({ name, field: haveField, action: 'added', spec });
-      }
-    } else {
-      changes.push({ name, field: haveField, action: 'removed', spec: have });
-      changes.push({ name, field, action: 'added', spec });
-    }
+    changes.push(...additionChanges(name, field, spec, current));
   }
   return {
     packageJsonPath: PACKAGE_JSON,
@@ -206,27 +237,43 @@ function isEmptyRecord(value: unknown): boolean {
   return isRecord(value) && Object.keys(value).length === 0;
 }
 
+/** Copy of `holder` without entry `name` in its `key` map (unchanged when `key` is no map). */
+function dropEntry(
+  holder: Readonly<Record<string, unknown>>,
+  key: string,
+  name: string,
+): Readonly<Record<string, unknown>> {
+  const map = holder[key];
+  if (!isRecord(map)) return holder;
+  const rest = Object.fromEntries(Object.entries(map).filter(([entry]) => entry !== name));
+  return { ...holder, [key]: rest };
+}
+
+/** Manifest with the removed entries dropped, and maps emptied by that removal deleted. */
+function withRemovals(
+  manifest: Readonly<Record<string, unknown>>,
+  removed: readonly DependencyChange[],
+): Record<string, unknown> {
+  let top: Readonly<Record<string, unknown>> = manifest;
+  let pnpm: Readonly<Record<string, unknown>> = isRecord(manifest['pnpm']) ? manifest['pnpm'] : {};
+  for (const change of removed) {
+    if (change.field === 'pnpm.overrides') pnpm = dropEntry(pnpm, 'overrides', change.name);
+    else top = dropEntry(top, change.field, change.name);
+  }
+  const touched = new Set<string>(removed.map((change) => change.field.split('.')[0] ?? ''));
+  const withPnpm = { ...top, ...(isRecord(manifest['pnpm']) ? { pnpm: pnpmWithout(pnpm) } : {}) };
+  return Object.fromEntries(
+    Object.entries(withPnpm).filter(([key, value]) => !(touched.has(key) && isEmptyRecord(value))),
+  );
+}
+
 function applyToManifest(
   manifest: Readonly<Record<string, unknown>>,
   changes: readonly DependencyChange[],
 ): Record<string, unknown> {
-  const drop = (holder: Readonly<Record<string, unknown>>, key: string, name: string) => {
-    const map = holder[key];
-    if (!isRecord(map)) return holder;
-    const rest = Object.fromEntries(Object.entries(map).filter(([entry]) => entry !== name));
-    return { ...holder, [key]: rest };
-  };
-  const removed = changes.filter((change) => change.action === 'removed');
-  let top: Readonly<Record<string, unknown>> = manifest;
-  let pnpm: Readonly<Record<string, unknown>> = isRecord(manifest['pnpm']) ? manifest['pnpm'] : {};
-  for (const change of removed) {
-    if (change.field === 'pnpm.overrides') pnpm = drop(pnpm, 'overrides', change.name);
-    else top = drop(top, change.field, change.name);
-  }
-  const touched = new Set<string>(removed.map((change) => change.field.split('.')[0] ?? ''));
-  const withPnpm = { ...top, ...(isRecord(manifest['pnpm']) ? { pnpm: pnpmWithout(pnpm) } : {}) };
-  const result: Record<string, unknown> = Object.fromEntries(
-    Object.entries(withPnpm).filter(([key, value]) => !(touched.has(key) && isEmptyRecord(value))),
+  const result = withRemovals(
+    manifest,
+    changes.filter((change) => change.action === 'removed'),
   );
   for (const field of ['dependencies', 'devDependencies'] as const) {
     const added: Record<string, string> = {};

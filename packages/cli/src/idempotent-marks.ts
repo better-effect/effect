@@ -41,30 +41,45 @@ function bindingNameOf(node: Node): string | undefined {
   return isNode(named) && named['type'] === 'Identifier' ? String(named['name']) : undefined;
 }
 
+const SKIPPED_KEYS: ReadonlySet<string> = new Set(['parent', 'loc', 'range']);
+
+/** The child entries of a node that the scanners walk (not the back links or positions). */
+function childrenOf(node: Node): readonly unknown[] {
+  return Object.entries(node)
+    .filter(([key]) => !SKIPPED_KEYS.has(key))
+    .map(([, child]) => child);
+}
+
+function isIdempotentCall(node: Node): boolean {
+  return node['type'] === 'CallExpression' && isNamed(node['callee'], 'idempotent');
+}
+
+/** The nearest enclosing op name, else the nearest enclosing binding name, else `-`. */
+function enclosingName(ancestors: readonly Node[]): string {
+  const nearestFirst = [...ancestors].reverse();
+  for (const parent of nearestFirst) {
+    const name = opNameOf(parent);
+    if (name !== undefined) return name;
+  }
+  for (const parent of nearestFirst) {
+    const name = bindingNameOf(parent);
+    if (name !== undefined) return name;
+  }
+  return NO_NAME;
+}
+
 function collect(node: unknown, ancestors: readonly Node[], found: IdempotentCall[]): void {
   if (Array.isArray(node)) {
     for (const item of node) collect(item, ancestors, found);
     return;
   }
   if (!isNode(node) || typeof node['type'] !== 'string') return;
-  if (node['type'] === 'CallExpression' && isNamed(node['callee'], 'idempotent')) {
+  if (isIdempotentCall(node)) {
     const loc = node['loc'] as { readonly start: { readonly line: number } };
-    let name: string | undefined;
-    for (const parent of [...ancestors].reverse()) {
-      name = opNameOf(parent);
-      if (name !== undefined) break;
-    }
-    for (const parent of [...ancestors].reverse()) {
-      if (name !== undefined) break;
-      name = bindingNameOf(parent);
-    }
-    found.push({ line: loc.start.line, op: name ?? NO_NAME });
+    found.push({ line: loc.start.line, op: enclosingName(ancestors) });
   }
   const next = [...ancestors, node];
-  for (const [key, child] of Object.entries(node)) {
-    if (key === 'parent' || key === 'loc' || key === 'range') continue;
-    collect(child, next, found);
-  }
+  for (const child of childrenOf(node)) collect(child, next, found);
 }
 
 /** Lists the `idempotent(...)` calls of a source text in source order; an unparsable text has none. */
@@ -98,30 +113,32 @@ function isRetryCallee(callee: unknown): boolean {
   );
 }
 
+function argumentsOf(node: Node): readonly unknown[] {
+  return Array.isArray(node['arguments']) ? (node['arguments'] as unknown[]) : [];
+}
+
+/** The two-argument retry call a node is, else undefined. */
+function retryCallOf(node: Node, text: string): RetryCall | undefined {
+  if (node['type'] !== 'CallExpression' || !isRetryCallee(node['callee'])) return undefined;
+  const args = argumentsOf(node);
+  if (args.length !== 2) return undefined;
+  const range = node['range'] as readonly [number, number];
+  const [first] = args;
+  return {
+    text: text.slice(range[0], range[1]),
+    marked: isNode(first) && isIdempotentCall(first),
+  };
+}
+
 function collectRetries(node: unknown, text: string, found: RetryCall[]): void {
   if (Array.isArray(node)) {
     for (const item of node) collectRetries(item, text, found);
     return;
   }
   if (!isNode(node) || typeof node['type'] !== 'string') return;
-  if (node['type'] === 'CallExpression' && isRetryCallee(node['callee'])) {
-    const args = Array.isArray(node['arguments']) ? (node['arguments'] as unknown[]) : [];
-    const range = node['range'] as readonly [number, number];
-    const [first] = args;
-    if (args.length === 2) {
-      found.push({
-        text: text.slice(range[0], range[1]),
-        marked:
-          isNode(first) &&
-          first['type'] === 'CallExpression' &&
-          isNamed(first['callee'], 'idempotent'),
-      });
-    }
-  }
-  for (const [key, child] of Object.entries(node)) {
-    if (key === 'parent' || key === 'loc' || key === 'range') continue;
-    collectRetries(child, text, found);
-  }
+  const call = retryCallOf(node, text);
+  if (call !== undefined) found.push(call);
+  for (const child of childrenOf(node)) collectRetries(child, text, found);
 }
 
 /** Lists the two-argument retry calls of a source text in source order (an outer call before the ones inside it); an unparsable text has none. */

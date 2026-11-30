@@ -17,7 +17,7 @@ Scenario: default start is the epoch
 
 @B-DateTime-coreother02-01 @upstream:DateTime.test.ts:722
 Scenario: a chosen start instant
-  Given `fakeClock({ now: new Date("2023-12-31T11:00:00Z") })` and an op reading `new Date(now())`
+  Given `fakeClock({ now: Date.UTC(2023, 11, 31, 11) })` and an op reading `new Date(now())`
   When the op runs
   Then it sees 11:00:00, and still does after other work
   And after `await clock.advance(1000)` it sees 11:00:01
@@ -105,7 +105,7 @@ Scenario: monotonic reading versus wall time
 
 @B-TestClock-coreconc05-12 @upstream:TestClock.test.ts:256 @CF-18
 Scenario: invalid movement is rejected
-  When `advance(NaN)`, `advance(-1)`, `advance(Infinity)`, `set(NaN)` and `set(new Date("nope"))` are called
+  When `advance(NaN)`, `advance(-1)`, `advance(Infinity)`, `set(NaN)` and `set(Infinity)` are called
   Then each throws RangeError and the clock reading is unchanged
 
 @B-TestClock-coreconc05-15 @upstream:TestClock.test.ts:332
@@ -165,10 +165,24 @@ Scenario: without a clock run option ops use real timers
 Scenario: the removed tick name is not offered
   Then `clock.tick` does not exist on the type (type test) and `advance` and `set` do
 
-@phase3 @new @C3
-Scenario: time inputs accept a Date or a number
-  Given `fakeClock({ now: new Date('2023-12-31T11:00:00Z') })` and `fakeClock({ now: Date.UTC(2023, 11, 31, 11) })`
-  Then both start at the same reading, and `set(new Date(...))` and `set(number)` give the same result
+@phase3 @new @C3 @DL-58 @PC-044 @PC-106
+Scenario: time inputs are epoch milliseconds only
+  Given `fakeClock({ now: Date.UTC(2023, 11, 31, 11) })` and a second clock at 0 that is moved with `set(Date.UTC(2023, 11, 31, 11))`
+  Then both read 1_704_020_400_000, so a number is the one way to give a time
+
+@phase3 @new @C3 @DL-58 @PC-044 @PC-106
+Scenario: a Date is not a time input (type test)
+  Then `fakeClock({ now: new Date() })` and `clock.set(new Date())` are compile errors
+
+@phase3 @new @C3 @DL-58
+Scenario: a Date that gets past the types is rejected like any non-finite time
+  When a Date is passed to `fakeClock({ now })` or to `set` through a cast
+  Then each throws RangeError and the clock reading is unchanged
+
+@phase3 @new @C3 @DL-58
+Scenario: a reading before the epoch is a valid time
+  Given `fakeClock({ now: -5000 })`
+  Then `now()` is -5000, and `set(-1)` moves it to -1
 
 @phase3 @new @DL-25
 Scenario: an aborted sleep removes its timer and rejects with the reason
@@ -192,7 +206,7 @@ Scenario: advance(0) fires only timers already due
 Scenario: invalid advance values (new name of the rejected mover inputs)
   When `advance(-1)`, `advance(NaN)`, and `advance(Infinity)` are called
   Then each throws RangeError synchronously and the clock reading is unchanged
-  And `set(NaN)` and `set(new Date('nope'))` do the same
+  And `set(NaN)` and `set(Infinity)` do the same
 
 Unit tests are generated from this BDD description.
 */
@@ -200,6 +214,7 @@ import { describe, expect, it } from '@rstest/core';
 import { op, run, timeout } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { fakeClock } from '../src/index.ts';
+import type { FakeClockOptions } from '../src/index.ts';
 import { early, flush, flushAll, untilAborted, watch } from './support/async.ts';
 
 const HOUR = 3_600_000;
@@ -226,7 +241,7 @@ describe('test/fake-clock', () => {
   });
 
   it('[B-DateTime-coreother02-01] a chosen start instant', async () => {
-    const clock = fakeClock({ now: new Date('2023-12-31T11:00:00Z') });
+    const clock = fakeClock({ now: Date.UTC(2023, 11, 31, 11) });
     const reading = op('reading')((ctx) => Promise.resolve(new Date(ctx.now()).toISOString()));
     const first = await run(reading, {}, { clock });
     expect(first).toEqual({ kind: 'ok', value: '2023-12-31T11:00:00.000Z' });
@@ -491,7 +506,7 @@ describe('test/fake-clock', () => {
     expect(() => clock.advance(-1)).toThrow(RangeError);
     expect(() => clock.advance(Number.POSITIVE_INFINITY)).toThrow(RangeError);
     expect(() => clock.set(Number.NaN)).toThrow(RangeError);
-    expect(() => clock.set(new Date('nope'))).toThrow(RangeError);
+    expect(() => clock.set(Number.POSITIVE_INFINITY)).toThrow(RangeError);
     expect(clock.now()).toBe(42);
   });
 
@@ -628,14 +643,36 @@ describe('test/fake-clock', () => {
     await clock.advance(0);
   });
 
-  it('[new] time inputs accept a Date or a number', async () => {
-    const date = new Date('2023-12-31T11:00:00Z');
-    const a = fakeClock({ now: date });
-    const b = fakeClock({ now: Date.UTC(2023, 11, 31, 11) });
-    expect(a.now()).toBe(b.now());
-    await a.set(new Date('2024-01-01T00:00:00Z'));
-    await b.set(Date.UTC(2024, 0, 1));
-    expect(a.now()).toBe(b.now());
+  it('[new] time inputs are epoch milliseconds only', async () => {
+    const a = fakeClock({ now: Date.UTC(2023, 11, 31, 11) });
+    const b = fakeClock();
+    await b.set(Date.UTC(2023, 11, 31, 11));
+    expect(a.now()).toBe(1_704_020_400_000);
+    expect(b.now()).toBe(a.now());
+  });
+
+  it('[new] a Date is not a time input', () => {
+    // @ts-expect-error a Date is not epoch milliseconds (DL-58)
+    const options: FakeClockOptions = { now: new Date(0) };
+    expect(options).toBeDefined();
+    const clock = fakeClock();
+    // @ts-expect-error set takes epoch milliseconds only (DL-58)
+    expect(() => clock.set(new Date(0))).toThrow(RangeError);
+  });
+
+  it('[new] a Date that gets past the types is rejected like any non-finite time', () => {
+    const smuggled = new Date(0) as unknown as number;
+    expect(() => fakeClock({ now: smuggled })).toThrow(RangeError);
+    const clock = fakeClock({ now: 7 });
+    expect(() => clock.set(smuggled)).toThrow(RangeError);
+    expect(clock.now()).toBe(7);
+  });
+
+  it('[new] a reading before the epoch is a valid time', async () => {
+    const clock = fakeClock({ now: -5000 });
+    expect(clock.now()).toBe(-5000);
+    await clock.set(-1);
+    expect(clock.now()).toBe(-1);
   });
 
   it('[new] an aborted sleep removes its timer and rejects with the reason', async () => {
@@ -699,7 +736,7 @@ describe('test/fake-clock', () => {
     expect(() => clock.advance(Number.NaN)).toThrow(RangeError);
     expect(() => clock.advance(Number.POSITIVE_INFINITY)).toThrow(RangeError);
     expect(() => clock.set(Number.NaN)).toThrow(RangeError);
-    expect(() => clock.set(new Date('nope'))).toThrow(RangeError);
+    expect(() => clock.set(Number.POSITIVE_INFINITY)).toThrow(RangeError);
     expect(clock.now()).toBe(9);
   });
 });
