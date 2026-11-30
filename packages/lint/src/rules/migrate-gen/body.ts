@@ -10,6 +10,7 @@ import type { CoreCallee } from '../../kit/core-callee.ts';
 import { depKey } from '../../kit/names.ts';
 import { inScopeAt } from '../../kit/spec-scope.ts';
 import { callSpecOf, effectFormOf } from '../migrate-combinators/suggest.ts';
+import { cacheFlatMapQuery, generatorMemoRead } from './cache-read.ts';
 import { failureStatementRange, isFailure } from './failure.ts';
 import { hoistedMemos } from './hoisted-memos.ts';
 import type { FailureScope } from './failure.ts';
@@ -522,9 +523,17 @@ class Renderer {
     const leaf = this.effectLeafOf(used, args);
     const first = args[0];
     if (leaf !== undefined && first !== undefined) return leaf(first, parent);
-    const memo = this.cacheGetMemo(used, args);
+    const memo = this.cacheGetMemo(used, args) ?? generatorMemoRead(call, this.env.bindings);
     if (memo !== undefined) return this.memoCall(memo, call);
-    return this.plainCall(call, callee);
+    return this.cacheFlatMap(call) ?? this.plainCall(call, callee);
+  }
+
+  /** `Effect.flatMap(Cache.make(...), (cache) => Cache.get(cache, key))` fails and needs what the cache lookup does (T-1400). */
+  private cacheFlatMap(call: NodeRecord): string | undefined {
+    const query = cacheFlatMapQuery(call, this.env.bindings, this.combinatorOf, (node) =>
+      this.text(node),
+    );
+    return query === undefined ? undefined : this.use(call, `ErrorOf<${query}>`, `Deps<${query}>`);
   }
 
   /**
