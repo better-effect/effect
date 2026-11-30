@@ -186,3 +186,52 @@ export function emptyParens(fn: NodeRecord, sourceText: string): [number, number
   const match = /\(\s*\)/.exec(sourceText.slice(start, bodyStart));
   return match === null ? undefined : [start + match.index, start + match.index + match[0].length];
 }
+
+/** Local names bound to the whole `@better-effect/core` module (`import * as core from ...`, default import). */
+export function coreNamespaces(program: Node): ReadonlySet<string> {
+  const found = new Set<string>();
+  const body = asRecord(program)['body'];
+  if (!Array.isArray(body)) return found;
+  for (const statement of body as readonly unknown[]) {
+    if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') continue;
+    const source = statement['source'];
+    if (!isRecord(source) || source['value'] !== CORE_SOURCE) continue;
+    if (statement['importKind'] === 'type' || !Array.isArray(statement['specifiers'])) continue;
+    for (const specifier of statement['specifiers'] as readonly unknown[]) {
+      if (!isRecord(specifier)) continue;
+      if (
+        specifier['type'] !== 'ImportNamespaceSpecifier' &&
+        specifier['type'] !== 'ImportDefaultSpecifier'
+      ) {
+        continue;
+      }
+      const local = specifier['local'];
+      if (isRecord(local) && typeof local['name'] === 'string') found.add(local['name']);
+    }
+  }
+  return found;
+}
+
+/** The core export a callee names, as a bare identifier (alias aware) or as a member of a core namespace. */
+export function coreMemberOf(
+  callee: unknown,
+  names: CoreNames,
+  namespaces: ReadonlySet<string>,
+): string | undefined {
+  if (!isRecord(callee)) return undefined;
+  if (callee['type'] === 'Identifier') return names.get(String(callee['name']));
+  const object = callee['object'];
+  const property = callee['property'];
+  if (
+    callee['type'] === 'MemberExpression' &&
+    callee['computed'] !== true &&
+    isRecord(object) &&
+    object['type'] === 'Identifier' &&
+    namespaces.has(String(object['name'])) &&
+    isRecord(property) &&
+    typeof property['name'] === 'string'
+  ) {
+    return property['name'];
+  }
+  return undefined;
+}

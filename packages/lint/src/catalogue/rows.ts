@@ -1124,8 +1124,19 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'none',
     letter: 'R',
+    status: 'built',
     what: 'An op body is a generator (`function*`, `yield*`), but op bodies are plain async functions',
     how: 'Rewrite it as `async` with `await use(...)`',
+    messages: {
+      generatorOp: [
+        'An op body is a generator (`function*`, `yield*`), but op bodies are plain async functions',
+        'Rewrite it as `async` with `await use(...)`',
+      ],
+      effectGen: [
+        'An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions',
+        'Run `be upgrade` (the `migrate-gen` rule converts it), or write an `async` op body with `await use(...)`',
+      ],
+    },
   }),
   plan({
     id: 'no-pipe-chains',
