@@ -1,0 +1,296 @@
+import { isEffectPackage } from './package-json.ts';
+
+/** Lockfiles the check reads, in the order they are looked up. */
+export const LOCKFILES: readonly string[] = ['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock'];
+
+/** One installed package in a dependency graph. */
+interface GraphNode {
+  readonly name: string;
+  readonly version: string;
+  readonly children: readonly string[];
+}
+
+/** Installed packages by id, plus the ids the project itself depends on. */
+interface Graph {
+  readonly nodes: ReadonlyMap<string, GraphNode>;
+  readonly roots: readonly string[];
+}
+
+const label = (node: GraphNode): string => `${node.name}@${node.version}`;
+
+/** Parent chains (`a@1 > b@2`) from a root to each Effect package; an unreachable package is its own chain. */
+function effectChains(graph: Graph): readonly string[] {
+  const parent = new Map<string, string | undefined>();
+  const queue: string[] = [];
+  for (const root of graph.roots) {
+    if (graph.nodes.has(root) && !parent.has(root)) {
+      parent.set(root, undefined);
+      queue.push(root);
+    }
+  }
+  for (let index = 0; index < queue.length; index += 1) {
+    const id = queue[index] ?? '';
+    for (const child of graph.nodes.get(id)?.children ?? []) {
+      if (graph.nodes.has(child) && !parent.has(child)) {
+        parent.set(child, id);
+        queue.push(child);
+      }
+    }
+  }
+  const chains = new Set<string>();
+  for (const [id, node] of graph.nodes) {
+    if (!isEffectPackage(node.name)) continue;
+    const parts: string[] = [];
+    let current: string | undefined = id;
+    while (current !== undefined) {
+      const at = graph.nodes.get(current);
+      if (at !== undefined) parts.unshift(label(at));
+      current = parent.get(current);
+    }
+    chains.add(parts.length > 0 ? parts.join(' > ') : label(node));
+  }
+  return [...chains].sort();
+}
+
+// ---- pnpm-lock.yaml: a small indentation parser (no YAML dependency) ----
+
+interface YamlNode {
+  readonly key: string;
+  readonly value: string;
+  readonly children: YamlNode[];
+}
+
+const unquote = (text: string): string => {
+  const quote = text.charAt(0);
+  return (quote === "'" || quote === '"') && text.endsWith(quote) && text.length >= 2
+    ? text.slice(1, -1)
+    : text;
+};
+
+/** Splits `key: value` (the key may be quoted); returns undefined for lines that are not mappings. */
+function splitMapping(text: string): { key: string; value: string } | undefined {
+  const quote = text.charAt(0);
+  let end = -1;
+  if (quote === "'" || quote === '"') {
+    const close = text.indexOf(quote, 1);
+    if (close > 0 && text.charAt(close + 1) === ':') end = close + 1;
+  } else {
+    const match = /:(\s|$)/.exec(text);
+    if (match !== null) end = match.index;
+  }
+  if (end < 0) return undefined;
+  return { key: unquote(text.slice(0, end)), value: unquote(text.slice(end + 1).trim()) };
+}
+
+function parseYaml(text: string): readonly YamlNode[] {
+  const roots: YamlNode[] = [];
+  const stack: { indent: number; node: YamlNode }[] = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const trimmed = raw.trim();
+    if (trimmed === '' || trimmed.startsWith('#')) continue;
+    const mapping = splitMapping(trimmed);
+    if (mapping === undefined) continue;
+    const indent = raw.length - raw.trimStart().length;
+    while (stack.length > 0 && (stack[stack.length - 1]?.indent ?? -1) >= indent) stack.pop();
+    const node: YamlNode = { ...mapping, children: [] };
+    const top = stack[stack.length - 1];
+    if (top === undefined) roots.push(node);
+    else top.node.children.push(node);
+    stack.push({ indent, node });
+  }
+  return roots;
+}
+
+const child = (node: YamlNode | undefined, key: string): YamlNode | undefined =>
+  node?.children.find((entry) => entry.key === key);
+
+const DEP_SECTIONS: readonly string[] = ['dependencies', 'devDependencies', 'optionalDependencies'];
+
+/** `name@version(peers)` of a pnpm key (v9 and v6 `/name@version`, v5 `/name/version`). */
+function pnpmId(key: string): string {
+  const bare = key.startsWith('/') ? key.slice(1) : key;
+  if (bare.indexOf('@', 1) > 0 || !key.startsWith('/')) return bare;
+  const slash = bare.lastIndexOf('/');
+  return slash > 0 ? `${bare.slice(0, slash)}@${bare.slice(slash + 1)}` : bare;
+}
+
+function nodeOf(id: string, children: readonly string[]): GraphNode {
+  const at = id.indexOf('@', 1);
+  const name = at > 0 ? id.slice(0, at) : id;
+  const rest = at > 0 ? id.slice(at + 1) : '';
+  const paren = rest.indexOf('(');
+  return { name, version: paren >= 0 ? rest.slice(0, paren) : rest, children };
+}
+
+/** Dependency entries of a pnpm block as `name@version` ids; the version sits in `version:` (importers) or is the value. */
+function pnpmDeps(block: YamlNode | undefined): readonly string[] {
+  const ids: string[] = [];
+  for (const section of DEP_SECTIONS) {
+    for (const dep of child(block, section)?.children ?? []) {
+      const version = child(dep, 'version')?.value ?? dep.value;
+      ids.push(`${dep.key}@${version}`);
+    }
+  }
+  return ids;
+}
+
+function pnpmGraph(text: string): Graph {
+  const tree = parseYaml(text);
+  const top = (key: string): YamlNode | undefined => tree.find((node) => node.key === key);
+  const nodes = new Map<string, GraphNode>();
+  for (const sectionName of ['packages', 'snapshots']) {
+    for (const entry of top(sectionName)?.children ?? []) {
+      const id = pnpmId(entry.key);
+      const children = pnpmDeps(entry);
+      const known = nodes.get(id);
+      if (known === undefined || children.length > 0) nodes.set(id, nodeOf(id, children));
+    }
+  }
+  const roots: string[] = [...pnpmDeps({ key: '', value: '', children: [...tree] })];
+  for (const importer of top('importers')?.children ?? []) roots.push(...pnpmDeps(importer));
+  return { nodes, roots };
+}
+
+// ---- package-lock.json ----
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+const MODULES = 'node_modules/';
+
+function npmDepNames(entry: unknown): readonly string[] {
+  if (!isRecord(entry)) return [];
+  const names: string[] = [];
+  for (const field of [...DEP_SECTIONS, 'peerDependencies']) {
+    const deps = entry[field];
+    if (isRecord(deps)) names.push(...Object.keys(deps));
+  }
+  return names;
+}
+
+function npmGraph(lock: Readonly<Record<string, unknown>>): Graph {
+  const nodes = new Map<string, GraphNode>();
+  const packages = lock['packages'];
+  if (isRecord(packages)) {
+    const resolveDep = (from: string, name: string): string => {
+      let base = from;
+      for (;;) {
+        const candidate = `${base === '' ? '' : `${base}/`}${MODULES}${name}`;
+        if (candidate in packages) return candidate;
+        const cut = base.lastIndexOf(`/${MODULES}`);
+        if (base === '' || (cut < 0 && !base.startsWith(MODULES))) return `${MODULES}${name}`;
+        base = cut < 0 ? '' : base.slice(0, cut);
+      }
+    };
+    for (const [path, entry] of Object.entries(packages)) {
+      if (path === '') continue;
+      const name = path.slice(path.lastIndexOf(MODULES) + MODULES.length);
+      const version =
+        isRecord(entry) && typeof entry['version'] === 'string' ? entry['version'] : '';
+      nodes.set(path, {
+        name,
+        version,
+        children: npmDepNames(entry).map((dep) => resolveDep(path, dep)),
+      });
+    }
+    return { nodes, roots: npmDepNames(packages['']).map((dep) => resolveDep('', dep)) };
+  }
+  const walk = (deps: unknown, prefix: string, ids: string[]): void => {
+    if (!isRecord(deps)) return;
+    for (const [name, entry] of Object.entries(deps)) {
+      const id = `${prefix}/${name}`;
+      const inner: string[] = [];
+      const version =
+        isRecord(entry) && typeof entry['version'] === 'string' ? entry['version'] : '';
+      if (isRecord(entry)) walk(entry['dependencies'], id, inner);
+      nodes.set(id, { name, version, children: inner });
+      ids.push(id);
+    }
+  };
+  const roots: string[] = [];
+  walk(lock['dependencies'], '', roots);
+  return { nodes, roots };
+}
+
+// ---- yarn.lock (classic and berry) ----
+
+/** First token of a yarn line, quoted or not, and the text after it. */
+function yarnToken(text: string): { token: string; rest: string } {
+  const quote = text.charAt(0);
+  if (quote === '"' || quote === "'") {
+    const close = text.indexOf(quote, 1);
+    if (close > 0) return { token: text.slice(1, close), rest: text.slice(close + 1) };
+  }
+  const match = /^[^\s:]+/.exec(text);
+  const token = match?.[0] ?? text;
+  return { token, rest: text.slice(token.length) };
+}
+
+function yarnGraph(text: string): Graph {
+  interface Block {
+    readonly descriptors: string[];
+    version: string;
+    readonly deps: { name: string; range: string }[];
+  }
+  const blocks: Block[] = [];
+  let current: Block | undefined;
+  let inDeps = false;
+  for (const raw of text.split(/\r?\n/)) {
+    if (raw.trim() === '' || raw.trimStart().startsWith('#')) continue;
+    const indent = raw.length - raw.trimStart().length;
+    const body = raw.trim();
+    if (indent === 0) {
+      const descriptors = body
+        .replace(/:$/, '')
+        .split(',')
+        .map((part) => unquote(part.trim()));
+      current = { descriptors, version: '', deps: [] };
+      blocks.push(current);
+      inDeps = false;
+    } else if (current !== undefined && indent === 2) {
+      const { token, rest } = yarnToken(body);
+      inDeps =
+        (token === 'dependencies' || token === 'optionalDependencies') && rest.trim() === ':';
+      if (token === 'version') current.version = unquote(rest.replace(/^:?\s*/, '').trim());
+    } else if (current !== undefined && inDeps && indent >= 4) {
+      const { token, rest } = yarnToken(body);
+      current.deps.push({ name: token, range: unquote(rest.replace(/^:?\s*/, '').trim()) });
+    }
+  }
+  const byDescriptor = new Map<string, string>();
+  const nodes = new Map<string, GraphNode>();
+  const idOf = (block: Block): string => block.descriptors[0] ?? '';
+  for (const block of blocks)
+    for (const descriptor of block.descriptors) byDescriptor.set(descriptor, idOf(block));
+  const referenced = new Set<string>();
+  for (const block of blocks) {
+    const first = idOf(block);
+    const at = first.indexOf('@', 1);
+    const children: string[] = [];
+    for (const dep of block.deps) {
+      const target =
+        byDescriptor.get(`${dep.name}@${dep.range}`) ??
+        byDescriptor.get(`${dep.name}@npm:${dep.range}`);
+      if (target !== undefined) {
+        children.push(target);
+        referenced.add(target);
+      }
+    }
+    nodes.set(first, {
+      name: at > 0 ? first.slice(0, at) : first,
+      version: block.version,
+      children,
+    });
+  }
+  return { nodes, roots: [...nodes.keys()].filter((id) => !referenced.has(id)) };
+}
+
+/** Parent chains of every Effect package in one lockfile; `file` picks the format by its name. */
+export function lockfileChains(file: string, text: string): readonly string[] {
+  if (file.endsWith('.json')) {
+    const parsed: unknown = JSON.parse(text);
+    return isRecord(parsed) ? effectChains(npmGraph(parsed)) : [];
+  }
+  return effectChains(file.endsWith('.lock') ? yarnGraph(text) : pnpmGraph(text));
+}

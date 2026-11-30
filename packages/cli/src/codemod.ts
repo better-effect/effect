@@ -53,7 +53,7 @@ function isPlugin(value: unknown): value is ESLint.Plugin {
 }
 
 /** The workspace lint plugin: its `plugin` or default export, or the bare `rules` map. */
-async function loadDefaultPlugin(): Promise<ESLint.Plugin> {
+export async function loadDefaultPlugin(): Promise<ESLint.Plugin> {
   const loaded: unknown = await import('@better-effect/lint');
   if (isRecord(loaded)) {
     for (const candidate of [loaded['plugin'], loaded['default'], loaded]) {

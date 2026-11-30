@@ -1,0 +1,138 @@
+import { relative, resolve, sep } from 'node:path';
+import { ESLint } from 'eslint';
+import type { Linter } from 'eslint';
+import { parser } from 'typescript-eslint';
+import { loadDefaultPlugin } from '../codemod.ts';
+import type { CheckFinding } from '../types.ts';
+
+/** Namespace under which the plugin runs inside the check. */
+const NAMESPACE = 'be';
+
+/** Prefix of the rule ids printed in findings. */
+export const FINDING_PREFIX = '@better-effect/';
+
+/** Name of the preset that defines what "migrated" means. */
+export const MIGRATE_PRESET = 'migrate-from-effect';
+
+/** CK-01 and CK-05 rules, used while the preset of the lint package is empty. */
+export const CK_SOURCE_RULES: readonly string[] = [
+  'no-effect-import',
+  'no-generator-ops',
+  'no-pipe-chains',
+  'no-effect-data-shape',
+  'no-duration-string',
+];
+
+/** The `migrate-*` rules are the codemod's fixers; a leftover import is already reported by `no-effect-import`, so the check does not repeat it per call site. */
+const CODEMOD_PREFIX = 'migrate-';
+
+/** Source files the check reads. */
+const SOURCE_GLOB = '**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
+
+/** Output folders, declaration files and CK-06 probes are not source. */
+const IGNORED: readonly string[] = [
+  '**/dist/**',
+  '**/out-tsc/**',
+  '**/coverage/**',
+  '**/*.d.ts',
+  '**/*.be-probe.ts',
+];
+
+/** What linting the sources found. */
+export interface LintOutcome {
+  readonly findings: readonly CheckFinding[];
+  readonly warnings: readonly CheckFinding[];
+  /** Source files read. */
+  readonly files: number;
+  /** Source files with at least one finding. */
+  readonly filesWithEffect: number;
+}
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null;
+}
+
+/** Rule names (without prefix) that the preset switches on; empty when the preset has no rules yet. */
+function presetRuleNames(plugin: Readonly<Record<string, unknown>>): readonly string[] {
+  const configs = plugin['configs'];
+  const entries = isRecord(configs) ? configs[MIGRATE_PRESET] : undefined;
+  if (!Array.isArray(entries)) return [];
+  const names: string[] = [];
+  for (const entry of entries as readonly unknown[]) {
+    const rules = isRecord(entry) ? entry['rules'] : undefined;
+    if (!isRecord(rules)) continue;
+    for (const [id, level] of Object.entries(rules)) {
+      if (level !== 'off') names.push(id.slice(id.lastIndexOf('/') + 1));
+    }
+  }
+  return names;
+}
+
+function toRelative(cwd: string, absolute: string): string {
+  return relative(cwd, absolute).split(sep).join('/');
+}
+
+/** Runs the migrate-from-effect rules (no fix) over every source file below `cwd`. */
+export async function lintSources(cwd: string): Promise<LintOutcome> {
+  const plugin = await loadDefaultPlugin();
+  const available = Object.keys(plugin.rules ?? {});
+  const fromPreset = presetRuleNames({ ...plugin });
+  const wanted = (fromPreset.length > 0 ? fromPreset : CK_SOURCE_RULES).filter(
+    (name) => !name.startsWith(CODEMOD_PREFIX),
+  );
+  const rules: Linter.RulesRecord = {};
+  for (const name of wanted) {
+    if (available.includes(name)) rules[`${NAMESPACE}/${name}`] = 'error';
+  }
+  const eslint = new ESLint({
+    cwd,
+    overrideConfigFile: true,
+    fix: false,
+    overrideConfig: [
+      { ignores: [...IGNORED] },
+      {
+        files: [SOURCE_GLOB],
+        plugins: { [NAMESPACE]: plugin },
+        rules,
+        languageOptions: {
+          parser,
+          parserOptions: { projectService: true, tsconfigRootDir: cwd },
+        },
+      },
+    ],
+  });
+  const results = await eslint.lintFiles([resolve(cwd)]);
+  const findings: CheckFinding[] = [];
+  const warnings: CheckFinding[] = [];
+  const withEffect = new Set<string>();
+  for (const result of results) {
+    const file = toRelative(cwd, result.filePath);
+    for (const message of result.messages) {
+      if (message.fatal === true) {
+        const outside = /not found by the project service/i.test(message.message);
+        const entry: CheckFinding = {
+          rule: 'CK-01',
+          file,
+          line: message.line,
+          message: outside
+            ? 'Not covered by the tsconfig, so it was not analysed; add it to `include` so the check can read it.'
+            : `Could not be analysed: ${message.message}`,
+        };
+        (outside ? warnings : findings).push(entry);
+        continue;
+      }
+      if (message.ruleId === null) continue;
+      withEffect.add(file);
+      const name = message.ruleId.startsWith(`${NAMESPACE}/`)
+        ? message.ruleId.slice(NAMESPACE.length + 1)
+        : message.ruleId;
+      findings.push({
+        rule: `${FINDING_PREFIX}${name}`,
+        file,
+        line: message.line,
+        message: message.message,
+      });
+    }
+  }
+  return { findings, warnings, files: results.length, filesWithEffect: withEffect.size };
+}

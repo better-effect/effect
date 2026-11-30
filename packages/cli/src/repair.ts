@@ -52,7 +52,7 @@ export function parseTscOutput(text: string): readonly TsDiagnostic[] {
 }
 
 /** The project's own `tsc` entry when it resolves, else the compiler this CLI runs with. */
-function tscCommand(project: ProjectInfo): { command: string; args: readonly string[] } {
+export function tscCommand(project: ProjectInfo): { command: string; args: readonly string[] } {
   const roots = [join(project.cwd, 'package.json'), import.meta.url];
   for (const root of roots) {
     try {
