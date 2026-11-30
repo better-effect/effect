@@ -54,7 +54,7 @@ Feature: core/timeout
     And "watch" is an op that waits on clock.sleep(60_000) with its own signal and records its abort reason
     When timeout(watch, 50) runs and the clock advances by 50 ms
     Then the result is a failure outcome whose error is an instance of Timeout
-    And error._tag is "Timeout" and error.ms is 50 and error instanceof Error is true
+    And error.name is "Timeout" and error.ms is 50 and error instanceof Error is true
     And error.message contains "50"
     And the abort reason recorded by the op is a Timeout instance with ms 50
     And clock.pending() is 0
@@ -64,8 +64,8 @@ Feature: core/timeout
     Given an op that can fail with "other" at 10 ms or time out at 20 ms
     When settle(timeout(op, 20)) runs once with a 10 ms failure and once with a 40 ms body
     Then the first outcome is { kind: "failure", error: "other" }
-    And the second outcome is a failure whose error has _tag "Timeout"
-    And JSON.stringify of the Timeout error equals {"_tag":"Timeout","ms":20}
+    And the second outcome is a failure whose error has name "Timeout"
+    And JSON.stringify of the Timeout error equals {"name":"Timeout","ms":20}
 
   @B-Cause-coreconc01-06 @B-Effect-coreconc01-72 @D-03 @phase3
   Scenario: the Timeout failure is a plain typed failure that recover can handle by tag
@@ -245,7 +245,7 @@ Feature: core/timeout
     And fetchStub is a signal-aware async function that returns "chunk-1" and then waits until its signal aborts, recording the abort, and then rejects with signal.reason
     And read = airlock({ classify: (cause) => new NetFailed({ cause }) })((signal) => fetchStub(signal))
     When timeout(read, 50) runs and the clock advances by 50 ms
-    Then the result is a failure with error._tag "Timeout" and ms 50 (not a NetFailed)
+    Then the result is a failure with error.name "Timeout" and ms 50 (not a NetFailed)
     And fetchStub saw its signal abort and the signal's reason is a Timeout with ms 50
     And the unhandled-rejection probe collected nothing
     # no real waiting: the manual clock controls the deadline; the row says about 50 ms of real time, the fake clock version is the same behaviour
@@ -334,7 +334,7 @@ Feature: core/timeout
   @B-Effect-coreconc01-45 @D-03
   Scenario: Timeout error carries the configured ms and a readable message
     Given a new Timeout({ ms: 250 })
-    Then _tag is "Timeout" and name is "Timeout" and ms is 250 and message mentions 250
+    Then name is "Timeout" and name is "Timeout" and ms is 250 and message mentions 250
     And it is an instance of Error
 
   @B-Effect-coreconc01-45 @DL-15 @DV-06 @CF-06 @phase3
@@ -468,7 +468,7 @@ function expectTimeout(outcome: Result<unknown, unknown>, ms: number): void {
   expect(outcome.kind).toBe('failure');
   if (outcome.kind !== 'failure') return;
   expect(outcome.error).toBeInstanceOf(Timeout);
-  expect(outcome.error).toMatchObject({ _tag: 'Timeout', ms });
+  expect(outcome.error).toMatchObject({ name: 'Timeout', ms });
 }
 
 function timeoutMs(value: unknown): number | undefined {
@@ -553,7 +553,7 @@ describe('core/timeout', () => {
       if (settled.kind !== 'ok') return;
       expectTimeout(settled.value, 20);
       const error = settled.value.kind === 'failure' ? settled.value.error : undefined;
-      expect(JSON.stringify(error)).toBe('{"_tag":"Timeout","ms":20}');
+      expect(JSON.stringify(error)).toBe('{"name":"Timeout","ms":20}');
     },
     SPEC_TIMEOUT_MS,
   );
@@ -1254,7 +1254,7 @@ describe('core/timeout', () => {
     '[B-Effect-coreconc01-45] Timeout error carries the configured ms and a readable message',
     async () => {
       const made = new Timeout({ ms: 250 });
-      expect(made._tag).toBe('Timeout');
+      expect(made.name).toBe('Timeout');
       expect(made.name).toBe('Timeout');
       expect(made.ms).toBe(250);
       expect(made.message).toContain('250');

@@ -216,7 +216,7 @@ Feature: core/op
     Given class PatchRejected extends Tagged('PatchRejected')<{ file: string }> {}
     And a patch op for file "a.txt" that compares the expected context line "x" with the actual line "y" and returns fail(new PatchRejected({ file: "a.txt" }))
     When I settle the op
-    Then the outcome is kind "failure", error._tag is "PatchRejected" and error.file is "a.txt"
+    Then the outcome is kind "failure", error.name is "PatchRejected" and error.file is "a.txt"
     And the outcome is not kind "defect"
 
   @B-TextDiff-coreother04-01 @upstream:TextDiff.test.ts:126
@@ -229,7 +229,7 @@ Feature: core/op
   Scenario: a wrong-length input is also rejected as a typed failure
     Given an edit script that expects three lines and an input with two lines
     When I settle the patch op
-    Then the outcome is kind "failure" with _tag "PatchRejected"
+    Then the outcome is kind "failure" with name "PatchRejected"
 
   @B-Migrator-coreother03-01 @D-57 @Q-B-coreother03-01 @upstream:Migrator.test.ts:115
   Scenario: a failing migration file import is a typed failure, not a defect
@@ -237,14 +237,14 @@ Feature: core/op
     And a migrate op whose file importer throws new Error("cannot import") for the file "001-init"
     And the op catches that throw inside a try/catch and returns fail(new MigrationFailed({ file: "001-init", cause }))
     When I settle the op
-    Then the outcome is kind "failure", error._tag is "MigrationFailed", error.file is "001-init" and error.cause is the importer's Error
+    Then the outcome is kind "failure", error.name is "MigrationFailed", error.file is "001-init" and error.cause is the importer's Error
     # the ledger row calls the field "name"; a Tagged field named name would shadow the Error name, so the recipe uses "file" (see Findings)
 
   @B-Migrator-coreother03-01 @Q-B-coreother03-01
   Scenario: a path that cannot become a module URL fails without a name
     Given the same migrate op and the file path "" that cannot be turned into a module URL
     When I settle the op
-    Then the outcome is kind "failure" with _tag "MigrationFailed" and error.file is undefined
+    Then the outcome is kind "failure" with name "MigrationFailed" and error.file is undefined
 
   @B-Migrator-coreother03-01
   Scenario: a clean migration ends ok with the applied names
@@ -967,7 +967,7 @@ describe('core/op', () => {
   it('[B-TextDiff-coreother04-01] a patch that does not match ends as a typed failure', async () => {
     const outcome = await settle(patch('a.txt', 'y', [{ context: 'x' }]), NONE);
     expect(outcome.kind).toBe('failure');
-    expect(outcome.kind === 'failure' && outcome.error._tag).toBe('PatchRejected');
+    expect(outcome.kind === 'failure' && outcome.error.name).toBe('PatchRejected');
     expect(outcome.kind === 'failure' && outcome.error.file).toBe('a.txt');
     expect(outcome.kind).not.toBe('defect');
   });
@@ -981,7 +981,7 @@ describe('core/op', () => {
     const script: readonly EditLine[] = [{ context: 'a' }, { context: 'b' }, { context: 'c' }];
     const outcome = await settle(patch('a.txt', 'a\nb', script), NONE);
     expect(outcome.kind).toBe('failure');
-    expect(outcome.kind === 'failure' && outcome.error._tag).toBe('PatchRejected');
+    expect(outcome.kind === 'failure' && outcome.error.name).toBe('PatchRejected');
   });
 
   const migrate = (files: readonly string[], importer: (url: string) => Promise<void>) =>
@@ -1006,7 +1006,7 @@ describe('core/op', () => {
     const importer = (): Promise<void> => Promise.reject(importError);
     const outcome = await settle(migrate(['001-init'], importer), NONE);
     expect(outcome.kind).toBe('failure');
-    expect(outcome.kind === 'failure' && outcome.error._tag).toBe('MigrationFailed');
+    expect(outcome.kind === 'failure' && outcome.error.name).toBe('MigrationFailed');
     expect(outcome.kind === 'failure' && outcome.error.file).toBe('001-init');
     expect(outcome.kind === 'failure' && outcome.error.cause).toBe(importError);
   });
@@ -1017,7 +1017,7 @@ describe('core/op', () => {
       NONE,
     );
     expect(outcome.kind).toBe('failure');
-    expect(outcome.kind === 'failure' && outcome.error._tag).toBe('MigrationFailed');
+    expect(outcome.kind === 'failure' && outcome.error.name).toBe('MigrationFailed');
     expect(outcome.kind === 'failure' && outcome.error.file).toBeUndefined();
   });
 

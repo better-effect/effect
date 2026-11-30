@@ -113,7 +113,7 @@ Feature: core/transform
   @B-Effect-coreconc01-82 @upstream:Effect.test.ts:3874
   Scenario: a per-tag tap recipe built on mapError runs only for its tag
     Given failures `new NotFound()` (tag 'A'), `new Denied()` (tag 'B') and the plain string 'untagged'
-    And the recipe `mapError(sub, (e) => { if (typeof e === 'object' && e._tag === 'A') seen.push('A'); return e })`
+    And the recipe `mapError(sub, (e) => { if (typeof e === 'object' && e.name === 'A') seen.push('A'); return e })`
     When the recipe is run over each failing op in turn
     Then `seen` is ['A'] after the first, still ['A'] after the second, and still ['A'] after the third
     And each run still ends with a typed failure that is the identical failure object
@@ -767,7 +767,7 @@ describe('core/transform', () => {
     const seen: string[] = [];
     const recipe = <E>(sub: Op<never, E>): Op<never, E> =>
       mapError(sub, (e) => {
-        if (typeof e === 'object' && e !== null && '_tag' in e && e._tag === 'A') {
+        if (typeof e === 'object' && e !== null && 'name' in e && e.name === 'A') {
           seen.push('A');
         }
         return e;

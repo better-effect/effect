@@ -16,6 +16,7 @@ export function Tagged<Tag extends string>(tag: Tag): TaggedConstructor<Tag> {
       super(typeof own === 'string' ? own : hook !== undefined ? hook(fields) : tag);
       for (const key of Reflect.ownKeys(fields)) {
         if (!Object.prototype.propertyIsEnumerable.call(fields, key)) continue;
+        if (key === 'name') continue;
         Object.defineProperty(this, key, {
           value: Reflect.get(fields, key),
           enumerable: true,
@@ -25,17 +26,17 @@ export function Tagged<Tag extends string>(tag: Tag): TaggedConstructor<Tag> {
       }
     }
 
-    toJSON(): { readonly _tag: Tag; readonly [field: string]: unknown } {
-      const wire: Record<string, unknown> = { _tag: tag };
+    toJSON(): { readonly name: Tag; readonly [field: string]: unknown } {
+      const wire: Record<string, unknown> = { name: tag };
       for (const key of Object.keys(this)) wire[key] = Reflect.get(this, key);
-      return wire as { readonly _tag: Tag; readonly [field: string]: unknown };
+      return wire as { readonly name: Tag; readonly [field: string]: unknown };
     }
   }
-  Object.defineProperty(TaggedBase.prototype, '_tag', { value: tag, enumerable: false });
+  // The discriminant is the platform `name`: read-only prototype data, no `_tag`.
   Object.defineProperty(TaggedBase.prototype, 'name', {
     value: tag,
     enumerable: false,
-    writable: true,
+    writable: false,
     configurable: true,
   });
   // The class expression cannot express the conditional-rest constructor of TaggedConstructor.

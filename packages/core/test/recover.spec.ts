@@ -1,7 +1,7 @@
 /*
 # core/recover
 
-Package `@better-effect/core`, unit `recover`: handle typed failures by their `_tag`; handled tags leave the failure union.
+Package `@better-effect/core`, unit `recover`: handle typed failures by their `name`; handled tags leave the failure union.
 
 ```gherkin
 # Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Result: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `errors`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; since DL-62 asResult / allSettled data use the same kind forms (only `ok` and `failure` there).
@@ -37,7 +37,7 @@ Feature: core/recover
 
   @B-Effect-coreconc01-81 @upstream:Effect.test.ts:3840
   Scenario: one function listed under several keys serves several tags
-    Given a single function `describe` that returns 'seen ' + error._tag
+    Given a single function `describe` that returns 'seen ' + error.name
     And handlers `{ FailA: describe, FailB: describe }`
     When `recover` is run over an op failing with FailA and again over an op failing with FailB
     Then the results are `{ kind: 'ok', value: 'seen FailA' }` and `{ kind: 'ok', value: 'seen FailB' }`
@@ -102,7 +102,7 @@ Feature: core/recover
     Given a local `class Forbidden extends Tagged('Forbidden')<{ detail: string }> {}`
     And a handler `(e) => failing(new Forbidden({ detail: 'my message' }))`
     When `recover(decodeLike('bad'), { ParseError: handler })` is run
-    Then the result is an `err` whose error is a `Forbidden` with `_tag === 'Forbidden'` and `detail === 'my message'`, not a ParseError
+    Then the result is an `err` whose error is a `Forbidden` with `name === 'Forbidden'` and `detail === 'my message'`, not a ParseError
     And the handler received the ParseError instance, so a handler may re-raise it (return an op failing with it) for some inputs and recover for others
 
   @B-Schema-schema01-03 @upstream:aot.ts:45-53 @upstream:aot-runner.ts:134-144
@@ -160,12 +160,13 @@ Feature: core/recover
       | null                                 |
       | undefined                            |
       | 42                                   |
-      | { _tag: 123 } (tag not a string)     |
+      | { name: 123 } (tag not a string)     |
+      | { _tag: 'FailA' } (the old discriminant) |
 
   @B-Effect-coreconc01-81 @D-29
   Scenario Outline: a tag equal to an inherited key is not a handler hit
     Given handlers `{ FailA: spy }`
-    And an op that fails with the plain object `{ _tag: <tag> }`
+    And an op that fails with the plain object `{ name: <tag> }`
     When `recover(source, handlers)` is run
     Then the result is `err` with the identical object and the spy was never called
     And no Object.prototype method such as `toString` or `constructor` was invoked as a handler
@@ -366,7 +367,7 @@ type Defaults = { defaults: { fallback: string } };
 const lookupDefault = (): Op<string, never, Defaults> =>
   op<{ deps: Defaults }>()(({ deps }) => Promise.resolve(deps.defaults.fallback));
 
-type InheritedTag = { _tag: string };
+type InheritedTag = { name: string };
 
 type Anything =
   | FailA
@@ -376,7 +377,8 @@ type Anything =
   | number
   | null
   | undefined
-  | { _tag: number };
+  | { name: number }
+  | { _tag: string };
 
 // ---------------------------------------------------------------- spec
 
@@ -403,7 +405,7 @@ describe('core/recover', () => {
   }
 
   it('[B-Effect-coreconc01-81] one function listed under several keys serves several tags', async () => {
-    const describeFailure = (e: FailA | FailB): string => `seen ${e._tag}`;
+    const describeFailure = (e: FailA | FailB): string => `seen ${e.name}`;
     const fromA: Op<never, FailA | FailB> = failsWith(new FailA({ n: 1 }));
     const fromB: Op<never, FailA | FailB> = failsWith(new FailB({ n: 2 }));
     const handlers = { FailA: describeFailure, FailB: describeFailure };
@@ -536,7 +538,7 @@ describe('core/recover', () => {
     const recovered = recover(decodeLike('bad', []), { ParseError: handler.fn });
     const failure = failureOf(await run(recovered, {}));
     expect(failure).toBeInstanceOf(Forbidden);
-    expect(failure._tag).toBe('Forbidden');
+    expect(failure.name).toBe('Forbidden');
     expect(failure.detail).toBe('my message');
     expect(handler.calls.length).toBe(1);
     expect(handler.calls[0]?.[0]).toBeInstanceOf(ParseError);
@@ -623,7 +625,8 @@ describe('core/recover', () => {
     ['null', null],
     ['undefined', undefined],
     ['a number', 42],
-    ['a tag that is not a string', { _tag: 123 }],
+    ['a tag that is not a string', { name: 123 }],
+    ['the old _tag discriminant', { _tag: 'FailA' }],
   ];
   for (const [label, failure] of unmatched) {
     it(`[B-Effect-coreconc01-81] a failure that no handler matches passes through unchanged (${label})`, async () => {
@@ -636,7 +639,7 @@ describe('core/recover', () => {
     });
   }
 
-  const inheritedTags: readonly InheritedTag['_tag'][] = [
+  const inheritedTags: readonly InheritedTag['name'][] = [
     'toString',
     'constructor',
     'hasOwnProperty',
@@ -645,7 +648,7 @@ describe('core/recover', () => {
   for (const tag of inheritedTags) {
     it(`[B-Effect-coreconc01-81] a tag equal to an inherited key is not a handler hit (${tag})`, async () => {
       const handler = spy<[FailA | InheritedTag], number>(() => 1);
-      const failure: InheritedTag = { _tag: tag };
+      const failure: InheritedTag = { name: tag };
       const source: Op<never, FailA | InheritedTag> = failsWith(failure);
       const result = await run(recover(source, { FailA: handler.fn }), {});
       expect(result.kind).toBe('failure');

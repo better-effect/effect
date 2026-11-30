@@ -124,7 +124,7 @@ Scenario: a delay waits on the run clock before each retry
 
 @phase3 @DV-16 @new
 Scenario: a failure carrying retryAfter sets the next wait
-  Given a virtual fake clock and an op that fails with `{ _tag: 'Throttled', retryAfter: 1200 }` then succeeds
+  Given a virtual fake clock and an op that fails with `{ name: 'Throttled', retryAfter: 1200 }` then succeeds
   When retried with `times: 1, delay: 250` and started
   Then one sleeper is pending at 1200 (not 250), the op has run once, and after `advance(1199)` it still has
   And after `advance(1)` the op ran twice and the result is ok
@@ -237,19 +237,19 @@ const LONG_RUN_TIMEOUT_MS = 20_000;
 const REAL_SLEEP_SLACK_MS = 1;
 
 interface Fail {
-  readonly _tag: 'Fail';
+  readonly name: 'Fail';
   readonly n: number;
 }
 function fail(n: number): Fail {
-  return { _tag: 'Fail', n };
+  return { name: 'Fail', n };
 }
 
 interface Throttled {
-  readonly _tag: 'Throttled';
+  readonly name: 'Throttled';
   readonly retryAfter: unknown;
 }
 function throttled(retryAfter: unknown): Throttled {
-  return { _tag: 'Throttled', retryAfter };
+  return { name: 'Throttled', retryAfter };
 }
 
 class SourceDown extends Tagged('SourceDown') {}
@@ -299,7 +299,7 @@ describe('schedule/retry', () => {
 
   it('[B-Effect-coreconc01-40] a failure predicate decides what to retry, up to the count limit', async () => {
     const plan = (attempt: number) =>
-      attempt <= 10 ? failWith({ _tag: 'N' as const, n: 10 - attempt }) : succeed('done');
+      attempt <= 10 ? failWith({ name: 'N' as const, n: 10 - attempt }) : succeed('done');
     const decide = (e: { readonly n: number }): boolean => e.n > 0;
     const clock = fakeClock();
 
@@ -309,7 +309,7 @@ describe('schedule/retry', () => {
       run(retry(open.op, { retryOnError: decide, policy: () => 0 }), {}, { clock }),
     );
     expect(open.runs()).toBe(10);
-    expect(first).toEqual({ kind: 'failure', error: { _tag: 'N', n: 0 } });
+    expect(first).toEqual({ kind: 'failure', error: { name: 'N', n: 0 } });
 
     const capped = scripted(plan);
     const second = await driven(
@@ -317,7 +317,7 @@ describe('schedule/retry', () => {
       run(retry(capped.op, { retryOnError: decide, times: 3, policy: () => 0 }), {}, { clock }),
     );
     expect(capped.runs()).toBe(4);
-    expect(second).toEqual({ kind: 'failure', error: { _tag: 'N', n: 6 } });
+    expect(second).toEqual({ kind: 'failure', error: { name: 'N', n: 6 } });
 
     const asynchronous = scripted(plan);
     const third = await driven(
@@ -332,7 +332,7 @@ describe('schedule/retry', () => {
       ),
     );
     expect(asynchronous.runs()).toBe(10);
-    expect(third).toEqual({ kind: 'failure', error: { _tag: 'N', n: 0 } });
+    expect(third).toEqual({ kind: 'failure', error: { name: 'N', n: 0 } });
   });
 
   it('[B-Stream-coreconc04-59] tag filters retry only the named failures and cleanup finishes first', async () => {
@@ -372,7 +372,7 @@ describe('schedule/retry', () => {
     const other = attemptOp(otherLog, () => new Other());
     const stopped = await run(retry(other, { times: 5, retryOnError: 'SourceDown' }));
     expect(stopped.kind).toBe('failure');
-    expect(stopped.kind === 'failure' && stopped.error._tag).toBe('Other');
+    expect(stopped.kind === 'failure' && stopped.error.name).toBe('Other');
     expect(otherLog.filter((line) => line.startsWith('start'))).toHaveLength(1);
   });
 
@@ -826,7 +826,7 @@ describe('schedule/retry', () => {
       const second = await run(retry(permanent.op, options), {}, { clock: permanentClock });
       expect(permanent.runs()).toBe(1);
       expect(permanentClock.pending).toEqual([]);
-      expect(second.kind === 'failure' && second.error._tag).toBe('PermanentOutcome');
+      expect(second.kind === 'failure' && second.error.name).toBe('PermanentOutcome');
 
       const repeatClock = fakeClock();
       const repeating = scripted<string, Delivery>(() => failWith(new RetryableOutcome()));
@@ -835,7 +835,7 @@ describe('schedule/retry', () => {
       await repeatClock.advance(250);
       const last: Result<string, Delivery> = await third;
       expect(repeating.runs()).toBe(2);
-      expect(last.kind === 'failure' && last.error._tag).toBe('RetryableOutcome');
+      expect(last.kind === 'failure' && last.error.name).toBe('RetryableOutcome');
     });
   });
 

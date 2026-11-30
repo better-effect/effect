@@ -54,13 +54,16 @@ export type UseArg<A, E2, R2, E, R> = [Exclude<E2, E>] extends [never]
 export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R, ctx?: RunContext];
 
 export interface TaggedError<Tag extends string> extends Error {
-  readonly _tag: Tag;
   readonly name: Tag;
-  toJSON(): { readonly _tag: Tag; readonly [field: string]: unknown };
+  toJSON(): { readonly name: Tag; readonly [field: string]: unknown };
 }
 export interface TaggedConstructor<Tag extends string> {
   new <Fields extends object = {}>(
-    ...args: {} extends Fields ? [fields?: Fields] : [fields: Fields]
+    ...args: 'name' extends keyof Fields
+      ? [fieldsCannotDeclareName: never]
+      : {} extends Fields
+        ? [fields?: Fields]
+        : [fields: Fields]
   ): TaggedError<Tag> & Readonly<Fields>;
 }
 
@@ -71,9 +74,9 @@ export type ReturnedValue<X> = X extends AnyOp ? ValueOf<X> : Awaited<X>;
 export type ReturnedError<X> = X extends AnyOp ? ErrorOf<X> : never;
 export type ReturnedDeps<X> = Intersect<X extends AnyOp ? Deps<X> : {}>;
 
-export type TagOf<E> = E extends { readonly _tag: infer T extends string } ? T : never;
+export type TagOf<E> = E extends { readonly name: infer T extends string } ? T : never;
 export type Handlers<E> = {
-  readonly [T in TagOf<E>]?: (error: Extract<E, { readonly _tag: T }>) => unknown;
+  readonly [T in TagOf<E>]?: (error: Extract<E, { readonly name: T }>) => unknown;
 };
 export type UnknownTags<E, H> = [Exclude<keyof H, TagOf<E>>] extends [never]
   ? []
@@ -83,7 +86,7 @@ export type HandlerReturn<H> = {
 }[keyof H];
 export type Recovered<O, H> = Op<
   ValueOf<O> | ReturnedValue<HandlerReturn<H>>,
-  Exclude<ErrorOf<O>, { readonly _tag: keyof H }> | ReturnedError<HandlerReturn<H>>,
+  Exclude<ErrorOf<O>, { readonly name: keyof H }> | ReturnedError<HandlerReturn<H>>,
   Deps<O> & ReturnedDeps<HandlerReturn<H>>
 >;
 

@@ -87,7 +87,7 @@ declare const cache: Cache;
 // @scenario tagged
 {
   const e = new NotFound({ id: '42' });
-  expectType<'NotFound'>()(e._tag);
+  expectType<'NotFound'>()(e.name);
   expectType<'NotFound'>()(e.name);
   expectType<string>()(e.id);
   const asError: Error = e;
@@ -343,7 +343,7 @@ async function earlyRead(target: Op<number, NotFound, {}>) {
 
   expectType<Op<string, NotFound | DbError, { db: Db }>>()(map(loadUser('1'), (u) => u.id));
   expectType<Op<User, 'NotFound' | 'DbError', { db: Db }>>()(
-    mapError(loadUser('1'), (e) => e._tag),
+    mapError(loadUser('1'), (e) => e.name),
   );
   expectType<Op<User, NotFound | DbError, { db: Db }>>()(tap(loadUser('1'), () => undefined));
 
@@ -381,7 +381,7 @@ async function observing() {
       case 'ok':
         return o.value.id;
       case 'failure':
-        return o.error._tag;
+        return o.error.name;
       case 'defect':
         return String(o.defect);
       case 'aborted':
@@ -566,7 +566,7 @@ async function observing() {
     expectType<User>()(h);
     const cached = op<{ deps: { cache: Cache } }>()(async () => 'cached');
     // @ts-expect-error the fallback op needs cache, which this parent does not declare
-    await use(orElse(loadUser('1'), (e) => (e._tag === 'NotFound' ? cached : 0)));
+    await use(orElse(loadUser('1'), (e) => (e.name === 'NotFound' ? cached : 0)));
     return 1;
   });
   op<{ deps: { db: Db } }>()(async ({ use }) => {

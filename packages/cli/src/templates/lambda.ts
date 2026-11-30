@@ -40,7 +40,7 @@ export const lambdaTemplate: Template = {
       '',
       'function describeFailure(error: unknown): string {',
       "  const record = typeof error === 'object' && error !== null ? error : undefined;",
-      "  const tag = record !== undefined && '_tag' in record ? String(record._tag) : 'Failure';",
+      "  const tag = record !== undefined && 'name' in record ? String(record.name) : 'Failure';",
       "  const message = error instanceof Error ? error.message : '';",
       '  return JSON.stringify({ error: tag, message });',
       '}',

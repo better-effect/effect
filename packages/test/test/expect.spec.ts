@@ -5,7 +5,7 @@ Two runner-neutral helpers over the `Result` that `run` resolves (DL-27, DV-32, 
 - `expectOk(outcome)` returns the value of an ok outcome or throws.
 - `expectFailure(outcome, tag)` returns the typed failure narrowed to that tag or throws.
 Assertion errors are plain Error objects named "AssertionError" with `cause` set to the offending failure, defect or abort reason (D-s2-19, D-53), so any test runner reports them. No runner is imported.
-Message format (core-A4, moved here from `OpFailure`): `${_tag}: ${message}`; the tag alone when the message is empty or equals the tag. A defect outcome uses the defect's own message; an aborted outcome names the reason.
+Message format (core-A4, moved here from `OpFailure`): `${name}: ${message}`; the tag alone when the message is empty or equals the tag. A defect outcome uses the defect's own message; an aborted outcome names the reason.
 Ledger B-expectOk-misc02-01 says `expectOk(result)`: ledger pre-propagation; the phase 3 input is the Result.
 
 Background:

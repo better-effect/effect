@@ -104,7 +104,7 @@ Feature: core/types
   @types:TagOf
   Scenario: tag literals are collected from a failure union
     Then TagOf of (NotFound | Denied) is "NotFound" | "Denied"
-    And TagOf of (NotFound | Error) is "NotFound"
+    And TagOf of (NotFound | Error) is string, because a plain Error has name string
     And TagOf of never is never
 
   @types:Handlers @types:UnknownTags
@@ -221,13 +221,13 @@ Feature: core/types
     Given a class declared with Tagged("A")<{ n: number }>
     Then its constructor requires one argument of that fields type
     And a class declared with Tagged("B") and no type argument has a constructor with no required argument
-    And an instance of A has a literal _tag "A", a name of type "A" and a readonly n
+    And an instance of A has a literal name "A", a name of type "A" and a readonly n
 
   @types:TaggedError @S-core-18
   Scenario: fields are read-only at compile time
     Given an instance a of class A
     Then assigning a.n = 2 is a type error
-    And assigning a._tag = "x" is a type error
+    And assigning a.name = "x" is a type error
 
 Unit tests are generated from this BDD description.
 */
@@ -487,7 +487,7 @@ describe('core/types', () => {
   it('[types:TagOf] tag literals are collected from a failure union', () => {
     typeOnly(() => {
       expectEqual<TagOf<NotFound | Denied>, 'NotFound' | 'Denied'>();
-      expectEqual<TagOf<NotFound | Error>, 'NotFound'>();
+      expectEqual<TagOf<NotFound | Error>, string>();
       expectEqual<TagOf<never>, never>();
     });
     expect(true).toBe(true);
@@ -736,7 +736,7 @@ describe('core/types', () => {
     class B extends Tagged('B') {}
     typeOnly(() => {
       const a = new A({ n: 1 });
-      expectEqual<typeof a._tag, 'A'>();
+      expectEqual<typeof a.name, 'A'>();
       expectEqual<typeof a.name, 'A'>();
       expectEqual<typeof a.n, number>();
       // @ts-expect-error fields are required
@@ -754,9 +754,9 @@ describe('core/types', () => {
     typeOnly(() => {
       // @ts-expect-error n is readonly
       a.n = 2;
-      // @ts-expect-error _tag is readonly
-      a._tag = 'x';
+      // @ts-expect-error name is readonly
+      a.name = 'x';
     });
-    expect(a._tag).toBe('A');
+    expect(a.name).toBe('A');
   });
 });
