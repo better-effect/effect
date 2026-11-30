@@ -40,7 +40,7 @@ function onlyArgument(call: NodeRecord): NodeRecord | undefined {
 }
 
 /** Async thunk of an already migrated `op()(async () => ...)` call, when `node` is such a call. */
-function migratedOpThunk(node: unknown): NodeRecord | undefined {
+export function migratedOpThunk(node: unknown): NodeRecord | undefined {
   if (!isRecord(node) || node['type'] !== 'CallExpression') return undefined;
   const callee = node['callee'];
   const inner = isRecord(callee) ? callee['callee'] : undefined;

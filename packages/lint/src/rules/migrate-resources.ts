@@ -13,7 +13,7 @@ import { guideUrl } from '../mapping.ts';
 import { opBlock, queryOf } from './migrate-combinators/suggest.ts';
 import { enclosingFunction, planBody, spanFix } from './migrate-resources/body.ts';
 import type { BodyPlan } from './migrate-resources/body.ts';
-import { releaseText } from './migrate-resources/release.ts';
+import { migratedOpThunk, releaseText } from './migrate-resources/release.ts';
 import { identifierNames, valueReadText } from './migrate-resources/rename.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -33,6 +33,11 @@ const RESOURCE_MEMBERS: ReadonlySet<string> = new Set([
 function lineIndent(sourceCode: SourceCode, node: NodeRecord): string {
   const line = (node['loc'] as { start: { line: number } }).start.line;
   return /^\s*/.exec(sourceCode.lines[line - 1] ?? '')?.[0] ?? '';
+}
+
+/** `Wrapper<query>` as a one-element list, or empty when the step has no type query (an inline op adds nothing). */
+function optional(query: string | undefined, wrapper: string): readonly string[] {
+  return query === undefined ? [] : [`${wrapper}<${query}>`];
 }
 
 function isPlainFunction(node: unknown): node is NodeRecord {
@@ -130,14 +135,19 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
         context.report({ node, messageId: 'pendingInner' });
         return;
       }
-      const acquireQuery = queryOf(acquire);
+      const inlineAcquire = migratedOpThunk(acquire) !== undefined;
+      const acquireQuery = inlineAcquire ? undefined : queryOf(acquire);
       const bodyQuery = queryOf(useBody);
       const useQuery =
         useIsName && bodyQuery !== undefined ? `ReturnType<${bodyQuery}>` : bodyQuery;
       const useText = useIsName
         ? `${text(use)}(${binding}.value)`
         : valueReadText(context.sourceCode, useBody, new Set([binding]));
-      if (acquireQuery === undefined || useQuery === undefined || useText === undefined) {
+      if (
+        (acquireQuery === undefined && !inlineAcquire) ||
+        useQuery === undefined ||
+        useText === undefined
+      ) {
         context.report({ node, messageId: 'fallbackResourceShape' });
         return;
       }
@@ -150,8 +160,8 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
         }
       }
       const block = opBlock(
-        [`ErrorOf<${acquireQuery}>`, `ErrorOf<${useQuery}>`],
-        [`Deps<${acquireQuery}>`, `Deps<${useQuery}>`],
+        [...optional(acquireQuery, 'ErrorOf'), `ErrorOf<${useQuery}>`],
+        [...optional(acquireQuery, 'Deps'), `Deps<${useQuery}>`],
         [useName === 'use' ? 'use' : `use: ${useName}`],
         [
           `await using ${binding} = await ${useName}(resource(${text(acquire)}, ${released.text}));`,
