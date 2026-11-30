@@ -1,4 +1,4 @@
-import type { Context, Node, Scope } from '@oxlint/plugins';
+import type { Context, Fix, Fixer, Node, Scope } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
@@ -50,6 +50,19 @@ export const noUseInStreamCallbackRule: YagniRule = defineYagniRule({
         node as unknown as Parameters<Context['sourceCode']['getScope']>[0],
       );
 
+    /** Whether a definition of `name` makes it core `use` or the destructured `use` of an op context. */
+    const isUseDefinition = (
+      def: { readonly type?: unknown; readonly node?: unknown } | undefined,
+      name: string,
+    ): boolean => {
+      if (def?.type === 'ImportBinding') return core.get(name) === 'use';
+      if (def?.type === 'Parameter' && isRecord(def.node) && isOpBody(def.node, core)) {
+        const access = contextAccessOf(def.node);
+        return access?.kind === 'destructured' && access.text === name;
+      }
+      return false;
+    };
+
     /** True when the identifier `use` names core `use` or the `use` of an op context. */
     const isUse = (callee: unknown): boolean => {
       if (!isRecord(callee) || callee['type'] !== 'Identifier') return false;
@@ -58,15 +71,7 @@ export const noUseInStreamCallbackRule: YagniRule = defineYagniRule({
       while (scope !== null) {
         const variable = scope.set.get(name);
         if (variable !== undefined) {
-          const def = variable.defs[0] as
-            | { readonly type?: unknown; readonly node?: unknown }
-            | undefined;
-          if (def?.type === 'ImportBinding') return core.get(name) === 'use';
-          if (def?.type === 'Parameter' && isRecord(def.node) && isOpBody(def.node, core)) {
-            const access = contextAccessOf(def.node);
-            return access?.kind === 'destructured' && access.text === name;
-          }
-          return false;
+          return isUseDefinition(variable.defs[0], name);
         }
         scope = scope.upper;
       }
@@ -87,23 +92,53 @@ export const noUseInStreamCallbackRule: YagniRule = defineYagniRule({
       return call === undefined ? undefined : { call, whole };
     };
 
+    /** The `use` return of a callback body, whether the body is an expression, and whether it is a lone statement. */
+    const returnedUse = (
+      body: NodeRecord,
+    ): {
+      found: { call: NodeRecord; whole: NodeRecord } | undefined;
+      expressionBody: boolean;
+      alone: boolean;
+    } => {
+      if (body['type'] !== 'BlockStatement') {
+        return { found: unwrap(body), expressionBody: true, alone: true };
+      }
+      const statements = Array.isArray(body['body']) ? (body['body'] as readonly unknown[]) : [];
+      for (const statement of statements) {
+        if (!isRecord(statement) || statement['type'] !== 'ReturnStatement') continue;
+        const found = unwrap(statement['argument']);
+        if (found !== undefined) {
+          return { found, expressionBody: false, alone: statements.length === 1 };
+        }
+      }
+      return { found: undefined, expressionBody: false, alone: statements.length === 1 };
+    };
+
+    /** Edits that replace the `use(E)` expression by `E`, dropping a now useless `async`. */
+    const editsFor = (
+      fixer: Fixer,
+      callback: NodeRecord,
+      whole: NodeRecord,
+      only: NodeRecord,
+      expressionBody: boolean,
+    ): Fix[] => {
+      let text = context.sourceCode.getText(asNode(only));
+      if (expressionBody && only['type'] === 'ObjectExpression') text = `(${text})`;
+      const edits = [fixer.replaceTextRange([rangeOf(whole)[0], rangeOf(whole)[1]], text)];
+      if (callback['async'] === true && !containsAwait(only)) {
+        const start = rangeOf(callback)[0];
+        const source = context.sourceCode.text;
+        let end = start + 'async'.length;
+        while (/\s/.test(source.charAt(end))) end += 1;
+        if (source.startsWith('async', start)) edits.unshift(fixer.removeRange([start, end]));
+      }
+      return edits;
+    };
+
     const check = (callback: NodeRecord): void => {
       const body = callback['body'];
       if (!isRecord(body)) return;
-      let found: { call: NodeRecord; whole: NodeRecord } | undefined;
-      let expressionBody = true;
-      let alone = true;
-      if (body['type'] === 'BlockStatement') {
-        expressionBody = false;
-        const statements = Array.isArray(body['body']) ? (body['body'] as readonly unknown[]) : [];
-        alone = statements.length === 1;
-        for (const statement of statements) {
-          if (isRecord(statement) && statement['type'] === 'ReturnStatement') {
-            found = unwrap(statement['argument']);
-            if (found !== undefined) break;
-          }
-        }
-      } else found = unwrap(body);
+      const { found, expressionBody, alone } = returnedUse(body);
       if (found === undefined) return;
       const { call, whole } = found;
       const args = Array.isArray(call['arguments'])
@@ -118,19 +153,7 @@ export const noUseInStreamCallbackRule: YagniRule = defineYagniRule({
       context.report({
         node: asNode(call),
         messageId: 'useInStreamCallback',
-        fix: (fixer) => {
-          let text = context.sourceCode.getText(asNode(only));
-          if (expressionBody && only['type'] === 'ObjectExpression') text = `(${text})`;
-          const edits = [fixer.replaceTextRange([rangeOf(whole)[0], rangeOf(whole)[1]], text)];
-          if (callback['async'] === true && !containsAwait(only)) {
-            const start = rangeOf(callback)[0];
-            const source = context.sourceCode.text;
-            let end = start + 'async'.length;
-            while (/\s/.test(source.charAt(end))) end += 1;
-            if (source.startsWith('async', start)) edits.unshift(fixer.removeRange([start, end]));
-          }
-          return edits;
-        },
+        fix: (fixer) => editsFor(fixer, callback, whole, only, expressionBody),
       });
     };
 

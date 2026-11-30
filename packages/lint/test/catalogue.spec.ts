@@ -32,7 +32,7 @@ Feature: Rule catalogue
     Then error-extends-tagged, no-throw-in-op, migrate-resources-logging and the four voice renames appear as renamedFrom
 
   Scenario: the plan ids all have a row
-    Given the 55 plan ids, the router rules and the proposed or D1 rules (explicit-concurrency, race-semantics, unwrap-at-edges, no-underscore-tag, consistent-dep-names)
+    Given the 55 plan ids, the router rules and the proposed or D1 rules (race-semantics, unwrap-at-edges, no-underscore-tag, consistent-dep-names)
     Then each has a row
 
   Scenario: formatting a finding
@@ -64,14 +64,14 @@ Feature: Rule catalogue
   Scenario: row attributes follow the plan
     Given a literal table of the rows the re-plan changes or adds
     Then no-instant-network-retry needs syntax-subset, name-your-ops is an error, no-catch-all-in-op offers no fix
-    And core-mcwa-only, no-top-level-await, explicit-concurrency, race-semantics, unwrap-at-edges, no-underscore-tag and consistent-dep-names have their listed severity, needs, fix and engine; the first six are status built since T-990 (registered), consistent-dep-names stays backlog
+    And core-mcwa-only, no-top-level-await, race-semantics, unwrap-at-edges, no-underscore-tag and consistent-dep-names have their listed severity, needs, fix and engine; the first five are status built since T-990 (registered), consistent-dep-names stays backlog
 
   Scenario: repo-only rows
     Given core-mcwa-only and no-top-level-await
     Then they are in the internal preset only, never in recommended, strict or migrate-from-effect
 
   Scenario: flagged rows
-    Given explicit-concurrency, race-semantics, unwrap-at-edges, no-underscore-tag and consistent-dep-names
+    Given race-semantics, unwrap-at-edges, no-underscore-tag and consistent-dep-names
     Then their presets list is empty
 
   Scenario: borrowed rows
@@ -128,7 +128,7 @@ Feature: Rule catalogue
   Scenario: the plan ids are counted again
     Given the 55 plan ids and the flagged rows race-semantics, unwrap-at-edges, no-underscore-tag, consistent-dep-names and no-unused-deps
     Then there are 60 plan ids with a row
-    And explicit-concurrency still has its row until its removal task lands
+    And explicit-concurrency has no row (dropped by DL-59, T-1136)
 
   Scenario: rows cite the plan section and row number
     Given the touched rows
@@ -283,7 +283,6 @@ const ROUTER_IDS: readonly string[] = [
 
 /** Proposed (flagged) and D1-only rules; each has a row and no preset. */
 const FLAGGED_IDS: readonly string[] = [
-  'explicit-concurrency',
   'race-semantics',
   'unwrap-at-edges',
   'no-underscore-tag',
@@ -353,17 +352,6 @@ const MESSAGE_CONTRACTS: MessageTable = {
     nonMcwaImport: [
       '`{{source}}` is a Node module, which core must not import',
       'use a web API, or move the code out of core',
-    ],
-  },
-  'explicit-concurrency': {
-    missingConcurrency: [
-      '`all` is called without `concurrency`, so a reader has to know the default',
-      "State it, for example `{ concurrency: 1 }` or `{ concurrency: 'unbounded' }`",
-    ],
-    addConcurrencyOne: ['Run the ops one after another', 'Add `concurrency: 1` to the options'],
-    addConcurrencyUnbounded: [
-      'Start all ops at once, as `Promise.all` does',
-      "Add `concurrency: 'unbounded'` to the options",
     ],
   },
   'loop-checks-signal': {
@@ -762,14 +750,6 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: ['internal'],
   },
-  'explicit-concurrency': {
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'suggestion',
-    engine: 'L1',
-    status: 'built',
-    presets: [],
-  },
   'race-semantics': {
     severity: 'warn',
     needs: 'syntax-subset',
@@ -880,11 +860,11 @@ describe('catalogue rows', () => {
     }
   });
 
-  it('[DL-58] [G8-EA-07] counts 60 plan ids and keeps the dropped explicit-concurrency row', () => {
-    const counted = [...PLAN_IDS, ...FLAGGED_IDS.filter((id) => id !== 'explicit-concurrency')];
+  it('[DL-58] [G8-EA-07] counts 60 plan ids and has no explicit-concurrency row', () => {
+    const counted = [...PLAN_IDS, ...FLAGGED_IDS];
     expect(counted).toHaveLength(60);
     for (const id of counted) expect(rowOf(id)?.id, id).toBe(id);
-    expect(rowOf('explicit-concurrency')?.id).toBe('explicit-concurrency');
+    expect(rowOf('explicit-concurrency')).toBeUndefined();
   });
 
   it('[docRow] every touched row cites the plan section and row number', () => {

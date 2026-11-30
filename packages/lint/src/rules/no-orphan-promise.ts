@@ -68,22 +68,28 @@ export const noOrphanPromiseRule: YagniRule = defineYagniRule({
       return false;
     };
 
+    /** The call is an op-context `use` or a core `run`, `settle` or `asResult`. */
+    const isOwnedCall = (call: NodeRecord): boolean => {
+      const callee = call['callee'];
+      const access = opContextAt(call, names);
+      if (
+        isRecord(callee) &&
+        access !== undefined &&
+        context.sourceCode.getText(asNode(callee)) === access.text
+      ) {
+        return true;
+      }
+      const member = coreMemberOf(callee, names, namespaces);
+      return member !== undefined && FLOATING_OP_OWNED.has(member);
+    };
+
     /** True when the chain starts at an op-context `use` or a core `run`, `settle` or `asResult`. */
     const startsAtOwnedCall = (expression: unknown): boolean => {
       let current: unknown = expression;
       while (isRecord(current)) {
         if (current['type'] === 'CallExpression') {
+          if (isOwnedCall(current)) return true;
           const callee = current['callee'];
-          const access = opContextAt(current, names);
-          if (
-            isRecord(callee) &&
-            access !== undefined &&
-            context.sourceCode.getText(asNode(callee)) === access.text
-          ) {
-            return true;
-          }
-          const member = coreMemberOf(callee, names, namespaces);
-          if (member !== undefined && FLOATING_OP_OWNED.has(member)) return true;
           current =
             isRecord(callee) && callee['type'] === 'MemberExpression'
               ? callee['object']
