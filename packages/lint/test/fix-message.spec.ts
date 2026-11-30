@@ -62,7 +62,7 @@ interface Rule {
 }
 
 function pluginOf(rules: Readonly<Record<string, Rule>>): Parameters<typeof checkFixMessages>[0] {
-  return { rules } as Parameters<typeof checkFixMessages>[0];
+  return { rules };
 }
 
 function ruleWith(messages: Readonly<Record<string, unknown>>): Rule {
