@@ -3,9 +3,18 @@ import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { newClassOf, opBlock, queryOf, renamed, textOf } from './suggest.ts';
 
-/** Syntactic test for a callback body that yields an effect: a call or an identifier (a wrong guess is a type error). */
+/**
+ * Syntactic test for a callback body that yields an effect: a call or an identifier, or a conditional with such a branch
+ * (a wrong guess is a type error).
+ */
 export function looksLikeEffect(body: NodeRecord): boolean {
-  return body['type'] === 'CallExpression' || body['type'] === 'Identifier';
+  if (body['type'] === 'CallExpression' || body['type'] === 'Identifier') return true;
+  if (body['type'] === 'ConditionalExpression') {
+    return [body['consequent'], body['alternate']].some(
+      (branch) => isRecord(branch) && looksLikeEffect(branch),
+    );
+  }
+  return false;
 }
 
 export function isFunctionNode(node: unknown): node is NodeRecord {
