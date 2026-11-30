@@ -49,22 +49,25 @@ export function loggerArguments(
   const hasFields = args.length > 1 && last !== undefined && last['type'] === 'ObjectExpression';
   const messages = hasFields ? args.slice(0, -1) : args;
   const fields = hasFields ? `, ${sourceCode.getText(asNode(last))}` : '';
+  return `${messageText(sourceCode, messages)}${fields}`;
+}
+
+/** The message argument: a lone string or template as written, joined strings quoted, anything else a template. */
+function messageText(sourceCode: SourceCode, messages: readonly NodeRecord[]): string {
   const [only] = messages;
   if (messages.length === 1 && only !== undefined) {
-    if (isString(only) || only['type'] === 'TemplateLiteral') {
-      return `${sourceCode.getText(asNode(only))}${fields}`;
-    }
+    if (isString(only) || only['type'] === 'TemplateLiteral')
+      return sourceCode.getText(asNode(only));
   }
   if (messages.every(isString)) {
-    const joined = messages.map((message) => String(message['value'])).join(' ');
-    return `${quoted(joined)}${fields}`;
+    return quoted(messages.map((message) => String(message['value'])).join(' '));
   }
   const parts = messages.map((message) => {
     if (isString(message)) return templateEscaped(String(message['value']));
     if (message['type'] === 'TemplateLiteral') return templateInner(sourceCode, message);
     return `\${String(${sourceCode.getText(asNode(message))})}`;
   });
-  return `\`${parts.join(' ')}\`${fields}`;
+  return `\`${parts.join(' ')}\``;
 }
 
 /** True for a record with a string `type`; helper for callers narrowing `unknown`. */

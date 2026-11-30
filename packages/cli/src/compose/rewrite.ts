@@ -13,7 +13,17 @@ import {
   isVariableStatement,
   ScriptTarget,
 } from 'typescript';
-import type { CallExpression, Node, SourceFile, Statement, VariableDeclaration } from 'typescript';
+import type {
+  CallExpression,
+  ImportDeclaration,
+  Node,
+  SourceFile,
+  Statement,
+  VariableDeclaration,
+  VariableStatement,
+  ArrowFunction,
+  FunctionExpression,
+} from 'typescript';
 import { identifierCounts, unwrap, walk } from './analysis.ts';
 import type { EntryAnalysis } from './analysis.ts';
 import type { ProjectInfo } from '../types.ts';
@@ -59,45 +69,77 @@ export interface HandlerShape {
   readonly composed: boolean;
 }
 
+const PLAIN_SHAPE = (statement: Statement): HandlerShape => ({
+  statement,
+  eventName: '',
+  handle: undefined,
+  composed: false,
+});
+
+function functionShape(statement: Statement, fn: ArrowFunction | FunctionExpression): HandlerShape {
+  const param = fn.parameters[0]?.name;
+  const eventName = param !== undefined && isIdentifier(param) ? param.text : '';
+  return { ...PLAIN_SHAPE(statement), eventName, handle: provided(fn, eventName) };
+}
+
+/** The shape of `handler = <initializer>`: a `lambdaHandler(...)` call, a function, or something unrecognised. */
+function shapeOfDeclaration(statement: Statement, declaration: VariableDeclaration): HandlerShape {
+  const init = declaration.initializer === undefined ? undefined : unwrap(declaration.initializer);
+  if (init === undefined) return PLAIN_SHAPE(statement);
+  if (isCallExpression(init)) {
+    const composed = isIdentifier(init.expression) && init.expression.text === 'lambdaHandler';
+    return { ...PLAIN_SHAPE(statement), composed };
+  }
+  return isArrowFunction(init) || isFunctionExpression(init)
+    ? functionShape(statement, init)
+    : PLAIN_SHAPE(statement);
+}
+
+function handlerOfStatement(statement: Statement): HandlerShape | undefined {
+  if (isFunctionDeclaration(statement) && statement.name?.text === 'handler') {
+    return PLAIN_SHAPE(statement);
+  }
+  if (!isVariableStatement(statement)) return undefined;
+  const declaration = statement.declarationList.declarations.find(
+    (d) => isIdentifier(d.name) && d.name.text === 'handler',
+  );
+  return declaration === undefined ? undefined : shapeOfDeclaration(statement, declaration);
+}
+
 /** The exported `handler` of a file, or undefined when it has none. */
 export function findHandler(sf: SourceFile): HandlerShape | undefined {
   for (const statement of sf.statements) {
     if (!hasExport(statement)) continue;
-    if (isFunctionDeclaration(statement) && statement.name?.text === 'handler') {
-      return { statement, eventName: '', handle: undefined, composed: false };
-    }
-    if (!isVariableStatement(statement)) continue;
-    for (const declaration of statement.declarationList.declarations) {
-      if (!isIdentifier(declaration.name) || declaration.name.text !== 'handler') continue;
-      const init =
-        declaration.initializer === undefined ? undefined : unwrap(declaration.initializer);
-      if (init !== undefined && isCallExpression(init)) {
-        const composed = isIdentifier(init.expression) && init.expression.text === 'lambdaHandler';
-        return { statement, eventName: '', handle: undefined, composed };
-      }
-      if (init !== undefined && (isArrowFunction(init) || isFunctionExpression(init))) {
-        const param = init.parameters[0]?.name;
-        const eventName = param !== undefined && isIdentifier(param) ? param.text : '';
-        return { statement, eventName, handle: provided(init, eventName), composed: false };
-      }
-      return { statement, eventName: '', handle: undefined, composed: false };
-    }
+    const shape = handlerOfStatement(statement);
+    if (shape !== undefined) return shape;
   }
   return undefined;
+}
+
+/** The inner call `F(event)` of a `provide(F(event), ...)` call. */
+function provideInner(n: Node): CallExpression | undefined {
+  if (!isCallExpression(n) || !isIdentifier(n.expression) || n.expression.text !== 'provide') {
+    return undefined;
+  }
+  const first = n.arguments[0];
+  return first !== undefined && isCallExpression(first) ? first : undefined;
+}
+
+/** `F` of `provide(F(event), ...)` when `n` is such a call over `eventName`. */
+function providedBy(n: Node, eventName: string): string | undefined {
+  const inner = provideInner(n);
+  if (inner === undefined || !isIdentifier(inner.expression)) return undefined;
+  const arg = inner.arguments[0];
+  const matches =
+    arg !== undefined && isIdentifier(arg) && arg.text === eventName && eventName !== '';
+  return matches ? inner.expression.text : undefined;
 }
 
 /** `F` of the first `provide(F(event), ...)` call in a handler body. */
 function provided(fn: Node, eventName: string): string | undefined {
   let found: string | undefined;
   walk(fn, (n) => {
-    if (found !== undefined || !isCallExpression(n)) return;
-    if (!isIdentifier(n.expression) || n.expression.text !== 'provide') return;
-    const first = n.arguments[0];
-    if (first === undefined || !isCallExpression(first) || !isIdentifier(first.expression)) return;
-    const arg = first.arguments[0];
-    if (arg !== undefined && isIdentifier(arg) && arg.text === eventName && eventName !== '') {
-      found = first.expression.text;
-    }
+    if (found === undefined) found = providedBy(n, eventName);
   });
   return found;
 }
@@ -135,6 +177,29 @@ function removalRange(sf: SourceFile, statement: Statement): { start: number; en
   return { start, end };
 }
 
+/** The edit that removes the unused candidate names from one import declaration, if any are unused. */
+function importEdit(
+  sf: SourceFile,
+  statement: ImportDeclaration,
+  candidates: ReadonlySet<string>,
+  used: ReadonlySet<string>,
+): Edit | undefined {
+  const bindings = statement.importClause?.namedBindings;
+  if (bindings === undefined || !isNamedImports(bindings)) return undefined;
+  const keep = bindings.elements.filter(
+    (element) => !candidates.has(element.name.text) || used.has(element.name.text),
+  );
+  if (keep.length === bindings.elements.length) return undefined;
+  if (keep.length > 0) {
+    const kept = keep.map((element) => element.getText(sf)).join(', ');
+    return { start: bindings.getStart(sf), end: bindings.end, text: `{ ${kept} }` };
+  }
+  if (statement.importClause?.name !== undefined) {
+    return { start: bindings.getStart(sf), end: bindings.end, text: '' };
+  }
+  return { ...removalRange(sf, statement), text: '' };
+}
+
 /** Removes the named imports that no longer occur outside import declarations. */
 function dropUnusedImports(text: string, candidates: ReadonlySet<string>): string {
   const sf = createSourceFile('entry.ts', text, ScriptTarget.Latest, true);
@@ -146,24 +211,8 @@ function dropUnusedImports(text: string, candidates: ReadonlySet<string>): strin
   const edits: Edit[] = [];
   for (const statement of sf.statements) {
     if (!isImportDeclaration(statement)) continue;
-    const bindings = statement.importClause?.namedBindings;
-    if (bindings === undefined || !isNamedImports(bindings)) continue;
-    const keep = bindings.elements.filter(
-      (element) => !candidates.has(element.name.text) || used.has(element.name.text),
-    );
-    if (keep.length === bindings.elements.length) continue;
-    if (keep.length === 0 && statement.importClause?.name === undefined) {
-      const { start, end } = removalRange(sf, statement);
-      edits.push({ start, end, text: '' });
-    } else if (keep.length === 0) {
-      edits.push({ start: bindings.getStart(sf), end: bindings.end, text: '' });
-    } else {
-      edits.push({
-        start: bindings.getStart(sf),
-        end: bindings.end,
-        text: `{ ${keep.map((element) => element.getText(sf)).join(', ')} }`,
-      });
-    }
+    const edit = importEdit(sf, statement, candidates, used);
+    if (edit !== undefined) edits.push(edit);
   }
   return applyEdits(text, edits);
 }
@@ -183,6 +232,120 @@ function declarationOf(sf: SourceFile, call: CallExpression): VariableDeclaratio
 /** The wire options every composed root carries. */
 const KEEP_FAILED_BUILD = '{ retryFailedBuild: false }';
 
+/** A variable statement that declares exactly one binding and is not exported. */
+function isSoleUnexportedConst(statement: Statement | undefined): statement is VariableStatement {
+  return (
+    statement !== undefined &&
+    isVariableStatement(statement) &&
+    statement.declarationList.declarations.length === 1 &&
+    !hasExport(statement)
+  );
+}
+
+const unchanged = (reason: string | undefined): Rewrite => ({ kind: 'unchanged', reason });
+
+/** The layer const statement when it is a sole, unexported declaration used only by `wire(...)`. */
+function soleLayerStatement(
+  sf: SourceFile,
+  layerDecl: VariableDeclaration,
+  layerName: string,
+  counts: ReadonlyMap<string, number>,
+): VariableStatement | undefined {
+  const layerStatement = statementOf(sf, layerDecl);
+  const sole = isSoleUnexportedConst(layerStatement) && (counts.get(layerName) ?? 0) === 2;
+  return sole ? layerStatement : undefined;
+}
+
+/** The wire call's statement when the handler may absorb it: a sole, unexported `const wired = wire(...)` used only by the handler. */
+function absorbableWireStatement(
+  sf: SourceFile,
+  wireCall: CallExpression,
+  handler: HandlerShape,
+  counts: ReadonlyMap<string, number>,
+): { readonly statement: Statement; readonly wired: string } | undefined {
+  const declaration = declarationOf(sf, wireCall);
+  const statement = statementOf(sf, wireCall);
+  if (declaration === undefined || !isIdentifier(declaration.name)) return undefined;
+  if (!isSoleUnexportedConst(statement)) return undefined;
+  const wired = declaration.name.text;
+  const inHandler = identifierCounts(handler.statement).get(wired) ?? 0;
+  if (inHandler === 0 || (counts.get(wired) ?? 0) !== inHandler + 1) return undefined;
+  return { statement, wired };
+}
+
+interface LambdaRewrite {
+  readonly edits: readonly Edit[];
+  readonly removed: readonly Node[];
+  readonly imports: readonly string[];
+}
+
+/** Folds a hand-written `handler` and its wire call into `lambdaHandler(...)`; undefined when the shapes do not allow it. */
+function lambdaRewrite(
+  project: ProjectInfo,
+  entryRel: string,
+  analysis: EntryAnalysis,
+  counts: ReadonlyMap<string, number>,
+  wireArgs: string,
+): LambdaRewrite | undefined {
+  const { sf, wireCall } = analysis;
+  const handler = sf === undefined ? undefined : findHandler(sf);
+  if (sf === undefined || wireCall === undefined) return undefined;
+  if (handler === undefined || handler.composed || handler.handle === undefined) return undefined;
+  const absorbed = absorbableWireStatement(sf, wireCall, handler, counts);
+  if (absorbed === undefined) return undefined;
+  const constant = counts.has(ABANDON_CONSTANT) ? `${ABANDON_CONSTANT}_LAMBDA` : ABANDON_CONSTANT;
+  const edits: Edit[] = [
+    { ...removalRange(sf, absorbed.statement), text: '' },
+    {
+      start: handler.statement.getStart(sf),
+      end: handler.statement.end,
+      text: [
+        `const ${constant} = ${ABANDON_AFTER_VALUE};`,
+        'export const handler = lambdaHandler({',
+        `  app: wire(${wireArgs}),`,
+        `  handle: ${handler.handle},`,
+        `  abandonAfter: ${constant},`,
+        '});',
+      ].join('\n'),
+    },
+  ];
+  return {
+    edits,
+    removed: [handler.statement, absorbed.statement],
+    imports: [`import { lambdaHandler } from '${lambdaSpecifier(project, entryRel)}';`],
+  };
+}
+
+/** The edit that inserts the new import lines after the last import (or at the top). */
+function importInsertion(sf: SourceFile, imports: readonly string[]): Edit {
+  const lastImport = [...sf.statements].reverse().find(isImportDeclaration);
+  const at = lastImport?.end ?? 0;
+  const lines = imports.join('\n');
+  return { start: at, end: at, text: lastImport === undefined ? `${lines}\n` : `\n${lines}` };
+}
+
+/** A wire options argument the author wrote stays untouched; a failed composition-root build is kept otherwise (DV-34). */
+function wireArguments(sf: SourceFile, ownOptions: Node | undefined): string {
+  return `factories, ${ownOptions === undefined ? KEEP_FAILED_BUILD : ownOptions.getText(sf)}`;
+}
+
+interface EntryParts {
+  readonly sf: SourceFile;
+  readonly wireCall: CallExpression;
+  readonly arg: Node;
+  readonly layerDecl: VariableDeclaration;
+  readonly layerName: string;
+}
+
+/** The pieces a rewrite needs, or undefined when the analysis found no wired layer. */
+function entryParts(analysis: EntryAnalysis): EntryParts | undefined {
+  const { sf, wireCall, layerDecl, layerName } = analysis;
+  const arg = wireCall?.arguments[0];
+  if (sf === undefined || wireCall === undefined || arg === undefined) return undefined;
+  if (layerDecl === undefined || layerName === undefined) return undefined;
+  return { sf, wireCall, arg, layerDecl, layerName };
+}
+
 /** Plans the composition root of one entry that has not been composed yet. */
 export function rewriteEntry(
   project: ProjectInfo,
@@ -190,34 +353,15 @@ export function rewriteEntry(
   analysis: EntryAnalysis,
   asLambda: boolean,
 ): Rewrite {
-  const { sf, wireCall, layerDecl, layerName } = analysis;
-  const arg = wireCall?.arguments[0];
-  if (
-    sf === undefined ||
-    wireCall === undefined ||
-    arg === undefined ||
-    layerDecl === undefined ||
-    layerName === undefined
-  ) {
-    return { kind: 'unchanged', reason: undefined };
-  }
+  const parts = entryParts(analysis);
+  if (parts === undefined) return unchanged(undefined);
+  const { sf, wireCall, arg, layerDecl, layerName } = parts;
   const counts = identifierCounts(sf);
-  for (const taken of ['factories', 'AppDeps', 'Factories']) {
-    if (counts.has(taken))
-      return { kind: 'unchanged', reason: `\`${taken}\` is already used in the entry` };
-  }
-  const layerStatement = statementOf(sf, layerDecl);
-  if (
-    layerStatement === undefined ||
-    !isVariableStatement(layerStatement) ||
-    layerStatement.declarationList.declarations.length !== 1 ||
-    hasExport(layerStatement) ||
-    (counts.get(layerName) ?? 0) !== 2
-  ) {
-    return {
-      kind: 'unchanged',
-      reason: `\`${layerName}\` is exported, shared or used beyond \`wire(${layerName})\``,
-    };
+  const taken = ['factories', 'AppDeps', 'Factories'].find((name) => counts.has(name));
+  if (taken !== undefined) return unchanged(`\`${taken}\` is already used in the entry`);
+  const layerStatement = soleLayerStatement(sf, layerDecl, layerName, counts);
+  if (layerStatement === undefined) {
+    return unchanged(`\`${layerName}\` is exported, shared or used beyond \`wire(${layerName})\``);
   }
   const spreadText = analysis.spreads.map((spread) => `...${spread.local}`).join(', ');
   const edits: Edit[] = [
@@ -227,73 +371,30 @@ export function rewriteEntry(
       text: `${depsType(analysis)}\nconst factories = { ${spreadText} } satisfies Factories<AppDeps>;`,
     },
   ];
-  const removed: Node[] = [];
   const imports = [`import type { Factories } from '${factoriesPackage(project)}';`];
   const ownOptions = wireCall.arguments[1];
-  // A failed composition-root build is kept (DV-34); an options argument the author wrote stays untouched.
-  const wireArgs =
-    ownOptions === undefined
-      ? `factories, ${KEEP_FAILED_BUILD}`
-      : `factories, ${ownOptions.getText(sf)}`;
-  let wireEdit: Edit | undefined = {
-    start: arg.getStart(sf),
-    end: arg.end,
-    text: ownOptions === undefined ? wireArgs : 'factories',
-  };
+  const wireArgs = wireArguments(sf, ownOptions);
+  const lambda = asLambda
+    ? lambdaRewrite(project, entryRel, analysis, counts, wireArgs)
+    : undefined;
+  if (lambda === undefined) {
+    const text = ownOptions === undefined ? wireArgs : 'factories';
+    edits.push({ start: arg.getStart(sf), end: arg.end, text });
+  } else {
+    edits.push(...lambda.edits);
+    imports.push(...lambda.imports);
+  }
+  edits.push(importInsertion(sf, imports));
+  const text = applyEdits(sf.text, edits);
+  return { kind: 'changed', text: lambda === undefined ? text : dropAbsorbed(text, lambda) };
+}
 
-  const handler = asLambda ? findHandler(sf) : undefined;
-  if (handler !== undefined && !handler.composed && handler.handle !== undefined) {
-    const wireDeclaration = declarationOf(sf, wireCall);
-    const wireStatement = statementOf(sf, wireCall);
-    if (
-      wireDeclaration !== undefined &&
-      isIdentifier(wireDeclaration.name) &&
-      wireStatement !== undefined &&
-      isVariableStatement(wireStatement) &&
-      wireStatement.declarationList.declarations.length === 1 &&
-      !hasExport(wireStatement)
-    ) {
-      const wired = wireDeclaration.name.text;
-      const inHandler = identifierCounts(handler.statement).get(wired) ?? 0;
-      if (inHandler > 0 && (counts.get(wired) ?? 0) === inHandler + 1) {
-        const constant = counts.has(ABANDON_CONSTANT)
-          ? `${ABANDON_CONSTANT}_LAMBDA`
-          : ABANDON_CONSTANT;
-        const range = removalRange(sf, wireStatement);
-        edits.push({ ...range, text: '' });
-        wireEdit = undefined;
-        edits.push({
-          start: handler.statement.getStart(sf),
-          end: handler.statement.end,
-          text: [
-            `const ${constant} = ${ABANDON_AFTER_VALUE};`,
-            'export const handler = lambdaHandler({',
-            `  app: wire(${wireArgs}),`,
-            `  handle: ${handler.handle},`,
-            `  abandonAfter: ${constant},`,
-            '});',
-          ].join('\n'),
-        });
-        removed.push(handler.statement, wireStatement);
-        imports.push(`import { lambdaHandler } from '${lambdaSpecifier(project, entryRel)}';`);
-      }
-    }
-  }
-  if (wireEdit !== undefined) edits.push(wireEdit);
-  const lastImport = [...sf.statements].reverse().find(isImportDeclaration);
-  const at = lastImport?.end ?? 0;
-  edits.push({
-    start: at,
-    end: at,
-    text: `${lastImport === undefined ? '' : '\n'}${imports.join('\n')}${lastImport === undefined ? '\n' : ''}`,
-  });
-  let text = applyEdits(sf.text, edits);
-  if (removed.length > 0) {
-    const names = new Set<string>();
-    for (const node of removed) for (const name of identifierCounts(node).keys()) names.add(name);
-    text = dropUnusedImports(text, names);
-  }
-  return { kind: 'changed', text };
+/** Drops the imports that only the absorbed statements used. */
+function dropAbsorbed(text: string, lambda: LambdaRewrite): string {
+  const names = new Set<string>();
+  for (const node of lambda.removed)
+    for (const name of identifierCounts(node).keys()) names.add(name);
+  return dropUnusedImports(text, names);
 }
 
 /** Whether an entry's `isSatisfies` composition already exists (the layer const carries `satisfies`). */

@@ -30,18 +30,17 @@ const SIMPLE_RECEIVERS: ReadonlySet<string> = new Set([
 const NON_ARRAY_ITERABLE =
   /^(Readonly)?(Set|Map)<|^(Iterable|IterableIterator|Generator|MapIterator|SetIterator|ArrayIterator)</;
 
-/** True when the expression is, by syntax alone, a `new Set(..)`, `new Map(..)` or a `.values()` style call. */
-function isSyntacticNonArray(node: NodeRecord): boolean {
-  if (node['type'] === 'NewExpression') {
-    const callee = node['callee'];
-    return (
-      isRecord(callee) &&
-      callee['type'] === 'Identifier' &&
-      typeof callee['name'] === 'string' &&
-      SPREAD_CONSTRUCTORS.has(callee['name'])
-    );
-  }
-  if (node['type'] !== 'CallExpression') return false;
+function isSpreadConstruction(node: NodeRecord): boolean {
+  const callee = node['callee'];
+  return (
+    isRecord(callee) &&
+    callee['type'] === 'Identifier' &&
+    typeof callee['name'] === 'string' &&
+    SPREAD_CONSTRUCTORS.has(callee['name'])
+  );
+}
+
+function isSpreadMethodCall(node: NodeRecord): boolean {
   const callee = node['callee'];
   if (!isRecord(callee) || callee['type'] !== 'MemberExpression' || callee['computed'] === true) {
     return false;
@@ -50,6 +49,12 @@ function isSyntacticNonArray(node: NodeRecord): boolean {
   return isRecord(property) && typeof property['name'] === 'string'
     ? SPREAD_METHODS.has(property['name'])
     : false;
+}
+
+/** True when the expression is, by syntax alone, a `new Set(..)`, `new Map(..)` or a `.values()` style call. */
+function isSyntacticNonArray(node: NodeRecord): boolean {
+  if (node['type'] === 'NewExpression') return isSpreadConstruction(node);
+  return node['type'] === 'CallExpression' && isSpreadMethodCall(node);
 }
 
 function receiverText(sourceCode: SourceCode, node: NodeRecord, spread: boolean): string {
@@ -80,6 +85,27 @@ function propertyNamed(object: NodeRecord, name: string): NodeRecord | undefined
   return undefined;
 }
 
+/** True when the call is an already migrated `op()(...)` call. */
+function isMigratedOpCall(body: NodeRecord): boolean {
+  const outer = body['callee'];
+  return (
+    isRecord(outer) &&
+    outer['type'] === 'CallExpression' &&
+    isRecord(outer['callee']) &&
+    outer['callee']['type'] === 'Identifier' &&
+    isEmitted(outer['callee']['name'], 'op')
+  );
+}
+
+/** The value of an `Effect.succeed(v)` call, when the call has exactly that shape. */
+function succeedValueOf(body: NodeRecord, bindings: Bindings): NodeRecord | undefined {
+  const use = resolveCallee(body, bindings);
+  const args = body['arguments'] as readonly NodeRecord[];
+  const value = args[0];
+  if (use?.module !== 'Effect' || use.member !== 'succeed' || args.length !== 1) return undefined;
+  return value === undefined || value['type'] === 'SpreadElement' ? undefined : value;
+}
+
 /**
  * Text of an `orElse` function whose body is `Effect.succeed(v)`, rewritten to return `v`, or whose body is an
  * already migrated `op()(...)` call (core `timeout` runs a returned op), copied as it is; undefined otherwise.
@@ -92,21 +118,9 @@ function succeedFallbackText(
   if (fn['type'] !== 'ArrowFunctionExpression' || fn['expression'] !== true) return undefined;
   const body = fn['body'];
   if (!isRecord(body) || body['type'] !== 'CallExpression') return undefined;
-  const outer = body['callee'];
-  if (
-    isRecord(outer) &&
-    outer['type'] === 'CallExpression' &&
-    isRecord(outer['callee']) &&
-    outer['callee']['type'] === 'Identifier' &&
-    isEmitted(outer['callee']['name'], 'op')
-  ) {
-    return sourceCode.getText(asNode(fn));
-  }
-  const use = resolveCallee(body, bindings);
-  const args = body['arguments'] as readonly NodeRecord[];
-  const value = args[0];
-  if (use?.module !== 'Effect' || use.member !== 'succeed' || args.length !== 1) return undefined;
-  if (value === undefined || value['type'] === 'SpreadElement') return undefined;
+  if (isMigratedOpCall(body)) return sourceCode.getText(asNode(fn));
+  const value = succeedValueOf(body, bindings);
+  if (value === undefined) return undefined;
   const valueText = sourceCode.getText(asNode(value));
   const text = value['type'] === 'ObjectExpression' ? `(${valueText})` : valueText;
   const [fnStart] = rangeOf(fn);
@@ -114,6 +128,66 @@ function succeedFallbackText(
   const [, fnEnd] = rangeOf(fn);
   const source = sourceCode.getText(asNode(fn));
   return `${source.slice(0, bodyStart - fnStart)}${text}${source.slice(bodyEnd - fnStart, fnEnd - fnStart)}`;
+}
+
+/** Arguments of `forEach` / `all` split into source, mapper and options; undefined when the shape is unsupported. */
+function allOperands(
+  args: readonly NodeRecord[],
+  isForEach: boolean,
+):
+  | {
+      readonly source: NodeRecord;
+      readonly mapper: NodeRecord | undefined;
+      readonly options: NodeRecord | undefined;
+    }
+  | undefined {
+  const [source, mapper, options] = isForEach ? args : [args[0], undefined, args[1]];
+  const arity = isForEach ? [2, 3] : [1, 2];
+  if (
+    !arity.includes(args.length) ||
+    args.some((arg) => arg['type'] === 'SpreadElement') ||
+    source === undefined ||
+    (isForEach && mapper === undefined)
+  ) {
+    return undefined;
+  }
+  return { source, mapper, options };
+}
+
+/** Milliseconds of the `duration` option of `timeoutOrElse`, written as a duration call or a template. */
+function optionDurationMs(
+  durationValue: unknown,
+  bindings: Bindings,
+  code: SourceCode,
+): string | undefined {
+  if (!isRecord(durationValue)) return undefined;
+  const direct = durationToMs(asNode(durationValue), bindings, code);
+  if (direct !== undefined) return direct;
+  return durationValue['type'] === 'TemplateLiteral'
+    ? templateToMs(durationValue, code)
+    : undefined;
+}
+
+/** Operand, `orElse` function and milliseconds of `timeoutOrElse`; undefined when the shape is unsupported. */
+function timeoutOrElseOperands(
+  args: readonly NodeRecord[],
+  bindings: Bindings,
+  code: SourceCode,
+): { readonly operand: NodeRecord; readonly orElse: NodeRecord; readonly ms: string } | undefined {
+  const [operand, options] = args;
+  if (
+    args.length !== 2 ||
+    operand === undefined ||
+    options === undefined ||
+    (options['properties'] as readonly unknown[]).length !== 2
+  ) {
+    return undefined;
+  }
+  const orElseValue = propertyNamed(options, 'orElse')?.['value'];
+  const ms = optionDurationMs(propertyNamed(options, 'duration')?.['value'], bindings, code);
+  return isRecord(orElseValue) && ms !== undefined
+    ? { operand, orElse: orElseValue, ms }
+    : undefined;
 }
 
 /** Rewrites Effect concurrency (forEach, all, race, timeout, fork) into `all`, `any`, `timeout` and `scope`. */
@@ -162,17 +236,12 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
       const code = context.sourceCode;
       const args = node['arguments'] as readonly NodeRecord[];
       const isForEach = member === 'forEach';
-      const [source, mapper, options] = isForEach ? args : [args[0], undefined, args[1]];
-      const arity = isForEach ? [2, 3] : [1, 2];
-      if (
-        !arity.includes(args.length) ||
-        args.some((arg) => arg['type'] === 'SpreadElement') ||
-        source === undefined ||
-        (isForEach && mapper === undefined)
-      ) {
+      const operands = allOperands(args, isForEach);
+      if (operands === undefined) {
         fallback(asNode(node), 'fallbackConcurrency');
         return;
       }
+      const { source, mapper, options } = operands;
       const plan = planOptions(code, options);
       if (plan.kind === 'manual') {
         fallback(asNode(node), 'fallbackConcurrency');
@@ -234,32 +303,17 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
 
     const migrateTimeoutOrElse = (node: NodeRecord): void => {
       const code = context.sourceCode;
-      const args = node['arguments'] as readonly NodeRecord[];
-      const [operand, options] = args;
-      const durationProperty =
-        options === undefined ? undefined : propertyNamed(options, 'duration');
-      const orElseProperty = options === undefined ? undefined : propertyNamed(options, 'orElse');
-      const durationValue = durationProperty?.['value'];
-      const orElseValue = orElseProperty?.['value'];
-      const ms = isRecord(durationValue)
-        ? (durationToMs(asNode(durationValue), bindings, code) ??
-          (durationValue['type'] === 'TemplateLiteral'
-            ? templateToMs(durationValue, code)
-            : undefined))
-        : undefined;
-      if (
-        args.length !== 2 ||
-        operand === undefined ||
-        options === undefined ||
-        (options['properties'] as readonly unknown[]).length !== 2 ||
-        orElseProperty === undefined ||
-        !isRecord(orElseValue) ||
-        ms === undefined
-      ) {
+      const operands = timeoutOrElseOperands(
+        node['arguments'] as readonly NodeRecord[],
+        bindings,
+        code,
+      );
+      if (operands === undefined) {
         fallback(asNode(node), 'fallbackTimeoutShape');
         return;
       }
-      const value = succeedFallbackText(code, orElseValue, bindings);
+      const { operand, orElse, ms } = operands;
+      const value = succeedFallbackText(code, orElse, bindings);
       if (value === undefined) {
         fallback(asNode(node), 'fallbackTimeoutFallback');
         return;
@@ -288,6 +342,14 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
       });
     };
 
+    const migrateEffectMember = (record: NodeRecord, member: string): void => {
+      if (isForkCall(record, bindings)) migrateFork(record);
+      else if (member === 'forEach' || member === 'all') migrateAll(record, member);
+      else if (member === 'race' || member === 'raceAll') migrateRace(record, member);
+      else if (member === 'timeout') migrateTimeout(record);
+      else if (member === 'timeoutOrElse') migrateTimeoutOrElse(record);
+    };
+
     const check = (node: Node): void => {
       const record = asRecord(node);
       const use = resolveCallee(record, bindings);
@@ -296,12 +358,7 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
         if (!consumed.has(record)) fallback(node, 'fallbackFiber');
         return;
       }
-      if (use.module !== 'Effect') return;
-      if (isForkCall(record, bindings)) migrateFork(record);
-      else if (use.member === 'forEach' || use.member === 'all') migrateAll(record, use.member);
-      else if (use.member === 'race' || use.member === 'raceAll') migrateRace(record, use.member);
-      else if (use.member === 'timeout') migrateTimeout(record);
-      else if (use.member === 'timeoutOrElse') migrateTimeoutOrElse(record);
+      if (use.module === 'Effect') migrateEffectMember(record, use.member);
     };
 
     return {
