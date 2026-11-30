@@ -815,7 +815,7 @@ const invalid: InvalidCase[] = [
         'export const load = (id: string): Effect.Effect<Item, NotFound, Store> => impl(id);',
       ),
     ),
-    errors: [reportAt('autoServiceInterface', 2, 1), reportAt('autoServiceDeps', 3, 65)],
+    errors: [reportAt('autoServiceInterface', 2, 7), reportAt('autoServiceDeps', 3, 65)],
     output: withHeader(
       lines(
         'type Store = StoreShape;',
