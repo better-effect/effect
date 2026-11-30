@@ -2,7 +2,7 @@ import type { ESTree, Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import { renameTagRead } from '../kit/failure-provenance.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { defineYagniRule } from '../kit/create-rule.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
@@ -92,6 +92,10 @@ function isFactoryMapType(annotation: unknown): boolean {
 }
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
+type Options = readonly [{ readonly factoryMapImports: readonly string[] }];
+const DEFAULT_OPTIONS: Options = [{ factoryMapImports: [] }];
+/** Deepest chain of constants, calls and spreads followed when looking for a factory map. */
+const MAX_FACTORY_DEPTH = 4;
 type ScopeArgument = Parameters<Context['sourceCode']['getScope']>[0];
 type Context = Parameters<Parameters<typeof defineYagniRule>[0]['createOnce']>[0];
 
@@ -101,7 +105,13 @@ export const migrateRunRule: YagniRule = defineYagniRule({
   meta: {
     type: 'problem',
     fixable: 'code',
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: { factoryMapImports: { type: 'array', items: { type: 'string' } } },
+        additionalProperties: false,
+      },
+    ],
     docs: {
       description:
         'Replace Effect run functions with run, wrapped in unwrap where the caller relied on the rejection.',
@@ -115,6 +125,8 @@ export const migrateRunRule: YagniRule = defineYagniRule({
     let testFile = false;
     let runMaps: ReadonlyMap<string, number> = new Map();
     let clockNames: ReadonlySet<string> = new Set();
+    /** Local names the CLI importer scan reports as a factory map, or as a function that makes one (T-1361). */
+    let hinted: ReadonlySet<string> = new Set();
     /** Names the emitted core calls carry in this file (an alias when the file declares `run` or `unwrap` itself). */
     const runName = (): string => emittedName(context.sourceCode, 'run');
     const unwrapName = (): string => emittedName(context.sourceCode, 'unwrap');
@@ -391,27 +403,80 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       return undefined;
     };
 
-    /** True when `name` is a const of the file that holds a factory map, literally or as the result of a function typed as one. */
-    const isFactoryMap = (from: NodeRecord, name: string): boolean => {
-      const declarator = declarationOf(from, name);
-      const init = declarator?.['type'] === 'VariableDeclarator' ? declarator['init'] : undefined;
-      if (!isRecord(init)) return false;
-      if (init['type'] === 'ObjectExpression') return isFactoryObject(init);
-      const callee = init['callee'];
+    /** True when the function `fn` returns a factory map: by its return type, or by every `return` (or the expression body). */
+    const returnsFactory = (fn: NodeRecord, depth: number): boolean => {
+      if (isFactoryMapType(fn['returnType'])) return true;
+      const body = fn['body'];
+      if (!isRecord(body)) return false;
+      if (body['type'] !== 'BlockStatement') return isFactoryDeps(body, depth + 1);
+      const returned = descendantsOf(body).filter(
+        (node) => node['type'] === 'ReturnStatement' && enclosingFunction(node) === fn,
+      );
+      return (
+        returned.length > 0 &&
+        returned.every((node) => {
+          const argument = node['argument'];
+          return isRecord(argument) && isFactoryDeps(argument, depth + 1);
+        })
+      );
+    };
+
+    /**
+     * True when `node` holds a factory map: an object literal of factories whose spreads are factory maps too, a name the CLI
+     * hints, a const of the file that holds one, or a call of a hinted function or of a function of the file that returns one
+     * (T-1351, T-1361). A spread of anything else is unknown, so the node is not taken for a factory map.
+     */
+    function isFactoryDeps(node: NodeRecord, depth = 0): boolean {
+      if (depth > MAX_FACTORY_DEPTH) return false;
+      if (node['type'] === 'ObjectExpression') {
+        const properties = node['properties'] as readonly NodeRecord[];
+        return (
+          properties.length > 0 &&
+          properties.every((property) => {
+            const value = property['value'];
+            if (property['type'] === 'SpreadElement') {
+              const argument = property['argument'];
+              return isRecord(argument) && isFactoryDeps(argument, depth + 1);
+            }
+            return (
+              property['type'] === 'Property' &&
+              isRecord(value) &&
+              (value['type'] === 'ArrowFunctionExpression' ||
+                value['type'] === 'FunctionExpression')
+            );
+          })
+        );
+      }
+      if (node['type'] === 'Identifier') {
+        const name = String(node['name']);
+        if (hinted.has(name)) return true;
+        const declarator = declarationOf(node, name);
+        const init = declarator?.['type'] === 'VariableDeclarator' ? declarator['init'] : undefined;
+        return isRecord(init) && isFactoryDeps(init, depth + 1);
+      }
+      const callee = node['callee'];
       if (
-        init['type'] !== 'CallExpression' ||
+        node['type'] !== 'CallExpression' ||
         !isRecord(callee) ||
         callee['type'] !== 'Identifier'
       ) {
         return false;
       }
-      const target = declarationOf(from, String(callee['name']));
+      const name = String(callee['name']);
+      if (hinted.has(name)) return true;
+      const target = declarationOf(node, name);
       const fn =
         target?.['type'] === 'VariableDeclarator' && isRecord(target['init'])
           ? target['init']
           : target;
-      return fn !== undefined && isFactoryMapType(fn['returnType']);
-    };
+      return (
+        fn !== undefined &&
+        (fn['type'] === 'ArrowFunctionExpression' ||
+          fn['type'] === 'FunctionExpression' ||
+          fn['type'] === 'FunctionDeclaration') &&
+        returnsFactory(fn, depth)
+      );
+    }
 
     /** `run(op, factoryMap[, options])`: builds the deps with `wire(map, { retryFailedBuild: false })` first. */
     const checkRunFactoryDeps = (record: NodeRecord): boolean => {
@@ -427,8 +492,9 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         args.length > 3 ||
         operand === undefined ||
         operand['type'] === 'SpreadElement' ||
-        deps?.['type'] !== 'Identifier' ||
-        !isFactoryMap(record, String(deps['name']))
+        deps === undefined ||
+        deps['type'] === 'SpreadElement' ||
+        !isFactoryDeps(deps)
       ) {
         return false;
       }
@@ -440,8 +506,11 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       const code = context.sourceCode;
       const tail = options === undefined ? '' : `, ${code.getText(asNode(options))}`;
       const site = siteNameOf(context.filename, code.getLocFromIndex(rangeOf(record)[0]).line);
-      const map = String(deps['name']);
-      const plan = planWiring(code, record, map, declarationOf(record, map), runMaps);
+      const map = code.getText(asNode(deps));
+      const plan =
+        deps['type'] === 'Identifier'
+          ? planWiring(code, record, map, declarationOf(record, map), runMaps)
+          : undefined;
       const wireName = emitted('wire');
       const wiring = plan === undefined ? wireCall(map, wireName) : plan.name;
       const wrapper = withOpName(
@@ -495,11 +564,58 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       return true;
     };
 
+    /** `provide(op, factoryMap)`: the core `provide` takes built deps, so the map is built with `wire` in a wrapper op (T-1361). */
+    const checkProvideFactoryDeps = (record: NodeRecord): boolean => {
+      const callee = record['callee'];
+      const args = record['arguments'] as readonly NodeRecord[];
+      const [operand, deps] = args;
+      if (
+        !isRecord(callee) ||
+        callee['type'] !== 'Identifier' ||
+        callee['name'] !== emitted('provide') ||
+        resolveEffectMember(asNode(callee), bindings) !== undefined ||
+        args.length !== 2 ||
+        operand === undefined ||
+        deps === undefined ||
+        operand['type'] === 'SpreadElement' ||
+        deps['type'] === 'SpreadElement' ||
+        !isFactoryDeps(deps)
+      ) {
+        return false;
+      }
+      const node = asNode(record);
+      if (hasPendingInnerUse(asNode(operand), bindings, true)) {
+        context.report({ node, messageId: 'autoRunFactoryDeps' });
+        return true;
+      }
+      const code = context.sourceCode;
+      const site = siteNameOf(context.filename, code.getLocFromIndex(rangeOf(record)[0]).line);
+      const wiring = wireCall(code.getText(asNode(deps)), emitted('wire'));
+      context.report({
+        node,
+        messageId: 'autoRunFactoryDeps',
+        fix: replaceFix(
+          rangeOf(record),
+          withOpName(
+            `${emitted('op')}()(async ({ use }) => use(${emitted('provide')}(${code.getText(asNode(operand))}, await use(${wiring}.deps))))`,
+            site,
+          ),
+        ),
+      });
+      return true;
+    };
+
     const checkCall = (node: Node): void => {
       const record = asRecord(node);
       const callee = record['callee'];
       if (!isRecord(callee)) return;
-      if (checkRunProvide(record) || checkRunFactoryDeps(record)) return;
+      if (
+        checkRunProvide(record) ||
+        checkRunFactoryDeps(record) ||
+        checkProvideFactoryDeps(record)
+      ) {
+        return;
+      }
       if (checkStandaloneProvide(record)) return;
       if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return;
       const use = resolveEffectMember(asNode(callee), bindings);
@@ -514,6 +630,8 @@ export const migrateRunRule: YagniRule = defineYagniRule({
     return {
       before(): void {
         testFile = isTestFile(context.filename);
+        const [options] = readOptions<Options>(context, DEFAULT_OPTIONS);
+        hinted = new Set(options.factoryMapImports);
       },
       Program(program: Node): void {
         bindings = withTestingBindings(
