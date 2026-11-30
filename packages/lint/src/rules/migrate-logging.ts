@@ -11,6 +11,8 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
+import { coreCalleeOf } from '../kit/core-callee.ts';
+import type { CoreCallee } from '../kit/core-callee.ts';
 import { opBlock, queryOf } from './migrate-combinators/suggest.ts';
 import { loggerFactory, standaloneLoggerBlock } from './migrate-logging/logger.ts';
 import { LEVEL_OF, loggerArguments } from './migrate-logging/message.ts';
@@ -67,6 +69,8 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
     let bindings: Bindings = new Map();
     let groups = new WeakMap<object, GroupPlan>();
     const text = (node: NodeRecord): string => context.sourceCode.getText(asNode(node));
+    /** Core export of a callee; resolved per file (the source code is not readable while the rule is created). */
+    const coreOf: CoreCallee = (callee) => coreCalleeOf(context.sourceCode)(callee);
     const fixOf =
       (range: readonly [number, number], replacement: string) =>
       (fixer: Fixer): ReturnType<Fixer['replaceTextRange']> =>
@@ -183,7 +187,7 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
         context.report({ node, messageId: 'pendingInner' });
         return;
       }
-      const query = queryOf(body);
+      const query = queryOf(body, coreOf);
       if (query === undefined) {
         context.report({ node, messageId: 'fallbackLogAnnotation' });
         return;

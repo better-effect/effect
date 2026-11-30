@@ -1,6 +1,7 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import type { CoreCallee } from '../../kit/core-callee.ts';
 import { withOpName } from '../../kit/op-naming.ts';
 
 function nameOf(node: unknown): string | undefined {
@@ -20,47 +21,140 @@ function entityPath(node: unknown): string | undefined {
 /** Core combinators whose result keeps the errors and deps of their first (op) argument. */
 const SPEC_PRESERVING: ReadonlySet<string> = new Set(['map', 'tap', 'shield']);
 
-/** Generic core combinators that change the errors or deps: `ReturnType<typeof f>` of one loses its type arguments. */
-const SPEC_CHANGING: ReadonlySet<string> = new Set(['mapError', 'orElse']);
-
-/** Source text of a node. */
-export type TextOf = (node: NodeRecord) => string;
-
 /**
- * Type query of an already migrated `op<Spec>('name')(async ...)` call: `ReturnType<ReturnType<typeof op<Spec>>>`
- * carries the spec's errors and deps (its value type is not read), so the call can feed `ErrorOf` and `Deps`.
- * Undefined for any other call, or without a plain `op` callee.
+ * Generic core combinators whose result spec the syntax cannot state: `ReturnType<typeof f>` of one loses its type
+ * arguments, so the caller falls back. `mapError`/`orElse` take the new failure from the return type of a callback;
+ * `recover` needs the return types of its handlers (and `Recovered` is not a name the codemod imports).
  */
-function migratedOpQuery(call: NodeRecord, text: TextOf): string | undefined {
-  const callee = call['callee'];
-  if (!isRecord(callee) || callee['type'] !== 'CallExpression') return undefined;
-  if (nameOf(callee['callee']) !== 'op') return undefined;
-  const typeArgs = callee['typeArguments'] ?? callee['typeParameters'];
-  const params = isRecord(typeArgs) ? typeArgs['params'] : undefined;
-  const spec = Array.isArray(params) && isRecord(params[0]) ? text(params[0]) : '{}';
-  return `ReturnType<ReturnType<typeof op<${spec}>>>`;
+const SPEC_UNKNOWN: ReadonlySet<string> = new Set(['mapError', 'orElse', 'recover']);
+
+type Args = readonly NodeRecord[];
+
+function opText(errors: string, deps: string): string {
+  return `Op<unknown, ${errors}, ${deps}>`;
 }
+
+/** Queries of every member of an `all`/`race`/`any` literal, or undefined when one is not an op or the literal is open. */
+function memberQueries(
+  literal: NodeRecord,
+  coreOf: CoreCallee,
+  allowObject: boolean,
+): readonly string[] | undefined {
+  let members: readonly unknown[];
+  if (literal['type'] === 'ArrayExpression') {
+    members = literal['elements'] as readonly unknown[];
+  } else if (allowObject && literal['type'] === 'ObjectExpression') {
+    const properties = literal['properties'] as readonly NodeRecord[];
+    if (properties.some((property) => property['type'] !== 'Property')) return undefined;
+    members = properties.map((property) => property['value']);
+  } else {
+    return undefined;
+  }
+  if (members.length === 0) return undefined;
+  const queries: string[] = [];
+  for (const member of members) {
+    if (!isRecord(member) || member['type'] === 'SpreadElement') return undefined;
+    const query = queryOf(member, coreOf);
+    if (query === undefined) return undefined;
+    queries.push(query);
+  }
+  return queries;
+}
+
+/** Union of the literal keys an object literal provides, `keyof typeof path` for a path; undefined otherwise. */
+function providedKeys(node: NodeRecord): string | undefined {
+  if (node['type'] !== 'ObjectExpression') {
+    const path = entityPath(node);
+    return path === undefined ? undefined : `keyof typeof ${path}`;
+  }
+  const keys: string[] = [];
+  for (const property of node['properties'] as readonly NodeRecord[]) {
+    const key = property['key'];
+    if (property['type'] !== 'Property' || property['computed'] === true || !isRecord(key)) {
+      return undefined;
+    }
+    const name = key['type'] === 'Identifier' ? key['name'] : key['value'];
+    if (typeof name !== 'string' || /['\\\n]/.test(name)) return undefined;
+    keys.push(`'${name}'`);
+  }
+  return keys.length === 0 ? 'never' : keys.join(' | ');
+}
+
+function innerQuery(args: Args, coreOf: CoreCallee): string | undefined {
+  const [operand] = args;
+  return operand === undefined || operand['type'] === 'SpreadElement'
+    ? undefined
+    : queryOf(operand, coreOf);
+}
+
+/** Query of a call of core combinator `name`: an op type built from the queries of its op arguments. */
+function combinatorQuery(name: string, args: Args, coreOf: CoreCallee): string | undefined {
+  if (SPEC_PRESERVING.has(name)) return innerQuery(args, coreOf);
+  switch (name) {
+    case 'settle': {
+      const inner = innerQuery(args, coreOf);
+      return inner === undefined ? undefined : opText('never', `Deps<${inner}>`);
+    }
+    case 'timeout': {
+      const inner = args.length === 2 ? innerQuery(args, coreOf) : undefined;
+      return inner === undefined
+        ? undefined
+        : opText(`ErrorOf<${inner}> | Timeout`, `Deps<${inner}>`);
+    }
+    case 'provide': {
+      const inner = args.length === 2 ? innerQuery(args, coreOf) : undefined;
+      const keys = args[1] === undefined ? undefined : providedKeys(args[1]);
+      return inner === undefined || keys === undefined
+        ? undefined
+        : opText(`ErrorOf<${inner}>`, `Omit<Deps<${inner}>, ${keys}>`);
+    }
+    case 'all':
+    case 'race':
+    case 'any': {
+      const [literal] = args;
+      if (literal === undefined || (name !== 'all' && args.length !== 1)) return undefined;
+      const queries = memberQueries(literal, coreOf, name === 'all');
+      return queries === undefined
+        ? undefined
+        : opText(
+            queries.map((query) => `ErrorOf<${query}>`).join(' | '),
+            queries.map((query) => `Deps<${query}>`).join(' & '),
+          );
+    }
+    default:
+      return undefined;
+  }
+}
+
+const COMBINATORS: ReadonlySet<string> = new Set([
+  ...SPEC_PRESERVING,
+  ...SPEC_UNKNOWN,
+  'settle',
+  'timeout',
+  'provide',
+  'all',
+  'race',
+  'any',
+]);
 
 /**
  * `typeof f` for a path, `ReturnType<typeof f>` for a call of a path; undefined for anything else.
  * `ReturnType<typeof map>` of a GENERIC function drops its type arguments (`Op<unknown, unknown, {}>`), so a call of a
- * spec-preserving combinator (`map(inner, f)`) reads the query of its op argument (`inner`), and a call of one that
- * changes the spec (`mapError`, `orElse`) has no query at all: the caller falls back instead of writing a wrong spec.
+ * generic core combinator (one bound to `@better-effect/core`, see `coreCalleeOf`) is read from its op arguments:
+ * `map(inner, f)` is the query of `inner`, `settle`/`timeout`/`provide`/`all`/`race`/`any` an op type built from the
+ * queries of their ops, and a combinator whose result the syntax cannot state (`mapError`, `orElse`, `recover`, ...)
+ * has no query at all: the caller falls back instead of writing a wrong spec. A call of any other function,
+ * including an own function named `map`, keeps `ReturnType<typeof f>`.
  */
-export function queryOf(node: NodeRecord, text?: TextOf): string | undefined {
+export function queryOf(node: NodeRecord, coreOf: CoreCallee): string | undefined {
   if (node['type'] === 'CallExpression') {
-    const migrated = text === undefined ? undefined : migratedOpQuery(node, text);
-    if (migrated !== undefined) return migrated;
-    const path = entityPath(node['callee']);
-    if (path === undefined) return undefined;
-    if (SPEC_CHANGING.has(path)) return undefined;
-    if (SPEC_PRESERVING.has(path)) {
-      const [operand] = node['arguments'] as readonly NodeRecord[];
-      return operand === undefined || operand['type'] === 'SpreadElement'
-        ? undefined
-        : queryOf(operand, text);
+    const core = coreOf(node['callee']);
+    if (core !== undefined && COMBINATORS.has(core)) {
+      if (SPEC_UNKNOWN.has(core)) return undefined;
+      return combinatorQuery(core, node['arguments'] as Args, coreOf);
     }
-    return `ReturnType<typeof ${path}>`;
+    const path = entityPath(node['callee']);
+    return path === undefined ? undefined : `ReturnType<typeof ${path}>`;
   }
   const path = entityPath(node);
   return path === undefined ? undefined : `typeof ${path}`;
