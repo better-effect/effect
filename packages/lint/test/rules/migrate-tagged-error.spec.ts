@@ -8,14 +8,14 @@ Target (`ai-plans/bdd/core/tagged.feature.md`, core `Tagged`): `class X extends 
 Rewrites:
 - `Data.TaggedError(tag)` becomes `Tagged(tag)`; the optional type argument list (fields) and every class member stay as written. The type arguments are read through the kit helper `superTypeArgs(node)`, which hides the AST difference between `superTypeArguments` (typescript-eslint 8, oxc) and the legacy `superTypeParameters`.
 - `Data.Error<F>` gets the CLASS NAME as tag: `class Oops extends Data.Error<F> {}` becomes `class Oops extends Tagged('Oops')<F> {}` (the tag equals the class name, so the enforcer `no-tag-class-mismatch` stays quiet). A class expression assigned to a const uses the const name; a class expression with no name at all (an argument, a default export) has no tag to take and reports `fallbackAnonymous` (MG-01, MG-14).
-- `Data.TaggedClass('T')<F>` becomes a plain class that keeps `readonly _tag = 'T' as const;` (readers of `_tag` exist), declares each field of the type literal `F` as a readonly property and assigns them in a constructor that takes one `fields` argument (erasable syntax, no parameter properties, MG-14). Existing class members are kept after the constructor. A type argument that is not an object type literal (a named type, an intersection) or a literal with method members has no field list to copy: `fallbackDataFields`.
-- `Data.Class<F>` becomes the same plain class without `_tag`. The old class compared by structure; the plain class compares by reference. The fix is applied and the report carries the note `noteEquality` (confidence medium).
+- `Data.TaggedClass('T')<F>` becomes a plain class that gets `readonly kind = 'T';` (data unions discriminate by `kind`, H7; the literal type is inferred from the readonly initializer, no `as const`; readers of `_tag` on the class are not rewritten), declares each field of the type literal `F` as a readonly property and assigns them in a constructor that takes one `fields` argument (erasable syntax, no parameter properties, MG-14). Existing class members are kept after the constructor. A type argument that is not an object type literal (a named type, an intersection) or a literal with method members has no field list to copy: `fallbackDataFields`.
+- `Data.Class<F>` becomes the same plain class without `kind`. The old class compared by structure; the plain class compares by reference. The fix is applied and the report carries the note `noteEquality` (confidence medium).
 - `Schema.TaggedError` stays reported with the guide link (MG-09, backlog): `fallbackSchemaError`, code unchanged.
 
 Message ids and texts (what is wrong, then Fix):
 - `autoTaggedError`: "This failure class extends Effect's tagged error. Fix: `class X extends Tagged('X')<Fields> {}` from `@better-effect/core`."
 - `autoDataError`: "This class extends Effect's untagged error. Fix: `class X extends Tagged('X')<Fields> {}` with the class name as tag."
-- `autoTaggedClass`: "A tagged data class has no counterpart. Fix: a plain class with `readonly _tag = 'T' as const` and readonly fields set in the constructor."
+- `autoTaggedClass`: "A tagged data class has no counterpart. Fix: a plain class with `readonly kind = 'T'` and readonly fields set in the constructor."
 - `autoDataClass`: "A data class has no counterpart. Fix: a plain class with readonly fields set in the constructor."
 - `noteEquality`: "The old class compared by structure, the plain class compares by reference. Fix: compare the fields yourself where equality matters."
 - `fallbackAnonymous`: "An anonymous class has no name to use as the tag. Fix: name the class, then `Tagged('Name')`."
@@ -227,18 +227,18 @@ export const Gone = class extends Tagged('Gone')<{ id: string }> {};
 
 ```gherkin
 @rule:migrate-tagged-error @fix:auto @phase3 @MG-14 @map:Data.TaggedClass @D-YE-05
-Scenario: Data.TaggedClass becomes a plain class with _tag and fields
+Scenario: Data.TaggedClass becomes a plain class with kind and fields
   Given a tagged data class with two fields
   When the rule runs with --fix
   Then it reports `autoTaggedClass` and the output is the second block
-  And `_tag` keeps the written tag, each field is a readonly property and the constructor takes one `fields` argument
+  And `kind` holds the written tag, each field is a readonly property and the constructor takes one `fields` argument
 ```
 ```ts
 class Circle extends Data.TaggedClass('Circle')<{ r: number; label?: string }> {}
 ```
 ```ts
 class Circle {
-  readonly _tag = 'Circle' as const;
+  readonly kind = 'Circle';
   readonly r: number;
   readonly label?: string;
   constructor(fields: { r: number; label?: string }) {
@@ -253,7 +253,7 @@ class Circle {
 Scenario: Data.TaggedClass without fields and with body members
   Given one class without a type argument and one with a getter in its body
   When the rule runs with --fix
-  Then the first has only `_tag`, and the second keeps its getter after the constructor
+  Then the first has only `kind`, and the second keeps its getter after the constructor
 ```
 ```ts
 class Bare extends Data.TaggedClass('Bare') {}
@@ -261,10 +261,10 @@ class Box extends Data.TaggedClass('Box')<{ n: number }> { get twice() { return 
 ```
 ```ts
 class Bare {
-  readonly _tag = 'Bare' as const;
+  readonly kind = 'Bare';
 }
 class Box {
-  readonly _tag = 'Box' as const;
+  readonly kind = 'Box';
   readonly n: number;
   constructor(fields: { n: number }) {
     this.n = fields.n;
@@ -278,7 +278,7 @@ class Box {
 Scenario: Data.Class becomes a plain class and notes the lost structural equality
   Given a data class with one field
   When the rule runs with --fix
-  Then it reports `autoDataClass` and `noteEquality`, and the output is the second block without `_tag`
+  Then it reports `autoDataClass` and `noteEquality`, and the output is the second block without `kind`
 ```
 ```ts
 class Point extends Data.Class<{ x: number }> {}
@@ -304,7 +304,7 @@ export class Tick extends Data.TaggedClass('Tick')<{ at: number }> {}
 ```
 ```ts
 export class Tick {
-  readonly _tag = 'Tick' as const;
+  readonly kind = 'Tick';
   readonly at: number;
   constructor(fields: { at: number }) {
     this.at = fields.at;
@@ -504,12 +504,12 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[migrate-tagged-error] Data.TaggedClass becomes a plain class with _tag and fields',
+    name: '[migrate-tagged-error] Data.TaggedClass becomes a plain class with kind and fields',
     code: "class Circle extends Data.TaggedClass('Circle')<{ r: number; label?: string }> {}",
     errors: [report('autoTaggedClass')],
     output: lines(
       'class Circle {',
-      "  readonly _tag = 'Circle' as const;",
+      "  readonly kind = 'Circle';",
       '  readonly r: number;',
       '  readonly label?: string;',
       '  constructor(fields: { r: number; label?: string }) {',
@@ -528,10 +528,10 @@ const invalid: InvalidCase[] = [
     errors: [report('autoTaggedClass'), report('autoTaggedClass')],
     output: lines(
       'class Bare {',
-      "  readonly _tag = 'Bare' as const;",
+      "  readonly kind = 'Bare';",
       '}',
       'class Box {',
-      "  readonly _tag = 'Box' as const;",
+      "  readonly kind = 'Box';",
       '  readonly n: number;',
       '  constructor(fields: { n: number }) {',
       '    this.n = fields.n;',
@@ -559,7 +559,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoTaggedClass')],
     output: lines(
       'export class Tick {',
-      "  readonly _tag = 'Tick' as const;",
+      "  readonly kind = 'Tick';",
       '  readonly at: number;',
       '  constructor(fields: { at: number }) {',
       '    this.at = fields.at;',
