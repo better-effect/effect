@@ -297,6 +297,47 @@ Scenario Outline: Same output in oxlint, ESLint and rslint
     | rslint |
 ```
 
+## Gap scenarios from the e2e re-run #3 (T-886, T-889)
+
+```gherkin
+@rule:migrate-logging @fix:auto @phase3 @D-41 @DV-24 @T-886 @map:Effect.logInfo @e2e:e2e-sample/src/batch.ts:19
+Scenario: the return annotation of the function gains the log dependency together with the op spec
+  Given an arrow function annotated `Op<string, never, { store: Store }>` whose op body (a `Deps<...>` spec) calls `await use(Effect.logInfo(...))`
+  When the rule runs with --fix
+  Then it reports `autoLog` at 4:15, the spec becomes `Deps<...> & { log: MigratedLogger }` and the annotation becomes `Op<string, never, { store: Store } & { log: MigratedLogger }>`, so the annotation and the body agree (TS2322 otherwise)
+  And an annotation that is not an `Op<A, E, R>` type reference is left as it is
+```
+```ts
+export const loggedLoad = (id: string): Op<string, never, { store: Store }> =>
+  op<{ errors: ErrorOf<typeof load>; deps: Deps<typeof load> }>()(async ({ use }) => {
+    const name = await use(load(id));
+    await use(Effect.logInfo(`loaded ${name}`));
+    return name;
+  });
+```
+```ts
+export const loggedLoad = (id: string): Op<string, never, { store: Store } & { log: MigratedLogger }> =>
+  op<{ errors: ErrorOf<typeof load>; deps: Deps<typeof load> & { log: MigratedLogger } }>()(async ({ use, deps }) => {
+    const name = await use(load(id));
+    deps.log.info(`loaded ${name}`);
+    return name;
+  });
+```
+
+```gherkin
+@rule:migrate-logging @fix:auto @phase3 @D-41 @DV-24 @T-889 @map:Logger.layer @map:Effect.provide @e2e:e2e-sample/test/sample.test.ts:80
+Scenario: Logger.layer provided as deps holds the logger itself, not a factory
+  Given `Effect.provide(p, Logger.layer([collectLogs(lines)]))` where the layer is the deps argument of a provide
+  When the rule runs with --fix
+  Then it reports `autoLogger` at 2:34 and the layer becomes the deps object `{ log: collectLogs(lines) }` (deps hold the service value; the factory form `{ log: () => ... }` is only for `wire`), otherwise `deps.log.info` is not a function and the logger test fails
+```
+```ts
+const logged = Effect.provide(p, Logger.layer([collectLogs(lines)]));
+```
+```ts
+const logged = Effect.provide(p, { log: collectLogs(lines) });
+```
+
 Unit tests are generated from this BDD description.
 */
 
@@ -516,6 +557,34 @@ const invalid: InvalidCase[] = [
     code: withHeader('const logLayer = Logger.layer([collectLogs(lines)]);'),
     errors: [reportAt('autoLogger', 2, 18)],
     output: withHeader('const logLayer = { log: () => collectLogs(lines) };'),
+  },
+  {
+    name: '[migrate-logging] the return annotation of the function gains the log dependency together with the op spec',
+    code: lines(
+      "import { Effect } from 'effect';",
+      'export const loggedLoad = (id: string): Op<string, never, { store: Store }> =>',
+      '  op<{ errors: ErrorOf<typeof load>; deps: Deps<typeof load> }>()(async ({ use }) => {',
+      '    const name = await use(load(id));',
+      '    await use(Effect.logInfo(`loaded ${name}`));',
+      '    return name;',
+      '  });',
+    ),
+    errors: [reportAt('autoLog', 5, 15)],
+    output: lines(
+      "import { Effect } from 'effect';",
+      'export const loggedLoad = (id: string): Op<string, never, { store: Store } & { log: MigratedLogger }> =>',
+      '  op<{ errors: ErrorOf<typeof load>; deps: Deps<typeof load> & { log: MigratedLogger } }>()(async ({ use, deps }) => {',
+      '    const name = await use(load(id));',
+      '    deps.log.info(`loaded ${name}`);',
+      '    return name;',
+      '  });',
+    ),
+  },
+  {
+    name: '[migrate-logging] Logger.layer provided as deps holds the logger itself, not a factory',
+    code: withHeader('const logged = Effect.provide(p, Logger.layer([collectLogs(lines)]));'),
+    errors: [reportAt('autoLogger', 2, 34)],
+    output: withHeader('const logged = Effect.provide(p, { log: collectLogs(lines) });'),
   },
 ];
 
