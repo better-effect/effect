@@ -1,2 +1,10 @@
 // Public entry of @better-effect/schedule. Named re-exports only (no wildcard re-exports).
-export {};
+export { retry } from './retry.ts';
+export type {
+  Policy,
+  RetryFailureInfo,
+  RetryInfo,
+  RetryOnError,
+  RetryOptions,
+  RetryValueInfo,
+} from './retry.ts';

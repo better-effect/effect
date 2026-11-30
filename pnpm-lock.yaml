@@ -259,14 +259,22 @@ importers:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../core
+      '@better-effect/test':
+        specifier: workspace:*
+        version: link:../test
 
   packages/core: {}
+
+  packages/lint: {}
 
   packages/schedule:
     devDependencies:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../core
+      '@better-effect/test':
+        specifier: workspace:*
+        version: link:../test
 
   packages/test:
     devDependencies:
