@@ -454,13 +454,21 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     anchor: 'recover',
     source: 'C08:2533-2534',
   }),
-  ...many(E, ['catch', 'catchAll', 'orElseSucceed'], {
+  ...many(E, ['catch', 'orElseSucceed'], {
     replacement: 'orElse(op, handler)',
     introduces: ['orElse'],
     fix: 'auto',
     rule: 'migrate-error-handling',
     anchor: 'error-handling',
     source: 'C08:2532-2564',
+  }),
+  ...many(E, ['catchAll'], {
+    replacement: 'orElse(op, handler)',
+    introduces: ['orElse'],
+    fix: 'auto',
+    rule: 'migrate-error-handling',
+    anchor: 'error-handling',
+    source: 'docs/architecture/arc42/G1.md',
   }),
   build(E, 'mapError', {
     replacement: 'mapError(op, f)',
@@ -470,13 +478,21 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     anchor: 'error-handling',
     source: 'C08:2546',
   }),
-  ...many(E, ['result', 'either'], {
+  ...many(E, ['result'], {
     replacement: 'asResult(op)',
     introduces: ['asResult'],
     fix: 'auto',
     rule: 'migrate-error-handling',
     anchor: 'error-handling',
     source: 'C08:2522',
+  }),
+  ...many(E, ['either'], {
+    replacement: 'asResult(op)',
+    introduces: ['asResult'],
+    fix: 'auto',
+    rule: 'migrate-error-handling',
+    anchor: 'error-handling',
+    source: 'docs/architecture/conversion/C08-effect-core-01.md',
   }),
   ...many(E, ['exit', 'catchCause', 'failCause'], {
     replacement: 'settle(op) and branch on the outcome kind',
@@ -573,7 +589,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-time',
     anchor: 'time',
-    source: 'C08:1502',
+    source: 'docs/architecture/arc42/G1.md',
   }),
   ...many('Duration', ['millis', 'seconds', 'minutes', 'zero', 'toMillis'], {
     replacement: 'a number of milliseconds',
@@ -675,12 +691,26 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     anchor: 'services-wire',
     source: 'C08:1857',
   }),
-  ...many('Context', ['Tag', 'GenericTag', 'Reference'], {
+  ...many('Context', ['Reference'], {
     replacement: 'an interface plus a key in the deps type',
     fix: 'auto',
     rule: 'migrate-services',
     anchor: 'services-wire',
     source: 'C08:1860-1886',
+  }),
+  ...many('Context', ['GenericTag'], {
+    replacement: 'an interface plus a key in the deps type',
+    fix: 'auto',
+    rule: 'migrate-services',
+    anchor: 'services-wire',
+    source: 'docs/architecture/conversion/C08-effect-core-01.md',
+  }),
+  ...many('Context', ['Tag'], {
+    replacement: 'an interface plus a key in the deps type',
+    fix: 'auto',
+    rule: 'migrate-services',
+    anchor: 'services-wire',
+    source: 'docs/architecture/arc42/G3.md',
   }),
   ...many('Layer', ['succeed', 'sync', 'effect', 'mergeAll', 'provide', 'provideMerge', 'merge'], {
     replacement: 'an entry in the wire factory map',
