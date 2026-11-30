@@ -24,19 +24,27 @@ function referencesOf(root: NodeRecord, name: string): NodeRecord[] {
   return found;
 }
 
+/** Class and type members whose non-computed key names the member, not a reference. */
+const KEYED_MEMBERS: ReadonlySet<string> = new Set([
+  'PropertyDefinition',
+  'MethodDefinition',
+  'TSPropertySignature',
+]);
+
+/** A non-computed property key reads its name only as the shorthand of an object literal (`{ deps }`). */
+function isShorthandValue(property: NodeRecord): boolean {
+  return property['shorthand'] === true && parentOf(property)?.['type'] === 'ObjectExpression';
+}
+
 function isReference(node: NodeRecord): boolean {
   const parent = parentOf(node);
   if (parent === undefined) return true;
   const type = parent['type'];
   if (type === 'MemberExpression') return parent['object'] === node || parent['computed'] === true;
   if (type === 'Property' && parent['key'] === node && parent['computed'] !== true) {
-    return parent['shorthand'] === true && parentOf(parent)?.['type'] === 'ObjectExpression';
+    return isShorthandValue(parent);
   }
-  if (
-    type === 'PropertyDefinition' ||
-    type === 'MethodDefinition' ||
-    type === 'TSPropertySignature'
-  ) {
+  if (KEYED_MEMBERS.has(String(type))) {
     return parent['key'] !== node || parent['computed'] === true;
   }
   return true;
@@ -120,6 +128,19 @@ function contextReads(reads: Reads, name: string): void {
   }
 }
 
+/** Reads of a destructured context parameter: `deps` is a binding; `use`, a rest element or a computed key escape. */
+function patternReads(reads: Reads, properties: readonly unknown[]): void {
+  for (const property of properties) {
+    if (!isRecord(property) || property['type'] !== 'Property') {
+      reads.whole = true;
+      continue;
+    }
+    const name = keyName(property['key'], property['computed']);
+    if (name === undefined || name === 'use') reads.whole = true;
+    else if (name === 'deps') reads.binding(property['value']);
+  }
+}
+
 /** Dep names the op body reads through its first parameter. */
 export function depReadsOf(fn: NodeRecord): DepReads {
   const reads = new Reads(fn);
@@ -130,15 +151,7 @@ export function depReadsOf(fn: NodeRecord): DepReads {
   if (context['type'] === 'Identifier') {
     contextReads(reads, String(context['name']));
   } else if (context['type'] === 'ObjectPattern' && Array.isArray(context['properties'])) {
-    for (const property of context['properties'] as readonly unknown[]) {
-      if (!isRecord(property) || property['type'] !== 'Property') {
-        reads.whole = true;
-        continue;
-      }
-      const name = keyName(property['key'], property['computed']);
-      if (name === undefined || name === 'use') reads.whole = true;
-      else if (name === 'deps') reads.binding(property['value']);
-    }
+    patternReads(reads, context['properties'] as readonly unknown[]);
   } else {
     reads.whole = true;
   }

@@ -40,6 +40,10 @@ export type {
   TargetPackage,
 } from './mapping.ts';
 export type { RuleHints } from './kit/cross-file-hints.ts';
+export { callSpecOf } from './rules/migrate-combinators/suggest.ts';
+export type { CallSpec, TextOf } from './rules/migrate-combinators/suggest.ts';
+export type { CoreCallee } from './kit/core-callee.ts';
+export type { NodeRecord } from './kit/ast.ts';
 export type {
   BetterEffectLintPlugin,
   QualifiedRuleName,

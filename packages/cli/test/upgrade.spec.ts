@@ -400,6 +400,18 @@ function record(w: FakeWorld, dir = 'be-migration'): UpgradeRecord {
   return JSON.parse(text) as UpgradeRecord;
 }
 
+function expectBeforeInstalledAndRemoved(
+  w: FakeWorld,
+  call: Fakes['harnessCalls'][number] | undefined,
+): void {
+  const install = w.execCalls.find(
+    (c) => c.cwd === call?.before.path && c.args.includes('--frozen-lockfile'),
+  );
+  expect(install).toBeDefined();
+  const remove = w.execCalls.find((c) => c.args.includes('worktree') && c.args.includes('remove'));
+  expect(remove?.args).toContain(call?.before.path ?? '');
+}
+
 const FINDING_CHECK: CheckResult = {
   findings: [{ rule: 'CK-01', file: 'src/index.ts', message: 'effect import left' }],
   warnings: [],
@@ -452,14 +464,7 @@ describe('[upgrade]', () => {
     expect(call?.after.path).toBe(CWD);
     expect(call?.before.gitSha).toBe('abc1234');
     expect(add?.args).toContain(call?.before.path ?? '');
-    const install = w.execCalls.find(
-      (c) => c.cwd === call?.before.path && c.args.includes('--frozen-lockfile'),
-    );
-    expect(install).toBeDefined();
-    const remove = w.execCalls.find(
-      (c) => c.args.includes('worktree') && c.args.includes('remove'),
-    );
-    expect(remove?.args).toContain(call?.before.path ?? '');
+    expectBeforeInstalledAndRemoved(w, call);
     const stored = record(w);
     expect(stored.harness?.exitCode).toBe(0);
     const reportJson = JSON.parse(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}') as Record<
