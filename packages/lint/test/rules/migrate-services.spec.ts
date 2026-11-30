@@ -307,7 +307,7 @@ Scenario: the curried Layer.succeed with an object literal wraps the value in pa
 const storeLayer = Layer.succeed(Store)({ load: (id) => fetchItem(id) });
 ```
 ```ts
-const storeLayer = { store: () => ({ load: (id) => fetchItem(id) }) };
+const storeLayer = { store: (): Store => ({ load: (id) => fetchItem(id) }) };
 ```
 
 ```gherkin
@@ -390,7 +390,7 @@ export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {
 ```
 ```ts
 export function makeStoreLayer(f: Fetch): { store: () => Store } {
-  return { store: () => ({ load: (id) => f(id) }) };
+  return { store: (): Store => ({ load: (id) => f(id) }) };
 }
 ```
 
@@ -659,7 +659,7 @@ Scenario: without a hint, or with an empty or unrelated list, the layer function
   Given a function annotated `Layer.Layer<Store>` that returns `Layer.succeed(Store)({ load: ... })`, with no provide in the file
   When the rule runs with the option `{ providedDepsExports: [] }`, or `{ providedDepsExports: ['otherLayer'] }`, or with no option
   Then it reports `autoLayerType` at 2:43 and `autoLayerEntry` at 3:10
-  And the type becomes `{ store: () => Store }` and the body `{ store: () => ({ load: ... }) }` (behaviour of T-880 is unchanged)
+  And the type becomes `{ store: () => Store }` and the body `{ store: (): Store => ({ load: ... }) }` (behaviour of T-880 is unchanged)
 ```
 ```ts
 export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {
@@ -668,7 +668,7 @@ export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {
 ```
 ```ts
 export function makeStoreLayer(f: Fetch): { store: () => Store } {
-  return { store: () => ({ load: (id) => f(id) }) };
+  return { store: (): Store => ({ load: (id) => f(id) }) };
 }
 ```
 
@@ -1392,7 +1392,7 @@ const invalid: InvalidCase[] = [
     name: '[migrate-services] curried Layer.succeed with an object literal wraps the value in parentheses',
     code: withHeader('const storeLayer = Layer.succeed(Store)({ load: (id) => fetchItem(id) });'),
     errors: [reportAt('autoLayerEntry', 2, 20)],
-    output: withHeader('const storeLayer = { store: () => ({ load: (id) => fetchItem(id) }) };'),
+    output: withHeader('const storeLayer = { store: (): Store => ({ load: (id) => fetchItem(id) }) };'),
   },
   {
     name: '[migrate-services] ManagedRuntime over mergeAll of one call becomes wire over a spread',
@@ -1482,7 +1482,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'export function makeStoreLayer(f: Fetch): { store: () => Store } {',
-        '  return { store: () => ({ load: (id) => f(id) }) };',
+        '  return { store: (): Store => ({ load: (id) => f(id) }) };',
         '}',
       ),
     ),
@@ -1645,7 +1645,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'export function makeStoreLayer(f: Fetch): { store: () => Store } {',
-        '  return { store: () => ({ load: (id) => f(id) }) };',
+        '  return { store: (): Store => ({ load: (id) => f(id) }) };',
         '}',
       ),
     ),
