@@ -12,7 +12,7 @@ How to read this file: each scenario is a gherkin block, followed by fenced `ts`
 
 Phase 3 name resolution for an unbound name used as a callee, a type, a heritage or a value:
 - 1. `GENERATED_NAMES` first: `UnknownFailure` from `airlocks/unknown.ts`, `flip` from `src/migrated/flip.ts`, `parseDurationMs` from `src/migrated/duration.ts`, `consoleLogger` and the type `MigratedLogger` from `src/migrated/log.ts`. The specifier is relative to the linted file (kit `relativeModuleSpecifier`); its extension follows the MAJORITY style of the file's own relative imports (`.ts`, `.js` or none); a file with no relative import evidence gets `.ts` (the repository convention, kit `generatedImportStyle`).
-- 2. `KNOWN_NAMES`, routed to a package. Core: `op run airlock Tagged Timeout map mapError tap orElse recover provide settle asResult shield scope all allSettled race any timeout resource ok err DEFAULT_RELEASE_DEADLINE_MS`; core types: `Op AnyOp ValueOf ErrorOf Deps Result Outcome RunContext Clock`. Schedule: `retry repeat exponential`. Cache: `memo`. Wire: `wire`. Test: `fakeClock fakeDeps expectOk expectFailure`. Context members of an op body (`use`, `fail`, `deps`, `signal`, `now`, `sleep`) are bindings, never imports. Retired and never imported: `runOrThrow`, `fromPromise`, `OpFailure`, `lazy` (the router's `lazy(() => wire(...))` wrapper is gone, C-WIRE); an unbound use of one is reported `retiredName`.
+- 2. `KNOWN_NAMES`, routed to a package. Core: `op run airlock Tagged Timeout map mapError tap orElse recover provide settle asResult shield scope all allSettled race any timeout resource ok err DEFAULT_RELEASE_DEADLINE_MS`; core types: `Op AnyOp ValueOf ErrorOf Deps Result RunContext Clock`. Schedule: `retry repeat exponential`. Cache: `memo`. Wire: `wire`. Test: `fakeClock fakeDeps expectOk expectFailure`. Context members of an op body (`use`, `fail`, `deps`, `signal`, `now`, `sleep`) are bindings, never imports. Retired and never imported: `runOrThrow`, `fromPromise`, `OpFailure`, `Outcome` (DL-62: one `Result` type, read by `kind`), `lazy` (the router's `lazy(() => wire(...))` wrapper is gone, C-WIRE); an unbound use of one is reported `retiredName`.
 - Import style (PT-19, DV-31, DL-30; the question is open, so the DEFAULT is separate packages until the umbrella package exists): rule option `importStyle: 'packages' | 'kit'`, default `packages`. `kit` imports the same names from `@better-effect/kit` (core) and `@better-effect/kit/<subpath>` (`schedule`, `cache`, `wire`, `test`). A file that already has a declaration for a package in either spelling gets the name merged into that declaration, so a file never mixes styles. Generated-module imports are not affected by the option.
 
 Message ids and texts (what is wrong, then Fix; guide anchors in parentheses):
@@ -315,7 +315,6 @@ Scenario Outline: a core type name is imported with a top-level import type
     | ErrorOf    |
     | Deps       |
     | Result     |
-    | Outcome    |
     | RunContext |
     | Clock      |
 ```
@@ -599,6 +598,7 @@ Scenario Outline: an unbound retired name is reported and never imported
     | fromPromise |
     | lazy        |
     | OpFailure   |
+    | Outcome     |
 ```
 
 ## Valid
@@ -1217,12 +1217,6 @@ const invalid: InvalidCase[] = [
     output: "import type { Result } from '@better-effect/core';\nexport type T = Result<X>;",
   },
   {
-    name: '[migrate-imports] a core type name is imported with a top-level import type (Outcome)',
-    code: 'export type T = Outcome<X>;',
-    errors: [report('autoAddImport', { name: 'Outcome', source: '@better-effect/core' })],
-    output: "import type { Outcome } from '@better-effect/core';\nexport type T = Outcome<X>;",
-  },
-  {
     name: '[migrate-imports] a core type name is imported with a top-level import type (RunContext)',
     code: 'export type T = RunContext<X>;',
     errors: [report('autoAddImport', { name: 'RunContext', source: '@better-effect/core' })],
@@ -1452,6 +1446,12 @@ const invalid: InvalidCase[] = [
     name: '[migrate-imports] an unbound retired name is reported and never imported (fromPromise)',
     code: 'export const x = fromPromise(input);',
     errors: [reportAt('retiredName', 1, 18, { name: 'fromPromise' })],
+    output: null,
+  },
+  {
+    name: '[migrate-imports] an unbound retired name is reported and never imported (Outcome)',
+    code: 'export const x = Outcome(input);',
+    errors: [reportAt('retiredName', 1, 18, { name: 'Outcome' })],
     output: null,
   },
   {

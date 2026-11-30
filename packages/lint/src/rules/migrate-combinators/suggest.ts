@@ -33,6 +33,31 @@ export function newClassOf(node: unknown): string | undefined {
     : undefined;
 }
 
+/** Failure type text for an `Effect.fail` argument: class, widened primitive or `typeof id`; undefined otherwise. */
+export function failureTypeOf(node: unknown): string | undefined {
+  const klass = newClassOf(node);
+  if (klass !== undefined) return klass;
+  if (!isRecord(node)) return undefined;
+  switch (node['type']) {
+    case 'Identifier':
+      return `typeof ${String(node['name'])}`;
+    case 'TemplateLiteral':
+      return 'string';
+    case 'UnaryExpression': {
+      const arg = node['argument'];
+      return node['operator'] === '-' && isRecord(arg) && typeof arg['value'] === 'number'
+        ? 'number'
+        : undefined;
+    }
+    case 'Literal': {
+      const kind = typeof node['value'];
+      return kind === 'string' || kind === 'number' || kind === 'boolean' ? kind : undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
 /** Renders `op<{ errors; deps }>()(async ({ ... }) => { body })` with the given context members. */
 export function opBlock(
   errors: readonly string[],
