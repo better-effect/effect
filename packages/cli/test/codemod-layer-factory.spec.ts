@@ -12,7 +12,7 @@ Feature: codemod rewrites a function that returns a layer into a function that r
     Given config.ts holds an arrow with the return type `Layer.Layer<Config, BadConfig>` and the expression body `Layer.effect(Config, build(env))`
     When the codemod runs
     Then there is no error and the file has no `Layer.Layer`
-    And the file holds `=> ({ config: () =>` and no block-body label `=> {`
+    And the file holds `=>` then `({ config: () =>` (a line break between them is fine) and no block-body label `=> {`
 
   @T-1311
   Scenario: a second run changes nothing (idempotent)
@@ -72,7 +72,7 @@ describe('codemod over a function that returns a layer', () => {
   it('[T-1311] the router shape becomes a parenthesised map arrow with no layer type', async () => {
     const { first } = await migrate(ARROW);
     expect(first).not.toContain('Layer.Layer');
-    expect(first).toContain('=> ({ config: () =>');
+    expect(first).toMatch(/=>\s*\(\{ config: \(\) =>/);
     expect(first).not.toMatch(/=>\s*\{/);
   });
 
