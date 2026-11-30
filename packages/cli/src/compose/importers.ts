@@ -1,0 +1,355 @@
+import { posix } from 'node:path';
+import {
+  ScriptTarget,
+  createSourceFile,
+  forEachChild,
+  isAwaitExpression,
+  isCallExpression,
+  isExportDeclaration,
+  isIdentifier,
+  isImportDeclaration,
+  isNamedExports,
+  isNamedImports,
+  isNamespaceImport,
+  isObjectLiteralExpression,
+  isParenthesizedExpression,
+  isPropertyAccessExpression,
+  isSpreadAssignment,
+  isStringLiteral,
+  isVariableStatement,
+  isYieldExpression,
+  SyntaxKind,
+  transpileModule,
+} from 'typescript';
+import type { Expression, Node, SourceFile } from 'typescript';
+import type { RuleHints } from '@better-effect/lint';
+
+/** Longest chain of local constants followed when looking for the call that built a deps value. */
+export const MAX_ALIAS_DEPTH = 8;
+
+/** Callee names whose last argument is a deps value. */
+const PROVIDE_CALLEE = 'provide';
+/** Callee name whose second argument is a deps value. */
+const RUN_CALLEE = 'run';
+/** Callee name that reads a memo inside an op body. */
+const USE_CALLEE = 'use';
+/** Namespace and function names that build a cache. */
+const CACHE_NAMESPACE = 'Cache';
+const CACHE_MAKE_PREFIX = 'make';
+const MEMO_FUNCTION = 'memo';
+
+const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts'] as const;
+
+interface Target {
+  readonly file: string;
+  readonly name: string;
+}
+
+interface Reexport {
+  readonly from: string;
+  readonly name: string;
+}
+
+interface ModuleInfo {
+  readonly file: string;
+  readonly source: SourceFile;
+  /** Names exported by a declaration or a local export list. */
+  readonly exported: Set<string>;
+  /** Exported names that are cache constructions. */
+  readonly caches: Set<string>;
+  /** Exported name to the module and name it is re-exported from. */
+  readonly reexports: Map<string, Reexport>;
+  /** Modules re-exported wholesale. */
+  readonly stars: string[];
+  /** Local import bindings: identifier to the module and name it imports. */
+  readonly imports: Map<string, { readonly from: string; readonly name: string }>;
+  /** Namespace import bindings: identifier to module. */
+  readonly namespaces: Map<string, string>;
+  /** Initialiser of every named variable in the file. */
+  readonly variables: Map<string, Expression>;
+}
+
+const isParsable = (file: string, text: string): boolean =>
+  transpileModule(text, {
+    fileName: file,
+    reportDiagnostics: true,
+    compilerOptions: { target: ScriptTarget.ESNext, noResolve: true, isolatedModules: true },
+  }).diagnostics?.length === 0;
+
+function resolveSpecifier(
+  from: string,
+  specifier: string,
+  sources: ReadonlyMap<string, string>,
+): string | undefined {
+  if (!specifier.startsWith('.')) return undefined;
+  const joined = posix.join(posix.dirname(from), specifier);
+  const bare = joined.replace(/\.(?:[cm]?js|jsx|[cm]?ts|tsx)$/u, '');
+  const candidates = [
+    joined,
+    ...EXTENSIONS.map((ext) => `${bare}${ext}`),
+    ...EXTENSIONS.map((ext) => posix.join(joined, `index${ext}`)),
+  ];
+  return candidates.find((candidate) => sources.has(candidate));
+}
+
+const unwrap = (node: Expression): Expression =>
+  isParenthesizedExpression(node) || isAwaitExpression(node) ? unwrap(node.expression) : node;
+
+const isCacheConstruction = (init: Expression): boolean => {
+  const node = unwrap(init);
+  if (!isCallExpression(node)) return false;
+  const callee = node.expression;
+  if (isIdentifier(callee)) return callee.text === MEMO_FUNCTION;
+  return (
+    isPropertyAccessExpression(callee) &&
+    isIdentifier(callee.expression) &&
+    callee.expression.text === CACHE_NAMESPACE &&
+    callee.name.text.startsWith(CACHE_MAKE_PREFIX)
+  );
+};
+
+const hasExportModifier = (node: Node): boolean =>
+  'modifiers' in node && Array.isArray(node.modifiers)
+    ? node.modifiers.some((m: Node) => m.kind === SyntaxKind.ExportKeyword)
+    : false;
+
+function collectVariables(node: Node, into: Map<string, Expression>): void {
+  if (
+    node.kind === SyntaxKind.VariableDeclaration &&
+    'name' in node &&
+    'initializer' in node &&
+    isIdentifier(node.name as Node) &&
+    node.initializer !== undefined
+  ) {
+    const name = (node.name as { text: string }).text;
+    if (!into.has(name)) into.set(name, node.initializer as Expression);
+  }
+  forEachChild(node, (child) => {
+    collectVariables(child, into);
+  });
+}
+
+function readModule(file: string, text: string, sources: ReadonlyMap<string, string>): ModuleInfo {
+  const source = createSourceFile(file, text, ScriptTarget.ESNext, true);
+  const info: ModuleInfo = {
+    file,
+    source,
+    exported: new Set(),
+    caches: new Set(),
+    reexports: new Map(),
+    stars: [],
+    imports: new Map(),
+    namespaces: new Map(),
+    variables: new Map(),
+  };
+  collectVariables(source, info.variables);
+  for (const statement of source.statements) {
+    if (isImportDeclaration(statement) && isStringLiteral(statement.moduleSpecifier)) {
+      const clause = statement.importClause;
+      const from = resolveSpecifier(file, statement.moduleSpecifier.text, sources);
+      if (
+        clause === undefined ||
+        clause.phaseModifier === SyntaxKind.TypeKeyword ||
+        from === undefined
+      )
+        continue;
+      const bindings = clause.namedBindings;
+      if (bindings !== undefined && isNamespaceImport(bindings)) {
+        info.namespaces.set(bindings.name.text, from);
+      } else if (bindings !== undefined && isNamedImports(bindings)) {
+        for (const element of bindings.elements) {
+          if (element.isTypeOnly) continue;
+          info.imports.set(element.name.text, {
+            from,
+            name: (element.propertyName ?? element.name).text,
+          });
+        }
+      }
+    } else if (isExportDeclaration(statement)) {
+      const specifier = statement.moduleSpecifier;
+      const from =
+        specifier !== undefined && isStringLiteral(specifier)
+          ? resolveSpecifier(file, specifier.text, sources)
+          : undefined;
+      const clause = statement.exportClause;
+      if (statement.isTypeOnly) continue;
+      if (clause === undefined) {
+        if (from !== undefined) info.stars.push(from);
+      } else if (isNamedExports(clause)) {
+        for (const element of clause.elements) {
+          if (element.isTypeOnly) continue;
+          const exportedName = element.name.text;
+          const localName = (element.propertyName ?? element.name).text;
+          if (specifier === undefined) {
+            info.exported.add(exportedName);
+            const init = info.variables.get(localName);
+            if (init !== undefined && isCacheConstruction(init)) info.caches.add(exportedName);
+          } else if (from !== undefined) {
+            info.reexports.set(exportedName, { from, name: localName });
+          }
+        }
+      }
+    } else if (isVariableStatement(statement) && hasExportModifier(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (!isIdentifier(declaration.name)) continue;
+        info.exported.add(declaration.name.text);
+        if (declaration.initializer !== undefined && isCacheConstruction(declaration.initializer)) {
+          info.caches.add(declaration.name.text);
+        }
+      }
+    } else if (hasExportModifier(statement) && 'name' in statement) {
+      const name = (statement as { name?: Node }).name;
+      if (name !== undefined && isIdentifier(name)) info.exported.add(name.text);
+    }
+  }
+  return info;
+}
+
+/** Follows re-exports to the module that defines the name; undefined when nothing defines it. */
+function definingTarget(
+  modules: ReadonlyMap<string, ModuleInfo>,
+  file: string,
+  name: string,
+  seen: ReadonlySet<string> = new Set(),
+): Target | undefined {
+  const key = `${file}\u0000${name}`;
+  const module = modules.get(file);
+  if (module === undefined || seen.has(key)) return undefined;
+  const next = new Set(seen).add(key);
+  const reexport = module.reexports.get(name);
+  if (reexport !== undefined) return definingTarget(modules, reexport.from, reexport.name, next);
+  if (module.exported.has(name)) return { file, name };
+  for (const star of module.stars) {
+    const found = definingTarget(modules, star, name, next);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+/** The export an expression names (identifier import or `ns.member`), if any. */
+function importedTarget(
+  modules: ReadonlyMap<string, ModuleInfo>,
+  importer: ModuleInfo,
+  node: Expression,
+): Target | undefined {
+  const target = unwrap(node);
+  if (isIdentifier(target)) {
+    const binding = importer.imports.get(target.text);
+    return binding === undefined ? undefined : definingTarget(modules, binding.from, binding.name);
+  }
+  if (isPropertyAccessExpression(target) && isIdentifier(target.expression)) {
+    const from = importer.namespaces.get(target.expression.text);
+    return from === undefined ? undefined : definingTarget(modules, from, target.name.text);
+  }
+  return undefined;
+}
+
+/** Exports whose call results end up in the deps value `node`. */
+function providedTargets(
+  modules: ReadonlyMap<string, ModuleInfo>,
+  importer: ModuleInfo,
+  node: Expression,
+  depth: number,
+): readonly Target[] {
+  const value = unwrap(node);
+  if (isCallExpression(value)) {
+    const target = importedTarget(modules, importer, value.expression);
+    return target === undefined ? [] : [target];
+  }
+  if (isObjectLiteralExpression(value)) {
+    return value.properties.flatMap((property) =>
+      isSpreadAssignment(property)
+        ? providedTargets(modules, importer, property.expression, depth)
+        : [],
+    );
+  }
+  if (isIdentifier(value) && depth < MAX_ALIAS_DEPTH) {
+    const init = importer.variables.get(value.text);
+    return init === undefined ? [] : providedTargets(modules, importer, init, depth + 1);
+  }
+  return [];
+}
+
+const calleeName = (call: Expression): string | undefined => {
+  const callee = unwrap(call);
+  if (isIdentifier(callee)) return callee.text;
+  return isPropertyAccessExpression(callee) ? callee.name.text : undefined;
+};
+
+type HintSets = { provided: Set<string>; memos: Set<string> };
+
+function scanImporter(
+  modules: ReadonlyMap<string, ModuleInfo>,
+  importer: ModuleInfo,
+  into: Map<string, HintSets>,
+): void {
+  const add = (target: Target, kind: keyof HintSets): void => {
+    const sets = into.get(target.file) ?? { provided: new Set<string>(), memos: new Set<string>() };
+    sets[kind].add(target.name);
+    into.set(target.file, sets);
+  };
+  const visit = (node: Node): void => {
+    if (isCallExpression(node)) {
+      const name = calleeName(node.expression);
+      const deps =
+        name === PROVIDE_CALLEE
+          ? node.arguments.at(-1)
+          : name === RUN_CALLEE
+            ? node.arguments[1]
+            : undefined;
+      if (deps !== undefined) {
+        for (const target of providedTargets(modules, importer, deps, 0)) add(target, 'provided');
+      }
+      const read = name === USE_CALLEE ? node.arguments[0] : undefined;
+      if (read !== undefined) addMemo(modules, importer, read, add);
+    } else if (isYieldExpression(node) && node.asteriskToken !== undefined && node.expression) {
+      addMemo(modules, importer, node.expression, add);
+    }
+    forEachChild(node, visit);
+  };
+  visit(importer.source);
+}
+
+function addMemo(
+  modules: ReadonlyMap<string, ModuleInfo>,
+  importer: ModuleInfo,
+  read: Expression,
+  add: (target: Target, kind: 'memos') => void,
+): void {
+  const target = importedTarget(modules, importer, read);
+  if (target !== undefined && modules.get(target.file)?.caches.has(target.name) === true) {
+    add(target, 'memos');
+  }
+}
+
+const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Reads how the importers of each module use its exports; keys of the result are the exporting
+ * modules, in path order. A module nobody uses in a hinted way is absent; unparsable files and
+ * non-relative or dynamic imports are ignored.
+ */
+export function scanImporters(
+  sources: ReadonlyMap<string, string>,
+): ReadonlyMap<string, RuleHints> {
+  const files = [...sources.keys()].sort(byText);
+  const modules = new Map<string, ModuleInfo>();
+  for (const file of files) {
+    const text = sources.get(file);
+    if (text !== undefined && isParsable(file, text)) {
+      modules.set(file, readModule(file, text, sources));
+    }
+  }
+  const sets = new Map<string, HintSets>();
+  for (const module of modules.values()) scanImporter(modules, module, sets);
+  const result = new Map<string, RuleHints>();
+  for (const file of [...sets.keys()].sort(byText)) {
+    const found = sets.get(file);
+    if (found === undefined) continue;
+    result.set(file, {
+      providedDepsExports: [...found.provided].sort(byText),
+      memoExports: [...found.memos].sort(byText),
+    });
+  }
+  return result;
+}
