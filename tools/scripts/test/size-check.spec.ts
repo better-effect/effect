@@ -39,10 +39,25 @@ Feature: Size budget of a package entry
     When the check runs with "--json"
     Then stdout is one JSON object { project, entry, raw, minified, gzip, limitBytes, ok }
 
+  Scenario: [SZ-09] the gzip size does not depend on the zlib build of the Node runtime (T-1262)
+    Given an entry exporting a 2.2 KB generated token string (seeded LCG, 400 tokens)
+    When the entry is measured
+    Then minified is 2247 and gzip is 554, the classic zlib 1.2.x level-9 deflate size
+    (official Node builds bundle Chromium's zlib and report 551; Homebrew Node links system zlib and reports 554,
+    so the same dist measured 1534 B or 1539 B for wire depending on which `node` ran the gate)
+
+  Scenario: [SZ-10] the reported gzip is the gzip of the reported minified code
+    When measure() runs on any entry
+    Then gzip equals the gzip size of a second measurement of the same code (deterministic, repeatable)
+
+  Scenario: [SZ-11] the size cache key covers the compressor version (exceptional: a stale cached size)
+    Given the nx.json targetDefaults.size inputs
+    Then they include "{workspaceRoot}/pnpm-lock.yaml", so a compressor or bundler upgrade re-measures
+
 Unit tests are generated from this BDD description.
 */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
@@ -57,6 +72,43 @@ interface Workspace {
   readonly tmp: string;
   readonly budgets: string;
   readonly entry: string;
+}
+
+const TOKENS: readonly string[] = [
+  'const',
+  'return',
+  'signal',
+  'abort',
+  'value',
+  'error',
+  'wire',
+  'build',
+  'await',
+  'Symbol',
+  '=>',
+  '(',
+  ')',
+  '{',
+  '}',
+  ';',
+  'new',
+  'Map',
+  'set',
+  'get',
+];
+
+/** Deterministic token soup on which Chromium zlib and classic zlib produce different deflate sizes. */
+function tokenFixture(count: number): string {
+  let seed = 7;
+  const out: string[] = [];
+  for (let step = 0; step < count; step += 1) {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    out.push(TOKENS[seed % TOKENS.length] ?? '');
+    if (seed % 7 === 0) {
+      out.push(String(seed % 1000));
+    }
+  }
+  return out.join(' ');
 }
 
 const HELPER_MARKER = 'helper-unique-marker-7f3a91';
@@ -92,6 +144,14 @@ function makeWorkspace(limitBytes: number, withEntry = true): Workspace {
     budgets: path.join(tmp, 'budgets.json'),
     entry: path.join(tmp, 'dist/index.js'),
   };
+}
+
+function field(value: unknown, key: string): unknown {
+  if (value === null || typeof value !== 'object') {
+    return undefined;
+  }
+  const entry: unknown = Object.entries(value).find(([name]) => name === key)?.[1];
+  return entry;
 }
 
 function parseObject(text: string): Readonly<Record<string, unknown>> {
@@ -208,5 +268,35 @@ describe('size-check', () => {
       ok: true,
     });
     expect(typeof parsed['gzip']).toBe('number');
+  });
+
+  it('[SZ-09] the gzip size does not depend on the zlib build of the Node runtime', async () => {
+    const workspace = makeWorkspace(3072);
+    write(
+      workspace.tmp,
+      'dist/tokens.js',
+      `export const text = ${JSON.stringify(tokenFixture(400))};\n`,
+    );
+    const measured = await measure(path.join(workspace.tmp, 'dist/tokens.js'));
+    expect(measured.minified).toBe(2247);
+    expect(measured.gzip).toBe(554);
+  });
+
+  it('[SZ-10] the reported gzip is the gzip of the reported minified code', async () => {
+    const workspace = makeWorkspace(3072);
+    const first = await measure(workspace.entry);
+    const second = await measure(workspace.entry);
+    expect(second.code).toBe(first.code);
+    expect(second.gzip).toBe(first.gzip);
+    expect(first.gzip).toBeGreaterThan(0);
+  });
+
+  it('[SZ-11] the size cache key covers the compressor version', () => {
+    const nxJson: unknown = JSON.parse(
+      readFileSync(path.resolve(import.meta.dirname, '../../../nx.json'), 'utf8'),
+    );
+    const size = field(field(nxJson, 'targetDefaults'), 'size');
+    const inputs = field(size, 'inputs');
+    expect(Array.isArray(inputs) ? inputs : []).toContain('{workspaceRoot}/pnpm-lock.yaml');
   });
 });
