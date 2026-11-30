@@ -443,16 +443,16 @@ op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()
 ```gherkin
 @rule:migrate-resources @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.ensuring
 Scenario: an op whose body uses this keeps its arrow
-  Given `Effect.ensuring(x, this.cleanup)`
+  Given `Effect.ensuring(load(this.id), cleanup)`
   When the rule runs with --fix
   Then the op body stays the arrow `async ({ use }) => { ... }` (a function expression would rebind `this`)
 ```
 ```ts
-Effect.ensuring(x, this.cleanup);
+Effect.ensuring(load(this.id), cleanup);
 ```
 ```ts
-op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof this.cleanup> }>()(async ({ use }) => {
-  try { return await use(x); } finally { await use(shield(this.cleanup)); }
+op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> & Deps<typeof cleanup> }>()(async ({ use }) => {
+  try { return await use(load(this.id)); } finally { await use(shield(cleanup)); }
 });
 ```
 
@@ -800,12 +800,12 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-resources] an op whose body uses this keeps its arrow',
     filename: 'src/sample.ts',
-    code: withHeader('Effect.ensuring(x, this.cleanup);'),
+    code: withHeader('Effect.ensuring(load(this.id), cleanup);'),
     errors: [report('autoEnsuring')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof this.cleanup> }>()(async ({ use }) => {',
-        '  try { return await use(x); } finally { await use(shield(this.cleanup)); }',
+        'op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> & Deps<typeof cleanup> }>()(async ({ use }) => {',
+        '  try { return await use(load(this.id)); } finally { await use(shield(cleanup)); }',
         '});',
       ),
     ),
