@@ -1,8 +1,8 @@
 import { emittedName } from '../../kit/emitted-names.ts';
-import type { SourceCode } from '@oxlint/plugins';
+import type { ESTree, SourceCode } from '@oxlint/plugins';
 import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { resolveEffectMember } from '../../kit/effect-bindings.ts';
+import { collectEffectBindings, resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { depKey } from '../../kit/names.ts';
 import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
@@ -714,6 +714,21 @@ function runPromiseEdit(
     : { range: rangeOf(call), text: `${runText}.then(${unwrapName})` };
 }
 
+/**
+ * True when `operand` is itself a cache construction (`Cache.make(...)`, `Cache.makeWith(...)`). `migrate-cache` owns
+ * the runtime run around it (T-1398): wrapping it here would hand the memo it writes to `provide`.
+ */
+function isCacheConstruction(operand: NodeRecord): boolean {
+  const program = programOf(operand);
+  const callee = operand['callee'];
+  if (program === undefined || operand['type'] !== 'CallExpression' || !isRecord(callee)) {
+    return false;
+  }
+  const bindings = collectEffectBindings(program as unknown as ESTree.Program);
+  const use = resolveEffectMember(asNode(callee), bindings);
+  return use?.module === 'Cache' && (use.member === 'make' || use.member === 'makeWith');
+}
+
 /** Edits for one `name.<method>(...args)` call, or undefined when the method is not `dispose` or `runPromise`. */
 function methodUseEdits(
   sourceCode: SourceCode,
@@ -730,6 +745,7 @@ function methodUseEdits(
   }
   const operand: unknown = args[0];
   if (method !== 'runPromise' || args.length !== 1 || !isRecord(operand)) return undefined;
+  if (isCacheConstruction(operand)) return undefined;
   return [runPromiseEdit(sourceCode, filename, name, call, operand, runOptions)];
 }
 
