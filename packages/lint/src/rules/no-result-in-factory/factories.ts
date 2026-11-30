@@ -50,3 +50,26 @@ export function returnedExpressions(
   visit(body);
   return found;
 }
+
+/** The `kind` values of the one `Result` union. */
+export const RESULT_KINDS: readonly string[] = ['ok', 'failure', 'defect', 'aborted'];
+
+/** An object literal with a plain (non-computed) `kind` property holding one of the `Result` kinds as a string literal. */
+export function isResultShapedObject(node: NodeRecord): boolean {
+  if (node['type'] !== 'ObjectExpression') return false;
+  for (const property of (node['properties'] as readonly unknown[] | undefined) ?? []) {
+    if (!isRecord(property) || property['type'] !== 'Property' || property['computed'] === true) {
+      continue;
+    }
+    const key = property['key'];
+    const value = property['value'];
+    if (!isRecord(key) || !isRecord(value)) continue;
+    const isKindKey =
+      (key['type'] === 'Identifier' && key['name'] === 'kind') ||
+      (key['type'] === 'Literal' && key['value'] === 'kind');
+    if (isKindKey && value['type'] === 'Literal' && RESULT_KINDS.includes(String(value['value']))) {
+      return true;
+    }
+  }
+  return false;
+}

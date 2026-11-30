@@ -1017,7 +1017,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     letter: 'R',
     messages: {
       resultInFactory: [
-        'A `wire` factory returns `ok(...)` or `err(...)`, which would be stored as the dependency itself',
+        'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
         'Return the value, or raise a typed failure through the factory context `fail`',
       ],
     },
