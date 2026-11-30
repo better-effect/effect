@@ -531,22 +531,36 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
   ),
   migrate(
     'migrate-logging',
-    'Effect log calls and logger layers become the log port',
-    'suggestion',
+    'Effect log calls and logger layers become the declared logger dependency',
+    'fix',
     {
-      suggestLog: [
-        'An Effect log call has a better-effect form as the log port, and the level is dropped',
-        'Replace it with `deps.log(...)`; see `#logging`',
+      autoLog: [
+        "Effect's logger is an ambient service",
+        'Use the declared dependency `deps.log.info(message, fields)` of type `MigratedLogger`; see `#logging`',
       ],
-      toLogPort: ['The message is logged the Effect way', 'Rewrite it into a `deps.log(...)` call'],
-      suggestLogger: [
-        'A logger layer has a better-effect form as a dependency',
-        'Replace it with a `log` dependency; see `#logging`',
+      autoLogger: [
+        'A custom Effect logger is a factory entry',
+        'Use `{ log: () => logger }` as the factory entry, where `logger` implements `MigratedLogger`; see `#logging`',
       ],
-      toLogDep: ['The logger is provided as a layer', 'Rewrite it into a `log` dependency entry'],
-      manualLogging: [
-        'This logging call has no automatic migration',
-        'Rewrite it by hand; see `#logging`',
+      autoLogChild: [
+        'Log annotations are attributes of a child logger',
+        'Use `deps.log.child({ ... })` provided to the body; see `#logging`',
+      ],
+      fallbackLogger: [
+        'This logger reads more than the message',
+        'Implement `MigratedLogger` by hand, one method per level; see `#logging`',
+      ],
+      fallbackLogAnnotation: [
+        'Log spans and computed annotations have no counterpart',
+        "Use `traced('name', op)` for spans or `deps.log.child(attributes)` by hand; see `#logging`",
+      ],
+      fallbackLog: [
+        'This log call has a shape with no automatic rewrite',
+        'Write `deps.log.info(message)` by hand; see `#logging`',
+      ],
+      pendingInner: [
+        'An argument still holds an Effect call that another migration rule rewrites first',
+        'Keep this call as it is, because the inner rule converts it first, then run this rule again',
       ],
     },
     'migrate-resources-logging',
