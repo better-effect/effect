@@ -21,6 +21,8 @@ export type {
   YagniPlugin,
 } from './presets.ts';
 export { plugin as default } from './presets.ts';
+export { CHECK_DEFAULTS } from './check-defaults.ts';
+export type { CheckDefaults } from './check-defaults.ts';
 export { GENERATED_NAMES, MAPPING, MAPPING_HASH } from './mapping.ts';
 export { GENERATES, MESSAGE_KEYS } from './mapping/site-keys.ts';
 export type {
