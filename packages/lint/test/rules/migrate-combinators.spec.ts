@@ -194,6 +194,25 @@ const t2 = op<{ errors: ErrorOf<typeof a> | ErrorOf<ReturnType<typeof b>>; deps:
 ```
 
 ```gherkin
+@rule:migrate-combinators @fix:auto @phase3 @MG-01 @T-885 @map:Effect.flatMap @e2e:e2e-sample/src/store.ts:19
+Scenario: flatMap whose function returns either of two effects becomes an op body, never a map that returns ops
+  Given `Effect.flatMap(a, (item) => item === undefined ? gone(id) : found(item))` where both branches are calls (the shape left after the inner `Effect.fail` / `Effect.succeed` were converted first, so no `pendingInner` is reported)
+  When the rule runs with --fix
+  Then it reports `autoBody` at 1:11 and the body awaits the source, then awaits the effect the conditional picks (a conditional is effect-like when any branch is a call or an identifier)
+  And no `map(a, cb)` is produced for it: a map callback that returns an op leaves a nested op (`Op<Op<..>>`, TS2322)
+  And a conditional whose branches are plain values stays a `map`
+```
+```ts
+const t = Effect.flatMap(a, (item) => item === undefined ? gone(id) : found(item));
+```
+```ts
+const t = op<{ errors: ErrorOf<typeof a>; deps: Deps<typeof a> }>()(async ({ use }) => {
+  const item = await use(a);
+  return await use(item === undefined ? gone(id) : found(item));
+});
+```
+
+```gherkin
 @rule:migrate-combinators @fix:auto @phase3 @MG-01 @D-02 @map:Effect.andThen
 Scenario: andThen with an effect value, not a function
   Given `Effect.andThen(a, next)` where `next` is an identifier of an effect
@@ -504,6 +523,27 @@ const invalid: InvalidCase[] = [
         '});',
       ),
     ),
+  },
+  {
+    name: '[migrate-combinators] [T-885] flatMap whose function picks between two effects becomes an op body, not a map returning ops',
+    code: withHeader(
+      'const t = Effect.flatMap(a, (item) => item === undefined ? gone(id) : found(item));',
+    ),
+    errors: [report('autoBody')],
+    output: withHeader(
+      lines(
+        'const t = op<{ errors: ErrorOf<typeof a>; deps: Deps<typeof a> }>()(async ({ use }) => {',
+        '  const item = await use(a);',
+        '  return await use(item === undefined ? gone(id) : found(item));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-combinators] [T-885] flatMap whose function picks between two plain values stays a map',
+    code: withHeader('const t = Effect.flatMap(a, (item) => item === undefined ? 0 : item.n);'),
+    errors: [report('autoCombinator')],
+    output: withHeader('const t = map(a, (item) => item === undefined ? 0 : item.n);'),
   },
   {
     name: '[migrate-combinators] andThen with an effect value, not a function',
