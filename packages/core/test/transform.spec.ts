@@ -4,7 +4,7 @@
 Package `@better-effect/core`, unit `transform`: `map`, `mapError`, `tap`, `orElse` (and the shared rule for values returned by a callback).
 
 ```gherkin
-# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Outcome: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `suppressed`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; inside asResult / allSettled data the Result shape `{ ok, value|error }` is unchanged.
+# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Result: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `errors`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; since DL-62 asResult / allSettled data use the same kind forms (only `ok` and `failure` there).
 Feature: core/transform
   As a developer composing ops
   I want to transform the value, the typed failure, or replace a failure
@@ -15,7 +15,7 @@ Feature: core/transform
   #   "an op that returns v"        = op()(async () => v)
   #   "an op that fails with e"     = op<{ errors: E }>()(async ({ fail }) => fail(e))
   #   "an op that throws x"         = op()(async () => { throw x })
-  #   "run(o)" resolves the Outcome (`{ kind: 'ok' | 'failure' | 'defect' | 'aborted' }`, DL-27); "settle(o)" is the Outcome reported by `settle`
+  #   "run(o)" resolves the Result (`{ kind: 'ok' | 'failure' | 'defect' | 'aborted' }`, DL-27); "settle(o)" is the Result reported by `settle`
   #   "manual clock" / "deferred" / "gate" are the local test helpers of the core specs
   #   Every callback below is a spy that records its arguments and its `this`.
   #   Building an op never calls anything; only calling the op does.
@@ -275,13 +275,13 @@ Feature: core/transform
   Scenario: a throwing handler in the match recipe is a defect
     Given the recipe `map(orElse(sub, onFailure), onSuccess)` where `onSuccess` throws the error E1
     When `sub` returns 1 and the recipe is settled
-    Then the outcome is `{ kind: 'defect', error: E1 }` with the identical error instance
+    Then the outcome is `{ kind: 'defect', defect: E1 }` with the identical error instance
 
   @B-Effect-coreconc01-84 @upstream:Effect.test.ts:3994
   Scenario: a defect of the source never reaches the failure handler
     Given the match recipe and a source that throws the error E2
     When the recipe is settled
-    Then the outcome is `{ kind: 'defect', error: E2 }`
+    Then the outcome is `{ kind: 'defect', defect: E2 }`
     And neither `onFailure` nor `onSuccess` was called
 
   @B-Effect-coreconc01-89 @upstream:Effect.test.ts:4509
@@ -400,8 +400,8 @@ Feature: core/transform
     Given an op that <source>
     And the callback of <combinator> throws the object T
     When the wrapped op is settled
-    Then the outcome is `{ kind: 'defect', error: T }` with the identical object
-    And `run` of the same op resolves `{ kind: 'defect', error: T }` with that same object
+    Then the outcome is `{ kind: 'defect', defect: T }` with the identical object
+    And `run` of the same op resolves `{ kind: 'defect', defect: T }` with that same object
 
     Examples:
       | combinator | source          |
@@ -415,7 +415,7 @@ Feature: core/transform
     Given an op that <source>
     And the callback of <combinator> returns a promise rejected with the object T
     When the wrapped op is settled
-    Then the outcome is `{ kind: 'defect', error: T }`
+    Then the outcome is `{ kind: 'defect', defect: T }`
 
     Examples:
       | combinator | source         |
@@ -450,7 +450,7 @@ Feature: core/transform
     And the outermost layer (index 20 000) has a handler that throws the error LAST
     And the whole chain is wrapped in an op body whose `finally` increments a counter
     When it is settled
-    Then the outcome is `{ kind: 'defect', error: LAST }` with the identical error
+    Then the outcome is `{ kind: 'defect', defect: LAST }` with the identical error
     And no RangeError for stack depth occurred
     And the counter is exactly 1
 
@@ -471,33 +471,30 @@ import { ok } from '../src/result.ts';
 import { run } from '../src/run.ts';
 import { Tagged } from '../src/tagged.ts';
 import { map, mapError, orElse, tap } from '../src/transform.ts';
-import type { Op, Outcome, RunContext } from '../src/types.ts';
+import type { Result } from '../src/result.ts';
+import type { Op, RunContext } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import { manualClock } from './support/manual-clock.ts';
 
 // ---------------------------------------------------------------- local helpers
 
 /** Local stand-in for settle (a later unit owns the real one): wraps an op into one that never fails. */
-function settleOf<A, E, R extends object>(target: Op<A, E, R>): Op<Outcome<A, E>, never, R> {
+function settleOf<A, E, R extends object>(target: Op<A, E, R>): Op<Result<A, E>, never, R> {
   return async (deps, ctx) => {
     try {
       const result = await target(deps, ctx);
-      return ok(
-        result.ok
-          ? { kind: 'ok' as const, value: result.value }
-          : { kind: 'failure' as const, error: result.error },
-      );
+      return ok(result);
     } catch (thrown) {
       const signal = ctx?.signal;
       if (signal?.aborted === true && Object.is(thrown, signal.reason)) {
         return ok({ kind: 'aborted' as const, reason: thrown });
       }
-      return ok({ kind: 'defect' as const, error: thrown });
+      return ok({ kind: 'defect' as const, defect: thrown });
     }
   };
 }
 
-async function settle<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Outcome<A, E>> {
+async function settle<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Result<A, E>> {
   const result = await run(settleOf(target), {}, ctx);
   if (result.kind !== 'ok') {
     throw new Error('settle never fails');
@@ -1073,8 +1070,8 @@ describe('core/transform', () => {
       throw e1;
     });
     const outcome = await settle(recipe);
-    expect(outcome).toEqual({ kind: 'defect', error: e1 });
-    expect(outcome.kind === 'defect' && Object.is(outcome.error, e1)).toBe(true);
+    expect(outcome).toEqual({ kind: 'defect', defect: e1 });
+    expect(outcome.kind === 'defect' && Object.is(outcome.defect, e1)).toBe(true);
   });
 
   it('[B-Effect-coreconc01-84] a defect of the source never reaches the failure handler', async () => {
@@ -1083,7 +1080,7 @@ describe('core/transform', () => {
     const onSuccess = spy((v: unknown) => v);
     const outcome = await settle(map(orElse(throws(e2), onFailure.fn), onSuccess.fn));
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && Object.is(outcome.error, e2)).toBe(true);
+    expect(outcome.kind === 'defect' && Object.is(outcome.defect, e2)).toBe(true);
     expect(onFailure.calls.length).toBe(0);
     expect(onSuccess.calls.length).toBe(0);
   });
@@ -1145,7 +1142,7 @@ describe('core/transform', () => {
       });
     const outcome = await settle(firstSuccess([]));
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && outcome.error instanceof RangeError).toBe(true);
+    expect(outcome.kind === 'defect' && outcome.defect instanceof RangeError).toBe(true);
     // The helper itself must not rely on orElse for this check, so also prove orElse is reachable.
     expect(
       await run(
@@ -1308,7 +1305,7 @@ describe('core/transform', () => {
       const callback = spy((v: unknown) => v);
       const outcome = await settle(wrap(throws(x), callback.fn));
       expect(outcome.kind).toBe('defect');
-      expect(outcome.kind === 'defect' && Object.is(outcome.error, x)).toBe(true);
+      expect(outcome.kind === 'defect' && Object.is(outcome.defect, x)).toBe(true);
       expect(callback.calls.length).toBe(0);
     });
 
@@ -1374,10 +1371,10 @@ describe('core/transform', () => {
       const target = row.build();
       const outcome = await settle(target);
       expect(outcome.kind).toBe('defect');
-      expect(outcome.kind === 'defect' && Object.is(outcome.error, boom)).toBe(true);
+      expect(outcome.kind === 'defect' && Object.is(outcome.defect, boom)).toBe(true);
       const raw = await run(target, {});
       expect(raw.kind).toBe('defect');
-      expect(raw.kind === 'defect' && Object.is(raw.error, boom)).toBe(true);
+      expect(raw.kind === 'defect' && Object.is(raw.defect, boom)).toBe(true);
     });
   }
 
@@ -1392,7 +1389,7 @@ describe('core/transform', () => {
     it(`[B-Result-coreother04-06] a rejection inside an asynchronous callback is a defect (${row.name})`, async () => {
       const outcome = await settle(row.build());
       expect(outcome.kind).toBe('defect');
-      expect(outcome.kind === 'defect' && Object.is(outcome.error, boom)).toBe(true);
+      expect(outcome.kind === 'defect' && Object.is(outcome.defect, boom)).toBe(true);
     });
   }
 
@@ -1454,8 +1451,8 @@ describe('core/transform', () => {
     });
     const outcome = await settle(body);
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && Object.is(outcome.error, last)).toBe(true);
-    expect(outcome.kind === 'defect' && outcome.error instanceof RangeError).toBe(false);
+    expect(outcome.kind === 'defect' && Object.is(outcome.defect, last)).toBe(true);
+    expect(outcome.kind === 'defect' && outcome.defect instanceof RangeError).toBe(false);
     expect(finalized).toBe(1);
   });
 
@@ -1471,7 +1468,7 @@ describe('core/transform', () => {
       ),
     );
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && Object.is(outcome.error, t)).toBe(true);
+    expect(outcome.kind === 'defect' && Object.is(outcome.defect, t)).toBe(true);
     expect(spyOuter.calls.length).toBe(0);
   });
 });

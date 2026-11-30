@@ -83,18 +83,19 @@ export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>)
     const start = rc.now();
     for (let attempt = 1; ; attempt += 1) {
       const result = await target(deps, ctx);
-      const again = result.ok
-        ? retryIf !== undefined && (await retryIf(result.value))
-        : await wanted(retryOnError, result.error);
+      if (result.kind === 'defect' || result.kind === 'aborted') return result;
+      const again =
+        result.kind === 'ok'
+          ? retryIf !== undefined && (await retryIf(result.value))
+          : await wanted(retryOnError, result.error);
       if (!again || (times !== undefined && attempt > times)) return result;
       const base = { attempt, elapsed: rc.now() - start, random: () => rc.random() };
-      const info: RetryInfo<A, E> = result.ok
-        ? { ...base, value: result.value }
-        : { ...base, error: result.error };
+      const info: RetryInfo<A, E> =
+        result.kind === 'ok' ? { ...base, value: result.value } : { ...base, error: result.error };
       onAttempt?.(info);
       const planned = policy === undefined ? delay : policy(info);
       if (planned === undefined && policy !== undefined) return result;
-      const asked = result.ok ? undefined : hint(result.error);
+      const asked = result.kind === 'ok' ? undefined : hint(result.error);
       const wait = planned === undefined ? 0 : (asked ?? (planned > 0 ? Math.ceil(planned) : 0));
       if (wait > 0) await rc.sleep(wait, { signal: rc.signal });
     }
