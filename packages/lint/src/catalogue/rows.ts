@@ -465,7 +465,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       ],
       autoTaggedClass: [
         'A tagged data class has no counterpart',
-        "Write a plain class with `readonly _tag = 'T' as const` and readonly fields set in the constructor; see `#tagged-errors`",
+        "Write a plain class with `readonly kind = 'T'` and readonly fields set in the constructor; see `#tagged-errors`",
       ],
       autoDataClass: [
         'A data class has no counterpart',
