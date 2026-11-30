@@ -180,7 +180,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
   migrate('migrate-promise-interop', 'Promise lifters become inline airlock calls', 'fix', {
     autoAirlock: [
       "Effect's promise lifters have no counterpart",
-      'Wrap the call once in an inline `airlock({ classify })` that names the failure; see `#promise-interop`',
+      'Wrap the call once in an inline `airlock({ classify, retry: false })` that names the failure; see `#promise-interop`',
     ],
     autoCallback: [
       'Effect.callback is replaced by a Promise executor inside an airlock',
