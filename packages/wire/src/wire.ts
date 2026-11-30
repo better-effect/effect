@@ -283,8 +283,8 @@ export function wire<F extends Record<string, AnyFactory>>(
       current = fresh;
       lingering.push(fresh.settled);
       void fresh.result.then((final) => {
-        const kept = !retryFailedBuild && final.kind !== 'aborted';
-        if (final.kind !== 'ok' && !kept && current === fresh) current = undefined;
+        if (final.kind === 'ok' || current !== fresh) return;
+        if (retryFailedBuild || final.kind === 'aborted') current = undefined;
       });
     }
     const build = current;
