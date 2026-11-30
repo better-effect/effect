@@ -255,14 +255,14 @@ async function readHints(
   files: readonly string[],
   ports: Ports,
 ): Promise<ReadonlyMap<string, FileHintOptions>> {
-  const sources = new Map<string, string>();
+  const texts = new Map<string, string>();
   for (const file of files) {
     const absolute = resolve(cwd, file);
     const text = await ports.fs.readText(absolute).catch(() => undefined);
-    if (text !== undefined) sources.set(absolute.split(sep).join('/'), text);
+    if (text !== undefined) texts.set(absolute.split(sep).join('/'), text);
   }
   const hints = new Map<string, FileHintOptions>();
-  for (const [absolute, options] of hintRuleOptions(sources)) {
+  for (const [absolute, options] of hintRuleOptions(texts)) {
     hints.set(toRelative(cwd, absolute), options);
   }
   return hints;
