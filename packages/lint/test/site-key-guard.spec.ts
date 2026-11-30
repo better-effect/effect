@@ -63,12 +63,7 @@ interface KnownGap {
  * Sites whose fixable reports resolve to no mapping row today. Keep it short: an entry is removed in the pull request
  * that fixes it (the stale-entry test below fails until it is).
  */
-const KNOWN_GAPS: readonly KnownGap[] = [
-  // Real gaps found by this guard on 2026-11-30; no fixing task exists yet (follow-ups of T-1293).
-  { site: 'migrate-run/autoRunFactoryDeps', since: '2026-11-30', fixedBy: 'T-1293 follow-up' },
-  { site: 'migrate-run/autoRunProvide', since: '2026-11-30', fixedBy: 'T-1293 follow-up' },
-  { site: 'migrate-run/fallbackExitUsage', since: '2026-11-30', fixedBy: 'T-1293 follow-up' },
-];
+const KNOWN_GAPS: readonly KnownGap[] = [];
 
 const ROW_KEYS: ReadonlySet<string> = new Set(MAPPING.map((entry) => entry.key));
 
