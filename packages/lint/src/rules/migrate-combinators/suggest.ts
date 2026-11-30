@@ -1,6 +1,7 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { emittedName } from '../../kit/emitted-names.ts';
 import { withOpName } from '../../kit/op-naming.ts';
 
 function nameOf(node: unknown): string | undefined {
@@ -70,6 +71,7 @@ export function failureTypeOf(node: unknown): string | undefined {
  * caller passes the SP-15 name of the op (`opNameAt`); without one the body stays an anonymous arrow.
  */
 export function opBlock(
+  sourceCode: SourceCode,
   errors: readonly string[],
   deps: readonly string[],
   context: readonly string[],
@@ -83,7 +85,7 @@ export function opBlock(
   if (depList.length > 0) members.push(`deps: ${depList.join(' & ')}`);
   const spec = members.length === 0 ? '' : `<{ ${members.join('; ')} }>`;
   const ctx = context.length === 0 ? '()' : `({ ${context.join(', ')} })`;
-  const text = `op${spec}()(async ${ctx} => {\n${body.map((line) => `  ${line}`).join('\n')}\n})`;
+  const text = `${emittedName(sourceCode, 'op')}${spec}()(async ${ctx} => {\n${body.map((line) => `  ${line}`).join('\n')}\n})`;
   return name === undefined ? text : withOpName(text, name);
 }
 

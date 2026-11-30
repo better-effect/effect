@@ -1,4 +1,5 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
+import { emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
@@ -111,7 +112,13 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
         const used = resolve(callee, bindings);
         if (used?.module === 'Data' && used.member === 'TaggedError' && isRecord(callee)) {
           const [start, end] = rangeOf(callee);
-          replaceRange(superNode, 'autoTaggedError', start, end, 'Tagged');
+          replaceRange(
+            superNode,
+            'autoTaggedError',
+            start,
+            end,
+            emittedName(context.sourceCode, 'Tagged'),
+          );
         } else if (used?.module === 'Data' && used.member === 'TaggedClass') {
           const args = superClass['arguments'];
           const tag =
@@ -145,7 +152,13 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
           return;
         }
         const [start, end] = rangeOf(superClass);
-        replaceRange(superNode, 'autoDataError', start, end, `Tagged('${name}')`);
+        replaceRange(
+          superNode,
+          'autoDataError',
+          start,
+          end,
+          `${emittedName(context.sourceCode, 'Tagged')}('${name}')`,
+        );
       }
     };
     return {

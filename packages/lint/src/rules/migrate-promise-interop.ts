@@ -1,4 +1,5 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
+import { emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, childNodes, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { airlockCall } from '../kit/airlock-text.ts';
@@ -150,6 +151,7 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
       const first = args[0];
       if (args.length !== 1 || first === undefined) return;
       const argText = source.slice(...rangeOf(first));
+      const airlockOptions = { name: emittedName(context.sourceCode, 'airlock') };
 
       if (member === 'callback') {
         const result = callbackReplacement(call, first, context.sourceCode, bindings);
@@ -172,7 +174,7 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
         context.report({
           node,
           messageId: 'autoAirlock',
-          fix: replaceWith(call, airlockCall(RETHROW_CLASSIFY, argText), false),
+          fix: replaceWith(call, airlockCall(RETHROW_CLASSIFY, argText, airlockOptions), false),
         });
         return;
       }
@@ -181,7 +183,7 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
         context.report({
           node,
           messageId: 'autoAirlock',
-          fix: replaceWith(call, airlockCall(UNKNOWN_CLASSIFY, argText), true),
+          fix: replaceWith(call, airlockCall(UNKNOWN_CLASSIFY, argText, airlockOptions), true),
         });
         return;
       }
@@ -204,7 +206,7 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
       context.report({
         node,
         messageId: 'autoAirlock',
-        fix: replaceWith(call, airlockCall(catchText, tryText), false),
+        fix: replaceWith(call, airlockCall(catchText, tryText, airlockOptions), false),
       });
     };
 

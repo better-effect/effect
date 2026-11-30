@@ -1,4 +1,5 @@
 import type { Node } from '@oxlint/plugins';
+import { isEmitted } from '../../kit/emitted-names.ts';
 import { asRecord, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { coreExportOf, isFunctionNode } from '../../kit/core-ops.ts';
@@ -26,7 +27,7 @@ function isEffectData(node: unknown, member: string, bindings: FailureScope['bin
 /** True for a call of core `Tagged`, imported or written bare (a file that is not migrated yet has no import). */
 function isTaggedCall(callee: unknown, names: CoreNames): boolean {
   if (!isRecord(callee)) return false;
-  if (callee['type'] === 'Identifier' && callee['name'] === TAGGED) return true;
+  if (callee['type'] === 'Identifier' && isEmitted(callee['name'], TAGGED)) return true;
   return coreExportOf(callee, names) === TAGGED;
 }
 

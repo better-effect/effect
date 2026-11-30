@@ -3,6 +3,7 @@ import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.t
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import { emittedName } from '../../kit/emitted-names.ts';
 import { canIntroduceName } from '../../kit/names.ts';
 import { withOpName } from '../../kit/op-naming.ts';
 import { wrapTernary } from '../migrate-run/exit-usage.ts';
@@ -286,7 +287,7 @@ export function planCatchCause(
   const usesFail = errors.length > 0 || edits.some((edit) => edit.text === 'fail');
   const text = (node: NodeRecord): string => sourceCode.getText(asNode(node));
   const prelude = [
-    `const ${outcome} = await use(settle(${text(operand)}));`,
+    `const ${outcome} = await use(${emittedName(sourceCode, 'settle')}(${text(operand)}));`,
     `if (${outcome}.kind === 'ok') return ${outcome}.value;`,
     ...(hasGuard ? [`if (${outcome}.kind === 'aborted') throw ${outcome}.reason;`] : []),
   ];
@@ -343,6 +344,9 @@ export function planCatchCause(
   return {
     kind: 'fix',
     range: rangeOf(call),
-    text: withOpName(`op${spec}()(async (${context}) => {\n${joined}\n${indent}})`, opName),
+    text: withOpName(
+      `${emittedName(sourceCode, 'op')}${spec}()(async (${context}) => {\n${joined}\n${indent}})`,
+      opName,
+    ),
   };
 }

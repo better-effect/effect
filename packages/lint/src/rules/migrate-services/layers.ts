@@ -523,7 +523,7 @@ export function managedRuntimeFix(
   if (layerText === undefined) return undefined;
   const wireEdit: Edit = {
     range: rangeOf(make),
-    text: `${WIRE_NAME}(${layerText}, ${WIRE_OPTIONS})`,
+    text: `${emittedName(sourceCode, WIRE_NAME)}(${layerText}, ${WIRE_OPTIONS})`,
   };
   const program = programOf(make);
   if (program === undefined) return undefined;
@@ -665,7 +665,7 @@ function runPromiseEdit(
 ): Edit {
   const site = siteNameOf(filename, sourceCode.getLocFromIndex(rangeOf(call)[0]).line);
   const wrapper = withOpName(
-    `op()(async ({ use }) => use(provide(${sourceCode.getText(asNode(operand))}, await use(${name}.deps))))`,
+    `${emittedName(sourceCode, 'op')}()(async ({ use }) => use(${emittedName(sourceCode, 'provide')}(${sourceCode.getText(asNode(operand))}, await use(${name}.deps))))`,
     site,
   );
   const runName = emittedName(sourceCode, 'run');

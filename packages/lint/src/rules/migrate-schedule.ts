@@ -1,4 +1,5 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
+import { emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
@@ -179,7 +180,10 @@ export const migrateScheduleRule: YagniRule = defineYagniRule({
           factor === undefined
             ? String(EFFECT_DEFAULT_EXPONENTIAL_FACTOR)
             : context.sourceCode.getText(asNode(factor));
-        return { slot: 'policy', text: `exponential({ base: ${base}, factor: ${factorText} })` };
+        return {
+          slot: 'policy',
+          text: `${emittedName(context.sourceCode, 'exponential')}({ base: ${base}, factor: ${factorText} })`,
+        };
       }
       return SCHEDULE_PROBLEM;
     };
@@ -250,7 +254,8 @@ export const migrateScheduleRule: YagniRule = defineYagniRule({
       }
       const marked = member === 'retry' && couldTimeOut(operand);
       const operandText = context.sourceCode.getText(asNode(operand));
-      const text = `${member}(${marked ? `idempotent(${operandText})` : operandText}, { ${entriesOf(parts, member).join(', ')} })`;
+      const emitted = (name: string): string => emittedName(context.sourceCode, name);
+      const text = `${emitted(member)}(${marked ? `${emitted('idempotent')}(${operandText})` : operandText}, { ${entriesOf(parts, member).join(', ')} })`;
       if (hasPendingInnerUse(asNode(operand), bindings, true)) {
         context.report({
           node: target,

@@ -65,6 +65,7 @@ export function callbackBody(
   const first = queryOf(source);
   const second = queryOf(body);
   return opBlock(
+    sourceCode,
     present([wrapped('ErrorOf', first), wrapped('ErrorOf', second)]),
     present([wrapped('Deps', first), wrapped('Deps', second)]),
     ['use'],
@@ -86,6 +87,7 @@ export function sequenceBody(
   const sourceErrors = first === undefined ? [] : [`ErrorOf<${first}>`];
   if (failure !== undefined) {
     return opBlock(
+      sourceCode,
       [...sourceErrors, ...present([failure.klass])],
       [],
       ['use', 'fail'],
@@ -94,6 +96,7 @@ export function sequenceBody(
   }
   const second = queryOf(next);
   return opBlock(
+    sourceCode,
     [...sourceErrors, ...(second === undefined ? [] : [`ErrorOf<${second}>`])],
     [
       ...(first === undefined ? [] : [`Deps<${first}>`]),
@@ -181,6 +184,7 @@ export function filterBody(
   const fail = planFailure(sourceCode, orFail, name);
   if (fail === undefined) return undefined;
   return opBlock(
+    sourceCode,
     present([wrapped('ErrorOf', query), fail.klass]),
     present([wrapped('Deps', query)]),
     ['use', 'fail'],

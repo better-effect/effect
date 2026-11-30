@@ -76,8 +76,9 @@ export function opText(
   body: string,
   resolve?: (ref: SpecRef) => ResolvedRef,
   name?: string,
+  opName = 'op',
 ): string {
   const context =
     state.context.size === 0 ? '()' : `(${contextDestructuring(state.context, state.aliases)})`;
-  return `op${specText(state, resolve)}(${name === undefined ? '' : quoteOpName(name)})(async ${context} => ${body})`;
+  return `${opName}${specText(state, resolve)}(${name === undefined ? '' : quoteOpName(name)})(async ${context} => ${body})`;
 }

@@ -5,6 +5,7 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { isInsideEffectGenerator, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
+import { emittedName } from '../kit/emitted-names.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse, isOwnedCallbackReturn } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
@@ -153,7 +154,8 @@ export const migrateCombinatorsRule: YagniRule = defineYagniRule({
       context.report({
         node,
         messageId: 'autoCombinator',
-        fix: (fixer) => fixer.replaceTextRange([calleeStart, calleeEnd], member),
+        fix: (fixer) =>
+          fixer.replaceTextRange([calleeStart, calleeEnd], emittedName(context.sourceCode, member)),
       });
     };
 

@@ -1,4 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
+import { emittedName } from '../../kit/emitted-names.ts';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { airlockCall } from '../../kit/airlock-text.ts';
@@ -212,6 +213,7 @@ export function callbackReplacement(
     text: airlockCall(
       classifyText(scan.tags, failureText),
       `${signalParam} => new Promise${promiseType}(${executor} => ${converted})`,
+      { name: emittedName(sourceCode, 'airlock') },
     ),
   };
 }

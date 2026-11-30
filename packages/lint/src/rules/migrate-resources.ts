@@ -1,4 +1,5 @@
 import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
+import { isEmitted, emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
@@ -59,7 +60,7 @@ function opBodyFunction(node: unknown): NodeRecord | undefined {
     callee['type'] === 'CallExpression' &&
     isRecord(callee['callee']) &&
     callee['callee']['type'] === 'Identifier' &&
-    callee['callee']['name'] === 'op';
+    isEmitted(callee['callee']['name'], 'op');
   const fn = args[0];
   return isOp && fn !== undefined && fn['type'] !== 'SpreadElement' ? fn : undefined;
 }
@@ -231,11 +232,12 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
       const { acquireQuery, useQuery, useLines } = parts;
       const releaseQuery = released.operand === undefined ? undefined : queryOf(released.operand);
       const block = opBlock(
+        context.sourceCode,
         [...optional(acquireQuery, 'ErrorOf'), `ErrorOf<${useQuery}>`],
         [...optional(acquireQuery, 'Deps'), `Deps<${useQuery}>`, ...optional(releaseQuery, 'Deps')],
         [useName === 'use' ? 'use' : `use: ${useName}`],
         [
-          `await using ${shape.binding} = await ${useName}(resource(${text(shape.acquire)}, ${released.text}));`,
+          `await using ${shape.binding} = await ${useName}(${emittedName(context.sourceCode, 'resource')}(${text(shape.acquire)}, ${released.text}));`,
           ...useLines,
         ],
         opNameAt(record, context.filename, context.sourceCode.text),
@@ -267,11 +269,12 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
         return;
       }
       const block = opBlock(
+        context.sourceCode,
         [`ErrorOf<${operandQuery}>`],
         [`Deps<${operandQuery}>`, `Deps<${cleanupQuery}>`],
         ['use'],
         [
-          `try { return await use(${text(operand)}); } finally { await use(shield(${text(cleanup)})); }`,
+          `try { return await use(${text(operand)}); } finally { await use(${emittedName(context.sourceCode, 'shield')}(${text(cleanup)})); }`,
         ],
         opNameAt(record, context.filename, context.sourceCode.text),
       );

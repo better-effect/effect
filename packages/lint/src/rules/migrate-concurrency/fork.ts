@@ -232,7 +232,7 @@ export function planFork(env: ForkEnv, call: NodeRecord): ForkPlan | undefined {
   const lead = returnsValue(rest) ? 'return await' : 'await';
   return {
     range: [start, end],
-    text: `${lead} use(scope(async (${scopeName}) => {\n${shifted}\n${closing}}, { onExit: 'abort' }));`,
+    text: `${lead} use(${emittedName(sourceCode, 'scope')}(async (${scopeName}) => {\n${shifted}\n${closing}}, { onExit: 'abort' }));`,
   };
 }
 

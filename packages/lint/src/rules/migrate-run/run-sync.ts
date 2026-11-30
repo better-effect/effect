@@ -1,4 +1,5 @@
 import type { Scope, SourceCode } from '@oxlint/plugins';
+import { isEmitted } from '../../kit/emitted-names.ts';
 import { asNode, childNodes, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
@@ -18,7 +19,7 @@ function containsOpOrYield(node: NodeRecord): boolean {
       current['type'] === 'CallExpression' &&
       isRecord(callee) &&
       callee['type'] === 'Identifier' &&
-      callee['name'] === OP_BUILDER_NAME
+      isEmitted(callee['name'], OP_BUILDER_NAME)
     ) {
       return true;
     }

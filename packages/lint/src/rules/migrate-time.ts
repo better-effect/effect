@@ -1,4 +1,5 @@
 import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
+import { emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, childNodes, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
@@ -29,7 +30,9 @@ import type { Plan } from './migrate-time/plan.ts';
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
 /** Source text of an op that reads the clock through the context. */
-export const NOW_OP_TEXT = 'op()(async ({ now }) => now())';
+export function nowOpText(opName: string): string {
+  return `${opName}()(async ({ now }) => now())`;
+}
 
 /** Parent node types in which an expression with spaces needs no extra parentheses. */
 const SAFE_PARENTS: ReadonlySet<string> = new Set([
@@ -48,8 +51,8 @@ const SAFE_PARENTS: ReadonlySet<string> = new Set([
   'AwaitExpression',
 ]);
 
-function sleepText(ms: string): string {
-  return `op()(async ({ sleep }) => { await sleep(${ms}); })`;
+function sleepText(ms: string, opName: string): string {
+  return `${opName}()(async ({ sleep }) => { await sleep(${ms}); })`;
 }
 
 /** Names an op text at its definition (SP-15): span wrapper, binding, property key, else the site name. */
@@ -119,7 +122,11 @@ function memberPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
   if (use.module === 'Clock' && use.member === 'currentTimeMillis') {
     return isInsideEffectGenerator(asNode(node), context.bindings)
       ? undefined
-      : replacement(node, 'autoNow', named(node, context, NOW_OP_TEXT));
+      : replacement(
+          node,
+          'autoNow',
+          named(node, context, nowOpText(emittedName(context.sourceCode, 'op'))),
+        );
   }
   if (use.module !== 'Duration' || isAbsorbedBySleep(node, context)) return undefined;
   const text = constructorToMs(node, context.bindings, context.sourceCode);
@@ -172,7 +179,7 @@ function callPlan(
     return replacement(
       node,
       duration.parsed ? 'autoParseDuration' : 'autoDuration',
-      named(node, context, sleepText(duration.text)),
+      named(node, context, sleepText(duration.text, emittedName(context.sourceCode, 'op'))),
     );
   }
   return undefined;

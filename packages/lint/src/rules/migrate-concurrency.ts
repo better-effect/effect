@@ -6,6 +6,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { durationToMs, templateToMs } from '../kit/duration.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding, EffectMember } from '../kit/effect-bindings.ts';
+import { emittedName, isEmitted } from '../kit/emitted-names.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { getTypedServices } from '../kit/typed.ts';
@@ -97,7 +98,7 @@ function succeedFallbackText(
     outer['type'] === 'CallExpression' &&
     isRecord(outer['callee']) &&
     outer['callee']['type'] === 'Identifier' &&
-    outer['callee']['name'] === 'op'
+    isEmitted(outer['callee']['name'], 'op')
   ) {
     return sourceCode.getText(asNode(fn));
   }
@@ -182,11 +183,14 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
       const sourceText = isForEach
         ? `${receiverText(code, source, spread)}.map(${code.getText(asNode(mapper ?? source))})`
         : code.getText(asNode(source));
-      const inner = `all(${sourceText}, ${plan.text})`;
+      const inner = `${emittedName(code, 'all')}(${sourceText}, ${plan.text})`;
       context.report({
         node: asNode(node),
         messageId: 'autoAll',
-        fix: replaceCall(node, plan.discard ? `map(${inner}, () => undefined)` : inner),
+        fix: replaceCall(
+          node,
+          plan.discard ? `${emittedName(code, 'map')}(${inner}, () => undefined)` : inner,
+        ),
       });
     };
 
@@ -200,7 +204,10 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
       }
       if (pending(node, args)) return;
       const list = args.map((arg) => code.getText(asNode(arg)));
-      const text = member === 'race' ? `any([${list.join(', ')}])` : `any(${list.join('')})`;
+      const text =
+        member === 'race'
+          ? `${emittedName(code, 'any')}([${list.join(', ')}])`
+          : `${emittedName(code, 'any')}(${list.join('')})`;
       context.report({ node: asNode(node), messageId: 'autoAny', fix: replaceCall(node, text) });
     };
 
@@ -218,7 +225,10 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
       context.report({
         node: asNode(node),
         messageId: 'autoTimeout',
-        fix: replaceCall(node, `timeout(${code.getText(asNode(operand))}, ${ms})`),
+        fix: replaceCall(
+          node,
+          `${emittedName(code, 'timeout')}(${code.getText(asNode(operand))}, ${ms})`,
+        ),
       });
     };
 
@@ -260,7 +270,7 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
         messageId: 'autoTimeout',
         fix: replaceCall(
           node,
-          `timeout(${code.getText(asNode(operand))}, ${ms}, { orElse: ${value} })`,
+          `${emittedName(code, 'timeout')}(${code.getText(asNode(operand))}, ${ms}, { orElse: ${value} })`,
         ),
       });
     };
