@@ -59,7 +59,10 @@ function boundaryDefect(
   return defect;
 }
 
-export function op<Spec extends OpSpec = {}>(): <A>(
+export function op<Spec extends OpSpec = {}>(
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- red stub: the name is accepted but not applied yet
+  _name?: string,
+): <A>(
   body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>,
 ) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>> {
   type E = SpecErrors<Spec>;
