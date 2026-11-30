@@ -38,18 +38,6 @@ function expectationOf(call: NodeRecord): Expectation | undefined {
   return { matcher, subject, argument: Array.isArray(args) ? args[0] : undefined };
 }
 
-/** Characters the emitted tag `'<tag>'` (migrate-run `expectFailure`) cannot hold unescaped. */
-const UNQUOTABLE = /['\\\n\r\u2028\u2029]/u;
-
-/**
- * Tag text of a string literal or a placeholder-free template (`'X'`, `` `X` ``), or undefined when the text is
- * unknown or cannot sit in single quotes as written (a quote, a backslash, a line break).
- */
-function tagTextOf(node: unknown): string | undefined {
-  const text = stringTextOf(node);
-  return text === undefined || UNQUOTABLE.test(text) ? undefined : text;
-}
-
 /** True for `expect(name._tag).toBe(..)` (or `toEqual` / `toStrictEqual`). */
 function isTagAssertion(expectation: Expectation, name: string): boolean {
   const subject = expectation.subject;
@@ -67,7 +55,7 @@ function assertedTag(expectation: Expectation, name: string): string | undefined
     const className = nameOf(expectation.argument);
     if (className !== undefined) return className;
   }
-  return isTagAssertion(expectation, name) ? tagTextOf(expectation.argument) : undefined;
+  return isTagAssertion(expectation, name) ? stringTextOf(expectation.argument) : undefined;
 }
 
 /** Tag asserted by `expect(name).toBeInstanceOf(Class)` or `expect(name._tag).toBe('Tag')` inside `scope`. */
