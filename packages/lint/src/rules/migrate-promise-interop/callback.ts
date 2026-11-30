@@ -126,9 +126,9 @@ function resumeEdit(
 
 function classifyText(tags: readonly string[], failureType: string): string {
   if (tags.length === 0) return RETHROW_CLASSIFY;
-  const checks = tags.map((tag) => `cause._tag === '${tag}'`);
+  const checks = tags.map((tag) => `cause.name === '${tag}'`);
   const tagTest = checks.length === 1 ? (checks[0] ?? '') : `(${checks.join(' || ')})`;
-  return `(cause) => { if (typeof cause === 'object' && cause !== null && '_tag' in cause && ${tagTest}) return cause as ${failureType}; throw cause; }`;
+  return `(cause) => { if (typeof cause === 'object' && cause !== null && 'name' in cause && ${tagTest}) return cause as ${failureType}; throw cause; }`;
 }
 
 function applyEdits(text: string, from: number, to: number, edits: readonly Edit[]): string {
