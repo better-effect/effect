@@ -1,5 +1,21 @@
-import { defineYagniRule } from '../kit/create-rule.ts';
+import { relative } from 'node:path';
+import type { Node } from '@oxlint/plugins';
+import { asNode, rangeOf } from '../kit/ast.ts';
+import { betterEffectNames, betterEffectNamespaces } from '../kit/be-imports.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { packageKeyOf, registryFor } from '../kit/program-registry.ts';
+import { tagUses } from './unique-tag/tag-classes.ts';
+
+/** Registry key of every file when the scope is the whole workspace. */
+export const WORKSPACE_REGISTRY_KEY = 'workspace';
+
+/** A tag a file registered: where its first class lives. */
+interface TagSite {
+  readonly tag: string;
+  /** `<file>:<line>` with the file relative to the lint root. */
+  readonly where: string;
+}
 
 /** Registry scope of `unique-tag`: one key per package, or one key for the whole workspace. */
 export type UniqueTagScope = 'package' | 'workspace';
@@ -13,7 +29,7 @@ export interface UniqueTagOptions {
 /** Default of `scope`. */
 export const DEFAULT_UNIQUE_TAG_SCOPE: UniqueTagScope = 'package';
 
-/** Default options (stub: the visitor is empty until GREEN, T-905). */
+/** Default options. */
 export const DEFAULT_UNIQUE_TAG_OPTIONS: UniqueTagOptions = { scope: DEFAULT_UNIQUE_TAG_SCOPE };
 
 /** Reports a failure class whose tag string an earlier class already uses. */
@@ -35,5 +51,54 @@ export const uniqueTagRule: YagniRule = defineYagniRule({
     },
   },
   defaultOptions: [DEFAULT_UNIQUE_TAG_OPTIONS],
-  createOnce: () => ({}),
+  createOnce: (context) => {
+    let scope: UniqueTagScope = DEFAULT_UNIQUE_TAG_SCOPE;
+    let file = '';
+    let root = '';
+
+    return {
+      before(): void {
+        const [options] = readOptions<readonly [UniqueTagOptions]>(context, [
+          DEFAULT_UNIQUE_TAG_OPTIONS,
+        ]);
+        scope = options.scope;
+        file = context.filename;
+        root = typeof context.cwd === 'string' ? context.cwd : process.cwd();
+      },
+      Program(program: Node): void {
+        const registry = registryFor<TagSite>('unique-tag');
+        const key = scope === 'workspace' ? WORKSPACE_REGISTRY_KEY : packageKeyOf(file);
+        const shown = relative(root, file).split('\\').join('/');
+        const source = context.sourceCode.text;
+        const owners = new Map<string, string>();
+        for (const entry of registry.others(key, file)) {
+          if (!owners.has(entry.value.tag)) owners.set(entry.value.tag, entry.value.where);
+        }
+        const mine: TagSite[] = [];
+        const classes = tagUses(
+          program,
+          betterEffectNames(program),
+          betterEffectNamespaces(program),
+        );
+        for (const found of classes) {
+          const { tag, tagNode } = found;
+          if (tag === undefined || tagNode === undefined) continue;
+          const owner = owners.get(tag);
+          if (owner !== undefined) {
+            context.report({
+              node: asNode(tagNode),
+              messageId: 'duplicateTag',
+              data: { tag, other: owner },
+            });
+            continue;
+          }
+          const line = source.slice(0, rangeOf(found.node)[0]).split('\n').length;
+          const where = `${shown}:${String(line)}`;
+          owners.set(tag, where);
+          mine.push({ tag, where });
+        }
+        registry.replaceFile(key, file, mine);
+      },
+    };
+  },
 });
