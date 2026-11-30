@@ -1,3 +1,4 @@
+import { quoteOpName } from '../../kit/op-naming.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { contextDestructuring } from '../../kit/text.ts';
 import type { ContextMember } from '../../kit/text.ts';
@@ -69,10 +70,7 @@ export function specText(state: SpecState, resolve?: (ref: SpecRef) => ResolvedR
   return members.length === 0 ? '' : `<{ ${members.join('; ')} }>`;
 }
 
-/**
- * The final `op<...>()(async (...) => body)` text; a `name` makes the body a named async function expression
- * (`async function name(...) { ... }`, the body then being a block).
- */
+/** The final `op<...>('name')(async (...) => body)` text (SP-15); without a `name` the op is `op<...>()(...)`. */
 export function opText(
   state: SpecState,
   body: string,
@@ -81,7 +79,5 @@ export function opText(
 ): string {
   const context =
     state.context.size === 0 ? '()' : `(${contextDestructuring(state.context, state.aliases)})`;
-  const fn =
-    name === undefined ? `async ${context} => ${body}` : `async function ${name}${context} ${body}`;
-  return `op${specText(state, resolve)}()(${fn})`;
+  return `op${specText(state, resolve)}(${name === undefined ? '' : quoteOpName(name)})(async ${context} => ${body})`;
 }

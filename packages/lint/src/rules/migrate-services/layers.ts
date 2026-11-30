@@ -5,7 +5,7 @@ import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { canIntroduceName, depKey } from '../../kit/names.ts';
 import { kindCheckThrow } from '../../kit/outcome-text.ts';
-import { siteNameOf, withOpName } from '../migrate-combinators/naming.ts';
+import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
 import { hoistedLines, inlineThen, planHoist } from '../migrate-run/hoist-run.ts';
 import { descendantsOf, enclosingFunction, identifierName, spanningReplacement } from './edits.ts';
 import type { Edit } from './edits.ts';
