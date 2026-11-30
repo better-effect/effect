@@ -1,237 +1,321 @@
 /*
 # yagni-effect/airlock-transient-safe
 
-Enforcer rule, phase 3 (catalogue #48; QG-10 guarantee G7, CC-17, DV-14, Q-P3-09). An airlock lists the errors it may retry on its own in `transient: [...]` (CC-17: transient retry is ON by default for that list, with jittered backoff). Repeating a call is only safe when the call has no side effect that the first attempt may already have caused. The rule forces a written justification next to every entry, so nobody adds a non-repeat-safe error without saying why.
+Enforcer rule, phase 3 (catalogue #48; DL-54, DV-14, CC-17, Q-P3-09, Q-P3-19, recipes-plan RP-03/RP-04). An airlock lists the errors it may retry on its own in `transient: [...]`. A retry is only safe when the error says so itself and when it is not one statement of a lost transaction. Since H7 the rule no longer asks for a justification comment: it checks the class.
 
-Status of the API (read this first): in core wave A, `AirlockOptions` has only `classify` (packages/core/src/airlock.ts). The `transient` option, the default retry and the removal of transient errors from the op's error type arrive with core wave B (REPLAN-core T-652..T-654). Every scenario below is written against the documented future shape `airlock({ classify, transient: [ErrorClass, ...] })` from G3 CC-17. The rule is pure syntax on an object literal property, so it can be built and tested now, and it stays dormant until core wave B ships the option: migrated airlocks carry no `transient` key (REPLAN-tooling §C-AIR), so the rule finds nothing in them, and it guards the moment a user or agent adds one. Spec fixtures that mention `transient` are text only (RuleTester does not type-check them).
-
-Rule contract:
-- Severity `error` (catalogue row `airlock-transient-safe`, presets `recommended`, `strict`, `migrate-from-effect`). Mode `syntax`: no type information, identical on oxlint, ESLint and rslint. Fix kind `none` (a justification cannot be invented).
-- Scope: the first argument of a call whose callee is `airlock`, imported from `@better-effect/core` (aliases and namespace members followed), when that argument is an object literal with a property named `transient` (identifier or string key, not computed). Objects passed to other functions are never examined.
-- Message id `transientUnjustified`, reported on each array element that has no justification comment. Text: "`transient` lists an error that is not known to be safe to repeat, so a retry could repeat a side effect. Fix: Justify it in a comment next to the entry, or remove it from `transient`" (catalogue wording; the row holds it today under the placeholder id `found`, T-806 splits the ids).
-- Message id `transientNotLiteral`, reported on the `transient` value when it is not an array literal (identifier, call, member access, conditional; a shorthand property `{ transient }` too), and on a spread element inside an array literal. Text: "`transient` is not a literal list, so the rule cannot check each error. Fix: Write the errors out in an array literal, each with a justification comment". A wrapper `as const` or `satisfies` around an array literal is looked through.
-- Justification comment: a line comment or a block comment on the same line as the element whose text starts with the marker `safe:` followed by non-blank text. It belongs to the element it touches: a leading comment directly before the element (only whitespace between), or a trailing comment directly after the element and its optional comma with no other token between. A comment on another line, a marker with no text after it, and a different marker do not count. The marker is case sensitive. Block-comment samples are not written out in this file (the generated spec header cannot contain a block-comment closer); the spec agent adds the block-comment cases from this paragraph: a block comment with the marker directly before or after the element counts exactly like a line comment.
-- Option `marker` (string, exported default constant `DEFAULT_SAFE_MARKER = 'safe:'`): the required comment prefix; a custom value replaces the default.
-- Valid without comment: `transient: []` (the migrated default) and an airlock without a `transient` property.
+Rule contract (T-1131):
+- Severity `error`. Mode `syntax-subset`: no type information; classes are resolved in the same file only; identical on oxlint, ESLint and rslint. Fix kind `none`.
+- Scope: the first argument of a call whose callee is `airlock`, imported from `@better-effect/core` (aliases and namespace members followed), when that argument is an object literal with a property named `transient` (identifier or string key, not computed). Other objects are never examined.
+- The `transient` value must be an array literal (an `as const` or `satisfies` wrapper is looked through). Otherwise `transientNotLiteral` on the value; a spread element inside the literal is `transientNotLiteral` on the spread.
+- Flag check: an entry that is an identifier naming a class declared in the same file (class declaration, or a `const` bound to a class expression) must carry a member `transient` whose value is the literal `true` (written `readonly transient = true as const`, `as const` optional, instance or static). The check follows `extends` through same-file classes; a base that is not resolvable in the file counts as "may carry the flag". A missing flag, or a value other than `true`, is `transientUnjustified` on the entry.
+- Silent entries: an identifier that is not declared in the file (imported), a member access such as `errors.Timeout`, any other expression, or a same-file binding that is not a class.
+- Deadlock check: an entry whose name contains `Deadlock` or `Serialization` (case-insensitive), listed on a statement-level airlock, is `transientUnjustified` on the entry, even when its class carries the flag. Statement-level means the airlock call is invoked at once, `airlock({...})(wrapped)`, and `wrapped` contains no call of a function or method named `transaction`. A transaction-level airlock (the wrapped argument contains a `transaction(` call) and an airlock that is not invoked at once (the wrapped call is unknown) are silent for this check.
+- `retry: false` in the same object literal switches the whole check off for that airlock: nothing repeats, so nothing is unsafe.
+- The rule has no options. The justification-comment marker and its option are gone; a comment next to an entry never silences the report.
+- One report per entry at most.
 
 ```gherkin
-@rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14 @CC-17 @enforcer
+@rule:airlock-transient-safe @phase3 @catalogue:48 @DL-54 @DV-14 @enforcer
 Feature: yagni-effect/airlock-transient-safe
 
   Background:
     Given the rule "yagni-effect/airlock-transient-safe" is enabled at severity error
     And the file under lint is "src/airlocks/pg.ts"
-    And the host is any of oxlint, ESLint or rslint
     And "airlock" is imported from "@better-effect/core"
-    And the airlock option "transient" is a documented option of core wave B, not yet in core wave A
+    And the host is any of oxlint, ESLint or rslint
+    And the shown sources omit that import line
 
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14
-  Scenario: a transient error without a comment
+  @fix:none
+  Scenario: a listed class without the flag is reported
     Given the source
       """ts
-      export const pg = airlock({
-        classify,
-        transient: [ConnectionLost],
-      })
+      class ConnectionLost extends Error {}
+      export const pg = airlock({ classify, transient: [ConnectionLost] })
       """
     When the rule runs
-    Then it reports transientUnjustified at 3:15 covering "ConnectionLost"
+    Then it reports transientUnjustified on "ConnectionLost" in the list
     And no fix and no suggestion is offered
 
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14
-  Scenario: only the unjustified entries are reported
+  @fix:none
+  Scenario: a listed class with the flag is valid
     Given the source
       """ts
-      export const dynamo = airlock({
-        classify,
-        transient: [
-          Throttled, // safe: GetItem and Query are read-only
-          Timeout,
-          ServerBusy, // safe: the request carries an idempotency token
-        ],
-      })
-      """
-    When the rule runs
-    Then it reports transientUnjustified at 5:5 covering "Timeout"
-    And it reports nothing else
-
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14
-  Scenario: a trailing line comment with the marker and text justifies the entry
-    Given the source
-      """ts
-      export const pg = airlock({ classify, transient: [
-        ConnectionLost, // safe: the statement never started on a lost connection
-      ] })
+      class ConnectionLost extends Error {
+        readonly transient = true as const
+      }
+      export const pg = airlock({ classify, transient: [ConnectionLost] })
       """
     When the rule runs
     Then it reports nothing
 
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14
-  Scenario: one trailing comment justifies only the element it touches
+  @fix:none
+  Scenario: the flag may be written without as const or as a static member
     Given the source
       """ts
-      export const pg = airlock({ classify, transient: [A, B] // safe: both are read-only
-      })
+      class A extends Error { readonly transient = true }
+      class B extends Error { static transient = true }
+      export const pg = airlock({ classify, transient: [A, B] })
       """
     When the rule runs
-    Then it reports transientUnjustified at 1:51 covering "A"
-    And it does not report B
+    Then it reports nothing
 
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14
-  Scenario: a comment on another line does not count
+  @fix:none
+  Scenario: a flag whose value is not true is reported
     Given the source
       """ts
+      class ConnectionLost extends Error { readonly transient = false }
+      export const pg = airlock({ classify, transient: [ConnectionLost] })
+      """
+    When the rule runs
+    Then it reports transientUnjustified on "ConnectionLost" in the list
+
+  @fix:none
+  Scenario: only the unflagged entries are reported
+    Given the source
+      """ts
+      class Throttled extends Error { readonly transient = true as const }
+      class Boom extends Error {}
+      class Busy extends Error { readonly transient = true as const }
+      export const pg = airlock({ classify, transient: [Throttled, Boom, Busy] })
+      """
+    When the rule runs
+    Then it reports transientUnjustified on "Boom" only
+
+  @fix:none
+  Scenario: the flag is inherited through a base class of the same file
+    Given the source
+      """ts
+      class Base extends Error { readonly transient = true as const }
+      class Child extends Base {}
+      export const pg = airlock({ classify, transient: [Child] })
+      """
+    When the rule runs
+    Then it reports nothing
+
+  @fix:none
+  Scenario: a base class of the same file without the flag does not help
+    Given the source
+      """ts
+      class Base extends Error {}
+      class Child extends Base {}
+      export const pg = airlock({ classify, transient: [Child] })
+      """
+    When the rule runs
+    Then it reports transientUnjustified on "Child" in the list
+
+  @fix:none
+  Scenario: a class that extends an imported base may inherit the flag
+    Given the source
+      """ts
+      import { NetworkError } from './errors.ts'
+      class Reset extends NetworkError {}
+      export const pg = airlock({ classify, transient: [Reset] })
+      """
+    When the rule runs
+    Then it reports nothing
+
+  @fix:none
+  Scenario: a const bound to a class expression is checked like a class
+    Given the source
+      """ts
+      const Reset = class extends Error {}
+      export const pg = airlock({ classify, transient: [Reset] })
+      """
+    When the rule runs
+    Then it reports transientUnjustified on "Reset" in the list
+
+  @fix:none
+  Scenario: an imported class is silent
+    Given the source
+      """ts
+      import { ConnectionLost } from './errors.ts'
+      export const pg = airlock({ classify, transient: [ConnectionLost] })
+      """
+    When the rule runs
+    Then it reports nothing
+
+  @fix:none
+  Scenario: a member access or a same-file binding that is not a class is silent
+    Given the source
+      """ts
+      const made = makeError()
+      export const pg = airlock({ classify, transient: [errors.Timeout, made] })
+      """
+    When the rule runs
+    Then it reports nothing
+
+  @fix:none
+  Scenario: a justification comment no longer silences an unflagged class
+    Given the source
+      """ts
+      class ConnectionLost extends Error {}
       export const pg = airlock({
         classify,
         transient: [
-          // safe: read-only
-          ConnectionLost,
+          ConnectionLost, // safe: read-only
         ],
       })
       """
     When the rule runs
-    Then it reports transientUnjustified at 5:5 covering "ConnectionLost"
+    Then it reports transientUnjustified on "ConnectionLost" in the list
 
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14
-  Scenario: a marker without text or with a different marker does not count
+  @fix:none
+  Scenario: a deadlock class on a statement-level airlock is reported
     Given the source
       """ts
-      export const pg = airlock({
-        classify,
-        transient: [
-          A, // safe:
-          B, // ok: read-only
-          C, // Safe: read-only
-        ],
-      })
+      class DeadlockDetected extends Error { readonly transient = true as const }
+      export const run = (db) => airlock({ classify, transient: [DeadlockDetected] })(() => db.query('update t set a = 1'))
       """
     When the rule runs
-    Then it reports transientUnjustified at 4:5 covering "A"
-    And it reports transientUnjustified at 5:5 covering "B"
-    And it reports transientUnjustified at 6:5 covering "C"
+    Then it reports transientUnjustified on "DeadlockDetected" in the list
 
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14
-  Scenario: an empty transient list is valid
+  @fix:none
+  Scenario: a serialization failure on a statement-level airlock is reported, whatever its case
     Given the source
       """ts
-      export const aws = airlock({ classify, transient: [] })
+      import { SerializationFailure } from './errors.ts'
+      export const run = (db) => airlock({ classify, transient: [SerializationFailure] })(() => db.query('select 1'))
+      """
+    When the rule runs
+    Then it reports transientUnjustified on "SerializationFailure" in the list
+
+  @fix:none
+  Scenario: a deadlock class on a transaction-level airlock is valid
+    Given the source
+      """ts
+      class DeadlockDetected extends Error { readonly transient = true as const }
+      export const run = (db) => airlock({ classify, transient: [DeadlockDetected] })(() => db.transaction(work))
+      """
+    When the rule runs
+    Then it reports nothing
+
+  @fix:none
+  Scenario: a deadlock class on an airlock that is not invoked at once is valid
+    Given the source
+      """ts
+      import { DeadlockDetected } from './errors.ts'
+      export const pg = airlock({ classify, transient: [DeadlockDetected] })
+      """
+    When the rule runs
+    Then it reports nothing because the wrapped call is not known here
+
+  @fix:none
+  Scenario: an entry that is both unflagged and a deadlock is reported once
+    Given the source
+      """ts
+      class DeadlockDetected extends Error {}
+      export const run = (db) => airlock({ classify, transient: [DeadlockDetected] })(() => db.query('x'))
+      """
+    When the rule runs
+    Then it reports exactly one transientUnjustified on "DeadlockDetected" in the list
+
+  @fix:none
+  Scenario: retry false switches the check off
+    Given the source
+      """ts
+      class Boom extends Error {}
+      export const pg = airlock({ classify, retry: false, transient: [Boom] })
+      """
+    When the rule runs
+    Then it reports nothing because nothing repeats
+
+  @fix:none
+  Scenario: an empty list and an airlock without the property are valid
+    Given the source
+      """ts
+      export const a = airlock({ classify, transient: [] })
+      export const b = airlock({ classify })
       """
     When the rule runs
     Then it reports nothing
 
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14
-  Scenario: an airlock without a transient property is valid (core wave A shape)
-    Given the source
-      """ts
-      export const aws = airlock({ classify })
-      """
-    When the rule runs
-    Then it reports nothing
-    And this is the shape every migrated airlock has, so the rule is dormant after a migration
-
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14
+  @fix:none
   Scenario: a transient value that is not an array literal
     Given the source
       """ts
       export const pg = airlock({ classify, transient: retryable })
       """
     When the rule runs
-    Then it reports transientNotLiteral at 1:50 covering "retryable"
+    Then it reports transientNotLiteral on "retryable"
 
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14
+  @fix:none
   Scenario: a shorthand transient property is not a literal list
     Given the source
       """ts
       export const pg = airlock({ classify, transient })
       """
     When the rule runs
-    Then it reports transientNotLiteral at 1:39 covering "transient"
+    Then it reports transientNotLiteral on "transient"
 
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14
+  @fix:none
   Scenario: a spread element inside the list is not a literal entry
     Given the source
       """ts
-      export const pg = airlock({
-        classify,
-        transient: [...common], // safe: shared list
-      })
+      export const pg = airlock({ classify, transient: [...common] })
       """
     When the rule runs
-    Then it reports transientNotLiteral at 3:15 covering "...common"
+    Then it reports transientNotLiteral on "...common"
 
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14
+  @fix:none
   Scenario: as const around a literal list is looked through
     Given the source
       """ts
+      class A extends Error {}
       export const pg = airlock({ classify, transient: [A] as const })
       """
     When the rule runs
-    Then it reports transientUnjustified at 1:51 covering "A"
+    Then it reports transientUnjustified on "A" in the list
 
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14
+  @fix:none
   Scenario: an object that is not an airlock argument is valid
     Given the source
       """ts
-      export const settings = defineSettings({ transient: [Throttled] })
-      const plain = { transient: [A, B] }
+      class A extends Error {}
+      export const settings = defineSettings({ transient: [A] })
       """
     When the rule runs
     Then it reports nothing
 
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14
+  @fix:none
   Scenario: an airlock from another library is valid
-    Given "airlock" is imported from "some-other-lib"
+    Given "airlock" is imported from "some-other-lib" instead
     And the source
       """ts
+      class A extends Error {}
       export const x = airlock({ classify, transient: [A] })
       """
     When the rule runs
     Then it reports nothing
 
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14
+  @fix:none
   Scenario: an airlock imported under an alias is followed
     Given "airlock" is imported as "import { airlock as gate } from '@better-effect/core'"
     And the source
       """ts
+      class A extends Error {}
       export const x = gate({ classify, transient: [A] })
       """
     When the rule runs
-    Then it reports transientUnjustified at 1:47 covering "A"
+    Then it reports transientUnjustified on "A" in the list
 
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14
-  Scenario: the marker option replaces the default marker
-    Given the rule option { marker: 'idempotent:' }
-    And the source
-      """ts
-      export const pg = airlock({
-        classify,
-        transient: [
-          A, // idempotent: read-only
-          B, // safe: read-only
-        ],
-      })
-      """
-    When the rule runs
-    Then it reports transientUnjustified at 5:5 covering "B"
-    And it does not report A
-
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48
-  Scenario: an invalid option value is rejected by the schema
-    Given the rule option { marker: 42 }
+  @fix:none
+  Scenario: the rule takes no options
+    Given the rule option { marker: 'safe:' }
     When the rule is configured
     Then the host reports a configuration error for the rule schema
 
-  @fix:none @rule:airlock-transient-safe @phase3 @catalogue:48 @DV-14
+  @fix:none
   Scenario: identical results on all hosts, no type information, idempotent
     Given the source
       """ts
+      class A extends Error {}
       export const pg = airlock({ classify, transient: [A] })
       """
     When the rule runs on oxlint, on ESLint without a type-aware parser and on rslint
-    Then every host reports transientUnjustified at 1:51 covering "A" with the same message text
+    Then every host reports transientUnjustified on "A" with the same message text
     And no host crashes or needs type information
-    And running the rule again on the unchanged source gives the same report
     And the output of a --fix run equals the source, because the rule has no fix
+```
 
 Unit tests are generated from this BDD description.
 */
@@ -241,280 +325,209 @@ import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
-import {
-  DEFAULT_SAFE_MARKER,
-  airlockTransientSafeRule,
-} from '../../src/rules/airlock-transient-safe.ts';
+import { airlockTransientSafeRule } from '../../src/rules/airlock-transient-safe.ts';
 
-// The rule is syntax-only and has no fix and no suggestion (`output: null`, no `suggestions` key). The feature
-// shows each source without its import line (stated in the Background); every case prepends it (`head`) and the
-// positions below are the feature's positions shifted by the head length. The feature describes the block-comment
-// justification only in prose (the header of this file cannot contain a block-comment closer), so those cases are
-// written here with the comment delimiters built by concatenation; their positions are located in the source text.
-// The option scenario runs through the ESLint `Linter` (`support/options.ts`). No typed table.
+// The rule is syntax-only with no fix and no suggestion (`output: null`). The feature shows each source without
+// its import line (Background): every case prepends it (`head`; imports that belong to a scenario are part of
+// the head too), and the expected positions are located in the body text by `entry`, shifted by the head length.
 const lines = (...rows: string[]): string => rows.join('\n');
-
-const OPEN = '/' + '*';
-const CLOSE = '*' + '/';
-/** A block comment `OPEN text CLOSE`. */
-const block = (text: string): string => `${OPEN} ${text} ${CLOSE}`;
 
 const HEAD = ["import { airlock } from '@better-effect/core';"];
 
-function valid1(
-  name: string,
-  body: readonly string[],
-  options?: unknown[],
-  head: readonly string[] = HEAD,
-): ValidCase {
-  return {
-    name: `[airlock-transient-safe] ${name}`,
-    code: lines(...head, ...body),
-    ...(options === undefined ? {} : { options }),
-  };
+function valid1(name: string, body: readonly string[], head: readonly string[] = HEAD): ValidCase {
+  return { name: `[airlock-transient-safe] ${name}`, code: lines(...head, ...body) };
 }
 
-type Expect = readonly [
-  id: 'transientUnjustified' | 'transientNotLiteral',
-  line: number,
-  column: number,
-];
+type Id = 'transientUnjustified' | 'transientNotLiteral';
+type Expect = readonly [id: Id, line: number, column: number];
 
 function invalid1(
   name: string,
   body: readonly string[],
   errors: readonly Expect[],
-  options?: unknown[],
   head: readonly string[] = HEAD,
 ): InvalidCase {
   return {
     name: `[airlock-transient-safe] ${name}`,
     code: lines(...head, ...body),
-    ...(options === undefined ? {} : { options }),
     errors: errors.map(([id, line, column]) => reportAt(id, head.length + line, column)),
     output: null,
   };
 }
 
-/** 1-based position of the `nth` (default first) occurrence of `needle` in the body (head not counted). */
-function pos(body: readonly string[], needle: string, nth = 1): readonly [number, number] {
-  let seen = 0;
-  for (const [index, row] of body.entries()) {
-    let from = 0;
-    for (;;) {
-      const found = row.indexOf(needle, from);
-      if (found < 0) break;
-      seen += 1;
-      if (seen === nth) return [index + 1, found + 1];
-      from = found + 1;
-    }
+/** 1-based position of the first whole-word `name` at or after the first `transient` of the body. */
+function entry(body: readonly string[], name: string, id: Id = 'transientUnjustified'): Expect {
+  const first = body.findIndex((row) => row.includes('transient') && !row.includes('transient ='));
+  if (first < 0) throw new Error('no transient list in body');
+  for (let index = first; index < body.length; index += 1) {
+    const row = body[index] ?? '';
+    const mark = index === first ? row.indexOf('transient') : -1;
+    const from = mark < 0 ? 0 : mark + 'transient'.length;
+    const found = row
+      .slice(from)
+      .search(new RegExp(`(?<![\\w$])${name.replace(/\./g, '\\.')}(?![\\w$])`));
+    if (found >= 0) return [id, index + 1, from + found + 1];
   }
-  throw new Error(`needle not found: ${needle}`);
+  throw new Error(`entry not found: ${name}`);
 }
 
-/** Expectation for the entry `needle` of a block-comment body. */
-function unjustified(body: readonly string[], needle: string, nth = 1): Expect {
-  const [line, column] = pos(body, needle, nth);
-  return ['transientUnjustified', line, column];
-}
+const err = (name: string): string => `class ${name} extends Error {}`;
+const flagged = (name: string, member = 'readonly transient = true as const'): string =>
+  `class ${name} extends Error { ${member} }`;
+const list = (entries: string, extra = ''): string =>
+  `export const pg = airlock({ classify${extra}, transient: [${entries}] })`;
+const stmt = (entries: string, wrapped: string): string =>
+  `export const run = (db) => airlock({ classify, transient: [${entries}] })(() => ${wrapped})`;
 
-const blockLeading = [
-  'export const pg = airlock({',
-  '  classify,',
-  `  transient: [${block('safe: read-only')} ConnectionLost],`,
-  '})',
-];
-const blockTrailing = [
-  'export const pg = airlock({',
-  '  classify,',
-  '  transient: [',
-  `    ConnectionLost ${block('safe: the statement never started')},`,
-  `    Timeout, ${block('safe: read-only')}`,
-  '  ],',
-  '})',
-];
-const blockNoText = [
-  'export const pg = airlock({',
-  '  classify,',
-  `  transient: [A ${block('safe:')}],`,
-  '})',
-];
-const blockOther = [
-  'export const pg = airlock({',
-  '  classify,',
-  `  transient: [A ${block('ok: read-only')}],`,
-  '})',
-];
-const blockFar = [
-  'export const pg = airlock({',
-  '  classify,',
-  '  transient: [',
-  `    ${block('safe: read-only')}`,
-  '    ConnectionLost,',
-  '  ],',
-  '})',
-];
 const valid: ValidCase[] = [
-  valid1('a trailing line comment with the marker and text justifies the entry', [
-    'export const pg = airlock({ classify, transient: [',
-    '  ConnectionLost, // safe: the statement never started on a lost connection',
-    '] })',
+  valid1('a listed class with the flag is valid', [
+    'class ConnectionLost extends Error {',
+    '  readonly transient = true as const',
+    '}',
+    list('ConnectionLost'),
   ]),
-  valid1('an empty transient list is valid', [
-    'export const aws = airlock({ classify, transient: [] })',
+  valid1('the flag may be written without as const or as a static member', [
+    flagged('A', 'readonly transient = true'),
+    flagged('B', 'static transient = true'),
+    list('A, B'),
   ]),
-  valid1('an airlock without a transient property is valid (core wave A shape)', [
-    'export const aws = airlock({ classify })',
+  valid1('the flag is inherited through a base class of the same file', [
+    flagged('Base'),
+    'class Child extends Base {}',
+    list('Child'),
+  ]),
+  valid1(
+    'a class that extends an imported base may inherit the flag',
+    ['class Reset extends NetworkError {}', list('Reset')],
+    [...HEAD, "import { NetworkError } from './errors.ts';"],
+  ),
+  valid1(
+    'an imported class is silent',
+    [list('ConnectionLost')],
+    [...HEAD, "import { ConnectionLost } from './errors.ts';"],
+  ),
+  valid1('a member access or a same-file binding that is not a class is silent', [
+    'const made = makeError()',
+    list('errors.Timeout, made'),
+  ]),
+  valid1('a deadlock class on a transaction-level airlock is valid', [
+    flagged('DeadlockDetected'),
+    stmt('DeadlockDetected', 'db.transaction(work)'),
+  ]),
+  valid1(
+    'a deadlock class on an airlock that is not invoked at once is valid',
+    [list('DeadlockDetected')],
+    [...HEAD, "import { DeadlockDetected } from './errors.ts';"],
+  ),
+  valid1('retry false switches the check off', [err('Boom'), list('Boom', ', retry: false')]),
+  valid1('an empty list and an airlock without the property are valid', [
+    'export const a = airlock({ classify, transient: [] })',
+    'export const b = airlock({ classify })',
   ]),
   valid1('an object that is not an airlock argument is valid', [
-    'export const settings = defineSettings({ transient: [Throttled] })',
-    'const plain = { transient: [A, B] }',
+    err('A'),
+    'export const settings = defineSettings({ transient: [A] })',
   ]),
   valid1(
     'an airlock from another library is valid',
-    ['export const x = airlock({ classify, transient: [A] })'],
-    undefined,
+    [err('A'), 'export const x = airlock({ classify, transient: [A] })'],
     ["import { airlock } from 'some-other-lib';"],
-  ),
-  valid1(
-    'a block comment with the marker directly before the element counts like a line comment',
-    blockLeading,
-  ),
-  valid1(
-    'a block comment with the marker directly after the element counts like a line comment',
-    blockTrailing,
   ),
 ];
 
+const one = (
+  name: string,
+  body: readonly string[],
+  target: string,
+  head?: readonly string[],
+): InvalidCase => invalid1(name, body, [entry(body, target)], head);
+
+const commentBody = [
+  err('ConnectionLost'),
+  'export const pg = airlock({',
+  '  classify,',
+  '  transient: [',
+  '    ConnectionLost, // safe: read-only',
+  '  ],',
+  '})',
+];
+const onlyBody = [
+  flagged('Throttled'),
+  err('Boom'),
+  flagged('Busy'),
+  list('Throttled, Boom, Busy'),
+];
+const spreadBody = [list('...common')];
+const notLiteralBody = ['export const pg = airlock({ classify, transient: retryable })'];
+const shorthandBody = ['export const pg = airlock({ classify, transient })'];
+
 const invalid: InvalidCase[] = [
-  invalid1(
-    'a transient error without a comment',
-    ['export const pg = airlock({', '  classify,', '  transient: [ConnectionLost],', '})'],
-    [['transientUnjustified', 3, 15]],
+  one(
+    'a listed class without the flag is reported',
+    [err('ConnectionLost'), list('ConnectionLost')],
+    'ConnectionLost',
   ),
-  invalid1(
-    'only the unjustified entries are reported',
-    [
-      'export const dynamo = airlock({',
-      '  classify,',
-      '  transient: [',
-      '    Throttled, // safe: GetItem and Query are read-only',
-      '    Timeout,',
-      '    ServerBusy, // safe: the request carries an idempotency token',
-      '  ],',
-      '})',
-    ],
-    [['transientUnjustified', 5, 5]],
+  one(
+    'a flag whose value is not true is reported',
+    [flagged('ConnectionLost', 'readonly transient = false'), list('ConnectionLost')],
+    'ConnectionLost',
   ),
-  invalid1(
-    'one trailing comment justifies only the element it touches',
-    ['export const pg = airlock({ classify, transient: [A, B] // safe: both are read-only', '})'],
-    [['transientUnjustified', 1, 51]],
+  one('only the unflagged entries are reported', onlyBody, 'Boom'),
+  one(
+    'a base class of the same file without the flag does not help',
+    [err('Base'), 'class Child extends Base {}', list('Child')],
+    'Child',
   ),
-  invalid1(
-    'a comment on another line does not count',
-    [
-      'export const pg = airlock({',
-      '  classify,',
-      '  transient: [',
-      '    // safe: read-only',
-      '    ConnectionLost,',
-      '  ],',
-      '})',
-    ],
-    [['transientUnjustified', 5, 5]],
+  one(
+    'a const bound to a class expression is checked like a class',
+    ['const Reset = class extends Error {}', list('Reset')],
+    'Reset',
   ),
-  invalid1(
-    'a marker without text or with a different marker does not count',
-    [
-      'export const pg = airlock({',
-      '  classify,',
-      '  transient: [',
-      '    A, // safe:',
-      '    B, // ok: read-only',
-      '    C, // Safe: read-only',
-      '  ],',
-      '})',
-    ],
-    [
-      ['transientUnjustified', 4, 5],
-      ['transientUnjustified', 5, 5],
-      ['transientUnjustified', 6, 5],
-    ],
+  one(
+    'a justification comment no longer silences an unflagged class',
+    commentBody,
+    'ConnectionLost',
   ),
-  invalid1(
-    'a transient value that is not an array literal',
-    ['export const pg = airlock({ classify, transient: retryable })'],
-    [['transientNotLiteral', 1, 50]],
+  one(
+    'a deadlock class on a statement-level airlock is reported',
+    [flagged('DeadlockDetected'), stmt('DeadlockDetected', "db.query('update t set a = 1')")],
+    'DeadlockDetected',
   ),
-  invalid1(
-    'a shorthand transient property is not a literal list',
-    ['export const pg = airlock({ classify, transient })'],
-    [['transientNotLiteral', 1, 39]],
+  one(
+    'a serialization failure on a statement-level airlock is reported, whatever its case',
+    [stmt('SerializationFailure', "db.query('select 1')")],
+    'SerializationFailure',
+    [...HEAD, "import { SerializationFailure } from './errors.ts';"],
   ),
-  invalid1(
-    'a spread element inside the list is not a literal entry',
-    [
-      'export const pg = airlock({',
-      '  classify,',
-      '  transient: [...common], // safe: shared list',
-      '})',
-    ],
-    [['transientNotLiteral', 3, 15]],
+  one(
+    'an entry that is both unflagged and a deadlock is reported once',
+    [err('DeadlockDetected'), stmt('DeadlockDetected', "db.query('x')")],
+    'DeadlockDetected',
   ),
-  invalid1(
+  invalid1('a transient value that is not an array literal', notLiteralBody, [
+    entry(notLiteralBody, 'retryable', 'transientNotLiteral'),
+  ]),
+  invalid1('a shorthand transient property is not a literal list', shorthandBody, [
+    ['transientNotLiteral', 1, shorthandBody.join('').indexOf('transient }') + 1],
+  ]),
+  invalid1('a spread element inside the list is not a literal entry', spreadBody, [
+    ['transientNotLiteral', 1, (spreadBody[0] as string).indexOf('...common') + 1],
+  ]),
+  one(
     'as const around a literal list is looked through',
-    ['export const pg = airlock({ classify, transient: [A] as const })'],
-    [['transientUnjustified', 1, 51]],
+    [err('A'), 'export const pg = airlock({ classify, transient: [A] as const })'],
+    'A',
   ),
-  invalid1(
+  one(
     'an airlock imported under an alias is followed',
-    ['export const x = gate({ classify, transient: [A] })'],
-    [['transientUnjustified', 1, 47]],
-    undefined,
+    [err('A'), 'export const x = gate({ classify, transient: [A] })'],
+    'A',
     ["import { airlock as gate } from '@better-effect/core';"],
   ),
-  invalid1(
-    'the marker option replaces the default marker',
-    [
-      'export const pg = airlock({',
-      '  classify,',
-      '  transient: [',
-      '    A, // idempotent: read-only',
-      '    B, // safe: read-only',
-      '  ],',
-      '})',
-    ],
-    [['transientUnjustified', 5, 5]],
-    [{ marker: 'idempotent:' }],
-  ),
-  invalid1(
+  one(
     'identical results on all hosts, no type information, idempotent',
-    ['export const pg = airlock({ classify, transient: [A] })'],
-    [['transientUnjustified', 1, 51]],
-  ),
-  // Block-comment cases of the "Justification comment" paragraph (prose in the feature, written here).
-  invalid1('a block comment with the marker but no text does not count', blockNoText, [
-    unjustified(blockNoText, 'A'),
-  ]),
-  invalid1('a block comment with a different marker does not count', blockOther, [
-    unjustified(blockOther, 'A'),
-  ]),
-  invalid1('a block comment on another line does not count', blockFar, [
-    unjustified(blockFar, 'ConnectionLost'),
-  ]),
-  invalid1(
-    'a block comment with the marker justifies only its own element',
-    [
-      'export const pg = airlock({',
-      '  classify,',
-      '  transient: [',
-      `    A, ${block('safe: read-only')}`,
-      '    B,',
-      '  ],',
-      '})',
-    ],
-    [['transientUnjustified', 5, 5]],
+    [err('A'), list('A')],
+    'A',
   ),
 ];
 
@@ -526,21 +539,10 @@ runRuleCases(
 );
 
 describe('airlock-transient-safe options', () => {
-  it('[airlock-transient-safe] the exported default marker is the documented one', () => {
-    expect(DEFAULT_SAFE_MARKER).toBe('safe:');
-  });
-
-  it('[airlock-transient-safe] a valid marker is accepted', () => {
+  it('[airlock-transient-safe] the rule takes no options', () => {
+    expect(acceptsOptions('airlock-transient-safe', airlockTransientSafeRule, [])).toBe(true);
     expect(
-      acceptsOptions('airlock-transient-safe', airlockTransientSafeRule, [
-        { marker: 'idempotent:' },
-      ]),
-    ).toBe(true);
-  });
-
-  it('[airlock-transient-safe] an invalid option value is rejected by the schema', () => {
-    expect(
-      acceptsOptions('airlock-transient-safe', airlockTransientSafeRule, [{ marker: 42 }]),
+      acceptsOptions('airlock-transient-safe', airlockTransientSafeRule, [{ marker: 'safe:' }]),
     ).toBe(false);
   });
 });
