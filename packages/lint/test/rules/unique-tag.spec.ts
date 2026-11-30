@@ -229,7 +229,7 @@ export class Late extends Tagged('Slow')<{ ms: number }> {}
 Scenario: H7, a tag equal to a standard platform error name is reported, naming the platform
   Given the source below
   When the rule runs
-  Then it reports `duplicateTag` at 2:39 covering "'TypeError'" with data `{ tag: 'TypeError', other: 'platform' }`
+  Then it reports `duplicateTag` at 2:38 covering "'TypeError'" with data `{ tag: 'TypeError', other: 'platform' }`
   And it reports `duplicateTag` at 3:37 covering "'AbortError'" with data `{ tag: 'AbortError', other: 'platform' }`
   And no fix and no suggestion is offered
 ```
@@ -485,7 +485,7 @@ const invalid: InvalidCase[] = [
     ),
     filename: 'src/sample.ts',
     errors: [
-      reportAt('duplicateTag', 2, 39, { tag: 'TypeError', other: 'platform' }),
+      reportAt('duplicateTag', 2, 38, { tag: 'TypeError', other: 'platform' }),
       reportAt('duplicateTag', 3, 37, { tag: 'AbortError', other: 'platform' }),
     ],
     output: null,
