@@ -240,7 +240,7 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
         context.report({ node, messageId: 'pendingInner' });
         return;
       }
-      const query = queryOf(body, coreOf);
+      const query = queryOf(body, coreOf, undefined, record);
       if (query === undefined) {
         context.report({ node, messageId: 'fallbackLogAnnotation' });
         return;
