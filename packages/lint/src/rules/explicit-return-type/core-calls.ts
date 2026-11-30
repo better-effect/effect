@@ -4,7 +4,7 @@ import type { NodeRecord } from '../../kit/ast.ts';
 
 const CORE_SOURCE = '@better-effect/core';
 
-/** Local names bound by value imports from `@better-effect/core` (named, default and namespace). */
+/** Local names bound by value imports from `@better-effect/core`, plus same-file constants built by a core call. */
 export function coreImportNames(program: Node): ReadonlySet<string> {
   const names = new Set<string>();
   const body = asRecord(program)['body'];
@@ -23,7 +23,35 @@ export function coreImportNames(program: Node): ReadonlySet<string> {
       if (isRecord(local) && typeof local['name'] === 'string') names.add(local['name']);
     }
   }
+  addWrapperConstants(body, names);
   return names;
+}
+
+/** Top-level constants initialised by a core call (e.g. an airlock wrapper); calling them counts as a core call. */
+function addWrapperConstants(body: readonly unknown[], names: Set<string>): void {
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const statement of body) {
+      if (!isRecord(statement)) continue;
+      const declaration =
+        statement['type'] === 'ExportNamedDeclaration' ? statement['declaration'] : statement;
+      if (!isRecord(declaration) || declaration['type'] !== 'VariableDeclaration') continue;
+      const declarators = Array.isArray(declaration['declarations'])
+        ? (declaration['declarations'] as readonly unknown[])
+        : [];
+      for (const declarator of declarators) {
+        if (!isRecord(declarator)) continue;
+        const id = declarator['id'];
+        if (!isRecord(id) || id['type'] !== 'Identifier') continue;
+        const name = String(id['name']);
+        if (!names.has(name) && isCoreCall(declarator['init'], names)) {
+          names.add(name);
+          grew = true;
+        }
+      }
+    }
+  }
 }
 
 /** True for a call whose innermost callee is an identifier (or a member of one) imported from the core package. */
