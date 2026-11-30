@@ -1,5 +1,15 @@
 // Public entry of @better-effect/lint. Named re-exports only (no wildcard re-exports).
-export { PLUGIN_PREFIX, borrowed, buildPresets, configs, plugin, presets } from './presets.ts';
+export {
+  OXLINT_PRESET_FILES,
+  PLUGIN_PREFIX,
+  borrowed,
+  buildPresets,
+  configs,
+  plugin,
+  presetRowIds,
+  presets,
+  renderOxlintPreset,
+} from './presets.ts';
 export type {
   Borrowed,
   BorrowedRule,

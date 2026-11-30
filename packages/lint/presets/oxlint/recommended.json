@@ -1,0 +1,25 @@
+{
+  "jsPlugins": [
+    {
+      "name": "@better-effect",
+      "specifier": "@better-effect/lint"
+    }
+  ],
+  "rules": {
+    "@better-effect/no-floating-op": "error",
+    "@better-effect/forward-signal": "error",
+    "@better-effect/no-fail-without-return": "error",
+    "@better-effect/no-throw-failure": "error",
+    "@better-effect/no-nested-run": "error",
+    "@better-effect/no-tag-class-mismatch": "error",
+    "@better-effect/require-using": "error",
+    "@better-effect/no-generator-ops": "error",
+    "@better-effect/no-pipe-chains": "error",
+    "@better-effect/airlock-transient-safe": "error",
+    "@better-effect/no-raw-throwing-call": "warn",
+    "@better-effect/explicit-scope-exit": "error",
+    "@better-effect/no-instant-network-retry": "warn",
+    "@better-effect/no-duration-string": "error",
+    "@better-effect/no-effect-data-shape": "error"
+  }
+}

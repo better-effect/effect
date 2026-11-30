@@ -1,10 +1,13 @@
+import { eslintCompatPlugin } from '@oxlint/plugins';
+import { CATALOGUE, presetMembers } from './catalogue.ts';
 import type { CatalogueRow, PresetName } from './catalogue.ts';
 import type { YagniRule } from './kit/create-rule.ts';
+import { rules } from './rules/index.ts';
 
 /** Severity of one rule inside a preset. */
 export type RuleLevel = 'error' | 'warn' | 'off';
 
-/** Rule settings of a preset keyed by the full rule id (`yagni-effect/<name>`). */
+/** Rule settings of a preset keyed by the full rule id (`@better-effect/<name>`). */
 export type PresetRules = Readonly<Record<string, RuleLevel>>;
 
 /** The four generated presets, each a rule map. */
@@ -38,39 +41,154 @@ export interface YagniPlugin {
   readonly borrowed: Borrowed;
 }
 
-/** Prefix of our rule ids in configs until the package rename. */
-export const PLUGIN_PREFIX = 'yagni-effect';
+/** Prefix of our rule ids in configs. */
+export const PLUGIN_PREFIX = '@better-effect';
+
+const PLUGIN_VERSION = '0.0.0';
+const PRESET_NAMES: readonly PresetName[] = [
+  'recommended',
+  'strict',
+  'migrate-from-effect',
+  'typed',
+];
+
+/** Rows kept out of every preset until PT-15 decides how return types are enforced. */
+const EXCLUDED_ROWS: ReadonlySet<string> = new Set(['explicit-return-type']);
+
+function isPresetName(value: string): value is PresetName {
+  return PRESET_NAMES.some((name) => name === value);
+}
+
+function levelIn(preset: PresetName, row: CatalogueRow): RuleLevel {
+  return preset === 'strict' || preset === 'migrate-from-effect' ? 'error' : row.severity;
+}
 
 /** Builds the four presets from catalogue rows (built rows only); throws naming a row whose preset is unknown. */
 export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
-  throw new Error(`not implemented (${String(catalogue.length)} rows)`);
+  const out: Record<PresetName, Record<string, RuleLevel>> = {
+    recommended: {},
+    strict: {},
+    'migrate-from-effect': {},
+    typed: {},
+  };
+  for (const row of catalogue) {
+    for (const name of row.presets) {
+      if (!isPresetName(name)) {
+        throw new Error(`catalogue row "${row.id}" names unknown preset "${String(name)}"`);
+      }
+      if (row.status !== 'built' || EXCLUDED_ROWS.has(row.id)) continue;
+      out[name][`${PLUGIN_PREFIX}/${row.id}`] = levelIn(name, row);
+    }
+  }
+  return out;
 }
 
-const EMPTY_RULES: PresetRules = {};
-
 /** The presets generated from the shipped catalogue. */
-export const presets: Presets = {
-  recommended: EMPTY_RULES,
-  strict: EMPTY_RULES,
-  'migrate-from-effect': EMPTY_RULES,
-  typed: EMPTY_RULES,
-};
-
-/** Flat-config arrays per preset, usable in ESLint and rslint. */
-export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>> = {
-  recommended: [],
-  strict: [],
-  'migrate-from-effect': [],
-  typed: [],
-};
+export const presets: Presets = buildPresets(CATALOGUE);
 
 /** Borrowed third-party rule lists. */
-export const borrowed: Borrowed = { repo: [] };
+export const borrowed: Borrowed = {
+  repo: [
+    {
+      id: 'no-restricted-syntax',
+      level: 'error',
+      options: [
+        {
+          selector: 'ExportAllDeclaration',
+          message: 'Use named re-exports instead of "export *".',
+        },
+        {
+          selector: 'ImportNamespaceSpecifier',
+          message: 'Use named imports instead of "import * as".',
+        },
+        {
+          selector: 'TSEnumDeclaration',
+          message: 'Use a literal union or a const object instead of an enum.',
+        },
+        {
+          selector: 'TSModuleDeclaration:not([declare=true])',
+          message: 'Use ES modules instead of non-ambient namespaces.',
+        },
+        {
+          selector: 'TSParameterProperty',
+          message: 'Declare the field and assign it in the constructor body.',
+        },
+      ],
+      note: 'Hard repo rules: no wildcard exports or imports, enums, namespaces or parameter properties (erasable syntax only).',
+    },
+    {
+      id: '@typescript-eslint/consistent-type-imports',
+      level: 'error',
+      options: [{ prefer: 'type-imports', fixStyle: 'separate-type-imports' }],
+      note: 'Type-only names come from a top-level "import type" statement.',
+    },
+    {
+      id: '@typescript-eslint/no-import-type-side-effects',
+      level: 'error',
+      options: [],
+      note: 'Keeps "import type" statements free of inline type specifiers so they stay erasable.',
+    },
+    {
+      id: 'no-restricted-imports',
+      level: 'error',
+      options: [
+        {
+          patterns: [
+            {
+              group: ['effect', 'effect/*', '@effect/*'],
+              message: 'Library code must not import effect or @effect/*.',
+            },
+          ],
+        },
+      ],
+      note: 'Library sources never depend on effect or @effect/* packages.',
+    },
+  ],
+};
+
+const base = eslintCompatPlugin({ meta: { name: PLUGIN_PREFIX }, rules });
 
 /** The plugin object. */
 export const plugin: YagniPlugin = {
-  meta: { name: PLUGIN_PREFIX, version: '0.0.0' },
-  rules: {},
-  configs,
+  meta: { name: PLUGIN_PREFIX, version: PLUGIN_VERSION },
+  rules: base.rules,
+  get configs() {
+    return configs;
+  },
   borrowed,
 };
+
+function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
+  return [
+    {
+      name: `${PLUGIN_PREFIX}/${name}`,
+      plugins: { [PLUGIN_PREFIX]: plugin },
+      rules: presets[name],
+    },
+  ];
+}
+
+/** Flat-config arrays per preset, usable in ESLint and rslint. */
+export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>> = {
+  recommended: flatConfigs('recommended'),
+  strict: flatConfigs('strict'),
+  'migrate-from-effect': flatConfigs('migrate-from-effect'),
+  typed: flatConfigs('typed'),
+};
+
+/** Renders the oxlint JSON preset text of a preset: our plugin as a jsPlugin plus the rule levels. */
+export function renderOxlintPreset(name: PresetName): string {
+  const json = {
+    jsPlugins: [{ name: PLUGIN_PREFIX, specifier: '@better-effect/lint' }],
+    rules: presets[name],
+  };
+  return `${JSON.stringify(json, null, 2)}\n`;
+}
+
+/** Names of the presets that ship as oxlint JSON files. */
+export const OXLINT_PRESET_FILES: readonly PresetName[] = ['recommended', 'migrate-from-effect'];
+
+/** Ids of the built rows of a preset (catalogue order), for diagnostics. */
+export function presetRowIds(name: PresetName): readonly string[] {
+  return presetMembers(name);
+}

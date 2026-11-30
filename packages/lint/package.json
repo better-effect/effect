@@ -5,6 +5,7 @@
   "license": "MIT",
   "files": [
     "dist",
+    "presets",
     "README.md"
   ],
   "type": "module",
@@ -16,7 +17,8 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./presets/oxlint/*.json": "./presets/oxlint/*.json"
   },
   "publishConfig": {
     "exports": {
@@ -25,8 +27,12 @@
         "import": "./dist/index.js",
         "default": "./dist/index.js"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./presets/oxlint/*.json": "./presets/oxlint/*.json"
     }
+  },
+  "scripts": {
+    "gen:presets": "node src/gen-oxlint-presets.ts"
   },
   "engines": {
     "node": ">=24"
