@@ -199,6 +199,21 @@ export const collect = (lines: string[]): MigratedLogger => {
 };
 ```
 
+
+```gherkin
+@rule:migrate-logging @fix:auto @phase3 @D-41 @DV-24 @T-876 @map:Logger.layer @e2e:e2e-sample/test/sample.test.ts:97
+Scenario: Logger.layer over a logger value that is not an inline Logger.make becomes a factory entry
+  Given `Logger.layer([collectLogs(lines)])` where `collectLogs` is a function of the project that returns the logger
+  When the rule runs with --fix
+  Then it reports `autoLogger` at 2:18 and the layer becomes `{ log: () => collectLogs(lines) }` (the value is already the logger of the log dep, so nothing is converted here)
+```
+```ts
+const logLayer = Logger.layer([collectLogs(lines)]);
+```
+```ts
+const logLayer = { log: () => collectLogs(lines) };
+```
+
 ## Fallback reports (code stays valid)
 
 ```gherkin
@@ -495,6 +510,12 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('fallbackLogger')],
     output: null,
+  },
+  {
+    name: '[migrate-logging] Logger.layer over a logger value that is not an inline Logger.make becomes a factory entry',
+    code: withHeader('const logLayer = Logger.layer([collectLogs(lines)]);'),
+    errors: [reportAt('autoLogger', 2, 18)],
+    output: withHeader('const logLayer = { log: () => collectLogs(lines) };'),
   },
 ];
 
