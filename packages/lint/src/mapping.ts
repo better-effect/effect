@@ -96,8 +96,6 @@ export interface MappingEntry {
   readonly introduces: readonly string[];
   /** Fix kind. */
   readonly fix: FixKind;
-  /** Transitional: the fix kind the rules used before phase 3 (every migrate row is now `auto`); removed once the rules adopt the new targets. */
-  readonly legacyFix: FixKind;
   /** Rule that owns the entry. */
   readonly rule: RuleId;
   /** Guide section explaining the entry. */

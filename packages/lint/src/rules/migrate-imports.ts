@@ -18,6 +18,12 @@ export const PACKAGE_ORDER: readonly string[] = [
   '@better-effect/test',
 ];
 
+/** Mapped members whose owning rule has no rewrite for any shape (it only reports a fallback), so they stay a manual member here. */
+const FALLBACK_ONLY_MEMBERS: ReadonlySet<string> = new Set([
+  'Effect.runFork',
+  'Effect.runSyncExit',
+]);
+
 const KNOWN_BY_NAME: ReadonlyMap<string, KnownName> = new Map(
   KNOWN_NAMES.map((entry) => [entry.name, entry]),
 );
@@ -239,8 +245,14 @@ function collectFindings(context: Context, programNode: Node): readonly Finding[
     const use = useAt(identifier, bindings);
     if (use === undefined) continue;
     const entry = lookup(use.module, use.member);
-    if (entry !== undefined && entry.legacyFix !== 'manual' && entry.rule !== 'migrate-imports')
+    if (
+      entry !== undefined &&
+      entry.fix !== 'manual' &&
+      entry.rule !== 'migrate-imports' &&
+      !FALLBACK_ONLY_MEMBERS.has(entry.key)
+    ) {
       continue;
+    }
     const anchor: GuideAnchor = entry?.anchor ?? fateOf(use.module)?.anchor ?? 'not-yet-covered';
     findings.push({
       node: asNode(use.node),

@@ -7,38 +7,12 @@ import type { EffectBinding } from './effect-bindings.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-const pendingCache = new WeakMap<object, boolean>();
-
-function isAutoUse(node: NodeRecord, bindings: Bindings): boolean {
-  const type = node['type'];
-  if (type !== 'MemberExpression' && type !== 'TSQualifiedName' && type !== 'Identifier') {
-    return false;
-  }
-  const resolved = resolveEffectMember(node as unknown as Node, bindings);
-  return resolved !== undefined && lookup(resolved.module, resolved.member)?.legacyFix === 'auto';
-}
-
 /**
- * True when any descendant of `node` resolves to a mapping entry with fix `auto` (inner-first ownership).
- * The callee of a call node is the node's own use and is not counted. The scan uses an explicit stack and
- * the result is memoised per node.
+ * True when any descendant of `node` resolves to a mapping entry with fix `auto` (inner-first ownership); the callee
+ * of a call node is the node's own use and is not counted. Same check as `hasPendingInnerUse` without `includeCallee`.
  */
 export function hasPendingAutoDescendant(node: Node, bindings: Bindings): boolean {
-  const root = asRecord(node);
-  const cached = pendingCache.get(root);
-  if (cached !== undefined) return cached;
-  const stack: NodeRecord[] = [];
-  const callee = root['type'] === 'CallExpression' ? root['callee'] : undefined;
-  for (const child of childNodes(root)) if (child !== callee) stack.push(child);
-  let found = false;
-  while (stack.length > 0 && !found) {
-    const current = stack.pop();
-    if (current === undefined) break;
-    if (isAutoUse(current, bindings)) found = true;
-    else stack.push(...childNodes(current));
-  }
-  pendingCache.set(root, found);
-  return found;
+  return hasPendingInnerUse(node, bindings);
 }
 
 function isFunction(node: NodeRecord): boolean {
