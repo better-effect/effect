@@ -28,6 +28,10 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
   same file; after --fix the class is an interface plus the constant `deliveryAlb` and the use reads that constant, in all three hosts.
   The same scenarios above cover it; EXPECTED lists the class finding (1:14) and the use finding (4:21).
 
+  T-1311: the `migrate` fixture also holds `services-factory.ts`, an arrow function annotated `Layer.Layer<Config, Bad>` that returns
+  `Layer.effect(Config, ...)`; after --fix the annotation is gone and the body is the parenthesised factory map `({ config: () => ... })`,
+  in all three hosts. The same scenarios above cover it; EXPECTED lists the type finding (1:30) and the call finding (1:58).
+
   Scenario: the allow-list names the four typed rows as typed-only (no-leaky-failure-body, no-orphan-promise, no-tag-on-data, no-unmapped-failure)
 
   Added scenarios (same feature, our words):
@@ -77,6 +81,8 @@ const EXPECTED: Readonly<Record<FixtureName, readonly ParityFinding[]>> = {
     { rule: '@better-effect/migrate-resources', file: 'src/resources.ts', line: 1, col: 30 },
     { rule: '@better-effect/migrate-services', file: 'src/services.ts', line: 1, col: 14 },
     { rule: '@better-effect/migrate-services', file: 'src/services.ts', line: 4, col: 21 },
+    { rule: '@better-effect/migrate-services', file: 'src/services-factory.ts', line: 1, col: 30 },
+    { rule: '@better-effect/migrate-services', file: 'src/services-factory.ts', line: 1, col: 58 },
   ],
   recommended: [
     { rule: '@better-effect/no-duration-string', file: 'src/duration-string.ts', line: 4, col: 15 },

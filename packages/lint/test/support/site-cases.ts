@@ -405,6 +405,11 @@ export const SITE_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-services',
+    messageId: 'autoLayerReturnType',
+    code: "import { Context, Effect, Layer, ManagedRuntime } from 'effect';\nexport const configLayer = (env: Env): Layer.Layer<Config, BadConfig> => Layer.effect(Config, build(env));",
+  },
+  {
+    rule: 'migrate-services',
     messageId: 'autoManagedRuntime',
     code: "import { Context, Effect, Layer, ManagedRuntime } from 'effect';\nexport const makeRuntime = () => ManagedRuntime.make(makeStoreLayer(fetchItem));",
     options: [{ plainDepsImports: ['makeStoreLayer:Store'] }],
