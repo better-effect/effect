@@ -217,7 +217,7 @@ describe('compose', () => {
     expect(index).toMatch(/handle: routeWebhook\b/);
     expect(index).toMatch(/abandonAfter: [A-Z][A-Z0-9_]*\b/);
     expect(index).toMatch(/const [A-Z][A-Z0-9_]* = \d[\d_]*;/);
-    expect(index).toMatch(/import \{ lambdaHandler \} from '\.\/airlocks\/lambda\.ts';/);
+    expect(index).toMatch(/import \{ lambdaHandler \} from '\.\.\/airlocks\/lambda\.ts';/);
     expect(index).not.toContain('const rt = wire(layer)');
     expect(await readFileText(dir, 'src/config.ts')).toBe(CONFIG);
     expect(await readFileText(dir, 'src/aws.ts')).toBe(AWS);
