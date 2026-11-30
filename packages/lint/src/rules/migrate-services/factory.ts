@@ -4,7 +4,7 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { depKey } from '../../kit/names.ts';
-import { entryFor } from './layers.ts';
+import { typedEntry } from './layers.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -98,7 +98,7 @@ export function factoryConstants(
   for (const member of members) {
     const layer = staticLayerOf(member, bindings);
     if (layer === undefined) return undefined;
-    const entry = entryFor(layer.member, key, sourceCode.getText(asNode(layer.value)));
+    const entry = typedEntry(sourceCode, layer.member, key, layer.value, className);
     if (entry === undefined) return undefined;
     const constant = factoryConstName(className, layer.name);
     lines.push(`export const ${constant} = {\n  ${entry},\n};`);
