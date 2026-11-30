@@ -68,23 +68,24 @@ export const noUnboundedCapacityRule: YagniRule = defineYagniRule({
           }
           return true;
         };
+        const isPositiveInfinity = (node: NodeRecord): boolean => {
+          const object = node['object'];
+          const property = node['property'];
+          return (
+            node['computed'] !== true &&
+            isRecord(object) &&
+            object['name'] === 'Number' &&
+            isRecord(property) &&
+            property['name'] === 'POSITIVE_INFINITY' &&
+            isUnshadowedGlobal(node, 'Number')
+          );
+        };
         const isInfinite = (node: unknown, allowText: boolean): node is NodeRecord => {
           if (!isRecord(node)) return false;
           if (node['type'] === 'Identifier') {
             return node['name'] === 'Infinity' && isUnshadowedGlobal(node, 'Infinity');
           }
-          if (node['type'] === 'MemberExpression') {
-            const object = node['object'];
-            const property = node['property'];
-            return (
-              node['computed'] !== true &&
-              isRecord(object) &&
-              object['name'] === 'Number' &&
-              isRecord(property) &&
-              property['name'] === 'POSITIVE_INFINITY' &&
-              isUnshadowedGlobal(node, 'Number')
-            );
-          }
+          if (node['type'] === 'MemberExpression') return isPositiveInfinity(node);
           return allowText && stringTextOf(node) === 'unbounded';
         };
         const justified = (node: NodeRecord): boolean => {
@@ -101,22 +102,21 @@ export const noUnboundedCapacityRule: YagniRule = defineYagniRule({
           const property = objectProperty(object, key);
           return property?.['value'];
         };
-        const walk = (node: NodeRecord): void => {
-          if (node['type'] === 'CallExpression') {
-            const found = beCallee(node['callee'], names, namespaces);
-            const args = node['arguments'];
-            const first: unknown = Array.isArray(args) ? args[0] : undefined;
-            if (found !== undefined) {
-              if (found.name === 'semaphore') flag(first, false);
-              else if (found.name === 'channel' || found.name === 'topic') {
-                flag(valueOf(first, 'capacity'), false);
-              }
-              if (flagConcurrency && Array.isArray(args)) {
-                for (const arg of args as readonly unknown[])
-                  flag(valueOf(arg, 'concurrency'), true);
-              }
-            }
+        const flagCall = (call: NodeRecord): void => {
+          const found = beCallee(call['callee'], names, namespaces);
+          if (found === undefined) return;
+          const args = call['arguments'];
+          const first: unknown = Array.isArray(args) ? args[0] : undefined;
+          if (found.name === 'semaphore') flag(first, false);
+          else if (found.name === 'channel' || found.name === 'topic') {
+            flag(valueOf(first, 'capacity'), false);
           }
+          if (flagConcurrency && Array.isArray(args)) {
+            for (const arg of args as readonly unknown[]) flag(valueOf(arg, 'concurrency'), true);
+          }
+        };
+        const walk = (node: NodeRecord): void => {
+          if (node['type'] === 'CallExpression') flagCall(node);
           for (const child of childNodes(node)) walk(child);
         };
         walk(asRecord(program));
