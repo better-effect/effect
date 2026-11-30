@@ -23,14 +23,19 @@ import {
   sys,
 } from 'typescript';
 import type {
+  BindingElement,
   CallExpression,
   Expression,
   Node,
+  ObjectLiteralElementLike,
   ObjectLiteralExpression,
+  NamedImports,
+  ParameterDeclaration,
   Program,
   PropertyName,
   SignatureDeclaration,
   SourceFile,
+  Statement,
   VariableDeclaration,
 } from 'typescript';
 import type { FactoryGraph, FactoryNode } from '../compose.ts';
@@ -106,46 +111,55 @@ function propertyName(name: PropertyName): string | undefined {
   return isIdentifier(name) || isStringLiteral(name) ? name.text : undefined;
 }
 
+function typeLiteralReads(parameter: ParameterDeclaration): readonly (string | undefined)[] {
+  if (parameter.type === undefined || !isTypeLiteralNode(parameter.type)) return [];
+  return parameter.type.members.flatMap((member) =>
+    member.name === undefined ? [] : [propertyName(member.name)],
+  );
+}
+
+function bindingElementRead(element: BindingElement): string | undefined {
+  if (element.propertyName !== undefined) return propertyName(element.propertyName);
+  return isIdentifier(element.name) ? element.name.text : undefined;
+}
+
+function accessedKey(n: Node, paramName: string): string | undefined {
+  if (isPropertyAccessExpression(n) && isIdentifier(n.expression)) {
+    return n.expression.text === paramName ? n.name.text : undefined;
+  }
+  if (
+    isElementAccessExpression(n) &&
+    isIdentifier(n.expression) &&
+    n.expression.text === paramName &&
+    isStringLiteral(n.argumentExpression)
+  ) {
+    return n.argumentExpression.text;
+  }
+  return undefined;
+}
+
+function parameterReads(
+  fn: SignatureDeclaration,
+  parameter: ParameterDeclaration,
+): readonly (string | undefined)[] {
+  if (isObjectBindingPattern(parameter.name)) {
+    return parameter.name.elements.map(bindingElementRead);
+  }
+  if (!isIdentifier(parameter.name)) return [];
+  const paramName = parameter.name.text;
+  const keys: (string | undefined)[] = [];
+  walk(fn, (n) => {
+    keys.push(accessedKey(n, paramName));
+  });
+  return keys;
+}
+
 function readsOf(fn: SignatureDeclaration): readonly string[] {
   const parameter = fn.parameters[0];
   if (parameter === undefined) return [];
   const reads: string[] = [];
-  const add = (name: string | undefined): void => {
+  for (const name of [...typeLiteralReads(parameter), ...parameterReads(fn, parameter)]) {
     if (name !== undefined && !reads.includes(name)) reads.push(name);
-  };
-  if (parameter.type !== undefined && isTypeLiteralNode(parameter.type)) {
-    for (const member of parameter.type.members) {
-      if (member.name !== undefined) add(propertyName(member.name));
-    }
-  }
-  if (isObjectBindingPattern(parameter.name)) {
-    for (const element of parameter.name.elements) {
-      add(
-        element.propertyName !== undefined
-          ? propertyName(element.propertyName)
-          : isIdentifier(element.name)
-            ? element.name.text
-            : undefined,
-      );
-    }
-  } else if (isIdentifier(parameter.name)) {
-    const paramName = parameter.name.text;
-    walk(fn, (n) => {
-      if (
-        isPropertyAccessExpression(n) &&
-        isIdentifier(n.expression) &&
-        n.expression.text === paramName
-      ) {
-        add(n.name.text);
-      } else if (
-        isElementAccessExpression(n) &&
-        isIdentifier(n.expression) &&
-        n.expression.text === paramName &&
-        isStringLiteral(n.argumentExpression)
-      ) {
-        add(n.argumentExpression.text);
-      }
-    });
   }
   return reads;
 }
@@ -161,22 +175,25 @@ export function factoryMap(
   if (!isObjectLiteralExpression(literal) || literal.properties.length === 0) return undefined;
   const nodes: FactoryNode[] = [];
   for (const property of literal.properties) {
-    if (isMethodDeclaration(property)) {
-      const key = propertyName(property.name);
-      if (key === undefined) return undefined;
-      nodes.push({ key, file, reads: readsOf(property) });
-    } else if (isPropertyAssignment(property)) {
-      const value = unwrap(property.initializer);
-      const key = propertyName(property.name);
-      if (key === undefined || !(isArrowFunction(value) || isFunctionExpression(value))) {
-        return undefined;
-      }
-      nodes.push({ key, file, reads: readsOf(value) });
-    } else {
-      return undefined;
-    }
+    const node = factoryNode(property, file);
+    if (node === undefined) return undefined;
+    nodes.push(node);
   }
   return nodes;
+}
+
+function factoryNode(property: ObjectLiteralElementLike, file: string): FactoryNode | undefined {
+  if (isMethodDeclaration(property)) {
+    const key = propertyName(property.name);
+    return key === undefined ? undefined : { key, file, reads: readsOf(property) };
+  }
+  if (!isPropertyAssignment(property)) return undefined;
+  const value = unwrap(property.initializer);
+  const key = propertyName(property.name);
+  if (key === undefined || !(isArrowFunction(value) || isFunctionExpression(value))) {
+    return undefined;
+  }
+  return { key, file, reads: readsOf(value) };
 }
 
 function resolveImport(
@@ -210,33 +227,67 @@ function findWireCall(sf: SourceFile): CallExpression | undefined {
   return found;
 }
 
-/** Finds the map that one spread identifier names: a const of the entry file or a named relative import. */
-function resolveSpread(program: Program, sf: SourceFile, local: string): MapSpread | string {
-  let owner = sf;
-  let target: VariableDeclaration | undefined = topLevelConst(sf, local);
-  if (target === undefined) {
-    for (const statement of sf.statements) {
-      if (
-        !isImportDeclaration(statement) ||
-        !isStringLiteral(statement.moduleSpecifier) ||
-        !statement.moduleSpecifier.text.startsWith('.') ||
-        statement.importClause?.namedBindings === undefined ||
-        !isNamedImports(statement.importClause.namedBindings)
-      ) {
-        continue;
-      }
-      for (const element of statement.importClause.namedBindings.elements) {
-        if (element.name.text !== local) continue;
-        const module = resolveImport(program, sf, statement.moduleSpecifier.text);
-        if (module === undefined)
-          return `\`${local}\` is imported from a file the program cannot resolve`;
-        owner = module;
-        target = topLevelConst(module, (element.propertyName ?? element.name).text);
-      }
+interface ImportedTarget {
+  readonly owner: SourceFile;
+  readonly target: VariableDeclaration | undefined;
+}
+
+function relativeNamedBindings(statement: Statement): NamedImports | undefined {
+  if (!isImportDeclaration(statement) || !isStringLiteral(statement.moduleSpecifier)) {
+    return undefined;
+  }
+  const bindings = statement.importClause?.namedBindings;
+  if (!statement.moduleSpecifier.text.startsWith('.')) return undefined;
+  return bindings !== undefined && isNamedImports(bindings) ? bindings : undefined;
+}
+
+/** The named relative import specifiers of a file that bind `local`. */
+function relativeNamedImports(
+  sf: SourceFile,
+  local: string,
+): readonly { specifier: string; imported: string }[] {
+  const found: { specifier: string; imported: string }[] = [];
+  for (const statement of sf.statements) {
+    const bindings = relativeNamedBindings(statement);
+    if (bindings === undefined || !isImportDeclaration(statement)) continue;
+    const specifier = isStringLiteral(statement.moduleSpecifier)
+      ? statement.moduleSpecifier.text
+      : '';
+    for (const element of bindings.elements) {
+      if (element.name.text !== local) continue;
+      found.push({ specifier, imported: (element.propertyName ?? element.name).text });
     }
   }
-  if (target === undefined)
+  return found;
+}
+
+/** Follows the named relative imports of `local`; the last match wins, an unresolvable one is reported as a string. */
+function resolveImportedTarget(
+  program: Program,
+  sf: SourceFile,
+  local: string,
+): ImportedTarget | string {
+  let result: ImportedTarget = { owner: sf, target: undefined };
+  for (const { specifier, imported } of relativeNamedImports(sf, local)) {
+    const module = resolveImport(program, sf, specifier);
+    if (module === undefined) {
+      return `\`${local}\` is imported from a file the program cannot resolve`;
+    }
+    result = { owner: module, target: topLevelConst(module, imported) };
+  }
+  return result;
+}
+
+/** Finds the map that one spread identifier names: a const of the entry file or a named relative import. */
+function resolveSpread(program: Program, sf: SourceFile, local: string): MapSpread | string {
+  const own = topLevelConst(sf, local);
+  const resolved: ImportedTarget | string =
+    own === undefined ? resolveImportedTarget(program, sf, local) : { owner: sf, target: own };
+  if (typeof resolved === 'string') return resolved;
+  const { owner, target } = resolved;
+  if (target === undefined) {
     return `\`${local}\` is not a const of this file or a named relative import`;
+  }
   const nodes = factoryMap(target, owner.fileName);
   if (nodes === undefined) return `\`${local}\` is not an object literal of factory functions`;
   return { local, file: owner.fileName, nodes };
@@ -286,6 +337,24 @@ function findCycle(
 
 const EMPTY_GRAPH = (entry: string): FactoryGraph => ({ entry, factories: [], cycle: [] });
 
+/** Resolves every spread of a layer object; a string is the problem that stopped it. */
+function resolveSpreads(
+  program: Program,
+  sf: SourceFile,
+  layer: ObjectLiteralExpression,
+): readonly MapSpread[] | string {
+  const spreads: MapSpread[] = [];
+  for (const property of layer.properties) {
+    if (!isSpreadAssignment(property) || !isIdentifier(property.expression)) {
+      return 'the layer object holds something other than spread factory maps';
+    }
+    const spread = resolveSpread(program, sf, property.expression.text);
+    if (typeof spread === 'string') return spread;
+    spreads.push(spread);
+  }
+  return spreads;
+}
+
 /** Reads an entry file: its first `wire(identifier)` call, the layer object it names and the factory maps spread into it. */
 export function analyseEntry(program: Program, entry: string): EntryAnalysis {
   const sf = program.getSourceFile(entry);
@@ -304,20 +373,12 @@ export function analyseEntry(program: Program, entry: string): EntryAnalysis {
   if (wireCall === undefined || arg === undefined || !isIdentifier(arg)) return none();
   const failed = (problem: string): EntryAnalysis => ({ ...none(problem), wireCall });
   const layerDecl = topLevelConst(sf, arg.text);
-  const layer: ObjectLiteralExpression | undefined =
-    layerDecl?.initializer === undefined ? undefined : asObject(unwrap(layerDecl.initializer));
+  const layer = layerDecl === undefined ? undefined : layerObject(layerDecl);
   if (layerDecl === undefined || layer === undefined) {
     return failed(`\`wire(${arg.text})\` does not name a top-level const object literal`);
   }
-  const spreads: MapSpread[] = [];
-  for (const property of layer.properties) {
-    if (!isSpreadAssignment(property) || !isIdentifier(property.expression)) {
-      return failed('the layer object holds something other than spread factory maps');
-    }
-    const spread = resolveSpread(program, sf, property.expression.text);
-    if (typeof spread === 'string') return failed(spread);
-    spreads.push(spread);
-  }
+  const spreads = resolveSpreads(program, sf, layer);
+  if (typeof spreads === 'string') return failed(spreads);
   const { order, cycle } = orderFactories(spreads.flatMap((spread) => spread.nodes));
   return {
     sf,
@@ -328,6 +389,12 @@ export function analyseEntry(program: Program, entry: string): EntryAnalysis {
     graph: { entry, factories: order, cycle },
     problem: undefined,
   };
+}
+
+function layerObject(declaration: VariableDeclaration): ObjectLiteralExpression | undefined {
+  return declaration.initializer === undefined
+    ? undefined
+    : asObject(unwrap(declaration.initializer));
 }
 
 function asObject(expression: Expression): ObjectLiteralExpression | undefined {
