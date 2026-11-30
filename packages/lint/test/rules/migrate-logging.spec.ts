@@ -177,6 +177,28 @@ const tagged = op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { lo
 });
 ```
 
+```gherkin
+@rule:migrate-logging @fix:auto @phase3 @D-41 @DV-24 @T-874 @map:Logger.make @e2e:sample/src/batch.ts:11
+Scenario: a standalone Logger.make returned from a function becomes a MigratedLogger
+  Given an arrow function annotated `Logger.Logger<unknown, void>` whose body is `Logger.make(({ message }) => { ... })` with no `Logger.layer` around it
+  When the rule runs with --fix
+  Then it reports `autoLogger`, the return type becomes `MigratedLogger`, and the body returns `{ ...consoleLogger(), debug: write, info: write, warn: write, error: write }` with `write` the converted callback (the callback may read only `message`)
+```
+```ts
+export const collect = (lines: string[]): Logger.Logger<unknown, void> =>
+  Logger.make(({ message }) => {
+    lines.push(String(message));
+  });
+```
+```ts
+export const collect = (lines: string[]): MigratedLogger => {
+  const write = (message: string) => {
+    lines.push(String(message));
+  };
+  return { ...consoleLogger(), debug: write, info: write, warn: write, error: write };
+};
+```
+
 ## Fallback reports (code stays valid)
 
 ```gherkin
@@ -265,7 +287,7 @@ Unit tests are generated from this BDD description.
 
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
-import { report } from '../support/cases.ts';
+import { report, reportAt } from '../support/cases.ts';
 import { migrateLoggingRule } from '../../src/rules/migrate-logging.ts';
 
 // The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
@@ -295,6 +317,28 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
+  {
+    name: '[migrate-logging] a standalone Logger.make returned from a function becomes a MigratedLogger',
+    code: withHeader(
+      lines(
+        'export const collect = (lines: string[]): Logger.Logger<unknown, void> =>',
+        '  Logger.make(({ message }) => {',
+        '    lines.push(String(message));',
+        '  });',
+      ),
+    ),
+    errors: [reportAt('autoLogger', 3, 3)],
+    output: withHeader(
+      lines(
+        'export const collect = (lines: string[]): MigratedLogger => {',
+        '  const write = (message: string) => {',
+        '    lines.push(String(message));',
+        '  };',
+        '  return { ...consoleLogger(), debug: write, info: write, warn: write, error: write };',
+        '};',
+      ),
+    ),
+  },
   {
     name: '[migrate-logging] Effect.log inside an op body becomes deps.log.info and the spec gains log',
     code: withHeader(
