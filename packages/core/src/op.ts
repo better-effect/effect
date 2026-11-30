@@ -18,6 +18,21 @@ import type {
   SpecErrors,
 } from './types.ts';
 
+// A defect that ends an aborted run keeps the abort reason: among the lost endings, and as its cause when it has none.
+function noteAbort(defect: unknown, reason: unknown, lost: unknown[]): void {
+  if (!lost.includes(reason)) {
+    lost.push(reason);
+  }
+  if (defect instanceof Error && !Object.hasOwn(defect, 'cause')) {
+    Object.defineProperty(defect, 'cause', {
+      value: reason,
+      writable: true,
+      configurable: true,
+      enumerable: false,
+    });
+  }
+}
+
 // Cleanup throws replace the ending they ran after. The thrown value stays the defect; what it replaced is reported as errors.
 function boundaryDefect(
   thrown: unknown,
@@ -41,17 +56,7 @@ function boundaryDefect(
     lost.push(failed.error);
   }
   if (signal.aborted && defect !== reason) {
-    if (!lost.includes(reason)) {
-      lost.push(reason);
-    }
-    if (defect instanceof Error && !Object.hasOwn(defect, 'cause')) {
-      Object.defineProperty(defect, 'cause', {
-        value: reason,
-        writable: true,
-        configurable: true,
-        enumerable: false,
-      });
-    }
+    noteAbort(defect, reason, lost);
   }
   if (lost.length > 0) {
     reportEnding(ctx, { kind: 'defect', value: defect, errors: lost });
