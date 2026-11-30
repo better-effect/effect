@@ -10,7 +10,9 @@ import { withTestingBindings } from './migrate-time/testing-bindings.ts';
 import { guideUrl } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import {
+  clockEffectLayerPlan,
   clockLayerPlan,
+  isClockEffectLayerPart,
   isClockLayerCall,
   isMoverCall,
   isTestClockLayerCall,
@@ -115,7 +117,9 @@ function memberPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
   }
   if (use.module === 'Clock' && use.member === 'Clock') {
     const ownedByLayer =
-      parent !== undefined && argsOf(parent)[0] === node && isClockLayerCall(parent, context);
+      parent !== undefined &&
+      ((argsOf(parent)[0] === node && isClockLayerCall(parent, context)) ||
+        isClockEffectLayerPart(node, context));
     return ownedByLayer ? undefined : { messageId: 'fallbackClock', auto: false };
   }
   if (use.module === 'Clock' && use.member === 'currentTimeMillis') {
@@ -133,7 +137,7 @@ function callPlan(
   context: ClockContext,
   movers: ReadonlyMap<NodeRecord, Plan>,
 ): Plan | undefined {
-  const layer = clockLayerPlan(node, context);
+  const layer = clockLayerPlan(node, context) ?? clockEffectLayerPlan(node, context);
   if (layer !== undefined) return layer;
   const testLayer = testClockLayerPlan(node, context);
   if (testLayer !== undefined) return testLayer;

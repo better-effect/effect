@@ -116,11 +116,42 @@ function thunkBody(node: unknown): NodeRecord | undefined {
   return noParams && isRecord(body) && body['type'] !== 'BlockStatement' ? body : undefined;
 }
 
+/** The constant a migrated op `op()(async function name() { return x; })` returns; undefined for any other shape. */
+function migratedOpTime(call: NodeRecord): NodeRecord | undefined {
+  const callee = call['callee'];
+  const args = argumentsOf(call);
+  const fn = args[0];
+  if (
+    !isRecord(callee) ||
+    callee['type'] !== 'CallExpression' ||
+    nameOf(callee['callee']) !== 'op' ||
+    argumentsOf(callee).length !== 0 ||
+    args.length !== 1 ||
+    fn === undefined ||
+    (fn['type'] !== 'ArrowFunctionExpression' && fn['type'] !== 'FunctionExpression')
+  ) {
+    return undefined;
+  }
+  const params = fn['params'];
+  if (!Array.isArray(params) || params.length !== 0) return undefined;
+  const body = fn['body'];
+  if (!isRecord(body)) return undefined;
+  if (body['type'] !== 'BlockStatement') return isConstantTime(body) ? body : undefined;
+  const statements = body['body'];
+  const only: unknown =
+    Array.isArray(statements) && statements.length === 1 ? (statements[0] as unknown) : undefined;
+  if (!isRecord(only) || only['type'] !== 'ReturnStatement') return undefined;
+  const result = only['argument'];
+  return isRecord(result) && isConstantTime(result) ? result : undefined;
+}
+
 /** The expression a clock's `currentTimeMillis` pins, when it is written as a thunk, `Effect.succeed` or `Effect.sync` of a constant. */
 function pinnedTime(value: unknown, context: ClockContext): NodeRecord | undefined {
   const direct = thunkBody(value);
   if (direct !== undefined) return isConstantTime(direct) ? direct : undefined;
   if (!isRecord(value) || value['type'] !== 'CallExpression') return undefined;
+  const migrated = migratedOpTime(value);
+  if (migrated !== undefined) return migrated;
   const use = memberOf(value['callee'], context.bindings);
   const args = argumentsOf(value);
   const first = args[0];
@@ -171,6 +202,115 @@ export function clockLayerPlan(call: NodeRecord, context: ClockContext): Plan | 
       range: rangeOf(call),
       text: `${FAKE_CLOCK_NAME}({ now: ${textOf(context, time)}, sleep: 'real' })`,
     },
+  };
+}
+
+/** The `(real) => ({ ... })` mapper of `Effect.map(Clock.Clock, ...)` that builds a clock from the real one. */
+function clockMapper(node: unknown, context: ClockContext): NodeRecord | undefined {
+  if (!isRecord(node) || node['type'] !== 'CallExpression') return undefined;
+  const use = memberOf(node['callee'], context.bindings);
+  const args = argumentsOf(node);
+  const mapper = args[1];
+  if (
+    use?.module !== 'Effect' ||
+    use.member !== 'map' ||
+    args.length !== 2 ||
+    !isClockService(args[0], context) ||
+    mapper === undefined ||
+    mapper['type'] !== 'ArrowFunctionExpression'
+  ) {
+    return undefined;
+  }
+  return mapper;
+}
+
+/** True for `Layer.effect(Clock.Clock, Effect.map(Clock.Clock, (real) => ({ ... })))`, a clock derived from the real one. */
+export function isClockEffectLayerCall(node: NodeRecord, context: ClockContext): boolean {
+  if (node['type'] !== 'CallExpression') return false;
+  const use = memberOf(node['callee'], context.bindings);
+  const args = argumentsOf(node);
+  return (
+    use?.module === 'Layer' &&
+    use.member === 'effect' &&
+    args.length === 2 &&
+    isClockService(args[0], context) &&
+    clockMapper(args[1], context) !== undefined
+  );
+}
+
+/** True for a `Clock.Clock` reference that belongs to a clock effect layer call (the layer call carries the report). */
+export function isClockEffectLayerPart(node: NodeRecord, context: ClockContext): boolean {
+  const parent = parentOf(node);
+  if (parent === undefined || argumentsOf(parent)[0] !== node) return false;
+  if (isClockEffectLayerCall(parent, context)) return true;
+  const outer = parentOf(parent);
+  return (
+    outer !== undefined &&
+    argumentsOf(outer)[1] === parent &&
+    clockMapper(parent, context) !== undefined &&
+    isClockEffectLayerCall(outer, context)
+  );
+}
+
+/** True when `value` is `real.x` or a function whose body only calls `real.x(...)`. */
+function delegatesTo(value: unknown, real: string): boolean {
+  if (!isRecord(value)) return false;
+  if (value['type'] === 'MemberExpression') return nameOf(value['object']) === real;
+  if (value['type'] !== 'ArrowFunctionExpression') return false;
+  const body = value['body'];
+  if (!isRecord(body) || body['type'] !== 'CallExpression') return false;
+  const callee = body['callee'];
+  return (
+    isRecord(callee) && callee['type'] === 'MemberExpression' && nameOf(callee['object']) === real
+  );
+}
+
+const PINNED_KEYS: ReadonlySet<string> = new Set(['currentTimeMillisUnsafe', 'currentTimeMillis']);
+const DERIVED_KEYS: ReadonlySet<string> = new Set(['currentTimeNanosUnsafe', 'currentTimeNanos']);
+const REAL_KEYS: ReadonlySet<string> = new Set([
+  'monotonicTimeNanosUnsafe',
+  'monotonicTimeNanos',
+  'sleep',
+]);
+
+/**
+ * Plan of `Layer.effect(Clock.Clock, Effect.map(Clock.Clock, (real) => ({ ... })))`: a fake clock when the wall time
+ * is one pinned constant, the nanosecond members derive from it and the rest delegates to `real`; else a fallback report.
+ */
+export function clockEffectLayerPlan(call: NodeRecord, context: ClockContext): Plan | undefined {
+  if (!isClockEffectLayerCall(call, context)) return undefined;
+  const fallback: Plan = { messageId: 'fallbackClock', auto: false };
+  const mapper = clockMapper(argumentsOf(call)[1], context);
+  const params = mapper?.['params'];
+  const real = Array.isArray(params) && params.length === 1 ? nameOf(params[0]) : undefined;
+  const body = mapper?.['body'];
+  if (real === undefined || !isRecord(body) || body['type'] !== 'ObjectExpression') return fallback;
+  const properties = body['properties'];
+  if (!Array.isArray(properties)) return fallback;
+  const times: NodeRecord[] = [];
+  for (const property of properties as readonly NodeRecord[]) {
+    const key = nameOf(property['key']);
+    if (property['type'] !== 'Property' || property['computed'] === true || key === undefined) {
+      return fallback;
+    }
+    if (PINNED_KEYS.has(key)) {
+      const time = pinnedTime(property['value'], context);
+      if (time === undefined) return fallback;
+      times.push(time);
+    } else if (REAL_KEYS.has(key)) {
+      if (!delegatesTo(property['value'], real)) return fallback;
+    } else if (!DERIVED_KEYS.has(key)) {
+      return fallback;
+    }
+  }
+  const first = times[0];
+  if (first === undefined) return fallback;
+  const text = textOf(context, first);
+  if (times.some((time) => textOf(context, time) !== text)) return fallback;
+  return {
+    messageId: 'autoFakeClock',
+    auto: true,
+    fix: { range: rangeOf(call), text: `${FAKE_CLOCK_NAME}({ now: ${text}, sleep: 'real' })` },
   };
 }
 
