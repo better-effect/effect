@@ -60,15 +60,17 @@ function boundaryDefect(
 }
 
 export function op<Spec extends OpSpec = {}>(
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- red stub: the name is accepted but not applied yet
-  _name?: string,
+  name?: string,
 ): <A>(
   body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>,
 ) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>> {
+  if (name === '') {
+    throw new RangeError('op name must not be empty');
+  }
   type E = SpecErrors<Spec>;
   type R = SpecDeps<Spec>;
-  return <A>(body: (ctx: OpContext<E, R>) => Promise<A>): Op<A, E, R> =>
-    async (deps: R, ctx?: RunContext): Promise<OpResult<A, E>> => {
+  return <A>(body: (ctx: OpContext<E, R>) => Promise<A>): Op<A, E, R> => {
+    const run = async (deps: R, ctx?: RunContext): Promise<OpResult<A, E>> => {
       const resolved = resolveContext(ctx);
       if (resolved.signal.aborted) {
         throw resolved.signal.reason;
@@ -132,4 +134,7 @@ export function op<Spec extends OpSpec = {}>(
       }
       return ok(value);
     };
+    // The name is the function's own name: it shows in stack frames. Without one the body's name is used.
+    return Object.defineProperty(run, 'name', { value: name ?? (body.name || 'anonymous') });
+  };
 }
