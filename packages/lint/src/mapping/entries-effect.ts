@@ -8,7 +8,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "nothing to write: delete the import; an op is a function, `typeof x === 'function'`",
-    line: 2454,
+    line: 2466,
   },
   { member: 'Effect', type: true, core: true, replacement: '`Op<A, E, R>`', line: 2456 },
   {
@@ -16,65 +16,65 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     type: true,
     core: false,
     replacement: 'nothing to write: delete the import',
-    line: 2457,
+    line: 2469,
   },
   {
     member: 'EffectTypeLambda',
     type: true,
     core: false,
     replacement: 'nothing to write: delete the import',
-    line: 2458,
+    line: 2470,
   },
   {
     member: 'Variance',
     type: true,
     core: false,
     replacement: 'nothing to write: delete the import',
-    line: 2459,
+    line: 2471,
   },
   {
     member: 'Success',
     type: true,
     core: false,
     replacement: 'N-C08-03: `ValueOf<typeof op>` in `@better-effect/core`',
-    line: 2460,
+    line: 2472,
   },
   {
     member: 'Error',
     type: true,
     core: false,
     replacement: 'N-C08-03: `ErrorOf<typeof op>` in `@better-effect/core`',
-    line: 2461,
+    line: 2473,
   },
-  { member: 'Services', type: true, core: true, replacement: '`Deps<typeof op>`', line: 2462 },
+  { member: 'Services', type: true, core: true, replacement: '`Deps<typeof op>`', line: 2474 },
   {
     member: 'isEffect',
     type: false,
     core: false,
     replacement:
       '`typeof x === \'function\'`; no API accepts "value or op", so there is nothing to tell apart',
-    line: 2463,
+    line: 2475,
   },
   {
     member: 'EffectIterator',
     type: true,
     core: false,
     replacement: 'nothing to write: delete the import',
-    line: 2464,
+    line: 2476,
   },
   {
     member: 'All',
     type: false,
     core: false,
     replacement: 'nothing to write: `all` infers tuple and record result types itself',
-    line: 2465,
+    line: 2477,
   },
   {
     member: 'all',
     type: false,
     core: true,
     replacement: '`await use(all([a, b]))` / `all({ user, orders }, { concurrency: 4 })`',
-    line: 2466,
+    line: 2478,
   },
   {
     member: 'partition',
@@ -82,14 +82,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       '`const rs = await use(allSettled(xs.map(f))); const ok = rs.flatMap((r) => (r.ok ? [r.value] : [])); const failed = rs.flatMap((r) => (r.ok ? [] : [r.error]))`',
-    line: 2467,
+    line: 2479,
   },
   {
     member: 'reduce',
     type: false,
     core: false,
     replacement: '`let acc = init; for (const x of xs) acc = await use(step(acc, x))`',
-    line: 2468,
+    line: 2480,
   },
   {
     member: 'validate',
@@ -97,21 +97,21 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       '`const rs = await use(allSettled(items.map(check))); const errors = rs.flatMap((r) => (r.ok ? [] : [r.error])); if (errors.length) return fail(new Invalid({ errors }))`',
-    line: 2469,
+    line: 2481,
   },
   {
     member: 'findFirst',
     type: false,
     core: false,
     replacement: '`for (const x of xs) if (await use(check(x))) return x`',
-    line: 2470,
+    line: 2482,
   },
   {
     member: 'findFirstFilter',
     type: false,
     core: false,
     replacement: '`for (const x of xs) if (await use(check(x))) return x`',
-    line: 2471,
+    line: 2483,
   },
   {
     member: 'forEach',
@@ -119,7 +119,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       "`await use(all(xs.map(f), { concurrency: 'unbounded' }))`; sequential: `for (const x of xs) await use(f(x))`",
-    line: 2472,
+    line: 2484,
   },
   {
     member: 'head',
@@ -127,21 +127,21 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`const [first] = await use(sub); if (first === undefined) return fail(new Empty())`',
-    line: 2473,
+    line: 2485,
   },
   {
     member: 'whileLoop',
     type: false,
     core: false,
     replacement: '`while (cond()) { await use(step) }`',
-    line: 2474,
+    line: 2486,
   },
   {
     member: 'promise',
     type: false,
     core: false,
     replacement: '`await doThing(signal)` inside an op body',
-    line: 2475,
+    line: 2487,
   },
   {
     member: 'tryPromise',
@@ -149,40 +149,40 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       '`airlock({ classify: (cause) => new AwsCallFailed({ cause }) })((signal) => client.send(cmd, { abortSignal: signal }))`',
-    line: 2476,
+    line: 2488,
   },
-  { member: 'succeed', type: false, core: false, replacement: '`return value`', line: 2477 },
+  { member: 'succeed', type: false, core: false, replacement: '`return value`', line: 2489 },
   {
     member: 'succeedNone',
     type: false,
     core: false,
     replacement: '`return undefined`',
-    line: 2478,
+    line: 2490,
   },
-  { member: 'succeedSome', type: false, core: false, replacement: '`return value`', line: 2479 },
+  { member: 'succeedSome', type: false, core: false, replacement: '`return value`', line: 2491 },
   {
     member: 'suspend',
     type: false,
     core: false,
     replacement: 'nothing to write: an op does not run until called',
-    line: 2480,
+    line: 2492,
   },
   {
     member: 'sync',
     type: false,
     core: false,
     replacement: '`const x = compute()` (a plain statement in the op body)',
-    line: 2481,
+    line: 2493,
   },
-  { member: 'void', type: false, core: false, replacement: '`return`', line: 2482 },
-  { member: 'undefined', type: false, core: false, replacement: '`return`', line: 2483 },
+  { member: 'void', type: false, core: false, replacement: '`return`', line: 2494 },
+  { member: 'undefined', type: false, core: false, replacement: '`return`', line: 2495 },
   {
     member: 'callback',
     type: false,
     core: false,
     replacement:
       "`await new Promise<T>((resolve, reject) => { const req = start(resolve, reject); signal.addEventListener('abort', () => req.destroy(signal.reason), { once: true }) })`",
-    line: 2484,
+    line: 2496,
   },
   {
     member: 'never',
@@ -190,35 +190,35 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`await new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))`",
-    line: 2485,
+    line: 2497,
   },
   {
     member: 'Do',
     type: false,
     core: false,
     replacement: '`const a = await use(x); const b = f(a);`',
-    line: 2486,
+    line: 2498,
   },
   {
     member: 'bindTo',
     type: false,
     core: false,
     replacement: '`const a = await use(x); const b = f(a);`',
-    line: 2487,
+    line: 2499,
   },
   {
     member: 'let',
     type: false,
     core: false,
     replacement: '`const a = await use(x); const b = f(a);`',
-    line: 2488,
+    line: 2500,
   },
   {
     member: 'bind',
     type: false,
     core: false,
     replacement: '`const a = await use(x); const b = f(a);`',
-    line: 2489,
+    line: 2501,
   },
   {
     member: 'gen',
@@ -226,42 +226,42 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       '`op<{ errors: E; deps: R }>()(async ({ use, fail, deps, signal, now }) => { … })`',
-    line: 2490,
+    line: 2502,
   },
   {
     member: 'fail',
     type: false,
     core: true,
     replacement: '`return fail(new NotFound({ id }))`',
-    line: 2492,
+    line: 2504,
   },
   {
     member: 'failSync',
     type: false,
     core: true,
     replacement: '`return fail(new NotFound({ id }))`',
-    line: 2493,
+    line: 2505,
   },
   {
     member: 'failCause',
     type: false,
     core: false,
     replacement: '`return fail(error)` for a failure, `throw defect` for a defect',
-    line: 2494,
+    line: 2506,
   },
   {
     member: 'failCauseSync',
     type: false,
     core: false,
     replacement: '`return fail(error)` for a failure, `throw defect` for a defect',
-    line: 2495,
+    line: 2507,
   },
   {
     member: 'die',
     type: false,
     core: false,
     replacement: "`throw new Error('unreachable', { cause })`",
-    line: 2496,
+    line: 2508,
   },
   {
     member: 'try',
@@ -269,7 +269,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`try { return JSON.parse(text) } catch (cause) { return fail(new BadJson({ cause })) }`',
-    line: 2497,
+    line: 2509,
   },
   {
     member: 'yieldNow',
@@ -277,14 +277,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`await scheduler.yield()` where available, else `await new Promise((r) => setTimeout(r, 0))`',
-    line: 2498,
+    line: 2510,
   },
   {
     member: 'yieldNowWith',
     type: false,
     core: false,
     replacement: "`await scheduler.postTask(() => {}, { priority: 'background' })` where available",
-    line: 2499,
+    line: 2511,
   },
   {
     member: 'withFiber',
@@ -292,7 +292,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       'nothing to write: there is no current fiber; the per-run handles are `signal` and the body context',
-    line: 2500,
+    line: 2512,
   },
   {
     member: 'withFiberSucceed',
@@ -300,56 +300,56 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       'nothing to write: there is no current fiber; the per-run handles are `signal` and the body context',
-    line: 2501,
+    line: 2513,
   },
   {
     member: 'fromResult',
     type: false,
     core: true,
     replacement: '`if (!r.ok) return fail(r.error); const value = r.value`',
-    line: 2502,
+    line: 2514,
   },
   {
     member: 'fromOption',
     type: false,
     core: false,
     replacement: '`if (x == null) return fail(new Missing())`',
-    line: 2503,
+    line: 2515,
   },
   {
     member: 'transposeOption',
     type: false,
     core: false,
     replacement: '`const v = maybe === undefined ? undefined : await use(maybe)`',
-    line: 2504,
+    line: 2516,
   },
   {
     member: 'fromNullishOr',
     type: false,
     core: false,
     replacement: '`if (x == null) return fail(new Missing())`',
-    line: 2505,
+    line: 2517,
   },
   {
     member: 'flatMap',
     type: false,
     core: true,
     replacement: '`const a = await use(first); const b = await use(next(a))`',
-    line: 2506,
+    line: 2518,
   },
   {
     member: 'flatten',
     type: false,
     core: true,
     replacement: '`await use(await use(outer))`',
-    line: 2507,
+    line: 2519,
   },
   {
     member: 'andThen',
     type: false,
     core: true,
     replacement: '`const a = await use(first); const b = await use(next(a))`',
-    line: 2508,
+    line: 2520,
   },
   {
     member: 'tap',
@@ -357,21 +357,21 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       '`tap(sub, (a) => audit(a))`; in a body: `const a = await use(sub); await use(audit(a))`',
-    line: 2509,
+    line: 2521,
   },
   {
     member: 'result',
     type: false,
     core: false,
     replacement: 'Q-C08-02: `const r = await attempt(sub)` (proposed), or only `settle(sub)`?',
-    line: 2510,
+    line: 2522,
   },
   {
     member: 'option',
     type: false,
     core: true,
     replacement: '`await use(recover(sub, { NotFound: () => undefined }))`',
-    line: 2511,
+    line: 2523,
   },
   {
     member: 'exit',
@@ -379,35 +379,35 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       "`const outcome = await settle(sub)` → `kind: 'ok' | 'failure' | 'defect' | 'aborted'`",
-    line: 2512,
+    line: 2524,
   },
   {
     member: 'map',
     type: false,
     core: true,
     replacement: '`map(sub, f)`; in a body: `f(await use(sub))`',
-    line: 2513,
+    line: 2525,
   },
   {
     member: 'as',
     type: false,
     core: false,
     replacement: '`await use(sub); return value`',
-    line: 2514,
+    line: 2526,
   },
   {
     member: 'asSome',
     type: false,
     core: false,
     replacement: '`return await use(sub)`',
-    line: 2515,
+    line: 2527,
   },
   {
     member: 'asVoid',
     type: false,
     core: false,
     replacement: '`await use(sub); return`',
-    line: 2516,
+    line: 2528,
   },
   {
     member: 'flip',
@@ -415,42 +415,42 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`const o = await settle(sub); if (o.kind === 'ok') return fail(new Unexpected({ value: o.value })); if (o.kind === 'failure') return o.error`",
-    line: 2517,
+    line: 2529,
   },
   {
     member: 'zip',
     type: false,
     core: true,
     replacement: '`const [a, b] = await use(all([x, y]))`',
-    line: 2518,
+    line: 2530,
   },
   {
     member: 'zipWith',
     type: false,
     core: true,
     replacement: '`const [a, b] = await use(all([x, y])); return f(a, b)`',
-    line: 2519,
+    line: 2531,
   },
   {
     member: 'catch',
     type: false,
     core: true,
     replacement: '`orElse(sub, (error) => fallback(error))`',
-    line: 2520,
+    line: 2532,
   },
   {
     member: 'catchTag',
     type: false,
     core: true,
     replacement: "`recover(sub, { NotFound: () => guest, Forbidden: () => redirect('/login') })`",
-    line: 2521,
+    line: 2533,
   },
   {
     member: 'catchTags',
     type: false,
     core: true,
     replacement: "`recover(sub, { NotFound: () => guest, Forbidden: () => redirect('/login') })`",
-    line: 2522,
+    line: 2534,
   },
   {
     member: 'catchReason',
@@ -458,7 +458,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`recover(sub, { AiError: (e) => { switch (e.reason._tag) { case 'RateLimit': return retryLater(); default: return fail(e) } } })`",
-    line: 2523,
+    line: 2535,
   },
   {
     member: 'catchReasons',
@@ -466,14 +466,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`recover(sub, { AiError: (e) => { switch (e.reason._tag) { case 'RateLimit': return retryLater(); default: return fail(e) } } })`",
-    line: 2524,
+    line: 2536,
   },
   {
     member: 'TagsWithReason',
     type: true,
     core: false,
     replacement: "`Extract<E, { reason: { _tag: string } }>['_tag']`",
-    line: 2525,
+    line: 2537,
   },
   {
     member: 'unwrapReason',
@@ -481,7 +481,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`recover(sub, { AiError: (e) => { switch (e.reason._tag) { case 'RateLimit': return retryLater(); default: return fail(e) } } })`",
-    line: 2526,
+    line: 2538,
   },
   {
     member: 'catchCause',
@@ -489,35 +489,35 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       "`const o = await settle(sub); if (o.kind !== 'ok' && o.kind !== 'aborted') await use(compensate)`",
-    line: 2527,
+    line: 2539,
   },
   {
     member: 'catchDefect',
     type: false,
     core: false,
     replacement: '`try { await use(sub) } catch (defect) { … }`',
-    line: 2528,
+    line: 2540,
   },
   {
     member: 'catchIf',
     type: false,
     core: true,
     replacement: '`orElse(sub, (e) => (isTransient(e) ? fallback : fail(e)))`',
-    line: 2529,
+    line: 2541,
   },
   {
     member: 'catchFilter',
     type: false,
     core: true,
     replacement: '`orElse(sub, (e) => (isTransient(e) ? fallback : fail(e)))`',
-    line: 2530,
+    line: 2542,
   },
   {
     member: 'catchNoSuchElement',
     type: false,
     core: false,
     replacement: '`const x = await use(sub); if (x === undefined) …`',
-    line: 2531,
+    line: 2543,
   },
   {
     member: 'catchCauseIf',
@@ -525,7 +525,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       "`const o = await settle(sub); if (o.kind !== 'ok' && o.kind !== 'aborted') await use(compensate)`",
-    line: 2532,
+    line: 2544,
   },
   {
     member: 'catchCauseFilter',
@@ -533,42 +533,42 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       "`const o = await settle(sub); if (o.kind !== 'ok' && o.kind !== 'aborted') await use(compensate)`",
-    line: 2533,
+    line: 2545,
   },
   {
     member: 'mapError',
     type: false,
     core: true,
     replacement: '`mapError(sub, (e) => new Wrapped({ cause: e }))`',
-    line: 2534,
+    line: 2546,
   },
   {
     member: 'mapBoth',
     type: false,
     core: true,
     replacement: '`map(mapError(sub, onError), onValue)`',
-    line: 2535,
+    line: 2547,
   },
   {
     member: 'orDie',
     type: false,
     core: true,
     replacement: "`orElse(sub, (e) => { throw new Error('unexpected', { cause: e }) })`",
-    line: 2536,
+    line: 2548,
   },
   {
     member: 'tapError',
     type: false,
     core: true,
     replacement: '`mapError(sub, (e) => { deps.log.warn(e._tag); return e })`',
-    line: 2537,
+    line: 2549,
   },
   {
     member: 'tapErrorTag',
     type: false,
     core: true,
     replacement: '`mapError(sub, (e) => { deps.log.warn(e._tag); return e })`',
-    line: 2538,
+    line: 2550,
   },
   {
     member: 'tapCause',
@@ -576,7 +576,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       "`const o = await settle(sub); if (o.kind === 'defect') deps.log.error(o.defect)` then continue with `o`",
-    line: 2539,
+    line: 2551,
   },
   {
     member: 'tapCauseIf',
@@ -584,7 +584,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       "`const o = await settle(sub); if (o.kind === 'defect') deps.log.error(o.defect)` then continue with `o`",
-    line: 2540,
+    line: 2552,
   },
   {
     member: 'tapCauseFilter',
@@ -592,7 +592,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       "`const o = await settle(sub); if (o.kind === 'defect') deps.log.error(o.defect)` then continue with `o`",
-    line: 2541,
+    line: 2553,
   },
   {
     member: 'tapDefect',
@@ -600,14 +600,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       "`const o = await settle(sub); if (o.kind === 'defect') deps.log.error(o.defect)` then continue with `o`",
-    line: 2542,
+    line: 2554,
   },
   {
     member: 'eventually',
     type: false,
     core: false,
     replacement: '`retry(sub, { times: 5 })` from `@better-effect/schedule`: bounded on purpose',
-    line: 2543,
+    line: 2555,
   },
   {
     member: 'Retry',
@@ -615,7 +615,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`RetryOptions` type of `@better-effect/schedule` (`{ times, delay | policy, retryIf, retryOnError }`)',
-    line: 2544,
+    line: 2556,
   },
   {
     member: 'retry',
@@ -623,35 +623,35 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`retry(sub, { times: 3, policy: exponential({ base: 100 }), retryOnError: 'Transient' })` from `@better-effect/schedule`",
-    line: 2545,
+    line: 2557,
   },
   {
     member: 'retryOrElse',
     type: false,
     core: false,
     replacement: '`orElse(retry(sub, { times: 3 }), (e) => fallback(e))`',
-    line: 2546,
+    line: 2558,
   },
   {
     member: 'sandbox',
     type: false,
     core: true,
     replacement: '`const outcome = await settle(sub)`',
-    line: 2547,
+    line: 2559,
   },
   {
     member: 'ignore',
     type: false,
     core: true,
     replacement: '`await use(orElse(sub, () => undefined))`',
-    line: 2548,
+    line: 2560,
   },
   {
     member: 'ignoreCause',
     type: false,
     core: true,
     replacement: '`await settle(sub)` and drop the outcome',
-    line: 2549,
+    line: 2561,
   },
   {
     member: 'withExecutionPlan',
@@ -659,7 +659,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`fallback(makeOp, steps)` from `@better-effect/schedule` (sibling proposal N-C09-01); without it: `orElse(retry(provide(sub, a), p), () => retry(provide(sub, b), p))`',
-    line: 2550,
+    line: 2562,
   },
   {
     member: 'withErrorReporting',
@@ -667,14 +667,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`span.recordException(error); span.setStatus({ code: SpanStatusCode.ERROR })` (OpenTelemetry API); `traced` in `@better-effect/otel` does it for named ops',
-    line: 2551,
+    line: 2563,
   },
   {
     member: 'orElseSucceed',
     type: false,
     core: true,
     replacement: '`orElse(sub, () => defaultValue)`',
-    line: 2552,
+    line: 2564,
   },
   {
     member: 'firstSuccessOf',
@@ -682,44 +682,44 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       '`orElse(a, () => orElse(b, () => c))`; or a `for` loop over candidates keeping the last error',
-    line: 2553,
+    line: 2565,
   },
-  { member: 'timeout', type: false, core: true, replacement: '`timeout(sub, 5_000)`', line: 2554 },
+  { member: 'timeout', type: false, core: true, replacement: '`timeout(sub, 5_000)`', line: 2566 },
   {
     member: 'timeoutOption',
     type: false,
     core: true,
     replacement: '`timeout(sub, 5_000, { orElse: () => undefined })`',
-    line: 2555,
+    line: 2567,
   },
   {
     member: 'timeoutOrElse',
     type: false,
     core: true,
     replacement: "`timeout(sub, 5_000, { orElse: () => ({ status: 0, error: 'timeout' }) })`",
-    line: 2556,
+    line: 2568,
   },
   {
     member: 'delay',
     type: false,
     core: true,
     replacement: '`await sleep(250); return use(sub)`',
-    line: 2557,
+    line: 2569,
   },
-  { member: 'sleep', type: false, core: true, replacement: '`await sleep(250)`', line: 2558 },
+  { member: 'sleep', type: false, core: true, replacement: '`await sleep(250)`', line: 2570 },
   {
     member: 'timed',
     type: false,
     core: true,
     replacement: '`const t0 = now(); const a = await use(sub); const tookMs = now() - t0`',
-    line: 2559,
+    line: 2571,
   },
   {
     member: 'raceAll',
     type: false,
     core: true,
     replacement: '`await use(race([a, b, c]))`',
-    line: 2560,
+    line: 2572,
   },
   {
     member: 'raceAllFirst',
@@ -727,14 +727,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "Q-C08-03: is first-to-settle the default `race`, an option (`race(ops, { until: 'settled' })`), or absent?",
-    line: 2561,
+    line: 2573,
   },
   {
     member: 'race',
     type: false,
     core: true,
     replacement: '`await use(race([a, b, c]))`',
-    line: 2562,
+    line: 2574,
   },
   {
     member: 'raceFirst',
@@ -742,7 +742,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "Q-C08-03: is first-to-settle the default `race`, an option (`race(ops, { until: 'settled' })`), or absent?",
-    line: 2563,
+    line: 2575,
   },
   {
     member: 'filter',
@@ -750,56 +750,56 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       '`const keep = await use(all(xs.map(check), { concurrency: 8 })); return xs.filter((_, i) => keep[i])`',
-    line: 2564,
+    line: 2576,
   },
   {
     member: 'filterMap',
     type: false,
     core: true,
     replacement: '`(await use(all(xs.map(f)))).filter((y) => y !== undefined)`',
-    line: 2565,
+    line: 2577,
   },
   {
     member: 'filterMapEffect',
     type: false,
     core: true,
     replacement: '`(await use(all(xs.map(f)))).filter((y) => y !== undefined)`',
-    line: 2566,
+    line: 2578,
   },
   {
     member: 'filterOrElse',
     type: false,
     core: false,
     replacement: '`const a = await use(sub); return ok(a) ? a : use(other(a))`',
-    line: 2567,
+    line: 2579,
   },
   {
     member: 'filterMapOrElse',
     type: false,
     core: false,
     replacement: '`const a = await use(sub); return ok(a) ? a : use(other(a))`',
-    line: 2568,
+    line: 2580,
   },
   {
     member: 'filterOrFail',
     type: false,
     core: false,
     replacement: '`const a = await use(sub); if (!valid(a)) return fail(new Invalid({ a }))`',
-    line: 2569,
+    line: 2581,
   },
   {
     member: 'filterMapOrFail',
     type: false,
     core: false,
     replacement: '`const a = await use(sub); if (!valid(a)) return fail(new Invalid({ a }))`',
-    line: 2570,
+    line: 2582,
   },
   {
     member: 'when',
     type: false,
     core: false,
     replacement: '`if (cond) await use(sub)`',
-    line: 2571,
+    line: 2583,
   },
   {
     member: 'match',
@@ -807,14 +807,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       '`map(orElse(sub, (e) => onFailure(e)), onSuccess)`; in a body: branch on the `Result` (Q-C08-02)',
-    line: 2572,
+    line: 2584,
   },
   {
     member: 'matchEager',
     type: false,
     core: false,
     replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
-    line: 2573,
+    line: 2585,
   },
   {
     member: 'matchCause',
@@ -822,21 +822,21 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       "`const o = await settle(sub); switch (o.kind) { case 'ok': …; case 'failure': …; case 'defect': …; case 'aborted': … }`",
-    line: 2574,
+    line: 2586,
   },
   {
     member: 'matchCauseEager',
     type: false,
     core: false,
     replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
-    line: 2575,
+    line: 2587,
   },
   {
     member: 'matchCauseEffectEager',
     type: false,
     core: false,
     replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
-    line: 2576,
+    line: 2588,
   },
   {
     member: 'matchCauseEffect',
@@ -844,7 +844,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       "`const o = await settle(sub); switch (o.kind) { case 'ok': …; case 'failure': …; case 'defect': …; case 'aborted': … }`",
-    line: 2577,
+    line: 2589,
   },
   {
     member: 'matchEffect',
@@ -852,155 +852,155 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       '`map(orElse(sub, (e) => onFailure(e)), onSuccess)`; in a body: branch on the `Result` (Q-C08-02)',
-    line: 2578,
+    line: 2590,
   },
   {
     member: 'isFailure',
     type: false,
     core: true,
     replacement: '`!(await run(op, deps)).ok` at the edge; in a body: Q-C08-02',
-    line: 2579,
+    line: 2591,
   },
   {
     member: 'isSuccess',
     type: false,
     core: true,
     replacement: '`(await run(op, deps)).ok`',
-    line: 2580,
+    line: 2592,
   },
   {
     member: 'context',
     type: false,
     core: true,
     replacement: '`async ({ deps }) => deps.db.query(…)`',
-    line: 2581,
+    line: 2593,
   },
   {
     member: 'contextWith',
     type: false,
     core: true,
     replacement: '`async ({ deps }) => deps.db.query(…)`',
-    line: 2582,
+    line: 2594,
   },
-  { member: 'provide', type: false, core: true, replacement: '`provide(sub, { db })`', line: 2583 },
+  { member: 'provide', type: false, core: true, replacement: '`provide(sub, { db })`', line: 2595 },
   {
     member: 'provideContext',
     type: false,
     core: true,
     replacement: '`provide(sub, { db })`',
-    line: 2584,
+    line: 2596,
   },
   {
     member: 'setContext',
     type: false,
     core: true,
     replacement: '`await run(op, deps)`: passing all deps is running it',
-    line: 2585,
+    line: 2597,
   },
   {
     member: 'service',
     type: false,
     core: true,
     replacement: '`async ({ deps }) => deps.db.query(…)`',
-    line: 2586,
+    line: 2598,
   },
   {
     member: 'serviceOption',
     type: false,
     core: true,
     replacement: '`deps.cache?.get(key)` with `cache?: Cache` in the declared deps',
-    line: 2587,
+    line: 2599,
   },
   {
     member: 'updateContext',
     type: false,
     core: true,
     replacement: "`provide(sub, { log: withPrefix(deps.log, 'job') })`",
-    line: 2588,
+    line: 2600,
   },
   {
     member: 'updateService',
     type: false,
     core: true,
     replacement: "`provide(sub, { log: withPrefix(deps.log, 'job') })`",
-    line: 2589,
+    line: 2601,
   },
   {
     member: 'updateServiceScoped',
     type: false,
     core: true,
     replacement: '`await use(provide(inner, { log: child }))`: the override ends with the call',
-    line: 2590,
+    line: 2602,
   },
   {
     member: 'provideService',
     type: false,
     core: true,
     replacement: '`provide(sub, { db })`',
-    line: 2591,
+    line: 2603,
   },
   {
     member: 'provideServiceEffect',
     type: false,
     core: true,
     replacement: '`const db = await use(connect); return use(provide(sub, { db }))`',
-    line: 2592,
+    line: 2604,
   },
   {
     member: 'scope',
     type: false,
     core: true,
     replacement: '`scope(async (s) => { … })`: `s` is the scope handle',
-    line: 2593,
+    line: 2605,
   },
   {
     member: 'scoped',
     type: false,
     core: true,
     replacement: '`await use(scope(async (s) => { await using conn = await open(); … }))`',
-    line: 2594,
+    line: 2606,
   },
   {
     member: 'scopedWith',
     type: false,
     core: true,
     replacement: '`await use(scope(async (s) => { await using conn = await open(); … }))`',
-    line: 2595,
+    line: 2607,
   },
   {
     member: 'acquireRelease',
     type: false,
     core: true,
     replacement: '`await using conn = await use(resource(connect, (c) => c.close()))`',
-    line: 2596,
+    line: 2608,
   },
   {
     member: 'acquireDisposable',
     type: false,
     core: false,
     replacement: '`await using handle = await open()`',
-    line: 2597,
+    line: 2609,
   },
   {
     member: 'acquireUseRelease',
     type: false,
     core: false,
     replacement: '`await using dir = await tempDir(); return work(dir.path)`',
-    line: 2598,
+    line: 2610,
   },
   {
     member: 'addFinalizer',
     type: false,
     core: false,
     replacement: '`await using stack = new AsyncDisposableStack(); stack.defer(() => cleanup())`',
-    line: 2599,
+    line: 2611,
   },
   {
     member: 'ensuring',
     type: false,
     core: false,
     replacement: '`try { return await use(sub) } finally { await cleanup() }`',
-    line: 2600,
+    line: 2612,
   },
   {
     member: 'onError',
@@ -1008,7 +1008,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       "`const o = await settle(sub); if (o.kind === 'failure' || o.kind === 'defect') await cleanup(o)`",
-    line: 2601,
+    line: 2613,
   },
   {
     member: 'onErrorIf',
@@ -1016,7 +1016,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       "`const o = await settle(sub); if (o.kind === 'failure' || o.kind === 'defect') await cleanup(o)`",
-    line: 2602,
+    line: 2614,
   },
   {
     member: 'onErrorFilter',
@@ -1024,14 +1024,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       "`const o = await settle(sub); if (o.kind === 'failure' || o.kind === 'defect') await cleanup(o)`",
-    line: 2603,
+    line: 2615,
   },
   {
     member: 'onExitPrimitive',
     type: false,
     core: true,
     replacement: '`const o = await settle(sub); await report(o)` then continue with `o`',
-    line: 2604,
+    line: 2616,
   },
   {
     member: 'onExit',
@@ -1045,14 +1045,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     type: false,
     core: true,
     replacement: '`const o = await settle(sub); await report(o)` then continue with `o`',
-    line: 2606,
+    line: 2618,
   },
   {
     member: 'onExitFilter',
     type: false,
     core: true,
     replacement: '`const o = await settle(sub); await report(o)` then continue with `o`',
-    line: 2607,
+    line: 2619,
   },
   {
     member: 'cached',
@@ -1060,14 +1060,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`memo(sub, { key: () => 'only' })` from `@better-effect/cache`; for deps built once per container: `lazy()` from `@better-effect/wire`",
-    line: 2608,
+    line: 2620,
   },
   {
     member: 'cachedWithTTL',
     type: false,
     core: false,
     replacement: "`memo(sub, { key: () => 'only', ttl: () => 60_000, shareInFlight: true })`",
-    line: 2609,
+    line: 2621,
   },
   {
     member: 'cachedInvalidateWithTTL',
@@ -1075,21 +1075,21 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`const cached = memo(sub, { key: () => 'only', ttl: () => 60_000 }); cached.invalidate('only')`",
-    line: 2610,
+    line: 2622,
   },
   {
     member: 'interrupt',
     type: false,
     core: false,
     replacement: '`controller.abort(reason)` from outside; inside a body `signal.throwIfAborted()`',
-    line: 2611,
+    line: 2623,
   },
   {
     member: 'interruptible',
     type: false,
     core: false,
     replacement: 'nothing to write: an op that forwards `signal` is abortable by default',
-    line: 2612,
+    line: 2624,
   },
   {
     member: 'onInterrupt',
@@ -1097,14 +1097,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`signal.addEventListener('abort', () => cleanup(signal.reason), { once: true })`; after the fact: `settle` kind `'aborted'`",
-    line: 2613,
+    line: 2625,
   },
   {
     member: 'uninterruptible',
     type: false,
     core: false,
     replacement: 'N-C08-02: `await use(shield(commit))` in `@better-effect/core`',
-    line: 2614,
+    line: 2626,
   },
   {
     member: 'uninterruptibleMask',
@@ -1112,7 +1112,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`await use(shield(critical)); await use(abortablePart)`: shield the part, not the whole',
-    line: 2615,
+    line: 2627,
   },
   {
     member: 'interruptibleMask',
@@ -1120,70 +1120,70 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`await use(shield(critical)); await use(abortablePart)`: shield the part, not the whole',
-    line: 2616,
+    line: 2628,
   },
   {
     member: 'abortSignal',
     type: false,
     core: true,
     replacement: '`async ({ signal }) => fetch(url, { signal })`',
-    line: 2617,
+    line: 2629,
   },
   {
     member: 'Repeat',
     type: false,
     core: false,
     replacement: '`RepeatOptions` type of `@better-effect/schedule`',
-    line: 2618,
+    line: 2630,
   },
   {
     member: 'forever',
     type: false,
     core: false,
     replacement: '`while (!signal.aborted) { await use(sub) }`',
-    line: 2619,
+    line: 2631,
   },
   {
     member: 'repeat',
     type: false,
     core: false,
     replacement: '`repeat(sub, { times: 10, delay: 1_000 })` from `@better-effect/schedule`',
-    line: 2620,
+    line: 2632,
   },
   {
     member: 'repeatOrElse',
     type: false,
     core: false,
     replacement: '`orElse(repeat(sub, { times: 10 }), (e) => fallback(e))`',
-    line: 2621,
+    line: 2633,
   },
   {
     member: 'replicate',
     type: false,
     core: false,
     replacement: '`Array.from({ length: n }, () => sub)`',
-    line: 2622,
+    line: 2634,
   },
   {
     member: 'replicateEffect',
     type: false,
     core: true,
     replacement: '`await use(all(Array.from({ length: n }, () => sub), { concurrency: 4 }))`',
-    line: 2623,
+    line: 2635,
   },
   {
     member: 'schedule',
     type: false,
     core: false,
     replacement: '`repeat(sub, { times: 10, delay: 1_000 })` from `@better-effect/schedule`',
-    line: 2624,
+    line: 2636,
   },
   {
     member: 'scheduleFrom',
     type: false,
     core: false,
     replacement: '`repeat(sub, { times: 10, delay: 1_000 })` from `@better-effect/schedule`',
-    line: 2625,
+    line: 2637,
   },
   {
     member: 'tracer',
@@ -1191,7 +1191,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`trace.getTracer('my-service')` (OpenTelemetry API); swap providers with `trace.setGlobalTracerProvider` in tests",
-    line: 2626,
+    line: 2638,
   },
   {
     member: 'withTracer',
@@ -1199,49 +1199,49 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`trace.getTracer('my-service')` (OpenTelemetry API); swap providers with `trace.setGlobalTracerProvider` in tests",
-    line: 2627,
+    line: 2639,
   },
   {
     member: 'withTracerEnabled',
     type: false,
     core: false,
     replacement: 'a sampler in the OpenTelemetry SDK configuration',
-    line: 2628,
+    line: 2640,
   },
   {
     member: 'withTracerTiming',
     type: false,
     core: false,
     replacement: 'nothing to write: OpenTelemetry spans always carry timing',
-    line: 2629,
+    line: 2641,
   },
   {
     member: 'annotateSpans',
     type: false,
     core: false,
     replacement: '`trace.getActiveSpan()?.setAttributes({ userId })`',
-    line: 2630,
+    line: 2642,
   },
   {
     member: 'annotateCurrentSpan',
     type: false,
     core: false,
     replacement: '`trace.getActiveSpan()?.setAttributes({ userId })`',
-    line: 2631,
+    line: 2643,
   },
   {
     member: 'currentSpan',
     type: false,
     core: false,
     replacement: '`trace.getActiveSpan()`',
-    line: 2632,
+    line: 2644,
   },
   {
     member: 'currentParentSpan',
     type: false,
     core: false,
     replacement: '`trace.getActiveSpan()`',
-    line: 2633,
+    line: 2645,
   },
   {
     member: 'spanAnnotations',
@@ -1249,7 +1249,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       'pass them when creating the span: `tracer.startActiveSpan(name, { attributes, links }, fn)`',
-    line: 2634,
+    line: 2646,
   },
   {
     member: 'spanLinks',
@@ -1257,7 +1257,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       'pass them when creating the span: `tracer.startActiveSpan(name, { attributes, links }, fn)`',
-    line: 2635,
+    line: 2647,
   },
   {
     member: 'linkSpans',
@@ -1265,7 +1265,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`tracer.startActiveSpan(name, { links: [{ context: other.spanContext() }] }, fn)`',
-    line: 2636,
+    line: 2648,
   },
   {
     member: 'makeSpan',
@@ -1273,7 +1273,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`tracer.startActiveSpan(name, async (span) => { try { … } finally { span.end() } })`',
-    line: 2637,
+    line: 2649,
   },
   {
     member: 'makeSpanScoped',
@@ -1281,7 +1281,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`tracer.startActiveSpan(name, async (span) => { try { … } finally { span.end() } })`',
-    line: 2638,
+    line: 2650,
   },
   {
     member: 'useSpan',
@@ -1289,28 +1289,28 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`tracer.startActiveSpan(name, async (span) => { try { … } finally { span.end() } })`',
-    line: 2639,
+    line: 2651,
   },
   {
     member: 'withSpan',
     type: false,
     core: false,
     replacement: "`traced('charge', sub)` from `@better-effect/otel`",
-    line: 2640,
+    line: 2652,
   },
   {
     member: 'withSpanScoped',
     type: false,
     core: false,
     replacement: "`traced('charge', sub)` from `@better-effect/otel`",
-    line: 2641,
+    line: 2653,
   },
   {
     member: 'withParentSpan',
     type: false,
     core: false,
     replacement: '`context.with(trace.setSpan(context.active(), parent), () => run(op, deps))`',
-    line: 2642,
+    line: 2654,
   },
   {
     member: 'request',
@@ -1318,7 +1318,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`const loadUser = batch(async (ids: string[]) => fetchUsers(ids)); await use(loadUser(id))` from `@better-effect/cache`',
-    line: 2643,
+    line: 2655,
   },
   {
     member: 'requestUnsafe',
@@ -1326,28 +1326,28 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`const loadUser = batch(async (ids: string[]) => fetchUsers(ids)); await use(loadUser(id))` from `@better-effect/cache`',
-    line: 2644,
+    line: 2656,
   },
   {
     member: 'forkChild',
     type: false,
     core: true,
     replacement: '`scope(async (s) => { const task = s.spawn(sub); … })`',
-    line: 2645,
+    line: 2657,
   },
   {
     member: 'forkIn',
     type: false,
     core: true,
     replacement: 'pass the scope handle: `(s) => s.spawn(sub)`',
-    line: 2646,
+    line: 2658,
   },
   {
     member: 'forkScoped',
     type: false,
     core: true,
     replacement: '`scope(async (s) => { const task = s.spawn(sub); … })`',
-    line: 2647,
+    line: 2659,
   },
   {
     member: 'forkDetach',
@@ -1355,14 +1355,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       'Q-C08-04: sanctioned detached work (application-lifetime scope from `wire()`, `waitUntil` in adapters) or banned?',
-    line: 2648,
+    line: 2660,
   },
   {
     member: 'awaitAllChildren',
     type: false,
     core: false,
     replacement: 'nothing to write: `scope` joins all children before it returns',
-    line: 2649,
+    line: 2661,
   },
   {
     member: 'fiber',
@@ -1370,7 +1370,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       'nothing to write: there is no current fiber; the per-run handles are `signal` and the body context',
-    line: 2650,
+    line: 2662,
   },
   {
     member: 'fiberId',
@@ -1378,14 +1378,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       'nothing to write: there is no current fiber; the per-run handles are `signal` and the body context',
-    line: 2651,
+    line: 2663,
   },
   {
     member: 'RunOptions',
     type: true,
     core: true,
     replacement: '`{ signal, clock }` third argument of `run`',
-    line: 2652,
+    line: 2664,
   },
   {
     member: 'runFork',
@@ -1393,7 +1393,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       '`const controller = new AbortController(); const done = run(op, deps, { signal: controller.signal })`',
-    line: 2653,
+    line: 2665,
   },
   {
     member: 'runForkWith',
@@ -1401,49 +1401,49 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       '`const controller = new AbortController(); const done = run(op, deps, { signal: controller.signal })`',
-    line: 2654,
+    line: 2666,
   },
   {
     member: 'runCallbackWith',
     type: false,
     core: true,
     replacement: '`run(op, deps).then((result) => onDone(result))`',
-    line: 2655,
+    line: 2667,
   },
   {
     member: 'runCallback',
     type: false,
     core: true,
     replacement: '`run(op, deps).then((result) => onDone(result))`',
-    line: 2656,
+    line: 2668,
   },
   {
     member: 'runPromise',
     type: false,
     core: true,
     replacement: '`await run(op, deps)` with a check on the outcome kind',
-    line: 2657,
+    line: 2669,
   },
   {
     member: 'runPromiseWith',
     type: false,
     core: true,
     replacement: '`await run(op, deps)` with a check on the outcome kind',
-    line: 2658,
+    line: 2670,
   },
   {
     member: 'runPromiseExit',
     type: false,
     core: true,
     replacement: '`const result = await run(op, deps, { signal })`',
-    line: 2659,
+    line: 2671,
   },
   {
     member: 'runPromiseExitWith',
     type: false,
     core: true,
     replacement: '`const result = await run(op, deps, { signal })`',
-    line: 2660,
+    line: 2672,
   },
   {
     member: 'runSync',
@@ -1451,7 +1451,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`await run(op, deps)`; for a synchronous value call a plain function instead of an op',
-    line: 2661,
+    line: 2673,
   },
   {
     member: 'runSyncWith',
@@ -1459,7 +1459,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`await run(op, deps)`; for a synchronous value call a plain function instead of an op',
-    line: 2662,
+    line: 2674,
   },
   {
     member: 'runSyncExit',
@@ -1467,7 +1467,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`await run(op, deps)`; for a synchronous value call a plain function instead of an op',
-    line: 2663,
+    line: 2675,
   },
   {
     member: 'runSyncExitWith',
@@ -1475,14 +1475,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`await run(op, deps)`; for a synchronous value call a plain function instead of an op',
-    line: 2664,
+    line: 2676,
   },
   {
     member: 'fn',
     type: false,
     core: false,
     replacement: '`ReturnType<typeof loadUser>`',
-    line: 2665,
+    line: 2677,
   },
   {
     member: 'fnUntraced',
@@ -1490,14 +1490,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: true,
     replacement:
       "`const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>()(async ({ deps }) => { … })`; add `traced('loadUser', …)` for a span",
-    line: 2666,
+    line: 2678,
   },
   {
     member: 'clockWith',
     type: false,
     core: true,
     replacement: '`async ({ now, sleep }) => { … }`',
-    line: 2668,
+    line: 2680,
   },
   {
     member: 'logWithLevel',
@@ -1505,7 +1505,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)`",
-    line: 2669,
+    line: 2681,
   },
   {
     member: 'log',
@@ -1513,7 +1513,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)`",
-    line: 2670,
+    line: 2682,
   },
   {
     member: 'logFatal',
@@ -1521,7 +1521,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)`",
-    line: 2671,
+    line: 2683,
   },
   {
     member: 'logWarning',
@@ -1529,7 +1529,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)`",
-    line: 2672,
+    line: 2684,
   },
   {
     member: 'logError',
@@ -1537,7 +1537,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)`",
-    line: 2673,
+    line: 2685,
   },
   {
     member: 'logInfo',
@@ -1545,7 +1545,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)`",
-    line: 2674,
+    line: 2686,
   },
   {
     member: 'logDebug',
@@ -1553,7 +1553,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)`",
-    line: 2675,
+    line: 2687,
   },
   {
     member: 'logTrace',
@@ -1561,42 +1561,42 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)`",
-    line: 2676,
+    line: 2688,
   },
   {
     member: 'withLogger',
     type: false,
     core: true,
     replacement: '`provide(sub, { log: testLog })`',
-    line: 2677,
+    line: 2689,
   },
   {
     member: 'withSupervisor',
     type: false,
     core: false,
     replacement: 'nothing to write: no fibers to supervise; observe work with spans (`traced`)',
-    line: 2678,
+    line: 2690,
   },
   {
     member: 'annotateLogs',
     type: false,
     core: false,
     replacement: '`const log = deps.log.child({ requestId }); provide(sub, { log })`',
-    line: 2679,
+    line: 2691,
   },
   {
     member: 'annotateLogsScoped',
     type: false,
     core: false,
     replacement: '`const log = deps.log.child({ requestId }); provide(sub, { log })`',
-    line: 2680,
+    line: 2692,
   },
   {
     member: 'withLogSpan',
     type: false,
     core: false,
     replacement: "`traced('step', sub)` from `@better-effect/otel`",
-    line: 2681,
+    line: 2693,
   },
   {
     member: 'track',
@@ -1604,7 +1604,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`const o = await settle(sub); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
-    line: 2682,
+    line: 2694,
   },
   {
     member: 'trackSuccesses',
@@ -1612,7 +1612,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`const o = await settle(sub); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
-    line: 2683,
+    line: 2695,
   },
   {
     member: 'trackErrors',
@@ -1620,7 +1620,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`const o = await settle(sub); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
-    line: 2684,
+    line: 2696,
   },
   {
     member: 'trackDefects',
@@ -1628,7 +1628,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       "`const o = await settle(sub); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
-    line: 2685,
+    line: 2697,
   },
   {
     member: 'trackDuration',
@@ -1636,35 +1636,35 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`const t0 = now(); try { return await use(sub) } finally { histogram.record(now() - t0) }`',
-    line: 2686,
+    line: 2698,
   },
   {
     member: 'TransactionRetryReason',
     type: true,
     core: false,
     replacement: 'nothing to write: no transaction journal exists',
-    line: 2687,
+    line: 2699,
   },
   {
     member: 'TransactionMeta',
     type: true,
     core: false,
     replacement: 'nothing to write: no transaction journal exists',
-    line: 2688,
+    line: 2700,
   },
   {
     member: 'TransactionMetaInner',
     type: true,
     core: false,
     replacement: 'nothing to write: no transaction journal exists',
-    line: 2689,
+    line: 2701,
   },
   {
     member: 'Transaction',
     type: false,
     core: false,
     replacement: 'nothing to write: no transaction journal exists',
-    line: 2690,
+    line: 2702,
   },
   {
     member: 'tx',
@@ -1672,7 +1672,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       'synchronous block: `balance.a -= n; balance.b += n` (atomic between `await`s); across awaits: `{ using _lock = await mutex.acquire({ signal }); await use(transfer) }` with `const mutex = semaphore(1)…',
-    line: 2691,
+    line: 2703,
   },
   {
     member: 'txRetry',
@@ -1680,14 +1680,14 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`while (!ready()) await use(changed.wait)` with a `deferred` or `channel` from `@better-effect/sync`',
-    line: 2692,
+    line: 2704,
   },
   {
     member: 'Effectify',
     type: false,
     core: false,
     replacement: '`ReturnType<typeof promisify<…>>`',
-    line: 2693,
+    line: 2705,
   },
   {
     member: 'effectify',
@@ -1695,69 +1695,69 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     core: false,
     replacement:
       '`const readFileOp = (p: string) => airlock({ classify: (cause) => new FsError({ cause }) })(() => promisify(fs.readFile)(p))`',
-    line: 2694,
+    line: 2706,
   },
   {
     member: 'satisfiesSuccessType',
     type: false,
     core: false,
     replacement: '`sub satisfies Op<User, NotFound, { db: Db }>`',
-    line: 2695,
+    line: 2707,
   },
   {
     member: 'satisfiesErrorType',
     type: false,
     core: false,
     replacement: '`sub satisfies Op<User, NotFound, { db: Db }>`',
-    line: 2696,
+    line: 2708,
   },
   {
     member: 'satisfiesServicesType',
     type: false,
     core: false,
     replacement: '`sub satisfies Op<User, NotFound, { db: Db }>`',
-    line: 2697,
+    line: 2709,
   },
   {
     member: 'mapEager',
     type: false,
     core: false,
     replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
-    line: 2698,
+    line: 2710,
   },
   {
     member: 'mapErrorEager',
     type: false,
     core: false,
     replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
-    line: 2699,
+    line: 2711,
   },
   {
     member: 'mapBothEager',
     type: false,
     core: false,
     replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
-    line: 2700,
+    line: 2712,
   },
   {
     member: 'flatMapEager',
     type: false,
     core: false,
     replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
-    line: 2701,
+    line: 2713,
   },
   {
     member: 'catchEager',
     type: false,
     core: false,
     replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
-    line: 2702,
+    line: 2714,
   },
   {
     member: 'fnUntracedEager',
     type: false,
     core: false,
     replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
-    line: 2703,
+    line: 2715,
   },
 ];

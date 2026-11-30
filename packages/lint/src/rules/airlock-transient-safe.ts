@@ -1,33 +1,18 @@
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { coreMemberOf, coreNames, coreNamespaces } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
-import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
+import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { memberName } from '../kit/scan.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Default of the `marker` option: the prefix a justification comment must start with. */
-export const DEFAULT_SAFE_MARKER = 'safe:';
-
-/** One comment as the rule needs it: its text and its source range. */
-interface CommentSpan {
-  readonly value: string;
-  readonly start: number;
-  readonly end: number;
-}
-
-/** Punctuation allowed between a trailing comment and the element it justifies. */
-const CLOSERS = /^[\s,\]){};]*$/;
-
-/** Expression wrappers that are looked through to reach an array literal. */
+/** Expression wrappers that are looked through to reach an array literal or a literal value. */
 const WRAPPERS: ReadonlySet<string> = new Set(['TSAsExpression', 'TSSatisfiesExpression']);
 
-/** True when the comment text starts with `marker` followed by non-blank text. */
-function justifies(comment: CommentSpan, marker: string): boolean {
-  const text = comment.value.trim();
-  return text.startsWith(marker) && text.slice(marker.length).trim() !== '';
-}
+/** Entry names that denote a deadlock or a serialization failure (one statement of a lost transaction). */
+const DEADLOCK_NAME = /deadlock|serializ/i;
 
 function unwrap(node: NodeRecord): NodeRecord {
   let current = node;
@@ -37,87 +22,166 @@ function unwrap(node: NodeRecord): NodeRecord {
   return current;
 }
 
-function isTransientKey(property: NodeRecord): boolean {
+function keyNameOf(property: NodeRecord): string | undefined {
   const key = property['key'];
-  if (property['type'] !== 'Property' || property['computed'] === true || !isRecord(key)) {
-    return false;
-  }
-  return key['name'] === 'transient' || key['value'] === 'transient';
+  if (property['computed'] === true || !isRecord(key)) return undefined;
+  if (typeof key['name'] === 'string') return key['name'];
+  return typeof key['value'] === 'string' ? key['value'] : undefined;
 }
 
-/** Requires a justification comment next to every entry of an airlock `transient` list. */
+function isNamedProperty(property: NodeRecord, name: string): boolean {
+  return property['type'] === 'Property' && keyNameOf(property) === name;
+}
+
+function isLiteral(node: unknown, value: boolean): boolean {
+  if (!isRecord(node)) return false;
+  const inner = unwrap(node);
+  return inner['type'] === 'Literal' && inner['value'] === value;
+}
+
+/** The class a same-file declaration binds, or undefined. */
+function classOf(statement: NodeRecord): readonly [string, NodeRecord] | undefined {
+  const declaration = isRecord(statement['declaration']) ? statement['declaration'] : statement;
+  if (declaration['type'] === 'ClassDeclaration') {
+    const id = declaration['id'];
+    return isRecord(id) && typeof id['name'] === 'string' ? [id['name'], declaration] : undefined;
+  }
+  if (declaration['type'] !== 'VariableDeclaration') return undefined;
+  for (const declarator of declaration['declarations'] as readonly unknown[]) {
+    if (!isRecord(declarator)) continue;
+    const id = declarator['id'];
+    const init = declarator['init'];
+    if (
+      isRecord(id) &&
+      typeof id['name'] === 'string' &&
+      isRecord(init) &&
+      init['type'] === 'ClassExpression'
+    ) {
+      return [id['name'], init];
+    }
+  }
+  return undefined;
+}
+
+function nameOfEntry(element: NodeRecord): string | undefined {
+  if (element['type'] === 'Identifier' && typeof element['name'] === 'string') {
+    return element['name'];
+  }
+  return memberName(element);
+}
+
+/** True when a call of a function or method named `transaction` occurs below `root`. */
+function containsTransactionCall(root: NodeRecord): boolean {
+  if (root['type'] === 'CallExpression') {
+    const callee = root['callee'];
+    if (
+      isRecord(callee) &&
+      (callee['name'] === 'transaction' || memberName(callee) === 'transaction')
+    ) {
+      return true;
+    }
+  }
+  return childNodes(root).some(containsTransactionCall);
+}
+
+/** Requires every `transient` list entry to be a class flagged `transient: true`, and deadlocks only on transaction airlocks. */
 export const airlockTransientSafeRule: YagniRule = defineYagniRule({
   name: 'airlock-transient-safe',
   meta: {
     type: 'problem',
-    schema: [
-      {
-        type: 'object',
-        properties: { marker: { type: 'string' } },
-        additionalProperties: false,
-      },
-    ],
+    schema: [],
     docs: {
-      description: 'Require a justification comment next to every airlock `transient` entry.',
+      description:
+        'Require every airlock `transient` entry to be a class carrying the `transient` flag, and deadlock errors only on transaction-level airlocks.',
     },
     messages: messagesOf('airlock-transient-safe'),
   },
-  defaultOptions: [{ marker: DEFAULT_SAFE_MARKER }],
+  defaultOptions: [],
   createOnce: (context) => {
-    let marker = DEFAULT_SAFE_MARKER;
     let names: CoreNames = new Map();
     let namespaces: ReadonlySet<string> = new Set();
-    let comments: readonly CommentSpan[] = [];
+    let classes: ReadonlyMap<string, NodeRecord> = new Map();
+    let imported: ReadonlySet<string> = new Set();
 
-    /** A comment directly before the element on its line, or directly after it (and its comma) on its line. */
-    const isJustified = (element: NodeRecord): boolean => {
-      const text = context.sourceCode.text;
-      const [start, end] = rangeOf(element);
-      return comments.some((comment) => {
-        if (!justifies(comment, marker)) return false;
-        if (comment.end <= start) {
-          const between = text.slice(comment.end, start);
-          return !between.includes('\n') && between.trim() === '';
-        }
-        if (comment.start < end) return false;
-        const between = text.slice(end, comment.start);
-        return !between.includes('\n') && CLOSERS.test(between);
-      });
+    /** Same-file classes carry the flag, or may inherit it from a base that cannot be resolved here. */
+    const mayCarryFlag = (cls: NodeRecord, seen: ReadonlySet<NodeRecord>): boolean => {
+      const body = cls['body'];
+      const members = isRecord(body) && Array.isArray(body['body']) ? body['body'] : [];
+      for (const member of members as readonly unknown[]) {
+        if (!isRecord(member) || member['type'] !== 'PropertyDefinition') continue;
+        if (keyNameOf(member) === 'transient') return isLiteral(member['value'], true);
+      }
+      const base = cls['superClass'];
+      if (!isRecord(base)) return false;
+      const baseName = base['type'] === 'Identifier' ? String(base['name']) : undefined;
+      const target = baseName === undefined ? undefined : classes.get(baseName);
+      // A global base (`Error`) carries no flag; an imported or computed base may.
+      if (target === undefined) return baseName === undefined || imported.has(baseName);
+      if (seen.has(target)) return true;
+      return mayCarryFlag(target, new Set([...seen, cls]));
     };
 
-    const checkList = (list: NodeRecord): void => {
+    const isStatementLevel = (airlockCall: NodeRecord): boolean => {
+      const parent = parentOf(airlockCall);
+      if (parent === undefined || parent['type'] !== 'CallExpression') return false;
+      const callee = parent['callee'];
+      if (!isRecord(callee)) return false;
+      const [start, end] = rangeOf(callee);
+      const [from, to] = rangeOf(airlockCall);
+      if (start !== from || end !== to) return false;
+      const args = parent['arguments'];
+      const wrapped: unknown = Array.isArray(args) ? args[0] : undefined;
+      return isRecord(wrapped) && !containsTransactionCall(wrapped);
+    };
+
+    const checkEntry = (element: NodeRecord, statementLevel: boolean): void => {
+      const name = nameOfEntry(element);
+      if (name === undefined) return;
+      const cls = element['type'] === 'Identifier' ? classes.get(name) : undefined;
+      const unflagged = cls !== undefined && !mayCarryFlag(cls, new Set());
+      const deadlock = statementLevel && DEADLOCK_NAME.test(name);
+      if (unflagged || deadlock) {
+        context.report({ node: asNode(element), messageId: 'transientUnjustified' });
+      }
+    };
+
+    const checkProperty = (property: NodeRecord, statementLevel: boolean): void => {
+      const value = property['value'];
+      if (!isRecord(value)) return;
+      const list = unwrap(value);
+      if (list['type'] !== 'ArrayExpression' || !Array.isArray(list['elements'])) {
+        context.report({ node: asNode(value), messageId: 'transientNotLiteral' });
+        return;
+      }
       for (const element of list['elements'] as readonly unknown[]) {
         if (!isRecord(element)) continue;
         if (element['type'] === 'SpreadElement') {
           context.report({ node: asNode(element), messageId: 'transientNotLiteral' });
-        } else if (!isJustified(element)) {
-          context.report({ node: asNode(element), messageId: 'transientUnjustified' });
+        } else {
+          checkEntry(element, statementLevel);
         }
       }
     };
 
-    const checkProperty = (property: NodeRecord): void => {
-      const value = property['value'];
-      if (!isRecord(value)) return;
-      const list = unwrap(value);
-      if (list['type'] === 'ArrayExpression' && Array.isArray(list['elements'])) checkList(list);
-      else context.report({ node: asNode(value), messageId: 'transientNotLiteral' });
-    };
-
     return {
-      before(): void {
-        const [options] = readOptions<readonly [{ readonly marker: string }]>(context, [
-          { marker: DEFAULT_SAFE_MARKER },
-        ]);
-        marker = options.marker;
-      },
       Program(program: Node): void {
         names = coreNames(program);
         namespaces = coreNamespaces(program);
-        comments = context.sourceCode.getAllComments().map((comment) => {
-          const [start, end] = rangeOf(asRecord(comment));
-          return { value: comment.value, start, end };
-        });
+        const found = new Map<string, NodeRecord>();
+        const locals = new Set<string>();
+        const body = asRecord(program)['body'];
+        for (const statement of Array.isArray(body) ? (body as readonly unknown[]) : []) {
+          if (isRecord(statement) && statement['type'] === 'ImportDeclaration') {
+            for (const specifier of statement['specifiers'] as readonly unknown[]) {
+              const local = isRecord(specifier) ? specifier['local'] : undefined;
+              if (isRecord(local) && typeof local['name'] === 'string') locals.add(local['name']);
+            }
+          }
+          const entry = isRecord(statement) ? classOf(statement) : undefined;
+          if (entry !== undefined) found.set(entry[0], entry[1]);
+        }
+        classes = found;
+        imported = locals;
       },
       CallExpression(node: Node): void {
         const call = asRecord(node);
@@ -125,8 +189,13 @@ export const airlockTransientSafeRule: YagniRule = defineYagniRule({
         const args = call['arguments'];
         const first: unknown = Array.isArray(args) ? args[0] : undefined;
         if (!isRecord(first) || first['type'] !== 'ObjectExpression') return;
-        for (const property of first['properties'] as readonly unknown[]) {
-          if (isRecord(property) && isTransientKey(property)) checkProperty(property);
+        const properties = (first['properties'] as readonly unknown[]).filter(isRecord);
+        if (properties.some((p) => isNamedProperty(p, 'retry') && isLiteral(p['value'], false))) {
+          return;
+        }
+        const statementLevel = isStatementLevel(call);
+        for (const property of properties) {
+          if (isNamedProperty(property, 'transient')) checkProperty(property, statementLevel);
         }
       },
     };
