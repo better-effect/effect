@@ -95,7 +95,7 @@ const ROUTER_INDEX = [
   'const rt = wire(layer);',
   'export const handler = async (event: AlbEvent): Promise<string> => {',
   '  const r = await run(op()(async ({ use }) => use(provide(routeWebhook(event), await use(rt.deps)))), {});',
-  "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+  "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
   '  return r.value;',
   '};',
   '',

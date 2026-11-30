@@ -2,7 +2,7 @@
 import { NEVER_ABORTED_SIGNAL } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { err, ok } from './result.ts';
-import type { Result } from './result.ts';
+import type { OpResult } from './result.ts';
 import type { Op, RunContext } from './types.ts';
 
 export interface AirlockOptions<E> {
@@ -27,7 +27,7 @@ function isAbortEcho(thrown: unknown, signal: AbortSignal): boolean {
 export function airlock<E>(options: AirlockOptions<E>): Airlock<E> {
   const { classify } = options;
   return <A>(call: (signal: AbortSignal) => PromiseLike<A> | A): Op<A, E> =>
-    async (_deps: object, ctx?: RunContext): Promise<Result<A, E>> => {
+    async (_deps: object, ctx?: RunContext): Promise<OpResult<A, E>> => {
       const signal = ctx?.signal ?? NEVER_ABORTED_SIGNAL;
       if (signal.aborted) {
         throw signal.reason;
@@ -41,7 +41,7 @@ export function airlock<E>(options: AirlockOptions<E>): Airlock<E> {
         }
         const error = classify(thrown);
         if (isAborted(signal)) {
-          reportEnding(ctx, { kind: 'failure', value: error, suppressed: [signal.reason] });
+          reportEnding(ctx, { kind: 'failure', value: error, errors: [signal.reason] });
         }
         return err(error);
       }

@@ -1,12 +1,12 @@
 /*
-# Feature: Outcome assertions (packages/test, src/expect.ts)
+# Feature: Result assertions (packages/test, src/expect.ts)
 
-Two runner-neutral helpers over the `Outcome` that `run` resolves (DL-27, DV-32, CF-19: Outcome only, one way per task; old `Result` input and `outcomeOf` are gone because `run` itself never rejects):
+Two runner-neutral helpers over the `Result` that `run` resolves (DL-27, DV-32, CF-19, DL-62: the one `Result` type, one way per task; `outcomeOf` is gone because `run` itself never rejects):
 - `expectOk(outcome)` returns the value of an ok outcome or throws.
 - `expectFailure(outcome, tag)` returns the typed failure narrowed to that tag or throws.
 Assertion errors are plain Error objects named "AssertionError" with `cause` set to the offending failure, defect or abort reason (D-s2-19, D-53), so any test runner reports them. No runner is imported.
 Message format (core-A4, moved here from `OpFailure`): `${_tag}: ${message}`; the tag alone when the message is empty or equals the tag. A defect outcome uses the defect's own message; an aborted outcome names the reason.
-Ledger B-expectOk-misc02-01 says `expectOk(result)`: ledger pre-propagation; the phase 3 input is the Outcome.
+Ledger B-expectOk-misc02-01 says `expectOk(result)`: ledger pre-propagation; the phase 3 input is the Result.
 
 Background:
   Given tagged failures NotFound (with `id`, message "no such id x") and Busy (empty message)
@@ -79,8 +79,8 @@ Scenario: unknown tags do not compile
   Then `expectFailure(outcome, 'Unknown')` where 'Unknown' is not a tag in the error type of the outcome is a compile error (type test)
 
 @new @CF-19
-Scenario: only an Outcome is accepted
-  Then passing a bare Result, a Promise of an outcome, or an op to `expectOk` or `expectFailure` does not compile (type test), and the old `outcomeOf` export does not exist
+Scenario: only a Result is accepted
+  Then a plain `{ kind: 'ok', value: 1 }` literal is accepted as a Result, passing a Promise of a result or an op to `expectOk` or `expectFailure` does not compile (type test), and the old `outcomeOf` export does not exist
 
 @new @DV-32 @D-s2-19
 Scenario: works in any runner
@@ -92,7 +92,7 @@ Unit tests are generated from this BDD description.
 */
 import { describe, expect, it } from '@rstest/core';
 import { op, run, Tagged } from '@better-effect/core';
-import type { Outcome } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
 import { expectFailure, expectOk } from '../src/index.ts';
 
 const NotFoundBase = Tagged('NotFound');
@@ -114,19 +114,19 @@ class BusyDefault extends Tagged('Busy') {}
 
 class SecretWriteFailed extends Tagged('SecretWriteFailed') {}
 
-function failed<E>(error: E): Outcome<never, E> {
+function failed<E>(error: E): Result<never, E> {
   return { kind: 'failure', error };
 }
 
-function succeeded<A, E = never>(value: A): Outcome<A, E> {
+function succeeded<A, E = never>(value: A): Result<A, E> {
   return { kind: 'ok', value };
 }
 
-function crashed<E = never>(error: unknown): Outcome<never, E> {
-  return { kind: 'defect', error };
+function crashed<E = never>(defect: unknown): Result<never, E> {
+  return { kind: 'defect', defect };
 }
 
-function stopped<E = never>(reason: unknown): Outcome<never, E> {
+function stopped<E = never>(reason: unknown): Result<never, E> {
   return { kind: 'aborted', reason };
 }
 
@@ -170,11 +170,11 @@ describe('test/expect', () => {
 
   it('[new] expectOk on a defect carries the defect message and the defect as cause', () => {
     const boom = new Error('kaboom');
-    const error = caught(() => expectOk({ kind: 'defect', error: boom }));
+    const error = caught(() => expectOk({ kind: 'defect', defect: boom }));
     expect(error.name).toBe('AssertionError');
     expect(error.message).toContain('kaboom');
     expect(error.cause).toBe(boom);
-    const plain = caught(() => expectOk({ kind: 'defect', error: 'plain' }));
+    const plain = caught(() => expectOk({ kind: 'defect', defect: 'plain' }));
     expect(plain.message).toContain('plain');
     expect(plain.cause).toBe('plain');
   });
@@ -190,7 +190,7 @@ describe('test/expect', () => {
 
   it('[B-expectOk-misc02-01] expectFailure returns the narrowed failure', () => {
     const failure = new NotFound({ id: 'x' });
-    const outcome: Outcome<never, NotFound | Busy> = failed(failure);
+    const outcome: Result<never, NotFound | Busy> = failed(failure);
     const returned = expectFailure(outcome, 'NotFound');
     expect(returned).toBe(failure);
     const id: string = returned.id;
@@ -227,7 +227,7 @@ describe('test/expect', () => {
 
   it('[new] expectFailure with another tag', () => {
     const busy = new Busy();
-    const outcome: Outcome<never, NotFound | Busy> = failed(busy);
+    const outcome: Result<never, NotFound | Busy> = failed(busy);
     const error = caught(() => expectFailure(outcome, 'NotFound'));
     expect(error.name).toBe('AssertionError');
     expect(error.message).toContain('Busy');
@@ -236,30 +236,29 @@ describe('test/expect', () => {
   });
 
   it('[new] expectFailure on an untagged failure', () => {
-    const outcome: Outcome<never, string | NotFound> = failed('plain string');
+    const outcome: Result<never, string | NotFound> = failed('plain string');
     const error = caught(() => expectFailure(outcome, 'NotFound'));
     expect(error.name).toBe('AssertionError');
     expect(error.message).toMatch(/no tag/i);
   });
 
   it('[new] unknown tags do not compile', () => {
-    const outcome: Outcome<never, NotFound> = failed(new NotFound({ id: 'x' }));
+    const outcome: Result<never, NotFound> = failed(new NotFound({ id: 'x' }));
     // @ts-expect-error 'Unknown' is not a tag of the error type
     expect(() => expectFailure(outcome, 'Unknown')).toThrow(/Unknown/);
   });
 
-  it('[new] only an Outcome is accepted', async () => {
-    const result = { ok: true, value: 1 } as const;
+  it('[new] only a Result is accepted', async () => {
+    const literal = { kind: 'ok', value: 1 } as const;
     const outcome = succeeded(1);
     const target = op()(() => Promise.resolve(1));
-    // @ts-expect-error a bare Result is not an Outcome
-    const fromResult = () => expectOk(result);
-    // @ts-expect-error a Promise of an outcome is not an Outcome
+    expect(expectOk(literal)).toBe(1);
+    // @ts-expect-error a Promise of a result is not a Result
     const fromPromise = () => expectOk(Promise.resolve(outcome));
-    // @ts-expect-error an op is not an Outcome
+    // @ts-expect-error an op is not a Result
     const fromOp = () => expectOk(target);
     expect(expectOk(outcome)).toBe(1);
-    expect([fromResult, fromPromise, fromOp]).toHaveLength(3);
+    expect([fromPromise, fromOp]).toHaveLength(2);
     const names = await import('../src/index.ts');
     expect(Object.keys(names)).not.toContain('outcomeOf');
   });

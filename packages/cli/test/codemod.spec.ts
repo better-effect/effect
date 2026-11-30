@@ -133,7 +133,7 @@ const AFTER_A = [
   "  const s = await use(load('x'));",
   '  return s + 1;',
   '});',
-  "export const go = () => run(main, {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error; return r.value; });",
+  "export const go = () => run(main, {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason; return r.value; });",
   '',
 ].join('\n');
 
@@ -145,7 +145,7 @@ const EFFECT_B = [
 
 const AFTER_B = [
   "import { op, run } from '@better-effect/core';",
-  "export const plain = () => run(op()(async function b_L2() { return 1; }), {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error; return r.value; });",
+  "export const plain = () => run(op()(async function b_L2() { return 1; }), {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason; return r.value; });",
   '',
 ].join('\n');
 

@@ -4,7 +4,7 @@
 Package `@better-effect/core`, unit `all`: `all` and `allSettled` (result shape, concurrency, fail-fast, endings, iterables).
 
 ```gherkin
-# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Outcome: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `suppressed`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; inside asResult / allSettled data the Result shape `{ ok, value|error }` is unchanged.
+# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Result: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `errors`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; since DL-62 asResult / allSettled data use the same kind forms (only `ok` and `failure` there).
 Feature: core/all
   As a developer running several ops together
   I want their values back in the shape I gave them, with bounded concurrency and fail-fast
@@ -171,7 +171,7 @@ Feature: core/all
     Then the abort listeners ran in start order: ['abort 1', 'abort 3']
     And 'start 4' was never logged
     And the result is `{ kind: 'failure', error: 'boom' }`
-    And `suppressed` is absent because those aborts were caused by `all` itself
+    And `errors` is absent because those aborts were caused by `all` itself
 
   @B-Effect-coreconc01-17 @B-Effect-coreconc01-24 @D-38 @Q-B-coreconc03-10
   Scenario: siblings see the failure as their abort reason
@@ -193,22 +193,22 @@ Feature: core/all
   Scenario: when only aborts end the run, the outcome is aborted with the first reason
     Given three children waiting on their signal and a controller aborted with 'halt'
     When `all(children)` is settled
-    Then the outcome is `{ kind: 'aborted', reason: 'halt' }` and `suppressed` is absent
+    Then the outcome is `{ kind: 'aborted', reason: 'halt' }` and `errors` is absent
     And if one child had also failed with 'boom' before the abort the outcome is not 'aborted'
 
   # ------------------------------------------------------------------ precedence and aggregate
 
   @B-Cause-coreconc01-03 @D-04 @upstream:Cause.test.ts:317
-  Scenario: a defect wins over a failure and the failure is suppressed
+  Scenario: a defect wins over a failure and the failure is errors
     Given one child failing with 'boom' and another throwing the error X at the same clock tick, in that order
     When `all([failing, throwing])` is settled
-    Then the outcome is `{ kind: 'defect', error: X }` with `suppressed` equal to ['boom']
+    Then the outcome is `{ kind: 'defect', defect: X }` with `errors` equal to ['boom']
 
   @B-Cause-coreconc01-03 @D-04 @upstream:Cause.test.ts:327
-  Scenario: a failure wins over an independent abort and the abort is suppressed
+  Scenario: a failure wins over an independent abort and the abort is errors
     Given a child failing with 'boom' and the caller's controller aborted with 'halt' at the same tick, after the failure was observed
     When `all` is settled
-    Then the outcome is `{ kind: 'failure', error: 'boom', suppressed: ['halt'] }`
+    Then the outcome is `{ kind: 'failure', error: 'boom', errors: ['halt'] }`
 
   @B-Cause-coreconc01-03 @D-04 @upstream:Cause.test.ts:336
   Scenario: two defects become one AggregateError in observation order
@@ -216,39 +216,39 @@ Feature: core/all
     When `all` is settled
     Then the outcome is a defect whose value is an `AggregateError`
     And its `errors` is [X1, X2] (the identical instances, in that order)
-    And `run` of the same op resolves `{ kind: 'defect', error }` with that AggregateError
+    And `run` of the same op resolves `{ kind: 'defect', defect }` with that AggregateError
 
   @B-Cause-coreconc01-03 @D-04 @upstream:Cause.test.ts:342
   Scenario: one aborted, one threw, two failed in one run
     Given four children: C1 aborted by the caller, C2 throws X, C3 fails 'f1', C4 fails 'f2', ending together
     When `all` is settled
     Then the outcome is a defect with X
-    And `suppressed` lists the other independent endings in observation order: the failures 'f1' and 'f2' and the caller's abort reason
+    And `errors` lists the other independent endings in observation order: the failures 'f1' and 'f2' and the caller's abort reason
 
   @B-Effect-coreconc01-18 @D-04 @upstream:Effect.test.ts:900
   Scenario: an external abort and a child whose cleanup throws
     Given a child whose abort cleanup throws the error C, a second child waiting, and a controller aborted with 'halt'
     When `all` is settled
-    Then the outcome is `{ kind: 'defect', error: C, suppressed: ['halt'] }`
+    Then the outcome is `{ kind: 'defect', defect: C, errors: ['halt'] }`
 
   @B-Effect-coreconc01-18 @D-04 @upstream:Effect.test.ts:918
   Scenario: an external abort arriving after a sibling already failed
     Given a child failing with 'boom' at once and a slow sibling whose abort cleanup waits 30 ms
     And the caller's controller aborted with 'halt' while that cleanup is waiting
     When the clock advances by 30 ms and the run is settled
-    Then the outcome is `{ kind: 'failure', error: 'boom', suppressed: ['halt'] }`
+    Then the outcome is `{ kind: 'failure', error: 'boom', errors: ['halt'] }`
 
   @B-Effect-coreconc01-18 @D-04 @upstream:Effect.test.ts:948
   Scenario: a failure together with a sibling's cleanup defect
     Given a child failing with 'boom' and a sibling whose abort cleanup throws the error C
     When `all` is settled
-    Then the outcome is `{ kind: 'defect', error: C, suppressed: ['boom'] }`
+    Then the outcome is `{ kind: 'defect', defect: C, errors: ['boom'] }`
 
   @B-Effect-coreconc01-88 @D-04 @upstream:Effect.test.ts:4452
   Scenario Outline: recovery never hides a defect that came with a typed failure
     Given an `all` that ends with the failure 'boom' and the defect X together
     When it is wrapped as <wrapper> and settled
-    Then the outcome is `{ kind: 'defect', error: X }`
+    Then the outcome is `{ kind: 'defect', defect: X }`
     And the handler (a spy) was never called
 
     Examples:
@@ -301,7 +301,7 @@ Feature: core/all
     And the long-running op's abort cleanup throws the error C
     When `all(generator(), { concurrency: 2 })` is settled
     Then the running op was aborted and `all` waited for its cleanup
-    And the outcome is a defect; with no throwing cleanup it is `{ kind: 'defect', error: P }`, with the throwing cleanup `error` is C and `suppressed` is [P]
+    And the outcome is a defect; with no throwing cleanup it is `{ kind: 'defect', defect: P }`, with the throwing cleanup `defect` is C and `errors` is [P]
 
   @B-Effect-coreconc01-19 @core-A11 @D-61
   Scenario: a single-use generator is consumed per run
@@ -358,7 +358,7 @@ Feature: core/all
   Scenario: a defect still stops allSettled
     Given three children where child 2 throws the error X and child 3 is long running with an abort listener
     When `allSettled` is settled
-    Then the outcome is `{ kind: 'defect', error: X }` and child 3 was aborted
+    Then the outcome is `{ kind: 'defect', defect: X }` and child 3 was aborted
 
   @B-Effect-coreconc01-23 @D-61
   Scenario: a caller abort still stops allSettled
@@ -435,7 +435,7 @@ import type { Result } from '../src/result.ts';
 import { run } from '../src/run.ts';
 import { Tagged } from '../src/tagged.ts';
 import { map, mapError, orElse } from '../src/transform.ts';
-import type { AllOptions, Op, OpContext, Outcome } from '../src/types.ts';
+import type { AllOptions, Op, OpContext } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import { expectType } from './support/expect-type.ts';
 import { abortListenerCount } from './support/listeners.ts';
@@ -539,7 +539,7 @@ function finishedOf(log: string[]): number[] {
   return log.filter((entry) => entry.startsWith('done ')).map((entry) => Number(entry.slice(5)));
 }
 
-function valueOf<A, E>(outcome: Outcome<A, E>): A {
+function valueOf<A, E>(outcome: Result<A, E>): A {
   if (outcome.kind !== 'ok') {
     throw new Error('expected an ok outcome');
   }
@@ -830,7 +830,7 @@ describe('core/all', () => {
     expect(log).not.toContain('start 4');
     expect(outcome).toEqual({ kind: 'failure', error: 'boom' });
     expect(suppressedOf(outcome)).toBeUndefined();
-    expect('suppressed' in outcome).toBe(false);
+    expect('errors' in outcome).toBe(false);
   });
 
   it('[B-Effect-coreconc01-17] siblings see the failure as their abort reason', async () => {
@@ -881,7 +881,7 @@ describe('core/all', () => {
 
   // ------------------------------------------------------------------ precedence and aggregate
 
-  it('[B-Cause-coreconc01-03] a defect wins over a failure and the failure is suppressed', async () => {
+  it('[B-Cause-coreconc01-03] a defect wins over a failure and the failure is errors', async () => {
     const x = new Error('defect-x');
     const outcome = await settledPlain(all([failing('boom'), throwing(x)]));
     expect(outcome.kind).toBe('defect');
@@ -889,7 +889,7 @@ describe('core/all', () => {
     expect(suppressedOf(outcome)).toEqual(['boom']);
   });
 
-  it('[B-Cause-coreconc01-03] a failure wins over an independent abort and the abort is suppressed', async () => {
+  it('[B-Cause-coreconc01-03] a failure wins over an independent abort and the abort is errors', async () => {
     const log: string[] = [];
     const started = await start(
       all([lingering('sibling', log, [], { cleanupMs: 30 }), failAfter(10, 'boom')]),
@@ -900,7 +900,7 @@ describe('core/all', () => {
     expect(await started.pending).toEqual({
       kind: 'failure',
       error: 'boom',
-      suppressed: ['halt'],
+      errors: ['halt'],
     });
   });
 
@@ -916,7 +916,7 @@ describe('core/all', () => {
     expect(errors[1]).toBe(x2);
     const viaRun = await run(all([throwing(x1), throwing(x2)]));
     expect(viaRun.kind).toBe('defect');
-    expect(viaRun.kind === 'defect' && viaRun.error instanceof AggregateError).toBe(true);
+    expect(viaRun.kind === 'defect' && viaRun.defect instanceof AggregateError).toBe(true);
   });
 
   it('[B-Cause-coreconc01-03] one aborted, one threw, two failed in one run', async () => {
@@ -968,7 +968,7 @@ describe('core/all', () => {
     expect(await started.pending).toEqual({
       kind: 'failure',
       error: 'boom',
-      suppressed: ['halt'],
+      errors: ['halt'],
     });
   });
 
@@ -1200,9 +1200,9 @@ describe('core/all', () => {
       const values: number[] = [];
       const failures: number[] = [];
       for (const r of results) {
-        if (r.ok) {
+        if (r.kind === 'ok') {
           values.push(r.value);
-        } else {
+        } else if (r.kind === 'failure') {
           failures.push(r.error);
         }
       }
@@ -1214,10 +1214,10 @@ describe('core/all', () => {
   it('[B-Effect-coreconc01-23] all-success and all-failure partitions', async () => {
     const good = valueOf(await run(allSettled([1, 3, 5].map(numberOp))));
     expect(good).toEqual([ok(1), ok(3), ok(5)]);
-    expect(good.filter((r) => !r.ok)).toHaveLength(0);
+    expect(good.filter((r) => r.kind !== 'ok')).toHaveLength(0);
     const bad = valueOf(await run(allSettled([0, 2, 4].map(numberOp))));
     expect(bad).toEqual([err(0), err(2), err(4)]);
-    expect(bad.filter((r) => r.ok)).toHaveLength(0);
+    expect(bad.filter((r) => r.kind === 'ok')).toHaveLength(0);
   });
 
   it('[B-Effect-coreconc01-23] allSettled with an empty input and with every shape', async () => {

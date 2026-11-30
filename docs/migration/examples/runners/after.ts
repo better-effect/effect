@@ -1,5 +1,5 @@
 import { Tagged, op, run } from '@better-effect/core';
-import type { Outcome } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
 
 class NotFound extends Tagged('not-found')<{ readonly id: number }> {}
 
@@ -10,8 +10,8 @@ const lookup = (id: number) =>
     return id * 7;
   });
 
-// run never rejects: it resolves an outcome that is read by its `kind`.
-function describe(outcome: Outcome<number, NotFound>): string {
+// run never rejects: it resolves a Result that is read by its `kind`.
+function describe(outcome: Result<number, NotFound>): string {
   if (outcome.kind === 'ok') return `ok:${String(outcome.value)}`;
   if (outcome.kind === 'failure') return `err:${outcome.error.name}`;
   return outcome.kind;
