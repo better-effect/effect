@@ -29,6 +29,7 @@ export type {
   Op,
   OpCollection,
   OpContext,
+  UseArg,
   OpSpec,
   Outcome,
   Recovered,

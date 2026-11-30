@@ -169,16 +169,16 @@ function finish(
 
 export function race<const T extends readonly AnyOp[]>(
   ops: T,
-): Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>;
-export function race<A, E, R>(ops: Iterable<Op<A, E, R>>): Op<A, E, R>;
+): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
+export function race<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
 export function race(ops: unknown): Op<unknown, unknown, never> {
   return (deps: unknown, ctx?: RunContext) => runRace('race', ops, deps, ctx);
 }
 
 export function any<const T extends readonly AnyOp[]>(
   ops: T,
-): Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>;
-export function any<A, E, R>(ops: Iterable<Op<A, E, R>>): Op<A, E, R>;
+): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
+export function any<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
 export function any(ops: unknown): Op<unknown, unknown, never> {
   return (deps: unknown, ctx?: RunContext) => runRace('any', ops, deps, ctx);
 }

@@ -10,7 +10,7 @@ function isAborted(signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true;
 }
 
-export function shield<A, E, R>(target: Op<A, E, R>): Op<A, E, R> {
+export function shield<A, E, R>(target: Op<A, E, R>): NoInfer<Op<A, E, R>> {
   return async (deps: R, ctx?: RunContext): Promise<Result<A, E>> => {
     const caller = ctx?.signal;
     if (isAborted(caller)) {

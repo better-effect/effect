@@ -3,7 +3,7 @@
 import { invoke } from './internal/invoke.ts';
 import { runReturned } from './internal/returned.ts';
 import type { Result } from './result.ts';
-import type { AnyOp, ErrorOf, Handlers, Op, Recovered, RunContext, UnknownTags } from './types.ts';
+import type { Handlers, Op, Recovered, RunContext, UnknownTags } from './types.ts';
 
 function tagOf(error: unknown): string | undefined {
   if ((typeof error !== 'object' && typeof error !== 'function') || error === null) {
@@ -13,11 +13,11 @@ function tagOf(error: unknown): string | undefined {
   return typeof tag === 'string' ? tag : undefined;
 }
 
-export function recover<O extends AnyOp, H extends Handlers<ErrorOf<O>>>(
-  op: O,
+export function recover<A, E, R, H extends Handlers<E>>(
+  op: Op<A, E, R>,
   handlers: H,
-  ..._unknownTags: UnknownTags<ErrorOf<O>, H>
-): Recovered<O, H> {
+  ..._unknownTags: UnknownTags<E, H>
+): NoInfer<Recovered<Op<A, E, R>, H>> {
   const run = async (deps: unknown, ctx?: RunContext): Promise<Result<unknown, unknown>> => {
     const r = await invoke(op as unknown as Op<unknown, unknown, unknown>, deps, ctx);
     if (r.ok) {
@@ -34,5 +34,5 @@ export function recover<O extends AnyOp, H extends Handlers<ErrorOf<O>>>(
     ctx?.signal?.throwIfAborted();
     return runReturned((handler as (error: unknown) => unknown)(r.error), deps, ctx);
   };
-  return run as unknown as Recovered<O, H>;
+  return run as unknown as Recovered<Op<A, E, R>, H>;
 }

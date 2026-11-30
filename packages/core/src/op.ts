@@ -10,6 +10,7 @@ import type { Result } from './result.ts';
 import type {
   Op,
   OpContext,
+  UseArg,
   OpSpec,
   RunContext,
   SleepOptions,
@@ -73,11 +74,11 @@ export function op<Spec extends OpSpec = {}>(): <A>(
       const bodyCtx: OpContext<E, R> = {
         deps,
         signal: resolved.signal,
-        async use<B>(sub: Op<B, E, R>): Promise<B> {
+        async use<B, E2, R2>(sub: UseArg<B, E2, R2, E, R>): Promise<B> {
           if (resolved.signal.aborted) {
             throw resolved.signal.reason;
           }
-          const result = await invoke(sub, deps, resolved);
+          const result = await invoke(sub as unknown as Op<B, E, R>, deps, resolved);
           if (result.ok) {
             return result.value;
           }

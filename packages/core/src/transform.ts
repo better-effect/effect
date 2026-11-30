@@ -10,7 +10,7 @@ function checkAbort(ctx: RunContext | undefined): void {
   ctx?.signal?.throwIfAborted();
 }
 
-export function map<A, E, R, B>(op: Op<A, E, R>, f: (value: A) => B): Op<B, E, R> {
+export function map<A, E, R, B>(op: Op<A, E, R>, f: (value: A) => B): NoInfer<Op<B, E, R>> {
   return async (deps: R, ctx?: RunContext): Promise<Result<B, E>> => {
     const r = await invoke(op, deps, ctx);
     if (!r.ok) {
@@ -21,7 +21,7 @@ export function map<A, E, R, B>(op: Op<A, E, R>, f: (value: A) => B): Op<B, E, R
   };
 }
 
-export function mapError<A, E, R, E2>(op: Op<A, E, R>, f: (error: E) => E2): Op<A, E2, R> {
+export function mapError<A, E, R, E2>(op: Op<A, E, R>, f: (error: E) => E2): NoInfer<Op<A, E2, R>> {
   return async (deps: R, ctx?: RunContext): Promise<Result<A, E2>> => {
     const r = await invoke(op, deps, ctx);
     if (r.ok) {
@@ -32,7 +32,7 @@ export function mapError<A, E, R, E2>(op: Op<A, E, R>, f: (error: E) => E2): Op<
   };
 }
 
-export function tap<A, E, R>(op: Op<A, E, R>, f: (value: A) => unknown): Op<A, E, R> {
+export function tap<A, E, R>(op: Op<A, E, R>, f: (value: A) => unknown): NoInfer<Op<A, E, R>> {
   return async (deps: R, ctx?: RunContext): Promise<Result<A, E>> => {
     const r = await invoke(op, deps, ctx);
     if (r.ok) {
@@ -46,7 +46,7 @@ export function tap<A, E, R>(op: Op<A, E, R>, f: (value: A) => unknown): Op<A, E
 export function orElse<A, E, R, X>(
   op: Op<A, E, R>,
   handler: (error: E) => X,
-): Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>> {
+): NoInfer<Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>>> {
   return async (
     deps: R & ReturnedDeps<X>,
     ctx?: RunContext,

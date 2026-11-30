@@ -91,12 +91,12 @@ async function runTimeout(
   return runReturned(orElse(), deps, ctx);
 }
 
-export function timeout<A, E, R>(op: Op<A, E, R>, ms: number): Op<A, E | Timeout, R>;
+export function timeout<A, E, R>(op: Op<A, E, R>, ms: number): NoInfer<Op<A, E | Timeout, R>>;
 export function timeout<A, E, R, X>(
   op: Op<A, E, R>,
   ms: number,
   options: TimeoutOptions<X>,
-): Op<A | ReturnedValue<X>, E | ReturnedError<X>, R & ReturnedDeps<X>>;
+): NoInfer<Op<A | ReturnedValue<X>, E | ReturnedError<X>, R & ReturnedDeps<X>>>;
 export function timeout(
   op: Op<unknown, unknown, unknown>,
   ms: number,

@@ -6,7 +6,7 @@ import type { Op, RunContext } from './types.ts';
 export function provide<A, E, R, P extends Partial<R>>(
   op: Op<A, E, R>,
   deps: P,
-): Op<A, E, Omit<R, keyof P>> {
+): NoInfer<Op<A, E, Omit<R, keyof P>>> {
   return async (outer: Omit<R, keyof P>, ctx?: RunContext): Promise<Result<A, E>> => {
     // The inner op may ignore the signal, so the check happens here before it starts.
     ctx?.signal?.throwIfAborted();

@@ -9,7 +9,7 @@ function withLost<O extends object>(outcome: O, lost: readonly unknown[] | undef
   return lost === undefined || lost.length === 0 ? outcome : { ...outcome, suppressed: lost };
 }
 
-export function settle<A, E, R>(target: Op<A, E, R>): Op<Outcome<A, E>, never, R> {
+export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Outcome<A, E>, never, R>> {
   return async (deps: R, ctx?: RunContext): Promise<Result<Outcome<A, E>, never>> => {
     const sink = withSink(ctx);
     try {
@@ -37,7 +37,7 @@ export function settle<A, E, R>(target: Op<A, E, R>): Op<Outcome<A, E>, never, R
   };
 }
 
-export function asResult<A, E, R>(target: Op<A, E, R>): Op<Result<A, E>, never, R> {
+export function asResult<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>> {
   return async (deps: R, ctx?: RunContext): Promise<Result<Result<A, E>, never>> =>
     ok(await invoke(target, deps, ctx));
 }

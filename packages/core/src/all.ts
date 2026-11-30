@@ -271,8 +271,11 @@ async function runCollection(
 export function all<const T extends OpCollection>(
   ops: T,
   options?: AllOptions,
-): Op<ValuesOf<T>, ErrorOf<MemberOf<T>>, DepsOfAll<T>>;
-export function all<A, E, R>(ops: Iterable<Op<A, E, R>>, options?: AllOptions): Op<A[], E, R>;
+): NoInfer<Op<ValuesOf<T>, ErrorOf<MemberOf<T>>, DepsOfAll<T>>>;
+export function all<A, E, R>(
+  ops: Iterable<Op<A, E, R>>,
+  options?: AllOptions,
+): NoInfer<Op<A[], E, R>>;
 export function all(ops: unknown, options?: AllOptions): Op<unknown, unknown, never> {
   return (deps: unknown, ctx?: RunContext) => runCollection('all', ops, options, deps, ctx);
 }
@@ -280,11 +283,11 @@ export function all(ops: unknown, options?: AllOptions): Op<unknown, unknown, ne
 export function allSettled<const T extends OpCollection>(
   ops: T,
   options?: AllOptions,
-): Op<ResultsOf<T>, never, DepsOfAll<T>>;
+): NoInfer<Op<ResultsOf<T>, never, DepsOfAll<T>>>;
 export function allSettled<A, E, R>(
   ops: Iterable<Op<A, E, R>>,
   options?: AllOptions,
-): Op<Result<A, E>[], never, R>;
+): NoInfer<Op<Result<A, E>[], never, R>>;
 export function allSettled(ops: unknown, options?: AllOptions): Op<unknown, never, never> {
   return (deps: unknown, ctx?: RunContext) =>
     runCollection('settled', ops, options, deps, ctx) as Promise<Result<unknown, never>>;
