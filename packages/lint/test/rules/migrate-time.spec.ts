@@ -521,6 +521,35 @@ Scenario Outline: Same output in oxlint, ESLint and rslint
     | rslint |
 ```
 
+## Gap scenarios from the e2e re-run #3 (T-889)
+
+```gherkin
+@rule:migrate-time @fix:auto @phase3 @DL-08 @D-53 @T-889 @map:TestClock.layer @e2e:e2e-sample/test/sample.test.ts:2
+Scenario: TestClock imported from effect/testing is recognised
+  Given `import { TestClock } from 'effect/testing';` (the real home of the test clock in Effect 4) and `const clock = TestClock.layer();`
+  When the rule runs with --fix
+  Then it reports `autoFakeClock` at 2:15 and the call becomes `fakeClock({ sleep: 'virtual' })`, exactly as for a TestClock imported from `effect`
+  And the same holds for `Effect.provide(program, clock)` as the first argument of a migrated run, which becomes `run(program, {}, { clock })`
+```
+```ts
+import { TestClock } from 'effect/testing';
+const clock = TestClock.layer();
+```
+```ts
+import { TestClock } from 'effect/testing';
+const clock = fakeClock({ sleep: 'virtual' });
+```
+```ts
+import { TestClock } from 'effect/testing';
+const clock = TestClock.layer();
+const r = await run(Effect.provide(program, clock), {});
+```
+```ts
+import { TestClock } from 'effect/testing';
+const clock = fakeClock({ sleep: 'virtual' });
+const r = await run(program, {}, { clock });
+```
+
 Unit tests are generated from this BDD description.
 */
 
@@ -882,6 +911,32 @@ const invalid: InvalidCase[] = [
         "const clock = fakeClock({ sleep: 'virtual' });",
         'const r = await run(program, {}, { clock });',
       ),
+    ),
+  },
+  {
+    name: '[migrate-time] TestClock imported from effect/testing is recognised',
+    code: lines(
+      "import { TestClock } from 'effect/testing';",
+      'const clock = TestClock.layer();',
+    ),
+    errors: [reportAt('autoFakeClock', 2, 15)],
+    output: lines(
+      "import { TestClock } from 'effect/testing';",
+      "const clock = fakeClock({ sleep: 'virtual' });",
+    ),
+  },
+  {
+    name: '[migrate-time] a TestClock from effect/testing provided to a migrated run becomes the run clock',
+    code: lines(
+      "import { TestClock } from 'effect/testing';",
+      'const clock = TestClock.layer();',
+      'const r = await run(Effect.provide(program, clock), {});',
+    ),
+    errors: [reportAt('autoFakeClock', 2, 15), reportAt('autoFakeClock', 3, 20)],
+    output: lines(
+      "import { TestClock } from 'effect/testing';",
+      "const clock = fakeClock({ sleep: 'virtual' });",
+      'const r = await run(program, {}, { clock });',
     ),
   },
 ];
