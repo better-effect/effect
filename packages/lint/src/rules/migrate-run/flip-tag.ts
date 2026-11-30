@@ -1,6 +1,6 @@
-import { childNodes, isRecord, parentOf } from '../../kit/ast.ts';
+import { childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { isTagKey } from '../../kit/failure-provenance.ts';
+import { isTagKey, renameTagRead } from '../../kit/failure-provenance.ts';
 
 const TAG_MATCHERS: ReadonlySet<string> = new Set(['toBe', 'toEqual', 'toStrictEqual']);
 
@@ -80,25 +80,86 @@ function tagReadOf(node: NodeRecord, name: string): NodeRecord | undefined {
   return isRecord(property) && isTagKey(property, node['computed']) ? node : undefined;
 }
 
+/** Offsets and replacement text of one rewrite. */
+export type TextEdit = readonly [number, number, string];
+
+const OBJECT_MATCHERS: ReadonlySet<string> = new Set(['toMatchObject', 'toEqual', 'toStrictEqual']);
+
+/** The object literal an object matcher compares against: the argument itself or the one inside `expect.objectContaining(..)`. */
+function expectedObject(argument: unknown): NodeRecord | undefined {
+  if (!isRecord(argument)) return undefined;
+  if (argument['type'] === 'ObjectExpression') return argument;
+  const callee = argument['callee'];
+  const args = argument['arguments'];
+  if (
+    argument['type'] === 'CallExpression' &&
+    isRecord(callee) &&
+    callee['type'] === 'MemberExpression' &&
+    nameOf(callee['object']) === 'expect' &&
+    nameOf(callee['property']) === 'objectContaining' &&
+    Array.isArray(args)
+  ) {
+    return expectedObject((args as readonly unknown[])[0]);
+  }
+  return undefined;
+}
+
+/** Edits for `expect(name).<matcher>(..)` when the expectation names the `_tag` key: top-level object key, or the first argument of `toHaveProperty`. */
+function expectationEdits(call: NodeRecord, name: string, sourceText: string): readonly TextEdit[] {
+  const callee = call['callee'];
+  if (!isRecord(callee) || callee['type'] !== 'MemberExpression' || callee['computed'] === true) {
+    return [];
+  }
+  const matcher = nameOf(callee['property']);
+  const subject = isRecord(callee['object']) ? expectSubject(callee['object']) : undefined;
+  const args = call['arguments'];
+  const argument: unknown = Array.isArray(args) ? args[0] : undefined;
+  if (matcher === undefined || nameOf(subject) !== name || !isRecord(argument)) return [];
+  if (matcher === 'toHaveProperty') {
+    if (argument['type'] !== 'Literal' || argument['value'] !== '_tag') return [];
+    const [start, end] = rangeOf(argument);
+    return [[start, end, `${sourceText.charAt(start)}name${sourceText.charAt(start)}`]];
+  }
+  const expected = OBJECT_MATCHERS.has(matcher) ? expectedObject(argument) : undefined;
+  const properties = expected?.['properties'];
+  if (!Array.isArray(properties)) return [];
+  const edits: TextEdit[] = [];
+  for (const property of properties as readonly unknown[]) {
+    if (!isRecord(property) || property['type'] !== 'Property') continue;
+    const key = property['key'];
+    if (isRecord(key) && isTagKey(key, property['computed'])) {
+      const [start, end] = rangeOf(key);
+      edits.push([start, end, 'name']);
+    }
+  }
+  return edits;
+}
+
 /**
- * Every `_tag` read of the variable bound by `declarator` in the statements after it in the same block, at any
- * nesting. The flipped value is a failure, which carries `name`, so each read is rewritten to `name`.
+ * Rewrites of every `_tag` use of the variable bound by `declarator` in the statements after it in the same block,
+ * at any nesting: member reads (dot, optional or string-key spelling) and the `_tag` key of an expectation on it
+ * (`toMatchObject`, `toEqual`, `toStrictEqual`, `toHaveProperty`). The flipped value is a failure, which carries `name`.
  */
-export function flippedTagReads(declarator: NodeRecord): readonly NodeRecord[] {
+export function flippedTagEdits(declarator: NodeRecord, sourceText: string): readonly TextEdit[] {
   const declaration = parentOf(declarator);
   const block = declaration === undefined ? undefined : parentOf(declaration);
   const name = nameOf(declarator['id']);
   const body = block?.['body'];
   if (name === undefined || declaration === undefined || !Array.isArray(body)) return [];
   const statements = body as readonly NodeRecord[];
-  const reads: NodeRecord[] = [];
+  const edits: TextEdit[] = [];
   const stack: NodeRecord[] = statements.slice(statements.indexOf(declaration) + 1);
   while (stack.length > 0) {
     const current = stack.pop();
     if (current === undefined) break;
     stack.push(...childNodes(current));
     const read = tagReadOf(current, name);
-    if (read !== undefined) reads.push(read);
+    if (read !== undefined) {
+      const property = read['property'];
+      edits.push(renameTagRead(sourceText, read, isRecord(property) ? property : read));
+    } else if (current['type'] === 'CallExpression') {
+      edits.push(...expectationEdits(current, name, sourceText));
+    }
   }
-  return reads;
+  return edits;
 }
