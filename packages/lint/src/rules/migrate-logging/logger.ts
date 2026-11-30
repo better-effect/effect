@@ -61,12 +61,14 @@ export function standaloneLoggerBlock(
 /**
  * Factory entry text for `Logger.make(({ message }) => body)`: a `log` factory whose logger writes every level
  * through the callback and keeps `child` from `consoleLogger()`. Undefined when the callback reads more than the
- * message or is not a plain arrow function.
+ * message or is not a plain arrow function. With `plain` (the layer is `Effect.provide` deps) `log` is the logger itself,
+ * built at once by an immediately called arrow function.
  */
 export function loggerFactory(
   sourceCode: SourceCode,
   make: NodeRecord,
   indent: string,
+  plain = false,
 ): string | undefined {
   const args = make['arguments'] as readonly NodeRecord[];
   const fn = args[0];
@@ -81,10 +83,10 @@ export function loggerFactory(
   const inner = `${indent}    `;
   return [
     '{',
-    `${indent}  log: () => {`,
+    `${indent}  log: ${plain ? '(() => {' : '() => {'}`,
     `${inner}const write = (${message}: string) => ${wrapped};`,
     `${inner}return { ...consoleLogger(), debug: write, info: write, warn: write, error: write };`,
-    `${indent}  },`,
+    `${indent}  }${plain ? ')()' : ''},`,
     `${indent}}`,
   ].join('\n');
 }

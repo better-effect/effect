@@ -2,7 +2,7 @@
 Feature: codemod passes per-file cross-file hints as rule options (T-1189, T-1000 part 4)
   As the migration CLI
   I want each file to get the rule options that the importer scan derives for that file
-  So that migrate-services and migrate-cache, which see one file only, fix the file that needs the fix
+  So that migrate-services, migrate-cache and migrate-gen, which see one file only, fix the file that needs the fix
 
   Background:
     Given an in-memory project: a map of absolute posix paths to source text
@@ -19,20 +19,20 @@ Feature: codemod passes per-file cross-file hints as rule options (T-1189, T-100
   Scenario: a memo read gives the reading file a migrate-cache option with its local name
     Given lookup.ts exports makeItemCache = Cache.make(...) and use.ts reads it with yield* makeItemCache
     When the hint options are built
-    Then use.ts has migrate-cache { memoExports: ["makeItemCache"] }
-    And lookup.ts, the exporting file, has no migrate-cache option
+    Then use.ts has migrate-cache { memoExports: ["makeItemCache"] } and migrate-gen with the same list (T-1261)
+    And lookup.ts, the exporting file, has no migrate-cache and no migrate-gen option
 
   @DL-T1000
   Scenario: a renamed import gives the local name, not the exported one
     Given use.ts writes import { makeItemCache as items } and reads yield* items
     When the hint options are built
-    Then use.ts has migrate-cache { memoExports: ["items"] }
+    Then use.ts has migrate-cache { memoExports: ["items"] } and migrate-gen with the same list (T-1261)
 
   @DL-T1000
   Scenario: the migrated read through use counts too
     Given lookup.ts exports makeItemCache = memo(...) and use.ts reads await use(makeItemCache)
     When the hint options are built
-    Then use.ts has migrate-cache { memoExports: ["makeItemCache"] }
+    Then use.ts has migrate-cache { memoExports: ["makeItemCache"] } and migrate-gen with the same list (T-1261)
 
   @DL-T1000
   Scenario: a read through a namespace member gives no migrate-cache option
@@ -50,7 +50,7 @@ Feature: codemod passes per-file cross-file hints as rule options (T-1189, T-100
   Scenario: one file can get both options, and lists are sorted without duplicates
     Given store.ts exports a provided layer factory and also reads two imported caches, one of them twice
     When the hint options are built
-    Then store.ts has both migrate-services and migrate-cache options, each list sorted and without duplicates
+    Then store.ts has migrate-services, migrate-cache and migrate-gen options, each list sorted and without duplicates
 
   @DL-T1000
   Scenario: an empty project, a project without imports and an unparsable file give no option and nothing is thrown
@@ -144,8 +144,12 @@ describe('hintRuleOptions', () => {
         "import { makeItemCache } from './lookup.ts';\n" +
         gen('  const cache = yield* makeItemCache;'),
     });
-    expect(result.get(USE)).toEqual({ 'migrate-cache': { memoExports: ['makeItemCache'] } });
+    expect(result.get(USE)).toEqual({
+      'migrate-cache': { memoExports: ['makeItemCache'] },
+      'migrate-gen': { memoExports: ['makeItemCache'] },
+    });
     expect(result.get(LOOKUP)?.['migrate-cache']).toBeUndefined();
+    expect(result.get(LOOKUP)?.['migrate-gen']).toBeUndefined();
   });
 
   it('[DL-T1000] a renamed import gives the local name, not the exported one', () => {
@@ -155,7 +159,10 @@ describe('hintRuleOptions', () => {
         "import { makeItemCache as items } from './lookup.ts';\n" +
         gen('  const cache = yield* items;'),
     });
-    expect(result.get(USE)).toEqual({ 'migrate-cache': { memoExports: ['items'] } });
+    expect(result.get(USE)).toEqual({
+      'migrate-cache': { memoExports: ['items'] },
+      'migrate-gen': { memoExports: ['items'] },
+    });
   });
 
   it('[DL-T1000] the migrated read through use counts too', () => {
@@ -165,7 +172,10 @@ describe('hintRuleOptions', () => {
       [USE]:
         "import { makeItemCache } from './lookup.ts';\nexport const program = op()(async ({ use }) => { const cache = await use(makeItemCache); return cache; });\n",
     });
-    expect(result.get(USE)).toEqual({ 'migrate-cache': { memoExports: ['makeItemCache'] } });
+    expect(result.get(USE)).toEqual({
+      'migrate-cache': { memoExports: ['makeItemCache'] },
+      'migrate-gen': { memoExports: ['makeItemCache'] },
+    });
   });
 
   it('[DL-T1000] a read through a namespace member gives no migrate-cache option', () => {
@@ -202,6 +212,7 @@ describe('hintRuleOptions', () => {
     expect(result.get(STORE)).toEqual({
       'migrate-services': { providedDepsExports: ['makeStoreLayer'] },
       'migrate-cache': { memoExports: ['makeItemCache', 'otherCache'] },
+      'migrate-gen': { memoExports: ['makeItemCache', 'otherCache'] },
     });
   });
 
