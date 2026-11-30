@@ -122,26 +122,37 @@ function plan(input: PlanInput): CatalogueRow {
 
 const MIGRATE_ROWS: readonly CatalogueRow[] = [
   migrate('migrate-run', 'Effect run entry points become run and its result kinds', 'fix', {
-    autoRunOrThrow: [
-      'An Effect run call has a direct better-effect form',
-      'Replace it with `runOrThrow`; see `#running`',
+    autoRun: [
+      "Effect's runner rejects on failure, while `run` never rejects",
+      'Use `run(op, deps)` and an explicit kind check that rethrows the original error; see `#running`',
     ],
     autoRunExit: [
-      'An exit run has a direct better-effect form',
-      'Replace it with `runOrThrow(settle(...))`; see `#running`',
+      'The exit value of Effect is a cause tree, while `run` returns a flat Outcome',
+      'Use `run` and check `kind`; see `#running`',
     ],
-    suggestRunExit: [
-      'An exit run is used in a way that needs review',
-      'Replace it with `runOrThrow(settle(...))` and review the exit usage; see `#running`',
+    autoRunSyncUnwrap: [
+      'The operand of the synchronous runner is already a plain function',
+      'Call it directly; see `#running`',
     ],
-    settleExit: ['The run call reads an exit', 'Rewrite the run call to `runOrThrow(settle(...))`'],
-    manualRunSync: [
-      'An op is async and has no synchronous run',
-      'Make it a plain function or await `run(...)`; see `#running`',
+    fallbackExitUsage: [
+      'This use of the exit value has no automatic rewrite',
+      'Switch on `kind` (`ok`, `failure`, `defect`, `aborted`) instead; see `#running`',
     ],
-    infoOpFailureWrap: [
-      '`runOrThrow` rejects with an OpFailure whose `error` field is the original failure',
-      'Check this rejection',
+    fallbackFlipTag: [
+      '`expectFailure` needs the failure tag and none could be found',
+      "Write `expectFailure(await run(op, {}), 'Tag')` yourself",
+    ],
+    fallbackRunSync: [
+      'An op is async and cannot be run synchronously',
+      'Make the caller async and `await run(...)`, or make the operand a plain function; see `#running`',
+    ],
+    fallbackRunFork: [
+      '`run` has no background fork',
+      'Run inside `scope` with `s.spawn` or await `run(...)`; see `#running`',
+    ],
+    pendingInner: [
+      'The operand is still an `Effect.gen`',
+      'Keep this call as it is, because `migrate-gen` converts the operand first, then run this rule again',
     ],
   }),
   migrate(

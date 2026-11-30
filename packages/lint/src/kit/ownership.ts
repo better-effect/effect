@@ -79,3 +79,36 @@ export function isOwnedCallbackReturn(node: Node, bindings: Bindings): boolean {
     resolved !== undefined && lookup(resolved.module, resolved.member)?.ownsCallbackReturns === true
   );
 }
+
+const pendingInnerCache = new WeakMap<object, boolean>();
+
+function isOwnedElsewhere(node: NodeRecord, bindings: Bindings): boolean {
+  const type = node['type'];
+  if (type !== 'MemberExpression' && type !== 'TSQualifiedName' && type !== 'Identifier') {
+    return false;
+  }
+  const resolved = resolveEffectMember(node as unknown as Node, bindings);
+  return resolved !== undefined && lookup(resolved.module, resolved.member)?.fix === 'auto';
+}
+
+/**
+ * Phase 3 ownership check: true when any descendant of `node` still resolves to a mapping entry with fix `auto`
+ * (an inner rule has not rewritten it yet). The callee of a call node is the node's own use and is not counted.
+ */
+export function hasPendingInnerUse(node: Node, bindings: Bindings): boolean {
+  const root = asRecord(node);
+  const cached = pendingInnerCache.get(root);
+  if (cached !== undefined) return cached;
+  const stack: NodeRecord[] = [];
+  const callee = root['type'] === 'CallExpression' ? root['callee'] : undefined;
+  for (const child of childNodes(root)) if (child !== callee) stack.push(child);
+  let found = false;
+  while (stack.length > 0 && !found) {
+    const current = stack.pop();
+    if (current === undefined) break;
+    if (isOwnedElsewhere(current, bindings)) found = true;
+    else stack.push(...childNodes(current));
+  }
+  pendingInnerCache.set(root, found);
+  return found;
+}

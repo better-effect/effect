@@ -56,39 +56,24 @@ function soleArgument(call: NodeRecord): NodeRecord | undefined {
   return isRecord(first) ? first : undefined;
 }
 
-/** True when `call` sits in the consequent of an `if (Exit.isFailure(<name>))`. */
-function guardedByFailureCheck(call: NodeRecord, name: string, bindings: Bindings): boolean {
-  let child: NodeRecord = call;
-  let current = parentOf(call);
-  while (current !== undefined) {
-    if (current['type'] === 'IfStatement' && current['consequent'] === child) {
-      const test = current['test'];
-      if (isRecord(test) && test['type'] === 'CallExpression') {
-        const argument = soleArgument(test);
-        if (
-          memberOf(test, bindings) === 'Exit.isFailure' &&
-          argument?.['type'] === 'Identifier' &&
-          argument['name'] === name
-        ) {
-          return true;
-        }
-      }
-    }
-    child = current;
-    current = parentOf(current);
-  }
-  return false;
+/** Result of reading the uses of an exit variable. */
+export interface ExitUsage {
+  /** Replacements for the uses that have a direct rewrite. */
+  readonly edits: readonly ExitEdit[];
+  /** Nodes of the uses that have no automatic rewrite (the value stays an Outcome there). */
+  readonly unrecognised: readonly NodeRecord[];
 }
 
 /**
- * Edits that migrate every use of the exit variable declared by `declarator`, or undefined when some use is
- * not recognised: `Exit.isFailure(e)`, `Exit.isSuccess(e)`, `e.value`, and a guarded `Cause.squash(e.cause)`.
+ * Reads every use of the exit variable declared by `declarator`: `Exit.isFailure(e)`, `Exit.isSuccess(e)`,
+ * `e.value` and `Cause.squash(e.cause)` have a rewrite; any other use is returned as unrecognised.
+ * Undefined when the declarator is not a plain identifier or has no variable.
  */
-export function exitUsageEdits(
+export function exitUsage(
   sourceCode: SourceCode,
   declarator: NodeRecord,
   bindings: Bindings,
-): readonly ExitEdit[] | undefined {
+): ExitUsage | undefined {
   const id = declarator['id'];
   if (!isRecord(id) || id['type'] !== 'Identifier' || typeof id['name'] !== 'string') {
     return undefined;
@@ -99,20 +84,22 @@ export function exitUsageEdits(
     .find((candidate) => candidate.name === name);
   if (variable === undefined) return undefined;
   const edits: ExitEdit[] = [];
+  const unrecognised: NodeRecord[] = [];
   for (const reference of variable.references) {
     const identifier = reference.identifier as unknown as NodeRecord;
     if (identifier === id) continue;
-    if (reference.isWrite()) return undefined;
     const parent = parentOf(identifier);
-    if (parent === undefined) return undefined;
-    if (parent['type'] === 'CallExpression' && soleArgument(parent) === identifier) {
+    if (reference.isWrite() || parent === undefined) {
+      unrecognised.push(identifier);
+    } else if (parent['type'] === 'CallExpression' && soleArgument(parent) === identifier) {
       const member = memberOf(parent, bindings);
-      if (member !== 'Exit.isFailure' && member !== 'Exit.isSuccess') return undefined;
-      const compare = member === 'Exit.isFailure' ? '!==' : '===';
-      edits.push({
-        range: rangeOf(parent),
-        text: wrap(parent, `${name}.kind ${compare} 'ok'`, COMPARE_SAFE),
-      });
+      if (member === 'Exit.isFailure' || member === 'Exit.isSuccess') {
+        const compare = member === 'Exit.isFailure' ? '!==' : '===';
+        edits.push({
+          range: rangeOf(parent),
+          text: wrap(parent, `${name}.kind ${compare} 'ok'`, COMPARE_SAFE),
+        });
+      } else unrecognised.push(parent);
     } else if (
       parent['type'] === 'MemberExpression' &&
       parent['object'] === identifier &&
@@ -121,22 +108,20 @@ export function exitUsageEdits(
     ) {
       const property = parent['property']['name'];
       if (property === 'value') continue;
-      if (property !== 'cause') return undefined;
       const squash = parentOf(parent);
       if (
-        squash === undefined ||
-        squash['type'] !== 'CallExpression' ||
-        soleArgument(squash) !== parent ||
-        memberOf(squash, bindings) !== 'Cause.squash' ||
-        !guardedByFailureCheck(squash, name, bindings)
+        property === 'cause' &&
+        squash !== undefined &&
+        squash['type'] === 'CallExpression' &&
+        soleArgument(squash) === parent &&
+        memberOf(squash, bindings) === 'Cause.squash'
       ) {
-        return undefined;
-      }
-      const text = `${name}.kind === 'failure' ? ${name}.error : ${name}.kind === 'defect' ? ${name}.defect : ${name}.reason`;
-      edits.push({ range: rangeOf(squash), text: wrap(squash, text, TERNARY_SAFE) });
-    } else return undefined;
+        const text = `${name}.kind === 'aborted' ? ${name}.reason : ${name}.error`;
+        edits.push({ range: rangeOf(squash), text: wrap(squash, text, TERNARY_SAFE) });
+      } else unrecognised.push(parent);
+    } else unrecognised.push(parent);
   }
-  return edits;
+  return { edits, unrecognised };
 }
 
 /** Declarator receiving `await <call>` (`const exit = await Effect.runPromiseExit(...)`), when the run has that shape. */
