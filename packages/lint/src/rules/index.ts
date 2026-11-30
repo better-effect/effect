@@ -21,6 +21,7 @@ import { noFailWithoutReturnRule } from './no-fail-without-return.ts';
 import { noFloatingOpRule } from './no-floating-op.ts';
 import { noGeneratorOpsRule } from './no-generator-ops.ts';
 import { noPipeChainsRule } from './no-pipe-chains.ts';
+import { noRawThrowingCallRule } from './no-raw-throwing-call.ts';
 import { noThrowFailureRule } from './no-throw-failure.ts';
 import { noTagClassMismatchRule } from './no-tag-class-mismatch.ts';
 
@@ -48,6 +49,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-floating-op': noFloatingOpRule,
   'no-generator-ops': noGeneratorOpsRule,
   'no-pipe-chains': noPipeChainsRule,
+  'no-raw-throwing-call': noRawThrowingCallRule,
   'no-throw-failure': noThrowFailureRule,
   'no-tag-class-mismatch': noTagClassMismatchRule,
 };

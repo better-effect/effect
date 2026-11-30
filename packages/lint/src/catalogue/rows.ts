@@ -1205,6 +1205,13 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     letter: 'R',
     what: 'A third-party call inside an op does not go through an airlock, so its errors arrive untyped',
     how: "Wrap it with the library's airlock, or create `airlocks/<lib>.ts`",
+    status: 'built',
+    messages: {
+      rawThrowingCall: [
+        'A third-party call inside an op does not go through an airlock, so its errors arrive untyped',
+        "Wrap it with the library's airlock, or create `airlocks/<lib>.ts`",
+      ],
+    },
   }),
   plan({
     id: 'no-effect-import',
