@@ -1322,11 +1322,18 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     goal: 'Durations are numbers of milliseconds (CK-05, MR-04)',
     severity: 'error',
     needs: 'syntax',
-    fix: 'none',
     letter: 'R',
     docRow: 'REPLAN-tooling §3.3 (CK-05)',
+    fix: 'fix',
+    status: 'built',
     what: 'A duration is written as a string such as `"5 seconds"`, but durations are plain milliseconds',
-    how: 'Write the number of milliseconds',
+    how: 'Write the number of milliseconds, for example `5_000`',
+    messages: {
+      durationString: [
+        'A duration is written as a string such as `"5 seconds"`, but durations are plain milliseconds',
+        'Write the number of milliseconds, for example `5_000`',
+      ],
+    },
   }),
   plan({
     id: 'no-effect-data-shape',
