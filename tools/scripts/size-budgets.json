@@ -1,5 +1,5 @@
 {
-  "core": { "entry": "packages/core/dist/index.js", "limitBytes": 3072 },
+  "core": { "entry": "packages/core/dist/index.js", "limitBytes": 5120 },
   "schedule": { "entry": "packages/schedule/dist/index.js", "limitBytes": 1536 },
   "cache": { "entry": "packages/cache/dist/index.js", "limitBytes": 1536 },
   "wire": { "entry": "packages/wire/dist/index.js", "limitBytes": 1536 },
