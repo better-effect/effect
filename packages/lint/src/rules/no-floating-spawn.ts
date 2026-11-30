@@ -131,8 +131,9 @@ export const noFloatingSpawnRule: YagniRule = defineYagniRule({
         isRecord(node) &&
         node['type'] === 'Identifier' &&
         node['name'] === handle.name;
-      const flag = (node: NodeRecord): void =>
+      const flag = (node: NodeRecord): void => {
         context.report({ node: asNode(node), messageId: 'escapingScope' });
+      };
 
       const isSpawnCall = (node: NodeRecord): boolean => {
         const callee = node['callee'];
