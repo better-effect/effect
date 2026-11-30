@@ -20,6 +20,7 @@ Rewrites:
 
 Message ids and texts (agent-facing: what is wrong, then Fix):
 - `autoRun`: "Effect's runner rejects on failure, `run` never rejects. Fix: use `run(op, deps)` and an explicit kind check that rethrows the original error."
+- `autoRunProvide`: "`run` takes the deps as its second argument. Fix: write `run(op, deps)` instead of providing them with `Effect.provide`."
 - `autoRunExit`: "The exit value of Effect is a cause tree, `run` returns a flat Outcome. Fix: use `run` and check `kind`."
 - `autoRunSyncUnwrap`: "The operand of the synchronous runner is already a plain function. Fix: call it directly."
 - `fallbackExitUsage`: "This use of the exit value has no automatic rewrite. Fix: switch on `kind` (`ok`, `failure`, `defect`, `aborted`) instead."
@@ -377,6 +378,34 @@ async function go() {
 }
 ```
 
+```gherkin
+@rule:migrate-run @fix:auto @phase3 @DV-01 @T-874 @map:Effect.provide @e2e:sample/test/sample.test.ts:34
+Scenario: a provided op handed to run in a test moves the provided deps to the run argument
+  Given the test file `src/sample.test.ts` with `run(Effect.provide(p, deps), {})` (the shape left after the runner was converted)
+  When the rule runs with --fix
+  Then it reports `autoRunProvide` and the call becomes `run(p, deps)`: `run` takes the deps as its second argument, so no `provide` wrapper is needed
+```
+```ts
+const r = await run(Effect.provide(p, deps), {});
+```
+```ts
+const r = await run(p, deps);
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @phase3 @DV-01 @PT-12 @T-874 @map:Effect.provide @map:Effect.runPromise
+Scenario: runPromise of a provided op in a test file
+  Given the test file `src/sample.test.ts` with `expect(await Effect.runPromise(Effect.provide(p, deps))).toBe(1)`
+  When the rule runs with --fix
+  Then it reports `autoRun` and the deps become the second argument of `run`
+```
+```ts
+expect(await Effect.runPromise(Effect.provide(p, deps))).toBe(1);
+```
+```ts
+expect(await run(p, deps).then(expectOk)).toBe(1);
+```
+
 ## Fallback reports (code stays valid)
 
 ```gherkin
@@ -519,6 +548,20 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
+  {
+    name: '[migrate-run] a provided op handed to run in a test moves the provided deps to the run argument',
+    code: withHeader('const r = await run(Effect.provide(p, deps), {});'),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRunProvide')],
+    output: withHeader('const r = await run(p, deps);'),
+  },
+  {
+    name: '[migrate-run] runPromise of a provided op in a test file',
+    code: withHeader('expect(await Effect.runPromise(Effect.provide(p, deps))).toBe(1);'),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader('expect(await run(p, deps).then(expectOk)).toBe(1);'),
+  },
   {
     name: '[migrate-run] runPromise in app code becomes run plus an explicit kind check',
     code: withHeader(
