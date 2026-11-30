@@ -29,10 +29,20 @@ Feature: public entry of @better-effect/lint
     When the source of the entry is read
     Then it contains no `export *`
 
+  Scenario: the public types add no runtime export
+    When the package entry is loaded
+    Then its runtime export names are exactly the ones listed in the spec
+
+  Scenario: RuleName is the union of the registered rule names
+    Given the rule names listed in the spec as a record keyed by RuleName
+    Then the registered rules of the plugin have exactly those names
+
 Unit tests are generated from this BDD description.
 */
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from '@rstest/core';
+import type { RuleName } from '../src/index.ts';
+import plugin from '../src/index.ts';
 import { MAPPING as TABLE } from '../src/mapping.ts';
 
 const ENTRY = '../src/index.ts';
@@ -53,6 +63,107 @@ function asEntries(value: unknown): readonly Record<string, unknown>[] {
   }
   return rows;
 }
+
+/** The runtime export names before the public types were added; the types must not change this list. */
+const RUNTIME_EXPORTS: readonly string[] = [
+  'CHECK_DEFAULTS',
+  'FIX_MESSAGE_MISSING',
+  'GENERATED_NAMES',
+  'MAPPING',
+  'MAPPING_HASH',
+  'MESSAGE_KEYS',
+  'OXLINT_PRESET_FILES',
+  'PLUGIN_PREFIX',
+  'borrowed',
+  'buildPresets',
+  'checkFixMessages',
+  'configs',
+  'default',
+  'plugin',
+  'presetRowIds',
+  'presets',
+  'renderOxlintPreset',
+  'repoConfigs',
+];
+
+/** Every registered rule name; the exhaustive record type makes a missing or extra name a compile error. */
+const REGISTERED: Readonly<Record<RuleName, true>> = {
+  'airlock-transient-safe': true,
+  'core-mcwa-only': true,
+  'explicit-return-type': true,
+  'explicit-scope-exit': true,
+  'forward-signal': true,
+  'loop-checks-signal': true,
+  'max-wrapper-depth': true,
+  'migrate-cache': true,
+  'migrate-combinators': true,
+  'migrate-concurrency': true,
+  'migrate-error-handling': true,
+  'migrate-gen': true,
+  'migrate-imports': true,
+  'migrate-logging': true,
+  'migrate-pipe': true,
+  'migrate-promise-interop': true,
+  'migrate-resources': true,
+  'migrate-run': true,
+  'migrate-schedule': true,
+  'migrate-services': true,
+  'migrate-tagged-error': true,
+  'migrate-time': true,
+  'name-your-ops': true,
+  'no-ambient-clock': true,
+  'no-ambient-deps': true,
+  'no-catch-all-in-op': true,
+  'no-detached-work': true,
+  'no-duration-string': true,
+  'no-dynamic-span-name': true,
+  'no-effect-data-shape': true,
+  'no-effect-import': true,
+  'no-empty-catch': true,
+  'no-escaping-lease-value': true,
+  'no-fail-without-return': true,
+  'no-floating-op': true,
+  'no-floating-spawn': true,
+  'no-generator-ops': true,
+  'no-handle-in-op-body': true,
+  'no-ignored-outcome': true,
+  'no-instanceof-failure': true,
+  'no-instant-network-retry': true,
+  'no-leaked-secret': true,
+  'no-leaky-failure-body': true,
+  'no-manual-release': true,
+  'no-nested-run': true,
+  'no-nonexhaustive-tag-switch': true,
+  'no-orphan-promise': true,
+  'no-pipe-chains': true,
+  'no-platform-duplicate': true,
+  'no-promise-all-in-op': true,
+  'no-raw-throwing-call': true,
+  'no-result-in-factory': true,
+  'no-shared-op-state': true,
+  'no-signal-swallow': true,
+  'no-suspicious-duration': true,
+  'no-tag-class-mismatch': true,
+  'no-tag-on-data': true,
+  'no-throw-failure': true,
+  'no-throwing-parse': true,
+  'no-top-level-await': true,
+  'no-unannotated-factory': true,
+  'no-unbounded-capacity': true,
+  'no-unbounded-repeat': true,
+  'no-underscore-tag': true,
+  'no-unfiltered-retry': true,
+  'no-unlisted-secret': true,
+  'no-unmapped-failure': true,
+  'no-unused-deps': true,
+  'no-use-in-stream-callback': true,
+  'race-semantics': true,
+  'require-abandon-after': true,
+  'require-using': true,
+  'suggest-extract': true,
+  'unique-tag': true,
+  'unwrap-at-edges': true,
+};
 
 describe('lint public entry', () => {
   it('[exports] the entry exports the mapping table', async () => {
@@ -101,5 +212,13 @@ describe('lint public entry', () => {
   it('[exports] no wildcard re-exports', async () => {
     const source = await readFile(ENTRY_PATH, 'utf8');
     expect(source).not.toMatch(/export\s*\*/);
+  });
+
+  it('[surface] the public types add no runtime export', async () => {
+    expect(Object.keys(await loadEntry()).sort()).toEqual([...RUNTIME_EXPORTS].sort());
+  });
+
+  it('[names] RuleName is the union of the registered rule names', () => {
+    expect(Object.keys(plugin.rules).sort()).toEqual(Object.keys(REGISTERED).sort());
   });
 });

@@ -10,6 +10,9 @@ import {
   isArrowFunction,
   isBlock,
   isFunctionDeclaration,
+  isFunctionExpression,
+  isMethodDeclaration,
+  isPropertyAssignment,
   isIdentifier,
   isImportDeclaration,
   isNamedExports,
@@ -705,4 +708,68 @@ function definingTargetOfImport(
 ): Target | undefined {
   const binding = importer.imports.get(local);
   return binding === undefined ? undefined : definingTarget(modules, binding.from, binding.name);
+}
+
+/** Deepest chain of constants, calls and spreads followed when looking for a factory map. */
+const MAX_FACTORY_DEPTH = 4;
+
+/** True when `node` is a function value, the member shape of a factory map. */
+const isFunctionValue = (node: Node): boolean =>
+  isArrowFunction(node) || isFunctionExpression(node);
+
+/**
+ * True when `node` holds a factory map in `module`: an object literal whose members are all functions or spreads of
+ * factory maps, a local constant that holds one, or a call of a local arrow function whose body is one (T-1361).
+ */
+function isFactoryMapExpression(module: ModuleInfo, node: Expression, depth: number): boolean {
+  const value = unwrap(node);
+  if (depth > MAX_FACTORY_DEPTH) return false;
+  if (isObjectLiteralExpression(value)) {
+    return (
+      value.properties.length > 0 &&
+      value.properties.every((property) =>
+        isSpreadAssignment(property)
+          ? isFactoryMapExpression(module, property.expression, depth + 1)
+          : isMethodDeclaration(property) ||
+            (isPropertyAssignment(property) && isFunctionValue(unwrap(property.initializer))),
+      )
+    );
+  }
+  if (isIdentifier(value)) {
+    const init = module.variables.get(value.text);
+    return init !== undefined && isFactoryMapExpression(module, init, depth + 1);
+  }
+  if (!isCallExpression(value) || !isIdentifier(value.expression)) return false;
+  const init = module.variables.get(value.expression.text);
+  const fn = init === undefined ? undefined : unwrap(init);
+  return fn !== undefined && isArrowFunction(fn) && !isBlock(fn.body)
+    ? isFactoryMapExpression(module, fn.body, depth + 1)
+    : false;
+}
+
+/**
+ * Reads, per module, the local names of the imports that hold a factory map (a constant of an object of factories) or
+ * that are a function returning one, as the exporting module reads now (T-1361). The scan runs on the current text of the
+ * files, so a layer that an earlier pass turned into a factory map is seen. Keys are the importing modules, in path order;
+ * each list is sorted.
+ */
+export function scanFactoryMapImports(
+  sources: ReadonlyMap<string, string>,
+): ReadonlyMap<string, readonly string[]> {
+  const { modules } = collect(sources);
+  const result = new Map<string, readonly string[]>();
+  for (const importer of modules.values()) {
+    const found: string[] = [];
+    for (const [local, binding] of importer.imports) {
+      const target = definingTarget(modules, binding.from, binding.name);
+      const defining = target === undefined ? undefined : modules.get(target.file);
+      const init = defining?.variables.get(target?.name ?? '');
+      if (defining === undefined || init === undefined) continue;
+      const value = unwrap(init);
+      const factory = isArrowFunction(value) && !isBlock(value.body) ? value.body : value;
+      if (isFactoryMapExpression(defining, factory, 0)) found.push(local);
+    }
+    if (found.length > 0) result.set(importer.file, found.sort(byText));
+  }
+  return new Map([...result.entries()].sort(([a], [b]) => byText(a, b)));
 }
