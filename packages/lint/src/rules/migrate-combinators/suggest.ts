@@ -34,6 +34,18 @@ export function newClassOf(node: unknown): string | undefined {
     : undefined;
 }
 
+function negativeNumberType(node: NodeRecord): string | undefined {
+  const arg = node['argument'];
+  return node['operator'] === '-' && isRecord(arg) && typeof arg['value'] === 'number'
+    ? 'number'
+    : undefined;
+}
+
+function primitiveLiteralType(node: NodeRecord): string | undefined {
+  const kind = typeof node['value'];
+  return kind === 'string' || kind === 'number' || kind === 'boolean' ? kind : undefined;
+}
+
 /** Failure type text for an `Effect.fail` argument: class, widened primitive or `typeof id`; undefined otherwise. */
 export function failureTypeOf(node: unknown): string | undefined {
   const klass = newClassOf(node);
@@ -44,16 +56,10 @@ export function failureTypeOf(node: unknown): string | undefined {
       return `typeof ${String(node['name'])}`;
     case 'TemplateLiteral':
       return 'string';
-    case 'UnaryExpression': {
-      const arg = node['argument'];
-      return node['operator'] === '-' && isRecord(arg) && typeof arg['value'] === 'number'
-        ? 'number'
-        : undefined;
-    }
-    case 'Literal': {
-      const kind = typeof node['value'];
-      return kind === 'string' || kind === 'number' || kind === 'boolean' ? kind : undefined;
-    }
+    case 'UnaryExpression':
+      return negativeNumberType(node);
+    case 'Literal':
+      return primitiveLiteralType(node);
     default:
       return undefined;
   }
@@ -81,6 +87,22 @@ export function opBlock(
   return name === undefined ? text : withOpName(text, name);
 }
 
+/** True when `node` is an identifier named `param` that reads the parameter (not a property name or object key). */
+function isRenamedReference(node: NodeRecord, param: string): boolean {
+  if (nameOf(node) !== param) return false;
+  const parent = parentOf(node);
+  const isMember =
+    parent?.['type'] === 'MemberExpression' &&
+    parent['property'] === node &&
+    parent['computed'] !== true;
+  const isKey =
+    parent?.['type'] === 'Property' &&
+    parent['key'] === node &&
+    parent['computed'] !== true &&
+    parent['shorthand'] !== true;
+  return !isMember && !isKey;
+}
+
 /** Source text of `body` with every reference to parameter `param` renamed to `to`. */
 export function renamed(
   sourceCode: SourceCode,
@@ -91,19 +113,7 @@ export function renamed(
   const [start, end] = rangeOf(body);
   const hits: (readonly [number, number])[] = [];
   const walk = (node: NodeRecord): void => {
-    if (nameOf(node) === param) {
-      const parent = parentOf(node);
-      const isMember =
-        parent?.['type'] === 'MemberExpression' &&
-        parent['property'] === node &&
-        parent['computed'] !== true;
-      const isKey =
-        parent?.['type'] === 'Property' &&
-        parent['key'] === node &&
-        parent['computed'] !== true &&
-        parent['shorthand'] !== true;
-      if (!isMember && !isKey) hits.push(rangeOf(node));
-    }
+    if (isRenamedReference(node, param)) hits.push(rangeOf(node));
     for (const child of childNodes(node)) walk(child);
   };
   walk(body);
