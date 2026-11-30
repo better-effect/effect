@@ -501,6 +501,14 @@ const noSuggestion = (line: number, column: number) => ({
   column,
 });
 
+/** `code` with `text` inserted as a new line before the 1-based `line`, at that line's indentation. */
+const insertBefore = (code: string, line: number, text: string): string => {
+  const rows = code.split('\n');
+  const indent = /^ */.exec(rows[line - 1] ?? '')?.[0] ?? '';
+  rows.splice(line - 1, 0, `${indent}${text}`);
+  return rows.join('\n');
+};
+
 const tryCode = lines(
   ...HEAD,
   'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
@@ -523,56 +531,60 @@ const trySuggested = lines(
   '});',
 );
 
+const bothCatchCode = lines(
+  "import { Tagged, op } from '@better-effect/core';",
+  "class Upstream extends Tagged('Upstream')<{ reason: string }> {}",
+  'const fetchA = op()(async () => 1);',
+  'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
+  '  try {',
+  '    return await use(fetchA);',
+  '  } catch (e) {',
+  '    if (e instanceof RangeError) {',
+  '      return fail(new Upstream({ reason: e.message }));',
+  '    }',
+  '    throw e;',
+  '  }',
+  '});',
+  'export const loadAgain = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
+  '  return use(fetchA).catch((e) => (e instanceof RangeError ? fail(new Upstream({ reason: e.message })) : Promise.reject(e)));',
+  '});',
+);
+
+const ctxCatchCode = lines(
+  "import { Tagged, op } from '@better-effect/core';",
+  "class Upstream extends Tagged('Upstream')<{}> {}",
+  'const fetchA = op()(async () => 1);',
+  'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
+  '  try {',
+  '    await use(fetchA);',
+  '  } catch (e) {',
+  '    console.error(e);',
+  '    throw e;',
+  '  }',
+  '  try {',
+  '    await use(fetchA);',
+  '  } catch (e) {',
+  '    console.error(e);',
+  '  }',
+  '  try {',
+  '    await use(fetchA);',
+  '  } catch {',
+  '    fail(new Upstream());',
+  '  }',
+  '  return 1;',
+  '});',
+);
+
 const valid: ValidCase[] = [
   // @rule:no-catch-all-in-op @phase3 @catalogue:40 @fix:none @QG-10 @DV-03
   {
     name: '[no-catch-all-in-op] valid, a catch that narrows the error before `fail` and rethrows the rest',
-    code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class Upstream extends Tagged('Upstream')<{ reason: string }> {}",
-      'const fetchA = op()(async () => 1);',
-      'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
-      '  try {',
-      '    return await use(fetchA);',
-      '  } catch (e) {',
-      '    if (e instanceof RangeError) {',
-      '      return fail(new Upstream({ reason: e.message }));',
-      '    }',
-      '    throw e;',
-      '  }',
-      '});',
-      'export const loadAgain = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
-      '  return use(fetchA).catch((e) => (e instanceof RangeError ? fail(new Upstream({ reason: e.message })) : Promise.reject(e)));',
-      '});',
-    ),
+    code: bothCatchCode,
   },
   // @rule:no-catch-all-in-op @phase3 @catalogue:40 @fix:none @QG-10
   {
     name: "[no-catch-all-in-op] valid, a catch that rethrows, a catch that only logs, and a bare `fail(...)` statement are not this rule's business",
-    code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class Upstream extends Tagged('Upstream')<{}> {}",
-      'const fetchA = op()(async () => 1);',
-      'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
-      '  try {',
-      '    await use(fetchA);',
-      '  } catch (e) {',
-      '    console.error(e);',
-      '    throw e;',
-      '  }',
-      '  try {',
-      '    await use(fetchA);',
-      '  } catch (e) {',
-      '    console.error(e);',
-      '  }',
-      '  try {',
-      '    await use(fetchA);',
-      '  } catch {',
-      '    fail(new Upstream());',
-      '  }',
-      '  return 1;',
-      '});',
-    ),
+    code: ctxCatchCode,
   },
   // @rule:no-catch-all-in-op @phase3 @catalogue:40 @fix:none @QG-10
   {
@@ -687,7 +699,7 @@ const invalid: InvalidCase[] = [
       '  }',
       '});',
     ),
-    errors: [reportAt('catchAllToFailure', 7, 5)],
+    errors: [withSuggestion(7, 5, trySuggested)],
     output: null,
   },
   // @rule:no-catch-all-in-op @phase3 @catalogue:40 @fix:none @QG-10 @DV-03
@@ -708,7 +720,10 @@ const invalid: InvalidCase[] = [
       '  return a + b;',
       '});',
     ),
-    errors: [reportAt('catchAllToFailure', 5, 31), reportAt('catchAllToFailure', 8, 6)],
+    errors: [
+      noSuggestion(5, 31),
+      withSuggestion(8, 6, insertBefore(bothCatchCode, 9, NARROW('e'))),
+    ],
     output: null,
   },
   // @rule:no-catch-all-in-op @phase3 @catalogue:40 @fix:none @QG-10 @DV-03
@@ -734,7 +749,14 @@ const invalid: InvalidCase[] = [
       '  }',
       '});',
     ),
-    errors: [reportAt('catchAllToFailure', 7, 5), reportAt('catchAllToFailure', 14, 5)],
+    errors: [
+      withSuggestion(
+        7,
+        5,
+        insertBefore(ctxCatchCode.replace('catch {', 'catch (error) {'), 8, NARROW('error')),
+      ),
+      withSuggestion(14, 5, insertBefore(ctxCatchCode, 15, NARROW('e'))),
+    ],
     output: null,
   },
   // @rule:no-catch-all-in-op @phase3 @catalogue:40 @fix:none @QG-10
@@ -771,13 +793,6 @@ const invalid: InvalidCase[] = [
         ),
       ),
     ],
-    output: null,
-  },
-  // @rule:no-catch-all-in-op @T-1129 @H7 @fix:suggestion
-  {
-    name: '[no-catch-all-in-op] the catch-all in a `try` offers a suggestion that narrows by `e.name`',
-    code: tryCode,
-    errors: [withSuggestion(7, 5, trySuggested)],
     output: null,
   },
   // @rule:no-catch-all-in-op @T-1129 @H7 @fix:suggestion
