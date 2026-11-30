@@ -108,6 +108,13 @@ Feature: be upgrade
     When upgrade runs
     Then report.json has sites with outcome exact, inferred or defaulted, and the summary counts them
 
+  Scenario: the report uses the real mapping rows and hash (T-878)
+    Given the real codemod and the exported lint mapping table
+    When upgrade rewrites `Effect.runPromise(Effect.succeed(1))`
+    Then no site has the synthetic group "codemod" and every site found in the mapping has that row's group, outcome and confidence
+    And at least one site is found in the mapping
+    And report.json tool.mappingsHash is a hex hash, not "unavailable"
+
   Scenario: the arguments are parsed into options
     When parseUpgradeArgs reads no flags, all flags, an unknown flag, a missing value or a bad enum
     Then defaults, the parsed options, or a usage message naming the problem
@@ -140,6 +147,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  loadMappingTable,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -669,6 +677,58 @@ describe('[upgrade]', () => {
       (report.summary.byOutcome['defaulted'] ?? 0);
     expect(applied).toBeGreaterThan(0);
     expect(report.summary.sites).toBeGreaterThanOrEqual(applied);
+  });
+});
+
+describe('[upgrade real mapping]', () => {
+  it('[upgrade] the report uses the real mapping rows and hash', async () => {
+    const dir = await makeProject({
+      'package.json': JSON.stringify({
+        name: 'sample',
+        type: 'module',
+        engines: { node: '>=20' },
+        dependencies: { effect: '3.0.0' },
+      }),
+      'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+      'src/index.ts':
+        "import { Effect } from 'effect';\nexport const plain = () => Effect.runPromise(Effect.succeed(1));\n",
+    });
+    await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
+    const plugin = await loadRealPlugin();
+    const ports = {
+      ...realPorts,
+      git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+    };
+    await upgrade(
+      {
+        ...BASE,
+        cwd: dir,
+        install: false,
+        stages: { codemod: (options, p) => runCodemod({ ...options, plugin }, p) },
+      },
+      ports,
+    );
+    const report = JSON.parse(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8')) as {
+      tool: { mappingsHash: string };
+      files: {
+        sites: { row: { id: string }; group: string; outcome: string; confidence: string }[];
+      }[];
+    };
+    const table = await loadMappingTable();
+    const sites = report.files.flatMap((file) => file.sites);
+    expect(sites.length).toBeGreaterThan(0);
+    expect(sites.map((site) => site.group)).not.toContain('codemod');
+    const known = sites.filter((site) => table.has(site.row.id));
+    expect(known.length).toBeGreaterThan(0);
+    for (const site of known) {
+      const row = table.get(site.row.id);
+      expect([site.group, site.outcome, site.confidence]).toEqual([
+        row?.group,
+        row?.outcome,
+        row?.confidence,
+      ]);
+    }
+    expect(report.tool.mappingsHash).toMatch(/^[0-9a-f]{8,}$/);
   });
 });
 

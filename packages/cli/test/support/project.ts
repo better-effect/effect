@@ -133,3 +133,35 @@ export async function loadRealPlugin(): Promise<ESLint.Plugin> {
   } as Parameters<typeof eslintCompatPlugin>[0]);
   return compat as ESLint.Plugin;
 }
+
+/** Group, outcome and confidence of one row of the lint mapping table. */
+export interface MappingFacts {
+  readonly group: string;
+  readonly outcome: string;
+  readonly confidence: string;
+}
+
+/** The real lint mapping table by key, read from its source module (not the package entry). */
+export async function loadMappingTable(): Promise<ReadonlyMap<string, MappingFacts>> {
+  const url = pathToFileURL(join(PACKAGES_DIR, 'lint', 'src', 'mapping.ts')).href;
+  const loaded: unknown = await import(/* webpackIgnore: true */ url);
+  if (typeof loaded !== 'object' || loaded === null || !('MAPPING' in loaded)) {
+    throw new Error('lint mapping module has no `MAPPING` export');
+  }
+  const table = new Map<string, MappingFacts>();
+  const rows: unknown = loaded.MAPPING;
+  if (!Array.isArray(rows)) throw new Error('MAPPING is not an array');
+  for (const row of rows as unknown[]) {
+    if (typeof row !== 'object' || row === null) continue;
+    const { key, group, outcome, confidence } = { ...row } as Record<string, unknown>;
+    if (
+      typeof key === 'string' &&
+      typeof group === 'string' &&
+      typeof outcome === 'string' &&
+      typeof confidence === 'string'
+    ) {
+      table.set(key, { group, outcome, confidence });
+    }
+  }
+  return table;
+}

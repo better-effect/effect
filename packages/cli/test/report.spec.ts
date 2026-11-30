@@ -29,6 +29,12 @@ Feature: migration report (what was rewritten into what)
     Then the site outcome is fallback and keeps its fallback kind and reason
     And the Markdown has a Fallbacks section listing file, line, column, kind and reason
 
+  Scenario: the Markdown lists the generated modules and the mapping hash (T-878)
+    Given a report whose generated part names an airlock and a helper module
+    When renderMarkdown runs
+    Then a Generated section lists "Airlocks:" and "Helpers:" with those paths, "-" for an empty side
+    And the header line carries the mapping hash
+
   Scenario: the Markdown rendering is stable
     When renderMarkdown runs twice for the same report
     Then both texts equal the expected text, including summary, dependencies, per-file tables, fallbacks and decisions used
@@ -187,6 +193,10 @@ const EXPECTED_MARKDOWN = [
   'Added: @better-effect/core 1.0.0',
   'Removed: effect 4.1.4',
   '',
+  '## Generated',
+  'Airlocks: airlocks/http.ts',
+  'Helpers: -',
+  '',
   '## Files',
   '### src/a.ts (2 sites)',
   '| Line | From | To | Row | Group | Outcome | Conf | Rules |',
@@ -300,6 +310,17 @@ describe('report', () => {
     expect(fork?.fallback).toEqual({ kind: 'F1', reason: 'no equivalent runtime' });
     const markdown = renderMarkdown(report);
     expect(markdown).toContain('## Fallbacks\n- src/b.ts:2:1 F1 no equivalent runtime\n');
+  });
+
+  it('[report] the Markdown lists the generated modules and the mapping hash', () => {
+    const report = buildReport(
+      parts({ generated: { airlocks: ['airlocks/http.ts'], helpers: ['src/migrated/log.ts'] } }),
+    );
+    const markdown = renderMarkdown(report);
+    expect(markdown).toContain(
+      '## Generated\nAirlocks: airlocks/http.ts\nHelpers: src/migrated/log.ts\n',
+    );
+    expect(markdown).toContain('mappings abc123');
   });
 
   it('[report] the Markdown rendering is stable', () => {
