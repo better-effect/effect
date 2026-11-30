@@ -105,6 +105,13 @@ Feature: Rule catalogue
     And it holds noteErrorWire, which says the new failure has `name` where the old one had `_tag` and tells the user to check the wire format
     And its other message ids stay as they were
 
+  @T-1317
+  Scenario: the migrate-cache row has a message for a memo moved out of an op body
+    Given the row migrate-cache
+    Then it holds autoMemoHoist, which says a cache made inside an op is built again on every run and tells the user to create it once at module level
+    And its other message ids stay as they were
+    And its fix is still `fix` and its needs stay as they were
+
   @DL-50 @DL-49
   Scenario: name-your-ops shows the named form
     Given the row name-your-ops
@@ -132,6 +139,12 @@ Feature: Rule catalogue
     And fallbackExitUsage tells to switch on the four kinds
     And fallbackCause tells to switch on `kind` of the result and read `error`, `defect`, `reason` or `errors`
     And no what or fix text of any row contains the word Outcome (a text that does is the exceptional case the check must catch)
+
+  @T-1311
+  Scenario: migrate-services autoLayerReturnType says why the annotation goes
+    Given the migrate-services row autoLayerReturnType
+    Then the what part says a `Layer.Layer<X, E>` return type has no factory map counterpart because the error comes from the factory
+    And the fix says to drop the annotation and let the type be inferred
 
   @T-1316
   Scenario: the migrate-run fallbacks name the exact edit
@@ -1105,6 +1118,24 @@ describe('catalogue H7 texts', () => {
     expect(row?.needs).toBe('syntax-subset');
   });
 
+  it('[T-1317] migrate-cache has the hoist message, its other ids stay', () => {
+    const row = rowOf('migrate-cache');
+    expect(Object.keys(row?.messages ?? {}).sort()).toEqual([
+      'autoCacheGet',
+      'autoCacheMember',
+      'autoMemo',
+      'autoMemoHoist',
+      'fallbackCacheMember',
+      'fallbackCacheShape',
+      'fallbackTtl',
+    ]);
+    expect(row?.messages['autoMemoHoist']).toEqual({
+      what: 'A cache made inside an op is built again on every run',
+      fix: 'Create it once at module level and read it in the op; if it needs a value of the op, build it in a `wire` factory by hand; see `#cache-memo`',
+    });
+    expect(row?.fix).toBe('fix');
+  });
+
   it('[DL-50] name-your-ops shows the named form op<Spec>(name)', () => {
     const fix = fixOf('name-your-ops', 'unnamedOp');
     expect(fix).toContain("op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) =>");
@@ -1406,6 +1437,15 @@ describe('formatFinding', () => {
     );
     expect(fixOf('migrate-error-handling', 'fallbackCause')).toBe(
       'Switch on `kind` of the result and read `error`, `defect`, `reason` or `errors` yourself; see `#compensation-settle`',
+    );
+  });
+
+  it('[T-1311] migrate-services autoLayerReturnType says why the annotation goes', () => {
+    expect(whatOf('migrate-services', 'autoLayerReturnType')).toBe(
+      'A `Layer.Layer<X, E>` return type has no factory map counterpart, because the error comes from the factory',
+    );
+    expect(fixOf('migrate-services', 'autoLayerReturnType')).toBe(
+      'Drop the annotation and let the type be inferred; see `#services-wire`',
     );
   });
 

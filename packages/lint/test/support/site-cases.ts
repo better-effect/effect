@@ -21,6 +21,11 @@ export const SITE_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-cache',
+    messageId: 'autoMemoHoist',
+    code: "import { Cache, Duration, Effect, Exit } from 'effect';\nconst program = op()(async ({ use }) => {\n  const cache = await use(Cache.make({ lookup, capacity: 2 }));\n  return await use(cache('a'));\n});",
+  },
+  {
+    rule: 'migrate-cache',
     messageId: 'autoMemo',
     code: "import { Cache, Duration, Effect, Exit } from 'effect';\nconst c = Cache.make({ lookup, timeToLive: Duration.seconds(30) });",
   },
@@ -402,6 +407,11 @@ export const SITE_CASES: readonly SiteCase[] = [
     rule: 'migrate-services',
     messageId: 'autoLayerType',
     code: "import { Context, Effect, Layer, ManagedRuntime } from 'effect';\nexport function makeStoreLayer(f: Fetch): Layer.Layer<Store> {\n  return Layer.succeed(Store)({ load: (id) => f(id) });\n}",
+  },
+  {
+    rule: 'migrate-services',
+    messageId: 'autoLayerReturnType',
+    code: "import { Context, Effect, Layer, ManagedRuntime } from 'effect';\nexport const configLayer = (env: Env): Layer.Layer<Config, BadConfig> => Layer.effect(Config, build(env));",
   },
   {
     rule: 'migrate-services',

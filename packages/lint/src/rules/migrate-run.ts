@@ -1,5 +1,6 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { renameTagRead } from '../kit/failure-provenance.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -12,7 +13,7 @@ import { isTestFile } from '../kit/test-file.ts';
 import { guideUrl } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import { declaratorOfAwaitedRun, exitUsage } from './migrate-run/exit-usage.ts';
-import { flippedFailureTag } from './migrate-run/flip-tag.ts';
+import { flippedFailureTag, flippedTagReads } from './migrate-run/flip-tag.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
 import { callsSyncPlainFunction, enclosingFunction } from './migrate-run/run-sync.ts';
 import { siteNameOf, withOpName } from './migrate-combinators/naming.ts';
@@ -199,10 +200,23 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         tag === undefined
           ? `await ${text}.then((r) => (r.kind === 'failure' ? r.error : unwrap(r)))`
           : `expectFailure(await ${text}, '${tag}')`;
+      const renames =
+        declarator?.['type'] === 'VariableDeclarator' ? flippedTagReads(declarator) : [];
       context.report({
         node: asNode(awaited),
         messageId: 'autoRun',
-        fix: replaceFix(rangeOf(awaited), read),
+        fix: (fixer: Fixer) => [
+          fixer.replaceTextRange([...rangeOf(awaited)], read),
+          ...renames.map((member) => {
+            const property = member['property'];
+            const [start, end, text] = renameTagRead(
+              context.sourceCode.text,
+              member,
+              isRecord(property) ? property : member,
+            );
+            return fixer.replaceTextRange([start, end], text);
+          }),
+        ],
       });
     };
 

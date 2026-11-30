@@ -19,6 +19,9 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
   T-1172: the `migrate` fixture also holds `tagged-error.ts`: a `Data.TaggedError` class and a comparison of `e._tag` on a parameter
   typed with it; after --fix the class extends `Tagged` and the comparison reads `e.name`, identical in the three hosts.
 
+  T-1317: the `migrate` fixture also holds `cache-hoist.ts`: an op body that builds a cache with `Cache.make` and reads only module names;
+  after --fix the memo sits at module level before the op, the declaration is gone from the op body, identical in the three hosts.
+
   T-1316: the `migrate` fixture also holds `run-flip.test.ts`: a flipped promise awaited in a test with no failure tag to find, and a
   `runSync` of an imported operand inside an arrow. After --fix the flip becomes a plain failure read (`await run(write, {}).then(...)`
   that yields `error` on a failure result and unwraps any other result) and the `runSync` stays as it is, identical in the three hosts.
@@ -34,6 +37,10 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
 
   T-1318: the `recommended` fixture also holds `shared-op-state.test.ts`, the same write as `shared-op-state.ts` in a test file;
   `no-shared-op-state` does not judge test files, so EXPECTED lists no finding for it and the expected tree equals the source.
+
+  T-1311: the `migrate` fixture also holds `services-factory.ts`, an arrow function annotated `Layer.Layer<Config, Bad>` that returns
+  `Layer.effect(Config, ...)`; after --fix the annotation is gone and the body is the parenthesised factory map `({ config: () => ... })`,
+  in all three hosts. The same scenarios above cover it; EXPECTED lists the type finding (1:30) and the call finding (1:58).
 
   T-1320: the `migrate` fixture also holds `clock-yield.ts`, an `Effect.gen` that reads `yield* Clock.currentTimeMillis` with no imports;
   after --fix the file holds `import { op }` only (no `import type { Clock }` left unused), in all three hosts. EXPECTED lists the
@@ -87,12 +94,15 @@ const EXPECTED: Readonly<Record<FixtureName, readonly ParityFinding[]>> = {
     { rule: '@better-effect/migrate-run', file: 'src/run-flip.test.ts', line: 8, col: 17 },
     { rule: '@better-effect/migrate-run', file: 'src/run-flip.test.ts', line: 13, col: 16 },
     { rule: '@better-effect/migrate-time', file: 'src/time.ts', line: 2, col: 24 },
+    { rule: '@better-effect/migrate-cache', file: 'src/cache-hoist.ts', line: 4, col: 27 },
     { rule: '@better-effect/migrate-time', file: 'src/clock.ts', line: 5, col: 28 },
     { rule: '@better-effect/migrate-tagged-error', file: 'src/tagged-error.ts', line: 3, col: 31 },
     { rule: '@better-effect/migrate-resources', file: 'src/resources.ts', line: 1, col: 30 },
     { rule: '@better-effect/migrate-resources', file: 'src/resources-ignore.ts', line: 2, col: 24 },
     { rule: '@better-effect/migrate-services', file: 'src/services.ts', line: 1, col: 14 },
     { rule: '@better-effect/migrate-services', file: 'src/services.ts', line: 4, col: 21 },
+    { rule: '@better-effect/migrate-services', file: 'src/services-factory.ts', line: 1, col: 30 },
+    { rule: '@better-effect/migrate-services', file: 'src/services-factory.ts', line: 1, col: 58 },
   ],
   recommended: [
     { rule: '@better-effect/no-duration-string', file: 'src/duration-string.ts', line: 4, col: 15 },

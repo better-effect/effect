@@ -11,7 +11,7 @@ Rewrites:
 - `Effect.ensuring(x, cleanup)` becomes `try { return await use(x); } finally { await use(shield(cleanup)); }` inside an op body: the finalizer of Effect cannot be interrupted, so the cleanup runs inside `shield`.
 - `Effect.addFinalizer(f)` inside a scoped body becomes a resource with a no-op acquire: `await using finalizer = await use(resource(op()(async function <file>_L<line>() { return undefined; }), () => { <body of f> }))` (the no-op acquire is a named op, SP-15; names `finalizer`, `finalizer2`, ... in source order); it releases in LIFO order with the other resources.
 - `Effect.scoped(body)` becomes `body`: the op body is the scope, every `await using` inside it is released when it ends.
-- A release whose body is an effect-valued call that swallows its own failure is converted too (T-1314): `call.pipe(Effect.ignore)`, `Effect.ignore(call)` and, after the error-handling rule ran first, `orElse(call, () => undefined)`. The release becomes `async (x) => { await run(call); }`; `run` never rejects, so the swallowing is kept and the release cannot fail. A call without the swallowing, a longer pipeline, or an `orElse` whose fallback is not `undefined` still falls back (`fallbackRelease`).
+- A release whose body is an effect-valued call that swallows its own failure is converted too (T-1314): `call.pipe(Effect.ignore)`, `Effect.ignore(call)` and, after the error-handling rule ran first, `orElse(call, () => undefined)`. The release becomes `async (x) => { void await use(settle(shield(call))); }` (T-1321): `run` would be flagged by `no-nested-run` inside the op body, so the release reaches the run context through the `use` of the enclosing op body (the call's deps are then passed by `use`, and its deps join the op spec), `shield` lets the call finish, and `settle` turns its failure or defect into a value, so the swallowing is kept and the release cannot fail; the leading `void` states that the outcome is dropped on purpose (a bare `await` is flagged by `no-ignored-outcome`; a `catch` would be flagged by `no-signal-swallow`). A call without the swallowing, a longer pipeline, or an `orElse` whose fallback is not `undefined` still falls back (`fallbackRelease`).
 - A release that reads the exit argument (`(dir, exit) => ...`) cannot be converted, because `release` receives only the value (D-39): `fallbackReleaseExit`. A release that is not an arrow function (an identifier or a call: its result may be an effect) cannot be converted either: `fallbackRelease`. Both keep the text.
 - Inner-first (D-YE-05): the arguments are rewritten by their own rules before this rule applies; imports are added by migrate-imports (D-YE-06), so `resource`, `shield` and `op` are not imported here.
 
@@ -489,15 +489,15 @@ Effect.acquireUseRelease(open, use, (dir, exit) => Exit.isSuccess(exit) ? rm(dir
 Scenario: a release that is a helper call piped into ignore becomes an async release running the call
   Given a release `(dir) => removeDir(dir).pipe(Effect.ignore)` where `removeDir` returns an effect
   When the rule runs with --fix
-  Then it reports `autoResource` and the release becomes `async (dir) => { await run(removeDir(dir)); }`
+  Then it reports `autoResource` and the release becomes `async (dir) => { void await use(settle(shield(removeDir(dir)))); }`
   And the use code reads `dir.value`
 ```
 ```ts
 Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => removeDir(dir).pipe(Effect.ignore));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async function sample_L1({ use }) {
-  await using dir = await use(resource(makeTemp, async (dir) => { await run(removeDir(dir)); }));
+op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>()(async function sample_L1({ use }) {
+  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));
   return await use(write(dir.value));
 });
 ```
@@ -507,19 +507,19 @@ op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps:
 Scenario: the same release written as Effect.ignore(call) or as the converted orElse(call, () => undefined)
   Given releases `(dir) => Effect.ignore(removeDir(dir))` and `(dir) => orElse(removeDir(dir), () => undefined)`
   When the rule runs with --fix
-  Then both give the same async release running the call
+  Then both give the same async release running the call through `use(shield(...))` with the failure swallowed
 ```
 ```ts
 Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => Effect.ignore(removeDir(dir)));
 Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => orElse(removeDir(dir), () => undefined));
 ```
 ```ts
-op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async function sample_L1({ use }) {
-  await using dir = await use(resource(makeTemp, async (dir) => { await run(removeDir(dir)); }));
+op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>()(async function sample_L1({ use }) {
+  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));
   return await use(write(dir.value));
 });
-op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async function sample_L5({ use }) {
-  await using dir = await use(resource(makeTemp, async (dir) => { await run(removeDir(dir)); }));
+op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>()(async function sample_L5({ use }) {
+  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));
   return await use(write(dir.value));
 });
 ```
@@ -557,18 +557,19 @@ Scenario: the converted release is left alone by a second run (idempotent)
   Then nothing is reported
 ```
 ```ts
-op()(async ({ use }) => { await using dir = await use(resource(makeTemp, async (dir) => { await run(removeDir(dir)); })); return dir.value; });
+op()(async ({ use }) => { await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); })); return dir.value; });
 ```
 
 Unit tests are generated from this BDD description.
 */
 
 import { describe, expect, it } from '@rstest/core';
-import { rowOf } from '../../src/catalogue.ts';
+import { CATALOGUE, rowOf } from '../../src/catalogue.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report, reportAt } from '../support/cases.ts';
 import { migrateResourcesRule } from '../../src/rules/migrate-resources.ts';
+import { rules } from '../../src/rules/index.ts';
 
 // The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
 // code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
@@ -581,7 +582,7 @@ const valid: ValidCase[] = [
   {
     name: '[migrate-resources] the converted call release is left alone by a second run',
     code: withHeader(
-      'op()(async ({ use }) => { await using dir = await use(resource(makeTemp, async (dir) => { await run(removeDir(dir)); })); return dir.value; });',
+      'op()(async ({ use }) => { await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); })); return dir.value; });',
     ),
   },
   {
@@ -612,8 +613,8 @@ const invalid: InvalidCase[] = [
     errors: [report('autoResource')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async function sample_L2({ use }) {',
-        '  await using dir = await use(resource(makeTemp, async (dir) => { await run(removeDir(dir)); }));',
+        'op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>()(async function sample_L2({ use }) {',
+        '  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));',
         '  return await use(write(dir.value));',
         '});',
       ),
@@ -631,12 +632,12 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoResource', 2, 1), reportAt('autoResource', 3, 1)],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async function sample_L2({ use }) {',
-        '  await using dir = await use(resource(makeTemp, async (dir) => { await run(removeDir(dir)); }));',
+        'op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>()(async function sample_L2({ use }) {',
+        '  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));',
         '  return await use(write(dir.value));',
         '});',
-        'op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async function sample_L3({ use }) {',
-        '  await using dir = await use(resource(makeTemp, async (dir) => { await run(removeDir(dir)); }));',
+        'op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>()(async function sample_L3({ use }) {',
+        '  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));',
         '  return await use(write(dir.value));',
         '});',
       ),
@@ -1006,6 +1007,52 @@ runRuleCases(
   { valid, invalid },
   { hosts: ['eslint', 'oxlint'] },
 );
+
+// The converted release is a form `better-effect check` accepts (T-1321, H7): every syntax rule of the
+// recommended preset, `no-nested-run` first, reports nothing on the output.
+const CONVERTED_RELEASE = lines(
+  "import { op, resource, settle, shield } from '@better-effect/core';",
+  "import type { Deps, ErrorOf } from '@better-effect/core';",
+  'export const cleaned = op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>()(async function cleaned({ use }) {',
+  '  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));',
+  '  return await use(write(dir.value));',
+  '});',
+);
+const recommendedIds: string[] = CATALOGUE.filter(
+  (row) =>
+    row.presets.includes('recommended') &&
+    row.status === 'built' &&
+    row.kind !== 'borrowed' &&
+    row.needs !== 'types' &&
+    rules[row.id] !== undefined,
+).map((row) => row.id);
+
+describe('migrate-resources converted release is accepted by the recommended preset', () => {
+  it('[migrate-resources] the recommended preset has syntax rules to check against, no-nested-run among them', () => {
+    expect(recommendedIds).toContain('no-nested-run');
+  });
+});
+
+for (const id of recommendedIds) {
+  const rule = rules[id];
+  if (rule !== undefined) {
+    runRuleCases(
+      `migrate-resources output under ${id}`,
+      rule,
+      {
+        valid: [
+          {
+            name: `[migrate-resources] the converted swallowing release is clean under ${id}`,
+            code: CONVERTED_RELEASE,
+            filename: 'src/sample.ts',
+          },
+        ],
+        invalid: [],
+      },
+      { hosts: ['eslint'] },
+    );
+  }
+}
 
 describe('migrate-resources message text', () => {
   it('[migrate-resources] the exit-release hint reads the result by kind', () => {

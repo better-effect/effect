@@ -33,9 +33,10 @@ import {
 import { layerTypeIsDeps, layerValueIsDeps } from './migrate-services/provided-deps.ts';
 import { staticFixes, staticHintsOf } from './migrate-services/statics.ts';
 import type { StaticHints } from './migrate-services/statics.ts';
-import { layerTypeFix, serviceDepsFix } from './migrate-services/types.ts';
+import { layerTypeFix, serviceDepsFix, typeArgCount } from './migrate-services/types.ts';
 import { messagesOf } from '../catalogue.ts';
 import { depKey } from '../kit/names.ts';
+import { asFunction, bodyReplacement, returnedExpression } from './migrate-services/returns.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 type Options = readonly [
@@ -96,6 +97,13 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
       context.report({ node, messageId, fix: replacing(range, text) });
     };
 
+    /** Fix of a layer call that stands for a factory map; a map that is the expression body of an arrow gets parentheses. */
+    const fixedLayer = (node: Node, messageId: string, call: NodeRecord, text: string): void => {
+      const range = rangeOf(call);
+      const body = bodyReplacement(context.sourceCode.text, call, range, text);
+      fixed(node, messageId, body.range, body.text);
+    };
+
     const pending = (node: Node, call: NodeRecord): boolean => {
       if (
         !copiedParts(call, bindings).some((part) =>
@@ -154,7 +162,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
         const items = mergeItems(context.sourceCode, record, bindings, plain);
         if (items === undefined) context.report({ node, messageId: 'fallbackLayer' });
         else if (!pending(node, record)) {
-          fixed(node, 'autoLayerMerge', rangeOf(record), `{ ${items.join(', ')} }`);
+          fixedLayer(node, 'autoLayerMerge', record, `{ ${items.join(', ')} }`);
         }
       } else if (LAYER_ENTRY_MEMBERS.has(member)) {
         const entry = entryText(
@@ -165,7 +173,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
         );
         if (entry === undefined) context.report({ node, messageId: 'fallbackLayer' });
         else if (!pending(node, record)) {
-          fixed(node, 'autoLayerEntry', rangeOf(record), `{ ${entry} }`);
+          fixedLayer(node, 'autoLayerEntry', record, `{ ${entry} }`);
         }
       } else {
         context.report({ node, messageId: 'fallbackLayer' });
@@ -217,10 +225,44 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
       checkLayerCall(node, record, member);
     };
 
+    /** True when `call` is a merge or entry layer call that this rule rewrites into a factory map. */
+    const isRewritableLayer = (call: unknown): boolean => {
+      if (!isRecord(call)) return false;
+      const member = layerCallMember(call, bindings);
+      if (member === undefined) return false;
+      if (LAYER_MERGE_MEMBERS.has(member)) {
+        return mergeItems(context.sourceCode, call, bindings, plain) !== undefined;
+      }
+      return (
+        LAYER_ENTRY_MEMBERS.has(member) &&
+        entryText(context.sourceCode, call, bindings) !== undefined
+      );
+    };
+
+    /** Edit that drops `: Layer.Layer<X, E>` from the function whose result is a rewritable layer call, or undefined. */
+    const droppedReturnType = (ref: NodeRecord): readonly [number, number] | undefined => {
+      const annotation = parentOf(ref);
+      const fn = annotation === undefined ? undefined : asFunction(parentOf(annotation));
+      if (annotation?.['type'] !== 'TSTypeAnnotation' || fn === undefined) return undefined;
+      if (fn['returnType'] !== annotation || typeArgCount(ref) < 2) return undefined;
+      if (!isRewritableLayer(returnedExpression(fn))) return undefined;
+      const [refStart, refEnd] = rangeOf(ref);
+      const colon = /:\s*$/.exec(context.sourceCode.text.slice(0, refStart));
+      return colon === null ? undefined : [colon.index, refEnd];
+    };
+
     const checkType = (node: Node): void => {
       const use = resolveEffectMember(node, bindings);
       if (use?.module !== 'Layer' || use.member !== 'Layer') return;
       const parent = parentOf(asRecord(node));
+      const dropped =
+        parent?.['type'] === 'TSTypeReference' && parent['typeName'] === asRecord(node)
+          ? droppedReturnType(parent)
+          : undefined;
+      if (dropped !== undefined) {
+        fixed(node, 'autoLayerReturnType', dropped, '');
+        return;
+      }
       const fix =
         parent?.['type'] === 'TSTypeReference' && parent['typeName'] === asRecord(node)
           ? layerTypeFix(parent, layerTypeIsDeps(parent, bindings, hinted))
