@@ -122,6 +122,15 @@ export function contextAccessOf(fn: NodeRecord, member = 'use'): OpContextAccess
   return accessOfParam(Array.isArray(params) ? (params[0] as unknown) : undefined, member);
 }
 
+/**
+ * Local name the body function `fn` binds context member `member` to (`{ use: step }` gives `step`), or `fallback`
+ * when the parameter does not destructure the member (a plain parameter, no parameter, or an undefined function).
+ */
+export function localNameOf(fn: NodeRecord | undefined, member: string, fallback = member): string {
+  const access = fn === undefined ? undefined : contextAccessOf(fn, member);
+  return access?.kind === 'destructured' ? access.name : fallback;
+}
+
 /** The nearest enclosing function (at any depth) that is the body of an `op(...)(body)` call. */
 export function opBodyAt(node: NodeRecord, names: CoreNames): NodeRecord | undefined {
   let current = parentOf(node);
