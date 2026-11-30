@@ -4,5 +4,4 @@ export interface CheckDefaults {
   readonly agentBatchSize: number;
 }
 
-/** RED stub: the value is set in GREEN. */
-export const CHECK_DEFAULTS: CheckDefaults = Object.freeze({ agentBatchSize: 0 });
+export const CHECK_DEFAULTS: CheckDefaults = Object.freeze({ agentBatchSize: 10 });

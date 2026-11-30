@@ -1,3 +1,4 @@
+import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { join } from 'node:path';
 import { PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
 import { checkConfigs } from './check/configs.ts';
@@ -103,22 +104,68 @@ export function formatFinding(finding: CheckFinding): string {
   return `${place}: ${finding.rule}: ${finding.message}`;
 }
 
-/** Sorts the findings (file, line) and takes the first `size`. RED stub. */
-export function agentBatch(findings: readonly CheckFinding[], size: number): AgentBatch {
-  throw new Error(`not implemented: ${String(findings.length)} ${String(size)}`);
+function byPlace(a: CheckFinding, b: CheckFinding): number {
+  if (a.file !== b.file) return a.file < b.file ? -1 : 1;
+  const line = (a.line ?? 0) - (b.line ?? 0);
+  if (line !== 0) return line;
+  if (a.rule !== b.rule) return a.rule < b.rule ? -1 : 1;
+  if (a.message === b.message) return 0;
+  return a.message < b.message ? -1 : 1;
 }
 
-/** Reads `--strict` and `--json`; any other argument is a usage error. */
+/** Sorts the findings (file, line, rule, message) and takes the first `size`. */
+export function agentBatch(findings: readonly CheckFinding[], size: number): AgentBatch {
+  const shown = [...findings].sort(byPlace).slice(0, size);
+  const total = findings.length;
+  const left = total - shown.length;
+  return {
+    shown,
+    total,
+    left,
+    summary: `${String(shown.length)} of ${String(total)} findings shown, ${String(left)} left. Fix these, commit, run again.`,
+  };
+}
+
+const USAGE_TEXT = 'Usage: be check [--strict] [--json | --agent [--batch-size <n>]]';
+
+/** Reads `--strict`, `--json`, `--agent` and `--batch-size <n>`; any other argument is a usage error. */
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
   let strict = false;
   let json = false;
-  for (const arg of args) {
+  let agent = false;
+  let batchSize: number | undefined;
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
     if (arg === '--strict') strict = true;
     else if (arg === '--json') json = true;
-    else
-      return { ok: false, message: `Unknown option: ${arg}. Usage: be check [--strict] [--json]` };
+    else if (arg === '--agent') agent = true;
+    else if (arg === '--batch-size') {
+      const value = args[index + 1];
+      index += 1;
+      if (value === undefined || !/^[1-9][0-9]*$/.test(value)) {
+        return {
+          ok: false,
+          message: `--batch-size needs a whole number of 1 or more, got ${value ?? 'nothing'}. ${USAGE_TEXT}`,
+        };
+      }
+      batchSize = Number(value);
+    } else return { ok: false, message: `Unknown option: ${String(arg)}. ${USAGE_TEXT}` };
   }
-  return { ok: true, options: { strict, json } };
+  if (batchSize !== undefined && !agent) {
+    return { ok: false, message: `--batch-size needs --agent. ${USAGE_TEXT}` };
+  }
+  if (agent && json) {
+    return { ok: false, message: `--agent cannot be combined with --json. ${USAGE_TEXT}` };
+  }
+  return {
+    ok: true,
+    options: {
+      strict,
+      json,
+      ...(agent ? { agent } : {}),
+      ...(batchSize === undefined ? {} : { batchSize }),
+    },
+  };
 }
 
 /** The whole command: parse arguments, run `check`, print, map to an exit code (exceptions become 7). */
@@ -133,6 +180,16 @@ export async function runCheckCommand(
     const result = await check(project, parsed.options, ports);
     if (parsed.options.json) {
       return { exitCode: result.exitCode, lines: [JSON.stringify(result.findings)] };
+    }
+    if (parsed.options.agent === true) {
+      const batch = agentBatch(
+        result.findings,
+        parsed.options.batchSize ?? CHECK_DEFAULTS.agentBatchSize,
+      );
+      return {
+        exitCode: result.exitCode,
+        lines: [...batch.shown.map(formatFinding), batch.summary],
+      };
     }
     const { files, filesWithEffect } = result.progress;
     return {
