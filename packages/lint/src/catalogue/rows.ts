@@ -1145,8 +1145,15 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax-subset',
     fix: 'none',
     letter: 'R',
+    status: 'built',
     what: 'A `pipe(...)` or `flow(...)` chain is used to build an op',
     how: 'Write the steps as named `const`s and plain `await` calls',
+    messages: {
+      pipeChain: [
+        'A `pipe(...)` or `flow(...)` chain is used to build an op',
+        'Write the steps as named `const`s and plain `await` calls',
+      ],
+    },
   }),
   plan({
     id: 'max-wrapper-depth',
