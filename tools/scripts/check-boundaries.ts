@@ -46,14 +46,12 @@ function isStringArray(value: unknown): value is readonly string[] {
   return Array.isArray(value) && (value as readonly unknown[]).every((v) => typeof v === 'string');
 }
 
-/** Throws on a bad shape; drops `npm:*` targets and self edges. */
-export function parseGraph(json: unknown): WorkspaceGraph {
-  const graph = isRecord(json) ? json['graph'] : undefined;
-  const nodes = isRecord(graph) ? graph['nodes'] : undefined;
-  const dependencies = isRecord(graph) ? graph['dependencies'] : undefined;
-  if (!isRecord(nodes) || !isRecord(dependencies)) {
-    throw new Error('unexpected graph shape: need graph.nodes and graph.dependencies');
-  }
+function readString(value: unknown, key: string): string | undefined {
+  const field = isRecord(value) ? value[key] : undefined;
+  return typeof field === 'string' ? field : undefined;
+}
+
+function parseNodes(nodes: Json): Map<string, ProjectNode> {
   const projects = new Map<string, ProjectNode>();
   for (const [name, node] of Object.entries(nodes)) {
     const data = isRecord(node) ? node['data'] : undefined;
@@ -64,23 +62,43 @@ export function parseGraph(json: unknown): WorkspaceGraph {
     }
     projects.set(name, { name, root, tags });
   }
+  return projects;
+}
+
+function parseEdge(edge: unknown, name: string): DependencyEdge | undefined {
+  const source = readString(edge, 'source');
+  const target = readString(edge, 'target');
+  if (source === undefined || target === undefined) {
+    throw new Error(`unexpected dependency edge in ${name}`);
+  }
+  return !target.startsWith(EXTERNAL_PREFIX) && source !== target ? { source, target } : undefined;
+}
+
+function parseEdges(dependencies: Json): DependencyEdge[] {
   const edges: DependencyEdge[] = [];
   for (const [name, list] of Object.entries(dependencies)) {
     if (!Array.isArray(list)) {
       throw new Error(`unexpected dependency list: ${name}`);
     }
-    for (const edge of list as readonly unknown[]) {
-      const source = isRecord(edge) ? edge['source'] : undefined;
-      const target = isRecord(edge) ? edge['target'] : undefined;
-      if (typeof source !== 'string' || typeof target !== 'string') {
-        throw new Error(`unexpected dependency edge in ${name}`);
-      }
-      if (!target.startsWith(EXTERNAL_PREFIX) && source !== target) {
-        edges.push({ source, target });
+    for (const entry of list as readonly unknown[]) {
+      const edge = parseEdge(entry, name);
+      if (edge !== undefined) {
+        edges.push(edge);
       }
     }
   }
-  return { projects, edges };
+  return edges;
+}
+
+/** Throws on a bad shape; drops `npm:*` targets and self edges. */
+export function parseGraph(json: unknown): WorkspaceGraph {
+  const graph = isRecord(json) ? json['graph'] : undefined;
+  const nodes = isRecord(graph) ? graph['nodes'] : undefined;
+  const dependencies = isRecord(graph) ? graph['dependencies'] : undefined;
+  if (!isRecord(nodes) || !isRecord(dependencies)) {
+    throw new Error('unexpected graph shape: need graph.nodes and graph.dependencies');
+  }
+  return { projects: parseNodes(nodes), edges: parseEdges(dependencies) };
 }
 
 export function parseRules(json: unknown): readonly BoundaryRule[] {
@@ -115,6 +133,14 @@ export function parseRules(json: unknown): readonly BoundaryRule[] {
   });
 }
 
+function violatesRule(rule: BoundaryRule, target: ProjectNode): boolean {
+  const allowedByTag =
+    rule.allowTags === undefined || rule.allowTags.some((tag) => target.tags.includes(tag));
+  const allowedByName = rule.allowProjects?.includes(target.name) === true;
+  const denied = rule.denyTags?.some((tag) => target.tags.includes(tag)) === true;
+  return (!allowedByTag && !allowedByName) || denied;
+}
+
 export function checkEdges(
   graph: WorkspaceGraph,
   rules: readonly BoundaryRule[],
@@ -127,14 +153,7 @@ export function checkEdges(
       continue;
     }
     for (const rule of rules) {
-      if (!source.tags.includes(rule.sourceTag)) {
-        continue;
-      }
-      const allowedByTag =
-        rule.allowTags === undefined || rule.allowTags.some((tag) => target.tags.includes(tag));
-      const allowedByName = rule.allowProjects?.includes(target.name) === true;
-      const denied = rule.denyTags?.some((tag) => target.tags.includes(tag)) === true;
-      if ((!allowedByTag && !allowedByName) || denied) {
+      if (source.tags.includes(rule.sourceTag) && violatesRule(rule, target)) {
         violations.push(`${edge.source} -> ${edge.target} violates rule ${rule.sourceTag}`);
       }
     }
@@ -161,6 +180,19 @@ export function checkTags(graph: WorkspaceGraph): readonly string[] {
   return problems;
 }
 
+function disallowedDependencies(manifest: unknown): readonly string[] {
+  const found: string[] = [];
+  for (const field of ['dependencies', 'peerDependencies']) {
+    const section = isRecord(manifest) ? manifest[field] : undefined;
+    for (const dependency of isRecord(section) ? Object.keys(section) : []) {
+      if (!dependency.startsWith(WORKSPACE_SCOPE_PREFIX)) {
+        found.push(dependency);
+      }
+    }
+  }
+  return found;
+}
+
 export function checkRuntimeDependencies(
   graph: WorkspaceGraph,
   readManifest: (root: string) => unknown,
@@ -170,14 +202,8 @@ export function checkRuntimeDependencies(
     if (!project.tags.includes('scope:lib')) {
       continue;
     }
-    const manifest = readManifest(project.root);
-    for (const field of ['dependencies', 'peerDependencies']) {
-      const section = isRecord(manifest) ? manifest[field] : undefined;
-      for (const dependency of isRecord(section) ? Object.keys(section) : []) {
-        if (!dependency.startsWith(WORKSPACE_SCOPE_PREFIX)) {
-          problems.push(`${project.name}: runtime dependency ${dependency} is not allowed`);
-        }
-      }
+    for (const dependency of disallowedDependencies(readManifest(project.root))) {
+      problems.push(`${project.name}: runtime dependency ${dependency} is not allowed`);
     }
   }
   return problems;

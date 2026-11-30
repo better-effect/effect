@@ -26,23 +26,26 @@ const PASS_THROUGH: ReadonlySet<string> = new Set([
   'TSNonNullExpression',
 ]);
 
+/** One step of the walk up from a use: true or false ends it with that answer, undefined keeps climbing. */
+function escapeStep(parent: NodeRecord, child: NodeRecord): boolean | undefined {
+  const type = String(parent['type']);
+  if (type === 'ReturnStatement' || type === 'YieldExpression') return true;
+  if (type === 'ArrowFunctionExpression') return parent['body'] === child;
+  if (type === 'AssignmentExpression') {
+    const left = parent['left'];
+    return parent['right'] === child && isRecord(left) && left['type'] === 'MemberExpression';
+  }
+  if (type === 'Property') return parent['value'] === child ? undefined : false;
+  return PASS_THROUGH.has(type) ? undefined : false;
+}
+
 /** True when the use of the identifier hands the handle out of its block (return, yield, member store). */
 function escapes(identifier: NodeRecord): boolean {
   let child = identifier;
   let parent = parentOf(child);
   while (parent !== undefined) {
-    const type = String(parent['type']);
-    if (type === 'ReturnStatement' || type === 'YieldExpression') return true;
-    if (type === 'ArrowFunctionExpression') return parent['body'] === child;
-    if (type === 'AssignmentExpression') {
-      const left = parent['left'];
-      return parent['right'] === child && isRecord(left) && left['type'] === 'MemberExpression';
-    }
-    if (type === 'Property') {
-      if (parent['value'] !== child) return false;
-    } else if (!PASS_THROUGH.has(type)) {
-      return false;
-    }
+    const answer = escapeStep(parent, child);
+    if (answer !== undefined) return answer;
     child = parent;
     parent = parentOf(child);
   }
@@ -82,6 +85,19 @@ export const requireUsingRule: YagniRule = defineYagniRule({
           }),
         );
 
+    /** A lone declarator that binds one identifier whose handle does not escape. */
+    const isFixable = (declarators: readonly NodeRecord[]): boolean => {
+      const [declarator] = declarators;
+      const id = declarator?.['id'];
+      return (
+        declarators.length === 1 &&
+        isRecord(id) &&
+        id['type'] === 'Identifier' &&
+        declarator !== undefined &&
+        !handleEscapes(declarator)
+      );
+    };
+
     return {
       Program(program: Node): void {
         matcher = createHandleMatcher(context, asRecord(program));
@@ -93,17 +109,8 @@ export const requireUsingRule: YagniRule = defineYagniRule({
         const declarators = declaration['declarations'] as readonly NodeRecord[];
         const keywords = declarators.map((declarator) => keywordOf(declarator['init']));
         if (keywords.every((keyword) => keyword === undefined)) return;
-        const [declarator] = declarators;
         const keyword = keywords[0];
-        const id = declarator?.['id'];
-        const fixable =
-          kind === 'const' &&
-          declarators.length === 1 &&
-          keyword !== undefined &&
-          isRecord(id) &&
-          id['type'] === 'Identifier' &&
-          declarator !== undefined &&
-          !handleEscapes(declarator);
+        const fixable = kind === 'const' && keyword !== undefined && isFixable(declarators);
         const [start] = rangeOf(declaration);
         context.report({
           node,

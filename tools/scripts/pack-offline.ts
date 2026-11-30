@@ -78,13 +78,14 @@ function globToRegExp(pattern: string): RegExp {
   return new RegExp(`^${escaped}$`);
 }
 
-/** Problems found in a packed manifest; `files` are tarball-relative, without the `package/` prefix. */
-export function validatePacked(manifest: unknown, files: readonly string[]): readonly string[] {
-  const problems: string[] = [];
+function missingExports(
+  record: Readonly<Record<string, unknown>>,
+  files: readonly string[],
+): readonly string[] {
   const known = new Set([...files, 'package.json']);
-  const record = isRecord(manifest) ? manifest : {};
   const targets: string[] = [];
   exportTargets(record['exports'], targets);
+  const problems: string[] = [];
   for (const target of targets) {
     const path = target.replace(/^\.\//, '');
     const present = path.includes('*')
@@ -94,6 +95,11 @@ export function validatePacked(manifest: unknown, files: readonly string[]): rea
       problems.push(`exported file ${target} is not in the tarball`);
     }
   }
+  return problems;
+}
+
+function workspaceRanges(record: Readonly<Record<string, unknown>>): readonly string[] {
+  const problems: string[] = [];
   for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
     const section = record[field];
     for (const [name, range] of isRecord(section) ? Object.entries(section) : []) {
@@ -102,13 +108,22 @@ export function validatePacked(manifest: unknown, files: readonly string[]): rea
       }
     }
   }
+  return problems;
+}
+
+function isUnpackable(file: string): boolean {
+  return file.startsWith('src/') || file.startsWith('test/') || file.endsWith('.spec.ts');
+}
+
+/** Problems found in a packed manifest; `files` are tarball-relative, without the `package/` prefix. */
+export function validatePacked(manifest: unknown, files: readonly string[]): readonly string[] {
+  const record = isRecord(manifest) ? manifest : {};
+  const problems = [...missingExports(record, files), ...workspaceRanges(record)];
   if (hasSourceCondition(record['exports'])) {
     problems.push(`exports still contain the ${SOURCE_CONDITION} condition`);
   }
-  for (const file of files) {
-    if (file.startsWith('src/') || file.startsWith('test/') || file.endsWith('.spec.ts')) {
-      problems.push(`${file} must not be packed`);
-    }
+  for (const file of files.filter(isUnpackable)) {
+    problems.push(`${file} must not be packed`);
   }
   return problems;
 }
@@ -172,6 +187,41 @@ function parsePackResult(output: string): PackResult {
   return { filename, files };
 }
 
+function cleanOutDir(out: string): void {
+  mkdirSync(out, { recursive: true });
+  for (const name of readdirSync(out)) {
+    if (name.endsWith('.tgz') || name === SUMS_FILE_NAME) {
+      rmSync(path.join(out, name), { force: true });
+    }
+  }
+}
+
+/** Packs one package; prints validation problems and returns its sum and whether it was clean. */
+function packOne(pkg: { readonly name: string; readonly dir: string }, out: string) {
+  const packed = parsePackResult(
+    execFileSync('pnpm', ['pack', '--pack-destination', out, '--json'], {
+      cwd: pkg.dir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'inherit'],
+    }),
+  );
+  const tarball = path.isAbsolute(packed.filename)
+    ? packed.filename
+    : path.join(out, packed.filename);
+  const manifest: unknown = JSON.parse(
+    execFileSync('tar', ['-xzOf', tarball, 'package/package.json'], { encoding: 'utf8' }),
+  );
+  const problems = validatePacked(manifest, packed.files);
+  for (const problem of problems) {
+    console.error(`${pkg.name}: ${problem}`);
+  }
+  const sum: SumEntry = {
+    file: path.basename(tarball),
+    sha256: createHash('sha256').update(readFileSync(tarball)).digest('hex'),
+  };
+  return { sum, clean: problems.length === 0 };
+}
+
 export function main(args: readonly string[], cwd: string): Promise<number> {
   const options = parseArgs(args);
   if (typeof options === 'string') {
@@ -180,43 +230,19 @@ export function main(args: readonly string[], cwd: string): Promise<number> {
   }
   const out = path.resolve(cwd, options.out);
   const packages = listPublishable(path.resolve(cwd, options.packagesRoot));
-  for (const pkg of packages) {
-    if (!existsSync(path.join(pkg.dir, 'dist'))) {
-      console.error(`${pkg.name}: dist missing; run the build first`);
-      return Promise.resolve(2);
-    }
+  const undone = packages.find((pkg) => !existsSync(path.join(pkg.dir, 'dist')));
+  if (undone !== undefined) {
+    console.error(`${undone.name}: dist missing; run the build first`);
+    return Promise.resolve(2);
   }
-  mkdirSync(out, { recursive: true });
-  for (const name of readdirSync(out)) {
-    if (name.endsWith('.tgz') || name === SUMS_FILE_NAME) {
-      rmSync(path.join(out, name), { force: true });
-    }
-  }
+  cleanOutDir(out);
   const sums: SumEntry[] = [];
   let failed = false;
   try {
     for (const pkg of packages) {
-      const packed = parsePackResult(
-        execFileSync('pnpm', ['pack', '--pack-destination', out, '--json'], {
-          cwd: pkg.dir,
-          encoding: 'utf8',
-          stdio: ['ignore', 'pipe', 'inherit'],
-        }),
-      );
-      const tarball = path.isAbsolute(packed.filename)
-        ? packed.filename
-        : path.join(out, packed.filename);
-      const manifest: unknown = JSON.parse(
-        execFileSync('tar', ['-xzOf', tarball, 'package/package.json'], { encoding: 'utf8' }),
-      );
-      for (const problem of validatePacked(manifest, packed.files)) {
-        failed = true;
-        console.error(`${pkg.name}: ${problem}`);
-      }
-      sums.push({
-        file: path.basename(tarball),
-        sha256: createHash('sha256').update(readFileSync(tarball)).digest('hex'),
-      });
+      const result = packOne(pkg, out);
+      failed = failed || !result.clean;
+      sums.push(result.sum);
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
