@@ -1,9 +1,17 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- stub: signatures only until GREEN */
+import { join, posix, relative, sep } from 'node:path';
+import { writeAtomic } from './atomic-write.ts';
 import type { Ports } from './ports.ts';
 import type { DependencyChange, ProjectInfo } from './types.ts';
 
 /** Exact versions of the `@better-effect/*` packages this CLI release installs from the registry. */
-export const RELEASE_VERSIONS: Readonly<Record<string, string>> = {};
+export const RELEASE_VERSIONS: Readonly<Record<string, string>> = {
+  '@better-effect/core': '0.0.0',
+  '@better-effect/wire': '0.0.0',
+  '@better-effect/cache': '0.0.0',
+  '@better-effect/schedule': '0.0.0',
+  '@better-effect/test': '0.0.0',
+  '@better-effect/kit': '0.0.0',
+};
 
 /** Where the better-effect packages come from; `files` are the `.tgz` names found in `dir` (the caller lists the directory). */
 export type DepSource =
@@ -36,25 +44,238 @@ export interface DependencyOutcome {
   readonly exitCode: 0 | 7;
 }
 
-function notImplemented(): never {
-  throw new Error('not implemented');
+/** Path of the manifest, relative to the project root. */
+export const PACKAGE_JSON = 'package.json';
+
+/** Scope of the packages this stage adds. */
+const SCOPE_PREFIX = '@better-effect/';
+const KIT_PACKAGE = '@better-effect/kit';
+
+type DependencyField = DependencyChange['field'];
+
+/** Fields that hold `name -> version` maps at the top level of package.json. */
+const TOP_LEVEL_FIELDS = [
+  'dependencies',
+  'devDependencies',
+  'peerDependencies',
+  'optionalDependencies',
+  'overrides',
+  'resolutions',
+] as const;
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Name-to-spec entries of one field; entries with a non-string value are ignored. */
+function entriesOf(
+  packageJson: Readonly<Record<string, unknown>>,
+  field: DependencyField,
+): readonly (readonly [string, string])[] {
+  const holder = field === 'pnpm.overrides' ? packageJson['pnpm'] : packageJson;
+  const value = isRecord(holder)
+    ? holder[field === 'pnpm.overrides' ? 'overrides' : field]
+    : undefined;
+  if (!isRecord(value)) return [];
+  return Object.entries(value).flatMap(([name, spec]) =>
+    typeof spec === 'string' ? [[name, spec] as const] : [],
+  );
+}
+
+const isEffectName = (name: string): boolean => name === 'effect' || name.startsWith('@effect/');
+
+/** Package of a `@better-effect/*` specifier (`@better-effect/core/x` gives `@better-effect/core`). */
+function packageOf(specifier: string): string | undefined {
+  if (!specifier.startsWith(SCOPE_PREFIX)) return undefined;
+  const name = specifier.slice(SCOPE_PREFIX.length).split('/')[0];
+  return name === undefined || name === '' ? undefined : `${SCOPE_PREFIX}${name}`;
+}
+
+function tarballSpec(
+  project: ProjectInfo,
+  source: Extract<DepSource, { kind: 'tarballs' }>,
+  name: string,
+  version: string | undefined,
+): string {
+  const short = name.slice(SCOPE_PREFIX.length);
+  const prefix = `better-effect-${short}-`;
+  const candidates = source.files
+    .filter((file) => file.startsWith(prefix) && /^\d.*\.tgz$/.test(file.slice(prefix.length)))
+    .sort();
+  const exact = version === undefined ? undefined : `${prefix}${version}.tgz`;
+  const file =
+    candidates.find((candidate) => candidate === exact) ?? candidates[candidates.length - 1];
+  if (file === undefined) {
+    throw new Error(`no tarball for ${name} in ${source.dir} (expected ${prefix}<version>.tgz)`);
+  }
+  const directory = relative(project.cwd, source.dir).split(sep).join('/');
+  return `file:${directory === '' ? file : posix.join(directory, file)}`;
 }
 
 /** Decides which `@better-effect/*` packages to add (from the imports of migrated code) and which Effect entries to remove; throws when a needed tarball is missing. */
 export function planDependencies(
-  _project: ProjectInfo,
-  _usedImports: readonly UsedImport[],
-  _source: DepSource,
-  _options?: { readonly install?: boolean },
+  project: ProjectInfo,
+  usedImports: readonly UsedImport[],
+  source: DepSource,
+  options?: { readonly install?: boolean },
 ): DependencyPlan {
-  return notImplemented();
+  const changes: DependencyChange[] = [];
+  const fields: readonly DependencyField[] = [...TOP_LEVEL_FIELDS, 'pnpm.overrides'];
+  for (const field of fields) {
+    for (const [name, spec] of entriesOf(project.packageJson, field)) {
+      if (isEffectName(name)) changes.push({ name, field, action: 'removed', spec });
+    }
+  }
+
+  const production = new Map<string, boolean>();
+  for (const used of usedImports) {
+    const name = project.importStyle === 'kit' ? KIT_PACKAGE : packageOf(used.specifier);
+    if (name === undefined) continue;
+    production.set(name, (production.get(name) ?? false) || used.production);
+  }
+  const current = {
+    dependencies: new Map(entriesOf(project.packageJson, 'dependencies')),
+    devDependencies: new Map(entriesOf(project.packageJson, 'devDependencies')),
+  };
+  for (const name of [...production.keys()].sort()) {
+    const version = RELEASE_VERSIONS[name];
+    if (source.kind === 'registry' && version === undefined) {
+      throw new Error(`unknown better-effect package ${name}: no release version`);
+    }
+    const spec =
+      source.kind === 'registry' ? (version ?? '') : tarballSpec(project, source, name, version);
+    const field = production.get(name) === true ? 'dependencies' : 'devDependencies';
+    const have = current.dependencies.get(name) ?? current.devDependencies.get(name);
+    const haveField = current.dependencies.has(name) ? 'dependencies' : 'devDependencies';
+    if (have === undefined) {
+      changes.push({ name, field, action: 'added', spec });
+    } else if (haveField === field || field === 'devDependencies') {
+      // Already declared where it belongs (a dependency also satisfies a test-only need).
+      if (have !== spec) {
+        changes.push({ name, field: haveField, action: 'removed', spec: have });
+        changes.push({ name, field: haveField, action: 'added', spec });
+      }
+    } else {
+      changes.push({ name, field: haveField, action: 'removed', spec: have });
+      changes.push({ name, field, action: 'added', spec });
+    }
+  }
+  return { packageJsonPath: PACKAGE_JSON, changes, install: options?.install ?? true };
+}
+
+/** Indentation of a JSON text: the whitespace in front of the first indented line, two spaces when there is none. */
+function indentOf(text: string): string {
+  return /^([ \t]+)\S/m.exec(text)?.[1] ?? '  ';
+}
+
+function isSorted(keys: readonly string[]): boolean {
+  return keys.every((key, index) => index === 0 || (keys[index - 1] ?? '') <= key);
+}
+
+function sortedIfSorted(
+  existing: Readonly<Record<string, unknown>>,
+  added: Readonly<Record<string, string>>,
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = { ...existing };
+  const addedNames = Object.keys(added).sort();
+  for (const name of addedNames) merged[name] = added[name];
+  if (!isSorted(Object.keys(existing))) return merged;
+  return Object.fromEntries(
+    Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+}
+
+function pnpmWithout(pnpm: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+  return Object.fromEntries(
+    Object.entries(pnpm).filter(([key, value]) => !(key === 'overrides' && isEmptyRecord(value))),
+  );
+}
+
+function isEmptyRecord(value: unknown): boolean {
+  return isRecord(value) && Object.keys(value).length === 0;
+}
+
+function applyToManifest(
+  manifest: Readonly<Record<string, unknown>>,
+  changes: readonly DependencyChange[],
+): Record<string, unknown> {
+  const drop = (holder: Readonly<Record<string, unknown>>, key: string, name: string) => {
+    const map = holder[key];
+    if (!isRecord(map)) return holder;
+    const rest = Object.fromEntries(Object.entries(map).filter(([entry]) => entry !== name));
+    return { ...holder, [key]: rest };
+  };
+  const removed = changes.filter((change) => change.action === 'removed');
+  let top: Readonly<Record<string, unknown>> = manifest;
+  let pnpm: Readonly<Record<string, unknown>> = isRecord(manifest['pnpm']) ? manifest['pnpm'] : {};
+  for (const change of removed) {
+    if (change.field === 'pnpm.overrides') pnpm = drop(pnpm, 'overrides', change.name);
+    else top = drop(top, change.field, change.name);
+  }
+  const touched = new Set<string>(removed.map((change) => change.field.split('.')[0] ?? ''));
+  const withPnpm = { ...top, ...(isRecord(manifest['pnpm']) ? { pnpm: pnpmWithout(pnpm) } : {}) };
+  const result: Record<string, unknown> = Object.fromEntries(
+    Object.entries(withPnpm).filter(([key, value]) => !(touched.has(key) && isEmptyRecord(value))),
+  );
+  for (const field of ['dependencies', 'devDependencies'] as const) {
+    const added: Record<string, string> = {};
+    for (const change of changes) {
+      if (change.action === 'added' && change.field === field) added[change.name] = change.spec;
+    }
+    if (Object.keys(added).length === 0) continue;
+    const existing = isRecord(result[field]) ? result[field] : {};
+    result[field] = sortedIfSorted(existing, added);
+  }
+  return result;
+}
+
+type Manager = 'pnpm' | 'yarn' | 'npm' | 'bun';
+
+const LOCKFILES: readonly (readonly [string, Manager])[] = [
+  ['pnpm-lock.yaml', 'pnpm'],
+  ['yarn.lock', 'yarn'],
+  ['package-lock.json', 'npm'],
+  ['bun.lock', 'bun'],
+  ['bun.lockb', 'bun'],
+];
+
+async function packageManager(
+  project: ProjectInfo,
+  manifest: Readonly<Record<string, unknown>>,
+  ports: Ports,
+): Promise<Manager> {
+  for (const [lockfile, manager] of LOCKFILES) {
+    if (await ports.fs.exists(join(project.cwd, lockfile))) return manager;
+  }
+  const declared = manifest['packageManager'];
+  const name = typeof declared === 'string' ? declared.split('@')[0] : undefined;
+  return name === 'pnpm' || name === 'yarn' || name === 'bun' ? name : 'npm';
 }
 
 /** Writes `package.json` (formatting and key order kept) and runs the install step through `ports.exec`. */
-export function applyDependencies(
-  _project: ProjectInfo,
-  _plan: DependencyPlan,
-  _ports: Ports,
+export async function applyDependencies(
+  project: ProjectInfo,
+  plan: DependencyPlan,
+  ports: Ports,
 ): Promise<DependencyOutcome> {
-  return notImplemented();
+  const path = join(project.cwd, plan.packageJsonPath);
+  const text = await ports.fs.readText(path);
+  const parsed: unknown = JSON.parse(text);
+  if (!isRecord(parsed)) throw new Error(`${plan.packageJsonPath} is not a JSON object`);
+  if (plan.changes.length > 0) {
+    const next = JSON.stringify(applyToManifest(parsed, plan.changes), null, indentOf(text));
+    await writeAtomic(ports, path, text.endsWith('\n') ? `${next}\n` : next);
+  }
+  if (!plan.install) {
+    return { changes: plan.changes, installCode: undefined, installOutput: '', exitCode: 0 };
+  }
+  const manager = await packageManager(project, parsed, ports);
+  const result = await ports.exec.run(manager, ['install'], project.cwd);
+  const failed = result.code !== 0;
+  return {
+    changes: plan.changes,
+    installCode: result.code,
+    installOutput: failed ? `${result.stdout}${result.stderr}`.trim() : '',
+    exitCode: failed ? 7 : 0,
+  };
 }

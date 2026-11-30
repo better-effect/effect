@@ -2,6 +2,7 @@ import { matchesGlob, relative, resolve, sep } from 'node:path';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
+import { writeAtomic } from './atomic-write.ts';
 import type { Ports } from './ports.ts';
 import type { SiteDraft } from './types.ts';
 
@@ -112,18 +113,6 @@ function createEslint(cwd: string, plugin: ESLint.Plugin, rules: Linter.RulesRec
       },
     ],
   });
-}
-
-/** Replaces `path` through a temp file and a rename; the temp file is removed when a step fails. */
-async function writeAtomic(ports: Ports, path: string, content: string): Promise<void> {
-  const temp = `${path}.be-tmp`;
-  try {
-    await ports.fs.writeText(temp, content);
-    await ports.fs.rename(temp, path);
-  } catch (cause) {
-    await ports.fs.remove(temp).catch(() => undefined);
-    throw cause;
-  }
 }
 
 /** Runs the migrate rules with `fix: true` to a fixpoint and writes every changed file atomically through `ports.fs`. */

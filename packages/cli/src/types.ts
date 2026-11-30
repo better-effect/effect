@@ -59,6 +59,7 @@ export interface DependencyChange {
     | 'peerDependencies'
     | 'optionalDependencies'
     | 'overrides'
+    | 'pnpm.overrides'
     | 'resolutions';
   readonly action: 'added' | 'removed';
   /** Version or `file:` specifier that was added; the removed one for `removed`. */
