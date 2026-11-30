@@ -28,7 +28,43 @@ Feature: repair stage (type-check loop after the rewrite)
     Given a diagnostic "use: error not declared: Unavailable" at `use(airlock({ classify })((signal) => f(signal)))`
     When repairLoop runs
     Then the text contains no `typeof airlock(`, the file still parses without syntactic diagnostics
-    And the spec is left unchanged (the shape is not read; the diagnostic stays, no hoisting because the argument closes over op-local values), 0 files changed, the diagnostic is in remaining and the exit code is 3
+    And the spec gains the tag the diagnostic names (T-1050), not a typeof, and the next tsc output is clean
+
+  Scenario: an inline airlock call argument declares the tag named in the diagnostic (T-1050)
+    Given a diagnostic "use: error not declared: Unavailable" at `use(airlock({ classify })(fn))` and a class Unavailable declared in the file
+    When repairLoop runs
+    Then the spec of the enclosing op becomes `errors: Unavailable`, nothing is hoisted, no ErrorOf import is added
+    And 1 round ran, the file parses and the exit code is 0
+
+  Scenario: a ternary argument declares the tag named in the diagnostic (T-1050)
+    Given a diagnostic "use: error not declared: NotFound" at `use(cond ? opA() : opB())` and a class NotFound declared in the file
+    When repairLoop runs
+    Then the spec of the enclosing op lists NotFound, the file parses and the exit code is 0
+
+  Scenario: a tag imported into the file is accepted and joins an existing errors member (T-1050)
+    Given a diagnostic "use: error not declared: Unavailable" at an inline call, the op spec already says `errors: NotFound` and Unavailable is imported
+    When repairLoop runs
+    Then the spec says `errors: NotFound | Unavailable`
+
+  Scenario: a union of tags in the diagnostic is added member by member (T-1050)
+    Given a diagnostic "use: error not declared: NotFound | Unavailable" at an inline call and both classes are declared
+    When repairLoop runs
+    Then the spec lists both and the file parses
+
+  Scenario: a tag that is not declared or imported in the file is not invented (T-1050)
+    Given a diagnostic "use: error not declared: Ghost" at an inline call and no Ghost in the file
+    When repairLoop runs
+    Then the file is unchanged, the diagnostic is in remaining and the exit code is 3
+
+  Scenario: a tag text that is not a plain name is not written into the spec (T-1050)
+    Given a diagnostic "use: error not declared: { a: 1 }" at an inline call
+    When repairLoop runs
+    Then the file is unchanged and parses, and the exit code is 3
+
+  Scenario: a deps diagnostic on an inline call has no tag fallback (T-1050)
+    Given a diagnostic "use: dep not declared: db" at an inline call
+    When repairLoop runs
+    Then the file is unchanged, because a dep name is a key and not a type
 
   Scenario: the same holds for a deps diagnostic on a curried call
     Given a diagnostic "use: dep not declared: db" at `use(make({ x: 1 })(arg))`
@@ -149,8 +185,31 @@ const CLASSIFY_SOURCE = [
 const CURRIED_AIRLOCK_SOURCE = [
   "import { op, airlock } from '@better-effect/core';",
   "class Unavailable extends Error { readonly _tag = 'Unavailable'; }",
+  "class Unavailable2 extends Error { readonly _tag = 'Unavailable2'; }",
   'declare function f(signal: AbortSignal): Promise<string>;',
   'export const main = op<{ errors: never }>()(async ({ use }) => {',
+  '  return await use(airlock({ classify: () => new Unavailable() })((signal) => f(signal)));',
+  '});',
+  '',
+].join('\n');
+
+const TERNARY_SOURCE = [
+  "import { op } from '@better-effect/core';",
+  "class NotFound extends Error { readonly _tag = 'NotFound'; }",
+  'declare const item: string | undefined;',
+  'export const main = op<{ errors: never }>()(async ({ use }) => {',
+  '  return await use(item === undefined',
+  '    ? op<{ errors: NotFound }>()(async ({ fail }) => fail(new NotFound()))',
+  '    : op()(async () => 1));',
+  '});',
+  '',
+].join('\n');
+
+const IMPORTED_TAG_SOURCE = [
+  "import { op, airlock } from '@better-effect/core';",
+  "import { NotFound, Unavailable } from './errors.ts';",
+  'declare function f(signal: AbortSignal): Promise<string>;',
+  'export const main = op<{ errors: NotFound }>()(async ({ use }) => {',
   '  return await use(airlock({ classify: () => new Unavailable() })((signal) => f(signal)));',
   '});',
   '',
@@ -269,13 +328,89 @@ describe('repair', () => {
     const dir = await makeProject({ 'src/a.ts': CURRIED_AIRLOCK_SOURCE });
     const at = locate(CURRIED_AIRLOCK_SOURCE, 'airlock({');
     const message = NOT_DECLARED_ERROR('Unavailable');
-    const { ports } = scriptedTsc([diagnostic('src/a.ts', at, 2345, message)]);
+    const { ports } = scriptedTsc([diagnostic('src/a.ts', at, 2345, message), '']);
     const result = await repairLoop(await projectInfo(dir), ports);
     const text = await readFileText(dir, 'src/a.ts');
     expect(text).not.toContain('typeof airlock(');
     expect(parseErrors(text)).toEqual([]);
-    expect(result.changedFiles).toEqual([]);
+    expect(text).toContain('op<{ errors: Unavailable }>()');
+    expect(text).not.toContain('ErrorOf');
+    expect(result.rounds).toBe(1);
+    expect(result.exitCode).toBe(0);
+  });
+
+  it('[repair] a ternary argument declares the tag named in the diagnostic (T-1050)', async () => {
+    const dir = await makeProject({ 'src/a.ts': TERNARY_SOURCE });
+    const at = locate(TERNARY_SOURCE, 'item === undefined');
+    const { ports } = scriptedTsc([
+      diagnostic('src/a.ts', at, 2345, NOT_DECLARED_ERROR('NotFound')),
+      '',
+    ]);
+    const result = await repairLoop(await projectInfo(dir), ports);
+    const text = await readFileText(dir, 'src/a.ts');
+    expect(text).toContain('op<{ errors: NotFound }>()(async ({ use })');
+    expect(parseErrors(text)).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
+  it('[repair] an imported tag joins an existing errors member (T-1050)', async () => {
+    const dir = await makeProject({ 'src/a.ts': IMPORTED_TAG_SOURCE });
+    const at = locate(IMPORTED_TAG_SOURCE, 'airlock({');
+    const { ports } = scriptedTsc([
+      diagnostic('src/a.ts', at, 2345, NOT_DECLARED_ERROR('Unavailable')),
+      '',
+    ]);
+    const result = await repairLoop(await projectInfo(dir), ports);
+    const text = await readFileText(dir, 'src/a.ts');
+    expect(text).toContain('errors: NotFound | Unavailable');
+    expect(parseErrors(text)).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
+  it('[repair] a union of tags is added member by member (T-1050)', async () => {
+    const dir = await makeProject({ 'src/a.ts': CURRIED_AIRLOCK_SOURCE });
+    const at = locate(CURRIED_AIRLOCK_SOURCE, 'airlock({');
+    const { ports } = scriptedTsc([
+      diagnostic('src/a.ts', at, 2345, NOT_DECLARED_ERROR('Unavailable | Unavailable2')),
+      '',
+    ]);
+    const result = await repairLoop(await projectInfo(dir), ports);
+    const text = await readFileText(dir, 'src/a.ts');
+    expect(text).toContain('errors: Unavailable | Unavailable2');
+    expect(parseErrors(text)).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
+  it('[repair] a tag not declared in the file is not invented (T-1050)', async () => {
+    const dir = await makeProject({ 'src/a.ts': CURRIED_AIRLOCK_SOURCE });
+    const at = locate(CURRIED_AIRLOCK_SOURCE, 'airlock({');
+    const { ports } = scriptedTsc([diagnostic('src/a.ts', at, 2345, NOT_DECLARED_ERROR('Ghost'))]);
+    const result = await repairLoop(await projectInfo(dir), ports);
+    expect(await readFileText(dir, 'src/a.ts')).toBe(CURRIED_AIRLOCK_SOURCE);
     expect(result.remaining).toHaveLength(1);
+    expect(result.exitCode).toBe(3);
+  });
+
+  it('[repair] a tag text that is not a plain name is not written (T-1050)', async () => {
+    const dir = await makeProject({ 'src/a.ts': CURRIED_AIRLOCK_SOURCE });
+    const at = locate(CURRIED_AIRLOCK_SOURCE, 'airlock({');
+    const { ports } = scriptedTsc([
+      diagnostic('src/a.ts', at, 2345, NOT_DECLARED_ERROR('{ a: 1 }')),
+    ]);
+    const result = await repairLoop(await projectInfo(dir), ports);
+    const text = await readFileText(dir, 'src/a.ts');
+    expect(text).toBe(CURRIED_AIRLOCK_SOURCE);
+    expect(parseErrors(text)).toEqual([]);
+    expect(result.exitCode).toBe(3);
+  });
+
+  it('[repair] a deps diagnostic on an inline call has no tag fallback (T-1050)', async () => {
+    const dir = await makeProject({ 'src/a.ts': CURRIED_AIRLOCK_SOURCE });
+    const at = locate(CURRIED_AIRLOCK_SOURCE, 'airlock({');
+    const message = `Argument of type 'Op<string, never, { db: {} }>' is not assignable to parameter of type '"use: dep not declared: db"'.`;
+    const { ports } = scriptedTsc([diagnostic('src/a.ts', at, 2345, message)]);
+    const result = await repairLoop(await projectInfo(dir), ports);
+    expect(await readFileText(dir, 'src/a.ts')).toBe(CURRIED_AIRLOCK_SOURCE);
     expect(result.exitCode).toBe(3);
   });
 
