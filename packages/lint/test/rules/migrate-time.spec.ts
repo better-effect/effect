@@ -110,7 +110,7 @@ Scenario: string durations of the simple form
 const nap = Effect.sleep('250 millis');
 ```
 ```ts
-const nap = op()(async ({ sleep }) => { await sleep(250); });
+const nap = op()(async function nap({ sleep }) { await sleep(250); });
 ```
 
 ```gherkin
@@ -126,9 +126,9 @@ const b = Effect.sleep('2 minutes');
 const c = Effect.sleep(Duration.seconds(30));
 ```
 ```ts
-const a = op()(async ({ sleep }) => { await sleep(1_000); });
-const b = op()(async ({ sleep }) => { await sleep(120_000); });
-const c = op()(async ({ sleep }) => { await sleep(30_000); });
+const a = op()(async function a({ sleep }) { await sleep(1_000); });
+const b = op()(async function b({ sleep }) { await sleep(120_000); });
+const c = op()(async function c({ sleep }) { await sleep(30_000); });
 ```
 
 ```gherkin
@@ -142,7 +142,7 @@ Scenario: Clock.currentTimeMillis outside a generator
 Effect.map(Clock.currentTimeMillis, (t) => t - s);
 ```
 ```ts
-Effect.map(op()(async ({ now }) => now()), (t) => t - s);
+Effect.map(op()(async function file_L1() { return now(); }), (t) => t - s);
 ```
 
 ```gherkin
@@ -228,11 +228,11 @@ const d = Effect.sleep('500 micros');
 const e = Effect.sleep('10seconds');
 ```
 ```ts
-const a = op()(async ({ sleep }) => { await sleep(5_400_000); });
-const b = op()(async ({ sleep }) => { await sleep(172_800_000); });
-const c = op()(async ({ sleep }) => { await sleep(604_800_000); });
-const d = op()(async ({ sleep }) => { await sleep(0.5); });
-const e = op()(async ({ sleep }) => { await sleep(10_000); });
+const a = op()(async function a({ sleep }) { await sleep(5_400_000); });
+const b = op()(async function b({ sleep }) { await sleep(172_800_000); });
+const c = op()(async function c({ sleep }) { await sleep(604_800_000); });
+const d = op()(async function d({ sleep }) { await sleep(0.5); });
+const e = op()(async function e({ sleep }) { await sleep(10_000); });
 ```
 
 ```gherkin
@@ -246,7 +246,7 @@ Scenario: the word Infinity is a duration
 const forever = Effect.sleep('Infinity');
 ```
 ```ts
-const forever = op()(async ({ sleep }) => { await sleep(Infinity); });
+const forever = op()(async function forever({ sleep }) { await sleep(Infinity); });
 ```
 
 ```gherkin
@@ -261,7 +261,7 @@ Scenario: a non-literal string duration goes through the generated parser
 const nap = Effect.sleep(`${n} seconds`);
 ```
 ```ts
-const nap = op()(async ({ sleep }) => { await sleep(parseDurationMs(`${n} seconds`)); });
+const nap = op()(async function nap({ sleep }) { await sleep(parseDurationMs(`${n} seconds`)); });
 ```
 
 ```gherkin
@@ -276,8 +276,8 @@ const a = Effect.sleep('1 minute 30 seconds');
 const b = Effect.sleep('1 fortnight');
 ```
 ```ts
-const a = op()(async ({ sleep }) => { await sleep(parseDurationMs('1 minute 30 seconds')); });
-const b = op()(async ({ sleep }) => { await sleep(parseDurationMs('1 fortnight')); });
+const a = op()(async function a({ sleep }) { await sleep(parseDurationMs('1 minute 30 seconds')); });
+const b = op()(async function b({ sleep }) { await sleep(parseDurationMs('1 fortnight')); });
 ```
 
 ```gherkin
@@ -550,6 +550,91 @@ const clock = fakeClock({ sleep: 'virtual' });
 const r = await run(program, {}, { clock });
 ```
 
+## Named ops (SP-15, DL-50, DV-37, T-1030d)
+
+Every op this rule writes is named where it is defined, as a named async function body, because core `op()` has no name argument yet and `name-your-ops` (error in `recommended`) accepts a named body. The name is, in order: the const the op is initialised to, the const that holds the arrow function whose body is the op, the property key the op is the value of; otherwise the fallback site name `<file stem>_L<line>` (SP-15 gives `<file>:<line>`, which is not an identifier). A name that the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` stays an unnamed arrow. Naming is shared with migrate-combinators (`migrate-combinators/naming.ts`).
+
+```gherkin
+@rule:migrate-time @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.sleep
+Scenario: an op that is a property value is named by its key
+  Given `Effect.sleep('1 second')` as the value of the property `pause`
+  When the rule runs with --fix
+  Then the op body is `async function pause({ sleep })`
+```
+```ts
+const api = { pause: Effect.sleep('1 second') };
+```
+```ts
+const api = { pause: op()(async function pause({ sleep }) { await sleep(1_000); }) };
+```
+
+```gherkin
+@rule:migrate-time @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.sleep
+Scenario: an op returned by a named arrow takes the arrow's name
+  Given `const wait = () => Effect.sleep('1 second')`
+  When the rule runs with --fix
+  Then the op body is `async function wait({ sleep })`
+```
+```ts
+const wait = () => Effect.sleep('1 second');
+```
+```ts
+const wait = () => op()(async function wait({ sleep }) { await sleep(1_000); });
+```
+
+```gherkin
+@rule:migrate-time @fix:auto @SP-15 @DL-50 @DV-37 @map:Clock.currentTimeMillis
+Scenario: an op with no binding gets the fallback site name
+  Given `Clock.currentTimeMillis` passed as an argument in `src/sample.ts` on line 2
+  When the rule runs with --fix
+  Then the op body is `async function sample_L2({ now })`
+```
+```ts
+run(Clock.currentTimeMillis);
+```
+```ts
+run(op()(async function sample_L2({ now }) { return now(); }));
+```
+
+```gherkin
+@rule:migrate-time @fix:auto @SP-15 @DL-50 @DV-37 @map:Clock.currentTimeMillis
+Scenario: a binding named like a context member gets a suffixed name
+  Given `const now = Clock.currentTimeMillis`
+  When the rule runs with --fix
+  Then the op body is `async function nowOp({ now })`, so the context `now` is not shadowed
+```
+```ts
+const now = Clock.currentTimeMillis;
+```
+```ts
+const now = op()(async function nowOp({ now }) { return now(); });
+```
+
+```gherkin
+@rule:migrate-time @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.sleep
+Scenario: a body that uses this stays an unnamed arrow
+  Given `Effect.sleep(Duration.millis(this.delay))`, whose body would change meaning as a function expression
+  When the rule runs with --fix
+  Then the op keeps `async ({ sleep }) =>`
+```
+```ts
+const nap = Effect.sleep(Duration.millis(this.delay));
+```
+```ts
+const nap = op()(async ({ sleep }) => { await sleep(this.delay); });
+```
+
+```gherkin
+@rule:migrate-time @SP-15 @DL-50 @DV-37
+Scenario: an already named op is left alone
+  Given `const nap = op()(async function nap({ sleep }) { await sleep(250); })`
+  When the rule runs
+  Then it reports nothing
+```
+```ts
+const nap = op()(async function nap({ sleep }) { await sleep(250); });
+```
+
 Unit tests are generated from this BDD description.
 */
 
@@ -566,6 +651,10 @@ const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
+  {
+    name: '[migrate-time] an already named op is left alone',
+    code: withHeader('const nap = op()(async function nap({ sleep }) { await sleep(250); });'),
+  },
   {
     name: '[migrate-time] inside a generator the generator rule owns Clock.currentTimeMillis',
     code: withHeader(
@@ -592,6 +681,41 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
+  {
+    name: '[migrate-time] an op that is a property value is named by its key',
+    code: withHeader("const api = { pause: Effect.sleep('1 second') };"),
+    errors: [report('autoDuration')],
+    output: withHeader(
+      'const api = { pause: op()(async function pause({ sleep }) { await sleep(1_000); }) };',
+    ),
+  },
+  {
+    name: '[migrate-time] an op returned by a named arrow takes the arrow name',
+    code: withHeader("const wait = () => Effect.sleep('1 second');"),
+    errors: [report('autoDuration')],
+    output: withHeader(
+      'const wait = () => op()(async function wait({ sleep }) { await sleep(1_000); });',
+    ),
+  },
+  {
+    name: '[migrate-time] an op with no binding gets the fallback site name',
+    filename: 'src/sample.ts',
+    code: withHeader('run(Clock.currentTimeMillis);'),
+    errors: [report('autoNow')],
+    output: withHeader('run(op()(async function sample_L2({ now }) { return now(); }));'),
+  },
+  {
+    name: '[migrate-time] a binding named like a context member gets a suffixed name',
+    code: withHeader('const now = Clock.currentTimeMillis;'),
+    errors: [report('autoNow')],
+    output: withHeader('const now = op()(async function nowOp({ now }) { return now(); });'),
+  },
+  {
+    name: '[migrate-time] a body that uses this stays an unnamed arrow',
+    code: withHeader('const nap = Effect.sleep(Duration.millis(this.delay));'),
+    errors: [report('autoDuration'), report('autoDuration')],
+    output: withHeader('const nap = op()(async ({ sleep }) => { await sleep(this.delay); });'),
+  },
   {
     name: '[migrate-time] Duration constructors',
     code: withHeader(
@@ -632,7 +756,7 @@ const invalid: InvalidCase[] = [
     name: '[migrate-time] string durations of the simple form',
     code: withHeader("const nap = Effect.sleep('250 millis');"),
     errors: [report('autoDuration')],
-    output: withHeader('const nap = op()(async ({ sleep }) => { await sleep(250); });'),
+    output: withHeader('const nap = op()(async function nap({ sleep }) { await sleep(250); });'),
   },
   {
     name: '[migrate-time] singular and plural units',
@@ -646,9 +770,9 @@ const invalid: InvalidCase[] = [
     errors: [report('autoDuration'), report('autoDuration'), report('autoDuration')],
     output: withHeader(
       lines(
-        'const a = op()(async ({ sleep }) => { await sleep(1_000); });',
-        'const b = op()(async ({ sleep }) => { await sleep(120_000); });',
-        'const c = op()(async ({ sleep }) => { await sleep(30_000); });',
+        'const a = op()(async function a({ sleep }) { await sleep(1_000); });',
+        'const b = op()(async function b({ sleep }) { await sleep(120_000); });',
+        'const c = op()(async function c({ sleep }) { await sleep(30_000); });',
       ),
     ),
   },
@@ -656,7 +780,9 @@ const invalid: InvalidCase[] = [
     name: '[migrate-time] Clock.currentTimeMillis outside a generator',
     code: withHeader('Effect.map(Clock.currentTimeMillis, (t) => t - s);'),
     errors: [report('autoNow')],
-    output: withHeader('Effect.map(op()(async ({ now }) => now()), (t) => t - s);'),
+    output: withHeader(
+      'Effect.map(op()(async function file_L2() { return now(); }), (t) => t - s);',
+    ),
   },
   {
     name: '[migrate-time] nested toMillis is rewritten inner-first (pass 1)',
@@ -728,11 +854,11 @@ const invalid: InvalidCase[] = [
     ],
     output: withHeader(
       lines(
-        'const a = op()(async ({ sleep }) => { await sleep(5_400_000); });',
-        'const b = op()(async ({ sleep }) => { await sleep(172_800_000); });',
-        'const c = op()(async ({ sleep }) => { await sleep(604_800_000); });',
-        'const d = op()(async ({ sleep }) => { await sleep(0.5); });',
-        'const e = op()(async ({ sleep }) => { await sleep(10_000); });',
+        'const a = op()(async function a({ sleep }) { await sleep(5_400_000); });',
+        'const b = op()(async function b({ sleep }) { await sleep(172_800_000); });',
+        'const c = op()(async function c({ sleep }) { await sleep(604_800_000); });',
+        'const d = op()(async function d({ sleep }) { await sleep(0.5); });',
+        'const e = op()(async function e({ sleep }) { await sleep(10_000); });',
       ),
     ),
   },
@@ -740,14 +866,16 @@ const invalid: InvalidCase[] = [
     name: '[migrate-time] the word Infinity is a duration',
     code: withHeader("const forever = Effect.sleep('Infinity');"),
     errors: [report('autoDuration')],
-    output: withHeader('const forever = op()(async ({ sleep }) => { await sleep(Infinity); });'),
+    output: withHeader(
+      'const forever = op()(async function forever({ sleep }) { await sleep(Infinity); });',
+    ),
   },
   {
     name: '[migrate-time] a non-literal string duration goes through the generated parser',
     code: withHeader('const nap = Effect.sleep(`${n} seconds`);'),
     errors: [report('autoParseDuration')],
     output: withHeader(
-      'const nap = op()(async ({ sleep }) => { await sleep(parseDurationMs(`${n} seconds`)); });',
+      'const nap = op()(async function nap({ sleep }) { await sleep(parseDurationMs(`${n} seconds`)); });',
     ),
   },
   {
@@ -761,8 +889,8 @@ const invalid: InvalidCase[] = [
     errors: [report('autoParseDuration'), report('autoParseDuration')],
     output: withHeader(
       lines(
-        "const a = op()(async ({ sleep }) => { await sleep(parseDurationMs('1 minute 30 seconds')); });",
-        "const b = op()(async ({ sleep }) => { await sleep(parseDurationMs('1 fortnight')); });",
+        "const a = op()(async function a({ sleep }) { await sleep(parseDurationMs('1 minute 30 seconds')); });",
+        "const b = op()(async function b({ sleep }) { await sleep(parseDurationMs('1 fortnight')); });",
       ),
     ),
   },
