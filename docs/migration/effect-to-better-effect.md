@@ -30,7 +30,7 @@ The migration keeps old behaviour by writing options out, so a diff of behaviour
 |---|---|---|
 | SP-01 | a collection of programs runs one after another | `all(..., { concurrency: 1 })`, or a loop with `await c.use(...)` |
 | SP-02 | a race returns the first success | `any([...])` |
-| SP-03 | children end with their parent | `scope` with `onExit: 'abort'` |
+| SP-03 | children end with their parent | `scope(fn, { onExit: 'abort' })` |
 | SP-04 | a timeout waits for the cleanup of the work | a small generated helper in `src/migrated/` |
 | SP-05 | retry counts extra tries and waits only if told | `retry` with `times`; no delay is invented |
 | SP-06 | durations carry units | numbers in milliseconds |
@@ -354,7 +354,7 @@ The built rules of the preset migrate-from-effect.
 |---|---|---|---|---|
 | `airlock-transient-safe` | The `transient` list names an error class that does not carry the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement, so a retry could repeat a side effect or one statement of a lost transaction<br>`transient` is not a literal list, so the rule cannot check each error | list only classes declared with the `transient` flag; retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry<br>Write the errors out in an array literal of classes declared with the `transient` flag | error | recommended, strict, migrate-from-effect |
 | `explicit-return-type` | An exported function has no declared return type<br>The return type is inferred only | Declare the return type of this exported function<br>Add the inferred return type | warn | recommended, strict, migrate-from-effect |
-| `explicit-scope-exit` | A `scope` call does not state `onExit`, so how it ends its children is a silent default<br>This scope aborts the children still running when its body returns, then waits for them<br>This scope waits for the children still running when its body returns | Pass `{ onExit: 'abort' }` (aborts children still running, then waits, like Effect) or `{ onExit: 'join' }` (waits for them)<br>State `onExit: 'abort'`<br>State `onExit: 'join'` | error | recommended, strict, migrate-from-effect |
+| `explicit-scope-exit` | A `scope(...)` call does not state how it ends its children, so that is a silent default<br>This scope aborts the children still running when its body returns, then waits for them<br>This scope waits for the children still running when its body returns | Pass `scope(fn, { onExit: 'abort' })` (aborts children still running, then waits, like Effect) or `scope(fn, { onExit: 'join' })` (waits for them)<br>State `scope(fn, { onExit: 'abort' })`<br>State `scope(fn, { onExit: 'join' })` | error | recommended, strict, migrate-from-effect |
 | `forward-signal` | This call can be cancelled but the run signal is not passed, so cancelling will not stop it<br>The run signal is not passed | Add `{ signal }` to the call options (options go last)<br>Pass the run signal in the call options | error | recommended, strict, migrate-from-effect |
 | `loop-checks-signal` | A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it<br>Check the run signal at the start of each pass | Add `signal.throwIfAborted()` in the loop body, or `await yieldNow()` in a long CPU loop<br>Add `<signal>.throwIfAborted();` as the first statement of the loop body | warn | recommended, strict, migrate-from-effect |
 | `max-wrapper-depth` | Wrappers are nested {{depth}} deep, more than the limit of {{max}}<br>The inner wrappers can be a constant of their own | name the inner step as a constant, then wrap that constant<br>move them into `const {{name}}` and wrap that constant | error | recommended, strict, migrate-from-effect |
@@ -676,7 +676,7 @@ The run of `scenario()` gives this log: `done:ok`, `timeout:50`
 
 ## resources
 
-Resources and scope exit. A resource pairs an acquire op with a release function. `resource(acquire, release)` gives an op whose value is disposable: hold it with `await using` and the release runs on every exit, success or failure. Children started in a scope are aborted when the parent ends, and `scope` states that out loud with `onExit: 'abort'` (SP-03). An uninterruptible region becomes `shield(op)` (SP-10).
+Resources and scope exit. A resource pairs an acquire op with a release function. `resource(acquire, release)` gives an op whose value is disposable: hold it with `await using` and the release runs on every exit, success or failure. Children started in a scope are aborted when the parent ends, and `scope(fn, { onExit: 'abort' })` states that out loud (SP-03). An uninterruptible region becomes `shield(op)` (SP-10).
 
 Before (Effect style, a sketch in plain text, not compiled):
 
@@ -1071,7 +1071,7 @@ Exported functions declare their return type, so op types stay visible. Severity
 
 ### rule-explicit-scope-exit
 
-Scope exits are explicit after migration (DV-05). Severity: error. Fix: Pass `{ onExit: 'abort' }` (aborts children still running, then waits, like Effect) or `{ onExit: 'join' }` (waits for them).
+Scope exits are explicit after migration (DV-05). Severity: error. Fix: Pass `scope(fn, { onExit: 'abort' })` (aborts children still running, then waits, like Effect) or `scope(fn, { onExit: 'join' })` (waits for them).
 
 ### rule-forward-signal
 

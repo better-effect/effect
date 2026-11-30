@@ -145,6 +145,13 @@ Feature: Rule catalogue
     Given the touched rows
     Then severity, needs, fix kind, engine and preset letter of every row other than no-unused-deps are as before this change
 
+  Scenario: onExit appears only next to scope (T-1289, DL-55)
+    Given the what and fix text of every row
+    Then every mention of onExit sits inside a code span that also contains scope(
+    And the explicit-scope-exit fixes show the whole call, scope(fn, { onExit: 'abort' }) and scope(fn, { onExit: 'join' })
+    And a text with no onExit at all is valid
+    And a text with onExit in a span without scope( is the exceptional case the check must catch
+
 Unit tests are generated from this BDD description.
 */
 import { existsSync } from 'node:fs';
@@ -1271,6 +1278,43 @@ describe('formatFinding', () => {
         .map(([id]) => `${row.id}.${id}`),
     );
     expect(offenders).toEqual([]);
+  });
+
+  it('[T-1289] onExit appears only inside a code span that contains scope(', () => {
+    const offenders = CATALOGUE.flatMap((row) =>
+      Object.entries(row.messages)
+        .flatMap(([id, message]) => [
+          [`${row.id}.${id}.what`, message.what],
+          [`${row.id}.${id}.fix`, message.fix],
+        ])
+        .filter(([, text]) => /\bonExit\b/.test(text ?? ''))
+        .filter(([, text]) => {
+          const spans = (text ?? '').match(/`[^`]*`/g) ?? [];
+          return spans.some((span) => /\bonExit\b/.test(span) && !span.includes('scope('));
+        })
+        .map(([where]) => where),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('[T-1289] the explicit-scope-exit fixes show the whole scope call', () => {
+    expect(fixOf('explicit-scope-exit', 'missingOnExit')).toBe(
+      "Pass `scope(fn, { onExit: 'abort' })` (aborts children still running, then waits, like Effect) or `scope(fn, { onExit: 'join' })` (waits for them)",
+    );
+    expect(fixOf('explicit-scope-exit', 'addOnExitAbort')).toBe(
+      "State `scope(fn, { onExit: 'abort' })`",
+    );
+    expect(fixOf('explicit-scope-exit', 'addOnExitJoin')).toBe(
+      "State `scope(fn, { onExit: 'join' })`",
+    );
+    expect(whatOf('explicit-scope-exit', 'missingOnExit')).toBe(
+      'A `scope(...)` call does not state how it ends its children, so that is a silent default',
+    );
+  });
+
+  it('[T-1289] the span check catches onExit outside a scope( span (exceptional)', () => {
+    const spans = "State `onExit: 'abort'`".match(/`[^`]*`/g) ?? [];
+    expect(spans.some((span) => /\bonExit\b/.test(span) && !span.includes('scope('))).toBe(true);
   });
 
   it('[catalogue] formats a warning without the autofix suffix', () => {
