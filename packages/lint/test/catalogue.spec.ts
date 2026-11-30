@@ -780,7 +780,6 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: [],
   },
   'no-unused-deps': {
-    kind: 'enforce',
     severity: 'warn',
     needs: 'syntax-subset',
     fix: 'suggestion',
