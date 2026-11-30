@@ -16,14 +16,11 @@ export function isTagKey(key: unknown, computed: unknown): boolean {
 const COMPARISONS: ReadonlySet<string> = new Set(['===', '!==', '==', '!=']);
 const FAILURE_KIND = 'failure';
 
+/** The key a member access reads: `r.kind`, `r['kind']` and `` r[`kind`] `` all read `kind`; any other computed key is unknown. */
 export function keyName(member: NodeRecord): string | undefined {
   const property = member['property'];
   if (!isRecord(property)) return undefined;
-  if (member['computed'] === true) {
-    return property['type'] === 'Literal' && typeof property['value'] === 'string'
-      ? property['value']
-      : undefined;
-  }
+  if (member['computed'] === true) return stringTextOf(property);
   return property['type'] === 'Identifier' ? String(property['name']) : undefined;
 }
 
