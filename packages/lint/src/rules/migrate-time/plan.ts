@@ -13,3 +13,8 @@ export interface Plan {
   readonly auto: boolean;
   readonly fix?: Fix;
 }
+
+/** A report without an automatic rewrite: the clock use stays a manual item. */
+export function fallbackClock(): Plan {
+  return { messageId: 'fallbackClock', auto: false };
+}

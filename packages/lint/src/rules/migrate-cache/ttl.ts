@@ -1,7 +1,9 @@
 import type { Scope, SourceCode } from '@oxlint/plugins';
-import { asNode, childNodes, isRecord } from '../../kit/ast.ts';
+import { asNode, childNodes, isRecord, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { durationToMs } from '../../kit/duration.ts';
+import { applyEdits } from '../../kit/edits.ts';
+import type { Edit } from '../../kit/edits.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 
@@ -9,19 +11,6 @@ import type { EffectBinding } from '../../kit/effect-bindings.ts';
 export const TTL_RESULT_PARAM = 'result';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
-
-interface Edit {
-  readonly range: readonly [number, number];
-  readonly text: string;
-}
-
-function rangeOfNode(node: NodeRecord): readonly [number, number] {
-  const range = node['range'];
-  if (Array.isArray(range) && typeof range[0] === 'number' && typeof range[1] === 'number') {
-    return [range[0], range[1]];
-  }
-  return [Number(node['start']), Number(node['end'])];
-}
 
 function resolved(node: NodeRecord, bindings: Bindings): ReturnType<typeof resolveEffectMember> {
   const type = node['type'];
@@ -119,6 +108,110 @@ function isSuccessTest(node: NodeRecord, param: string | undefined, bindings: Bi
   );
 }
 
+/** What the collection of one callback body reads and writes. */
+interface CollectScope {
+  readonly sourceCode: SourceCode;
+  readonly param: string | undefined;
+  readonly bindings: Bindings;
+  readonly edits: Edit[];
+}
+
+/** One rewrite step: true when it rewrote the node, false when the node blocks the callback, undefined when it does not apply. */
+type CollectStep = (node: NodeRecord, scope: CollectScope) => boolean | undefined;
+
+function pushEdit(scope: CollectScope, node: NodeRecord, text: string): true {
+  scope.edits.push({ range: rangeOf(node), text });
+  return true;
+}
+
+/** `!Exit.isSuccess(<param>)`. */
+function negatedSuccessStep(node: NodeRecord, scope: CollectScope): boolean | undefined {
+  if (node['type'] !== 'UnaryExpression' || node['operator'] !== '!') return undefined;
+  const operand = node['argument'];
+  return isRecord(operand) && isSuccessTest(operand, scope.param, scope.bindings)
+    ? pushEdit(scope, node, okTest(false))
+    : undefined;
+}
+
+/** Any `Exit` member: only `Exit.isSuccess(<param>)` is supported. */
+function exitStep(node: NodeRecord, scope: CollectScope): boolean | undefined {
+  if (resolved(node, scope.bindings)?.module !== 'Exit') return undefined;
+  return isSuccessTest(node, scope.param, scope.bindings)
+    ? pushEdit(scope, node, okTest(true))
+    : false;
+}
+
+/** Any `Duration` member: converted to milliseconds, or unsupported. */
+function durationStep(node: NodeRecord, scope: CollectScope): boolean | undefined {
+  if (resolved(node, scope.bindings)?.module !== 'Duration') return undefined;
+  const ms = durationToMs(asNode(node), scope.bindings, scope.sourceCode);
+  return ms === undefined ? false : pushEdit(scope, node, ms);
+}
+
+/** A comparison of `<param>._tag` or `<param>.cause._tag`. */
+function tagStep(node: NodeRecord, scope: CollectScope): boolean | undefined {
+  const param = scope.param;
+  const tagTest =
+    param === undefined ? undefined : (exitTagTest(node, param) ?? causeTagTest(node, param));
+  return tagTest === undefined ? undefined : pushEdit(scope, node, tagTest);
+}
+
+/** A string literal: converted when it is duration text, else kept. */
+function literalStep(node: NodeRecord, scope: CollectScope): boolean | undefined {
+  if (node['type'] !== 'Literal' || typeof node['value'] !== 'string') return undefined;
+  const ms = durationToMs(asNode(node), scope.bindings, scope.sourceCode);
+  if (ms !== undefined) pushEdit(scope, node, ms);
+  return true;
+}
+
+/** `<param>.cause.error._tag`, read as the error name. */
+function errorTagStep(node: NodeRecord, scope: CollectScope): boolean | undefined {
+  const param = scope.param;
+  if (param === undefined || !isParamChain(node, param, ['cause', 'error', '_tag'])) {
+    return undefined;
+  }
+  return pushEdit(scope, node, `${TTL_RESULT_PARAM}.error.name`);
+}
+
+/** `<param>.<member>`: only `value` is supported. */
+function paramMemberStep(node: NodeRecord, scope: CollectScope): boolean | undefined {
+  const param = scope.param;
+  if (node['type'] !== 'MemberExpression' || node['computed'] === true || param === undefined) {
+    return undefined;
+  }
+  const object = node['object'];
+  const property = node['property'];
+  if (!isRecord(object) || object['type'] !== 'Identifier' || object['name'] !== param) {
+    return undefined;
+  }
+  return isRecord(property) && property['name'] === 'value'
+    ? pushEdit(scope, node, `${TTL_RESULT_PARAM}.value`)
+    : false;
+}
+
+/** The rewrite steps, tried in order on every node. */
+const COLLECT_STEPS: readonly CollectStep[] = [
+  negatedSuccessStep,
+  exitStep,
+  durationStep,
+  tagStep,
+  literalStep,
+  errorTagStep,
+  paramMemberStep,
+];
+
+function collectIn(node: NodeRecord, scope: CollectScope): boolean {
+  for (const step of COLLECT_STEPS) {
+    const handled = step(node, scope);
+    if (handled !== undefined) return handled;
+  }
+  // Any other read of the parameter (the whole Exit) has no Result form.
+  if (node['type'] === 'Identifier' && scope.param !== undefined && node['name'] === scope.param) {
+    return false;
+  }
+  return childNodes(node).every((child) => collectIn(child, scope));
+}
+
 /** Collects the edits that turn the body of a TTL callback from Exit/Duration into Result/milliseconds; false when unsupported. */
 function collect(
   sourceCode: SourceCode,
@@ -127,58 +220,7 @@ function collect(
   bindings: Bindings,
   edits: Edit[],
 ): boolean {
-  if (node['type'] === 'UnaryExpression' && node['operator'] === '!') {
-    const operand = node['argument'];
-    if (isRecord(operand) && isSuccessTest(operand, param, bindings)) {
-      edits.push({ range: rangeOfNode(node), text: okTest(false) });
-      return true;
-    }
-  }
-  const use = resolved(node, bindings);
-  if (use?.module === 'Exit') {
-    if (isSuccessTest(node, param, bindings)) {
-      edits.push({ range: rangeOfNode(node), text: okTest(true) });
-      return true;
-    }
-    return false;
-  }
-  if (use?.module === 'Duration') {
-    const ms = durationToMs(asNode(node), bindings, sourceCode);
-    if (ms === undefined) return false;
-    edits.push({ range: rangeOfNode(node), text: ms });
-    return true;
-  }
-  const tagTest =
-    param === undefined ? undefined : (exitTagTest(node, param) ?? causeTagTest(node, param));
-  if (tagTest !== undefined) {
-    edits.push({ range: rangeOfNode(node), text: tagTest });
-    return true;
-  }
-  if (node['type'] === 'Literal' && typeof node['value'] === 'string') {
-    const ms = durationToMs(asNode(node), bindings, sourceCode);
-    if (ms !== undefined) edits.push({ range: rangeOfNode(node), text: ms });
-    return true;
-  }
-  if (param !== undefined && isParamChain(node, param, ['cause', 'error', '_tag'])) {
-    edits.push({ range: rangeOfNode(node), text: `${TTL_RESULT_PARAM}.error.name` });
-    return true;
-  }
-  if (node['type'] === 'MemberExpression' && node['computed'] !== true && param !== undefined) {
-    const object = node['object'];
-    const property = node['property'];
-    if (isRecord(object) && object['type'] === 'Identifier' && object['name'] === param) {
-      if (isRecord(property) && property['name'] === 'value') {
-        edits.push({ range: rangeOfNode(node), text: `${TTL_RESULT_PARAM}.value` });
-        return true;
-      }
-      return false;
-    }
-  }
-  if (node['type'] === 'Identifier' && param !== undefined && node['name'] === param) return false;
-  for (const child of childNodes(node)) {
-    if (!collect(sourceCode, child, param, bindings, edits)) return false;
-  }
-  return true;
+  return collectIn(node, { sourceCode, param, bindings, edits });
 }
 
 type ScopeArgument = Parameters<SourceCode['getScope']>[0];
@@ -219,6 +261,37 @@ function isNumericConstant(sourceCode: SourceCode, identifier: NodeRecord): bool
   return false;
 }
 
+/** Text of a constant time to live: a numeric constant's name, or the milliseconds of a duration. */
+function constantTtlText(
+  sourceCode: SourceCode,
+  value: NodeRecord,
+  bindings: Bindings,
+): string | undefined {
+  if (value['type'] === 'Identifier') {
+    return isNumericConstant(sourceCode, value) ? String(value['name']) : undefined;
+  }
+  return durationToMs(asNode(value), bindings, sourceCode);
+}
+
+/** Text of a time-to-live callback over a `result` instead of an Exit; undefined when its body is not convertible. */
+function callbackTtlText(
+  sourceCode: SourceCode,
+  value: NodeRecord,
+  bindings: Bindings,
+): string | undefined {
+  const params = value['params'] as readonly NodeRecord[];
+  const first = params[0];
+  if (params.length > 1 || (first !== undefined && first['type'] !== 'Identifier')) {
+    return undefined;
+  }
+  const param = first === undefined ? undefined : String(first['name']);
+  const edits: Edit[] =
+    first === undefined ? [] : [{ range: rangeOf(first), text: TTL_RESULT_PARAM }];
+  const body = value['body'];
+  if (!isRecord(body) || !collect(sourceCode, body, param, bindings, edits)) return undefined;
+  return applyEdits(sourceCode, rangeOf(value), edits);
+}
+
 /**
  * Converts the `timeToLive` value of an Effect cache into the text of a `ttl` option, or undefined when it is not
  * convertible: a constant duration becomes milliseconds (a numeric constant is copied); a callback over an Exit may only use `Exit.isSuccess(exit)`,
@@ -229,28 +302,9 @@ export function ttlText(
   value: NodeRecord,
   bindings: Bindings,
 ): string | undefined {
-  if (value['type'] !== 'ArrowFunctionExpression' && value['type'] !== 'FunctionExpression') {
-    if (value['type'] === 'Identifier') {
-      return isNumericConstant(sourceCode, value) ? String(value['name']) : undefined;
-    }
-    return durationToMs(asNode(value), bindings, sourceCode);
-  }
-  const params = value['params'] as readonly NodeRecord[];
-  const first = params[0];
-  if (params.length > 1 || (first !== undefined && first['type'] !== 'Identifier'))
-    return undefined;
-  const param = first === undefined ? undefined : String(first['name']);
-  const edits: Edit[] = [];
-  if (first !== undefined) edits.push({ range: rangeOfNode(first), text: TTL_RESULT_PARAM });
-  const body = value['body'];
-  if (!isRecord(body) || !collect(sourceCode, body, param, bindings, edits)) return undefined;
-  const [start, end] = rangeOfNode(value);
-  const source = sourceCode.getText(asNode(value));
-  let out = '';
-  let cursor = start;
-  for (const edit of [...edits].sort((a, b) => a.range[0] - b.range[0])) {
-    out += source.slice(cursor - start, edit.range[0] - start) + edit.text;
-    cursor = edit.range[1];
-  }
-  return out + source.slice(cursor - start, end - start);
+  const isCallback =
+    value['type'] === 'ArrowFunctionExpression' || value['type'] === 'FunctionExpression';
+  return isCallback
+    ? callbackTtlText(sourceCode, value, bindings)
+    : constantTtlText(sourceCode, value, bindings);
 }

@@ -31,19 +31,20 @@ export function memberOf(node: unknown, bindings: Bindings): EffectMember | unde
   return resolveEffectMember(asNode(node), bindings);
 }
 
-/** Milliseconds text of a `Duration.<unit>(n)` constructor call, `Duration.zero` or `Duration.infinity`; undefined for other members. */
-export function constructorToMs(
+/** Milliseconds text of `Duration.zero` or `Duration.infinity`; undefined for other members. */
+function constantToMs(node: NodeRecord, bindings: Bindings): string | undefined {
+  const use = memberOf(node, bindings);
+  if (use?.module !== 'Duration') return undefined;
+  if (use.member === 'zero') return '0';
+  return use.member === 'infinity' ? 'Infinity' : undefined;
+}
+
+/** Milliseconds text of a `Duration.<unit>(n)` constructor call; undefined for other calls. */
+function unitCallToMs(
   node: NodeRecord,
   bindings: Bindings,
   sourceCode: SourceCode,
 ): string | undefined {
-  if (node['type'] === 'MemberExpression') {
-    const use = memberOf(node, bindings);
-    if (use?.module !== 'Duration') return undefined;
-    if (use.member === 'zero') return '0';
-    return use.member === 'infinity' ? 'Infinity' : undefined;
-  }
-  if (node['type'] !== 'CallExpression') return undefined;
   const use = memberOf(node['callee'], bindings);
   const args = node['arguments'];
   if (use?.module !== 'Duration' || !Array.isArray(args) || args.length !== 1) return undefined;
@@ -51,6 +52,16 @@ export function constructorToMs(
   const operand: unknown = args[0];
   if (multiplier === undefined || !isRecord(operand)) return undefined;
   return scaled(operand, multiplier, sourceCode);
+}
+
+/** Milliseconds text of a `Duration.<unit>(n)` constructor call, `Duration.zero` or `Duration.infinity`; undefined for other members. */
+export function constructorToMs(
+  node: NodeRecord,
+  bindings: Bindings,
+  sourceCode: SourceCode,
+): string | undefined {
+  if (node['type'] === 'MemberExpression') return constantToMs(node, bindings);
+  return node['type'] === 'CallExpression' ? unitCallToMs(node, bindings, sourceCode) : undefined;
 }
 
 /** True for a `Duration` member use that `constructorToMs` did not convert (called only after it returned undefined). */

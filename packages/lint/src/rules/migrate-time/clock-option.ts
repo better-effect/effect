@@ -4,25 +4,30 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { descendantsOf, enclosingFunction } from '../migrate-services/edits.ts';
 import type { Plan } from './plan.ts';
 
+/** True for a plain (not computed, not shorthand) `clock` key. */
+function isClockKey(node: NodeRecord): boolean {
+  const key = node['key'];
+  if (node['computed'] === true || node['shorthand'] === true) return false;
+  return isRecord(key) && key['type'] === 'Identifier' && key['name'] === 'clock';
+}
+
+/** True for an arrow function without parameters. */
+function isParameterlessArrow(value: unknown): value is NodeRecord {
+  return (
+    isRecord(value) &&
+    value['type'] === 'ArrowFunctionExpression' &&
+    Array.isArray(value['params']) &&
+    value['params'].length === 0
+  );
+}
+
 /** The `value` of the object entry `clock: () => <body>` when `node` is one, with the entry's object. */
 export function clockEntryBody(node: NodeRecord): NodeRecord | undefined {
-  const value = node['value'];
-  const key = node['key'];
-  if (
-    parentOf(node)?.['type'] !== 'ObjectExpression' ||
-    node['type'] !== 'Property' ||
-    node['computed'] === true ||
-    node['shorthand'] === true ||
-    !isRecord(key) ||
-    key['type'] !== 'Identifier' ||
-    key['name'] !== 'clock' ||
-    !isRecord(value) ||
-    value['type'] !== 'ArrowFunctionExpression' ||
-    !Array.isArray(value['params']) ||
-    value['params'].length !== 0
-  ) {
+  if (parentOf(node)?.['type'] !== 'ObjectExpression' || node['type'] !== 'Property') {
     return undefined;
   }
+  const value = node['value'];
+  if (!isClockKey(node) || !isParameterlessArrow(value)) return undefined;
   const body = value['body'];
   return isRecord(body) ? body : undefined;
 }
