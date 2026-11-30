@@ -809,7 +809,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     goal: 'A failure class and its tag agree (G1, QG-02)',
     severity: 'error',
     needs: 'syntax',
-    fix: 'suggestion',
+    fix: 'fix',
     letter: 'R',
     renamedFrom: 'error-extends-tagged',
     status: 'built',
