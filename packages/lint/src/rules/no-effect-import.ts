@@ -88,7 +88,9 @@ export const noEffectImportRule: YagniRule = defineYagniRule({
       if (!isEffectSpecifier(source, aliases)) return;
       context.report({ node: asNode(specifierNode), messageId: 'effectImport', data: { source } });
     };
-    const fromSource = (node: Node): void => check(asRecord(node)['source']);
+    const fromSource = (node: Node): void => {
+      check(asRecord(node)['source']);
+    };
 
     return {
       before(): void {
@@ -101,8 +103,12 @@ export const noEffectImportRule: YagniRule = defineYagniRule({
       ExportNamedDeclaration: fromSource,
       ExportAllDeclaration: fromSource,
       ImportExpression: fromSource,
-      TSImportType: (node: Node): void => check(importTypeSource(asRecord(node))),
-      TSExternalModuleReference: (node: Node): void => check(asRecord(node)['expression']),
+      TSImportType: (node: Node): void => {
+        check(importTypeSource(asRecord(node)));
+      },
+      TSExternalModuleReference: (node: Node): void => {
+        check(asRecord(node)['expression']);
+      },
       CallExpression(node: Node): void {
         const record = asRecord(node);
         const callee = record['callee'];
