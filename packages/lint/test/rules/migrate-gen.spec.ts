@@ -385,7 +385,7 @@ Effect.gen(function* () {
 });
 ```
 ```ts
-op<{ errors: RetryableOutcome | ErrorOf<Delivery['send']>; deps: { delivery: Delivery } }>()(async ({ use, fail, deps }) => {
+op<{ errors: RetryableOutcome | ErrorOf<ReturnType<Delivery['send']>>; deps: { delivery: Delivery } }>()(async ({ use, fail, deps }) => {
   const delivery = deps.delivery;
   let last = NOT_ATTEMPTED;
   last = await use(delivery.send(req));
@@ -677,7 +677,7 @@ Effect.gen(function* () {
 });
 ```
 ```ts
-op<{ errors: ErrorOf<typeof load>; deps: Deps<typeof load> }>()(async ({ use: ctxUse, now }) => {
+op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> }>()(async ({ use: ctxUse, now }) => {
   const use = await ctxUse(load(id));
   const t = now();
   return [use, t];
@@ -701,6 +701,70 @@ Effect.gen(function* () {
 op()(async ({ now }) => {
   const t = now();
   return [1].map((now) => now + t);
+});
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @map:Effect.gen @D-YE-04 @gap:T-872
+Scenario: a service local with a member call types its spec from the service class only
+  Given `const store = yield* Store; return yield* store.load(id)` (e2e src/lookup.ts:9)
+  When the rule runs with --fix
+  Then the spec is `{ errors: ErrorOf<ReturnType<Store['load']>>; deps: { store: Store } }`: a CALL of a service member is typed through `ReturnType` (a function type has no error, so `ErrorOf<Store['load']>` is `never` and `use` rejects the operand with 'error not declared'), and no query names the body-local `store` (no TS2552). A member that is itself an effect, as in `(yield* S).get`, keeps `ErrorOf<S['get']>`
+```
+```ts
+const load = (id: string) => Effect.gen(function* () {
+  const store = yield* Store;
+  return yield* store.load(id);
+});
+```
+```ts
+const load = (id: string) => op<{ errors: ErrorOf<ReturnType<Store['load']>>; deps: { store: Store } }>()(async ({ use, deps }) => {
+  const store = deps.store;
+  return await use(store.load(id));
+});
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @map:Effect.gen @D-YE-04 @gap:T-872
+Scenario: an operand that is a call on an effect namespace adds no type query
+  Given `yield* Effect.logInfo(...)` after `yield* loadOrDefault(id)` (e2e src/batch.ts:17)
+  When the rule runs with --fix
+  Then the operand becomes `await use(Effect.logInfo(...))` and the spec lists queries for `loadOrDefault` only: a name that another rule removes (`Effect.logInfo` becomes `deps.log.info`) never appears in `ErrorOf` / `Deps`
+```
+```ts
+Effect.gen(function* () {
+  const name = yield* loadOrDefault(id);
+  yield* Effect.logInfo(`loaded ${name}`);
+  return name;
+});
+```
+```ts
+op<{ errors: ErrorOf<ReturnType<typeof loadOrDefault>>; deps: Deps<ReturnType<typeof loadOrDefault>> }>()(async ({ use }) => {
+  const name = await use(loadOrDefault(id));
+  await use(Effect.logInfo(`loaded ${name}`));
+  return name;
+});
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @map:Effect.gen @D-YE-04 @gap:T-872
+Scenario: a Cache.get operand adds no type query and the other operands keep theirs
+  Given `yield* makeItemCache` and `yield* Cache.get(cache, 'a')` inside a test program (e2e test/sample.test.ts, TS18046)
+  When the rule runs with --fix
+  Then the spec lists `makeItemCache` only, and `Cache.get(...)` stays an `await use(...)` operand for the cache rule to rewrite
+```
+```ts
+Effect.gen(function* () {
+  const cache = yield* makeItemCache;
+  const first = yield* Cache.get(cache, 'a');
+  return first.name;
+});
+```
+```ts
+op<{ errors: ErrorOf<typeof makeItemCache>; deps: Deps<typeof makeItemCache> }>()(async ({ use }) => {
+  const cache = await use(makeItemCache);
+  const first = await use(Cache.get(cache, 'a'));
+  return first.name;
 });
 ```
 
@@ -1017,7 +1081,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoGen')],
     output: withHeader(
       lines(
-        "op<{ errors: RetryableOutcome | ErrorOf<Delivery['send']>; deps: { delivery: Delivery } }>()(async ({ use, fail, deps }) => {",
+        "op<{ errors: RetryableOutcome | ErrorOf<ReturnType<Delivery['send']>>; deps: { delivery: Delivery } }>()(async ({ use, fail, deps }) => {",
         '  const delivery = deps.delivery;',
         '  let last = NOT_ATTEMPTED;',
         '  last = await use(delivery.send(req));',
@@ -1230,7 +1294,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoGen', 2, 1)],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof load>; deps: Deps<typeof load> }>()(async ({ use: ctxUse, now }) => {',
+        'op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> }>()(async ({ use: ctxUse, now }) => {',
         '  const use = await ctxUse(load(id));',
         '  const t = now();',
         '  return [use, t];',
@@ -1254,6 +1318,70 @@ const invalid: InvalidCase[] = [
         'op()(async ({ now }) => {',
         '  const t = now();',
         '  return [1].map((now) => now + t);',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] a service local with a member call types its spec from the service class only',
+    code: withHeader(
+      lines(
+        'const load = (id: string) => Effect.gen(function* () {',
+        '  const store = yield* Store;',
+        '  return yield* store.load(id);',
+        '});',
+      ),
+    ),
+    errors: [reportAt('autoGen', 2, 30)],
+    output: withHeader(
+      lines(
+        "const load = (id: string) => op<{ errors: ErrorOf<ReturnType<Store['load']>>; deps: { store: Store } }>()(async ({ use, deps }) => {",
+        '  const store = deps.store;',
+        '  return await use(store.load(id));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] an operand that is a call on an effect namespace adds no type query',
+    code: withHeader(
+      lines(
+        'Effect.gen(function* () {',
+        '  const name = yield* loadOrDefault(id);',
+        '  yield* Effect.logInfo(`loaded ${name}`);',
+        '  return name;',
+        '});',
+      ),
+    ),
+    errors: [reportAt('autoGen', 2, 1)],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<ReturnType<typeof loadOrDefault>>; deps: Deps<ReturnType<typeof loadOrDefault>> }>()(async ({ use }) => {',
+        '  const name = await use(loadOrDefault(id));',
+        '  await use(Effect.logInfo(`loaded ${name}`));',
+        '  return name;',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] a Cache.get operand adds no type query and the other operands keep theirs',
+    code: withHeader(
+      lines(
+        'Effect.gen(function* () {',
+        '  const cache = yield* makeItemCache;',
+        "  const first = yield* Cache.get(cache, 'a');",
+        '  return first.name;',
+        '});',
+      ),
+    ),
+    errors: [reportAt('autoGen', 2, 1)],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<typeof makeItemCache>; deps: Deps<typeof makeItemCache> }>()(async ({ use }) => {',
+        '  const cache = await use(makeItemCache);',
+        "  const first = await use(Cache.get(cache, 'a'));",
+        '  return first.name;',
         '});',
       ),
     ),
