@@ -7,7 +7,13 @@ import type { CheckFinding } from '../types.ts';
 export async function fixMessageFindings(
   plugin?: FixMessagePlugin,
 ): Promise<readonly CheckFinding[]> {
-  const found = checkFixMessages(plugin ?? (await loadDefaultPlugin()));
+  const loaded = plugin ?? (await loadDefaultPlugin());
+  // legacy function-style rules have no `meta.messages`; keep only the module-style ones
+  const rules: Record<string, FixMessagePlugin['rules'][string]> = {};
+  for (const [name, rule] of Object.entries(loaded.rules ?? {})) {
+    if (typeof rule !== 'function') rules[name] = rule;
+  }
+  const found = checkFixMessages({ rules });
   return found.map((entry) => ({
     rule: entry.id,
     file: entry.rule,
