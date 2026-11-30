@@ -8,7 +8,7 @@ Rule contract:
 - Message id `effectDataShape`, reported on the string literal that names the shape. Text (catalogue wording refined; the row today says "An Effect data shape (`Data.struct`, `Option`, `Either`) is still used", which describes a different check, T-818 replaces it): "An object or comparison uses an Effect data shape (`_tag` of `'Some'`, `'None'`, `'Left'`, `'Right'`, `'Success'` or `'Failure'`), but better-effect uses plain data. Fix: Use `T | undefined` for a missing value, a `Result` (`ok` / `err`) for success or failure, or `{ kind }` for your own variants".
 - The six tag values: `Some`, `None`, `Left`, `Right`, `Success`, `Failure` (exported constant `EFFECT_SHAPE_TAGS`).
 - Reported positions (each a string literal or no-substitution template literal equal to one of the six values):
-  - the value of a property whose key is `_tag` (identifier or string key, not computed) in an object literal;
+  - the value of a property whose key is `_tag` (a plain identifier, a quoted string, or a bracketed string or placeholder-free template key; not a key computed from a variable) in an object literal;
   - the other side of `===`, `!==`, `==` or `!=` when one side is a member access `<expr>._tag` (either order);
   - the test of a `case` clause of `switch (<expr>._tag)`;
   - the literal type of a property named `_tag` in a type literal or interface (`type Opt = { _tag: 'Some' }`), because the declaration keeps the shape alive.
