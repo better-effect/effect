@@ -21,7 +21,7 @@ Feature: core/op
 
   @B-Effect-coreconc02-01 @S-core-01 @upstream:EffectEager.test.ts:24
   Scenario: building an op and calling a factory runs nothing
-    Given a counter and the factory (x) => op()(async () => { counter += 1; return x })
+    Given a counter and the factory (x) => op('op-24')(async () => { counter += 1; return x })
     When I call the factory with 1 and never run the result
     Then the counter is 0
     And wrapping the op with any combinator (map, tap, settle) still leaves the counter at 0
@@ -42,7 +42,7 @@ Feature: core/op
 
   @B-Effect-coreconc02-01 @upstream:EffectEager.test.ts:82
   Scenario: an op stored as a method reads this
-    Given an object { value: 10, build() { return op()(async ({ use }) => (await use(addFive)) + this.value) } } where addFive returns 5
+    Given an object { value: 10, build() { return op('op-45')(async ({ use }) => (await use(addFive)) + this.value) } } where addFive returns 5
     When I call obj.build() and run the result
     Then it ends ok(15)
 
@@ -570,7 +570,7 @@ describe('core/op', () => {
   it('[B-Effect-coreconc02-01] building an op and calling a factory runs nothing', () => {
     let counter = 0;
     const factory = (x: number) =>
-      op()(async () => {
+      op('factory')(async () => {
         counter += 1;
         return Promise.resolve(x);
       });
@@ -586,7 +586,7 @@ describe('core/op', () => {
 
   it('[B-Effect-coreconc02-01] each run executes the body once with fresh state', async () => {
     let executions = 0;
-    const counting = op()(async () => {
+    const counting = op('counting')(async () => {
       executions += 1;
       let n = 0;
       n += 1;
@@ -600,16 +600,16 @@ describe('core/op', () => {
   it('[B-Effect-coreconc02-01] sub-ops run in await order, mixing resolved and truly async ones', async () => {
     const log: string[] = [];
     const gate = deferred<undefined>();
-    const a = op()(async () => {
+    const a = op('a')(async () => {
       log.push('a');
       return Promise.resolve(1);
     });
-    const b = op()(async () => {
+    const b = op('b')(async () => {
       log.push('b');
       await gate.promise;
       return 2;
     });
-    const main = op()(async ({ use }) => (await use(a)) + (await use(b)));
+    const main = op('main')(async ({ use }) => (await use(a)) + (await use(b)));
     const running = main(NONE);
     await flush();
     expect(log).toEqual(['a', 'b']);
@@ -619,19 +619,19 @@ describe('core/op', () => {
   });
 
   it('[B-Effect-coreconc02-01] an op stored as a method reads this', async () => {
-    const addFive = op()(async () => Promise.resolve(5));
+    const addFive = op('addFive')(async () => Promise.resolve(5));
     const holder = {
       value: 10,
       build() {
-        return op()(async (ctx) => (await ctx.use(addFive)) + this.value);
+        return op('op-626')(async (ctx) => (await ctx.use(addFive)) + this.value);
       },
     };
     expect(await holder.build()(NONE)).toEqual(ok(15));
   });
 
   it('[B-Effect-coreconc02-01] a loop of one hundred awaited sub-ops', async () => {
-    const sub = (i: number) => op()(async () => Promise.resolve(i));
-    const total = op()(async ({ use }) => {
+    const sub = (i: number) => op('sub')(async () => Promise.resolve(i));
+    const total = op('total')(async ({ use }) => {
       let sum = 0;
       for (let i = 0; i < 100; i += 1) {
         sum += await use(sub(i));
@@ -644,7 +644,7 @@ describe('core/op', () => {
   it('[B-Effect-coreconc02-01] construction has no side effects even when the body starts synchronously', async () => {
     const log: string[] = [];
     const factory = () =>
-      op()(async () => {
+      op('factory')(async () => {
         log.push('ran');
         await Promise.resolve();
         return 0;
@@ -657,7 +657,7 @@ describe('core/op', () => {
 
   it('[B-Effect-coreconc02-01] the call returns a promise and never throws synchronously', async () => {
     const boom = new Error('before first await');
-    const throwing = op()((): Promise<number> => throwValue(boom));
+    const throwing = op('throwing')((): Promise<number> => throwValue(boom));
     const pending = throwing(NONE);
     expect(pending).toBeInstanceOf(Promise);
     await expect(pending).rejects.toBe(boom);
@@ -666,8 +666,8 @@ describe('core/op', () => {
   // ---------------------------------------------------------------- results of a body
 
   it('[B-Effect-coreconc01-14] use yields the value of the sub-op', async () => {
-    const sub = op()(async () => Promise.resolve(1));
-    const main = op()(async ({ use }) => use(sub));
+    const sub = op('sub')(async () => Promise.resolve(1));
+    const main = op('main')(async ({ use }) => use(sub));
     const result = await main(NONE);
     expect(result).toEqual(ok(1));
   });
@@ -686,7 +686,7 @@ describe('core/op', () => {
         ok([received.tag, ctx?.clock === clock, ctx?.random === random] as const),
       );
     };
-    const main = op<{ deps: { tag: string } }>()(async ({ use }) => use(sub));
+    const main = op<{ deps: { tag: string } }>('main')(async ({ use }) => use(sub));
     const result = await main(deps, { clock, random });
     expect(result).toEqual(ok(['d', true, true]));
     expect(Object.is(seenDeps, deps)).toBe(true);
@@ -694,7 +694,7 @@ describe('core/op', () => {
 
   it("[B-Effect-coreconc01-14] the body's return value becomes the ok result", async () => {
     const value = { n: 1 };
-    const main = op()(async () => Promise.resolve(value));
+    const main = op('main')(async () => Promise.resolve(value));
     const result = await main(NONE);
     expect(result).toEqual({ kind: 'ok', value: { n: 1 } });
     expect(result.kind === 'ok' && result.value).toBe(value);
@@ -702,7 +702,7 @@ describe('core/op', () => {
 
   it('[B-Effect-coreconc01-11] a failed Result is converted to a typed failure inside a body', async () => {
     const r = ((): Result<number, NotFound> => err(new NotFound({ id: '1' })))();
-    const main = op<{ errors: NotFound }>()(async ({ fail }) => {
+    const main = op<{ errors: NotFound }>('main')(async ({ fail }) => {
       if (r.kind === 'failure') return Promise.resolve(fail(r.error));
       if (r.kind !== 'ok') throw new Error(`unexpected ${r.kind}`);
       return r.value;
@@ -715,7 +715,7 @@ describe('core/op', () => {
 
   it('[B-Effect-coreconc01-11] a successful Result is read as a value', async () => {
     const r = ((): Result<number, NotFound> => ok(7))();
-    const main = op<{ errors: NotFound }>()(async ({ fail }) => {
+    const main = op<{ errors: NotFound }>('main')(async ({ fail }) => {
       if (r.kind === 'failure') return Promise.resolve(fail(r.error));
       if (r.kind !== 'ok') throw new Error(`unexpected ${r.kind}`);
       return r.value;
@@ -725,9 +725,9 @@ describe('core/op', () => {
 
   it('[B-Effect-coreconc02-02] fail after an earlier success reports the failure and stops the body', async () => {
     const log: string[] = [];
-    const first = op()(async () => Promise.resolve(1));
+    const first = op('first')(async () => Promise.resolve(1));
     const error = new NotFound({ id: 'x' });
-    const main = op<{ errors: NotFound }>()(async ({ use, fail }) => {
+    const main = op<{ errors: NotFound }>('main')(async ({ use, fail }) => {
       const value = await use(first);
       if (value === 1) return fail(error);
       log.push('after fail');
@@ -741,7 +741,7 @@ describe('core/op', () => {
 
   it('[B-Effect-coreconc02-02] a plain Error thrown before the first await is a defect', async () => {
     const boom = new Error('sync');
-    const main = op()((): Promise<number> => throwValue(boom));
+    const main = op('main')((): Promise<number> => throwValue(boom));
     let pending: Promise<unknown> | undefined;
     expect(() => {
       pending = main(NONE);
@@ -761,7 +761,7 @@ describe('core/op', () => {
     process.on('uncaughtException', onReport);
     try {
       const thrown = { message: 'boom' };
-      const main = op()((): Promise<number> => throwValue(thrown));
+      const main = op('main')((): Promise<number> => throwValue(thrown));
       const outcome = await settle(main, NONE);
       expect(outcome.kind).toBe('defect');
       expect(outcome.kind === 'defect' && Object.is(outcome.defect, thrown)).toBe(true);
@@ -775,8 +775,8 @@ describe('core/op', () => {
   });
 
   it('[B-Effect-coreconc01-01] a throw after an await is a defect as well', async () => {
-    const sub = op()(async () => Promise.resolve(1));
-    const main = op()(async ({ use }) => {
+    const sub = op('sub')(async () => Promise.resolve(1));
+    const main = op('main')(async ({ use }) => {
       await use(sub);
       return throwValue('late');
     });
@@ -793,7 +793,7 @@ describe('core/op', () => {
   for (const [label, make] of thrownValues) {
     it(`[B-Effect-coreconc01-01] any thrown value is kept as it is (${label})`, async () => {
       const value = make();
-      const main = op()((): Promise<number> => throwValue(value));
+      const main = op('main')((): Promise<number> => throwValue(value));
       await expect(main(NONE)).rejects.toBe(value);
     });
   }
@@ -801,7 +801,7 @@ describe('core/op', () => {
   it('[B-Effect-coreconc01-75] finally runs when the body fails', async () => {
     const log: string[] = [];
     const error = new NotFound({ id: '1' });
-    const main = op<{ errors: NotFound }>()(async ({ fail }) => {
+    const main = op<{ errors: NotFound }>('main')(async ({ fail }) => {
       try {
         await Promise.resolve();
         return fail(error);
@@ -819,7 +819,7 @@ describe('core/op', () => {
     const log: string[] = [];
     const error = new NotFound({ id: '2' });
     const sub: Op<number, NotFound, object> = async () => Promise.resolve(err(error));
-    const main = op<{ errors: NotFound }>()(async ({ use }) => {
+    const main = op<{ errors: NotFound }>('main')(async ({ use }) => {
       try {
         await use(sub);
         log.push('after');
@@ -842,7 +842,9 @@ describe('core/op', () => {
   ];
   for (const [label, value] of anyFailures) {
     it(`[B-Effect-coreconc02-02] any value can be the failure (${label})`, async () => {
-      const main = op<{ errors: unknown }>()(async ({ fail }) => Promise.resolve(fail(value)));
+      const main = op<{ errors: unknown }>('main')(async ({ fail }) =>
+        Promise.resolve(fail(value)),
+      );
       const result = await main(NONE);
       expect(result.kind === 'ok').toBe(false);
       expect(result.kind === 'failure' && Object.is(result.error, value)).toBe(true);
@@ -852,12 +854,12 @@ describe('core/op', () => {
   // ---------------------------------------------------------------- sequencing recipes (no config module)
 
   it('[B-Config-coreother01-10] the second stage is chosen from the first value and fails with its own error', async () => {
-    const stageOne = op()(async () => Promise.resolve('db'));
+    const stageOne = op('stageOne')(async () => Promise.resolve('db'));
     const stageTwo = (name: string) =>
-      op<{ errors: ConfigError }>()(async ({ fail }) =>
+      op<{ errors: ConfigError }>('stageTwo')(async ({ fail }) =>
         Promise.resolve(fail(new ConfigError({ path: `${name}.url`, message: 'missing' }))),
       );
-    const main = op<{ errors: ConfigError }>()(async ({ use }) =>
+    const main = op<{ errors: ConfigError }>('main')(async ({ use }) =>
       use(stageTwo(await use(stageOne))),
     );
     const outcome = await settle(main, NONE);
@@ -868,14 +870,14 @@ describe('core/op', () => {
 
   it('[B-Config-coreother01-10] a failing first stage hides the second', async () => {
     let secondStarted = false;
-    const first = op<{ errors: ConfigError }>()(async ({ fail }) =>
+    const first = op<{ errors: ConfigError }>('first')(async ({ fail }) =>
       Promise.resolve(fail(new ConfigError({ path: 'a', message: 'bad' }))),
     );
-    const second = op()(async () => {
+    const second = op('second')(async () => {
       secondStarted = true;
       return Promise.resolve(1);
     });
-    const main = op<{ errors: ConfigError }>()(async ({ use }) => {
+    const main = op<{ errors: ConfigError }>('main')(async ({ use }) => {
       await use(first);
       return use(second);
     });
@@ -886,11 +888,11 @@ describe('core/op', () => {
   });
 
   it('[B-Config-coreother01-10] a first success never hides a later failure', async () => {
-    const first = op()(async () => Promise.resolve('ok'));
-    const second = op<{ errors: ConfigError }>()(async ({ fail }) =>
+    const first = op('first')(async () => Promise.resolve('ok'));
+    const second = op<{ errors: ConfigError }>('second')(async ({ fail }) =>
       Promise.resolve(fail(new ConfigError({ path: 'b', message: 'later' }))),
     );
-    const main = op<{ errors: ConfigError }>()(async ({ use }) => {
+    const main = op<{ errors: ConfigError }>('main')(async ({ use }) => {
       await use(first);
       return use(second);
     });
@@ -901,23 +903,25 @@ describe('core/op', () => {
   });
 
   it('[B-Config-coreother01-11] a passing extra check returns the transformed value', async () => {
-    const load = op()(async () => Promise.resolve(5));
-    const check = (value: number) => op()(async () => Promise.resolve(value * 2));
-    const main = op()(async ({ use }) => use(check(await use(load))));
+    const load = op('load')(async () => Promise.resolve(5));
+    const check = (value: number) => op('check')(async () => Promise.resolve(value * 2));
+    const main = op('main')(async ({ use }) => use(check(await use(load))));
     expect(await main(NONE)).toEqual(ok(10));
   });
 
   it('[B-Config-coreother01-11] a failing extra check carries its own message', async () => {
-    const load = op()(async () => Promise.resolve(5));
+    const load = op('load')(async () => Promise.resolve(5));
     const checked: number[] = [];
     const check = (value: number) =>
-      op<{ errors: ConfigError }>()(async ({ fail }) => {
+      op<{ errors: ConfigError }>('check')(async ({ fail }) => {
         checked.push(value);
         return Promise.resolve(
           fail(new ConfigError({ path: 'port', message: 'port out of range' })),
         );
       });
-    const main = op<{ errors: ConfigError }>()(async ({ use }) => use(check(await use(load))));
+    const main = op<{ errors: ConfigError }>('main')(async ({ use }) =>
+      use(check(await use(load))),
+    );
     const outcome = await settle(main, NONE);
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && outcome.error.message).toBe('port out of range');
@@ -933,7 +937,7 @@ describe('core/op', () => {
     it(`[B-Config-coreother01-12] a loader that always fails does so whatever its input (${label})`, async () => {
       const received: unknown[] = [];
       const loader = (given: unknown) =>
-        op<{ errors: ConfigError }>()(async ({ fail }) => {
+        op<{ errors: ConfigError }>('loader')(async ({ fail }) => {
           received.push(given);
           return Promise.resolve(fail(new ConfigError({ path: 'p', message: 'nope' })));
         });
@@ -950,7 +954,7 @@ describe('core/op', () => {
     readonly replacement?: string;
   }
   const patch = (file: string, input: string, script: readonly EditLine[]) =>
-    op<{ errors: PatchRejected }>()(async ({ fail }) => {
+    op<{ errors: PatchRejected }>('patch')(async ({ fail }) => {
       const lines = input.split('\n');
       if (lines.length !== script.length) return Promise.resolve(fail(new PatchRejected({ file })));
       const output: string[] = [];
@@ -985,7 +989,7 @@ describe('core/op', () => {
   });
 
   const migrate = (files: readonly string[], importer: (url: string) => Promise<void>) =>
-    op<{ errors: MigrationFailed }>()(async ({ fail }) => {
+    op<{ errors: MigrationFailed }>('op-988')(async ({ fail }) => {
       const applied: string[] = [];
       for (const file of files) {
         try {
@@ -1033,7 +1037,7 @@ describe('core/op', () => {
   }
   const fallbackLog: Logger = { name: 'fallback' };
   const readLog = () =>
-    op<{ deps: { log?: Logger | undefined } }>()(async ({ deps }) =>
+    op<{ deps: { log?: Logger | undefined } }>('readLog')(async ({ deps }) =>
       Promise.resolve((deps.log ?? fallbackLog).name),
     );
 
@@ -1050,10 +1054,10 @@ describe('core/op', () => {
     interface Db {
       query(text: string): string;
     }
-    const querying = op<{ deps: { db: Db } }>()(async ({ deps }) =>
+    const querying = op<{ deps: { db: Db } }>('querying')(async ({ deps }) =>
       Promise.resolve(deps.db.query('q')),
     );
-    const idle = op<{ deps: { db: Db } }>()(async () => Promise.resolve('idle'));
+    const idle = op<{ deps: { db: Db } }>('idle')(async () => Promise.resolve('idle'));
     const broken = { db: undefined } as unknown as { db: Db };
     const outcome = await settle(querying, broken);
     expect(outcome.kind).toBe('defect');
@@ -1063,7 +1067,7 @@ describe('core/op', () => {
 
   it('[B-Effect-coreconc02-01] deps are passed by reference, never copied or frozen', async () => {
     const deps = { n: 1 };
-    const main = op<{ deps: { n: number } }>()(async (ctx) => Promise.resolve(ctx.deps));
+    const main = op<{ deps: { n: number } }>('main')(async (ctx) => Promise.resolve(ctx.deps));
     const result = await main(deps);
     expect(result.kind === 'ok' && result.value).toBe(deps);
     expect(Object.isFrozen(deps)).toBe(false);
@@ -1072,7 +1076,7 @@ describe('core/op', () => {
   // ---------------------------------------------------------------- default and overridden context
 
   it('[B-Clock-coreconc01-01] the default now follows wall time', async () => {
-    const main = op()(async (ctx) => Promise.resolve(ctx.now()));
+    const main = op('main')(async (ctx) => Promise.resolve(ctx.now()));
     const before = Date.now();
     const result = await main(NONE);
     const after = Date.now();
@@ -1085,7 +1089,7 @@ describe('core/op', () => {
   it('[B-Clock-coreconc01-01] now follows wall-clock jumps in both directions', async () => {
     const clock = manualClock(0);
     const gates = [deferred<undefined>(), deferred<undefined>(), deferred<undefined>()];
-    const main = op()(async (ctx) => {
+    const main = op('main')(async (ctx) => {
       const readings: number[] = [];
       for (const gate of gates) {
         await gate.promise;
@@ -1111,7 +1115,7 @@ describe('core/op', () => {
       _deps: object,
       ctx?: RunContext,
     ): Promise<Result<Clock | undefined, never>> => Promise.resolve(ok(ctx?.clock));
-    const main = op()(async ({ use }) => use(probe));
+    const main = op('main')(async ({ use }) => use(probe));
     const result = await main(NONE);
     const clock = result.kind === 'ok' ? result.value : undefined;
     expect(typeof clock?.monotonic).toBe('function');
@@ -1125,7 +1129,9 @@ describe('core/op', () => {
 
   it('[B-Clock-coreconc01-02] the manual clock moves wall time and monotonic time apart', async () => {
     const clock = manualClock(1000);
-    const main = op<{ deps: { clock: ReturnType<typeof manualClock> } }>()(async ({ deps }) => {
+    const main = op<{ deps: { clock: ReturnType<typeof manualClock> } }>('main')(async ({
+      deps,
+    }) => {
       deps.clock.setWall(0);
       const afterSet = deps.clock.monotonic();
       await deps.clock.advance(100);
@@ -1137,7 +1143,9 @@ describe('core/op', () => {
   it('[B-Effect-coreconc01-44] elapsed time is measured with the monotonic reading, not with now differences', async () => {
     const clock = manualClock(5000);
     let wallDifference = Number.NaN;
-    const main = op<{ deps: { clock: ReturnType<typeof manualClock> } }>()(async ({ deps }) => {
+    const main = op<{ deps: { clock: ReturnType<typeof manualClock> } }>('main')(async ({
+      deps,
+    }) => {
       const m0 = deps.clock.monotonic();
       const n0 = deps.clock.now();
       await deps.clock.advance(100);
@@ -1151,7 +1159,7 @@ describe('core/op', () => {
   });
 
   it('[S-core-02] the default context has a never-aborting signal', async () => {
-    const main = op()(async ({ signal }) =>
+    const main = op('main')(async ({ signal }) =>
       Promise.resolve([signal.aborted, signal instanceof AbortSignal, signal] as const),
     );
     const first = await main(NONE);
@@ -1163,7 +1171,7 @@ describe('core/op', () => {
   });
 
   it('[S-core-31] default random is Math.random in [0, 1)', async () => {
-    const main = op()(async (ctx) => Promise.resolve(ctx.random()));
+    const main = op('main')(async (ctx) => Promise.resolve(ctx.random()));
     const real = Math.random;
     Math.random = () => 0.25;
     try {
@@ -1192,7 +1200,7 @@ describe('core/op', () => {
       ctx?: RunContext,
     ): Promise<Result<readonly [number, boolean], never>> =>
       Promise.resolve(ok([ctx?.random?.() ?? Number.NaN, ctx?.random === source] as const));
-    const main = op()(async (ctx) => {
+    const main = op('main')(async (ctx) => {
       const draws = [ctx.random(), ctx.random()];
       const [third, sameSource] = await ctx.use(sub);
       return [...draws, third, sameSource] as const;
@@ -1202,7 +1210,7 @@ describe('core/op', () => {
 
   it('[S-core-30] an overriding clock drives now and sleep', async () => {
     const clock = manualClock(1000);
-    const main = op()(async (ctx) => {
+    const main = op('main')(async (ctx) => {
       await ctx.sleep(50);
       return ctx.now();
     });
@@ -1223,7 +1231,7 @@ describe('core/op', () => {
       seen = received === undefined ? undefined : Reflect.get(received, 'tracer');
       return Promise.resolve(ok(1));
     };
-    const outer = op()(async ({ use }) => use(inner));
+    const outer = op('outer')(async ({ use }) => use(inner));
     expect(await outer(NONE, ctx)).toEqual(ok(1));
     expect(Object.is(seen, span)).toBe(true);
   });
@@ -1235,11 +1243,11 @@ describe('core/op', () => {
     const controller = new AbortController();
     const gate = deferred<undefined>();
     let calls = 0;
-    const sub = op()(async () => {
+    const sub = op('sub')(async () => {
       calls += 1;
       return Promise.resolve(1);
     });
-    const main = op()(async ({ use }) => {
+    const main = op('main')(async ({ use }) => {
       await gate.promise;
       return use(sub);
     });
@@ -1257,7 +1265,7 @@ describe('core/op', () => {
     const controller = new AbortController();
     const clock = manualClock();
     const gate = deferred<undefined>();
-    const main = op()(async (ctx) => {
+    const main = op('main')(async (ctx) => {
       await gate.promise;
       await ctx.sleep(1000);
       return 1;
@@ -1274,7 +1282,7 @@ describe('core/op', () => {
     const reason = 'halt';
     const controller = new AbortController();
     const clock = manualClock();
-    const main = op()(async (ctx) => {
+    const main = op('main')(async (ctx) => {
       try {
         await ctx.sleep(1_000_000);
         return 1;
@@ -1302,7 +1310,7 @@ describe('core/op', () => {
     const reason = 'halt';
     const controller = new AbortController();
     const clock = manualClock();
-    const main = op()(async (ctx) => {
+    const main = op('main')(async (ctx) => {
       try {
         await ctx.sleep(1_000_000);
         return 1;
@@ -1322,7 +1330,7 @@ describe('core/op', () => {
 
   it('[B-Effect-coreconc02-10] a body that aborts itself and returns without waiting keeps its value', async () => {
     const controller = new AbortController();
-    const main = op()(async () => {
+    const main = op('main')(async () => {
       controller.abort();
       return Promise.resolve(42);
     });
@@ -1336,7 +1344,7 @@ describe('core/op', () => {
     const log: string[] = [];
     const controller = new AbortController();
     const clock = manualClock();
-    const main = op()(async (ctx) => {
+    const main = op('main')(async (ctx) => {
       controller.abort('stop');
       await ctx.sleep(10);
       log.push('after sleep');
@@ -1371,7 +1379,7 @@ describe('core/op', () => {
   it('[new] a body awaiting a promise that ignores the signal keeps the op pending after the abort', async () => {
     await withGate(async (gate) => {
       let finished = false;
-      const main = op()(async () => {
+      const main = op('main')(async () => {
         await gate.promise;
         finished = true;
         return 'released';
@@ -1394,7 +1402,7 @@ describe('core/op', () => {
       const d = new Error('late failure');
       const callController = new AbortController();
       const settleController = new AbortController();
-      const rejecting = op()(async () => {
+      const rejecting = op('rejecting')(async () => {
         await gate.promise;
         throw d;
       });
@@ -1412,7 +1420,7 @@ describe('core/op', () => {
 
   it('[new] settle of an ignoring body stays pending and then reports the body ending', async () => {
     await withGate(async (gate) => {
-      const main = op()(async () => {
+      const main = op('main')(async () => {
         await gate.promise;
         return 'released';
       });
@@ -1433,7 +1441,7 @@ describe('core/op', () => {
   it('[new] the op ends only after the cleanup of its body, even when that cleanup ignores the signal', async () => {
     await withGate(async (gate) => {
       const log: string[] = [];
-      const main = op()(async (ctx) => {
+      const main = op('main')(async (ctx) => {
         try {
           await untilAborted(ctx.signal);
         } finally {
@@ -1461,11 +1469,11 @@ describe('core/op', () => {
     await withGate(async (gate) => {
       let subCalls = 0;
       let seen: unknown;
-      const sub = op()(async () => {
+      const sub = op('sub')(async () => {
         subCalls += 1;
         return Promise.resolve(1);
       });
-      const main = op()(async (ctx) => {
+      const main = op('main')(async (ctx) => {
         await gate.promise;
         try {
           return await ctx.use(sub);
@@ -1488,7 +1496,7 @@ describe('core/op', () => {
   it('[new] a body that fails with a typed failure after the abort ends as that failure with the reason in errors', async () => {
     await withGate(async (gate) => {
       const e = new NotFound({ id: '1' });
-      const main = op<{ errors: NotFound }>()(async (ctx) => {
+      const main = op<{ errors: NotFound }>('main')(async (ctx) => {
         await gate.promise;
         return ctx.fail(e);
       });
@@ -1514,7 +1522,7 @@ describe('core/op', () => {
       },
     };
     const controller = new AbortController();
-    const main = op()(async (ctx) => {
+    const main = op('main')(async (ctx) => {
       await ctx.sleep(75);
       return 1;
     });
@@ -1540,7 +1548,7 @@ describe('core/op', () => {
     try {
       const before = timeouts();
       const controller = new AbortController();
-      const main = op()(async (ctx) => untilAborted(ctx.signal));
+      const main = op('main')(async (ctx) => untilAborted(ctx.signal));
       const settling = settledPlain(main, { signal: controller.signal });
       await flush();
       aborted = true;
@@ -1556,7 +1564,7 @@ describe('core/op', () => {
 
   it('[new] an op whose body never touches its signal pays no abort bookkeeping', async () => {
     const controller = new AbortController();
-    const main = op()(async () => Promise.resolve(5));
+    const main = op('main')(async () => Promise.resolve(5));
     expect(await main(NONE, { signal: controller.signal })).toEqual(ok(5));
     expect(abortListenerCount(controller.signal)).toBe(0);
   });
@@ -1570,8 +1578,8 @@ describe('core/op', () => {
     try {
       const controller = new AbortController();
       const clock = manualClock();
-      const trivial = op()(async () => Promise.resolve(0));
-      const main = op()(async (ctx) => {
+      const trivial = op('trivial')(async () => Promise.resolve(0));
+      const main = op('main')(async (ctx) => {
         for (let i = 0; i < 10_000; i += 1) {
           await ctx.sleep(0);
           await ctx.use(trivial);
@@ -1625,8 +1633,8 @@ describe('core/op', () => {
       for (const limit of [0, 100]) {
         Error.stackTraceLimit = limit;
         const clock = manualClock();
-        const sub = op()(async () => Promise.resolve(1));
-        const main = op()(async (ctx) => {
+        const sub = op('sub')(async () => Promise.resolve(1));
+        const main = op('main')(async (ctx) => {
           await ctx.sleep(5);
           return (await ctx.use(sub)) + 1;
         });
@@ -1645,13 +1653,13 @@ describe('core/op', () => {
     const counting = defineCounting();
     try {
       class Missing extends Tagged('Missing')<{ id: string }> {}
-      const failing = op<{ errors: Missing }>()(async ({ fail }) =>
+      const failing = op<{ errors: Missing }>('failing')(async ({ fail }) =>
         Promise.resolve(fail(new Missing({ id: '1' }))),
       );
       const failure = await failing(NONE);
       expect(failure.kind === 'ok').toBe(false);
       expect(counting.count()).toBe(1);
-      const throwing = op()((): Promise<number> => throwValue(new Error('x')));
+      const throwing = op('throwing')((): Promise<number> => throwValue(new Error('x')));
       const outcome = await settle(throwing, NONE);
       expect(outcome.kind).toBe('defect');
       expect(counting.count()).toBe(2);
@@ -1662,7 +1670,7 @@ describe('core/op', () => {
 
   it("[B-Effect-coreconc02-01] user functions of the context are called with the platform's this", async () => {
     const clock = manualClock(7);
-    const main = op()(async (ctx) => {
+    const main = op('main')(async (ctx) => {
       const { now, sleep, random } = ctx;
       const draw = random();
       const started = now();

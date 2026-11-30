@@ -28,6 +28,10 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
   features' first invalid scenario) and report-only sources (expected equals source) for `no-empty-catch`, `no-shared-op-state`
   and `no-signal-swallow`. The same scenarios above cover them; EXPECTED lists their findings.
 
+  T-1310: the `migrate` fixture also holds `services.ts`, a service class with a static layer (`Delivery.alb`) that is used in the
+  same file; after --fix the class is an interface plus the constant `deliveryAlb` and the use reads that constant, in all three hosts.
+  The same scenarios above cover it; EXPECTED lists the class finding (1:14) and the use finding (4:21).
+
   Scenario: the allow-list names the four typed rows as typed-only (no-leaky-failure-body, no-orphan-promise, no-tag-on-data, no-unmapped-failure)
 
   Added scenarios (same feature, our words):
@@ -76,6 +80,8 @@ const EXPECTED: Readonly<Record<FixtureName, readonly ParityFinding[]>> = {
     { rule: '@better-effect/migrate-time', file: 'src/time.ts', line: 2, col: 24 },
     { rule: '@better-effect/migrate-tagged-error', file: 'src/tagged-error.ts', line: 3, col: 31 },
     { rule: '@better-effect/migrate-resources', file: 'src/resources.ts', line: 1, col: 30 },
+    { rule: '@better-effect/migrate-services', file: 'src/services.ts', line: 1, col: 14 },
+    { rule: '@better-effect/migrate-services', file: 'src/services.ts', line: 4, col: 21 },
   ],
   recommended: [
     { rule: '@better-effect/no-duration-string', file: 'src/duration-string.ts', line: 4, col: 15 },

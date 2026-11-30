@@ -31,6 +31,8 @@ import {
   readServiceClass,
 } from './migrate-services/service-class.ts';
 import { layerTypeIsDeps, layerValueIsDeps } from './migrate-services/provided-deps.ts';
+import { staticFixes, staticHintsOf } from './migrate-services/statics.ts';
+import type { StaticHints } from './migrate-services/statics.ts';
 import { layerTypeFix, serviceDepsFix } from './migrate-services/types.ts';
 import { messagesOf } from '../catalogue.ts';
 import { depKey } from '../kit/names.ts';
@@ -41,9 +43,15 @@ type Options = readonly [
     readonly providedDepsExports: RuleHints['providedDepsExports'];
     /** `"<local name>:<Service>"` per imported plain deps factory this file merges (T-1270). */
     readonly plainDepsImports: readonly string[];
+    /** `"<local>.<member>:<Class>"` per static layer of an imported service class that this file uses (T-1310). */
+    readonly staticLayerImports: readonly string[];
+    /** Local names of the imported service classes (T-1310). */
+    readonly serviceImports: readonly string[];
   },
 ];
-const DEFAULT_OPTIONS: Options = [{ providedDepsExports: [], plainDepsImports: [] }];
+const DEFAULT_OPTIONS: Options = [
+  { providedDepsExports: [], plainDepsImports: [], staticLayerImports: [], serviceImports: [] },
+];
 
 /** Rewrites Effect services and layers (Context.Service, Layer.*, ManagedRuntime) into interfaces, factories and `wire`. */
 export const migrateServicesRule: YagniRule = defineYagniRule({
@@ -57,6 +65,8 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
         properties: {
           providedDepsExports: { type: 'array', items: { type: 'string' } },
           plainDepsImports: { type: 'array', items: { type: 'string' } },
+          staticLayerImports: { type: 'array', items: { type: 'string' } },
+          serviceImports: { type: 'array', items: { type: 'string' } },
         },
         additionalProperties: false,
       },
@@ -72,6 +82,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
     let bindings: Bindings = new Map();
     let hinted: ReadonlySet<string> = new Set();
     let plain: PlainDeps = new Map();
+    let staticHints: StaticHints = staticHintsOf([], []);
 
     const replacing = (range: readonly [number, number], text: string) => (fixer: Fixer) =>
       fixer.replaceTextRange([range[0], range[1]], text);
@@ -228,12 +239,21 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
         const [options] = readOptions<Options>(context, DEFAULT_OPTIONS);
         hinted = new Set(options.providedDepsExports);
         plain = plainDepsOf(options.plainDepsImports);
+        staticHints = staticHintsOf(options.staticLayerImports, options.serviceImports);
       },
       Program(program: Node): void {
         bindings = collectBindingsWithGlobals(
           context.sourceCode,
           program as unknown as ESTree.Program,
         );
+        for (const fix of staticFixes(
+          context.sourceCode,
+          asRecord(program),
+          bindings,
+          staticHints,
+        )) {
+          fixed(asNode(fix.node), fix.messageId, fix.range, fix.text);
+        }
       },
       ClassDeclaration: checkClass,
       CallExpression: checkCall,

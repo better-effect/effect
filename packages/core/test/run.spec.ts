@@ -37,7 +37,7 @@ Feature: core/run
 
   @B-Effect-coreconc01-06 @D-36 @Q-U-P02-11 @DL-27 @phase3
   Scenario: run without deps when none are required
-    Given an op built by op()(async () => "x")
+    Given an op built by op('run-40')(async () => "x")
     When I call run(op)
     Then it resolves { kind: 'ok', value: "x" }
     And the body saw an empty deps object (no property keys)
@@ -308,7 +308,7 @@ const TURNS = 10;
 
 /** An op that fails with the given value (typed as unknown so any failure shape can be used). */
 function failing(failure: unknown): Op<never, unknown, object> {
-  return op<{ errors: unknown }>()(async ({ fail }) => {
+  return op<{ errors: unknown }>('run-311')(async ({ fail }) => {
     await Promise.resolve();
     return fail(failure);
   });
@@ -328,7 +328,7 @@ function brokenResource(error: unknown): AsyncDisposable & { touch(): void } {
 
 /** An op that throws the given value after one turn. */
 function throwing(thrown: unknown): Op<never, never, object> {
-  return op()<never>(async () => {
+  return op('run-331')<never>(async () => {
     await Promise.resolve();
     throw thrown;
   });
@@ -406,7 +406,7 @@ describe('core/run', () => {
   // ---------------------------------------------------------------- ok, failure, defect
 
   it('[B-Effect-coreconc01-06] run resolves the value as an ok outcome', async () => {
-    const one = op()(async () => Promise.resolve(1));
+    const one = op('one')(async () => Promise.resolve(1));
     const outcome = await run(one, {});
     expect(outcome).toEqual({ kind: 'ok', value: 1 });
     expect('error' in outcome).toBe(false);
@@ -415,7 +415,7 @@ describe('core/run', () => {
 
   it('[B-Effect-coreconc01-06] run drives the op call and reshapes its result', async () => {
     const seen: unknown[] = [];
-    const doubled = op<{ deps: { n: number } }>()(async ({ deps }) => {
+    const doubled = op<{ deps: { n: number } }>('doubled')(async ({ deps }) => {
       await Promise.resolve();
       return deps.n * 2;
     });
@@ -435,7 +435,7 @@ describe('core/run', () => {
 
   it('[B-Effect-coreconc01-06] run without deps when none are required', async () => {
     let seenDeps: object | undefined;
-    const bare = op()(async ({ deps }) => {
+    const bare = op('bare')(async ({ deps }) => {
       seenDeps = deps;
       return Promise.resolve('x');
     });
@@ -446,7 +446,7 @@ describe('core/run', () => {
 
   it('[B-Effect-coreconc01-06] extra keys in deps are accepted', async () => {
     let extra: unknown;
-    const reader = op<{ deps: { a: number } }>()(async ({ deps }) => {
+    const reader = op<{ deps: { a: number } }>('reader')(async ({ deps }) => {
       extra = Reflect.get(deps, 'b');
       return Promise.resolve(deps.a);
     });
@@ -462,7 +462,7 @@ describe('core/run', () => {
 
   it('[B-Effect-coreconc01-06] a typed failure resolves as a failure outcome with the very error object', async () => {
     const failure = new NotFound({ message: 'nope', id: '1' });
-    const failed = op<{ errors: NotFound }>()(async ({ fail }) => {
+    const failed = op<{ errors: NotFound }>('failed')(async ({ fail }) => {
       await Promise.resolve();
       return fail(failure);
     });
@@ -490,7 +490,7 @@ describe('core/run', () => {
 
   it('[B-Result-coreother04-04] a typed failure is never wrapped, there is no OpFailure', async () => {
     const failure = new NotFound({ message: 'no such user', id: '7' });
-    const failed = op<{ errors: NotFound }>()(async ({ fail }) => {
+    const failed = op<{ errors: NotFound }>('failed')(async ({ fail }) => {
       await Promise.resolve();
       return fail(failure);
     });
@@ -508,7 +508,7 @@ describe('core/run', () => {
   it('[B-Result-coreother04-04] a Result unwrapped by hand throws whatever the caller throws', async () => {
     const failure = new NotFound({ message: 'x', id: '1' });
     const r = lookup(failure);
-    const unwrapping = op()(async () => {
+    const unwrapping = op('unwrapping')(async () => {
       await Promise.resolve();
       if (r.kind === 'failure') throw r.error;
       return 1;
@@ -518,7 +518,7 @@ describe('core/run', () => {
 
   it('[B-Result-coreother04-04] settle at the edge reports the same four kinds as run', async () => {
     const failure = new NotFound({ message: 'absent', id: '3' });
-    const failed = op<{ errors: NotFound }>()(async ({ fail }) => {
+    const failed = op<{ errors: NotFound }>('failed')(async ({ fail }) => {
       await Promise.resolve();
       return fail(failure);
     });
@@ -539,7 +539,7 @@ describe('core/run', () => {
   it('[B-Effect-coreconc01-06] a thrown Error resolves as a defect with the same object and its original stack', async () => {
     const boom = new Error('boom');
     const stackAtCreation = boom.stack;
-    const crashing = op()<never>(async () => {
+    const crashing = op('crashing')<never>(async () => {
       await Promise.resolve();
       throw boom;
     });
@@ -592,7 +592,7 @@ describe('core/run', () => {
   });
 
   const endings: readonly (readonly [string, () => Op<unknown, unknown, object>, string])[] = [
-    ['with the value 1', () => op()(async () => Promise.resolve(1)), 'ok'],
+    ['with the value 1', () => op('run-595')(async () => Promise.resolve(1)), 'ok'],
     ['with fail("e")', () => failing('e'), 'failure'],
     ['by throwing new Error("d")', () => throwing(new Error('d')), 'defect'],
   ];
@@ -626,7 +626,7 @@ describe('core/run', () => {
     const rejections: unknown[] = [];
     const unhandled = await watchUnhandled(async () => {
       await run(
-        op()(async () => Promise.resolve(1)),
+        op('run-629')(async () => Promise.resolve(1)),
         {},
         { signal: controller.signal },
       ).then(
@@ -651,7 +651,7 @@ describe('core/run', () => {
     const controller = new AbortController();
     controller.abort(reason);
     let calls = 0;
-    const target = op()(async () => {
+    const target = op('target')(async () => {
       calls += 1;
       return Promise.resolve(1);
     });
@@ -664,7 +664,7 @@ describe('core/run', () => {
   it('[B-Effect-coreconc02-13] an already aborted signal without an explicit reason gives the platform AbortError', async () => {
     const controller = new AbortController();
     controller.abort();
-    const target = op()(async () => Promise.resolve(1));
+    const target = op('target')(async () => Promise.resolve(1));
     const outcome = await run(target, {}, { signal: controller.signal });
     expect(outcome.kind).toBe('aborted');
     const reason = outcome.kind === 'aborted' ? outcome.reason : undefined;
@@ -678,7 +678,7 @@ describe('core/run', () => {
     const controller = new AbortController();
     controller.abort(reason);
     let calls = 0;
-    const target = op()(async () => {
+    const target = op('target')(async () => {
       calls += 1;
       return Promise.resolve(1);
     });
@@ -690,8 +690,8 @@ describe('core/run', () => {
   it(
     '[B-Effect-coreconc01-58] aborting while the body waits in an abort-aware step resolves aborted with the same reason object',
     async () => {
-      const waiter = op()<never>(async ({ signal }) => untilAborted(signal));
-      const waiting = op()(async ({ use }) => use(waiter));
+      const waiter = op('waiter')<never>(async ({ signal }) => untilAborted(signal));
+      const waiting = op('waiting')(async ({ use }) => use(waiter));
       const reason = new Error('stop');
       const controller = new AbortController();
       const running = run(waiting, {}, { signal: controller.signal });
@@ -710,7 +710,7 @@ describe('core/run', () => {
     '[B-Effect-coreconc01-58] aborting while sleeping on the clock resolves aborted and leaves no timer',
     async () => {
       const clock = manualClock();
-      const sleeper = op()(async ({ sleep }) => {
+      const sleeper = op('sleeper')(async ({ sleep }) => {
         await sleep(60_000);
         return 1;
       });
@@ -729,7 +729,7 @@ describe('core/run', () => {
     '[B-Effect-coreconc01-58] a body that ignores the abort keeps the run pending until the body settles',
     async () => {
       const gate = deferred<string>();
-      const ignoring = op()(async () => gate.promise.then(() => 'late'));
+      const ignoring = op('ignoring')(async () => gate.promise.then(() => 'late'));
       const controller = new AbortController();
       const running = run(ignoring, {}, { signal: controller.signal });
       const state = watch(running);
@@ -751,7 +751,7 @@ describe('core/run', () => {
     async () => {
       const gate = deferred<string>();
       const late = new Error('late failure');
-      const ignoring = op()<string>(async () => gate.promise);
+      const ignoring = op('ignoring')<string>(async () => gate.promise);
       const controller = new AbortController();
       const running = run(ignoring, {}, { signal: controller.signal });
       await flush();
@@ -765,7 +765,7 @@ describe('core/run', () => {
   );
 
   it('[B-Effect-coreconc01-58] the signal given to run is handed to the body unchanged', async () => {
-    const echo = op()(async ({ signal }) => Promise.resolve(signal));
+    const echo = op('echo')(async ({ signal }) => Promise.resolve(signal));
     const controller = new AbortController();
     const outcome = await run(echo, {}, { signal: controller.signal });
     expect(outcome.kind).toBe('ok');
@@ -776,7 +776,7 @@ describe('core/run', () => {
     '[B-Effect-coreconc01-58] finishing a run removes the listeners it added',
     async () => {
       const clock = manualClock();
-      const brief = op()(async ({ sleep }) => {
+      const brief = op('brief')(async ({ sleep }) => {
         await sleep(10);
         return 'done';
       });
@@ -788,7 +788,7 @@ describe('core/run', () => {
       expect(abortListenerCount(okController.signal)).toBe(0);
 
       const failController = new AbortController();
-      const failed = op<{ errors: string }>()(async ({ sleep, fail }) => {
+      const failed = op<{ errors: string }>('failed')(async ({ sleep, fail }) => {
         await sleep(10);
         return fail('e');
       });
@@ -799,7 +799,7 @@ describe('core/run', () => {
       expect(abortListenerCount(failController.signal)).toBe(0);
 
       const defectController = new AbortController();
-      const crashing = op()<never>(async ({ sleep }) => {
+      const crashing = op('crashing')<never>(async ({ sleep }) => {
         await sleep(10);
         throw new Error('d');
       });
@@ -810,7 +810,7 @@ describe('core/run', () => {
       expect(abortListenerCount(defectController.signal)).toBe(0);
 
       const abortController = new AbortController();
-      const sleeper = op()(async ({ sleep }) => {
+      const sleeper = op('sleeper')(async ({ sleep }) => {
         await sleep(60_000);
         return 1;
       });
@@ -827,7 +827,7 @@ describe('core/run', () => {
     '[B-scope-misc02-02] a cleanup that throws while the run is being aborted resolves a defect with that error',
     async () => {
       const cleanupError = new Error('cleanup-broke');
-      const holding = op()<never>(async ({ signal }) => {
+      const holding = op('holding')<never>(async ({ signal }) => {
         await using guard = brokenResource(cleanupError);
         guard.touch();
         return await untilAborted(signal);
@@ -854,15 +854,15 @@ describe('core/run', () => {
       const bug = new Error('bug');
       const clock = manualClock();
       // A and B sleep without the run's signal so only their own endings decide; C waits on the signal.
-      const childA = op<{ errors: string }>()(async ({ sleep, fail }) => {
+      const childA = op<{ errors: string }>('childA')(async ({ sleep, fail }) => {
         await sleep(10, { signal: null });
         return fail('f');
       });
-      const childB = op()<never>(async ({ sleep }) => {
+      const childB = op('childB')<never>(async ({ sleep }) => {
         await sleep(20, { signal: null });
         throw bug;
       });
-      const childC = op()<never>(async ({ signal }) => untilAborted(signal));
+      const childC = op('childC')<never>(async ({ signal }) => untilAborted(signal));
 
       async function runWith(
         children: readonly Op<unknown, unknown, object>[],
@@ -901,7 +901,7 @@ describe('core/run', () => {
 
   it('[new] the outcome is flat, there is no cause tree', async () => {
     const cleanupError = new Error('c');
-    const failingWithCleanup = op<{ errors: string }>()(async ({ fail }) => {
+    const failingWithCleanup = op<{ errors: string }>('failingWithCleanup')(async ({ fail }) => {
       await using guard = brokenResource(cleanupError);
       guard.touch();
       return fail('e');
@@ -931,7 +931,7 @@ describe('core/run', () => {
     interface Db {
       readonly query: () => string;
     }
-    const needsDb = op<{ deps: { db: Db }; errors: NotFound }>()(async ({ deps }) =>
+    const needsDb = op<{ deps: { db: Db }; errors: NotFound }>('needsDb')(async ({ deps }) =>
       Promise.resolve(deps.db.query()),
     );
     const db: Db = { query: () => 'select 1' };
@@ -949,8 +949,8 @@ describe('core/run', () => {
     interface Logger {
       readonly log: () => void;
     }
-    const noDeps = op()(async () => Promise.resolve(1));
-    const optional = op<{ deps: { log?: Logger } }>()(async () => Promise.resolve(1));
+    const noDeps = op('noDeps')(async () => Promise.resolve(1));
+    const optional = op<{ deps: { log?: Logger } }>('optional')(async () => Promise.resolve(1));
     typeOnly(() => {
       void run(noDeps);
       void run(noDeps, {});

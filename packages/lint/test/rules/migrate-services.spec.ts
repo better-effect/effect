@@ -15,7 +15,8 @@ Rewrites:
 - Cross-file work (entry-point graph, the `src/index.ts` composition root, the Lambda inbound recipe) is NOT done here: the CLI compose stage (T-828, T-829) owns it. This rule emits code that type-checks per file. `yield* X` is handled by migrate-gen (it becomes `deps.x`).
 - Option `providedDepsExports` (T-1187, T-1000 part 2; type `RuleHints` of `@better-effect/lint`): `{ providedDepsExports?: string[] }`, default none; the CLI importer scan (T-1186) fills it with the names of exports of this file whose call result another file passes as deps. A listed export built from `Layer.succeed` (a constant, or a function whose result it is) gets the plain deps value (`{ store: Store }` / `{ store: impl }`), exactly as if the same file had provided it; any other layer stays the factory thunk (`{ store: () => ... }`, T-880). Entries are strings, other keys and shapes are a schema error. The rule never reads other files.
 - Option `plainDepsImports` (T-1270): `{ plainDepsImports?: string[] }`, default none; entries `"<local name>:<Service>"` for imported plain deps factories (T-1187) that this file merges into a layer or a managed runtime; each such item becomes the factory entry `<key>: () => E.<key>` (section "Plain deps layers in a merge or runtime").
-- Imports are not edited here (D-YE-06). Guide anchor `#services-wire`.
+- Static members of service classes (T-1310): a use of a static layer, `X.alb`, becomes the exported factory constant `<key><Member>` that the class rewrite writes (`Delivery.alb` gives `deliveryAlb`) when the class is declared in the same file (a use inside the class itself is left to the class rewrite) or when the file lists it in option `staticLayerImports`: entries `"<local>.<member>:<Class>"` (a renamed import gives the alias as `<local>`, the exporter's class name as `<Class>`). The import declaration that brings such a class in gets the constant added after its last specifier. Option `serviceImports`: entries are local names of imported service classes; such an import becomes a `type` specifier once no value use of the name is left (type positions and the static uses that this rule rewrites do not count; `typeof X`, `extends X`, an export list and any other mention do). Both options are filled by the CLI importer scan; the rule never reads other files. A constant name that the file already declares at top level, a computed member, a default or namespace import and an unlisted member are left alone.
+- Imports are not edited otherwise (D-YE-06). Guide anchor `#services-wire`.
 
 Message ids and texts (what is wrong, then Fix):
 - `autoServiceInterface`: "A service class is a plain interface in the deps object. Fix: declare an interface and read it as `deps.<key>`."
@@ -27,6 +28,8 @@ Message ids and texts (what is wrong, then Fix):
 - `fallbackServiceMember`: "This static member has no counterpart on an interface. Fix: move it to a plain function or constant by hand."
 - `autoServiceDeps`: "The service named as the R of an effect type is a key of the deps object. Fix: write `{ <key>: X }` and import `X` as a type."
 - `autoLayerType`: "A `Layer.Layer<X>` return type is the factory map of the entry. Fix: write `{ <key>: () => X }`."
+- `autoStaticLayerUse`: "A static layer of a service class is an exported factory constant. Fix: use the constant named after the service and the member, and import it."
+- `autoServiceImport`: "An imported service class is only a type now. Fix: import it with a `type` specifier, and add the factory constants that the file uses."
 
 How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
 
@@ -785,7 +788,7 @@ export function start(ids: string[]) {
 ```ts
 const rt = wire(layer);
 export function start(ids: string[]) {
-  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason; return r.value; });
+  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error; return r.value; });
 }
 ```
 
@@ -804,7 +807,7 @@ export const handler = (e: Ev) => rt.runPromise(sample_L3);
 const rt = wire(layer);
 export const handler = async (e: Ev) => {
   const r = await run(op()(async function sample_L3Op({ use }) { return use(provide(sample_L3, await use(rt.deps))); }), {});
-  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
+  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
   return r.value;
 };
 ```
@@ -824,12 +827,254 @@ export const handler = (e: Ev) => rt.runPromise(this.route(e));
 const rt = wire(layer);
 export const handler = async (e: Ev) => {
   const r = await run(op()(async ({ use }) => use(provide(this.route(e), await use(rt.deps)))), {});
-  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
+  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
   return r.value;
 };
 ```
 
-Unit tests are generated from this BDD description.
+## Static members of service classes and imports of service classes (T-1310, router upgrade T-852)
+
+A service class with static layers is split into an interface and the constants `<key><Member>`, but every other mention of the old name kept pointing at the removed class value (`Discovery.layer`, `Delivery.alb`, value imports that are type-only now: TS2693, TS1484). The class file rewrites the uses in its own file; every other file gets the hints `staticLayerImports` and `serviceImports` from the CLI importer scan (`ai-plans/bdd/cli/codemod-service-statics.feature.md`). Minimal shapes below come from the router's `delivery.ts`, `targets.ts`, `handler.ts` and `index.ts`.
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @T-1310 @map:Context.Service @map:Layer.sync
+Scenario: a use of a static layer in the class file becomes the factory constant
+  Given a service class with the static layer `alb` and `export const live = Delivery.alb;` after it
+  When the rule runs with --fix
+  Then it reports `autoServiceFactory` on the class and `autoStaticLayerUse` at 5:21
+  And the use reads `deliveryAlb`
+```
+```ts
+class Delivery extends Context.Service<Delivery, { readonly send: (r: Req) => Out }>()('k') {
+  static readonly alb = Layer.sync(this, makeAlb);
+}
+export const live = Delivery.alb;
+```
+```ts
+interface Delivery { readonly send: (r: Req) => Out }
+export const deliveryAlb = {
+  delivery: makeAlb,
+};
+export const live = deliveryAlb;
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @T-1310 @map:Context.Service @map:Layer.succeed
+Scenario: every static layer of the class gets its own constant name and every use is rewritten
+  Given a service class with the static layers `layer` and `fake`, each used more than once
+  When the rule runs with --fix
+  Then the uses read `discoveryLayer` and `discoveryFake`
+```
+```ts
+class Discovery extends Context.Service<Discovery, DiscoveryShape>()('k') {
+  static readonly layer = Layer.sync(this, makeDiscovery);
+  static readonly fake = Layer.succeed(this, stub);
+}
+export const prod = [Discovery.layer];
+export const test = [Discovery.fake, Discovery.layer];
+```
+```ts
+type Discovery = DiscoveryShape;
+export const discoveryLayer = {
+  discovery: makeDiscovery,
+};
+export const discoveryFake = {
+  discovery: () => stub,
+};
+export const prod = [discoveryLayer];
+export const test = [discoveryFake, discoveryLayer];
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @T-1310 @map:Context.Service
+Scenario: an imported static layer becomes the constant, the import gets it and the class import becomes a type
+  Given the options `{ staticLayerImports: ['Delivery.alb:Delivery'], serviceImports: ['Delivery'] }`
+  And `import { Delivery, makeRequest } from './delivery.ts'` and `export const live = Delivery.alb;`
+  When the rule runs with --fix
+  Then it reports `autoServiceImport` at 2:1 and `autoStaticLayerUse` at 3:21
+  And the import is `import { type Delivery, makeRequest, deliveryAlb }` and the use reads `deliveryAlb`
+```
+```ts
+import { Delivery, makeRequest } from './delivery.ts';
+export const live = Delivery.alb;
+```
+```ts
+import { type Delivery, makeRequest, deliveryAlb } from './delivery.ts';
+export const live = deliveryAlb;
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @T-1310 @map:Context.Service
+Scenario: a renamed import is read through its alias and keeps the alias in the type specifier
+  Given the options `{ staticLayerImports: ['Post.alb:Delivery'], serviceImports: ['Post'] }`
+  And `import { Delivery as Post } from './delivery.ts'` and `export const live = Post.alb;`
+  When the rule runs with --fix
+  Then the import is `import { type Delivery as Post, deliveryAlb }` and the use reads `deliveryAlb`
+```
+```ts
+import { Delivery as Post } from './delivery.ts';
+export const live = Post.alb;
+```
+```ts
+import { type Delivery as Post, deliveryAlb } from './delivery.ts';
+export const live = deliveryAlb;
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @T-1310 @map:Context.Service
+Scenario: two classes of one import are both handled in one edit of the declaration
+  Given the options list `Delivery.alb:Delivery`, `Discovery.layer:Discovery` and both names as services
+  When the rule runs with --fix over `import { Delivery, Discovery } from './services.ts'` and the two uses
+  Then the import is `import { type Delivery, type Discovery, deliveryAlb, discoveryLayer }`
+```
+```ts
+import { Delivery, Discovery } from './services.ts';
+export const live = [Delivery.alb, Discovery.layer];
+```
+```ts
+import { type Delivery, type Discovery, deliveryAlb, discoveryLayer } from './services.ts';
+export const live = [deliveryAlb, discoveryLayer];
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @T-1310 @map:Context.Service
+Scenario: the constant is already imported, so only the use and the type specifier change
+  Given the options `{ staticLayerImports: ['Delivery.alb:Delivery'], serviceImports: ['Delivery'] }`
+  And `import { Delivery, deliveryAlb } from './delivery.ts'` and `export const live = Delivery.alb;`
+  When the rule runs with --fix
+  Then the import is `import { type Delivery, deliveryAlb }` and the use reads `deliveryAlb`
+```
+```ts
+import { Delivery, deliveryAlb } from './delivery.ts';
+export const live = Delivery.alb;
+```
+```ts
+import { type Delivery, deliveryAlb } from './delivery.ts';
+export const live = deliveryAlb;
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @T-1310 @map:Context.Service
+Scenario: a class that is still read as a value keeps its value import and only gains the constant
+  Given the options `{ staticLayerImports: ['Delivery.alb:Delivery'], serviceImports: ['Delivery'] }`
+  And a file that uses `Delivery.alb` and also reads `Delivery.tag`
+  When the rule runs with --fix
+  Then the import is `import { Delivery, deliveryAlb }`
+```
+```ts
+import { Delivery } from './delivery.ts';
+export const live = Delivery.alb;
+export const tag = Delivery.tag;
+```
+```ts
+import { Delivery, deliveryAlb } from './delivery.ts';
+export const live = deliveryAlb;
+export const tag = Delivery.tag;
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @T-1310 @map:Context.Service
+Scenario: an earlier pass already wrote the type specifier, the use is still rewritten and the constant added
+  Given the options `{ staticLayerImports: ['Delivery.alb:Delivery'], serviceImports: ['Delivery'] }`
+  And `import { type Delivery } from './delivery.ts'` and `export const live = Delivery.alb;` (the layer merge of the same file was rewritten first)
+  When the rule runs with --fix
+  Then the import is `import { type Delivery, deliveryAlb }` and the use reads `deliveryAlb`
+```
+```ts
+import { type Delivery } from './delivery.ts';
+export const live = Delivery.alb;
+```
+```ts
+import { type Delivery, deliveryAlb } from './delivery.ts';
+export const live = deliveryAlb;
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @T-1310 @map:Context.Service
+Scenario: an imported service class that is only named in types becomes a type import
+  Given the option `{ serviceImports: ['RouterConfig'] }` and `import { RouterConfig, text } from './config.ts'`
+  When the rule runs with --fix over a function that takes a `RouterConfig` parameter
+  Then it reports `autoServiceImport` at 2:1 and the import is `import { type RouterConfig, text }`
+```
+```ts
+import { RouterConfig, text } from './config.ts';
+export const read = (c: RouterConfig) => text(c);
+```
+```ts
+import { type RouterConfig, text } from './config.ts';
+export const read = (c: RouterConfig) => text(c);
+```
+
+```gherkin
+@rule:migrate-services @fix:none @phase3 @T-1310
+Scenario: an imported class that is still used as a value stays a value import (exceptional)
+  Given the option `{ serviceImports: ['RouterConfig'] }`
+  And a file that reads `RouterConfig` as a value
+  When the rule runs
+  Then there is no report
+```
+```ts
+import { RouterConfig } from './config.ts';
+export const tag = RouterConfig;
+```
+
+```gherkin
+@rule:migrate-services @fix:none @phase3 @T-1310
+Scenario: type imports, unlisted imports and a file without hints are left alone
+  Given `import type { RouterConfig }`, `import { type RouterConfig }`, an import that the option does not list, and `Delivery.alb` in a file whose options are empty
+  When the rule runs
+  Then there is no report (the rule never reads other files)
+```
+```ts
+import type { RouterConfig } from './config.ts';
+import { type Secrets } from './secrets.ts';
+import { Delivery } from './delivery.ts';
+export const live = Delivery.alb;
+```
+
+```gherkin
+@rule:migrate-services @fix:none @phase3 @T-1310
+Scenario: a constant name that the file declares itself, a computed member, an unlisted member and a default import are left alone (exceptional)
+  Given the options `{ staticLayerImports: ['Delivery.alb:Delivery'], serviceImports: [] }`
+  And `const deliveryAlb = mine;`, `Delivery['alb']`, `Delivery.other` and a default import named `Fallback` with the same hint
+  When the rule runs
+  Then there is no report
+```
+```ts
+import { Delivery } from './delivery.ts';
+import Fallback from './fallback.ts';
+const deliveryAlb = mine;
+export const a = Delivery.alb;
+export const b = Delivery['alb'];
+export const c = Delivery.other;
+export const d = Fallback.alb;
+```
+
+```gherkin
+@rule:migrate-services @fix:none @phase3 @T-1310 @map:Context.Service
+Scenario: a class that cannot be rewritten keeps its static uses
+  Given a service class with a static member that is not a layer and a use of that member
+  When the rule runs
+  Then it reports `fallbackServiceMember` only and the text does not change
+```
+```ts
+class Clockwork extends Context.Service<Clockwork, ClockShape>()('k') {
+  static readonly zero = 0;
+}
+export const z = Clockwork.zero;
+```
+
+```gherkin
+@rule:migrate-services @fix:none @phase3 @T-1310
+Scenario: the hint options accept lists of strings and reject anything else
+  Given `{ staticLayerImports: ['Delivery.alb:Delivery'] }`, `{ serviceImports: ['Delivery'] }` and both together
+  When the rule is configured
+  Then the host accepts each of them
+  And a string, a non-string entry and an unknown key are rejected with a configuration error for the rule schema
+```
+```ts
+// options only
+```
 */
 
 import { describe, expect, it } from '@rstest/core';
@@ -884,6 +1129,68 @@ const valid: ValidCase[] = [
         '  return c.runPromise(x);',
         '}',
       ),
+    ),
+  },
+  {
+    name: '[migrate-services] [T-1310] an imported class that is still used as a value stays a value import',
+    options: [{ serviceImports: ['RouterConfig'] }],
+    code: withHeader(
+      lines("import { RouterConfig } from './config.ts';", 'export const tag = RouterConfig;'),
+    ),
+  },
+  {
+    name: '[migrate-services] [T-1310] type imports, unlisted imports and a file without hints are left alone',
+    code: withHeader(
+      lines(
+        "import type { RouterConfig } from './config.ts';",
+        "import { type Secrets } from './secrets.ts';",
+        "import { Delivery } from './delivery.ts';",
+        'export const live = Delivery.alb;',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] [T-1310] a listed type import and an unlisted value import are not touched',
+    options: [{ serviceImports: ['RouterConfig'] }],
+    code: withHeader(
+      lines(
+        "import { type RouterConfig } from './config.ts';",
+        "import { Secrets } from './secrets.ts';",
+        'export const s = (c: RouterConfig) => Secrets.of(c);',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] [T-1310] a declared constant name, a computed member, an unlisted member and a default import are left alone',
+    options: [{ staticLayerImports: ['Delivery.alb:Delivery', 'Fallback.alb:Fallback'] }],
+    code: withHeader(
+      lines(
+        "import { Delivery } from './delivery.ts';",
+        "import Fallback from './fallback.ts';",
+        'const deliveryAlb = mine;',
+        'export const a = Delivery.alb;',
+        "export const b = Delivery['alb'];",
+        'export const c = Delivery.other;',
+        'export const d = Fallback.alb;',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] [T-1310] malformed hint entries are ignored',
+    options: [
+      {
+        staticLayerImports: [
+          'Delivery',
+          'Delivery.alb',
+          ':Delivery',
+          'Delivery.alb:',
+          'alb:Delivery',
+        ],
+        serviceImports: [''],
+      },
+    ],
+    code: withHeader(
+      lines("import { Delivery } from './delivery.ts';", 'export const live = Delivery.alb;'),
     ),
   },
 ];
@@ -1375,6 +1682,196 @@ const invalid: InvalidCase[] = [
     output: withHeader('export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) });'),
   })),
   {
+    name: '[migrate-services] [T-1310] a use of a static layer in the class file becomes the factory constant',
+    code: withHeader(
+      lines(
+        "class Delivery extends Context.Service<Delivery, { readonly send: (r: Req) => Out }>()('k') {",
+        '  static readonly alb = Layer.sync(this, makeAlb);',
+        '}',
+        'export const live = Delivery.alb;',
+      ),
+    ),
+    errors: [report('autoServiceFactory'), reportAt('autoStaticLayerUse', 5, 21)],
+    output: withHeader(
+      lines(
+        'interface Delivery { readonly send: (r: Req) => Out }',
+        'export const deliveryAlb = {',
+        '  delivery: makeAlb,',
+        '};',
+        'export const live = deliveryAlb;',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] [T-1310] every static layer of the class gets its own constant name and every use is rewritten',
+    code: withHeader(
+      lines(
+        "class Discovery extends Context.Service<Discovery, DiscoveryShape>()('k') {",
+        '  static readonly layer = Layer.sync(this, makeDiscovery);',
+        '  static readonly fake = Layer.succeed(this, stub);',
+        '}',
+        'export const prod = [Discovery.layer];',
+        'export const test = [Discovery.fake, Discovery.layer];',
+      ),
+    ),
+    errors: [
+      report('autoServiceFactory'),
+      reportAt('autoStaticLayerUse', 6, 22),
+      reportAt('autoStaticLayerUse', 7, 22),
+      reportAt('autoStaticLayerUse', 7, 38),
+    ],
+    output: withHeader(
+      lines(
+        'type Discovery = DiscoveryShape;',
+        'export const discoveryLayer = {',
+        '  discovery: makeDiscovery,',
+        '};',
+        'export const discoveryFake = {',
+        '  discovery: () => stub,',
+        '};',
+        'export const prod = [discoveryLayer];',
+        'export const test = [discoveryFake, discoveryLayer];',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] [T-1310] an imported static layer becomes the constant, the import gets it and the class import becomes a type',
+    options: [{ staticLayerImports: ['Delivery.alb:Delivery'], serviceImports: ['Delivery'] }],
+    code: withHeader(
+      lines(
+        "import { Delivery, makeRequest } from './delivery.ts';",
+        'export const live = Delivery.alb;',
+      ),
+    ),
+    errors: [reportAt('autoServiceImport', 2, 1), reportAt('autoStaticLayerUse', 3, 21)],
+    output: withHeader(
+      lines(
+        "import { type Delivery, makeRequest, deliveryAlb } from './delivery.ts';",
+        'export const live = deliveryAlb;',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] [T-1310] a renamed import is read through its alias and keeps the alias in the type specifier',
+    options: [{ staticLayerImports: ['Post.alb:Delivery'], serviceImports: ['Post'] }],
+    code: withHeader(
+      lines("import { Delivery as Post } from './delivery.ts';", 'export const live = Post.alb;'),
+    ),
+    errors: [reportAt('autoServiceImport', 2, 1), reportAt('autoStaticLayerUse', 3, 21)],
+    output: withHeader(
+      lines(
+        "import { type Delivery as Post, deliveryAlb } from './delivery.ts';",
+        'export const live = deliveryAlb;',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] [T-1310] two classes of one import are both handled in one edit of the declaration',
+    options: [
+      {
+        staticLayerImports: ['Delivery.alb:Delivery', 'Discovery.layer:Discovery'],
+        serviceImports: ['Delivery', 'Discovery'],
+      },
+    ],
+    code: withHeader(
+      lines(
+        "import { Delivery, Discovery } from './services.ts';",
+        'export const live = [Delivery.alb, Discovery.layer];',
+      ),
+    ),
+    errors: [
+      reportAt('autoServiceImport', 2, 1),
+      reportAt('autoStaticLayerUse', 3, 22),
+      reportAt('autoStaticLayerUse', 3, 36),
+    ],
+    output: withHeader(
+      lines(
+        "import { type Delivery, type Discovery, deliveryAlb, discoveryLayer } from './services.ts';",
+        'export const live = [deliveryAlb, discoveryLayer];',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] [T-1310] the constant is already imported, so only the use and the type specifier change',
+    options: [{ staticLayerImports: ['Delivery.alb:Delivery'], serviceImports: ['Delivery'] }],
+    code: withHeader(
+      lines(
+        "import { Delivery, deliveryAlb } from './delivery.ts';",
+        'export const live = Delivery.alb;',
+      ),
+    ),
+    errors: [reportAt('autoServiceImport', 2, 1), reportAt('autoStaticLayerUse', 3, 21)],
+    output: withHeader(
+      lines(
+        "import { type Delivery, deliveryAlb } from './delivery.ts';",
+        'export const live = deliveryAlb;',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] [T-1310] a class that is still read as a value keeps its value import and only gains the constant',
+    options: [{ staticLayerImports: ['Delivery.alb:Delivery'], serviceImports: ['Delivery'] }],
+    code: withHeader(
+      lines(
+        "import { Delivery } from './delivery.ts';",
+        'export const live = Delivery.alb;',
+        'export const tag = Delivery.tag;',
+      ),
+    ),
+    errors: [reportAt('autoServiceImport', 2, 1), reportAt('autoStaticLayerUse', 3, 21)],
+    output: withHeader(
+      lines(
+        "import { Delivery, deliveryAlb } from './delivery.ts';",
+        'export const live = deliveryAlb;',
+        'export const tag = Delivery.tag;',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] [T-1310] an earlier pass already wrote the type specifier, the use is still rewritten and the constant added',
+    options: [{ staticLayerImports: ['Delivery.alb:Delivery'], serviceImports: ['Delivery'] }],
+    code: withHeader(
+      lines("import { type Delivery } from './delivery.ts';", 'export const live = Delivery.alb;'),
+    ),
+    errors: [reportAt('autoServiceImport', 2, 1), reportAt('autoStaticLayerUse', 3, 21)],
+    output: withHeader(
+      lines(
+        "import { type Delivery, deliveryAlb } from './delivery.ts';",
+        'export const live = deliveryAlb;',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] [T-1310] an imported service class that is only named in types becomes a type import',
+    options: [{ serviceImports: ['RouterConfig'] }],
+    code: withHeader(
+      lines(
+        "import { RouterConfig, text } from './config.ts';",
+        'export const read = (c: RouterConfig) => text(c);',
+      ),
+    ),
+    errors: [reportAt('autoServiceImport', 2, 1)],
+    output: withHeader(
+      lines(
+        "import { type RouterConfig, text } from './config.ts';",
+        'export const read = (c: RouterConfig) => text(c);',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] [T-1310] a class that cannot be rewritten keeps its static uses',
+    code: withHeader(
+      lines(
+        "class Clockwork extends Context.Service<Clockwork, ClockShape>()('k') {",
+        '  static readonly zero = 0;',
+        '}',
+        'export const z = Clockwork.zero;',
+      ),
+    ),
+    errors: [report('fallbackServiceMember')],
+    output: null,
+  },
+  {
     name: '[migrate-services] a runPromise that cannot be hoisted is named in its then form too',
     filename: 'src/sample.ts',
     code: withHeader(
@@ -1483,5 +1980,31 @@ describe('migrate-services plain deps option', () => {
       acceptsOptions(NAME, migrateServicesRule, [{ plainDepsImports: 'makeStoreLayer:Store' }]),
     ).toBe(false);
     expect(acceptsOptions(NAME, migrateServicesRule, [{ plainDepsImports: [1] }])).toBe(false);
+  });
+});
+
+describe('migrate-services static member options', () => {
+  const NAME = 'migrate-services';
+  it('[T-1310] accepts lists of strings for both hint options and an empty list', () => {
+    expect(
+      acceptsOptions(NAME, migrateServicesRule, [
+        { staticLayerImports: ['Delivery.alb:Delivery'] },
+      ]),
+    ).toBe(true);
+    expect(acceptsOptions(NAME, migrateServicesRule, [{ serviceImports: ['Delivery'] }])).toBe(
+      true,
+    );
+    expect(
+      acceptsOptions(NAME, migrateServicesRule, [{ staticLayerImports: [], serviceImports: [] }]),
+    ).toBe(true);
+  });
+  it('[T-1310] rejects a string, a non-string entry and an unknown key', () => {
+    expect(
+      acceptsOptions(NAME, migrateServicesRule, [{ staticLayerImports: 'Delivery.alb:Delivery' }]),
+    ).toBe(false);
+    expect(acceptsOptions(NAME, migrateServicesRule, [{ staticLayerImports: [1] }])).toBe(false);
+    expect(acceptsOptions(NAME, migrateServicesRule, [{ serviceImports: 'Delivery' }])).toBe(false);
+    expect(acceptsOptions(NAME, migrateServicesRule, [{ serviceImports: [null] }])).toBe(false);
+    expect(acceptsOptions(NAME, migrateServicesRule, [{ services: [] }])).toBe(false);
   });
 });

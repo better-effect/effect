@@ -518,13 +518,14 @@ function spy<Args extends unknown[], Out>(impl: (...args: Args) => Out) {
   return { fn, calls };
 }
 
-const returns = <A>(value: A): Op<A> => op()(() => Promise.resolve(value));
-const failsWith = <E>(error: E): Op<never, E> => op<{ errors: E }>()(({ fail }) => fail(error));
-const throws = (thrown: Error): Op<never> => op()(() => Promise.reject(thrown));
+const returns = <A>(value: A): Op<A> => op('returns')(() => Promise.resolve(value));
+const failsWith = <E>(error: E): Op<never, E> =>
+  op<{ errors: E }>('failsWith')(({ fail }) => fail(error));
+const throws = (thrown: Error): Op<never> => op('throws')(() => Promise.reject(thrown));
 
 /** An op that settles only through its signal: it rejects with the abort reason. */
 const waitsForAbort = (): Op<never> =>
-  op()(
+  op('waitsForAbort')(
     ({ signal }) =>
       new Promise<never>((_resolve, reject) => {
         signal.addEventListener(
@@ -546,7 +547,7 @@ class ConfigProblem extends Tagged('ConfigProblem')<{
 type Env = Readonly<Record<string, string | undefined>>;
 
 const readKey = (name: string, env: Env): Op<string, ConfigProblem> =>
-  op<{ errors: ConfigProblem }>()(({ fail }) => {
+  op<{ errors: ConfigProblem }>('readKey')(({ fail }) => {
     const value = env[name];
     if (value === undefined) {
       return fail(
@@ -576,7 +577,7 @@ describe('core/transform', () => {
   it('[B-Effect-coreconc02-03] map after a delay on the manual clock', async () => {
     const clock = manualClock();
     const f = spy((n: number) => n + 5);
-    const source = op()(async ({ sleep }) => {
+    const source = op('source')(async ({ sleep }) => {
       await sleep(1);
       return 10;
     });
@@ -727,7 +728,7 @@ describe('core/transform', () => {
 
   it('[B-Effect-coreconc02-04] mapError after a delay on the manual clock', async () => {
     const clock = manualClock();
-    const source = op<{ errors: string }>()(async ({ sleep, fail }) => {
+    const source = op<{ errors: string }>('source')(async ({ sleep, fail }) => {
       await sleep(10);
       return fail('late');
     });
@@ -837,7 +838,7 @@ describe('core/transform', () => {
   it('[B-Effect-coreconc02-05] orElse after a delay on the manual clock', async () => {
     const clock = manualClock();
     const h = spy((e: string) => 'recovered: ' + e);
-    const source = op<{ errors: string }>()(async ({ sleep, fail }) => {
+    const source = op<{ errors: string }>('source')(async ({ sleep, fail }) => {
       await sleep(20);
       return fail('slow');
     });
@@ -866,9 +867,11 @@ describe('core/transform', () => {
   });
 
   it('[B-Effect-coreconc01-83] the op returned by a handler runs with the same deps and context', async () => {
-    const source = op<{ errors: string; deps: { greeting: string } }>()(({ fail }) => fail('e1'));
+    const source = op<{ errors: string; deps: { greeting: string } }>('source')(({ fail }) =>
+      fail('e1'),
+    );
     const seen: { greeting?: string; signal?: AbortSignal; at?: number } = {};
-    const second = op<{ deps: { greeting: string } }>()(({ deps, signal, now }) => {
+    const second = op<{ deps: { greeting: string } }>('second')(({ deps, signal, now }) => {
       seen.greeting = deps.greeting;
       seen.signal = signal;
       seen.at = now();
@@ -1022,7 +1025,7 @@ describe('core/transform', () => {
     const clock = manualClock();
     const onFailure = spy((e: string) => 'failed with ' + e);
     const onSuccess = spy((v: string) => 'got ' + v);
-    const sub = op<{ errors: string }>()(async ({ sleep, fail }) => {
+    const sub = op<{ errors: string }>('sub')(async ({ sleep, fail }) => {
       await sleep(5);
       return fail('bad');
     });
@@ -1045,7 +1048,7 @@ describe('core/transform', () => {
 
   it('[B-Effect-coreconc02-06] the folding recipe can be run twice and picks one branch each time', async () => {
     let calls = 0;
-    const sub = op<{ errors: string }>()(({ fail }) => {
+    const sub = op<{ errors: string }>('sub')(({ fail }) => {
       calls += 1;
       return calls === 1 ? Promise.resolve('a') : fail('b');
     });
@@ -1088,7 +1091,7 @@ describe('core/transform', () => {
   it('[B-Effect-coreconc01-89] first-success chain stops at the first success', async () => {
     const ran: string[] = [];
     const candidate = (name: string, outcome: Op<string, string>): Op<string, string> =>
-      op<{ errors: string }>()(async ({ use }) => {
+      op<{ errors: string }>('candidate')(async ({ use }) => {
         ran.push(name);
         return use(outcome);
       });
@@ -1103,7 +1106,7 @@ describe('core/transform', () => {
 
   it('[B-Effect-coreconc01-89] the loop recipe and the chain end with the last failure when all fail', async () => {
     const firstSuccess = (candidates: readonly Op<string, string>[]): Op<string, string> =>
-      op<{ errors: string }>()(async ({ use }) => {
+      op<{ errors: string }>('firstSuccess')(async ({ use }) => {
         const [head, ...rest] = candidates;
         if (head === undefined) {
           throw new RangeError('no candidate');
@@ -1128,7 +1131,7 @@ describe('core/transform', () => {
 
   it('[B-Effect-coreconc01-89] an empty candidate list is a defect', async () => {
     const firstSuccess = (candidates: readonly Op<string, string>[]): Op<string, string> =>
-      op<{ errors: string }>()(async ({ use }) => {
+      op<{ errors: string }>('firstSuccess')(async ({ use }) => {
         const [head, ...rest] = candidates;
         if (head === undefined) {
           throw new RangeError('no candidate');
@@ -1181,7 +1184,7 @@ describe('core/transform', () => {
   for (const row of lazyRows) {
     it(`[B-Config-coreother01-13] building a combinator runs nothing (${row.expression})`, () => {
       const counters: Counters = { source: 0, f: 0, g: 0, h: 0 };
-      const source: Op<string, string> = op<{ errors: string }>()(({ fail }) => {
+      const source: Op<string, string> = op<{ errors: string }>('source')(({ fail }) => {
         counters.source += 1;
         return fail('x');
       });
@@ -1207,7 +1210,7 @@ describe('core/transform', () => {
 
   it('[B-Config-coreother01-13] each run calls the source once and each callback at most once', async () => {
     const counters: Counters = { source: 0, f: 0, g: 0, h: 0 };
-    const source: Op<string, string> = op<{ errors: string }>()(({ fail }) => {
+    const source: Op<string, string> = op<{ errors: string }>('source')(({ fail }) => {
       counters.source += 1;
       return fail('x');
     });
@@ -1269,7 +1272,7 @@ describe('core/transform', () => {
 
   it('[B-Config-coreother01-08] sequential reads fail with their own path', async () => {
     const env: Env = { HOST: '10' };
-    const body = op<{ errors: ConfigProblem }>()(async ({ use }) => {
+    const body = op<{ errors: ConfigProblem }>('body')(async ({ use }) => {
       const host = await use(readKey('HOST', env));
       const port = await use(readKey('PORT', env));
       return host + ':' + port;
@@ -1442,7 +1445,7 @@ describe('core/transform', () => {
       throw last;
     });
     let finalized = 0;
-    const body = op()(async ({ use }) => {
+    const body = op('body')(async ({ use }) => {
       try {
         return await use(chain);
       } finally {

@@ -182,8 +182,10 @@ describe('core/unwrap', () => {
 
   it('[DL-62] unwrap at the edge of run', async () => {
     const n = new NotFound({ id: '9' });
-    const seven = op()(async () => Promise.resolve(7));
-    const missing = op<{ errors: NotFound }>()(async (ctx) => Promise.resolve(ctx.fail(n)));
+    const seven = op('seven')(async () => Promise.resolve(7));
+    const missing = op<{ errors: NotFound }>('missing')(async (ctx) =>
+      Promise.resolve(ctx.fail(n)),
+    );
     expect(unwrap(await run(seven))).toBe(7);
     const result = await run(missing);
     expect(
@@ -198,7 +200,7 @@ describe('core/unwrap', () => {
     const r: Result<number, string> = ok(1);
     const value: number = unwrap(r);
     expect(value).toBe(1);
-    const target = op()(async () => Promise.resolve(1));
+    const target = op('target')(async () => Promise.resolve(1));
     // @ts-expect-error a Promise of a result is not a Result
     const fromPromise = (): unknown => unwrap(Promise.resolve(r));
     // @ts-expect-error an op is not a Result
