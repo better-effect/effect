@@ -92,6 +92,12 @@ Feature: Rule catalogue
     Then each message that mentions `_tag` also says that errors are told apart by `name`
     And no-tag-on-data tells the user to use a `kind` field for data unions
 
+  @DL-58 @T-1287
+  Scenario: the migrate-tagged-error data-class fix does not suggest the flagged field
+    Given the row migrate-tagged-error and its autoTaggedClass message
+    Then the fix tells the user to write `readonly kind = 'T'` on the plain class
+    And the fix does not mention `_tag`, which no-tag-on-data and no-underscore-tag flag
+
   @DL-50 @DL-49
   Scenario: name-your-ops shows the named form
     Given the row name-your-ops
@@ -1033,6 +1039,13 @@ describe('catalogue H7 texts', () => {
       expect(whatOf(id, messageId), id).toContain('`name`');
     }
     expect(fixOf('no-tag-on-data', 'tagOnData')).toBe('use a `kind` field for data unions');
+  });
+
+  it('[DL-58][T-1287] the migrate-tagged-error data-class fix uses kind, not the flagged _tag', () => {
+    const fix = fixOf('migrate-tagged-error', 'autoTaggedClass');
+    expect(fix).toContain("`readonly kind = 'T'`");
+    expect(fix).not.toContain('_tag');
+    expect(fix).not.toContain('as const');
   });
 
   it('[DL-50] name-your-ops shows the named form op<Spec>(name)', () => {
