@@ -80,7 +80,7 @@ Feature: core/index
   @surface @D-36 @core-A12 @phase3
   Scenario: classes are real classes
     Then Timeout and the result of Tagged("X") can be used with new, and instances are Error instances
-    And a Tagged subclass has _tag "X"
+    And a Tagged subclass has name "X"
 
   @surface @D-36 @phase3
   Scenario: type-only names are not runtime keys
@@ -536,7 +536,7 @@ describe('core/index', () => {
     class X extends Tagged('X') {}
     const instance = new X();
     expect(instance).toBeInstanceOf(Error);
-    expect(instance._tag).toBe('X');
+    expect(instance.name).toBe('X');
   });
 
   it('[new] type-only names are not runtime keys', async () => {
@@ -679,7 +679,7 @@ describe('core/index', () => {
       readonly body?: unknown;
     }
     async function handler(
-      target: Op<unknown, { readonly _tag: string }, {}>,
+      target: Op<unknown, { readonly name: string }, {}>,
       signal: AbortSignal,
       report: (error: unknown) => void,
     ): Promise<Reply> {
@@ -688,7 +688,7 @@ describe('core/index', () => {
         case 'ok':
           return { status: 200, body: outcome.value };
         case 'failure':
-          return { status: outcome.error._tag === 'NotFound' ? 404 : 503 };
+          return { status: outcome.error.name === 'NotFound' ? 404 : 503 };
         case 'aborted':
           return { status: 499 };
         case 'defect':
@@ -701,7 +701,7 @@ describe('core/index', () => {
 
     const endings: readonly (readonly [
       string,
-      () => Op<unknown, { readonly _tag: string }, {}>,
+      () => Op<unknown, { readonly name: string }, {}>,
     ])[] = [
       ['with a value', () => op()(async () => 'v')],
       [
@@ -827,7 +827,7 @@ describe('core/index', () => {
       const tryCharge = (orderId: string) =>
         op<{ deps: { pay: Payments } }>()(async ({ use }) => {
           const r = await use(asResult(charge(orderId)));
-          if (r.kind === 'failure') return { paid: false as const, why: r.error._tag };
+          if (r.kind === 'failure') return { paid: false as const, why: r.error.name };
           if (r.kind !== 'ok') throw new Error(`unexpected ${r.kind}`);
           return { paid: true as const, chargeId: r.value };
         });

@@ -24,7 +24,7 @@ Feature: core/typetest
   @typetest:1 @D-29
   Scenario: Tagged classes have literal tags, typed fields and read-only fields
     Given class NotFound extends Tagged("NotFound")<{ id: string }> and class Forbidden extends Tagged("Forbidden")
-    Then new NotFound({ id: "42" })._tag and .name have the exact type "NotFound" and .id has type string
+    Then new NotFound({ id: "42" }).name and .name have the exact type "NotFound" and .id has type string
     And an instance is assignable to Error
     And new Forbidden() with no argument is accepted
     And these are compile errors:
@@ -113,7 +113,7 @@ Feature: core/typetest
     And a handler argument is narrowed to its own class
     And a handler that returns an op adds that op's failures and deps to the result
     And orElse with a handler returning undefined has exactly Op<User | undefined, never, { db: Db }>
-    And map to u.id gives value string, mapError to e._tag gives failures "NotFound" | "DbError", tap keeps all three type arguments
+    And map to u.id gives value string, mapError to e.name gives failures "NotFound" | "DbError", tap keeps all three type arguments
     And these are compile errors:
       | statement                                                            | why                                  |
       | recover(adminPage("42"), { Missing: () => 0 })                       | not a tag of the failures            |
@@ -206,7 +206,7 @@ Feature: core/typetest
     And use(shield(tap(provide(loadUser("1"), {}), () => {}))) has exactly User
     And use(orElse(loadUser("1"), async () => "later")) has exactly User | string
     And use(orElse(loadUser("1"), (cause) => { throw ... })) has exactly User and adds no deps and no failures
-    And use(orElse(loadUser("1"), (e) => e._tag === "NotFound" ? cachedOpNeedingCache : 0)) in a parent without cache is a compile error
+    And use(orElse(loadUser("1"), (e) => e.name === "NotFound" ? cachedOpNeedingCache : 0)) in a parent without cache is a compile error
     And in an op that declares only db, use(settle(timeout(loadUser("1"), 1))) has exactly Result<User, NotFound | DbError | Timeout>
 
   @typetest:3 @DL-02 @QS-38 @phase3

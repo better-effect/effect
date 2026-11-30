@@ -267,7 +267,7 @@ Feature: core/outcome
   Scenario: a rejected input is a failure tagged ParseError
     Given `decodeLike` over the input 'bad' where the validator rejects
     When it is settled
-    Then the outcome kind is 'failure' and `outcome.error._tag === 'ParseError'`
+    Then the outcome kind is 'failure' and `outcome.error.name === 'ParseError'`
     And `outcome.error instanceof ParseError` is true
 
   @B-SchemaParser-schema05-04 @D-01 @DL-27 @upstream:SchemaParser.test.ts:675
@@ -323,7 +323,7 @@ Feature: core/outcome
   Scenario: a tagged failure instance is reported as the failure and can be recovered
     Given an op that calls `fail(new NotFound({ resource: '/test' }))`
     When it is settled
-    Then the outcome kind is 'failure' and its `error` is that same NotFound instance, with `_tag === 'NotFound'` and `resource === '/test'`
+    Then the outcome kind is 'failure' and its `error` is that same NotFound instance, with `name === 'NotFound'` and `resource === '/test'`
     And `recover(op, { NotFound: (e) => 'caught: ' + e.resource })` ends `{ kind: 'ok', value: 'caught: /test' }`
     And `recover(op, { Other: …})` (a handler for another tag declared in the failure union) leaves the failure untouched
 
@@ -1147,7 +1147,7 @@ describe('core/outcome', () => {
     expect(outcome.kind).toBe('failure');
     const error = failureOf(outcome);
     expect(error).toBeInstanceOf(ParseError);
-    expect(error instanceof ParseError ? error._tag : '').toBe('ParseError');
+    expect(error instanceof ParseError ? error.name : '').toBe('ParseError');
   });
 
   it('[B-SchemaParser-schema05-04] run resolves a failure whose error is the very ParseError (re-based, DL-27: no OpFailure)', async () => {
@@ -1260,7 +1260,7 @@ describe('core/outcome', () => {
     expect(outcome.kind).toBe('failure');
     const error = failureOf(outcome);
     expect(error).toBe(failure);
-    expect(failure._tag).toBe('NotFound');
+    expect(failure.name).toBe('NotFound');
     expect(failure.resource).toBe('/test');
     const recovered = recover(source, { NotFound: (e) => 'caught: ' + e.resource });
     expect(await run(recovered)).toEqual({ kind: 'ok', value: 'caught: /test' });

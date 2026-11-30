@@ -80,7 +80,7 @@ Feature: core/run
     Given an op failing with f = new NotFound({ message: "no such user", id: "7" })
     When I await run(op) and look at the outcome
     Then the outcome is { kind: 'failure', error: f } and outcome.error is f (Object.is)
-    And outcome.error._tag is "NotFound" and its message is "no such user"
+    And outcome.error.name is "NotFound" and its message is "no such user"
     And nothing was thrown
     # the message format "NotFound: no such user" (core-A4) moves to the expectOk assertion of the test package (T-715)
 
@@ -498,7 +498,7 @@ describe('core/run', () => {
     expect(outcome).toEqual({ kind: 'failure', error: failure });
     if (outcome.kind === 'failure') {
       expect(Object.is(outcome.error, failure)).toBe(true);
-      expect(outcome.error._tag).toBe('NotFound');
+      expect(outcome.error.name).toBe('NotFound');
       expect(outcome.error.message).toBe('no such user');
     } else {
       expect.unreachable('expected a failure outcome');
