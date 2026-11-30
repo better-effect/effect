@@ -1,19 +1,21 @@
 /*
 # Feature: yagni-effect/no-tag-class-mismatch (packages/lint, src/rules/no-tag-class-mismatch.ts)
 
-Task T-787 (phase 3 re-plan, REPLAN §2 row 16; renamed from `error-extends-tagged`, supersedes its feature file). Catalogue row: #9 `no-tag-class-mismatch` (QG-10 G1, QG-02), severity error, needs syntax, letter R. Rule name in configs: `@better-effect/no-tag-class-mismatch` (until PT-01 the package prefix is `yagni-effect/`). Unit tests are generated from this BDD description.
+Task T-787 (phase 3 re-plan, REPLAN §2 row 16; renamed from `error-extends-tagged`, supersedes its feature file). Catalogue row: #9 `no-tag-class-mismatch` (QG-10 G1, QG-02), severity error, needs syntax, letter R. Rule name in configs: `@better-effect/no-tag-class-mismatch` (until PT-01 the package prefix is `yagni-effect/`). Updated by T-1125 (H7: DL-58 C4, PC-118, DV-35; lint-and-tooling-plan.md row 9); decision #63 / PT-14 keeps the fix kind `suggestion`. Unit tests are generated from this BDD description.
 
-A failure class that extends `Tagged(tag)` from `@better-effect/core` must use its own class name as the tag, because the tag is the wire `_tag` (D-24: failures serialise as `{ _tag, ...fields }`) and the name logs print. Renaming the tag changes the wire shape, so the rule NEVER auto-fixes: every rewrite is an editor suggestion (PT-14; `@fix:suggest`). The catalogue row lists fix `fix`; this feature follows the REPLAN and the task text (suggestion), see Findings of T-787.
+A failure class that extends `Tagged(name)` from `@better-effect/core` must pass its own class name, because in H7 that string IS the failure's `name` (DL-58 C4: failures are told apart by the platform field `name`, there is no second discriminant; the wire form is `{ name, ...fields }`). When the two differ, logs print one name and `e.name` / `switch (e.name)` / `recover(op, { Name: … })` see another. The rule NEVER autofixes (decision #63 / PT-14, kept by the user on 2026-11-30 despite H7 plan row 9): renaming the `name` can break `recover(op, { OldName })` or `e.name === 'OldName'` elsewhere, so the rename is an editor suggestion (`@fix:suggest`) the human applies knowingly. The suggestion keeps the quote style and the type argument list. `extendsError` stays a suggestion too: swapping the base class needs a human to declare the fields.
 
 Message ids and texts (catalogue, "what is wrong. Fix: how"):
-- `tagMismatch`: "The tag of this failure class differs from the class name. Fix: make the tag equal the class name." Reported on the tag literal. Suggestion `renameTag`: "The tag differs from the class name. Fix: replace the tag with the class name."
-- `extendsError`: "A failure class extends an error class directly. Fix: use `Tagged(tag)` as the base class instead of the error class." Reported on the base expression. Suggestion `extendTagged`: "The class does not extend `Tagged`. Fix: use `Tagged('<ClassName>')<{}>` as the base class." Only for named classes.
-- `notTagged`: "This class still extends an Effect tagged error. Fix: rewrite it to `Tagged(tag)`." (the task text calls this "incompleteMigration"; the catalogue id `notTagged` wins so the catalogue test stays green). No suggestion: `migrate-tagged-error` owns that rewrite; the message points to it.
+- `tagMismatch`: "The class name and the string given to `Tagged` differ, so logs and `name` disagree. Fix: make the two equal." Reported on the string. Suggestion `renameTag`: the string becomes the class name. No autofix.
+- `renameTag`: "The string given to `Tagged` differs from the class name. Fix: Replace the string with the class name." Offered as the one suggestion of `tagMismatch`.
+- `extendsError`: "A failure class extends an error class directly. Fix: Use `Tagged(name)` as the base class instead of the error class." Reported on the base expression. Suggestion `extendTagged`: "The class does not extend `Tagged`. Fix: Use `Tagged('<ClassName>')<{}>` as the base class." Only for named classes.
+- `notTagged`: "This class still extends an Effect tagged error. Fix: Rewrite it to `Tagged(name)`." (the task text calls this "incompleteMigration"; the catalogue id `notTagged` wins so the catalogue test stays green). No suggestion: `migrate-tagged-error` owns that rewrite; the message points to it.
 
 Rule contract:
-- Looks only at `class X extends <expr>` (declarations and class expressions). `<expr>` is judged when it is: a call `Tagged(<literal>)` (optionally followed by a type-argument list), an identifier or member ending in `Error` (`Error`, `TypeError`, `RangeError`, `AggregateError`, `MyError`), or `Data.TaggedError(...)` / `Schema.TaggedError(...)` calls. Any other base (domain classes, mixins, `Timeout`) is not judged.
+- Looks only at `class X extends <expr>` (declarations and class expressions). `<expr>` is judged when it is: a call of the core `Tagged` (a named import, also renamed, or `ns.Tagged` of a namespace import, from `@better-effect/core` or `@better-effect/kit/core`) in either heritage form `Tagged('T')<F>` or `Tagged('T')<F>()`, an identifier or member ending in `Error` (`Error`, `TypeError`, `RangeError`, `AggregateError`, `MyError`), or `Data.TaggedError(...)` / `Schema.TaggedError(...)` calls. Any other base (domain classes, mixins, `Timeout`) is not judged.
 - Option `allowedBases` (string array, default exported constant `DEFAULT_ALLOWED_BASES = ['Timeout', 'OpFailure']`): identifiers exempt from `extendsError`. Passing the option REPLACES the default list.
-- A `Tagged(...)` argument that is not a string literal (identifier, template with substitutions) cannot be compared: no report.
+- The string is a string literal or a template literal without substitutions. Any other first argument (identifier, template with substitutions, spread `...args`, no argument) cannot be compared: no report, no crash.
+- Only the heritage call is compared. Members of the class body (a `name` or legacy `_tag` property, computed keys such as `['name']`) are not judged here and are never changed by the suggestion (`no-underscore-tag` owns `_tag`).
 - Syntax only. `@typed` does not apply; with or without `parserServices.program` the output is identical, nothing crashes.
 - Hosts: identical reports and suggestion outputs in oxlint (jsPlugins), ESLint 10 and rslint. Report positions are 1-based line:column of the node named in each scenario.
 
@@ -41,13 +43,13 @@ class NotFound extends Tagged('NotFound')<{ id: string }> {}
 ```
 
 ```gherkin
-@rule:no-tag-class-mismatch @phase3 @catalogue:9 @fix:suggest @D-24 @PT-14
+@rule:no-tag-class-mismatch @phase3 @catalogue:9 @fix:suggest @DL-58 @T-1125
 Scenario: the tag differs from the class name, report and suggestion
   Given the source below
   When the rule runs
-  Then it reports `tagMismatch` at 2:31 (the tag literal)
-  And it offers suggestion `renameTag` and no autofix
-  And applying suggestion `renameTag` gives the second block
+  Then it reports `tagMismatch` at 2:31 (the string given to `Tagged`)
+  And it offers the suggestion `renameTag` and no autofix
+  And applying the suggestion gives the second block
   And the quote style of the literal and the type argument list are unchanged
 ```
 ```ts
@@ -60,12 +62,12 @@ class NotFound extends Tagged('NotFound')<{ id: string }> {}
 ```
 
 ```gherkin
-@rule:no-tag-class-mismatch @phase3 @catalogue:9 @fix:suggest @D-24
+@rule:no-tag-class-mismatch @phase3 @catalogue:9 @fix:suggest @T-1125
 Scenario: a double-quoted tag keeps its quote style in the suggestion
   Given the source below
   When the rule runs
   Then it reports `tagMismatch` at 2:31
-  And applying suggestion `renameTag` gives the second block
+  And applying the suggestion `renameTag` gives the second block
 ```
 ```ts
 import { Tagged } from '@better-effect/core';
@@ -261,7 +263,7 @@ Scenario: same output with and without type information
   Given the source of the scenario "the tag differs from the class name"
   When the rule runs in ESLint with `parserServices.program`, in rslint, and in oxlint without it
   Then every host reports `tagMismatch` at 2:31 with the same message text
-  And every host offers `renameTag` with the same output
+  And every host offers the same suggestion output
   And no host crashes when `parserServices.program` is missing
 ```
 
@@ -269,9 +271,183 @@ Scenario: same output with and without type information
 @rule:no-tag-class-mismatch @phase3 @catalogue:9 @fix:suggest
 Scenario: idempotent second pass
   Given the output of applying `extendTagged` to `class Boom extends Error {}`
-  And the output of applying `renameTag` to the mismatching class
+  And the output of the `renameTag` suggestion of the mismatching class
   When the rule runs again on each output
   Then it reports nothing and offers nothing
+```
+
+## H7 `name` discriminant scenarios (T-1125)
+
+```gherkin
+@rule:no-tag-class-mismatch @catalogue:9 @fix:none @DL-58 @T-1125
+Scenario: valid, an H7 failure class whose name is read with e.name
+  Given the source below
+  When the rule runs
+  Then it reports nothing
+```
+```ts
+import { Tagged } from '@better-effect/core';
+class NotFound extends Tagged('NotFound')<{ id: string }> {}
+const isNotFound = (e: Error): boolean => e.name === 'NotFound';
+```
+
+```gherkin
+@rule:no-tag-class-mismatch @catalogue:9 @fix:suggest @DL-58 @T-1125
+Scenario: a legacy fixture that still declares `_tag` is still reported
+  Given the source below, where the class body still declares a `_tag` property
+  When the rule runs
+  Then it reports `tagMismatch` at 2:31
+  And applying the suggestion `renameTag` gives the second block
+  And the `_tag` member is unchanged
+```
+```ts
+import { Tagged } from '@better-effect/core';
+class NotFound extends Tagged('Missing')<{ id: string }> {
+  readonly _tag = 'Missing';
+}
+```
+```ts
+import { Tagged } from '@better-effect/core';
+class NotFound extends Tagged('NotFound')<{ id: string }> {
+  readonly _tag = 'Missing';
+}
+```
+
+```gherkin
+@rule:no-tag-class-mismatch @catalogue:9 @fix:suggest @T-1125
+Scenario: a renamed import of Tagged is compared too
+  Given the source below
+  When the rule runs
+  Then it reports `tagMismatch` at 2:26
+  And applying the suggestion `renameTag` gives the second block
+```
+```ts
+import { Tagged as T } from '@better-effect/core';
+class NotFound extends T('Missing') {}
+```
+```ts
+import { Tagged as T } from '@better-effect/core';
+class NotFound extends T('NotFound') {}
+```
+
+```gherkin
+@rule:no-tag-class-mismatch @catalogue:9 @fix:suggest @T-1125
+Scenario: a namespace import of core is compared too
+  Given the source below
+  When the rule runs
+  Then it reports `tagMismatch` at 2:36
+  And applying the suggestion `renameTag` gives the second block
+```
+```ts
+import * as core from '@better-effect/core';
+class NotFound extends core.Tagged('Missing')<{}> {}
+```
+```ts
+import * as core from '@better-effect/core';
+class NotFound extends core.Tagged('NotFound')<{}> {}
+```
+
+```gherkin
+@rule:no-tag-class-mismatch @catalogue:9 @fix:suggest @T-1125
+Scenario: Tagged imported from the kit entry of core is compared too
+  Given the source below
+  When the rule runs
+  Then it reports `tagMismatch` at 2:31
+  And applying the suggestion `renameTag` gives the second block
+```
+```ts
+import { Tagged } from '@better-effect/kit/core';
+class NotFound extends Tagged('Missing') {}
+```
+```ts
+import { Tagged } from '@better-effect/kit/core';
+class NotFound extends Tagged('NotFound') {}
+```
+
+```gherkin
+@rule:no-tag-class-mismatch @catalogue:9 @fix:suggest @T-1125
+Scenario: the called heritage form Tagged('T')<F>() is compared too
+  Given the source below
+  When the rule runs
+  Then it reports `tagMismatch` at 2:31
+  And applying the suggestion `renameTag` gives the second block
+```
+```ts
+import { Tagged } from '@better-effect/core';
+class NotFound extends Tagged('Missing')<{ id: string }>() {}
+```
+```ts
+import { Tagged } from '@better-effect/core';
+class NotFound extends Tagged('NotFound')<{ id: string }>() {}
+```
+
+```gherkin
+@rule:no-tag-class-mismatch @catalogue:9 @fix:suggest @T-1125
+Scenario: a template literal without substitutions is compared and keeps its backticks
+  Given the source below
+  When the rule runs
+  Then it reports `tagMismatch` at 2:31
+  And applying the suggestion `renameTag` gives the second block
+```
+```ts
+import { Tagged } from '@better-effect/core';
+class NotFound extends Tagged(`Missing`) {}
+```
+```ts
+import { Tagged } from '@better-effect/core';
+class NotFound extends Tagged(`NotFound`) {}
+```
+
+```gherkin
+@rule:no-tag-class-mismatch @catalogue:9 @fix:none @T-1125
+Scenario: exceptional, a spread argument cannot be compared
+  Given the source below
+  When the rule runs
+  Then it reports nothing and does not crash
+```
+```ts
+import { Tagged } from '@better-effect/core';
+const args = ['Missing'] as const;
+class NotFound extends Tagged(...args) {}
+```
+
+```gherkin
+@rule:no-tag-class-mismatch @catalogue:9 @fix:none @T-1125
+Scenario: exceptional, a template literal with a substitution cannot be compared
+  Given the source below
+  When the rule runs
+  Then it reports nothing and does not crash
+```
+```ts
+import { Tagged } from '@better-effect/core';
+const base = 'Not';
+class NotFound extends Tagged(`${base}Found`) {}
+```
+
+```gherkin
+@rule:no-tag-class-mismatch @catalogue:9 @fix:none @T-1125
+Scenario: exceptional, Tagged called without an argument is not judged
+  Given the source below
+  When the rule runs
+  Then it reports nothing and does not crash
+```
+```ts
+import { Tagged } from '@better-effect/core';
+class NotFound extends Tagged() {}
+```
+
+```gherkin
+@rule:no-tag-class-mismatch @catalogue:9 @fix:none @T-1125
+Scenario: exceptional, a computed `name` key in the class body is not judged
+  Given the source below, where the heritage string equals the class name
+  When the rule runs
+  Then it reports nothing and does not crash
+```
+```ts
+import { Tagged } from '@better-effect/core';
+class NotFound extends Tagged('NotFound')<{}> {
+  ['name'] = 'Other';
+}
 ```
 
 Unit tests are generated from this BDD description.
@@ -283,8 +459,8 @@ import { reportWithSuggestions } from '../support/cases.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { noTagClassMismatchRule } from '../../src/rules/no-tag-class-mismatch.ts';
 
-// The rule has no autofix, so no invalid case has a string `output` (`output: null`); suggestion outputs are
-// checked per report. Reports without a suggestion omit the `suggestions` key (the tester then requires that
+// `tagMismatch` is an editor suggestion only (decision #63 / PT-14, kept after T-1125): renaming the `name` can break `recover(op, { OldName })` elsewhere, so no case carries an autofix `output`.
+// Every case has `output: null`; suggestion outputs are checked per report. Reports without a suggestion omit the `suggestions` key (the tester then requires that
 // none is offered). The rule is syntax-only: the typed table only proves that type information changes nothing.
 const lines = (...rows: string[]): string => rows.join('\n');
 
@@ -343,7 +519,7 @@ const valid: ValidCase[] = [
     code: lines("import { Tagged } from 'some-other-lib';", "class Foo extends Tagged('Bar') {}"),
   },
   {
-    name: '[no-tag-class-mismatch] valid, the output of renameTag is accepted (idempotent)',
+    name: '[no-tag-class-mismatch] valid, the output of the renameTag suggestion is accepted (idempotent)',
     code: lines(
       "import { Tagged } from '@better-effect/core';",
       "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
@@ -361,6 +537,46 @@ const valid: ValidCase[] = [
     code: lines(
       "import { Tagged } from '@better-effect/core';",
       "const C = class Named extends Tagged('Named')<{}> {};",
+    ),
+  },
+  {
+    name: '[no-tag-class-mismatch] valid, an H7 failure class whose name is read with e.name',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "const isNotFound = (e: Error): boolean => e.name === 'NotFound';",
+    ),
+  },
+  {
+    name: '[no-tag-class-mismatch] exceptional, a spread argument cannot be compared',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "const args = ['Missing'] as const;",
+      'class NotFound extends Tagged(...args) {}',
+    ),
+  },
+  {
+    name: '[no-tag-class-mismatch] exceptional, a template literal with a substitution cannot be compared',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "const base = 'Not';",
+      'class NotFound extends Tagged(`${base}Found`) {}',
+    ),
+  },
+  {
+    name: '[no-tag-class-mismatch] exceptional, Tagged called without an argument is not judged',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      'class NotFound extends Tagged() {}',
+    ),
+  },
+  {
+    name: '[no-tag-class-mismatch] exceptional, a computed name key in the class body is not judged',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "class NotFound extends Tagged('NotFound')<{}> {",
+      "  ['name'] = 'Other';",
+      '}',
     ),
   },
 ];
@@ -528,6 +744,112 @@ const invalid: InvalidCase[] = [
         output: lines(
           "import { Tagged } from '@better-effect/core';",
           "const C = class Named extends Tagged('Named')<{}> {};",
+        ),
+      }),
+    ],
+    output: null,
+  },
+  {
+    name: '[no-tag-class-mismatch] a legacy fixture that still declares _tag is still reported',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "class NotFound extends Tagged('Missing')<{ id: string }> {",
+      "  readonly _tag = 'Missing';",
+      '}',
+    ),
+    errors: [
+      at('tagMismatch', 2, 31, {
+        id: 'renameTag',
+        output: lines(
+          "import { Tagged } from '@better-effect/core';",
+          "class NotFound extends Tagged('NotFound')<{ id: string }> {",
+          "  readonly _tag = 'Missing';",
+          '}',
+        ),
+      }),
+    ],
+    output: null,
+  },
+  {
+    name: '[no-tag-class-mismatch] a renamed import of Tagged is compared too',
+    code: lines(
+      "import { Tagged as T } from '@better-effect/core';",
+      "class NotFound extends T('Missing') {}",
+    ),
+    errors: [
+      at('tagMismatch', 2, 26, {
+        id: 'renameTag',
+        output: lines(
+          "import { Tagged as T } from '@better-effect/core';",
+          "class NotFound extends T('NotFound') {}",
+        ),
+      }),
+    ],
+    output: null,
+  },
+  {
+    name: '[no-tag-class-mismatch] a namespace import of core is compared too',
+    code: lines(
+      "import * as core from '@better-effect/core';",
+      "class NotFound extends core.Tagged('Missing')<{}> {}",
+    ),
+    errors: [
+      at('tagMismatch', 2, 36, {
+        id: 'renameTag',
+        output: lines(
+          "import * as core from '@better-effect/core';",
+          "class NotFound extends core.Tagged('NotFound')<{}> {}",
+        ),
+      }),
+    ],
+    output: null,
+  },
+  {
+    name: '[no-tag-class-mismatch] Tagged imported from the kit entry of core is compared too',
+    code: lines(
+      "import { Tagged } from '@better-effect/kit/core';",
+      "class NotFound extends Tagged('Missing') {}",
+    ),
+    errors: [
+      at('tagMismatch', 2, 31, {
+        id: 'renameTag',
+        output: lines(
+          "import { Tagged } from '@better-effect/kit/core';",
+          "class NotFound extends Tagged('NotFound') {}",
+        ),
+      }),
+    ],
+    output: null,
+  },
+  {
+    name: "[no-tag-class-mismatch] the called heritage form Tagged('T')<F>() is compared too",
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "class NotFound extends Tagged('Missing')<{ id: string }>() {}",
+    ),
+    errors: [
+      at('tagMismatch', 2, 31, {
+        id: 'renameTag',
+        output: lines(
+          "import { Tagged } from '@better-effect/core';",
+          "class NotFound extends Tagged('NotFound')<{ id: string }>() {}",
+        ),
+      }),
+    ],
+    output: null,
+  },
+  {
+    name: '[no-tag-class-mismatch] a template literal without substitutions is compared and keeps its backticks in the suggestion',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      'class NotFound extends Tagged(`Missing`) {}',
+    ),
+    errors: [
+      at('tagMismatch', 2, 31, {
+        id: 'renameTag',
+        output: lines(
+          "import { Tagged } from '@better-effect/core';",
+          'class NotFound extends Tagged(`NotFound`) {}',
         ),
       }),
     ],

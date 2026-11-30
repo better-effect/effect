@@ -8,7 +8,7 @@ import {
 } from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import { isImportedCallee } from '../kit/imports.ts';
-import { hasSpread, objectProperty, optionsArgument } from '../kit/options.ts';
+import { hasOpaqueKey, hasSpread, objectProperty, optionsArgument } from '../kit/options.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 
 /** Option keys of `repeat` that end it. */
@@ -44,6 +44,7 @@ export const noUnboundedRepeatRule: YagniRule = defineYagniRule({
         if (options === 'missing') return true;
         return (
           !hasSpread(options) &&
+          !hasOpaqueKey(options) &&
           REPEAT_BOUND_KEYS.every((key) => objectProperty(options, key) === undefined)
         );
       };
@@ -55,7 +56,11 @@ export const noUnboundedRepeatRule: YagniRule = defineYagniRule({
         const options = optionsArgument(parent, 2);
         if (options === 'missing') return false;
         if (options === 'opaque') return true;
-        return hasSpread(options) || objectProperty(options, 'signal') !== undefined;
+        return (
+          hasSpread(options) ||
+          hasOpaqueKey(options) ||
+          objectProperty(options, 'signal') !== undefined
+        );
       };
       const walk = (node: NodeRecord): void => {
         if (

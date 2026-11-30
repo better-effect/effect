@@ -1,4 +1,5 @@
-import { basename, extname, join } from 'node:path';
+import { createRequire } from 'node:module';
+import { basename, dirname, extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import type { Ports } from '../ports.ts';
@@ -51,6 +52,12 @@ const MINIFY_CONFIG = 'rslib.be-minify.config.ts';
 /** Extensions of an entry's built file. */
 const OUTPUT_EXTENSIONS: readonly string[] = ['.js', '.mjs', '.cjs'];
 
+/** Path of the `rslib` script that ships with the CLI (`@rslib/core`), used when the project has none. */
+export function ownRslibScript(): string {
+  const manifest = createRequire(import.meta.url).resolve('@rslib/core/package.json');
+  return join(dirname(manifest), 'bin', 'rslib.js');
+}
+
 /** Size of `bytes` after gzip at level 9. */
 export function gzipSize(bytes: Uint8Array): number {
   return gzipSync(bytes, { level: GZIP_LEVEL }).length;
@@ -92,6 +99,12 @@ async function entriesOfConfig(path: string): Promise<EntryMap | undefined> {
   }
 }
 
+/** `source.entry` of the rslib config of a worktree, `undefined` when it has no config or the config names no entry. */
+export async function configEntries(side: Worktree, ports: Ports): Promise<EntryMap | undefined> {
+  const config = await findConfig(side, ports);
+  return config === undefined ? undefined : entriesOfConfig(join(side.path, config));
+}
+
 /** Entries of a worktree: the `source.entry` of its rslib config (imported), else the entry named by package.json `main`, else `{ index: 'src/index.ts' }`. */
 export async function readEntries(side: Worktree, ports: Ports): Promise<EntryMap> {
   const config = await findConfig(side, ports);
@@ -119,9 +132,23 @@ function failure(message: string): BenchError {
   return new BenchError('build/failed', 7, message);
 }
 
-async function build(side: Worktree, config: string | undefined, ports: Ports): Promise<void> {
-  const args = ['exec', 'rslib', 'build', ...(config === undefined ? [] : ['-c', config])];
-  const result = await ports.exec.run('pnpm', args, side.path);
+/** Options of {@link measureBundles}. */
+export interface BundleOptions {
+  /** The `rslib` script to use when the project has no `node_modules/.bin/rslib` (default: the one of the CLI's `@rslib/core`). */
+  readonly rslibScript?: string;
+}
+
+async function build(
+  side: Worktree,
+  config: string | undefined,
+  ports: Ports,
+  rslibScript: string | undefined,
+): Promise<void> {
+  const flags = config === undefined ? [] : ['-c', config];
+  const result =
+    rslibScript === undefined
+      ? await ports.exec.run('pnpm', ['exec', 'rslib', 'build', ...flags], side.path)
+      : await ports.exec.run('node', [rslibScript, 'build', ...flags], side.path);
   if (result.code !== 0) {
     const output = `${result.stderr}\n${result.stdout}`.trim();
     throw failure(`the build exited with code ${String(result.code)}: ${output}`);
@@ -173,12 +200,16 @@ function minifyWrapper(base: string): string {
   ].join('\n');
 }
 
-/** Builds the worktree with the project's bundler (`rslib build`; a second build with minify on when the project does not minify) and measures each entry; a failed build rejects with a `BenchError` coded `build/failed` (exit 7). */
+/** Builds the worktree with the project's bundler (`rslib build`, or the CLI's own rslib when the project has none; a second build with minify on when the project does not minify) and measures each entry; a failed build rejects with a `BenchError` coded `build/failed` (exit 7). */
 export async function measureBundles(
   side: Worktree,
   entries: EntryMap,
   ports: Ports,
+  options: BundleOptions = {},
 ): Promise<BundleSizes> {
+  const ownScript = (await ports.fs.exists(join(side.path, 'node_modules', '.bin', 'rslib')))
+    ? undefined
+    : (options.rslibScript ?? ownRslibScript());
   const projectConfig = await findConfig(side, ports);
   const written: string[] = [];
   const write = async (name: string, text: string): Promise<void> => {
@@ -196,12 +227,12 @@ export async function measureBundles(
       projectConfig === undefined
         ? false
         : /\bminify\s*:\s*true\b/.test(await ports.fs.readText(join(side.path, projectConfig)));
-    await build(side, projectConfig === undefined ? baseConfig : undefined, ports);
+    await build(side, projectConfig === undefined ? baseConfig : undefined, ports, ownScript);
     const raw = await readOutputs(side, entries, ports);
     let min = raw;
     if (!minifies) {
       await write(MINIFY_CONFIG, minifyWrapper(baseConfig));
-      await build(side, MINIFY_CONFIG, ports);
+      await build(side, MINIFY_CONFIG, ports, ownScript);
       min = await readOutputs(side, entries, ports);
     }
     const sizes: Record<string, BundleSize> = {};

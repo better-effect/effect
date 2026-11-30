@@ -1,6 +1,6 @@
 import { isRecord, rangeOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { hasSpread, objectProperty } from '../../kit/options.ts';
+import { hasOpaqueKey, hasSpread, objectProperty } from '../../kit/options.ts';
 
 /** What the rule can read of the `secrets` option of a `config(...)` call. */
 export type SecretsListing =
@@ -41,7 +41,7 @@ export function readListing(call: NodeRecord): SecretsListing {
   if (list.length < 3) return { kind: 'missing', call };
   const options = list[2];
   if (!isRecord(options) || options['type'] !== 'ObjectExpression') return { kind: 'unknown' };
-  if (hasSpread(options)) return { kind: 'unknown' };
+  if (hasSpread(options) || hasOpaqueKey(options)) return { kind: 'unknown' };
   const property = objectProperty(options, 'secrets');
   if (property === undefined) {
     const properties = options['properties'];

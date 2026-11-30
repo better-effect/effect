@@ -387,6 +387,11 @@ import { object, string } from 'valibot';
 export const load20 = config(object({ apiKey: secret(string()) }), envSource());
 ```
 
+```gherkin
+Scenario: bracketed keys (T-1286, kit-computed-keys.feature.md)
+  Given options { ['secrets']: [['token']] } then the listed secret is not reported
+  And options { [key]: [['token']] } cannot be read, so `unlistedSecret` is reported at 4:39 covering "token: secret(string())" without a suggestion
+```
 Unit tests are generated from this BDD description.
 */
 
@@ -464,6 +469,14 @@ function invalid1(
 
 const valid: ValidCase[] = [
   {
+    name: '[no-unlisted-secret] valid, a bracketed `secrets` key lists the path',
+    code: lines(
+      "import { config, envSource, secret } from '@better-effect/config';",
+      "import { object, string } from 'valibot';",
+      "export const load21 = config(object({ token: secret(string()) }), envSource(), { ['secrets']: [['token']] });",
+    ),
+  },
+  {
     name: '[no-unlisted-secret] valid, the path is listed',
     code: lines(
       "import { config, envSource, secret } from '@better-effect/config';",
@@ -509,6 +522,18 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
+  invalid1(
+    'options with an unreadable computed key are reported without a suggestion',
+    lines(
+      "import { config, envSource, secret } from '@better-effect/config';",
+      "import { object, string } from 'valibot';",
+      'declare const key: string;',
+      "export const load22 = config(object({ token: secret(string()) }), envSource(), { [key]: [['token']] });",
+    ),
+    [at('unlistedSecret', 4, 39, 'token: secret(string())', undefined)],
+    null,
+    {},
+  ),
   invalid1(
     'a nested secret with no options gets the options object as a suggestion',
     lines(

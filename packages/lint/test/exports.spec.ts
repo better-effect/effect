@@ -23,7 +23,7 @@ Feature: public entry of @better-effect/lint
 
   Scenario: the entry exports the named defaults of check
     When the package entry is loaded
-    Then CHECK_DEFAULTS.agentBatchSize is 10
+    Then CHECK_DEFAULTS.agentBatchSize is 10, duplicateMinTokens is 50 and duplicateMinLines is 5
 
   Scenario: no wildcard re-exports
     When the source of the entry is read
@@ -93,6 +93,8 @@ describe('lint public entry', () => {
     const defaults = (await loadEntry())['CHECK_DEFAULTS'];
     expect(typeof defaults === 'object' && defaults !== null ? { ...defaults } : {}).toEqual({
       agentBatchSize: 10,
+      duplicateMinTokens: 50,
+      duplicateMinLines: 5,
     });
   });
 

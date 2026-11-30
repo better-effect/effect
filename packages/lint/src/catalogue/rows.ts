@@ -138,7 +138,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
   migrate('migrate-run', 'Effect run entry points become run and its result kinds', 'fix', {
     autoRun: [
       "Effect's runner rejects on failure, while `run` never rejects",
-      'Use `run(op, deps)` and an explicit kind check that rethrows the original error; see `#running`',
+      'Write `unwrap(await run(op, deps))` where the caller relied on the rejection, or switch on the result kind; see `#running`',
     ],
     autoRunExit: [
       'The exit value of Effect is a cause tree, while `run` returns a flat Outcome',
@@ -271,7 +271,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
   migrate('migrate-cache', 'Caches become memoised factories', 'fix', {
     autoMemo: [
       "Effect's cache object becomes a memoised factory",
-      'Use `memo(factory, { key, ttl, capacity })`; the TTL reads a Result (`result.ok`), not an Exit; see `#cache-memo`',
+      'Use `memo(factory, { key, ttl, capacity })`; the TTL reads a Result (`result.kind`), not an Exit; see `#cache-memo`',
     ],
     autoCacheGet: [
       '`Cache.get` is a call of the memoised function',
@@ -283,7 +283,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
     ],
     fallbackTtl: [
       'This TTL reads more than the Result of the load',
-      'Write `ttl: (result, key) => ms` by hand using `result.ok`, `result.value` or `result.error`; see `#cache-memo`',
+      'Write `ttl: (result, key) => ms` by hand using `result.kind`, `result.value` or `result.error`; see `#cache-memo`',
     ],
     fallbackCacheMember: [
       '`set` and `refresh` have no counterpart on `memo`',
@@ -465,7 +465,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       ],
       autoTaggedClass: [
         'A tagged data class has no counterpart',
-        "Write a plain class with `readonly _tag = 'T' as const` and readonly fields set in the constructor; see `#tagged-errors`",
+        "Write a plain class with `readonly kind = 'T'` and readonly fields set in the constructor; see `#tagged-errors`",
       ],
       autoDataClass: [
         'A data class has no counterpart',
@@ -863,7 +863,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     messages: {
       ignoredOutcome: [
         'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
-        'handle every `kind`, pass the result on, or in a test wrap it in `expectOk`',
+        'check `kind`, pass the result to `unwrap` or another function, or in a test wrap it in `expectOk`',
       ],
       expectOk: [
         'A test drops the result of `run` or `settle`',
@@ -1017,7 +1017,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     letter: 'R',
     messages: {
       resultInFactory: [
-        'A `wire` factory returns `ok(...)` or `err(...)`, which would be stored as the dependency itself',
+        'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
         'Return the value, or raise a typed failure through the factory context `fail`',
       ],
     },
@@ -1358,12 +1358,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     goal: 'Defects stay defects (G6)',
     severity: 'error',
     needs: 'syntax-subset',
-    fix: 'none',
+    fix: 'suggestion',
     letter: 'R',
     messages: {
       catchAllToFailure: [
         'A bare `catch` turns every error, including defects, into a typed failure',
         'use `recover` and list the error names you handle; let defects pass through',
+      ],
+      narrowByName: [
+        'This catch handles every error',
+        'add a check on `name` and rethrow the rest',
       ],
     },
     status: 'built',
@@ -1566,16 +1570,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
     messages: {
       missingOnExit: [
-        'A `scope` call does not state `onExit`, so how it ends its children is a silent default',
-        "Pass `{ onExit: 'abort' }` (aborts children still running, then waits, like Effect) or `{ onExit: 'join' }` (waits for them)",
+        'A `scope(...)` call does not state how it ends its children, so that is a silent default',
+        "Pass `scope(fn, { onExit: 'abort' })` (aborts children still running, then waits, like Effect) or `scope(fn, { onExit: 'join' })` (waits for them)",
       ],
       addOnExitAbort: [
         'This scope aborts the children still running when its body returns, then waits for them',
-        "State `onExit: 'abort'`",
+        "State `scope(fn, { onExit: 'abort' })`",
       ],
       addOnExitJoin: [
         'This scope waits for the children still running when its body returns',
-        "State `onExit: 'join'`",
+        "State `scope(fn, { onExit: 'join' })`",
       ],
     },
   }),
@@ -1704,7 +1708,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     goal: 'The `name` field, not `_tag`, tells errors apart (⚑ LB-02, DL-58)',
     severity: 'warn',
     needs: 'syntax',
-    fix: 'suggestion',
+    fix: 'fix',
     letter: 'flag',
     docRow: 'lint-and-tooling-plan §3.2c #58',
     messages: {

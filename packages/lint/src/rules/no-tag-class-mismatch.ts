@@ -1,10 +1,13 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, rangeOf, stringTextOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
+import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
+import type { BeName } from '../kit/better-effect-imports.ts';
+import { taggedHeritage } from '../kit/failure-tag.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { superTypeArgs } from '../kit/text.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -24,39 +27,18 @@ const NATIVE_ERRORS: ReadonlySet<string> = new Set([
   'AggregateError',
 ]);
 
-const CORE_SOURCE = '@better-effect/core';
-
-/** Local names bound to the `Tagged` value import of `@better-effect/core`. */
-function taggedImportNames(program: Node): ReadonlySet<string> {
-  const names = new Set<string>();
-  const body = asRecord(program)['body'];
-  if (!Array.isArray(body)) return names;
-  for (const statement of body as readonly unknown[]) {
-    if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') continue;
-    const source = statement['source'];
-    if (!isRecord(source) || source['value'] !== CORE_SOURCE) continue;
-    if (statement['importKind'] === 'type' || !Array.isArray(statement['specifiers'])) continue;
-    for (const specifier of statement['specifiers'] as readonly unknown[]) {
-      if (!isRecord(specifier) || specifier['type'] !== 'ImportSpecifier') continue;
-      if (specifier['importKind'] === 'type') continue;
-      const imported = specifier['imported'];
-      const local = specifier['local'];
-      const importedName = isRecord(imported) ? (imported['name'] ?? imported['value']) : undefined;
-      if (importedName === 'Tagged' && isRecord(local) && typeof local['name'] === 'string') {
-        names.add(local['name']);
-      }
-    }
-  }
-  return names;
-}
-
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
 function isErrorLike(name: string): boolean {
   return NATIVE_ERRORS.has(name) || name.endsWith('Error');
 }
 
-/** Requires failure classes to extend `Tagged(tag)` with a tag equal to the class name. */
+/** Quote character a replacement of `tag` keeps: the literal's own quote, or a backtick for a template literal. */
+function quoteOf(tag: NodeRecord): string {
+  return tag['type'] === 'TemplateLiteral' ? '`' : String(tag['raw']).charAt(0);
+}
+
+/** Requires failure classes to extend `Tagged(name)` with a string equal to the class name (H7: that string is `name`); the rename is only ever a suggestion (decision #63), it can break `recover(op, { OldName })` elsewhere. */
 export const noTagClassMismatchRule: YagniRule = defineYagniRule({
   name: 'no-tag-class-mismatch',
   meta: {
@@ -78,7 +60,8 @@ export const noTagClassMismatchRule: YagniRule = defineYagniRule({
   createOnce: (context) => {
     let allowed: ReadonlySet<string> = new Set(DEFAULT_ALLOWED_BASES);
     let bindings: Bindings = new Map();
-    let coreTagged: ReadonlySet<string> = new Set();
+    let beNames: ReadonlyMap<string, BeName> = new Map();
+    let beNamespaces: ReadonlyMap<string, string> = new Map();
 
     /** `Tagged('X')<...>` reads as an instantiation expression in some parsers; the call inside is what matters. */
     const baseExpression = (base: NodeRecord): NodeRecord => {
@@ -106,17 +89,16 @@ export const noTagClassMismatchRule: YagniRule = defineYagniRule({
       return (use?.module === 'Data' || use?.module === 'Schema') && use.member === 'TaggedError';
     };
 
-    const checkTagged = (node: NodeRecord, base: NodeRecord): void => {
+    const checkTagged = (node: NodeRecord, call: NodeRecord): void => {
       const name = isRecord(node['id']) ? node['id']['name'] : undefined;
-      const args = base['arguments'] as readonly NodeRecord[];
-      const tag = args[0];
-      if (typeof name !== 'string' || tag?.['type'] !== 'Literal') return;
-      if (typeof tag['value'] !== 'string' || tag['value'] === name) return;
-      const raw = String(tag['raw']);
-      const quote = raw.charAt(0);
-      const [start, end] = rangeOf(tag);
+      const args = call['arguments'];
+      const first: unknown = Array.isArray(args) ? (args as readonly unknown[])[0] : undefined;
+      const tag = stringTextOf(first);
+      if (typeof name !== 'string' || !isRecord(first) || tag === undefined || tag === name) return;
+      const quote = quoteOf(first);
+      const [start, end] = rangeOf(first);
       context.report({
-        node: asNode(tag),
+        node: asNode(first),
         messageId: 'tagMismatch',
         suggest: [
           {
@@ -154,17 +136,11 @@ export const noTagClassMismatchRule: YagniRule = defineYagniRule({
       const superClass = record['superClass'];
       if (!isRecord(superClass)) return;
       const base = baseExpression(superClass);
-      if (isEffectTaggedError(base)) {
+      const tagged = taggedHeritage({ ...record, superClass: base }, beNames, beNamespaces);
+      if (tagged !== undefined) {
+        checkTagged(record, tagged);
+      } else if (isEffectTaggedError(base)) {
         context.report({ node: asNode(superClass), messageId: 'notTagged' });
-      } else if (base['type'] === 'CallExpression') {
-        const callee = base['callee'];
-        if (
-          isRecord(callee) &&
-          callee['type'] === 'Identifier' &&
-          coreTagged.has(String(callee['name']))
-        ) {
-          checkTagged(record, base);
-        }
       } else if (base['type'] === 'Identifier') {
         checkError(record, base, String(base['name']));
       }
@@ -179,7 +155,8 @@ export const noTagClassMismatchRule: YagniRule = defineYagniRule({
         allowed = new Set(options.allowedBases);
       },
       Program(program: Node): void {
-        coreTagged = taggedImportNames(program);
+        beNames = betterEffectNames(program);
+        beNamespaces = betterEffectNamespaces(program);
         bindings = collectBindingsWithGlobals(
           context.sourceCode,
           program as unknown as ESTree.Program,
