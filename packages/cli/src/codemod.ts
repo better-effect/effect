@@ -31,6 +31,16 @@ export interface CodemodOptions {
   readonly plugin?: ESLint.Plugin;
 }
 
+/** Options one file gets from the importer scan, keyed by rule name without the plugin prefix. */
+export type FileHintOptions = Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
+
+/** Per-file rule options derived from how the given sources (absolute posix path to text) import each other. */
+export function hintRuleOptions(
+  sources: ReadonlyMap<string, string>,
+): ReadonlyMap<string, FileHintOptions> {
+  throw new Error(`not implemented (${String(sources.size)} sources)`);
+}
+
 /** A file the codemod could not read, parse or write. */
 export interface CodemodWriteError {
   readonly file: string;
