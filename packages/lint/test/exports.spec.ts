@@ -35,8 +35,10 @@ const ENTRY = '../src/index.ts';
 const ENTRY_PATH = new URL(ENTRY, import.meta.url);
 
 async function loadEntry(): Promise<Readonly<Record<string, unknown>>> {
-  const loaded: Record<string, unknown> = { ...(await import(ENTRY)) };
-  return loaded;
+  const loaded: unknown = await import(ENTRY);
+  return typeof loaded === 'object' && loaded !== null
+    ? Object.fromEntries(Object.entries(loaded))
+    : {};
 }
 
 function asEntries(value: unknown): readonly Record<string, unknown>[] {
