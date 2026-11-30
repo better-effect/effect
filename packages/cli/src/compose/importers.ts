@@ -910,3 +910,10 @@ export function scanFactoryMapImports(
   }
   return new Map([...result.entries()].sort(([a], [b]) => byText(a, b)));
 }
+
+/** Placeholder until the T-1410 scan lands: reads nothing. */
+export function scanOpImports(
+  sources: ReadonlyMap<string, string>,
+): ReadonlyMap<string, readonly string[]> {
+  return sources.size < 0 ? new Map([['', []]]) : new Map();
+}
