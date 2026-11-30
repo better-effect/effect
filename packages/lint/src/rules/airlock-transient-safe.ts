@@ -18,7 +18,7 @@ interface CommentSpan {
 }
 
 /** Punctuation allowed between a trailing comment and the element it justifies. */
-const CLOSERS = /^[\s,\]\)\};]*$/;
+const CLOSERS = /^[\s,\]){};]*$/;
 
 /** Expression wrappers that are looked through to reach an array literal. */
 const WRAPPERS: ReadonlySet<string> = new Set(['TSAsExpression', 'TSSatisfiesExpression']);
@@ -115,7 +115,7 @@ export const airlockTransientSafeRule: YagniRule = defineYagniRule({
         names = coreNames(program);
         namespaces = coreNamespaces(program);
         comments = context.sourceCode.getAllComments().map((comment) => {
-          const [start, end] = rangeOf(asRecord(comment as unknown as Node));
+          const [start, end] = rangeOf(asRecord(comment));
           return { value: comment.value, start, end };
         });
       },
