@@ -146,27 +146,71 @@ function seriesOf(runtime: readonly RuntimeSeries[], entry: string): RuntimeSeri
   return runtime.find((item) => item.entry === entry);
 }
 
-/** The gates of section 7.5 that `after` missed. */
-function gateMisses(before: SideMeasure, after: SideMeasure): readonly GateMiss[] {
+/** A miss of a gate where after must be at most `factor` times before. */
+function atMost(
+  gate: string,
+  was: number,
+  now: number,
+  factor: number,
+  entry?: string,
+): GateMiss | undefined {
+  const limit = was * factor;
+  if (now <= limit) return undefined;
+  return { gate, ...(entry === undefined ? {} : { entry }), before: was, after: now, limit };
+}
+
+/** A miss of a gate where after must be at least `factor` times before. */
+function atLeast(
+  gate: string,
+  was: number,
+  now: number,
+  factor: number,
+  entry: string,
+): GateMiss | undefined {
+  const limit = was * factor;
+  return now < limit ? { gate, entry, before: was, after: now, limit } : undefined;
+}
+
+/** One per-entry runtime gate: the median it reads from a series and the limit it applies. */
+interface RuntimeGate {
+  readonly gate: string;
+  readonly pick: (series: RuntimeSeries) => number | undefined;
+  readonly factor: number;
+  readonly direction: 'atMost' | 'atLeast';
+}
+
+const RUNTIME_GATES: readonly RuntimeGate[] = [
+  {
+    gate: 'throughput',
+    pick: (series) => series.io?.throughput.median,
+    factor: GATE_LIMITS.throughput,
+    direction: 'atLeast',
+  },
+  {
+    gate: 'loop',
+    pick: (series) => series.loop?.median,
+    factor: GATE_LIMITS.loop,
+    direction: 'atMost',
+  },
+  {
+    gate: 'heap',
+    pick: (series) => series.memory?.heapAfterGc.median,
+    factor: GATE_LIMITS.heap,
+    direction: 'atMost',
+  },
+  {
+    gate: 'coldStart',
+    pick: (series) => series.coldStart?.median,
+    factor: GATE_LIMITS.coldStart,
+    direction: 'atMost',
+  },
+];
+
+/** Bundle gate: every measure of every entry that exists on both sides. */
+function bundleMisses(before: BundleSizes, after: BundleSizes): readonly GateMiss[] {
   const misses: GateMiss[] = [];
-  const atMost = (gate: string, was: number, now: number, factor: number, entry?: string): void => {
-    const limit = was * factor;
-    if (now > limit) {
-      misses.push({
-        gate,
-        ...(entry === undefined ? {} : { entry }),
-        before: was,
-        after: now,
-        limit,
-      });
-    }
-  };
-  const atLeast = (gate: string, was: number, now: number, factor: number, entry: string): void => {
-    const limit = was * factor;
-    if (now < limit) misses.push({ gate, entry, before: was, after: now, limit });
-  };
-  for (const [entry, was] of Object.entries(before.bundle)) {
-    const now = after.bundle[entry];
+  for (const [entry, was] of Object.entries(before)) {
+    const now = after[entry];
     if (now === undefined) continue;
     for (const measure of BUNDLE_MEASURES) {
       const limit = was[measure] * GATE_LIMITS.bundle;
@@ -182,45 +226,38 @@ function gateMisses(before: SideMeasure, after: SideMeasure): readonly GateMiss[
       }
     }
   }
-  atMost(
+  return misses;
+}
+
+/** Runtime gates of one entry; a gate is judged only when both sides measured it. */
+function runtimeMisses(was: RuntimeSeries, now: RuntimeSeries): readonly GateMiss[] {
+  const misses: GateMiss[] = [];
+  for (const { gate, pick, factor, direction } of RUNTIME_GATES) {
+    const beforeValue = pick(was);
+    const afterValue = pick(now);
+    if (beforeValue === undefined || afterValue === undefined) continue;
+    const miss =
+      direction === 'atLeast'
+        ? atLeast(gate, beforeValue, afterValue, factor, was.entry)
+        : atMost(gate, beforeValue, afterValue, factor, was.entry);
+    if (miss !== undefined) misses.push(miss);
+  }
+  return misses;
+}
+
+/** The gates of section 7.5 that `after` missed. */
+function gateMisses(before: SideMeasure, after: SideMeasure): readonly GateMiss[] {
+  const misses: GateMiss[] = [...bundleMisses(before.bundle, after.bundle)];
+  const typecheck = atMost(
     'typecheck',
     before.typecheck.checkTime.median,
     after.typecheck.checkTime.median,
     GATE_LIMITS.typecheck,
   );
+  if (typecheck !== undefined) misses.push(typecheck);
   for (const was of before.runtime) {
     const now = seriesOf(after.runtime, was.entry);
-    if (now === undefined) continue;
-    if (was.io !== undefined && now.io !== undefined) {
-      atLeast(
-        'throughput',
-        was.io.throughput.median,
-        now.io.throughput.median,
-        GATE_LIMITS.throughput,
-        was.entry,
-      );
-    }
-    if (was.loop !== undefined && now.loop !== undefined) {
-      atMost('loop', was.loop.median, now.loop.median, GATE_LIMITS.loop, was.entry);
-    }
-    if (was.memory !== undefined && now.memory !== undefined) {
-      atMost(
-        'heap',
-        was.memory.heapAfterGc.median,
-        now.memory.heapAfterGc.median,
-        GATE_LIMITS.heap,
-        was.entry,
-      );
-    }
-    if (was.coldStart !== undefined && now.coldStart !== undefined) {
-      atMost(
-        'coldStart',
-        was.coldStart.median,
-        now.coldStart.median,
-        GATE_LIMITS.coldStart,
-        was.entry,
-      );
-    }
+    if (now !== undefined) misses.push(...runtimeMisses(was, now));
   }
   return misses;
 }

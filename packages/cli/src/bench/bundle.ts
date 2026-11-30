@@ -200,6 +200,53 @@ function minifyWrapper(base: string): string {
   ].join('\n');
 }
 
+/** The rslib script of the CLI itself when the project has no rslib of its own. */
+async function ownScriptFor(
+  side: Worktree,
+  options: BundleOptions,
+  ports: Ports,
+): Promise<string | undefined> {
+  const hasOwn = await ports.fs.exists(join(side.path, 'node_modules', '.bin', 'rslib'));
+  return hasOwn ? undefined : (options.rslibScript ?? ownRslibScript());
+}
+
+/** The size measures of every entry from its raw and minified output. */
+function sizesOf(
+  entries: EntryMap,
+  raw: Readonly<Record<string, Uint8Array>>,
+  min: Readonly<Record<string, Uint8Array>>,
+): BundleSizes {
+  const sizes: Record<string, BundleSize> = {};
+  for (const entry of Object.keys(entries)) {
+    const rawBytes = raw[entry] ?? new Uint8Array(0);
+    const minBytes = min[entry] ?? rawBytes;
+    sizes[entry] = {
+      raw: rawBytes.length,
+      rawGzip: gzipSize(rawBytes),
+      min: minBytes.length,
+      minGzip: gzipSize(minBytes),
+      minBrotli: brotliSize(minBytes),
+    };
+  }
+  return sizes;
+}
+
+/** The config to build with: the project's own or a generated one (written through `write`), and whether it minifies already. */
+async function resolveConfig(
+  side: Worktree,
+  entries: EntryMap,
+  projectConfig: string | undefined,
+  write: (name: string, text: string) => Promise<void>,
+  ports: Ports,
+): Promise<{ baseConfig: string; minifies: boolean }> {
+  if (projectConfig === undefined) {
+    await write(GENERATED_CONFIG, generatedConfig(entries));
+    return { baseConfig: GENERATED_CONFIG, minifies: false };
+  }
+  const text = await ports.fs.readText(join(side.path, projectConfig));
+  return { baseConfig: projectConfig, minifies: /\bminify\s*:\s*true\b/.test(text) };
+}
+
 /** Builds the worktree with the project's bundler (`rslib build`, or the CLI's own rslib when the project has none; a second build with minify on when the project does not minify) and measures each entry; a failed build rejects with a `BenchError` coded `build/failed` (exit 7). */
 export async function measureBundles(
   side: Worktree,
@@ -207,9 +254,7 @@ export async function measureBundles(
   ports: Ports,
   options: BundleOptions = {},
 ): Promise<BundleSizes> {
-  const ownScript = (await ports.fs.exists(join(side.path, 'node_modules', '.bin', 'rslib')))
-    ? undefined
-    : (options.rslibScript ?? ownRslibScript());
+  const ownScript = await ownScriptFor(side, options, ports);
   const projectConfig = await findConfig(side, ports);
   const written: string[] = [];
   const write = async (name: string, text: string): Promise<void> => {
@@ -218,15 +263,13 @@ export async function measureBundles(
     await ports.fs.writeText(path, text);
   };
   try {
-    let baseConfig = projectConfig;
-    if (baseConfig === undefined) {
-      baseConfig = GENERATED_CONFIG;
-      await write(GENERATED_CONFIG, generatedConfig(entries));
-    }
-    const minifies =
-      projectConfig === undefined
-        ? false
-        : /\bminify\s*:\s*true\b/.test(await ports.fs.readText(join(side.path, projectConfig)));
+    const { baseConfig, minifies } = await resolveConfig(
+      side,
+      entries,
+      projectConfig,
+      write,
+      ports,
+    );
     await build(side, projectConfig === undefined ? baseConfig : undefined, ports, ownScript);
     const raw = await readOutputs(side, entries, ports);
     let min = raw;
@@ -235,19 +278,7 @@ export async function measureBundles(
       await build(side, MINIFY_CONFIG, ports, ownScript);
       min = await readOutputs(side, entries, ports);
     }
-    const sizes: Record<string, BundleSize> = {};
-    for (const entry of Object.keys(entries)) {
-      const rawBytes = raw[entry] ?? new Uint8Array(0);
-      const minBytes = min[entry] ?? rawBytes;
-      sizes[entry] = {
-        raw: rawBytes.length,
-        rawGzip: gzipSize(rawBytes),
-        min: minBytes.length,
-        minGzip: gzipSize(minBytes),
-        minBrotli: brotliSize(minBytes),
-      };
-    }
-    return sizes;
+    return sizesOf(entries, raw, min);
   } finally {
     for (const path of written) await ports.fs.remove(path).catch(() => undefined);
   }
