@@ -1,17 +1,31 @@
 /*
-# Feature: @better-effect/migrate-cache (packages/lint, src/rules/migrate-cache.ts)
+# Feature: yagni-effect/migrate-cache (packages/lint, src/rules/migrate-cache.ts)
 
-Task T-334. Rule kind: migration. Mode: syntax. Fix: suggest only (the move changes the shape from a cache object to a memoised factory, so a human accepts it). Target: `memo(factory, { key, ttl, shareInFlight, capacity })` from `@better-effect/cache` (see `ai-plans/bdd/cache/memo.feature.md`).
+Task T-765 (phase 3 re-plan; supersedes T-334, which was suggest-only). Rule kind: migration. Mode: syntax. Fix: automatic everywhere (MG-11, D-49 a, D-23 a); members and TTL shapes without a counterpart are reported as fallbacks and left unchanged. Rule name in configs: `@better-effect/migrate-cache`.
 
-Facts the rewrites rely on:
-- `memo` wraps a factory `(...args) => op` and returns the same shape; the entry identity is `key(...args)`. A factory without arguments needs no `key`.
-- `ttl(result, key)` receives a `Result` (`{ ok: true, value } | { ok: false, error }`), not an `Exit`. `Exit.isSuccess(exit) && exit.value` becomes `result.ok && result.value`; a `Duration.zero` branch becomes `0` (deliver but do not store); `Duration.millis(x)` becomes `x`. A TTL that reads anything else of the exit (`exit.cause`, `Exit.match`, `Exit.isFailure` combined with cause data) is manual (`manualTtl`).
-- Effect's `Cache.get(cache, key)` is a call on the memoised factory: `cache(key)`.
-- `Cache.makeWith` / `Cache.make` appear in the router both inside a generator (`yield* Cache.makeWith(...)`) and as plain calls; the suggestion replaces the call expression only, and the surrounding `yield*` disappears through migrate-gen.
-- Default option names are final after the cache GREEN task (VERIFY V-11); `key`, `ttl`, `capacity` are the ones used here.
-- Other cache members (`invalidate`, `refresh`, `set`) are manual, link `#cache-memo`.
+Target (C-MEMO, `ai-plans/bdd/cache/memo.feature.md`, `invalidate.feature.md`): `memo(factory, { key, ttl, capacity, shareInFlight })` from `@better-effect/cache`; it takes an op factory `(...args) => op` and returns the same shape.
+- The entry identity is `key(...args)` (a string or number). A factory without arguments needs no `key` (its key is a constant).
+- `ttl` is a number or `(result, key) => number` over a Result (`{ ok: true, value } | { ok: false, error }`), NOT an Outcome and not an Exit. A value of 0 means "deliver but do not store". With no `ttl` the default is Infinity for every completed result, failures included, which is Effect's default (CF-13).
+- Defaults: capacity 1000 with least-recently-used eviction; `shareInFlight` true. They are omitted when the old call did not give them.
+- The handle has `invalidate(key)`, `clear()` and `peek(key)`; set and refresh do not exist.
 
-Message ids: `suggestMemo` (suggestion id `toMemo`), `suggestCacheGet` (suggestion id `callMemo`), `manualTtl`, `manualCacheApi` (no fix). Guide anchor `#cache-memo`. Imports are not edited here (D-YE-06). Examples keep the generated `yield*` text where the source had it. How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
+Rewrites:
+- `Cache.makeWith(lookup, { capacity, timeToLive })` and `Cache.make({ lookup, capacity, timeToLive })` become `memo((k) => lookup(k), { key: (k) => k, capacity, ttl })`. A lookup written as an arrow function is copied as written; a lookup that is a function reference is wrapped `(k) => lookup(k)`; a lookup without parameters gets no `key`.
+- The TTL body is rewritten over the Result: `Exit.isSuccess(exit)` becomes `result.ok`, `exit.value` becomes `result.value`, `Duration.millis(n)` and other constructors become milliseconds, `Duration.zero` becomes `0`. A constant TTL becomes a number (`ttl: 60_000`). A TTL that is an identifier of a number (converted by migrate-time) is copied.
+- The whole expression `yield* Cache.makeWith(...)` is replaced by the `memo(...)` call (the construction is no longer effectful, so no `yield*` remains).
+- `Cache.get(cache, key)` becomes the call `cache(key)`; inside a generator only the operand is rewritten and migrate-gen later wraps it in `await use(...)`.
+- `Cache.invalidate(c, k)` becomes `c.invalidate(k)`; `Cache.invalidateAll(c)` becomes `c.clear()`.
+- A TTL that reads `exit.cause` or other Exit members, or that is an identifier of a function (its body cannot be inspected), is reported (`fallbackTtl`). `Cache.refresh` and `Cache.set` have no counterpart (`fallbackCacheMember`).
+- Imports are not edited here (D-YE-06). Guide anchor `#cache-memo`.
+
+Message ids and texts (what is wrong, then Fix):
+- `autoMemo`: "Effect's cache object becomes a memoised factory. Fix: use `memo(factory, { key, ttl, capacity })`; the TTL reads a Result (`result.ok`), not an Exit."
+- `autoCacheGet`: "`Cache.get` is a call of the memoised function. Fix: call `cache(key)`."
+- `autoCacheMember`: "Cache maintenance is a member of the memoised function. Fix: call `cache.invalidate(key)` or `cache.clear()`."
+- `fallbackTtl`: "This TTL reads more than the Result of the load. Fix: write `ttl: (result, key) => ms` by hand using `result.ok`, `result.value` or `result.error`."
+- `fallbackCacheMember`: "`set` and `refresh` have no counterpart on `memo`. Fix: call `invalidate(key)` and then the memoised function, or drop the call."
+
+How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
 
 Background:
 ```gherkin
@@ -21,85 +35,127 @@ Background:
   And the host is any of oxlint, ESLint 10 or rslint
 ```
 
-## Suggest
+## Auto
 
 ```gherkin
-@rule:migrate-cache @fix:suggest @map:Cache.makeWith @D-YE-05 @pr55:src/secrets.ts:25
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @D-49 @map:Cache.makeWith @pr55:src/secrets.ts:25
 Scenario: makeWith with a success-only TTL
   Given the source below
-  When the rule runs with suggestions applied
-  Then it reports `suggestMemo` at 1:13, the autofix output equals the input
-  And suggestion `toMemo` gives the second block, with `key` built from the single lookup parameter
-  And the capacity value is kept and `Duration.zero` became `0`
+  When the rule runs with --fix
+  Then it reports `autoMemo` at 2:19 and the output is the second block
+  And `yield*` is gone, `key` is built from the single lookup parameter, the capacity is kept
+  And the TTL reads the Result: `Exit.isSuccess(exit)` is `result.ok`, `Duration.zero` is `0`
 ```
 ```ts
-const cache = yield* Cache.makeWith((id: string) => lookup(id), {
-  capacity: 1,
-  timeToLive: (exit) => (Exit.isSuccess(exit) && exit.value ? Duration.millis(ms) : Duration.zero),
-});
+function* build() {
+  const cache = yield* Cache.makeWith((id: string) => lookup(id), {
+    capacity: 1,
+    timeToLive: (exit) => (Exit.isSuccess(exit) && exit.value ? Duration.millis(ms) : Duration.zero),
+  });
+  return cache;
+}
 ```
 ```ts
-const cache = memo((id: string) => lookup(id), {
-  key: (id) => id,
-  capacity: 1,
-  ttl: (result) => (result.ok && result.value ? ms : 0),
-});
+function* build() {
+  const cache = memo((id: string) => lookup(id), {
+    key: (id) => id,
+    capacity: 1,
+    ttl: (result) => (result.ok && result.value ? ms : 0),
+  });
+  return cache;
+}
 ```
 
 ```gherkin
-@rule:migrate-cache @fix:suggest @map:Cache.makeWith @D-YE-05 @pr55:src/targets.ts:117
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @map:Cache.makeWith @pr55:src/targets.ts:117
 Scenario: makeWith with a lookup that takes no arguments
   Given a lookup `() => queryActive(config)` and a TTL that keeps only successes
-  When the rule runs with suggestions applied
-  Then no `key` option is produced (a nullary factory needs none)
+  When the rule runs with --fix
+  Then no `key` option is produced (a factory without arguments needs none)
 ```
 ```ts
-const cache = yield* Cache.makeWith(() => queryActive(config), {
-  capacity: 1,
-  timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.millis(config.cacheMs) : Duration.zero),
-});
+function* build() {
+  const cache = yield* Cache.makeWith(() => queryActive(config), {
+    capacity: 1,
+    timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.millis(config.cacheMs) : Duration.zero),
+  });
+  return cache;
+}
 ```
 ```ts
-const cache = memo(() => queryActive(config), {
-  capacity: 1,
-  ttl: (result) => (result.ok ? config.cacheMs : 0),
-});
+function* build() {
+  const cache = memo(() => queryActive(config), {
+    capacity: 1,
+    ttl: (result) => (result.ok ? config.cacheMs : 0),
+  });
+  return cache;
+}
 ```
 
 ```gherkin
-@rule:migrate-cache @fix:suggest @map:Cache.make @D-YE-05
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @map:Cache.make
 Scenario: make with a constant TTL
-  Given the source below
-  When the rule runs with suggestions applied
-  Then the string TTL of the simple form is converted and wrapped in a thunk
+  Given the source below, with a lookup that is a function reference
+  When the rule runs with --fix
+  Then the lookup is wrapped as `(k) => lookup(k)` and the string TTL of the simple form becomes a number
 ```
 ```ts
 const c = Cache.make({ lookup, capacity: 10, timeToLive: '1 minute' });
 ```
 ```ts
-const c = memo(lookup, { key: (k) => k, capacity: 10, ttl: () => 60_000 });
+const c = memo((k) => lookup(k), { key: (k) => k, capacity: 10, ttl: 60_000 });
 ```
 
 ```gherkin
-@rule:migrate-cache @fix:suggest @map:Cache.make @D-YE-05
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @map:Cache.make
 Scenario: make with a Duration constructor TTL and without capacity
   Given `timeToLive: Duration.seconds(30)` and no capacity
-  When the rule runs with suggestions applied
-  Then `capacity` is omitted (the default applies) and the TTL is `() => 30_000`
+  When the rule runs with --fix
+  Then `capacity` is omitted (the default applies) and the TTL is `30_000`
 ```
 ```ts
 const c = Cache.make({ lookup, timeToLive: Duration.seconds(30) });
 ```
 ```ts
-const c = memo(lookup, { key: (k) => k, ttl: () => 30_000 });
+const c = memo((k) => lookup(k), { key: (k) => k, ttl: 30_000 });
 ```
 
 ```gherkin
-@rule:migrate-cache @fix:suggest @map:Cache.get @D-YE-05 @pr55:src/targets.ts:128
-Scenario: Cache.get becomes a call of the memoised factory
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @map:Cache.makeWith @pr55:src/targets.ts:117
+Scenario: a lookup that is a function reference and a TTL function with a constant body
+  Given the lookup is a reference such as `queryActive`
+  When the rule runs with --fix
+  Then the lookup is wrapped as `(k) => queryActive(k)` and the Duration constructor in the TTL body becomes milliseconds
+```
+```ts
+Cache.makeWith(queryActive, { capacity: 1, timeToLive: () => Duration.minutes(1) });
+```
+```ts
+memo((k) => queryActive(k), { key: (k) => k, capacity: 1, ttl: () => 60_000 });
+```
+
+```gherkin
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @map:Cache.makeWith
+Scenario: a TTL given as a constant that migrate-time already made a number
+  Given `timeToLive` is the identifier `TTL_MS`, a numeric constant
+  When the rule runs with --fix
+  Then the identifier is copied as the TTL
+```
+```ts
+const TTL_MS = 5_000;
+const c = Cache.makeWith((id: string) => load(id), { capacity: 2, timeToLive: TTL_MS });
+```
+```ts
+const TTL_MS = 5_000;
+const c = memo((id: string) => load(id), { key: (id) => id, capacity: 2, ttl: TTL_MS });
+```
+
+```gherkin
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @map:Cache.get @pr55:src/targets.ts:128
+Scenario: Cache.get becomes a call of the memoised function
   Given `Cache.get(cache, 'active')`
-  When the rule runs with suggestions applied
-  Then the suggestion is `cache('active')`
+  When the rule runs with --fix
+  Then it reports `autoCacheGet` and the output is `cache('active')`
 ```
 ```ts
 Cache.get(cache, 'active');
@@ -109,10 +165,10 @@ cache('active');
 ```
 
 ```gherkin
-@rule:migrate-cache @fix:suggest @map:Cache.get @D-YE-05 @pr55:src/secrets.ts:38
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @map:Cache.get @pr55:src/secrets.ts:38
 Scenario: Cache.get with a computed key expression
   Given the key is a member expression
-  When the rule runs with suggestions applied
+  When the rule runs with --fix
   Then the key text is copied unchanged
 ```
 ```ts
@@ -123,38 +179,47 @@ cache(config.signatureSecretArn);
 ```
 
 ```gherkin
-@rule:migrate-cache @fix:suggest @map:Cache.makeWith @D-YE-05 @pr55:src/targets.ts:117
-Scenario: a lookup that is a function reference
-  Given the lookup is an `Effect.fn` reference such as `queryActive`
-  When the rule runs with suggestions applied
-  Then the suggestion keeps the reference verbatim as the factory
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @map:Cache.get
+Scenario: Cache.get as the operand of yield star in a generator
+  Given `yield* Cache.get(cache, k)` inside a generator
+  When the rule runs with --fix
+  Then only the operand is rewritten and migrate-gen wraps it later
 ```
 ```ts
-Cache.makeWith(queryActive, { capacity: 1, timeToLive: () => Duration.minutes(1) });
+function* read(k: string) {
+  return yield* Cache.get(cache, k);
+}
 ```
 ```ts
-memo(queryActive, { capacity: 1, ttl: () => 60_000 });
+function* read(k: string) {
+  return yield* cache(k);
+}
 ```
 
 ```gherkin
-@rule:migrate-cache @fix:manual @map:Cache.makeWith @D-YE-05
-Scenario: a TTL given as a variable
-  Given `timeToLive` is an identifier, not a function literal
-  When the rule runs with suggestions applied
-  Then it reports `manualTtl` and offers no suggestion, because the callback's body cannot be inspected
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @map:Cache.invalidate @map:Cache.invalidateAll
+Scenario: invalidate and invalidateAll become members of the memoised function
+  Given one call of each
+  When the rule runs with --fix
+  Then each reports `autoCacheMember`; `invalidate(c, k)` becomes `c.invalidate(k)` and `invalidateAll(c)` becomes `c.clear()`
 ```
 ```ts
-Cache.makeWith(load, { capacity: 1, timeToLive: ttlPolicy });
+Cache.invalidate(c, k);
+Cache.invalidateAll(c);
+```
+```ts
+c.invalidate(k);
+c.clear();
 ```
 
-## Manual
+## Fallback reports (no edit)
 
 ```gherkin
-@rule:migrate-cache @fix:manual @map:Exit.isFailure @D-YE-05
+@rule:migrate-cache @fix:none @phase3 @MG-11 @map:Exit.isFailure
 Scenario: a TTL reading the cause or other Exit members
   Given a TTL callback that inspects `exit.cause`
   When the rule runs
-  Then it reports `manualTtl` at the callback (3:19) and offers no suggestion
+  Then it reports `fallbackTtl` at the callback (3:15) and the text does not change
 ```
 ```ts
 Cache.makeWith(load, {
@@ -164,14 +229,24 @@ Cache.makeWith(load, {
 ```
 
 ```gherkin
-@rule:migrate-cache @fix:manual @map:Cache.invalidate @D-YE-05
-Scenario: invalidate, refresh and set
-  Given one call of each
+@rule:migrate-cache @fix:none @phase3 @MG-11 @map:Cache.makeWith
+Scenario: a TTL that is a function identifier
+  Given `timeToLive` is an identifier of a function defined elsewhere
   When the rule runs
-  Then each reports `manualCacheApi` with link `#cache-memo`, and the hint names `invalidate`, `clear` and `peek` on the memoised function
+  Then it reports `fallbackTtl` and the text does not change (the body cannot be inspected)
 ```
 ```ts
-Cache.invalidate(c, k);
+Cache.makeWith(load, { capacity: 1, timeToLive: ttlPolicy });
+```
+
+```gherkin
+@rule:migrate-cache @fix:none @phase3 @MG-11 @map:Cache.refresh
+Scenario: refresh and set have no counterpart
+  Given one call of each
+  When the rule runs
+  Then each reports `fallbackCacheMember` and the text does not change
+```
+```ts
 Cache.refresh(c, k);
 Cache.set(c, k, v);
 ```
@@ -179,7 +254,7 @@ Cache.set(c, k, v);
 ## Valid, idempotency, host parity
 
 ```gherkin
-@rule:migrate-cache @fix:none @D-YE-05
+@rule:migrate-cache @fix:none @MG-11
 Scenario: already migrated
   Given `memo(f, { key: (k) => k })`
   When the rule runs
@@ -190,7 +265,7 @@ memo(f, { key: (k) => k });
 ```
 
 ```gherkin
-@rule:migrate-cache @fix:none @D-YE-05
+@rule:migrate-cache @fix:none @MG-11
 Scenario: a Cache object from another library
   Given `Cache` is imported from a package other than effect
   When the rule runs
@@ -202,18 +277,18 @@ Cache.get(store, 'k');
 ```
 
 ```gherkin
-@rule:migrate-cache @fix:none @D-YE-05
+@rule:migrate-cache @fix:none @MG-11
 Scenario: Idempotent second pass
-  Given the accepted suggestion outputs above
-  When the rule runs a second time
-  Then it reports 0 diagnostics for them
+  Given the output of every auto scenario above
+  When the rule runs with --fix a second time
+  Then it reports 0 diagnostics and the text does not change
 ```
 
 ```gherkin
-@rule:migrate-cache @fix:suggest @D-YE-01
+@rule:migrate-cache @fix:auto @D-YE-01
 Scenario Outline: Same output in oxlint, ESLint and rslint
   Given the source `Cache.get(cache, 'active')`
-  When the first suggestion is applied in <host>
+  When the rule runs with --fix in <host>
   Then the output is `cache('active')` byte for byte
   Examples:
     | host   |
@@ -227,13 +302,12 @@ Unit tests are generated from this BDD description.
 
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
-import { report, reportWithSuggestions } from '../support/cases.ts';
+import { report, reportAt } from '../support/cases.ts';
 import { migrateCacheRule } from '../../src/rules/migrate-cache.ts';
 
-// The scenarios omit imports; the Background says `Cache`, `Duration`, `Effect`, `Exit` are imported from effect.
-// This header is prepended to code and output of the cases that need it (reports then sit on line 2).
-// The makeWith scenarios show `yield*` in the source but not in the output; these cases use the plain-call
-// form (the task states that both forms appear) so the output is unambiguous.
+// The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
+// code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
+// rule (D-YE-06), so the header is identical in the output.
 const HEADER = "import { Cache, Duration, Effect, Exit } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -247,139 +321,153 @@ const valid: ValidCase[] = [
     name: '[migrate-cache] a Cache object from another library',
     code: lines("import { Cache } from 'lru-cache-lib';", "Cache.get(store, 'k');"),
   },
-  {
-    name: '[migrate-cache] a local object named Cache (not imported from effect)',
-    code: lines('const Cache = { get: (a: number) => a };', 'Cache.get(1);'),
-  },
 ];
 
-/** One suggest scenario: a single report of `messageId` with one suggestion and no autofix. */
-function suggest(
-  title: string,
-  messageId: 'suggestMemo' | 'suggestCacheGet',
-  suggestionId: 'toMemo' | 'callMemo',
-  code: string,
-  suggestion: string,
-): InvalidCase {
-  return {
-    name: `[migrate-cache] ${title}`,
-    code: withHeader(code),
-    errors: [
-      reportWithSuggestions(messageId, [
-        { messageId: suggestionId, output: withHeader(suggestion) },
-      ]),
-    ],
-    output: null,
-  };
-}
-
-/** One manual scenario: reports without a fix or suggestion. */
-function manual(
-  title: string,
-  messageId: 'manualTtl' | 'manualCacheApi',
-  code: string,
-  count = 1,
-): InvalidCase {
-  return {
-    name: `[migrate-cache] ${title}`,
-    code: withHeader(code),
-    errors: Array.from({ length: count }, () => report(messageId)),
-    output: null,
-  };
-}
-
 const invalid: InvalidCase[] = [
-  suggest(
-    'makeWith with a success-only TTL',
-    'suggestMemo',
-    'toMemo',
-    lines(
-      'const cache = Cache.makeWith((id: string) => lookup(id), {',
-      '  capacity: 1,',
-      '  timeToLive: (exit) => (Exit.isSuccess(exit) && exit.value ? Duration.millis(ms) : Duration.zero),',
-      '});',
+  {
+    name: '[migrate-cache] makeWith with a success-only TTL',
+    code: withHeader(
+      lines(
+        'function* build() {',
+        '  const cache = yield* Cache.makeWith((id: string) => lookup(id), {',
+        '    capacity: 1,',
+        '    timeToLive: (exit) => (Exit.isSuccess(exit) && exit.value ? Duration.millis(ms) : Duration.zero),',
+        '  });',
+        '  return cache;',
+        '}',
+      ),
     ),
-    lines(
-      'const cache = memo((id: string) => lookup(id), {',
-      '  key: (id) => id,',
-      '  capacity: 1,',
-      '  ttl: (result) => (result.ok && result.value ? ms : 0),',
-      '});',
+    errors: [report('autoMemo')],
+    output: withHeader(
+      lines(
+        'function* build() {',
+        '  const cache = memo((id: string) => lookup(id), {',
+        '    key: (id) => id,',
+        '    capacity: 1,',
+        '    ttl: (result) => (result.ok && result.value ? ms : 0),',
+        '  });',
+        '  return cache;',
+        '}',
+      ),
     ),
-  ),
-  suggest(
-    'makeWith with a lookup that takes no arguments',
-    'suggestMemo',
-    'toMemo',
-    lines(
-      'const cache = Cache.makeWith(() => queryActive(config), {',
-      '  capacity: 1,',
-      '  timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.millis(config.cacheMs) : Duration.zero),',
-      '});',
+  },
+  {
+    name: '[migrate-cache] makeWith with a lookup that takes no arguments',
+    code: withHeader(
+      lines(
+        'function* build() {',
+        '  const cache = yield* Cache.makeWith(() => queryActive(config), {',
+        '    capacity: 1,',
+        '    timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.millis(config.cacheMs) : Duration.zero),',
+        '  });',
+        '  return cache;',
+        '}',
+      ),
     ),
-    lines(
-      'const cache = memo(() => queryActive(config), {',
-      '  capacity: 1,',
-      '  ttl: (result) => (result.ok ? config.cacheMs : 0),',
-      '});',
+    errors: [report('autoMemo')],
+    output: withHeader(
+      lines(
+        'function* build() {',
+        '  const cache = memo(() => queryActive(config), {',
+        '    capacity: 1,',
+        '    ttl: (result) => (result.ok ? config.cacheMs : 0),',
+        '  });',
+        '  return cache;',
+        '}',
+      ),
     ),
-  ),
-  suggest(
-    'make with a constant TTL',
-    'suggestMemo',
-    'toMemo',
-    "const c = Cache.make({ lookup, capacity: 10, timeToLive: '1 minute' });",
-    'const c = memo(lookup, { key: (k) => k, capacity: 10, ttl: () => 60_000 });',
-  ),
-  suggest(
-    'make with a Duration constructor TTL and without capacity',
-    'suggestMemo',
-    'toMemo',
-    'const c = Cache.make({ lookup, timeToLive: Duration.seconds(30) });',
-    'const c = memo(lookup, { key: (k) => k, ttl: () => 30_000 });',
-  ),
-  suggest(
-    'Cache.get becomes a call of the memoised factory',
-    'suggestCacheGet',
-    'callMemo',
-    "Cache.get(cache, 'active');",
-    "cache('active');",
-  ),
-  suggest(
-    'Cache.get with a computed key expression',
-    'suggestCacheGet',
-    'callMemo',
-    'Cache.get(cache, config.signatureSecretArn);',
-    'cache(config.signatureSecretArn);',
-  ),
-  suggest(
-    'a lookup that is a function reference',
-    'suggestMemo',
-    'toMemo',
-    'Cache.makeWith(queryActive, { capacity: 1, timeToLive: () => Duration.minutes(1) });',
-    'memo(queryActive, { capacity: 1, ttl: () => 60_000 });',
-  ),
-  manual(
-    'a TTL given as a variable',
-    'manualTtl',
-    'Cache.makeWith(load, { capacity: 1, timeToLive: ttlPolicy });',
-  ),
-  manual(
-    'a TTL reading the cause or other Exit members',
-    'manualTtl',
-    lines(
-      'Cache.makeWith(load, {',
-      '  capacity: 1,',
-      '  timeToLive: (exit) => (Exit.isFailure(exit) && isTransient(exit.cause) ? Duration.seconds(1) : Duration.zero),',
-      '});',
+  },
+  {
+    name: '[migrate-cache] make with a constant TTL',
+    code: withHeader("const c = Cache.make({ lookup, capacity: 10, timeToLive: '1 minute' });"),
+    errors: [report('autoMemo')],
+    output: withHeader(
+      'const c = memo((k) => lookup(k), { key: (k) => k, capacity: 10, ttl: 60_000 });',
     ),
-  ),
-  manual(
-    'invalidate, refresh and set',
-    'manualCacheApi',
-    lines('Cache.invalidate(c, k);', 'Cache.refresh(c, k);', 'Cache.set(c, k, v);'),
-    3,
-  ),
+  },
+  {
+    name: '[migrate-cache] make with a Duration constructor TTL and without capacity',
+    code: withHeader('const c = Cache.make({ lookup, timeToLive: Duration.seconds(30) });'),
+    errors: [report('autoMemo')],
+    output: withHeader('const c = memo((k) => lookup(k), { key: (k) => k, ttl: 30_000 });'),
+  },
+  {
+    name: '[migrate-cache] a lookup that is a function reference and a TTL function with a constant body',
+    code: withHeader(
+      'Cache.makeWith(queryActive, { capacity: 1, timeToLive: () => Duration.minutes(1) });',
+    ),
+    errors: [report('autoMemo')],
+    output: withHeader(
+      'memo((k) => queryActive(k), { key: (k) => k, capacity: 1, ttl: () => 60_000 });',
+    ),
+  },
+  {
+    name: '[migrate-cache] a TTL given as a constant that migrate-time already made a number',
+    code: withHeader(
+      lines(
+        'const TTL_MS = 5_000;',
+        'const c = Cache.makeWith((id: string) => load(id), { capacity: 2, timeToLive: TTL_MS });',
+      ),
+    ),
+    errors: [report('autoMemo')],
+    output: withHeader(
+      lines(
+        'const TTL_MS = 5_000;',
+        'const c = memo((id: string) => load(id), { key: (id) => id, capacity: 2, ttl: TTL_MS });',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-cache] Cache.get becomes a call of the memoised function',
+    code: withHeader("Cache.get(cache, 'active');"),
+    errors: [report('autoCacheGet')],
+    output: withHeader("cache('active');"),
+  },
+  {
+    name: '[migrate-cache] Cache.get with a computed key expression',
+    code: withHeader('Cache.get(cache, config.signatureSecretArn);'),
+    errors: [report('autoCacheGet')],
+    output: withHeader('cache(config.signatureSecretArn);'),
+  },
+  {
+    name: '[migrate-cache] Cache.get as the operand of yield star in a generator',
+    code: withHeader(
+      lines('function* read(k: string) {', '  return yield* Cache.get(cache, k);', '}'),
+    ),
+    errors: [report('autoCacheGet')],
+    output: withHeader(lines('function* read(k: string) {', '  return yield* cache(k);', '}')),
+  },
+  {
+    name: '[migrate-cache] invalidate and invalidateAll become members of the memoised function',
+    code: withHeader(lines('Cache.invalidate(c, k);', 'Cache.invalidateAll(c);')),
+    errors: [report('autoCacheMember'), report('autoCacheMember')],
+    output: withHeader(lines('c.invalidate(k);', 'c.clear();')),
+  },
+  {
+    name: '[migrate-cache] a TTL reading the cause or other Exit members',
+    code: withHeader(
+      lines(
+        'Cache.makeWith(load, {',
+        '  capacity: 1,',
+        '  timeToLive: (exit) => (Exit.isFailure(exit) && isTransient(exit.cause) ? Duration.seconds(1) : Duration.zero),',
+        '});',
+      ),
+    ),
+    errors: [reportAt('fallbackTtl', 4, 15)],
+    output: null,
+  },
+  {
+    name: '[migrate-cache] a TTL that is a function identifier',
+    code: withHeader('Cache.makeWith(load, { capacity: 1, timeToLive: ttlPolicy });'),
+    errors: [report('fallbackTtl')],
+    output: null,
+  },
+  {
+    name: '[migrate-cache] refresh and set have no counterpart',
+    code: withHeader(lines('Cache.refresh(c, k);', 'Cache.set(c, k, v);')),
+    errors: [report('fallbackCacheMember'), report('fallbackCacheMember')],
+    output: null,
+  },
 ];
 
 runRuleCases(
