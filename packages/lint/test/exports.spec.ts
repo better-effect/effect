@@ -21,6 +21,10 @@ Feature: public entry of @better-effect/lint
     When the package entry is loaded
     Then plugin, presets and configs are still exported
 
+  Scenario: the entry exports the named defaults of check
+    When the package entry is loaded
+    Then CHECK_DEFAULTS.agentBatchSize is 10
+
   Scenario: no wildcard re-exports
     When the source of the entry is read
     Then it contains no `export *`
@@ -83,6 +87,13 @@ describe('lint public entry', () => {
     expect(entry['plugin']).toBeDefined();
     expect(entry['presets']).toBeDefined();
     expect(entry['configs']).toBeDefined();
+  });
+
+  it('[exports] the entry exports the named defaults of check', async () => {
+    const defaults = (await loadEntry())['CHECK_DEFAULTS'];
+    expect(typeof defaults === 'object' && defaults !== null ? { ...defaults } : {}).toEqual({
+      agentBatchSize: 10,
+    });
   });
 
   it('[exports] no wildcard re-exports', async () => {

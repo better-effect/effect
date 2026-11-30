@@ -16,6 +16,20 @@ export interface CheckOptions {
   readonly strict: boolean;
   /** Print the findings as one JSON array. */
   readonly json: boolean;
+  /** Print one batch of findings and the number left (DL-49). */
+  readonly agent?: boolean;
+  /** Findings per batch in agent mode; default `CHECK_DEFAULTS.agentBatchSize`. */
+  readonly batchSize?: number;
+}
+
+/** One batch of findings for agent mode. */
+export interface AgentBatch {
+  /** The first findings in stable order (file, then line). */
+  readonly shown: readonly CheckFinding[];
+  readonly total: number;
+  readonly left: number;
+  /** "N of M findings shown, K left. Fix these, commit, run again." */
+  readonly summary: string;
 }
 
 /** Result of reading the arguments of `be check`. */
@@ -87,6 +101,11 @@ export function formatFinding(finding: CheckFinding): string {
   const place =
     finding.line === undefined ? finding.file : `${finding.file}:${String(finding.line)}`;
   return `${place}: ${finding.rule}: ${finding.message}`;
+}
+
+/** Sorts the findings (file, line) and takes the first `size`. RED stub. */
+export function agentBatch(findings: readonly CheckFinding[], size: number): AgentBatch {
+  throw new Error(`not implemented: ${String(findings.length)} ${String(size)}`);
 }
 
 /** Reads `--strict` and `--json`; any other argument is a usage error. */
