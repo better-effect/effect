@@ -1,4 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
+import { isEmitted } from '../../kit/emitted-names.ts';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { durationToMs } from '../../kit/duration.ts';
@@ -405,7 +406,7 @@ class Renderer {
     const args = call['arguments'] as readonly NodeRecord[];
     const first = args[0];
     if (isRecord(callee) && callee['type'] === 'CallExpression') {
-      if (nameOf(callee['callee']) !== 'op') return undefined;
+      if (!isEmitted(nameOf(callee['callee']), 'op')) return undefined;
       const spec = inlineOpSpec(this.env.sourceCode, call);
       const text = this.node(call);
       this.state.context.add('use');

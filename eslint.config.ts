@@ -63,6 +63,8 @@ export default defineConfig([
       '@better-effect/no-ignored-outcome': 'off',
       '@better-effect/no-instanceof-failure': 'off',
       '@better-effect/no-nonexhaustive-tag-switch': 'off',
+      // Failure specs feed the old `_tag` discriminant on purpose to prove it no longer matches (T-1139).
+      '@better-effect/no-underscore-tag': 'off',
     },
   },
   // Best-effort cleanup in the CLI ignores a failure on purpose; each catch carries a comment saying why (T-990).

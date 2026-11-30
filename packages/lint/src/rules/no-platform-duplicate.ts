@@ -94,74 +94,109 @@ export const noPlatformDuplicateRule: YagniRule = defineYagniRule({
         : undefined;
     };
 
+    /** Imported name of a value specifier, or undefined for namespace and other specifier kinds. */
+    const importedNameOf = (specifier: NodeRecord): string | undefined => {
+      if (specifier['type'] === 'ImportDefaultSpecifier') return 'default';
+      if (specifier['type'] !== 'ImportSpecifier') return undefined;
+      const imported = specifier['imported'] as NodeRecord;
+      return String(imported['name'] ?? imported['value']);
+    };
+
+    interface Usage {
+      readonly declaration: NodeRecord;
+      readonly specifier: NodeRecord;
+      readonly key: string;
+      readonly pair: PlatformPair & { readonly extra: boolean };
+      readonly references: readonly NodeRecord[];
+      readonly data: { readonly name: string; readonly module: string; readonly platform: string };
+    }
+
+    const reportUnfixable = (usage: Usage): void => {
+      const { specifier, key, pair, references, data } = usage;
+      if (!pair.extra && OP_ONLY_PAIRS.has(key)) {
+        for (const id of references) {
+          const call = isCallOf(id);
+          if (call !== undefined && opBodyAt(call, core) !== undefined) {
+            context.report({ node: asNode(call), messageId: 'platformDuplicate', data });
+          }
+        }
+      } else if (references.length > 0) {
+        context.report({ node: asNode(specifier), messageId: 'platformDuplicate', data });
+      }
+    };
+
+    const reportFixable = (usage: Usage): void => {
+      const { declaration, specifier, key, pair, references, data } = usage;
+      const arity = pair.extra ? undefined : FIX_ARITY.get(key);
+      const calls = references.flatMap((id) => {
+        const call = isCallOf(id);
+        return call === undefined ? [] : [call];
+      });
+      const safe = calls.filter(
+        (call) =>
+          (arity === undefined || (call['arguments'] as readonly unknown[]).length === arity) &&
+          !shadowed(call, pair.platform),
+      );
+      const removable = references.length === safe.length;
+      const fix = (fixer: Parameters<NonNullable<Parameters<Context['report']>[0]['fix']>>[0]) => {
+        const edits = safe.map((call) =>
+          fixer.replaceTextRange(
+            rangeOf(call['callee'] as NodeRecord) as [number, number],
+            pair.platform,
+          ),
+        );
+        if (removable) {
+          const range = importRemoval(declaration, specifier, context.sourceCode.text);
+          edits.push(fixer.removeRange([range[0], range[1]]));
+        }
+        return edits;
+      };
+      for (const call of calls) {
+        context.report({
+          node: asNode(call),
+          messageId: 'platformDuplicate',
+          data,
+          ...(safe.includes(call) ? { fix } : {}),
+        });
+      }
+    };
+
+    const handleSpecifier = (
+      declaration: NodeRecord,
+      specifier: NodeRecord,
+      source: string,
+    ): void => {
+      if (specifier['importKind'] === 'type') return;
+      const name = importedNameOf(specifier);
+      if (name === undefined) return;
+      const key = pairKey(source, name);
+      const pair = table.get(key);
+      if (pair === undefined) return;
+      const variable = context.sourceCode.getDeclaredVariables(
+        specifier as unknown as Parameters<Context['sourceCode']['getDeclaredVariables']>[0],
+      )[0];
+      if (variable === undefined) return;
+      const usage: Usage = {
+        declaration,
+        specifier,
+        key,
+        pair,
+        references: variable.references.map((r) => r.identifier as unknown as NodeRecord),
+        data: {
+          name: String((specifier['local'] as NodeRecord)['name']),
+          module: source,
+          platform: pair.platform,
+        },
+      };
+      if (pair.fixable) reportFixable(usage);
+      else reportUnfixable(usage);
+    };
+
     const handle = (declaration: NodeRecord): void => {
       const source = (declaration['source'] as NodeRecord)['value'];
       if (typeof source !== 'string' || declaration['importKind'] === 'type') return;
       for (const specifier of declaration['specifiers'] as readonly NodeRecord[]) {
-        if (specifier['importKind'] === 'type') continue;
-        let name: string;
-        if (specifier['type'] === 'ImportDefaultSpecifier') name = 'default';
-        else if (specifier['type'] === 'ImportSpecifier') {
-          const imported = specifier['imported'] as NodeRecord;
-          name = String(imported['name'] ?? imported['value']);
-        } else continue;
-        const pair = table.get(pairKey(source, name));
-        if (pair === undefined) continue;
-        const local = String((specifier['local'] as NodeRecord)['name']);
-        const variable = context.sourceCode.getDeclaredVariables(
-          specifier as unknown as Parameters<Context['sourceCode']['getDeclaredVariables']>[0],
-        )[0];
-        if (variable === undefined) continue;
-        const references = variable.references.map((r) => r.identifier as unknown as NodeRecord);
-        const data = { name: local, module: source, platform: pair.platform };
-        const opOnly = !pair.extra && OP_ONLY_PAIRS.has(pairKey(source, name));
-        if (!pair.fixable) {
-          if (opOnly) {
-            for (const id of references) {
-              const call = isCallOf(id);
-              if (call !== undefined && opBodyAt(call, core) !== undefined) {
-                context.report({ node: asNode(call), messageId: 'platformDuplicate', data });
-              }
-            }
-          } else if (references.length > 0) {
-            context.report({ node: asNode(specifier), messageId: 'platformDuplicate', data });
-          }
-          continue;
-        }
-        const arity = pair.extra ? undefined : FIX_ARITY.get(pairKey(source, name));
-        const calls = references.flatMap((id) => {
-          const call = isCallOf(id);
-          return call === undefined ? [] : [call];
-        });
-        const safe = calls.filter(
-          (call) =>
-            (arity === undefined || (call['arguments'] as readonly unknown[]).length === arity) &&
-            !shadowed(call, pair.platform),
-        );
-        const removable = references.length === safe.length;
-        const fix = (
-          fixer: Parameters<NonNullable<Parameters<Context['report']>[0]['fix']>>[0],
-        ) => {
-          const edits = safe.map((call) =>
-            fixer.replaceTextRange(
-              rangeOf(call['callee'] as NodeRecord) as [number, number],
-              pair.platform,
-            ),
-          );
-          if (removable) {
-            const range = importRemoval(declaration, specifier, context.sourceCode.text);
-            edits.push(fixer.removeRange([range[0], range[1]]));
-          }
-          return edits;
-        };
-        for (const call of calls) {
-          context.report({
-            node: asNode(call),
-            messageId: 'platformDuplicate',
-            data,
-            ...(safe.includes(call) ? { fix } : {}),
-          });
-        }
+        handleSpecifier(declaration, specifier, source);
       }
     };
 

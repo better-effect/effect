@@ -1,6 +1,7 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { childNodes, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { isEmitted } from '../../kit/emitted-names.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import {
   FAKE_CLOCK_NAME,
@@ -25,7 +26,7 @@ function nameOf(node: unknown): string | undefined {
 function isClockCall(node: unknown, context: ClockContext): boolean {
   if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
   return (
-    nameOf(node['callee']) === FAKE_CLOCK_NAME ||
+    isEmitted(nameOf(node['callee']), FAKE_CLOCK_NAME) ||
     isClockLayerCall(node, context) ||
     isClockEffectLayerCall(node, context) ||
     isTestClockLayerCall(node, context.bindings)

@@ -416,12 +416,16 @@ The built rules of the preset migrate-from-effect.
 | `no-throwing-parse` | `v.parse` throws, so bad input becomes a defect<br>A typed `ParseError` replaces the thrown library error | Use `await use(decode(schema)(input))` to get a typed `ParseError`<br>Use `await use(decode(schema)(input))` | warn | recommended, strict, migrate-from-effect |
 | `no-unannotated-factory` | A `wire` factory reads its deps without a type annotation, so the compiler cannot infer the chain<br>The map has no type that anchors inference of its factories | Add `satisfies Factories<AppDeps>` to the map<br>Add `satisfies Factories<AppDeps>` after the map | error | recommended, strict, migrate-from-effect |
 | `no-unbounded-repeat` | `repeat` has no `times` and no `until`, so only the signal can end it | Add a bound, or run it with a signal | warn | recommended, strict, migrate-from-effect |
+| `no-underscore-tag` | A `_tag` field is declared on an error class or read from an error, but errors here are told apart by the platform `name` field<br>This reads `_tag` | declare the class with `class NotFound extends Tagged('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`<br>read `name` instead | error | recommended, strict, migrate-from-effect |
 | `no-unfiltered-retry` | `retry` without `retryOnError` retries permanent failures such as `NotFound` | Add `retryOnError` with the names of the transient errors | warn | recommended, strict, migrate-from-effect |
 | `no-unmapped-failure` | `failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check | remove the cast and add the missing tag entry | error | recommended, strict, migrate-from-effect, typed |
+| `no-unused-deps` | The spec of this op declares a dep that its body never reads, so every caller has to provide something the op does not use | remove the dep from the spec, or read it from `deps` | warn | recommended, strict, migrate-from-effect |
 | `no-use-in-stream-callback` | `use(...)` inside a stream element callback ties the element to the body and loses the per-element signal | return the op instead of calling `use` | warn | recommended, strict, migrate-from-effect |
+| `race-semantics` | `race` here means the first to settle; in code that came from Effect it meant the first to succeed | Use `any` for the first success; keep `race` only where the first to settle is meant | warn | migrate-from-effect |
 | `require-abandon-after` | A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it<br>Bound the wait of this scope | Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does<br>Add `abandonAfter` with the suggested milliseconds to the scope options | error | recommended, strict, migrate-from-effect |
 | `require-using` | A resource, lease or permit is bound with `const`, so it is never released | Use `await using x = ...` (resource, lease) or `using x = ...` (permit) | error | recommended, strict, migrate-from-effect |
 | `unique-tag` | Two failure classes carry the same `name` string, so they merge in `recover` and on the wire | rename one class; the `name` equals the class name | error | recommended, strict, migrate-from-effect |
+| `unwrap-at-edges` | `unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost<br>This `unwrap` wraps `await run(...)` inside an op | write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test<br>write `await use(sub)` instead | error | recommended, strict, migrate-from-effect |
 <!-- /generated:rules -->
 
 ## deviations-touched
@@ -1305,6 +1309,10 @@ Wire factories are typed so the chain infers (G2). Severity: error. Fix: Add `sa
 
 Repeats are bounded (G3). Severity: warn. Fix: Add a bound, or run it with a signal.
 
+### rule-no-underscore-tag
+
+Errors are told apart by `name`, not `_tag` (DL-58). Severity: error. Fix: read `name` instead.
+
 ### rule-no-unfiltered-retry
 
 Retries skip permanent failures (G1). Severity: warn. Fix: Add `retryOnError` with the names of the transient errors.
@@ -1313,9 +1321,17 @@ Retries skip permanent failures (G1). Severity: warn. Fix: Add `retryOnError` wi
 
 Every failure tag has a mapping entry (G1). Severity: error. Fix: remove the cast and add the missing tag entry.
 
+### rule-no-unused-deps
+
+An op declares only the deps its body reads (G2). Severity: warn. Fix: remove the dep from the spec, or read it from `deps`.
+
 ### rule-no-use-in-stream-callback
 
 Stream callbacks return ops (G3). Severity: warn. Fix: return the op instead of calling `use`.
+
+### rule-race-semantics
+
+`race` is the first to settle; use `any` for the first success (DV-11). Severity: warn. Fix: Use `any` for the first success; keep `race` only where the first to settle is meant.
 
 ### rule-require-abandon-after
 
@@ -1328,6 +1344,10 @@ Resources, leases and permits are released (G4). Severity: error. Fix: Use `awai
 ### rule-unique-tag
 
 Failure tags identify one class (G1). Severity: error. Fix: rename one class; the `name` equals the class name.
+
+### rule-unwrap-at-edges
+
+`unwrap` belongs at edges, never inside an op (DL-62). Severity: error. Fix: write `await use(sub)` instead.
 
 ## offline-install
 

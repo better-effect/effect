@@ -66,6 +66,7 @@ import { noUnderscoreTagRule } from './no-underscore-tag.ts';
 import { noUnfilteredRetryRule } from './no-unfiltered-retry.ts';
 import { noUnlistedSecretRule } from './no-unlisted-secret.ts';
 import { noUnmappedFailureRule } from './no-unmapped-failure.ts';
+import { noUnusedDepsRule } from './no-unused-deps.ts';
 import { noUseInStreamCallbackRule } from './no-use-in-stream-callback.ts';
 import { raceSemanticsRule } from './race-semantics.ts';
 import { requireAbandonAfterRule } from './require-abandon-after.ts';
@@ -143,6 +144,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-unfiltered-retry': noUnfilteredRetryRule,
   'no-unlisted-secret': noUnlistedSecretRule,
   'no-unmapped-failure': noUnmappedFailureRule,
+  'no-unused-deps': noUnusedDepsRule,
   'no-use-in-stream-callback': noUseInStreamCallbackRule,
   'race-semantics': raceSemanticsRule,
   'require-abandon-after': requireAbandonAfterRule,

@@ -27,14 +27,13 @@ function isFunctionWithBody(node: unknown): node is NodeRecord {
   );
 }
 
-function declaredCandidates(declaration: unknown): readonly Candidate[] {
-  if (!isRecord(declaration)) return [];
-  if (declaration['type'] === 'FunctionDeclaration') {
-    return isFunctionWithBody(declaration)
-      ? [{ fn: declaration, at: isRecord(declaration['id']) ? declaration['id'] : declaration }]
-      : [];
-  }
-  if (declaration['type'] !== 'VariableDeclaration' || declaration['declare'] === true) return [];
+function functionCandidate(declaration: NodeRecord): readonly Candidate[] {
+  if (!isFunctionWithBody(declaration)) return [];
+  return [{ fn: declaration, at: isRecord(declaration['id']) ? declaration['id'] : declaration }];
+}
+
+function variableCandidates(declaration: NodeRecord): readonly Candidate[] {
+  if (declaration['declare'] === true) return [];
   const found: Candidate[] = [];
   for (const declarator of declaration['declarations'] as readonly NodeRecord[]) {
     const id = declarator['id'];
@@ -44,6 +43,13 @@ function declaredCandidates(declaration: unknown): readonly Candidate[] {
     }
   }
   return found;
+}
+
+function declaredCandidates(declaration: unknown): readonly Candidate[] {
+  if (!isRecord(declaration)) return [];
+  if (declaration['type'] === 'FunctionDeclaration') return functionCandidate(declaration);
+  if (declaration['type'] !== 'VariableDeclaration') return [];
+  return variableCandidates(declaration);
 }
 
 /** Top-level function declarations and function-valued constants by local name (for `export { h }`). */
@@ -58,31 +64,52 @@ function localCandidates(body: readonly NodeRecord[]): ReadonlyMap<string, Candi
   return locals;
 }
 
+function namedExportCandidates(
+  statement: NodeRecord,
+  locals: ReadonlyMap<string, Candidate>,
+): readonly Candidate[] {
+  if (statement['exportKind'] === 'type') return [];
+  if (isRecord(statement['declaration'])) return declaredCandidates(statement['declaration']);
+  if (isRecord(statement['source'])) return [];
+  const found: Candidate[] = [];
+  for (const specifier of statement['specifiers'] as readonly NodeRecord[]) {
+    const local = specifier['local'];
+    const candidate = isRecord(local) ? locals.get(String(local['name'])) : undefined;
+    if (candidate !== undefined) found.push(candidate);
+  }
+  return found;
+}
+
+function defaultExportCandidates(
+  statement: NodeRecord,
+  locals: ReadonlyMap<string, Candidate>,
+): readonly Candidate[] {
+  const declaration = statement['declaration'];
+  if (isRecord(declaration) && declaration['type'] === 'Identifier') {
+    const candidate = locals.get(String(declaration['name']));
+    return candidate === undefined ? [] : [candidate];
+  }
+  if (!isFunctionWithBody(declaration)) return [];
+  const id = declaration['id'];
+  return [{ fn: declaration, at: isRecord(id) ? id : declaration }];
+}
+
+function statementExports(
+  statement: NodeRecord,
+  locals: ReadonlyMap<string, Candidate>,
+): readonly Candidate[] {
+  if (statement['type'] === 'ExportNamedDeclaration')
+    return namedExportCandidates(statement, locals);
+  if (statement['type'] === 'ExportDefaultDeclaration') {
+    return defaultExportCandidates(statement, locals);
+  }
+  return [];
+}
+
 function exportedCandidates(body: readonly NodeRecord[]): readonly Candidate[] {
   const locals = localCandidates(body);
   const found: Candidate[] = [];
-  for (const statement of body) {
-    if (statement['type'] === 'ExportNamedDeclaration' && statement['exportKind'] !== 'type') {
-      if (isRecord(statement['declaration'])) {
-        found.push(...declaredCandidates(statement['declaration']));
-      } else if (!isRecord(statement['source'])) {
-        for (const specifier of statement['specifiers'] as readonly NodeRecord[]) {
-          const local = specifier['local'];
-          const candidate = isRecord(local) ? locals.get(String(local['name'])) : undefined;
-          if (candidate !== undefined) found.push(candidate);
-        }
-      }
-    } else if (statement['type'] === 'ExportDefaultDeclaration') {
-      const declaration = statement['declaration'];
-      if (isRecord(declaration) && declaration['type'] === 'Identifier') {
-        const candidate = locals.get(String(declaration['name']));
-        if (candidate !== undefined) found.push(candidate);
-      } else if (isFunctionWithBody(declaration)) {
-        const id = declaration['id'];
-        found.push({ fn: declaration, at: isRecord(id) ? id : declaration });
-      }
-    }
-  }
+  for (const statement of body) found.push(...statementExports(statement, locals));
   return found;
 }
 
