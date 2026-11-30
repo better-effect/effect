@@ -6,7 +6,7 @@ import { fateOf, lookup } from '../../mapping.ts';
 import type { GuideAnchor } from '../../mapping.ts';
 import {
   GENERATED_BY_NAME,
-  KNOWN_BY_NAME,
+  knownFor,
   MODULES_WITH_ENTRIES,
   RETIRED,
   importedName,
@@ -116,7 +116,8 @@ function isUnboundEffectModule(name: string, bindings: Bindings): boolean {
 
 function isImportableName(identifier: NodeRecord, name: string): boolean {
   return (
-    (KNOWN_BY_NAME.has(name) || GENERATED_BY_NAME.has(name)) && !isNamespaceUse(identifier, name)
+    (knownFor(name) !== undefined || GENERATED_BY_NAME.has(name)) &&
+    !isNamespaceUse(identifier, name)
   );
 }
 

@@ -1,6 +1,7 @@
 import type { Node, SourceCode } from '@oxlint/plugins';
 import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { aliasBase } from '../../kit/emitted-names.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import {
@@ -47,6 +48,18 @@ export const RETIRED: ReadonlySet<string> = new Set(RETIRED_NAMES);
 export const KNOWN_BY_NAME: ReadonlyMap<string, KnownName> = new Map(
   KNOWN_NAMES.map((entry) => [entry.name, entry]),
 );
+/** The value name an alias written by a fixer (`runOp`, `runOp2`) stands for; the alias is imported as `<name> as <alias>`. */
+export function knownFromAlias(alias: string): KnownName | undefined {
+  const base = aliasBase(alias);
+  const known = base === undefined ? undefined : KNOWN_BY_NAME.get(base);
+  return known === undefined || known.typeOnly ? undefined : known;
+}
+
+/** `KNOWN_NAMES` entry for a name or an alias of a value name. */
+export function knownFor(name: string): KnownName | undefined {
+  return KNOWN_BY_NAME.get(name) ?? knownFromAlias(name);
+}
+
 export const MODULES_WITH_ENTRIES: ReadonlySet<string> = new Set(
   MAPPING.map((entry) => entry.module).filter((module) => !BARE_IMPORT_MODULES.has(module)),
 );

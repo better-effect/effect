@@ -6,6 +6,7 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
+import { emittedName } from '../kit/emitted-names.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { withTestingBindings } from './migrate-time/testing-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
@@ -101,6 +102,9 @@ export const migrateRunRule: YagniRule = defineYagniRule({
     let bindings: Bindings = new Map();
     let testFile = false;
     let clockNames: ReadonlySet<string> = new Set();
+    /** Names the emitted core calls carry in this file (an alias when the file declares `run` or `unwrap` itself). */
+    const runName = (): string => emittedName(context.sourceCode, 'run');
+    const unwrapName = (): string => emittedName(context.sourceCode, 'unwrap');
 
     /** Identifier bound in the file to a fake clock (`fakeClock(...)` or `TestClock.layer()`): a run option, never deps. */
     const isClockName = (node: NodeRecord): boolean =>
@@ -159,8 +163,8 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       const depsText =
         provided === undefined ? '{}' : context.sourceCode.getText(asNode(provided.deps));
       return options === undefined
-        ? `run(${operandText}, ${depsText})`
-        : `run(${operandText}, ${depsText}, ${context.sourceCode.getText(asNode(options))})`;
+        ? `${runName()}(${operandText}, ${depsText})`
+        : `${runName()}(${operandText}, ${depsText}, ${context.sourceCode.getText(asNode(options))})`;
     };
 
     const replaceFix = (range: readonly [number, number], text: string) => (fixer: Fixer) =>
@@ -199,7 +203,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       const text = runOf(inner, options);
       const read =
         tag === undefined
-          ? `await ${text}.then((r) => (r.kind === 'failure' ? r.error : unwrap(r)))`
+          ? `await ${text}.then((r) => (r.kind === 'failure' ? r.error : ${unwrapName()}(r)))`
           : `expectFailure(await ${text}, '${tag}')`;
       const renames =
         declarator?.['type'] === 'VariableDeclarator' ? flippedTagReads(declarator) : [];
@@ -257,7 +261,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         context.report({
           node: reportNode,
           messageId: 'autoRun',
-          fix: replaceFix(rangeOf(call), `unwrap(await ${text})`),
+          fix: replaceFix(rangeOf(call), `${unwrapName()}(await ${text})`),
         });
         return;
       }
@@ -286,8 +290,8 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         messageId: 'autoRun',
         fix:
           awaited === undefined
-            ? replaceFix(rangeOf(call), `${text}.then(unwrap)`)
-            : replaceFix(rangeOf(awaited), `unwrap(await ${text})`),
+            ? replaceFix(rangeOf(call), `${text}.then(${unwrapName()})`)
+            : replaceFix(rangeOf(awaited), `${unwrapName()}(await ${text})`),
       });
     };
 
@@ -329,7 +333,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       if (
         !isRecord(callee) ||
         callee['type'] !== 'Identifier' ||
-        callee['name'] !== 'run' ||
+        callee['name'] !== runName() ||
         resolveEffectMember(asNode(callee), bindings) !== undefined ||
         provided === undefined ||
         second?.['type'] !== 'ObjectExpression' ||
@@ -351,7 +355,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         messageId: 'autoRunProvide',
         fix: replaceFix(
           rangeOf(record),
-          `run(${code.getText(asNode(provided.op))}, ${code.getText(asNode(provided.deps))}${tail})`,
+          `${runName()}(${code.getText(asNode(provided.op))}, ${code.getText(asNode(provided.deps))}${tail})`,
         ),
       });
       return true;
@@ -403,7 +407,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       if (
         !isRecord(callee) ||
         callee['type'] !== 'Identifier' ||
-        callee['name'] !== 'run' ||
+        callee['name'] !== runName() ||
         resolveEffectMember(asNode(callee), bindings) !== undefined ||
         args.length < 2 ||
         args.length > 3 ||
@@ -429,7 +433,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       context.report({
         node,
         messageId: 'autoRunFactoryDeps',
-        fix: replaceFix(rangeOf(record), `run(${wrapper}, {}${tail})`),
+        fix: replaceFix(rangeOf(record), `${runName()}(${wrapper}, {}${tail})`),
       });
       return true;
     };
@@ -439,7 +443,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       const parent = parentOf(call);
       const callee = parent?.['callee'];
       if (parent?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
-      if (callee['type'] === 'Identifier' && callee['name'] === 'run') return true;
+      if (callee['type'] === 'Identifier' && callee['name'] === runName()) return true;
       if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return false;
       const used = resolveEffectMember(asNode(callee), bindings);
       return used?.module === 'Effect' && used.member.startsWith('run');
