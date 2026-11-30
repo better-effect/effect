@@ -24,6 +24,8 @@ Context members are destructured only when used, always in the order `use, fail,
 
 Imports are not edited here (D-YE-06). Examples omit them.
 
+Option `memoExports` (T-1261, T-1000 part 5; type `RuleHints` of `@better-effect/lint`): `{ memoExports?: string[] }`, default none; the CLI importer scan fills it, per reading file, with the LOCAL names that this file binds to cache constructions exported by another module (the same list migrate-cache gets, T-1188/T-1189). A `yield*` operand that is a listed identifier, or an identifier declared in this file as `const name = Cache.make(...)` / `Cache.makeWith(...)` (T-887), is a memo read: it reads the memoised function, which is not an op. It becomes the plain name (`const cache = yield* makeItemCache` gives `const cache = makeItemCache`) and adds nothing to the spec (`Deps` of a memoised function is `never`, which would collapse the deps intersection). A later operand that calls the bound local (`yield* cache(key)`) is typed from the memo, never from the body local: `ErrorOf<ReturnType<typeof makeItemCache>>` / `Deps<ReturnType<typeof makeItemCache>>`. An unlisted name that is not declared as a construction in the file is an ordinary operand. Entries are strings, other keys and shapes are a schema error. The rule never reads other files.
+
 Message ids and texts (what is wrong, then Fix):
 - `autoGen`: "A generator is an Effect-style op body. Fix: `op<Spec>()(async ({ use }) => ...)` with `await use(...)`; a named `Effect.fn` keeps its name as the function name."
 - `autoSyncFunction`: "This generator only runs synchronously and has no async step. Fix: a plain function that throws the tagged error."
@@ -804,8 +806,6 @@ Scenario Outline: Same output in oxlint, ESLint and rslint
     | rslint |
 ```
 
-Unit tests are generated from this BDD description.
-
 ## Named ops (SP-15, DL-50, DV-37, T-1053a)
 
 Every op this rule writes is named where it is defined, as a named async function body (`name-your-ops` accepts it, core `op()` has no name argument yet). `Effect.fn('name')` and a named `fnUntraced` generator keep their own name. Otherwise the name is, in order: the const the call is initialised to, the const that holds the arrow function whose body is the call, the property key the call is the value of; with none of these the fallback site name `<file stem>_L<line>` (SP-15 gives `<file>:<line>`, not an identifier). A name the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` would stay an arrow, but a generator using `this` is already a `fallbackYield` report, so no such output exists. Naming is shared with migrate-combinators (`migrate-combinators/naming.ts`).
@@ -876,11 +876,157 @@ Scenario: an already named op is left alone
 ```ts
 const nap = op()(async function nap() { return 1; });
 ```
+
+## Memo reads (T-1261, MG-11, DL-56)
+
+A memo read inside a generator reads the memoised function; the spec is built from the memo, never from a local declared inside the op body (TS2304) and never from `Deps<typeof memo>` (= `never`, `run(op, {})` stops type-checking).
+
+```gherkin
+@rule:migrate-gen @fix:auto @MG-11 @DL-56 @T-1261 @e2e:e2e-sample/test/sample.test.ts:62
+Scenario: a same-file cache construction read with yield star becomes the plain name and types the later call from the memo
+  Given `const makeItemCache = Cache.makeWith(...)` in the file and a generator that reads `const cache = yield* makeItemCache` then `yield* cache('a')`
+  When the rule runs with --fix
+  Then the read is `const cache = makeItemCache`, the call is `await use(cache('a'))`
+  And the spec is `ErrorOf<ReturnType<typeof makeItemCache>>` / `Deps<ReturnType<typeof makeItemCache>>`, without `Deps<typeof makeItemCache>` and without `cache`
+```
+```ts
+import { Cache, Effect } from 'effect';
+const makeItemCache = Cache.makeWith((id: string) => Effect.succeed(id.length), { capacity: 16 });
+const program = Effect.gen(function* () {
+  const cache = yield* makeItemCache;
+  return yield* cache('a');
+});
+```
+```ts
+import { Cache, Effect } from 'effect';
+const makeItemCache = Cache.makeWith((id: string) => Effect.succeed(id.length), { capacity: 16 });
+const program = op<{ errors: ErrorOf<ReturnType<typeof makeItemCache>>; deps: Deps<ReturnType<typeof makeItemCache>> }>()(async function program({ use }) {
+  const cache = makeItemCache;
+  return await use(cache('a'));
+});
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @MG-11 @DL-56 @T-1261 @e2e:e2e-sample/test/sample.test.ts:62
+Scenario Outline: a listed cross-file memo read becomes the plain name and types the later call from the memo
+  Given the option `{ memoExports: ['<local>'] }`, the import `<import>` and a generator that reads `const cache = yield* <local>` then `yield* cache('a')`
+  When the rule runs with --fix
+  Then the read is `const cache = <local>` and the spec is `ErrorOf<ReturnType<typeof <local>>>` / `Deps<ReturnType<typeof <local>>>`
+  Examples:
+    | import                                                    | local         |
+    | import { makeItemCache } from './lookup.ts';              | makeItemCache |
+    | import { makeItemCache as itemCache } from './lookup.ts'; | itemCache     |
+```
+```ts
+import { makeItemCache as itemCache } from './lookup.ts';
+const program = Effect.gen(function* () {
+  const cache = yield* itemCache;
+  return yield* cache('a');
+});
+```
+```ts
+import { makeItemCache as itemCache } from './lookup.ts';
+const program = op<{ errors: ErrorOf<ReturnType<typeof itemCache>>; deps: Deps<ReturnType<typeof itemCache>> }>()(async function program({ use }) {
+  const cache = itemCache;
+  return await use(cache('a'));
+});
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @MG-11 @DL-56 @T-1261
+Scenario Outline: without the name in the list an imported read stays an ordinary operand
+  Given the option <options>, the import `import { makeItemCache as itemCache } from './lookup.ts';` and the same generator
+  When the rule runs with --fix
+  Then the read is `await use(itemCache)` and the spec is built from type queries as for any operand
+  Examples:
+    | options                         |
+    | none                            |
+    | `{ memoExports: [] }`           |
+    | `{ memoExports: ['otherCache'] }` |
+```
+```ts
+const program = op<{ errors: ErrorOf<typeof itemCache> | ErrorOf<ReturnType<typeof cache>>; deps: Deps<typeof itemCache> & Deps<ReturnType<typeof cache>> }>()(async function program({ use }) {
+  const cache = await use(itemCache);
+  return await use(cache('a'));
+});
+```
+
+```gherkin
+@rule:migrate-gen @fix:none @DL-56 @T-1261
+Scenario: the option shape is validated
+  Given the rule options `{ memoExports: ['makeItemCache'] }`, `{ memoExports: [] }` and `{}`
+  When the configuration is loaded
+  Then the host accepts each of them, and also a configuration without options
+  And it rejects `{ memoExports: 'makeItemCache' }`, `{ memoExports: [1] }` and an unknown key `{ memos: [] }`
+```
+
+## Cache.get on a memo local (T-1275, MG-11, DL-56)
+
+The Effect-era read `yield* Cache.get(cache, key)` on a local bound by a memo read is the same call as `yield* cache(key)` (migrate-cache rewrites it afterwards): the spec is typed from the memo, exactly as for the direct call. A `Cache.get` on a local that no memo read bound keeps the T-872 behaviour (an `await use(...)` operand with no spec ref).
+
+```gherkin
+@rule:migrate-gen @fix:auto @MG-11 @DL-56 @T-1275 @e2e:e2e-sample/test/sample.test.ts:56
+Scenario: a Cache.get on a same-file memo local is typed from the memo
+  Given `const makeItemCache = Cache.makeWith(...)` in the file and a generator that reads `const cache = yield* makeItemCache` then `yield* Cache.get(cache, 'a')` twice
+  When the rule runs with --fix
+  Then the read is `const cache = makeItemCache` and each get is `await use(Cache.get(cache, 'a'))` for migrate-cache to rewrite
+  And the spec is `ErrorOf<ReturnType<typeof makeItemCache>>` / `Deps<ReturnType<typeof makeItemCache>>` (listed once), not `op()`
+```
+```ts
+import { Cache, Effect } from 'effect';
+const makeItemCache = Cache.makeWith((id: string) => Effect.succeed(id.length), { capacity: 16 });
+const program = Effect.gen(function* () {
+  const cache = yield* makeItemCache;
+  const first = yield* Cache.get(cache, 'a');
+  const second = yield* Cache.get(cache, 'a');
+  return first + second;
+});
+```
+```ts
+import { Cache, Effect } from 'effect';
+const makeItemCache = Cache.makeWith((id: string) => Effect.succeed(id.length), { capacity: 16 });
+const program = op<{ errors: ErrorOf<ReturnType<typeof makeItemCache>>; deps: Deps<ReturnType<typeof makeItemCache>> }>()(async function program({ use }) {
+  const cache = makeItemCache;
+  const first = await use(Cache.get(cache, 'a'));
+  const second = await use(Cache.get(cache, 'a'));
+  return first + second;
+});
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @MG-11 @DL-56 @T-1275 @e2e:e2e-sample/test/sample.test.ts:56
+Scenario Outline: a Cache.get on a listed cross-file memo local is typed from the memo
+  Given the option `{ memoExports: ['<local>'] }`, the import `<import>` and the same generator reading `<local>`
+  When the rule runs with --fix
+  Then the spec is `ErrorOf<ReturnType<typeof <local>>>` / `Deps<ReturnType<typeof <local>>>`
+  Examples:
+    | import                                                    | local         |
+    | import { makeItemCache } from './lookup.ts';              | makeItemCache |
+    | import { makeItemCache as itemCache } from './lookup.ts'; | itemCache     |
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @MG-11 @DL-56 @T-1275
+Scenario: a Cache.get on a local that no memo read bound adds no spec ref
+  Given the option `{ memoExports: ['makeItemCache'] }` and a generator that only reads `yield* Cache.get(store, 'a')` where `store` is a parameter
+  When the rule runs with --fix
+  Then the get is `await use(Cache.get(store, 'a'))` and the generic stays `op()`
+```
+```ts
+const program = (store: Store) => op()(async function program({ use }) {
+  const first = await use(Cache.get(store, 'a'));
+  return first;
+});
+```
+
+Unit tests are generated from this BDD description.
 */
 
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
+import { describe, expect, it } from '@rstest/core';
 import { report, reportAt, reportWithSuggestions } from '../support/cases.ts';
+import { acceptsOptions } from '../support/options.ts';
 import { migrateGenRule } from '../../src/rules/migrate-gen.ts';
 
 // The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
@@ -1578,6 +1724,152 @@ const invalid: InvalidCase[] = [
 ];
 
 runRuleCases('migrate-gen', migrateGenRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+
+// T-1261: memo reads. The same-file case declares the construction; the cross-file cases import it and get
+// the local name through the `memoExports` option (filled per reading file by the CLI importer scan).
+const memoProgram = (local: string): string =>
+  lines(
+    'const program = Effect.gen(function* () {',
+    `  const cache = yield* ${local};`,
+    "  return yield* cache('a');",
+    '});',
+  );
+const memoOutput = (local: string): string =>
+  lines(
+    `const program = op<{ errors: ErrorOf<ReturnType<typeof ${local}>>; deps: Deps<ReturnType<typeof ${local}>> }>()(async function program({ use }) {`,
+    `  const cache = ${local};`,
+    "  return await use(cache('a'));",
+    '});',
+  );
+const SAME_FILE_MEMO = lines(
+  "import { Cache, Effect } from 'effect';",
+  'const makeItemCache = Cache.makeWith((id: string) => Effect.succeed(id.length), { capacity: 16 });',
+);
+const RENAMED_IMPORT = "import { makeItemCache as itemCache } from './lookup.ts';";
+const memoInvalid: InvalidCase[] = [
+  {
+    name: '[migrate-gen] T-1261 a same-file cache construction read with yield star becomes the plain name and types the later call from the memo',
+    filename: 'src/sample.ts',
+    code: lines(SAME_FILE_MEMO, memoProgram('makeItemCache')),
+    errors: [report('autoGen')],
+    output: lines(SAME_FILE_MEMO, memoOutput('makeItemCache')),
+  },
+  ...[
+    { imported: "import { makeItemCache } from './lookup.ts';", local: 'makeItemCache' },
+    { imported: RENAMED_IMPORT, local: 'itemCache' },
+  ].map(({ imported, local }): InvalidCase => ({
+    name: `[migrate-gen] T-1261 a listed cross-file memo read (${local}) becomes the plain name and types the later call from the memo`,
+    filename: 'src/sample.ts',
+    options: [{ memoExports: [local] }],
+    code: withHeader(lines(imported, memoProgram(local))),
+    errors: [report('autoGen')],
+    output: withHeader(lines(imported, memoOutput(local))),
+  })),
+  ...[
+    { label: 'no option', options: undefined },
+    { label: 'an empty list', options: [{ memoExports: [] }] },
+    { label: 'an unrelated list', options: [{ memoExports: ['otherCache'] }] },
+  ].map(({ label, options }): InvalidCase => ({
+    name: `[migrate-gen] T-1261 with ${label} an imported read stays an ordinary operand`,
+    filename: 'src/sample.ts',
+    ...(options === undefined ? {} : { options }),
+    code: withHeader(lines(RENAMED_IMPORT, memoProgram('itemCache'))),
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        RENAMED_IMPORT,
+        'const program = op<{ errors: ErrorOf<typeof itemCache> | ErrorOf<ReturnType<typeof cache>>; deps: Deps<typeof itemCache> & Deps<ReturnType<typeof cache>> }>()(async function program({ use }) {',
+        '  const cache = await use(itemCache);',
+        "  return await use(cache('a'));",
+        '});',
+      ),
+    ),
+  })),
+];
+
+// T-1275: `yield* Cache.get(<memo local>, key)` is the Effect-era spelling of `yield* cache(key)` (migrate-cache
+// rewrites it afterwards), so the spec is typed from the memo too. A get on an unbound local keeps T-872.
+const cacheGetProgram = (local: string): string =>
+  lines(
+    'const program = Effect.gen(function* () {',
+    `  const cache = yield* ${local};`,
+    "  const first = yield* Cache.get(cache, 'a');",
+    "  const second = yield* Cache.get(cache, 'a');",
+    '  return first + second;',
+    '});',
+  );
+const cacheGetOutput = (local: string): string =>
+  lines(
+    `const program = op<{ errors: ErrorOf<ReturnType<typeof ${local}>>; deps: Deps<ReturnType<typeof ${local}>> }>()(async function program({ use }) {`,
+    `  const cache = ${local};`,
+    "  const first = await use(Cache.get(cache, 'a'));",
+    "  const second = await use(Cache.get(cache, 'a'));",
+    '  return first + second;',
+    '});',
+  );
+const CACHE_HEADER = "import { Cache, Effect } from 'effect';";
+const cacheGetInvalid: InvalidCase[] = [
+  {
+    name: '[migrate-gen] T-1275 a Cache.get on a same-file memo local is typed from the memo',
+    filename: 'src/sample.ts',
+    code: lines(SAME_FILE_MEMO, cacheGetProgram('makeItemCache')),
+    errors: [report('autoGen')],
+    output: lines(SAME_FILE_MEMO, cacheGetOutput('makeItemCache')),
+  },
+  ...[
+    { imported: "import { makeItemCache } from './lookup.ts';", local: 'makeItemCache' },
+    { imported: RENAMED_IMPORT, local: 'itemCache' },
+  ].map(({ imported, local }): InvalidCase => ({
+    name: `[migrate-gen] T-1275 a Cache.get on a listed cross-file memo local (${local}) is typed from the memo`,
+    filename: 'src/sample.ts',
+    options: [{ memoExports: [local] }],
+    code: lines(CACHE_HEADER, imported, cacheGetProgram(local)),
+    errors: [report('autoGen')],
+    output: lines(CACHE_HEADER, imported, cacheGetOutput(local)),
+  })),
+  {
+    name: '[migrate-gen] T-1275 a Cache.get on a local that no memo read bound adds no spec ref',
+    filename: 'src/sample.ts',
+    options: [{ memoExports: ['makeItemCache'] }],
+    code: lines(
+      CACHE_HEADER,
+      'const program = (store: Store) => Effect.gen(function* () {',
+      "  const first = yield* Cache.get(store, 'a');",
+      '  return first;',
+      '});',
+    ),
+    errors: [report('autoGen')],
+    output: lines(
+      CACHE_HEADER,
+      'const program = (store: Store) => op()(async function program({ use }) {',
+      "  const first = await use(Cache.get(store, 'a'));",
+      '  return first;',
+      '});',
+    ),
+  },
+];
+
+runRuleCases(
+  'migrate-gen',
+  migrateGenRule,
+  { valid: [], invalid: [...memoInvalid, ...cacheGetInvalid] },
+  { hosts: ['eslint', 'oxlint'] },
+);
+
+describe('migrate-gen options', () => {
+  const NAME = 'migrate-gen';
+  it('[T-1261] accepts no option, an empty object and a list of memo names', () => {
+    expect(acceptsOptions(NAME, migrateGenRule, [])).toBe(true);
+    expect(acceptsOptions(NAME, migrateGenRule, [{}])).toBe(true);
+    expect(acceptsOptions(NAME, migrateGenRule, [{ memoExports: [] }])).toBe(true);
+    expect(acceptsOptions(NAME, migrateGenRule, [{ memoExports: ['makeItemCache'] }])).toBe(true);
+  });
+  it('[T-1261] rejects a string, a non-string entry and an unknown key', () => {
+    expect(acceptsOptions(NAME, migrateGenRule, [{ memoExports: 'makeItemCache' }])).toBe(false);
+    expect(acceptsOptions(NAME, migrateGenRule, [{ memoExports: [1] }])).toBe(false);
+    expect(acceptsOptions(NAME, migrateGenRule, [{ memos: [] }])).toBe(false);
+  });
+});
 
 // Typed mode (ESLint with projectService only; oxlint has no type information, D-YE-01).
 const typedInvalid: InvalidCase[] = [

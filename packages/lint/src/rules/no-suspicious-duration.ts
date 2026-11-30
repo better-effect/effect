@@ -1,7 +1,11 @@
 import type { Context, Fixer, Node, Scope } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord } from '../kit/ast.ts';
+import { asNode, asRecord, childNodes, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { beCallee, betterEffectNames, betterEffectNamespaces } from '../kit/be-imports.ts';
+import {
+  beCallee,
+  betterEffectNames,
+  betterEffectNamespaces,
+} from '../kit/better-effect-imports.ts';
 import { coreNames, isOpBody } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -25,6 +29,15 @@ export const MS_KEYS: readonly string[] = [
   'abandonAfter',
   'releaseDeadline',
 ];
+
+/** A block comment reading exactly `ms`, after nothing but spaces or tabs (sticky: matched at `lastIndex`). */
+const UNIT_COMMENT = /[ \t]*\/\*\s*ms\s*\*\//y;
+
+/** True when the unit comment `/* ms *\/` starts right after `end` in `text`. */
+function hasUnitCommentAt(text: string, end: number): boolean {
+  UNIT_COMMENT.lastIndex = end;
+  return UNIT_COMMENT.test(text);
+}
 
 /** Options of `no-suspicious-duration`. */
 export interface NoSuspiciousDurationOptions {
@@ -53,6 +66,8 @@ export const noSuspiciousDurationRule: YagniRule = defineYagniRule({
         'A number under 50 is passed as milliseconds, which is almost always seconds. Fix: Write the value in ms, for example `30_000`',
       toMilliseconds:
         'The number reads as seconds. Fix: Replace it with the value in milliseconds, for example `30_000`',
+      markMilliseconds:
+        'The number is meant in milliseconds. Fix: Add the unit comment `/* ms */` right after the number',
     },
   },
   defaultOptions: [{ minMs: DEFAULT_MIN_MS }],
@@ -96,20 +111,25 @@ export const noSuspiciousDurationRule: YagniRule = defineYagniRule({
           if (!isRecord(value) || value['type'] !== 'Literal') return;
           const number = value['value'];
           if (typeof number !== 'number' || !(number > 0 && number < minMs)) return;
+          if (hasUnitCommentAt(sourceCode.text, rangeOf(value)[1])) return;
           const replacement = thousandfold(sourceCode.getText(asNode(value)));
+          const marked = {
+            messageId: 'markMilliseconds',
+            fix: (fixer: Fixer) => fixer.insertTextAfter(asNode(value), ' /* ms */'),
+          };
           context.report({
             node: asNode(value),
             messageId: 'suspiciousDuration',
-            ...(replacement === undefined
-              ? {}
-              : {
-                  suggest: [
+            suggest:
+              replacement === undefined
+                ? [marked]
+                : [
                     {
                       messageId: 'toMilliseconds',
                       fix: (fixer: Fixer) => fixer.replaceText(asNode(value), replacement),
                     },
+                    marked,
                   ],
-                }),
           });
         };
         const visitCall = (call: NodeRecord): void => {

@@ -9,9 +9,12 @@ catalog:
   '@rslint/core': 0.10.1
   '@rstest/core': 0.12.6
   '@types/node': 24.19.4
+  '@types/pako': 2.0.3
   esbuild: 0.28.2
+  pako: 2.1.0
   eslint: 10.15.0
   jiti: 2.7.0
+  jscpd: 5.4.3
   nx: 24.0.6
   oxfmt: 0.77.0
   oxlint: 1.95.0

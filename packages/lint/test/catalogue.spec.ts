@@ -40,6 +40,17 @@ Feature: Rule catalogue
     Then each is one line in the documented field order
     And a severity outside error and warn is a type error
 
+  @DL-49 @PC-115 @D-H7-07
+  Scenario: an autofixable finding names the full command
+    Given an error with an autofix
+    Then its line ends with " | autofix: better-effect check --fix"
+    And AUTOFIX_SUFFIX is exactly that text
+
+  @PC-115 @D-H7-07
+  Scenario: no catalogue text names the old short command
+    Given every what and fix text of every row
+    Then none of them says to run `be` followed by a command
+
   Scenario: backlog rows stay out of presets
     Given the rows with status backlog
     Then they are in no generated preset
@@ -134,7 +145,14 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
-import { CATALOGUE, formatFinding, messagesOf, presetMembers, rowOf } from '../src/catalogue.ts';
+import {
+  AUTOFIX_SUFFIX,
+  CATALOGUE,
+  formatFinding,
+  messagesOf,
+  presetMembers,
+  rowOf,
+} from '../src/catalogue.ts';
 import type { CatalogueRow, Finding, PresetName } from '../src/catalogue.ts';
 import { borrowed } from '../src/presets.ts';
 import { rules } from '../src/rules/index.ts';
@@ -553,6 +571,10 @@ const MESSAGE_CONTRACTS: MessageTable = {
     toMilliseconds: [
       'The number reads as seconds',
       'Replace it with the value in milliseconds, for example `30_000`',
+    ],
+    markMilliseconds: [
+      'The number is meant in milliseconds',
+      'Add the unit comment `/* ms */` right after the number',
     ],
   },
   'no-tag-on-data': {
@@ -1239,8 +1261,23 @@ describe('formatFinding', () => {
 
   it('[catalogue] formats an error with an autofix suffix', () => {
     expect(formatFinding(base)).toBe(
-      'error @better-effect/no-floating-op src/pay.ts:12:3 result of use(...) is dropped, so its failure is lost | fix: put await in front of it | autofix: be check --fix',
+      'error @better-effect/no-floating-op src/pay.ts:12:3 result of use(...) is dropped, so its failure is lost | fix: put await in front of it | autofix: better-effect check --fix',
     );
+  });
+
+  it('[DL-49] an autofixable finding names the full command', () => {
+    expect(AUTOFIX_SUFFIX).toBe(' | autofix: better-effect check --fix');
+    expect(formatFinding(base).endsWith(' | autofix: better-effect check --fix')).toBe(true);
+  });
+
+  it('[PC-115] no catalogue text names the old short command', () => {
+    const oldCommand = /(^|[^\w./@-])be (check|upgrade|bench|report|--)/;
+    const offenders = CATALOGUE.flatMap((row) =>
+      Object.entries(row.messages)
+        .filter(([, message]) => oldCommand.test(message.what) || oldCommand.test(message.fix))
+        .map(([id]) => `${row.id}.${id}`),
+    );
+    expect(offenders).toEqual([]);
   });
 
   it('[catalogue] formats a warning without the autofix suffix', () => {

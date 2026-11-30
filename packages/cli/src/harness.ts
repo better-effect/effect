@@ -118,8 +118,9 @@ async function measureSide(
   measures: HarnessMeasures,
   ports: Ports,
 ): Promise<SideMeasure> {
-  const tests = await measures.runTests(side, options.runs, ports);
+  // The bundle first: tests may read the built output (e.g. dist/lambda.mjs), which a fresh worktree lacks.
   const bundle = await measures.measureBundles(side, entries, ports);
+  const tests = await measures.runTests(side, options.runs, ports);
   const typecheck = await measures.measureTypecheck(side, options.runs, ports);
   const runtime: RuntimeSeries[] = [];
   for (const name of Object.keys(entries)) {
@@ -216,7 +217,7 @@ function gateMisses(before: SideMeasure, after: SideMeasure): readonly GateMiss[
   return misses;
 }
 
-/** Measures `before` and `after` one side at a time (tests, bundle, type-check, runtime), compares and applies the gates; a failing measurement rejects with its `BenchError`. */
+/** Measures `before` and `after` one side at a time (bundle, tests, type-check, runtime), compares and applies the gates; a failing measurement rejects with its `BenchError`. */
 export async function runHarness(
   before: Worktree,
   after: Worktree,

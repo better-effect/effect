@@ -5,8 +5,8 @@ This guide is for an agent or a person who has run the codemod and now has to fi
 ## workflow
 
 1. Start from a clean git tree with a lockfile and a Node that satisfies the project's engines; otherwise the run stops with exit code 6.
-2. Run `be upgrade`. It rewrites imports and call sites, repairs types from the compiler's own diagnostics, runs the project's tests before and after, and writes a report. It never asks a question.
-3. Run `be check`. It reports every place where Effect is still present or where migrated code breaks a rule (the rules of the preset migrate-from-effect, listed below). Each finding links to a section of this guide and ends with a line that starts with "Fix:".
+2. Run `better-effect upgrade`. It rewrites imports and call sites, repairs types from the compiler's own diagnostics, runs the project's tests before and after, and writes a report. It never asks a question.
+3. Run `better-effect check`. It reports every place where Effect is still present or where migrated code breaks a rule (the rules of the preset migrate-from-effect, listed below). Each finding links to a section of this guide and ends with a line that starts with "Fix:".
 4. Fix the findings, then repeat step 3 until it is clean. Run the tests again.
 
 Exit code of the commands:
@@ -387,7 +387,7 @@ The built rules of the preset migrate-from-effect.
 | `no-floating-op` | The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost<br>The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost<br>This op is built but never run | Put `await` (or `return`) in front of it<br>Put `await` (or `return`) in front of it<br>Wrap it as `await use(<expr>)` | error | recommended, strict, migrate-from-effect |
 | `no-floating-promises` | A promise is created and neither awaited nor handled | Await it, return it, or hand it to a scope | error | recommended, strict, migrate-from-effect, typed |
 | `no-floating-spawn` | `s.spawn(...)` is used on a scope handle that outlives the scope body (stored, returned, used in a timer or callback), so the child has no owner to wait for it | Spawn only inside the `scope` callback and keep `s` local | error | recommended, strict, migrate-from-effect |
-| `no-generator-ops` | An op body is a generator (`function*`, `yield*`), but op bodies are plain async functions<br>An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions | Rewrite it as `async` with `await use(...)`<br>Run `be upgrade` (the `migrate-gen` rule converts it), or write an `async` op body with `await use(...)` | error | recommended, strict, migrate-from-effect |
+| `no-generator-ops` | An op body is a generator (`function*`, `yield*`), but op bodies are plain async functions<br>An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions | Rewrite it as `async` with `await use(...)`<br>Run `better-effect upgrade` (the `migrate-gen` rule converts it), or write an `async` op body with `await use(...)` | error | recommended, strict, migrate-from-effect |
 | `no-handle-in-op-body` | `memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache | Create it once in a `wire` factory or at module level | warn | recommended, strict, migrate-from-effect |
 | `no-ignored-outcome` | The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost<br>A test drops the result of `run` or `settle` | handle every `kind`, pass the result on, or in a test wrap it in `expectOk`<br>wrap the awaited call in `expectOk(...)` | warn | recommended, strict, migrate-from-effect |
 | `no-instanceof-failure` | `instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy | compare `e.name === 'Name'` | error | recommended, strict, migrate-from-effect |
@@ -406,7 +406,7 @@ The built rules of the preset migrate-from-effect.
 | `no-result-in-factory` | A `wire` factory returns `ok(...)` or `err(...)`, which would be stored as the dependency itself | Return the value, or raise a typed failure through the factory context `fail` | error | recommended, strict, migrate-from-effect |
 | `no-shared-op-state` | An op writes to state that outlives one run, so a retry or a memo re-run sees half-finished data | keep the state inside the op body, or put it in a handle created in a `wire` factory | warn | recommended, strict, migrate-from-effect |
 | `no-signal-swallow` | This catch or ignored result eats an abort, so a cancelled run carries on as if nothing happened<br>Rethrow the abort before the catch block handles the error | Rethrow the abort, or move the recovery into `recover` or `orElse`<br>Add a check of the run signal that rethrows the error as the first statement of the catch block | warn | recommended, strict, migrate-from-effect |
-| `no-suspicious-duration` | A number under 50 is passed as milliseconds, which is almost always seconds<br>The number reads as seconds | Write the value in ms, for example `30_000`<br>Replace it with the value in milliseconds, for example `30_000` | warn | recommended, strict, migrate-from-effect |
+| `no-suspicious-duration` | A number under 50 is passed as milliseconds, which is almost always seconds<br>The number reads as seconds<br>The number is meant in milliseconds | Write the value in ms, for example `30_000`<br>Replace it with the value in milliseconds, for example `30_000`<br>Add the unit comment `/* ms */` right after the number | warn | recommended, strict, migrate-from-effect |
 | `no-tag-class-mismatch` | The class name and the string given to `Tagged` differ, so logs and `name` disagree<br>A failure class extends an error class directly<br>This class still extends an Effect tagged error<br>The string given to `Tagged` differs from the class name<br>The class does not extend `Tagged` | make the two equal<br>Use `Tagged(name)` as the base class instead of the error class<br>Rewrite it to `Tagged(name)`<br>Replace the string with the class name<br>Use `Tagged('<ClassName>')<{}>` as the base class | error | recommended, strict, migrate-from-effect |
 | `no-throw-failure` | A tagged failure is thrown, so it becomes a defect and `recover` and `retryOnError` never see it<br>The failure is thrown, not returned | Return it with `return fail(new X(...))`<br>Return the failure with `return fail(...)` | error | recommended, strict, migrate-from-effect |
 | `no-throwing-parse` | `v.parse` throws, so bad input becomes a defect<br>A typed `ParseError` replaces the thrown library error | Use `await use(decode(schema)(input))` to get a typed `ParseError`<br>Use `await use(decode(schema)(input))` | warn | recommended, strict, migrate-from-effect |
@@ -490,7 +490,7 @@ After (real code, type-checked and run by the test suite; the example is `docs/m
 
 ```ts
 import { Tagged, op, run } from '@better-effect/core';
-import type { Result } from '@better-effect/core';
+import type { Outcome } from '@better-effect/core';
 
 class NotFound extends Tagged('not-found')<{ readonly id: number }> {}
 
@@ -501,8 +501,8 @@ const lookup = (id: number) =>
     return id * 7;
   });
 
-// run never rejects: it resolves a Result that is read by its `kind`.
-function describe(outcome: Result<number, NotFound>): string {
+// run never rejects: it resolves an outcome that is read by its `kind`.
+function describe(outcome: Outcome<number, NotFound>): string {
   if (outcome.kind === 'ok') return `ok:${String(outcome.value)}`;
   if (outcome.kind === 'failure') return `err:${outcome.error.name}`;
   return outcome.kind;
@@ -896,7 +896,7 @@ After (real code, type-checked and run by the test suite; the example is `docs/m
 
 ```ts
 import { Tagged, op, run, settle } from '@better-effect/core';
-import type { Op, Result } from '@better-effect/core';
+import type { Op, Outcome } from '@better-effect/core';
 
 class Bad extends Tagged('bad') {}
 
@@ -907,12 +907,12 @@ const broken = op()(async (): Promise<number> => {
 });
 
 // settle turns every ending of an op into a value; the settled op itself cannot fail.
-async function settled<A, E>(target: Op<A, E, object>): Promise<Result<A, E> | undefined> {
+async function settled<A, E>(target: Op<A, E, object>): Promise<Outcome<A, E> | undefined> {
   const outer = await run(settle(target));
   return outer.kind === 'ok' ? outer.value : undefined;
 }
 
-function show(outcome: Result<number, Bad> | undefined): string {
+function show(outcome: Outcome<number, Bad> | undefined): string {
   if (outcome?.kind === 'ok') return `ok:${String(outcome.value)}`;
   if (outcome?.kind === 'failure') return `err:${outcome.error.name}`;
   return outcome?.kind ?? 'none';
@@ -1063,7 +1063,7 @@ One heading per built rule of the preset migrate-from-effect, so the link in a f
 
 ### rule-airlock-transient-safe
 
-Transient lists contain only repeat-safe errors (G7). Severity: error. Fix: Justify it in a comment next to the entry, or remove it from `transient`.
+Transient lists contain only repeat-safe errors (G7). Severity: error. Fix: list only classes declared with the `transient` flag; retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry.
 
 ### rule-explicit-return-type
 
@@ -1147,7 +1147,7 @@ Durations, sleeps and clocks become milliseconds, op context calls and fake cloc
 
 ### rule-name-your-ops
 
-Ops have names in traces (QG-02). Severity: error. Fix: pass a name (`op('chargeCard')(...)`) or use a named function as the body.
+Ops have names in traces (QG-02). Severity: error. Fix: name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span.
 
 ### rule-no-ambient-clock
 
@@ -1159,7 +1159,7 @@ Ops declare every dependency they read (G2). Severity: warn. Fix: add it to the 
 
 ### rule-no-catch-all-in-op
 
-Defects stay defects (G6). Severity: error. Fix: use `recover` and list the tags you handle; let defects pass through.
+Defects stay defects (G6). Severity: error. Fix: use `recover` and list the error names you handle; let defects pass through.
 
 ### rule-no-detached-work
 
@@ -1179,7 +1179,7 @@ Migration is done when no Effect import remains (QG-03). Severity: error. Fix: R
 
 ### rule-no-empty-catch
 
-Errors are handled, not dropped (G6). Severity: error. Fix: handle the error (convert it with `recover` by tag), or rethrow it.
+Errors are handled, not dropped (G6). Severity: error. Fix: handle the error (convert it with `recover`, keyed by error `name`), or rethrow it.
 
 ### rule-no-escaping-lease-value
 
@@ -1215,7 +1215,7 @@ Settled outcomes are branched on kind (G6). Severity: warn. Fix: handle every `k
 
 ### rule-no-instanceof-failure
 
-Failures are compared by tag (G1). Severity: error. Fix: compare `e._tag === 'Name'`.
+Failures are compared by tag (G1). Severity: error. Fix: compare `e.name === 'Name'`.
 
 ### rule-no-instant-network-retry
 
@@ -1283,7 +1283,7 @@ Durations are written in milliseconds (QG-14). Severity: warn. Fix: Write the va
 
 ### rule-no-tag-class-mismatch
 
-A failure class and its tag agree (G1, QG-02). Severity: error. Fix: Make the tag equal the class name.
+A failure class and its tag agree (G1, QG-02). Severity: error. Fix: make the two equal.
 
 ### rule-no-throw-failure
 
@@ -1303,7 +1303,7 @@ Repeats are bounded (G3). Severity: warn. Fix: Add a bound, or run it with a sig
 
 ### rule-no-unfiltered-retry
 
-Retries skip permanent failures (G1). Severity: warn. Fix: Add `retryOnError` with the transient tags.
+Retries skip permanent failures (G1). Severity: warn. Fix: Add `retryOnError` with the names of the transient errors.
 
 ### rule-no-unmapped-failure
 
@@ -1323,7 +1323,7 @@ Resources, leases and permits are released (G4). Severity: error. Fix: Use `awai
 
 ### rule-unique-tag
 
-Failure tags identify one class (G1). Severity: error. Fix: rename one class; the tag equals the class name.
+Failure tags identify one class (G1). Severity: error. Fix: rename one class; the `name` equals the class name.
 
 ## offline-install
 
@@ -1331,7 +1331,7 @@ When the machine has no registry access, build the tarballs where there is acces
 
 1. On a connected machine run `pnpm nx run tools:pack`. It builds every publishable package and writes one tarball each into `artifacts/`, plus a `SHA256SUMS` file.
 2. Copy the folder to the target machine and verify the checksums.
-3. Install the tarballs, for example with `pnpm add ./artifacts/<package>.tgz`, then run `be upgrade` as usual.
+3. Install the tarballs, for example with `pnpm add ./artifacts/<package>.tgz`, then run `better-effect upgrade` as usual.
 
 ## pr55-worked-example
 

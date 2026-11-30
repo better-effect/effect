@@ -67,7 +67,8 @@
       "inputs": [
         "production",
         "{workspaceRoot}/tools/scripts/size-check.ts",
-        "{workspaceRoot}/tools/scripts/size-budgets.json"
+        "{workspaceRoot}/tools/scripts/size-budgets.json",
+        "{workspaceRoot}/pnpm-lock.yaml"
       ]
     },
     "format-check": {

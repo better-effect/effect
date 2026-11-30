@@ -1,7 +1,7 @@
 /*
 # Feature: yagni-effect/no-top-level-await (packages/lint, src/rules/no-top-level-await.ts)
 
-Task T-982 (lint backlog batch E, REPLAN-lint-backlog-2026-11-30). Catalogue row: #55 `no-top-level-await` (C-06, DL-37; runtime matrix G-11, CK-05; Q-LT-18), severity error, needs syntax, fix none, engine L1, letter I (preset `internal` only, the `src` folder of every package; the `be check` dist scan, step 7, is the authority on the built files). Rule name in configs: `@better-effect/no-top-level-await`. Unit tests are generated from this BDD description.
+Task T-982 (lint backlog batch E, REPLAN-lint-backlog-2026-11-30). Catalogue row: #55 `no-top-level-await` (C-06, DL-37; runtime matrix G-11, CK-05; Q-LT-18), severity error, needs syntax, fix none, engine L1, letter I (preset `internal` only, the `src` folder of every package; the `better-effect check` dist scan, step 7, is the authority on the built files). Rule name in configs: `@better-effect/no-top-level-await`. Unit tests are generated from this BDD description.
 
 A published package must not contain top-level await: an ESM module with one cannot be loaded by `require()` on Node 22.12 and later, and several targets of the runtime matrix reject it. The rule reports every `await`, `for await` and `await using` declaration that is not inside any function. Q-LT-18 default: an own rule (not a `no-restricted-syntax` selector), repository only, never in a user preset. No fix: the author moves the work into a function that the caller awaits.
 

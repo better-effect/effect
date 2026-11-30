@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { writeAtomic } from './atomic-write.ts';
 import { BenchError } from './bench/types.ts';
-import type { Worktree } from './bench/types.ts';
 import { check } from './check.ts';
 import { runCodemod } from './codemod.ts';
 import { compose } from './compose.ts';
@@ -27,6 +26,7 @@ import { resolveSite } from './report-sites.ts';
 import type { DraftFate } from './report-sites.ts';
 import type { ImportStyle, ProjectInfo, SiteDraft } from './types.ts';
 import { addBeforeWorktree, removeWorktree } from './worktree.ts';
+import type { BeforeWorktree } from './worktree.ts';
 
 /** How `timeout` semantics are migrated (`--semantics timeout=...`). */
 export type TimeoutSemantics = 'wait-for-cleanup' | 'deadline';
@@ -61,7 +61,7 @@ export const DEFAULT_STAGES: UpgradeStages = {
   writeReport,
 };
 
-/** Options of `be upgrade` (flags of the task, already parsed). */
+/** Options of `better-effect upgrade` (flags of the task, already parsed). */
 export interface UpgradeOptions {
   /** Absolute project root (the working tree is the after side). */
   readonly cwd: string;
@@ -89,7 +89,7 @@ export interface UpgradeOptions {
   readonly stages?: Partial<UpgradeStages>;
 }
 
-/** Result of reading the arguments of `be upgrade`. */
+/** Result of reading the arguments of `better-effect upgrade`. */
 export type ParsedUpgradeArgs =
   | { readonly ok: true; readonly options: Omit<UpgradeOptions, 'cwd' | 'stages' | 'nodeVersion'> }
   | { readonly ok: false; readonly message: string };
@@ -181,7 +181,7 @@ export function parseUpgradeArgs(args: readonly string[]): ParsedUpgradeArgs {
         break;
       }
       default:
-        return fail(`Unknown option: ${arg}. Run be --help for the options of upgrade.`);
+        return fail(`Unknown option: ${arg}. Run better-effect --help for the options of upgrade.`);
     }
   }
   return {
@@ -289,7 +289,7 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
     allowed: false,
   };
   let harness: HarnessResult | undefined;
-  let before: Worktree | undefined;
+  let before: BeforeWorktree | undefined;
 
   const writeRecord = async (code: ExitCode): Promise<void> => {
     const filesRewritten = changed.size > 0 && code !== ExitCode.OK;
@@ -503,6 +503,6 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
     }
     return code;
   } finally {
-    if (before !== undefined) await removeWorktree(cwd, before.path, ports);
+    if (before !== undefined) await removeWorktree(cwd, before.root, ports);
   }
 }

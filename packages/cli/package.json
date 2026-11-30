@@ -1,10 +1,10 @@
 {
   "name": "@better-effect/cli",
   "version": "0.1.0",
-  "description": "be: deterministic Effect to better-effect migration CLI.",
+  "description": "better-effect: deterministic Effect to better-effect migration CLI.",
   "license": "MIT",
   "bin": {
-    "be": "./dist/main.js"
+    "better-effect": "./dist/main.js"
   },
   "files": [
     "dist",

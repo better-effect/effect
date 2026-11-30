@@ -1,10 +1,11 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { defineYagniRule } from '../kit/create-rule.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
+import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
@@ -21,7 +22,9 @@ import {
   LAYER_MERGE_MEMBERS,
   managedRuntimeFix,
   mergeItems,
+  plainDepsOf,
 } from './migrate-services/layers.ts';
+import type { PlainDeps } from './migrate-services/layers.ts';
 import {
   declarationText,
   genericTagReplacement,
@@ -33,6 +36,14 @@ import { messagesOf } from '../catalogue.ts';
 import { depKey } from '../kit/names.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
+type Options = readonly [
+  {
+    readonly providedDepsExports: RuleHints['providedDepsExports'];
+    /** `"<local name>:<Service>"` per imported plain deps factory this file merges (T-1270). */
+    readonly plainDepsImports: readonly string[];
+  },
+];
+const DEFAULT_OPTIONS: Options = [{ providedDepsExports: [], plainDepsImports: [] }];
 
 /** Rewrites Effect services and layers (Context.Service, Layer.*, ManagedRuntime) into interfaces, factories and `wire`. */
 export const migrateServicesRule: YagniRule = defineYagniRule({
@@ -40,16 +51,27 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
   meta: {
     type: 'problem',
     fixable: 'code',
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: {
+          providedDepsExports: { type: 'array', items: { type: 'string' } },
+          plainDepsImports: { type: 'array', items: { type: 'string' } },
+        },
+        additionalProperties: false,
+      },
+    ],
     docs: {
       description: 'Replace Effect services and layers with interfaces, factories and wire.',
       url: guideUrl('services-wire'),
     },
     messages: messagesOf('migrate-services'),
   },
-  defaultOptions: [],
+  defaultOptions: DEFAULT_OPTIONS,
   createOnce: (context) => {
     let bindings: Bindings = new Map();
+    let hinted: ReadonlySet<string> = new Set();
+    let plain: PlainDeps = new Map();
 
     const replacing = (range: readonly [number, number], text: string) => (fixer: Fixer) =>
       fixer.replaceTextRange([range[0], range[1]], text);
@@ -118,7 +140,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
     const checkLayerCall = (node: Node, record: NodeRecord, member: string): void => {
       if (isInsideLayerMerge(record, bindings) || isManagedRuntimeLayer(record, bindings)) return;
       if (LAYER_MERGE_MEMBERS.has(member)) {
-        const items = mergeItems(context.sourceCode, record, bindings);
+        const items = mergeItems(context.sourceCode, record, bindings, plain);
         if (items === undefined) context.report({ node, messageId: 'fallbackLayer' });
         else if (!pending(node, record)) {
           fixed(node, 'autoLayerMerge', rangeOf(record), `{ ${items.join(', ')} }`);
@@ -128,7 +150,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
           context.sourceCode,
           record,
           bindings,
-          member === 'succeed' && layerValueIsDeps(record, bindings),
+          member === 'succeed' && layerValueIsDeps(record, bindings, hinted),
         );
         if (entry === undefined) context.report({ node, messageId: 'fallbackLayer' });
         else if (!pending(node, record)) {
@@ -148,7 +170,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
         return;
       }
       if (isRecord(callee) && callee['type'] === 'Identifier') {
-        const handle = importedRuntimeFix(context.sourceCode, record);
+        const handle = importedRuntimeFix(context.sourceCode, context.filename, record);
         if (handle !== undefined) {
           fixed(asNode(handle.node), 'autoManagedRuntime', handle.range, handle.text);
         }
@@ -157,7 +179,13 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
       if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return;
       const use = resolveEffectMember(asNode(callee), bindings);
       if (use?.module === 'ManagedRuntime' && use.member === 'make') {
-        const fix = managedRuntimeFix(context.sourceCode, record, bindings);
+        const fix = managedRuntimeFix(
+          context.sourceCode,
+          context.filename,
+          record,
+          bindings,
+          plain,
+        );
         const layer = (record['arguments'] as readonly NodeRecord[])[0];
         if (fix === undefined) context.report({ node, messageId: 'fallbackLayer' });
         else if (layer !== undefined && layerCallMember(layer, bindings) !== undefined) {
@@ -184,7 +212,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
       const parent = parentOf(asRecord(node));
       const fix =
         parent?.['type'] === 'TSTypeReference' && parent['typeName'] === asRecord(node)
-          ? layerTypeFix(parent, layerTypeIsDeps(parent, bindings))
+          ? layerTypeFix(parent, layerTypeIsDeps(parent, bindings, hinted))
           : undefined;
       if (fix === undefined) context.report({ node, messageId: 'fallbackLayer' });
       else fixed(node, 'autoLayerType', fix.range, fix.text);
@@ -196,6 +224,11 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
     };
 
     return {
+      before(): void {
+        const [options] = readOptions<Options>(context, DEFAULT_OPTIONS);
+        hinted = new Set(options.providedDepsExports);
+        plain = plainDepsOf(options.plainDepsImports);
+      },
       Program(program: Node): void {
         bindings = collectBindingsWithGlobals(
           context.sourceCode,

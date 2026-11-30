@@ -1,14 +1,11 @@
 import type { Node } from '@oxlint/plugins';
 import { asRecord, childNodes, isRecord, parentOf, stringTextOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
-import { isBeCall } from './be-imports.ts';
-import type { BeName } from './be-imports.ts';
+import { isBeCall } from './better-effect-imports.ts';
+import type { BeName } from './better-effect-imports.ts';
 
 /** Property keys that carry a failure's tag: the H7 `name` first, and `_tag` so code not yet migrated is still seen (DL-58, D-H7-04). One switch point (LB-03). */
 export const FAILURE_TAG_KEYS: readonly string[] = ['name', '_tag'];
-
-/** Key the autofixes still emit. Stays `_tag` until each rule's own PR switches its fix output to `name` (T-1122…T-1129). */
-export const FIX_TAG_KEY = '_tag';
 
 /** A class that extends core `Tagged('T')` (with or without the trailing call). */
 export interface TaggedClass {

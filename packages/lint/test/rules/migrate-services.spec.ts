@@ -10,9 +10,11 @@ Rewrites:
 - A service class whose static members are layers (`static readonly alb = Layer.effect(this, ...)`) becomes the interface plus an exported factory constant `<key><Member>` next to it, holding the entry; `this` as the tag is dropped.
 - `Layer.succeed(X, impl)` becomes the factory entry `{ x: () => impl }`; `Layer.sync(X, f)` becomes `{ x: f }`; `Layer.effect(X, eff)` becomes `{ x: () => eff }` where `eff` is the already migrated op (wire runs it with the deps built so far; its typed failure joins the error type of `deps`, so nothing is thrown).
 - `Layer.mergeAll(a, b)`, `Layer.merge(a, b)`, `Layer.provide(a, b)` and `Layer.provideMerge(a, b)` become spreads of factory maps in the order of the arguments (wire resolves the graph from the keys that factories read).
-- `ManagedRuntime.make(layer)` becomes `wire(layer)`; `runtime.runPromise(x)` becomes the hoisted run over the handle, `run(op()(async ({ use }) => use(provide(x, await use(rt.deps)))), {})`, plus the kind check of migrate-run (`if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;`) (Q-RP-02); `runtime.dispose()` becomes `await rt[Symbol.asyncDispose]()`. The enclosing arrow function gets a block body when it had an expression body.
+- `ManagedRuntime.make(layer)` becomes `wire(layer)`; `runtime.runPromise(x)` becomes the hoisted run over the handle, `run(op()(async function <file stem>_L<line>({ use }) { return use(provide(x, await use(rt.deps))); }), {})`, plus the kind check of migrate-run (`if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;`) (Q-RP-02); `runtime.dispose()` becomes `await rt[Symbol.asyncDispose]()`. The enclosing arrow function gets a block body when it had an expression body.
 - Layer types, `Layer.scoped` and layers used as values elsewhere are reported (`fallbackLayer`). A static member that is not a layer is reported (`fallbackServiceMember`): there is no mechanical place for it.
 - Cross-file work (entry-point graph, the `src/index.ts` composition root, the Lambda inbound recipe) is NOT done here: the CLI compose stage (T-828, T-829) owns it. This rule emits code that type-checks per file. `yield* X` is handled by migrate-gen (it becomes `deps.x`).
+- Option `providedDepsExports` (T-1187, T-1000 part 2; type `RuleHints` of `@better-effect/lint`): `{ providedDepsExports?: string[] }`, default none; the CLI importer scan (T-1186) fills it with the names of exports of this file whose call result another file passes as deps. A listed export built from `Layer.succeed` (a constant, or a function whose result it is) gets the plain deps value (`{ store: Store }` / `{ store: impl }`), exactly as if the same file had provided it; any other layer stays the factory thunk (`{ store: () => ... }`, T-880). Entries are strings, other keys and shapes are a schema error. The rule never reads other files.
+- Option `plainDepsImports` (T-1270): `{ plainDepsImports?: string[] }`, default none; entries `"<local name>:<Service>"` for imported plain deps factories (T-1187) that this file merges into a layer or a managed runtime; each such item becomes the factory entry `<key>: () => E.<key>` (section "Plain deps layers in a merge or runtime").
 - Imports are not edited here (D-YE-06). Guide anchor `#services-wire`.
 
 Message ids and texts (what is wrong, then Fix):
@@ -229,7 +231,7 @@ export const handler = (e: Ev) => rt.runPromise(route(e));
 ```ts
 const rt = wire(layer);
 export const handler = async (e: Ev) => {
-  const r = await run(op()(async ({ use }) => use(provide(route(e), await use(rt.deps)))), {});
+  const r = await run(op()(async function sample_L3({ use }) { return use(provide(route(e), await use(rt.deps))); }), {});
   if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
   return r.value;
 };
@@ -412,7 +414,7 @@ export async function check(ids: string[]) {
 ```ts
 const rt = wire(layer);
 export async function check(ids: string[]) {
-  const r = await run(op()(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {});
+  const r = await run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});
   if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
   const out = r.value;
   await rt[Symbol.asyncDispose]();
@@ -440,7 +442,7 @@ export async function check(ids: string[]) {
 const makeRuntime = () => wire(layer);
 export async function check(ids: string[]) {
   const rt = makeRuntime();
-  const r = await run(op()(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {});
+  const r = await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});
   if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
   const out = r.value;
   await rt[Symbol.asyncDispose]();
@@ -608,7 +610,7 @@ export async function check(ids: string[]) {
 import { makeRuntime } from './app.ts';
 export async function check(ids: string[]) {
   const rt = makeRuntime(items);
-  const r = await run(op()(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {});
+  const r = await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});
   if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
   const out = r.value;
   await rt[Symbol.asyncDispose]();
@@ -623,12 +625,218 @@ export async function check(x: Job) {
 }
 ```
 
+## Cross-file deps hint (T-1187)
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @T-1187 @map:Layer.Layer @e2e:e2e-sample/src/store.ts:17
+Scenario: a listed layer function returns the plain service value although the file never provides it
+  Given the option `{ providedDepsExports: ['makeStoreLayer'] }` and a function annotated `Layer.Layer<Store>` that returns `Layer.succeed(Store)({ load: ... })`, with no `Effect.provide` in the file
+  When the rule runs with --fix
+  Then it reports `autoLayerType` at 2:43 and `autoLayerEntry` at 3:10
+  And the type becomes `{ store: Store }` and the body `{ store: { load: ... } }` (no thunk), the same output as when the file itself provides it
+```
+```ts
+export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {
+  return Layer.succeed(Store)({ load: (id) => f(id) });
+}
+```
+```ts
+export function makeStoreLayer(f: Fetch): { store: Store } {
+  return { store: { load: (id) => f(id) } };
+}
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @T-1187 @map:Layer.succeed @e2e:e2e-sample/test/sample.test.ts:33
+Scenario: a listed layer constant holds the plain service value
+  Given the option `{ providedDepsExports: ['storeLayer'] }` and `export const storeLayer = Layer.succeed(Store)({ load: ... })`
+  When the rule runs with --fix
+  Then it reports `autoLayerEntry` at 2:27 and the constant becomes `{ store: { load: ... } }`
+```
+```ts
+export const storeLayer = Layer.succeed(Store)({ load: (id) => f(id) });
+```
+```ts
+export const storeLayer = { store: { load: (id) => f(id) } };
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @T-1187 @T-880 @map:Layer.Layer
+Scenario: without a hint, or with an empty or unrelated list, the layer function stays a factory thunk
+  Given a function annotated `Layer.Layer<Store>` that returns `Layer.succeed(Store)({ load: ... })`, with no provide in the file
+  When the rule runs with the option `{ providedDepsExports: [] }`, or `{ providedDepsExports: ['otherLayer'] }`, or with no option
+  Then it reports `autoLayerType` at 2:43 and `autoLayerEntry` at 3:10
+  And the type becomes `{ store: () => Store }` and the body `{ store: () => ({ load: ... }) }` (behaviour of T-880 is unchanged)
+```
+```ts
+export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {
+  return Layer.succeed(Store)({ load: (id) => f(id) });
+}
+```
+```ts
+export function makeStoreLayer(f: Fetch): { store: () => Store } {
+  return { store: () => ({ load: (id) => f(id) }) };
+}
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @T-1187 @map:Layer.effect
+Scenario: a listed layer that is not built from a plain value keeps the factory thunk
+  Given the option `{ providedDepsExports: ['storeLayer'] }` and `export const storeLayer = Layer.effect(Store)(make)` (the service is built by an op, so there is no plain value to hand over)
+  When the rule runs with --fix
+  Then it reports `autoLayerEntry` at 2:27 and the constant becomes `{ store: () => make }`
+```
+```ts
+export const storeLayer = Layer.effect(Store)(make);
+```
+```ts
+export const storeLayer = { store: () => make };
+```
+
+```gherkin
+@rule:migrate-services @fix:none @phase3 @DL-56 @T-1187
+Scenario: the option shape is checked by the rule schema
+  Given the rule options `{ providedDepsExports: ['makeStoreLayer'] }`, `{ providedDepsExports: [] }` and `{}`
+  When the rule is configured
+  Then the host accepts each of them, and also a configuration without options
+  And `{ providedDepsExports: 'makeStoreLayer' }`, `{ providedDepsExports: [1] }` and the unknown key `{ provided: [] }` are rejected with a configuration error for the rule schema
+```
+
+## Plain deps layers in a merge or runtime (T-1270, e2e re-run #7)
+
+T-1187 turns an exported layer function into a plain deps factory when another file provides it; a THIRD file that merges the same function into `ManagedRuntime.make(Layer.mergeAll(...))` would otherwise spread the plain value into `wire`, which needs factories (`wire: factories must be functions`). The CLI importer scan gives that reading file the option `plainDepsImports`: entries `"<local name>:<Service>"`, the local bound name (a renamed import gives the alias) and the service identifier of the exporter's `Layer.succeed(Service)`. A listed item `E` (a call of the name, or the bare name) that is an argument of a merge or the layer of `ManagedRuntime.make` becomes the factory entry `<key>: () => E.<key>`, `key` being the dependency key of `Service`. An entry without `:` is ignored. The rule never reads other files.
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @DL-32 @T-1270 @map:ManagedRuntime.make @map:Layer.mergeAll @e2e:e2e-sample/src/app.ts:9
+Scenario: a listed plain deps call merged into a runtime becomes a factory entry
+  Given the rule option `{ plainDepsImports: ['makeStoreLayer:Store'] }` and `ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(fetchItem)))`
+  When the rule runs with --fix
+  Then it reports `autoManagedRuntime` once at 2:34 and the call becomes `wire({ store: () => makeStoreLayer(fetchItem).store })`
+```
+```ts
+export const makeRuntime = () => ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(fetchItem)));
+```
+```ts
+export const makeRuntime = () => wire({ store: () => makeStoreLayer(fetchItem).store });
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @DL-32 @T-1270 @map:ManagedRuntime.make
+Scenario: a listed plain deps call that is the runtime layer itself becomes a factory map
+  Given the rule option `{ plainDepsImports: ['makeStoreLayer:Store'] }` and `ManagedRuntime.make(makeStoreLayer(fetchItem))`
+  When the rule runs with --fix
+  Then it reports `autoManagedRuntime` at 2:34 and the call becomes `wire({ store: () => makeStoreLayer(fetchItem).store })`
+```
+```ts
+export const makeRuntime = () => ManagedRuntime.make(makeStoreLayer(fetchItem));
+```
+```ts
+export const makeRuntime = () => wire({ store: () => makeStoreLayer(fetchItem).store });
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @DL-32 @T-1270 @map:Layer.mergeAll
+Scenario: a listed constant in a plain merge becomes an entry next to the spread of a normal layer
+  Given the rule option `{ plainDepsImports: ['storeDeps:SQSClient'] }` and `Layer.mergeAll(storeDeps, logLayer)`
+  When the rule runs with --fix
+  Then it reports `autoLayerMerge` at 2:20 and the merge becomes `{ sqsClient: () => storeDeps.sqsClient, ...logLayer }`
+```
+```ts
+export const all = Layer.mergeAll(storeDeps, logLayer);
+```
+```ts
+export const all = { sqsClient: () => storeDeps.sqsClient, ...logLayer };
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @DL-32 @T-1270 @map:ManagedRuntime.make
+Scenario: an unlisted name, an empty list and an entry without a service keep the spread
+  Given the rule options `{ plainDepsImports: ['otherLayer:Other'] }`, `{ plainDepsImports: [] }` and `{ plainDepsImports: ['makeStoreLayer'] }`
+  When the rule runs with --fix over `ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(fetchItem)))`
+  Then each output is `wire({ ...makeStoreLayer(fetchItem) })`, as without the option
+```
+
+```gherkin
+@rule:migrate-services @fix:none @phase3 @DL-56 @T-1270
+Scenario: the plain deps option shape is checked by the rule schema
+  Given the rule options `{ plainDepsImports: ['makeStoreLayer:Store'] }`, `{ plainDepsImports: [] }` and both options together
+  When the rule is configured
+  Then the host accepts each of them
+  And `{ plainDepsImports: 'makeStoreLayer:Store' }` and `{ plainDepsImports: [1] }` are rejected with a configuration error for the rule schema
+```
+
+## Named ops (SP-15, DL-50, DV-37, T-1053c)
+
+The only op this rule writes is the run wrapper of a managed runtime (`runtime.runPromise(x)`, message `autoManagedRuntime`): `op()(async ({ use }) => use(provide(x, await use(rt.deps))))`. It is named where it is defined, as a named async function body, because core `op()` has no name argument yet and `name-your-ops` (error in `recommended`) accepts a named body. The wrapper is an argument of `run`, so it has no binding of its own and is always named by the fallback site name `<file stem>_L<line>` (SP-15 gives `<file>:<line>`, which is not an identifier), the line being that of the `runPromise` call in the source; a const that receives the run result (`const out = await rt.runPromise(...)`) holds a value, not the op, so it never lends its name. A name that the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` stays an unnamed arrow. Naming is shared with migrate-combinators and migrate-run (`migrate-combinators/naming.ts`). The scenarios of this feature that write the wrapper run on the file `src/sample.ts` (the ManagedRuntime scenarios above show `sample_L3`, `sample_L4` and `sample_L5`).
+
+```gherkin
+@rule:migrate-services @fix:auto @SP-15 @DL-50 @DV-37 @T-1053c @map:ManagedRuntime.make
+Scenario: a runPromise that cannot be hoisted is named in its then form too
+  Given `src/sample.ts` with `const rt = ManagedRuntime.make(layer)` and `return rt.runPromise(handler(ids))` on line 4 inside a function that is not async
+  When the rule runs with --fix
+  Then the wrapper body is `async function sample_L4({ use })` and the run keeps its `.then` kind check
+```
+```ts
+const rt = ManagedRuntime.make(layer);
+export function start(ids: string[]) {
+  return rt.runPromise(handler(ids));
+}
+```
+```ts
+const rt = wire(layer);
+export function start(ids: string[]) {
+  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason; return r.value; });
+}
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @SP-15 @DL-50 @DV-37 @T-1053c @map:ManagedRuntime.make
+Scenario: a site name the operand already mentions gets the Op suffix
+  Given `rt.runPromise(sample_L3)` on line 3 of `src/sample.ts`, whose operand is an identifier equal to the site name
+  When the rule runs with --fix
+  Then the wrapper is named `sample_L3Op`, so the operand is not shadowed
+```
+```ts
+const rt = ManagedRuntime.make(layer);
+export const handler = (e: Ev) => rt.runPromise(sample_L3);
+```
+```ts
+const rt = wire(layer);
+export const handler = async (e: Ev) => {
+  const r = await run(op()(async function sample_L3Op({ use }) { return use(provide(sample_L3, await use(rt.deps))); }), {});
+  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
+  return r.value;
+};
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @SP-15 @DL-50 @DV-37 @T-1053c @map:ManagedRuntime.make
+Scenario: an operand that uses this keeps the unnamed arrow (exceptional)
+  Given `rt.runPromise(this.route(e))`, whose body would change meaning as a function expression
+  When the rule runs with --fix
+  Then the wrapper keeps `async ({ use }) =>`
+```
+```ts
+const rt = ManagedRuntime.make(layer);
+export const handler = (e: Ev) => rt.runPromise(this.route(e));
+```
+```ts
+const rt = wire(layer);
+export const handler = async (e: Ev) => {
+  const r = await run(op()(async ({ use }) => use(provide(this.route(e), await use(rt.deps)))), {});
+  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
+  return r.value;
+};
+```
+
 Unit tests are generated from this BDD description.
 */
 
+import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report, reportAt } from '../support/cases.ts';
+import { acceptsOptions } from '../support/options.ts';
 import { migrateServicesRule } from '../../src/rules/migrate-services.ts';
 
 // The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
@@ -783,6 +991,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-services] ManagedRuntime and runtime.runPromise become wire and a hoisted run',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines(
         'const rt = ManagedRuntime.make(layer);',
@@ -794,7 +1003,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const rt = wire(layer);',
         'export const handler = async (e: Ev) => {',
-        '  const r = await run(op()(async ({ use }) => use(provide(route(e), await use(rt.deps)))), {});',
+        '  const r = await run(op()(async function sample_L3({ use }) { return use(provide(route(e), await use(rt.deps))); }), {});',
         "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '  return r.value;',
         '};',
@@ -949,6 +1158,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-services] runPromise and dispose in statement position are rewritten, not only arrow bodies',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines(
         'const rt = ManagedRuntime.make(layer);',
@@ -964,7 +1174,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const rt = wire(layer);',
         'export async function check(ids: string[]) {',
-        '  const r = await run(op()(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {});',
+        '  const r = await run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});',
         "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '  const out = r.value;',
         '  await rt[Symbol.asyncDispose]();',
@@ -975,6 +1185,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-services] a runtime handed out by a factory function of the file is still a managed runtime for its consumers',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines(
         'const makeRuntime = () => ManagedRuntime.make(layer);',
@@ -992,7 +1203,7 @@ const invalid: InvalidCase[] = [
         'const makeRuntime = () => wire(layer);',
         'export async function check(ids: string[]) {',
         '  const rt = makeRuntime();',
-        '  const r = await run(op()(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {});',
+        '  const r = await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});',
         "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '  const out = r.value;',
         '  await rt[Symbol.asyncDispose]();',
@@ -1039,6 +1250,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-services] a runtime handle from an imported factory function is consumed through the wire handle',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines(
         "import { makeRuntime } from './app.ts';",
@@ -1056,12 +1268,172 @@ const invalid: InvalidCase[] = [
         "import { makeRuntime } from './app.ts';",
         'export async function check(ids: string[]) {',
         '  const rt = makeRuntime(items);',
-        '  const r = await run(op()(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {});',
+        '  const r = await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});',
         "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '  const out = r.value;',
         '  await rt[Symbol.asyncDispose]();',
         '  return out;',
         '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] a listed layer function returns the plain service value though the file never provides it',
+    options: [{ providedDepsExports: ['makeStoreLayer'] }],
+    code: withHeader(
+      lines(
+        'export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {',
+        '  return Layer.succeed(Store)({ load: (id) => f(id) });',
+        '}',
+      ),
+    ),
+    errors: [reportAt('autoLayerType', 2, 43), reportAt('autoLayerEntry', 3, 10)],
+    output: withHeader(
+      lines(
+        'export function makeStoreLayer(f: Fetch): { store: Store } {',
+        '  return { store: { load: (id) => f(id) } };',
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] a listed layer constant holds the plain service value',
+    options: [{ providedDepsExports: ['storeLayer'] }],
+    code: withHeader('export const storeLayer = Layer.succeed(Store)({ load: (id) => f(id) });'),
+    errors: [reportAt('autoLayerEntry', 2, 27)],
+    output: withHeader('export const storeLayer = { store: { load: (id) => f(id) } };'),
+  },
+  ...[
+    { label: 'an empty list', options: [{ providedDepsExports: [] }] },
+    { label: 'an unrelated list', options: [{ providedDepsExports: ['otherLayer'] }] },
+  ].map(({ label, options }): InvalidCase => ({
+    name: `[migrate-services] ${label} leaves the layer function a factory thunk`,
+    options,
+    code: withHeader(
+      lines(
+        'export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {',
+        '  return Layer.succeed(Store)({ load: (id) => f(id) });',
+        '}',
+      ),
+    ),
+    errors: [reportAt('autoLayerType', 2, 43), reportAt('autoLayerEntry', 3, 10)],
+    output: withHeader(
+      lines(
+        'export function makeStoreLayer(f: Fetch): { store: () => Store } {',
+        '  return { store: () => ({ load: (id) => f(id) }) };',
+        '}',
+      ),
+    ),
+  })),
+  {
+    name: '[migrate-services] a listed layer built by an op keeps the factory thunk',
+    options: [{ providedDepsExports: ['storeLayer'] }],
+    code: withHeader('export const storeLayer = Layer.effect(Store)(make);'),
+    errors: [reportAt('autoLayerEntry', 2, 27)],
+    output: withHeader('export const storeLayer = { store: () => make };'),
+  },
+  {
+    name: '[migrate-services] [T-1270] a listed plain deps call merged into a runtime becomes a factory entry',
+    options: [{ plainDepsImports: ['makeStoreLayer:Store'] }],
+    code: withHeader(
+      'export const makeRuntime = () => ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(fetchItem)));',
+    ),
+    errors: [reportAt('autoManagedRuntime', 2, 34)],
+    output: withHeader(
+      'export const makeRuntime = () => wire({ store: () => makeStoreLayer(fetchItem).store });',
+    ),
+  },
+  {
+    name: '[migrate-services] [T-1270] a listed plain deps call that is the runtime layer itself becomes a factory map',
+    options: [{ plainDepsImports: ['makeStoreLayer:Store'] }],
+    code: withHeader(
+      'export const makeRuntime = () => ManagedRuntime.make(makeStoreLayer(fetchItem));',
+    ),
+    errors: [reportAt('autoManagedRuntime', 2, 34)],
+    output: withHeader(
+      'export const makeRuntime = () => wire({ store: () => makeStoreLayer(fetchItem).store });',
+    ),
+  },
+  {
+    name: '[migrate-services] [T-1270] a listed constant in a plain merge becomes an entry next to the spread of a normal layer',
+    options: [{ plainDepsImports: ['storeDeps:SQSClient'] }],
+    code: withHeader('export const all = Layer.mergeAll(storeDeps, logLayer);'),
+    errors: [reportAt('autoLayerMerge', 2, 20)],
+    output: withHeader('export const all = { sqsClient: () => storeDeps.sqsClient, ...logLayer };'),
+  },
+  ...[
+    { label: 'an unlisted name', options: [{ plainDepsImports: ['otherLayer:Other'] }] },
+    { label: 'an empty list', options: [{ plainDepsImports: [] }] },
+    { label: 'an entry without a service', options: [{ plainDepsImports: ['makeStoreLayer'] }] },
+  ].map(({ label, options }): InvalidCase => ({
+    name: `[migrate-services] [T-1270] ${label} keeps the spread of the merged call`,
+    options,
+    code: withHeader(
+      'export const makeRuntime = () => ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(fetchItem)));',
+    ),
+    errors: [reportAt('autoManagedRuntime', 2, 34)],
+    output: withHeader('export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) });'),
+  })),
+  {
+    name: '[migrate-services] a runPromise that cannot be hoisted is named in its then form too',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      lines(
+        'const rt = ManagedRuntime.make(layer);',
+        'export function start(ids: string[]) {',
+        '  return rt.runPromise(handler(ids));',
+        '}',
+      ),
+    ),
+    errors: [report('autoManagedRuntime')],
+    output: withHeader(
+      lines(
+        'const rt = wire(layer);',
+        'export function start(ids: string[]) {',
+        "  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason; return r.value; });",
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] a site name the operand already mentions gets the Op suffix',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      lines(
+        'const rt = ManagedRuntime.make(layer);',
+        'export const handler = (e: Ev) => rt.runPromise(sample_L3);',
+      ),
+    ),
+    errors: [report('autoManagedRuntime')],
+    output: withHeader(
+      lines(
+        'const rt = wire(layer);',
+        'export const handler = async (e: Ev) => {',
+        '  const r = await run(op()(async function sample_L3Op({ use }) { return use(provide(sample_L3, await use(rt.deps))); }), {});',
+        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
+        '  return r.value;',
+        '};',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] an operand that uses this keeps the unnamed arrow (exceptional)',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      lines(
+        'const rt = ManagedRuntime.make(layer);',
+        'export const handler = (e: Ev) => rt.runPromise(this.route(e));',
+      ),
+    ),
+    errors: [report('autoManagedRuntime')],
+    output: withHeader(
+      lines(
+        'const rt = wire(layer);',
+        'export const handler = async (e: Ev) => {',
+        '  const r = await run(op()(async ({ use }) => use(provide(this.route(e), await use(rt.deps)))), {});',
+        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
+        '  return r.value;',
+        '};',
       ),
     ),
   },
@@ -1073,3 +1445,43 @@ runRuleCases(
   { valid, invalid },
   { hosts: ['eslint', 'oxlint'] },
 );
+
+describe('migrate-services options', () => {
+  const NAME = 'migrate-services';
+  it('[T-1187] accepts no option, an empty object and a list of export names', () => {
+    expect(acceptsOptions(NAME, migrateServicesRule, [])).toBe(true);
+    expect(acceptsOptions(NAME, migrateServicesRule, [{}])).toBe(true);
+    expect(acceptsOptions(NAME, migrateServicesRule, [{ providedDepsExports: [] }])).toBe(true);
+    expect(
+      acceptsOptions(NAME, migrateServicesRule, [{ providedDepsExports: ['makeStoreLayer'] }]),
+    ).toBe(true);
+  });
+  it('[T-1187] rejects a string, a non-string entry and an unknown key', () => {
+    expect(
+      acceptsOptions(NAME, migrateServicesRule, [{ providedDepsExports: 'makeStoreLayer' }]),
+    ).toBe(false);
+    expect(acceptsOptions(NAME, migrateServicesRule, [{ providedDepsExports: [1] }])).toBe(false);
+    expect(acceptsOptions(NAME, migrateServicesRule, [{ provided: [] }])).toBe(false);
+  });
+});
+
+describe('migrate-services plain deps option', () => {
+  const NAME = 'migrate-services';
+  it('[T-1270] accepts a list of plain deps imports, an empty list and both options together', () => {
+    expect(
+      acceptsOptions(NAME, migrateServicesRule, [{ plainDepsImports: ['makeStoreLayer:Store'] }]),
+    ).toBe(true);
+    expect(acceptsOptions(NAME, migrateServicesRule, [{ plainDepsImports: [] }])).toBe(true);
+    expect(
+      acceptsOptions(NAME, migrateServicesRule, [
+        { providedDepsExports: ['makeStoreLayer'], plainDepsImports: ['mk:Store'] },
+      ]),
+    ).toBe(true);
+  });
+  it('[T-1270] rejects a string and a non-string entry', () => {
+    expect(
+      acceptsOptions(NAME, migrateServicesRule, [{ plainDepsImports: 'makeStoreLayer:Store' }]),
+    ).toBe(false);
+    expect(acceptsOptions(NAME, migrateServicesRule, [{ plainDepsImports: [1] }])).toBe(false);
+  });
+});

@@ -57,7 +57,7 @@ Feature: The migration guide is generated from the data, never hand-edited
 
   Scenario: [RMG-10] llms section lists the commands
     When the guide is rendered
-    Then the llms text mentions "be upgrade" and "be check"
+    Then the llms text mentions "better-effect upgrade" and "better-effect check"
 
   Scenario: [RMG-11] llms section lists the exit codes 0 to 7
     When the guide is rendered
@@ -106,6 +106,26 @@ Feature: The migration guide is generated from the data, never hand-edited
   Scenario: [RMG-20] the rendered blocks are exactly the generated block names
     When the guide is rendered
     Then the keys of the blocks equal GENERATED_BLOCKS
+
+  Scenario: [RMG-21] a hand-written rule section whose fix is not a catalogue fix is reported
+    Given a "### rule-migrate-pipe" section whose "Fix:" sentence says something the catalogue no longer says
+    When the drift check runs
+    Then it reports a stale-fix finding for the block "rule-migrate-pipe" that names the rule
+
+  Scenario: [RMG-22] a rule section fix that equals a catalogue fix is not reported
+    Given a "### rule-migrate-pipe" section whose "Fix:" sentence is the catalogue fix with a capital first letter and a final period
+    When the drift check runs
+    Then no stale-fix finding is reported
+
+  Scenario: [RMG-23] a rule section without a fix sentence is reported
+    Given a "### rule-migrate-pipe" section that has no "Fix:" sentence
+    When the drift check runs
+    Then it reports a stale-fix finding for the block "rule-migrate-pipe"
+
+  Scenario: [RMG-24] a section for a rule the catalogue does not have is not checked
+    Given a "### rule-not-in-catalogue" section with any fix text
+    When the drift check runs
+    Then no stale-fix finding is reported
 
 Unit tests are generated from this BDD description.
 */
@@ -338,8 +358,8 @@ describe('render-migration-guide', () => {
 
   it('[RMG-10] llms section lists the commands', () => {
     const { llms } = renderGuide(INPUT);
-    expect(llms).toContain('be upgrade');
-    expect(llms).toContain('be check');
+    expect(llms).toContain('better-effect upgrade');
+    expect(llms).toContain('better-effect check');
   });
 
   it('[RMG-11] llms section lists the exit codes 0 to 7', () => {
@@ -375,7 +395,10 @@ describe('render-migration-guide', () => {
 
   it('[RMG-15] a hand-edited llms line is drift', () => {
     const { files } = freshFiles();
-    const findings = checkDrift({ ...files, llms: files.llms.replace('be check', 'be chek') });
+    const findings = checkDrift({
+      ...files,
+      llms: files.llms.replace('better-effect check', 'better-effect chek'),
+    });
     expect(findings.some((f) => f.kind === 'drift' && f.file === 'llms')).toBe(true);
   });
 
@@ -409,5 +432,38 @@ describe('render-migration-guide', () => {
 
   it('[RMG-20] the rendered blocks are exactly the generated block names', () => {
     expect(Object.keys(renderGuide(INPUT).markdownBlocks)).toEqual([...GENERATED_BLOCKS]);
+  });
+
+  it('[RMG-21] a hand-written rule section whose fix is not a catalogue fix is reported', () => {
+    const section =
+      "### rule-migrate-pipe\n\nPipes are flat (G1). Severity: error. Fix: compare `e._tag === 'Name'`.\n";
+    const { files } = freshFiles(INPUT, `${headings(ALL_ANCHORS)}\n${section}`);
+    const stale = checkDrift(files).filter((f) => f.block === 'rule-migrate-pipe');
+    expect(stale).toHaveLength(1);
+    expect(stale[0]?.kind).toBe('stale-fix');
+    expect(stale[0]?.file).toBe('markdown');
+    expect(stale[0]?.message).toContain('migrate-pipe');
+  });
+
+  it('[RMG-22] a rule section fix that equals a catalogue fix is not reported', () => {
+    const section =
+      '### rule-migrate-pipe\n\nPipes are flat (G1). Severity: error. Fix: Fix of migrate-pipe.\n';
+    const { files } = freshFiles(INPUT, `${headings(ALL_ANCHORS)}\n${section}`);
+    expect(checkDrift(files)).toEqual([]);
+  });
+
+  it('[RMG-23] a rule section without a fix sentence is reported', () => {
+    const section = '### rule-migrate-pipe\n\nPipes are flat (G1). Severity: error.\n';
+    const { files } = freshFiles(INPUT, `${headings(ALL_ANCHORS)}\n${section}`);
+    const stale = checkDrift(files).filter((f) => f.block === 'rule-migrate-pipe');
+    expect(stale).toHaveLength(1);
+    expect(stale[0]?.kind).toBe('stale-fix');
+  });
+
+  it('[RMG-24] a section for a rule the catalogue does not have is not checked', () => {
+    const section =
+      '### rule-not-in-catalogue\n\nSomething (G1). Severity: error. Fix: anything.\n';
+    const { files } = freshFiles(INPUT, `${headings(ALL_ANCHORS)}\n${section}`);
+    expect(checkDrift(files)).toEqual([]);
   });
 });

@@ -1,10 +1,11 @@
 import { relative } from 'node:path';
 import type { Node } from '@oxlint/plugins';
 import { asNode, rangeOf } from '../kit/ast.ts';
-import { betterEffectNames, betterEffectNamespaces } from '../kit/be-imports.ts';
+import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { packageKeyOf, registryFor } from '../kit/program-registry.ts';
+import { RESERVED_FAILURE_NAMES } from './unique-tag/reserved-names.ts';
 import { tagUses } from './unique-tag/tag-classes.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -33,7 +34,7 @@ export const DEFAULT_UNIQUE_TAG_SCOPE: UniqueTagScope = 'package';
 /** Default options. */
 export const DEFAULT_UNIQUE_TAG_OPTIONS: UniqueTagOptions = { scope: DEFAULT_UNIQUE_TAG_SCOPE };
 
-/** Reports a failure class whose tag string an earlier class already uses. */
+/** Reports a failure class whose tag (its `name`) an earlier class or a reserved platform/core error name already uses. */
 export const uniqueTagRule: YagniRule = defineYagniRule({
   name: 'unique-tag',
   meta: {
@@ -68,7 +69,8 @@ export const uniqueTagRule: YagniRule = defineYagniRule({
         const key = scope === 'workspace' ? WORKSPACE_REGISTRY_KEY : packageKeyOf(file);
         const shown = relative(root, file).split('\\').join('/');
         const source = context.sourceCode.text;
-        const owners = new Map<string, string>();
+        // Reserved names own their tag before any file; they are never entered in the registry.
+        const owners = new Map<string, string>(RESERVED_FAILURE_NAMES);
         for (const entry of registry.others(key, file)) {
           if (!owners.has(entry.value.tag)) owners.set(entry.value.tag, entry.value.where);
         }

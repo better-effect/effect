@@ -338,6 +338,109 @@ const logged = Effect.provide(p, Logger.layer([collectLogs(lines)]));
 const logged = Effect.provide(p, { log: collectLogs(lines) });
 ```
 
+## Logger layer inside a provided merge (T-1271)
+
+The deps check climbs through Layer merges: a `Logger.layer([...])` that is an argument of a `Layer.merge`, `Layer.mergeAll`, `Layer.provide` or `Layer.provideMerge` call (any depth) that is itself the deps of `Effect.provide` (`Effect.provide(op, deps)`, or the data-last `Effect.provide(deps)` of a pipe) holds the logger itself, because migrate-services turns that merge into a spread of plain deps (T-1187). Only `Layer` imported from effect counts; any other call between the layer and the provide (a project helper, a local `Layer` object) stops the climb and the layer stays a factory entry. The merge itself is left to migrate-services. These scenarios import `Effect`, `Layer` and `Logger` from effect.
+
+```gherkin
+@rule:migrate-logging @fix:auto @D-41 @DV-24 @T-1271 @map:Logger.layer @map:Layer.merge @map:Effect.provide @e2e:e2e-sample/test/sample.test.ts:80
+Scenario: Logger.layer inside a Layer.merge that is the provide deps holds the logger itself
+  Given `Effect.provide(p, Layer.merge(okStore, Logger.layer([collectLogs(lines)])))`
+  When the rule runs with --fix
+  Then it reports `autoLogger` at 2:55 and the layer becomes `{ log: collectLogs(lines) }`, otherwise the spread deps hold a factory and `deps.log.info` is not a function
+```
+```ts
+const logged = Effect.provide(p, Layer.merge(okStore, Logger.layer([collectLogs(lines)])));
+```
+```ts
+const logged = Effect.provide(p, Layer.merge(okStore, { log: collectLogs(lines) }));
+```
+
+```gherkin
+@rule:migrate-logging @fix:auto @D-41 @DV-24 @T-1271 @map:Logger.layer @map:Layer.merge @map:Effect.provide @e2e:e2e-sample/test/sample.test.ts:80
+Scenario: the pipe form with a data-last Effect.provide holds the logger itself, with or without a merge
+  Given `p.pipe(Effect.provide(Layer.merge(okStore, Logger.layer([...]))))` and `p.pipe(Effect.provide(Logger.layer([...])))`
+  When the rule runs with --fix
+  Then both layers become `{ log: collectLogs(lines) }`
+```
+```ts
+const logged = p.pipe(Effect.provide(Layer.merge(okStore, Logger.layer([collectLogs(lines)]))));
+const quiet = p.pipe(Effect.provide(Logger.layer([collectLogs(lines)])));
+```
+```ts
+const logged = p.pipe(Effect.provide(Layer.merge(okStore, { log: collectLogs(lines) })));
+const quiet = p.pipe(Effect.provide({ log: collectLogs(lines) }));
+```
+
+```gherkin
+@rule:migrate-logging @fix:auto @D-41 @DV-24 @T-1271 @map:Logger.layer @map:Layer.merge @map:Layer.mergeAll @map:Effect.provide
+Scenario: a nested merge and a mergeAll that are the provide deps hold the logger itself
+  Given `Layer.merge(a, Layer.merge(b, Logger.layer([...])))` and `Layer.mergeAll(a, b, Logger.layer([...]))` as provide deps
+  When the rule runs with --fix
+  Then both layers become `{ log: collectLogs(lines) }`
+```
+```ts
+const nested = Effect.provide(p, Layer.merge(a, Layer.merge(b, Logger.layer([collectLogs(lines)]))));
+const all = Effect.provide(p, Layer.mergeAll(a, b, Logger.layer([collectLogs(lines)])));
+```
+```ts
+const nested = Effect.provide(p, Layer.merge(a, Layer.merge(b, { log: collectLogs(lines) })));
+const all = Effect.provide(p, Layer.mergeAll(a, b, { log: collectLogs(lines) }));
+```
+
+```gherkin
+@rule:migrate-logging @fix:auto @D-41 @DV-24 @T-1271 @map:Logger.layer @map:Logger.make @map:Layer.merge @map:Effect.provide
+Scenario: a custom Logger.make layer inside a provided merge holds the logger itself
+  Given `Logger.layer([Logger.make(({ message }) => ...)])` inside a `Layer.merge` that is the provide deps
+  When the rule runs with --fix
+  Then `log` is the logger built at once by an immediately called arrow function, not a factory
+```
+```ts
+const logged = Effect.provide(p, Layer.merge(okStore, Logger.layer([Logger.make(({ message }) => console.log(String(message)))])));
+```
+```ts
+const logged = Effect.provide(p, Layer.merge(okStore, {
+  log: (() => {
+    const write = (message: string) => console.log(String(message));
+    return { ...consoleLogger(), debug: write, info: write, warn: write, error: write };
+  })(),
+}));
+```
+
+```gherkin
+@rule:migrate-logging @fix:auto @D-41 @DV-24 @T-1271 @map:Logger.layer @map:Layer.merge
+Scenario: a merge that is not the provide deps keeps the factory entry
+  Given a merge held by a const, a merge in the op position of provide, and a layer wrapped in a project helper inside the provide deps
+  When the rule runs with --fix
+  Then each layer becomes the factory entry `{ log: () => collectLogs(lines) }`
+```
+```ts
+const live = Layer.merge(okStore, Logger.layer([collectLogs(lines)]));
+const odd = Effect.provide(Layer.merge(okStore, Logger.layer([collectLogs(lines)])), deps);
+const wrapped = Effect.provide(p, withTracing(Logger.layer([collectLogs(lines)])));
+```
+```ts
+const live = Layer.merge(okStore, { log: () => collectLogs(lines) });
+const odd = Effect.provide(Layer.merge(okStore, { log: () => collectLogs(lines) }), deps);
+const wrapped = Effect.provide(p, withTracing({ log: () => collectLogs(lines) }));
+```
+
+```gherkin
+@rule:migrate-logging @fix:auto @D-41 @DV-24 @T-1271 @map:Logger.layer
+Scenario: a local Layer object is not an effect merge
+  Given `Layer` is a local object (only `Effect` and `Logger` come from effect) and `Effect.provide(p, Layer.merge(okStore, Logger.layer([...])))`
+  When the rule runs with --fix
+  Then the layer keeps the factory entry `{ log: () => collectLogs(lines) }`
+```
+```ts
+const Layer = { merge: (a: unknown, b: unknown) => [a, b] };
+const logged = Effect.provide(p, Layer.merge(okStore, Logger.layer([collectLogs(lines)])));
+```
+```ts
+const Layer = { merge: (a: unknown, b: unknown) => [a, b] };
+const logged = Effect.provide(p, Layer.merge(okStore, { log: () => collectLogs(lines) }));
+```
+
 ## Named ops (SP-15, DL-50, DV-37, T-1054)
 
 Every op this rule writes (a standalone `Effect.log`, and `Effect.annotateLogs` through the shared `opBlock` of `migrate-combinators/suggest.ts`) is named where it is defined, as a named async function body, because core `op()` has no name argument yet and `name-your-ops` (error in `recommended`) accepts a named body. The name is, in order: the const the op is initialised to, the const that holds the arrow function whose body is the op, the property key the op is the value of; otherwise the fallback site name `<file stem>_L<line>` (SP-15 gives `<file>:<line>`, which is not an identifier). A name that the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` stays an unnamed arrow. Naming is shared with migrate-combinators (`migrate-combinators/naming.ts`). The existing scenarios `Effect.log outside an op body ...` (named `note`) and `annotateLogs with an object literal ...` (named `tagged`) show the const-name case.
@@ -421,6 +524,9 @@ import { migrateLoggingRule } from '../../src/rules/migrate-logging.ts';
 // rule (D-YE-06), so the header is identical in the output.
 const HEADER = "import { Effect, Logger } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
+// T-1271 scenarios also import `Layer` from effect.
+const LAYER_HEADER = "import { Effect, Layer, Logger } from 'effect';\n";
+const withLayer = (code: string): string => `${LAYER_HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
@@ -707,6 +813,99 @@ const invalid: InvalidCase[] = [
         'const deps = op<{ errors: ErrorOf<typeof body>; deps: Deps<typeof body> & { log: MigratedLogger } }>()(async function depsOp({ use, deps }) {',
         "  return await use(provide(body, { log: deps.log.child({ k: 'v' }) }));",
         '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-logging] Logger.layer inside a Layer.merge that is the provide deps holds the logger itself',
+    code: withLayer(
+      'const logged = Effect.provide(p, Layer.merge(okStore, Logger.layer([collectLogs(lines)])));',
+    ),
+    errors: [reportAt('autoLogger', 2, 55)],
+    output: withLayer(
+      'const logged = Effect.provide(p, Layer.merge(okStore, { log: collectLogs(lines) }));',
+    ),
+  },
+  {
+    name: '[migrate-logging] the pipe form with a data-last Effect.provide holds the logger itself, with or without a merge',
+    code: withLayer(
+      lines(
+        'const logged = p.pipe(Effect.provide(Layer.merge(okStore, Logger.layer([collectLogs(lines)]))));',
+        'const quiet = p.pipe(Effect.provide(Logger.layer([collectLogs(lines)])));',
+      ),
+    ),
+    errors: [report('autoLogger'), report('autoLogger')],
+    output: withLayer(
+      lines(
+        'const logged = p.pipe(Effect.provide(Layer.merge(okStore, { log: collectLogs(lines) })));',
+        'const quiet = p.pipe(Effect.provide({ log: collectLogs(lines) }));',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-logging] a nested merge and a mergeAll that are the provide deps hold the logger itself',
+    code: withLayer(
+      lines(
+        'const nested = Effect.provide(p, Layer.merge(a, Layer.merge(b, Logger.layer([collectLogs(lines)]))));',
+        'const all = Effect.provide(p, Layer.mergeAll(a, b, Logger.layer([collectLogs(lines)])));',
+      ),
+    ),
+    errors: [report('autoLogger'), report('autoLogger')],
+    output: withLayer(
+      lines(
+        'const nested = Effect.provide(p, Layer.merge(a, Layer.merge(b, { log: collectLogs(lines) })));',
+        'const all = Effect.provide(p, Layer.mergeAll(a, b, { log: collectLogs(lines) }));',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-logging] a custom Logger.make layer inside a provided merge holds the logger itself',
+    code: withLayer(
+      'const logged = Effect.provide(p, Layer.merge(okStore, Logger.layer([Logger.make(({ message }) => console.log(String(message)))])));',
+    ),
+    errors: [report('autoLogger')],
+    output: withLayer(
+      lines(
+        'const logged = Effect.provide(p, Layer.merge(okStore, {',
+        '  log: (() => {',
+        '    const write = (message: string) => console.log(String(message));',
+        '    return { ...consoleLogger(), debug: write, info: write, warn: write, error: write };',
+        '  })(),',
+        '}));',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-logging] a merge that is not the provide deps keeps the factory entry',
+    code: withLayer(
+      lines(
+        'const live = Layer.merge(okStore, Logger.layer([collectLogs(lines)]));',
+        'const odd = Effect.provide(Layer.merge(okStore, Logger.layer([collectLogs(lines)])), deps);',
+        'const wrapped = Effect.provide(p, withTracing(Logger.layer([collectLogs(lines)])));',
+      ),
+    ),
+    errors: [report('autoLogger'), report('autoLogger'), report('autoLogger')],
+    output: withLayer(
+      lines(
+        'const live = Layer.merge(okStore, { log: () => collectLogs(lines) });',
+        'const odd = Effect.provide(Layer.merge(okStore, { log: () => collectLogs(lines) }), deps);',
+        'const wrapped = Effect.provide(p, withTracing({ log: () => collectLogs(lines) }));',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-logging] a local Layer object is not an effect merge',
+    code: withHeader(
+      lines(
+        'const Layer = { merge: (a: unknown, b: unknown) => [a, b] };',
+        'const logged = Effect.provide(p, Layer.merge(okStore, Logger.layer([collectLogs(lines)])));',
+      ),
+    ),
+    errors: [report('autoLogger')],
+    output: withHeader(
+      lines(
+        'const Layer = { merge: (a: unknown, b: unknown) => [a, b] };',
+        'const logged = Effect.provide(p, Layer.merge(okStore, { log: () => collectLogs(lines) }));',
       ),
     ),
   },

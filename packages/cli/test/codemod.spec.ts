@@ -1,6 +1,6 @@
 /*
 Feature: codemod stage (in-process ESLint fix loop with the migrate rules)
-  As a developer running `be upgrade` on an Effect project
+  As a developer running `better-effect upgrade` on an Effect project
   I want the migrate rules applied to every file until nothing changes any more
   So that the rewrite is deterministic, repeatable and never leaves a half-written file
 
@@ -52,6 +52,12 @@ Feature: codemod stage (in-process ESLint fix loop with the migrate rules)
     When the codemod runs with the real migrate rules
     Then every applied draft key is the key of a row of the lint mapping table, never a replacement name such as `run`, `wire` or `#pipe`
     And the draft of an Effect.runPromise call has the key Effect.runPromise
+
+  Scenario: a memo read site carries the Cache.makeWith key (T-1272)
+    Given a file with `const makeItemCache = Cache.makeWith(...)` and `const cache = yield* makeItemCache` in a generator
+    When the codemod runs with the real migrate rules
+    Then the migrate-cache autoMemo draft of the read line has the key Cache.makeWith
+    And every applied draft key is the key of a row of the lint mapping table (no unmapped report site)
 
   Scenario: a diagnostic without a mapping row keeps no invented key (T-1002)
     Given a plugin rule that reports a fixable site whose message quotes a name no mapping row has
@@ -174,6 +180,17 @@ const FAKE_CLOCK = [
   "import { TestClock } from 'effect/testing';",
   'export const clock = TestClock.layer();',
   'export const go = () => Effect.runPromise(Effect.succeed(1));',
+  '',
+].join('\n');
+
+const MEMO_READ = [
+  "import { Cache, Effect } from 'effect';",
+  'const load = (id: string) => Effect.succeed(id);',
+  'const makeItemCache = Cache.makeWith((id: string) => load(id), { capacity: 16 });',
+  'export const program = Effect.gen(function* () {',
+  '  const cache = yield* makeItemCache;',
+  "  return yield* cache('a');",
+  '});',
   '',
 ].join('\n');
 
@@ -320,6 +337,20 @@ describe('codemod', () => {
     );
     const run = applied.find((draft) => draft.rule === 'migrate-run');
     expect(run?.key).toBe('Effect.runPromise');
+  });
+
+  it('[codemod] a memo read site carries the Cache.makeWith key (T-1272)', async () => {
+    const dir = await makeProject({ 'src/m.ts': MEMO_READ });
+    const plugin = await loadRealPlugin();
+    const result = await runCodemod({ cwd: dir, files: ['src/m.ts'], plugin }, realPorts);
+    const known = new Set(MAPPING.map((entry) => entry.key));
+    const applied = result.applied ?? [];
+    const read = applied.find(
+      (draft) =>
+        draft.rule === 'migrate-cache' && draft.messageId === 'autoMemo' && draft.line === 5,
+    );
+    expect(read).toEqual(expect.objectContaining({ file: 'src/m.ts', key: 'Cache.makeWith' }));
+    expect(applied.filter((draft) => draft.key === undefined || !known.has(draft.key))).toEqual([]);
   });
 
   it('[codemod] a diagnostic that names no mapping row keeps no invented mapping key (T-1002)', async () => {

@@ -16,6 +16,7 @@ Rewrites:
 - `Cache.get(cache, key)` becomes the call `cache(key)`; inside a generator only the operand is rewritten and migrate-gen later wraps it in `await use(...)`.
 - `Cache.invalidate(c, k)` becomes `c.invalidate(k)`; `Cache.invalidateAll(c)` becomes `c.clear()`.
 - A TTL that reads `exit.cause` or other Exit members, or that is an identifier of a function (its body cannot be inspected), is reported (`fallbackTtl`). `Cache.refresh` and `Cache.set` have no counterpart (`fallbackCacheMember`).
+- Option `memoExports` (T-1188, T-1000 part 3; type `RuleHints` of `@better-effect/lint`): `{ memoExports?: string[] }`, default none; the CLI importer scan (T-1186) fills it with the names of cache constructions that another module exports and this file reads. A listed name read as `yield* name` (or, after migrate-gen, as `await use(name)`) becomes the plain name `name`, exactly as when the construction sits in the same file (T-887): the memoised function is not an op, so later `cache(key)` is the op that runs (`await use(cache(key))`). Any other use of a listed name (a call `name(key)`, passing it on) is left as written, and an unlisted name is never touched. Entries are strings, other keys and shapes are a schema error. The rule never reads other files.
 - Imports are not edited here (D-YE-06). Guide anchor `#cache-memo`.
 
 Message ids and texts (what is wrong, then Fix):
@@ -353,12 +354,107 @@ const program = Effect.gen(function* () {
 });
 ```
 
+## Cross-file memo hint (T-1188)
+
+```gherkin
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @T-1188 @DL-56 @e2e:e2e-sample/test/sample.test.ts:62
+Scenario: a listed construction from another module read with yield star becomes the memoised function itself
+  Given the option `{ memoExports: ['makeItemCache'] }`, `makeItemCache` imported from another module, and `const cache = yield* makeItemCache` in a generator
+  When the rule runs with --fix
+  Then it reports `autoMemo` at the read (4:17)
+  And the read becomes `const cache = makeItemCache;`, the same output as when the construction sits in this file; `yield* cache('a')` is left for migrate-gen
+```
+```ts
+import { makeItemCache } from './lookup.ts';
+const program = Effect.gen(function* () {
+  const cache = yield* makeItemCache;
+  return yield* cache('a');
+});
+```
+```ts
+import { makeItemCache } from './lookup.ts';
+const program = Effect.gen(function* () {
+  const cache = makeItemCache;
+  return yield* cache('a');
+});
+```
+
+```gherkin
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @T-1188 @DL-56 @e2e:e2e-sample/test/sample.test.ts:62
+Scenario: a listed construction already read through use after migrate-gen becomes the memoised function itself
+  Given the option `{ memoExports: ['makeItemCache'] }` and `const cache = await use(makeItemCache)` in an op body (migrate-gen rewrote the generator first)
+  When the rule runs with --fix
+  Then it reports `autoMemo` at the read (4:17)
+  And the read becomes `const cache = makeItemCache;`; `await use(cache('a'))` is the op that runs and stays as written
+```
+```ts
+import { makeItemCache } from './lookup.ts';
+const program = op()(async ({ use }) => {
+  const cache = await use(makeItemCache);
+  return await use(cache('a'));
+});
+```
+```ts
+import { makeItemCache } from './lookup.ts';
+const program = op()(async ({ use }) => {
+  const cache = makeItemCache;
+  return await use(cache('a'));
+});
+```
+
+```gherkin
+@rule:migrate-cache @fix:none @phase3 @MG-11 @T-1188 @DL-56
+Scenario Outline: without the name in the list an imported read is left unchanged
+  Given the option <options> and `const cache = yield* makeItemCache` where `makeItemCache` is imported from another module
+  When the rule runs
+  Then there is no report and the text does not change (the rule cannot see that the import is a cache)
+  Examples:
+    | options                              |
+    | none                                 |
+    | `{ memoExports: [] }`                |
+    | `{ memoExports: ['otherCache'] }`    |
+```
+```ts
+import { makeItemCache } from './lookup.ts';
+const program = Effect.gen(function* () {
+  const cache = yield* makeItemCache;
+  return yield* cache('a');
+});
+```
+
+```gherkin
+@rule:migrate-cache @fix:none @phase3 @MG-11 @T-1188 @DL-56
+Scenario: other uses of a listed name are left as written
+  Given the option `{ memoExports: ['makeItemCache'] }`, the name passed on as an argument, read with `yield*` of a call `makeItemCache('a')`, and given to `use` together with a second argument
+  When the rule runs
+  Then there is no report and the text does not change (only a read of the bare name is the construction read)
+```
+```ts
+import { makeItemCache } from './lookup.ts';
+register(makeItemCache);
+const program = Effect.gen(function* () {
+  return yield* makeItemCache('a');
+});
+const other = op()(async ({ use }) => await use(makeItemCache, extra));
+```
+
+```gherkin
+@rule:migrate-cache @fix:none @phase3 @DL-56 @T-1188
+Scenario: the option shape is validated
+  Given the rule options `{ memoExports: ['makeItemCache'] }`, `{ memoExports: [] }` and `{}`
+  When the configuration is loaded
+  Then the host accepts each of them, and also a configuration without options
+  And it rejects `{ memoExports: 'makeItemCache' }`, `{ memoExports: [1] }` and an unknown key `{ memos: [] }`
+```
+
 Unit tests are generated from this BDD description.
 */
 
+import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report, reportAt } from '../support/cases.ts';
+import { acceptsOptions } from '../support/options.ts';
 import { migrateCacheRule } from '../../src/rules/migrate-cache.ts';
 
 // The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
@@ -368,6 +464,19 @@ const HEADER = "import { Cache, Duration, Effect, Exit } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
 
+// T-1188: the cross-file scenarios import the construction from another module.
+const IMPORT_MEMO = "import { makeItemCache } from './lookup.ts';";
+const LISTED = [{ memoExports: ['makeItemCache'] }];
+const importedRead = withHeader(
+  lines(
+    IMPORT_MEMO,
+    'const program = Effect.gen(function* () {',
+    '  const cache = yield* makeItemCache;',
+    "  return yield* cache('a');",
+    '});',
+  ),
+);
+
 const valid: ValidCase[] = [
   {
     name: '[migrate-cache] already migrated',
@@ -376,6 +485,29 @@ const valid: ValidCase[] = [
   {
     name: '[migrate-cache] a Cache object from another library',
     code: lines("import { Cache } from 'lru-cache-lib';", "Cache.get(store, 'k');"),
+  },
+  ...[
+    { label: 'no option', options: undefined },
+    { label: 'an empty list', options: [{ memoExports: [] }] },
+    { label: 'an unrelated list', options: [{ memoExports: ['otherCache'] }] },
+  ].map(({ label, options }): ValidCase => ({
+    name: `[migrate-cache] with ${label} an imported read is left unchanged`,
+    code: importedRead,
+    ...(options === undefined ? {} : { options }),
+  })),
+  {
+    name: '[migrate-cache] other uses of a listed name are left as written',
+    options: LISTED,
+    code: withHeader(
+      lines(
+        IMPORT_MEMO,
+        'register(makeItemCache);',
+        'const program = Effect.gen(function* () {',
+        "  return yield* makeItemCache('a');",
+        '});',
+        'const other = op()(async ({ use }) => await use(makeItemCache, extra));',
+      ),
+    ),
   },
 ];
 
@@ -566,6 +698,44 @@ const invalid: InvalidCase[] = [
       ),
     ),
   },
+  {
+    name: '[migrate-cache] a listed construction from another module read with yield star becomes the memoised function itself',
+    options: LISTED,
+    code: importedRead,
+    errors: [reportAt('autoMemo', 4, 17)],
+    output: withHeader(
+      lines(
+        IMPORT_MEMO,
+        'const program = Effect.gen(function* () {',
+        '  const cache = makeItemCache;',
+        "  return yield* cache('a');",
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-cache] a listed construction already read through use after migrate-gen becomes the memoised function itself',
+    options: LISTED,
+    code: withHeader(
+      lines(
+        IMPORT_MEMO,
+        'const program = op()(async ({ use }) => {',
+        '  const cache = await use(makeItemCache);',
+        "  return await use(cache('a'));",
+        '});',
+      ),
+    ),
+    errors: [reportAt('autoMemo', 4, 17)],
+    output: withHeader(
+      lines(
+        IMPORT_MEMO,
+        'const program = op()(async ({ use }) => {',
+        '  const cache = makeItemCache;',
+        "  return await use(cache('a'));",
+        '});',
+      ),
+    ),
+  },
 ];
 
 runRuleCases(
@@ -574,3 +744,18 @@ runRuleCases(
   { valid, invalid },
   { hosts: ['eslint', 'oxlint'] },
 );
+
+describe('migrate-cache options', () => {
+  const NAME = 'migrate-cache';
+  it('[T-1188] accepts no option, an empty object and a list of export names', () => {
+    expect(acceptsOptions(NAME, migrateCacheRule, [])).toBe(true);
+    expect(acceptsOptions(NAME, migrateCacheRule, [{}])).toBe(true);
+    expect(acceptsOptions(NAME, migrateCacheRule, [{ memoExports: [] }])).toBe(true);
+    expect(acceptsOptions(NAME, migrateCacheRule, LISTED)).toBe(true);
+  });
+  it('[T-1188] rejects a string, a non-string entry and an unknown key', () => {
+    expect(acceptsOptions(NAME, migrateCacheRule, [{ memoExports: 'makeItemCache' }])).toBe(false);
+    expect(acceptsOptions(NAME, migrateCacheRule, [{ memoExports: [1] }])).toBe(false);
+    expect(acceptsOptions(NAME, migrateCacheRule, [{ memos: [] }])).toBe(false);
+  });
+});
