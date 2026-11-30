@@ -31,6 +31,9 @@ import {
   transpileModule,
 } from 'typescript';
 import type {
+  ArrowFunction,
+  FunctionDeclaration,
+  FunctionExpression,
   Block,
   CallExpression,
   ClassDeclaration,
@@ -911,9 +914,94 @@ export function scanFactoryMapImports(
   return new Map([...result.entries()].sort(([a], [b]) => byText(a, b)));
 }
 
-/** Placeholder until the T-1410 scan lands: reads nothing. */
+/** Name of the function that builds an op (`op(...)(...)`). */
+const OP_BUILDER = 'op';
+
+/** Scope of the packages `op` is imported from. */
+const BETTER_EFFECT_SCOPE = '@better-effect/';
+
+/** Local names one import declaration binds the core `op` builder to. */
+function opNamesOf(statement: Statement): readonly string[] {
+  if (!isImportDeclaration(statement) || !isStringLiteral(statement.moduleSpecifier)) return [];
+  const bindings = statement.importClause?.namedBindings;
+  if (!statement.moduleSpecifier.text.startsWith(BETTER_EFFECT_SCOPE)) return [];
+  if (bindings === undefined || !isNamedImports(bindings)) return [];
+  return bindings.elements
+    .filter((element) => (element.propertyName ?? element.name).text === OP_BUILDER)
+    .map((element) => element.name.text);
+}
+
+/** Local names the module imports the core `op` builder under (`op`, or the alias `migrate-imports` writes). */
+function opBuilderNames(module: ModuleInfo): ReadonlySet<string> {
+  return new Set([OP_BUILDER, ...module.source.statements.flatMap(opNamesOf)]);
+}
+
+/** True when `node` is `op(...)(...)`: a call of a call of the core `op` builder. */
+function isOpCall(builders: ReadonlySet<string>, node: Expression): boolean {
+  const value = unwrap(node);
+  if (!isCallExpression(value) || !isCallExpression(value.expression)) return false;
+  const builder = value.expression.expression;
+  return isIdentifier(builder) && builders.has(builder.text);
+}
+
+/** Expressions a function body returns: the expression body of an arrow, else the `return` operands outside nested functions. */
+function returnedExpressions(
+  fn: ArrowFunction | FunctionExpression | FunctionDeclaration,
+): Expression[] {
+  if (fn.body === undefined) return [];
+  if (!isBlock(fn.body)) return [fn.body];
+  const found: Expression[] = [];
+  const visit = (node: Node): void => {
+    if (isArrowFunction(node) || isFunctionExpression(node) || isFunctionDeclaration(node)) return;
+    if (isReturnStatement(node) && node.expression !== undefined) found.push(node.expression);
+    forEachChild(node, visit);
+  };
+  visit(fn.body);
+  return found;
+}
+
+/** The function an exported name stands for: a function declaration, or a constant arrow or function expression. */
+function functionNamed(
+  module: ModuleInfo,
+  name: string,
+): ArrowFunction | FunctionExpression | FunctionDeclaration | undefined {
+  for (const statement of module.source.statements) {
+    if (isFunctionDeclaration(statement) && statement.name?.text === name) return statement;
+  }
+  const init = module.variables.get(name);
+  const value = init === undefined ? undefined : unwrap(init);
+  return value !== undefined && (isArrowFunction(value) || isFunctionExpression(value))
+    ? value
+    : undefined;
+}
+
+/** True when the exported function `name` returns `op(...)(...)` as the module reads now. */
+function isOpFunction(module: ModuleInfo, name: string): boolean {
+  const fn = functionNamed(module, name);
+  const builders = opBuilderNames(module);
+  return fn !== undefined && returnedExpressions(fn).some((value) => isOpCall(builders, value));
+}
+
+/**
+ * Reads, per module, the local names of the imports that are a function returning an op as the exporting module reads
+ * now (T-1410): `Effect.runSync(name(...))` in the importer is then an async run. Only a definition that already is
+ * `op(...)(...)` counts. An `Effect.gen` / `Effect.fn` that migrate-gen will convert is not listed: migrate-gen turns a
+ * provably synchronous one into a plain function, so the later `op(...)` marker is the sound one, and it stays once
+ * written. The scan therefore runs on the current text before every pass. Keys are the importing modules in path order;
+ * each list is sorted. Relative imports only; unparsable files give nothing.
+ */
 export function scanOpImports(
   sources: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, readonly string[]> {
-  return sources.size < 0 ? new Map([['', []]]) : new Map();
+  const { modules } = collect(sources);
+  const result = new Map<string, readonly string[]>();
+  for (const importer of modules.values()) {
+    const found = [...importer.imports.keys()].filter((local) => {
+      const target = definingTargetOfImport(modules, importer, local);
+      const defining = target === undefined ? undefined : modules.get(target.file);
+      return defining !== undefined && target !== undefined && isOpFunction(defining, target.name);
+    });
+    if (found.length > 0) result.set(importer.file, found.sort(byText));
+  }
+  return new Map([...result.entries()].sort(([a], [b]) => byText(a, b)));
 }
