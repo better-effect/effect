@@ -90,10 +90,46 @@ function typeOfArgument(
   file: ts.SourceFile,
 ): string | undefined {
   if (ts.isCallExpression(arg)) {
+    if (isLocalToOp(rootIdentifier(arg.expression), arg)) return undefined;
     return `${wrapper}<ReturnType<typeof ${arg.expression.getText(file)}>>`;
   }
-  if (ts.isIdentifier(arg)) return `${wrapper}<typeof ${arg.text}>`;
+  if (ts.isIdentifier(arg))
+    return isLocalToOp(arg, arg) ? undefined : `${wrapper}<typeof ${arg.text}>`;
   return undefined;
+}
+
+function rootIdentifier(expression: ts.Expression): ts.Identifier | undefined {
+  let at = expression;
+  while (ts.isPropertyAccessExpression(at) || ts.isElementAccessExpression(at)) at = at.expression;
+  return ts.isIdentifier(at) ? at : undefined;
+}
+
+/** True when `root` is bound inside the op body around `from` (a local or parameter), so it is out of scope at the op spec. */
+function isLocalToOp(root: ts.Identifier | undefined, from: ts.Node): boolean {
+  if (root === undefined) return false;
+  const name = root.text;
+  for (let at: ts.Node = from.parent; !ts.isSourceFile(at); at = at.parent) {
+    if (ts.isArrowFunction(at) || ts.isFunctionExpression(at)) {
+      if (at.parameters.some((p) => bindsName(p.name, name))) return true;
+      const outer = at.parent;
+      if (ts.isCallExpression(outer) && isNamedCall(outer.expression, 'op')) return false;
+    }
+    if (ts.isBlock(at)) {
+      for (const statement of at.statements) {
+        if (!ts.isVariableStatement(statement)) continue;
+        if (statement.declarationList.declarations.some((d) => bindsName(d.name, name)))
+          return true;
+      }
+    }
+  }
+  return false;
+}
+
+function bindsName(binding: ts.BindingName, name: string): boolean {
+  if (ts.isIdentifier(binding)) return binding.text === name;
+  return binding.elements.some(
+    (element) => !ts.isOmittedExpression(element) && bindsName(element.name, name),
+  );
 }
 
 function memberOf(spec: ts.TypeLiteralNode, name: string): ts.PropertySignature | undefined {
