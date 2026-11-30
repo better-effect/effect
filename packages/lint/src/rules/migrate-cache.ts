@@ -114,6 +114,7 @@ export const migrateCacheRule: YagniRule = defineYagniRule({
           }
           parts.push(`ttl: ${ttl}`);
         } else if (name === 'capacity') parts.push(text(property));
+        else if (name === 'requireServicesAt') continue;
         else {
           shapeProblem();
           return;

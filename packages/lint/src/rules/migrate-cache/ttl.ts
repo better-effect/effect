@@ -32,6 +32,35 @@ function resolved(node: NodeRecord, bindings: Bindings): ReturnType<typeof resol
     : undefined;
 }
 
+const TAG_OPERATORS: ReadonlySet<string> = new Set(['===', '==', '!==', '!=']);
+
+/** The `result.ok` form of a comparison between `<param>._tag` and `'Success'` or `'Failure'`, or undefined for any other node. */
+function exitTagTest(node: NodeRecord, param: string): string | undefined {
+  if (node['type'] !== 'BinaryExpression' || !TAG_OPERATORS.has(String(node['operator']))) {
+    return undefined;
+  }
+  const sides = [node['left'], node['right']];
+  const tagSide = sides.find(
+    (side) =>
+      isRecord(side) &&
+      side['type'] === 'MemberExpression' &&
+      side['computed'] !== true &&
+      isRecord(side['object']) &&
+      side['object']['name'] === param &&
+      isRecord(side['property']) &&
+      side['property']['name'] === '_tag',
+  );
+  const literal = sides.find(
+    (side) =>
+      isRecord(side) &&
+      side['type'] === 'Literal' &&
+      (side['value'] === 'Success' || side['value'] === 'Failure'),
+  );
+  if (!isRecord(literal) || tagSide === undefined) return undefined;
+  const positive = (literal['value'] === 'Success') === String(node['operator']).startsWith('=');
+  return positive ? `${TTL_RESULT_PARAM}.ok` : `!${TTL_RESULT_PARAM}.ok`;
+}
+
 /** Collects the edits that turn the body of a TTL callback from Exit/Duration into Result/milliseconds; false when unsupported. */
 function collect(
   sourceCode: SourceCode,
@@ -62,6 +91,16 @@ function collect(
     const ms = durationToMs(asNode(node), bindings, sourceCode);
     if (ms === undefined) return false;
     edits.push({ range: rangeOfNode(node), text: ms });
+    return true;
+  }
+  const tagTest = param === undefined ? undefined : exitTagTest(node, param);
+  if (tagTest !== undefined) {
+    edits.push({ range: rangeOfNode(node), text: tagTest });
+    return true;
+  }
+  if (node['type'] === 'Literal' && typeof node['value'] === 'string') {
+    const ms = durationToMs(asNode(node), bindings, sourceCode);
+    if (ms !== undefined) edits.push({ range: rangeOfNode(node), text: ms });
     return true;
   }
   if (node['type'] === 'MemberExpression' && node['computed'] !== true && param !== undefined) {
@@ -123,7 +162,7 @@ function isNumericConstant(sourceCode: SourceCode, identifier: NodeRecord): bool
 /**
  * Converts the `timeToLive` value of an Effect cache into the text of a `ttl` option, or undefined when it is not
  * convertible: a constant duration becomes milliseconds (a numeric constant is copied); a callback over an Exit may only use `Exit.isSuccess(exit)`,
- * `exit.value` and duration constructors.
+ * `exit._tag === 'Success' | 'Failure'`, `exit.value` and duration constructors.
  */
 export function ttlText(
   sourceCode: SourceCode,
