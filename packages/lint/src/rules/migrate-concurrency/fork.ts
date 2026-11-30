@@ -1,3 +1,4 @@
+import { localNameOf } from '../../kit/core-ops.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
@@ -50,19 +51,20 @@ function memberOf(call: NodeRecord, bindings: Bindings): string | undefined {
   return use === undefined ? undefined : `${use.module}.${use.member}`;
 }
 
-function isUseCallee(callee: unknown): boolean {
-  return isRecord(callee) && callee['type'] === 'Identifier' && callee['name'] === 'use';
+function isUseCallee(callee: unknown, useName: string): boolean {
+  return isRecord(callee) && callee['type'] === 'Identifier' && callee['name'] === useName;
 }
 
 function isSoleArgument(args: unknown, inner: NodeRecord): boolean {
   return Array.isArray(args) && args.length === 1 && args[0] === inner;
 }
 
-/** The `use(<arg>)` call that directly wraps `inner` (`inner` is its only argument), if any. */
+/** The `use(<arg>)` call that directly wraps `inner` (`inner` is its only argument), `use` being the local name its function binds. */
 function useCallOf(inner: NodeRecord): NodeRecord | undefined {
   const parent = parentOf(inner);
   if (parent === undefined || parent['type'] !== 'CallExpression') return undefined;
-  return isUseCallee(parent['callee']) && isSoleArgument(parent['arguments'], inner)
+  const useName = localNameOf(enclosingFunction(inner), 'use');
+  return isUseCallee(parent['callee'], useName) && isSoleArgument(parent['arguments'], inner)
     ? parent
     : undefined;
 }
@@ -283,9 +285,10 @@ export function planFork(env: ForkEnv, call: NodeRecord): ForkPlan | undefined {
   const closing = indentOf(sourceCode, holder.statement);
   const rest = statements.slice(statements.indexOf(holder.statement));
   const lead = returnsValue(rest) ? 'return await' : 'await';
+  const useName = localNameOf(site.fn, 'use');
   return {
     range: [body.start, body.end],
-    text: `${lead} use(${emittedName(sourceCode, 'scope')}(async (${scopeName}) => {\n${shifted}\n${closing}}, { onExit: 'abort' }));`,
+    text: `${lead} ${useName}(${emittedName(sourceCode, 'scope')}(async (${scopeName}) => {\n${shifted}\n${closing}}, { onExit: 'abort' }));`,
   };
 }
 

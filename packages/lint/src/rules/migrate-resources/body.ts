@@ -1,4 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
+import { localNameOf } from '../../kit/core-ops.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
 import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -44,11 +45,11 @@ function effectMember(node: unknown, bindings: Bindings): string | undefined {
   return used?.module === 'Effect' ? used.member : undefined;
 }
 
-/** `await use(<call>)` as an expression: the inner call, when its callee is `use`. */
-function awaitedUse(node: unknown): NodeRecord | undefined {
+/** `await <use>(<call>)` as an expression: the inner call, when its callee is the body's local `use` name. */
+function awaitedUse(node: unknown, useName: string): NodeRecord | undefined {
   if (!isRecord(node) || node['type'] !== 'AwaitExpression') return undefined;
   const call = node['argument'];
-  if (!isRecord(call) || call['type'] !== 'CallExpression' || nameOf(call['callee']) !== 'use') {
+  if (!isRecord(call) || call['type'] !== 'CallExpression' || nameOf(call['callee']) !== useName) {
     return undefined;
   }
   const args = call['arguments'] as readonly NodeRecord[];
@@ -63,10 +64,14 @@ interface Site {
 }
 
 /** The `acquireRelease` site declared by `const x = await use(Effect.acquireRelease(...))`, or undefined. */
-function acquireSiteOf(statement: NodeRecord, bindings: Bindings): Site | undefined {
+function acquireSiteOf(
+  statement: NodeRecord,
+  bindings: Bindings,
+  useName: string,
+): Site | undefined {
   const declarations = statement['declarations'] as readonly NodeRecord[];
   const declarator = declarations[0];
-  const call = declarator === undefined ? undefined : awaitedUse(declarator['init']);
+  const call = declarator === undefined ? undefined : awaitedUse(declarator['init'], useName);
   const binding = nameOf(declarator?.['id']);
   if (declarations.length !== 1 || call === undefined || binding === undefined) return undefined;
   return effectMember(call, bindings) === 'acquireRelease'
@@ -74,10 +79,12 @@ function acquireSiteOf(statement: NodeRecord, bindings: Bindings): Site | undefi
     : undefined;
 }
 
-function siteOf(statement: NodeRecord, bindings: Bindings): Site | undefined {
-  if (statement['type'] === 'VariableDeclaration') return acquireSiteOf(statement, bindings);
+function siteOf(statement: NodeRecord, bindings: Bindings, useName: string): Site | undefined {
+  if (statement['type'] === 'VariableDeclaration') {
+    return acquireSiteOf(statement, bindings, useName);
+  }
   if (statement['type'] !== 'ExpressionStatement') return undefined;
-  const call = awaitedUse(statement['expression']);
+  const call = awaitedUse(statement['expression'], useName);
   return call !== undefined && effectMember(call, bindings) === 'addFinalizer'
     ? { kind: 'finalizer', statement, call, binding: undefined }
     : undefined;
@@ -89,6 +96,8 @@ interface PlanState {
   readonly sites: Map<NodeRecord, SiteReport>;
   /** Resource bindings declared so far; later reads of them become `<name>.value`. */
   readonly bound: Set<string>;
+  /** Local name the body binds the context `use` to; the statements the rule writes call it. */
+  readonly useName: string;
   /** Every identifier the body uses, which a finalizer name must not take. */
   readonly taken: ReadonlySet<string>;
   owner: NodeRecord | undefined;
@@ -118,7 +127,7 @@ function acquireStatement(
   releaseText: string,
 ): string {
   state.bound.add(binding);
-  return `await using ${binding} = await use(${emittedName(sourceCode, 'resource')}(${acquireText}, ${releaseText}));`;
+  return `await using ${binding} = await ${state.useName}(${emittedName(sourceCode, 'resource')}(${acquireText}, ${releaseText}));`;
 }
 
 /** Statement that declares the next free finalizer resource named `finalizer`, `finalizer2`, ... */
@@ -138,7 +147,7 @@ function finalizerStatement(
   }
   const line = sourceCode.text.slice(0, rangeOf(site.statement)[0]).split('\n').length;
   const noop = `${emittedName(sourceCode, 'op')}(${quoteOpName(siteNameOf(filename, line))})(async () => undefined)`;
-  return `await using ${name} = await use(${emittedName(sourceCode, 'resource')}(${noop}, ${releaseText}));`;
+  return `await using ${name} = await ${state.useName}(${emittedName(sourceCode, 'resource')}(${noop}, ${releaseText}));`;
 }
 
 /** The arguments of a site call: an acquire site is `(acquire, release)`, a finalizer site `(release)`. */
@@ -210,12 +219,13 @@ export function planBody(
     edits: [],
     sites: new Map(),
     bound: new Set(),
+    useName: localNameOf(fn, 'use'),
     taken: new Set(identifierNames(fn)),
     owner: undefined,
     finalizers: 0,
   };
   for (const statement of statements) {
-    const site = siteOf(statement, bindings);
+    const site = siteOf(statement, bindings, state.useName);
     if (site === undefined) state.edits.push(...(valueReadEdits(statement, state.bound) ?? []));
     else planSite(sourceCode, bindings, filename, state, site);
   }
