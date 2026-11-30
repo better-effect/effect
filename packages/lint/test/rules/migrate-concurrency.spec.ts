@@ -314,6 +314,48 @@ Effect.forEach(set, f);
 all([...set].map(f), { concurrency: 1 });
 ```
 
+```gherkin
+@rule:migrate-concurrency @fix:auto @phase3 @SP-04 @D-YE-21 @T-874 @map:Effect.timeoutOrElse @e2e:sample/src/lookup.ts:30
+Scenario: timeoutOrElse with a template duration in milliseconds
+  Given `duration` is a template literal whose only expression is followed by the unit ` millis`, and a succeed fallback
+  When the rule runs with --fix
+  Then it reports `autoTimeout` and the expression itself is the millisecond argument (the template is not evaluated by hand)
+```
+```ts
+Effect.timeoutOrElse(send, { duration: `${ms} millis`, orElse: () => Effect.succeed('timeout') });
+```
+```ts
+timeout(send, ms, { orElse: () => 'timeout' });
+```
+
+```gherkin
+@rule:migrate-concurrency @fix:auto @phase3 @SP-04 @D-YE-21 @T-874 @map:Effect.timeoutOrElse
+Scenario: timeoutOrElse with a template duration in seconds
+  Given `duration` is `${secs} seconds`
+  When the rule runs with --fix
+  Then the unit is folded into a multiplication: `secs * 1_000`
+```
+```ts
+Effect.timeoutOrElse(send, { duration: `${secs} seconds`, orElse: () => Effect.succeed(null) });
+```
+```ts
+timeout(send, secs * 1_000, { orElse: () => null });
+```
+
+```gherkin
+@rule:migrate-concurrency @fix:auto @phase3 @SP-04 @D-03 @T-874 @map:Effect.timeoutOrElse @e2e:sample/src/lookup.ts:30
+Scenario: timeoutOrElse whose fallback is an already migrated op call
+  Given `orElse` returns `op()(async () => 'timeout')` (the inner rule converted the `succeed` first)
+  When the rule runs with --fix
+  Then it reports `autoTimeout`; core `timeout` accepts an op returned by `orElse`, so the callback is copied unchanged (an identifier or other expression stays `fallbackTimeoutFallback`)
+```
+```ts
+Effect.timeoutOrElse(send, { duration: 5000, orElse: () => op()(async () => 'timeout') });
+```
+```ts
+timeout(send, 5000, { orElse: () => op()(async () => 'timeout') });
+```
+
 ## Fallback reports (no edit)
 
 ```gherkin
@@ -432,6 +474,30 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
+  {
+    name: '[migrate-concurrency] timeoutOrElse with a template duration in milliseconds',
+    code: withHeader(
+      "Effect.timeoutOrElse(send, { duration: `${ms} millis`, orElse: () => Effect.succeed('timeout') });",
+    ),
+    errors: [report('autoTimeout')],
+    output: withHeader("timeout(send, ms, { orElse: () => 'timeout' });"),
+  },
+  {
+    name: '[migrate-concurrency] timeoutOrElse with a template duration in seconds',
+    code: withHeader(
+      'Effect.timeoutOrElse(send, { duration: `${secs} seconds`, orElse: () => Effect.succeed(null) });',
+    ),
+    errors: [report('autoTimeout')],
+    output: withHeader('timeout(send, secs * 1_000, { orElse: () => null });'),
+  },
+  {
+    name: '[migrate-concurrency] timeoutOrElse whose fallback is an already migrated op call',
+    code: withHeader(
+      "Effect.timeoutOrElse(send, { duration: 5000, orElse: () => op()(async () => 'timeout') });",
+    ),
+    errors: [report('autoTimeout')],
+    output: withHeader("timeout(send, 5000, { orElse: () => op()(async () => 'timeout') });"),
+  },
   {
     name: '[migrate-concurrency] forEach with unbounded concurrency',
     code: withHeader("Effect.forEach(targets, (t) => deliver(t), { concurrency: 'unbounded' });"),
