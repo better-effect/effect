@@ -1,0 +1,13 @@
+{
+  "typedOnly": {
+    "note": "Rules that need type information run in eslint and rslint (typed preset) and are absent in oxlint jsPlugins.",
+    "absentIn": ["oxlint"],
+    "rules": []
+  },
+  "hostSpecificIds": [
+    {
+      "rule": "no-wildcard-export",
+      "note": "Borrowed rule: each host reports it under its own rule id (oxlint local plugin, eslint and rslint no-restricted-syntax)."
+    }
+  ]
+}
