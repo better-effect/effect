@@ -364,16 +364,17 @@ function onExitProseHits(file: string, lines: readonly string[], firstLine: numb
     | { readonly marker: string; readonly language: string; readonly start: number }
     | undefined;
   const closeFence = (end: number): void => {
-    if (fence === undefined) {
+    const open = fence;
+    if (open === undefined) {
       return;
     }
-    const body = lines.slice(fence.start + 1, end);
-    if (CODE_FENCE_LANGUAGES.includes(fence.language)) {
-      hits.push(...onExitCodeHits(file, body.join('\n'), firstLine + fence.start + 1));
+    const body = lines.slice(open.start + 1, end);
+    if (CODE_FENCE_LANGUAGES.includes(open.language)) {
+      hits.push(...onExitCodeHits(file, body.join('\n'), firstLine + open.start + 1));
     } else if (!body.some((row) => row.includes(SCOPE_CALL))) {
       body.forEach((row, offset) => {
         if (onExitProseLine(row)) {
-          hits.push(onExitHit(file, firstLine + fence.start + 1 + offset, row));
+          hits.push(onExitHit(file, firstLine + open.start + 1 + offset, row));
         }
       });
     }
