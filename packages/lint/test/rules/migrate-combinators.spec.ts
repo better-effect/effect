@@ -298,6 +298,90 @@ const gone = op<{ errors: Gone }>()(async ({ fail }) => fail(new Gone()));
 ```
 
 ```gherkin
+@rule:migrate-combinators @fix:auto @T-1003 @map:Effect.fail
+Scenario: fail with a string literal declares the widened primitive
+  Given `Effect.fail('nope')` outside a generator
+  When the rule runs with --fix
+  Then it reports `autoOp` and the spec is `{ errors: string }`, not the literal type and not omitted (an omitted spec types `fail` as never)
+```
+```ts
+const bad = Effect.fail('nope');
+```
+```ts
+const bad = op<{ errors: string }>()(async ({ fail }) => fail('nope'));
+```
+
+```gherkin
+@rule:migrate-combinators @fix:auto @T-1003 @map:Effect.fail
+Scenario: fail with a number or a negative number literal declares number
+  Given `Effect.fail(42)` and `Effect.fail(-1)`
+  When the rule runs with --fix
+  Then each spec is `{ errors: number }`
+```
+```ts
+const a = Effect.fail(42);
+const b = Effect.fail(-1);
+```
+```ts
+const a = op<{ errors: number }>()(async ({ fail }) => fail(42));
+const b = op<{ errors: number }>()(async ({ fail }) => fail(-1));
+```
+
+```gherkin
+@rule:migrate-combinators @fix:auto @T-1003 @map:Effect.fail
+Scenario: fail with a template literal or a boolean literal declares string or boolean
+  Given `Effect.fail(`bad ${id}`)` and `Effect.fail(true)`
+  When the rule runs with --fix
+  Then the specs are `{ errors: string }` and `{ errors: boolean }`
+```
+```ts
+const a = Effect.fail(`bad ${id}`);
+const b = Effect.fail(true);
+```
+```ts
+const a = op<{ errors: string }>()(async ({ fail }) => fail(`bad ${id}`));
+const b = op<{ errors: boolean }>()(async ({ fail }) => fail(true));
+```
+
+```gherkin
+@rule:migrate-combinators @fix:auto @T-1003 @map:Effect.fail
+Scenario: fail with an identifier reads its type through typeof
+  Given `Effect.fail(err)` where `err` is a module-level value
+  When the rule runs with --fix
+  Then the spec is `{ errors: typeof err }`
+```
+```ts
+const bad = Effect.fail(err);
+```
+```ts
+const bad = op<{ errors: typeof err }>()(async ({ fail }) => fail(err));
+```
+
+```gherkin
+@rule:migrate-combinators @fix:auto @T-1003 @map:Effect.fail
+Scenario: fail with an expression whose type cannot be read syntactically keeps the old output
+  Given `Effect.fail(makeError(id))` and `Effect.fail({ code: 1 })` (a call and an object literal)
+  When the rule runs with --fix
+  Then the output has no spec and no `typeof` over a call (the repair loop widens it later), as before this task
+```
+```ts
+const a = Effect.fail(makeError(id));
+const b = Effect.fail({ code: 1 });
+```
+```ts
+const a = op()(async ({ fail }) => fail(makeError(id)));
+const b = op()(async ({ fail }) => fail({ code: 1 }));
+```
+
+```gherkin
+@rule:migrate-combinators @fix:auto @T-1003 @D-YE-04 @map:Effect.fail
+Scenario: the class path is unchanged
+  Given `Effect.fail(new Gone())`
+  When the rule runs with --fix
+  Then the spec is still `{ errors: Gone }`
+```
+
+```gherkin
 @rule:migrate-combinators @fix:auto @phase3 @DV-03 @map:Effect.die @pr55:test/endpoint.test.ts:54
 Scenario: die becomes a defect op that keeps the original error
   Given `Effect.die(new Error('EACCES'))`
@@ -607,6 +691,57 @@ const invalid: InvalidCase[] = [
     errors: [report('autoOp')],
     output: withHeader(
       'const gone = op<{ errors: Gone }>()(async ({ fail }) => fail(new Gone()));',
+    ),
+  },
+  {
+    name: '[migrate-combinators] T-1003 fail with a string literal declares string',
+    code: withHeader(lines("const bad = Effect.fail('nope');")),
+    errors: [report('autoOp')],
+    output: withHeader(
+      lines("const bad = op<{ errors: string }>()(async ({ fail }) => fail('nope'));"),
+    ),
+  },
+  {
+    name: '[migrate-combinators] T-1003 fail with number literals declares number',
+    code: withHeader(lines('const a = Effect.fail(42);', 'const b = Effect.fail(-1);')),
+    errors: [report('autoOp'), report('autoOp')],
+    output: withHeader(
+      lines(
+        'const a = op<{ errors: number }>()(async ({ fail }) => fail(42));',
+        'const b = op<{ errors: number }>()(async ({ fail }) => fail(-1));',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-combinators] T-1003 fail with template and boolean literals',
+    code: withHeader(lines('const a = Effect.fail(`bad ${id}`);', 'const b = Effect.fail(true);')),
+    errors: [report('autoOp'), report('autoOp')],
+    output: withHeader(
+      lines(
+        'const a = op<{ errors: string }>()(async ({ fail }) => fail(`bad ${id}`));',
+        'const b = op<{ errors: boolean }>()(async ({ fail }) => fail(true));',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-combinators] T-1003 fail with an identifier reads typeof',
+    code: withHeader(lines('const bad = Effect.fail(err);')),
+    errors: [report('autoOp')],
+    output: withHeader(
+      lines('const bad = op<{ errors: typeof err }>()(async ({ fail }) => fail(err));'),
+    ),
+  },
+  {
+    name: '[migrate-combinators] T-1003 fail with a call or object keeps no spec and no typeof over a call',
+    code: withHeader(
+      lines('const a = Effect.fail(makeError(id));', 'const b = Effect.fail({ code: 1 });'),
+    ),
+    errors: [report('autoOp'), report('autoOp')],
+    output: withHeader(
+      lines(
+        'const a = op()(async ({ fail }) => fail(makeError(id)));',
+        'const b = op()(async ({ fail }) => fail({ code: 1 }));',
+      ),
     ),
   },
   {
