@@ -333,7 +333,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       ],
       autoManagedRuntime: [
         'A managed runtime is a `wire` handle, built lazily on first use',
-        'Use `wire(factories)` and `run(op, deps)` with the kind check; see `#services-wire`',
+        'Use `wire(factories, { retryFailedBuild: false })` and `unwrap(await run(op, deps))`; see `#services-wire`',
       ],
       autoStaticLayerUse: [
         'A static layer of a service class is an exported factory constant',

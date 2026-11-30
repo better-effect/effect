@@ -10,7 +10,7 @@ Rewrites:
 - A service class whose static members are layers (`static readonly alb = Layer.effect(this, ...)`) becomes the interface plus an exported factory constant `<key><Member>` next to it, holding the entry; `this` as the tag is dropped.
 - `Layer.succeed(X, impl)` becomes the factory entry `{ x: () => impl }`; `Layer.sync(X, f)` becomes `{ x: f }`; `Layer.effect(X, eff)` becomes `{ x: () => eff }` where `eff` is the already migrated op (wire runs it with the deps built so far; its typed failure joins the error type of `deps`, so nothing is thrown).
 - `Layer.mergeAll(a, b)`, `Layer.merge(a, b)`, `Layer.provide(a, b)` and `Layer.provideMerge(a, b)` become spreads of factory maps in the order of the arguments (wire resolves the graph from the keys that factories read).
-- `ManagedRuntime.make(layer)` becomes `wire(layer)`; `runtime.runPromise(x)` becomes the hoisted run over the handle, `run(op()(async function <file stem>_L<line>({ use }) { return use(provide(x, await use(rt.deps))); }), {})`, plus the kind check of migrate-run (`if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;`) (Q-RP-02); `runtime.dispose()` becomes `await rt[Symbol.asyncDispose]()`. The enclosing arrow function gets a block body when it had an expression body.
+- `ManagedRuntime.make(layer)` becomes `wire(layer, { retryFailedBuild: false })` (T-1180, SP-14, DV-34): an Effect layer memoises a failed build, so the migrated handle keeps that behaviour instead of the `wire` default that builds again on the next run (DL-56). Every `wire` this rule writes carries the option. `runtime.runPromise(x)` becomes the run over the handle, `run(op()(async function <file stem>_L<line>({ use }) { return use(provide(x, await use(rt.deps))); }), {})`, unwrapped at the edge: `unwrap(await run(...))` where the call was awaited, `run(...).then(unwrap)` where it was not (T-1180: `unwrap` carries failure, defect and abort alike, so no hand-written kind check is left); `runtime.dispose()` becomes `await rt[Symbol.asyncDispose]()`.
 - Layer types, `Layer.scoped` and layers used as values elsewhere are reported (`fallbackLayer`). A static member that is not a layer is reported (`fallbackServiceMember`): there is no mechanical place for it.
 - Cross-file work (entry-point graph, the `src/index.ts` composition root, the Lambda inbound recipe) is NOT done here: the CLI compose stage (T-828, T-829) owns it. This rule emits code that type-checks per file. `yield* X` is handled by migrate-gen (it becomes `deps.x`).
 - Option `providedDepsExports` (T-1187, T-1000 part 2; type `RuleHints` of `@better-effect/lint`): `{ providedDepsExports?: string[] }`, default none; the CLI importer scan (T-1186) fills it with the names of exports of this file whose call result another file passes as deps. A listed export built from `Layer.succeed` (a constant, or a function whose result it is) gets the plain deps value (`{ store: Store }` / `{ store: impl }`), exactly as if the same file had provided it; any other layer stays the factory thunk (`{ store: () => ... }`, T-880). Entries are strings, other keys and shapes are a schema error. The rule never reads other files.
@@ -23,7 +23,7 @@ Message ids and texts (what is wrong, then Fix):
 - `autoServiceFactory`: "The static layer becomes a factory entry. Fix: export a map entry `{ key: factory }` for `wire`."
 - `autoLayerEntry`: "A layer becomes a factory entry. Fix: write `{ key: () => value }` and pass the map to `wire`."
 - `autoLayerMerge`: "Merged layers are merged factory maps. Fix: spread the maps into one object."
-- `autoManagedRuntime`: "A managed runtime is a `wire` handle, built lazily on first use. Fix: `wire(factories)` and `run(op, deps)` with the kind check."
+- `autoManagedRuntime`: "A managed runtime is a `wire` handle, built lazily on first use. Fix: `wire(factories, { retryFailedBuild: false })` and `unwrap(await run(op, deps))`."
 - `fallbackLayer`: "This layer use has no per-file rewrite. Fix: build the dependency from a factory function by hand."
 - `fallbackServiceMember`: "This static member has no counterpart on an interface. Fix: move it to a plain function or constant by hand."
 - `autoServiceDeps`: "The service named as the R of an effect type is a key of the deps object. Fix: write `{ <key>: X }` and import `X` as a type."
@@ -223,21 +223,17 @@ const pair = { ...d, ...e };
 Scenario: ManagedRuntime and runtime.runPromise become wire and a hoisted run
   Given a runtime created once and used by a handler
   When the rule runs with --fix
-  Then it reports `autoManagedRuntime`, the runtime becomes `wire(layer)` (lazy, built once on the first run, no `lazy` wrapper)
-  And `rt.runPromise(route(e))` becomes the run of an op that provides the built deps, with the explicit kind check (no `runOrThrow`)
-  And the arrow function gets a block body
+  Then it reports `autoManagedRuntime`, the runtime becomes `wire(layer, { retryFailedBuild: false })` (lazy, built once on the first run, no `lazy` wrapper)
+  And `rt.runPromise(route(e))` becomes the run of an op that provides the built deps, unwrapped (no `runOrThrow`, no hand-written kind check)
+  And the arrow function stays an expression body: `run(...).then(unwrap)`
 ```
 ```ts
 const rt = ManagedRuntime.make(layer);
 export const handler = (e: Ev) => rt.runPromise(route(e));
 ```
 ```ts
-const rt = wire(layer);
-export const handler = async (e: Ev) => {
-  const r = await run(op()(async function sample_L3({ use }) { return use(provide(route(e), await use(rt.deps))); }), {});
-  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
-  return r.value;
-};
+const rt = wire(layer, { retryFailedBuild: false });
+export const handler = (e: Ev) => run(op()(async function sample_L3({ use }) { return use(provide(route(e), await use(rt.deps))); }), {}).then(unwrap);
 ```
 
 ```gherkin
@@ -254,7 +250,7 @@ export async function shutdown() {
 }
 ```
 ```ts
-const rt = wire(layer);
+const rt = wire(layer, { retryFailedBuild: false });
 export async function shutdown() {
   await rt[Symbol.asyncDispose]();
 }
@@ -320,13 +316,13 @@ Scenario: ManagedRuntime over mergeAll of one call becomes wire over a spread
   Given `ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(fetchItem)))`
   When the rule runs with --fix
   Then it reports `autoManagedRuntime` once at 1:34 (no `fallbackLayer`, no separate `autoLayerMerge`)
-  And the whole call becomes `wire({ ...makeStoreLayer(fetchItem) })`, so no `ManagedRuntime` use is left
+  And the whole call becomes `wire({ ...makeStoreLayer(fetchItem) }, { retryFailedBuild: false })`, so no `ManagedRuntime` use is left
 ```
 ```ts
 export const makeRuntime = () => ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(fetchItem)));
 ```
 ```ts
-export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) });
+export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) }, { retryFailedBuild: false });
 ```
 
 ```gherkin
@@ -334,13 +330,13 @@ export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) });
 Scenario: ManagedRuntime over an already merged map becomes wire
   Given `ManagedRuntime.make({ ...makeStoreLayer(fetchItem) })` (the merge was rewritten in an earlier pass)
   When the rule runs with --fix
-  Then it reports `autoManagedRuntime` at 1:34 and the call becomes `wire({ ...makeStoreLayer(fetchItem) })`
+  Then it reports `autoManagedRuntime` at 1:34 and the call becomes `wire({ ...makeStoreLayer(fetchItem) }, { retryFailedBuild: false })`
 ```
 ```ts
 export const makeRuntime = () => ManagedRuntime.make({ ...makeStoreLayer(fetchItem) });
 ```
 ```ts
-export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) });
+export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) }, { retryFailedBuild: false });
 ```
 
 
@@ -404,7 +400,7 @@ Scenario: runPromise and dispose in statement position are rewritten, not only a
   Given a runtime made by `ManagedRuntime.make`, `const out = await rt.runPromise(handler(ids))` and `await rt.dispose()` in a function body
   When the rule runs with --fix
   Then it reports `autoManagedRuntime` once at 1:12 and no `rt.runPromise` / `rt.dispose` is left
-  And the run is hoisted with the kind check before the statement and `out` is bound to `r.value`; the disposal is `await rt[Symbol.asyncDispose]()`
+  And the awaited run is `const out = unwrap(await run(...))`; the disposal is `await rt[Symbol.asyncDispose]()`
 ```
 ```ts
 const rt = ManagedRuntime.make(layer);
@@ -415,11 +411,9 @@ export async function check(ids: string[]) {
 }
 ```
 ```ts
-const rt = wire(layer);
+const rt = wire(layer, { retryFailedBuild: false });
 export async function check(ids: string[]) {
-  const r = await run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});
-  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
-  const out = r.value;
+  const out = unwrap(await run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}));
   await rt[Symbol.asyncDispose]();
   return out;
 }
@@ -442,12 +436,10 @@ export async function check(ids: string[]) {
 }
 ```
 ```ts
-const makeRuntime = () => wire(layer);
+const makeRuntime = () => wire(layer, { retryFailedBuild: false });
 export async function check(ids: string[]) {
   const rt = makeRuntime();
-  const r = await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});
-  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
-  const out = r.value;
+  const out = unwrap(await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}));
   await rt[Symbol.asyncDispose]();
   return out;
 }
@@ -597,7 +589,7 @@ Scenario: a runtime handle from an imported factory function is consumed through
   Given `const rt = makeRuntime(items)` where `makeRuntime` is imported from a relative module (the file that builds it was migrated to `wire`), and the same `rt` calls `rt.runPromise(...)` and `rt.dispose()`
   When the rule runs with --fix
   Then it reports `autoManagedRuntime` at the `rt.runPromise` call (5:21)
-  And `runPromise` becomes the hoisted `run` over `rt.deps` with the kind check and `dispose()` becomes `await rt[Symbol.asyncDispose]()` (the `Wired` handle has no `runPromise` or `dispose` member)
+  And `runPromise` becomes `unwrap(await run(...))` over `rt.deps` and `dispose()` becomes `await rt[Symbol.asyncDispose]()` (the `Wired` handle has no `runPromise` or `dispose` member)
   And a receiver of the same shape that never calls `dispose()` is not a runtime handle: no report
 ```
 ```ts
@@ -613,9 +605,7 @@ export async function check(ids: string[]) {
 import { makeRuntime } from './app.ts';
 export async function check(ids: string[]) {
   const rt = makeRuntime(items);
-  const r = await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});
-  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
-  const out = r.value;
+  const out = unwrap(await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}));
   await rt[Symbol.asyncDispose]();
   return out;
 }
@@ -714,13 +704,13 @@ T-1187 turns an exported layer function into a plain deps factory when another f
 Scenario: a listed plain deps call merged into a runtime becomes a factory entry
   Given the rule option `{ plainDepsImports: ['makeStoreLayer:Store'] }` and `ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(fetchItem)))`
   When the rule runs with --fix
-  Then it reports `autoManagedRuntime` once at 2:34 and the call becomes `wire({ store: () => makeStoreLayer(fetchItem).store })`
+  Then it reports `autoManagedRuntime` once at 2:34 and the call becomes `wire({ store: () => makeStoreLayer(fetchItem).store }, { retryFailedBuild: false })`
 ```
 ```ts
 export const makeRuntime = () => ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(fetchItem)));
 ```
 ```ts
-export const makeRuntime = () => wire({ store: () => makeStoreLayer(fetchItem).store });
+export const makeRuntime = () => wire({ store: () => makeStoreLayer(fetchItem).store }, { retryFailedBuild: false });
 ```
 
 ```gherkin
@@ -728,13 +718,13 @@ export const makeRuntime = () => wire({ store: () => makeStoreLayer(fetchItem).s
 Scenario: a listed plain deps call that is the runtime layer itself becomes a factory map
   Given the rule option `{ plainDepsImports: ['makeStoreLayer:Store'] }` and `ManagedRuntime.make(makeStoreLayer(fetchItem))`
   When the rule runs with --fix
-  Then it reports `autoManagedRuntime` at 2:34 and the call becomes `wire({ store: () => makeStoreLayer(fetchItem).store })`
+  Then it reports `autoManagedRuntime` at 2:34 and the call becomes `wire({ store: () => makeStoreLayer(fetchItem).store }, { retryFailedBuild: false })`
 ```
 ```ts
 export const makeRuntime = () => ManagedRuntime.make(makeStoreLayer(fetchItem));
 ```
 ```ts
-export const makeRuntime = () => wire({ store: () => makeStoreLayer(fetchItem).store });
+export const makeRuntime = () => wire({ store: () => makeStoreLayer(fetchItem).store }, { retryFailedBuild: false });
 ```
 
 ```gherkin
@@ -756,7 +746,7 @@ export const all = { sqsClient: () => storeDeps.sqsClient, ...logLayer };
 Scenario: an unlisted name, an empty list and an entry without a service keep the spread
   Given the rule options `{ plainDepsImports: ['otherLayer:Other'] }`, `{ plainDepsImports: [] }` and `{ plainDepsImports: ['makeStoreLayer'] }`
   When the rule runs with --fix over `ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(fetchItem)))`
-  Then each output is `wire({ ...makeStoreLayer(fetchItem) })`, as without the option
+  Then each output is `wire({ ...makeStoreLayer(fetchItem) }, { retryFailedBuild: false })`, as without the option
 ```
 
 ```gherkin
@@ -777,7 +767,7 @@ The only op this rule writes is the run wrapper of a managed runtime (`runtime.r
 Scenario: a runPromise that cannot be hoisted is named in its then form too
   Given `src/sample.ts` with `const rt = ManagedRuntime.make(layer)` and `return rt.runPromise(handler(ids))` on line 4 inside a function that is not async
   When the rule runs with --fix
-  Then the wrapper body is `async function sample_L4({ use })` and the run keeps its `.then` kind check
+  Then the wrapper body is `async function sample_L4({ use })` and the run keeps its `.then` form: `.then(unwrap)`
 ```
 ```ts
 const rt = ManagedRuntime.make(layer);
@@ -786,9 +776,9 @@ export function start(ids: string[]) {
 }
 ```
 ```ts
-const rt = wire(layer);
+const rt = wire(layer, { retryFailedBuild: false });
 export function start(ids: string[]) {
-  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error; return r.value; });
+  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then(unwrap);
 }
 ```
 
@@ -804,12 +794,8 @@ const rt = ManagedRuntime.make(layer);
 export const handler = (e: Ev) => rt.runPromise(sample_L3);
 ```
 ```ts
-const rt = wire(layer);
-export const handler = async (e: Ev) => {
-  const r = await run(op()(async function sample_L3Op({ use }) { return use(provide(sample_L3, await use(rt.deps))); }), {});
-  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
-  return r.value;
-};
+const rt = wire(layer, { retryFailedBuild: false });
+export const handler = (e: Ev) => run(op()(async function sample_L3Op({ use }) { return use(provide(sample_L3, await use(rt.deps))); }), {}).then(unwrap);
 ```
 
 ```gherkin
@@ -824,12 +810,50 @@ const rt = ManagedRuntime.make(layer);
 export const handler = (e: Ev) => rt.runPromise(this.route(e));
 ```
 ```ts
-const rt = wire(layer);
-export const handler = async (e: Ev) => {
-  const r = await run(op()(async ({ use }) => use(provide(this.route(e), await use(rt.deps)))), {});
-  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
-  return r.value;
-};
+const rt = wire(layer, { retryFailedBuild: false });
+export const handler = (e: Ev) => run(op()(async ({ use }) => use(provide(this.route(e), await use(rt.deps)))), {}).then(unwrap);
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @SP-14 @DV-34 @DL-56 @T-1180 @map:ManagedRuntime.make
+Scenario: an awaited runPromise statement is unwrapped in place and no hand-written kind check is left
+  Given `await rt.runPromise(handler(ids));` as a statement of an async function, on line 4 of `src/sample.ts`
+  When the rule runs with --fix
+  Then the runtime is `wire(layer, { retryFailedBuild: false })` and the statement is `unwrap(await run(...));`
+  And the output holds no `kind` comparison
+```
+```ts
+const rt = ManagedRuntime.make(layer);
+export async function warm(ids: string[]) {
+  await rt.runPromise(handler(ids));
+}
+```
+```ts
+const rt = wire(layer, { retryFailedBuild: false });
+export async function warm(ids: string[]) {
+  unwrap(await run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}));
+}
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @SP-14 @DV-34 @DL-56 @T-1180 @map:ManagedRuntime.make
+Scenario: a runPromise that is returned without await in an async function keeps the promise and unwraps with then (exceptional)
+  Given `return rt.runPromise(handler(ids));` inside an async function, on line 4 of `src/sample.ts`
+  When the rule runs with --fix
+  Then the returned value is still a promise: `run(...).then(unwrap)`
+  And the runtime carries `{ retryFailedBuild: false }`
+```
+```ts
+const rt = ManagedRuntime.make(layer);
+export async function start(ids: string[]) {
+  return rt.runPromise(handler(ids));
+}
+```
+```ts
+const rt = wire(layer, { retryFailedBuild: false });
+export async function start(ids: string[]) {
+  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then(unwrap);
+}
 ```
 
 ## Static members of service classes and imports of service classes (T-1310, router upgrade T-852)
@@ -1308,12 +1332,8 @@ const invalid: InvalidCase[] = [
     errors: [report('autoManagedRuntime')],
     output: withHeader(
       lines(
-        'const rt = wire(layer);',
-        'export const handler = async (e: Ev) => {',
-        '  const r = await run(op()(async function sample_L3({ use }) { return use(provide(route(e), await use(rt.deps))); }), {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
-        '  return r.value;',
-        '};',
+        'const rt = wire(layer, { retryFailedBuild: false });',
+        'export const handler = (e: Ev) => run(op()(async function sample_L3({ use }) { return use(provide(route(e), await use(rt.deps))); }), {}).then(unwrap);',
       ),
     ),
   },
@@ -1330,7 +1350,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoManagedRuntime')],
     output: withHeader(
       lines(
-        'const rt = wire(layer);',
+        'const rt = wire(layer, { retryFailedBuild: false });',
         'export async function shutdown() {',
         '  await rt[Symbol.asyncDispose]();',
         '}',
@@ -1380,7 +1400,9 @@ const invalid: InvalidCase[] = [
       'export const makeRuntime = () => ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(fetchItem)));',
     ),
     errors: [reportAt('autoManagedRuntime', 2, 34)],
-    output: withHeader('export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) });'),
+    output: withHeader(
+      'export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) }, { retryFailedBuild: false });',
+    ),
   },
   {
     name: '[migrate-services] ManagedRuntime over an already merged map becomes wire',
@@ -1388,7 +1410,9 @@ const invalid: InvalidCase[] = [
       'export const makeRuntime = () => ManagedRuntime.make({ ...makeStoreLayer(fetchItem) });',
     ),
     errors: [reportAt('autoManagedRuntime', 2, 34)],
-    output: withHeader('export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) });'),
+    output: withHeader(
+      'export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) }, { retryFailedBuild: false });',
+    ),
   },
   {
     name: '[migrate-services] Layer types and scoped layers',
@@ -1479,11 +1503,9 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoManagedRuntime', 2, 12)],
     output: withHeader(
       lines(
-        'const rt = wire(layer);',
+        'const rt = wire(layer, { retryFailedBuild: false });',
         'export async function check(ids: string[]) {',
-        '  const r = await run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
-        '  const out = r.value;',
+        '  const out = unwrap(await run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}));',
         '  await rt[Symbol.asyncDispose]();',
         '  return out;',
         '}',
@@ -1507,12 +1529,10 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoManagedRuntime', 2, 27)],
     output: withHeader(
       lines(
-        'const makeRuntime = () => wire(layer);',
+        'const makeRuntime = () => wire(layer, { retryFailedBuild: false });',
         'export async function check(ids: string[]) {',
         '  const rt = makeRuntime();',
-        '  const r = await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
-        '  const out = r.value;',
+        '  const out = unwrap(await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}));',
         '  await rt[Symbol.asyncDispose]();',
         '  return out;',
         '}',
@@ -1575,9 +1595,7 @@ const invalid: InvalidCase[] = [
         "import { makeRuntime } from './app.ts';",
         'export async function check(ids: string[]) {',
         '  const rt = makeRuntime(items);',
-        '  const r = await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
-        '  const out = r.value;',
+        '  const out = unwrap(await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}));',
         '  await rt[Symbol.asyncDispose]();',
         '  return out;',
         '}',
@@ -1647,7 +1665,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [reportAt('autoManagedRuntime', 2, 34)],
     output: withHeader(
-      'export const makeRuntime = () => wire({ store: () => makeStoreLayer(fetchItem).store });',
+      'export const makeRuntime = () => wire({ store: () => makeStoreLayer(fetchItem).store }, { retryFailedBuild: false });',
     ),
   },
   {
@@ -1658,7 +1676,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [reportAt('autoManagedRuntime', 2, 34)],
     output: withHeader(
-      'export const makeRuntime = () => wire({ store: () => makeStoreLayer(fetchItem).store });',
+      'export const makeRuntime = () => wire({ store: () => makeStoreLayer(fetchItem).store }, { retryFailedBuild: false });',
     ),
   },
   {
@@ -1679,7 +1697,9 @@ const invalid: InvalidCase[] = [
       'export const makeRuntime = () => ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(fetchItem)));',
     ),
     errors: [reportAt('autoManagedRuntime', 2, 34)],
-    output: withHeader('export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) });'),
+    output: withHeader(
+      'export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) }, { retryFailedBuild: false });',
+    ),
   })),
   {
     name: '[migrate-services] [T-1310] a use of a static layer in the class file becomes the factory constant',
@@ -1885,9 +1905,9 @@ const invalid: InvalidCase[] = [
     errors: [report('autoManagedRuntime')],
     output: withHeader(
       lines(
-        'const rt = wire(layer);',
+        'const rt = wire(layer, { retryFailedBuild: false });',
         'export function start(ids: string[]) {',
-        "  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason; return r.value; });",
+        '  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then(unwrap);',
         '}',
       ),
     ),
@@ -1904,12 +1924,8 @@ const invalid: InvalidCase[] = [
     errors: [report('autoManagedRuntime')],
     output: withHeader(
       lines(
-        'const rt = wire(layer);',
-        'export const handler = async (e: Ev) => {',
-        '  const r = await run(op()(async function sample_L3Op({ use }) { return use(provide(sample_L3, await use(rt.deps))); }), {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
-        '  return r.value;',
-        '};',
+        'const rt = wire(layer, { retryFailedBuild: false });',
+        'export const handler = (e: Ev) => run(op()(async function sample_L3Op({ use }) { return use(provide(sample_L3, await use(rt.deps))); }), {}).then(unwrap);',
       ),
     ),
   },
@@ -1925,12 +1941,50 @@ const invalid: InvalidCase[] = [
     errors: [report('autoManagedRuntime')],
     output: withHeader(
       lines(
-        'const rt = wire(layer);',
-        'export const handler = async (e: Ev) => {',
-        '  const r = await run(op()(async ({ use }) => use(provide(this.route(e), await use(rt.deps)))), {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
-        '  return r.value;',
-        '};',
+        'const rt = wire(layer, { retryFailedBuild: false });',
+        'export const handler = (e: Ev) => run(op()(async ({ use }) => use(provide(this.route(e), await use(rt.deps)))), {}).then(unwrap);',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] an awaited runPromise statement is unwrapped in place and no hand-written kind check is left',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      lines(
+        'const rt = ManagedRuntime.make(layer);',
+        'export async function warm(ids: string[]) {',
+        '  await rt.runPromise(handler(ids));',
+        '}',
+      ),
+    ),
+    errors: [report('autoManagedRuntime')],
+    output: withHeader(
+      lines(
+        'const rt = wire(layer, { retryFailedBuild: false });',
+        'export async function warm(ids: string[]) {',
+        '  unwrap(await run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}));',
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] a runPromise that is returned without await in an async function keeps the promise and unwraps with then (exceptional)',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      lines(
+        'const rt = ManagedRuntime.make(layer);',
+        'export async function start(ids: string[]) {',
+        '  return rt.runPromise(handler(ids));',
+        '}',
+      ),
+    ),
+    errors: [report('autoManagedRuntime')],
+    output: withHeader(
+      lines(
+        'const rt = wire(layer, { retryFailedBuild: false });',
+        'export async function start(ids: string[]) {',
+        '  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then(unwrap);',
+        '}',
       ),
     ),
   },
