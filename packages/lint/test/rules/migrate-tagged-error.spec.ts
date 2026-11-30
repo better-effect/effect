@@ -1,13 +1,28 @@
 /*
-# Feature: @better-effect/migrate-tagged-error (packages/lint, src/rules/migrate-tagged-error.ts)
+# Feature: yagni-effect/migrate-tagged-error (packages/lint, src/rules/migrate-tagged-error.ts)
 
-Task T-310. Rule kind: migration. Mode: syntax. Fix: auto (and suggestion for `Data.Error`). Target: `class X extends Tagged('X')<Fields> {}` from `@better-effect/core` (core.d.ts section 5).
+Task T-775 (phase 3 re-plan; supersedes T-310/T-311/T-312). Rule kind: migration. Mode: syntax. Fix: automatic everywhere; where the shape cannot be converted the rule leaves valid code and reports a fallback line (no suggestion, no manual item, DL-24). Rule name in configs: `@better-effect/migrate-tagged-error`.
 
-Only the heritage expression changes: `Data.TaggedError(tag)` becomes `Tagged(tag)`; the optional type argument list (fields) and every class member stay as written. The type arguments are read through the kit helper `superTypeArgs(node)`, which hides the AST difference between `superTypeArguments` (typescript-eslint 8, oxc) and the legacy `superTypeParameters`. Imports are never touched (D-YE-06): `Tagged` is added and `Data` dropped by migrate-imports.
+Target (`ai-plans/bdd/core/tagged.feature.md`, core `Tagged`): `class X extends Tagged('X')<Fields> {}` from `@better-effect/core`. The failure discriminant stays the string field `_tag` (C4 open: any later rename would be one change in the tag base). Imports are never touched (D-YE-06): `Tagged` is added and `Data` dropped by migrate-imports.
 
-Message ids: `autoTaggedError` (fix: auto, guide `#tagged-errors`), `suggestTaggedFromError` (suggestion id `useTagged`, guide `#tagged-errors`), `manualSchemaError` (no fix, guide `#tagged-errors`), `manualTaggedClass` (no fix, guide `#tagged-errors`).
+Rewrites:
+- `Data.TaggedError(tag)` becomes `Tagged(tag)`; the optional type argument list (fields) and every class member stay as written. The type arguments are read through the kit helper `superTypeArgs(node)`, which hides the AST difference between `superTypeArguments` (typescript-eslint 8, oxc) and the legacy `superTypeParameters`.
+- `Data.Error<F>` gets the CLASS NAME as tag: `class Oops extends Data.Error<F> {}` becomes `class Oops extends Tagged('Oops')<F> {}` (the tag equals the class name, so the enforcer `no-tag-class-mismatch` stays quiet). A class expression assigned to a const uses the const name; a class expression with no name at all (an argument, a default export) has no tag to take and reports `fallbackAnonymous` (MG-01, MG-14).
+- `Data.TaggedClass('T')<F>` becomes a plain class that keeps `readonly _tag = 'T' as const;` (readers of `_tag` exist), declares each field of the type literal `F` as a readonly property and assigns them in a constructor that takes one `fields` argument (erasable syntax, no parameter properties, MG-14). Existing class members are kept after the constructor. A type argument that is not an object type literal (a named type, an intersection) or a literal with method members has no field list to copy: `fallbackDataFields`.
+- `Data.Class<F>` becomes the same plain class without `_tag`. The old class compared by structure; the plain class compares by reference. The fix is applied and the report carries the note `noteEquality` (confidence medium).
+- `Schema.TaggedError` stays reported with the guide link (MG-09, backlog): `fallbackSchemaError`, code unchanged.
 
-How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
+Message ids and texts (what is wrong, then Fix):
+- `autoTaggedError`: "This failure class extends Effect's tagged error. Fix: `class X extends Tagged('X')<Fields> {}` from `@better-effect/core`."
+- `autoDataError`: "This class extends Effect's untagged error. Fix: `class X extends Tagged('X')<Fields> {}` with the class name as tag."
+- `autoTaggedClass`: "A tagged data class has no counterpart. Fix: a plain class with `readonly _tag = 'T' as const` and readonly fields set in the constructor."
+- `autoDataClass`: "A data class has no counterpart. Fix: a plain class with readonly fields set in the constructor."
+- `noteEquality`: "The old class compared by structure, the plain class compares by reference. Fix: compare the fields yourself where equality matters."
+- `fallbackAnonymous`: "An anonymous class has no name to use as the tag. Fix: name the class, then `Tagged('Name')`."
+- `fallbackDataFields`: "The fields of this data class are not an object type literal. Fix: write the fields as readonly properties and a constructor by hand."
+- `fallbackSchemaError`: "A schema-backed error has no automatic rewrite. Fix: a `Tagged` class plus a plain decoder, see the guide."
+
+Guide anchor `#tagged-errors`. How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
 
 Background:
 ```gherkin
@@ -20,7 +35,7 @@ Background:
 ## Auto
 
 ```gherkin
-@rule:migrate-tagged-error @fix:auto @map:Data.TaggedError @D-YE-05 @pr55:src/errors.ts:5
+@rule:migrate-tagged-error @fix:auto @map:Data.TaggedError @D-YE-05 @MG-01 @pr55:src/errors.ts:5
 Scenario: the fields type argument is kept
   Given the source below
   When the rule runs with --fix
@@ -67,7 +82,7 @@ Scenario: a tag that differs from the class name is kept
   Given `class A extends Data.TaggedError('B') {}`
   When the rule runs with --fix
   Then the tag stays `'B'` because it is observable behaviour
-  And the enforcer rule `error-extends-tagged` is the one that reports the mismatch, not this rule
+  And the enforcer rule `no-tag-class-mismatch` (renamed from `error-extends-tagged`) is the one that reports the mismatch, not this rule
 ```
 ```ts
 class A extends Data.TaggedError('B') {}
@@ -162,15 +177,14 @@ export default class extends Data.TaggedError('Z') {}
 export default class extends Tagged('Z') {}
 ```
 
-## Suggest
+## Auto (phase 3: was suggest or manual)
 
 ```gherkin
-@rule:migrate-tagged-error @fix:suggest @map:Data.Error @D-YE-05
-Scenario: Data.Error gains a tag only as a suggestion
+@rule:migrate-tagged-error @fix:auto @phase3 @MG-01 @MG-14 @map:Data.Error @D-YE-05
+Scenario: Data.Error gains the class name as tag
   Given `class Oops extends Data.Error<{ m: string }> {}`
-  When the rule runs with suggestions applied
-  Then it reports `suggestTaggedFromError` at 1:19, the autofix output equals the input
-  And suggestion `useTagged` produces the second block, using the class name as tag
+  When the rule runs with --fix
+  Then it reports `autoDataError` and the output is the second block, with the class name as tag
 ```
 ```ts
 class Oops extends Data.Error<{ m: string }> {}
@@ -180,39 +194,156 @@ class Oops extends Tagged('Oops')<{ m: string }> {}
 ```
 
 ```gherkin
-@rule:migrate-tagged-error @fix:suggest @map:Data.Error @D-YE-05
-Scenario: Data.Error on an anonymous class expression offers no suggestion
-  Given `const E = class extends Data.Error {}`
-  When the rule runs
-  Then it reports `suggestTaggedFromError` with no suggestion, because there is no class name to use as tag, and the guide link `#tagged-errors` carries the hint
+@rule:migrate-tagged-error @fix:auto @phase3 @MG-01 @map:Data.Error @D-YE-05
+Scenario: Data.Error without a type argument
+  Given `class Plain extends Data.Error {}`
+  When the rule runs with --fix
+  Then the output is `class Plain extends Tagged('Plain') {}`
+```
+```ts
+class Plain extends Data.Error {}
+```
+```ts
+class Plain extends Tagged('Plain') {}
+```
+
+```gherkin
+@rule:migrate-tagged-error @fix:auto @phase3 @MG-01 @map:Data.Error @D-YE-05
+Scenario: Data.Error on a class expression assigned to a const uses the const name
+  Given `const E = class extends Data.Error {}` and an exported const
+  When the rule runs with --fix
+  Then the tag is the name of the const
 ```
 ```ts
 const E = class extends Data.Error {};
-```
-
-## Manual
-
-```gherkin
-@rule:migrate-tagged-error @fix:manual @map:Schema.TaggedError @D-YE-05
-Scenario: Schema.TaggedError is reported with a guide link
-  Given a schema-backed error class
-  When the rule runs
-  Then it reports `manualSchemaError` at 1:19 and offers no fix
+export const Gone = class extends Data.Error<{ id: string }> {};
 ```
 ```ts
-class P extends Schema.TaggedError<P>()('P', {}) {}
+const E = class extends Tagged('E') {};
+export const Gone = class extends Tagged('Gone')<{ id: string }> {};
 ```
 
 ```gherkin
-@rule:migrate-tagged-error @fix:manual @map:Data.TaggedClass @D-YE-05
-Scenario: Data.TaggedClass and Data.Class are reported
-  Given plain data classes built with Data.TaggedClass and Data.Class
-  When the rule runs
-  Then each reports `manualTaggedClass` and offers no fix
+@rule:migrate-tagged-error @fix:auto @phase3 @MG-14 @map:Data.TaggedClass @D-YE-05
+Scenario: Data.TaggedClass becomes a plain class with _tag and fields
+  Given a tagged data class with two fields
+  When the rule runs with --fix
+  Then it reports `autoTaggedClass` and the output is the second block
+  And `_tag` keeps the written tag, each field is a readonly property and the constructor takes one `fields` argument
+```
+```ts
+class Circle extends Data.TaggedClass('Circle')<{ r: number; label?: string }> {}
+```
+```ts
+class Circle {
+  readonly _tag = 'Circle' as const;
+  readonly r: number;
+  readonly label?: string;
+  constructor(fields: { r: number; label?: string }) {
+    this.r = fields.r;
+    this.label = fields.label;
+  }
+}
+```
+
+```gherkin
+@rule:migrate-tagged-error @fix:auto @phase3 @MG-14 @map:Data.TaggedClass @D-YE-05
+Scenario: Data.TaggedClass without fields and with body members
+  Given one class without a type argument and one with a getter in its body
+  When the rule runs with --fix
+  Then the first has only `_tag`, and the second keeps its getter after the constructor
+```
+```ts
+class Bare extends Data.TaggedClass('Bare') {}
+class Box extends Data.TaggedClass('Box')<{ n: number }> { get twice() { return this.n * 2; } }
+```
+```ts
+class Bare {
+  readonly _tag = 'Bare' as const;
+}
+class Box {
+  readonly _tag = 'Box' as const;
+  readonly n: number;
+  constructor(fields: { n: number }) {
+    this.n = fields.n;
+  }
+  get twice() { return this.n * 2; }
+}
+```
+
+```gherkin
+@rule:migrate-tagged-error @fix:auto @phase3 @MG-14 @map:Data.Class @D-YE-05
+Scenario: Data.Class becomes a plain class and notes the lost structural equality
+  Given a data class with one field
+  When the rule runs with --fix
+  Then it reports `autoDataClass` and `noteEquality`, and the output is the second block without `_tag`
 ```
 ```ts
 class Point extends Data.Class<{ x: number }> {}
-class Circle extends Data.TaggedClass('Circle')<{ r: number }> {}
+```
+```ts
+class Point {
+  readonly x: number;
+  constructor(fields: { x: number }) {
+    this.x = fields.x;
+  }
+}
+```
+
+```gherkin
+@rule:migrate-tagged-error @fix:auto @phase3 @MG-14 @map:Data.TaggedClass @D-YE-05
+Scenario: an exported class keeps its export keyword
+  Given `export class Tick extends Data.TaggedClass('Tick')<{ at: number }> {}`
+  When the rule runs with --fix
+  Then the plain class is exported and the constructor uses the written field list
+```
+```ts
+export class Tick extends Data.TaggedClass('Tick')<{ at: number }> {}
+```
+```ts
+export class Tick {
+  readonly _tag = 'Tick' as const;
+  readonly at: number;
+  constructor(fields: { at: number }) {
+    this.at = fields.at;
+  }
+}
+```
+
+## Fallback reports (code stays valid)
+
+```gherkin
+@rule:migrate-tagged-error @fix:none @phase3 @MG-01 @map:Data.Error @D-YE-05
+Scenario: Data.Error on a truly anonymous class expression
+  Given a class expression passed as an argument, with no class name and no const to name it
+  When the rule runs with --fix
+  Then it reports `fallbackAnonymous` with link `#tagged-errors` and the text does not change
+```
+```ts
+register(class extends Data.Error {});
+```
+
+```gherkin
+@rule:migrate-tagged-error @fix:none @phase3 @MG-14 @map:Data.TaggedClass @D-YE-05
+Scenario: data class fields that are not an object type literal
+  Given the fields are a named type and an intersection
+  When the rule runs with --fix
+  Then each reports `fallbackDataFields` and the text does not change
+```
+```ts
+class A extends Data.TaggedClass('A')<Fields> {}
+class B extends Data.Class<One & Two> {}
+```
+
+```gherkin
+@rule:migrate-tagged-error @fix:none @phase3 @MG-09 @map:Schema.TaggedError @D-YE-05
+Scenario: Schema.TaggedError is reported with a guide link
+  Given a schema-backed error class
+  When the rule runs
+  Then it reports `fallbackSchemaError` with link `#tagged-errors` and the text does not change
+```
+```ts
+class P extends Schema.TaggedError<P>()('P', {}) {}
 ```
 
 ## Valid, idempotency, host parity
@@ -266,8 +397,9 @@ Unit tests are generated from this BDD description.
 
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
-import { report, reportWithSuggestions } from '../support/cases.ts';
+import { report } from '../support/cases.ts';
 import { migrateTaggedErrorRule } from '../../src/rules/migrate-tagged-error.ts';
+const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
   {
@@ -276,109 +408,181 @@ const valid: ValidCase[] = [
   },
   {
     name: '[migrate-tagged-error] a class that extends something unrelated named TaggedError',
-    code: [
+    code: lines(
       'const Base = { TaggedError: (t: string) => class {} };',
       "class X extends Base.TaggedError('X') {}",
-    ].join('\n'),
+    ),
   },
 ];
 
-/** One auto scenario: a single `autoTaggedError` report and the rewritten heritage. */
-function auto(title: string, code: string, output: string): InvalidCase {
-  return {
-    name: `[migrate-tagged-error] ${title}`,
-    code,
-    errors: [report('autoTaggedError')],
-    output,
-  };
-}
-
 const invalid: InvalidCase[] = [
-  auto(
-    'the fields type argument is kept',
-    "class NotFound extends Data.TaggedError('NotFound')<{ readonly id: string }> {}",
-    "class NotFound extends Tagged('NotFound')<{ readonly id: string }> {}",
-  ),
-  auto(
-    'no type argument',
-    "class Unseeded extends Data.TaggedError('Unseeded') {}",
-    "class Unseeded extends Tagged('Unseeded') {}",
-  ),
-  auto(
-    'class body members are untouched',
-    "class E extends Data.TaggedError('E')<{ n: number }> { get twice() { return this.n * 2 } }",
-    "class E extends Tagged('E')<{ n: number }> { get twice() { return this.n * 2 } }",
-  ),
-  auto(
-    'a tag that differs from the class name is kept',
-    "class A extends Data.TaggedError('B') {}",
-    "class A extends Tagged('B') {}",
-  ),
-  auto(
-    'a namespace import of effect/Data',
-    ["import * as Data from 'effect/Data';", "class X extends Data.TaggedError('X') {}"].join('\n'),
-    ["import * as Data from 'effect/Data';", "class X extends Tagged('X') {}"].join('\n'),
-  ),
-  auto(
-    'an aliased Data namespace is recognised',
-    [
-      "import { Data as D } from 'effect';",
-      "class X extends D.TaggedError('X')<{ cause: unknown }> {}",
-    ].join('\n'),
-    [
-      "import { Data as D } from 'effect';",
-      "class X extends Tagged('X')<{ cause: unknown }> {}",
-    ].join('\n'),
-  ),
-  auto(
-    'a computed tag expression is copied verbatim',
-    'class X extends Data.TaggedError(TAG) {}',
-    'class X extends Tagged(TAG) {}',
-  ),
-  auto(
-    'legacy and current AST names for type arguments give the same fix',
-    "class X extends Data.TaggedError('X')<{ n: number }> {}",
-    "class X extends Tagged('X')<{ n: number }> {}",
-  ),
-  auto(
-    'a class expression assigned to a const',
-    "export const Gone = class extends Data.TaggedError('Gone') {};",
-    "export const Gone = class extends Tagged('Gone') {};",
-  ),
-  auto(
-    'an exported default class',
-    "export default class extends Data.TaggedError('Z') {}",
-    "export default class extends Tagged('Z') {}",
-  ),
   {
-    name: '[migrate-tagged-error] Data.Error gains a tag only as a suggestion',
+    name: '[migrate-tagged-error] the fields type argument is kept',
+    code: "class NotFound extends Data.TaggedError('NotFound')<{ readonly id: string }> {}",
+    errors: [report('autoTaggedError')],
+    output: "class NotFound extends Tagged('NotFound')<{ readonly id: string }> {}",
+  },
+  {
+    name: '[migrate-tagged-error] no type argument',
+    code: "class Unseeded extends Data.TaggedError('Unseeded') {}",
+    errors: [report('autoTaggedError')],
+    output: "class Unseeded extends Tagged('Unseeded') {}",
+  },
+  {
+    name: '[migrate-tagged-error] class body members are untouched',
+    code: "class E extends Data.TaggedError('E')<{ n: number }> { get twice() { return this.n * 2 } }",
+    errors: [report('autoTaggedError')],
+    output: "class E extends Tagged('E')<{ n: number }> { get twice() { return this.n * 2 } }",
+  },
+  {
+    name: '[migrate-tagged-error] a tag that differs from the class name is kept',
+    code: "class A extends Data.TaggedError('B') {}",
+    errors: [report('autoTaggedError')],
+    output: "class A extends Tagged('B') {}",
+  },
+  {
+    name: '[migrate-tagged-error] a namespace import of effect/Data',
+    code: lines("import * as Data from 'effect/Data';", "class X extends Data.TaggedError('X') {}"),
+    errors: [report('autoTaggedError')],
+    output: lines("import * as Data from 'effect/Data';", "class X extends Tagged('X') {}"),
+  },
+  {
+    name: '[migrate-tagged-error] an aliased Data namespace is recognised',
+    code: "class X extends D.TaggedError('X')<{ cause: unknown }> {}",
+    errors: [report('autoTaggedError')],
+    output: "class X extends Tagged('X')<{ cause: unknown }> {}",
+  },
+  {
+    name: '[migrate-tagged-error] a computed tag expression is copied verbatim',
+    code: 'class X extends Data.TaggedError(TAG) {}',
+    errors: [report('autoTaggedError')],
+    output: 'class X extends Tagged(TAG) {}',
+  },
+  {
+    name: '[migrate-tagged-error] legacy and current AST names for type arguments give the same fix',
+    code: "class X extends Data.TaggedError('X')<{ n: number }> {}",
+    errors: [report('autoTaggedError')],
+    output: "class X extends Tagged('X')<{ n: number }> {}",
+  },
+  {
+    name: '[migrate-tagged-error] a class expression assigned to a const',
+    code: "export const Gone = class extends Data.TaggedError('Gone') {};",
+    errors: [report('autoTaggedError')],
+    output: "export const Gone = class extends Tagged('Gone') {};",
+  },
+  {
+    name: '[migrate-tagged-error] an exported default class',
+    code: "export default class extends Data.TaggedError('Z') {}",
+    errors: [report('autoTaggedError')],
+    output: "export default class extends Tagged('Z') {}",
+  },
+  {
+    name: '[migrate-tagged-error] Data.Error gains the class name as tag',
     code: 'class Oops extends Data.Error<{ m: string }> {}',
-    errors: [
-      reportWithSuggestions('suggestTaggedFromError', [
-        { messageId: 'useTagged', output: "class Oops extends Tagged('Oops')<{ m: string }> {}" },
-      ]),
-    ],
+    errors: [report('autoDataError')],
+    output: "class Oops extends Tagged('Oops')<{ m: string }> {}",
+  },
+  {
+    name: '[migrate-tagged-error] Data.Error without a type argument',
+    code: 'class Plain extends Data.Error {}',
+    errors: [report('autoDataError')],
+    output: "class Plain extends Tagged('Plain') {}",
+  },
+  {
+    name: '[migrate-tagged-error] Data.Error on a class expression assigned to a const uses the const name',
+    code: lines(
+      'const E = class extends Data.Error {};',
+      'export const Gone = class extends Data.Error<{ id: string }> {};',
+    ),
+    errors: [report('autoDataError'), report('autoDataError')],
+    output: lines(
+      "const E = class extends Tagged('E') {};",
+      "export const Gone = class extends Tagged('Gone')<{ id: string }> {};",
+    ),
+  },
+  {
+    name: '[migrate-tagged-error] Data.TaggedClass becomes a plain class with _tag and fields',
+    code: "class Circle extends Data.TaggedClass('Circle')<{ r: number; label?: string }> {}",
+    errors: [report('autoTaggedClass')],
+    output: lines(
+      'class Circle {',
+      "  readonly _tag = 'Circle' as const;",
+      '  readonly r: number;',
+      '  readonly label?: string;',
+      '  constructor(fields: { r: number; label?: string }) {',
+      '    this.r = fields.r;',
+      '    this.label = fields.label;',
+      '  }',
+      '}',
+    ),
+  },
+  {
+    name: '[migrate-tagged-error] Data.TaggedClass without fields and with body members',
+    code: lines(
+      "class Bare extends Data.TaggedClass('Bare') {}",
+      "class Box extends Data.TaggedClass('Box')<{ n: number }> { get twice() { return this.n * 2; } }",
+    ),
+    errors: [report('autoTaggedClass'), report('autoTaggedClass')],
+    output: lines(
+      'class Bare {',
+      "  readonly _tag = 'Bare' as const;",
+      '}',
+      'class Box {',
+      "  readonly _tag = 'Box' as const;",
+      '  readonly n: number;',
+      '  constructor(fields: { n: number }) {',
+      '    this.n = fields.n;',
+      '  }',
+      '  get twice() { return this.n * 2; }',
+      '}',
+    ),
+  },
+  {
+    name: '[migrate-tagged-error] Data.Class becomes a plain class and notes the lost structural equality',
+    code: 'class Point extends Data.Class<{ x: number }> {}',
+    errors: [report('autoDataClass'), report('noteEquality')],
+    output: lines(
+      'class Point {',
+      '  readonly x: number;',
+      '  constructor(fields: { x: number }) {',
+      '    this.x = fields.x;',
+      '  }',
+      '}',
+    ),
+  },
+  {
+    name: '[migrate-tagged-error] an exported class keeps its export keyword',
+    code: "export class Tick extends Data.TaggedClass('Tick')<{ at: number }> {}",
+    errors: [report('autoTaggedClass')],
+    output: lines(
+      'export class Tick {',
+      "  readonly _tag = 'Tick' as const;",
+      '  readonly at: number;',
+      '  constructor(fields: { at: number }) {',
+      '    this.at = fields.at;',
+      '  }',
+      '}',
+    ),
+  },
+  {
+    name: '[migrate-tagged-error] Data.Error on a truly anonymous class expression',
+    code: 'register(class extends Data.Error {});',
+    errors: [report('fallbackAnonymous')],
     output: null,
   },
   {
-    name: '[migrate-tagged-error] Data.Error on an anonymous class expression offers no suggestion',
-    code: 'const E = class extends Data.Error {};',
-    errors: [reportWithSuggestions('suggestTaggedFromError', [])],
+    name: '[migrate-tagged-error] data class fields that are not an object type literal',
+    code: lines(
+      "class A extends Data.TaggedClass('A')<Fields> {}",
+      'class B extends Data.Class<One & Two> {}',
+    ),
+    errors: [report('fallbackDataFields'), report('fallbackDataFields')],
     output: null,
   },
   {
     name: '[migrate-tagged-error] Schema.TaggedError is reported with a guide link',
     code: "class P extends Schema.TaggedError<P>()('P', {}) {}",
-    errors: [report('manualSchemaError')],
-    output: null,
-  },
-  {
-    name: '[migrate-tagged-error] Data.TaggedClass and Data.Class are reported',
-    code: [
-      'class Point extends Data.Class<{ x: number }> {}',
-      "class Circle extends Data.TaggedClass('Circle')<{ r: number }> {}",
-    ].join('\n'),
-    errors: [report('manualTaggedClass'), report('manualTaggedClass')],
+    errors: [report('fallbackSchemaError')],
     output: null,
   },
 ];
