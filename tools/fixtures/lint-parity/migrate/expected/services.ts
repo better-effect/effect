@@ -1,6 +1,4 @@
-export interface Delivery {
-  readonly send: (n: number) => number;
-}
+export type Delivery = DeliveryShape;
 export const deliveryAlb = {
   delivery: makeAlb,
 };
