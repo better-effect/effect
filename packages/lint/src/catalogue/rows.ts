@@ -161,12 +161,12 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       'Switch on `kind` (`ok`, `failure`, `defect`, `aborted`) instead; see `#running`',
     ],
     fallbackFlipTag: [
-      '`expectFailure` needs the failure tag and none could be found',
-      "Write `expectFailure(await run(op, {}), 'Tag')` yourself",
+      'The flipped failure is not awaited where it is run, so no failure read can be written',
+      "Write `await run(op, {})` and read `error` when `kind` is `'failure'` yourself; see `#running`",
     ],
     fallbackRunSync: [
       'An op is async and cannot be run synchronously',
-      'Make the caller async and `await run(...)`, or make the operand a plain function; see `#running`',
+      'Make the caller async and write `unwrap(await run(op, {}))`, or, when the operand is a plain function, call it directly; see `#running`',
     ],
     fallbackRunFork: [
       '`run` has no background fork',
