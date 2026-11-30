@@ -452,7 +452,8 @@ const invalid: InvalidCase[] = [
     name: '[migrate-tagged-error] an aliased Data namespace is recognised',
     code: "import { Data as D } from 'effect';\nclass X extends D.TaggedError('X')<{ cause: unknown }> {}",
     errors: [report('autoTaggedError')],
-    output: "import { Data as D } from 'effect';\nclass X extends Tagged('X')<{ cause: unknown }> {}",
+    output:
+      "import { Data as D } from 'effect';\nclass X extends Tagged('X')<{ cause: unknown }> {}",
   },
   {
     name: '[migrate-tagged-error] a computed tag expression is copied verbatim',

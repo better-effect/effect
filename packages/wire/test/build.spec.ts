@@ -645,7 +645,7 @@ describe('wire/build', () => {
     expect(log).toEqual(['flush logs', 'close database']);
   });
 
-  it('[B-05] a failed build is not cached; the next run builds again', async () => {
+  it('[R3-B-05] a failed build is not cached; the next run builds again', async () => {
     const log: string[] = [];
     let attempts = 0;
     let lastB: { live: boolean } | undefined;

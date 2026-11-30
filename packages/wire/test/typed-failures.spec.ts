@@ -131,7 +131,7 @@ describe('wire/typed-failures', () => {
     expect(runs).toBe(1);
   });
 
-  it('[B-05] entries built before the typed failure are disposed in reverse order and the failure is not cached', async () => {
+  it('[R3-B-05] entries built before the typed failure are disposed in reverse order and the failure is not cached', async () => {
     const log: string[] = [];
     let attempts = 0;
     const app = wire({
