@@ -444,7 +444,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
   }),
   ...many(E, ['try', 'promise'], {
     replacement:
-      'airlock({ classify })((signal) => call) written inline; the old mapper becomes classify',
+      'airlock({ classify, retry: false })((signal) => call) written inline; the old mapper becomes classify and `retry: false` keeps the no-retry behaviour (DL-54)',
     introduces: ['airlock'],
     fix: 'auto',
     rule: 'migrate-promise-interop',
@@ -452,7 +452,8 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     source: 'C08:2487-2509',
   }),
   build(E, 'callback', {
-    replacement: 'airlock({ classify })((signal) => new Promise(…)) written inline',
+    replacement:
+      'airlock({ classify, retry: false })((signal) => new Promise(…)) written inline; `retry: false` keeps the no-retry behaviour (DL-54)',
     introduces: ['airlock'],
     fix: 'auto',
     rule: 'migrate-promise-interop',
