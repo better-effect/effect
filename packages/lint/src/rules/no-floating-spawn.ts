@@ -30,19 +30,25 @@ interface Handle {
   readonly name: string;
 }
 
+/** The handle a destructured `spawn` property binds, or undefined for any other property. */
+function spawnProperty(property: NodeRecord): Handle | undefined {
+  const key = property['key'];
+  if (property['type'] !== 'Property' || !isRecord(key) || key['name'] !== 'spawn')
+    return undefined;
+  const value = property['value'];
+  const target = isRecord(value) && value['type'] === 'AssignmentPattern' ? value['left'] : value;
+  if (!isRecord(target) || target['type'] !== 'Identifier') return undefined;
+  return { kind: 'spawn', name: String(target['name']) };
+}
+
 function handleOf(body: NodeRecord): Handle | undefined {
   const first = (body['params'] as readonly NodeRecord[])[0];
   if (first === undefined) return undefined;
   if (first['type'] === 'Identifier') return { kind: 'handle', name: String(first['name']) };
   if (first['type'] !== 'ObjectPattern') return undefined;
   for (const property of first['properties'] as readonly NodeRecord[]) {
-    const key = property['key'];
-    if (property['type'] !== 'Property' || !isRecord(key) || key['name'] !== 'spawn') continue;
-    const value = property['value'];
-    const target = isRecord(value) && value['type'] === 'AssignmentPattern' ? value['left'] : value;
-    if (isRecord(target) && target['type'] === 'Identifier') {
-      return { kind: 'spawn', name: String(target['name']) };
-    }
+    const found = spawnProperty(property);
+    if (found !== undefined) return found;
   }
   return undefined;
 }
@@ -158,27 +164,37 @@ export const noFloatingSpawnRule: YagniRule = defineYagniRule({
         return false;
       };
 
-      const walk = (node: NodeRecord, owner: NodeRecord): void => {
+      /** True when `handle = ...` stores the handle into a member or an outer variable. */
+      const storesHandle = (node: NodeRecord): boolean => {
+        const target = node['left'];
+        if (!isRecord(target)) return false;
+        if (target['type'] === 'MemberExpression') return true;
+        return target['type'] === 'Identifier' && declaredOutside(target, body);
+      };
+
+      const flagCarried = (expression: unknown): void => {
+        for (const carried of carriers(expression)) if (isHandle(carried)) flag(carried);
+      };
+
+      const inspect = (node: NodeRecord, owner: NodeRecord): void => {
         const type = node['type'];
         if (type === 'ReturnStatement' && owner === body) {
-          for (const carried of carriers(node['argument'])) if (isHandle(carried)) flag(carried);
+          flagCarried(node['argument']);
         } else if (type === 'AssignmentExpression' && isHandle(node['right'])) {
-          const target = node['left'];
-          if (isRecord(target)) {
-            if (target['type'] === 'MemberExpression') flag(node['right']);
-            else if (target['type'] === 'Identifier' && declaredOutside(target, body)) {
-              flag(node['right']);
-            }
-          }
+          if (storesHandle(node)) flag(node['right']);
         } else if (type === 'CallExpression' && isSpawnCall(node) && laterInside(node)) {
           flag(node);
         }
+      };
+
+      const walk = (node: NodeRecord, owner: NodeRecord): void => {
+        inspect(node, owner);
         for (const child of childNodes(node)) walk(child, isFunctionNode(child) ? child : owner);
       };
 
       const inner = body['body'];
       if (isRecord(inner) && inner['type'] !== 'BlockStatement') {
-        for (const carried of carriers(inner)) if (isHandle(carried)) flag(carried);
+        flagCarried(inner);
       }
       walk(body, body);
     };

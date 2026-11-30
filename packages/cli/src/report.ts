@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { writeAtomic } from './atomic-write.ts';
 import type { Ports } from './ports.ts';
+import type { PolishResult, TestRewrite } from './polish.ts';
 import type { CheckResult } from './types.ts';
 
 /** How a site was decided. */
@@ -136,6 +137,10 @@ export interface MigrationReport {
   readonly check: CheckResult;
   /** The harness result (shape owned by the bench stages), when the harness ran. */
   readonly harness?: Readonly<Record<string, unknown>>;
+  /** The polish loop result; present only when the loop ran. */
+  readonly polish?: PolishResult;
+  /** Tests the polish loop rewrote because they were tied to old internals; present with `polish`. */
+  readonly testsRewritten?: readonly TestRewrite[];
   /** Faults of the report itself (a site without a mapping entry, a missing field); empty when valid. */
   readonly problems: readonly string[];
   /** 7 when `problems` is not empty, else the check's exit code. */
@@ -164,6 +169,8 @@ export interface ReportParts {
   readonly repairRounds: number;
   readonly check: CheckResult;
   readonly harness?: Readonly<Record<string, unknown>>;
+  readonly polish?: PolishResult;
+  readonly testsRewritten?: readonly TestRewrite[];
 }
 
 const OUTCOMES: readonly SiteOutcome[] = ['exact', 'inferred', 'defaulted', 'fallback'];
@@ -267,6 +274,9 @@ export function buildReport(parts: ReportParts): MigrationReport {
     files,
     check: parts.check,
     ...(parts.harness === undefined ? {} : { harness: parts.harness }),
+    ...(parts.polish === undefined
+      ? {}
+      : { polish: parts.polish, testsRewritten: parts.testsRewritten ?? [] }),
     problems,
     exitCode: problems.length > 0 ? 7 : parts.check.exitCode,
   };
@@ -342,6 +352,11 @@ export function renderMarkdown(report: MigrationReport): string {
     countsLine('Target', summary.byTarget, TARGETS),
     `Semantic rules applied ${semantics.length === 0 ? '-' : semantics.join(', ')}`,
     `Check ${report.check.clean ? 'clean' : 'not clean'} (${plural(report.check.findings.length, 'finding', 'findings')}) · repair rounds ${String(summary.repairRounds)}`,
+    ...(report.polish === undefined
+      ? []
+      : [
+          `Polish loop ${report.polish.harness} ${report.polish.harnessVersion}: ${plural(report.polish.rounds.length, 'round', 'rounds')}, stopped because ${report.polish.stoppedBecause}, assertions ${report.polish.assertionsUnchanged ? 'unchanged' : 'changed'} · tests rewritten ${String((report.testsRewritten ?? []).length)}`,
+        ]),
     '',
     '## Dependencies',
     `Added: ${added.length === 0 ? '-' : added.join(', ')}`,
