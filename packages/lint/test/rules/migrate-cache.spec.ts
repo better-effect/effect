@@ -212,6 +212,37 @@ c.invalidate(k);
 c.clear();
 ```
 
+```gherkin
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @T-882 @map:Cache.makeWith
+Scenario: makeWith with a TTL that reads the exit tag and returns duration strings
+  Given a lookup arrow with one typed parameter, `capacity`, `requireServicesAt: 'lookup'` and `timeToLive: (exit) => (exit._tag === 'Success' ? '1 minute' : '0 seconds')`
+  When the rule runs with --fix
+  Then it reports `autoMemo` at 2:15 and the output is the second block
+  And the exit tag test `exit._tag === 'Success'` becomes `result.ok`, the duration strings become milliseconds (`60_000`, `0`)
+  And `requireServicesAt` is dropped (services flow through the op), so the call is no longer an Effect and consumers see a memoised function
+```
+```ts
+const cache = Cache.makeWith((id: string) => load(id), { capacity: 16, timeToLive: (exit) => (exit._tag === 'Success' ? '1 minute' : '0 seconds'), requireServicesAt: 'lookup' });
+```
+```ts
+const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 16, ttl: (result) => (result.ok ? 60_000 : 0) });
+```
+
+```gherkin
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @T-882 @map:Cache.makeWith
+Scenario: makeWith with a TTL that tests the Failure tag
+  Given `timeToLive: (exit) => (exit._tag === 'Failure' ? Duration.seconds(5) : Duration.minutes(1))`
+  When the rule runs with --fix
+  Then it reports `autoMemo` at 2:15 and the tag test `exit._tag === 'Failure'` becomes `!result.ok`
+  And the Duration constructors become milliseconds
+```
+```ts
+const cache = Cache.makeWith((id: string) => load(id), { capacity: 4, timeToLive: (exit) => (exit._tag === 'Failure' ? Duration.seconds(5) : Duration.minutes(1)) });
+```
+```ts
+const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 4, ttl: (result) => (!result.ok ? 5_000 : 60_000) });
+```
+
 ## Fallback reports (no edit)
 
 ```gherkin
@@ -442,6 +473,26 @@ const invalid: InvalidCase[] = [
     code: withHeader(lines('Cache.invalidate(c, k);', 'Cache.invalidateAll(c);')),
     errors: [report('autoCacheMember'), report('autoCacheMember')],
     output: withHeader(lines('c.invalidate(k);', 'c.clear();')),
+  },
+  {
+    name: '[migrate-cache] makeWith with a TTL that reads the exit tag and returns duration strings',
+    code: withHeader(
+      "const cache = Cache.makeWith((id: string) => load(id), { capacity: 16, timeToLive: (exit) => (exit._tag === 'Success' ? '1 minute' : '0 seconds'), requireServicesAt: 'lookup' });",
+    ),
+    errors: [reportAt('autoMemo', 2, 15)],
+    output: withHeader(
+      'const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 16, ttl: (result) => (result.ok ? 60_000 : 0) });',
+    ),
+  },
+  {
+    name: '[migrate-cache] makeWith with a TTL that tests the Failure tag',
+    code: withHeader(
+      "const cache = Cache.makeWith((id: string) => load(id), { capacity: 4, timeToLive: (exit) => (exit._tag === 'Failure' ? Duration.seconds(5) : Duration.minutes(1)) });",
+    ),
+    errors: [reportAt('autoMemo', 2, 15)],
+    output: withHeader(
+      'const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 4, ttl: (result) => (!result.ok ? 5_000 : 60_000) });',
+    ),
   },
   {
     name: '[migrate-cache] a TTL reading the cause or other Exit members',
