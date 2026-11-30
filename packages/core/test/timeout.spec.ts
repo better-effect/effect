@@ -272,7 +272,7 @@ Feature: core/timeout
   @B-Effect-coreconc01-72 @upstream:Effect.test.ts:3373 @core-A17
   Scenario: an op that endlessly uses itself runs until the timeout stops it, without stack overflow
     Given a manual clock
-    And loop = op()(async ({ use }) => { await use(loop); }) with a counter incremented per level and a sleep(0) every 1000 levels so the clock can be advanced
+    And loop = op('timeout-275')(async ({ use }) => { await use(loop); }) with a counter incremented per level and a sleep(0) every 1000 levels so the clock can be advanced
     When timeout(loop, 50, { orElse: () => "stopped" }) runs and the test advances the clock by 50 ms
     Then the result is { kind: 'ok', value: "stopped" }
     And the loop saw the abort at its next sleep(0) or use and stopped before orElse ran
@@ -417,7 +417,7 @@ async function started<A, E>(target: Op<A, E>, ctx?: RunContext) {
 
 /** An op that ignores its signal: waits on the gate, then ends with the given value. */
 function ignoring<A>(gate: Deferred<undefined>, value: A): Op<A> {
-  return op()(async () => {
+  return op('timeout-420')(async () => {
     await gate.promise;
     return value;
   });
@@ -425,7 +425,7 @@ function ignoring<A>(gate: Deferred<undefined>, value: A): Op<A> {
 
 /** Waits on the run clock with its own signal and records the reason it saw when aborted. */
 function watching(ms: number, reasons: unknown[]): Op<void> {
-  return op()(async (ctx) => {
+  return op('timeout-428')(async (ctx) => {
     try {
       await ctx.sleep(ms);
     } catch (thrown) {
@@ -437,7 +437,7 @@ function watching(ms: number, reasons: unknown[]): Op<void> {
 
 /** Waits for its signal; records the abort at once and the end of its finally block as cleanup. */
 function neverWithLog(log: string[], label = 'never'): Op<void> {
-  return op()(async (ctx) => {
+  return op('timeout-440')(async (ctx) => {
     ctx.signal.addEventListener(
       'abort',
       () => {
@@ -455,7 +455,7 @@ function neverWithLog(log: string[], label = 'never'): Op<void> {
 
 /** Waits for its signal, then holds the stop open on the gate. */
 function stoppingOnGate(gate: Deferred<undefined>): Op<void> {
-  return op()(async (ctx) => {
+  return op('timeout-458')(async (ctx) => {
     try {
       await untilAborted(ctx.signal);
     } finally {
@@ -596,7 +596,7 @@ describe('core/timeout', () => {
       await withGate(async (gate) => {
         const clock = manualClock();
         const log: string[] = [];
-        const target = op()(async (ctx) => {
+        const target = op('target')(async (ctx) => {
           ctx.signal.addEventListener(
             'abort',
             () => {
@@ -648,7 +648,7 @@ describe('core/timeout', () => {
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock();
-        const target = op<{ errors: string }>()(async (ctx) => {
+        const target = op<{ errors: string }>('target')(async (ctx) => {
           await gate.promise;
           return ctx.fail('too late');
         });
@@ -667,7 +667,7 @@ describe('core/timeout', () => {
       await withGate(async (gate) => {
         const clock = manualClock();
         const late = new Error('late-defect');
-        const target = op()(async () => {
+        const target = op('target')(async () => {
           await gate.promise;
           throw late;
         });
@@ -711,7 +711,7 @@ describe('core/timeout', () => {
       await withGate(async (gate) => {
         const clock = manualClock();
         let finished = false;
-        const src = op()(async () => {
+        const src = op('src')(async () => {
           await gate.promise;
           finished = true;
           return 'src-value';
@@ -826,13 +826,13 @@ describe('core/timeout', () => {
         const log: string[] = [];
         let sourceSignal: AbortSignal | undefined;
         let fallbackAborted = false;
-        const source = op()(async (ctx) => {
+        const source = op('source')(async (ctx) => {
           sourceSignal = ctx.signal;
           await ctx.sleep(10);
           log.push('source-continued');
           return 'source';
         });
-        const fallbackOp = op()(async (ctx) => {
+        const fallbackOp = op('fallbackOp')(async (ctx) => {
           ctx.signal.addEventListener(
             'abort',
             () => {
@@ -878,17 +878,17 @@ describe('core/timeout', () => {
     async () => {
       const clock = manualClock();
       const tags: string[] = [];
-      const inner = op<{ deps: { tag: string } }>()(async (ctx) => {
+      const inner = op<{ deps: { tag: string } }>('inner')(async (ctx) => {
         tags.push(ctx.deps.tag);
         await untilAborted(ctx.signal);
       });
       const source = provide(inner, { tag: 'inner' });
-      const fallback = op<{ deps: { tag: string } }>()((ctx) => {
+      const fallback = op<{ deps: { tag: string } }>('fallback')((ctx) => {
         tags.push(ctx.deps.tag);
         return Promise.resolve('done');
       });
       const guarded = timeout(source, 10, { orElse: () => fallback });
-      const whole = op<{ deps: { tag: string } }>()(async (ctx) => {
+      const whole = op<{ deps: { tag: string } }>('whole')(async (ctx) => {
         const value = await ctx.use(guarded);
         tags.push(`after:${ctx.deps.tag}`);
         return value;
@@ -911,11 +911,11 @@ describe('core/timeout', () => {
         let sourceSignal: AbortSignal | undefined;
         let fallbackSignal: AbortSignal | undefined;
         let seenNow: number | undefined;
-        const source = op()(async (ctx) => {
+        const source = op('source')(async (ctx) => {
           sourceSignal = ctx.signal;
           await untilAborted(ctx.signal);
         });
-        const fallback = op()(async (ctx) => {
+        const fallback = op('fallback')(async (ctx) => {
           fallbackSignal = ctx.signal;
           seenNow = ctx.now();
           await gate.promise;
@@ -947,7 +947,7 @@ describe('core/timeout', () => {
       const controller = new AbortController();
       const log: string[] = [];
       let calls = 0;
-      const fallback = op()(async (ctx) => {
+      const fallback = op('fallback')(async (ctx) => {
         try {
           await untilAborted(ctx.signal);
         } finally {
@@ -1004,7 +1004,7 @@ describe('core/timeout', () => {
     async () => {
       const clock = manualClock();
       let listenerRuns = 0;
-      const source = op()(async (ctx) => {
+      const source = op('source')(async (ctx) => {
         ctx.signal.addEventListener(
           'abort',
           () => {
@@ -1125,7 +1125,7 @@ describe('core/timeout', () => {
     const clock = manualClock();
     const log: string[] = [];
     let counter = 0;
-    const loop: Op<void> = op()(async (ctx) => {
+    const loop: Op<void> = op('loop')(async (ctx) => {
       counter += 1;
       if (counter % 1000 === 0) {
         // A real macrotask turn: the manual clock cannot serve a sleep(0) here without also moving the deadline.
@@ -1167,7 +1167,7 @@ describe('core/timeout', () => {
     it(`[B-Effect-coreconc01-46] a negative or NaN limit is a misuse defect: ${String(ms)}`, async () => {
       const clock = manualClock();
       let bodyCalls = 0;
-      const body = op()(() => {
+      const body = op('body')(() => {
         bodyCalls += 1;
         return Promise.resolve(1);
       });
@@ -1224,7 +1224,7 @@ describe('core/timeout', () => {
     const controller = new AbortController();
     controller.abort('gone');
     let bodyCalls = 0;
-    const body = op()(() => {
+    const body = op('body')(() => {
       bodyCalls += 1;
       return Promise.resolve(1);
     });

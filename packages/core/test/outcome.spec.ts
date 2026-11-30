@@ -551,15 +551,15 @@ function settleAborted<A, E>(
 }
 
 function returning<A>(value: A): Op<A> {
-  return op()(() => Promise.resolve(value));
+  return op('outcome-554')(() => Promise.resolve(value));
 }
 
 function failing<E>(error: E): Op<never, E> {
-  return op<{ errors: E }>()((ctx) => ctx.fail(error));
+  return op<{ errors: E }>('outcome-558')((ctx) => ctx.fail(error));
 }
 
 function throwing(thrown: unknown): Op<never> {
-  return op()<never>(() => {
+  return op('outcome-562')<never>(() => {
     throw thrown;
   });
 }
@@ -582,7 +582,7 @@ function untilAborted(signal: AbortSignal): Promise<never> {
 }
 
 function abortAware(): Op<never> {
-  return op()<never>((ctx) => untilAborted(ctx.signal));
+  return op('outcome-585')<never>((ctx) => untilAborted(ctx.signal));
 }
 
 function disposer(fn: () => Promise<void>): AsyncDisposable & { touch(): void } {
@@ -644,7 +644,7 @@ function passOn(outcome: Result<unknown, string>, ctx: OpContext<string, object>
 
 /** The recipe body: settle the sub-op, log the kind, pass the ending on. */
 function logging(sub: Op<unknown, string>, log: string[]): Op<unknown, string> {
-  return op<{ errors: string }>()(async (ctx) => {
+  return op<{ errors: string }>('outcome-647')(async (ctx) => {
     const outcome = await ctx.use(settle(sub));
     log.push(outcome.kind);
     return passOn(outcome, ctx);
@@ -656,7 +656,7 @@ function onlyFailureE1(
   sub: Op<unknown, string>,
   onMatch: (error: string, ctx: OpContext<string, object>) => unknown,
 ): Op<unknown, string> {
-  return op<{ errors: string }>()(async (ctx) => {
+  return op<{ errors: string }>('outcome-659')(async (ctx) => {
     const outcome = await ctx.use(settle(sub));
     if (outcome.kind === 'failure' && outcome.error === 'e1') {
       return onMatch(outcome.error, ctx);
@@ -670,7 +670,7 @@ function decodeLike(
   validate: (input: string) => string | null,
 ): (input: string) => Op<string, ParseError> {
   return (input) =>
-    op<{ errors: ParseError }>()((ctx) => {
+    op<{ errors: ParseError }>('outcome-673')((ctx) => {
       const text = validate(input);
       return Promise.resolve(text === null ? ctx.fail(new ParseError({ input })) : text);
     });
@@ -766,7 +766,7 @@ describe('core/outcome', () => {
   it('[B-Cause-coreconc01-01] a throw after an await is also a defect with the same identity', async () => {
     const clock = manualClock();
     const thrown = new Error('late');
-    const target = op()(async (ctx) => {
+    const target = op('target')(async (ctx) => {
       await ctx.sleep(1);
       throw thrown;
     });
@@ -780,7 +780,7 @@ describe('core/outcome', () => {
   it('[B-Cause-coreconc01-01] an abort is reported as aborted with the signal reason', async () => {
     const clock = manualClock();
     const reason = { why: 'stop' };
-    const target = op()(async (ctx) => {
+    const target = op('target')(async (ctx) => {
       await ctx.sleep(1000);
     });
     const outcome = await settleAborted(target, reason, { clock });
@@ -884,7 +884,7 @@ describe('core/outcome', () => {
         return clock.sleep(ms, options);
       },
     };
-    const target = op()(async (ctx) => {
+    const target = op('target')(async (ctx) => {
       await ctx.sleep(10);
       return 42;
     });
@@ -999,7 +999,7 @@ describe('core/outcome', () => {
   for (const [label, build, entry, ending] of exitRows) {
     it(`[B-Effect-coreconc01-87] an exit-style handler also runs for success: ${label}`, async () => {
       const log: string[] = [];
-      const recipe = op<{ errors: string }>()(async (ctx) => {
+      const recipe = op<{ errors: string }>('recipe')(async (ctx) => {
         const outcome = await ctx.use(settle(build()));
         log.push(
           outcome.kind === 'ok' ? 'success:' + String(outcome.value) : 'other:' + outcome.kind,
@@ -1013,7 +1013,7 @@ describe('core/outcome', () => {
   }
 
   it('[B-Effect-coreconc01-80] dropping the outcome swallows a defect', async () => {
-    const body = op()(async (ctx) => {
+    const body = op('body')(async (ctx) => {
       const dropped = await ctx.use(settle(throwing(new Error('E'))));
       expect(dropped.kind).toBe('defect');
       return 'continued';
@@ -1024,7 +1024,7 @@ describe('core/outcome', () => {
   it('[B-Effect-coreconc01-80] dropping the outcome swallows an abort of the sub-op', async () => {
     const controller = new AbortController();
     const seen: string[] = [];
-    const body = op()(async (ctx) => {
+    const body = op('body')(async (ctx) => {
       const dropped = await ctx.use(settle(abortAware()));
       seen.push(dropped.kind);
       return ctx.signal.aborted;
@@ -1037,7 +1037,7 @@ describe('core/outcome', () => {
   });
 
   it('[B-Effect-coreconc01-80] dropping the outcome of a successful sub-op changes nothing', async () => {
-    const body = op()(async (ctx) => {
+    const body = op('body')(async (ctx) => {
       const dropped = await ctx.use(settle(returning(1)));
       expect(dropped).toEqual({ kind: 'ok', value: 1 });
       return 'done';
@@ -1062,7 +1062,7 @@ describe('core/outcome', () => {
   }
 
   function counted(sub: Op<unknown, number>, c: ReturnType<typeof counter>): Op<unknown, number> {
-    return op<{ errors: number }>()(async (ctx) => {
+    return op<{ errors: number }>('outcome-1065')(async (ctx) => {
       const outcome = await ctx.use(settle(sub));
       c.add(1, { outcome: outcome.kind });
       switch (outcome.kind) {
@@ -1113,7 +1113,7 @@ describe('core/outcome', () => {
       value: { kind: 'failure', error: 'bad' },
     });
     const failure = { code: 'bad' };
-    const body = op<{ errors: { code: string } }>()(async (ctx) => {
+    const body = op<{ errors: { code: string } }>('body')(async (ctx) => {
       const r = await ctx.use(asResult(failing(failure)));
       if (r.kind === 'failure') return ctx.fail(r.error);
       if (r.kind !== 'ok') throw new Error(`unexpected ${r.kind}`);
@@ -1214,7 +1214,7 @@ describe('core/outcome', () => {
     const thrown = new Error('V');
     function overList(validate: (input: string) => string | null): Op<string[], ParseError> {
       const decode = decodeLike(validate);
-      return op<{ errors: ParseError }>()(async (ctx) => {
+      return op<{ errors: ParseError }>('outcome-1217')(async (ctx) => {
         const out: string[] = [];
         for (const item of ['ok1', 'boom', 'ok2']) {
           out.push(await ctx.use(decode(item)));
@@ -1255,7 +1255,7 @@ describe('core/outcome', () => {
 
   it('[B-Data-coreother02-03] a tagged failure instance is reported as the failure and can be recovered', async () => {
     const failure = new NotFound({ resource: '/test' });
-    const source = op<{ errors: NotFound | Other }>()((ctx) => ctx.fail(failure));
+    const source = op<{ errors: NotFound | Other }>('source')((ctx) => ctx.fail(failure));
     const outcome = await settled(source);
     expect(outcome.kind).toBe('failure');
     const error = failureOf(outcome);
@@ -1273,7 +1273,7 @@ describe('core/outcome', () => {
 
   it('[B-Cause-coreconc01-05] a defect thrown by an op body keeps its native stack', async () => {
     const outcome = await settled(
-      op()(() => {
+      op('outcome-1276')(() => {
         explodeInBody();
         return Promise.resolve(1);
       }),
@@ -1324,7 +1324,7 @@ describe('core/outcome', () => {
 
   it('[B-Effect-coreconc01-74] a body that succeeds but whose finally throws is a defect, never ok', async () => {
     const cleanupError = new Error('cleanup');
-    const target = op()(async () => {
+    const target = op('target')(async () => {
       try {
         await Promise.resolve();
         return 'value';
@@ -1342,7 +1342,7 @@ describe('core/outcome', () => {
     const reported = new Error('R');
     const report = (outcome: Result<number, never>): Promise<never> =>
       rejecting(outcome.kind === 'ok' ? reported : undefined);
-    const target = op()(async (ctx) => {
+    const target = op('target')(async (ctx) => {
       const o = await ctx.use(settle(returning(1)));
       await report(o);
     });
@@ -1356,7 +1356,7 @@ describe('core/outcome', () => {
     let current: Op<unknown> = throwing(last);
     for (let layer = 0; layer < 20_000; layer += 1) {
       const inner = current;
-      current = op()(async (ctx) => {
+      current = op('outcome-1359')(async (ctx) => {
         const o = await ctx.use(settle(inner));
         if (o.kind === 'defect') throw o.defect;
         return undefined;
@@ -1369,7 +1369,7 @@ describe('core/outcome', () => {
 
   it('[B-Effect-coreconc01-73] a typed failure followed by a throwing cleanup is a defect with the failure errors', async () => {
     const cleanupError = new Error('C');
-    const target = op<{ errors: string }>()(async (ctx) => {
+    const target = op<{ errors: string }>('target')(async (ctx) => {
       await using guard = disposer(() => rejecting(cleanupError));
       guard.touch();
       return ctx.fail('e1');
@@ -1383,7 +1383,7 @@ describe('core/outcome', () => {
 
   it('[B-Effect-coreconc01-73] a throwing reporter in a finally block after a typed failure', async () => {
     const reported = new Error('R');
-    const target = op<{ errors: string }>()(async (ctx) => {
+    const target = op<{ errors: string }>('target')(async (ctx) => {
       try {
         await ctx.use(failing('e1'));
       } finally {
@@ -1399,7 +1399,7 @@ describe('core/outcome', () => {
   it('[B-Effect-coreconc01-73] several throwing cleanups after a failure keep the first as the defect and the rest as errors in order', async () => {
     const c1 = new Error('C1');
     const c2 = new Error('C2');
-    const target = op<{ errors: string }>()(async (ctx) => {
+    const target = op<{ errors: string }>('target')(async (ctx) => {
       await using first = disposer(() => rejecting(c2));
       await using second = disposer(() => rejecting(c1));
       first.touch();
@@ -1415,14 +1415,14 @@ describe('core/outcome', () => {
   it('[B-Effect-coreconc01-73] an abort followed by a throwing cleanup still runs the outer cleanup', async () => {
     const c = new Error('C');
     const log: string[] = [];
-    const inner = op()(async (ctx) => {
+    const inner = op('inner')(async (ctx) => {
       try {
         await untilAborted(ctx.signal);
       } finally {
         throwNow(c);
       }
     });
-    const outer = op()(async (ctx) => {
+    const outer = op('outer')(async (ctx) => {
       try {
         await ctx.use(inner);
       } finally {
@@ -1437,7 +1437,7 @@ describe('core/outcome', () => {
   });
 
   function abortCleanupThrows(thrown: unknown): Op<never> {
-    return op()<never>(async (ctx) => {
+    return op('outcome-1440')<never>(async (ctx) => {
       try {
         return await untilAborted(ctx.signal);
       } finally {
@@ -1480,7 +1480,7 @@ describe('core/outcome', () => {
   it('[B-Effect-coreconc01-73] lost endings reach settle through the library side channel and never pollute the thrown value', async () => {
     const c = new Error('C');
     const keysBefore = Object.keys(c);
-    const source = op<{ errors: string }>()(async (ctx) => {
+    const source = op<{ errors: string }>('source')(async (ctx) => {
       await using guard = disposer(() => rejecting(c));
       guard.touch();
       return ctx.fail('e1');
@@ -1504,12 +1504,12 @@ describe('core/outcome', () => {
   it('[B-Effect-coreconc01-73] a lost-ending record is used only for the very ending it was written for', async () => {
     const d1 = new Error('D1');
     const d2 = new Error('D2');
-    const inner = op<{ errors: string }>()(async (ctx) => {
+    const inner = op<{ errors: string }>('inner')(async (ctx) => {
       await using guard = disposer(() => rejecting(d1));
       guard.touch();
       return ctx.fail('e1');
     });
-    const outer = op<{ errors: string }>()(async (ctx) => {
+    const outer = op<{ errors: string }>('outer')(async (ctx) => {
       try {
         await ctx.use(inner);
       } catch (caught) {
@@ -1526,7 +1526,7 @@ describe('core/outcome', () => {
   it('[B-Effect-coreconc02-11] a rejection counts as an abort only when it is the signal reason', async () => {
     const reason = new Error('R');
     const other = new Error('O');
-    const catching = op()(async (ctx) => {
+    const catching = op('catching')(async (ctx) => {
       try {
         await untilAborted(ctx.signal);
       } catch {
@@ -1537,7 +1537,7 @@ describe('core/outcome', () => {
     expect(defect.kind).toBe('defect');
     expect(defectOf(defect)).toBe(other);
 
-    const rethrowing = op()(async (ctx) => {
+    const rethrowing = op('rethrowing')(async (ctx) => {
       try {
         await untilAborted(ctx.signal);
       } catch {
@@ -1549,7 +1549,7 @@ describe('core/outcome', () => {
     expect(reasonOf(aborted)).toBe(reason);
 
     const gate = deferred<undefined>();
-    const ignoring = op()(async () => {
+    const ignoring = op('ignoring')(async () => {
       await gate.promise;
       return 'late';
     });
@@ -1563,7 +1563,7 @@ describe('core/outcome', () => {
 
   it('[B-Effect-coreconc01-73] precedence: a defect wins over a failure and a failure wins over an abort', async () => {
     const c = new Error('C');
-    const withDefect = op<{ errors: string }>()(async (ctx) => {
+    const withDefect = op<{ errors: string }>('withDefect')(async (ctx) => {
       await using guard = disposer(() => rejecting(c));
       guard.touch();
       return ctx.fail('e1');
@@ -1573,7 +1573,7 @@ describe('core/outcome', () => {
     expect(defectOf(first)).toBe(c);
     expect(suppressedOf(first)).toEqual(['e1']);
 
-    const withFailure = op<{ errors: string }>()(async (ctx) => {
+    const withFailure = op<{ errors: string }>('withFailure')(async (ctx) => {
       await using guard = disposer(() => Promise.resolve());
       guard.touch();
       await new Promise<void>((resolve) => {

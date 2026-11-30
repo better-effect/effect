@@ -39,7 +39,7 @@ Feature: core/typetest
     Then loadUser("1") has exactly the type Op<User, NotFound | DbError, { db: Db }>
     And adminPage("1") has exactly Op<{ user: User; at: number }, NotFound | DbError | Forbidden, { db: Db }>
     And ValueOf, ErrorOf and Deps of loadUser's type are User, NotFound | DbError and { db: Db }
-    And op()(async ({ now }) => now()) has exactly Op<number, never, {}>
+    And op('typetest-42')(async ({ now }) => now()) has exactly Op<number, never, {}>
     And a hand written async function returning { kind: 'ok', value: 1 } is assignable to Op<number, never, {}>
     And calling loadUser("1")({ db }) gives Promise<Result<User, NotFound | DbError>> and a context object as second argument is accepted
     And passing an AbortSignal directly as the second argument is a compile error (the old call shape is gone)
@@ -71,7 +71,7 @@ Feature: core/typetest
       | run(adminPage("42"), {})                        | required dep missing                |
       | run(adminPage("42"), { db: "postgres://" })     | dep of wrong type                   |
       | run(adminPage("42"), { db }, { clok: clock })   | unknown context field               |
-    And run(op()(async () => 1)) with no deps compiles and has type Promise of Result<number, never>
+    And run(op('typetest-74')(async () => 1)) with no deps compiles and has type Promise of Result<number, never>
     And run with deps {} and a context holding only random compiles
     And passing an object variable with extra keys as deps compiles
     And a Clock with now, sleep(ms, options?) and monotonic and a RunContext with clock and random are assignable
@@ -564,7 +564,7 @@ describe('core/typetest', () => {
       () => {
         const { diagnostic, line } = diagnosticFor(
           'undeclared-error.ts',
-          "export const parent = op<{ errors: NotFound; deps: { db: Db } }>()(async ({ use }) => use(loadUser('1')));",
+          "export const parent = op<{ errors: NotFound; deps: { db: Db } }>('parent')(async ({ use }) => use(loadUser('1')));",
         );
         expect(diagnostic).toBeDefined();
         expect(diagnostic?.line).toBe(line);
@@ -579,7 +579,7 @@ describe('core/typetest', () => {
       () => {
         const { diagnostic, line } = diagnosticFor(
           'undeclared-dep.ts',
-          "export const parent = op<{ errors: NotFound | DbError }>()(async ({ use }) => use(loadUser('1')));",
+          "export const parent = op<{ errors: NotFound | DbError }>('parent')(async ({ use }) => use(loadUser('1')));",
         );
         expect(diagnostic).toBeDefined();
         expect(diagnostic?.line).toBe(line);

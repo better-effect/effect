@@ -418,7 +418,7 @@ function usingBlock<T, A>(
   res: Op<Resource<T>, unknown>,
   body: (value: T, ctx: Ctx) => Promise<A>,
 ): Op<A, unknown> {
-  return op<{ errors: unknown }>()(async (ctx) => {
+  return op<{ errors: unknown }>('resource-421')(async (ctx) => {
     await using held = await ctx.use(res);
     return await body(held.value, ctx);
   });
@@ -430,7 +430,7 @@ function twoResources(
   b: Op<Resource<Handle>, unknown>,
   body: (ctx: Ctx) => Promise<unknown>,
 ): Op<unknown, unknown> {
-  return op<{ errors: unknown }>()(async (ctx) => {
+  return op<{ errors: unknown }>('resource-433')(async (ctx) => {
     await using first = await ctx.use(a);
     keep(first);
     await using second = await ctx.use(b);
@@ -583,7 +583,7 @@ describe('core/resource', () => {
   it('[B-Effect-coreconc01-77] the resource exposes .value and is an async disposable', async () => {
     const acquired = handleOf('db');
     const seen: { value?: Handle; dispose?: string } = {};
-    const block = op()(async (ctx) => {
+    const block = op('block')(async (ctx) => {
       const held = await ctx.use(resource(returning(acquired), () => undefined));
       seen.value = held.value;
       seen.dispose = typeof held[Symbol.asyncDispose];
@@ -646,7 +646,7 @@ describe('core/resource', () => {
   for (const releaseDeadline of invalidDeadlines) {
     it(`[B-Effect-coreconc01-77] an invalid releaseDeadline is a misuse defect at run time: ${String(releaseDeadline)}`, async () => {
       const acquire = spy(() => handleOf('db'));
-      const acquiring = op()(() => Promise.resolve(acquire.fn()));
+      const acquiring = op('acquiring')(() => Promise.resolve(acquire.fn()));
       const outcome = await run(resource(acquiring, () => undefined, { releaseDeadline }));
       expect(outcome.kind).toBe('defect');
       expect(defectOf(outcome)).toBeInstanceOf(RangeError);
@@ -899,7 +899,7 @@ describe('core/resource', () => {
             await gates[label]?.promise;
             log.push(`${label}:end`);
           });
-        const block = op<{ errors: unknown }>()(async (ctx) => {
+        const block = op<{ errors: unknown }>('block')(async (ctx) => {
           await using first = await ctx.use(make('first'));
           keep(first);
           await using middle = await ctx.use(make('middle'));
@@ -981,7 +981,7 @@ describe('core/resource', () => {
 
   it('[B-Scope-coreconc03-02] disposing twice runs release once', async () => {
     const release = recordingRelease();
-    const block = op<{ errors: unknown }>()(async (ctx) => {
+    const block = op<{ errors: unknown }>('block')(async (ctx) => {
       await using held = await ctx.use(resource(returning(handleOf('db')), release.fn));
       await held[Symbol.asyncDispose]();
       await held[Symbol.asyncDispose]();
@@ -1000,7 +1000,7 @@ describe('core/resource', () => {
         log.push(label);
         if (fails) throw broke;
       });
-    const block = op<{ errors: unknown }>()(async (ctx) => {
+    const block = op<{ errors: unknown }>('block')(async (ctx) => {
       await using first = await ctx.use(make('first', false));
       keep(first);
       await using middle = await ctx.use(make('middle', true));
@@ -1115,7 +1115,7 @@ describe('core/resource', () => {
       () => Promise.resolve(1),
     );
     const makeDisposable = (): AsyncDisposable => throwNow(refused);
-    const native = op()(async () => {
+    const native = op('native')(async () => {
       await using disposable = makeDisposable();
       keep(disposable);
       return 1;
@@ -1128,7 +1128,7 @@ describe('core/resource', () => {
 
   it('[B-Effect-coreconc01-77] the native AsyncDisposableStack path and resource release in the same order', async () => {
     const log: string[] = [];
-    const block = op<{ errors: unknown }>()(async (ctx) => {
+    const block = op<{ errors: unknown }>('block')(async (ctx) => {
       await using stack = new AsyncDisposableStack();
       keep(stack);
       stack.defer(() => {
@@ -1185,7 +1185,7 @@ describe('core/resource', () => {
           // the abort row waits until the body has started, so the abort never lands during the shielded acquire
           const bodyStarted = Promise.withResolvers<undefined>();
           const tempDir = resource(
-            op()(() => mkdtemp(join(parent, 'prefix-'))),
+            op('resource-1188')(() => mkdtemp(join(parent, 'prefix-'))),
             (dir) => rm(dir, { recursive: true, force: true }),
           );
           const block = usingBlock(tempDir, async (dir, ctx) => {
@@ -1216,7 +1216,7 @@ describe('core/resource', () => {
   it('[B-FileSystem-misc01-01] a temp directory that was already removed does not turn the release into a defect', async () => {
     await withParent(async (parent) => {
       const tempDir = resource(
-        op()(() => mkdtemp(join(parent, 'prefix-'))),
+        op('resource-1219')(() => mkdtemp(join(parent, 'prefix-'))),
         (dir) => rm(dir, { recursive: true, force: true }),
       );
       const block = usingBlock(tempDir, async (dir) => {
@@ -1234,7 +1234,7 @@ describe('core/resource', () => {
         readonly file: string;
       }
       const tempFile = resource(
-        op()(async (): Promise<TempFile> => {
+        op('resource-1237')(async (): Promise<TempFile> => {
           const dir = await mkdtemp(join(parent, 'prefix-'));
           const file = join(dir, 'file.txt');
           await writeFile(file, 'content');
@@ -1309,7 +1309,7 @@ describe('core/resource', () => {
     const release = recordingRelease();
     const outcome = await run(
       resource(
-        op()(() => Promise.resolve(acquire.fn())),
+        op('resource-1312')(() => Promise.resolve(acquire.fn())),
         release.fn,
       ),
       {},

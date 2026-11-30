@@ -193,7 +193,7 @@ class Rejected extends Tagged('Rejected')<{ why: string }> {}
 
 /** Logs 'critical start', waits at the gate, logs 'critical end', returns 'done'. */
 function critical(gate: Deferred<undefined>, log: string[]): Op<string> {
-  return op()(async () => {
+  return op('shield-196')(async () => {
     log.push('critical start');
     await gate.promise;
     log.push('critical end');
@@ -203,7 +203,7 @@ function critical(gate: Deferred<undefined>, log: string[]): Op<string> {
 
 /** Waits at the gate, then fails with the given error. */
 function failingAfterGate<E>(gate: Deferred<undefined>, error: E): Op<never, E> {
-  return op<{ errors: E }>()(async (ctx) => {
+  return op<{ errors: E }>('shield-206')(async (ctx) => {
     await gate.promise;
     return ctx.fail(error);
   });
@@ -225,7 +225,7 @@ function watch<T>(pending: Promise<T>): { readonly isDone: () => boolean } {
 
 /** The outer body of the main scenario: shielded step, then an abort-aware step, logging the abort. */
 function outerBody(gate: Deferred<undefined>, log: string[], afterShield: boolean): Op<string> {
-  return op()(async (ctx) => {
+  return op('shield-228')(async (ctx) => {
     try {
       const value = await ctx.use(shield(critical(gate, log)));
       await ctx.sleep(10);
@@ -289,7 +289,7 @@ describe('core/shield', () => {
   it('[B-Effect-coreconc01-55] inside the shield the signal never aborts', async () => {
     const gate = deferred<undefined>();
     const seen: { before?: boolean; after?: boolean; signal?: AbortSignal } = {};
-    const inner = op()(async ({ signal }) => {
+    const inner = op('inner')(async ({ signal }) => {
       seen.signal = signal;
       seen.before = signal.aborted;
       await gate.promise;
@@ -311,7 +311,7 @@ describe('core/shield', () => {
 
   it('[B-Effect-coreconc01-55] deps and clock pass through the shield', async () => {
     const clock = manualClock(500);
-    const reader = op<{ deps: { tag: string } }>()((ctx) =>
+    const reader = op<{ deps: { tag: string } }>('reader')((ctx) =>
       Promise.resolve([ctx.deps.tag, ctx.now()] as const),
     );
     const result = await run(shield(reader), { tag: 'T' }, { clock });
@@ -430,7 +430,7 @@ describe('core/shield', () => {
 
   it('[B-Effect-coreconc01-55] later steps inside the shield run, including awaiting the clock', async () => {
     const log: string[] = [];
-    const inner = op()(async (ctx) => {
+    const inner = op('inner')(async (ctx) => {
       log.push('one');
       await ctx.sleep(50);
       log.push('two');
@@ -464,7 +464,7 @@ describe('core/shield', () => {
   it('[B-Effect-coreconc01-55] a defect inside the shield wins over the abort', async () => {
     const gate = deferred<undefined>();
     const boom = new Error('boom-in-shield');
-    const inner = op()<never>(async () => {
+    const inner = op('inner')<never>(async () => {
       await gate.promise;
       return throwNow(boom);
     });
@@ -481,7 +481,7 @@ describe('core/shield', () => {
 
   it('[B-Effect-coreconc01-55] a throwing cleanup inside the shield is a defect even without a pending abort', async () => {
     const cleanupError = new Error('cleanup-failed');
-    const inner = op()(async () => {
+    const inner = op('inner')(async () => {
       try {
         return await Promise.resolve('v');
       } finally {
@@ -506,7 +506,7 @@ describe('core/shield', () => {
   it('[B-Effect-coreconc02-12] abort after the shielded op finished is handled by the next abort-aware step, not by the shield', async () => {
     const gate = deferred<undefined>();
     const log: string[] = [];
-    const body = op()(async (ctx) => {
+    const body = op('body')(async (ctx) => {
       const value = await ctx.use(shield(critical(gate, log)));
       log.push(`value ${value}`);
       await ctx.sleep(10);
@@ -564,7 +564,7 @@ describe('core/shield', () => {
     const log: string[] = [];
     const gates = [deferred<undefined>(), deferred<undefined>()];
     let next = 0;
-    const source = op()(async () => {
+    const source = op('source')(async () => {
       const gate = gates[next] ?? deferred<undefined>();
       next += 1;
       log.push('critical start');
