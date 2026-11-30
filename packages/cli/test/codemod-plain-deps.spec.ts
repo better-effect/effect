@@ -7,7 +7,7 @@ Feature: codemod tells a file that merges an imported plain deps factory into a 
   Background:
     Given an in-memory project: a map of absolute posix paths to source text
     And store.ts exports makeStoreLayer, a function that returns Layer.succeed(Store)(...)
-    And test.ts provides makeStoreLayer(f) as deps, so store.ts gets providedDepsExports (T-1189)
+    And provide.ts provides makeStoreLayer(f) as deps, so store.ts gets providedDepsExports (T-1189)
     And hintRuleOptions returns a map from a file to its options per rule name (without plugin prefix)
 
   @DL-T1000 @SP-T1000 @T-1270
@@ -15,7 +15,7 @@ Feature: codemod tells a file that merges an imported plain deps factory into a 
     Given app.ts writes ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(f)))
     When the hint options are built
     Then app.ts has migrate-services { plainDepsImports: ["makeStoreLayer:Store"] }
-    And store.ts keeps exactly { providedDepsExports: ["makeStoreLayer"] } and test.ts has no option
+    And store.ts keeps exactly { providedDepsExports: ["makeStoreLayer"] } and provide.ts has no option
 
   @DL-T1000 @T-1270
   Scenario: a renamed import gives the local name, and a direct runtime layer and the two-argument succeed count too
@@ -37,7 +37,7 @@ Feature: codemod tells a file that merges an imported plain deps factory into a 
 
   @DL-T1000 @SP-T1000 @T-1270 @e2e:e2e-sample/src/app.ts:9
   Scenario: the codemod wraps the plain deps of the exporter in the runtime file
-    Given a real project with store.ts, test.ts that provides makeStoreLayer(f) and app.ts with ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(f)))
+    Given a real project with store.ts, provide.ts that provides makeStoreLayer(f) and app.ts with ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(f)))
     When the codemod runs over the three files
     Then store.ts returns the plain deps value { store: Store }
     And app.ts holds wire({ store: () => makeStoreLayer((id) => id).store }) and no spread of makeStoreLayer
@@ -58,7 +58,7 @@ import {
 afterAll(cleanupProjects);
 
 const STORE = '/p/src/store.ts';
-const TEST = '/p/test/sample.test.ts';
+const TEST = '/p/src/provide.ts';
 const APP = '/p/src/app.ts';
 
 const storeSource = (layer: string): string =>
@@ -83,7 +83,7 @@ const EFFECT_LAYER =
 
 const TEST_SRC = [
   "import { Effect } from 'effect';",
-  "import { Store, makeStoreLayer } from '../src/store.ts';",
+  "import { Store, makeStoreLayer } from './store.ts';",
   '',
   'export const loadOne = () =>',
   '  Effect.runPromise(',
@@ -145,11 +145,8 @@ describe('hintRuleOptions plain deps imports', () => {
     expect(
       build({ [STORE]: storeSource(EFFECT_LAYER), [TEST]: TEST_SRC, [APP]: APP_SRC }).has(APP),
     ).toBe(false);
-    const provideOnly = TEST_SRC.replace('../src/store.ts', './store.ts');
     expect(
-      build({ [STORE]: storeSource(SUCCEED_CURRIED), [TEST]: TEST_SRC, [APP]: provideOnly }).has(
-        APP,
-      ),
+      build({ [STORE]: storeSource(SUCCEED_CURRIED), [TEST]: TEST_SRC, [APP]: TEST_SRC }).has(APP),
     ).toBe(false);
   });
 
@@ -168,12 +165,12 @@ describe('codemod with plain deps imports', () => {
   it('[T-1270] the codemod wraps the plain deps of the exporter in the runtime file', async () => {
     const dir = await makeProject({
       'src/store.ts': storeSource(SUCCEED_CURRIED),
-      'test/sample.test.ts': TEST_SRC,
+      'src/provide.ts': TEST_SRC,
       'src/app.ts': APP_SRC,
     });
     const plugin = await loadRealPlugin();
     const result = await runCodemod(
-      { cwd: dir, files: ['src/store.ts', 'test/sample.test.ts', 'src/app.ts'], plugin },
+      { cwd: dir, files: ['src/store.ts', 'src/provide.ts', 'src/app.ts'], plugin },
       realPorts,
     );
     expect(result.errors).toEqual([]);
