@@ -4,7 +4,6 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { canIntroduceName } from '../../kit/names.ts';
-import { kindCheckThrow } from '../../kit/outcome-text.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 type DeclaredNode = Parameters<SourceCode['getDeclaredVariables']>[0];
@@ -12,8 +11,6 @@ type ScopeArgument = Parameters<SourceCode['getScope']>[0];
 
 /** Name of the scope parameter introduced by the rewrite. */
 export const SCOPE_NAME = 's';
-/** Base of the names given to the outcome of a joined child. */
-export const JOINED_NAME = 'o';
 
 /** What the fork rewrite needs from the rule. */
 export interface ForkEnv {
@@ -205,7 +202,7 @@ export function planFork(env: ForkEnv, call: NodeRecord): ForkPlan | undefined {
       const edit =
         fiberCall === undefined || reference.isWrite()
           ? undefined
-          : fiberEdits(env, fiberCall, identifier, member, fn, claimed);
+          : fiberEdits(env, fiberCall, identifier, member, fn);
       if (edit === undefined) usable = false;
       else edits.push(...edit);
     }
@@ -245,7 +242,6 @@ function fiberEdits(
   identifier: NodeRecord,
   member: string | undefined,
   fn: NodeRecord,
-  claimed: Set<string>,
 ): readonly ForkEdit[] | undefined {
   const { sourceCode } = env;
   const callArgs = fiberCall['arguments'] as readonly unknown[];
@@ -273,14 +269,8 @@ function fiberEdits(
         ]
       : undefined;
   }
-  const outcome = freshName(sourceCode, fiberCall, JOINED_NAME, claimed);
-  const lines = `const ${outcome} = await ${name}.done;\n${indent}${kindCheckThrow(outcome)}`;
-  if (holder.kind === 'bare') return [{ range: rangeOf(holder.statement), text: lines }];
-  const [statementStart] = rangeOf(holder.statement);
-  return [
-    { range: [statementStart, statementStart], text: `${lines}\n${indent}` },
-    { range: rangeOf(holder.awaited), text: `${outcome}.value` },
-  ];
+  // `unwrap` returns the value or throws the failure, the defect or the abort reason: Effect's join, kept at this edge.
+  return [{ range: rangeOf(holder.awaited), text: `unwrap(await ${name}.done)` }];
 }
 
 /** True when `node` is a fork call that the rule handles (`Effect.fork` or `Effect.forkChild`). */
