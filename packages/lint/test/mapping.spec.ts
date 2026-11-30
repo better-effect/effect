@@ -762,6 +762,16 @@ function onlyOriginTokens(source: string): boolean {
   return parts.length > 0 && parts.every((part) => ORIGIN_TOKEN.test(part));
 }
 
+function citesName(item: CitedLine | undefined, name: string): boolean {
+  let found = false;
+  if (item !== undefined) {
+    for (let line = item.from; line <= item.to; line += 1) {
+      found = found || lineAt(item.bundle, line).includes(name);
+    }
+  }
+  return found;
+}
+
 function mappingOffenders(): readonly string[] {
   const offenders: string[] = [];
   for (const entry of MAPPING) {
@@ -772,13 +782,7 @@ function mappingOffenders(): readonly string[] {
     }
     const items = cited.length === 0 ? [undefined] : cited;
     for (const item of items) {
-      let found = false;
-      if (item !== undefined) {
-        for (let line = item.from; line <= item.to; line += 1) {
-          found = found || lineAt(item.bundle, line).includes(name);
-        }
-      }
-      if (!found) {
+      if (!citesName(item, name)) {
         offenders.push(`${entry.key} (${name}) ${entry.source}`);
       }
     }

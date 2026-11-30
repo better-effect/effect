@@ -100,6 +100,17 @@ export function entryFor(
   return undefined;
 }
 
+/** True for a zero-parameter, non-async, non-generator `function`/arrow that has no return type yet. */
+function isPlainThunk(fn: NodeRecord): boolean {
+  return (
+    (fn['type'] === 'ArrowFunctionExpression' || fn['type'] === 'FunctionExpression') &&
+    fn['async'] !== true &&
+    fn['generator'] !== true &&
+    (fn['returnType'] === null || fn['returnType'] === undefined) &&
+    (fn['params'] as readonly unknown[]).length === 0
+  );
+}
+
 /**
  * Text of a zero-parameter, non-async, non-generator `function`/arrow with the return type `type` added, or undefined
  * when the node is anything else, already has a return type or returns neither a block nor an object literal (a call
@@ -109,11 +120,7 @@ function withReturnType(sourceCode: SourceCode, fn: NodeRecord, type: string): s
   const body = fn['body'];
   const isArrow = fn['type'] === 'ArrowFunctionExpression';
   if (
-    (!isArrow && fn['type'] !== 'FunctionExpression') ||
-    fn['async'] === true ||
-    fn['generator'] === true ||
-    (fn['returnType'] !== null && fn['returnType'] !== undefined) ||
-    (fn['params'] as readonly unknown[]).length !== 0 ||
+    !isPlainThunk(fn) ||
     !isRecord(body) ||
     (body['type'] !== 'BlockStatement' && body['type'] !== 'ObjectExpression')
   ) {

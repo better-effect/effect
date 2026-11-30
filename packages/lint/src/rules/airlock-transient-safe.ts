@@ -39,28 +39,57 @@ function isLiteral(node: unknown, value: boolean): boolean {
   return inner['type'] === 'Literal' && inner['value'] === value;
 }
 
+/** Name and node of a class declaration with a name, or undefined. */
+function declaredClass(declaration: NodeRecord): readonly [string, NodeRecord] | undefined {
+  const id = declaration['id'];
+  return isRecord(id) && typeof id['name'] === 'string' ? [id['name'], declaration] : undefined;
+}
+
+/** Name and class expression of a declarator `X = class ...`, or undefined. */
+function declaratorClass(declarator: unknown): readonly [string, NodeRecord] | undefined {
+  if (!isRecord(declarator)) return undefined;
+  const id = declarator['id'];
+  const init = declarator['init'];
+  return isRecord(id) &&
+    typeof id['name'] === 'string' &&
+    isRecord(init) &&
+    init['type'] === 'ClassExpression'
+    ? [id['name'], init]
+    : undefined;
+}
+
 /** The class a same-file declaration binds, or undefined. */
 function classOf(statement: NodeRecord): readonly [string, NodeRecord] | undefined {
   const declaration = isRecord(statement['declaration']) ? statement['declaration'] : statement;
-  if (declaration['type'] === 'ClassDeclaration') {
-    const id = declaration['id'];
-    return isRecord(id) && typeof id['name'] === 'string' ? [id['name'], declaration] : undefined;
-  }
+  if (declaration['type'] === 'ClassDeclaration') return declaredClass(declaration);
   if (declaration['type'] !== 'VariableDeclaration') return undefined;
   for (const declarator of declaration['declarations'] as readonly unknown[]) {
-    if (!isRecord(declarator)) continue;
-    const id = declarator['id'];
-    const init = declarator['init'];
-    if (
-      isRecord(id) &&
-      typeof id['name'] === 'string' &&
-      isRecord(init) &&
-      init['type'] === 'ClassExpression'
-    ) {
-      return [id['name'], init];
-    }
+    const found = declaratorClass(declarator);
+    if (found !== undefined) return found;
   }
   return undefined;
+}
+
+/** The value of the `transient` flag a class declares itself, or undefined when it has no such field. */
+function ownFlag(cls: NodeRecord): boolean | undefined {
+  const body = cls['body'];
+  const members = isRecord(body) && Array.isArray(body['body']) ? body['body'] : [];
+  for (const member of members as readonly unknown[]) {
+    if (!isRecord(member) || member['type'] !== 'PropertyDefinition') continue;
+    if (keyNameOf(member) === 'transient') return isLiteral(member['value'], true);
+  }
+  return undefined;
+}
+
+/** Local names an import declaration binds; none for any other statement. */
+function importedLocals(statement: unknown): readonly string[] {
+  if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') return [];
+  const locals: string[] = [];
+  for (const specifier of statement['specifiers'] as readonly unknown[]) {
+    const local = isRecord(specifier) ? specifier['local'] : undefined;
+    if (isRecord(local) && typeof local['name'] === 'string') locals.push(local['name']);
+  }
+  return locals;
 }
 
 function nameOfEntry(element: NodeRecord): string | undefined {
@@ -105,12 +134,8 @@ export const airlockTransientSafeRule: YagniRule = defineYagniRule({
 
     /** Same-file classes carry the flag, or may inherit it from a base that cannot be resolved here. */
     const mayCarryFlag = (cls: NodeRecord, seen: ReadonlySet<NodeRecord>): boolean => {
-      const body = cls['body'];
-      const members = isRecord(body) && Array.isArray(body['body']) ? body['body'] : [];
-      for (const member of members as readonly unknown[]) {
-        if (!isRecord(member) || member['type'] !== 'PropertyDefinition') continue;
-        if (keyNameOf(member) === 'transient') return isLiteral(member['value'], true);
-      }
+      const own = ownFlag(cls);
+      if (own !== undefined) return own;
       const base = cls['superClass'];
       if (!isRecord(base)) return false;
       const baseName = base['type'] === 'Identifier' ? String(base['name']) : undefined;
@@ -171,12 +196,7 @@ export const airlockTransientSafeRule: YagniRule = defineYagniRule({
         const locals = new Set<string>();
         const body = asRecord(program)['body'];
         for (const statement of Array.isArray(body) ? (body as readonly unknown[]) : []) {
-          if (isRecord(statement) && statement['type'] === 'ImportDeclaration') {
-            for (const specifier of statement['specifiers'] as readonly unknown[]) {
-              const local = isRecord(specifier) ? specifier['local'] : undefined;
-              if (isRecord(local) && typeof local['name'] === 'string') locals.add(local['name']);
-            }
-          }
+          for (const local of importedLocals(statement)) locals.add(local);
           const entry = isRecord(statement) ? classOf(statement) : undefined;
           if (entry !== undefined) found.set(entry[0], entry[1]);
         }
