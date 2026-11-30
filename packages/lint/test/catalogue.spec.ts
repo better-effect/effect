@@ -70,9 +70,11 @@ Feature: Rule catalogue
     Given core-mcwa-only and no-top-level-await
     Then they are in the internal preset only, never in recommended, strict or migrate-from-effect
 
-  Scenario: flagged rows
-    Given race-semantics, unwrap-at-edges, no-underscore-tag and consistent-dep-names
-    Then their presets list is empty
+  Scenario: promoted rows (T-1139)
+    Given race-semantics, unwrap-at-edges, no-underscore-tag, no-unused-deps and consistent-dep-names
+    Then race-semantics is in migrate-from-effect only (letter M, warn)
+    And unwrap-at-edges, no-underscore-tag and no-unused-deps are in recommended, strict and migrate-from-effect (letter R); unwrap-at-edges and no-underscore-tag are errors, no-unused-deps is a warning
+    And consistent-dep-names is letter R at error with engine L1+L3 and needs types, so it lists recommended, strict, migrate-from-effect and typed, and it stays backlog
 
   Scenario: borrowed rows
     Given the borrowed rows no-floating-promises, no-misused-promises and no-namespace
@@ -178,10 +180,10 @@ Feature: Rule catalogue
     Then the fix shows `class NotFound extends Tagged('NotFound')<{ id: string }> {}`, `e.name === 'NotFound'` and keying `recover` by `name`
 
   @G8-EA-07
-  Scenario: no-unused-deps exists as a backlog row in no preset
-    Given the new row no-unused-deps
-    Then it is a warning of kind enforce that needs syntax-subset, offers a suggestion, runs in L1 and has status backlog
-    And it is in no preset and has no placeholder message id found
+  Scenario: no-unused-deps is a built row in recommended, strict and migrate-from-effect (T-1139)
+    Given the row no-unused-deps
+    Then it is a warning of kind enforce that needs syntax-subset, offers a suggestion, runs in L1 and has status built
+    And it is in recommended, strict and migrate-from-effect, is registered, and has no placeholder message id found
     And its message says an op spec declares a dep that the body never reads, and the fix says to remove it from the spec or read it from `deps`
 
   @DL-58 @G8-EA-07
@@ -197,7 +199,7 @@ Feature: Rule catalogue
 
   Scenario: texts only (exceptional)
     Given the touched rows
-    Then severity, needs, fix kind, engine and preset letter of every row other than no-unused-deps are as before this change
+    Then severity, needs, fix kind and engine of every row other than the promoted rows are as before this change
 
   Scenario: onExit appears only next to scope (T-1289, DL-55)
     Given the what and fix text of every row
@@ -348,8 +350,8 @@ const ROUTER_IDS: readonly string[] = [
   'no-effect-data-shape',
 ];
 
-/** Proposed (flagged) and D1-only rules; each has a row and no preset. */
-const FLAGGED_IDS: readonly string[] = [
+/** Proposed and D1-only rules of the H7 pass; each has a row, and T-1139 gave them their preset letters. */
+const H7_IDS: readonly string[] = [
   'race-semantics',
   'unwrap-at-edges',
   'no-underscore-tag',
@@ -824,7 +826,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: [],
+    presets: ['migrate-from-effect'],
   },
   'unwrap-at-edges': {
     severity: 'error',
@@ -832,31 +834,31 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'suggestion',
     engine: 'L1',
     status: 'built',
-    presets: [],
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
   },
   'no-underscore-tag': {
-    severity: 'warn',
+    severity: 'error',
     needs: 'syntax',
     fix: 'fix',
     engine: 'L1',
     status: 'built',
-    presets: [],
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
   },
   'consistent-dep-names': {
-    severity: 'warn',
+    severity: 'error',
     needs: 'types',
     fix: 'none',
     engine: 'L1+L3',
     status: 'backlog',
-    presets: [],
+    presets: ['recommended', 'strict', 'migrate-from-effect', 'typed'],
   },
   'no-unused-deps': {
     severity: 'warn',
     needs: 'syntax-subset',
     fix: 'suggestion',
     engine: 'L1',
-    status: 'backlog',
-    presets: [],
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
   },
 };
 
@@ -923,13 +925,13 @@ describe('catalogue rows', () => {
 
   it('[catalogue] has a row for each of the 55 plan ids, the router rules and the flagged rules', () => {
     expect(PLAN_IDS).toHaveLength(55);
-    for (const id of [...PLAN_IDS, ...ROUTER_IDS, ...FLAGGED_IDS]) {
+    for (const id of [...PLAN_IDS, ...ROUTER_IDS, ...H7_IDS]) {
       expect(rowOf(id)?.id).toBe(id);
     }
   });
 
   it('[DL-58] [G8-EA-07] counts 60 plan ids and has no explicit-concurrency row', () => {
-    const counted = [...PLAN_IDS, ...FLAGGED_IDS];
+    const counted = [...PLAN_IDS, ...H7_IDS];
     expect(counted).toHaveLength(60);
     for (const id of counted) expect(rowOf(id)?.id, id).toBe(id);
     expect(rowOf('explicit-concurrency')).toBeUndefined();
@@ -1217,14 +1219,16 @@ describe('catalogue H7 texts', () => {
     expect(fix).toContain('key `recover` by `name`');
   });
 
-  it('[G8-EA-07] no-unused-deps is a backlog row in no preset with its own messages', () => {
+  it('[G8-EA-07][T-1139] no-unused-deps is a built row in recommended, strict and migrate-from-effect with its own messages', () => {
     const row = rowOf('no-unused-deps');
-    expect(row?.status).toBe('backlog');
+    expect(row?.status).toBe('built');
     expect(row?.kind).toBe('enforce');
-    expect(row?.presets).toEqual([]);
+    expect(row?.presets).toEqual(['recommended', 'strict', 'migrate-from-effect']);
     expect(Object.keys(row?.messages ?? {})).not.toContain('found');
-    for (const preset of PRESETS) expect(membersOf(preset)).not.toContain('no-unused-deps');
-    expect(registeredNames).not.toContain('no-unused-deps');
+    for (const preset of ['recommended', 'strict', 'migrate-from-effect'] as const) {
+      expect(membersOf(preset)).toContain('no-unused-deps');
+    }
+    expect(registeredNames).toContain('no-unused-deps');
   });
 
   it('[texts-only] severity, needs, fix, engine and letter of the other touched rows stay as before (exceptional)', () => {
@@ -1240,6 +1244,7 @@ describe('catalogue H7 texts', () => {
       'name-your-ops': ['error', 'syntax', 'suggestion', 'L1'],
       'airlock-transient-safe': ['error', 'syntax-subset', 'none', 'L1'],
       'unwrap-at-edges': ['error', 'syntax-subset', 'suggestion', 'L1'],
+      'no-underscore-tag': ['error', 'syntax', 'fix', 'L1'],
     };
     for (const [id, [severity, needs, fix, engine]] of Object.entries(before)) {
       const row = rowOf(id);
@@ -1309,8 +1314,13 @@ describe('catalogue row attributes', () => {
     }
   });
 
-  it('[catalogue] flagged rows are in no preset', () => {
-    for (const id of FLAGGED_IDS) expect(rowOf(id)?.presets, id).toEqual([]);
+  it('[T-1139] the promoted H7 rows carry the preset letters of the plan', () => {
+    const recommended = ['recommended', 'strict', 'migrate-from-effect'];
+    expect(rowOf('race-semantics')?.presets).toEqual(['migrate-from-effect']);
+    expect(rowOf('unwrap-at-edges')?.presets).toEqual(recommended);
+    expect(rowOf('no-underscore-tag')?.presets).toEqual(recommended);
+    expect(rowOf('no-unused-deps')?.presets).toEqual(recommended);
+    expect(rowOf('consistent-dep-names')?.presets).toEqual([...recommended, 'typed']);
   });
 
   it('[catalogue] borrowed rows are built config-only rows and keep their kind', () => {

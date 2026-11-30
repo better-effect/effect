@@ -1,4 +1,5 @@
 import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
+import { emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
@@ -226,7 +227,7 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
         record,
         'autoLog',
         withOpName(
-          `op<{ deps: { log: ${LOGGER_TYPE} } }>()(async ({ deps }) => { deps.log.${level}(${rendered}); })`,
+          `${emittedName(context.sourceCode, 'op')}<{ deps: { log: ${LOGGER_TYPE} } }>()(async ({ deps }) => { deps.log.${level}(${rendered}); })`,
           opNameAt(record, context.filename, context.sourceCode.text),
         ),
       );
@@ -250,10 +251,13 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
         return;
       }
       const block = opBlock(
+        context.sourceCode,
         [`ErrorOf<${query}>`],
         [`Deps<${query}> & { log: ${LOGGER_TYPE} }`],
         ['use', 'deps'],
-        [`return await use(provide(${text(body)}, { log: deps.log.child(${text(attributes)}) }));`],
+        [
+          `return await use(${emittedName(context.sourceCode, 'provide')}(${text(body)}, { log: deps.log.child(${text(attributes)}) }));`,
+        ],
         opNameAt(record, context.filename, context.sourceCode.text),
       );
       replaceCall(

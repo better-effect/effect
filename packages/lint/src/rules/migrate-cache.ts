@@ -1,4 +1,5 @@
 import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
+import { emittedName, isEmitted } from '../kit/emitted-names.ts';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
@@ -143,7 +144,7 @@ export const migrateCacheRule: YagniRule = defineYagniRule({
         const body = multiline
           ? `{\n${parts.map((part) => `${indent}  ${part},\n`).join('')}${indent}}`
           : `{ ${parts.join(', ')} }`;
-        return `memo(${converted.lookup}, ${body})`;
+        return `${emittedName(context.sourceCode, 'memo')}(${converted.lookup}, ${body})`;
       };
       const parent = parentOf(node);
       const wrapper = useWrapperOf(node);
@@ -192,7 +193,7 @@ export const migrateCacheRule: YagniRule = defineYagniRule({
           const args = call['arguments'] as readonly NodeRecord[];
           const [first] = args;
           // An already migrated `memo(() => ...)` counts too: a later pass must see the same arity.
-          const migrated = callee['type'] === 'Identifier' && callee['name'] === 'memo';
+          const migrated = callee['type'] === 'Identifier' && isEmitted(callee['name'], 'memo');
           const use = migrated ? undefined : resolveEffectMember(asNode(callee), bindings);
           if (
             !migrated &&

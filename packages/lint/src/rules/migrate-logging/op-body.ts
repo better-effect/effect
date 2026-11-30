@@ -1,4 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
+import { isEmitted } from '../../kit/emitted-names.ts';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { Edit } from '../../kit/edits.ts';
@@ -36,7 +37,7 @@ export function opSpecCall(fn: NodeRecord): NodeRecord | undefined {
   const opCall = outer['callee'];
   return isRecord(opCall) &&
     opCall['type'] === 'CallExpression' &&
-    nameOf(opCall['callee']) === 'op'
+    isEmitted(nameOf(opCall['callee']), 'op')
     ? opCall
     : undefined;
 }
