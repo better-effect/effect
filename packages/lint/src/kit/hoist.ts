@@ -27,6 +27,11 @@ const NO_SPLIT_PARENTS: ReadonlySet<string> = new Set([
   'AccessorProperty',
 ]);
 
+const EXPORT_WRAPPERS: ReadonlySet<string> = new Set([
+  'ExportNamedDeclaration',
+  'ExportDefaultDeclaration',
+]);
+
 function isStatement(type: string): boolean {
   return type.endsWith('Statement') || type.endsWith('Declaration');
 }
@@ -39,6 +44,24 @@ function isFunction(type: string): boolean {
   );
 }
 
+/** True when `child` sits where a declaration cannot be inserted before it (checked after the statement-list case). */
+function blocksHoist(parent: NodeRecord, child: NodeRecord): boolean {
+  const parentType = String(parent['type']);
+  const childType = String(child['type']);
+  if (NO_SPLIT_PARENTS.has(parentType)) return true;
+  if (parentType === 'ForStatement' && parent['init'] !== child) return true;
+  if (isFunction(parentType)) return parent['body'] !== child || !isStatement(childType);
+  return isUnbracedBranch(parent, child);
+}
+
+/** A statement under a statement that is neither a list nor an export wrapper, and not that statement's `test` / `discriminant`. */
+function isUnbracedBranch(parent: NodeRecord, child: NodeRecord): boolean {
+  const parentType = String(parent['type']);
+  if (!isStatement(String(child['type'])) || !isStatement(parentType)) return false;
+  if (STATEMENT_LISTS.has(parentType) || EXPORT_WRAPPERS.has(parentType)) return false;
+  return parent['test'] !== child && parent['discriminant'] !== child;
+}
+
 /** Nearest statement in a block or program that a declaration can be inserted before; undefined inside expressions that cannot be split (conditional or logical operands, unbraced branches, arrow expression bodies, class field initialisers). */
 export function hoistableStatement(node: Node): HoistTarget | undefined {
   let child: NodeRecord = asRecord(node);
@@ -49,17 +72,7 @@ export function hoistableStatement(node: Node): HoistTarget | undefined {
     if (isStatement(childType) && STATEMENT_LISTS.has(parentType)) {
       return { statement: asNode(child), position: 'before' };
     }
-    if (NO_SPLIT_PARENTS.has(parentType)) return undefined;
-    if (parentType === 'ForStatement' && parent['init'] !== child) return undefined;
-    if (isFunction(parentType) && parent['body'] === child && !isStatement(childType)) {
-      return undefined;
-    }
-    if (isFunction(parentType) && parent['body'] !== child) return undefined;
-    if (isStatement(childType) && isStatement(parentType) && !STATEMENT_LISTS.has(parentType)) {
-      if (parentType !== 'ExportNamedDeclaration' && parentType !== 'ExportDefaultDeclaration') {
-        if (parent['test'] !== child && parent['discriminant'] !== child) return undefined;
-      }
-    }
+    if (blocksHoist(parent, child)) return undefined;
     child = parent;
     parent = parentOf(child);
   }

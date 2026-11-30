@@ -31,70 +31,70 @@ function nameOf(value: unknown): string | undefined {
   return typeof value['value'] === 'string' ? value['value'] : undefined;
 }
 
+function bindingOf(
+  specifier: NodeRecord,
+  local: string,
+  source: string,
+  subpath: string,
+): EffectBinding | undefined {
+  const type = specifier['type'];
+  if (type === 'ImportSpecifier') {
+    const imported = nameOf(specifier['imported']) ?? local;
+    return { local, module: subpath === '' ? imported : subpath, source, shape: 'named' };
+  }
+  const shape = type === 'ImportNamespaceSpecifier' ? 'namespace' : 'default';
+  if (type !== 'ImportNamespaceSpecifier' && type !== 'ImportDefaultSpecifier') return undefined;
+  return { local, module: subpath === '' ? '*' : subpath, source, shape };
+}
+
+function importBindings(statement: NodeRecord): readonly EffectBinding[] {
+  const source = nameOf(statement['source']);
+  if (source === undefined) return [];
+  const subpath = source.startsWith(SUBPATH_PREFIX) ? source.slice(SUBPATH_PREFIX.length) : '';
+  if (source !== ROOT_SOURCE && subpath === '') return [];
+  const specifiers = Array.isArray(statement['specifiers'])
+    ? (statement['specifiers'] as readonly NodeRecord[])
+    : [];
+  const found: EffectBinding[] = [];
+  for (const specifier of specifiers) {
+    const local = nameOf(specifier['local']);
+    const binding = local === undefined ? undefined : bindingOf(specifier, local, source, subpath);
+    if (binding !== undefined) found.push(binding);
+  }
+  return found;
+}
+
 /** Collects the local names bound to `effect` imports, keyed by local name. */
 export function collectEffectBindings(program: Program): ReadonlyMap<string, EffectBinding> {
   const bindings = new Map<string, EffectBinding>();
   for (const statement of program.body as unknown as readonly NodeRecord[]) {
     if (statement['type'] !== 'ImportDeclaration') continue;
-    const source = nameOf(statement['source']);
-    if (source === undefined) continue;
-    const subpath = source.startsWith(SUBPATH_PREFIX) ? source.slice(SUBPATH_PREFIX.length) : '';
-    if (source !== ROOT_SOURCE && subpath === '') continue;
-    const specifiers = Array.isArray(statement['specifiers'])
-      ? (statement['specifiers'] as readonly NodeRecord[])
-      : [];
-    for (const specifier of specifiers) {
-      const local = nameOf(specifier['local']);
-      if (local === undefined) continue;
-      if (specifier['type'] === 'ImportSpecifier') {
-        const imported = nameOf(specifier['imported']) ?? local;
-        const module = subpath === '' ? imported : subpath;
-        bindings.set(local, { local, module, source, shape: 'named' });
-      } else if (specifier['type'] === 'ImportNamespaceSpecifier') {
-        bindings.set(local, {
-          local,
-          module: subpath === '' ? '*' : subpath,
-          source,
-          shape: 'namespace',
-        });
-      } else if (specifier['type'] === 'ImportDefaultSpecifier') {
-        bindings.set(local, {
-          local,
-          module: subpath === '' ? '*' : subpath,
-          source,
-          shape: 'default',
-        });
-      }
-    }
+    for (const binding of importBindings(statement)) bindings.set(binding.local, binding);
   }
   return bindings;
 }
 
+/** Field holding the single nested pattern of the wrapper pattern kinds. */
+const WRAPPED_PATTERN_KEY: ReadonlyMap<string, string> = new Map([
+  ['AssignmentPattern', 'left'],
+  ['RestElement', 'argument'],
+  ['TSParameterProperty', 'parameter'],
+]);
+
 function patternNames(pattern: unknown, into: Set<string>): void {
   if (!isRecord(pattern)) return;
-  switch (pattern['type']) {
-    case 'Identifier':
-      if (typeof pattern['name'] === 'string') into.add(pattern['name']);
-      return;
-    case 'ObjectPattern':
-      for (const property of pattern['properties'] as readonly NodeRecord[]) {
-        patternNames(property['type'] === 'Property' ? property['value'] : property, into);
-      }
-      return;
-    case 'ArrayPattern':
-      for (const element of pattern['elements'] as readonly unknown[]) patternNames(element, into);
-      return;
-    case 'AssignmentPattern':
-      patternNames(pattern['left'], into);
-      return;
-    case 'RestElement':
-      patternNames(pattern['argument'], into);
-      return;
-    case 'TSParameterProperty':
-      patternNames(pattern['parameter'], into);
-      return;
-    default:
-      return;
+  const type = String(pattern['type']);
+  if (type === 'Identifier') {
+    if (typeof pattern['name'] === 'string') into.add(pattern['name']);
+  } else if (type === 'ObjectPattern') {
+    for (const property of pattern['properties'] as readonly NodeRecord[]) {
+      patternNames(property['type'] === 'Property' ? property['value'] : property, into);
+    }
+  } else if (type === 'ArrayPattern') {
+    for (const element of pattern['elements'] as readonly unknown[]) patternNames(element, into);
+  } else {
+    const key = WRAPPED_PATTERN_KEY.get(type);
+    if (key !== undefined) patternNames(pattern[key], into);
   }
 }
 
@@ -116,47 +116,46 @@ function declarationNames(statement: NodeRecord, into: Set<string>): void {
   }
 }
 
+const FUNCTION_SCOPES = new Set([
+  'FunctionDeclaration',
+  'FunctionExpression',
+  'ArrowFunctionExpression',
+]);
+const BODY_SCOPES = new Set(['Program', 'BlockStatement', 'StaticBlock', 'TSModuleBlock']);
+
+function declaredByFunction(scopeNode: NodeRecord, names: Set<string>): void {
+  for (const param of scopeNode['params'] as readonly unknown[]) patternNames(param, names);
+  if (scopeNode['type'] === 'FunctionExpression') patternNames(scopeNode['id'], names);
+}
+
+function declaredBySwitch(scopeNode: NodeRecord, names: Set<string>): void {
+  for (const switchCase of scopeNode['cases'] as readonly NodeRecord[]) {
+    for (const statement of switchCase['consequent'] as readonly NodeRecord[]) {
+      declarationNames(statement, names);
+    }
+  }
+}
+
+/** Loop heads (`for (const a …)`) declare through the `init` or `left` field. */
+function declaredByLoopHead(field: unknown, names: Set<string>): void {
+  if (isRecord(field)) declarationNames(field, names);
+}
+
 /** Names declared directly by `scopeNode` (function parameters, block-level declarations, catch and loop bindings). */
 function declaredBy(scopeNode: NodeRecord): ReadonlySet<string> {
   const names = new Set<string>();
-  switch (scopeNode['type']) {
-    case 'FunctionDeclaration':
-    case 'FunctionExpression':
-    case 'ArrowFunctionExpression':
-      for (const param of scopeNode['params'] as readonly unknown[]) patternNames(param, names);
-      if (scopeNode['type'] === 'FunctionExpression') patternNames(scopeNode['id'], names);
-      break;
-    case 'ClassExpression':
-      patternNames(scopeNode['id'], names);
-      break;
-    case 'CatchClause':
-      patternNames(scopeNode['param'], names);
-      break;
-    case 'ForStatement':
-      if (isRecord(scopeNode['init'])) declarationNames(scopeNode['init'], names);
-      break;
-    case 'ForInStatement':
-    case 'ForOfStatement':
-      if (isRecord(scopeNode['left'])) declarationNames(scopeNode['left'], names);
-      break;
-    case 'Program':
-    case 'BlockStatement':
-    case 'StaticBlock':
-    case 'TSModuleBlock':
-      for (const statement of scopeNode['body'] as readonly NodeRecord[]) {
-        declarationNames(statement, names);
-      }
-      break;
-    case 'SwitchStatement':
-      for (const switchCase of scopeNode['cases'] as readonly NodeRecord[]) {
-        for (const statement of switchCase['consequent'] as readonly NodeRecord[]) {
-          declarationNames(statement, names);
-        }
-      }
-      break;
-    default:
-      break;
-  }
+  const type = String(scopeNode['type']);
+  if (FUNCTION_SCOPES.has(type)) declaredByFunction(scopeNode, names);
+  else if (type === 'ClassExpression') patternNames(scopeNode['id'], names);
+  else if (type === 'CatchClause') patternNames(scopeNode['param'], names);
+  else if (type === 'ForStatement') declaredByLoopHead(scopeNode['init'], names);
+  else if (type === 'ForInStatement' || type === 'ForOfStatement') {
+    declaredByLoopHead(scopeNode['left'], names);
+  } else if (BODY_SCOPES.has(type)) {
+    for (const statement of scopeNode['body'] as readonly NodeRecord[]) {
+      declarationNames(statement, names);
+    }
+  } else if (type === 'SwitchStatement') declaredBySwitch(scopeNode, names);
   return names;
 }
 

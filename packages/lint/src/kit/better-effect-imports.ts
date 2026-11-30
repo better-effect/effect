@@ -69,12 +69,22 @@ export function betterEffectNames(program: Node): ReadonlyMap<string, BeName> {
     if (pkg === undefined || declaration['importKind'] === 'type') continue;
     for (const specifier of specifiersOf(declaration)) {
       if (specifier['type'] !== 'ImportSpecifier' || specifier['importKind'] === 'type') continue;
-      const local = nameOf(specifier['local']);
-      const imported = nameOf(specifier['imported']) ?? local;
-      if (local !== undefined && imported !== undefined) found.set(local, { pkg, name: imported });
+      const entry = valueSpecifierName(specifier, pkg);
+      if (entry !== undefined) found.set(entry[0], entry[1]);
     }
   }
   return found;
+}
+
+function valueSpecifierName(
+  specifier: NodeRecord,
+  pkg: string,
+): readonly [string, BeName] | undefined {
+  const local = nameOf(specifier['local']);
+  const imported = nameOf(specifier['imported']) ?? local;
+  return local !== undefined && imported !== undefined
+    ? [local, { pkg, name: imported }]
+    : undefined;
 }
 
 /** Local namespace name (`import * as be from '@better-effect/core'`) to its package. */

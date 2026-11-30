@@ -49,6 +49,26 @@ function describeClass(
   return { className, tag: stringTextOf(first), node: cls, tagNode };
 }
 
+/** Name a class is known by: its own id (declaration) or the `const` it initialises (expression). */
+function classNameOf(node: NodeRecord): string | undefined {
+  if (node['type'] === 'ClassDeclaration') {
+    const id = node['id'];
+    return isRecord(id) && typeof id['name'] === 'string' ? id['name'] : undefined;
+  }
+  return node['type'] === 'ClassExpression' ? constNameOf(node) : undefined;
+}
+
+/** Name of the `const` a class expression initialises. */
+function constNameOf(node: NodeRecord): string | undefined {
+  const declarator = parentOf(node);
+  const declaration = declarator === undefined ? undefined : parentOf(declarator);
+  const id = declarator?.['id'];
+  if (declarator?.['type'] !== 'VariableDeclarator' || declarator['init'] !== node)
+    return undefined;
+  if (declaration?.['kind'] !== 'const') return undefined;
+  return isRecord(id) && id['type'] === 'Identifier' ? String(id['name']) : undefined;
+}
+
 /** Class declarations and class expressions bound to a const that extend core `Tagged('T')`, in source order. */
 export function taggedClasses(
   program: Node,
@@ -57,26 +77,9 @@ export function taggedClasses(
 ): readonly TaggedClass[] {
   const found: TaggedClass[] = [];
   function visit(node: NodeRecord): void {
-    let entry: TaggedClass | undefined;
-    if (node['type'] === 'ClassDeclaration') {
-      const id = node['id'];
-      if (isRecord(id) && typeof id['name'] === 'string') {
-        entry = describeClass(id['name'], node, names, namespaces);
-      }
-    } else if (node['type'] === 'ClassExpression') {
-      const declarator = parentOf(node);
-      const declaration = declarator === undefined ? undefined : parentOf(declarator);
-      const id = declarator?.['id'];
-      if (
-        declarator?.['type'] === 'VariableDeclarator' &&
-        declarator['init'] === node &&
-        declaration?.['kind'] === 'const' &&
-        isRecord(id) &&
-        id['type'] === 'Identifier'
-      ) {
-        entry = describeClass(String(id['name']), node, names, namespaces);
-      }
-    }
+    const className = classNameOf(node);
+    const entry =
+      className === undefined ? undefined : describeClass(className, node, names, namespaces);
     if (entry !== undefined) found.push(entry);
     for (const child of childNodes(node)) visit(child);
   }

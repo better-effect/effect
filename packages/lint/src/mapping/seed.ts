@@ -235,6 +235,23 @@ const KEY_META: Readonly<Record<string, Partial<Meta>>> = {
   'Imports.remove': { outcome: 'exact', confidence: 'high' },
 };
 
+function metaOf(key: string, rule: Spec['rule']): Meta {
+  const base: Meta = RULE_META[rule] ?? { group: 'IL', outcome: 'fallback', confidence: 'low' };
+  return { ...base, ...KEY_META[key] };
+}
+
+/** The list-valued provenance fields of a row, empty when the metadata names none. */
+function provenanceOf(
+  meta: Meta,
+): Pick<MappingEntry, 'deviations' | 'semantics' | 'decisions' | 'testOnlyIntroduces'> {
+  return {
+    deviations: meta.deviations ?? [],
+    semantics: meta.semantics ?? [],
+    decisions: meta.decisions ?? [],
+    testOnlyIntroduces: meta.testOnly ?? [],
+  };
+}
+
 export function build(
   module: string,
   member: string,
@@ -242,12 +259,7 @@ export function build(
   isType: boolean = spec.type === true,
 ): MappingEntry {
   const key = member === '' ? module : `${module}.${member}`;
-  const base: Meta = RULE_META[spec.rule] ?? {
-    group: 'IL',
-    outcome: 'fallback',
-    confidence: 'low',
-  };
-  const meta: Meta = { ...base, ...KEY_META[key] };
+  const meta = metaOf(key, spec.rule);
   return {
     key,
     module,
@@ -264,10 +276,7 @@ export function build(
     group: meta.group,
     outcome: meta.outcome,
     confidence: meta.confidence,
-    deviations: meta.deviations ?? [],
-    semantics: meta.semantics ?? [],
-    decisions: meta.decisions ?? [],
-    testOnlyIntroduces: meta.testOnly ?? [],
+    ...provenanceOf(meta),
     source: spec.source,
   };
 }
