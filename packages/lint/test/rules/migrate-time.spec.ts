@@ -370,6 +370,38 @@ const t = op()(async () => {
 });
 ```
 
+
+```gherkin
+@rule:migrate-time @fix:auto @phase3 @DL-08 @D-53 @T-876 @map:TestClock.layer @e2e:e2e-sample/test/sample.test.ts:22
+Scenario: TestClock.layer() becomes a virtual fake clock
+  Given `const clock = TestClock.layer();`
+  When the rule runs with --fix
+  Then it reports `autoFakeClock` at 2:15 and the call becomes `fakeClock({ sleep: 'virtual' })` (the default start is 0, like the test clock)
+```
+```ts
+const clock = TestClock.layer();
+```
+```ts
+const clock = fakeClock({ sleep: 'virtual' });
+```
+
+```gherkin
+@rule:migrate-time @fix:auto @phase3 @DL-08 @D-53 @T-876 @map:TestClock.layer @map:Effect.provide @e2e:e2e-sample/test/sample.test.ts:94
+Scenario: a TestClock.layer provided to a migrated run becomes the run clock
+  Given `const clock = TestClock.layer()` and `run(Effect.provide(program, clock), {})`
+  When the rule runs with --fix
+  Then it reports `autoFakeClock` for the constructor and for the provide
+  And the program is the first argument of the run and `{ clock }` is the third (the clock is never handed to `run` as deps)
+```
+```ts
+const clock = TestClock.layer();
+const r = await run(Effect.provide(program, clock), {});
+```
+```ts
+const clock = fakeClock({ sleep: 'virtual' });
+const r = await run(program, {}, { clock });
+```
+
 ## Fallback reports (code stays valid)
 
 ```gherkin
@@ -829,6 +861,28 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('pendingInner')],
     output: null,
+  },
+  {
+    name: '[migrate-time] TestClock.layer() becomes a virtual fake clock',
+    code: withHeader('const clock = TestClock.layer();'),
+    errors: [reportAt('autoFakeClock', 2, 15)],
+    output: withHeader("const clock = fakeClock({ sleep: 'virtual' });"),
+  },
+  {
+    name: '[migrate-time] a TestClock.layer provided to a migrated run becomes the run clock',
+    code: withHeader(
+      lines(
+        'const clock = TestClock.layer();',
+        'const r = await run(Effect.provide(program, clock), {});',
+      ),
+    ),
+    errors: [reportAt('autoFakeClock', 2, 15), report('autoFakeClock')],
+    output: withHeader(
+      lines(
+        "const clock = fakeClock({ sleep: 'virtual' });",
+        'const r = await run(program, {}, { clock });',
+      ),
+    ),
   },
 ];
 
