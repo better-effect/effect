@@ -45,15 +45,15 @@ export async function settledPlain<A, E>(
 }
 
 export function returning<A>(value: A): Op<A> {
-  return op()(() => Promise.resolve(value));
+  return op('ops-48')(() => Promise.resolve(value));
 }
 
 export function failing<E>(error: E): Op<never, E> {
-  return op<{ errors: E }>()((ctx) => ctx.fail(error));
+  return op<{ errors: E }>('ops-52')((ctx) => ctx.fail(error));
 }
 
 export function throwing(thrown: unknown): Op<never> {
-  return op()<never>(() => {
+  return op('ops-56')<never>(() => {
     throw thrown;
   });
 }
@@ -77,7 +77,7 @@ export function untilAborted(signal: AbortSignal): Promise<never> {
 
 /** An op that waits until its signal aborts and then rejects with the reason. */
 export function abortAware(): Op<never> {
-  return op()<never>((ctx) => untilAborted(ctx.signal));
+  return op('ops-80')<never>((ctx) => untilAborted(ctx.signal));
 }
 
 /** Counts calls and remembers the arguments of each call. */
@@ -121,21 +121,21 @@ export function reasonOf(outcome: Result<unknown, unknown>): unknown {
 
 /** Waits on the run clock; the op ends with `value` afterwards. */
 export function delayed<A>(ms: number, value: A): Op<A> {
-  return op()(async (ctx) => {
+  return op('ops-124')(async (ctx) => {
     await ctx.sleep(ms);
     return value;
   });
 }
 
 export function failAfter<E>(ms: number, error: E): Op<never, E> {
-  return op<{ errors: E }>()(async (ctx) => {
+  return op<{ errors: E }>('ops-131')(async (ctx) => {
     await ctx.sleep(ms);
     return ctx.fail(error);
   });
 }
 
 export function throwAfter(ms: number, thrown: unknown): Op<never> {
-  return op()<never>(async (ctx) => {
+  return op('ops-138')<never>(async (ctx) => {
     await ctx.sleep(ms);
     return throwNow(thrown);
   });

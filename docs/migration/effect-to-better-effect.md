@@ -329,6 +329,8 @@ How each Effect name is rewritten, with the outcome and the confidence of the re
 | `Exit.isSuccess` | @better-effect/core | exact | high | MG-01 | DV-02 |
 | `Fiber` | @better-effect/core | defaulted | medium | MG-01 | DV-05, DV-06 |
 | `Function.pipe` | platform | exact | high | MG-01 | DV-13 |
+| `Imports.add` | @better-effect/core | exact | high | IL |  |
+| `Imports.remove` | platform | exact | high | IL |  |
 | `Layer.effect` | @better-effect/wire | inferred | medium | MG-07 | DV-18, DV-19 |
 | `Layer.merge` | @better-effect/wire | inferred | medium | MG-07 | DV-18, DV-19 |
 | `Layer.mergeAll` | @better-effect/wire | inferred | medium | MG-07 | DV-18, DV-19 |
@@ -372,7 +374,7 @@ The built rules of the preset migrate-from-effect.
 | `migrate-resources` | Acquire and release of Effect have a counterpart<br>A finalizer of Effect has no counterpart<br>A scope finalizer has no counterpart<br>A scope is the body of an op<br>`release` receives only the value, never the exit<br>The release is not a function literal, so its effect cannot be seen<br>This resource call has a shape with no automatic rewrite<br>An argument still holds an Effect call that another migration rule rewrites first | Write `await using x = await use(resource(acquire, release))` and read the value as `x.value`; see `#resources`<br>Write `try { ... } finally { await use(shield(cleanup)); }`; see `#resources`<br>Put a resource with a no-op acquire in its place: `await using f = await use(resource(op()(async () => undefined), release))`; see `#resources`<br>Drop `Effect.scoped`, because `await using` releases at the end of the body; see `#resources`<br>Check the `kind` of the `Result` inside the using code (`ok`, `failure`, `defect`, `aborted`) and release by value; see `#resources`<br>Write `resource(acquire, (x) => { ... })` with a plain or async body; see `#resources`<br>Write `await using x = await use(resource(acquire, release))` by hand; see `#resources`<br>Keep this call as it is, because the inner rule converts it first, then run this rule again | error | migrate-from-effect |
 | `migrate-run` | Effect's runner rejects on failure, while `run` never rejects<br>The exit value of Effect is a cause tree, while `run` returns a flat result read by `kind`<br>A factory map is not a deps object<br>`run` takes the deps as its second argument<br>The operand of the synchronous runner is already a plain function<br>This use of the exit value has no automatic rewrite<br>`expectFailure` needs the failure tag and none could be found<br>An op is async and cannot be run synchronously<br>`run` has no background fork<br>The operand is still an `Effect.gen` | Write `unwrap(await run(op, deps))` where the caller relied on the rejection, or switch on the result kind; see `#running`<br>Use `run` and switch on `kind` (`ok`, `failure`, `defect`, `aborted`); see `#running`<br>Create the deps with `wire(map)` and run the op with them; see `#running`<br>Write `run(op, deps)` instead of providing them with `Effect.provide`; see `#running`<br>Call it directly; see `#running`<br>Switch on `kind` (`ok`, `failure`, `defect`, `aborted`) instead; see `#running`<br>Write `expectFailure(await run(op, {}), 'Tag')` yourself<br>Make the caller async and `await run(...)`, or make the operand a plain function; see `#running`<br>Run inside `scope` with `s.spawn` or await `run(...)`; see `#running`<br>Keep this call as it is, because `migrate-gen` converts the operand first, then run this rule again | error | migrate-from-effect |
 | `migrate-schedule` | Effect's schedule options map to explicit `retry` options<br>Effect's `repeat` options map to `repeat(op, { times, delay })`<br>A fake error forces this retry<br>The check retries through an error<br>This schedule has no `retry` counterpart yet<br>This duration is not a constant | Write `times`, `delay` or `policy`, and `retryOnError`; see `#retry`<br>Write the count and the wait explicitly; see `#retry`<br>Use `retryIf` on the value and delete the fake error; see `#retry-on-value`<br>Rewrite the check into `retryIf` on the value<br>Write `times`, `delay` or a `policy` function by hand; see `#retry`<br>Pass the number of milliseconds, computed by hand; see `#retry` | error | migrate-from-effect |
-| `migrate-services` | A service class is a plain interface in the deps object<br>The static layer becomes a factory entry<br>A layer becomes a factory entry<br>Merged layers are merged factory maps<br>The service named as the R of an effect type is a key of the deps object<br>A `Layer.Layer<X>` return type is the factory map of the entry<br>A managed runtime is a `wire` handle, built lazily on first use<br>This layer use has no per-file rewrite<br>This service member has no counterpart on an interface<br>An argument still holds an Effect call that another migration rule rewrites first | Declare an interface and read it as `deps.<key>`; see `#services-wire`<br>Write an exported map entry `{ key: factory }` for `wire`; see `#services-wire`<br>Write `{ key: () => value }` and pass the map to `wire`; see `#services-wire`<br>Put the maps into one object with spreads; see `#services-wire`<br>Write `{ <key>: X }` and import `X` as a type; see `#services-wire`<br>Write `{ <key>: () => X }`; see `#services-wire`<br>Use `wire(factories)` and `run(op, deps)` with the kind check; see `#services-wire`<br>Write the dependency by hand as a factory function; see `#services-wire`<br>Move it to a plain function or constant by hand; see `#services-wire`<br>Keep this call as it is, because the inner rule converts it first, then run this rule again | error | migrate-from-effect |
+| `migrate-services` | A service class is a plain interface in the deps object<br>The static layer becomes a factory entry<br>A layer becomes a factory entry<br>Merged layers are merged factory maps<br>The service named as the R of an effect type is a key of the deps object<br>A `Layer.Layer<X>` return type is the factory map of the entry<br>A managed runtime is a `wire` handle, built lazily on first use<br>A static layer of a service class is an exported factory constant<br>An imported service class is only a type now<br>This layer use has no per-file rewrite<br>This service member has no counterpart on an interface<br>An argument still holds an Effect call that another migration rule rewrites first | Declare an interface and read it as `deps.<key>`; see `#services-wire`<br>Write an exported map entry `{ key: factory }` for `wire`; see `#services-wire`<br>Write `{ key: () => value }` and pass the map to `wire`; see `#services-wire`<br>Put the maps into one object with spreads; see `#services-wire`<br>Write `{ <key>: X }` and import `X` as a type; see `#services-wire`<br>Write `{ <key>: () => X }`; see `#services-wire`<br>Use `wire(factories)` and `run(op, deps)` with the kind check; see `#services-wire`<br>Use the constant named after the service and the member, and import it; see `#services-wire`<br>Import it with a `type` specifier, and add the factory constants that the file uses; see `#services-wire`<br>Write the dependency by hand as a factory function; see `#services-wire`<br>Move it to a plain function or constant by hand; see `#services-wire`<br>Keep this call as it is, because the inner rule converts it first, then run this rule again | error | migrate-from-effect |
 | `migrate-tagged-error` | This failure class extends Effect's tagged error<br>This class extends Effect's untagged error<br>A tagged data class has no counterpart<br>A data class has no counterpart<br>The old class compared by structure, the plain class compares by reference<br>An anonymous class has no name to use as the tag<br>The fields of this data class are not an object type literal<br>A schema-backed error has no automatic rewrite<br>A failure is told apart by `name`, not by the old `_tag` field<br>This failure is serialised as a whole, and the new failure has `name` where the old one had `_tag` | Write `class X extends Tagged('X')<Fields> {}` from `@better-effect/core`; see `#tagged-errors`<br>Write `class X extends Tagged('X')<Fields> {}` with the class name as tag; see `#tagged-errors`<br>Write a plain class with `readonly kind = 'T'` and readonly fields set in the constructor; see `#tagged-errors`<br>Write a plain class with readonly fields set in the constructor; see `#tagged-errors`<br>Compare the fields yourself where equality matters; see `#tagged-errors`<br>Name the class, then write `Tagged('Name')`; see `#tagged-errors`<br>Write the fields as readonly properties and a constructor by hand; see `#tagged-errors`<br>Write a `Tagged` class plus a plain decoder; see `#tagged-errors`<br>Compare `e.name === 'Name'` or `switch (e.name)`; see `#tagged-errors`<br>Check the wire format and write the encoder for the fields it needs by hand; see `#tagged-errors` | error | migrate-from-effect |
 | `migrate-time` | A duration is a number of milliseconds, not an Effect value<br>The ambient clock is `now()` in the op context<br>A pinned clock layer is a fake clock passed to the run<br>TestClock moves with async mover calls<br>This duration text is not a plain literal of the duration grammar<br>This clock use has no automatic rewrite<br>The clock is provided to a runner that is not migrated yet | Write the millisecond value, e.g. `5_000`; see `#time`<br>Use `now()` instead of `Clock.currentTimeMillis`; see `#time`<br>Use `fakeClock({ now, sleep: 'real' })` and `run(op, deps, { clock })`; see `#time`<br>Write `await clock.advance(ms)` or `await clock.set(time)`; see `#time`<br>Wrap it in `parseDurationMs(text)` from the generated duration helper; see `#time`<br>Create `const clock = fakeClock({ now, sleep })` and pass `{ clock }` as the third argument of `run`; see `#time`<br>Keep this call as it is, because `migrate-run` converts the runner first, then run this rule again | error | migrate-from-effect |
 | `name-your-ops` | An op is defined without a name, so its span, its stack frame and `liveOps` cannot say which op it is<br>The constant that holds the op already has a good name | name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span<br>use `{{name}}` as the name of the op | error | recommended, strict, migrate-from-effect |
@@ -498,7 +500,7 @@ class NotFound extends Tagged('not-found')<{ readonly id: number }> {}
 
 // A body is a native async function; a typed failure is raised through the context.
 const lookup = (id: number) =>
-  op<{ errors: NotFound }>()(async (c) => {
+  op<{ errors: NotFound }>('lookup')(async (c) => {
     if (id <= 0) return c.fail(new NotFound({ id }));
     return id * 7;
   });
@@ -603,7 +605,7 @@ class MirrorDown extends Tagged('mirror-down') {}
 
 // An op that never finishes on its own: it only ends when the run aborts it.
 function hang(name: string, aborted: string[]) {
-  return op()(async (c) => {
+  return op('hang')(async (c) => {
     await new Promise<never>((_resolve, reject) => {
       c.signal.addEventListener('abort', () => {
         aborted.push(name);
@@ -614,9 +616,9 @@ function hang(name: string, aborted: string[]) {
   });
 }
 
-const fast = op()(async () => 'fast');
-const down = op<{ errors: MirrorDown }>()(async (c) => c.fail(new MirrorDown()));
-const second = op()(async () => 'second');
+const fast = op('fast')(async () => 'fast');
+const down = op<{ errors: MirrorDown }>('down')(async (c) => c.fail(new MirrorDown()));
+const second = op('second')(async () => 'second');
 
 /** Observable log of the first success wins, losers are aborted example, one line per step. */
 export async function scenario(): Promise<readonly string[]> {
@@ -653,8 +655,8 @@ After (real code, type-checked and run by the test suite; the example is `docs/m
 import { op, run, timeout } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 
-const quick = op()(async () => 'ok');
-const slow = op()(async (c) => {
+const quick = op('quick')(async () => 'ok');
+const slow = op('slow')(async (c) => {
   await c.sleep(1000);
   return 'late';
 });
@@ -701,7 +703,7 @@ interface Connection {
 /** Observable log of the release a resource on every exit example, one line per step. */
 export async function scenario(): Promise<readonly string[]> {
   const log: string[] = [];
-  const open = op()(async (): Promise<Connection> => {
+  const open = op('open')(async (): Promise<Connection> => {
     log.push('acquire');
     return { query: (sql) => sql };
   });
@@ -758,7 +760,7 @@ export async function scenario(): Promise<readonly string[]> {
   const log: string[] = [];
   // times: 2 means two more tries after the first, so three attempts at most.
   let calls = 0;
-  const flaky = op<{ errors: Flaky }>()(async (c) => {
+  const flaky = op<{ errors: Flaky }>('flaky')(async (c) => {
     calls += 1;
     if (calls < 3) return c.fail(new Flaky({ message: 'boom' }));
     return 'ok';
@@ -767,7 +769,7 @@ export async function scenario(): Promise<readonly string[]> {
   log.push(`attempts:${String(calls)}`);
   if (recovered.kind === 'ok') log.push(`value:${recovered.value}`);
   calls = 0;
-  const hopeless = op<{ errors: Flaky }>()(async (c) => {
+  const hopeless = op<{ errors: Flaky }>('hopeless')(async (c) => {
     calls += 1;
     return c.fail(new Flaky({ message: 'boom' }));
   });
@@ -805,7 +807,7 @@ export async function scenario(): Promise<readonly string[]> {
   // A factory with arguments names its key; equal keys share one stored result.
   const lookup = memo(
     (_id: number) =>
-      op()(async () => {
+      op('lookup')(async () => {
         calls += 1;
         return calls;
       }),
@@ -902,9 +904,9 @@ import type { Op, Result } from '@better-effect/core';
 
 class Bad extends Tagged('bad') {}
 
-const failing = op<{ errors: Bad }>()(async (c) => c.fail(new Bad()));
-const fine = op()(async () => 1);
-const broken = op()(async (): Promise<number> => {
+const failing = op<{ errors: Bad }>('failing')(async (c) => c.fail(new Bad()));
+const fine = op('fine')(async () => 1);
+const broken = op('broken')(async (): Promise<number> => {
   throw new Error('defect');
 });
 
@@ -1001,9 +1003,9 @@ interface LogPort {
 
 class Boom extends Tagged('boom')<{ readonly message: string }> {}
 
-const risky = op<{ errors: Boom }>()(async (c) => c.fail(new Boom({ message: 'boom' })));
+const risky = op<{ errors: Boom }>('risky')(async (c) => c.fail(new Boom({ message: 'boom' })));
 
-const task = op<{ deps: { readonly log: LogPort } }>()(async (c) => {
+const task = op<{ deps: { readonly log: LogPort } }>('task')(async (c) => {
   c.deps.log.info('started');
   const outcome = await run(risky);
   if (outcome.kind === 'failure') c.deps.log.error('failed', outcome.error);

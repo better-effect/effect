@@ -318,7 +318,7 @@ describe('cache/memo', () => {
     const gate = deferred<string>();
     let fetches = 0;
     const fetchSecret = (_arn: string): Op<string> =>
-      op()(async () => {
+      op('fetchSecret')(async () => {
         fetches += 1;
         return gate.promise;
       });
@@ -339,7 +339,7 @@ describe('cache/memo', () => {
       ): Promise<{ ms: number; loads: number; ok: boolean }> => {
         const l = loader<string, number, never>(always(succeed(1)));
         const slow = (key: string): Op<number> =>
-          op()(async (ctx) => {
+          op('slow')(async (ctx) => {
             await Promise.resolve();
             return call(l.factory(key), { signal: ctx.signal }).then((o) =>
               o.kind === 'ok' ? o.value : 0,
@@ -642,7 +642,7 @@ describe('cache/memo', () => {
     let loads = 0;
     const m = memo(
       (_k: string) =>
-        op()<string>(async (ctx) => {
+        op('m')<string>(async (ctx) => {
           loads += 1;
           if (loads === 1) {
             controller.abort('stop');
@@ -660,17 +660,17 @@ describe('cache/memo', () => {
 
     const clock = fakeClock();
     let raced = 0;
-    const fast = op()(async (ctx) => {
+    const fast = op('fast')(async (ctx) => {
       await ctx.sleep(10);
       return 'fast';
     });
-    const slow = op()(async (ctx) => {
+    const slow = op('slow')(async (ctx) => {
       await ctx.sleep(HOUR);
       return 'slow';
     });
     const mr = memo(
       (_k: string) =>
-        op()(async (ctx) => {
+        op('mr')(async (ctx) => {
           raced += 1;
           const winner = await call(race([fast, slow]), { clock, signal: ctx.signal });
           return winner.kind === 'ok' ? winner.value : throwNow(new Error('race failed'));
@@ -721,7 +721,7 @@ describe('cache/memo', () => {
     const loadSignals: AbortSignal[] = [];
     let started = 0;
     const slowCleanup = (_k: string): Op<string> =>
-      op()(async (ctx) => {
+      op('slowCleanup')(async (ctx) => {
         started += 1;
         loadSignals.push(ctx.signal);
         try {
@@ -786,7 +786,7 @@ describe('cache/memo', () => {
   it('[B-Effect-coreconc01-91] memoising a single op as a zero argument factory', async () => {
     const clock = fakeClock();
     let runs = 0;
-    const sub = op()(async (ctx) => {
+    const sub = op('sub')(async (ctx) => {
       runs += 1;
       await ctx.sleep(10);
       return 1;
@@ -802,7 +802,7 @@ describe('cache/memo', () => {
     let innerRuns = 0;
     let joined: Promise<unknown> = Promise.resolve();
     const joining = memo((): Op<number> =>
-      op()(() => {
+      op('joining')(() => {
         innerRuns += 1;
         joined = call(joiningCall());
         return Promise.resolve(42);
@@ -815,7 +815,7 @@ describe('cache/memo', () => {
     expect(innerRuns).toBe(1);
 
     let failedRuns = 0;
-    const failingSub = op<{ errors: Failure }>()((ctx) => {
+    const failingSub = op<{ errors: Failure }>('failingSub')((ctx) => {
       failedRuns += 1;
       return ctx.fail(failure(1));
     });
@@ -868,7 +868,7 @@ describe('cache/memo', () => {
     let keyOneLoads = 0;
     const m = memo(
       (key: number): Op<string> =>
-        op()(async (ctx) => {
+        op('m')(async (ctx) => {
           loads.push(key);
           if (key === 1) {
             const gate = gates[keyOneLoads];
@@ -901,7 +901,7 @@ describe('cache/memo', () => {
     let loads = 0;
     const m = memo(
       (_k: string) =>
-        op<{ deps: { config: { value: number } } }>()(async (ctx) => {
+        op<{ deps: { config: { value: number } } }>('m')(async (ctx) => {
           loads += 1;
           await ctx.sleep(10);
           return ctx.deps.config.value;
@@ -982,7 +982,7 @@ describe('cache/memo', () => {
     const state = { field: 'none' };
     const m = memo(
       (_k: string) =>
-        op()(async (ctx) => {
+        op('m')(async (ctx) => {
           state.field = 'half';
           await ctx.sleep(100);
           state.field = 'done';
@@ -1034,7 +1034,7 @@ describe('cache/memo', () => {
     let loads = 0;
     const m = memo(
       (_k: string) =>
-        op<{ errors: Failure }>()(async (ctx) => {
+        op<{ errors: Failure }>('m')(async (ctx) => {
           loads += 1;
           try {
             return ctx.fail(F1);

@@ -6,6 +6,8 @@ import type { RuleId } from '../mapping.ts';
  * can be read from the source text needs no entry here. Every value is the key of a MAPPING row.
  */
 export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = {
+  'migrate-imports/autoAddImport': 'Imports.add',
+  'migrate-imports/autoRemoveSpecifier': 'Imports.remove',
   'migrate-tagged-error/autoErrorTagRead': 'Data.TaggedError',
   'migrate-pipe/autoPipe': 'Function.pipe',
   'migrate-pipe/manualPipeArg': 'Function.pipe',
@@ -17,6 +19,8 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = {
   'migrate-run/fallbackRunFork': 'Effect.runFork',
   'migrate-services/autoServiceInterface': 'Context.Service',
   'migrate-services/autoServiceDeps': 'Context.Service',
+  'migrate-services/autoServiceImport': 'Context.Service',
+  'migrate-services/autoStaticLayerUse': 'Layer.succeed',
   'migrate-services/autoServiceFactory': 'Layer.succeed',
   'migrate-services/autoLayerEntry': 'Layer.succeed',
   'migrate-services/autoLayerMerge': 'Layer.mergeAll',

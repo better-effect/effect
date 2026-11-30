@@ -423,7 +423,7 @@ describe('core/airlock', () => {
     const c = new Error('boom');
     const log: string[] = [];
     const pg = airlock({ classify: toQueryFailed });
-    const main = op<{ errors: QueryFailed }>()(async ({ use }) => {
+    const main = op<{ errors: QueryFailed }>('main')(async ({ use }) => {
       await use(pg(() => Promise.reject(c)));
       log.push('after use');
       return 1;

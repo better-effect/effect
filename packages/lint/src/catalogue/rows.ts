@@ -327,6 +327,14 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
         'A managed runtime is a `wire` handle, built lazily on first use',
         'Use `wire(factories)` and `run(op, deps)` with the kind check; see `#services-wire`',
       ],
+      autoStaticLayerUse: [
+        'A static layer of a service class is an exported factory constant',
+        'Use the constant named after the service and the member, and import it; see `#services-wire`',
+      ],
+      autoServiceImport: [
+        'An imported service class is only a type now',
+        'Import it with a `type` specifier, and add the factory constants that the file uses; see `#services-wire`',
+      ],
       fallbackLayer: [
         'This layer use has no per-file rewrite',
         'Write the dependency by hand as a factory function; see `#services-wire`',

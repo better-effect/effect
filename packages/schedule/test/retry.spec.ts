@@ -341,7 +341,7 @@ describe('schedule/retry', () => {
       plan: (n: number) => Tagged3 | undefined,
     ): Op<string, Tagged3> => {
       let started = 0;
-      return op<{ errors: Tagged3 }>()(async (ctx) => {
+      return op<{ errors: Tagged3 }>('attemptOp')(async (ctx) => {
         started += 1;
         const n = started;
         log.push(`start ${String(n)}`);
@@ -410,7 +410,7 @@ describe('schedule/retry', () => {
     const cleanupError = new Error('cleanup failed');
     const typed = fail(1);
     let started = 0;
-    const leaky = op<{ errors: Fail }>()(async (ctx) => {
+    const leaky = op<{ errors: Fail }>('leaky')(async (ctx) => {
       started += 1;
       // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the guard exists for its dispose
       await using _guard = {
@@ -666,7 +666,7 @@ describe('schedule/retry', () => {
 
   it('[new] every attempt runs a fresh body', async () => {
     const seen: number[] = [];
-    const fresh = op<{ errors: Fail }>()((ctx) => {
+    const fresh = op<{ errors: Fail }>('fresh')((ctx) => {
       let counter = 0;
       counter += 1;
       seen.push(counter);
@@ -703,7 +703,7 @@ describe('schedule/retry', () => {
   it('[new] an aborted attempt is not retried', async () => {
     const controller = new AbortController();
     let started = 0;
-    const stopping = op()<never>(async (ctx) => {
+    const stopping = op('stopping')<never>(async (ctx) => {
       started += 1;
       controller.abort('stop');
       await ctx.sleep(60_000);
@@ -754,7 +754,7 @@ describe('schedule/retry', () => {
       const DEADLINE = 400;
       const MIN_LEFT = 250;
       let sends = 0;
-      const attempt = op()(async (
+      const attempt = op('attempt')(async (
         ctx,
       ): Promise<{ status: number; retryable: boolean; error?: string }> => {
         await Promise.resolve();
@@ -784,7 +784,7 @@ describe('schedule/retry', () => {
       const clock = fakeClock({ now: NOW, sleep: 'real' });
       const marks: { readonly at: number; readonly wall: number }[] = [];
       let sends = 0;
-      const attempt = op()(async (ctx): Promise<Sent> => {
+      const attempt = op('attempt')(async (ctx): Promise<Sent> => {
         await Promise.resolve();
         sends += 1;
         marks.push({ at: performance.now(), wall: ctx.now() });
