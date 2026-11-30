@@ -1,6 +1,19 @@
-import { defineYagniRule } from '../kit/create-rule.ts';
+import type { Node } from '@oxlint/plugins';
+import { asRecord, isRecord } from '../kit/ast.ts';
+import type { NodeRecord } from '../kit/ast.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { DEFAULT_EDGE_DIRS } from '../kit/edges.ts';
+import {
+  airlockWrappers,
+  coreExportOf,
+  coreNames,
+  isAirlockCallback,
+  isFunctionNode,
+  isOpBody,
+} from '../kit/core-ops.ts';
+import type { CoreNames } from '../kit/core-ops.ts';
+import { DEFAULT_EDGE_DIRS, isEdgeFile } from '../kit/edges.ts';
+import { isTestFile } from '../kit/test-file.ts';
 
 /** Options of `unwrap-at-edges`. */
 export interface UnwrapAtEdgesOptions {
@@ -8,7 +21,7 @@ export interface UnwrapAtEdgesOptions {
   readonly edgeDirs: readonly string[];
 }
 
-/** Default options (stub: the visitor is empty until GREEN, T-937). */
+/** Default options. */
 export const DEFAULT_UNWRAP_AT_EDGES_OPTIONS: UnwrapAtEdgesOptions = {
   edgeDirs: DEFAULT_EDGE_DIRS,
 };
@@ -34,5 +47,44 @@ export const unwrapAtEdgesRule: YagniRule = defineYagniRule({
     },
   },
   defaultOptions: [DEFAULT_UNWRAP_AT_EDGES_OPTIONS],
-  createOnce: () => ({}),
+  createOnce: (context) => {
+    let names: CoreNames = new Map();
+    let wrappers: ReadonlySet<string> = new Set();
+    let exempt = false;
+
+    /** The call sits inside an op body or an airlock callback, at any depth. */
+    const insideOpOrAirlock = (call: NodeRecord): boolean => {
+      let current = call['parent'];
+      while (isRecord(current)) {
+        if (
+          isFunctionNode(current) &&
+          (isOpBody(current, names) || isAirlockCallback(current, names, wrappers))
+        ) {
+          return true;
+        }
+        current = current['parent'];
+      }
+      return false;
+    };
+
+    return {
+      before(): void {
+        const [options] = readOptions<readonly [UnwrapAtEdgesOptions]>(context, [
+          DEFAULT_UNWRAP_AT_EDGES_OPTIONS,
+        ]);
+        const filename = context.filename;
+        exempt = isTestFile(filename) || isEdgeFile(filename, context.cwd, options.edgeDirs);
+      },
+      Program(program: Node): void {
+        names = coreNames(program);
+        wrappers = airlockWrappers(program, names);
+      },
+      CallExpression(node: Node): void {
+        if (exempt) return;
+        const call = asRecord(node);
+        if (coreExportOf(call['callee'], names) !== 'unwrap') return;
+        if (insideOpOrAirlock(call)) context.report({ node, messageId: 'unwrapInOp' });
+      },
+    };
+  },
 });
