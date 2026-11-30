@@ -1,0 +1,14 @@
+[
+  {
+    "rule": "@better-effect/migrate-cache",
+    "file": "src/cache-keyless.ts",
+    "line": 3,
+    "col": 15
+  },
+  {
+    "rule": "@better-effect/migrate-cache",
+    "file": "src/cache-keyless.ts",
+    "line": 4,
+    "col": 21
+  }
+]
