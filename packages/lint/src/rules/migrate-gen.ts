@@ -18,6 +18,7 @@ import type { ResolvedRef } from './migrate-gen/spec.ts';
 import { typeOnlyImportAfterGen } from './migrate-gen/type-import.ts';
 import { printRef } from './migrate-gen/typed-inline.ts';
 import { messagesOf } from '../catalogue.ts';
+import { bindingNameOf, siteNameOf, withOpName } from './migrate-combinators/naming.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 type DeclaredNode = Parameters<SourceCode['getDeclaredVariables']>[0];
@@ -133,7 +134,12 @@ export const migrateGenRule: YagniRule = defineYagniRule({
         return site.kind === 'fn' && needsParens(call) ? `(${full})` : full;
       };
       const [start, end] = rangeOf(call);
-      const fixText = wrap(opText(result.state, result.body, undefined, site.name));
+      const opName =
+        site.name ??
+        bindingNameOf(call) ??
+        siteNameOf(context.filename, source.slice(0, start).split('\n').length);
+      const named = (text: string): string => (site.name === undefined ? withOpName(text, opName) : text);
+      const fixText = wrap(named(opText(result.state, result.body, undefined, site.name)));
       const suggest: {
         messageId: string;
         fix: (fixer: Fixer) => ReturnType<Fixer['replaceTextRange']>;
@@ -149,7 +155,7 @@ export const migrateGenRule: YagniRule = defineYagniRule({
           }
           return printed;
         };
-        const inlineText = wrap(opText(result.state, result.body, resolve, site.name));
+        const inlineText = wrap(named(opText(result.state, result.body, resolve, site.name)));
         if (state.complete && inlineText !== fixText) {
           suggest.push({
             messageId: 'inlineSpec',
