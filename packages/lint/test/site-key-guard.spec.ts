@@ -76,8 +76,6 @@ const KNOWN_GAPS: readonly KnownGap[] = [
     since: '2026-11-30',
     fixedBy: 'T-1293 follow-up',
   },
-  { site: 'migrate-imports/autoAddImport', since: '2026-11-30', fixedBy: 'T-1293 follow-up' },
-  { site: 'migrate-imports/autoRemoveSpecifier', since: '2026-11-30', fixedBy: 'T-1293 follow-up' },
   { site: 'migrate-run/autoRunFactoryDeps', since: '2026-11-30', fixedBy: 'T-1293 follow-up' },
   { site: 'migrate-run/autoRunProvide', since: '2026-11-30', fixedBy: 'T-1293 follow-up' },
   { site: 'migrate-run/fallbackExitUsage', since: '2026-11-30', fixedBy: 'T-1293 follow-up' },
