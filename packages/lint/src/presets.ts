@@ -148,10 +148,25 @@ export const borrowed: Borrowed = {
 
 const base = eslintCompatPlugin({ meta: { name: PLUGIN_PREFIX }, rules });
 
+/**
+ * `eslintCompatPlugin` reads the per-file properties (`filename`, `sourceCode`, `cwd`) from the prototype of the
+ * context a host passes to `create`. ESLint builds its context that way, rslint 0.10.1 passes a plain object that
+ * carries them as own properties. A one-level `Object.create` makes both shapes work.
+ */
+function hostSafe(rule: YagniRule): YagniRule {
+  const { create } = rule;
+  if (create === undefined) return rule;
+  return { ...rule, create: (context) => create(Object.create(context) as typeof context) };
+}
+
+const hostRules: Readonly<Record<string, YagniRule>> = Object.fromEntries(
+  Object.entries(base.rules).map(([name, rule]) => [name, hostSafe(rule)]),
+);
+
 /** The plugin object. */
 export const plugin: YagniPlugin = {
   meta: { name: PLUGIN_PREFIX, version: PLUGIN_VERSION },
-  rules: base.rules,
+  rules: hostRules,
   get configs() {
     return configs;
   },
