@@ -2,7 +2,7 @@
 export { ok, err, unwrap } from './result.ts';
 export type { Ok, Err, Result } from './result.ts';
 export { airlock } from './airlock.ts';
-export type { Airlock, AirlockOptions } from './airlock.ts';
+export type { Airlock, AirlockBaseOptions, AirlockOptions } from './airlock.ts';
 export { all, allSettled } from './all.ts';
 export { race, any } from './race-any.ts';
 export { op } from './op.ts';
