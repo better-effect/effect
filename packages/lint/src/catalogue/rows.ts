@@ -271,7 +271,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
   migrate('migrate-cache', 'Caches become memoised factories', 'fix', {
     autoMemo: [
       "Effect's cache object becomes a memoised factory",
-      'Use `memo(factory, { key, ttl, capacity })`; the TTL reads a Result (`result.ok`), not an Exit; see `#cache-memo`',
+      'Use `memo(factory, { key, ttl, capacity })`; the TTL reads a Result (`result.kind`), not an Exit; see `#cache-memo`',
     ],
     autoCacheGet: [
       '`Cache.get` is a call of the memoised function',
@@ -283,7 +283,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
     ],
     fallbackTtl: [
       'This TTL reads more than the Result of the load',
-      'Write `ttl: (result, key) => ms` by hand using `result.ok`, `result.value` or `result.error`; see `#cache-memo`',
+      'Write `ttl: (result, key) => ms` by hand using `result.kind`, `result.value` or `result.error`; see `#cache-memo`',
     ],
     fallbackCacheMember: [
       '`set` and `refresh` have no counterpart on `memo`',

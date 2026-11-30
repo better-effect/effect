@@ -32,9 +32,14 @@ function resolved(node: NodeRecord, bindings: Bindings): ReturnType<typeof resol
     : undefined;
 }
 
+/** The comparison of the result kind with `'ok'`: equal for a success test, not equal for its negation. */
+function okTest(positive: boolean): string {
+  return `${TTL_RESULT_PARAM}.kind ${positive ? '===' : '!=='} 'ok'`;
+}
+
 const TAG_OPERATORS: ReadonlySet<string> = new Set(['===', '==', '!==', '!=']);
 
-/** The `result.ok` form of a comparison between `<param>._tag` and `'Success'` or `'Failure'`, or undefined for any other node. */
+/** The `result.kind` form of a comparison between `<param>._tag` and `'Success'` or `'Failure'`, or undefined for any other node. */
 function exitTagTest(node: NodeRecord, param: string): string | undefined {
   if (node['type'] !== 'BinaryExpression' || !TAG_OPERATORS.has(String(node['operator']))) {
     return undefined;
@@ -58,7 +63,24 @@ function exitTagTest(node: NodeRecord, param: string): string | undefined {
   );
   if (!isRecord(literal) || tagSide === undefined) return undefined;
   const positive = (literal['value'] === 'Success') === String(node['operator']).startsWith('=');
-  return positive ? `${TTL_RESULT_PARAM}.ok` : `!${TTL_RESULT_PARAM}.ok`;
+  return positive ? okTest(true) : okTest(false);
+}
+
+/** True for `Exit.isSuccess(<param>)`. */
+function isSuccessTest(node: NodeRecord, param: string | undefined, bindings: Bindings): boolean {
+  const use = resolved(node, bindings);
+  const args = node['arguments'];
+  const first = Array.isArray(args) ? (args[0] as unknown) : undefined;
+  return (
+    use?.module === 'Exit' &&
+    use.member === 'isSuccess' &&
+    param !== undefined &&
+    Array.isArray(args) &&
+    args.length === 1 &&
+    isRecord(first) &&
+    first['type'] === 'Identifier' &&
+    first['name'] === param
+  );
 }
 
 /** Collects the edits that turn the body of a TTL callback from Exit/Duration into Result/milliseconds; false when unsupported. */
@@ -69,20 +91,17 @@ function collect(
   bindings: Bindings,
   edits: Edit[],
 ): boolean {
+  if (node['type'] === 'UnaryExpression' && node['operator'] === '!') {
+    const operand = node['argument'];
+    if (isRecord(operand) && isSuccessTest(asNode(operand), param, bindings)) {
+      edits.push({ range: rangeOfNode(node), text: okTest(false) });
+      return true;
+    }
+  }
   const use = resolved(node, bindings);
   if (use?.module === 'Exit') {
-    const args = node['arguments'];
-    const first = Array.isArray(args) ? (args[0] as unknown) : undefined;
-    if (
-      use.member === 'isSuccess' &&
-      param !== undefined &&
-      Array.isArray(args) &&
-      args.length === 1 &&
-      isRecord(first) &&
-      first['type'] === 'Identifier' &&
-      first['name'] === param
-    ) {
-      edits.push({ range: rangeOfNode(node), text: `${TTL_RESULT_PARAM}.ok` });
+    if (isSuccessTest(node, param, bindings)) {
+      edits.push({ range: rangeOfNode(node), text: okTest(true) });
       return true;
     }
     return false;
