@@ -5,6 +5,7 @@ import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { canIntroduceName, depKey } from '../../kit/names.ts';
 import { kindCheckThrow } from '../../kit/outcome-text.ts';
+import { siteNameOf, withOpName } from '../migrate-combinators/naming.ts';
 import { hoistedLines, inlineThen, planHoist } from '../migrate-run/hoist-run.ts';
 import { descendantsOf, enclosingFunction, identifierName, spanningReplacement } from './edits.ts';
 import type { Edit } from './edits.ts';
@@ -220,6 +221,7 @@ function isNonReference(node: NodeRecord, parent: NodeRecord): boolean {
  */
 export function managedRuntimeFix(
   sourceCode: SourceCode,
+  filename: string,
   make: NodeRecord,
   bindings: Bindings,
 ): { readonly range: readonly [number, number]; readonly text: string } | undefined {
@@ -251,7 +253,7 @@ export function managedRuntimeFix(
       const own = new Set(
         holders.filter((h) => identifierName(h['id']) === holderName).map((h) => h['id']),
       );
-      const used = runtimeUseEdits(sourceCode, program, holderName, own, claimed);
+      const used = runtimeUseEdits(sourceCode, filename, program, holderName, own, claimed);
       if (used !== undefined) edits.push(...used);
     }
     return spanningReplacement(sourceCode.text, edits);
@@ -266,7 +268,14 @@ export function managedRuntimeFix(
   ) {
     return undefined;
   }
-  const used = runtimeUseEdits(sourceCode, program, name, new Set([declarator['id']]), new Set());
+  const used = runtimeUseEdits(
+    sourceCode,
+    filename,
+    program,
+    name,
+    new Set([declarator['id']]),
+    new Set(),
+  );
   if (used === undefined) return undefined;
   const edits: Edit[] = [wireEdit, ...used];
   return spanningReplacement(sourceCode.text, edits);
@@ -279,6 +288,7 @@ export function managedRuntimeFix(
  */
 export function importedRuntimeFix(
   sourceCode: SourceCode,
+  filename: string,
   init: NodeRecord,
 ):
   | { readonly node: NodeRecord; readonly range: readonly [number, number]; readonly text: string }
@@ -332,7 +342,14 @@ export function importedRuntimeFix(
   ) {
     return undefined;
   }
-  const edits = runtimeUseEdits(sourceCode, program, name, new Set([declarator['id']]), new Set());
+  const edits = runtimeUseEdits(
+    sourceCode,
+    filename,
+    program,
+    name,
+    new Set([declarator['id']]),
+    new Set(),
+  );
   const spanned = edits === undefined ? undefined : spanningReplacement(sourceCode.text, edits);
   return spanned === undefined ? undefined : { node: call, ...spanned };
 }
@@ -378,6 +395,7 @@ function isSoleReturn(fn: NodeRecord, make: NodeRecord): boolean {
 /** Edits turning the uses of the runtime `name` (`runPromise`, `dispose`) into run and dispose of the wired deps; undefined when it is used in another way. */
 function runtimeUseEdits(
   sourceCode: SourceCode,
+  filename: string,
   program: NodeRecord,
   name: string,
   skip: ReadonlySet<unknown>,
@@ -421,7 +439,12 @@ function runtimeUseEdits(
     }
     const operand: unknown = args[0];
     if (method !== 'runPromise' || args.length !== 1 || !isRecord(operand)) return undefined;
-    const runText = `run(op()(async ({ use }) => use(provide(${sourceCode.getText(asNode(operand))}, await use(${name}.deps)))), {})`;
+    const site = siteNameOf(filename, sourceCode.getLocFromIndex(rangeOf(call)[0]).line);
+    const wrapper = withOpName(
+      `op()(async ({ use }) => use(provide(${sourceCode.getText(asNode(operand))}, await use(${name}.deps))))`,
+      site,
+    );
+    const runText = `run(${wrapper}, {})`;
     const fn = enclosingFunction(call);
     const parent = parentOf(call);
     const awaited = parent?.['type'] === 'AwaitExpression' ? parent : undefined;
