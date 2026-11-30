@@ -1,5 +1,5 @@
 import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
-import { emittedName } from '../kit/emitted-names.ts';
+import { emittedName, isEmitted } from '../kit/emitted-names.ts';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
@@ -175,12 +175,84 @@ export const migrateCacheRule: YagniRule = defineYagniRule({
     const receiverText = (cache: NodeRecord): string =>
       CALLABLE_RECEIVERS.has(String(cache['type'])) ? text(cache) : `(${text(cache)})`;
 
+    /** True when `name` is built in this file by `Cache.make|makeWith` over a lookup function with no parameters (T-1335). */
+    const hasKeylessLookup = (from: NodeRecord, name: string): boolean => {
+      let root: NodeRecord | undefined = from;
+      while (root !== undefined && root['type'] !== 'Program') root = parentOf(root);
+      if (root === undefined) return false;
+      return descendantsOf(root).some((declarator) => {
+        const id = declarator['id'];
+        const init = declarator['init'];
+        if (declarator['type'] !== 'VariableDeclarator' || !isRecord(id) || id['name'] !== name) {
+          return false;
+        }
+        if (!isRecord(init)) return false;
+        return [init, ...descendantsOf(init)].some((call) => {
+          const callee = call['callee'];
+          if (call['type'] !== 'CallExpression' || !isRecord(callee)) return false;
+          const args = call['arguments'] as readonly NodeRecord[];
+          const [first] = args;
+          // An already migrated `memo(() => ...)` counts too: a later pass must see the same arity.
+          const migrated = callee['type'] === 'Identifier' && isEmitted(callee['name'], 'memo');
+          const use = migrated ? undefined : resolveEffectMember(asNode(callee), bindings);
+          if (
+            !migrated &&
+            (use?.module !== 'Cache' || (use.member !== 'make' && use.member !== 'makeWith'))
+          ) {
+            return false;
+          }
+          let lookup: unknown = first;
+          if (use?.member === 'make') {
+            lookup =
+              first?.['type'] === 'ObjectExpression'
+                ? (first['properties'] as readonly NodeRecord[]).find(
+                    (property) => propertyName(property) === 'lookup',
+                  )?.['value']
+                : undefined;
+          }
+          return (
+            isRecord(lookup) &&
+            (lookup['type'] === 'ArrowFunctionExpression' ||
+              lookup['type'] === 'FunctionExpression') &&
+            (lookup['params'] as readonly NodeRecord[]).length === 0
+          );
+        });
+      });
+    };
+
+    /** A key that cannot have a side effect, so a key-less memo may drop it. */
+    const isInertKey = (key: NodeRecord): boolean => {
+      switch (key['type']) {
+        case 'Literal':
+        case 'Identifier':
+          return true;
+        case 'TemplateLiteral':
+          return (key['expressions'] as readonly NodeRecord[]).length === 0;
+        case 'MemberExpression':
+          return key['computed'] !== true && isRecord(key['object']) && isInertKey(key['object']);
+        default:
+          return false;
+      }
+    };
+
     const migrateCall = (node: NodeRecord, member: string): void => {
       const args = node['arguments'] as readonly NodeRecord[];
       const [cache, key] = args;
       const plain = !args.some((arg) => arg['type'] === 'SpreadElement') && cache !== undefined;
       let replacement: string | undefined;
-      if (plain && member === 'get' && args.length === 2 && key !== undefined) {
+      // A key-less lookup makes a memo of no arguments: its key is `undefined` (T-1335).
+      const keyless =
+        plain &&
+        (member === 'get' || member === 'invalidate') &&
+        args.length === 2 &&
+        cache['type'] === 'Identifier' &&
+        hasKeylessLookup(node, String(cache['name']));
+      if (keyless && key !== undefined) {
+        if (isInertKey(key)) {
+          replacement =
+            member === 'get' ? `${receiverText(cache)}()` : `${receiverText(cache)}.invalidate()`;
+        }
+      } else if (plain && member === 'get' && args.length === 2 && key !== undefined) {
         replacement = `${receiverText(cache)}(${text(key)})`;
       } else if (plain && member === 'invalidate' && args.length === 2 && key !== undefined) {
         replacement = `${receiverText(cache)}.invalidate(${text(key)})`;

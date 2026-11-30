@@ -1,5 +1,5 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
-import { emittedName } from '../kit/emitted-names.ts';
+import { aliasBase, emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
@@ -98,8 +98,9 @@ export const migrateScheduleRule: YagniRule = defineYagniRule({
       const found = beCallee(callee, beNames, beNamespaces);
       if (found !== undefined) return found;
       if (!isRecord(callee) || callee['type'] !== 'Identifier') return undefined;
-      const name = String(callee['name']);
-      return unbound.has(name) && (name === 'timeout' || KEEPS_ERRORS.has(name))
+      const written = String(callee['name']);
+      const name = aliasBase(written) ?? written;
+      return unbound.has(written) && (name === 'timeout' || KEEPS_ERRORS.has(name))
         ? { pkg: 'core', name }
         : undefined;
     };

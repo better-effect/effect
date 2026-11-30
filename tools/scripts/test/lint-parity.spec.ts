@@ -30,6 +30,9 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
   T-1317: the `migrate` fixture also holds `cache-hoist.ts`: an op body that builds a cache with `Cache.make` and reads only module names;
   after --fix the memo sits at module level before the op, the declaration is gone from the op body, identical in the three hosts.
 
+  T-1335: the `migrate` fixture also holds `cache-keyless.ts`: a cache built from a lookup without parameters and read with a constant key;
+  after --fix the construction is `memo(() => ...)` and the read is `cache()` with no key, identical in the three hosts.
+
   T-1316: the `migrate` fixture also holds `run-flip.test.ts`: a flipped promise awaited in a test with no failure tag to find, and a
   `runSync` of an imported operand inside an arrow. After --fix the flip becomes a plain failure read (`await run(write, {}).then(...)`
   that yields `error` on a failure result and unwraps any other result) and the `runSync` stays as it is, identical in the three hosts.

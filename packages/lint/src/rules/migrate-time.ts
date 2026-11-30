@@ -1,6 +1,6 @@
 import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
-import { asNode, asRecord, childNodes, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -24,6 +24,7 @@ import {
 } from './migrate-time/clock.ts';
 import type { ClockContext } from './migrate-time/clock.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
+import { isClockFixture } from './migrate-time/clock-fixture.ts';
 import { constructorToMs, durationArgument, memberOf } from './migrate-time/duration.ts';
 import type { Plan } from './migrate-time/plan.ts';
 
@@ -133,6 +134,29 @@ function memberPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
   return text === undefined ? undefined : replacement(node, 'autoDuration', text);
 }
 
+/** Plan of an object entry `clock: () => <clock fixture>`: a clock is a run option, so the entry stays a manual item. */
+function clockEntryPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
+  const parent = parentOf(node);
+  const value = node['value'];
+  if (
+    parent?.['type'] !== 'ObjectExpression' ||
+    node['computed'] === true ||
+    node['shorthand'] === true ||
+    !isRecord(node['key']) ||
+    node['key']['type'] !== 'Identifier' ||
+    node['key']['name'] !== 'clock' ||
+    !isRecord(value) ||
+    value['type'] !== 'ArrowFunctionExpression' ||
+    !Array.isArray(value['params']) ||
+    value['params'].length !== 0 ||
+    !isRecord(value['body']) ||
+    !isClockFixture(value['body'], context.sourceCode, context.bindings)
+  ) {
+    return undefined;
+  }
+  return { messageId: 'fallbackClock', auto: false };
+}
+
 function callPlan(
   node: NodeRecord,
   context: ClockContext,
@@ -207,6 +231,7 @@ export const migrateTimeRule: YagniRule = defineYagniRule({
       const type = node['type'];
       if (type === 'TSQualifiedName') return typePlan(node, current);
       if (type === 'MemberExpression') return memberPlan(node, current);
+      if (type === 'Property') return clockEntryPlan(node, current);
       return type === 'CallExpression' ? callPlan(node, current, movers) : undefined;
     };
     const hasPlannedDescendant = (root: NodeRecord, current: ClockContext): boolean => {
@@ -260,6 +285,7 @@ export const migrateTimeRule: YagniRule = defineYagniRule({
       },
       CallExpression: check,
       MemberExpression: check,
+      Property: check,
       TSQualifiedName: check,
     };
   },

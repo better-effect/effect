@@ -4,6 +4,7 @@ import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../..
 import type { NodeRecord } from '../../kit/ast.ts';
 import { coreNames, isFunctionNode } from '../../kit/core-ops.ts';
 import type { CoreNames } from '../../kit/core-ops.ts';
+import { anchorStart } from '../../kit/comment-anchor.ts';
 
 /** Where a cache construction moves to: in front of `host`, with the declaration `declaration` removed from its op body. */
 export interface HoistPlan {
@@ -217,27 +218,6 @@ function laterNames(host: NodeRecord): ReadonlySet<string> {
     }
   }
   return names;
-}
-
-/** Start of the comment block that sits directly above `node` (no blank line between), else the start of `node`. */
-function anchorStart(sourceCode: SourceCode, node: NodeRecord): number {
-  let start = rangeOf(node)[0];
-  const text = sourceCode.text;
-  for (;;) {
-    const comment = sourceCode.getAllComments().find((entry) => {
-      const [from, to] = entry.range;
-      const gap = text.slice(to, start);
-      const lineStart = text.lastIndexOf('\n', from - 1) + 1;
-      return (
-        to <= start &&
-        /^\s*$/.test(gap) &&
-        !/\n\s*\n/.test(gap) &&
-        /^\s*$/.test(text.slice(lineStart, from))
-      );
-    });
-    if (comment === undefined) return start;
-    start = comment.range[0];
-  }
 }
 
 /** Edits that insert `declarationText` before the host statement and remove the declaration from the op body. */

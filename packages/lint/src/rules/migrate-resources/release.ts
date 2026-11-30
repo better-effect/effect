@@ -106,7 +106,7 @@ function isPipeIgnore(
 function isOrElseUndefined(callee: NodeRecord, args: readonly NodeRecord[]): boolean {
   return (
     callee['type'] === 'Identifier' &&
-    callee['name'] === 'orElse' &&
+    isEmitted(callee['name'], 'orElse') &&
     args.length === 2 &&
     isUndefinedThunk(args[1])
   );

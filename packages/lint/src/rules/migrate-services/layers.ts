@@ -7,6 +7,7 @@ import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { depKey } from '../../kit/names.ts';
 import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
 import { WIRE_OPTIONS } from '../../kit/wire-options.ts';
+import { isClockFixture } from '../migrate-time/clock-fixture.ts';
 import { descendantsOf, enclosingFunction, identifierName, spanningReplacement } from './edits.ts';
 import type { Edit } from './edits.ts';
 
@@ -231,6 +232,10 @@ function mergeArgumentItems(
   if (arg['type'] === 'SpreadElement') return undefined;
   const member = layerCallMember(arg, bindings);
   if (member === undefined) {
+    // A clock is a run option, not a map: a spread would hand `wire` a non-function (T-1333).
+    if (isClockFixture(arg, sourceCode, bindings)) {
+      return [`clock: () => ${sourceCode.getText(asNode(arg))}`];
+    }
     return [plainDepsEntry(sourceCode, arg, plain) ?? `...${sourceCode.getText(asNode(arg))}`];
   }
   if (LAYER_MERGE_MEMBERS.has(member)) return mergeItems(sourceCode, arg, bindings, plain);
