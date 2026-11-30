@@ -3,12 +3,14 @@ import { join } from 'node:path';
 import { PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
 import { checkConfigs } from './check/configs.ts';
 import { checkDepNames } from './check/dep-names.ts';
+import { fixMessageFindings } from './check/fix-messages.ts';
 import { checkDuplicates } from './check/jscpd.ts';
 import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { checkPackageJson } from './check/package-json.ts';
 import { effectStillImported, listSourceFiles } from './project.ts';
 import type { Ports } from './ports.ts';
+import type { FixMessagePlugin } from '@better-effect/lint';
 import type { CheckFinding, CheckResult, ProjectInfo } from './types.ts';
 
 export { PROBE_SUFFIX };
@@ -74,6 +76,7 @@ export async function check(
   project: ProjectInfo,
   options: CheckOptions,
   ports: Ports,
+  plugin?: FixMessagePlugin,
 ): Promise<CheckResult> {
   const source = await lintSources(project.cwd);
   // a listed Effect package that a source still imports is kept on purpose (T-873); the residue is the finding
@@ -84,6 +87,7 @@ export async function check(
   const lockfile = await lockfileFindings(project, ports);
   const configs = await checkConfigs(project.cwd, ports);
   const airlocks = await checkAirlocks(project, ports);
+  const fixMessages = await fixMessageFindings(plugin);
   const depNames = await checkDepNames(project, ports);
   const duplicates =
     options.duplicates === false
@@ -96,6 +100,7 @@ export async function check(
     ...configs,
     ...airlocks,
     ...depNames,
+    ...fixMessages,
     ...(options.strict ? duplicates.duplicates : []),
   ];
   const warnings = [

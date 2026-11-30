@@ -1,7 +1,7 @@
 /*
 # Feature: unwrap-at-edges (packages/lint, src/rules/unwrap-at-edges.ts)
 
-Task T-936 (lint backlog batch C, REPLAN-lint-backlog-2026-11-30). Not in the 55-rule plan: it comes from D1 DL-62 and DV-36 (QG-11), so there is no plan row; the catalogue row (written by T-991) is `unwrap-at-edges`, severity error, needs syntax-subset, fix none, engine L1, preset none (marked ⚑: built and registered, in no preset until the user decides, LB-02). Rule name in configs: `@better-effect/unwrap-at-edges`. Unit tests are generated from this BDD description.
+Task T-936 (lint backlog batch C, REPLAN-lint-backlog-2026-11-30). Not in the 55-rule plan: it comes from D1 DL-62 and DV-36 (QG-11), so there is no plan row; the catalogue row (written by T-991) is `unwrap-at-edges`, severity error, needs syntax-subset, fix suggestion (T-1132), engine L1, preset none (marked ⚑: built and registered, in no preset until the user decides, LB-02). Rule name in configs: `@better-effect/unwrap-at-edges`. Unit tests are generated from this BDD description.
 
 DL-62: the core helper `unwrap(result)` returns the value of an `ok` result or throws the failure as a proper error. It exists for edges (a query library's fetch function, a framework handler, a script), where a rejecting call is what the caller wants. Inside an op, a thrown failure is turned into a defect, which loses the typed failure; there the failure must flow through `use`. Core has no `unwrap` export yet: the rule is built by import name and stays silent until the API ships (the same approach as T-805 and T-811).
 
@@ -11,7 +11,7 @@ Rule contract:
 - Recognised call: `unwrap(...)` where `unwrap` is imported from `@better-effect/core` (alias aware). An `unwrap` from any other package, or a local function of that name, is not judged.
 - Reported on the call expression, covering `unwrap(` up to the closing parenthesis, when the call sits inside an op body (the function given to `op(...)(...)`, including any callback nested in it) or inside an airlock callback (`airlock(...)(callback)`), and the file is not an edge module and not a test file (kit `isTestFile`).
 - Exempt: files under an edge directory (the rule never reports there, even inside an op body); test files; any `unwrap` call outside an op body or airlock callback (plain handlers, scripts and exported functions are edges).
-- Same diagnostics and positions in oxlint, ESLint 10 and rslint; no type information; no fix (the right replacement depends on the failure handling the author wants).
+- Same diagnostics and positions in oxlint, ESLint 10 and rslint; no type information. T-1132: a suggestion (never an autofix) with message id `useUse` replaces the whole `unwrap(await run(x, ...))` call with `await use(x)` (reaching `use` the way the nearest op body's context parameter exposes it), offered only when the unwrap argument is an awaited call of core `run` and the call sits inside an op body whose context exposes `use`; the deps and options of `run` are dropped. Any other argument, an airlock callback, or an op body without a context parameter gets the report without a suggestion.
 
 How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source). Positions are 1-based line:column of the reported node; `covering "text"` names the text the node starts with.
 
@@ -201,6 +201,48 @@ export const main = op()(async ({ use }) => {
 });
 ```
 
+```gherkin
+@rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:suggestion @DL-62 @T-1132
+Scenario: `unwrap(await run(x, deps))` inside an op with a destructured `use` offers `await use(x)`
+  Given the source below
+  Then `unwrapInOp` is reported at 4:10 with one suggestion `useUse` whose output replaces the unwrap call with `await use(job)`
+```
+```ts
+import { op, run, unwrap } from '@better-effect/core';
+const job = op()(async () => 1);
+export const main = op()(async ({ use }) => {
+  return unwrap(await run(job, { retries: 1 }, { signal: AbortSignal.timeout(5) }));
+});
+```
+
+```gherkin
+@rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:suggestion @DL-62 @T-1132
+Scenario: a context parameter reached by member access offers `await ctx.use(x)`
+  Given an op body `async (ctx) => ...` that unwraps `await run(job, {})`
+  Then the suggestion output is `await ctx.use(job)`
+```
+
+```gherkin
+@rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:suggestion @DL-62 @T-1132
+Scenario: an aliased `run` is recognised and the suggestion is offered from a nested callback
+  Given `run` imported as `exec` and the unwrap inside a callback nested in the op body
+  Then the suggestion is offered, using the `use` of the nearest op body
+```
+
+```gherkin
+@rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:suggestion @DL-62 @T-1132
+Scenario: other arguments get the report without a suggestion
+  Given an unwrap of `await use(settle(sub))`, of a plain variable, of a `run` call that is not awaited, of an awaited call of another function named run, and one in an op body without a context parameter
+  Then each reports `unwrapInOp` and offers no suggestion
+```
+
+```gherkin
+@rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:suggestion @DL-62 @T-1132
+Scenario: an airlock callback outside an edge gets no suggestion, an edge file stays silent
+  Given `unwrap(await run(job, {}))` inside an airlock callback in `src/clients/x.ts`, and the same inside an op body in `src/airlocks/x.ts`
+  Then the first reports without a suggestion and the second reports nothing
+```
+
 Unit tests are generated from this BDD description.
 */
 
@@ -367,10 +409,134 @@ const invalid: InvalidCase[] = [
   },
 ];
 
+const withSuggestion = (
+  line: number,
+  column: number,
+  output: string,
+): ReturnType<typeof reportAt> => ({
+  ...reportAt('unwrapInOp', line, column),
+  suggestions: [{ messageId: 'useUse', output }],
+});
+const noSuggestion = (line: number, column: number): ReturnType<typeof reportAt> => ({
+  ...reportAt('unwrapInOp', line, column),
+  suggestions: [],
+});
+
+const suggestCases: InvalidCase[] = [
+  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:suggestion @DL-62 @T-1132
+  {
+    name: '[unwrap-at-edges] unwrap(await run(x, deps)) in an op with a destructured use offers await use(x)',
+    code: lines(
+      "import { op, run, unwrap } from '@better-effect/core';",
+      'const job = op()(async () => 1);',
+      'export const main = op()(async ({ use }) => {',
+      '  return unwrap(await run(job, { retries: 1 }, { signal: AbortSignal.timeout(5) }));',
+      '});',
+    ),
+    errors: [
+      withSuggestion(
+        4,
+        10,
+        lines(
+          "import { op, run, unwrap } from '@better-effect/core';",
+          'const job = op()(async () => 1);',
+          'export const main = op()(async ({ use }) => {',
+          '  return await use(job);',
+          '});',
+        ),
+      ),
+    ],
+    output: null,
+  },
+  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:suggestion @DL-62 @T-1132
+  {
+    name: '[unwrap-at-edges] a context parameter reached by member access offers await ctx.use(x)',
+    code: lines(
+      "import { op, run, unwrap } from '@better-effect/core';",
+      'const job = op()(async () => 1);',
+      'export const main = op()(async (ctx) => {',
+      '  const v = unwrap(await run(job, {}));',
+      '  return v;',
+      '});',
+    ),
+    errors: [
+      withSuggestion(
+        4,
+        13,
+        lines(
+          "import { op, run, unwrap } from '@better-effect/core';",
+          'const job = op()(async () => 1);',
+          'export const main = op()(async (ctx) => {',
+          '  const v = await ctx.use(job);',
+          '  return v;',
+          '});',
+        ),
+      ),
+    ],
+    output: null,
+  },
+  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:suggestion @DL-62 @T-1132
+  {
+    name: '[unwrap-at-edges] an aliased run is recognised from a nested callback',
+    code: lines(
+      "import { op, run as exec, unwrap } from '@better-effect/core';",
+      'const job = op()(async () => 1);',
+      'export const main = op()(async ({ use }) => {',
+      '  const later = async () => unwrap(await exec(job, {}));',
+      '  return later();',
+      '});',
+    ),
+    errors: [
+      withSuggestion(
+        4,
+        29,
+        lines(
+          "import { op, run as exec, unwrap } from '@better-effect/core';",
+          'const job = op()(async () => 1);',
+          'export const main = op()(async ({ use }) => {',
+          '  const later = async () => await use(job);',
+          '  return later();',
+          '});',
+        ),
+      ),
+    ],
+    output: null,
+  },
+  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:suggestion @DL-62 @T-1132
+  {
+    name: '[unwrap-at-edges] other arguments get the report without a suggestion',
+    code: lines(
+      "import { op, run, unwrap } from '@better-effect/core';",
+      "import { run as other } from 'elsewhere';",
+      'const job = op()(async () => 1);',
+      "declare const known: { kind: 'ok'; value: number };",
+      'export const a = op()(async ({ use }) => unwrap(known));',
+      'export const b = op()(async ({ use }) => unwrap(run(job, {})));',
+      'export const c = op()(async ({ use }) => unwrap(await other(job)));',
+      'export const d = op()(async () => unwrap(await run(job, {})));',
+    ),
+    errors: [noSuggestion(5, 42), noSuggestion(6, 42), noSuggestion(7, 42), noSuggestion(8, 35)],
+    output: null,
+  },
+  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:suggestion @DL-62 @T-1132
+  {
+    name: '[unwrap-at-edges] an airlock callback outside an edge gets no suggestion',
+    code: lines(
+      "import { airlock, op, run, unwrap } from '@better-effect/core';",
+      'const job = op()(async () => 1);',
+      "const guard = airlock({ classify: () => 'defect' });",
+      'export const value = guard(async () => unwrap(await run(job, {})));',
+    ),
+    filename: 'src/clients/x.ts',
+    errors: [noSuggestion(4, 40)],
+    output: null,
+  },
+];
+
 runRuleCases(
   'unwrap-at-edges',
   unwrapAtEdgesRule,
-  { valid, invalid },
+  { valid, invalid: [...invalid, ...suggestCases] },
   { hosts: ['eslint', 'oxlint'] },
 );
 

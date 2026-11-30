@@ -299,7 +299,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
   {
     module: 'Filter',
     disposition: 'not-needed',
-    target: 'TypeScript type guards, `x._tag` checks and `recover` in `@better-effect/core`',
+    target: 'TypeScript type guards, `x.name` checks and `recover` in `@better-effect/core`',
     anchor: 'not-yet-covered',
     source: 'C09:503',
   },
@@ -778,7 +778,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'Result',
     disposition: 'core',
     target:
-      '`Result<A, E>`, `ok`, `err` in `@better-effect/core`; everything else is `if (r.ok)` and ordinary expressions',
+      "`Result<A, E>`, `ok`, `err` in `@better-effect/core`; everything else is `if (r.kind === 'ok')` and ordinary expressions",
     anchor: 'not-yet-covered',
     source: 'C11:642',
   },
@@ -786,7 +786,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'Runtime',
     disposition: 'new-in-be',
     target:
-      '`@better-effect/adapter-node` `runMain(op, deps, { exitCode? })` (proposal recorded in the page batches; reused here)',
+      'the process-main recipe (`airlocks/main.ts`) `runMain(op, deps, { exitCode? })` (proposal recorded in the page batches; reused here)',
     anchor: 'not-yet-covered',
     source: 'C11:769',
   },
