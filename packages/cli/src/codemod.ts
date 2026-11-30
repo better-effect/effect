@@ -114,6 +114,15 @@ export async function loadDefaultPlugin(): Promise<ESLint.Plugin> {
   throw new Error('@better-effect/lint exports no plugin with rules; pass `plugin` explicitly');
 }
 
+/** Matches a module specifier of `effect`, `effect/*` or `@effect/*` in an import, export-from, dynamic import or require. */
+const EFFECT_SPECIFIER = /['"](?:effect|effect\/[^'"]*|@effect\/[^'"]*)['"]/u;
+
+/** True when the file names an Effect module; a file that does not has nothing to migrate, so a parse error in it is no codemod failure (T-1281). */
+async function usesEffect(path: string, ports: Ports): Promise<boolean> {
+  const text = await ports.fs.readText(path).catch(() => undefined);
+  return text !== undefined && EFFECT_SPECIFIER.test(text);
+}
+
 function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }
@@ -368,8 +377,9 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
       const file = toRelative(cwd, result.filePath);
       const fatal = result.messages.find((message) => message.fatal === true);
       if (fatal !== undefined) {
-        fail(file, new Error(`${fatal.message} (${String(fatal.line)}:${String(fatal.column)})`));
         failed.add(file);
+        if (!(await usesEffect(resolve(cwd, file), ports))) continue;
+        fail(file, new Error(`${fatal.message} (${String(fatal.line)}:${String(fatal.column)})`));
         continue;
       }
       const left = result.messages.filter((message) => message.ruleId !== null);
