@@ -15,7 +15,7 @@ Feature: codemod tells a file that merges an imported plain deps factory into a 
     Given app.ts writes ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(f)))
     When the hint options are built
     Then app.ts has migrate-services { plainDepsImports: ["makeStoreLayer:Store"] }
-    And store.ts keeps exactly { providedDepsExports: ["makeStoreLayer"] } and provide.ts has no option
+    And store.ts keeps exactly { providedDepsExports: ["makeStoreLayer"] } and provide.ts has only { serviceImports: ["Store"] } (T-1310: it imports the class Store)
 
   @DL-T1000 @T-1270
   Scenario: a renamed import gives the local name, and a direct runtime layer and the two-argument succeed count too
@@ -27,7 +27,7 @@ Feature: codemod tells a file that merges an imported plain deps factory into a 
   Scenario: no hint when nothing provides the factory, when it is not built by Layer.succeed, or when the file only provides it
     Given app.ts merges makeStoreLayer(f) but nothing provides it; or store.ts builds it with Layer.effect; or app.ts only passes it to provide
     When the hint options are built
-    Then app.ts has no option in each case
+    Then app.ts has no plainDepsImports in each case (T-1310: a file that only provides it, and imports the class Store, still gets serviceImports ["Store"])
 
   @DL-T1000 @T-1270
   Scenario: an unparsable importer gives no hint and nothing is thrown
@@ -123,7 +123,7 @@ describe('hintRuleOptions plain deps imports', () => {
     expect(result.get(STORE)).toEqual({
       'migrate-services': { providedDepsExports: ['makeStoreLayer'] },
     });
-    expect(result.has(TEST)).toBe(false);
+    expect(result.get(TEST)).toEqual({ 'migrate-services': { serviceImports: ['Store'] } });
   });
 
   it('[T-1270] a renamed import gives the local name, and a direct runtime layer and the two-argument succeed count too', () => {
@@ -146,8 +146,8 @@ describe('hintRuleOptions plain deps imports', () => {
       build({ [STORE]: storeSource(EFFECT_LAYER), [TEST]: TEST_SRC, [APP]: APP_SRC }).has(APP),
     ).toBe(false);
     expect(
-      build({ [STORE]: storeSource(SUCCEED_CURRIED), [TEST]: TEST_SRC, [APP]: TEST_SRC }).has(APP),
-    ).toBe(false);
+      build({ [STORE]: storeSource(SUCCEED_CURRIED), [TEST]: TEST_SRC, [APP]: TEST_SRC }).get(APP),
+    ).toEqual({ 'migrate-services': { serviceImports: ['Store'] } });
   });
 
   it('[T-1270] an unparsable importer gives no hint and nothing is thrown', () => {

@@ -421,8 +421,20 @@ export const SITE_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-services',
+    messageId: 'autoServiceImport',
+    code: "import { Context, Effect, Layer, ManagedRuntime } from 'effect';\nimport { RouterConfig, text } from './config.ts';\nexport const read = (c: RouterConfig) => text(c);",
+    options: [{ serviceImports: ['RouterConfig'] }],
+  },
+  {
+    rule: 'migrate-services',
     messageId: 'autoServiceInterface',
     code: "import { Context, Effect, Layer, ManagedRuntime } from 'effect';\nconst Db = Context.GenericTag<DbShape>('Db');",
+  },
+  {
+    rule: 'migrate-services',
+    messageId: 'autoStaticLayerUse',
+    code: "import { Context, Effect, Layer, ManagedRuntime } from 'effect';\nimport { Delivery } from './delivery.ts';\nexport const live = Delivery.alb;",
+    options: [{ staticLayerImports: ['Delivery.alb:Delivery'] }],
   },
   {
     rule: 'migrate-services',
