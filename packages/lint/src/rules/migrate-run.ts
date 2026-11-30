@@ -17,6 +17,7 @@ import { messagesOf } from '../catalogue.ts';
 import { declaratorOfAwaitedRun, exitUsage } from './migrate-run/exit-usage.ts';
 import { flippedFailureTag, flippedTagReads } from './migrate-run/flip-tag.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
+import { countRunMaps, planWiring } from './migrate-run/wire-hoist.ts';
 import { callsSyncPlainFunction, enclosingFunction } from './migrate-run/run-sync.ts';
 import { siteNameOf, withOpName } from '../kit/op-naming.ts';
 
@@ -101,6 +102,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
   createOnce: (context) => {
     let bindings: Bindings = new Map();
     let testFile = false;
+    let runMaps: ReadonlyMap<string, number> = new Map();
     let clockNames: ReadonlySet<string> = new Set();
     /** Names the emitted core calls carry in this file (an alias when the file declares `run` or `unwrap` itself). */
     const runName = (): string => emittedName(context.sourceCode, 'run');
@@ -426,14 +428,24 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       const code = context.sourceCode;
       const tail = options === undefined ? '' : `, ${code.getText(asNode(options))}`;
       const site = siteNameOf(context.filename, code.getLocFromIndex(rangeOf(record)[0]).line);
+      const map = String(deps['name']);
+      const plan = planWiring(code, record, map, declarationOf(record, map), runMaps);
+      const wiring = plan === undefined ? wireCall(map) : plan.name;
       const wrapper = withOpName(
-        `op()(async ({ use }) => use(provide(${code.getText(asNode(operand))}, await use(${wireCall(String(deps['name']))}.deps))))`,
+        `op()(async ({ use }) => use(provide(${code.getText(asNode(operand))}, await use(${wiring}.deps))))`,
         site,
       );
+      const call = `${runName()}(${wrapper}, {}${tail})`;
+      const [from, to] = rangeOf(record);
       context.report({
         node,
         messageId: 'autoRunFactoryDeps',
-        fix: replaceFix(rangeOf(record), `${runName()}(${wrapper}, {}${tail})`),
+        fix: replaceFix(
+          plan === undefined ? rangeOf(record) : [plan.anchor, to],
+          plan === undefined
+            ? call
+            : `const ${plan.name} = ${wireCall(map)};\n${code.text.slice(plan.anchor, from)}${call}`,
+        ),
       });
       return true;
     };
@@ -495,6 +507,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
           collectBindingsWithGlobals(context.sourceCode, program as unknown as ESTree.Program),
           program as unknown as ESTree.Program,
         );
+        runMaps = countRunMaps(asRecord(program), runName());
         clockNames = fakeClockNames(asRecord(program), (callee) => {
           const used = resolveEffectMember(asNode(callee), bindings);
           return used?.module === 'TestClock' && used.member === 'layer';
