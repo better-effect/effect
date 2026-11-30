@@ -11,7 +11,7 @@ Rewrites:
 - Inside an op body the failure is read with `use`, never with `unwrap` (the rule leaves a call whose operand still has pending inner use unchanged, `autoRun` without a fix).
 - The deps argument is filled with `{}`. Options `{ signal }` move to the third argument; an options identifier is copied as is.
 - Inside `expect(...)` (tests) the subject is not an edge, so the call becomes `run(p, {}).then(expectOk)`: `expectOk` returns the value or throws an AssertionError carrying the failure message and the original error as `cause` (C-TEST expect, PT-12).
-- `Effect.flip` directly inside a runner (tests) becomes `expectFailure(await run(op, {}), 'Tag')`; the tag comes from a following `toBeInstanceOf(Class)` or `_tag` assertion on the same variable. When no tag can be found (T-1316: the failure comes from a service method, so the type does not name it) the awaited call still becomes a plain failure read, `await run(op, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)))`: the failure itself when the result is a failure, and the rejection the flipped promise would have raised otherwise (a defect, an abort). Only a flip that is not awaited at the call reports `fallbackFlipTag`, code unchanged. (T-1173) The flipped variable is a failure, which carries `name` and no `_tag`: every later `_tag` read of that variable (dot, optional or string-key spelling) is rewritten to `name`; other values are not touched.
+- `Effect.flip` directly inside a runner (tests) becomes `expectFailure(await run(op, {}), 'Tag')`; the tag comes from a following `toBeInstanceOf(Class)` or `_tag` assertion on the same variable. When no tag can be found (T-1316: the failure comes from a service method, so the type does not name it) the awaited call still becomes a plain failure read, `await run(op, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)))`: the failure itself when the result is a failure, and the rejection the flipped promise would have raised otherwise (a defect, an abort). Only a flip that is not awaited at the call reports `fallbackFlipTag`, code unchanged. (T-1173) The flipped variable is a failure, which carries `name` and no `_tag`: every later `_tag` read of that variable (dot, optional or string-key spelling) is rewritten to `name`; other values are not touched. (T-1363) The same holds for the `_tag` key of an expectation on that variable: the top-level key of the object given to `expect(error).toMatchObject(..)`, `.toEqual(..)`, `.toStrictEqual(..)` (also inside `expect.objectContaining(..)`) and the property name of `expect(error).toHaveProperty('_tag', ..)` become `name`; keys of nested objects and expectations on other values stay.
 - `runPromiseExit` becomes `run`; its exit usage is rewritten by recognised patterns: `Exit.isFailure(e)` gives `e.kind !== 'ok'`, `Exit.isSuccess(e)` gives `e.kind === 'ok'`, `Cause.squash(e.cause)` gives `e.kind === 'aborted' ? e.reason : e.kind === 'defect' ? e.defect : e.error` (the three non-ok kinds each read their own member: `reason` for aborted, `defect` for defect, `error` for failure). Other exit usage keeps working as a value (the value is now a result read by `kind`) and gets the fallback report `fallbackExitUsage`.
 - Synchronous runners: a call whose operand was already turned into a plain function in the same file (migrate-gen produced a function without `op(`) is unwrapped to the plain call; otherwise, when the enclosing function is already async, `unwrap(await run(...))` in place; otherwise report `fallbackRunSync` (code unchanged, R-01). A `runSync` whose operand is still an `Effect.gen` waits for migrate-gen (`pendingInner`).
 - `runFork` has no counterpart yet (D-05 open): report `fallbackRunFork`, code unchanged.
@@ -322,6 +322,67 @@ log(error._tag, other._tag);
 ```ts
 const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));
 log(error.name, other._tag);
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @T-1363 @map:Effect.flip @router:test/aws-secrets.test.ts:32
+Scenario: a `_tag` key in an expectation on the flipped failure becomes `name`
+  Given the test file with `await Effect.runPromise(Effect.flip(write))` and later `expect(error).toMatchObject({ _tag: 'OperatorCallFailed', message: expect.stringMatching(/^x/) })`
+  When the rule runs with --fix
+  Then the awaited call becomes the plain failure read as before
+  And the key `_tag` of the expectation object becomes `name`, the other keys stay
+```
+```ts
+const error = await Effect.runPromise(Effect.flip(write));
+expect(error).toMatchObject({
+  _tag: 'OperatorCallFailed',
+  message: expect.stringMatching(/^x/),
+});
+```
+```ts
+const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));
+expect(error).toMatchObject({
+  name: 'OperatorCallFailed',
+  message: expect.stringMatching(/^x/),
+});
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @T-1363 @map:Effect.flip
+Scenario: other expectation spellings on the flipped failure read `name`
+  Given the test file with a flipped failure `error` and later `expect(error).toEqual({ '_tag': 'A' })`, `expect(error).toMatchObject(expect.objectContaining({ _tag: 'B' }))` and `expect(error).toHaveProperty('_tag', 'C')`
+  When the rule runs with --fix
+  Then each of the three `_tag` spellings becomes `name`
+```
+```ts
+const error = await Effect.runPromise(Effect.flip(write));
+expect(error).toEqual({ '_tag': 'A' });
+expect(error).toMatchObject(expect.objectContaining({ _tag: 'B' }));
+expect(error).toHaveProperty('_tag', 'C');
+```
+```ts
+const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));
+expect(error).toEqual({ name: 'A' });
+expect(error).toMatchObject(expect.objectContaining({ name: 'B' }));
+expect(error).toHaveProperty('name', 'C');
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @T-1363 @map:Effect.flip
+Scenario: a `_tag` key of data stays (exceptional)
+  Given the test file with a flipped failure `error`, an expectation `expect(other).toMatchObject({ _tag: 'D' })` on an unrelated value and `expect(error).toMatchObject({ cause: { _tag: 'E' } })` with the key inside a nested object
+  When the rule runs with --fix
+  Then both `_tag` keys stay as written
+```
+```ts
+const error = await Effect.runPromise(Effect.flip(write));
+expect(other).toMatchObject({ _tag: 'D' });
+expect(error).toMatchObject({ cause: { _tag: 'E' } });
+```
+```ts
+const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));
+expect(other).toMatchObject({ _tag: 'D' });
+expect(error).toMatchObject({ cause: { _tag: 'E' } });
 ```
 
 ```gherkin
@@ -1433,6 +1494,69 @@ const invalid: InvalidCase[] = [
       lines(
         "const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));",
         'log(error.name, other._tag);',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] a `_tag` key in an expectation on the flipped failure becomes `name`',
+    code: withHeader(
+      lines(
+        'const error = await Effect.runPromise(Effect.flip(write));',
+        'expect(error).toMatchObject({',
+        "  _tag: 'OperatorCallFailed',",
+        '  message: expect.stringMatching(/^x/),',
+        '});',
+      ),
+    ),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        "const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));",
+        'expect(error).toMatchObject({',
+        "  name: 'OperatorCallFailed',",
+        '  message: expect.stringMatching(/^x/),',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] other expectation spellings on the flipped failure read `name`',
+    code: withHeader(
+      lines(
+        'const error = await Effect.runPromise(Effect.flip(write));',
+        "expect(error).toEqual({ '_tag': 'A' });",
+        "expect(error).toMatchObject(expect.objectContaining({ _tag: 'B' }));",
+        "expect(error).toHaveProperty('_tag', 'C');",
+      ),
+    ),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        "const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));",
+        "expect(error).toEqual({ name: 'A' });",
+        "expect(error).toMatchObject(expect.objectContaining({ name: 'B' }));",
+        "expect(error).toHaveProperty('name', 'C');",
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] a `_tag` key of data stays',
+    code: withHeader(
+      lines(
+        'const error = await Effect.runPromise(Effect.flip(write));',
+        "expect(other).toMatchObject({ _tag: 'D' });",
+        "expect(error).toMatchObject({ cause: { _tag: 'E' } });",
+      ),
+    ),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        "const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));",
+        "expect(other).toMatchObject({ _tag: 'D' });",
+        "expect(error).toMatchObject({ cause: { _tag: 'E' } });",
       ),
     ),
   },
