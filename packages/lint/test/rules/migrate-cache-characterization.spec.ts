@@ -735,15 +735,8 @@ const invalid: InvalidCase[] = [
         '});',
       ),
     ),
-    errors: [report('autoMemo')],
-    output: withHeader(
-      lines(
-        "import { op } from '@better-effect/core';",
-        "const load = op('load')(async ({ use }) => {",
-        '  const cache = use(memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 }));',
-        '});',
-      ),
-    ),
+    errors: [report('fallbackCacheShape')],
+    output: null,
   },
   {
     name: "[migrate-cache] import { op } from '@better-effect/core'; / const load = op('load')(async ({ use }) => { /   const cache = await use(Cache.make({ lookup: fetchItem, capacity: 10 }), 2); / });",
@@ -755,15 +748,8 @@ const invalid: InvalidCase[] = [
         '});',
       ),
     ),
-    errors: [report('autoMemo')],
-    output: withHeader(
-      lines(
-        "import { op } from '@better-effect/core';",
-        "const load = op('load')(async ({ use }) => {",
-        '  const cache = await use(memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 }), 2);',
-        '});',
-      ),
-    ),
+    errors: [report('fallbackCacheShape')],
+    output: null,
   },
   {
     name: "[migrate-cache] import { op } from '@better-effect/core'; / const load = op('load')(async ({ use }) => { /   let cache = await use(Cache.make({ lookup: fetchItem, capacity: 10 })); / });",
