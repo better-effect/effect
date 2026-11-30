@@ -1664,27 +1664,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
-    id: 'explicit-concurrency',
-    goal: 'Every `all` states how many ops run at once (⚑ LB-01, Q-P3-23)',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'suggestion',
-    letter: 'flag',
-    docRow: 'lint-and-tooling-plan §3.2b P1',
-    messages: {
-      missingConcurrency: [
-        '`all` is called without `concurrency`, so a reader has to know the default',
-        "State it, for example `{ concurrency: 1 }` or `{ concurrency: 'unbounded' }`",
-      ],
-      addConcurrencyOne: ['Run the ops one after another', 'Add `concurrency: 1` to the options'],
-      addConcurrencyUnbounded: [
-        'Start all ops at once, as `Promise.all` does',
-        "Add `concurrency: 'unbounded'` to the options",
-      ],
-    },
-    status: 'built',
-  }),
-  plan({
     id: 'race-semantics',
     goal: 'Every `race` is confirmed as first-to-settle (⚑ LB-01, DV-11)',
     severity: 'warn',

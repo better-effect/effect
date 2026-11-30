@@ -43,7 +43,9 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: typed holds exactly the four needs-types rows
   Scenario: internal holds strict plus core-mcwa-only and no-top-level-await (54), all at error
   Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (44 and 60) with the preset levels, and nothing else
-  Scenario: the flagged rows (explicit-concurrency, race-semantics, unwrap-at-edges, no-underscore-tag) are registered and built, and in no preset
+  Scenario: the dropped explicit-concurrency is not registered, has no row and is in no preset
+
+  Scenario: the flagged rows (race-semantics, unwrap-at-edges, no-underscore-tag) are registered and built, and in no preset
   Scenario: the three backlog rows (consistent-dep-names, no-retry-if, no-effect-construct) are not registered and in no preset
   Scenario: explicit-return-type stays registered and in no preset (PT-15)
   Scenario: every built plugin row is registered and every registered rule has a built row (no unregistered drift)
@@ -453,12 +455,7 @@ const TYPES_ROWS: readonly string[] = [
   'no-unmapped-failure',
 ];
 
-const FLAGGED_IDS: readonly string[] = [
-  'explicit-concurrency',
-  'race-semantics',
-  'unwrap-at-edges',
-  'no-underscore-tag',
-];
+const FLAGGED_IDS: readonly string[] = ['race-semantics', 'unwrap-at-edges', 'no-underscore-tag'];
 
 const BACKLOG_IDS: readonly string[] = [
   'consistent-dep-names',
@@ -538,6 +535,14 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       for (const name of [...PRESET_NAMES, 'internal'] as const) {
         expect(Object.keys(presets[name]), `${name}: ${id}`).not.toContain(fullId(id));
       }
+    }
+  });
+
+  it('[presets] the dropped explicit-concurrency (DL-59) is not registered and in no preset (exceptional)', () => {
+    expect(Object.keys(rules)).not.toContain('explicit-concurrency');
+    expect(() => row('explicit-concurrency')).toThrow();
+    for (const name of [...PRESET_NAMES, 'internal'] as const) {
+      expect(Object.keys(presets[name])).not.toContain(fullId('explicit-concurrency'));
     }
   });
 
