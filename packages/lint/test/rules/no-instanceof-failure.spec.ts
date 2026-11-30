@@ -1,17 +1,17 @@
 /*
 # Feature: yagni-effect/no-instanceof-failure (packages/lint, src/rules/no-instanceof-failure.ts)
 
-Task T-906 (lint backlog batch A, REPLAN 2026-11-30). Catalogue row: #8 `no-instanceof-failure` (QG-10 G1; S-core-18, S-schema-16, S-core-20), severity error, needs syntax-subset, fix `fix`, engine L1, preset R. Rule name in configs: `@better-effect/no-instanceof-failure` (until PT-01 the prefix is `yagni-effect/`). Unit tests are generated from this BDD description.
+Task T-906 (lint backlog batch A, REPLAN 2026-11-30). Catalogue row: #8 `no-instanceof-failure` (QG-10 G1; S-core-18, S-schema-16, S-core-20), severity error, needs syntax-subset, fix `fix`, engine L1, preset R. Task T-1124 (H7, REPLAN-h7 wave 3): the fix writes the H7 discriminant `name` (DL-58, PC-118, DV-35; catalogue text from T-1120, kit keys from T-1121). Rule name in configs: `@better-effect/no-instanceof-failure` (until PT-01 the prefix is `yagni-effect/`). Unit tests are generated from this BDD description.
 
 A failure is told apart by its tag. `instanceof` compares class identity, which breaks when the failure crossed a process, a wire or a second copy of the package. The rule finds `instanceof` on a failure class it can recognise in the file and rewrites it to a tag comparison when that rewrite is certain to compile.
 
 Message id and text (catalogue, "what is wrong. Fix: how"):
-- `instanceofFailure`: "`instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy. Fix: compare `e._tag === 'Name'`." Data `{ name }` is the class name (not part of the text). Reported on the `instanceof` binary expression: the position is the start of its left operand, also when it sits inside `!( ... )`. Autofix when all conditions below hold (`@fix:auto`), otherwise report only.
+- `instanceofFailure`: "`instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy. Fix: compare `e.name === 'Name'`." Data `{ name }` is the class name (not part of the text). Reported on the `instanceof` binary expression: the position is the start of its left operand, also when it sits inside `!( ... )`. Autofix when all conditions below hold (`@fix:auto`), otherwise report only.
 
 Rule contract:
 - Failure classes, found by name resolution inside the file (the right operand must be a plain identifier): (a) a class declared in the file whose base is `Tagged(...)` imported from `@better-effect/core` (alias aware), its tag is the argument of `Tagged`, not the class name; (b) a class declared in the file that extends a class of kind (a) or (b) (a derived class, tag inherited); (c) `Timeout` imported from `@better-effect/core` (tag `'Timeout'`); (d) an identifier listed in the option `failureClasses`. An imported class of another module, `Error` and its subclasses, a member expression (`ns.Cls`) or anything else on the right is not judged (S-lint-04: no false positive without types).
 - Option `failureClasses` (string array, default exported constant `DEFAULT_FAILURE_CLASSES = []`): extra identifiers treated as failure classes. An identifier listed there that is not a class of kind (a)-(c) has no known tag, so it is reported without fix.
-- Fix `x instanceof C` to `x._tag === 'Tag'` and `!(x instanceof C)` to `x._tag !== 'Tag'` (the whole `!( ... )` is replaced; the key is `FAILURE_TAG_KEYS[0]`, so `_tag` today and `name` after the DL-58 rename pass, ⚑ LB-03; the tag is written with single quotes). The fix is offered only when all hold, otherwise the report stays without fix: (1) the class is of kind (a) or (c), not a derived class (b), because `_tag` of a base matches the subclass too and the rewrite would widen the test; (2) the tag is a string literal in `Tagged(...)`; (3) the left operand is a plain identifier bound in the file to a parameter or `const`/`let` declaration whose type annotation is a failure class of kind (a) or (c), or a union of them (so `e._tag` compiles); a `catch` parameter, an annotation `unknown`, a missing annotation, a call, `new`, an assignment, `await` or any other expression on the left never gets a fix (the member access would not compile, or the expression would run twice or change meaning).
+- Fix `x instanceof C` to `x.name === 'Tag'` and `!(x instanceof C)` to `x.name !== 'Tag'` (the whole `!( ... )` is replaced; the key is `FAILURE_TAG_KEYS[0]`, the H7 failure discriminant `name` (DL-58, DV-35, ⚑ LB-03), also in a file that still reads the legacy `_tag`; the rule never rewrites existing `_tag` reads, that is `no-underscore-tag`'s job; the tag is written with single quotes). The fix is offered only when all hold, otherwise the report stays without fix: (1) the class is of kind (a) or (c), not a derived class (b), because `name` of a base matches the subclass too and the rewrite would widen the test; (2) the tag is a string literal in `Tagged(...)`; (3) the left operand is a plain identifier bound in the file to a parameter or `const`/`let` declaration whose type annotation is a failure class of kind (a) or (c), or a union of them (so `e.name` compiles and narrows); a `catch` parameter, an annotation `unknown`, a missing annotation, a call, `new`, an assignment, `await` or any other expression on the left never gets a fix (the member access would not compile, or the expression would run twice or change meaning).
 - Syntax only (the origin of the class is found by name resolution inside the file); `@typed` does not apply. Identical in oxlint, ESLint 10 and rslint. Idempotent: the output has no `instanceof` on a failure class left.
 
 How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then output when a fix applies). Positions are 1-based line:column with the text that starts there (`at L:C covering "text"`). Sources import `Tagged` from `@better-effect/core` because the rule only trusts classes it can trace to core.
@@ -50,7 +50,7 @@ import { Tagged } from '@better-effect/core';
 class NotFound extends Tagged('NotFound')<{ id: string }> {}
 class Gone extends Tagged('Gone')<{ id: string }> {}
 export function label(e: NotFound | Gone): string {
-  if (e._tag === 'NotFound') {
+  if (e.name === 'NotFound') {
     return `missing ${e.id}`;
   }
   return `gone ${e.id}`;
@@ -59,7 +59,7 @@ export function label(e: NotFound | Gone): string {
 
 ```gherkin
 @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:auto @QG-10
-Scenario: `!(e instanceof NotFound)` is rewritten to `e._tag !== 'NotFound'`
+Scenario: `!(e instanceof NotFound)` is rewritten to `e.name !== 'NotFound'`
   Given the source below
   When the rule runs
   Then it reports `instanceofFailure` at 5:12 covering "e instanceof NotFound" with data `{ name: 'NotFound' }`
@@ -78,7 +78,7 @@ import { Tagged } from '@better-effect/core';
 class NotFound extends Tagged('NotFound')<{ id: string }> {}
 class Gone extends Tagged('Gone')<{ id: string }> {}
 export function isOther(e: NotFound | Gone): boolean {
-  return e._tag !== 'NotFound';
+  return e.name !== 'NotFound';
 }
 ```
 
@@ -100,7 +100,7 @@ export const isGone = (e: Gone | Other): boolean => e instanceof Gone;
 import { Tagged } from '@better-effect/core';
 class Gone extends Tagged('NotFound')<{}> {}
 class Other extends Tagged('Other')<{}> {}
-export const isGone = (e: Gone | Other): boolean => e._tag === 'NotFound';
+export const isGone = (e: Gone | Other): boolean => e.name === 'NotFound';
 ```
 
 ```gherkin
@@ -119,7 +119,7 @@ export const isLate = (e: Timeout | NotFound): boolean => e instanceof Timeout;
 ```ts
 import { Tagged, Timeout } from '@better-effect/core';
 class NotFound extends Tagged('NotFound')<{}> {}
-export const isLate = (e: Timeout | NotFound): boolean => e._tag === 'Timeout';
+export const isLate = (e: Timeout | NotFound): boolean => e.name === 'Timeout';
 ```
 
 ```gherkin
@@ -128,7 +128,7 @@ Scenario: inside `catch (e)` the report stays without fix
   Given the source below
   When the rule runs
   Then it reports `instanceofFailure` at 7:9 covering "e instanceof NotFound"
-  And no fix is offered, because `e` is `unknown` there and `e._tag` would not compile
+  And no fix is offered, because `e` is `unknown` there and `e.name` would not compile
 ```
 ```ts
 import { Tagged } from '@better-effect/core';
@@ -288,7 +288,7 @@ import { Tagged } from '@better-effect/core';
 class A extends Tagged('A')<{}> {}
 class B extends Tagged('B')<{}> {}
 export function oneOfTwo(e: A | B): boolean {
-  return e._tag === 'A' || e._tag === 'B';
+  return e.name === 'A' || e.name === 'B';
 }
 ```
 
@@ -299,6 +299,119 @@ Scenario: idempotent second pass
   When the rule runs
   Then the rule runs again on the output
   And it reports nothing and applies nothing
+```
+
+```gherkin
+@rule:no-instanceof-failure @phase3 @catalogue:8 @fix:auto @QG-10 @H7 @DL-58 @PC-118 @DV-35
+Scenario: [H7] on H7 code that already reads `e.name`, `instanceof` is reported and the fix writes `e.name === 'NotFound'`
+  Given the source below, an H7 failure class whose code tells failures apart by `name`
+  When the rule runs
+  Then it reports `instanceofFailure` at 6:10 covering "e instanceof NotFound" with data `{ name: 'NotFound' }`
+  And applying the fix gives the second block, where the comparison uses the key `name` and not `_tag`
+  And the existing `e.name` read is unchanged
+```
+```ts
+import { Tagged } from '@better-effect/core';
+class NotFound extends Tagged('NotFound')<{ id: string }> {}
+class Gone extends Tagged('Gone')<{ id: string }> {}
+export function label(e: NotFound | Gone): string {
+  if (e.name === 'Gone') return `gone ${e.id}`;
+  return e instanceof NotFound ? `missing ${e.id}` : 'other';
+}
+```
+```ts
+import { Tagged } from '@better-effect/core';
+class NotFound extends Tagged('NotFound')<{ id: string }> {}
+class Gone extends Tagged('Gone')<{ id: string }> {}
+export function label(e: NotFound | Gone): string {
+  if (e.name === 'Gone') return `gone ${e.id}`;
+  return e.name === 'NotFound' ? `missing ${e.id}` : 'other';
+}
+```
+
+```gherkin
+@rule:no-instanceof-failure @phase3 @catalogue:8 @fix:auto @QG-10 @H7 @DL-58 @⚑LB-03
+Scenario: [H7] a legacy file that still reads `_tag` is still reported, the fix writes `name` and leaves the `_tag` read alone
+  Given the source below, which still compares `e._tag` in one place
+  When the rule runs
+  Then it reports `instanceofFailure` at 6:9 covering "e instanceof NotFound" with data `{ name: 'NotFound' }`
+  And applying the fix replaces the whole negated expression with `e.name !== 'NotFound'` and gives the second block
+  And the legacy `e._tag === 'Gone'` read is not touched by this rule
+```
+```ts
+import { Tagged } from '@better-effect/core';
+class NotFound extends Tagged('NotFound')<{ id: string }> {}
+class Gone extends Tagged('Gone')<{ id: string }> {}
+export function label(e: NotFound | Gone): string {
+  if (e._tag === 'Gone') return `gone ${e.id}`;
+  if (!(e instanceof NotFound)) return 'other';
+  return `missing ${e.id}`;
+}
+```
+```ts
+import { Tagged } from '@better-effect/core';
+class NotFound extends Tagged('NotFound')<{ id: string }> {}
+class Gone extends Tagged('Gone')<{ id: string }> {}
+export function label(e: NotFound | Gone): string {
+  if (e._tag === 'Gone') return `gone ${e.id}`;
+  if (e.name !== 'NotFound') return 'other';
+  return `missing ${e.id}`;
+}
+```
+
+```gherkin
+@rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10 @H7 @DL-58
+Scenario: [H7] valid, H7 code that compares `e.name` or `e['name']` and never uses `instanceof` is silent
+  Given the source below
+  When the rule runs
+  Then it reports nothing
+```
+```ts
+import { Tagged } from '@better-effect/core';
+class NotFound extends Tagged('NotFound')<{ id: string }> {}
+class Gone extends Tagged('Gone')<{ id: string }> {}
+export function label(e: NotFound | Gone): string {
+  if (e.name === 'NotFound') return `missing ${e.id}`;
+  if (e['name'] !== 'Gone') return 'other';
+  return `gone ${e.id}`;
+}
+```
+
+```gherkin
+@rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10 @H7 @S-lint-04
+Scenario: [H7] exceptional, a computed key: a computed member on the right is not judged, a computed member on the left is reported without fix
+  Given the source below
+  When the rule runs
+  Then `e instanceof failures['NotFound']` is not judged, because the right operand is not a plain identifier
+  And it reports `instanceofFailure` at 6:7 covering "holder[key] instanceof NotFound" with data `{ name: 'NotFound' }`
+  And no fix is offered, because the left operand is not a plain identifier (`holder[key].name` would read the key twice)
+```
+```ts
+import { Tagged } from '@better-effect/core';
+class NotFound extends Tagged('NotFound')<{ id: string }> {}
+const failures = { NotFound };
+export function check(e: NotFound, holder: { [key: string]: NotFound }, key: string): number {
+  if (e instanceof failures['NotFound']) return 1;
+  if (holder[key] instanceof NotFound) return 2;
+  return 0;
+}
+```
+
+```gherkin
+@rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10 @H7
+Scenario: [H7] exceptional, spread: a value from a spread array or a spread object literal is reported without fix
+  Given the source below
+  When the rule runs
+  Then it reports `instanceofFailure` at 4:45 covering "x instanceof NotFound" and at 5:10 covering "{ ...e } instanceof NotFound", both with data `{ name: 'NotFound' }`
+  And no fix is offered, because `x` has no type annotation and `{ ...e }` is not a plain identifier (a spread copy loses the class, so `instanceof` is always false there)
+```
+```ts
+import { Tagged } from '@better-effect/core';
+class NotFound extends Tagged('NotFound')<{ id: string }> {}
+export function count(errors: readonly NotFound[], e: NotFound): number {
+  const missing = [...errors].filter((x) => x instanceof NotFound).length;
+  return { ...e } instanceof NotFound ? missing + 1 : missing;
+}
 ```
 
 Unit tests are generated from this BDD description.
@@ -331,6 +444,20 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
+  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10 @H7 @DL-58
+  {
+    name: "[no-instanceof-failure] [H7] valid, H7 code that compares `e.name` or `e['name']` and never uses `instanceof` is silent",
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "class Gone extends Tagged('Gone')<{ id: string }> {}",
+      'export function label(e: NotFound | Gone): string {',
+      "  if (e.name === 'NotFound') return `missing ${e.id}`;",
+      "  if (e['name'] !== 'Gone') return 'other';",
+      '  return `gone ${e.id}`;',
+      '}',
+    ),
+  },
 ];
 
 const invalid: InvalidCase[] = [
@@ -354,7 +481,7 @@ const invalid: InvalidCase[] = [
       "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
       "class Gone extends Tagged('Gone')<{ id: string }> {}",
       'export function label(e: NotFound | Gone): string {',
-      "  if (e._tag === 'NotFound') {",
+      "  if (e.name === 'NotFound') {",
       '    return `missing ${e.id}`;',
       '  }',
       '  return `gone ${e.id}`;',
@@ -363,7 +490,7 @@ const invalid: InvalidCase[] = [
   },
   // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:auto @QG-10
   {
-    name: "[no-instanceof-failure] `!(e instanceof NotFound)` is rewritten to `e._tag !== 'NotFound'`",
+    name: "[no-instanceof-failure] `!(e instanceof NotFound)` is rewritten to `e.name !== 'NotFound'`",
     code: lines(
       "import { Tagged } from '@better-effect/core';",
       "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
@@ -378,7 +505,7 @@ const invalid: InvalidCase[] = [
       "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
       "class Gone extends Tagged('Gone')<{ id: string }> {}",
       'export function isOther(e: NotFound | Gone): boolean {',
-      "  return e._tag !== 'NotFound';",
+      "  return e.name !== 'NotFound';",
       '}',
     ),
   },
@@ -396,7 +523,7 @@ const invalid: InvalidCase[] = [
       "import { Tagged } from '@better-effect/core';",
       "class Gone extends Tagged('NotFound')<{}> {}",
       "class Other extends Tagged('Other')<{}> {}",
-      "export const isGone = (e: Gone | Other): boolean => e._tag === 'NotFound';",
+      "export const isGone = (e: Gone | Other): boolean => e.name === 'NotFound';",
     ),
   },
   // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:auto @QG-10
@@ -411,7 +538,7 @@ const invalid: InvalidCase[] = [
     output: lines(
       "import { Tagged, Timeout } from '@better-effect/core';",
       "class NotFound extends Tagged('NotFound')<{}> {}",
-      "export const isLate = (e: Timeout | NotFound): boolean => e._tag === 'Timeout';",
+      "export const isLate = (e: Timeout | NotFound): boolean => e.name === 'Timeout';",
     ),
   },
   // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10
@@ -526,9 +653,90 @@ const invalid: InvalidCase[] = [
       "class A extends Tagged('A')<{}> {}",
       "class B extends Tagged('B')<{}> {}",
       'export function oneOfTwo(e: A | B): boolean {',
-      "  return e._tag === 'A' || e._tag === 'B';",
+      "  return e.name === 'A' || e.name === 'B';",
       '}',
     ),
+  },
+  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:auto @QG-10 @H7 @DL-58 @PC-118 @DV-35
+  {
+    name: "[no-instanceof-failure] [H7] on H7 code that already reads `e.name`, `instanceof` is reported and the fix writes `e.name === 'NotFound'`",
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "class Gone extends Tagged('Gone')<{ id: string }> {}",
+      'export function label(e: NotFound | Gone): string {',
+      "  if (e.name === 'Gone') return `gone ${e.id}`;",
+      "  return e instanceof NotFound ? `missing ${e.id}` : 'other';",
+      '}',
+    ),
+    errors: [reportAt('instanceofFailure', 6, 10, { name: 'NotFound' })],
+    output: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "class Gone extends Tagged('Gone')<{ id: string }> {}",
+      'export function label(e: NotFound | Gone): string {',
+      "  if (e.name === 'Gone') return `gone ${e.id}`;",
+      "  return e.name === 'NotFound' ? `missing ${e.id}` : 'other';",
+      '}',
+    ),
+  },
+  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:auto @QG-10 @H7 @DL-58 @⚑LB-03
+  {
+    name: '[no-instanceof-failure] [H7] a legacy file that still reads `_tag` is still reported, the fix writes `name` and leaves the `_tag` read alone',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "class Gone extends Tagged('Gone')<{ id: string }> {}",
+      'export function label(e: NotFound | Gone): string {',
+      "  if (e._tag === 'Gone') return `gone ${e.id}`;",
+      "  if (!(e instanceof NotFound)) return 'other';",
+      '  return `missing ${e.id}`;',
+      '}',
+    ),
+    errors: [reportAt('instanceofFailure', 6, 9, { name: 'NotFound' })],
+    output: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "class Gone extends Tagged('Gone')<{ id: string }> {}",
+      'export function label(e: NotFound | Gone): string {',
+      "  if (e._tag === 'Gone') return `gone ${e.id}`;",
+      "  if (e.name !== 'NotFound') return 'other';",
+      '  return `missing ${e.id}`;',
+      '}',
+    ),
+  },
+  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10 @H7 @S-lint-04
+  {
+    name: '[no-instanceof-failure] [H7] exceptional, a computed key: a computed member on the right is not judged, a computed member on the left is reported without fix',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      'const failures = { NotFound };',
+      'export function check(e: NotFound, holder: { [key: string]: NotFound }, key: string): number {',
+      "  if (e instanceof failures['NotFound']) return 1;",
+      '  if (holder[key] instanceof NotFound) return 2;',
+      '  return 0;',
+      '}',
+    ),
+    errors: [reportAt('instanceofFailure', 6, 7, { name: 'NotFound' })],
+    output: null,
+  },
+  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10 @H7
+  {
+    name: '[no-instanceof-failure] [H7] exceptional, spread: a value from a spread array or a spread object literal is reported without fix',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      'export function count(errors: readonly NotFound[], e: NotFound): number {',
+      '  const missing = [...errors].filter((x) => x instanceof NotFound).length;',
+      '  return { ...e } instanceof NotFound ? missing + 1 : missing;',
+      '}',
+    ),
+    errors: [
+      reportAt('instanceofFailure', 4, 45, { name: 'NotFound' }),
+      reportAt('instanceofFailure', 5, 10, { name: 'NotFound' }),
+    ],
+    output: null,
   },
 ];
 
