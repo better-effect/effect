@@ -519,7 +519,8 @@ function spy<Args extends unknown[], Out>(impl: (...args: Args) => Out) {
 }
 
 const returns = <A>(value: A): Op<A> => op('returns')(() => Promise.resolve(value));
-const failsWith = <E>(error: E): Op<never, E> => op<{ errors: E }>('failsWith')(({ fail }) => fail(error));
+const failsWith = <E>(error: E): Op<never, E> =>
+  op<{ errors: E }>('failsWith')(({ fail }) => fail(error));
 const throws = (thrown: Error): Op<never> => op('throws')(() => Promise.reject(thrown));
 
 /** An op that settles only through its signal: it rejects with the abort reason. */
@@ -866,7 +867,9 @@ describe('core/transform', () => {
   });
 
   it('[B-Effect-coreconc01-83] the op returned by a handler runs with the same deps and context', async () => {
-    const source = op<{ errors: string; deps: { greeting: string } }>('source')(({ fail }) => fail('e1'));
+    const source = op<{ errors: string; deps: { greeting: string } }>('source')(({ fail }) =>
+      fail('e1'),
+    );
     const seen: { greeting?: string; signal?: AbortSignal; at?: number } = {};
     const second = op<{ deps: { greeting: string } }>('second')(({ deps, signal, now }) => {
       seen.greeting = deps.greeting;

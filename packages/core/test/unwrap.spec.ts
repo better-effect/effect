@@ -183,7 +183,9 @@ describe('core/unwrap', () => {
   it('[DL-62] unwrap at the edge of run', async () => {
     const n = new NotFound({ id: '9' });
     const seven = op('seven')(async () => Promise.resolve(7));
-    const missing = op<{ errors: NotFound }>('missing')(async (ctx) => Promise.resolve(ctx.fail(n)));
+    const missing = op<{ errors: NotFound }>('missing')(async (ctx) =>
+      Promise.resolve(ctx.fail(n)),
+    );
     expect(unwrap(await run(seven))).toBe(7);
     const result = await run(missing);
     expect(

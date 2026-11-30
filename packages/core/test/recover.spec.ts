@@ -311,7 +311,8 @@ function failureOf<A, E>(outcome: Result<A, E>): E {
 }
 
 const returns = <A>(value: A): Op<A> => op('returns')(() => Promise.resolve(value));
-const failsWith = <E>(error: E): Op<never, E> => op<{ errors: E }>('failsWith')(({ fail }) => fail(error));
+const failsWith = <E>(error: E): Op<never, E> =>
+  op<{ errors: E }>('failsWith')(({ fail }) => fail(error));
 const throws = (thrown: Error): Op<never> => op('throws')(() => Promise.reject(thrown));
 
 /** Settles only through the signal: rejects with the abort reason. */

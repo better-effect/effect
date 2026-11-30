@@ -532,7 +532,9 @@ function counted(counter: { n: number }, value: number): Op<number> {
 }
 
 function numberOp(n: number): Op<number, number> {
-  return op<{ errors: number }>('all-535')((ctx) => (n % 2 === 0 ? ctx.fail(n) : Promise.resolve(n)));
+  return op<{ errors: number }>('all-535')((ctx) =>
+    n % 2 === 0 ? ctx.fail(n) : Promise.resolve(n),
+  );
 }
 
 function finishedOf(log: string[]): number[] {

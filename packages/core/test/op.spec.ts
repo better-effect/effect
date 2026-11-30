@@ -842,7 +842,9 @@ describe('core/op', () => {
   ];
   for (const [label, value] of anyFailures) {
     it(`[B-Effect-coreconc02-02] any value can be the failure (${label})`, async () => {
-      const main = op<{ errors: unknown }>('main')(async ({ fail }) => Promise.resolve(fail(value)));
+      const main = op<{ errors: unknown }>('main')(async ({ fail }) =>
+        Promise.resolve(fail(value)),
+      );
       const result = await main(NONE);
       expect(result.kind === 'ok').toBe(false);
       expect(result.kind === 'failure' && Object.is(result.error, value)).toBe(true);
@@ -917,7 +919,9 @@ describe('core/op', () => {
           fail(new ConfigError({ path: 'port', message: 'port out of range' })),
         );
       });
-    const main = op<{ errors: ConfigError }>('main')(async ({ use }) => use(check(await use(load))));
+    const main = op<{ errors: ConfigError }>('main')(async ({ use }) =>
+      use(check(await use(load))),
+    );
     const outcome = await settle(main, NONE);
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && outcome.error.message).toBe('port out of range');
@@ -1125,7 +1129,9 @@ describe('core/op', () => {
 
   it('[B-Clock-coreconc01-02] the manual clock moves wall time and monotonic time apart', async () => {
     const clock = manualClock(1000);
-    const main = op<{ deps: { clock: ReturnType<typeof manualClock> } }>('main')(async ({ deps }) => {
+    const main = op<{ deps: { clock: ReturnType<typeof manualClock> } }>('main')(async ({
+      deps,
+    }) => {
       deps.clock.setWall(0);
       const afterSet = deps.clock.monotonic();
       await deps.clock.advance(100);
@@ -1137,7 +1143,9 @@ describe('core/op', () => {
   it('[B-Effect-coreconc01-44] elapsed time is measured with the monotonic reading, not with now differences', async () => {
     const clock = manualClock(5000);
     let wallDifference = Number.NaN;
-    const main = op<{ deps: { clock: ReturnType<typeof manualClock> } }>('main')(async ({ deps }) => {
+    const main = op<{ deps: { clock: ReturnType<typeof manualClock> } }>('main')(async ({
+      deps,
+    }) => {
       const m0 = deps.clock.monotonic();
       const n0 = deps.clock.now();
       await deps.clock.advance(100);

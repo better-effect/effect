@@ -63,21 +63,25 @@ class DbError extends Tagged('DbError')<{ cause: unknown }> {}
 class Forbidden extends Tagged('Forbidden') {}
 
 const loadUser = (id: string) =>
-  op<{ errors: NotFound | DbError; deps: { db: Db } }>('loadUser')(async ({ deps, signal, fail }) => {
-    const rows = await deps.db
-      .query('select * from users where id=$1', [id], { signal })
-      .catch((cause: unknown) => fail(new DbError({ cause })));
-    const first = rows[0];
-    if (first === undefined) return fail(new NotFound({ id }));
-    return first;
-  });
+  op<{ errors: NotFound | DbError; deps: { db: Db } }>('loadUser')(
+    async ({ deps, signal, fail }) => {
+      const rows = await deps.db
+        .query('select * from users where id=$1', [id], { signal })
+        .catch((cause: unknown) => fail(new DbError({ cause })));
+      const first = rows[0];
+      if (first === undefined) return fail(new NotFound({ id }));
+      return first;
+    },
+  );
 
 const adminPage = (id: string) =>
-  op<{ errors: NotFound | DbError | Forbidden; deps: { db: Db } }>('adminPage')(async ({ use, fail, now }) => {
-    const user = await use(loadUser(id));
-    if (!user.admin) return fail(new Forbidden());
-    return { user, at: now() };
-  });
+  op<{ errors: NotFound | DbError | Forbidden; deps: { db: Db } }>('adminPage')(
+    async ({ use, fail, now }) => {
+      const user = await use(loadUser(id));
+      if (!user.admin) return fail(new Forbidden());
+      return { user, at: now() };
+    },
+  );
 
 type Conn = { query(sql: string): Promise<unknown>; close(): Promise<void> };
 declare const dial: (url: string, o: { signal: AbortSignal }) => Promise<Conn>;
@@ -149,16 +153,20 @@ declare const cache: Cache;
     // @ts-expect-error NotFound and DbError are not declared
     return use(loadUser('1'));
   });
-  op<{ errors: NotFound | DbError | Forbidden; deps: { db: Db } }>('typetest-152')(async ({ use }) => {
-    const u = await use(loadUser('1'));
-    expectType<User>()(u);
-    return u;
-  });
+  op<{ errors: NotFound | DbError | Forbidden; deps: { db: Db } }>('typetest-152')(
+    async ({ use }) => {
+      const u = await use(loadUser('1'));
+      expectType<User>()(u);
+      return u;
+    },
+  );
 }
 
 // @scenario deps
 {
-  const needsCache = op<{ deps: { cache: Cache } }>('needsCache')(async ({ deps }) => deps.cache.get('k'));
+  const needsCache = op<{ deps: { cache: Cache } }>('needsCache')(async ({ deps }) =>
+    deps.cache.get('k'),
+  );
   op<{ errors: NotFound | DbError }>('typetest-162')(async ({ use }) => {
     // @ts-expect-error db is missing from the parent's deps
     return use(loadUser('1'));
@@ -334,7 +342,9 @@ async function earlyRead(target: Op<number, NotFound, {}>) {
 
   recover(adminPage('42'), { NotFound: (e) => expectType<NotFound>()(e) });
 
-  const fallback = op<{ errors: Forbidden; deps: { cache: Cache } }>('fallback')(async () => 'cached');
+  const fallback = op<{ errors: Forbidden; deps: { cache: Cache } }>('fallback')(
+    async () => 'cached',
+  );
   const viaOp = recover(loadUser('1'), { NotFound: () => fallback });
   expectType<Op<User | string, DbError | Forbidden, { db: Db } & { cache: Cache }>>()(viaOp);
 

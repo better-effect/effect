@@ -445,11 +445,13 @@ function userFixtures() {
       return row;
     });
   const loadUser = (id: string) =>
-    op<{ errors: NotFoundError | DbFailure; deps: { db: Db } }>('loadUser')(async ({ deps, use, fail }) => {
-      const rows = await use(dbCall((signal) => deps.db.query('select', [id], { signal })));
-      if (rows.length === 0) return fail(new NotFound({ id }));
-      return use(decodeUser(rows[0]));
-    });
+    op<{ errors: NotFoundError | DbFailure; deps: { db: Db } }>('loadUser')(
+      async ({ deps, use, fail }) => {
+        const rows = await use(dbCall((signal) => deps.db.query('select', [id], { signal })));
+        if (rows.length === 0) return fail(new NotFound({ id }));
+        return use(decodeUser(rows[0]));
+      },
+    );
   const adminPage = (id: string) =>
     op<{ errors: NotFoundError | DbFailure | ForbiddenError; deps: { db: Db } }>('adminPage')(
       async ({ use, fail, now }) => {
