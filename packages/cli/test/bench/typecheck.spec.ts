@@ -152,7 +152,7 @@ describe('bench typecheck', () => {
   });
 
   it('[bench-typecheck] a noisy series is measured again twice and then marked noisy', async () => {
-    const { ports, calls } = scripted(NOISY);
+    const { ports, calls } = scripted([...NOISY, ...NOISY, ...NOISY]);
     const result = await measureTypecheck(SIDE, 5, ports);
     expect(calls).toHaveLength(15);
     expect(result.checkTime.noisy).toBe(true);
