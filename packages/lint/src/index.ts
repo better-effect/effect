@@ -21,10 +21,12 @@ export type {
   YagniPlugin,
 } from './presets.ts';
 export { plugin as default } from './presets.ts';
-export { MAPPING, MAPPING_HASH } from './mapping.ts';
+export { GENERATED_NAMES, MAPPING, MAPPING_HASH } from './mapping.ts';
+export { GENERATES, MESSAGE_KEYS } from './mapping/site-keys.ts';
 export type {
   Confidence,
   FixKind,
+  GeneratedName,
   GeneratedModuleId,
   GroupId,
   GuideAnchor,

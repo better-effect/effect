@@ -263,8 +263,32 @@ const effectEntries: readonly MappingEntry[] = EFFECT_ROWS.filter(
   ),
 );
 
+/**
+ * Names that `effect` exports at its top level (not as a module member). A bare import of one has no automatic path, so
+ * its row is a generic manual row and the import rule keeps reporting the import (see `BARE_IMPORT_MODULES`).
+ */
+const bareImportEntries: readonly MappingEntry[] = [
+  build('pipe', '', {
+    replacement: 'nested data-first calls; the bare pipe import is left for the owner',
+    target: 'platform',
+    fix: 'manual',
+    rule: 'migrate-imports',
+    anchor: 'pipe',
+    source: 'C08:2192',
+  }),
+];
+
+/** Modules of the bare-import rows: they are no Effect module, so `migrate-imports` still reports an import of them. */
+export const BARE_IMPORT_MODULES: ReadonlySet<string> = new Set(
+  bareImportEntries.map((entry) => entry.module),
+);
+
 /** Every mapped Effect API. */
-export const MAPPING: readonly MappingEntry[] = [...SEED_ENTRIES, ...effectEntries];
+export const MAPPING: readonly MappingEntry[] = [
+  ...SEED_ENTRIES,
+  ...effectEntries,
+  ...bareImportEntries,
+];
 
 /** Lowercase hex SHA-256 of the canonical JSON of {@link MAPPING}; changes whenever any entry changes. */
 export const MAPPING_HASH: string = createHash('sha256')

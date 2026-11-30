@@ -7,6 +7,7 @@ import { collectEffectBindings, resolveEffectMember } from '../kit/effect-bindin
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import {
   fateOf,
+  BARE_IMPORT_MODULES,
   GENERATED_NAMES,
   guideUrl,
   KNOWN_NAMES,
@@ -56,7 +57,9 @@ const RETIRED: ReadonlySet<string> = new Set(RETIRED_NAMES);
 const KNOWN_BY_NAME: ReadonlyMap<string, KnownName> = new Map(
   KNOWN_NAMES.map((entry) => [entry.name, entry]),
 );
-const MODULES_WITH_ENTRIES: ReadonlySet<string> = new Set(MAPPING.map((entry) => entry.module));
+const MODULES_WITH_ENTRIES: ReadonlySet<string> = new Set(
+  MAPPING.map((entry) => entry.module).filter((module) => !BARE_IMPORT_MODULES.has(module)),
+);
 
 type DeclaredNode = Parameters<SourceCode['getDeclaredVariables']>[0];
 

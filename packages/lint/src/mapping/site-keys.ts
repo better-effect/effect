@@ -1,0 +1,36 @@
+import type { RuleId } from '../mapping.ts';
+
+/**
+ * Mapping key of a report whose source location names no mapped member (the report sits on a class name, a type
+ * annotation or a clock layer, not on `Module.member`). Keyed by `<rule>/<messageId>`; a rule message whose site key
+ * can be read from the source text needs no entry here. Every value is the key of a MAPPING row.
+ */
+export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = {
+  'migrate-pipe/autoPipe': 'Function.pipe',
+  'migrate-pipe/manualPipeArg': 'Function.pipe',
+  'migrate-pipe/manualPipeShape': 'Function.pipe',
+  'migrate-run/autoRun': 'Effect.runPromise',
+  'migrate-run/autoRunExit': 'Effect.runPromiseExit',
+  'migrate-run/autoRunSyncUnwrap': 'Effect.runSync',
+  'migrate-run/fallbackRunSync': 'Effect.runSync',
+  'migrate-run/fallbackRunFork': 'Effect.runFork',
+  'migrate-services/autoServiceInterface': 'Context.Service',
+  'migrate-services/autoServiceDeps': 'Context.Service',
+  'migrate-services/autoServiceFactory': 'Layer.succeed',
+  'migrate-services/autoLayerEntry': 'Layer.succeed',
+  'migrate-services/autoLayerMerge': 'Layer.mergeAll',
+  'migrate-services/autoLayerType': 'Layer.succeed',
+  'migrate-services/autoManagedRuntime': 'ManagedRuntime.make',
+  'migrate-time/autoFakeClock': 'TestClock',
+  'migrate-time/autoClockMover': 'TestClock',
+  'migrate-time/autoNow': 'Clock.currentTimeMillis',
+  'migrate-time/autoDuration': 'Duration.millis',
+  'migrate-combinators/autoFlip': 'Effect.flip',
+};
+
+/** Names of the generated modules that the rewrite of a mapping key emits (they are not better-effect exports, so they are not in `introduces`). */
+export const GENERATES: Readonly<Record<string, readonly string[]>> = {
+  'Effect.flip': ['flip'],
+  'Logger.make': ['consoleLogger'],
+  'Logger.layer': ['consoleLogger'],
+};

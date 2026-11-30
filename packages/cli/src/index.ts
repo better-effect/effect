@@ -106,7 +106,6 @@ export {
   CLI_VERSION,
   DEFAULT_STAGES,
   MAPPINGS_HASH_UNAVAILABLE,
-  RESIDUAL_GROUP,
   exitCodeOf,
   parseUpgradeArgs,
   upgrade,
@@ -118,5 +117,7 @@ export type {
   UpgradeRecord,
   UpgradeStages,
 } from './upgrade.ts';
+export { UNMAPPED_GROUP, resolveSite } from './report-sites.ts';
+export type { DraftFate, GeneratedNameRow, ResolvedSite } from './report-sites.ts';
 export { parseBenchArgs, runBenchCommand } from './bench-command.ts';
 export type { BenchOptions, ParsedBenchArgs } from './bench-command.ts';
