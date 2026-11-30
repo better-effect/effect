@@ -456,7 +456,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
   'no-ignored-outcome': {
     ignoredOutcome: [
       'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
-      'handle every `kind`, pass the result on, or in a test wrap it in `expectOk`',
+      'check `kind`, pass the result to `unwrap` or another function, or in a test wrap it in `expectOk`',
     ],
     expectOk: [
       'A test drops the result of `run` or `settle`',
