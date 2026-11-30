@@ -1,20 +1,31 @@
 /*
-# Feature: @better-effect/migrate-combinators (packages/lint, src/rules/migrate-combinators.ts)
+# Feature: yagni-effect/migrate-combinators (packages/lint, src/rules/migrate-combinators.ts)
 
-Task T-319. Rule kind: migration. Mode: syntax. Decision D-YE-09: value combinators and constructors outside generators: map, tap, as, asVoid, andThen, flatMap, succeed, sync, fail, die, provideService, filterOrFail, ignore, orDie, flip.
+Task T-771 (phase 3 re-plan; supersedes T-319, which left andThen, flatMap, fail, die, filterOrFail and flip to suggestions and manual items). Rule kind: migration. Mode: syntax. Fix: automatic everywhere (MG-01 T-02: callbacks returning effects become ops). Decision D-YE-09: value combinators and constructors outside generators: map, tap, as, asVoid, andThen, flatMap, succeed, sync, fail, die, provideService, filterOrFail, ignore, orDie, flip. Rule name in configs: `@better-effect/migrate-combinators`.
 
-Targets (core.d.ts section 6): `map(op, f)`, `tap(op, f)`, `orElse(op, handler)`, `provide(op, deps)`, `asResult(op)`; standalone constants become `op()(async () => ...)`.
+Targets (`ai-plans/bdd/core/`): `map(op, f)`, `tap(op, f)`, `orElse(op, handler)`, `provide(op, deps)`, `asResult(op)`; standalone constants and bodies become `op<Spec>()(async ({ use, fail }) => ...)` (spec by type queries `ErrorOf<typeof x>`, `ErrorOf<ReturnType<typeof f>>`, `Deps<...>`, D-YE-04). A thrown value in an op is a defect and keeps the ORIGINAL object (DV-03).
 
 Rules of ownership:
 - Only data-first calls are handled; pipes are rewritten earlier by migrate-pipe (D-YE-08).
-- Code inside `Effect.gen` / `Effect.fn` is owned by migrate-gen, except whole call expressions that this rule owns and that sit inside a `yield*` operand (inner-first, D-YE-05).
+- Code inside `Effect.gen` / `Effect.fn` is owned by migrate-gen, except whole call expressions this rule owns inside a `yield*` operand (inner-first, D-YE-05).
 - A node in callback-return position (`() => Effect.succeed(x)` as the handler of `catchTag`, `timeoutOrElse`, ...) belongs to the parent combinator's rule (`ownsCallbackReturns`); this rule reports nothing there.
-- Provided dependency keys are lowerCamel of the service class name (D-YE-03).
-- Imports are not edited here (D-YE-06).
+- A `flip` directly inside a runner belongs to migrate-run.
+- Provided dependency keys are lowerCamel of the service class name (D-YE-03). Imports are not edited here except the import of the generated `flip` helper (D-YE-06).
 
-Message ids: `autoCombinator` (auto), `suggestCombinator` (suggestion id `rewriteCombinator`), `manualFlatMap` (no fix, guide `#combinators`, "write a body", CC-08). Guide anchor `#combinators`; flip has `#flip`.
+Rewrites new in phase 3:
+- `Effect.andThen(a, (x) => b(x))` and `Effect.flatMap(a, (x) => b(x))` where the callback returns an effect (a call or an identifier) become an op body: `const x = await use(a); return await use(b(x));`. A callback returning a plain value (a literal, an operator expression, a member read, an object) stays `map(a, f)`. The syntax test is a heuristic; a wrong guess is a type error that the typecheck step of the loop repairs.
+- `Effect.andThen(a, b)` with an effect value (not a function) becomes `await use(a); return await use(b);`; when `b` is `Effect.fail(e)` the second statement is `return fail(e)`.
+- `Effect.filterOrFail(op, pred, orFail)` becomes an op body `if (!pred(v)) return fail(orFail(v));` returning `v`; function literals are inlined and their parameter names are used for the variable.
+- Standalone `Effect.fail(e)` becomes `op<{ errors: ... }>()(async ({ fail }) => fail(e))`; `Effect.die(e)` becomes `op()(async () => { throw e; })` (a defect with the original value).
+- Standalone `Effect.flip(op)` becomes `flip(op)` from the generated helper `src/migrated/flip.ts` (written by the CLI from `asResult` and `fail`; this rule only adds the import).
 
-How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
+Message ids and texts (what is wrong, then Fix):
+- `autoCombinator`: "This Effect combinator has a direct counterpart. Fix: use the data-first function (`map`, `tap`, `provide`, `orElse`)."
+- `autoBody`: "A callback that returns an effect becomes an op body. Fix: write `op<Spec>()(async ({ use, fail }) => { ... })` with `await use(...)`."
+- `autoOp`: "A standalone failure or defect is an op. Fix: `op()(async ({ fail }) => fail(e))` or `op()(async () => { throw e; })`."
+- `autoFlip`: "`flip` has no core counterpart. Fix: import the generated `flip` helper."
+
+Guide anchors `#combinators`, `#flip`. How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
 
 Background:
 ```gherkin
@@ -24,7 +35,7 @@ Background:
   And the host is any of oxlint, ESLint 10 or rslint
 ```
 
-## Auto
+## Auto (kept from the earlier wave)
 
 ```gherkin
 @rule:migrate-combinators @fix:auto @map:Effect.map @D-YE-09 @pr55:src/aws.ts:39
@@ -145,12 +156,11 @@ orElse(x, (e) => { throw e; });
 ```
 
 ```gherkin
-@rule:migrate-combinators @fix:auto @map:Effect.andThen @D-YE-09 @pr55:src/cli/aws-secrets.ts:50
-Scenario: andThen with a function argument
+@rule:migrate-combinators @fix:auto @phase3 @MG-01 @map:Effect.andThen @D-YE-09 @pr55:src/cli/aws-secrets.ts:50
+Scenario: andThen with a function that returns a plain value
   Given `Effect.andThen(a, (x) => g(x))` where the function returns a plain value
   When the rule runs with --fix
   Then it becomes `map(a, (x) => g(x))`
-  And when the function body is not recognisably a plain value the rule reports `manualFlatMap` instead
 ```
 ```ts
 Effect.andThen(a, (x) => x + 1);
@@ -158,6 +168,157 @@ Effect.andThen(a, (x) => x + 1);
 ```ts
 map(a, (x) => x + 1);
 ```
+
+## Auto (phase 3)
+
+```gherkin
+@rule:migrate-combinators @fix:auto @phase3 @MG-01 @D-02 @map:Effect.andThen @map:Effect.flatMap @pr55:src/cli/aws-secrets.ts:50
+Scenario: andThen and flatMap with a function that returns an effect
+  Given `Effect.andThen(a, (x) => b(x))` and `Effect.flatMap(a, (x) => b(x))`
+  When the rule runs with --fix
+  Then each reports `autoBody` and becomes an op body that awaits the source, then the effect the function returns
+```
+```ts
+const t1 = Effect.andThen(a, (x) => b(x));
+const t2 = Effect.flatMap(a, (x) => b(x));
+```
+```ts
+const t1 = op<{ errors: ErrorOf<typeof a> | ErrorOf<ReturnType<typeof b>>; deps: Deps<typeof a> & Deps<ReturnType<typeof b>> }>()(async ({ use }) => {
+  const x = await use(a);
+  return await use(b(x));
+});
+const t2 = op<{ errors: ErrorOf<typeof a> | ErrorOf<ReturnType<typeof b>>; deps: Deps<typeof a> & Deps<ReturnType<typeof b>> }>()(async ({ use }) => {
+  const x = await use(a);
+  return await use(b(x));
+});
+```
+
+```gherkin
+@rule:migrate-combinators @fix:auto @phase3 @MG-01 @D-02 @map:Effect.andThen
+Scenario: andThen with an effect value, not a function
+  Given `Effect.andThen(a, next)` where `next` is an identifier of an effect
+  When the rule runs with --fix
+  Then the body awaits both ops in order and returns the second value
+```
+```ts
+const t = Effect.andThen(a, next);
+```
+```ts
+const t = op<{ errors: ErrorOf<typeof a> | ErrorOf<typeof next>; deps: Deps<typeof a> & Deps<typeof next> }>()(async ({ use }) => {
+  await use(a);
+  return await use(next);
+});
+```
+
+```gherkin
+@rule:migrate-combinators @fix:auto @phase3 @MG-01 @map:Effect.andThen @pr55:src/cli/aws-secrets.ts:50
+Scenario: andThen whose second operand is a failure
+  Given `Effect.andThen(stripe.remove(id), Effect.fail(new Seed()))`
+  When the rule runs with --fix
+  Then the body awaits the first op and returns `fail(...)` for the second
+```
+```ts
+const t = Effect.andThen(stripe.remove(id), Effect.fail(new Seed()));
+```
+```ts
+const t = op<{ errors: ErrorOf<ReturnType<typeof stripe.remove>> | Seed }>()(async ({ use, fail }) => {
+  await use(stripe.remove(id));
+  return fail(new Seed());
+});
+```
+
+```gherkin
+@rule:migrate-combinators @fix:auto @phase3 @MG-01 @map:Effect.filterOrFail @pr55:src/secrets.ts:42
+Scenario: filterOrFail with function literals
+  Given the source below
+  When the rule runs with --fix
+  Then the predicate parameter names the awaited value, the predicate body is inlined negated, and the thunk body is the failure
+  And the spec unions `ErrorOf<typeof get>` with the new error
+```
+```ts
+const checked = Effect.filterOrFail(get, (s) => !s.startsWith(P), () => new Unseeded());
+```
+```ts
+const checked = op<{ errors: ErrorOf<typeof get> | Unseeded; deps: Deps<typeof get> }>()(async ({ use, fail }) => {
+  const s = await use(get);
+  if (!(!s.startsWith(P))) return fail(new Unseeded());
+  return s;
+});
+```
+
+```gherkin
+@rule:migrate-combinators @fix:auto @phase3 @MG-01 @map:Effect.filterOrFail
+Scenario: filterOrFail with function references
+  Given the predicate and the failure builder are identifiers
+  When the rule runs with --fix
+  Then they are called with the awaited value
+```
+```ts
+const checked = Effect.filterOrFail(get, isValid, reject);
+```
+```ts
+const checked = op<{ errors: ErrorOf<typeof get> | ReturnType<typeof reject>; deps: Deps<typeof get> }>()(async ({ use, fail }) => {
+  const v = await use(get);
+  if (!isValid(v)) return fail(reject(v));
+  return v;
+});
+```
+
+```gherkin
+@rule:migrate-combinators @fix:auto @phase3 @MG-01 @map:Effect.fail
+Scenario: standalone fail becomes a failing op
+  Given `Effect.fail(new Gone())` outside a generator and not a callback return
+  When the rule runs with --fix
+  Then it reports `autoOp` and the output is an op declaring the error
+```
+```ts
+const gone = Effect.fail(new Gone());
+```
+```ts
+const gone = op<{ errors: Gone }>()(async ({ fail }) => fail(new Gone()));
+```
+
+```gherkin
+@rule:migrate-combinators @fix:auto @phase3 @DV-03 @map:Effect.die @pr55:test/endpoint.test.ts:54
+Scenario: die becomes a defect op that keeps the original error
+  Given `Effect.die(new Error('EACCES'))`
+  When the rule runs with --fix
+  Then the output is an op whose body throws the same value (a defect, the original object, as in the endpoint test)
+```
+```ts
+const broken = Effect.die(new Error('EACCES'));
+```
+```ts
+const broken = op()(async () => { throw new Error('EACCES'); });
+```
+
+```gherkin
+@rule:migrate-combinators @fix:auto @phase3 @DV-02 @map:Effect.flip
+Scenario: standalone flip uses the generated helper
+  Given `Effect.flip(write)` outside a runner
+  When the rule runs with --fix
+  Then it reports `autoFlip`, becomes `flip(write)` and the import of the generated helper `src/migrated/flip.ts` is added
+```
+```ts
+const failures = Effect.flip(write);
+```
+```ts
+import { flip } from './migrated/flip.ts';
+const failures = flip(write);
+```
+
+```gherkin
+@rule:migrate-combinators @fix:none @phase3 @DV-02 @map:Effect.flip
+Scenario: flip directly inside a runner belongs to migrate-run
+  Given `Effect.runPromise(Effect.flip(write))`
+  When the rule runs
+  Then it reports nothing, and migrate-run rewrites the whole expression
+```
+```ts
+Effect.runPromise(Effect.flip(write));
+```
+
+## Callback-return position, generators, valid
 
 ```gherkin
 @rule:migrate-combinators @fix:none @map:Effect.succeed @D-YE-05
@@ -180,104 +341,6 @@ Scenario: inside a generator the combinator is left to migrate-gen
 ```ts
 Effect.gen(function* () { const a = yield* Effect.succeed(1); return a; });
 ```
-
-## Suggest
-
-```gherkin
-@rule:migrate-combinators @fix:suggest @map:Effect.fail @D-YE-09
-Scenario: standalone fail becomes a failing op
-  Given `Effect.fail(new Gone())` outside a generator and not a callback return
-  When the rule runs with suggestions applied
-  Then it reports `suggestCombinator`, the autofix output equals the input
-  And suggestion `rewriteCombinator` yields the second block
-```
-```ts
-Effect.fail(new Gone());
-```
-```ts
-op<{ errors: Gone }>()(async ({ fail }) => fail(new Gone()));
-```
-
-```gherkin
-@rule:migrate-combinators @fix:suggest @map:Effect.die @D-YE-09 @pr55:test/endpoint.test.ts:54
-Scenario: die becomes a defect op
-  Given `Effect.die(new Error('EACCES'))`
-  When the rule runs with suggestions applied
-  Then the suggestion is an op whose body throws the same value (a defect, as in the endpoint test)
-```
-```ts
-Effect.die(new Error('EACCES'));
-```
-```ts
-op()(async () => { throw new Error('EACCES'); });
-```
-
-```gherkin
-@rule:migrate-combinators @fix:suggest @map:Effect.filterOrFail @D-YE-09 @pr55:src/secrets.ts:42
-Scenario: filterOrFail
-  Given the source below
-  When the rule runs with suggestions applied
-  Then the suggestion is an op that uses the source, tests the negation of the predicate, and fails with the thunk result
-  And the spec unions `ErrorOf<typeof get>` with the new error
-```
-```ts
-Effect.filterOrFail(get, (s) => !s.startsWith(P), () => new Unseeded());
-```
-```ts
-op<{ errors: ErrorOf<typeof get> | Unseeded; deps: Deps<typeof get> }>()(async ({ use, fail }) => {
-  const v = await use(get);
-  if (!(!v.startsWith(P))) return fail(new Unseeded());
-  return v;
-});
-```
-
-```gherkin
-@rule:migrate-combinators @fix:suggest @map:Effect.flip @D-YE-09 @pr55:test/aws-secrets.test.ts:23
-Scenario: flip
-  Given `Effect.flip(write)`
-  When the rule runs with suggestions applied
-  Then the suggestion turns the failure into the value
-  And a note says success becomes `undefined` (guide `#flip`)
-```
-```ts
-Effect.flip(write);
-```
-```ts
-map(asResult(write), (r) => (r.ok ? undefined : r.error));
-```
-
-```gherkin
-@rule:migrate-combinators @fix:suggest @map:Effect.andThen @D-YE-09
-Scenario: andThen with an effect value, not a function
-  Given `Effect.andThen(a, b)` where `b` is an identifier or call
-  When the rule runs with suggestions applied
-  Then no autofix is offered, because the op body `await use(a); return await use(b)` widens the spec
-  And the suggestion produces that body with a type-query spec
-```
-```ts
-Effect.andThen(stripe.remove(id), Effect.fail(new Seed()));
-```
-```ts
-op<{ errors: ErrorOf<ReturnType<typeof stripe.remove>> | Seed }>()(async ({ use, fail }) => {
-  await use(stripe.remove(id));
-  return fail(new Seed());
-});
-```
-
-## Manual
-
-```gherkin
-@rule:migrate-combinators @fix:manual @map:Effect.flatMap @D-YE-09
-Scenario: flatMap with a function
-  Given `Effect.flatMap(a, (x) => b(x))`
-  When the rule runs
-  Then it reports `manualFlatMap` at 1:1 with the hint "write a body with use" and offers no fix
-```
-```ts
-Effect.flatMap(a, (x) => b(x));
-```
-
-## Valid, idempotency, host parity
 
 ```gherkin
 @rule:migrate-combinators @fix:none @D-YE-09
@@ -328,23 +391,20 @@ Unit tests are generated from this BDD description.
 
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
-import { report, reportAt, reportWithSuggestions } from '../support/cases.ts';
+import { report, reportAt } from '../support/cases.ts';
 import { migrateCombinatorsRule } from '../../src/rules/migrate-combinators.ts';
 
-// The scenarios omit imports; the Background says `Effect` is imported from effect.
-// This header is prepended to code and output of the cases that need it (reports then sit on line 2).
+// The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
+// code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
+// rule (D-YE-06), so the header is identical in the output.
 const HEADER = "import { Effect } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
   {
-    name: '[migrate-combinators] already migrated',
-    code: withHeader('map(load, f);'),
-  },
-  {
-    name: '[migrate-combinators] a local object named Effect (not imported from effect)',
-    code: lines('const Effect = { map: (a: number) => a };', 'Effect.map(1);'),
+    name: '[migrate-combinators] flip directly inside a runner belongs to migrate-run',
+    code: withHeader('Effect.runPromise(Effect.flip(write));'),
   },
   {
     name: '[migrate-combinators] the callback-return position is owned by the parent rule',
@@ -354,31 +414,15 @@ const valid: ValidCase[] = [
     name: '[migrate-combinators] inside a generator the combinator is left to migrate-gen',
     code: withHeader('Effect.gen(function* () { const a = yield* Effect.succeed(1); return a; });'),
   },
+  {
+    name: '[migrate-combinators] already migrated',
+    code: withHeader('map(load, f);'),
+  },
+  {
+    name: '[migrate-combinators] a local object named Effect',
+    code: lines('const Effect = { map: (a: number) => a };', 'Effect.map(1);'),
+  },
 ];
-
-/** One auto scenario: `count` `autoCombinator` reports and the rewritten source. */
-function auto(title: string, code: string, output: string, count = 1): InvalidCase {
-  return {
-    name: `[migrate-combinators] ${title}`,
-    code: withHeader(code),
-    errors: Array.from({ length: count }, () => report('autoCombinator')),
-    output: withHeader(output),
-  };
-}
-
-/** One suggest scenario: a single `suggestCombinator` report with the `rewriteCombinator` suggestion. */
-function suggest(title: string, code: string, suggestion: string): InvalidCase {
-  return {
-    name: `[migrate-combinators] ${title}`,
-    code: withHeader(code),
-    errors: [
-      reportWithSuggestions('suggestCombinator', [
-        { messageId: 'rewriteCombinator', output: withHeader(suggestion) },
-      ]),
-    ],
-    output: null,
-  };
-}
 
 const invalid: InvalidCase[] = [
   {
@@ -387,91 +431,157 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoCombinator', 2, 1)],
     output: withHeader('map(load, (r) => r.x);'),
   },
-  auto('data-first tap', 'Effect.tap(load, (r) => log(r));', 'tap(load, (r) => log(r));'),
-  auto(
-    'as and asVoid become map with a constant thunk',
-    lines('Effect.as(emit(e), res);', 'Effect.asVoid(write);'),
-    lines('map(emit(e), () => res);', 'map(write, () => undefined);'),
-    2,
-  ),
-  auto(
-    'as with an object literal value is parenthesised',
-    'Effect.as(x, { ok: true });',
-    'map(x, () => ({ ok: true }));',
-  ),
-  auto(
-    'provideService uses a lowerCamel key',
-    'Effect.provideService(query, LifecycleTable, table);',
-    'provide(query, { lifecycleTable: table });',
-  ),
-  auto(
-    'succeed and sync as standalone ops',
-    lines('const z = Effect.succeed(0);', 'const t = Effect.sync(() => Date.now());'),
-    lines('const z = op()(async () => 0);', 'const t = op()(async () => Date.now());'),
-    2,
-  ),
-  auto(
-    'Effect.sync around console.log stays a plain top-level log call',
-    'const emit = (line: string) => Effect.sync(() => console.log(line));',
-    'const emit = (line: string) => op()(async () => console.log(line));',
-  ),
-  auto(
-    'ignore and orDie',
-    lines('Effect.ignore(rm);', 'Effect.orDie(x);'),
-    lines('orElse(rm, () => undefined);', 'orElse(x, (e) => { throw e; });'),
-    2,
-  ),
-  auto(
-    'andThen with a function argument',
-    'Effect.andThen(a, (x) => x + 1);',
-    'map(a, (x) => x + 1);',
-  ),
-  auto(
-    'same output in every host for map',
-    'Effect.map(load, (r) => r.x)',
-    'map(load, (r) => r.x)',
-  ),
-  suggest(
-    'standalone fail becomes a failing op',
-    'Effect.fail(new Gone());',
-    'op<{ errors: Gone }>()(async ({ fail }) => fail(new Gone()));',
-  ),
-  suggest(
-    'die becomes a defect op',
-    "Effect.die(new Error('EACCES'));",
-    "op()(async () => { throw new Error('EACCES'); });",
-  ),
-  suggest(
-    'filterOrFail',
-    'Effect.filterOrFail(get, (s) => !s.startsWith(P), () => new Unseeded());',
-    lines(
-      'op<{ errors: ErrorOf<typeof get> | Unseeded; deps: Deps<typeof get> }>()(async ({ use, fail }) => {',
-      '  const v = await use(get);',
-      '  if (!(!v.startsWith(P))) return fail(new Unseeded());',
-      '  return v;',
-      '});',
-    ),
-  ),
-  suggest(
-    'flip',
-    'Effect.flip(write);',
-    'map(asResult(write), (r) => (r.ok ? undefined : r.error));',
-  ),
-  suggest(
-    'andThen with an effect value, not a function',
-    'Effect.andThen(stripe.remove(id), Effect.fail(new Seed()));',
-    lines(
-      'op<{ errors: ErrorOf<ReturnType<typeof stripe.remove>> | Seed }>()(async ({ use, fail }) => {',
-      '  await use(stripe.remove(id));',
-      '  return fail(new Seed());',
-      '});',
-    ),
-  ),
   {
-    name: '[migrate-combinators] flatMap with a function',
-    code: withHeader('Effect.flatMap(a, (x) => b(x));'),
-    errors: [reportAt('manualFlatMap', 2, 1)],
-    output: null,
+    name: '[migrate-combinators] data-first tap',
+    code: withHeader('Effect.tap(load, (r) => log(r));'),
+    errors: [report('autoCombinator')],
+    output: withHeader('tap(load, (r) => log(r));'),
+  },
+  {
+    name: '[migrate-combinators] as and asVoid become map with a constant thunk',
+    code: withHeader(lines('Effect.as(emit(e), res);', 'Effect.asVoid(write);')),
+    errors: [report('autoCombinator'), report('autoCombinator')],
+    output: withHeader(lines('map(emit(e), () => res);', 'map(write, () => undefined);')),
+  },
+  {
+    name: '[migrate-combinators] as with an object literal value is parenthesised',
+    code: withHeader('Effect.as(x, { ok: true });'),
+    errors: [report('autoCombinator')],
+    output: withHeader('map(x, () => ({ ok: true }));'),
+  },
+  {
+    name: '[migrate-combinators] provideService uses a lowerCamel key',
+    code: withHeader('Effect.provideService(query, LifecycleTable, table);'),
+    errors: [report('autoCombinator')],
+    output: withHeader('provide(query, { lifecycleTable: table });'),
+  },
+  {
+    name: '[migrate-combinators] succeed and sync as standalone ops',
+    code: withHeader(
+      lines('const z = Effect.succeed(0);', 'const t = Effect.sync(() => Date.now());'),
+    ),
+    errors: [report('autoOp'), report('autoOp')],
+    output: withHeader(
+      lines('const z = op()(async () => 0);', 'const t = op()(async () => Date.now());'),
+    ),
+  },
+  {
+    name: '[migrate-combinators] Effect.sync around console.log stays a plain top-level log call',
+    code: withHeader('const emit = (line: string) => Effect.sync(() => console.log(line));'),
+    errors: [report('autoOp')],
+    output: withHeader('const emit = (line: string) => op()(async () => console.log(line));'),
+  },
+  {
+    name: '[migrate-combinators] ignore and orDie',
+    code: withHeader(lines('Effect.ignore(rm);', 'Effect.orDie(x);')),
+    errors: [report('autoCombinator'), report('autoCombinator')],
+    output: withHeader(lines('orElse(rm, () => undefined);', 'orElse(x, (e) => { throw e; });')),
+  },
+  {
+    name: '[migrate-combinators] andThen with a function that returns a plain value',
+    code: withHeader('Effect.andThen(a, (x) => x + 1);'),
+    errors: [report('autoCombinator')],
+    output: withHeader('map(a, (x) => x + 1);'),
+  },
+  {
+    name: '[migrate-combinators] andThen and flatMap with a function that returns an effect',
+    code: withHeader(
+      lines(
+        'const t1 = Effect.andThen(a, (x) => b(x));',
+        'const t2 = Effect.flatMap(a, (x) => b(x));',
+      ),
+    ),
+    errors: [report('autoBody'), report('autoBody')],
+    output: withHeader(
+      lines(
+        'const t1 = op<{ errors: ErrorOf<typeof a> | ErrorOf<ReturnType<typeof b>>; deps: Deps<typeof a> & Deps<ReturnType<typeof b>> }>()(async ({ use }) => {',
+        '  const x = await use(a);',
+        '  return await use(b(x));',
+        '});',
+        'const t2 = op<{ errors: ErrorOf<typeof a> | ErrorOf<ReturnType<typeof b>>; deps: Deps<typeof a> & Deps<ReturnType<typeof b>> }>()(async ({ use }) => {',
+        '  const x = await use(a);',
+        '  return await use(b(x));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-combinators] andThen with an effect value, not a function',
+    code: withHeader('const t = Effect.andThen(a, next);'),
+    errors: [report('autoBody')],
+    output: withHeader(
+      lines(
+        'const t = op<{ errors: ErrorOf<typeof a> | ErrorOf<typeof next>; deps: Deps<typeof a> & Deps<typeof next> }>()(async ({ use }) => {',
+        '  await use(a);',
+        '  return await use(next);',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-combinators] andThen whose second operand is a failure',
+    code: withHeader('const t = Effect.andThen(stripe.remove(id), Effect.fail(new Seed()));'),
+    errors: [report('autoBody')],
+    output: withHeader(
+      lines(
+        'const t = op<{ errors: ErrorOf<ReturnType<typeof stripe.remove>> | Seed }>()(async ({ use, fail }) => {',
+        '  await use(stripe.remove(id));',
+        '  return fail(new Seed());',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-combinators] filterOrFail with function literals',
+    code: withHeader(
+      'const checked = Effect.filterOrFail(get, (s) => !s.startsWith(P), () => new Unseeded());',
+    ),
+    errors: [report('autoBody')],
+    output: withHeader(
+      lines(
+        'const checked = op<{ errors: ErrorOf<typeof get> | Unseeded; deps: Deps<typeof get> }>()(async ({ use, fail }) => {',
+        '  const s = await use(get);',
+        '  if (!(!s.startsWith(P))) return fail(new Unseeded());',
+        '  return s;',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-combinators] filterOrFail with function references',
+    code: withHeader('const checked = Effect.filterOrFail(get, isValid, reject);'),
+    errors: [report('autoBody')],
+    output: withHeader(
+      lines(
+        'const checked = op<{ errors: ErrorOf<typeof get> | ReturnType<typeof reject>; deps: Deps<typeof get> }>()(async ({ use, fail }) => {',
+        '  const v = await use(get);',
+        '  if (!isValid(v)) return fail(reject(v));',
+        '  return v;',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-combinators] standalone fail becomes a failing op',
+    code: withHeader('const gone = Effect.fail(new Gone());'),
+    errors: [report('autoOp')],
+    output: withHeader(
+      'const gone = op<{ errors: Gone }>()(async ({ fail }) => fail(new Gone()));',
+    ),
+  },
+  {
+    name: '[migrate-combinators] die becomes a defect op that keeps the original error',
+    code: withHeader("const broken = Effect.die(new Error('EACCES'));"),
+    errors: [report('autoOp')],
+    output: withHeader("const broken = op()(async () => { throw new Error('EACCES'); });"),
+  },
+  {
+    name: '[migrate-combinators] standalone flip uses the generated helper',
+    code: withHeader('const failures = Effect.flip(write);'),
+    errors: [report('autoFlip')],
+    output: withHeader(
+      lines("import { flip } from './migrated/flip.ts';", 'const failures = flip(write);'),
+    ),
   },
 ];
 
