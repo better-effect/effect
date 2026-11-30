@@ -447,19 +447,26 @@ export function queryOf(
   return scopedAt(readQuery(node, coreOf, text), site);
 }
 
-/** `type` when there is no `site` or nothing it reads with `typeof` is declared inside `site` (see `queryOf`). */
-function scopedAt(type: string | undefined, site: NodeRecord | undefined): string | undefined {
-  return site === undefined ? type : inScopeAt(type, site);
+/**
+ * `type` when there is no `site` or nothing it reads with `typeof` is declared inside `site`, `hoisted` names apart
+ * (see `queryOf`, `inScopeAt`).
+ */
+function scopedAt(
+  type: string | undefined,
+  site: NodeRecord | undefined,
+  hoisted?: ReadonlySet<string>,
+): string | undefined {
+  return site === undefined ? type : inScopeAt(type, site, hoisted);
 }
 
 /** Recovered entries (see `recoveredParts`) when neither names anything declared inside `site`. */
 function scopedParts(
   parts: CallSpecParts | undefined,
   site: NodeRecord | undefined,
+  hoisted?: ReadonlySet<string>,
 ): CallSpecParts | undefined {
-  return parts === undefined || scopedAt(`${parts.error} & ${parts.deps}`, site) === undefined
-    ? undefined
-    : parts;
+  const both = parts === undefined ? undefined : `${parts.error} & ${parts.deps}`;
+  return scopedAt(both, site, hoisted) === undefined ? undefined : parts;
 }
 
 /** Class name of a `new X(...)` expression. */
@@ -576,25 +583,28 @@ export function textOf(sourceCode: SourceCode, node: NodeRecord): string {
  * call states nothing: `ReturnType<typeof all>` of a generic function erases its type arguments, so naming it would
  * declare the wrong deps. With a `site` (see `queryOf`), an entry that names something declared inside it is dropped
  * the same way (T-1395): a recover keeps the deps of `op` when those are in scope, any other call keeps no entry, so
- * an out-of-scope name is never written and repair adds what tsc reports. Undefined when the callee is not a path.
+ * an out-of-scope name is never written and repair adds what tsc reports. `hoisted` names a local of `site` that a later
+ * rewrite moves to module level (migrate-cache's memo hoist), which may be written. Undefined when the callee is not a
+ * path.
  */
 export function callSpecOf(
   node: NodeRecord,
   coreOf: CoreCallee,
   text?: TextOf,
   site?: NodeRecord,
+  hoisted?: ReadonlySet<string>,
 ): CallSpec | undefined {
   const core = coreOf(node['callee']);
   const args = node['arguments'] as Args;
   const recovering = core !== undefined && RECOVERING.has(core);
   const recovered = recovering
-    ? scopedParts(recoveredParts(core, args, coreOf, text), site)
+    ? scopedParts(recoveredParts(core, args, coreOf, text), site, hoisted)
     : undefined;
   if (recovered !== undefined) return recovered;
   const raw = readQuery(node, coreOf, text);
-  const query = scopedAt(raw, site);
+  const query = scopedAt(raw, site, hoisted);
   if (query !== undefined) return { error: `ErrorOf<${query}>`, deps: `Deps<${query}>` };
   if (raw === undefined && (core === undefined || !COMBINATORS.has(core))) return undefined;
-  const inner = recovering ? scopedAt(innerQuery(args, coreOf, text), site) : undefined;
+  const inner = recovering ? scopedAt(innerQuery(args, coreOf, text), site, hoisted) : undefined;
   return { error: '', deps: inner === undefined ? undefined : `Deps<${inner}>` };
 }

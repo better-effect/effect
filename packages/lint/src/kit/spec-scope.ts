@@ -29,14 +29,22 @@ export function declaresWithin(node: NodeRecord, name: string): boolean {
   );
 }
 
+const NONE: ReadonlySet<string> = new Set();
+
 /**
  * `type` when every name it reads with `typeof` is declared nowhere inside `site`, undefined otherwise. `site` is the
  * outermost node between the query and the op spec (the generator body, a callback, the queried node itself): what it
  * declares is out of scope where the spec is written, and anything else visible inside it is visible there too.
+ * `hoisted` names are declared inside `site` but moved to module level by a later rewrite, so they stay in scope.
  */
-export function inScopeAt(type: string | undefined, site: NodeRecord): string | undefined {
+export function inScopeAt(
+  type: string | undefined,
+  site: NodeRecord,
+  hoisted: ReadonlySet<string> = NONE,
+): string | undefined {
   if (type === undefined) return undefined;
-  return typeofRoots(type).some((root) => declaresWithin(site, root)) ? undefined : type;
+  const local = (root: string): boolean => !hoisted.has(root) && declaresWithin(site, root);
+  return typeofRoots(type).some(local) ? undefined : type;
 }
 
 /** True when the module declares or imports `name` at its top level. */

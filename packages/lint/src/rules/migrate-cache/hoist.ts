@@ -314,6 +314,20 @@ export function planHoist(call: NodeRecord, wrapper: NodeRecord): HoistPlan | un
   return { declaration: site.declaration, host, name: site.name };
 }
 
+/**
+ * True when `planHoist` will move `const name = yield* <call>` out of the generator `fn` once migrate-gen has made `fn`
+ * an op body (T-1317, T-1399): the same declaration, read checks and name check, taken before the rewrite. migrate-gen
+ * keeps `typeof name` in the op spec for such a local, which becomes a module name (T-1395).
+ */
+export function hoistsFromGenerator(call: NodeRecord, wrapper: NodeRecord): boolean {
+  const site = hoistSiteOf(wrapper);
+  const program = programOf(call);
+  if (site === undefined || program === undefined || site.fn['generator'] !== true) return false;
+  const host = hostStatement(site.fn);
+  if (host === undefined || !readsSurviveHoist(call, host)) return false;
+  return !declaredNames(program, site.declarator).has(site.name);
+}
+
 /** Constants and classes declared by the statements that follow `host` (not yet initialised where a hoisted memo would sit). */
 function laterNames(host: NodeRecord): ReadonlySet<string> {
   const body = parentOf(host)?.['body'];
