@@ -1,5 +1,5 @@
 /*
-Feature: be upgrade
+Feature: better-effect upgrade
   As a developer moving an Effect project to better-effect
   I want one command that runs every stage in order and reports one exit code
   So that the migration is repeatable, checkable and never half-announced

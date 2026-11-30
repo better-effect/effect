@@ -1,7 +1,7 @@
 import type { Node } from '@oxlint/plugins';
 import { asRecord, childNodes, isRecord, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { betterEffectNames, betterEffectNamespaces } from '../../kit/be-imports.ts';
+import { betterEffectNames, betterEffectNamespaces } from '../../kit/better-effect-imports.ts';
 import { taggedHeritage } from '../../kit/failure-tag.ts';
 
 /** Tag of the core `Timeout` failure. */

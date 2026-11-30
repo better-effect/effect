@@ -1,6 +1,6 @@
 # cli
 
-be: deterministic Effect to better-effect migration CLI.
+better-effect: deterministic Effect to better-effect migration CLI.
 
 Status: skeleton — no public API yet.
 

@@ -1,7 +1,7 @@
 /*
 # yagni-effect/no-generator-ops
 
-Enforcer rule, phase 3 (catalogue #43, voice name kept; QG-11, DV-13, CK-05). Op bodies are plain `async` functions that call `await use(...)`; a generator body is the Effect style and has no meaning in better-effect (core.d.ts: `op()(body)` takes an async function). The fixer for leftovers is the migration rule `migrate-gen` (run through `be upgrade`); this rule only reports, so an agent or a user adding a generator by hand is told at once.
+Enforcer rule, phase 3 (catalogue #43, voice name kept; QG-11, DV-13, CK-05). Op bodies are plain `async` functions that call `await use(...)`; a generator body is the Effect style and has no meaning in better-effect (core.d.ts: `op()(body)` takes an async function). The fixer for leftovers is the migration rule `migrate-gen` (run through `better-effect upgrade`); this rule only reports, so an agent or a user adding a generator by hand is told at once.
 
 Rule contract:
 - Severity `error` (catalogue row `no-generator-ops`, presets `recommended`, `strict`, `migrate-from-effect`). Mode `syntax`: no type information is read; results are identical on oxlint, ESLint and rslint. Fix kind `none`: no autofix and no suggestion (`migrate-gen` is the fixer).
@@ -10,7 +10,7 @@ Rule contract:
 - Not reported: a generator that is not an op body (iterator helpers, nested generators inside an op body, generator methods of classes), an `op` or `Effect` that is not imported from a better-effect or effect module, an op body passed by identifier (the rule does not follow bindings: documented limit), comments and strings.
 - Messages (catalogue text, single source; the catalogue row `no-generator-ops` currently holds only the placeholder id `found` with the `generatorOp` wording, so T-800 splits it into two ids):
   - `generatorOp`: "An op body is a generator (`function*`, `yield*`), but op bodies are plain async functions. Fix: Rewrite it as `async` with `await use(...)`".
-  - `effectGen`: "An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions. Fix: Run `be upgrade` (the `migrate-gen` rule converts it), or write an `async` op body with `await use(...)`".
+  - `effectGen`: "An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions. Fix: Run `better-effect upgrade` (the `migrate-gen` rule converts it), or write an `async` op body with `await use(...)`".
 - No options.
 
 ```gherkin
@@ -82,7 +82,7 @@ Feature: yagni-effect/no-generator-ops
     When the rule runs
     Then it reports effectGen at 1:17 covering "Effect.gen"
     And the generator function inside is not reported again
-    And the message says to run `be upgrade` or write an async op body
+    And the message says to run `better-effect upgrade` or write an async op body
 
   @fix:none @rule:no-generator-ops @phase3 @catalogue:43 @DV-13
   Scenario: Effect.fn and the curried named form are one report each

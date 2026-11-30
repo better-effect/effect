@@ -1,7 +1,7 @@
 import { relative } from 'node:path';
 import type { Node } from '@oxlint/plugins';
 import { asNode, rangeOf } from '../kit/ast.ts';
-import { betterEffectNames, betterEffectNamespaces } from '../kit/be-imports.ts';
+import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { packageKeyOf, registryFor } from '../kit/program-registry.ts';

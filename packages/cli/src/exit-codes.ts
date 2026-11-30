@@ -1,4 +1,4 @@
-// Exit codes of the `be` CLI (migration-automatic section 8.3).
+// Exit codes of the `better-effect` CLI (migration-automatic section 8.3).
 export const ExitCode = {
   OK: 0,
   FINDINGS: 1,

@@ -57,7 +57,7 @@ Feature: The migration guide is generated from the data, never hand-edited
 
   Scenario: [RMG-10] llms section lists the commands
     When the guide is rendered
-    Then the llms text mentions "be upgrade" and "be check"
+    Then the llms text mentions "better-effect upgrade" and "better-effect check"
 
   Scenario: [RMG-11] llms section lists the exit codes 0 to 7
     When the guide is rendered
@@ -338,8 +338,8 @@ describe('render-migration-guide', () => {
 
   it('[RMG-10] llms section lists the commands', () => {
     const { llms } = renderGuide(INPUT);
-    expect(llms).toContain('be upgrade');
-    expect(llms).toContain('be check');
+    expect(llms).toContain('better-effect upgrade');
+    expect(llms).toContain('better-effect check');
   });
 
   it('[RMG-11] llms section lists the exit codes 0 to 7', () => {
@@ -375,7 +375,10 @@ describe('render-migration-guide', () => {
 
   it('[RMG-15] a hand-edited llms line is drift', () => {
     const { files } = freshFiles();
-    const findings = checkDrift({ ...files, llms: files.llms.replace('be check', 'be chek') });
+    const findings = checkDrift({
+      ...files,
+      llms: files.llms.replace('better-effect check', 'better-effect chek'),
+    });
     expect(findings.some((f) => f.kind === 'drift' && f.file === 'llms')).toBe(true);
   });
 

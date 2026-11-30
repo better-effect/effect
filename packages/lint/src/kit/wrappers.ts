@@ -1,7 +1,7 @@
 import { isRecord, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
-import { beCallee } from './be-imports.ts';
-import type { BeName } from './be-imports.ts';
+import { beCallee } from './better-effect-imports.ts';
+import type { BeName } from './better-effect-imports.ts';
 
 /** Wrapper export names by package. */
 export const DEFAULT_WRAPPERS: Readonly<Record<string, readonly string[]>> = {

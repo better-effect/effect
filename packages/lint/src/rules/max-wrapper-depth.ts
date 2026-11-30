@@ -1,8 +1,8 @@
 import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { betterEffectNames, betterEffectNamespaces } from '../kit/be-imports.ts';
-import type { BeName } from '../kit/be-imports.ts';
+import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
+import type { BeName } from '../kit/better-effect-imports.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { freshName, hoistableStatement } from '../kit/hoist.ts';
