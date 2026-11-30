@@ -163,11 +163,7 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
       const releaseQuery = released.operand === undefined ? undefined : queryOf(released.operand);
       const block = opBlock(
         [...optional(acquireQuery, 'ErrorOf'), `ErrorOf<${useQuery}>`],
-        [
-          ...optional(acquireQuery, 'Deps'),
-          `Deps<${useQuery}>`,
-          ...optional(releaseQuery, 'Deps'),
-        ],
+        [...optional(acquireQuery, 'Deps'), `Deps<${useQuery}>`, ...optional(releaseQuery, 'Deps')],
         [useName === 'use' ? 'use' : `use: ${useName}`],
         [
           `await using ${binding} = await ${useName}(resource(${text(acquire)}, ${released.text}));`,
