@@ -1,4 +1,4 @@
-import type { ESTree, Fixer, Node } from '@oxlint/plugins';
+import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
@@ -33,6 +33,7 @@ import {
   genericTagReplacement,
   readServiceClass,
 } from './migrate-services/service-class.ts';
+import type { ServiceClass } from './migrate-services/service-class.ts';
 import { layerTypeIsDeps, layerValueIsDeps } from './migrate-services/provided-deps.ts';
 import { staticFixes, staticHintsOf } from './migrate-services/statics.ts';
 import type { StaticHints } from './migrate-services/statics.ts';
@@ -62,6 +63,48 @@ type Options = readonly [
 const DEFAULT_OPTIONS: Options = [
   { providedDepsExports: [], plainDepsImports: [], staticLayerImports: [], serviceImports: [] },
 ];
+
+/** What the rule replaces a service class by: the message id and the replacement text. */
+interface ClassRewrite {
+  readonly messageId: 'autoServiceInterface' | 'autoServiceFactory';
+  readonly text: string;
+}
+
+/** True when a service class cannot be rewritten: it implements an interface, or a reference misses its default value or has members. */
+function isUnrewritableClass(
+  record: NodeRecord,
+  service: ServiceClass,
+  members: readonly NodeRecord[],
+): boolean {
+  const implemented = record['implements'];
+  if (Array.isArray(implemented) && implemented.length > 0) return true;
+  return service.kind === 'reference' && (service.defaultValue === undefined || members.length > 0);
+}
+
+/** The rewrite of a service class into an interface (plus its default or factory constants), or undefined for a fallback. */
+function classRewrite(
+  sourceCode: SourceCode,
+  record: NodeRecord,
+  service: ServiceClass,
+  name: string,
+  bindings: Bindings,
+): ClassRewrite | undefined {
+  const members = (asRecord(record['body'] as Node)['body'] ?? []) as readonly NodeRecord[];
+  const declaration =
+    service.shape === undefined ? undefined : declarationText(sourceCode, record, service.shape);
+  if (declaration === undefined || isUnrewritableClass(record, service, members)) return undefined;
+  if (service.kind === 'reference' && service.defaultValue !== undefined) {
+    const entry = `export const ${depKey(name)}Default = { ${depKey(name)}: ${sourceCode.getText(asNode(service.defaultValue))} };`;
+    return { messageId: 'autoServiceInterface', text: `${declaration}\n${entry}` };
+  }
+  if (members.length === 0) return { messageId: 'autoServiceInterface', text: declaration };
+  const factories = members.every((member) => isStaticLayerMember(member, bindings))
+    ? factoryConstants(sourceCode, name, members, bindings)
+    : undefined;
+  return factories === undefined
+    ? undefined
+    : { messageId: 'autoServiceFactory', text: `${declaration}\n${factories}` };
+}
 
 /** Rewrites Effect services and layers (Context.Service, Layer.*, ManagedRuntime) into interfaces, factories and `wire`. */
 export const migrateServicesRule: YagniRule = defineYagniRule({
@@ -129,37 +172,31 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
       const id = record['id'];
       const target = isRecord(id) ? asNode(id) : node;
       const name = isRecord(id) ? String(id['name']) : '';
-      const members = (asRecord(record['body'] as Node)['body'] ?? []) as readonly NodeRecord[];
-      const implemented = record['implements'];
-      const declaration =
-        service.shape === undefined
-          ? undefined
-          : declarationText(context.sourceCode, record, service.shape);
-      if (
-        declaration === undefined ||
-        (Array.isArray(implemented) && implemented.length > 0) ||
-        (service.kind === 'reference' && (service.defaultValue === undefined || members.length > 0))
-      ) {
+      const rewrite = classRewrite(context.sourceCode, record, service, name, bindings);
+      if (rewrite === undefined)
         context.report({ node: target, messageId: 'fallbackServiceMember' });
-        return;
+      else fixed(target, rewrite.messageId, rangeOf(record), rewrite.text);
+    };
+
+    const checkMergeLayer = (node: Node, record: NodeRecord): void => {
+      const items = mergeItems(context.sourceCode, record, bindings, plain);
+      if (items === undefined) context.report({ node, messageId: 'fallbackLayer' });
+      else if (!pending(node, record)) {
+        fixedLayer(node, 'autoLayerMerge', record, `{ ${items.join(', ')} }`);
       }
-      if (service.kind === 'reference' && service.defaultValue !== undefined) {
-        const entry = `export const ${depKey(name)}Default = { ${depKey(name)}: ${context.sourceCode.getText(asNode(service.defaultValue))} };`;
-        fixed(target, 'autoServiceInterface', rangeOf(record), `${declaration}\n${entry}`);
-        return;
+    };
+
+    const checkEntryLayer = (node: Node, record: NodeRecord, member: string): void => {
+      const entry = entryText(
+        context.sourceCode,
+        record,
+        bindings,
+        member === 'succeed' && layerValueIsDeps(record, bindings, hinted),
+      );
+      if (entry === undefined) context.report({ node, messageId: 'fallbackLayer' });
+      else if (!pending(node, record)) {
+        fixedLayer(node, 'autoLayerEntry', record, `{ ${entry} }`);
       }
-      if (members.length === 0) {
-        fixed(target, 'autoServiceInterface', rangeOf(record), declaration);
-        return;
-      }
-      const factories = members.every((member) => isStaticLayerMember(member, bindings))
-        ? factoryConstants(context.sourceCode, name, members, bindings)
-        : undefined;
-      if (factories === undefined) {
-        context.report({ node: target, messageId: 'fallbackServiceMember' });
-        return;
-      }
-      fixed(target, 'autoServiceFactory', rangeOf(record), `${declaration}\n${factories}`);
     };
 
     const checkLayerCall = (node: Node, record: NodeRecord, member: string): void => {
@@ -167,90 +204,72 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
       const role = pipeRole(context.sourceCode, record, bindings, plain);
       if (role !== undefined) {
         if (role.items === undefined) context.report({ node, messageId: 'fallbackLayer' });
-        return;
-      }
-      if (LAYER_MERGE_MEMBERS.has(member)) {
-        const items = mergeItems(context.sourceCode, record, bindings, plain);
-        if (items === undefined) context.report({ node, messageId: 'fallbackLayer' });
-        else if (!pending(node, record)) {
-          fixedLayer(node, 'autoLayerMerge', record, `{ ${items.join(', ')} }`);
-        }
-      } else if (LAYER_ENTRY_MEMBERS.has(member)) {
-        const entry = entryText(
-          context.sourceCode,
-          record,
-          bindings,
-          member === 'succeed' && layerValueIsDeps(record, bindings, hinted),
-        );
-        if (entry === undefined) context.report({ node, messageId: 'fallbackLayer' });
-        else if (!pending(node, record)) {
-          fixedLayer(node, 'autoLayerEntry', record, `{ ${entry} }`);
-        }
-      } else {
-        context.report({ node, messageId: 'fallbackLayer' });
+      } else if (LAYER_MERGE_MEMBERS.has(member)) checkMergeLayer(node, record);
+      else if (LAYER_ENTRY_MEMBERS.has(member)) checkEntryLayer(node, record, member);
+      else context.report({ node, messageId: 'fallbackLayer' });
+    };
+
+    /** True when the layer of a `ManagedRuntime.make` call still holds an inner use that another rule must rewrite first. */
+    const managedLayerPending = (node: Node, layer: NodeRecord | undefined): boolean => {
+      if (layer === undefined) return false;
+      if (layerCallMember(layer, bindings) !== undefined) return pending(node, layer);
+      if (pipeItems(context.sourceCode, layer, bindings, plain) === undefined) return false;
+      return pendingIn(node, pipeCopiedParts(layer, bindings));
+    };
+
+    const checkManagedRuntime = (node: Node, record: NodeRecord): void => {
+      const fix = managedRuntimeFix(context.sourceCode, context.filename, record, bindings, plain);
+      const layer = (record['arguments'] as readonly NodeRecord[])[0];
+      if (fix === undefined) context.report({ node, messageId: 'fallbackLayer' });
+      else if (!managedLayerPending(node, layer)) {
+        fixed(node, 'autoManagedRuntime', fix.range, fix.text);
       }
     };
 
-    const checkCall = (node: Node): void => {
-      const record = asRecord(node);
-      const callee = record['callee'];
-      if (isRecord(callee) && callee['type'] === 'CallExpression') {
-        const curried = layerCallMember(record, bindings);
-        if (curried !== undefined) checkLayerCall(node, record, curried);
-        return;
-      }
-      if (isRecord(callee) && callee['type'] === 'Identifier') {
-        const handle = importedRuntimeFix(context.sourceCode, context.filename, record);
-        if (handle !== undefined) {
-          fixed(asNode(handle.node), 'autoManagedRuntime', handle.range, handle.text);
-        }
-        return;
-      }
-      if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return;
-      const items = pipeItems(context.sourceCode, record, bindings, plain);
-      if (items !== undefined) {
-        if (
-          isManagedRuntimeLayer(record, bindings) ||
-          pendingIn(node, pipeCopiedParts(record, bindings))
-        )
-          return;
-        fixedLayer(node, 'autoLayerMerge', record, `{ ${items.join(', ')} }`);
-        return;
-      }
-      const use = resolveEffectMember(asNode(callee), bindings);
-      if (use?.module === 'ManagedRuntime' && use.member === 'make') {
-        const fix = managedRuntimeFix(
-          context.sourceCode,
-          context.filename,
-          record,
-          bindings,
-          plain,
-        );
-        const layer = (record['arguments'] as readonly NodeRecord[])[0];
-        if (fix === undefined) context.report({ node, messageId: 'fallbackLayer' });
-        else if (layer !== undefined && layerCallMember(layer, bindings) !== undefined) {
-          if (!pending(node, layer)) fixed(node, 'autoManagedRuntime', fix.range, fix.text);
-        } else if (
-          layer !== undefined &&
-          pipeItems(context.sourceCode, layer, bindings, plain) !== undefined
-        ) {
-          if (!pendingIn(node, pipeCopiedParts(layer, bindings))) {
-            fixed(node, 'autoManagedRuntime', fix.range, fix.text);
-          }
-        } else fixed(node, 'autoManagedRuntime', fix.range, fix.text);
-        return;
-      }
-      if (use?.module === 'Context' && use.member === 'GenericTag') {
-        const alias = genericTagReplacement(context.sourceCode, record, bindings);
-        if (alias === undefined) context.report({ node, messageId: 'fallbackServiceMember' });
-        else fixed(asNode(alias.id), 'autoServiceInterface', alias.range, alias.text);
-        return;
-      }
+    const checkGenericTag = (node: Node, record: NodeRecord): void => {
+      const alias = genericTagReplacement(context.sourceCode, record, bindings);
+      if (alias === undefined) context.report({ node, messageId: 'fallbackServiceMember' });
+      else fixed(asNode(alias.id), 'autoServiceInterface', alias.range, alias.text);
+    };
+
+    const checkPlainLayerCall = (node: Node, record: NodeRecord): void => {
       const member = layerCallMember(record, bindings);
       if (member === undefined) return;
       const args = record['arguments'] as readonly NodeRecord[];
       if (args[0]?.['type'] === 'ThisExpression' || isCurriedHead(record, bindings)) return;
       checkLayerCall(node, record, member);
+    };
+
+    const checkMemberCall = (node: Node, record: NodeRecord, callee: NodeRecord): void => {
+      const items = pipeItems(context.sourceCode, record, bindings, plain);
+      if (items !== undefined) {
+        const skip =
+          isManagedRuntimeLayer(record, bindings) ||
+          pendingIn(node, pipeCopiedParts(record, bindings));
+        if (!skip) fixedLayer(node, 'autoLayerMerge', record, `{ ${items.join(', ')} }`);
+        return;
+      }
+      const use = resolveEffectMember(asNode(callee), bindings);
+      if (use?.module === 'ManagedRuntime' && use.member === 'make') {
+        checkManagedRuntime(node, record);
+      } else if (use?.module === 'Context' && use.member === 'GenericTag') {
+        checkGenericTag(node, record);
+      } else checkPlainLayerCall(node, record);
+    };
+
+    const checkCall = (node: Node): void => {
+      const record = asRecord(node);
+      const callee = record['callee'];
+      if (!isRecord(callee)) return;
+      if (callee['type'] === 'CallExpression') {
+        const curried = layerCallMember(record, bindings);
+        if (curried !== undefined) checkLayerCall(node, record, curried);
+      } else if (callee['type'] === 'Identifier') {
+        const handle = importedRuntimeFix(context.sourceCode, context.filename, record);
+        if (handle !== undefined) {
+          fixed(asNode(handle.node), 'autoManagedRuntime', handle.range, handle.text);
+        }
+      } else if (callee['type'] === 'MemberExpression') checkMemberCall(node, record, callee);
     };
 
     /** True when `call` is a merge or entry layer call that this rule rewrites into a factory map. */
@@ -281,27 +300,29 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
       return colon === null ? undefined : [colon.index, refEnd];
     };
 
+    /** The type reference whose type name is `node`, or undefined. */
+    const referenceOf = (node: Node): NodeRecord | undefined => {
+      const parent = parentOf(asRecord(node));
+      return parent?.['type'] === 'TSTypeReference' && parent['typeName'] === asRecord(node)
+        ? parent
+        : undefined;
+    };
+
     const checkType = (node: Node): void => {
       const use = resolveEffectMember(node, bindings);
       if (use?.module !== 'Layer' || use.member !== 'Layer') return;
-      const parent = parentOf(asRecord(node));
-      const dropped =
-        parent?.['type'] === 'TSTypeReference' && parent['typeName'] === asRecord(node)
-          ? droppedReturnType(parent)
-          : undefined;
+      const ref = referenceOf(node);
+      const dropped = ref === undefined ? undefined : droppedReturnType(ref);
       if (dropped !== undefined) {
         fixed(node, 'autoLayerReturnType', dropped, '');
         return;
       }
       const fix =
-        parent?.['type'] === 'TSTypeReference' && parent['typeName'] === asRecord(node)
-          ? layerTypeFix(parent, layerTypeIsDeps(parent, bindings, hinted))
-          : undefined;
-      const isRef = parent?.['type'] === 'TSTypeReference' && parent['typeName'] === asRecord(node);
-      if (fix === undefined && isRef && isParameterAnnotation(parent)) {
-        fixed(node, 'autoLayerParamType', rangeOf(parent), FACTORY_MAP_TYPE);
-      } else if (fix === undefined) context.report({ node, messageId: 'fallbackLayer' });
-      else fixed(node, 'autoLayerType', fix.range, fix.text);
+        ref === undefined ? undefined : layerTypeFix(ref, layerTypeIsDeps(ref, bindings, hinted));
+      if (fix !== undefined) fixed(node, 'autoLayerType', fix.range, fix.text);
+      else if (ref !== undefined && isParameterAnnotation(ref)) {
+        fixed(node, 'autoLayerParamType', rangeOf(ref), FACTORY_MAP_TYPE);
+      } else context.report({ node, messageId: 'fallbackLayer' });
     };
 
     const checkTypeReference = (node: Node): void => {
