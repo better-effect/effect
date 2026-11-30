@@ -238,14 +238,14 @@ Feature: @better-effect/no-suspicious-duration
   Scenario: the markMilliseconds suggestion writes the unit comment
     Given the source
       """ts
-      retry(call, { times: 3, delay: 5 })
+      retry(call, { times: 3, maxDelay: 7 })
       """
     When the rule runs
-    Then it reports suspiciousDuration at 1:32 covering "5"
+    Then it reports suspiciousDuration at 1:35 covering "7"
     And it offers toMilliseconds first and markMilliseconds second
     And applying suggestion markMilliseconds gives
       """ts
-      retry(call, { times: 3, delay: 5 /* ms *\/ })
+      retry(call, { times: 3, maxDelay: 7 /* ms *\/ })
       """
 
   @fix:suggest @rule:no-suspicious-duration @DL-56 @D-H7-05 @T-1184
@@ -517,8 +517,8 @@ const invalid: InvalidCase[] = [
   ),
   invalid1(
     'the markMilliseconds suggestion writes the unit comment',
-    ['retry(call, { times: 3, delay: 5 })'],
-    [[1, 32, '5', '5_000']],
+    ['retry(call, { times: 3, maxDelay: 7 })'],
+    [[1, 35, '7', '7_000']],
   ),
   invalid1(
     'a comment with another unit or text is no mark',
