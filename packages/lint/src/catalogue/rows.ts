@@ -138,7 +138,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
   migrate('migrate-run', 'Effect run entry points become run and its result kinds', 'fix', {
     autoRun: [
       "Effect's runner rejects on failure, while `run` never rejects",
-      'Use `run(op, deps)` and an explicit kind check that rethrows the original error; see `#running`',
+      'Write `unwrap(await run(op, deps))` where the caller relied on the rejection, or switch on the result kind; see `#running`',
     ],
     autoRunExit: [
       'The exit value of Effect is a cause tree, while `run` returns a flat Outcome',
