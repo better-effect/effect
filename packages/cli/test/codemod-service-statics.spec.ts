@@ -60,6 +60,14 @@ Feature: codemod tells a file that imports a service class how to read its stati
     Then delivery.ts holds the interface Delivery and the exported constant deliveryAlb
     And handler.ts imports deliveryAlb and Delivery as a type, reads deliveryAlb and no longer mentions Delivery.alb
 
+  @T-1350 @e2e:router/src/handler.ts:167
+  Scenario: the constant import is added when another rule rewrote the import block in the same pass
+    Given handler.ts has an Effect.gen that reads yield* RouterConfig and a default parameter Delivery.alb, after the import of Delivery
+    When the codemod runs over delivery.ts, config.ts and handler.ts
+    Then handler.ts reads deliveryAlb and no longer mentions Delivery.alb
+    And the import from delivery.ts lists deliveryAlb
+    And a second run changes nothing
+
 Unit tests are generated from this BDD description.
 */
 import { afterAll, describe, expect, it } from '@rstest/core';
@@ -255,5 +263,42 @@ describe('codemod with service imports', () => {
     expect(handler).toContain('{ type Delivery, deliveryAlb }');
     expect(handler).toContain('{ ...deliveryAlb }');
     expect(handler).not.toContain('Delivery.alb');
+  });
+});
+
+describe('codemod service import beside a generator rewrite', () => {
+  it('[T-1350] the constant import is added when another rule rewrote the import block in the same pass', async () => {
+    const dir = await makeProject({
+      'src/delivery.ts': DELIVERY_SRC,
+      'src/config.ts': CONFIG_SRC,
+      'src/handler.ts': [
+        "import { Effect, Layer } from 'effect';",
+        "import { RouterConfig } from './config.ts';",
+        "import { Delivery, makeRequest } from './delivery.ts';",
+        '',
+        'export const load = Effect.gen(function* () {',
+        '  const config = yield* RouterConfig;',
+        '  return config.port + makeRequest(1);',
+        '});',
+        '',
+        'export function routerLayer(',
+        '  delivery: Layer.Layer<Delivery, never, RouterConfig> = Delivery.alb,',
+        '): Layer.Layer<Delivery, never, RouterConfig> {',
+        '  return delivery;',
+        '}',
+        '',
+      ].join('\n'),
+    });
+    const plugin = await loadRealPlugin();
+    const files = ['src/delivery.ts', 'src/config.ts', 'src/handler.ts'];
+    const result = await runCodemod({ cwd: dir, files, plugin }, realPorts);
+    expect(result.errors).toEqual([]);
+    const handler = await readFileText(dir, 'src/handler.ts');
+    expect(handler).toContain('= deliveryAlb');
+    expect(handler).not.toContain('Delivery.alb');
+    expect(handler).toMatch(/import \{[^}]*\bdeliveryAlb\b[^}]*\} from '\.\/delivery\.ts'/);
+    const again = await runCodemod({ cwd: dir, files, plugin }, realPorts);
+    expect(again.errors).toEqual([]);
+    expect(await readFileText(dir, 'src/handler.ts')).toBe(handler);
   });
 });
