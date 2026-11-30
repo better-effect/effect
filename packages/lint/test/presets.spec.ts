@@ -27,6 +27,17 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
     Given a catalogue of two built rows and one backlog row
     Then only the built rows appear, with the severity of their row
 
+  Scenario: a letter-S row (presets: strict) is in strict only, never in recommended or migrate-from-effect
+  Scenario: a letter-I row (presets: internal) is in internal only; internal also holds every strict row
+  Scenario: a borrowed row produces no @better-effect/<id> key in any preset
+  Scenario: a flagged row (no presets) is in no preset
+  Scenario: plugin.configs has no internal key, while the named export repoConfigs.internal holds the internal flat config
+  Scenario: borrowed.typed holds @typescript-eslint/no-floating-promises (ignoreVoid false, ignoreIIFE false) and @typescript-eslint/no-misused-promises
+  Scenario: borrowed.recommended holds @typescript-eslint/no-namespace
+  Scenario: every borrowed rule of every list has a non-empty agent note
+
+  Plan 2026-11-30 (T-991, REPLAN-lint-backlog §2.1, §4.1, §5): the new cases use synthetic rows only, so they stay valid when rows are built.
+
 Unit tests are generated from this BDD description.
 */
 
@@ -38,7 +49,7 @@ import { CATALOGUE } from '../src/catalogue.ts';
 import type { CatalogueRow, PresetName } from '../src/catalogue.ts';
 import { rules } from '../src/rules/index.ts';
 import { PLUGIN_PREFIX, borrowed, buildPresets, configs, plugin, presets } from '../src/presets.ts';
-import type { PresetRules } from '../src/presets.ts';
+import type { BorrowedRule, PresetRules } from '../src/presets.ts';
 
 const PRESET_NAMES: readonly PresetName[] = [
   'recommended',
@@ -131,7 +142,9 @@ describe('[presets] generated presets', () => {
   });
 
   it('[presets] typed contains only needs:types rows (empty today)', () => {
-    const typedRows = CATALOGUE.filter((r) => r.status === 'built' && r.needs === 'types');
+    const typedRows = CATALOGUE.filter(
+      (r) => r.status === 'built' && r.needs === 'types' && r.kind !== 'borrowed',
+    );
     expect(Object.keys(presets.typed).sort()).toEqual(typedRows.map((r) => fullId(r.id)).sort());
     expect(typedRows).toHaveLength(0);
   });
@@ -228,6 +241,90 @@ describe('[presets] generated presets', () => {
         }
       }
     }
+  });
+});
+
+function syntheticRow(id: string, presetNames: readonly string[], kind = 'enforce'): CatalogueRow {
+  return {
+    ...row('no-pipe-chains'),
+    id,
+    kind,
+    presets: presetNames,
+    status: 'built',
+  } as unknown as CatalogueRow;
+}
+
+type NamedPresets = Readonly<Record<string, PresetRules | undefined>>;
+
+describe('[presets] strict, internal, borrowed and flagged rows', () => {
+  it('[presets] a letter-S row is in strict only', () => {
+    const result: NamedPresets = buildPresets([syntheticRow('s-only', ['strict'])]);
+    expect(Object.keys(result['strict'] ?? {})).toEqual([fullId('s-only')]);
+    expect(result['recommended']).toEqual({});
+    expect(result['migrate-from-effect']).toEqual({});
+  });
+
+  it('[presets] a letter-I row is in internal only, and internal holds every strict row', () => {
+    const result: NamedPresets = buildPresets([
+      syntheticRow('i-only', ['internal']),
+      syntheticRow('s-only', ['strict']),
+    ]);
+    expect(Object.keys(result['internal'] ?? {}).sort()).toEqual(
+      [fullId('i-only'), fullId('s-only')].sort(),
+    );
+    for (const name of ['recommended', 'strict', 'migrate-from-effect', 'typed']) {
+      expect(Object.keys(result[name] ?? {}), name).not.toContain(fullId('i-only'));
+    }
+  });
+
+  it('[presets] a borrowed row produces no @better-effect key in any preset (exceptional)', () => {
+    const result: NamedPresets = buildPresets([
+      syntheticRow('third-party-rule', ['recommended', 'strict', 'typed'], 'borrowed'),
+    ]);
+    for (const [name, rulesOfPreset] of Object.entries(result)) {
+      expect(Object.keys(rulesOfPreset ?? {}), name).toEqual([]);
+    }
+  });
+
+  it('[presets] a flagged row (no presets) is in no preset', () => {
+    const result: NamedPresets = buildPresets([syntheticRow('flagged-rule', [])]);
+    for (const [name, rulesOfPreset] of Object.entries(result)) {
+      expect(Object.keys(rulesOfPreset ?? {}), name).toEqual([]);
+    }
+  });
+
+  it('[presets] plugin.configs has no internal key while repoConfigs.internal exists', async () => {
+    expect('internal' in plugin.configs).toBe(false);
+    const loaded: Readonly<Record<string, unknown>> = await import('../src/presets.ts');
+    const repoConfigs = loaded['repoConfigs'] as
+      | Readonly<Record<string, readonly { readonly plugins: Readonly<Record<string, unknown>> }[]>>
+      | undefined;
+    expect(repoConfigs).toBeDefined();
+    const entries = repoConfigs?.['internal'] ?? [];
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) expect(entry.plugins[PLUGIN_PREFIX]).toBe(plugin);
+  });
+});
+
+describe('[presets] borrowed lists', () => {
+  const lists: Readonly<Record<string, readonly BorrowedRule[] | undefined>> = { ...borrowed };
+
+  it('[presets] borrowed.typed holds the two typescript-eslint promise rules with their options', () => {
+    const typed = lists['typed'] ?? [];
+    const floating = typed.find((rule) => rule.id === '@typescript-eslint/no-floating-promises');
+    expect(floating?.options).toEqual([{ ignoreVoid: false, ignoreIIFE: false }]);
+    expect(typed.map((rule) => rule.id)).toContain('@typescript-eslint/no-misused-promises');
+  });
+
+  it('[presets] borrowed.recommended holds @typescript-eslint/no-namespace', () => {
+    const recommended = lists['recommended'] ?? [];
+    expect(recommended.map((rule) => rule.id)).toContain('@typescript-eslint/no-namespace');
+  });
+
+  it('[presets] every borrowed rule carries a non-empty agent note (invalid when blank)', () => {
+    const all = Object.values(lists).flatMap((list) => list ?? []);
+    expect(all.length).toBeGreaterThanOrEqual(7);
+    for (const rule of all) expect(rule.note.trim().length, rule.id).toBeGreaterThan(0);
   });
 });
 

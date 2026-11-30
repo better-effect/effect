@@ -10,7 +10,7 @@ Feature: Rule catalogue
     And a rule id without a row is unknown to rowOf and messagesOf fails for it
 
   Scenario: every built row has a registered rule whose messages equal the row text
-    Given the built rows
+    Given the built rows that are not borrowed
     Then each one belongs to a registered rule, by id or by the old name
     And the meta messages of a rule registered under the row id equal messagesOf for that id
 
@@ -32,7 +32,7 @@ Feature: Rule catalogue
     Then error-extends-tagged, no-throw-in-op, migrate-resources-logging and the four voice renames appear as renamedFrom
 
   Scenario: the plan ids all have a row
-    Given the 51 catalogue ids and the rules planned for the router
+    Given the 55 plan ids, the router rules and the proposed or D1 rules (explicit-concurrency, race-semantics, unwrap-at-edges, no-underscore-tag, consistent-dep-names)
     Then each has a row
 
   Scenario: formatting a finding
@@ -44,6 +44,30 @@ Feature: Rule catalogue
     Given the rows with status backlog
     Then they are in no generated preset
 
+  Scenario: message contracts of the backlog rules
+    Given a literal table from rule id to message ids and texts, copied from the BDD feature contracts and the committed rule stubs
+    Then every listed row has exactly those message ids, each with the listed what and fix
+    And no row of kind enforce keeps the placeholder message id found
+    And a data placeholder is written {{name}}, as the rule reports it
+
+  Scenario: row attributes follow the plan
+    Given a literal table of the rows the re-plan changes or adds
+    Then no-instant-network-retry needs syntax-subset, name-your-ops is an error, no-catch-all-in-op offers no fix
+    And core-mcwa-only, no-top-level-await, explicit-concurrency, race-semantics, unwrap-at-edges, no-underscore-tag and consistent-dep-names have their listed severity, needs, fix, engine and status backlog
+
+  Scenario: repo-only rows
+    Given core-mcwa-only and no-top-level-await
+    Then they are in the internal preset only, never in recommended, strict or migrate-from-effect
+
+  Scenario: flagged rows
+    Given explicit-concurrency, race-semantics, unwrap-at-edges, no-underscore-tag and consistent-dep-names
+    Then their presets list is empty
+
+  Scenario: borrowed rows
+    Given the borrowed rows no-floating-promises, no-misused-promises and no-namespace
+    Then they have the status built (config only) and their kind stays borrowed
+    And every built borrowed row has its full third-party id in borrowed.recommended or borrowed.typed
+
 Unit tests are generated from this BDD description.
 */
 import { existsSync } from 'node:fs';
@@ -52,6 +76,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, formatFinding, messagesOf, presetMembers, rowOf } from '../src/catalogue.ts';
 import type { CatalogueRow, Finding, PresetName } from '../src/catalogue.ts';
+import { borrowed } from '../src/presets.ts';
 import { rules } from '../src/rules/index.ts';
 
 const KINDS: readonly string[] = ['migrate', 'enforce', 'borrowed'];
@@ -60,7 +85,13 @@ const NEEDS: readonly string[] = ['syntax', 'syntax-subset', 'types'];
 const FIXES: readonly string[] = ['fix', 'suggestion', 'none'];
 const ENGINES: readonly string[] = ['L1', 'L2', 'L1+L3'];
 const STATUSES: readonly string[] = ['built', 'backlog'];
-const PRESETS: readonly PresetName[] = ['recommended', 'strict', 'migrate-from-effect', 'typed'];
+const PRESETS: readonly string[] = [
+  'recommended',
+  'strict',
+  'migrate-from-effect',
+  'typed',
+  'internal',
+];
 
 /** Heuristic list of imperative verbs a fix sentence may start with. */
 const IMPERATIVE_VERBS: readonly string[] = [
@@ -90,6 +121,7 @@ const IMPERATIVE_VERBS: readonly string[] = [
   'name',
   'pass',
   'put',
+  'read',
   'remove',
   'rename',
   'replace',
@@ -159,15 +191,458 @@ const PLAN_IDS: readonly string[] = [
   'no-raw-throwing-call',
   'no-effect-import',
   'no-effect-construct',
+  'explicit-scope-exit',
+  'no-instant-network-retry',
+  'core-mcwa-only',
+  'no-top-level-await',
 ];
 
 const ROUTER_IDS: readonly string[] = [
   'explicit-return-type',
-  'explicit-scope-exit',
-  'no-instant-network-retry',
   'no-duration-string',
   'no-effect-data-shape',
 ];
+
+/** Proposed (flagged) and D1-only rules; each has a row and no preset. */
+const FLAGGED_IDS: readonly string[] = [
+  'explicit-concurrency',
+  'race-semantics',
+  'unwrap-at-edges',
+  'no-underscore-tag',
+  'consistent-dep-names',
+];
+
+/** Repository-only rules: in the internal preset only (plan BP 18). */
+const REPO_ONLY_IDS: readonly string[] = ['core-mcwa-only', 'no-top-level-await'];
+
+type MessageTable = Readonly<Record<string, Readonly<Record<string, readonly [string, string]>>>>;
+
+/** Rule id to message id to [what, fix]; copied from the BDD feature contracts and the committed rule stubs. */
+const MESSAGE_CONTRACTS: MessageTable = {
+  'consistent-dep-names': {
+    inconsistentDepName: [
+      'The same dependency is read under different names in different ops, so a reader cannot tell it is one thing',
+      'Use one name for the dependency in every op',
+    ],
+  },
+  'core-mcwa-only': {
+    nonMcwaGlobal: [
+      '`{{name}}` is a global that is not in the WinterTC Minimum Common Web API, so core would fail on runtimes that lack it',
+      'use the listed web API, or move the code out of core',
+    ],
+    nonMcwaImport: [
+      '`{{source}}` is a Node module, which core must not import',
+      'use a web API, or move the code out of core',
+    ],
+  },
+  'explicit-concurrency': {
+    missingConcurrency: [
+      '`all` is called without `concurrency`, so a reader has to know the default',
+      "State it, for example `{ concurrency: 1 }` or `{ concurrency: 'unbounded' }`",
+    ],
+    addConcurrencyOne: ['Run the ops one after another', 'Add `concurrency: 1` to the options'],
+    addConcurrencyUnbounded: [
+      'Start all ops at once, as `Promise.all` does',
+      "Add `concurrency: 'unbounded'` to the options",
+    ],
+  },
+  'loop-checks-signal': {
+    loopIgnoresSignal: [
+      'A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it',
+      'Add `signal.throwIfAborted()` in the loop body, or `await yieldNow()` in a long CPU loop',
+    ],
+    throwIfAborted: [
+      'Check the run signal at the start of each pass',
+      'Add `<signal>.throwIfAborted();` as the first statement of the loop body',
+    ],
+  },
+  'max-wrapper-depth': {
+    wrapperTooDeep: [
+      'Wrappers are nested {{depth}} deep, more than the limit of {{max}}',
+      'name the inner step as a constant, then wrap that constant',
+    ],
+    extractInner: [
+      'The inner wrappers can be a constant of their own',
+      'move them into `const {{name}}` and wrap that constant',
+    ],
+  },
+  'name-your-ops': {
+    unnamedOp: [
+      'An op has no name, so traces and stack frames show an anonymous function',
+      "pass a name (`op('chargeCard')(...)`) or use a named function as the body",
+    ],
+    nameFromBinding: [
+      'The constant that holds the op already has a good name',
+      'use `{{name}}` as the name of the op',
+    ],
+  },
+  'no-ambient-clock': {
+    ambientClock: [
+      '`Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests',
+      'Use `now()`, `await sleep(ms)` or `random()` from the op context',
+    ],
+    useNow: [
+      'The op context has a clock that tests can control',
+      'Use `now()` from the op context',
+    ],
+    useRandom: [
+      'The op context has a random source that tests can seed',
+      'Use `random()` from the op context',
+    ],
+  },
+  'no-ambient-deps': {
+    ambientDep: [
+      'An op reads `{{name}}`, a global or module-level singleton, instead of its deps, so the compiler cannot see the dependency',
+      'add it to the deps of the op and read it from `deps`',
+    ],
+  },
+  'no-catch-all-in-op': {
+    catchAllToFailure: [
+      'A bare `catch` turns every error, including defects, into a typed failure',
+      'use `recover` and list the tags you handle; let defects pass through',
+    ],
+  },
+  'no-detached-work': {
+    detachedWork: [
+      'Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it',
+      'Use `s.spawn` inside a scope',
+    ],
+  },
+  'no-dynamic-span-name': {
+    dynamicSpanName: [
+      'A span name is built at run time, so cardinality explodes in the tracing backend',
+      'use a literal name and put ids in `attributes`',
+    ],
+  },
+  'no-effect-construct': {
+    effectConstruct: [
+      'Effect-style code remains (`Effect.gen`, `yield*` in an op, `Layer`, `Context.Tag`, `Effect.runPromise`, `pipe(Effect...)`)',
+      'Replace it with the matching better-effect function listed in the migration report',
+    ],
+  },
+  'no-empty-catch': {
+    emptyCatch: [
+      'A `catch` block is empty or swallows the error, so the outcome is lost',
+      'handle the error (convert it with `recover` by tag), or rethrow it',
+    ],
+    rethrow: ['The caught error is dropped', 'rethrow it with `throw` and the caught name'],
+  },
+  'no-escaping-lease-value': {
+    escapingLeaseValue: [
+      '`lease.value` is stored or returned past the lease block, so it may be disposed when used',
+      'Keep every use inside the lease block',
+    ],
+  },
+  'no-floating-spawn': {
+    escapingScope: [
+      '`s.spawn(...)` is used on a scope handle that outlives the scope body (stored, returned, used in a timer or callback), so the child has no owner to wait for it',
+      'Spawn only inside the `scope` callback and keep `s` local',
+    ],
+  },
+  'no-handle-in-op-body': {
+    handleInOpBody: [
+      '`memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache',
+      'Create it once in a `wire` factory or at module level',
+    ],
+  },
+  'no-ignored-outcome': {
+    ignoredOutcome: [
+      'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
+      'handle every `kind`, pass the result on, or in a test wrap it in `expectOk`',
+    ],
+    expectOk: [
+      'A test drops the result of `run` or `settle`',
+      'wrap the awaited call in `expectOk(...)`',
+    ],
+  },
+  'no-instanceof-failure': {
+    instanceofFailure: [
+      '`instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy',
+      "compare `e._tag === 'Name'`",
+    ],
+  },
+  'no-leaked-secret': {
+    leakedSecret: [
+      '`reveal(x)` is used in a log, template string, `JSON.stringify`, span attribute or failure, which would print the secret',
+      'call `reveal` only at the last step, at the boundary that needs the raw value',
+    ],
+    revealOutsideBoundary: [
+      '`reveal(...)` is called in a file that is not listed in `allowRevealIn`',
+      'move the call into one of the boundary modules',
+    ],
+  },
+  'no-leaky-failure-body': {
+    leakyFailureBody: [
+      'A numeric status shorthand sends every field of `{{tag}}`, which has the sensitive field `{{field}}`',
+      'write a mapper that picks the public fields',
+    ],
+  },
+  'no-manual-release': {
+    manualRelease: [
+      '`release()`, `dispose()` or `[Symbol.dispose]()` is called by hand on a lease, permit or resource, so cleanup may run twice or be skipped',
+      'Declare it with `using` or `await using` and let the scope release it',
+    ],
+    removeManualRelease: [
+      'The block that declares the binding already releases it',
+      'Delete the manual call',
+    ],
+  },
+  'no-nonexhaustive-tag-switch': {
+    nonExhaustiveSwitch: [
+      'A `switch` on `_tag` or `kind` has no exhaustive default, so a new failure falls through silently',
+      'add `default: return x satisfies never;`',
+    ],
+  },
+  'no-orphan-promise': {
+    orphanPromise: [
+      'A promise is started inside an op and not awaited, returned or given to a scope, so cancel cannot reach it (`void p` and `.catch(() => {})` do not count)',
+      'Await it, or wrap it in an airlock op and give that op to `s.spawn(...)` so the scope waits for it',
+    ],
+  },
+  'no-platform-duplicate': {
+    platformDuplicate: [
+      '`{{name}}` from `{{module}}` duplicates a function the platform already has',
+      'use `{{platform}}`',
+    ],
+  },
+  'no-promise-all-in-op': {
+    promiseCombinator: [
+      '`Promise.all`, `allSettled`, `race` or `any` inside an op leaves losers running and loses typed failures',
+      'Use `await use(all([...]))` (or `allSettled`, `race`, `any`)',
+    ],
+    useCombinator: [
+      'Run the ops through the core combinator instead of the `Promise` one',
+      'Replace the call with `use(<combinator>([...]))` of the matching core combinator',
+    ],
+  },
+  'no-result-in-factory': {
+    resultInFactory: [
+      'A `wire` factory returns `ok(...)` or `err(...)`, which would be stored as the dependency itself',
+      'Return the value, or raise a typed failure through the factory context `fail`',
+    ],
+  },
+  'no-retry-if': {
+    retryIfName: [
+      '`retryIf` is the name from other libraries, but here the option is `retryOnError`',
+      'Rename the key',
+    ],
+  },
+  'no-shared-op-state': {
+    sharedOpState: [
+      'An op writes to state that outlives one run, so a retry or a memo re-run sees half-finished data',
+      'keep the state inside the op body, or put it in a handle created in a `wire` factory',
+    ],
+  },
+  'no-signal-swallow': {
+    abortSwallowed: [
+      'This catch or ignored result eats an abort, so a cancelled run carries on as if nothing happened',
+      'Rethrow the abort, or move the recovery into `recover` or `orElse`',
+    ],
+    rethrowAbort: [
+      'Rethrow the abort before the catch block handles the error',
+      'Add a check of the run signal that rethrows the error as the first statement of the catch block',
+    ],
+  },
+  'no-suspicious-duration': {
+    suspiciousDuration: [
+      'A number under 50 is passed as milliseconds, which is almost always seconds',
+      'Write the value in ms, for example `30_000`',
+    ],
+    toMilliseconds: [
+      'The number reads as seconds',
+      'Replace it with the value in milliseconds, for example `30_000`',
+    ],
+  },
+  'no-tag-on-data': {
+    tagOnData: [
+      'A `_tag` union is used for plain data, but `_tag` is for failures',
+      'use a `kind` field for data unions',
+    ],
+  },
+  'no-throwing-parse': {
+    throwingParse: [
+      '`v.parse` throws, so bad input becomes a defect',
+      'Use `await use(decode(schema)(input))` to get a typed `ParseError`',
+    ],
+    useDecode: [
+      'A typed `ParseError` replaces the thrown library error',
+      'Use `await use(decode(schema)(input))`',
+    ],
+  },
+  'no-top-level-await': {
+    topLevelAwait: [
+      '`await` or `for await` runs at module top level in a package we publish, which breaks `require()` of our ESM on Node 22.12 and later',
+      'move the work into a function that the caller awaits',
+    ],
+  },
+  'no-unannotated-factory': {
+    unannotatedFactory: [
+      'A `wire` factory reads its deps without a type annotation, so the compiler cannot infer the chain',
+      'Add `satisfies Factories<AppDeps>` to the map',
+    ],
+    addSatisfies: [
+      'The map has no type that anchors inference of its factories',
+      'Add `satisfies Factories<AppDeps>` after the map',
+    ],
+  },
+  'no-unbounded-capacity': {
+    unboundedCapacity: [
+      '`Infinity` capacity on a channel, topic or semaphore hides a memory risk',
+      'Write a number, or justify `Infinity` in a comment',
+    ],
+  },
+  'no-unbounded-repeat': {
+    unboundedRepeat: [
+      '`repeat` has no `times` and no `until`, so only the signal can end it',
+      'Add a bound, or run it with a signal',
+    ],
+  },
+  'no-underscore-tag': {
+    underscoreTag: [
+      'The `_tag` field tells errors apart, but the platform `name` field is the discriminant',
+      'use `name` instead of `_tag`',
+    ],
+    useName: ['This reads `_tag`', 'read `name` instead'],
+  },
+  'no-unfiltered-retry': {
+    unfilteredRetry: [
+      '`retry` without `retryOnError` retries permanent failures such as `NotFound`',
+      'Add `retryOnError` with the transient tags',
+    ],
+  },
+  'no-unlisted-secret': {
+    unlistedSecret: [
+      'The secret at `{{path}}` is wrapped in the schema but its path is not in `secrets`, so validator messages may echo it',
+      'add the path to `config(..., { secrets })`',
+    ],
+    addSecretPath: [
+      'The path `{{path}}` is missing from the `secrets` option',
+      'add it to `secrets`',
+    ],
+  },
+  'no-unmapped-failure': {
+    widenedFailures: [
+      '`failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check',
+      'remove the cast and add the missing tag entry',
+    ],
+  },
+  'no-use-in-stream-callback': {
+    useInStreamCallback: [
+      '`use(...)` inside a stream element callback ties the element to the body and loses the per-element signal',
+      'return the op instead of calling `use`',
+    ],
+  },
+  'race-semantics': {
+    raceSemantics: [
+      '`race` here means the first to settle; in code that came from Effect it meant the first to succeed',
+      'Use `any` for the first success; keep `race` only where the first to settle is meant',
+    ],
+  },
+  'require-abandon-after': {
+    missingAbandonAfter: [
+      'A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it',
+      'Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does',
+    ],
+    addAbandonAfter: [
+      'Bound the wait of this scope',
+      'Add `abandonAfter` with the suggested milliseconds to the scope options',
+    ],
+  },
+  'suggest-extract': {
+    repeatedPolicy: [
+      'The wrapper combination `{{combination}}` appears {{count}} times',
+      'move it into a named policy in `policies.ts` and use that policy',
+    ],
+    repeatedRawCall: [
+      'The library call `{{callee}}` appears {{count}} times outside an airlock',
+      'create an airlock for the library in `airlocks/` and call that',
+    ],
+  },
+  'unique-tag': {
+    duplicateTag: [
+      'Two failure classes use the same tag string, so they merge in `recover` and on the wire',
+      'rename one class; the tag equals the class name',
+    ],
+  },
+  'unwrap-at-edges': {
+    unwrapInOp: [
+      '`unwrap` throws the failure as an error, and inside an op that throw becomes a defect instead of a typed failure',
+      'keep `unwrap` for edges such as handlers, scripts and the `airlocks` directory, and let an op pass the failure on with `use`',
+    ],
+  },
+};
+
+interface Attributes {
+  readonly severity?: 'error' | 'warn';
+  readonly needs?: string;
+  readonly fix?: string;
+  readonly engine?: string;
+  readonly status?: string;
+  readonly presets?: readonly string[];
+}
+
+/** Rows the re-plan changes or adds (REPLAN-lint-backlog §1.2 and §1.3). */
+const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
+  'no-instant-network-retry': { needs: 'syntax-subset' },
+  'name-your-ops': { severity: 'error' },
+  'no-catch-all-in-op': { fix: 'none' },
+  'core-mcwa-only': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'backlog',
+    presets: ['internal'],
+  },
+  'no-top-level-await': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'backlog',
+    presets: ['internal'],
+  },
+  'explicit-concurrency': {
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'suggestion',
+    engine: 'L1',
+    status: 'backlog',
+    presets: [],
+  },
+  'race-semantics': {
+    severity: 'warn',
+    needs: 'syntax-subset',
+    fix: 'none',
+    engine: 'L1',
+    status: 'backlog',
+    presets: [],
+  },
+  'unwrap-at-edges': {
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'none',
+    engine: 'L1',
+    status: 'backlog',
+    presets: [],
+  },
+  'no-underscore-tag': {
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'suggestion',
+    engine: 'L1',
+    status: 'backlog',
+    presets: [],
+  },
+  'consistent-dep-names': {
+    severity: 'warn',
+    needs: 'types',
+    fix: 'none',
+    engine: 'L1+L3',
+    status: 'backlog',
+    presets: [],
+  },
+};
 
 const CK05_IDS: readonly string[] = [
   'no-generator-ops',
@@ -198,6 +673,11 @@ function isRegisteredByRow(row: CatalogueRow): boolean {
   return registeredNames.includes(row.id) || registeredNames.includes(row.renamedFrom ?? '');
 }
 
+/** `presetMembers` for a preset name given as a plain string (the internal preset is new). */
+function membersOf(preset: string): readonly string[] {
+  return presetMembers(preset as PresetName);
+}
+
 function firstWord(text: string): string {
   return (text.trim().split(/\s+/)[0] ?? '').toLowerCase();
 }
@@ -225,9 +705,9 @@ describe('catalogue rows', () => {
     }
   });
 
-  it('[catalogue] has a row for each of the 51 plan ids and the router rules', () => {
-    expect(PLAN_IDS).toHaveLength(51);
-    for (const id of [...PLAN_IDS, ...ROUTER_IDS]) {
+  it('[catalogue] has a row for each of the 55 plan ids, the router rules and the flagged rules', () => {
+    expect(PLAN_IDS).toHaveLength(55);
+    for (const id of [...PLAN_IDS, ...ROUTER_IDS, ...FLAGGED_IDS]) {
       expect(rowOf(id)?.id).toBe(id);
     }
   });
@@ -272,10 +752,29 @@ describe('catalogue and the registered rules', () => {
     }
   });
 
-  it('[catalogue] every built row has a registered rule', () => {
-    const built = CATALOGUE.filter((row) => row.status === 'built');
+  it('[catalogue] every built row that is not borrowed has a registered rule', () => {
+    const built = CATALOGUE.filter((row) => row.status === 'built' && row.kind !== 'borrowed');
     expect(built.length).toBeGreaterThan(0);
     for (const row of built) expect(isRegisteredByRow(row)).toBe(true);
+  });
+
+  it('[catalogue] every built borrowed row has its third-party id in borrowed.recommended or borrowed.typed', () => {
+    const lists: Readonly<Record<string, readonly { readonly id: string }[] | undefined>> = {
+      ...borrowed,
+    };
+    const listed = new Set(
+      [...(lists['recommended'] ?? []), ...(lists['typed'] ?? [])].map((rule) => rule.id),
+    );
+    const builtBorrowed = CATALOGUE.filter(
+      (row) => row.kind === 'borrowed' && row.status === 'built',
+    );
+    expect(builtBorrowed.map((row) => row.id).sort()).toEqual([
+      'no-floating-promises',
+      'no-misused-promises',
+      'no-namespace',
+    ]);
+    for (const row of builtBorrowed)
+      expect(listed.has(`@typescript-eslint/${row.id}`), row.id).toBe(true);
   });
 
   it('[catalogue] meta messages of a registered rule equal messagesOf (drift)', () => {
@@ -349,10 +848,78 @@ describe('catalogue messages', () => {
   });
 });
 
+describe('catalogue message contracts', () => {
+  it('[catalogue] every listed row has exactly the message ids and texts of its feature contract', () => {
+    const ids = Object.keys(MESSAGE_CONTRACTS);
+    expect(ids.length).toBeGreaterThanOrEqual(46);
+    for (const id of ids) {
+      const found = rowOf(id);
+      expect(found, id).toBeDefined();
+      const expected = MESSAGE_CONTRACTS[id] ?? {};
+      expect(Object.keys(found?.messages ?? {}).sort(), id).toEqual(Object.keys(expected).sort());
+      for (const [messageId, [what, fix]] of Object.entries(expected)) {
+        expect(found?.messages[messageId], `${id}.${messageId}`).toEqual({ what, fix });
+      }
+    }
+  });
+
+  it('[catalogue] no enforce row keeps the placeholder message id found (exceptional)', () => {
+    const enforce = CATALOGUE.filter((row) => row.kind === 'enforce');
+    expect(enforce.length).toBeGreaterThan(0);
+    for (const row of enforce) expect(Object.keys(row.messages), row.id).not.toContain('found');
+  });
+
+  it('[catalogue] writes data placeholders as {{name}} and every placeholder has a closing brace pair (invalid forms)', () => {
+    for (const row of CATALOGUE) {
+      for (const message of Object.values(row.messages)) {
+        for (const text of [message.what, message.fix]) {
+          expect(text.replaceAll(/\{\{\w+\}\}/g, '').includes('{{'), row.id).toBe(false);
+        }
+      }
+    }
+    expect(messagesOf('no-platform-duplicate')['platformDuplicate']).toBe(
+      '`{{name}}` from `{{module}}` duplicates a function the platform already has. Fix: use `{{platform}}`',
+    );
+  });
+});
+
+describe('catalogue row attributes', () => {
+  for (const [id, expected] of Object.entries(ATTRIBUTES)) {
+    it(`[catalogue] row ${id} has the attributes the plan lists`, () => {
+      const found = rowOf(id);
+      expect(found, id).toBeDefined();
+      const actual: Readonly<Record<string, unknown>> = { ...found };
+      for (const [key, value] of Object.entries(expected))
+        expect(actual[key], `${id}.${key}`).toEqual(value);
+    });
+  }
+
+  it('[catalogue] repo-only rows are in the internal preset only', () => {
+    for (const id of REPO_ONLY_IDS) {
+      const found = rowOf(id);
+      expect(found?.presets, id).toEqual(['internal']);
+      for (const preset of ['recommended', 'strict', 'migrate-from-effect']) {
+        expect(found?.presets, `${id} in ${preset}`).not.toContain(preset);
+      }
+    }
+  });
+
+  it('[catalogue] flagged rows are in no preset', () => {
+    for (const id of FLAGGED_IDS) expect(rowOf(id)?.presets, id).toEqual([]);
+  });
+
+  it('[catalogue] borrowed rows are built config-only rows and keep their kind', () => {
+    for (const id of ['no-floating-promises', 'no-misused-promises', 'no-namespace']) {
+      expect(rowOf(id)?.kind, id).toBe('borrowed');
+      expect(rowOf(id)?.status, id).toBe('built');
+    }
+  });
+});
+
 describe('catalogue presets', () => {
   it('[catalogue] every preset member exists as a built row', () => {
     for (const preset of PRESETS) {
-      for (const id of presetMembers(preset)) {
+      for (const id of membersOf(preset)) {
         const row = rowOf(id);
         expect(row?.status).toBe('built');
         expect(row?.presets).toContain(preset);
@@ -389,7 +956,7 @@ describe('catalogue presets', () => {
     const backlog = CATALOGUE.filter((row) => row.status === 'backlog');
     expect(backlog.length).toBeGreaterThan(0);
     for (const preset of PRESETS) {
-      const members = presetMembers(preset);
+      const members = membersOf(preset);
       for (const row of backlog) expect(members).not.toContain(row.id);
     }
   });
