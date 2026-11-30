@@ -76,6 +76,7 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'PLUGIN_PREFIX',
   'borrowed',
   'buildPresets',
+  'callSpecOf',
   'checkFixMessages',
   'configs',
   'default',
