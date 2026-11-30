@@ -1,5 +1,9 @@
-import { defineYagniRule } from '../kit/create-rule.ts';
+import type { Fixer, Node } from '@oxlint/plugins';
+import { asRecord, isRecord, rangeOf } from '../kit/ast.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { isMarker, rethrowEdits } from './no-empty-catch/rethrow.ts';
+import type { BlockComment } from './no-empty-catch/rethrow.ts';
 
 /** Options of `no-empty-catch`. */
 export interface NoEmptyCatchOptions {
@@ -10,7 +14,7 @@ export interface NoEmptyCatchOptions {
 /** Default of `allowMarker`. */
 export const DEFAULT_ALLOW_MARKER = 'intentional:';
 
-/** Default options (stub: the visitor is empty until GREEN, T-915). */
+/** Default options. */
 export const DEFAULT_NO_EMPTY_CATCH_OPTIONS: NoEmptyCatchOptions = {
   allowMarker: DEFAULT_ALLOW_MARKER,
 };
@@ -36,5 +40,46 @@ export const noEmptyCatchRule: YagniRule = defineYagniRule({
     },
   },
   defaultOptions: [DEFAULT_NO_EMPTY_CATCH_OPTIONS],
-  createOnce: () => ({}),
+  createOnce: (context) => {
+    let marker = DEFAULT_ALLOW_MARKER;
+
+    return {
+      before(): void {
+        const [options] = readOptions<readonly [NoEmptyCatchOptions]>(context, [
+          DEFAULT_NO_EMPTY_CATCH_OPTIONS,
+        ]);
+        marker = options.allowMarker;
+      },
+      CatchClause(node: Node): void {
+        const clause = asRecord(node);
+        const block = clause['body'];
+        if (!isRecord(block) || !Array.isArray(block['body']) || block['body'].length > 0) return;
+        const [start, end] = rangeOf(block);
+        const comments: BlockComment[] = context.sourceCode
+          .getAllComments()
+          .map((comment) => ({ value: comment.value, range: comment.range }))
+          .filter((comment) => comment.range[0] > start && comment.range[1] < end)
+          .map((comment) => ({ value: comment.value, end: comment.range[1] }));
+        if (comments.some((comment) => isMarker(comment, marker))) return;
+        const edits = rethrowEdits(context.sourceCode.text, clause, comments);
+        context.report({
+          node,
+          messageId: 'emptyCatch',
+          ...(edits === undefined
+            ? {}
+            : {
+                suggest: [
+                  {
+                    messageId: 'rethrow',
+                    fix: (fixer: Fixer) =>
+                      edits.map((edit) =>
+                        fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text),
+                      ),
+                  },
+                ],
+              }),
+        });
+      },
+    };
+  },
 });
