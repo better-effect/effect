@@ -16,7 +16,8 @@ import {
 import { generateModules } from './generate.ts';
 import { DEFAULT_HARNESS_RUNS, runHarness } from './harness.ts';
 import type { HarnessResult } from './harness.ts';
-import type { PolishGit, PolishHarness } from './polish.ts';
+import { batchOf, execPolishGit, runPolish } from './polish.ts';
+import type { PolishGit, PolishHarness, PolishOutcome } from './polish.ts';
 import type { Ports } from './ports.ts';
 import { preflight } from './preflight.ts';
 import { bundlerEntriesOf, effectStillImported, listSourceFiles, loadProject } from './project.ts';
@@ -42,6 +43,7 @@ export interface UpgradeStages {
   readonly applyDependencies: typeof applyDependencies;
   readonly repair: typeof repairLoop;
   readonly check: typeof check;
+  readonly polish: typeof runPolish;
   readonly harness: typeof runHarness;
   readonly buildReport: typeof buildReport;
   readonly writeReport: typeof writeReport;
@@ -57,6 +59,7 @@ export const DEFAULT_STAGES: UpgradeStages = {
   applyDependencies,
   repair: repairLoop,
   check,
+  polish: runPolish,
   harness: runHarness,
   buildReport,
   writeReport,
@@ -122,6 +125,8 @@ export interface UpgradeRecord {
   readonly notes: readonly string[];
   /** The harness result; absent with `--no-bench`. */
   readonly harness?: HarnessResult;
+  /** The polish loop result; absent when the loop did not run. */
+  readonly polish?: PolishOutcome['result'];
 }
 
 /** Version of this CLI as written into reports. */
@@ -300,6 +305,7 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
     allowed: false,
   };
   let harness: HarnessResult | undefined;
+  let polished: PolishOutcome | undefined;
   let before: BeforeWorktree | undefined;
 
   const writeRecord = async (code: ExitCode): Promise<void> => {
@@ -316,6 +322,7 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
       filesRewritten,
       notes,
       ...(harness === undefined ? {} : { harness }),
+      ...(polished === undefined ? {} : { polish: polished.result }),
     };
     await writeAtomic(
       ports,
@@ -399,8 +406,45 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
     results.push(repaired.exitCode);
 
     ran.push('check');
-    const checked = await stages.check(project, { strict: false, json: false }, ports);
-    results.push(checked.exitCode);
+    const runCheck = (): ReturnType<typeof check> =>
+      stages.check(project, { strict: false, json: false }, ports);
+    let checked = await runCheck();
+    const polish = options.polish;
+    if (polish !== undefined && !checked.clean) {
+      ran.push('polish');
+      const git = polish.git ?? execPolishGit(ports);
+      // the deterministic result is committed first, so a discarded round never loses it
+      if ((await git.changes(cwd)).length > 0) {
+        await git.commit(cwd, 'better-effect: deterministic migration');
+      }
+      polished = await stages.polish(
+        {
+          cwd,
+          harness: polish.harness.name,
+          reportDir: options.reportDir,
+          ...(polish.maxRounds === undefined ? {} : { maxRounds: polish.maxRounds }),
+        },
+        {
+          harness: polish.harness,
+          git,
+          batch: async () => batchOf(await runCheck()),
+          ...(polish.markedTests === undefined ? {} : { markedTests: polish.markedTests }),
+        },
+      );
+      if (polished !== undefined) {
+        for (const round of polished.result.rounds) {
+          for (const file of round.filesChanged) changed.add(file);
+        }
+        checked = await runCheck();
+        if (polished.exitCode === ExitCode.TESTS_DIFFER) {
+          results.push(ExitCode.TESTS_DIFFER);
+        } else {
+          if (polished.exitCode === ExitCode.TYPE_ERRORS) results.push(ExitCode.TYPE_ERRORS);
+          results.push(checked.exitCode);
+        }
+      }
+    }
+    if (polished === undefined) results.push(checked.exitCode);
 
     if (before !== undefined) {
       ran.push('harness');
@@ -483,6 +527,9 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
       },
       repairRounds: repaired.rounds,
       check: checked,
+      ...(polished === undefined
+        ? {}
+        : { polish: polished.result, testsRewritten: polished.testsRewritten }),
       ...(harness === undefined ? {} : { harness: { ...harness } }),
     });
     if (built.problems.length > 0) results.push(ExitCode.INTERNAL);

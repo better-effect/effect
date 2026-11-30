@@ -122,3 +122,19 @@ export type { DraftFate, GeneratedNameRow, ResolvedSite } from './report-sites.t
 export { parseBenchArgs, runBenchCommand } from './bench-command.ts';
 export type { BenchOptions, ParsedBenchArgs } from './bench-command.ts';
 export { MIGRATION_DEFAULTS } from './polish.ts';
+export { batchOf, execPolishGit, fenceCheck, runPolish } from './polish.ts';
+export type {
+  FenceReport,
+  FileChange,
+  HarnessName,
+  PolishBatch,
+  PolishDeps,
+  PolishGit,
+  PolishHarness,
+  PolishOptions,
+  PolishOutcome,
+  PolishRequest,
+  PolishResult,
+  PolishRound,
+  TestRewrite,
+} from './polish.ts';
