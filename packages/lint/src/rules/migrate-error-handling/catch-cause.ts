@@ -1,10 +1,33 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, isRecord } from '../../kit/ast.ts';
+import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import { canIntroduceName } from '../../kit/names.ts';
+import { wrapTernary } from '../migrate-run/exit-usage.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
+type DeclaredNode = Parameters<SourceCode['getDeclaredVariables']>[0];
+type ScopeArgument = Parameters<SourceCode['getScope']>[0];
+
+/** Base of the name given to the settled outcome. */
+export const OUTCOME_BASE = 'o';
+
+interface Edit {
+  readonly range: readonly [number, number];
+  readonly text: string;
+}
+
+/** Result of planning a `catchCause` / `catchAllCause` rewrite. */
+export type CausePlan =
+  | { readonly kind: 'fallback' }
+  | { readonly kind: 'fix'; readonly range: readonly [number, number]; readonly text: string };
+
+const FUNCTION_TYPES: ReadonlySet<string> = new Set([
+  'ArrowFunctionExpression',
+  'FunctionExpression',
+  'FunctionDeclaration',
+]);
 
 function nameOf(node: unknown): string | undefined {
   return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
@@ -20,7 +43,8 @@ function entityPath(node: unknown): string | undefined {
   return object === undefined || property === undefined ? undefined : `${object}.${property}`;
 }
 
-function queryOf(node: NodeRecord): string | undefined {
+/** Type query of an operand: `typeof x` for a path, `ReturnType<typeof f>` for a call of a path. */
+export function queryOf(node: NodeRecord): string | undefined {
   if (node['type'] === 'CallExpression') {
     const path = entityPath(node['callee']);
     return path === undefined ? undefined : `ReturnType<typeof ${path}>`;
@@ -29,132 +53,289 @@ function queryOf(node: NodeRecord): string | undefined {
   return path === undefined ? undefined : `typeof ${path}`;
 }
 
-/** The call `module.member(...args)` when `node` resolves to that Effect member. */
-function effectCall(
-  node: unknown,
+/** Type query of a function value: `ReturnType<typeof f>` for a path, undefined otherwise. */
+export function returnQueryOf(node: NodeRecord): string | undefined {
+  const path = entityPath(node);
+  return path === undefined ? undefined : `ReturnType<typeof ${path}>`;
+}
+
+function memberOf(call: unknown, bindings: Bindings): string | undefined {
+  if (!isRecord(call) || call['type'] !== 'CallExpression' || !isRecord(call['callee'])) {
+    return undefined;
+  }
+  const callee = call['callee'];
+  if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return undefined;
+  const used = resolveEffectMember(asNode(callee), bindings);
+  return used === undefined ? undefined : `${used.module}.${used.member}`;
+}
+
+function soleArgument(call: NodeRecord): NodeRecord | undefined {
+  const args = call['arguments'];
+  if (!Array.isArray(args) || args.length !== 1) return undefined;
+  const first: unknown = args[0];
+  return isRecord(first) ? first : undefined;
+}
+
+function indentOf(sourceCode: SourceCode, node: NodeRecord): string {
+  const [start] = rangeOf(node);
+  const text = sourceCode.text;
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+  return /^[ \t]*/.exec(text.slice(lineStart, start))?.[0] ?? '';
+}
+
+/** Every node below `root`, not entering nested functions. */
+function ownNodes(root: NodeRecord): readonly NodeRecord[] {
+  const out: NodeRecord[] = [];
+  const stack = [...childNodes(root)];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current === undefined) break;
+    out.push(current);
+    if (!FUNCTION_TYPES.has(String(current['type']))) stack.push(...childNodes(current));
+  }
+  return out;
+}
+
+function allIdentifierNames(root: NodeRecord, into: Set<string>): void {
+  const stack: NodeRecord[] = [root];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current === undefined) break;
+    const name = nameOf(current);
+    if (name !== undefined) into.add(name);
+    stack.push(...childNodes(current));
+  }
+}
+
+function applyEdits(source: string, start: number, end: number, edits: readonly Edit[]): string {
+  const sorted = [...edits].sort((a, b) => a.range[0] - b.range[0] || a.range[1] - b.range[1]);
+  let out = '';
+  let cursor = start;
+  for (const edit of sorted) {
+    out += source.slice(cursor, edit.range[0]) + edit.text;
+    cursor = edit.range[1];
+  }
+  return out + source.slice(cursor, end);
+}
+
+/** The interrupt guard: `if (Cause.hasInterruptsOnly(c)) return Effect.failCause(c);` (statement and the two calls). */
+function guardOf(
+  statement: NodeRecord | undefined,
+  cause: string,
   bindings: Bindings,
-  module: string,
-  member: string,
-): readonly NodeRecord[] | undefined {
-  if (!isRecord(node) || node['type'] !== 'CallExpression') return undefined;
-  const callee = node['callee'];
+): { readonly test: NodeRecord; readonly rethrow: NodeRecord } | undefined {
   if (
-    !isRecord(callee) ||
-    (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier')
+    statement === undefined ||
+    statement['type'] !== 'IfStatement' ||
+    statement['alternate'] !== null
   ) {
     return undefined;
   }
-  const used = resolveEffectMember(asNode(callee), bindings);
-  return used?.module === module && used.member === member
-    ? (node['arguments'] as readonly NodeRecord[])
-    : undefined;
+  const consequent = statement['consequent'];
+  const returned =
+    isRecord(consequent) && consequent['type'] === 'BlockStatement'
+      ? (consequent['body'] as readonly NodeRecord[])[0]
+      : consequent;
+  const test = statement['test'];
+  const rethrow = isRecord(returned) ? returned['argument'] : undefined;
+  if (
+    !isRecord(returned) ||
+    returned['type'] !== 'ReturnStatement' ||
+    !isRecord(test) ||
+    !isRecord(rethrow) ||
+    memberOf(test, bindings) !== 'Cause.hasInterruptsOnly' ||
+    nameOf(soleArgument(test)) !== cause ||
+    memberOf(rethrow, bindings) !== 'Effect.failCause' ||
+    nameOf(soleArgument(rethrow)) !== cause
+  ) {
+    return undefined;
+  }
+  return { test, rethrow };
 }
 
-function isParam(node: unknown, param: string): boolean {
-  return nameOf(node) === param;
+/** True when `fn` destructures `use` (and `fail` when needed) from its first parameter. */
+function providesContext(fn: NodeRecord | undefined, needFail: boolean): boolean {
+  const param = (fn?.['params'] as readonly NodeRecord[] | undefined)?.[0];
+  if (param === undefined || param['type'] !== 'ObjectPattern') return false;
+  const keys = new Set<string>();
+  for (const property of param['properties'] as readonly NodeRecord[]) {
+    const key = property['key'];
+    if (property['type'] === 'Property' && isRecord(key) && typeof key['name'] === 'string') {
+      keys.add(key['name']);
+    }
+  }
+  return keys.has('use') && (!needFail || keys.has('fail'));
+}
+
+function enclosingFunction(from: NodeRecord): NodeRecord | undefined {
+  let current = parentOf(from);
+  while (current !== undefined && !FUNCTION_TYPES.has(String(current['type']))) {
+    current = parentOf(current);
+  }
+  return current;
 }
 
 /**
- * Settle-body text of `Effect.catchCause(source, (cause) => { ... })` when the handler has exactly the shape
- * interrupt passthrough, squash, compensation call piped into `andThen(fail(new X(...)))`; otherwise undefined.
+ * Plans the settle body for `Effect.catchCause(op, (cause) => ...)` / `Effect.catchAllCause(...)`. The handler may only
+ * use its parameter in `Cause.squash(cause)` and in a leading interrupt guard; other uses are a fallback. The body
+ * replaces the returned `use(...)` of an op body when it can, otherwise it is wrapped as an op.
  */
-export function settleBodyText(
-  args: readonly NodeRecord[],
+export function planCatchCause(
   sourceCode: SourceCode,
   bindings: Bindings,
-): string | undefined {
-  const [write, handler] = args;
-  if (args.length !== 2 || write === undefined || handler === undefined) return undefined;
-  const writeQuery = queryOf(write);
-  const params = handler['params'] as readonly NodeRecord[] | undefined;
-  const body = handler['body'];
+  call: NodeRecord,
+): CausePlan {
+  const fallback: CausePlan = { kind: 'fallback' };
+  const args = call['arguments'] as readonly NodeRecord[];
+  const [operand, handler] = args;
+  const params = handler?.['params'] as readonly NodeRecord[] | undefined;
   if (
-    writeQuery === undefined ||
+    args.length !== 2 ||
+    operand === undefined ||
+    handler === undefined ||
+    operand['type'] === 'SpreadElement' ||
     handler['type'] !== 'ArrowFunctionExpression' ||
-    params?.length !== 1 ||
-    !isRecord(body) ||
-    body['type'] !== 'BlockStatement'
+    handler['async'] === true ||
+    params?.length !== 1
   ) {
-    return undefined;
+    return fallback;
   }
-  const param = nameOf(params[0]);
-  const statements = body['body'] as readonly NodeRecord[];
-  const [guard, squash, tail] = statements;
-  if (
-    param === undefined ||
-    statements.length !== 3 ||
-    guard === undefined ||
-    squash === undefined ||
-    tail === undefined
-  ) {
-    return undefined;
-  }
-  const interrupt = effectCall(guard['test'], bindings, 'Cause', 'hasInterruptsOnly');
-  const passed = guard['consequent'];
-  const passedReturn =
-    isRecord(passed) && passed['type'] === 'BlockStatement'
-      ? (passed['body'] as readonly NodeRecord[])[0]
-      : passed;
-  const rethrown = isRecord(passedReturn)
-    ? effectCall(passedReturn['argument'], bindings, 'Effect', 'failCause')
-    : undefined;
-  if (
-    guard['type'] !== 'IfStatement' ||
-    !isParam(interrupt?.[0], param) ||
-    !isParam(rethrown?.[0], param)
-  ) {
-    return undefined;
-  }
-  const declarators =
-    squash['type'] === 'VariableDeclaration'
-      ? (squash['declarations'] as readonly NodeRecord[])
-      : [];
-  const declarator = declarators[0];
-  const squashed =
-    declarator === undefined
+  const cause = nameOf(params[0]);
+  const variable =
+    cause === undefined
       ? undefined
-      : effectCall(declarator['init'], bindings, 'Cause', 'squash');
-  const errorName = declarator === undefined ? undefined : nameOf(declarator['id']);
-  if (declarators.length !== 1 || errorName === undefined || !isParam(squashed?.[0], param)) {
-    return undefined;
+      : sourceCode
+          .getDeclaredVariables(handler as unknown as DeclaredNode)
+          .find((candidate) => candidate.name === cause);
+  const body = handler['body'];
+  if (cause === undefined || variable === undefined || !isRecord(body)) return fallback;
+  const block = body['type'] === 'BlockStatement';
+  const statements = block ? (body['body'] as readonly NodeRecord[]) : [];
+  const guard = block ? guardOf(statements[0], cause, bindings) : undefined;
+  const hasGuard = guard !== undefined;
+
+  const taken = new Set<string>();
+  allIdentifierNames(handler, taken);
+  allIdentifierNames(operand, taken);
+  const scope = sourceCode.getScope(asNode(call) as unknown as ScopeArgument);
+  let outcome = OUTCOME_BASE;
+  for (let counter = 2; taken.has(outcome) || !canIntroduceName(scope, outcome); counter += 1) {
+    outcome = `${OUTCOME_BASE}${String(counter)}`;
   }
-  const chain = tail['type'] === 'ReturnStatement' ? tail['argument'] : undefined;
-  if (!isRecord(chain) || chain['type'] !== 'CallExpression') return undefined;
-  const pipe = chain['callee'];
-  const piped = chain['arguments'] as readonly NodeRecord[];
-  if (
-    !isRecord(pipe) ||
-    pipe['type'] !== 'MemberExpression' ||
-    nameOf(pipe['property']) !== 'pipe'
-  ) {
-    return undefined;
+
+  const edits: Edit[] = [];
+  const squashed = (node: NodeRecord): string =>
+    hasGuard
+      ? `${outcome}.error`
+      : wrapTernary(node, `${outcome}.kind === 'aborted' ? ${outcome}.reason : ${outcome}.error`);
+  for (const reference of variable.references) {
+    const identifier = reference.identifier as unknown as NodeRecord;
+    if (identifier === params[0]) continue;
+    const parent = parentOf(identifier);
+    const member = parent === undefined ? undefined : memberOf(parent, bindings);
+    if (parent !== undefined && member === 'Cause.squash' && soleArgument(parent) === identifier) {
+      edits.push({ range: rangeOf(parent), text: squashed(parent) });
+    } else if (
+      guard === undefined ||
+      (parent !== guard.test && parent !== guard.rethrow) ||
+      (member !== 'Cause.hasInterruptsOnly' && member !== 'Effect.failCause')
+    ) {
+      return fallback;
+    }
   }
-  const compensation = pipe['object'];
-  const andThen =
-    piped.length === 1 ? effectCall(piped[0], bindings, 'Effect', 'andThen') : undefined;
-  const failure = effectCall(andThen?.[0], bindings, 'Effect', 'fail')?.[0];
-  const compensationQuery = isRecord(compensation) ? queryOf(compensation) : undefined;
-  const klass =
-    failure !== undefined && failure['type'] === 'NewExpression'
-      ? entityPath(failure['callee'])
-      : undefined;
-  if (
-    !isRecord(compensation) ||
-    compensationQuery === undefined ||
-    failure === undefined ||
-    klass === undefined
-  ) {
-    return undefined;
+
+  const errors: string[] = [];
+  const returns: NodeRecord[] = [];
+  if (block) {
+    for (const statement of statements.slice(hasGuard ? 1 : 0)) {
+      if (statement['type'] === 'ReturnStatement') returns.push(statement);
+      for (const node of ownNodes(statement)) {
+        if (node['type'] === 'ReturnStatement') returns.push(node);
+      }
+    }
   }
+  const mapReturned = (value: NodeRecord): void => {
+    const shape = memberOf(value, bindings);
+    const wrapped = soleArgument(value);
+    const [start, end] = rangeOf(value);
+    if (shape === 'Effect.succeed' && wrapped !== undefined) {
+      const [argStart, argEnd] = rangeOf(wrapped);
+      edits.push({ range: [start, argStart], text: '' }, { range: [argEnd, end], text: '' });
+    } else if (shape === 'Effect.fail' && wrapped !== undefined) {
+      const callee = value['callee'];
+      if (isRecord(callee)) edits.push({ range: rangeOf(callee), text: 'fail' });
+      const klass = wrapped['type'] === 'NewExpression' ? entityPath(wrapped['callee']) : undefined;
+      if (klass !== undefined && !errors.includes(klass)) errors.push(klass);
+    } else {
+      edits.push({ range: [start, start], text: 'await use(' }, { range: [end, end], text: ')' });
+    }
+  };
+  for (const statement of returns) {
+    const value = statement['argument'];
+    if (isRecord(value)) mapReturned(value);
+  }
+  if (!block) mapReturned(body);
+
+  const usesFail = errors.length > 0 || edits.some((edit) => edit.text === 'fail');
   const text = (node: NodeRecord): string => sourceCode.getText(asNode(node));
-  return [
-    `op<{ errors: ${klass} | ErrorOf<${compensationQuery}>; deps: Deps<${writeQuery}> & Deps<${compensationQuery}> }>()(async ({ use, fail }) => {`,
-    `  const o = await use(settle(${text(write)}));`,
-    "  if (o.kind === 'ok') return o.value;",
-    "  if (o.kind === 'aborted') throw o.reason;",
-    `  const ${errorName} = o.kind === 'failure' ? o.error : o.defect;`,
-    `  await use(${text(compensation)});`,
-    `  return fail(${text(failure)});`,
-    '})',
-  ].join('\n');
+  const prelude = [
+    `const ${outcome} = await use(settle(${text(operand)}));`,
+    `if (${outcome}.kind === 'ok') return ${outcome}.value;`,
+    ...(hasGuard ? [`if (${outcome}.kind === 'aborted') throw ${outcome}.reason;`] : []),
+  ];
+  const first = block ? statements[hasGuard ? 1 : 0] : undefined;
+  const last = statements[statements.length - 1];
+  const source = sourceCode.text;
+  let bodyLines: string[];
+  let sourceIndent = '';
+  if (block) {
+    if (first !== undefined && last !== undefined) {
+      const [from] = rangeOf(first);
+      const [, to] = rangeOf(last);
+      sourceIndent = indentOf(sourceCode, first);
+      bodyLines = applyEdits(source, from, to, edits).split('\n');
+    } else bodyLines = [];
+  } else {
+    const [from, to] = rangeOf(body);
+    bodyLines = [`return ${applyEdits(source, from, to, edits)};`];
+  }
+
+  const callParent = parentOf(call);
+  const awaited = callParent === undefined ? undefined : parentOf(callParent);
+  const returnStatement = awaited === undefined ? undefined : parentOf(awaited);
+  const callee = callParent?.['callee'];
+  const inlineTarget =
+    callParent?.['type'] === 'CallExpression' &&
+    isRecord(callee) &&
+    nameOf(callee) === 'use' &&
+    awaited?.['type'] === 'AwaitExpression' &&
+    returnStatement?.['type'] === 'ReturnStatement' &&
+    providesContext(enclosingFunction(call), usesFail)
+      ? returnStatement
+      : undefined;
+  const inline = inlineTarget !== undefined;
+  const indent = indentOf(sourceCode, inlineTarget ?? call);
+  const bodyIndent = inline ? indent : `${indent}  `;
+  const reindented = bodyLines.map((line, index) => {
+    if (index === 0) return line;
+    return line.startsWith(sourceIndent) ? `${bodyIndent}${line.slice(sourceIndent.length)}` : line;
+  });
+  const lines = [...prelude, ...(reindented.length === 0 ? [] : [reindented[0] ?? ''])]
+    .map((line) => `${bodyIndent}${line}`)
+    .concat(reindented.slice(1));
+  const joined = inline ? lines.join('\n').slice(bodyIndent.length) : lines.join('\n');
+  if (inlineTarget !== undefined) {
+    return { kind: 'fix', range: rangeOf(inlineTarget), text: joined };
+  }
+  const operandQuery = queryOf(operand);
+  const spec =
+    errors.length === 0
+      ? ''
+      : `<{ errors: ${errors.join(' | ')}${operandQuery === undefined ? '' : `; deps: Deps<${operandQuery}>`} }>`;
+  const context = usesFail ? '{ use, fail }' : '{ use }';
+  return {
+    kind: 'fix',
+    range: rangeOf(call),
+    text: `op${spec}()(async (${context}) => {\n${joined}\n${indent}})`,
+  };
 }

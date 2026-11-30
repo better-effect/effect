@@ -317,8 +317,8 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
     'fix',
     {
       autoRecover: [
-        'An Effect catch has a direct better-effect form',
-        'Replace it with `recover(x, { Tag: handler })`; see `#error-handling`',
+        "Effect's error combinator has a direct counterpart",
+        'Use `recover`, `orElse`, `mapError` or `asResult`; see `#error-handling`',
       ],
       autoOrElse: [
         'An Effect fallback has a direct better-effect form',
@@ -332,23 +332,33 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
         'An Effect either has a direct better-effect form',
         'Replace it with `asResult`; see `#error-handling`',
       ],
-      suggestRecoverFail: [
-        'This handler fails, so it must become an op',
-        'Wrap the failure in a failing op; see `#error-handling`',
+      autoRecoverFail: [
+        'A handler that fails again needs an op',
+        'Return a failing op from the handler; see `#error-handling`',
       ],
-      opHandler: ['The handler fails with a plain value', 'Wrap the failure in a failing op'],
-      suggestCatchCause: [
-        'A `catchCause` has no direct form',
-        'Rewrite it into a `settle` body; see `#compensation-settle`',
+      autoSettleBody: [
+        "Effect's cause handler becomes a settle body",
+        'Use `use(settle(op))`, then branch on `kind` (`ok`, `failure`, `defect`, `aborted`); see `#compensation-settle`',
       ],
-      suggestExit: [
-        '`Effect.exit` has a better-effect form in `settle`',
-        'Replace it with `settle`; see `#error-handling`',
+      autoSettleExit: [
+        '`Effect.exit` is `settle`',
+        'Use `use(settle(op))` and read `kind`; see `#error-handling`',
       ],
-      settleBody: ['The exit is read the Effect way', 'Rewrite it into a body that uses `settle`'],
-      manualErrorHandling: [
-        'This error handling form has no automatic migration',
-        'Rewrite it by hand; see `#error-handling`',
+      autoCatchIf: [
+        '`catchIf` is a handler that fails again when the predicate is false',
+        'Write `orElse` with that branch; see `#error-handling`',
+      ],
+      fallbackExitUsage: [
+        'This use of the exit value has no automatic rewrite',
+        'Switch on `kind` instead; see `#error-handling`',
+      ],
+      fallbackCause: [
+        'This handler reads the cause structure, which is flat here',
+        'Check `kind`, `error` and `suppressed` of the Outcome yourself; see `#compensation-settle`',
+      ],
+      pendingInner: [
+        'An argument still holds an Effect call that another migration rule rewrites first',
+        'Keep this call as it is, because the inner rule converts it first, then run this rule again',
       ],
     },
   ),

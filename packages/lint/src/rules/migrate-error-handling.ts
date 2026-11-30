@@ -6,9 +6,11 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { isInsideEffectGenerator, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
-import { hasPendingAutoDescendant } from '../kit/ownership.ts';
+import { canIntroduceName } from '../kit/names.ts';
+import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
-import { settleBodyText } from './migrate-error-handling/catch-cause.ts';
+import { planCatchCause, queryOf, returnQueryOf } from './migrate-error-handling/catch-cause.ts';
+import { exitUsage } from './migrate-run/exit-usage.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -23,8 +25,6 @@ const CALLEE_SWAPS: Readonly<
   result: { name: 'asResult', messageId: 'autoAsResult', arity: 1 },
   either: { name: 'asResult', messageId: 'autoAsResult', arity: 1 },
 };
-
-const MANUAL_MEMBERS: ReadonlySet<string> = new Set(['catchIf', 'sandbox', 'catchAllCause']);
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
@@ -56,7 +56,6 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
   meta: {
     type: 'problem',
     fixable: 'code',
-    hasSuggestions: true,
     schema: [],
     docs: {
       description: 'Replace Effect error handling combinators with recover, orElse and settle.',
@@ -130,6 +129,90 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
       return out + text.slice(position, end);
     };
 
+    type ScopeArgument = Parameters<typeof context.sourceCode.getScope>[0];
+
+    /** Declarator that receives `Effect.exit(x)` directly or as `await use(Effect.exit(x))`. */
+    const exitDeclarator = (call: NodeRecord): NodeRecord | undefined => {
+      let holder = parentOf(call);
+      const callee = holder?.['callee'];
+      if (
+        holder?.['type'] === 'CallExpression' &&
+        isRecord(callee) &&
+        callee['name'] === 'use' &&
+        parentOf(holder)?.['type'] === 'AwaitExpression'
+      ) {
+        holder = parentOf(parentOf(holder) as NodeRecord);
+      }
+      return holder?.['type'] === 'VariableDeclarator' ? holder : undefined;
+    };
+
+    const checkExit = (
+      node: Node,
+      call: NodeRecord,
+      calleeRange: readonly [number, number],
+    ): void => {
+      const swapCallee = (fixer: Fixer): ReturnType<Fixer['replaceTextRange']> =>
+        fixer.replaceTextRange([calleeRange[0], calleeRange[1]], 'settle');
+      const declarator = exitDeclarator(call);
+      const usage =
+        declarator === undefined ? undefined : exitUsage(context.sourceCode, declarator, bindings);
+      if (usage === undefined) {
+        context.report({ node, messageId: 'autoSettleExit', fix: swapCallee });
+        return;
+      }
+      const fix = (fixer: Fixer): ReturnType<Fixer['replaceTextRange']>[] => [
+        swapCallee(fixer),
+        ...usage.edits.map((edit) =>
+          fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text),
+        ),
+      ];
+      if (usage.unrecognised.length === 0) {
+        context.report({ node, messageId: 'autoSettleExit', fix });
+        return;
+      }
+      usage.unrecognised.forEach((use, index) => {
+        context.report({
+          node: asNode(use),
+          messageId: 'fallbackExitUsage',
+          ...(index === 0 ? { fix } : {}),
+        });
+      });
+    };
+
+    const checkCatchIf = (node: Node, call: NodeRecord, args: readonly NodeRecord[]): void => {
+      const [operand, predicate, handler] = args;
+      if (
+        args.length !== 3 ||
+        operand === undefined ||
+        predicate === undefined ||
+        handler === undefined ||
+        args.some((arg) => arg['type'] === 'SpreadElement')
+      ) {
+        context.report({ node, messageId: 'fallbackCause' });
+        return;
+      }
+      const code = context.sourceCode;
+      const scope = code.getScope(asNode(call) as unknown as ScopeArgument);
+      let name = 'e';
+      for (let counter = 2; !canIntroduceName(scope, name); counter += 1)
+        name = `e${String(counter)}`;
+      const callable = (arg: NodeRecord): string =>
+        arg['type'] === 'Identifier' || arg['type'] === 'MemberExpression'
+          ? code.getText(asNode(arg))
+          : `(${code.getText(asNode(arg))})`;
+      const sources = [queryOf(operand), returnQueryOf(handler)]
+        .filter((query): query is string => query !== undefined)
+        .map((query) => `ErrorOf<${query}>`);
+      const spec = sources.length === 0 ? '' : `<{ errors: ${sources.join(' | ')} }>`;
+      const text = `orElse(${code.getText(asNode(operand))}, (${name}) => op${spec}()(async ({ use, fail }) => (${callable(predicate)}(${name}) ? await use(${callable(handler)}(${name})) : fail(${name}))))`;
+      const [start, end] = rangeOf(call);
+      context.report({
+        node,
+        messageId: 'autoCatchIf',
+        fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], text),
+      });
+    };
+
     const check = (node: Node): void => {
       const call = asRecord(node);
       const callee = call['callee'];
@@ -143,20 +226,15 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
       if (isInsideEffectGenerator(node, bindings) && !insideYieldOperand(call)) return;
       const member = used.member;
       const args = call['arguments'] as readonly NodeRecord[];
-      const [a, b, c] = args;
-      const [start, end] = rangeOf(call);
+      const [a, b] = args;
       const [calleeStart, calleeEnd] = rangeOf(callee);
       const code = context.sourceCode;
-      const replaceWith =
-        (text: string) =>
-        (fixer: Fixer): ReturnType<Fixer['replaceTextRange']> =>
-          fixer.replaceTextRange([start, end], text);
 
       const swap = CALLEE_SWAPS[member];
       if (swap !== undefined && args.length === swap.arity) {
-        if (hasPendingAutoDescendant(node, bindings))
-          context.report({ node, messageId: swap.messageId });
-        else {
+        if (hasPendingInnerUse(node, bindings)) {
+          context.report({ node, messageId: 'pendingInner' });
+        } else {
           context.report({
             node,
             messageId: swap.messageId,
@@ -165,56 +243,52 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
         }
         return;
       }
-      if (MANUAL_MEMBERS.has(member)) {
-        context.report({ node, messageId: 'manualErrorHandling' });
+      if (member === 'sandbox') {
+        context.report({ node, messageId: 'fallbackCause' });
         return;
       }
-      if (member === 'exit' && args.length === 1) {
-        context.report({
-          node,
-          messageId: 'suggestExit',
-          suggest: [
-            {
-              messageId: 'settleBody',
-              fix: (fixer: Fixer) => fixer.replaceTextRange([calleeStart, calleeEnd], 'settle'),
-            },
-          ],
-        });
+      if (member === 'exit') {
+        if (args.length === 1) checkExit(node, call, [calleeStart, calleeEnd]);
+        else context.report({ node, messageId: 'fallbackExitUsage' });
         return;
       }
-      if (member === 'catchCause') {
-        const text = settleBodyText(args, code, bindings);
-        if (text === undefined) {
-          context.report({ node, messageId: 'manualErrorHandling' });
+      if (member === 'catchIf') {
+        checkCatchIf(node, call, args);
+        return;
+      }
+      if (member === 'catchCause' || member === 'catchAllCause') {
+        const plan = planCatchCause(code, bindings, call);
+        if (plan.kind === 'fallback') {
+          context.report({ node, messageId: 'fallbackCause' });
           return;
         }
         context.report({
           node,
-          messageId: 'suggestCatchCause',
-          suggest: [{ messageId: 'settleBody', fix: replaceWith(text) }],
+          messageId: 'autoSettleBody',
+          fix: (fixer: Fixer) => fixer.replaceTextRange([plan.range[0], plan.range[1]], plan.text),
         });
         return;
       }
       if (member !== 'catchTag' && member !== 'catchTags') return;
-      if (member === 'catchTag' && args.length > 3) {
-        context.report({ node, messageId: 'manualErrorHandling' });
-        return;
-      }
-      if (a === undefined || args.length !== (member === 'catchTag' ? 3 : 2)) return;
+      if (a === undefined || (member === 'catchTag' ? args.length < 3 : args.length !== 2)) return;
       const failing: Edit[] = [];
-      if (member === 'catchTag' && b !== undefined && c !== undefined) {
-        const key =
-          b['type'] === 'Literal' && typeof b['value'] === 'string'
-            ? IDENTIFIER.test(b['value'])
-              ? b['value']
-              : code.getText(asNode(b))
-            : `[${code.getText(asNode(b))}]`;
-        const edit = handlerEdit(c, failing);
-        const handler = splice(c, [...(edit === undefined ? [] : [edit]), ...failing]);
+      if (member === 'catchTag') {
+        const handlerNode = args[args.length - 1];
+        const tags = args.slice(1, -1);
+        if (handlerNode === undefined) return;
+        const edit = handlerEdit(handlerNode, failing);
+        const handler = splice(handlerNode, [...(edit === undefined ? [] : [edit]), ...failing]);
+        const keys = tags.map((tag) =>
+          tag['type'] === 'Literal' && typeof tag['value'] === 'string'
+            ? IDENTIFIER.test(tag['value'])
+              ? tag['value']
+              : code.getText(asNode(tag))
+            : `[${code.getText(asNode(tag))}]`,
+        );
         reportRecover(
           node,
           failing.length > 0,
-          `recover(${code.getText(asNode(a))}, { ${key}: ${handler} })`,
+          `recover(${code.getText(asNode(a))}, { ${keys.map((key) => `${key}: ${handler}`).join(', ')} })`,
           call,
         );
         return;
@@ -226,17 +300,11 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
 
     const reportRecover = (node: Node, failing: boolean, text: string, call: NodeRecord): void => {
       const [start, end] = rangeOf(call);
-      const fix = (fixer: Fixer): ReturnType<Fixer['replaceTextRange']> =>
-        fixer.replaceTextRange([start, end], text);
-      if (failing) {
-        context.report({
-          node,
-          messageId: 'suggestRecoverFail',
-          suggest: [{ messageId: 'opHandler', fix }],
-        });
-      } else {
-        context.report({ node, messageId: 'autoRecover', fix });
-      }
+      context.report({
+        node,
+        messageId: failing ? 'autoRecoverFail' : 'autoRecover',
+        fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], text),
+      });
     };
 
     return {

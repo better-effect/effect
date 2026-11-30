@@ -42,6 +42,11 @@ function wrap(node: NodeRecord, text: string, safe: ReadonlySet<string>): string
   return bare ? text : `(${text})`;
 }
 
+/** `text` (a conditional expression) parenthesised unless the parent of `node` takes it bare. */
+export function wrapTernary(node: NodeRecord, text: string): string {
+  return wrap(node, text, TERNARY_SAFE);
+}
+
 function memberOf(call: NodeRecord, bindings: Bindings): string | undefined {
   const callee = call['callee'];
   if (!isRecord(callee)) return undefined;
