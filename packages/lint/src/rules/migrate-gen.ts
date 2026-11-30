@@ -15,6 +15,7 @@ import type { GenSite, SiteLookup } from './migrate-gen/site.ts';
 import { opText } from './migrate-gen/spec.ts';
 import { syncFunctions } from './migrate-gen/sync.ts';
 import type { ResolvedRef } from './migrate-gen/spec.ts';
+import { typeOnlyImportAfterGen } from './migrate-gen/type-import.ts';
 import { printRef } from './migrate-gen/typed-inline.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -156,10 +157,19 @@ export const migrateGenRule: YagniRule = defineYagniRule({
           });
         }
       }
+      const importEdits = [...result.state.services.values()].flatMap((klass) => {
+        const edit = typeOnlyImportAfterGen(context.sourceCode, call, klass);
+        return edit === undefined ? [] : [edit];
+      });
       context.report({
         node,
         messageId: 'autoGen',
-        fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], fixText),
+        fix: (fixer: Fixer) => [
+          ...importEdits.map((edit) =>
+            fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text),
+          ),
+          fixer.replaceTextRange([start, end], fixText),
+        ],
         ...(suggest.length > 0 ? { suggest } : {}),
       });
     };
