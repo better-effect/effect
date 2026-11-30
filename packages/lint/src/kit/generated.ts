@@ -65,3 +65,15 @@ export function projectRelativePath(filename: string, cwd: string): string {
     ? file.slice(root.length + 1)
     : file;
 }
+
+/** Directory that holds the source files and the generated `src/migrated/*` helpers. */
+export const SOURCE_ROOT = 'src';
+
+/**
+ * Project-relative path of a file for importing a `src/migrated/*` helper. A bare file name (no directory: stdin,
+ * `<input>`, or a name without a known location) is taken to live in `src/`, the layout the migration targets.
+ */
+export function sourceRelativePath(filename: string, cwd: string): string {
+  const path = projectRelativePath(filename, cwd);
+  return path.includes('/') ? path : `${SOURCE_ROOT}/${path}`;
+}

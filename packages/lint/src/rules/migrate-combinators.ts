@@ -7,9 +7,21 @@ import { isInsideEffectGenerator, resolveEffectMember } from '../kit/effect-bind
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { depKey } from '../kit/names.ts';
-import { hasPendingAutoDescendant, isOwnedCallbackReturn } from '../kit/ownership.ts';
+import { hasPendingInnerUse, isOwnedCallbackReturn } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
-import { newClassOf, opBlock, queryOf, renamed, textOf } from './migrate-combinators/suggest.ts';
+import {
+  generatedImportStyle,
+  relativeModuleSpecifier,
+  sourceRelativePath,
+} from '../kit/generated.ts';
+import {
+  callbackBody,
+  filterBody,
+  isFunctionNode,
+  looksLikeEffect,
+  sequenceBody,
+} from './migrate-combinators/bodies.ts';
+import { newClassOf, textOf } from './migrate-combinators/suggest.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -27,20 +39,12 @@ function bodyText(text: string, node: NodeRecord): string {
     : text;
 }
 
-function isFunctionNode(node: unknown): node is NodeRecord {
-  return (
-    isRecord(node) &&
-    (node['type'] === 'ArrowFunctionExpression' || node['type'] === 'FunctionExpression')
-  );
-}
-
 /** Rewrites data-first value combinators and constructors (map, tap, succeed, ...) outside generators. */
 export const migrateCombinatorsRule: YagniRule = defineYagniRule({
   name: 'migrate-combinators',
   meta: {
     type: 'problem',
     fixable: 'code',
-    hasSuggestions: true,
     schema: [],
     docs: {
       description: 'Replace Effect value combinators with better-effect combinators and ops.',
@@ -51,114 +55,82 @@ export const migrateCombinatorsRule: YagniRule = defineYagniRule({
   defaultOptions: [],
   createOnce: (context) => {
     let bindings: Bindings = new Map();
+    let program: NodeRecord = {};
     const sourceCode = () => context.sourceCode;
 
-    const isEffectCall = (node: unknown): boolean => {
-      if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
+    const memberOfCall = (node: unknown): string | undefined => {
+      if (!isRecord(node) || node['type'] !== 'CallExpression') return undefined;
       const callee = node['callee'];
-      return (
-        isRecord(callee) &&
-        (callee['type'] === 'MemberExpression' || callee['type'] === 'Identifier') &&
-        resolveEffectMember(asNode(callee), bindings)?.module === 'Effect'
-      );
-    };
-
-    /** Suggestion text for the constructors that become an op body, or undefined for unsupported shapes. */
-    const suggestionText = (member: string, args: readonly NodeRecord[]): string | undefined => {
-      const code = sourceCode();
-      const [a, b, c] = args;
-      if (member === 'fail' && a !== undefined) {
-        const klass = newClassOf(a);
-        return klass === undefined
-          ? undefined
-          : opBlockInline(`<{ errors: ${klass} }>`, '{ fail }', `fail(${textOf(code, a)})`);
+      if (!isRecord(callee)) return undefined;
+      if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') {
+        return undefined;
       }
-      if (member === 'die' && a !== undefined) {
-        return `op()(async () => { throw ${textOf(code, a)}; })`;
-      }
-      if (member === 'flip' && a !== undefined) {
-        return `map(asResult(${textOf(code, a)}), (r) => (r.ok ? undefined : r.error))`;
-      }
-      if (member === 'filterOrFail' && a !== undefined && isFunctionNode(b) && isFunctionNode(c)) {
-        const query = queryOf(a);
-        const params = b['params'] as readonly NodeRecord[];
-        const param = params[0];
-        const predicate = b['body'] as NodeRecord;
-        const failure = c['body'] as NodeRecord;
-        const klass = newClassOf(failure);
-        if (query === undefined || param?.['type'] !== 'Identifier' || params.length !== 1)
-          return undefined;
-        if (predicate['type'] === 'BlockStatement' || klass === undefined) return undefined;
-        return opBlock(
-          [`ErrorOf<${query}>`, klass],
-          [`Deps<${query}>`],
-          ['use', 'fail'],
-          [
-            `const v = await use(${textOf(code, a)});`,
-            `if (!(${renamed(code, predicate, String(param['name']), 'v')})) return fail(${textOf(code, failure)});`,
-            'return v;',
-          ],
-        );
-      }
-      if (member === 'andThen' && a !== undefined && b !== undefined) {
-        const first = queryOf(a);
-        if (first === undefined) return undefined;
-        const errors = [`ErrorOf<${first}>`];
-        const context2: string[] = ['use'];
-        let last: string;
-        const failed = isEffectCall(b) ? effectFailClass(b) : undefined;
-        if (failed !== undefined) {
-          errors.push(failed.klass);
-          context2.push('fail');
-          last = `return fail(${failed.text});`;
-        } else {
-          const second = queryOf(b);
-          if (second === undefined) return undefined;
-          errors.push(`ErrorOf<${second}>`);
-          last = `return await use(${textOf(code, b)});`;
-        }
-        return opBlock(errors, [], context2, [`await use(${textOf(code, a)});`, last]);
-      }
-      return undefined;
-    };
-
-    const effectFailClass = (call: NodeRecord): { klass: string; text: string } | undefined => {
-      const callee = call['callee'] as NodeRecord;
       const used = resolveEffectMember(asNode(callee), bindings);
-      const args = call['arguments'] as readonly NodeRecord[];
-      const arg = args[0];
-      const klass = newClassOf(arg);
-      if (used?.member !== 'fail' || arg === undefined || klass === undefined) return undefined;
-      return { klass, text: textOf(sourceCode(), arg) };
+      return used?.module === 'Effect' ? used.member : undefined;
     };
 
-    const opBlockInline = (spec: string, ctx: string, expression: string): string =>
-      `op${spec}()(async (${ctx}) => ${expression})`;
+    /** The argument and class of `Effect.fail(new X(...))`, when `node` is that call. */
+    const failureOf = (
+      node: unknown,
+    ): { readonly klass: string | undefined; readonly text: string } | undefined => {
+      if (memberOfCall(node) !== 'fail' || !isRecord(node)) return undefined;
+      const args = node['arguments'] as readonly NodeRecord[];
+      const arg = args[0];
+      if (args.length !== 1 || arg === undefined || arg['type'] === 'SpreadElement') {
+        return undefined;
+      }
+      return { klass: newClassOf(arg), text: textOf(sourceCode(), arg) };
+    };
+
+    /** Fix that replaces `range` with `text`; `withFlip` also adds the import of the generated `flip` helper. */
+    const replacing =
+      (range: readonly [number, number], text: string, withFlip = false) =>
+      (fixer: Fixer): ReturnType<Fixer['replaceTextRange']>[] => {
+        const edits = [fixer.replaceTextRange([range[0], range[1]], text)];
+        if (!withFlip || importsFlip()) return edits;
+        const specifier = relativeModuleSpecifier(
+          sourceRelativePath(context.filename, context.cwd),
+          'src/migrated/flip.ts',
+          generatedImportStyle(context.sourceCode),
+        );
+        const line = `import { flip } from '${specifier}';`;
+        const imports = (program['body'] as readonly NodeRecord[]).filter(
+          (statement) => statement['type'] === 'ImportDeclaration',
+        );
+        const last = imports[imports.length - 1];
+        edits.push(
+          last === undefined
+            ? fixer.replaceTextRange([0, 0], `${line}\n`)
+            : fixer.replaceTextRange([rangeOf(last)[1], rangeOf(last)[1]], `\n${line}`),
+        );
+        return edits;
+      };
+
+    const importsFlip = (): boolean =>
+      (program['body'] as readonly NodeRecord[]).some(
+        (statement) =>
+          statement['type'] === 'ImportDeclaration' &&
+          (statement['specifiers'] as readonly NodeRecord[]).some(
+            (specifier) => isRecord(specifier['local']) && specifier['local']['name'] === 'flip',
+          ),
+      );
+
+    const insideRunner = (call: NodeRecord): boolean => {
+      const member = memberOfCall(parentOf(call));
+      return member !== undefined && member.startsWith('run');
+    };
 
     const check = (node: Node): void => {
       const call = asRecord(node);
       const callee = call['callee'];
-      if (
-        !isRecord(callee) ||
-        (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier')
-      )
-        return;
-      const used = resolveEffectMember(asNode(callee), bindings);
-      if (used?.module !== 'Effect') return;
-      const member = used.member;
+      const member = memberOfCall(call);
+      if (member === undefined || !isRecord(callee)) return;
       const args = call['arguments'] as readonly NodeRecord[];
       const code = sourceCode();
       const [a, b, c] = args;
       if (isOwnedCallbackReturn(node, bindings)) return;
       const parent = parentOf(call);
-      if (
-        member === 'fail' &&
-        parent?.['type'] === 'CallExpression' &&
-        isRecord(parent['callee']) &&
-        resolveEffectMember(asNode(parent['callee']), bindings)?.member === 'andThen'
-      ) {
-        return;
-      }
+      if (member === 'fail' && memberOfCall(parent) === 'andThen') return;
       if (
         isInsideEffectGenerator(node, bindings) &&
         GENERATOR_LEAVES.has(member) &&
@@ -166,20 +138,35 @@ export const migrateCombinatorsRule: YagniRule = defineYagniRule({
       ) {
         return;
       }
-      const [start, end] = rangeOf(call);
+      if (member === 'flip' && insideRunner(call)) return;
+      const range = rangeOf(call);
       const [calleeStart, calleeEnd] = rangeOf(callee);
-      const whole =
-        (text: string): ((fixer: Fixer) => ReturnType<Fixer['replaceTextRange']>) =>
-        (fixer) =>
-          fixer.replaceTextRange([start, end], text);
-      const auto = (fix: (fixer: Fixer) => ReturnType<Fixer['replaceTextRange']>): void => {
-        if (hasPendingAutoDescendant(node, bindings))
-          context.report({ node, messageId: 'autoCombinator' });
-        else context.report({ node, messageId: 'autoCombinator', fix });
+      const report = (messageId: string, text: string, parts?: readonly NodeRecord[]): void => {
+        const pending =
+          parts === undefined
+            ? hasPendingInnerUse(node, bindings)
+            : parts.some((part) => hasPendingInnerUse(asNode(part), bindings, true));
+        if (pending) context.report({ node, messageId: 'pendingInner' });
+        else
+          context.report({
+            node,
+            messageId,
+            fix: replacing(range, text, messageId === 'autoFlip'),
+          });
+      };
+      const fallback = (): void => {
+        context.report({ node, messageId: 'fallbackCombinator' });
       };
 
       if ((member === 'map' || member === 'tap') && args.length === 2) {
-        auto((fixer) => fixer.replaceTextRange([calleeStart, calleeEnd], member));
+        if (hasPendingInnerUse(node, bindings)) context.report({ node, messageId: 'pendingInner' });
+        else {
+          context.report({
+            node,
+            messageId: 'autoCombinator',
+            fix: (fixer) => fixer.replaceTextRange([calleeStart, calleeEnd], member),
+          });
+        }
       } else if (
         (member === 'as' && args.length === 2) ||
         (member === 'asVoid' && args.length === 1)
@@ -187,13 +174,19 @@ export const migrateCombinatorsRule: YagniRule = defineYagniRule({
         if (a === undefined) return;
         const value =
           member === 'as' && b !== undefined ? bodyText(textOf(code, b), b) : 'undefined';
-        auto(whole(`map(${textOf(code, a)}, () => ${value})`));
+        report('autoCombinator', `map(${textOf(code, a)}, () => ${value})`);
       } else if (member === 'provideService' && args.length === 3) {
         const tag = b?.['type'] === 'Identifier' ? String(b['name']) : undefined;
-        if (a === undefined || b === undefined || c === undefined || tag === undefined) return;
-        auto(whole(`provide(${textOf(code, a)}, { ${depKey(tag)}: ${textOf(code, c)} })`));
+        if (a === undefined || b === undefined || c === undefined || tag === undefined) {
+          fallback();
+          return;
+        }
+        report(
+          'autoCombinator',
+          `provide(${textOf(code, a)}, { ${depKey(tag)}: ${textOf(code, c)} })`,
+        );
       } else if (member === 'succeed' && args.length === 1 && a !== undefined) {
-        auto(whole(`op()(async () => ${bodyText(textOf(code, a), a)})`));
+        report('autoOp', `op()(async () => ${bodyText(textOf(code, a), a)})`);
       } else if (member === 'sync' && args.length === 1 && a !== undefined) {
         const body = isFunctionNode(a) ? a['body'] : undefined;
         const params = isFunctionNode(a) ? (a['params'] as readonly unknown[]) : [];
@@ -206,45 +199,57 @@ export const migrateCombinatorsRule: YagniRule = defineYagniRule({
         } else {
           text = `${a['type'] === 'Identifier' || a['type'] === 'MemberExpression' ? textOf(code, a) : `(${textOf(code, a)})`}()`;
         }
-        auto(whole(`op()(async () => ${text})`));
+        report('autoOp', `op()(async () => ${text})`);
       } else if (member === 'ignore' && args.length === 1 && a !== undefined) {
-        auto(whole(`orElse(${textOf(code, a)}, () => undefined)`));
+        report('autoCombinator', `orElse(${textOf(code, a)}, () => undefined)`);
       } else if (member === 'orDie' && args.length === 1 && a !== undefined) {
-        auto(whole(`orElse(${textOf(code, a)}, (e) => { throw e; })`));
-      } else if (
-        member === 'andThen' &&
-        args.length === 2 &&
-        a !== undefined &&
-        isFunctionNode(b)
-      ) {
-        const body = b['body'];
-        const plain = isRecord(body) && body['type'] !== 'BlockStatement' && !isEffectCall(body);
-        if (plain) auto(whole(`map(${textOf(code, a)}, ${textOf(code, b)})`));
-        else context.report({ node, messageId: 'manualFlatMap' });
-      } else if (member === 'flatMap' && args.length === 2 && isFunctionNode(b)) {
-        context.report({ node, messageId: 'manualFlatMap' });
-      } else if (
-        (member === 'andThen' && args.length === 2) ||
-        ((member === 'fail' || member === 'die' || member === 'flip') && args.length === 1) ||
-        (member === 'filterOrFail' && args.length === 3)
-      ) {
-        if (hasPendingAutoDescendant(node, bindings)) return;
-        const text = suggestionText(member, args);
-        context.report({
-          node,
-          messageId: 'suggestCombinator',
-          ...(text === undefined
-            ? {}
-            : { suggest: [{ messageId: 'rewriteCombinator', fix: whole(text) }] }),
-        });
+        report('autoCombinator', `orElse(${textOf(code, a)}, (e) => { throw e; })`);
+      } else if (member === 'fail' && args.length === 1 && a !== undefined) {
+        const klass = newClassOf(a);
+        const spec = klass === undefined ? '' : `<{ errors: ${klass} }>`;
+        report('autoOp', `op${spec}()(async ({ fail }) => fail(${textOf(code, a)}))`);
+      } else if (member === 'die' && args.length === 1 && a !== undefined) {
+        report('autoOp', `op()(async () => { throw ${textOf(code, a)}; })`);
+      } else if (member === 'flip' && args.length === 1 && a !== undefined) {
+        report('autoFlip', `flip(${textOf(code, a)})`);
+      } else if ((member === 'andThen' || member === 'flatMap') && args.length === 2) {
+        if (a === undefined || b === undefined || args.some((x) => x['type'] === 'SpreadElement')) {
+          fallback();
+          return;
+        }
+        if (isFunctionNode(b)) {
+          const body = b['body'];
+          if (isRecord(body) && body['type'] !== 'BlockStatement' && !looksLikeEffect(body)) {
+            report('autoCombinator', `map(${textOf(code, a)}, ${textOf(code, b)})`);
+            return;
+          }
+          const text = callbackBody(code, a, b);
+          if (text === undefined) fallback();
+          else report('autoBody', text, [a, b]);
+        } else if (member === 'andThen') {
+          const failure = failureOf(b);
+          report(
+            'autoBody',
+            sequenceBody(code, a, b, failure),
+            failure === undefined ? [a, b] : [a],
+          );
+        } else fallback();
+      } else if (member === 'filterOrFail' && args.length === 3) {
+        const text =
+          a === undefined || b === undefined || c === undefined
+            ? undefined
+            : filterBody(code, a, b, c);
+        if (text === undefined) fallback();
+        else report('autoBody', text);
       }
     };
 
     return {
-      Program(program: Node): void {
+      Program(root: Node): void {
+        program = asRecord(root);
         bindings = collectBindingsWithGlobals(
           context.sourceCode,
-          program as unknown as ESTree.Program,
+          root as unknown as ESTree.Program,
         );
       },
       CallExpression: check,

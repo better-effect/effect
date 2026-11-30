@@ -364,17 +364,25 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
   ),
   migrate('migrate-combinators', 'Map, tap and flatMap style combinators become ops', 'fix', {
     autoCombinator: [
-      'An Effect combinator has a direct better-effect form',
-      'Replace it with the better-effect form; see `#combinators`',
+      'This Effect combinator has a direct counterpart',
+      'Use the data-first function (`map`, `tap`, `provide`, `orElse`); see `#combinators`',
     ],
-    suggestCombinator: [
-      'A combinator can be written as an op',
-      'Rewrite it into an op; see `#combinators`',
+    autoBody: [
+      'A callback that returns an effect becomes an op body',
+      'Write `op<Spec>()(async ({ use, fail }) => { ... })` with `await use(...)`; see `#combinators`',
     ],
-    rewriteCombinator: ['The combinator is a chain of Effect calls', 'Rewrite it into an op'],
-    manualFlatMap: [
-      '`flatMap` has no automatic migration',
-      'Write a body with `use`; see `#combinators`',
+    autoOp: [
+      'A standalone value, failure or defect is an op',
+      'Write `op()(async ({ fail }) => fail(e))` or `op()(async () => { throw e; })`; see `#combinators`',
+    ],
+    autoFlip: ['`flip` has no core counterpart', 'Import the generated `flip` helper; see `#flip`'],
+    fallbackCombinator: [
+      'This combinator has a shape without an automatic rewrite',
+      'Write an op body with `use` by hand; see `#combinators`',
+    ],
+    pendingInner: [
+      'An argument still holds an Effect call that another migration rule rewrites first',
+      'Keep this call as it is, because the inner rule converts it first, then run this rule again',
     ],
   }),
   migrate(
