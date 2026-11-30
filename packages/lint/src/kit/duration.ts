@@ -54,7 +54,8 @@ export function templateToMs(record: NodeRecord, sourceCode: SourceCode): string
   if (!Array.isArray(quasis) || !Array.isArray(expressions) || expressions.length !== 1) {
     return undefined;
   }
-  const [head, tail]: readonly unknown[] = quasis;
+  const head: unknown = quasis[0];
+  const tail: unknown = quasis[1];
   const expression: unknown = expressions[0];
   const headValue = isRecord(head) ? head['value'] : undefined;
   const tailValue = isRecord(tail) ? tail['value'] : undefined;

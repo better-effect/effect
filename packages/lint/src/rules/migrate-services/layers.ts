@@ -231,8 +231,6 @@ export function managedRuntimeFix(
     return { range: rangeOf(make), text: `${WIRE_NAME}(${layerText})` };
   }
   if (
-    declarator?.['type'] !== 'VariableDeclarator' ||
-    declarator['init'] !== make ||
     declaration?.['type'] !== 'VariableDeclaration' ||
     (declaration['declarations'] as readonly unknown[]).length !== 1 ||
     name === undefined ||
