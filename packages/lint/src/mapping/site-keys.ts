@@ -42,10 +42,3 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = {
   'migrate-cache/autoCacheGet': 'Cache.get',
   'migrate-cache/autoCacheMember': 'Cache.invalidate',
 };
-
-/** Names of the generated modules that the rewrite of a mapping key emits (they are not better-effect exports, so they are not in `introduces`). */
-export const GENERATES: Readonly<Record<string, readonly string[]>> = {
-  'Effect.flip': ['flip'],
-  'Logger.make': ['consoleLogger'],
-  'Logger.layer': ['consoleLogger'],
-};
