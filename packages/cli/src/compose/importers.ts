@@ -5,6 +5,7 @@ import {
   forEachChild,
   isAwaitExpression,
   isCallExpression,
+  isClassDeclaration,
   isExportDeclaration,
   isArrowFunction,
   isBlock,
@@ -16,6 +17,7 @@ import {
   isNamespaceImport,
   isObjectLiteralExpression,
   isParenthesizedExpression,
+  isPropertyDeclaration,
   isPropertyAccessExpression,
   isReturnStatement,
   isSpreadAssignment,
@@ -25,7 +27,14 @@ import {
   SyntaxKind,
   transpileModule,
 } from 'typescript';
-import type { Block, CallExpression, Expression, Node, SourceFile } from 'typescript';
+import type {
+  Block,
+  CallExpression,
+  ClassDeclaration,
+  Expression,
+  Node,
+  SourceFile,
+} from 'typescript';
 import type { RuleHints } from '@better-effect/lint';
 
 /** Longest chain of local constants followed when looking for the call that built a deps value. */
@@ -53,6 +62,10 @@ const LAYER_MERGE_MEMBERS: ReadonlySet<string> = new Set([
 const LAYER_SUCCEED = 'succeed';
 const RUNTIME_NAMESPACE = 'ManagedRuntime';
 const RUNTIME_MAKE = 'make';
+
+/** Namespace and members of the base classes that make a service class (T-1310). */
+const CONTEXT_NAMESPACE = 'Context';
+const SERVICE_BASES: ReadonlySet<string> = new Set(['Service', 'Tag', 'Reference']);
 
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts'] as const;
 
@@ -83,6 +96,8 @@ interface ModuleInfo {
   readonly namespaces: Map<string, string>;
   /** Initialiser of every named variable in the file. */
   readonly variables: Map<string, Expression>;
+  /** Service classes of the file to the names of their static layer members; empty when a member is not a static layer. */
+  readonly services: Map<string, readonly string[]>;
 }
 
 const isParsable = (file: string, text: string): boolean =>
@@ -145,6 +160,61 @@ function collectVariables(node: Node, into: Map<string, Expression>): void {
   });
 }
 
+const hasStaticModifier = (node: Node): boolean =>
+  'modifiers' in node && Array.isArray(node.modifiers)
+    ? node.modifiers.some((m: Node) => m.kind === SyntaxKind.StaticKeyword)
+    : false;
+
+/** True for `Layer.<member>(this, ...)`, the one shape of static member that the class rewrite turns into a constant. */
+const isStaticLayerCall = (init: Expression | undefined): boolean => {
+  if (init === undefined) return false;
+  const call = unwrap(init);
+  return (
+    isCallExpression(call) &&
+    isPropertyAccessExpression(call.expression) &&
+    isIdentifier(call.expression.expression) &&
+    call.expression.expression.text === LAYER_NAMESPACE &&
+    call.arguments[0]?.kind === SyntaxKind.ThisKeyword
+  );
+};
+
+/** Records a class that extends `Context.Service|Tag|Reference(...)(...)` with the names of its static layer members. */
+function readServiceClass(
+  declaration: ClassDeclaration,
+  into: Map<string, readonly string[]>,
+): void {
+  const name = declaration.name?.text;
+  const base = declaration.heritageClauses?.find(
+    (clause) => clause.token === SyntaxKind.ExtendsKeyword,
+  )?.types[0]?.expression;
+  if (name === undefined || base === undefined || !isCallExpression(base)) return;
+  const head = base.expression;
+  const constructor = isCallExpression(head) ? head.expression : undefined;
+  if (
+    constructor === undefined ||
+    !isPropertyAccessExpression(constructor) ||
+    !isIdentifier(constructor.expression) ||
+    constructor.expression.text !== CONTEXT_NAMESPACE ||
+    !SERVICE_BASES.has(constructor.name.text)
+  ) {
+    return;
+  }
+  const statics: string[] = [];
+  for (const member of declaration.members) {
+    if (
+      !isPropertyDeclaration(member) ||
+      !hasStaticModifier(member) ||
+      !isIdentifier(member.name) ||
+      !isStaticLayerCall(member.initializer)
+    ) {
+      into.set(name, []);
+      return;
+    }
+    statics.push(member.name.text);
+  }
+  into.set(name, statics);
+}
+
 function readModule(file: string, text: string, sources: ReadonlyMap<string, string>): ModuleInfo {
   const source = createSourceFile(file, text, ScriptTarget.ESNext, true);
   const info: ModuleInfo = {
@@ -157,9 +227,11 @@ function readModule(file: string, text: string, sources: ReadonlyMap<string, str
     imports: new Map(),
     namespaces: new Map(),
     variables: new Map(),
+    services: new Map(),
   };
   collectVariables(source, info.variables);
   for (const statement of source.statements) {
+    if (isClassDeclaration(statement)) readServiceClass(statement, info.services);
     if (isImportDeclaration(statement) && isStringLiteral(statement.moduleSpecifier)) {
       const clause = statement.importClause;
       const from = resolveSpecifier(file, statement.moduleSpecifier.text, sources);
@@ -491,4 +563,62 @@ export function scanPlainDepsImports(
     if (found.size > 0) result.set(importer.file, [...found].sort(byText));
   }
   return new Map([...result.entries()].sort(([a], [b]) => byText(a, b)));
+}
+
+/** Hints one file gets about the service classes it imports (T-1310), both lists sorted. */
+export interface ServiceImportHints {
+  /** `"<local>.<member>:<Class>"` for each static layer of an imported service class that the file reads. */
+  readonly staticLayerImports: readonly string[];
+  /** Local names of the imported service classes. */
+  readonly serviceImports: readonly string[];
+}
+
+/**
+ * Reads, per module, which of its value imports are service classes (a class that extends `Context.Service`, `Context.Tag`
+ * or `Context.Reference`, found through re-exports) and which of their static layers (`X.alb`, an initialiser `Layer.*(this, ...)`
+ * in a class where every member is such a static) the module reads. Keys are the importing modules, in path order. A class
+ * that has a member of another shape lists no static, so the rule leaves its uses alone. Namespace imports, type imports and
+ * unparsable files give nothing.
+ */
+export function scanServiceImports(
+  sources: ReadonlyMap<string, string>,
+): ReadonlyMap<string, ServiceImportHints> {
+  const { modules } = collect(sources);
+  const result = new Map<string, ServiceImportHints>();
+  for (const importer of modules.values()) {
+    const services = new Map<string, readonly string[]>();
+    for (const [local, binding] of importer.imports) {
+      const target = definingTarget(modules, binding.from, binding.name);
+      const statics =
+        target === undefined ? undefined : modules.get(target.file)?.services.get(target.name);
+      if (target !== undefined && statics !== undefined) services.set(local, statics);
+    }
+    if (services.size === 0) continue;
+    const found = new Set<string>();
+    const visit = (node: Node): void => {
+      if (isPropertyAccessExpression(node) && isIdentifier(node.expression)) {
+        const local = node.expression.text;
+        const target = definingTargetOfImport(modules, importer, local);
+        if (target !== undefined && services.get(local)?.includes(node.name.text) === true) {
+          found.add(`${local}.${node.name.text}:${target.name}`);
+        }
+      }
+      forEachChild(node, visit);
+    };
+    visit(importer.source);
+    result.set(importer.file, {
+      staticLayerImports: [...found].sort(byText),
+      serviceImports: [...services.keys()].sort(byText),
+    });
+  }
+  return new Map([...result.entries()].sort(([a], [b]) => byText(a, b)));
+}
+
+function definingTargetOfImport(
+  modules: ReadonlyMap<string, ModuleInfo>,
+  importer: ModuleInfo,
+  local: string,
+): Target | undefined {
+  const binding = importer.imports.get(local);
+  return binding === undefined ? undefined : definingTarget(modules, binding.from, binding.name);
 }
