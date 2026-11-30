@@ -1,11 +1,14 @@
-// idempotent: a marker for ops that are safe to repeat.
-import type { Op } from './types.ts';
+// idempotent: a marker for ops that are safe to repeat. Nothing checks it at run time; types read it.
+import type { Op, RunContext } from './types.ts';
 
 export interface Idempotent {
   readonly idempotent: true;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- red stub
-export function idempotent<A, E, R>(_op: Op<A, E, R>): Op<A, E, R> & Idempotent {
-  throw new Error('not implemented');
+export function idempotent<A, E, R>(op: Op<A, E, R>): Op<A, E, R> & Idempotent {
+  const marked = (deps: R, ctx?: RunContext): ReturnType<Op<A, E, R>> => op(deps, ctx);
+  return Object.defineProperties(marked, {
+    name: { value: op.name },
+    idempotent: { value: true },
+  }) as Op<A, E, R> & Idempotent;
 }
