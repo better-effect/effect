@@ -456,9 +456,38 @@ op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load
 });
 ```
 
+```gherkin
+@rule:migrate-resources @fix:none @DL-62 @DL-56 @SP-13 @map:Effect.acquireUseRelease
+Scenario: the exit-release hint reads the result by kind
+  Given the catalogue text of `fallbackReleaseExit`
+  Then its fix tells to check the `kind` of the `Result` inside the using code and to release by value
+  And it still points at `#resources`
+```
+
+```gherkin
+@rule:migrate-resources @fix:none @DL-62 @SP-13
+Scenario: no message of the rule names the retired outcome type
+  Given every message of every row of migrate-resources, what and fix
+  Then none of them contains the word "outcome" in any case (exceptional: a guard over every message id, so a later text cannot bring it back)
+```
+
+```gherkin
+@rule:migrate-resources @fix:none @DL-56 @SP-13 @map:Effect.acquireUseRelease
+Scenario: every release that reads the exit argument reports and keeps its text
+  Given two calls whose release callbacks take `(dir, exit)`
+  When the rule runs with --fix
+  Then each reports `fallbackReleaseExit` and the text does not change, so a second run finds the same two reports (idempotent)
+```
+```ts
+Effect.acquireUseRelease(open, use, (dir, exit) => Exit.isFailure(exit) ? keep(dir) : rm(dir));
+Effect.acquireUseRelease(open, use, (dir, exit) => Exit.isSuccess(exit) ? rm(dir) : keep(dir));
+```
+
 Unit tests are generated from this BDD description.
 */
 
+import { describe, expect, it } from '@rstest/core';
+import { rowOf } from '../../src/catalogue.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report, reportAt } from '../support/cases.ts';
@@ -491,6 +520,17 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
+  {
+    name: '[migrate-resources] every release that reads the exit argument reports and keeps its text',
+    code: withHeader(
+      lines(
+        'Effect.acquireUseRelease(open, use, (dir, exit) => Exit.isFailure(exit) ? keep(dir) : rm(dir));',
+        'Effect.acquireUseRelease(open, use, (dir, exit) => Exit.isSuccess(exit) ? rm(dir) : keep(dir));',
+      ),
+    ),
+    errors: [reportAt('fallbackReleaseExit', 2, 1), reportAt('fallbackReleaseExit', 3, 1)],
+    output: null,
+  },
   {
     name: '[migrate-resources] a release that is an already migrated op call becomes an async release',
     filename: 'src/sample.ts',
@@ -818,3 +858,21 @@ runRuleCases(
   { valid, invalid },
   { hosts: ['eslint', 'oxlint'] },
 );
+
+describe('migrate-resources message text', () => {
+  it('[migrate-resources] the exit-release hint reads the result by kind', () => {
+    const fix = rowOf('migrate-resources')?.messages['fallbackReleaseExit']?.fix ?? '';
+    expect(fix).toContain('`kind`');
+    expect(fix).toContain('`Result`');
+    expect(fix).toContain('#resources');
+  });
+
+  it('[migrate-resources] no message names the retired outcome type (exceptional)', () => {
+    const texts = Object.values(rowOf('migrate-resources')?.messages ?? {}).flatMap((m) => [
+      m.what,
+      m.fix,
+    ]);
+    expect(texts.length).toBeGreaterThan(0);
+    for (const text of texts) expect(text).not.toMatch(/outcome/i);
+  });
+});

@@ -703,6 +703,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
       '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
       'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
     ],
+    useUse: ['This `unwrap` wraps `await run(...)` inside an op', 'write `await use(sub)` instead'],
   },
   'no-unused-deps': {
     unusedDep: [
@@ -782,7 +783,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
   'unwrap-at-edges': {
     severity: 'error',
     needs: 'syntax-subset',
-    fix: 'none',
+    fix: 'suggestion',
     engine: 'L1',
     status: 'built',
     presets: [],
@@ -1119,7 +1120,7 @@ describe('catalogue H7 texts', () => {
       'no-catch-all-in-op': ['error', 'syntax-subset', 'suggestion', 'L1'],
       'name-your-ops': ['error', 'syntax', 'suggestion', 'L1'],
       'airlock-transient-safe': ['error', 'syntax-subset', 'none', 'L1'],
-      'unwrap-at-edges': ['error', 'syntax-subset', 'none', 'L1'],
+      'unwrap-at-edges': ['error', 'syntax-subset', 'suggestion', 'L1'],
     };
     for (const [id, [severity, needs, fix, engine]] of Object.entries(before)) {
       const row = rowOf(id);

@@ -7,7 +7,7 @@ import { valueReadText } from './rename.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-/** Outcome of reading a release callback. */
+/** Result of reading a release callback, told apart by `kind`. */
 export type ReleaseResult =
   | { readonly kind: 'ok'; readonly text: string }
   | { readonly kind: 'exit' }

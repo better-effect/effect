@@ -542,7 +542,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       ],
       fallbackReleaseExit: [
         '`release` receives only the value, never the exit',
-        'Handle the exit inside the using code with `try` and `catch`, and release by value; see `#resources`',
+        'Check the `kind` of the `Result` inside the using code (`ok`, `failure`, `defect`, `aborted`) and release by value; see `#resources`',
       ],
       fallbackRelease: [
         'The release is not a function literal, so its effect cannot be seen',
@@ -1688,13 +1688,17 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     goal: '`unwrap` is for edges, never inside an op (⚑ LB-02, DL-62)',
     severity: 'error',
     needs: 'syntax-subset',
-    fix: 'none',
+    fix: 'suggestion',
     letter: 'flag',
     docRow: 'lint-and-tooling-plan §3.2c #57',
     messages: {
       unwrapInOp: [
         '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
         'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
+      ],
+      useUse: [
+        'This `unwrap` wraps `await run(...)` inside an op',
+        'write `await use(sub)` instead',
       ],
     },
     status: 'built',

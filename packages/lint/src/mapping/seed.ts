@@ -179,14 +179,16 @@ const KEY_META: Readonly<Record<string, Partial<Meta>>> = {
     outcome: 'defaulted',
     semantics: ['SP-02'],
     deviations: ['DV-11'],
-    decisions: ['D-04'],
+    decisions: ['D-04', 'DL-59'],
   },
   'Effect.raceAll': {
     outcome: 'defaulted',
     semantics: ['SP-02'],
     deviations: ['DV-11'],
-    decisions: ['D-04'],
+    decisions: ['D-04', 'DL-59'],
   },
+  'Effect.raceFirst': { decisions: ['DL-59'] },
+  'Effect.raceAllFirst': { decisions: ['DL-59'] },
   'Effect.timeout': {
     outcome: 'defaulted',
     semantics: ['SP-04'],
@@ -429,7 +431,16 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     anchor: 'flip',
     source: 'C08:2529',
   }),
-  ...many(E, ['tryPromise', 'try', 'promise'], {
+  build(E, 'tryPromise', {
+    replacement:
+      "airlock({ classify, retry: false })((signal) => call) written inline; the old mapper becomes classify, and `retry: false` keeps Effect's no-retry behaviour (DL-54)",
+    introduces: ['airlock'],
+    fix: 'auto',
+    rule: 'migrate-promise-interop',
+    anchor: 'promise-interop',
+    source: 'C08:2487-2509',
+  }),
+  ...many(E, ['try', 'promise'], {
     replacement:
       'airlock({ classify })((signal) => call) written inline; the old mapper becomes classify',
     introduces: ['airlock'],
