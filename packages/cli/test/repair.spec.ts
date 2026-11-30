@@ -24,6 +24,27 @@ Feature: repair stage (type-check loop after the rewrite)
     When repairLoop runs
     Then no `typeof store` appears in the spec, because that local is not in scope at the spec position
 
+  Scenario: a call whose callee is itself a call is never wrapped in typeof (T-1001)
+    Given a diagnostic "use: error not declared: Unavailable" at `use(airlock({ classify })((signal) => f(signal)))`
+    When repairLoop runs
+    Then the text contains no `typeof airlock(`, the file still parses without syntactic diagnostics
+    And the spec is left unchanged (the shape is not read; the diagnostic stays, no hoisting because the argument closes over op-local values), 0 files changed, the diagnostic is in remaining and the exit code is 3
+
+  Scenario: the same holds for a deps diagnostic on a curried call
+    Given a diagnostic "use: dep not declared: db" at `use(make({ x: 1 })(arg))`
+    When repairLoop runs
+    Then no `typeof make(` appears, the file parses and nothing changed
+
+  Scenario: an element-access callee is not a valid typeof operand
+    Given a diagnostic "use: error not declared: NotFound" at `use(api['load']('x'))` where api is a module-level const
+    When repairLoop runs
+    Then no `typeof api[` appears and the file parses
+
+  Scenario: a module-level property chain callee still becomes typeof of the chain
+    Given a diagnostic "use: error not declared: NotFound" at `use(api.load('x'))` where api is a module-level const
+    When repairLoop runs
+    Then the spec lists ErrorOf<ReturnType<typeof api.load>> and the file parses
+
   Scenario: a deps member missing from an op spec is added
     Given a diagnostic "use: dep not declared: db" at the argument of a `use` call
     When repairLoop runs
@@ -62,6 +83,7 @@ Feature: repair stage (type-check loop after the rewrite)
 Unit tests are generated from this BDD description.
 */
 import { afterAll, describe, expect, it } from '@rstest/core';
+import ts from 'typescript';
 import { MAX_REPAIR_ROUNDS, parseTscOutput, repairLoop } from '../src/repair.ts';
 import type { Exec, ExecResult, Ports } from '../src/ports.ts';
 import {
@@ -123,6 +145,49 @@ const CLASSIFY_SOURCE = [
   '  airlock({ classify: (cause) => cause })(() => fetch(url));',
   '',
 ].join('\n');
+
+const CURRIED_AIRLOCK_SOURCE = [
+  "import { op, airlock } from '@better-effect/core';",
+  "class Unavailable extends Error { readonly _tag = 'Unavailable'; }",
+  'declare function f(signal: AbortSignal): Promise<string>;',
+  'export const main = op<{ errors: never }>()(async ({ use }) => {',
+  '  return await use(airlock({ classify: () => new Unavailable() })((signal) => f(signal)));',
+  '});',
+  '',
+].join('\n');
+
+const CURRIED_DEPS_SOURCE = [
+  "import { op } from '@better-effect/core';",
+  'declare function make(o: { x: number }): (a: string) => ReturnType<typeof op>;',
+  'export const main = op<{ deps: {} }>()(async ({ use }) => {',
+  "  return await use(make({ x: 1 })('a'));",
+  '});',
+  '',
+].join('\n');
+
+const ELEMENT_ACCESS_SOURCE = [
+  "import { op } from '@better-effect/core';",
+  "class NotFound extends Error { readonly _tag = 'NotFound'; }",
+  'const api = { load: (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => fail(new NotFound(id))) };',
+  'export const main = op<{ errors: never }>()(async ({ use }) => {',
+  "  return await use(api['load']('x'));",
+  '});',
+  '',
+].join('\n');
+
+const PROPERTY_CHAIN_SOURCE = ELEMENT_ACCESS_SOURCE.replace("api['load']", 'api.load');
+
+/** Syntactic (parse) diagnostics of `text`: a `typeof <call>` shows up here as TS1109. */
+function parseErrors(text: string): readonly string[] {
+  const out = ts.transpileModule(text, {
+    reportDiagnostics: true,
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  });
+  return (out.diagnostics ?? []).map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+}
+
+const NOT_DECLARED_ERROR = (name: string): string =>
+  `Argument of type 'Op<string, ${name}, {}>' is not assignable to parameter of type '"use: error not declared: ${name}"'.`;
 
 /** 1-based line and column of the first `needle` in `text`. */
 function locate(text: string, needle: string): { line: number; column: number } {
@@ -198,6 +263,58 @@ describe('repair', () => {
     const { ports } = scriptedTsc([diagnostic('src/a.ts', at, 2345, message), '']);
     await repairLoop(await projectInfo(dir), ports);
     expect(await readFileText(dir, 'src/a.ts')).not.toContain('typeof store');
+  });
+
+  it('[repair] a curried call argument is never wrapped in typeof (T-1001)', async () => {
+    const dir = await makeProject({ 'src/a.ts': CURRIED_AIRLOCK_SOURCE });
+    const at = locate(CURRIED_AIRLOCK_SOURCE, 'airlock({');
+    const message = NOT_DECLARED_ERROR('Unavailable');
+    const { ports } = scriptedTsc([diagnostic('src/a.ts', at, 2345, message)]);
+    const result = await repairLoop(await projectInfo(dir), ports);
+    const text = await readFileText(dir, 'src/a.ts');
+    expect(text).not.toContain('typeof airlock(');
+    expect(parseErrors(text)).toEqual([]);
+    expect(result.changedFiles).toEqual([]);
+    expect(result.remaining).toHaveLength(1);
+    expect(result.exitCode).toBe(3);
+  });
+
+  it('[repair] a curried call with a deps diagnostic is never wrapped in typeof (T-1001)', async () => {
+    const dir = await makeProject({ 'src/a.ts': CURRIED_DEPS_SOURCE });
+    const at = locate(CURRIED_DEPS_SOURCE, 'make({');
+    const message = `Argument of type 'Op<string, never, { db: {} }>' is not assignable to parameter of type '"use: dep not declared: db"'.`;
+    const { ports } = scriptedTsc([diagnostic('src/a.ts', at, 2345, message)]);
+    const result = await repairLoop(await projectInfo(dir), ports);
+    const text = await readFileText(dir, 'src/a.ts');
+    expect(text).not.toContain('typeof make(');
+    expect(parseErrors(text)).toEqual([]);
+    expect(result.changedFiles).toEqual([]);
+  });
+
+  it('[repair] an element-access callee is not turned into typeof (T-1001)', async () => {
+    const dir = await makeProject({ 'src/a.ts': ELEMENT_ACCESS_SOURCE });
+    const at = locate(ELEMENT_ACCESS_SOURCE, "api['load']");
+    const { ports } = scriptedTsc([
+      diagnostic('src/a.ts', at, 2345, NOT_DECLARED_ERROR('NotFound')),
+    ]);
+    await repairLoop(await projectInfo(dir), ports);
+    const text = await readFileText(dir, 'src/a.ts');
+    expect(text).not.toContain('typeof api[');
+    expect(parseErrors(text)).toEqual([]);
+  });
+
+  it('[repair] a module-level property chain callee becomes typeof of the chain (T-1001)', async () => {
+    const dir = await makeProject({ 'src/a.ts': PROPERTY_CHAIN_SOURCE });
+    const at = locate(PROPERTY_CHAIN_SOURCE, 'api.load');
+    const { ports } = scriptedTsc([
+      diagnostic('src/a.ts', at, 2345, NOT_DECLARED_ERROR('NotFound')),
+      '',
+    ]);
+    const result = await repairLoop(await projectInfo(dir), ports);
+    const text = await readFileText(dir, 'src/a.ts');
+    expect(text).toContain('ErrorOf<ReturnType<typeof api.load>>');
+    expect(parseErrors(text)).toEqual([]);
+    expect(result.exitCode).toBe(0);
   });
 
   it('[repair] a missing deps member is added', async () => {
