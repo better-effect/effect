@@ -6,5 +6,6 @@ export type {
   RetryInfo,
   RetryOnError,
   RetryOptions,
+  RetrySafe,
   RetryValueInfo,
 } from './retry.ts';
