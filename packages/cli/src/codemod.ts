@@ -5,6 +5,8 @@ import { parser } from 'typescript-eslint';
 import { writeAtomic } from './atomic-write.ts';
 import { loadMappingTable, loadMessageKeys } from './mapping-table.ts';
 import type { Ports } from './ports.ts';
+import { detectFormatter, mergeImports } from './tidy.ts';
+import type { FormatterName } from './tidy.ts';
 import type { SiteDraft } from './types.ts';
 
 /** Upper bound of fix passes when the caller gives none. */
@@ -45,6 +47,10 @@ export interface CodemodResult {
   readonly applied?: readonly SiteDraft[];
   readonly maxPassesReached: boolean;
   readonly errors: readonly CodemodWriteError[];
+  /** Formatter that ran over the changed files; `none` when the project has none. Optional so fake results may omit it. */
+  readonly formatter?: FormatterName;
+  /** Why the formatter failed; the files keep their merged, unformatted text. */
+  readonly formatError?: string;
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -182,6 +188,39 @@ function createEslint(
   });
 }
 
+/** Merges same-module imports in every changed file, then formats those files with the project's own formatter. */
+async function tidyChanged(
+  cwd: string,
+  files: readonly string[],
+  ports: Ports,
+  fail: (file: string, cause: unknown) => void,
+): Promise<{ readonly formatter: FormatterName; readonly formatError?: string }> {
+  const tidied: string[] = [];
+  for (const file of files) {
+    try {
+      const current = await ports.fs.readText(resolve(cwd, file));
+      const merged = mergeImports(current);
+      if (merged !== current) await writeAtomic(ports, resolve(cwd, file), merged);
+      tidied.push(file);
+    } catch (cause) {
+      fail(file, cause);
+    }
+  }
+  const plan = await detectFormatter(cwd, ports);
+  if (plan.name === 'none' || tidied.length === 0) return { formatter: plan.name };
+  try {
+    const run = await ports.exec.run(
+      plan.bin,
+      [...plan.args, ...tidied.map((file) => resolve(cwd, file))],
+      cwd,
+    );
+    if (run.code === 0) return { formatter: plan.name };
+    return { formatter: plan.name, formatError: run.stderr.trim() || `exit ${String(run.code)}` };
+  } catch (cause) {
+    return { formatter: plan.name, formatError: errorMessage(cause) };
+  }
+}
+
 /** Runs the migrate rules with `fix: true` to a fixpoint and writes every changed file atomically through `ports.fs`. */
 export async function runCodemod(options: CodemodOptions, ports: Ports): Promise<CodemodResult> {
   const { cwd, only } = options;
@@ -276,8 +315,12 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
     if (passes === maxPasses) maxPassesReached = true;
   }
 
+  const { formatter, formatError } = await tidyChanged(cwd, [...changed], ports, fail);
+
   return {
     passes,
+    formatter,
+    ...(formatError === undefined ? {} : { formatError }),
     changedFiles: options.files.filter((file) => changed.has(file)),
     residual,
     applied: applied.filter((draft) => changed.has(draft.file)),
