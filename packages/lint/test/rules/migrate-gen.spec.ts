@@ -725,6 +725,29 @@ const load = (id: string) => op<{ errors: ErrorOf<ReturnType<Store['load']>>; de
 ```
 
 ```gherkin
+@rule:migrate-gen @fix:auto @map:Effect.gen @D-YE-04 @T-888 @e2e:e2e-sample/src/lookup.ts:3
+Scenario: an imported service whose last value use disappears becomes a type-only import
+  Given `import { Store } from './store.ts'` where `Store` is an interface after the services rewrite, and a generator whose only value use of `Store` is `yield* Store`
+  When the rule runs with --fix
+  Then `yield* Store` becomes `deps.store`, the generated spec names `Store` only as a type, and the import becomes `import type { Store }` in the same fix (a value import of an interface fails under verbatimModuleSyntax, TS1484)
+  And an import whose name is still read as a value elsewhere in the file stays a value import
+```
+```ts
+import { Store } from './store.ts';
+const load = (id: string) => Effect.gen(function* () {
+  const store = yield* Store;
+  return yield* store.load(id);
+});
+```
+```ts
+import type { Store } from './store.ts';
+const load = (id: string) => op<{ errors: ErrorOf<ReturnType<Store['load']>>; deps: { store: Store } }>()(async ({ use, deps }) => {
+  const store = deps.store;
+  return await use(store.load(id));
+});
+```
+
+```gherkin
 @rule:migrate-gen @fix:auto @map:Effect.gen @D-YE-04 @gap:T-872
 Scenario: an operand that is a call on an effect namespace adds no type query
   Given `yield* Effect.logInfo(...)` after `yield* loadOrDefault(id)` (e2e src/batch.ts:17)
@@ -1335,6 +1358,52 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoGen', 2, 30)],
     output: withHeader(
       lines(
+        "const load = (id: string) => op<{ errors: ErrorOf<ReturnType<Store['load']>>; deps: { store: Store } }>()(async ({ use, deps }) => {",
+        '  const store = deps.store;',
+        '  return await use(store.load(id));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] [T-888] an imported service whose last value use disappears becomes a type-only import',
+    code: withHeader(
+      lines(
+        "import { Store } from './store.ts';",
+        'const load = (id: string) => Effect.gen(function* () {',
+        '  const store = yield* Store;',
+        '  return yield* store.load(id);',
+        '});',
+      ),
+    ),
+    errors: [reportAt('autoGen', 3, 30)],
+    output: withHeader(
+      lines(
+        "import type { Store } from './store.ts';",
+        "const load = (id: string) => op<{ errors: ErrorOf<ReturnType<Store['load']>>; deps: { store: Store } }>()(async ({ use, deps }) => {",
+        '  const store = deps.store;',
+        '  return await use(store.load(id));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] [T-888] an imported service still read as a value elsewhere keeps its value import',
+    code: withHeader(
+      lines(
+        "import { Store } from './store.ts';",
+        'export const tag = Store;',
+        'const load = (id: string) => Effect.gen(function* () {',
+        '  const store = yield* Store;',
+        '  return yield* store.load(id);',
+        '});',
+      ),
+    ),
+    errors: [reportAt('autoGen', 4, 30)],
+    output: withHeader(
+      lines(
+        "import { Store } from './store.ts';",
+        'export const tag = Store;',
         "const load = (id: string) => op<{ errors: ErrorOf<ReturnType<Store['load']>>; deps: { store: Store } }>()(async ({ use, deps }) => {",
         '  const store = deps.store;',
         '  return await use(store.load(id));',
