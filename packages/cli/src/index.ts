@@ -92,9 +92,9 @@ export type {
   RuntimeOptions,
   RuntimeSeries,
 } from './bench/runtime.ts';
-export { LOCKFILE_NAMES, preflight } from './preflight.ts';
+export { LOCKFILE_NAMES, preflight, satisfiesRange } from './preflight.ts';
 export type { PreflightOptions, PreflightResult } from './preflight.ts';
-export { runHarness } from './harness.ts';
+export { DEFAULT_HARNESS_RUNS, GATE_LIMITS, runHarness } from './harness.ts';
 export type {
   GateMiss,
   HarnessMeasures,
@@ -102,7 +102,15 @@ export type {
   HarnessResult,
   MachineInfo,
 } from './harness.ts';
-export { DEFAULT_STAGES, exitCodeOf, parseUpgradeArgs, upgrade } from './upgrade.ts';
+export {
+  CLI_VERSION,
+  DEFAULT_STAGES,
+  MAPPINGS_HASH_UNAVAILABLE,
+  RESIDUAL_GROUP,
+  exitCodeOf,
+  parseUpgradeArgs,
+  upgrade,
+} from './upgrade.ts';
 export type {
   ParsedUpgradeArgs,
   TimeoutSemantics,
@@ -110,3 +118,5 @@ export type {
   UpgradeRecord,
   UpgradeStages,
 } from './upgrade.ts';
+export { parseBenchArgs, runBenchCommand } from './bench-command.ts';
+export type { BenchOptions, ParsedBenchArgs } from './bench-command.ts';

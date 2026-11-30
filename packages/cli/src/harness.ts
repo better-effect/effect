@@ -1,10 +1,34 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- stub: signatures only until GREEN */
-import type { BundleSizes, EntryMap, measureBundles, readEntries } from './bench/bundle.ts';
-import type { RuntimeOptions, RuntimeSeries, measureRuntime } from './bench/runtime.ts';
-import type { TestComparison, TestRun, runTests } from './bench/tests.ts';
-import type { TypecheckSeries, measureTypecheck } from './bench/typecheck.ts';
+import { arch, cpus, platform, totalmem } from 'node:os';
+import { join } from 'node:path';
+import { measureBundles, readEntries } from './bench/bundle.ts';
+import type { BundleSizes, EntryMap } from './bench/bundle.ts';
+import { RUNTIME_DEFAULTS, measureRuntime } from './bench/runtime.ts';
+import type { RuntimeOptions, RuntimeSeries } from './bench/runtime.ts';
+import { compareTests, runTests } from './bench/tests.ts';
+import type { TestComparison, TestRun } from './bench/tests.ts';
+import { measureTypecheck } from './bench/typecheck.ts';
+import type { TypecheckSeries } from './bench/typecheck.ts';
 import type { Worktree } from './bench/types.ts';
 import type { Ports } from './ports.ts';
+
+/** Limits of the gates of migration-automatic section 7.5 (after against before). */
+export const GATE_LIMITS = {
+  /** Bundle size: after must not be larger. */
+  bundle: 1,
+  /** I/O throughput: after at least 0.90 times before. */
+  throughput: 0.9,
+  /** Tight loop time per invocation: at most 1.10 times before. */
+  loop: 1.1,
+  /** Steady-state heap: at most 1.10 times before. */
+  heap: 1.1,
+  /** Type-check `Check time`: at most 1.30 times before. */
+  typecheck: 1.3,
+  /** Cold start median: at most 1.10 times before. */
+  coldStart: 1.1,
+} as const;
+
+/** Runs per measurement when the caller gives none. */
+export const DEFAULT_HARNESS_RUNS = 3;
 
 /** The measuring functions the harness calls; tests replace them. */
 export interface HarnessMeasures {
@@ -70,16 +94,167 @@ export interface HarnessResult {
   readonly exitCode: 0 | 4 | 5;
 }
 
-/** Measures `before` and `after` one side at a time (tests, bundle, type-check, runtime), compares and applies the gates; a failing measurement rejects with its `BenchError`. */
-export function runHarness(
-  _before: Worktree,
-  _after: Worktree,
-  _options: HarnessOptions,
-  _ports: Ports,
-): Promise<HarnessResult> {
-  return notImplemented();
+/** Everything one side measures. */
+interface SideMeasure {
+  readonly tests: TestRun;
+  readonly bundle: BundleSizes;
+  readonly typecheck: TypecheckSeries;
+  readonly runtime: readonly RuntimeSeries[];
 }
 
-function notImplemented(): never {
-  throw new Error('not implemented');
+/** Built module of an entry: `dist/<name>` with the first extension that exists. */
+async function builtFile(side: Worktree, name: string, ports: Ports): Promise<string> {
+  for (const extension of ['.mjs', '.js', '.cjs']) {
+    const file = join(side.path, 'dist', `${name}${extension}`);
+    if (await ports.fs.exists(file)) return file;
+  }
+  return join(side.path, 'dist', `${name}.js`);
+}
+
+async function measureSide(
+  side: Worktree,
+  entries: EntryMap,
+  options: HarnessOptions,
+  measures: HarnessMeasures,
+  ports: Ports,
+): Promise<SideMeasure> {
+  const tests = await measures.runTests(side, options.runs, ports);
+  const bundle = await measures.measureBundles(side, entries, ports);
+  const typecheck = await measures.measureTypecheck(side, options.runs, ports);
+  const runtime: RuntimeSeries[] = [];
+  for (const name of Object.keys(entries)) {
+    const file = await builtFile(side, name, ports);
+    runtime.push(
+      await measures.measureRuntime(
+        side,
+        { name, file },
+        [],
+        ports,
+        options.runtime ?? RUNTIME_DEFAULTS,
+      ),
+    );
+  }
+  return { tests, bundle, typecheck, runtime };
+}
+
+function seriesOf(runtime: readonly RuntimeSeries[], entry: string): RuntimeSeries | undefined {
+  return runtime.find((item) => item.entry === entry);
+}
+
+/** The gates of section 7.5 that `after` missed. */
+function gateMisses(before: SideMeasure, after: SideMeasure): readonly GateMiss[] {
+  const misses: GateMiss[] = [];
+  const atMost = (gate: string, was: number, now: number, factor: number, entry?: string): void => {
+    const limit = was * factor;
+    if (now > limit) {
+      misses.push({
+        gate,
+        ...(entry === undefined ? {} : { entry }),
+        before: was,
+        after: now,
+        limit,
+      });
+    }
+  };
+  const atLeast = (gate: string, was: number, now: number, factor: number, entry: string): void => {
+    const limit = was * factor;
+    if (now < limit) misses.push({ gate, entry, before: was, after: now, limit });
+  };
+  for (const [entry, was] of Object.entries(before.bundle)) {
+    const now = after.bundle[entry];
+    if (now === undefined) continue;
+    if (now.minGzip > was.minGzip * GATE_LIMITS.bundle || now.min > was.min * GATE_LIMITS.bundle) {
+      misses.push({
+        gate: 'bundle',
+        entry,
+        before: was.minGzip,
+        after: now.minGzip,
+        limit: was.minGzip * GATE_LIMITS.bundle,
+      });
+    }
+  }
+  atMost(
+    'typecheck',
+    before.typecheck.checkTime.median,
+    after.typecheck.checkTime.median,
+    GATE_LIMITS.typecheck,
+  );
+  for (const was of before.runtime) {
+    const now = seriesOf(after.runtime, was.entry);
+    if (now === undefined) continue;
+    if (was.io !== undefined && now.io !== undefined) {
+      atLeast(
+        'throughput',
+        was.io.throughput.median,
+        now.io.throughput.median,
+        GATE_LIMITS.throughput,
+        was.entry,
+      );
+    }
+    if (was.loop !== undefined && now.loop !== undefined) {
+      atMost('loop', was.loop.median, now.loop.median, GATE_LIMITS.loop, was.entry);
+    }
+    if (was.memory !== undefined && now.memory !== undefined) {
+      atMost(
+        'heap',
+        was.memory.heapAfterGc.median,
+        now.memory.heapAfterGc.median,
+        GATE_LIMITS.heap,
+        was.entry,
+      );
+    }
+    if (was.coldStart !== undefined && now.coldStart !== undefined) {
+      atMost(
+        'coldStart',
+        was.coldStart.median,
+        now.coldStart.median,
+        GATE_LIMITS.coldStart,
+        was.entry,
+      );
+    }
+  }
+  return misses;
+}
+
+/** Measures `before` and `after` one side at a time (tests, bundle, type-check, runtime), compares and applies the gates; a failing measurement rejects with its `BenchError`. */
+export async function runHarness(
+  before: Worktree,
+  after: Worktree,
+  options: HarnessOptions,
+  ports: Ports,
+): Promise<HarnessResult> {
+  const measures: HarnessMeasures = {
+    runTests,
+    readEntries,
+    measureBundles,
+    measureTypecheck,
+    measureRuntime,
+    ...options.measures,
+  };
+  const entries = await measures.readEntries(after, ports);
+  const was = await measureSide(before, entries, options, measures, ports);
+  const now = await measureSide(after, entries, options, measures, ports);
+  const comparison = compareTests(was.tests, now.tests);
+  const misses = gateMisses(was, now);
+  const model = cpus()[0]?.model ?? 'unknown';
+  return {
+    machine: {
+      node: process.version,
+      v8: process.versions.v8,
+      platform: platform(),
+      arch: arch(),
+      cpuModel: model,
+      cpuCount: Math.max(1, cpus().length),
+      totalMemoryBytes: totalmem(),
+      gitBefore: before.gitSha,
+      gitAfter: after.gitSha,
+    },
+    tests: { before: was.tests, after: now.tests, comparison },
+    entries,
+    bundle: { before: was.bundle, after: now.bundle },
+    typecheck: { before: was.typecheck, after: now.typecheck },
+    runtime: { before: was.runtime, after: now.runtime },
+    gateMisses: misses,
+    exitCode: comparison.exitCode === 4 ? 4 : options.gate && misses.length > 0 ? 5 : 0,
+  };
 }
