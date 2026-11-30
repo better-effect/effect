@@ -50,6 +50,13 @@ export function resolveContext(ctx?: RunContext): ResolvedContext {
   };
 }
 
+// A duration (a timeout limit, a release deadline) is 0 or more milliseconds; Infinity is allowed, NaN is not.
+export function checkMs(ms: number, message: string): void {
+  if (Number.isNaN(ms) || ms < 0) {
+    throw new RangeError(message);
+  }
+}
+
 export function monotonicNow(clock: Clock): number {
   return clock.monotonic === undefined ? clock.now() : clock.monotonic();
 }

@@ -1,5 +1,5 @@
 // timeout: a deadline for an op; at the deadline the op is aborted and waited for, then the run ends with a typed Timeout failure or the fallback.
-import { isAborted, linkAbort, resolveContext } from './internal/context.ts';
+import { checkMs, isAborted, linkAbort, resolveContext } from './internal/context.ts';
 import { idempotent } from './idempotent.ts';
 import type { Idempotent } from './idempotent.ts';
 import { reportEnding, withSink } from './internal/ending.ts';
@@ -28,9 +28,7 @@ async function runTimeout(
   deps: unknown,
   ctx: RunContext | undefined,
 ): Promise<OpResult<unknown, unknown>> {
-  if (Number.isNaN(ms) || ms < 0) {
-    throw new RangeError(INVALID_TIMEOUT_MESSAGE);
-  }
+  checkMs(ms, INVALID_TIMEOUT_MESSAGE);
   const caller = resolveContext(ctx);
   caller.signal.throwIfAborted();
   const sink = withSink(ctx);
@@ -48,6 +46,21 @@ async function runTimeout(
       () => undefined,
     );
   }
+  // An ending that does not come from the deadline passes through; a defect that surfaces after the deadline wins, with the deadline kept as errors.
+  const passThrough = (outcome: Ended): OpResult<unknown, unknown> => {
+    if (!('thrown' in outcome)) {
+      return outcome.result;
+    }
+    if (state.expired) {
+      const inner = sink.find(outcome.thrown)?.errors ?? [];
+      reportEnding(ctx, {
+        kind: 'defect',
+        value: outcome.thrown,
+        errors: inner.includes(expiry) ? inner : [...inner, expiry],
+      });
+    }
+    throw outcome.thrown;
+  };
   let ended: Ended;
   try {
     ended = await invoke(target, deps, { ...sink.ctx, signal: child.signal }).then(
@@ -59,21 +72,8 @@ async function runTimeout(
     unlink();
     sink.release();
   }
-  if (!state.expired) {
-    if ('thrown' in ended) {
-      throw ended.thrown;
-    }
-    return ended.result;
-  }
-  if ('thrown' in ended && !Object.is(ended.thrown, expiry)) {
-    // A defect that surfaces after the deadline wins; the deadline is kept as errors.
-    const inner = sink.find(ended.thrown)?.errors ?? [];
-    reportEnding(ctx, {
-      kind: 'defect',
-      value: ended.thrown,
-      errors: inner.includes(expiry) ? inner : [...inner, expiry],
-    });
-    throw ended.thrown;
+  if (!state.expired || ('thrown' in ended && !Object.is(ended.thrown, expiry))) {
+    return passThrough(ended);
   }
   if (isAborted(caller.signal)) {
     reportEnding(ctx, { kind: 'aborted', value: caller.signal.reason, errors: [expiry] });

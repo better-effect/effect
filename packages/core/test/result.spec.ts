@@ -158,23 +158,27 @@ function readBranches(r: Result<number, string>): number | string {
 const defect: Result<number, string> = { kind: 'defect', defect: 1 };
 const aborted: Result<number, string> = { kind: 'aborted', reason: 'x', errors: ['e'] };
 
+function lostCount(lost: readonly unknown[] | undefined): string {
+  return String(lost?.length ?? 0);
+}
+
 function readKinds(r: Result<number, string>): string {
   switch (r.kind) {
     case 'ok':
       return `ok:${String(r.value)}`;
     case 'failure': {
       const lost: readonly unknown[] | undefined = r.errors;
-      return `failure:${r.error}:${String(lost?.length ?? 0)}`;
+      return `failure:${r.error}:${lostCount(lost)}`;
     }
     case 'defect': {
       const thrown: unknown = r.defect;
       const lost: readonly unknown[] | undefined = r.errors;
-      return `defect:${String(thrown)}:${String(lost?.length ?? 0)}`;
+      return `defect:${String(thrown)}:${lostCount(lost)}`;
     }
     case 'aborted': {
       const reason: unknown = r.reason;
       const lost: readonly unknown[] | undefined = r.errors;
-      return `aborted:${String(reason)}:${String(lost?.length ?? 0)}`;
+      return `aborted:${String(reason)}:${lostCount(lost)}`;
     }
     default: {
       const rest: never = r;
