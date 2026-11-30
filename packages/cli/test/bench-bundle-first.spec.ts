@@ -126,7 +126,7 @@ function building(config: string, outputs: readonly string[]) {
   const files = new Map<string, string>([['/w/rslib.config.ts', config]]);
   const w = fakeWorld({
     exec: (call) => {
-      if (call.args.includes('rslib')) files.set('/w/dist/lambda.mjs', queue.shift() ?? '');
+      if (call.args.includes('build')) files.set('/w/dist/lambda.mjs', queue.shift() ?? '');
       return { code: 0, stdout: '', stderr: '' };
     },
   });

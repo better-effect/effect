@@ -8,6 +8,8 @@ export interface BannedWord {
   readonly word: string;
   readonly fix: string;
   readonly allowedPhrases: readonly string[];
+  /** The word is accepted only as the `scope` exit option (code) or inside a code span that calls `scope(` (prose). */
+  readonly scopeOptionOnly?: true;
 }
 
 /** One hit of a banned word in a published file. */
@@ -42,14 +44,26 @@ export const FINDING_ID = 'be/banned-word';
 /** Allow-list file, relative to the scanned root. */
 export const ALLOW_LIST_FILE = 'tools/scripts/banned-words-allow.json';
 
-/** Words we do not publish (DL-51, G3 CC-08), each with its per-word exceptions. */
+/** `onExit` names only the exit mode of `scope`; the process-main callback is `onShutdown` (DL-55, PC-119). */
+const ON_EXIT: BannedWord = {
+  word: 'onExit',
+  fix: 'onExit is only the exit mode option of scope(fn, { onExit }); use onShutdown for a process-main callback',
+  allowedPhrases: [],
+  scopeOptionOnly: true,
+};
+
+/** Words we do not publish (DL-51, G3 CC-08, DL-55), each with its per-word exceptions. */
 export const BANNED_WORDS: readonly BannedWord[] = [
   {
     word: 'adapter',
     fix: 'say airlock (inbound or outbound) or recipe',
     allowedPhrases: ['ports and adapters'],
   },
+  ON_EXIT,
 ];
+
+/** Words that are banned wherever they appear; the others have a context rule. */
+const PLAIN_WORDS: readonly BannedWord[] = BANNED_WORDS.filter((word) => !word.scopeOptionOnly);
 
 /** Folders holding users' code or build output; never scanned. */
 export const SKIPPED_DIRECTORIES: readonly string[] = [
@@ -73,6 +87,21 @@ export const MAPPING_DIRECTORY = 'packages/lint/src/mapping';
 
 const SOURCE_EXTENSIONS: readonly string[] = ['.ts', '.tsx', '.mts', '.cts'];
 const DOC_EXTENSIONS: readonly string[] = ['.md', '.txt', '.ts', '.tsx', '.js', '.mjs', '.json'];
+const DOC_CODE_EXTENSIONS: readonly string[] = ['.ts', '.tsx', '.js', '.mjs'];
+const CODE_FENCE_LANGUAGES: readonly string[] = [
+  'ts',
+  'tsx',
+  'typescript',
+  'js',
+  'jsx',
+  'javascript',
+  'mts',
+];
+const MAPPING_DATA_KEYS: readonly string[] = ['member', 'from'];
+const CODE_SPAN = /(`+)(.+?)\1/g;
+const SCOPE_CALL = 'scope(';
+/** The word as a whole name, not inside a longer one (`missingOnExit`), and not the Effect member `Effect.onExit`. */
+const ON_EXIT_NAME = /(?<![\w$])(?<!Effect\.)onExit(?![\w$])/gi;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const SCOPED_PACKAGE = /@[\w.~-]+\/[\w.~-]+/g;
 /** A module specifier with the statement head that names its bindings (`import x from 'pkg'`, `require('pkg')`). */
@@ -143,7 +172,7 @@ function maskAllowed(text: string, word: BannedWord): string {
 function proseHits(file: string, lines: readonly string[], firstLine: number): Hit[] {
   const hits: Hit[] = [];
   lines.forEach((text, index) => {
-    for (const word of BANNED_WORDS) {
+    for (const word of PLAIN_WORDS) {
       if (maskAllowed(text, word).includes(word.word.toLowerCase())) {
         hits.push({ file, line: firstLine + index, word, source: text });
       }
@@ -172,36 +201,48 @@ function bindingNames(name: ts.BindingName): ts.Identifier[] {
   );
 }
 
+/** Names of an `export { a, b as c }` or `export * as ns from` declaration. */
+function exportDeclarationNames(statement: ts.ExportDeclaration): ts.Node[] {
+  const clause = statement.exportClause;
+  if (clause === undefined) {
+    return [];
+  }
+  return ts.isNamedExports(clause) ? clause.elements.map((element) => element.name) : [clause.name];
+}
+
+/** Name of an exported function, class, interface, type alias, enum or namespace. */
+function declarationNameOf(statement: ts.Statement): ts.Node | undefined {
+  return ts.isFunctionDeclaration(statement) ||
+    ts.isClassDeclaration(statement) ||
+    ts.isInterfaceDeclaration(statement) ||
+    ts.isTypeAliasDeclaration(statement) ||
+    ts.isEnumDeclaration(statement) ||
+    ts.isModuleDeclaration(statement)
+    ? statement.name
+    : undefined;
+}
+
+/** Names of one statement with the `export` modifier. */
+function exportedStatementNames(statement: ts.Statement): ts.Node[] {
+  if (ts.isVariableStatement(statement)) {
+    return statement.declarationList.declarations.flatMap((declaration) =>
+      bindingNames(declaration.name),
+    );
+  }
+  const name = declarationNameOf(statement);
+  return name === undefined ? [] : [name];
+}
+
+function statementExportNames(statement: ts.Statement): ts.Node[] {
+  if (ts.isExportDeclaration(statement)) {
+    return exportDeclarationNames(statement);
+  }
+  return hasExport(statement) ? exportedStatementNames(statement) : [];
+}
+
 /** Name nodes of the exports of one module (its public names). */
 function exportedNames(source: ts.SourceFile): ts.Node[] {
-  const names: ts.Node[] = [];
-  for (const statement of source.statements) {
-    if (ts.isExportDeclaration(statement)) {
-      const clause = statement.exportClause;
-      if (clause !== undefined && ts.isNamedExports(clause)) {
-        names.push(...clause.elements.map((element) => element.name));
-      } else if (clause !== undefined) {
-        names.push(clause.name);
-      }
-    } else if (hasExport(statement)) {
-      if (ts.isVariableStatement(statement)) {
-        for (const declaration of statement.declarationList.declarations) {
-          names.push(...bindingNames(declaration.name));
-        }
-      } else if (
-        (ts.isFunctionDeclaration(statement) ||
-          ts.isClassDeclaration(statement) ||
-          ts.isInterfaceDeclaration(statement) ||
-          ts.isTypeAliasDeclaration(statement) ||
-          ts.isEnumDeclaration(statement) ||
-          ts.isModuleDeclaration(statement)) &&
-        statement.name !== undefined
-      ) {
-        names.push(statement.name);
-      }
-    }
-  }
-  return names;
+  return source.statements.flatMap(statementExportNames);
 }
 
 function sourceLines(text: string): string[] {
@@ -215,13 +256,191 @@ function exportHits(file: string, text: string): Hit[] {
   for (const name of exportedNames(source)) {
     const identifier = name.getText(source).toLowerCase();
     const line = lineOf(source, name.getStart(source));
-    for (const word of BANNED_WORDS) {
+    for (const word of PLAIN_WORDS) {
       if (identifier.includes(word.word.toLowerCase())) {
         hits.push({ file, line, word, source: lines[line - 1] ?? '' });
       }
     }
   }
   return hits;
+}
+
+const ON_EXIT_LOWER = ON_EXIT.word.toLowerCase();
+
+function onExitHit(file: string, line: number, source: string): Hit {
+  return { file, line, word: ON_EXIT, source };
+}
+
+/** Declarations and members whose `name` can be spelled `onExit`. */
+function hasDeclaredName(node: ts.Node): node is ts.Node & { readonly name: ts.Node } {
+  return NAMED_DECLARATION_GUARDS.some((guard) => guard(node));
+}
+
+const NAMED_DECLARATION_GUARDS: readonly ((node: ts.Node) => boolean)[] = [
+  ts.isPropertySignature,
+  ts.isPropertyDeclaration,
+  ts.isMethodSignature,
+  ts.isMethodDeclaration,
+  ts.isPropertyAssignment,
+  ts.isShorthandPropertyAssignment,
+  ts.isParameter,
+  ts.isVariableDeclaration,
+  ts.isFunctionDeclaration,
+  ts.isClassDeclaration,
+  ts.isInterfaceDeclaration,
+  ts.isTypeAliasDeclaration,
+  ts.isEnumMember,
+  ts.isGetAccessorDeclaration,
+  ts.isSetAccessorDeclaration,
+  ts.isExportSpecifier,
+];
+
+/** Name node of a declaration or object member, when the node has one that can be spelled `onExit`. */
+function declaredName(node: ts.Node): ts.Node | undefined {
+  return hasDeclaredName(node) ? node.name : undefined;
+}
+
+function isScopeOptionsMember(node: ts.Node): boolean {
+  if (!ts.isPropertySignature(node) && !ts.isMethodSignature(node)) {
+    return false;
+  }
+  const owner = node.parent;
+  if (ts.isInterfaceDeclaration(owner)) {
+    return owner.name.text === 'ScopeOptions';
+  }
+  return (
+    ts.isTypeLiteralNode(owner) &&
+    ts.isTypeAliasDeclaration(owner.parent) &&
+    owner.parent.name.text === 'ScopeOptions'
+  );
+}
+
+function isScopeCallOptions(node: ts.Node): boolean {
+  if (!ts.isPropertyAssignment(node) && !ts.isShorthandPropertyAssignment(node)) {
+    return false;
+  }
+  const literal = node.parent;
+  const call = literal.parent;
+  if (!ts.isCallExpression(call) || call.arguments[1] !== literal) {
+    return false;
+  }
+  const callee = call.expression;
+  return (
+    (ts.isIdentifier(callee) && callee.text === 'scope') ||
+    (ts.isPropertyAccessExpression(callee) && callee.name.text === 'scope')
+  );
+}
+
+/** `onExit` declared or used as a member key in code, outside the two accepted places. */
+function onExitCodeHits(file: string, text: string, firstLine: number): Hit[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const lines = sourceLines(text);
+  const hits: Hit[] = [];
+  const visit = (node: ts.Node): void => {
+    const name = declaredName(node);
+    if (
+      name !== undefined &&
+      (ts.isIdentifier(name) || ts.isStringLiteralLike(name)) &&
+      name.text.toLowerCase() === ON_EXIT_LOWER &&
+      !isScopeOptionsMember(node) &&
+      !isScopeCallOptions(node)
+    ) {
+      const line = lineOf(source, name.getStart(source));
+      hits.push(onExitHit(file, firstLine + line - 1, lines[line - 1] ?? ''));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return hits;
+}
+
+/** True when the character at `index` lies inside a code span of the line that calls `scope(`. */
+function inScopeSpan(text: string, index: number): boolean {
+  for (const match of text.matchAll(CODE_SPAN)) {
+    const start = match.index;
+    if (
+      index >= start &&
+      index < start + match[0].length &&
+      (match[2] ?? '').includes(SCOPE_CALL)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function onExitProseLine(text: string): boolean {
+  return [...text.matchAll(ON_EXIT_NAME)].some((match) => !inScopeSpan(text, match.index));
+}
+
+const FENCE_MARKER = /^(```+|~~~+)(.*)$/;
+
+/** A fence line closes the open fence when it repeats the marker and carries no info string. */
+function closesFence(open: string, trimmed: string, marker: RegExpExecArray | null): boolean {
+  return marker !== null && trimmed.startsWith(open) && (marker[2] ?? '').trim() === '';
+}
+
+function openFence(
+  marker: RegExpExecArray,
+  start: number,
+): { readonly marker: string; readonly language: string; readonly start: number } {
+  const language = (marker[2] ?? '').trim().split(/\s+/)[0] ?? '';
+  return {
+    marker: (marker[1] ?? '').slice(0, 3),
+    language: language.toLowerCase(),
+    start,
+  };
+}
+
+/** `onExit` in prose lines: accepted only inside a code span that calls `scope(`; fenced blocks are judged as a whole. */
+function onExitProseHits(file: string, lines: readonly string[], firstLine: number): Hit[] {
+  const hits: Hit[] = [];
+  let fence:
+    | { readonly marker: string; readonly language: string; readonly start: number }
+    | undefined;
+  const closeFence = (end: number): void => {
+    const open = fence;
+    if (open === undefined) {
+      return;
+    }
+    const body = lines.slice(open.start + 1, end);
+    if (CODE_FENCE_LANGUAGES.includes(open.language)) {
+      hits.push(...onExitCodeHits(file, body.join('\n'), firstLine + open.start + 1));
+    } else if (!body.some((row) => row.includes(SCOPE_CALL))) {
+      body.forEach((row, offset) => {
+        if (onExitProseLine(row)) {
+          hits.push(onExitHit(file, firstLine + open.start + 1 + offset, row));
+        }
+      });
+    }
+    fence = undefined;
+  };
+  lines.forEach((text, index) => {
+    const marker = FENCE_MARKER.exec(text.trimStart());
+    if (fence !== undefined) {
+      if (closesFence(fence.marker, text.trimStart(), marker)) {
+        closeFence(index);
+      }
+    } else if (marker !== null) {
+      fence = openFence(marker, index);
+    } else if (onExitProseLine(text)) {
+      hits.push(onExitHit(file, firstLine + index, text));
+    }
+  });
+  closeFence(lines.length);
+  return hits;
+}
+
+/** The one place a bare `onExit` string is data: the Effect member name of a mapping entry. */
+function isMappingDataKey(node: ts.Node): boolean {
+  return (
+    ts.isStringLiteral(node) &&
+    node.text === ON_EXIT.word &&
+    ts.isPropertyAssignment(node.parent) &&
+    node.parent.initializer === node &&
+    ts.isIdentifier(node.parent.name) &&
+    MAPPING_DATA_KEYS.includes(node.parent.name.text)
+  );
 }
 
 function mappingHits(file: string, text: string): Hit[] {
@@ -236,12 +455,16 @@ function mappingHits(file: string, text: string): Hit[] {
       ts.isTemplateTail(node)
     ) {
       const start = node.getStart(source);
-      hits.push(...proseHits(file, sourceLines(node.getText(source)), lineOf(source, start)));
+      const lines = sourceLines(node.getText(source));
+      hits.push(...proseHits(file, lines, lineOf(source, start)));
+      if (!isMappingDataKey(node)) {
+        hits.push(...onExitProseHits(file, lines, lineOf(source, start)));
+      }
     }
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return hits;
+  return [...hits, ...onExitCodeHits(file, text, 1)];
 }
 
 function collectHits(root: string): Hit[] {
@@ -250,19 +473,26 @@ function collectHits(root: string): Hit[] {
   for (const name of packageNames(root)) {
     const readme = `packages/${name}/README.md`;
     if (existsSync(path.join(root, readme))) {
-      hits.push(...proseHits(readme, sourceLines(read(readme)), 1));
+      const lines = sourceLines(read(readme));
+      hits.push(...proseHits(readme, lines, 1), ...onExitProseHits(readme, lines, 1));
     }
     for (const file of listFiles(root, `packages/${name}/src`, SOURCE_EXTENSIONS)) {
       hits.push(
         ...(file.startsWith(`${MAPPING_DIRECTORY}/`)
           ? mappingHits(file, read(file))
-          : exportHits(file, read(file))),
+          : [...exportHits(file, read(file)), ...onExitCodeHits(file, read(file), 1)]),
       );
     }
   }
   for (const directory of DOC_DIRECTORIES) {
     for (const file of listFiles(root, directory, DOC_EXTENSIONS)) {
-      hits.push(...proseHits(file, sourceLines(read(file)), 1));
+      const lines = sourceLines(read(file));
+      hits.push(...proseHits(file, lines, 1));
+      hits.push(
+        ...(DOC_CODE_EXTENSIONS.some((extension) => file.endsWith(extension))
+          ? onExitCodeHits(file, read(file), 1)
+          : onExitProseHits(file, lines, 1)),
+      );
     }
   }
   return hits;

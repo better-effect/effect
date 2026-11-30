@@ -202,6 +202,7 @@ export const KNOWN_NAMES: readonly KnownName[] = [
     'resource',
     'ok',
     'err',
+    'unwrap',
     'DEFAULT_RELEASE_DEADLINE_MS',
   ].map((name): KnownName => ({ name, from: '@better-effect/core', typeOnly: false })),
   ...['Op', 'AnyOp', 'ValueOf', 'ErrorOf', 'Deps', 'Result', 'RunContext', 'Clock'].map(
@@ -274,7 +275,7 @@ const bareImportEntries: readonly MappingEntry[] = [
     fix: 'manual',
     rule: 'migrate-imports',
     anchor: 'pipe',
-    source: 'C08:2192',
+    source: 'C08:596,C09:2195',
   }),
 ];
 

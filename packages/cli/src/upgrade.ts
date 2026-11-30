@@ -407,7 +407,7 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
 
     ran.push('check');
     const runCheck = (): ReturnType<typeof check> =>
-      stages.check(project, { strict: false, json: false }, ports);
+      stages.check(project, { strict: false, json: false, duplicates: false }, ports);
     let checked = await runCheck();
     const polish = options.polish;
     if (polish !== undefined && !checked.clean) {

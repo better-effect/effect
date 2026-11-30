@@ -409,6 +409,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
       'A bare `catch` turns every error, including defects, into a typed failure',
       'use `recover` and list the error names you handle; let defects pass through',
     ],
+    narrowByName: ['This catch handles every error', 'add a check on `name` and rethrow the rest'],
   },
   'no-detached-work': {
     detachedWork: [
@@ -732,7 +733,7 @@ interface Attributes {
 const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
   'no-instant-network-retry': { needs: 'syntax-subset' },
   'name-your-ops': { severity: 'error' },
-  'no-catch-all-in-op': { fix: 'none' },
+  'no-catch-all-in-op': { fix: 'suggestion' },
   'core-mcwa-only': {
     severity: 'error',
     needs: 'syntax',
@@ -768,7 +769,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
   'no-underscore-tag': {
     severity: 'warn',
     needs: 'syntax',
-    fix: 'suggestion',
+    fix: 'fix',
     engine: 'L1',
     status: 'built',
     presets: [],
@@ -1087,11 +1088,10 @@ describe('catalogue H7 texts', () => {
       'no-tag-on-data': ['warn', 'types', 'none', 'L2'],
       'no-unfiltered-retry': ['warn', 'syntax', 'none', 'L1'],
       'no-empty-catch': ['error', 'syntax', 'suggestion', 'L1'],
-      'no-catch-all-in-op': ['error', 'syntax-subset', 'none', 'L1'],
+      'no-catch-all-in-op': ['error', 'syntax-subset', 'suggestion', 'L1'],
       'name-your-ops': ['error', 'syntax', 'suggestion', 'L1'],
-      'airlock-transient-safe': ['error', 'syntax', 'none', 'L1'],
+      'airlock-transient-safe': ['error', 'syntax-subset', 'none', 'L1'],
       'unwrap-at-edges': ['error', 'syntax-subset', 'none', 'L1'],
-      'no-underscore-tag': ['warn', 'syntax', 'suggestion', 'L1'],
     };
     for (const [id, [severity, needs, fix, engine]] of Object.entries(before)) {
       const row = rowOf(id);

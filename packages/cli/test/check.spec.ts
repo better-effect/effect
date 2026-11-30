@@ -312,7 +312,7 @@ describe('check', () => {
     const tsc = fixedTsc('');
     const result = await check(await projectInfo(dir), NO_FLAGS, tsc.ports);
     expect(result.findings.filter((f) => f.rule === 'CK-06')).toEqual([]);
-    expect(tsc.calls).toHaveLength(1);
+    expect(tsc.calls.filter((call) => call.includes('--noEmit'))).toHaveLength(1);
   });
 
   it('[check] findings are printed one per line in the catalogue format', () => {

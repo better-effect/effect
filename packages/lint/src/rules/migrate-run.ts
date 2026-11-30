@@ -7,21 +7,12 @@ import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { withTestingBindings } from './migrate-time/testing-bindings.ts';
-import { canIntroduceName } from '../kit/names.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { isTestFile } from '../kit/test-file.ts';
 import { guideUrl } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import { declaratorOfAwaitedRun, exitUsage } from './migrate-run/exit-usage.ts';
 import { flippedFailureTag } from './migrate-run/flip-tag.ts';
-import {
-  OUTCOME_NAME,
-  hoistedLines,
-  indentOf,
-  inlineThen,
-  planHoist,
-} from './migrate-run/hoist-run.ts';
-import type { HoistPlan } from './migrate-run/hoist-run.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
 import { callsSyncPlainFunction, enclosingFunction } from './migrate-run/run-sync.ts';
 import { siteNameOf, withOpName } from './migrate-combinators/naming.ts';
@@ -89,7 +80,7 @@ type Bindings = ReadonlyMap<string, EffectBinding>;
 type ScopeArgument = Parameters<Context['sourceCode']['getScope']>[0];
 type Context = Parameters<Parameters<typeof defineYagniRule>[0]['createOnce']>[0];
 
-/** Rewrites Effect run functions into `run` with an explicit kind check on the outcome. */
+/** Rewrites Effect run functions into `run` wrapped in `unwrap` where the caller relied on the rejection. */
 export const migrateRunRule: YagniRule = defineYagniRule({
   name: 'migrate-run',
   meta: {
@@ -97,7 +88,8 @@ export const migrateRunRule: YagniRule = defineYagniRule({
     fixable: 'code',
     schema: [],
     docs: {
-      description: 'Replace Effect run functions with run and an explicit outcome kind check.',
+      description:
+        'Replace Effect run functions with run, wrapped in unwrap where the caller relied on the rejection.',
       url: guideUrl('running'),
     },
     messages: messagesOf('migrate-run'),
@@ -106,7 +98,6 @@ export const migrateRunRule: YagniRule = defineYagniRule({
   createOnce: (context) => {
     let bindings: Bindings = new Map();
     let testFile = false;
-    let claimed = new WeakMap<object, Set<string>>();
     let clockNames: ReadonlySet<string> = new Set();
 
     /** Identifier bound in the file to a fake clock (`fakeClock(...)` or `TestClock.layer()`): a run option, never deps. */
@@ -169,34 +160,6 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         ? `run(${operandText}, ${depsText})`
         : `run(${operandText}, ${depsText}, ${context.sourceCode.getText(asNode(options))})`;
     };
-
-    const freshOutcomeName = (call: NodeRecord, statement: NodeRecord): string => {
-      const scope = context.sourceCode.getScope(asNode(call) as unknown as ScopeArgument);
-      const used = claimed.get(statement) ?? new Set<string>();
-      let name = OUTCOME_NAME;
-      for (let counter = 2; used.has(name) || !canIntroduceName(scope, name); counter += 1) {
-        name = `${OUTCOME_NAME}${String(counter)}`;
-      }
-      used.add(name);
-      claimed.set(statement, used);
-      return name;
-    };
-
-    const hoistFix =
-      (call: NodeRecord, plan: HoistPlan, text: string) =>
-      (fixer: Fixer): ReturnType<Fixer['replaceTextRange']>[] => {
-        const name = freshOutcomeName(call, plan.statement);
-        const lines = hoistedLines(name, text, indentOf(context.sourceCode, plan.statement));
-        const [start, end] = rangeOf(plan.statement);
-        if (plan.standalone) return [fixer.replaceTextRange([start, end], lines)];
-        return [
-          fixer.replaceTextRange(
-            [start, start],
-            `${lines}\n${indentOf(context.sourceCode, plan.statement)}`,
-          ),
-          fixer.replaceTextRange([...rangeOf(plan.valueNode)] as [number, number], `${name}.value`),
-        ];
-      };
 
     const replaceFix = (range: readonly [number, number], text: string) => (fixer: Fixer) =>
       fixer.replaceTextRange([range[0], range[1]], text);
@@ -275,15 +238,15 @@ export const migrateRunRule: YagniRule = defineYagniRule({
           context.report({ node, messageId: 'pendingInner' });
           return;
         }
-        const plan =
-          enclosingFunction(call)?.['async'] === true ? planHoist(call, valueNode) : undefined;
-        if (plan === undefined) context.report({ node, messageId: 'fallbackRunSync' });
-        else
-          context.report({
-            node: reportNode,
-            messageId: 'autoRun',
-            fix: hoistFix(call, plan, text),
-          });
+        if (enclosingFunction(call)?.['async'] !== true) {
+          context.report({ node, messageId: 'fallbackRunSync' });
+          return;
+        }
+        context.report({
+          node: reportNode,
+          messageId: 'autoRun',
+          fix: replaceFix(rangeOf(call), `unwrap(await ${text})`),
+        });
         return;
       }
       if (testFile && operand['type'] === 'CallExpression') {
@@ -306,14 +269,13 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         });
         return;
       }
-      const plan = awaited === undefined ? undefined : planHoist(call, valueNode);
       context.report({
         node: reportNode,
         messageId: 'autoRun',
         fix:
-          plan === undefined
-            ? replaceFix(rangeOf(call), `${text}.then(${inlineThen(OUTCOME_NAME)})`)
-            : hoistFix(call, plan, text),
+          awaited === undefined
+            ? replaceFix(rangeOf(call), `${text}.then(unwrap)`)
+            : replaceFix(rangeOf(awaited), `unwrap(await ${text})`),
       });
     };
 
@@ -513,7 +475,6 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         testFile = isTestFile(context.filename);
       },
       Program(program: Node): void {
-        claimed = new WeakMap<object, Set<string>>();
         bindings = withTestingBindings(
           collectBindingsWithGlobals(context.sourceCode, program as unknown as ESTree.Program),
           program as unknown as ESTree.Program,

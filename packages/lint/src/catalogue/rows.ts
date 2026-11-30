@@ -138,7 +138,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
   migrate('migrate-run', 'Effect run entry points become run and its result kinds', 'fix', {
     autoRun: [
       "Effect's runner rejects on failure, while `run` never rejects",
-      'Use `run(op, deps)` and an explicit kind check that rethrows the original error; see `#running`',
+      'Write `unwrap(await run(op, deps))` where the caller relied on the rejection, or switch on the result kind; see `#running`',
     ],
     autoRunExit: [
       'The exit value of Effect is a cause tree, while `run` returns a flat Outcome',
@@ -1358,12 +1358,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     goal: 'Defects stay defects (G6)',
     severity: 'error',
     needs: 'syntax-subset',
-    fix: 'none',
+    fix: 'suggestion',
     letter: 'R',
     messages: {
       catchAllToFailure: [
         'A bare `catch` turns every error, including defects, into a typed failure',
         'use `recover` and list the error names you handle; let defects pass through',
+      ],
+      narrowByName: [
+        'This catch handles every error',
+        'add a check on `name` and rethrow the rest',
       ],
     },
     status: 'built',
@@ -1496,7 +1500,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     docRow: 'lint-and-tooling-plan §3.2 #48',
     goal: 'Transient lists contain only repeat-safe errors (G7)',
     severity: 'error',
-    needs: 'syntax',
+    needs: 'syntax-subset',
     fix: 'none',
     letter: 'R',
     status: 'built',
@@ -1700,7 +1704,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     goal: 'The `name` field, not `_tag`, tells errors apart (⚑ LB-02, DL-58)',
     severity: 'warn',
     needs: 'syntax',
-    fix: 'suggestion',
+    fix: 'fix',
     letter: 'flag',
     docRow: 'lint-and-tooling-plan §3.2c #58',
     messages: {
