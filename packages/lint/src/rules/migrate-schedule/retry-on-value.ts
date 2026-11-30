@@ -1,4 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
+import { isEmitted } from '../../kit/emitted-names.ts';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { withOpName } from '../../kit/op-naming.ts';
@@ -26,6 +27,15 @@ function isCallOf(node: unknown, name: string): node is NodeRecord {
   );
 }
 
+/** Like `isCallOf` for a better-effect export a fixer wrote, under its alias when the file declares the name itself. */
+function isEmittedCallOf(node: unknown, name: string): node is NodeRecord {
+  return (
+    isRecord(node) &&
+    node['type'] === 'CallExpression' &&
+    isEmitted(identifierName(node['callee']), name)
+  );
+}
+
 /** True for the property `retryOnError: () => true` that the migration writes: it filters nothing, so it goes. */
 function isRetryAll(property: NodeRecord): boolean {
   const value = property['value'];
@@ -50,9 +60,13 @@ export function recoverOverRetry(node: NodeRecord):
       readonly handler: NodeRecord;
     }
   | undefined {
-  if (!isCallOf(node, 'recover')) return undefined;
+  if (!isEmittedCallOf(node, 'recover')) return undefined;
   const [inner, handlers] = node['arguments'] as readonly NodeRecord[];
-  if (!isCallOf(inner, 'retry') || !isRecord(handlers) || handlers['type'] !== 'ObjectExpression') {
+  if (
+    !isEmittedCallOf(inner, 'retry') ||
+    !isRecord(handlers) ||
+    handlers['type'] !== 'ObjectExpression'
+  ) {
     return undefined;
   }
   const [operandNode, options] = inner['arguments'] as readonly NodeRecord[];
@@ -206,7 +220,7 @@ export function buildRetryOnValueFix(
   if (
     !isRecord(typed) ||
     typed['type'] !== 'CallExpression' ||
-    identifierName(typed['callee']) !== 'op' ||
+    !isEmitted(identifierName(typed['callee']), 'op') ||
     !isRecord(body) ||
     body['type'] !== 'ArrowFunctionExpression' ||
     !isRecord(body['body']) ||
@@ -259,7 +273,7 @@ export function buildRetryOnValueFix(
   const opRange = rangeOf(outerCall);
   // SP-15: the rewritten op body is named after the const that holds it.
   const opText = withOpName(
-    `op()${text.slice(typedEnd, paramStart)}${text.slice(paramEnd, guardLineStart)}${text.slice(guardLineEnd, opRange[1])}`,
+    `${identifierName(typed['callee']) ?? 'op'}()${text.slice(typedEnd, paramStart)}${text.slice(paramEnd, guardLineStart)}${text.slice(guardLineEnd, opRange[1])}`,
     recover.operand,
   );
   const [optionsStart, optionsEnd] = rangeOf(recover.options);

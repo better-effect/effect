@@ -1,4 +1,5 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
+import { emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, childNodes, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { airlockCall } from '../kit/airlock-text.ts';
@@ -184,13 +185,14 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
         return;
       }
       const source = context.sourceCode.text;
+      const airlockOptions = { name: emittedName(context.sourceCode, 'airlock') };
       const tryText = propertyFunctionText(source, tryProperty);
       const catchText = propertyFunctionText(source, catchProperty);
       if (tryText === undefined || catchText === undefined) return;
       context.report({
         node,
         messageId: 'autoAirlock',
-        fix: replaceWith(call, airlockCall(catchText, tryText), false),
+        fix: replaceWith(call, airlockCall(catchText, tryText, airlockOptions), false),
       });
     };
 
@@ -202,13 +204,14 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
       const first = args[0];
       if (args.length !== 1 || first === undefined) return;
       const argText = context.sourceCode.text.slice(...rangeOf(first));
+      const airlockOptions = { name: emittedName(context.sourceCode, 'airlock') };
       if (used.member === 'callback') {
         checkCallback(node, call, first);
       } else if (used.member === 'promise') {
         context.report({
           node,
           messageId: 'autoAirlock',
-          fix: replaceWith(call, airlockCall(RETHROW_CLASSIFY, argText), false),
+          fix: replaceWith(call, airlockCall(RETHROW_CLASSIFY, argText, airlockOptions), false),
         });
       } else if (first['type'] === 'ObjectExpression') {
         checkOptions(node, call, first);
@@ -216,7 +219,7 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
         context.report({
           node,
           messageId: 'autoAirlock',
-          fix: replaceWith(call, airlockCall(UNKNOWN_CLASSIFY, argText), true),
+          fix: replaceWith(call, airlockCall(UNKNOWN_CLASSIFY, argText, airlockOptions), true),
         });
       }
     };

@@ -1,4 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
+import { emittedName } from '../../kit/emitted-names.ts';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
@@ -348,9 +349,14 @@ function mapAllReturned(
 }
 
 /** The settle lines that start the rewritten body. */
-function preludeOf(operandText: string, outcome: string, hasGuard: boolean): readonly string[] {
+function preludeOf(
+  operandText: string,
+  outcome: string,
+  hasGuard: boolean,
+  settleName: string,
+): readonly string[] {
   return [
-    `const ${outcome} = await use(settle(${operandText}));`,
+    `const ${outcome} = await use(${settleName}(${operandText}));`,
     `if (${outcome}.kind === 'ok') return ${outcome}.value;`,
     ...(hasGuard ? [`if (${outcome}.kind === 'aborted') throw ${outcome}.reason;`] : []),
   ];
@@ -446,7 +452,12 @@ export function planCatchCause(
   const errors: string[] = [];
   mapAllReturned(body, statements, skip, bindings, edits, errors);
   const usesFail = errors.length > 0 || edits.some((edit) => edit.text === 'fail');
-  const prelude = preludeOf(sourceCode.getText(asNode(operand)), outcome, guard !== undefined);
+  const prelude = preludeOf(
+    sourceCode.getText(asNode(operand)),
+    outcome,
+    guard !== undefined,
+    emittedName(sourceCode, 'settle'),
+  );
   const first = statements[skip];
   const { lines, sourceIndent } = bodyLinesOf(sourceCode, body, statements, first, edits);
 
@@ -461,7 +472,7 @@ export function planCatchCause(
     kind: 'fix',
     range: rangeOf(call),
     text: withOpName(
-      `op${opSpec(errors, operand)}()(async (${context}) => {\n${joined}\n${indent}})`,
+      `${emittedName(sourceCode, 'op')}${opSpec(errors, operand)}()(async (${context}) => {\n${joined}\n${indent}})`,
       opName,
     ),
   };

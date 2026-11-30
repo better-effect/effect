@@ -9,6 +9,8 @@ export interface AirlockCallOptions {
   readonly airlockTransient?: AirlockTransientSemantics;
   /** Indentation of the line the call starts on; continuation lines of both texts are prefixed with it. */
   readonly indent?: string;
+  /** Spelling of `airlock` in the file (see `emittedName`); `airlock` when absent. */
+  readonly name?: string;
 }
 
 function indentContinuation(text: string, indent: string): string {
@@ -27,5 +29,5 @@ export function airlockCall(
   const transient = options?.withTransient === true ? ', transient: []' : '';
   // `retry: false` or no key at all: `retry: undefined` fails under exactOptionalPropertyTypes.
   const retry = options?.airlockTransient === 'enable' ? '' : ', retry: false';
-  return `airlock({ classify: ${classify}${transient}${retry} })(${call})`;
+  return `${options?.name ?? 'airlock'}({ classify: ${classify}${transient}${retry} })(${call})`;
 }

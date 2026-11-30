@@ -1,4 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
+import { emittedName } from '../../kit/emitted-names.ts';
 import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
@@ -109,13 +110,14 @@ function hasWrongShape(
 
 /** Statement that declares the resource `binding`; later reads of it become `<binding>.value`. */
 function acquireStatement(
+  sourceCode: SourceCode,
   state: PlanState,
   binding: string,
   acquireText: string,
   releaseText: string,
 ): string {
   state.bound.add(binding);
-  return `await using ${binding} = await use(resource(${acquireText}, ${releaseText}));`;
+  return `await using ${binding} = await use(${emittedName(sourceCode, 'resource')}(${acquireText}, ${releaseText}));`;
 }
 
 /** Statement that declares the next free finalizer resource named `finalizer`, `finalizer2`, ... */
@@ -134,8 +136,8 @@ function finalizerStatement(
     name = `${FINALIZER_NAME}${String(state.finalizers)}`;
   }
   const line = sourceCode.text.slice(0, rangeOf(site.statement)[0]).split('\n').length;
-  const noop = `op(${quoteOpName(siteNameOf(filename, line))})(async () => undefined)`;
-  return `await using ${name} = await use(resource(${noop}, ${releaseText}));`;
+  const noop = `${emittedName(sourceCode, 'op')}(${quoteOpName(siteNameOf(filename, line))})(async () => undefined)`;
+  return `await using ${name} = await use(${emittedName(sourceCode, 'resource')}(${noop}, ${releaseText}));`;
 }
 
 /** The arguments of a site call: an acquire site is `(acquire, release)`, a finalizer site `(release)`. */
@@ -178,7 +180,7 @@ function planSite(
   }
   const text =
     isAcquire && site.binding !== undefined
-      ? acquireStatement(state, site.binding, acquireText ?? '', released.text)
+      ? acquireStatement(sourceCode, state, site.binding, acquireText ?? '', released.text)
       : finalizerStatement(sourceCode, filename, state, site, released.text);
   state.edits.push({ range: rangeOf(site.statement), text });
   state.sites.set(site.call, {
