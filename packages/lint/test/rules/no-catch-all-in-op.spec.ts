@@ -477,7 +477,7 @@ Unit tests are generated from this BDD description.
 import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
-import { reportAt, reportWithSuggestions } from '../support/cases.ts';
+import { reportWithSuggestions } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { noCatchAllInOpRule } from '../../src/rules/no-catch-all-in-op.ts';
 
@@ -509,16 +509,6 @@ const insertBefore = (code: string, line: number, text: string): string => {
   return rows.join('\n');
 };
 
-const tryCode = lines(
-  ...HEAD,
-  'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
-  '  try {',
-  '    return await use(fetchA);',
-  '  } catch (e) {',
-  '    return fail(new Upstream({ reason: String(e) }));',
-  '  }',
-  '});',
-);
 const trySuggested = lines(
   ...HEAD,
   'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
