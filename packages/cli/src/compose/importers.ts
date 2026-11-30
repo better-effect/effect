@@ -31,9 +31,17 @@ import type {
   Block,
   CallExpression,
   ClassDeclaration,
+  ClassElement,
+  ExportDeclaration,
+  ExportSpecifier,
   Expression,
+  ImportDeclaration,
+  NamedImportBindings,
   Node,
+  PropertyDeclaration,
   SourceFile,
+  Statement,
+  VariableStatement,
 } from 'typescript';
 import type { RuleHints } from '@better-effect/lint';
 
@@ -178,6 +186,40 @@ const isStaticLayerCall = (init: Expression | undefined): boolean => {
   );
 };
 
+/** True when `base` is `Context.<Service|Tag|Reference>(...)(...)`. */
+function isServiceBase(base: Expression | undefined): boolean {
+  if (base === undefined || !isCallExpression(base)) return false;
+  const head = base.expression;
+  const constructor = isCallExpression(head) ? head.expression : undefined;
+  return (
+    constructor !== undefined &&
+    isPropertyAccessExpression(constructor) &&
+    isIdentifier(constructor.expression) &&
+    constructor.expression.text === CONTEXT_NAMESPACE &&
+    SERVICE_BASES.has(constructor.name.text)
+  );
+}
+
+/** Whether a class member is a static property initialised by a `Layer.<member>(this, ...)` call. */
+function isStaticLayerMember(member: ClassElement): member is PropertyDeclaration {
+  return (
+    isPropertyDeclaration(member) &&
+    hasStaticModifier(member) &&
+    isIdentifier(member.name) &&
+    isStaticLayerCall(member.initializer)
+  );
+}
+
+/** The names of the static layer members of a class; empty when any member is something else. */
+function staticLayerNames(declaration: ClassDeclaration): readonly string[] {
+  const statics: string[] = [];
+  for (const member of declaration.members) {
+    if (!isStaticLayerMember(member) || !isIdentifier(member.name)) return [];
+    statics.push(member.name.text);
+  }
+  return statics;
+}
+
 /** Records a class that extends `Context.Service|Tag|Reference(...)(...)` with the names of its static layer members. */
 function readServiceClass(
   declaration: ClassDeclaration,
@@ -187,32 +229,112 @@ function readServiceClass(
   const base = declaration.heritageClauses?.find(
     (clause) => clause.token === SyntaxKind.ExtendsKeyword,
   )?.types[0]?.expression;
-  if (name === undefined || base === undefined || !isCallExpression(base)) return;
-  const head = base.expression;
-  const constructor = isCallExpression(head) ? head.expression : undefined;
-  if (
-    constructor === undefined ||
-    !isPropertyAccessExpression(constructor) ||
-    !isIdentifier(constructor.expression) ||
-    constructor.expression.text !== CONTEXT_NAMESPACE ||
-    !SERVICE_BASES.has(constructor.name.text)
-  ) {
+  if (name === undefined || !isServiceBase(base)) return;
+  into.set(name, staticLayerNames(declaration));
+}
+
+function recordBindings(
+  info: ModuleInfo,
+  bindings: NamedImportBindings | undefined,
+  from: string,
+): void {
+  if (bindings === undefined) return;
+  if (isNamespaceImport(bindings)) {
+    info.namespaces.set(bindings.name.text, from);
     return;
   }
-  const statics: string[] = [];
-  for (const member of declaration.members) {
-    if (
-      !isPropertyDeclaration(member) ||
-      !hasStaticModifier(member) ||
-      !isIdentifier(member.name) ||
-      !isStaticLayerCall(member.initializer)
-    ) {
-      into.set(name, []);
-      return;
-    }
-    statics.push(member.name.text);
+  if (!isNamedImports(bindings)) return;
+  for (const element of bindings.elements) {
+    if (element.isTypeOnly) continue;
+    info.imports.set(element.name.text, {
+      from,
+      name: (element.propertyName ?? element.name).text,
+    });
   }
-  into.set(name, statics);
+}
+
+function readImport(
+  info: ModuleInfo,
+  statement: ImportDeclaration,
+  specifier: string,
+  sources: ReadonlyMap<string, string>,
+): void {
+  const clause = statement.importClause;
+  const from = resolveSpecifier(info.file, specifier, sources);
+  if (clause === undefined || clause.phaseModifier === SyntaxKind.TypeKeyword) return;
+  if (from !== undefined) recordBindings(info, clause.namedBindings, from);
+}
+
+function readNamedExport(
+  info: ModuleInfo,
+  element: ExportSpecifier,
+  from: string | undefined,
+  isLocal: boolean,
+): void {
+  if (element.isTypeOnly) return;
+  const exportedName = element.name.text;
+  const localName = (element.propertyName ?? element.name).text;
+  if (!isLocal) {
+    if (from !== undefined) info.reexports.set(exportedName, { from, name: localName });
+    return;
+  }
+  info.exported.add(exportedName);
+  const init = info.variables.get(localName);
+  if (init !== undefined && isCacheConstruction(init)) info.caches.add(exportedName);
+}
+
+function readExport(
+  info: ModuleInfo,
+  statement: ExportDeclaration,
+  sources: ReadonlyMap<string, string>,
+): void {
+  const specifier = statement.moduleSpecifier;
+  const from =
+    specifier !== undefined && isStringLiteral(specifier)
+      ? resolveSpecifier(info.file, specifier.text, sources)
+      : undefined;
+  const clause = statement.exportClause;
+  if (statement.isTypeOnly) return;
+  if (clause === undefined) {
+    if (from !== undefined) info.stars.push(from);
+    return;
+  }
+  if (!isNamedExports(clause)) return;
+  for (const element of clause.elements)
+    readNamedExport(info, element, from, specifier === undefined);
+}
+
+function readExportedVariables(info: ModuleInfo, statement: VariableStatement): void {
+  for (const declaration of statement.declarationList.declarations) {
+    if (!isIdentifier(declaration.name)) continue;
+    info.exported.add(declaration.name.text);
+    if (declaration.initializer !== undefined && isCacheConstruction(declaration.initializer)) {
+      info.caches.add(declaration.name.text);
+    }
+  }
+}
+
+function readExportedName(info: ModuleInfo, statement: Statement): void {
+  if (!hasExportModifier(statement) || !('name' in statement)) return;
+  const name = (statement as { name?: Node }).name;
+  if (name !== undefined && isIdentifier(name)) info.exported.add(name.text);
+}
+
+function readStatement(
+  info: ModuleInfo,
+  statement: Statement,
+  sources: ReadonlyMap<string, string>,
+): void {
+  if (isClassDeclaration(statement)) readServiceClass(statement, info.services);
+  if (isImportDeclaration(statement) && isStringLiteral(statement.moduleSpecifier)) {
+    readImport(info, statement, statement.moduleSpecifier.text, sources);
+  } else if (isExportDeclaration(statement)) {
+    readExport(info, statement, sources);
+  } else if (isVariableStatement(statement) && hasExportModifier(statement)) {
+    readExportedVariables(info, statement);
+  } else {
+    readExportedName(info, statement);
+  }
 }
 
 function readModule(file: string, text: string, sources: ReadonlyMap<string, string>): ModuleInfo {
@@ -230,66 +352,7 @@ function readModule(file: string, text: string, sources: ReadonlyMap<string, str
     services: new Map(),
   };
   collectVariables(source, info.variables);
-  for (const statement of source.statements) {
-    if (isClassDeclaration(statement)) readServiceClass(statement, info.services);
-    if (isImportDeclaration(statement) && isStringLiteral(statement.moduleSpecifier)) {
-      const clause = statement.importClause;
-      const from = resolveSpecifier(file, statement.moduleSpecifier.text, sources);
-      if (
-        clause === undefined ||
-        clause.phaseModifier === SyntaxKind.TypeKeyword ||
-        from === undefined
-      )
-        continue;
-      const bindings = clause.namedBindings;
-      if (bindings !== undefined && isNamespaceImport(bindings)) {
-        info.namespaces.set(bindings.name.text, from);
-      } else if (bindings !== undefined && isNamedImports(bindings)) {
-        for (const element of bindings.elements) {
-          if (element.isTypeOnly) continue;
-          info.imports.set(element.name.text, {
-            from,
-            name: (element.propertyName ?? element.name).text,
-          });
-        }
-      }
-    } else if (isExportDeclaration(statement)) {
-      const specifier = statement.moduleSpecifier;
-      const from =
-        specifier !== undefined && isStringLiteral(specifier)
-          ? resolveSpecifier(file, specifier.text, sources)
-          : undefined;
-      const clause = statement.exportClause;
-      if (statement.isTypeOnly) continue;
-      if (clause === undefined) {
-        if (from !== undefined) info.stars.push(from);
-      } else if (isNamedExports(clause)) {
-        for (const element of clause.elements) {
-          if (element.isTypeOnly) continue;
-          const exportedName = element.name.text;
-          const localName = (element.propertyName ?? element.name).text;
-          if (specifier === undefined) {
-            info.exported.add(exportedName);
-            const init = info.variables.get(localName);
-            if (init !== undefined && isCacheConstruction(init)) info.caches.add(exportedName);
-          } else if (from !== undefined) {
-            info.reexports.set(exportedName, { from, name: localName });
-          }
-        }
-      }
-    } else if (isVariableStatement(statement) && hasExportModifier(statement)) {
-      for (const declaration of statement.declarationList.declarations) {
-        if (!isIdentifier(declaration.name)) continue;
-        info.exported.add(declaration.name.text);
-        if (declaration.initializer !== undefined && isCacheConstruction(declaration.initializer)) {
-          info.caches.add(declaration.name.text);
-        }
-      }
-    } else if (hasExportModifier(statement) && 'name' in statement) {
-      const name = (statement as { name?: Node }).name;
-      if (name !== undefined && isIdentifier(name)) info.exported.add(name.text);
-    }
-  }
+  for (const statement of source.statements) readStatement(info, statement, sources);
   return info;
 }
 
@@ -373,6 +436,12 @@ interface Collected {
   readonly reads: Map<string, Set<string>>;
 }
 
+/** The argument of a `provide(...)` or `run(...)` call that holds a deps value. */
+function depsArgument(name: string | undefined, call: CallExpression): Expression | undefined {
+  if (name === PROVIDE_CALLEE) return call.arguments.at(-1);
+  return name === RUN_CALLEE ? call.arguments[1] : undefined;
+}
+
 function scanImporter(
   modules: ReadonlyMap<string, ModuleInfo>,
   importer: ModuleInfo,
@@ -397,20 +466,18 @@ function scanImporter(
       into.reads.set(importer.file, names);
     }
   };
+  const visitCall = (node: CallExpression): void => {
+    const name = calleeName(node.expression);
+    const deps = depsArgument(name, node);
+    if (deps !== undefined) {
+      for (const target of providedTargets(modules, importer, deps, 0)) add(target, 'provided');
+    }
+    const read = name === USE_CALLEE ? node.arguments[0] : undefined;
+    if (read !== undefined) addMemo(read);
+  };
   const visit = (node: Node): void => {
     if (isCallExpression(node)) {
-      const name = calleeName(node.expression);
-      const deps =
-        name === PROVIDE_CALLEE
-          ? node.arguments.at(-1)
-          : name === RUN_CALLEE
-            ? node.arguments[1]
-            : undefined;
-      if (deps !== undefined) {
-        for (const target of providedTargets(modules, importer, deps, 0)) add(target, 'provided');
-      }
-      const read = name === USE_CALLEE ? node.arguments[0] : undefined;
-      if (read !== undefined) addMemo(read);
+      visitCall(node);
     } else if (isYieldExpression(node) && node.asteriskToken !== undefined && node.expression) {
       addMemo(node.expression);
     }
@@ -484,25 +551,31 @@ const isLayerSink = (call: Node): call is CallExpression => {
     : owner.text === RUNTIME_NAMESPACE && name.text === RUNTIME_MAKE;
 };
 
+/** The call that carries the service (`Layer.succeed(Service)(value)` or `Layer.succeed(Service, value)`) and how many arguments it takes. */
+function succeedHead(value: CallExpression): {
+  readonly call: CallExpression;
+  readonly expected: number;
+} {
+  const callee = value.expression;
+  if (isCallExpression(callee) && value.arguments.length === 1)
+    return { call: callee, expected: 1 };
+  return { call: value, expected: 2 };
+}
+
+const isLayerSucceed = (member: Node): boolean =>
+  isPropertyAccessExpression(member) &&
+  isIdentifier(member.expression) &&
+  member.expression.text === LAYER_NAMESPACE &&
+  member.name.text === LAYER_SUCCEED;
+
 /** Service identifier of `Layer.succeed(Service)(value)` or `Layer.succeed(Service, value)`, if `node` is one. */
 function succeedService(node: Expression): string | undefined {
   const value = unwrap(node);
   if (!isCallExpression(value)) return undefined;
-  const callee = value.expression;
-  const head = isCallExpression(callee) && value.arguments.length === 1 ? callee : value;
-  const args = head === value ? value.arguments : head.arguments;
-  const expected = head === value ? 2 : 1;
-  const member = head.expression;
-  const service = args[0];
-  return isPropertyAccessExpression(member) &&
-    isIdentifier(member.expression) &&
-    member.expression.text === LAYER_NAMESPACE &&
-    member.name.text === LAYER_SUCCEED &&
-    args.length === expected &&
-    service !== undefined &&
-    isIdentifier(service)
-    ? service.text
-    : undefined;
+  const { call, expected } = succeedHead(value);
+  const service = call.arguments[0];
+  if (!isLayerSucceed(call.expression) || call.arguments.length !== expected) return undefined;
+  return service !== undefined && isIdentifier(service) ? service.text : undefined;
 }
 
 /** Service of the `Layer.succeed` an export returns (function) or holds (constant), the only shape T-1187 makes plain. */
@@ -530,6 +603,24 @@ function returnedService(body: Block): string | undefined {
   return undefined;
 }
 
+/** `"<local name>:<Service>"` when `arg` names an imported layer factory that another module provides and `Layer.succeed` builds. */
+function plainDepsEntry(
+  modules: ReadonlyMap<string, ModuleInfo>,
+  sets: ReadonlyMap<string, HintSets>,
+  importer: ModuleInfo,
+  arg: Expression,
+): string | undefined {
+  const item = unwrap(arg);
+  const named = isCallExpression(item) ? item.expression : item;
+  if (!isIdentifier(named) || !importer.imports.has(named.text)) return undefined;
+  const target = importedTarget(modules, importer, named);
+  const defining = target === undefined ? undefined : modules.get(target.file);
+  if (target === undefined || defining === undefined) return undefined;
+  if (sets.get(target.file)?.provided.has(target.name) !== true) return undefined;
+  const service = exportedSucceedService(defining, target.name);
+  return service === undefined ? undefined : `${named.text}:${service}`;
+}
+
 /**
  * Reads, per module, the imported layer factories that the module merges into `Layer.merge*` or `ManagedRuntime.make`
  * (a call of the local name or the bare name as a direct argument) while another module provides them as deps and they
@@ -546,15 +637,8 @@ export function scanPlainDepsImports(
     const visit = (node: Node): void => {
       if (isLayerSink(node)) {
         for (const arg of node.arguments) {
-          const item = unwrap(arg);
-          const named = isCallExpression(item) ? item.expression : item;
-          if (!isIdentifier(named) || !importer.imports.has(named.text)) continue;
-          const target = importedTarget(modules, importer, named);
-          const defining = target === undefined ? undefined : modules.get(target.file);
-          if (target === undefined || defining === undefined) continue;
-          if (sets.get(target.file)?.provided.has(target.name) !== true) continue;
-          const service = exportedSucceedService(defining, target.name);
-          if (service !== undefined) found.add(`${named.text}:${service}`);
+          const entry = plainDepsEntry(modules, sets, importer, arg);
+          if (entry !== undefined) found.add(entry);
         }
       }
       forEachChild(node, visit);
