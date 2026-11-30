@@ -22,38 +22,50 @@ export type ParsedBenchArgs =
   | { readonly ok: true; readonly options: BenchOptions }
   | { readonly ok: false; readonly message: string };
 
+const RUNS_MESSAGE = 'Option --runs needs a whole number of at least 1.';
+const ENTRY_MESSAGE = 'Option --entry needs a source file path, for example --entry src/app.ts.';
+
+type ArgState = { runs: number; gate: boolean; entry: string | undefined };
+
+/** Reads one option at `index`; resolves with the index of its last token, or the usage message. */
+function readBenchArg(
+  args: readonly string[],
+  index: number,
+  state: ArgState,
+): number | { readonly message: string } {
+  const arg = args[index];
+  if (arg === '--gate') {
+    state.gate = true;
+    return index;
+  }
+  if (arg === '--runs') {
+    const value = Number(args[index + 1]);
+    if (!Number.isInteger(value) || value < 1) return { message: RUNS_MESSAGE };
+    state.runs = value;
+    return index + 1;
+  }
+  if (arg === '--entry') {
+    const value = args[index + 1];
+    if (value === undefined || value === '' || value.startsWith('--')) {
+      return { message: ENTRY_MESSAGE };
+    }
+    state.entry = value;
+    return index + 1;
+  }
+  return {
+    message: `Unknown option: ${String(arg)}. Usage: better-effect bench [--runs <n>] [--gate] [--entry <path>]`,
+  };
+}
+
 /** Reads `--runs <n>`, `--gate` and `--entry <path>`; anything else is a usage error. */
 export function parseBenchArgs(args: readonly string[]): ParsedBenchArgs {
-  let runs = DEFAULT_HARNESS_RUNS;
-  let gate = false;
-  let entry: string | undefined;
+  const state: ArgState = { runs: DEFAULT_HARNESS_RUNS, gate: false, entry: undefined };
   for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index];
-    if (arg === '--gate') gate = true;
-    else if (arg === '--runs') {
-      index += 1;
-      const value = Number(args[index]);
-      if (!Number.isInteger(value) || value < 1) {
-        return { ok: false, message: 'Option --runs needs a whole number of at least 1.' };
-      }
-      runs = value;
-    } else if (arg === '--entry') {
-      index += 1;
-      const value = args[index];
-      if (value === undefined || value === '' || value.startsWith('--')) {
-        return {
-          ok: false,
-          message: 'Option --entry needs a source file path, for example --entry src/app.ts.',
-        };
-      }
-      entry = value;
-    } else {
-      return {
-        ok: false,
-        message: `Unknown option: ${String(arg)}. Usage: better-effect bench [--runs <n>] [--gate] [--entry <path>]`,
-      };
-    }
+    const next = readBenchArg(args, index, state);
+    if (typeof next !== 'number') return { ok: false, message: next.message };
+    index = next;
   }
+  const { runs, gate, entry } = state;
   return { ok: true, options: { runs, gate, ...(entry === undefined ? {} : { entry }) } };
 }
 
