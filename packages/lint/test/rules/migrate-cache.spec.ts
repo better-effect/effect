@@ -5,13 +5,13 @@ Task T-765 (phase 3 re-plan; supersedes T-334, which was suggest-only). Rule kin
 
 Target (C-MEMO, `ai-plans/bdd/cache/memo.feature.md`, `invalidate.feature.md`): `memo(factory, { key, ttl, capacity, shareInFlight })` from `@better-effect/cache`; it takes an op factory `(...args) => op` and returns the same shape.
 - The entry identity is `key(...args)` (a string or number). A factory without arguments needs no `key` (its key is a constant).
-- `ttl` is a number or `(result, key) => number` over a Result (`{ ok: true, value } | { ok: false, error }`), NOT an Outcome and not an Exit. A value of 0 means "deliver but do not store". With no `ttl` the default is Infinity for every completed result, failures included, which is Effect's default (CF-13).
+- `ttl` is a number or `(result, key) => number` over a Result (`{ kind: 'ok', value }`, `{ kind: 'failure', error }` or another kind, told apart by `kind`), NOT an Outcome and not an Exit. A value of 0 means "deliver but do not store". With no `ttl` the default is Infinity for every completed result, failures included, which is Effect's default (CF-13).
 - Defaults: capacity 1000 with least-recently-used eviction; `shareInFlight` true. They are omitted when the old call did not give them.
 - The handle has `invalidate(key)`, `clear()` and `peek(key)`; set and refresh do not exist.
 
 Rewrites:
 - `Cache.makeWith(lookup, { capacity, timeToLive })` and `Cache.make({ lookup, capacity, timeToLive })` become `memo((k) => lookup(k), { key: (k) => k, capacity, ttl })`. A lookup written as an arrow function is copied as written; a lookup that is a function reference is wrapped `(k) => lookup(k)`; a lookup without parameters gets no `key`.
-- The TTL body is rewritten over the Result: `Exit.isSuccess(exit)` becomes `result.ok`, `exit.value` becomes `result.value`, `Duration.millis(n)` and other constructors become milliseconds, `Duration.zero` becomes `0`. A constant TTL becomes a number (`ttl: 60_000`). A TTL that is an identifier of a number (converted by migrate-time) is copied.
+- The TTL body is rewritten over the Result: `Exit.isSuccess(exit)` becomes `result.kind === 'ok'`, `exit.value` becomes `result.value`, `Duration.millis(n)` and other constructors become milliseconds, `Duration.zero` becomes `0`. A constant TTL becomes a number (`ttl: 60_000`). A TTL that is an identifier of a number (converted by migrate-time) is copied.
 - The whole expression `yield* Cache.makeWith(...)` is replaced by the `memo(...)` call (the construction is no longer effectful, so no `yield*` remains).
 - `Cache.get(cache, key)` becomes the call `cache(key)`; inside a generator only the operand is rewritten and migrate-gen later wraps it in `await use(...)`.
 - `Cache.invalidate(c, k)` becomes `c.invalidate(k)`; `Cache.invalidateAll(c)` becomes `c.clear()`.
@@ -20,10 +20,10 @@ Rewrites:
 - Imports are not edited here (D-YE-06). Guide anchor `#cache-memo`.
 
 Message ids and texts (what is wrong, then Fix):
-- `autoMemo`: "Effect's cache object becomes a memoised factory. Fix: use `memo(factory, { key, ttl, capacity })`; the TTL reads a Result (`result.ok`), not an Exit."
+- `autoMemo`: "Effect's cache object becomes a memoised factory. Fix: use `memo(factory, { key, ttl, capacity })`; the TTL reads a Result (`result.kind`), not an Exit."
 - `autoCacheGet`: "`Cache.get` is a call of the memoised function. Fix: call `cache(key)`."
 - `autoCacheMember`: "Cache maintenance is a member of the memoised function. Fix: call `cache.invalidate(key)` or `cache.clear()`."
-- `fallbackTtl`: "This TTL reads more than the Result of the load. Fix: write `ttl: (result, key) => ms` by hand using `result.ok`, `result.value` or `result.error`."
+- `fallbackTtl`: "This TTL reads more than the Result of the load. Fix: write `ttl: (result, key) => ms` by hand using `result.kind`, `result.value` or `result.error`."
 - `fallbackCacheMember`: "`set` and `refresh` have no counterpart on `memo`. Fix: call `invalidate(key)` and then the memoised function, or drop the call."
 
 How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
@@ -45,7 +45,7 @@ Scenario: makeWith with a success-only TTL
   When the rule runs with --fix
   Then it reports `autoMemo` at 2:19 and the output is the second block
   And `yield*` is gone, `key` is built from the single lookup parameter, the capacity is kept
-  And the TTL reads the Result: `Exit.isSuccess(exit)` is `result.ok`, `Duration.zero` is `0`
+  And the TTL reads the Result: `Exit.isSuccess(exit)` is `result.kind === 'ok'`, `Duration.zero` is `0`
 ```
 ```ts
 function* build() {
@@ -61,7 +61,7 @@ function* build() {
   const cache = memo((id: string) => lookup(id), {
     key: (id) => id,
     capacity: 1,
-    ttl: (result) => (result.ok && result.value ? ms : 0),
+    ttl: (result) => (result.kind === 'ok' && result.value ? ms : 0),
   });
   return cache;
 }
@@ -87,7 +87,7 @@ function* build() {
 function* build() {
   const cache = memo(() => queryActive(config), {
     capacity: 1,
-    ttl: (result) => (result.ok ? config.cacheMs : 0),
+    ttl: (result) => (result.kind === 'ok' ? config.cacheMs : 0),
   });
   return cache;
 }
@@ -219,14 +219,14 @@ Scenario: makeWith with a TTL that reads the exit tag and returns duration strin
   Given a lookup arrow with one typed parameter, `capacity`, `requireServicesAt: 'lookup'` and `timeToLive: (exit) => (exit._tag === 'Success' ? '1 minute' : '0 seconds')`
   When the rule runs with --fix
   Then it reports `autoMemo` at 2:15 and the output is the second block
-  And the exit tag test `exit._tag === 'Success'` becomes `result.ok`, the duration strings become milliseconds (`60_000`, `0`)
+  And the exit tag test `exit._tag === 'Success'` becomes `result.kind === 'ok'`, the duration strings become milliseconds (`60_000`, `0`)
   And `requireServicesAt` is dropped (services flow through the op), so the call is no longer an Effect and consumers see a memoised function
 ```
 ```ts
 const cache = Cache.makeWith((id: string) => load(id), { capacity: 16, timeToLive: (exit) => (exit._tag === 'Success' ? '1 minute' : '0 seconds'), requireServicesAt: 'lookup' });
 ```
 ```ts
-const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 16, ttl: (result) => (result.ok ? 60_000 : 0) });
+const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 16, ttl: (result) => (result.kind === 'ok' ? 60_000 : 0) });
 ```
 
 ```gherkin
@@ -234,14 +234,44 @@ const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 16, tt
 Scenario: makeWith with a TTL that tests the Failure tag
   Given `timeToLive: (exit) => (exit._tag === 'Failure' ? Duration.seconds(5) : Duration.minutes(1))`
   When the rule runs with --fix
-  Then it reports `autoMemo` at 2:15 and the tag test `exit._tag === 'Failure'` becomes `!result.ok`
+  Then it reports `autoMemo` at 2:15 and the tag test `exit._tag === 'Failure'` becomes `result.kind !== 'ok'`
   And the Duration constructors become milliseconds
 ```
 ```ts
 const cache = Cache.makeWith((id: string) => load(id), { capacity: 4, timeToLive: (exit) => (exit._tag === 'Failure' ? Duration.seconds(5) : Duration.minutes(1)) });
 ```
 ```ts
-const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 4, ttl: (result) => (!result.ok ? 5_000 : 60_000) });
+const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 4, ttl: (result) => (result.kind !== 'ok' ? 5_000 : 60_000) });
+```
+
+```gherkin
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @T-1166 @map:Cache.makeWith
+Scenario: makeWith with a TTL that negates the success test
+  Given `timeToLive: (exit) => (!Exit.isSuccess(exit) ? Duration.seconds(5) : Duration.minutes(1))`
+  When the rule runs with --fix
+  Then it reports `autoMemo` at 2:15 and the negated test becomes `result.kind !== 'ok'` as one comparison, never `!result.kind === 'ok'`
+  And the Duration constructors become milliseconds
+```
+```ts
+const cache = Cache.makeWith((id: string) => load(id), { capacity: 4, timeToLive: (exit) => (!Exit.isSuccess(exit) ? Duration.seconds(5) : Duration.minutes(1)) });
+```
+```ts
+const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 4, ttl: (result) => (result.kind !== 'ok' ? 5_000 : 60_000) });
+```
+
+```gherkin
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @T-1166 @map:Cache.makeWith
+Scenario: makeWith with a TTL that uses the loose not-equal on the Failure tag
+  Given `timeToLive: (exit) => (exit._tag != 'Failure' ? Duration.minutes(1) : Duration.zero)`
+  When the rule runs with --fix
+  Then it reports `autoMemo` at 2:15 and "not a failure" becomes `result.kind === 'ok'`
+  And the Duration constructors become milliseconds
+```
+```ts
+const cache = Cache.makeWith((id: string) => load(id), { capacity: 4, timeToLive: (exit) => (exit._tag != 'Failure' ? Duration.minutes(1) : Duration.zero) });
+```
+```ts
+const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 4, ttl: (result) => (result.kind === 'ok' ? 60_000 : 0) });
 ```
 
 ## Fallback reports (no edit)
@@ -297,6 +327,17 @@ memo(f, { key: (k) => k });
 ```
 
 ```gherkin
+@rule:migrate-cache @fix:none @MG-11 @T-1166
+Scenario: a TTL already written over the result kind
+  Given `memo(f, { key: (k) => k, ttl: (result) => (result.kind === 'ok' ? 60_000 : 0) })`
+  When the rule runs
+  Then it reports 0 diagnostics
+```
+```ts
+memo(f, { key: (k) => k, ttl: (result) => (result.kind === 'ok' ? 60_000 : 0) });
+```
+
+```gherkin
 @rule:migrate-cache @fix:none @MG-11
 Scenario: a Cache object from another library
   Given `Cache` is imported from a package other than effect
@@ -347,7 +388,7 @@ const program = Effect.gen(function* () {
 });
 ```
 ```ts
-const makeItemCache = memo((id: string) => load(id), { key: (id) => id, capacity: 16, ttl: (result) => (result.ok ? 60_000 : 0) });
+const makeItemCache = memo((id: string) => load(id), { key: (id) => id, capacity: 16, ttl: (result) => (result.kind === 'ok' ? 60_000 : 0) });
 const program = Effect.gen(function* () {
   const cache = makeItemCache;
   return cache;
@@ -483,6 +524,12 @@ const valid: ValidCase[] = [
     code: withHeader('memo(f, { key: (k) => k });'),
   },
   {
+    name: '[migrate-cache] a TTL already written over the result kind',
+    code: withHeader(
+      "memo(f, { key: (k) => k, ttl: (result) => (result.kind === 'ok' ? 60_000 : 0) });",
+    ),
+  },
+  {
     name: '[migrate-cache] a Cache object from another library',
     code: lines("import { Cache } from 'lru-cache-lib';", "Cache.get(store, 'k');"),
   },
@@ -532,7 +579,7 @@ const invalid: InvalidCase[] = [
         '  const cache = memo((id: string) => lookup(id), {',
         '    key: (id) => id,',
         '    capacity: 1,',
-        '    ttl: (result) => (result.ok && result.value ? ms : 0),',
+        "    ttl: (result) => (result.kind === 'ok' && result.value ? ms : 0),",
         '  });',
         '  return cache;',
         '}',
@@ -558,7 +605,7 @@ const invalid: InvalidCase[] = [
         'function* build() {',
         '  const cache = memo(() => queryActive(config), {',
         '    capacity: 1,',
-        '    ttl: (result) => (result.ok ? config.cacheMs : 0),',
+        "    ttl: (result) => (result.kind === 'ok' ? config.cacheMs : 0),",
         '  });',
         '  return cache;',
         '}',
@@ -638,7 +685,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [reportAt('autoMemo', 2, 15)],
     output: withHeader(
-      'const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 16, ttl: (result) => (result.ok ? 60_000 : 0) });',
+      "const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 16, ttl: (result) => (result.kind === 'ok' ? 60_000 : 0) });",
     ),
   },
   {
@@ -648,7 +695,27 @@ const invalid: InvalidCase[] = [
     ),
     errors: [reportAt('autoMemo', 2, 15)],
     output: withHeader(
-      'const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 4, ttl: (result) => (!result.ok ? 5_000 : 60_000) });',
+      "const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 4, ttl: (result) => (result.kind !== 'ok' ? 5_000 : 60_000) });",
+    ),
+  },
+  {
+    name: '[migrate-cache] makeWith with a TTL that negates the success test',
+    code: withHeader(
+      'const cache = Cache.makeWith((id: string) => load(id), { capacity: 4, timeToLive: (exit) => (!Exit.isSuccess(exit) ? Duration.seconds(5) : Duration.minutes(1)) });',
+    ),
+    errors: [reportAt('autoMemo', 2, 15)],
+    output: withHeader(
+      "const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 4, ttl: (result) => (result.kind !== 'ok' ? 5_000 : 60_000) });",
+    ),
+  },
+  {
+    name: '[migrate-cache] makeWith with a TTL that uses the loose not-equal on the Failure tag',
+    code: withHeader(
+      "const cache = Cache.makeWith((id: string) => load(id), { capacity: 4, timeToLive: (exit) => (exit._tag != 'Failure' ? Duration.minutes(1) : Duration.zero) });",
+    ),
+    errors: [reportAt('autoMemo', 2, 15)],
+    output: withHeader(
+      "const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 4, ttl: (result) => (result.kind === 'ok' ? 60_000 : 0) });",
     ),
   },
   {
@@ -690,7 +757,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoMemo', 2, 23), reportAt('autoMemo', 4, 17)],
     output: withHeader(
       lines(
-        'const makeItemCache = memo((id: string) => load(id), { key: (id) => id, capacity: 16, ttl: (result) => (result.ok ? 60_000 : 0) });',
+        "const makeItemCache = memo((id: string) => load(id), { key: (id) => id, capacity: 16, ttl: (result) => (result.kind === 'ok' ? 60_000 : 0) });",
         'const program = Effect.gen(function* () {',
         '  const cache = makeItemCache;',
         '  return cache;',
