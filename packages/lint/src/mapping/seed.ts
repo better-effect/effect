@@ -665,7 +665,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     source: 'C08:867-869',
   }),
   ...many('Exit', ['isSuccess', 'isFailure'], {
-    replacement: "`result.kind === 'ok'` (isSuccess) or `result.kind !== 'ok'` (isFailure)",
+    replacement: "result.kind === 'ok' or the outcome kind",
     fix: 'auto',
     rule: 'migrate-run',
     anchor: 'running',

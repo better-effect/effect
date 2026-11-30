@@ -7,8 +7,9 @@ Open question (Q-LT-14, LB-19, DECISIONS-PENDING): the plan text of row #19 says
 
 Rule contract:
 - Severity `error` (catalogue row `no-result-in-factory`; presets `recommended`, `strict`, `migrate-from-effect`). Mode `syntax-subset`: no type information, identical on oxlint, ESLint and rslint; only the direct call forms below are recognised. Fix kind `none`: the right remedy (a plain value, `fail`, or an op) depends on intent.
-- Message id `resultInFactory`, reported on the returned call expression (start at the callee `ok` / `err`). Text: "A `wire` factory returns `ok(...)` or `err(...)`, which would be stored as the dependency itself. Fix: Return the value, or raise a typed failure through the factory context `fail`".
+- Message id `resultInFactory`, reported on the returned call expression (start at the callee `ok` / `err`). Text: see the T-1138 item below.
 - Recognised factory: a property of the object-literal first argument of `wire(...)` (`wire` from `@better-effect/wire`, aliases and namespace members followed) whose value is an arrow function, a function expression or a method shorthand. Spread elements and non-function values are skipped; a map that is not an object literal at the call is not checked.
+- T-1138 (H7, T-1100 merged): a `Result` is now one plain union read by `kind` (`ok`, `failure`, `defect`, `aborted`), so a returned object literal in that shape is a `Result` too. A returned object literal (parentheses ignored) with a non-computed `kind` property (identifier or string key) whose value is the string literal `'ok'`, `'failure'`, `'defect'` or `'aborted'` is reported like an `ok(...)` / `err(...)` call, at the start of the object literal. An object with another `kind` value, a `kind` that is not a string literal, no `kind`, or the old `{ ok: true }` shape is plain data and is not reported. Text: "A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself. Fix: Return the value, or raise a typed failure through the factory context `fail`".
 - Recognised return: the factory's arrow expression body, or the argument of a `return` statement that belongs to the factory itself (not to a function nested in it), when that expression (parentheses ignored) is a call of `ok` or `err` imported from `@better-effect/core` (aliases and namespace members followed, for example `core.ok(...)`). `async` factories are the same. One report per returned call.
 - Not reported: `fail(...)` of the factory context (`return fail(e)`), a returned value or op, `ok` / `err` of another library or a local function of that name, an `ok(...)` that is not returned (`const r = ok(1)`), a call returned by a function nested in the factory (a callback), forms that wrap the call (`Promise.resolve(ok(x))`, a conditional expression, `await ok(x)`): only the direct form is recognised.
 - No options.
@@ -192,6 +193,66 @@ Feature: @better-effect/no-result-in-factory
     When the rule runs
     Then it reports nothing
 
+  @fix:none @rule:no-result-in-factory @phase3 @catalogue:19 @DL-62 @Q-LT-14
+  Scenario: an arrow factory returns an object literal in the ok shape
+    Given the source
+      """ts
+      wire({
+        db: () => ({ kind: 'ok', value: makePool() }),
+      })
+      """
+    When the rule runs
+    Then it reports resultInFactory at 2:14 covering "{ kind: 'ok', value: makePool() }"
+    And the report has no suggestions
+
+  @fix:none @rule:no-result-in-factory @phase3 @catalogue:19 @DL-62 @Q-LT-14
+  Scenario: returned object literals of the failure, defect and aborted shapes are reported
+    Given the source
+      """ts
+      wire({
+        a: () => {
+          return { kind: 'failure', error: new Broken() }
+        },
+        b: () => ({ 'kind': 'defect', defect: 1 }),
+        c: () => ({ kind: 'aborted', reason: 1 }),
+      })
+      """
+    When the rule runs
+    Then it reports resultInFactory at 3:12 covering "{ kind: 'failure', error: new Broken() }"
+    And it reports resultInFactory at 5:13 covering "{ 'kind': 'defect', defect: 1 }"
+    And it reports resultInFactory at 6:13 covering "{ kind: 'aborted', reason: 1 }"
+
+  @fix:none @rule:no-result-in-factory @phase3 @catalogue:19 @DL-62 @Q-LT-14
+  Scenario: the old ok-flag literal and other kind values are plain data
+    Given the source
+      """ts
+      wire({
+        a: () => ({ ok: true, value: makePool() }),
+        b: () => ({ kind: 'pending' }),
+        c: () => ({ kind: makeKind(), value: 1 }),
+        d: () => ({ value: 1 }),
+        e: () => ({ ['kind']: 'ok' }),
+      })
+      """
+    When the rule runs
+    Then it reports nothing
+    And a computed key is not a plain `kind` property
+
+  @fix:none @rule:no-result-in-factory @phase3 @catalogue:19 @DL-62 @Q-LT-14
+  Scenario: a kind-shaped object that is not the returned expression is valid
+    Given the source
+      """ts
+      wire({
+        db: () => {
+          const probe = { kind: 'ok', value: 1 }
+          const all = [1].map((n) => ({ kind: 'ok', value: n }))
+          return makePool(probe, all)
+        },
+      })
+      """
+    When the rule runs
+    Then it reports nothing
+
   @fix:none @rule:no-result-in-factory @phase3 @catalogue:19 @DL-32 @⚑LB-19
   Scenario: the same report on a second run of the same source
     Given the source
@@ -250,6 +311,7 @@ const DECLS = [
   'declare class NoConfig {}',
   'declare class Broken {}',
   'declare class NoStore {}',
+  'declare function makeKind(): string;',
 ];
 const WIRE = "import { wire } from '@better-effect/wire';";
 const HEAD = [WIRE, "import { ok, err } from '@better-effect/core';", ...DECLS];
@@ -330,6 +392,24 @@ const valid: ValidCase[] = [
     'wire(build)',
     'other({ db: () => ok(1) })',
   ]),
+  valid1('the old ok-flag literal and other kind values are plain data', [
+    'wire({',
+    '  a: () => ({ ok: true, value: makePool() }),',
+    "  b: () => ({ kind: 'pending' }),",
+    '  c: () => ({ kind: makeKind(), value: 1 }),',
+    '  d: () => ({ value: 1 }),',
+    "  e: () => ({ ['kind']: 'ok' }),",
+    '})',
+  ]),
+  valid1('a kind-shaped object that is not the returned expression is valid', [
+    'wire({',
+    '  db: () => {',
+    "    const probe = { kind: 'ok', value: 1 }",
+    "    const all = [1].map((n) => ({ kind: 'ok', value: n }))",
+    '    return makePool(probe, all)',
+    '  },',
+    '})',
+  ]),
   valid1(
     'a wire function of another library is valid',
     ['wire({', '  db: () => err(new Broken()),', '})'],
@@ -400,6 +480,28 @@ const invalid: InvalidCase[] = [
       "import { ok as success } from '@better-effect/core';",
       "import * as core from '@better-effect/core';",
       ...DECLS,
+    ],
+  ),
+  invalid1(
+    'an arrow factory returns an object literal in the ok shape',
+    ['wire({', "  db: () => ({ kind: 'ok', value: makePool() }),", '})'],
+    [[2, 14, "{ kind: 'ok', value: makePool() }"]],
+  ),
+  invalid1(
+    'returned object literals of the failure, defect and aborted shapes are reported',
+    [
+      'wire({',
+      '  a: () => {',
+      "    return { kind: 'failure', error: new Broken() }",
+      '  },',
+      "  b: () => ({ 'kind': 'defect', defect: 1 }),",
+      "  c: () => ({ kind: 'aborted', reason: 1 }),",
+      '})',
+    ],
+    [
+      [3, 12, "{ kind: 'failure', error: new Broken() }"],
+      [5, 13, "{ 'kind': 'defect', defect: 1 }"],
+      [6, 13, "{ kind: 'aborted', reason: 1 }"],
     ],
   ),
   invalid1(

@@ -278,6 +278,10 @@ declare function opRoute(op: unknown, options: { readonly failures: unknown }): 
 opRoute(retire, { failures: {} as any });
 ```
 
+```gherkin
+Scenario: typed: a bracketed `failures` key is judged like the plain key (T-1286, kit-computed-keys.feature.md)
+  Given opRoute(getUser, { ['failures']: {} as any }) then it reports `widenedFailures` at 5:20 covering "['failures']: {} as any"
+```
 Unit tests are generated from this BDD description.
 */
 
@@ -395,6 +399,19 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
+  invalid1(
+    'typed: a bracketed `failures` key is judged like the plain key',
+    lines(
+      "import type { Op } from '@better-effect/core';",
+      "interface NotFound { readonly _tag: 'NotFound' }",
+      'declare const getUser: Op<string, NotFound>;',
+      'declare function opRoute(op: unknown, options: { readonly failures: unknown }): void;',
+      "opRoute(getUser, { ['failures']: {} as any });",
+    ),
+    [at('widenedFailures', 5, 20, "['failures']: {} as any", undefined)],
+    null,
+    {},
+  ),
   invalid1(
     'typed: `failures: {} as any` is reported',
     lines(

@@ -194,6 +194,11 @@ Feature: @better-effect/no-unbounded-capacity
     And no host crashes or needs type information
 ```
 
+```gherkin
+Scenario: bracketed keys (T-1286, kit-computed-keys.feature.md)
+  Given channel({ ['capacity']: Infinity }) then it reports unboundedCapacity at 1:40 covering "Infinity"
+  And channel({ [key]: Infinity }) reports nothing
+```
 Unit tests are generated from this BDD description.
 */
 
@@ -275,6 +280,10 @@ const valid: ValidCase[] = [
     'const d = channel()',
     'const e = semaphore(Number.MAX_SAFE_INTEGER)',
   ]),
+  valid1('an unreadable computed key is not a capacity', [
+    'declare const key: string;',
+    'const q = channel({ [key]: Infinity })',
+  ]),
   valid1('a comment on the same line justifies the value', [
     'const gate = semaphore(Infinity) // fan-out is bounded upstream',
   ]),
@@ -314,6 +323,11 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
+  invalid1(
+    'a bracketed capacity key is read like the plain key',
+    ["const events = channel({ ['capacity']: Infinity })"],
+    [[1, 40, 'Infinity']],
+  ),
   invalid1(
     'a channel with infinite capacity',
     ['const events = channel({ capacity: Infinity })'],
