@@ -54,6 +54,8 @@ How each Effect name is rewritten, with the outcome and the confidence of the re
 | Effect | better-effect | Outcome | Confidence | Group | Deviations |
 |---|---|---|---|---|---|
 | `Cache.get` | @better-effect/cache | inferred | medium | MG-11 | DV-29 |
+| `Cache.invalidate` | @better-effect/cache | inferred | medium | MG-11 | DV-29 |
+| `Cache.invalidateAll` | @better-effect/cache | inferred | medium | MG-11 | DV-29 |
 | `Cache.make` | @better-effect/cache | inferred | medium | MG-11 | DV-29 |
 | `Cache.makeWith` | @better-effect/cache | inferred | medium | MG-11 | DV-29 |
 | `Cause.hasInterruptsOnly` | @better-effect/core | inferred | high | MG-01 | DV-02 |

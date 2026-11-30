@@ -65,7 +65,6 @@ interface KnownGap {
  */
 const KNOWN_GAPS: readonly KnownGap[] = [
   // Real gaps found by this guard on 2026-11-30; no fixing task exists yet (follow-ups of T-1293).
-  { site: 'migrate-cache/autoCacheMember', since: '2026-11-30', fixedBy: 'T-1292' },
   { site: 'migrate-error-handling/autoMapError', since: '2026-11-30', fixedBy: 'T-1293 follow-up' },
   {
     site: 'migrate-error-handling/autoSettleBody',

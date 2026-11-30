@@ -14,12 +14,19 @@ Feature: Mapping keys of report sites that name no Effect member (MESSAGE_KEYS, 
     Then MESSAGE_KEYS has an entry for it
     Examples:
       | id                          |
-      | migrate-cache/autoMemo      |
-      | migrate-cache/autoCacheGet  |
+      | migrate-cache/autoMemo         |
+      | migrate-cache/autoCacheGet     |
+      | migrate-cache/autoCacheMember  |
 
   Scenario: the memo read maps to the construction row
     Given `const cache = yield* makeItemCache` reported as migrate-cache/autoMemo on the read
     Then MESSAGE_KEYS maps migrate-cache/autoMemo to Cache.makeWith
+
+  Scenario: cache maintenance maps to rows of the memo handle (T-1292)
+    Given `Cache.invalidate(cache, key)` and `Cache.invalidateAll(cache)` reported as migrate-cache/autoCacheMember
+    Then MESSAGE_KEYS maps migrate-cache/autoCacheMember to Cache.invalidate
+    And MAPPING has auto rows for Cache.invalidate and Cache.invalidateAll on the migrate-cache rule
+    And each row cites a line of a conversion bundle that names its member
 
   Scenario: an unknown message id has no key
     Given the id migrate-cache/notAMessage
@@ -36,6 +43,7 @@ import { MESSAGE_KEYS } from '../src/mapping/site-keys.ts';
 const OFF_MEMBER_MESSAGES: readonly string[] = [
   'migrate-cache/autoMemo',
   'migrate-cache/autoCacheGet',
+  'migrate-cache/autoCacheMember',
 ];
 
 const keyOf = (id: string): string | undefined =>
@@ -62,6 +70,19 @@ describe('MESSAGE_KEYS (T-1272)', () => {
   it('[site-keys] the memo read maps to Cache.makeWith', () => {
     expect(keyOf('migrate-cache/autoMemo')).toBe('Cache.makeWith');
   });
+
+  it('[site-keys] cache maintenance maps to Cache.invalidate (T-1292)', () => {
+    expect(keyOf('migrate-cache/autoCacheMember')).toBe('Cache.invalidate');
+  });
+
+  for (const key of ['Cache.invalidate', 'Cache.invalidateAll']) {
+    it(`[site-keys] ${key} is an auto migrate-cache row with a bundle line (T-1292)`, () => {
+      const row = MAPPING.find((entry) => entry.key === key);
+      expect(row?.fix).toBe('auto');
+      expect(row?.rule).toBe('migrate-cache');
+      expect(row?.source).toMatch(/^C08:\d+/);
+    });
+  }
 
   it('[site-keys] an unknown message id has no key', () => {
     expect(keyOf('migrate-cache/notAMessage')).toBeUndefined();
