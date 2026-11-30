@@ -287,6 +287,11 @@ declare function opHandler(op: unknown, options: { readonly failures: unknown })
 opHandler(run, { failures: { Crashed: 500 } });
 ```
 
+```gherkin
+Scenario: typed: a bracketed `failures` key is judged like the plain key (T-1286, kit-computed-keys.feature.md)
+  Given opRoute(load, { ['failures']: { DbError: 500 } }) with a DbError that has a `sql` field
+  Then it reports `leakyFailureBody` covering "DbError: 500" with data tag `DbError`, field `sql`
+```
 Unit tests are generated from this BDD description.
 */
 
@@ -433,6 +438,19 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
+  invalid1(
+    'typed: a bracketed `failures` key is judged like the plain key',
+    lines(
+      "import type { Op } from '@better-effect/core';",
+      "interface DbError { readonly _tag: 'DbError'; readonly sql: string }",
+      'declare const load: Op<string, DbError>;',
+      'declare function opRoute(op: unknown, options: { readonly failures: unknown }): void;',
+      "opRoute(load, { ['failures']: { DbError: 500 } });",
+    ),
+    [at('leakyFailureBody', 5, 33, 'DbError: 500', { tag: 'DbError', field: 'sql' })],
+    null,
+    {},
+  ),
   invalid1(
     'typed: a numeric entry for a failure with a `sql` field is reported',
     lines(
