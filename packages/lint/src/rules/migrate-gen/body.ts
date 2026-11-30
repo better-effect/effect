@@ -5,7 +5,9 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { durationToMs } from '../../kit/duration.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import { coreCalleeOf } from '../../kit/core-callee.ts';
 import { depKey } from '../../kit/names.ts';
+import { callSpecOf } from '../migrate-combinators/suggest.ts';
 import { newState } from './spec.ts';
 import type { SpecState } from './spec.ts';
 import type { ContextMember } from '../../kit/text.ts';
@@ -449,7 +451,8 @@ class Renderer {
     if (used !== undefined) return this.use(call, '', undefined);
     const memo = this.memoLocals.get(nameOf(callee) ?? '');
     if (memo !== undefined) return this.memoCall(memo, call);
-    return this.query(call, callee, true);
+    const spec = callSpecOf(call, coreCalleeOf(this.env.sourceCode), (node) => this.text(node));
+    return spec === undefined ? undefined : this.use(call, spec.error, spec.deps);
   }
 
   /** A call of a memo-bound local (`cache(key)` or `Cache.get(cache, key)`) is typed from the memo (T-1261, T-1275). */
@@ -469,10 +472,10 @@ class Renderer {
     return wrap ? `(${text})` : text;
   }
 
-  private query(operand: NodeRecord, target: unknown, called = false): string | undefined {
+  private query(operand: NodeRecord, target: unknown): string | undefined {
     const path = entityPath(target);
     if (path === undefined) return undefined;
-    const subject = called ? `ReturnType<typeof ${path}>` : `typeof ${path}`;
+    const subject = `typeof ${path}`;
     return this.use(operand, `ErrorOf<${subject}>`, `Deps<${subject}>`);
   }
 }

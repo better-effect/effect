@@ -63,6 +63,28 @@ function memberQueries(
   return queries;
 }
 
+/**
+ * Query of the members of `xs.map((x) => op(x))`: every member has the op type of the arrow's expression body, so one
+ * query states them all. Undefined for any other shape (a block body, a function reference, a spread).
+ */
+function mappedQuery(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
+  if (node['type'] !== 'CallExpression') return undefined;
+  const callee = node['callee'];
+  if (!isRecord(callee) || callee['type'] !== 'MemberExpression' || callee['computed'] === true) {
+    return undefined;
+  }
+  if (nameOf(callee['property']) !== 'map') return undefined;
+  const args = node['arguments'] as Args;
+  const [mapper] = args;
+  if (args.length !== 1 || mapper === undefined || mapper['type'] !== 'ArrowFunctionExpression') {
+    return undefined;
+  }
+  const body = mapper['body'];
+  return isRecord(body) && body['type'] !== 'BlockStatement'
+    ? queryOf(body, coreOf, text)
+    : undefined;
+}
+
 /** Union of the literal keys an object literal provides, `keyof typeof path` for a path; undefined otherwise. */
 function providedKeys(node: NodeRecord): string | undefined {
   if (node['type'] !== 'ObjectExpression') {
@@ -120,6 +142,8 @@ function combinatorQuery(
     case 'any': {
       const [literal] = args;
       if (literal === undefined || (name !== 'all' && args.length !== 1)) return undefined;
+      const mapped = mappedQuery(literal, coreOf, text);
+      if (mapped !== undefined) return opText(`ErrorOf<${mapped}>`, `Deps<${mapped}>`);
       const queries = memberQueries(literal, coreOf, name === 'all', text);
       return queries === undefined
         ? undefined
@@ -290,4 +314,30 @@ export function renamed(
 /** Text of a node. */
 export function textOf(sourceCode: SourceCode, node: NodeRecord): string {
   return sourceCode.getText(asNode(node));
+}
+
+/** What a `use(call)` of a call adds to an op spec: the failure and deps type texts (each may be absent). */
+export interface CallSpec {
+  readonly error: string;
+  readonly deps: string | undefined;
+}
+
+/**
+ * Spec entries for a called operand. A call of a function, or of a combinator whose result the syntax can state, reads
+ * its query (`ErrorOf<q>`, `Deps<q>`). `recover(op, handlers)` keeps the deps of `op` (its errors depend on the
+ * handlers and stay out). Any other core combinator call states nothing: `ReturnType<typeof all>` of a generic function
+ * erases its type arguments, so naming it would declare the wrong deps. Undefined when the callee is not a path.
+ */
+export function callSpecOf(
+  node: NodeRecord,
+  coreOf: CoreCallee,
+  text?: TextOf,
+): CallSpec | undefined {
+  const query = queryOf(node, coreOf, text);
+  if (query !== undefined) return { error: `ErrorOf<${query}>`, deps: `Deps<${query}>` };
+  const core = coreOf(node['callee']);
+  if (core === undefined || !COMBINATORS.has(core)) return undefined;
+  const inner =
+    core === 'recover' ? innerQuery(node['arguments'] as Args, coreOf, text) : undefined;
+  return { error: '', deps: inner === undefined ? undefined : `Deps<${inner}>` };
 }
