@@ -24,6 +24,19 @@ export const DEFAULT_MAX_WRAPPER_DEPTH_OPTIONS: MaxWrapperDepthOptions = {
   max: DEFAULT_MAX_WRAPPER_DEPTH,
 };
 
+/** The `const name = <call>` declaration the call initialises, or undefined. */
+function constBinding(
+  call: NodeRecord,
+): { readonly declaration: NodeRecord; readonly id: NodeRecord } | undefined {
+  const declarator = call['parent'];
+  if (!isRecord(declarator) || declarator['type'] !== 'VariableDeclarator') return undefined;
+  const declaration = declarator['parent'];
+  const id = declarator['id'];
+  if (declarator['init'] !== call || !isRecord(id) || id['type'] !== 'Identifier') return undefined;
+  if (!isRecord(declaration) || declaration['kind'] !== 'const') return undefined;
+  return { declaration, id };
+}
+
 /** Reports wrapper calls nested deeper than the limit. */
 export const maxWrapperDepthRule: YagniRule = defineYagniRule({
   name: 'max-wrapper-depth',
@@ -61,12 +74,9 @@ export const maxWrapperDepthRule: YagniRule = defineYagniRule({
 
     /** Suggestion that moves the call at level `max + 1` into a constant before the statement. */
     const suggestionFor = (call: NodeRecord, chain: readonly WrapperLink[]) => {
-      const declarator = call['parent'];
-      if (!isRecord(declarator) || declarator['type'] !== 'VariableDeclarator') return [];
-      const declaration = declarator['parent'];
-      const id = declarator['id'];
-      if (declarator['init'] !== call || !isRecord(id) || id['type'] !== 'Identifier') return [];
-      if (!isRecord(declaration) || declaration['kind'] !== 'const') return [];
+      const binding = constBinding(call);
+      if (binding === undefined) return [];
+      const { declaration, id } = binding;
       const target = hoistableStatement(asNode(declaration));
       const inner = chain[max]?.call;
       if (target === undefined || inner === undefined) return [];
