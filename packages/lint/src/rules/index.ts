@@ -9,7 +9,9 @@ import { migrateGenRule } from './migrate-gen.ts';
 import { migrateImportsRule } from './migrate-imports.ts';
 import { migratePipeRule } from './migrate-pipe.ts';
 import { migratePromiseInteropRule } from './migrate-promise-interop.ts';
+import { migrateLoggingRule } from './migrate-logging.ts';
 import { migrateResourcesLoggingRule } from './migrate-resources-logging.ts';
+import { migrateResourcesRule } from './migrate-resources.ts';
 import { migrateRunRule } from './migrate-run.ts';
 import { migrateScheduleRule } from './migrate-schedule.ts';
 import { migrateServicesRule } from './migrate-services.ts';
@@ -26,8 +28,10 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'migrate-error-handling': migrateErrorHandlingRule,
   'migrate-gen': migrateGenRule,
   'migrate-imports': migrateImportsRule,
+  'migrate-logging': migrateLoggingRule,
   'migrate-pipe': migratePipeRule,
   'migrate-promise-interop': migratePromiseInteropRule,
+  'migrate-resources': migrateResourcesRule,
   'migrate-resources-logging': migrateResourcesLoggingRule,
   'migrate-run': migrateRunRule,
   'migrate-schedule': migrateScheduleRule,

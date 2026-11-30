@@ -1,0 +1,403 @@
+/*
+# Feature: yagni-effect/migrate-resources (packages/lint, src/rules/migrate-resources.ts)
+
+Task T-779 (phase 3 re-plan; the resources half split out of `migrate-resources-logging`, which is superseded; logging moved to `migrate-logging`). Rule kind: migration. Mode: syntax. Fix: automatic everywhere (DV-21, T-05); a shape that cannot be converted keeps its text and reports a fallback line (DL-24, R-01). Rule name in configs: `@better-effect/migrate-resources`.
+
+Target (C-RES, `ai-plans/bdd/core/resource.feature.md`): `resource(acquire, release, { releaseDeadline? })` yields an op of a `Resource<T>` (`{ value }` plus async disposal) bound with `await using` (LIFO release when the block ends, once, also on failure, defect and abort); `release(value)` receives only the value (D-39), may be async, and its error is a defect. Plain `try/finally` is used where there is no acquired value (`ensuring`). The block where the old program closed its scope becomes the `await using` block (T-05); references to the acquired value become `<name>.value`.
+
+Rewrites:
+- `Effect.acquireUseRelease(acquire, (x) => use(x), (x) => release(x))` becomes an op body: `await using x = await use(resource(acquire, (x) => { <release body> }))` then `return await use(<use body with x replaced by x.value>)`. The spec is built from type queries over acquire and use (D-YE-04). The release callback is converted when it is an arrow function whose body is `Effect.sync(() => body)` (body kept as statements), `Effect.promise(() => call)` (an `async` release that awaits the call) or either wrapped in `Effect.ignore(...)` (the release error is swallowed: `try { body } catch {}`, so a release failure never masks the result of the old code).
+- `Effect.acquireRelease(acquire, release)` bound inside an op body (after migrate-gen: `const c = await use(Effect.acquireRelease(...))`) becomes `await using c = await use(resource(acquire, release))`; later references to `c` become `c.value`.
+- `Effect.ensuring(x, cleanup)` becomes `try { return await use(x); } finally { await use(shield(cleanup)); }` inside an op body: the finalizer of Effect cannot be interrupted, so the cleanup runs inside `shield`.
+- `Effect.addFinalizer(f)` inside a scoped body becomes a resource with a no-op acquire: `await using finalizer = await use(resource(op()(async () => undefined), () => { <body of f> }))` (names `finalizer`, `finalizer2`, ... in source order); it releases in LIFO order with the other resources.
+- `Effect.scoped(body)` becomes `body`: the op body is the scope, every `await using` inside it is released when it ends.
+- A release that reads the exit argument (`(dir, exit) => ...`) cannot be converted, because `release` receives only the value (D-39): `fallbackReleaseExit`. A release that is not an arrow function (an identifier or a call: its result may be an effect) cannot be converted either: `fallbackRelease`. Both keep the text.
+- Inner-first (D-YE-05): the arguments are rewritten by their own rules before this rule applies; imports are added by migrate-imports (D-YE-06), so `resource`, `shield` and `op` are not imported here.
+
+Message ids and texts (what is wrong, then Fix):
+- `autoResource`: "Acquire and release of Effect have a counterpart. Fix: `await using x = await use(resource(acquire, release))`; read the value as `x.value`."
+- `autoEnsuring`: "A finalizer of Effect has no counterpart. Fix: `try { ... } finally { await use(shield(cleanup)); }`."
+- `autoFinalizer`: "A scope finalizer has no counterpart. Fix: bind a resource with a no-op acquire: `await using f = await use(resource(op()(async () => undefined), release))`."
+- `autoScoped`: "A scope is the body of an op. Fix: drop `Effect.scoped`; `await using` releases at the end of the body."
+- `fallbackReleaseExit`: "`release` receives only the value, never the exit. Fix: decide inside the using code (`try`/`catch`) and release by value."
+- `fallbackRelease`: "The release is not a function literal, so its effect cannot be seen. Fix: write `resource(acquire, (x) => { ... })` with a plain or async body."
+
+Guide anchor `#resources`. How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
+
+Background:
+```gherkin
+Background:
+  Given the rule `@better-effect/migrate-resources` is enabled at severity error
+  And the file under lint is `src/sample.ts` with `Effect`, `Exit` imported from effect
+  And the host is any of oxlint, ESLint 10 or rslint
+```
+
+## Auto
+
+```gherkin
+@rule:migrate-resources @fix:auto @phase3 @DV-21 @T-05 @map:Effect.acquireUseRelease @pr55:src/cli/aws-secrets.ts:48
+Scenario: acquireUseRelease with an ignored release
+  Given the temp-directory pattern whose release removes the directory and swallows its own failure
+  When the rule runs with --fix
+  Then it reports `autoResource` at 1:1 with link `#resources` and the output is the second block
+  And the acquire is wrapped in `resource(...)` bound with `await using`, the release is a function that swallows errors, and the use code reads `dir.value`
+  And the spec errors union the errors of acquire and use through type queries
+```
+```ts
+Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => Effect.ignore(Effect.sync(() => rm(dir))));
+```
+```ts
+op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async ({ use }) => {
+  await using dir = await use(resource(makeTemp, (dir) => { try { rm(dir); } catch {} }));
+  return await use(write(dir.value));
+});
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @phase3 @DV-21 @map:Effect.acquireUseRelease
+Scenario: a release that is a sync effect
+  Given a release `(f) => Effect.sync(() => f.close())`
+  When the rule runs with --fix
+  Then the `Effect.sync` wrapper is removed and the body becomes the statements of the release function
+```
+```ts
+Effect.acquireUseRelease(open, (f) => read(f), (f) => Effect.sync(() => f.close()));
+```
+```ts
+op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async ({ use }) => {
+  await using f = await use(resource(open, (f) => { f.close(); }));
+  return await use(read(f.value));
+});
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @phase3 @DV-21 @map:Effect.acquireUseRelease
+Scenario: a release that returns a promise-yielding effect becomes an async release
+  Given a release `(c) => Effect.promise(() => c.end())`
+  When the rule runs with --fix
+  Then the release function is `async` and awaits the call
+```
+```ts
+Effect.acquireUseRelease(connect, (c) => query(c), (c) => Effect.promise(() => c.end()));
+```
+```ts
+op<{ errors: ErrorOf<typeof connect> | ErrorOf<ReturnType<typeof query>>; deps: Deps<typeof connect> & Deps<ReturnType<typeof query>> }>()(async ({ use }) => {
+  await using c = await use(resource(connect, async (c) => { await c.end(); }));
+  return await use(query(c.value));
+});
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @phase3 @DV-21 @map:Effect.ensuring
+Scenario: ensuring runs the cleanup shielded in a finally block
+  Given `Effect.ensuring(x, cleanup)`
+  When the rule runs with --fix
+  Then it reports `autoEnsuring` and the output is a try/finally op body whose cleanup runs inside `shield`
+  And the spec deps include the deps of the cleanup
+```
+```ts
+Effect.ensuring(x, cleanup);
+```
+```ts
+op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async ({ use }) => {
+  try { return await use(x); } finally { await use(shield(cleanup)); }
+});
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @phase3 @DV-21 @T-05 @map:Effect.acquireRelease
+Scenario: acquireRelease inside an op body binds an await using resource
+  Given `Effect.acquireRelease(open, release)` bound to a const inside an op body (already converted by migrate-gen) and used later
+  When the rule runs with --fix
+  Then the binding becomes `await using conn = await use(resource(open, ...))`
+  And later references to `conn` read `conn.value`
+```
+```ts
+const job = op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {
+  const conn = await use(Effect.acquireRelease(open, (c) => Effect.sync(() => c.end())));
+  return conn.id;
+});
+```
+```ts
+const job = op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {
+  await using conn = await use(resource(open, (c) => { c.end(); }));
+  return conn.value.id;
+});
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @phase3 @DV-21 @T-05 @map:Effect.addFinalizer @map:Effect.scoped
+Scenario: scoped body with a resource and a finalizer
+  Given `Effect.scoped(...)` around an op body that binds an `Effect.acquireRelease` and registers `Effect.addFinalizer`
+  When the rule runs with --fix
+  Then it reports `autoScoped`, `autoResource` and `autoFinalizer`
+  And `Effect.scoped(` is removed, the finalizer is a resource with a no-op acquire named `finalizer`, and both release in reverse order of acquisition
+```
+```ts
+const job = Effect.scoped(op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {
+  const conn = await use(Effect.acquireRelease(open, (c) => Effect.sync(() => c.end())));
+  await use(Effect.addFinalizer(() => Effect.sync(() => audit(conn))));
+  return await use(query(conn));
+}));
+```
+```ts
+const job = op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {
+  await using conn = await use(resource(open, (c) => { c.end(); }));
+  await using finalizer = await use(resource(op()(async () => undefined), () => { audit(conn.value); }));
+  return await use(query(conn.value));
+});
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @phase3 @DV-21 @T-05 @map:Effect.scoped
+Scenario: scoped around an identifier is the identifier
+  Given `Effect.scoped(job)` where `job` is an op
+  When the rule runs with --fix
+  Then only the wrapper is removed
+```
+```ts
+export const main = Effect.scoped(job);
+```
+```ts
+export const main = job;
+```
+
+## Fallback reports (code stays valid)
+
+```gherkin
+@rule:migrate-resources @fix:none @phase3 @DL-24 @D-39 @map:Effect.acquireUseRelease
+Scenario: a release that reads the exit argument
+  Given `(dir, exit) => ...` as the release callback
+  When the rule runs with --fix
+  Then it reports `fallbackReleaseExit` at 1:1 with the hint "release receives only the value" and the text does not change
+```
+```ts
+Effect.acquireUseRelease(open, use, (dir, exit) => Exit.isFailure(exit) ? keep(dir) : rm(dir));
+```
+
+```gherkin
+@rule:migrate-resources @fix:none @phase3 @DL-24 @map:Effect.acquireUseRelease @map:Effect.acquireRelease
+Scenario: a release that is not a function literal
+  Given the release is an identifier and, in a second call, a call expression
+  When the rule runs with --fix
+  Then each reports `fallbackRelease` and the text does not change
+```
+```ts
+Effect.acquireUseRelease(open, use, closeIt);
+Effect.acquireUseRelease(open, use, makeCloser(cfg));
+```
+
+## Valid, idempotency, host parity
+
+```gherkin
+@rule:migrate-resources @fix:none @DV-21
+Scenario: already migrated
+  Given `await using r = await use(resource(open, close))`
+  When the rule runs
+  Then it reports 0 diagnostics
+```
+```ts
+const f = op()(async ({ use }) => { await using r = await use(resource(open, close)); return r.value; });
+```
+
+```gherkin
+@rule:migrate-resources @fix:none @DV-21
+Scenario: resource helpers of another library
+  Given `acquireUseRelease` and `ensuring` are members of a local object, not of effect
+  When the rule runs
+  Then there is no report
+```
+```ts
+const pool = { acquireUseRelease: (a: unknown) => a, ensuring: (a: unknown) => a };
+pool.acquireUseRelease(1);
+pool.ensuring(2);
+```
+
+```gherkin
+@rule:migrate-resources @fix:none @DV-21
+Scenario: Idempotent second pass
+  Given the output of every auto scenario above
+  When the rule runs with --fix a second time
+  Then it reports 0 diagnostics and the text does not change
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @D-YE-01
+Scenario Outline: Same output in oxlint, ESLint and rslint
+  Given the source `Effect.ensuring(x, cleanup)`
+  When the rule runs with --fix in <host>
+  Then the output is the try/finally op of the `ensuring` scenario byte for byte
+  Examples:
+    | host   |
+    | oxlint |
+    | eslint |
+    | rslint |
+```
+
+Unit tests are generated from this BDD description.
+*/
+
+import { runRuleCases } from '../harness.ts';
+import type { InvalidCase, ValidCase } from '../harness.ts';
+import { report, reportAt } from '../support/cases.ts';
+import { migrateResourcesRule } from '../../src/rules/migrate-resources.ts';
+
+// The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
+// code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
+// rule (D-YE-06), so the header is identical in the output.
+const HEADER = "import { Effect, Exit } from 'effect';\n";
+const withHeader = (code: string): string => `${HEADER}${code}`;
+const lines = (...rows: string[]): string => rows.join('\n');
+
+const valid: ValidCase[] = [
+  {
+    name: '[migrate-resources] already migrated',
+    code: withHeader(
+      'const f = op()(async ({ use }) => { await using r = await use(resource(open, close)); return r.value; });',
+    ),
+  },
+  {
+    name: '[migrate-resources] resource helpers of another library',
+    code: withHeader(
+      lines(
+        'const pool = { acquireUseRelease: (a: unknown) => a, ensuring: (a: unknown) => a };',
+        'pool.acquireUseRelease(1);',
+        'pool.ensuring(2);',
+      ),
+    ),
+  },
+];
+
+const invalid: InvalidCase[] = [
+  {
+    name: '[migrate-resources] acquireUseRelease with an ignored release',
+    code: withHeader(
+      'Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => Effect.ignore(Effect.sync(() => rm(dir))));',
+    ),
+    errors: [reportAt('autoResource', 2, 1)],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async ({ use }) => {',
+        '  await using dir = await use(resource(makeTemp, (dir) => { try { rm(dir); } catch {} }));',
+        '  return await use(write(dir.value));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] a release that is a sync effect',
+    code: withHeader(
+      'Effect.acquireUseRelease(open, (f) => read(f), (f) => Effect.sync(() => f.close()));',
+    ),
+    errors: [report('autoResource')],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async ({ use }) => {',
+        '  await using f = await use(resource(open, (f) => { f.close(); }));',
+        '  return await use(read(f.value));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] a release that returns a promise-yielding effect becomes an async release',
+    code: withHeader(
+      'Effect.acquireUseRelease(connect, (c) => query(c), (c) => Effect.promise(() => c.end()));',
+    ),
+    errors: [report('autoResource')],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<typeof connect> | ErrorOf<ReturnType<typeof query>>; deps: Deps<typeof connect> & Deps<ReturnType<typeof query>> }>()(async ({ use }) => {',
+        '  await using c = await use(resource(connect, async (c) => { await c.end(); }));',
+        '  return await use(query(c.value));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] ensuring runs the cleanup shielded in a finally block',
+    code: withHeader('Effect.ensuring(x, cleanup);'),
+    errors: [report('autoEnsuring')],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<typeof x>; deps: Deps<typeof x> & Deps<typeof cleanup> }>()(async ({ use }) => {',
+        '  try { return await use(x); } finally { await use(shield(cleanup)); }',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] acquireRelease inside an op body binds an await using resource',
+    code: withHeader(
+      lines(
+        'const job = op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {',
+        '  const conn = await use(Effect.acquireRelease(open, (c) => Effect.sync(() => c.end())));',
+        '  return conn.id;',
+        '});',
+      ),
+    ),
+    errors: [report('autoResource')],
+    output: withHeader(
+      lines(
+        'const job = op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {',
+        '  await using conn = await use(resource(open, (c) => { c.end(); }));',
+        '  return conn.value.id;',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] scoped body with a resource and a finalizer',
+    code: withHeader(
+      lines(
+        'const job = Effect.scoped(op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {',
+        '  const conn = await use(Effect.acquireRelease(open, (c) => Effect.sync(() => c.end())));',
+        '  await use(Effect.addFinalizer(() => Effect.sync(() => audit(conn))));',
+        '  return await use(query(conn));',
+        '}));',
+      ),
+    ),
+    errors: [report('autoScoped'), report('autoResource'), report('autoFinalizer')],
+    output: withHeader(
+      lines(
+        'const job = op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {',
+        '  await using conn = await use(resource(open, (c) => { c.end(); }));',
+        '  await using finalizer = await use(resource(op()(async () => undefined), () => { audit(conn.value); }));',
+        '  return await use(query(conn.value));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] scoped around an identifier is the identifier',
+    code: withHeader('export const main = Effect.scoped(job);'),
+    errors: [report('autoScoped')],
+    output: withHeader('export const main = job;'),
+  },
+  {
+    name: '[migrate-resources] a release that reads the exit argument',
+    code: withHeader(
+      'Effect.acquireUseRelease(open, use, (dir, exit) => Exit.isFailure(exit) ? keep(dir) : rm(dir));',
+    ),
+    errors: [reportAt('fallbackReleaseExit', 2, 1)],
+    output: null,
+  },
+  {
+    name: '[migrate-resources] a release that is not a function literal',
+    code: withHeader(
+      lines(
+        'Effect.acquireUseRelease(open, use, closeIt);',
+        'Effect.acquireUseRelease(open, use, makeCloser(cfg));',
+      ),
+    ),
+    errors: [report('fallbackRelease'), report('fallbackRelease')],
+    output: null,
+  },
+];
+
+runRuleCases(
+  'migrate-resources',
+  migrateResourcesRule,
+  { valid, invalid },
+  { hosts: ['eslint', 'oxlint'] },
+);
