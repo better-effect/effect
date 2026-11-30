@@ -1,0 +1,6 @@
+// Effect-style sketch (not compiled; Effect is not a dependency here).
+// A program is an Effect value; it is run with a runtime and failure is read from an Exit.
+const lookup = (id: number) =>
+  id > 0 ? Effect.succeed(id * 7) : Effect.fail(new NotFound({ id }));
+const good = await Effect.runPromiseExit(lookup(6));   // Exit.isSuccess(good) -> value 42
+const bad = await Effect.runPromiseExit(lookup(0));    // Exit.isFailure(bad) -> NotFound

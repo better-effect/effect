@@ -1,0 +1,4 @@
+// Effect-style sketch (not compiled).
+// A promise-returning call is lifted with tryPromise and a mapper for the thrown value.
+const read = (key: string) =>
+  Effect.tryPromise({ try: (signal) => store.get(key, { signal }), catch: (e) => new StoreError({ cause: e }) });

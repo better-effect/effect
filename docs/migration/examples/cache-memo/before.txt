@@ -1,0 +1,3 @@
+// Effect-style sketch (not compiled).
+// Effect.cachedFunction memoises an effectful function; equal keys share one result.
+const cachedLookup = await Effect.cachedFunction(lookupByKey);
