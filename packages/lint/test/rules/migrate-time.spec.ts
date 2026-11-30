@@ -402,6 +402,71 @@ const clock = fakeClock({ sleep: 'virtual' });
 const r = await run(program, {}, { clock });
 ```
 
+```gherkin
+@rule:migrate-time @fix:auto @T-1315 @DL-08 @D-53 @map:Clock.Clock @pr55:test/fixtures.ts:62
+Scenario: a derived clock layer that pins the wall time becomes fakeClock
+  Given `Layer.effect(Clock.Clock, Effect.map(Clock.Clock, (real) => ({ ... })))` in a helper `(nowMs) => ...`, where `currentTimeMillisUnsafe` and `currentTimeMillis` both pin `nowMs`, the nanosecond members derive from it and `monotonicTimeNanosUnsafe`, `monotonicTimeNanos` and `sleep` only delegate to `real`
+  When the rule runs with --fix
+  Then it reports `autoFakeClock` once at the `Layer.effect(` call, the whole call is replaced by `fakeClock({ now: nowMs, sleep: 'real' })` and the `Clock.Clock` references inside it report nothing
+```
+```ts
+const fixedClock = (nowMs: number) => Layer.effect(Clock.Clock, Effect.map(Clock.Clock, (real) => ({
+  currentTimeMillisUnsafe: () => nowMs,
+  currentTimeMillis: Effect.succeed(nowMs),
+  currentTimeNanosUnsafe: () => BigInt(nowMs) * 1_000_000n,
+  currentTimeNanos: Effect.succeed(BigInt(nowMs) * 1_000_000n),
+  monotonicTimeNanosUnsafe: () => real.monotonicTimeNanosUnsafe(),
+  monotonicTimeNanos: real.monotonicTimeNanos,
+  sleep: (duration) => real.sleep(duration),
+})));
+```
+```ts
+const fixedClock = (nowMs: number) => fakeClock({ now: nowMs, sleep: 'real' });
+```
+
+```gherkin
+@rule:migrate-time @fix:auto @T-1315 @DL-08 @D-53 @map:Clock.Clock
+Scenario: the pinned time already written as a migrated op or only as the unsafe thunk
+  Given the same layer where `currentTimeMillis` is `op()(async function currentTimeMillis() { return nowMs; })` (another rule ran first), and a second layer that pins only `currentTimeMillisUnsafe`
+  When the rule runs with --fix
+  Then both become `fakeClock({ now: nowMs, sleep: 'real' })`
+```
+```ts
+const a = (nowMs: number) => Layer.effect(Clock.Clock, Effect.map(Clock.Clock, (real) => ({ currentTimeMillisUnsafe: () => nowMs, currentTimeMillis: op()(async function currentTimeMillis() { return nowMs; }), sleep: real.sleep })));
+const b = (nowMs: number) => Layer.effect(Clock.Clock, Effect.map(Clock.Clock, (real) => ({ currentTimeMillisUnsafe: () => nowMs, sleep: real.sleep })));
+```
+```ts
+const a = (nowMs: number) => fakeClock({ now: nowMs, sleep: 'real' });
+const b = (nowMs: number) => fakeClock({ now: nowMs, sleep: 'real' });
+```
+
+```gherkin
+@rule:migrate-time @fix:auto @T-1315
+Scenario: the output of the derived clock rewrite is stable
+  Given `const clock = (nowMs: number) => fakeClock({ now: nowMs, sleep: 'real' });`
+  When the rule runs
+  Then it reports nothing
+```
+
+```gherkin
+@rule:migrate-time @fix:none @T-1315 @DL-24 @map:Clock.Clock
+Scenario: a derived clock layer that is not a plain pin
+  Given the same layer shape where the wall time is read from `Date.now()`, or the two pinned members differ, or `sleep` does not delegate to `real`, or a member is unknown, or the mapper returns a spread
+  When the rule runs with --fix
+  Then it reports `fallbackClock` once at the `Layer.effect(` call and the text does not change
+```
+
+```gherkin
+@rule:migrate-time @fix:none @T-1315 @DL-24 @map:Clock.Clock
+Scenario: Effect.map over the clock outside a layer keeps its per-reference fallback
+  Given `Effect.map(Clock.Clock, (real) => real)` that is not the second argument of `Layer.effect`
+  When the rule runs
+  Then it reports `fallbackClock` at the `Clock.Clock` reference
+```
+```ts
+const probe = Effect.map(Clock.Clock, (real) => real);
+```
+
 ## Fallback reports (code stays valid)
 
 ```gherkin
@@ -650,6 +715,42 @@ const HEADER = "import { Clock, Duration, Effect, Layer, TestClock } from 'effec
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
 
+const derivedClock = (...members: string[]): string =>
+  lines(
+    'const fixedClock = (nowMs: number) =>',
+    '  Layer.effect(',
+    '    Clock.Clock,',
+    '    Effect.map(Clock.Clock, (real) => ({',
+    ...members.map((member) => `      ${member},`),
+    '    })),',
+    '  );',
+  );
+
+const ROUTER_MEMBERS = [
+  'currentTimeMillisUnsafe: () => nowMs',
+  'currentTimeMillis: Effect.succeed(nowMs)',
+  'currentTimeNanosUnsafe: () => BigInt(nowMs) * 1_000_000n',
+  'currentTimeNanos: Effect.succeed(BigInt(nowMs) * 1_000_000n)',
+  'monotonicTimeNanosUnsafe: () => real.monotonicTimeNanosUnsafe()',
+  'monotonicTimeNanos: real.monotonicTimeNanos',
+  'sleep: (duration) => real.sleep(duration)',
+];
+
+const FAKE_REAL = lines(
+  'const fixedClock = (nowMs: number) =>',
+  "  fakeClock({ now: nowMs, sleep: 'real' });",
+);
+
+const derivedFallback = (name: string, ...members: string[]): InvalidCase => {
+  const code = withHeader(derivedClock(...members));
+  return {
+    name: `[migrate-time] [T-1315] a derived clock layer that is not a plain pin: ${name}`,
+    code,
+    errors: [reportAt('fallbackClock', 3, 3)],
+    output: null,
+  };
+};
+
 const valid: ValidCase[] = [
   {
     name: '[migrate-time] an already named op is left alone',
@@ -677,6 +778,10 @@ const valid: ValidCase[] = [
         "const label = '5 seconds';",
       ),
     ),
+  },
+  {
+    name: '[migrate-time] [T-1315] the derived clock rewrite is stable',
+    code: withHeader("const clock = (nowMs: number) => fakeClock({ now: nowMs, sleep: 'real' });"),
   },
 ];
 
@@ -1064,6 +1169,58 @@ const invalid: InvalidCase[] = [
       "const clock = fakeClock({ sleep: 'virtual' });",
       'const r = await run(program, {}, { clock });',
     ),
+  },
+  {
+    name: '[migrate-time] [T-1315] a derived clock layer that pins the wall time becomes fakeClock',
+    code: withHeader(derivedClock(...ROUTER_MEMBERS)),
+    errors: [reportAt('autoFakeClock', 3, 3)],
+    output: withHeader(FAKE_REAL),
+  },
+  {
+    name: '[migrate-time] [T-1315] the pinned time written as a migrated op or only as the unsafe thunk',
+    code: withHeader(
+      lines(
+        'const a = (nowMs: number) => Layer.effect(Clock.Clock, Effect.map(Clock.Clock, (real) => ({ currentTimeMillisUnsafe: () => nowMs, currentTimeMillis: op()(async function currentTimeMillis() { return nowMs; }), sleep: real.sleep })));',
+        'const b = (nowMs: number) => Layer.effect(Clock.Clock, Effect.map(Clock.Clock, (real) => ({ currentTimeMillisUnsafe: () => nowMs, sleep: real.sleep })));',
+      ),
+    ),
+    errors: [reportAt('autoFakeClock', 2, 30), reportAt('autoFakeClock', 3, 30)],
+    output: withHeader(
+      lines(
+        "const a = (nowMs: number) => fakeClock({ now: nowMs, sleep: 'real' });",
+        "const b = (nowMs: number) => fakeClock({ now: nowMs, sleep: 'real' });",
+      ),
+    ),
+  },
+  derivedFallback(
+    'the time is read from Date.now()',
+    'currentTimeMillisUnsafe: () => Date.now()',
+    'sleep: real.sleep',
+  ),
+  derivedFallback(
+    'the two pinned members differ',
+    'currentTimeMillisUnsafe: () => nowMs',
+    'currentTimeMillis: Effect.succeed(other)',
+    'sleep: real.sleep',
+  ),
+  derivedFallback(
+    'sleep does not delegate to the real clock',
+    'currentTimeMillisUnsafe: () => nowMs',
+    'sleep: () => Effect.void',
+  ),
+  derivedFallback(
+    'a member is unknown',
+    'currentTimeMillisUnsafe: () => nowMs',
+    'sleep: real.sleep',
+    'tick: real.sleep',
+  ),
+  derivedFallback('no member pins the time', 'sleep: real.sleep'),
+  derivedFallback('the mapper returns a spread', '...real', 'currentTimeMillisUnsafe: () => nowMs'),
+  {
+    name: '[migrate-time] [T-1315] Effect.map over the clock outside a layer keeps its per-reference fallback',
+    code: withHeader('const probe = Effect.map(Clock.Clock, (real) => real);'),
+    errors: [reportAt('fallbackClock', 2, 26)],
+    output: null,
   },
 ];
 
