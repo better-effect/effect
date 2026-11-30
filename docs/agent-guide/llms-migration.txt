@@ -1,8 +1,8 @@
 # Migrating from Effect
 
 Commands:
-- `be upgrade`: rewrites a project from Effect to better-effect.
-- `be check`: lists what is still left; `be check --fix` applies the fixes it can.
+- `better-effect upgrade`: rewrites a project from Effect to better-effect.
+- `better-effect check`: lists what is still left; `better-effect check --fix` applies the fixes it can.
 
 Exit codes:
 0 success: migrated, check clean, tests equal

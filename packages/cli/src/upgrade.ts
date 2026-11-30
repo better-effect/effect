@@ -61,7 +61,7 @@ export const DEFAULT_STAGES: UpgradeStages = {
   writeReport,
 };
 
-/** Options of `be upgrade` (flags of the task, already parsed). */
+/** Options of `better-effect upgrade` (flags of the task, already parsed). */
 export interface UpgradeOptions {
   /** Absolute project root (the working tree is the after side). */
   readonly cwd: string;
@@ -89,7 +89,7 @@ export interface UpgradeOptions {
   readonly stages?: Partial<UpgradeStages>;
 }
 
-/** Result of reading the arguments of `be upgrade`. */
+/** Result of reading the arguments of `better-effect upgrade`. */
 export type ParsedUpgradeArgs =
   | { readonly ok: true; readonly options: Omit<UpgradeOptions, 'cwd' | 'stages' | 'nodeVersion'> }
   | { readonly ok: false; readonly message: string };
@@ -181,7 +181,7 @@ export function parseUpgradeArgs(args: readonly string[]): ParsedUpgradeArgs {
         break;
       }
       default:
-        return fail(`Unknown option: ${arg}. Run be --help for the options of upgrade.`);
+        return fail(`Unknown option: ${arg}. Run better-effect --help for the options of upgrade.`);
     }
   }
   return {

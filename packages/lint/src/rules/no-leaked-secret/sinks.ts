@@ -1,8 +1,8 @@
 import type { Node } from '@oxlint/plugins';
 import { childNodes, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { beCallee, isBeCall } from '../../kit/be-imports.ts';
-import type { BeName } from '../../kit/be-imports.ts';
+import { beCallee, isBeCall } from '../../kit/better-effect-imports.ts';
+import type { BeName } from '../../kit/better-effect-imports.ts';
 import { propertyKeyName } from '../../kit/options.ts';
 
 /** Logger method names that are always sinks. */

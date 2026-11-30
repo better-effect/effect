@@ -11,7 +11,7 @@ import type { CheckFinding, CheckResult, ProjectInfo } from './types.ts';
 
 export { PROBE_SUFFIX };
 
-/** Options of `be check`. */
+/** Options of `better-effect check`. */
 export interface CheckOptions {
   /** Treat lockfile findings (CK-03) as errors. */
   readonly strict: boolean;
@@ -33,7 +33,7 @@ export interface AgentBatch {
   readonly summary: string;
 }
 
-/** Result of reading the arguments of `be check`. */
+/** Result of reading the arguments of `better-effect check`. */
 export type ParsedCheckArgs =
   | { readonly ok: true; readonly options: CheckOptions }
   | { readonly ok: false; readonly message: string };
@@ -126,7 +126,7 @@ export function agentBatch(findings: readonly CheckFinding[], size: number): Age
   };
 }
 
-const USAGE_TEXT = 'Usage: be check [--strict] [--json | --agent [--batch-size <n>]]';
+const USAGE_TEXT = 'Usage: better-effect check [--strict] [--json | --agent [--batch-size <n>]]';
 
 /** Reads `--strict`, `--json`, `--agent` and `--batch-size <n>`; any other argument is a usage error. */
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
@@ -202,6 +202,6 @@ export async function runCheckCommand(
     };
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
-    return { exitCode: 7, lines: [`be check: internal error: ${message}`] };
+    return { exitCode: 7, lines: [`better-effect check: internal error: ${message}`] };
   }
 }

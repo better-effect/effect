@@ -3,7 +3,7 @@
 
 Task T-946 (lint backlog batch C, REPLAN-lint-backlog-2026-11-30). Catalogue row #46 `suggest-extract` (QG-11; voice decision: warn; DL-42), severity warn, needs syntax-subset, fix none, engine L1 + L3, preset S (strict only). Rule name in configs: `@better-effect/suggest-extract`. Unit tests are generated from this BDD description.
 
-The same wrapper combination copied three times is a policy that deserves a name, and the same raw library call repeated three times is an airlock that was never made. DL-42: policies live in one module the user owns (`policies.ts`). The rule counts repeats and points at the place to extract to. It is a lint rule for editor feedback; the authority is the whole-program check `be check` (L3, task T-993 reserved), because a parallel, cached lint run cannot be trusted to see every file (plan section 1, risk 6; Q-LT-19 for the clone detector).
+The same wrapper combination copied three times is a policy that deserves a name, and the same raw library call repeated three times is an airlock that was never made. DL-42: policies live in one module the user owns (`policies.ts`). The rule counts repeats and points at the place to extract to. It is a lint rule for editor feedback; the authority is the whole-program check `better-effect check` (L3, task T-993 reserved), because a parallel, cached lint run cannot be trusted to see every file (plan section 1, risk 6; Q-LT-19 for the clone detector).
 
 Rule contract:
 - Message `repeatedPolicy` (report): "The wrapper combination `{{combination}}` appears {{count}} times. Fix: move it into a named policy in `policies.ts` and use that policy."
@@ -13,7 +13,7 @@ Rule contract:
 - Raw library call: a call whose callee is a member chain (`a.b.c`) whose root identifier is a binding imported from a package that is not `@better-effect/*`, not relative (`./`, `../`) and not a `node:` builtin. Counted per normalised callee text (`stripe.charges.create`). Files in an `airlocks` directory are not judged (raw calls belong there).
 - Counting: occurrences are counted in lint order across all files linted by one process (kit program-registry; the registry is reset between test cases), in source order within a file. Both messages are reported on every occurrence from the `minRepeats`-th on (the third, the fourth, ...), with `{{count}}` the running number; the earlier ones stay silent. `repeatedPolicy` is reported on the outermost wrapper call, `repeatedRawCall` on the callee member expression, each covering its text.
 - Policy files are exempt: a file is a policy file when its base name without extension, or one of its directory names, equals an entry of `policyFiles`. Occurrences there are neither reported nor counted (they are the extracted home).
-- Hosts: oxlint and rslint may lint files in separate workers, so the cross-file count there can be lower than in ESLint; the in-file count is identical everywhere. `be check` gives the same answer in all cases.
+- Hosts: oxlint and rslint may lint files in separate workers, so the cross-file count there can be lower than in ESLint; the in-file count is identical everywhere. `better-effect check` gives the same answer in all cases.
 - No fix, no suggestion.
 
 How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source; several blocks in a scenario with several files are numbered in the gherkin). Positions are 1-based line:column of the reported node; `covering "text"` names the text the node starts with.

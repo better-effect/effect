@@ -76,7 +76,7 @@ Feature: Failure tag recogniser
 Unit tests are generated from this BDD description.
 */
 import { describe, expect, it } from '@rstest/core';
-import { betterEffectNamespaces, betterEffectNames } from '../../src/kit/be-imports.ts';
+import { betterEffectNamespaces, betterEffectNames } from '../../src/kit/better-effect-imports.ts';
 import { FAILURE_TAG_KEYS, isTagRead, taggedClasses } from '../../src/kit/failure-tag.ts';
 import type { TaggedClass } from '../../src/kit/failure-tag.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';

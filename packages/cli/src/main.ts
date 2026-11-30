@@ -12,7 +12,7 @@ import { parseUpgradeArgs, upgrade } from './upgrade.ts';
 
 export const COMMANDS: readonly string[] = ['upgrade', 'check', 'bench', 'report'];
 
-export const USAGE = `Usage: be <command> [options]
+export const USAGE = `Usage: better-effect <command> [options]
 
 Commands:
   upgrade   migrate Effect code to better-effect
@@ -55,7 +55,7 @@ interface SummaryCounts {
 
 /** Five lines at most: the exit code, the site counts by outcome and where the report is. */
 async function summaryOf(code: ExitCode, reportDir: string, io: Io): Promise<string> {
-  const lines = [`be upgrade: exit code ${String(code)}`];
+  const lines = [`better-effect upgrade: exit code ${String(code)}`];
   try {
     const parsed: unknown = JSON.parse(
       await io.fs.readText(join(io.cwd, reportDir, 'report.json')),
@@ -75,7 +75,7 @@ async function summaryOf(code: ExitCode, reportDir: string, io: Io): Promise<str
 async function runReport(io: Io): Promise<ExitCode> {
   const path = join(io.cwd, REPORT_DIR, 'report.md');
   if (!(await io.fs.exists(path))) {
-    io.err('No migration report found; run `be upgrade` first.\n');
+    io.err('No migration report found; run `better-effect upgrade` first.\n');
     return ExitCode.USAGE;
   }
   io.out(await io.fs.readText(path));

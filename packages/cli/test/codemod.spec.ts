@@ -1,6 +1,6 @@
 /*
 Feature: codemod stage (in-process ESLint fix loop with the migrate rules)
-  As a developer running `be upgrade` on an Effect project
+  As a developer running `better-effect upgrade` on an Effect project
   I want the migrate rules applied to every file until nothing changes any more
   So that the rewrite is deterministic, repeatable and never leaves a half-written file
 

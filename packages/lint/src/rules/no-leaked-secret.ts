@@ -1,6 +1,10 @@
 import type { Node } from '@oxlint/plugins';
 import { asRecord, isRecord } from '../kit/ast.ts';
-import { betterEffectNames, betterEffectNamespaces, isBeCall } from '../kit/be-imports.ts';
+import {
+  betterEffectNames,
+  betterEffectNamespaces,
+  isBeCall,
+} from '../kit/better-effect-imports.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { matchesAnyGlob } from './no-leaked-secret/glob.ts';

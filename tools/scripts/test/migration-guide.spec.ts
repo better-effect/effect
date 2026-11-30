@@ -1,7 +1,7 @@
 /*
 Feature: The Effect to better-effect migration guide is complete, in sync and executable
   The guide (docs/migration/effect-to-better-effect.md) holds the prose an agent needs after the
-  codemod ran: the workflow (`be upgrade`, `be check`, exit codes), what is preserved (SP-01 to
+  codemod ran: the workflow (`better-effect upgrade`, `better-effect check`, exit codes), what is preserved (SP-01 to
   SP-10), the deviations touched, the fallbacks F1 to F3, the offline install and the router worked
   example. Its tables are generated between `<!-- generated:<name> -->` and
   `<!-- /generated:<name> -->` markers (naming, rules, deviations, retired). Every section that a
@@ -42,7 +42,7 @@ Feature: The Effect to better-effect migration guide is complete, in sync and ex
 
   Scenario: [MG-07] the prose sections are there
     Given the guide
-    Then it explains `be upgrade`, `be check` and the exit codes
+    Then it explains `better-effect upgrade`, `better-effect check` and the exit codes
     And it names SP-01 and SP-10, the fallbacks F1, F2 and F3, and has the sections workflow, offline-install and pr55-worked-example
 
   Scenario: [MG-08] a missing marker is an error that names the block
@@ -325,8 +325,8 @@ describe('migration guide', () => {
     const guide = readOrEmpty(guidePath);
     expect(guide).not.toBe('');
     for (const text of [
-      'be upgrade',
-      'be check',
+      'better-effect upgrade',
+      'better-effect check',
       'exit code',
       'SP-01',
       'SP-10',

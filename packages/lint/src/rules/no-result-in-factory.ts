@@ -1,7 +1,11 @@
 import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { beCallee, betterEffectNames, betterEffectNamespaces } from '../kit/be-imports.ts';
+import {
+  beCallee,
+  betterEffectNames,
+  betterEffectNamespaces,
+} from '../kit/better-effect-imports.ts';
 import { isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';

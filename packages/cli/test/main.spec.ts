@@ -1,6 +1,6 @@
 /*
-Feature: be command router
-  As a developer running the be CLI
+Feature: better-effect command router
+  As a developer running the better-effect CLI
   I want unknown input rejected and help shown without side effects
   So that scripts can rely on the documented exit codes
 
@@ -61,7 +61,7 @@ function capture(): { out: string[]; err: string[]; io: ReturnType<typeof nodeIo
   return { out, err, io };
 }
 
-describe('be router', () => {
+describe('better-effect router', () => {
   it('--help exits 0 with usage', async () => {
     const c = capture();
     expect(await main(['--help'], c.io)).toBe(0);
