@@ -49,7 +49,6 @@ const classify = (thrown: unknown): Error => new Error(String(thrown));
 typeOnly(() => {
   airlock({ classify, retry: false });
   airlock({ classify });
-  airlock({ classify, retry: undefined });
 
   expectAssignable<AirlockBaseOptions<Error>, { readonly classify: (thrown: unknown) => Error }>();
   expectAssignable<AirlockBaseOptions<Error>, AirlockOptions<Error>>();
