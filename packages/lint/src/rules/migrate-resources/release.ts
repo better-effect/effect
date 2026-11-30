@@ -39,6 +39,65 @@ function onlyArgument(call: NodeRecord): NodeRecord | undefined {
   return args.length === 1 ? args[0] : undefined;
 }
 
+function isUndefinedThunk(node: unknown): boolean {
+  if (!isPlainFunction(node) || (node['params'] as readonly unknown[]).length > 0) return false;
+  const body = node['body'];
+  return isRecord(body) && body['type'] === 'Identifier' && body['name'] === 'undefined';
+}
+
+function isEffectIgnore(node: unknown, bindings: Bindings): boolean {
+  if (!isRecord(node) || (node['type'] !== 'MemberExpression' && node['type'] !== 'Identifier')) {
+    return false;
+  }
+  const used = resolveEffectMember(asNode(node), bindings);
+  return used?.module === 'Effect' && used.member === 'ignore';
+}
+
+/** True for `Effect.sync(...)` and `Effect.promise(...)` calls, which have their own plain-body conversion. */
+function isSyncOrPromise(node: unknown, bindings: Bindings): boolean {
+  const member = effectMember(node, bindings);
+  return member === 'sync' || member === 'promise';
+}
+
+/**
+ * Operand of a release body that swallows its own failure around an effect-valued call that is not a plain
+ * `Effect.sync` / `Effect.promise` (those are read separately): `call.pipe(Effect.ignore)`, `Effect.ignore(call)`,
+ * or `orElse(call, () => undefined)` (the converted form of the first two). Anything else is `undefined`.
+ */
+function swallowedOperand(body: NodeRecord, bindings: Bindings): NodeRecord | undefined {
+  if (body['type'] !== 'CallExpression' || !isRecord(body['callee'])) return undefined;
+  const callee = body['callee'];
+  const args = body['arguments'] as readonly NodeRecord[];
+  let operand: unknown;
+  if (effectMember(body, bindings) === 'ignore') {
+    operand = args.length === 1 ? args[0] : undefined;
+  } else if (
+    callee['type'] === 'MemberExpression' &&
+    isRecord(callee['property']) &&
+    callee['property']['name'] === 'pipe' &&
+    args.length === 1 &&
+    isEffectIgnore(args[0], bindings)
+  ) {
+    operand = callee['object'];
+  } else if (
+    callee['type'] === 'Identifier' &&
+    callee['name'] === 'orElse' &&
+    args.length === 2 &&
+    isUndefinedThunk(args[1])
+  ) {
+    operand = args[0];
+  }
+  if (
+    !isRecord(operand) ||
+    operand['type'] !== 'CallExpression' ||
+    isSyncOrPromise(operand, bindings) ||
+    migratedOpThunk(operand) !== undefined
+  ) {
+    return undefined;
+  }
+  return operand;
+}
+
 /**
  * Async thunk of an already migrated `op()(async () => ...)` or named `op()(async function name() { ... })` call
  * (SP-15), when `node` is such a call.
@@ -94,6 +153,14 @@ export function releaseText(
     const migratedParam =
       params[0] === undefined ? '' : sourceCode.text.slice(...rangeOf(params[0]));
     return { kind: 'ok', text: `async (${migratedParam}) => { ${statements} }` };
+  }
+  const swallowed = swallowedOperand(body, bindings);
+  if (swallowed !== undefined) {
+    const param = params[0] === undefined ? '' : sourceCode.text.slice(...rangeOf(params[0]));
+    const operandText = valueReadText(sourceCode, swallowed, names);
+    return operandText === undefined
+      ? UNSUPPORTED
+      : { kind: 'ok', text: `async (${param}) => { await run(${operandText}); }` };
   }
   let wrapper: NodeRecord | undefined = body;
   const ignored = effectMember(body, bindings) === 'ignore';

@@ -189,23 +189,20 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       const declarator = awaited === undefined ? undefined : parentOf(awaited);
       const tag =
         declarator?.['type'] === 'VariableDeclarator' ? flippedFailureTag(declarator) : undefined;
-      if (
-        awaited === undefined ||
-        inner === undefined ||
-        flipArgs.length !== 1 ||
-        tag === undefined
-      ) {
+      if (awaited === undefined || inner === undefined || flipArgs.length !== 1) {
         context.report({ node: asNode(call), messageId: 'fallbackFlipTag' });
         return;
       }
       const options = (call['arguments'] as readonly NodeRecord[])[1];
+      const text = runOf(inner, options);
+      const read =
+        tag === undefined
+          ? `await ${text}.then((r) => (r.kind === 'failure' ? r.error : unwrap(r)))`
+          : `expectFailure(await ${text}, '${tag}')`;
       context.report({
         node: asNode(awaited),
         messageId: 'autoRun',
-        fix: replaceFix(
-          rangeOf(awaited),
-          `expectFailure(await ${runOf(inner, options)}, '${tag}')`,
-        ),
+        fix: replaceFix(rangeOf(awaited), read),
       });
     };
 

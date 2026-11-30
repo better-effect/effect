@@ -343,7 +343,7 @@ export const SITE_CASES: readonly SiteCase[] = [
   {
     rule: 'migrate-run',
     messageId: 'fallbackFlipTag',
-    code: "import { Cause, Effect, Exit } from 'effect';\nconst error = await Effect.runPromise(Effect.flip(write));\nlog(error);",
+    code: "import { Cause, Effect, Exit } from 'effect';\nEffect.runPromise(Effect.flip(write)).then(log);",
     filename: 'src/sample.test.ts',
   },
   {

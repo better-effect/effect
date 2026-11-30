@@ -139,6 +139,13 @@ Feature: Rule catalogue
     Then the what part says a `Layer.Layer<X, E>` return type has no factory map counterpart because the error comes from the factory
     And the fix says to drop the annotation and let the type be inferred
 
+  @T-1316
+  Scenario: the migrate-run fallbacks name the exact edit
+    Given the migrate-run rows fallbackFlipTag and fallbackRunSync
+    Then fallbackFlipTag says the flipped failure is not awaited where it is run, and the fix says to write `await run(op, {})` and read `error` when `kind` is `'failure'`
+    And fallbackRunSync keeps its what part and the fix names both edits: `unwrap(await run(op, {}))` for an async caller, or a direct call when the operand is a plain function
+    And neither fix asks for a hand-written failure tag (a text that does is the exceptional case the check must catch)
+
   @DL-58 @DL-49
   Scenario: no-underscore-tag says what to type
     Given the row no-underscore-tag
@@ -1371,6 +1378,31 @@ describe('formatFinding', () => {
     );
     expect(fixOf('migrate-run', 'autoRunExit')).toBe(
       'Use `run` and switch on `kind` (`ok`, `failure`, `defect`, `aborted`); see `#running`',
+    );
+  });
+
+  it('[T-1316] migrate-run fallbackFlipTag says the flip is not awaited and names the failure read', () => {
+    expect(whatOf('migrate-run', 'fallbackFlipTag')).toBe(
+      'The flipped failure is not awaited where it is run, so no failure read can be written',
+    );
+    expect(fixOf('migrate-run', 'fallbackFlipTag')).toBe(
+      "Write `await run(op, {})` and read `error` when `kind` is `'failure'` yourself; see `#running`",
+    );
+  });
+
+  it('[T-1316] migrate-run fallbackRunSync names both edits', () => {
+    expect(whatOf('migrate-run', 'fallbackRunSync')).toBe(
+      'An op is async and cannot be run synchronously',
+    );
+    expect(fixOf('migrate-run', 'fallbackRunSync')).toBe(
+      'Make the caller async and write `unwrap(await run(op, {}))`, or, when the operand is a plain function, call it directly; see `#running`',
+    );
+  });
+
+  it('[T-1316] no migrate-run fix asks for a hand-written failure tag (exceptional)', () => {
+    expect(fixOf('migrate-run', 'fallbackFlipTag')).not.toMatch(/expectFailure|'Tag'/);
+    expect("Write `expectFailure(await run(op, {}), 'Tag')` yourself").toMatch(
+      /expectFailure|'Tag'/,
     );
   });
 

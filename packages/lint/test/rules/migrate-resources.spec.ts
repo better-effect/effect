@@ -11,6 +11,7 @@ Rewrites:
 - `Effect.ensuring(x, cleanup)` becomes `try { return await use(x); } finally { await use(shield(cleanup)); }` inside an op body: the finalizer of Effect cannot be interrupted, so the cleanup runs inside `shield`.
 - `Effect.addFinalizer(f)` inside a scoped body becomes a resource with a no-op acquire: `await using finalizer = await use(resource(op()(async function <file>_L<line>() { return undefined; }), () => { <body of f> }))` (the no-op acquire is a named op, SP-15; names `finalizer`, `finalizer2`, ... in source order); it releases in LIFO order with the other resources.
 - `Effect.scoped(body)` becomes `body`: the op body is the scope, every `await using` inside it is released when it ends.
+- A release whose body is an effect-valued call that swallows its own failure is converted too (T-1314): `call.pipe(Effect.ignore)`, `Effect.ignore(call)` and, after the error-handling rule ran first, `orElse(call, () => undefined)`. The release becomes `async (x) => { await run(call); }`; `run` never rejects, so the swallowing is kept and the release cannot fail. A call without the swallowing, a longer pipeline, or an `orElse` whose fallback is not `undefined` still falls back (`fallbackRelease`).
 - A release that reads the exit argument (`(dir, exit) => ...`) cannot be converted, because `release` receives only the value (D-39): `fallbackReleaseExit`. A release that is not an arrow function (an identifier or a call: its result may be an effect) cannot be converted either: `fallbackRelease`. Both keep the text.
 - Inner-first (D-YE-05): the arguments are rewritten by their own rules before this rule applies; imports are added by migrate-imports (D-YE-06), so `resource`, `shield` and `op` are not imported here.
 
@@ -483,6 +484,82 @@ Effect.acquireUseRelease(open, use, (dir, exit) => Exit.isFailure(exit) ? keep(d
 Effect.acquireUseRelease(open, use, (dir, exit) => Exit.isSuccess(exit) ? rm(dir) : keep(dir));
 ```
 
+```gherkin
+@rule:migrate-resources @fix:auto @phase3 @DV-21 @T-1314 @map:Effect.acquireUseRelease @e2e:router/src/cli/aws-secrets.ts:43
+Scenario: a release that is a helper call piped into ignore becomes an async release running the call
+  Given a release `(dir) => removeDir(dir).pipe(Effect.ignore)` where `removeDir` returns an effect
+  When the rule runs with --fix
+  Then it reports `autoResource` and the release becomes `async (dir) => { await run(removeDir(dir)); }`
+  And the use code reads `dir.value`
+```
+```ts
+Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => removeDir(dir).pipe(Effect.ignore));
+```
+```ts
+op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async function sample_L1({ use }) {
+  await using dir = await use(resource(makeTemp, async (dir) => { await run(removeDir(dir)); }));
+  return await use(write(dir.value));
+});
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @phase3 @DV-21 @T-1314 @map:Effect.acquireUseRelease
+Scenario: the same release written as Effect.ignore(call) or as the converted orElse(call, () => undefined)
+  Given releases `(dir) => Effect.ignore(removeDir(dir))` and `(dir) => orElse(removeDir(dir), () => undefined)`
+  When the rule runs with --fix
+  Then both give the same async release running the call
+```
+```ts
+Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => Effect.ignore(removeDir(dir)));
+Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => orElse(removeDir(dir), () => undefined));
+```
+```ts
+op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async function sample_L1({ use }) {
+  await using dir = await use(resource(makeTemp, async (dir) => { await run(removeDir(dir)); }));
+  return await use(write(dir.value));
+});
+op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async function sample_L5({ use }) {
+  await using dir = await use(resource(makeTemp, async (dir) => { await run(removeDir(dir)); }));
+  return await use(write(dir.value));
+});
+```
+
+```gherkin
+@rule:migrate-resources @fix:none @phase3 @DV-21 @T-1314 @map:Effect.acquireUseRelease
+Scenario: a release call that does not swallow its failure still falls back (invalid)
+  Given releases that return the call bare, map it, pipe it through more than `ignore`, or fall back to a value other than `undefined`
+  When the rule runs with --fix
+  Then each reports `fallbackRelease` and the text does not change
+```
+```ts
+Effect.acquireUseRelease(open, use, (dir) => removeDir(dir));
+Effect.acquireUseRelease(open, use, (dir) => removeDir(dir).pipe(Effect.map(done)));
+Effect.acquireUseRelease(open, use, (dir) => removeDir(dir).pipe(Effect.retry(policy), Effect.ignore));
+Effect.acquireUseRelease(open, use, (dir) => orElse(removeDir(dir), () => 0));
+```
+
+```gherkin
+@rule:migrate-resources @fix:none @phase3 @DV-21 @T-1314 @map:Effect.acquireUseRelease
+Scenario: an ignored call release that also reads the exit argument keeps reporting the exit (exceptional)
+  Given a release `(dir, exit) => removeDir(dir).pipe(Effect.ignore)`
+  When the rule runs with --fix
+  Then it reports `fallbackReleaseExit` and keeps the text
+```
+```ts
+Effect.acquireUseRelease(open, use, (dir, exit) => removeDir(dir).pipe(Effect.ignore));
+```
+
+```gherkin
+@rule:migrate-resources @fix:none @phase3 @DV-21 @T-1314
+Scenario: the converted release is left alone by a second run (idempotent)
+  Given the output of the first scenario inside an op body
+  When the rule runs again
+  Then nothing is reported
+```
+```ts
+op()(async ({ use }) => { await using dir = await use(resource(makeTemp, async (dir) => { await run(removeDir(dir)); })); return dir.value; });
+```
+
 Unit tests are generated from this BDD description.
 */
 
@@ -502,6 +579,12 @@ const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
   {
+    name: '[migrate-resources] the converted call release is left alone by a second run',
+    code: withHeader(
+      'op()(async ({ use }) => { await using dir = await use(resource(makeTemp, async (dir) => { await run(removeDir(dir)); })); return dir.value; });',
+    ),
+  },
+  {
     name: '[migrate-resources] already migrated',
     code: withHeader(
       'const f = op()(async ({ use }) => { await using r = await use(resource(open, close)); return r.value; });',
@@ -520,6 +603,71 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
+  {
+    name: '[migrate-resources] a release that is a helper call piped into ignore becomes an async release running the call',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      'Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => removeDir(dir).pipe(Effect.ignore));',
+    ),
+    errors: [report('autoResource')],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async function sample_L2({ use }) {',
+        '  await using dir = await use(resource(makeTemp, async (dir) => { await run(removeDir(dir)); }));',
+        '  return await use(write(dir.value));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] the same release written as Effect.ignore(call) or as orElse(call, () => undefined)',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      lines(
+        'Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => Effect.ignore(removeDir(dir)));',
+        'Effect.acquireUseRelease(makeTemp, (dir) => write(dir), (dir) => orElse(removeDir(dir), () => undefined));',
+      ),
+    ),
+    errors: [reportAt('autoResource', 2, 1), reportAt('autoResource', 3, 1)],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async function sample_L2({ use }) {',
+        '  await using dir = await use(resource(makeTemp, async (dir) => { await run(removeDir(dir)); }));',
+        '  return await use(write(dir.value));',
+        '});',
+        'op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>()(async function sample_L3({ use }) {',
+        '  await using dir = await use(resource(makeTemp, async (dir) => { await run(removeDir(dir)); }));',
+        '  return await use(write(dir.value));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] a release call that does not swallow its failure still falls back',
+    code: withHeader(
+      lines(
+        'Effect.acquireUseRelease(open, use, (dir) => removeDir(dir));',
+        'Effect.acquireUseRelease(open, use, (dir) => removeDir(dir).pipe(Effect.map(done)));',
+        'Effect.acquireUseRelease(open, use, (dir) => removeDir(dir).pipe(Effect.retry(policy), Effect.ignore));',
+        'Effect.acquireUseRelease(open, use, (dir) => orElse(removeDir(dir), () => 0));',
+      ),
+    ),
+    errors: [
+      reportAt('fallbackRelease', 2, 1),
+      reportAt('fallbackRelease', 3, 1),
+      reportAt('fallbackRelease', 4, 1),
+      reportAt('fallbackRelease', 5, 1),
+    ],
+    output: null,
+  },
+  {
+    name: '[migrate-resources] an ignored call release that also reads the exit argument keeps reporting the exit',
+    code: withHeader(
+      'Effect.acquireUseRelease(open, use, (dir, exit) => removeDir(dir).pipe(Effect.ignore));',
+    ),
+    errors: [reportAt('fallbackReleaseExit', 2, 1)],
+    output: null,
+  },
   {
     name: '[migrate-resources] every release that reads the exit argument reports and keeps its text',
     code: withHeader(
