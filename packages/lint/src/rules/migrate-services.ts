@@ -58,10 +58,18 @@ type Options = readonly [
     readonly staticLayerImports: readonly string[];
     /** Local names of the imported service classes (T-1310). */
     readonly serviceImports: readonly string[];
+    /** Exported factories that build a runtime over their layer parameter and are called beside a clock layer (T-1360). */
+    readonly clockRuntimeExports: readonly string[];
   },
 ];
 const DEFAULT_OPTIONS: Options = [
-  { providedDepsExports: [], plainDepsImports: [], staticLayerImports: [], serviceImports: [] },
+  {
+    providedDepsExports: [],
+    plainDepsImports: [],
+    staticLayerImports: [],
+    serviceImports: [],
+    clockRuntimeExports: [],
+  },
 ];
 
 /** What the rule replaces a service class by: the message id and the replacement text. */
@@ -120,6 +128,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
           plainDepsImports: { type: 'array', items: { type: 'string' } },
           staticLayerImports: { type: 'array', items: { type: 'string' } },
           serviceImports: { type: 'array', items: { type: 'string' } },
+          clockRuntimeExports: { type: 'array', items: { type: 'string' } },
         },
         additionalProperties: false,
       },
@@ -135,6 +144,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
     let bindings: Bindings = new Map();
     let hinted: ReadonlySet<string> = new Set();
     let plain: PlainDeps = new Map();
+    let clockRuntimeExports: ReadonlySet<string> = new Set();
     let staticHints: StaticHints = staticHintsOf([], []);
 
     const replacing = (range: readonly [number, number], text: string) => (fixer: Fixer) =>
@@ -218,7 +228,14 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
     };
 
     const checkManagedRuntime = (node: Node, record: NodeRecord): void => {
-      const fix = managedRuntimeFix(context.sourceCode, context.filename, record, bindings, plain);
+      const fix = managedRuntimeFix(
+        context.sourceCode,
+        context.filename,
+        record,
+        bindings,
+        plain,
+        clockRuntimeExports,
+      );
       const layer = (record['arguments'] as readonly NodeRecord[])[0];
       if (fix === undefined) context.report({ node, messageId: 'fallbackLayer' });
       else if (!managedLayerPending(node, layer)) {
@@ -335,6 +352,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
         const [options] = readOptions<Options>(context, DEFAULT_OPTIONS);
         hinted = new Set(options.providedDepsExports);
         plain = plainDepsOf(options.plainDepsImports);
+        clockRuntimeExports = new Set(options.clockRuntimeExports);
         staticHints = staticHintsOf(options.staticLayerImports, options.serviceImports);
       },
       Program(program: Node): void {

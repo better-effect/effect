@@ -4,6 +4,7 @@ import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { writeAtomic } from './atomic-write.ts';
 import {
+  scanClockRuntimeFactories,
   scanImporters,
   scanMemoReads,
   scanPlainDepsImports,
@@ -43,6 +44,9 @@ export type FileHintOptions = Readonly<Record<string, Readonly<Record<string, re
 
 /** Rule that takes the provided-deps hint; it fixes the module that exports the layer factory. */
 const SERVICES_RULE = 'migrate-services';
+/** Rule that takes the clock runtime import hint: it passes the fixture clock to the factory (T-1360). */
+const TIME_RULE = 'migrate-time';
+
 /** Rule that takes the memo hint; it fixes the module that reads the memo, by its local name. */
 const CACHE_RULE = 'migrate-cache';
 /** Rule that takes the same memo hint to build the op generic from the memo, not from the read (T-1261). */
@@ -74,6 +78,13 @@ export function hintRuleOptions(
         : {}),
       serviceImports: found.serviceImports,
     };
+  }
+  const clockRuntime = scanClockRuntimeFactories(sources);
+  for (const [file, names] of clockRuntime.exports) {
+    entry(file)[SERVICES_RULE] = { ...entry(file)[SERVICES_RULE], clockRuntimeExports: names };
+  }
+  for (const [file, names] of clockRuntime.imports) {
+    entry(file)[TIME_RULE] = { runtimeFactoryImports: names };
   }
   for (const [file, names] of scanMemoReads(sources)) {
     if (names.length > 0) {

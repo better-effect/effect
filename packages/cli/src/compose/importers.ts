@@ -32,6 +32,7 @@ import type {
   CallExpression,
   ClassDeclaration,
   ClassElement,
+  ParameterDeclaration,
   ExportDeclaration,
   ExportSpecifier,
   Expression,
@@ -713,8 +714,94 @@ export interface ClockRuntimeHints {
   readonly imports: ReadonlyMap<string, readonly string[]>;
 }
 
-/** Stub (T-1360 red): the scan arrives with the green commit. */
+/** Names of the parameters of a function-like node. */
+function parameterNames(params: readonly ParameterDeclaration[]): ReadonlySet<string> {
+  return new Set(params.flatMap((param) => (isIdentifier(param.name) ? [param.name.text] : [])));
+}
+
+/** True when `body` holds `ManagedRuntime.make(<identifier in names>)`. */
+function buildsRuntimeOver(body: Node, names: ReadonlySet<string>): boolean {
+  let found = false;
+  const visit = (node: Node): void => {
+    if (found) return;
+    if (isCallExpression(node) && isRuntimeMake(node)) {
+      const arg = node.arguments[0];
+      found = arg !== undefined && isIdentifier(arg) && names.has(arg.text);
+    }
+    forEachChild(node, visit);
+  };
+  visit(body);
+  return found;
+}
+
+const isRuntimeMake = (call: CallExpression): boolean =>
+  isPropertyAccessExpression(call.expression) &&
+  isIdentifier(call.expression.expression) &&
+  call.expression.expression.text === RUNTIME_NAMESPACE &&
+  call.expression.name.text === RUNTIME_MAKE;
+
+/** Exported functions of a module that build `ManagedRuntime.make(<own parameter>)`. */
+function runtimeFactories(module: ModuleInfo): ReadonlySet<string> {
+  const found = new Set<string>();
+  for (const statement of module.source.statements) {
+    if (isFunctionDeclaration(statement) && statement.name !== undefined && statement.body) {
+      if (
+        module.exported.has(statement.name.text) &&
+        buildsRuntimeOver(statement.body, parameterNames(statement.parameters))
+      ) {
+        found.add(statement.name.text);
+      }
+    }
+  }
+  for (const [name, init] of module.variables) {
+    const value = unwrap(init);
+    if (
+      module.exported.has(name) &&
+      isArrowFunction(value) &&
+      buildsRuntimeOver(value.body, parameterNames(value.parameters))
+    ) {
+      found.add(name);
+    }
+  }
+  return found;
+}
+
+/** Text that marks a module as pinning a clock: a clock layer or a fake clock. */
+const CLOCK_MARK = /\b(?:Clock\.Clock|TestClock|fakeClock)\b/u;
+
+/**
+ * Reads the runtime factories (an exported function that builds `ManagedRuntime.make` over its own parameter) that a
+ * module calls while it also builds a clock (`Clock.Clock`, `TestClock` or `fakeClock`): the factory takes a run options
+ * parameter so the clock reaches the run (T-1360). `exports` is keyed by the module that defines the factory and lists
+ * its names, `imports` by the calling module and lists the local names it imports them as; both in path order, sorted.
+ * Relative imports only; unparsable files give nothing.
+ */
 export function scanClockRuntimeFactories(sources: ReadonlyMap<string, string>): ClockRuntimeHints {
-  const none = new Map<string, readonly string[]>();
-  return { exports: none, imports: sources.size < 0 ? none : new Map() };
+  const { modules } = collect(sources);
+  const factories = new Map<string, ReadonlySet<string>>();
+  for (const [file, module] of modules) factories.set(file, runtimeFactories(module));
+  const exports = new Map<string, Set<string>>();
+  const imports = new Map<string, Set<string>>();
+  for (const importer of modules.values()) {
+    if (!CLOCK_MARK.test(importer.source.text)) continue;
+    for (const [local, binding] of importer.imports) {
+      const target = definingTarget(modules, binding.from, binding.name);
+      if (target === undefined || factories.get(target.file)?.has(target.name) !== true) continue;
+      (exports.get(target.file) ?? exports.set(target.file, new Set()).get(target.file))?.add(
+        target.name,
+      );
+      (imports.get(importer.file) ?? imports.set(importer.file, new Set()).get(importer.file))?.add(
+        local,
+      );
+    }
+  }
+  const sorted = (
+    found: ReadonlyMap<string, ReadonlySet<string>>,
+  ): ReadonlyMap<string, readonly string[]> =>
+    new Map(
+      [...found.entries()]
+        .sort(([a], [b]) => byText(a, b))
+        .map(([file, names]) => [file, [...names].sort(byText)]),
+    );
+  return { exports: sorted(exports), imports: sorted(imports) };
 }
