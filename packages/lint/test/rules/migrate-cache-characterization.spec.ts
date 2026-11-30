@@ -715,15 +715,8 @@ const invalid: InvalidCase[] = [
         '});',
       ),
     ),
-    errors: [report('autoMemo')],
-    output: withHeader(
-      lines(
-        "import { op } from '@better-effect/core';",
-        "const load = op('load')(async ({ use }) => {",
-        '  const cache = await run(memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 }));',
-        '});',
-      ),
-    ),
+    errors: [report('fallbackCacheShape')],
+    output: null,
   },
   {
     name: "[migrate-cache] import { op } from '@better-effect/core'; / const load = op('load')(async ({ use }) => { /   const cache = use(Cache.make({ lookup: fetchItem, capacity: 10 })); / });",
@@ -1338,10 +1331,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoMemo'), report('autoCacheGet')],
     output: withHeader(
-      lines(
-        'const cache = Effect.runSync(memo(() => fetchAll(), { capacity: 1 }));',
-        'const v = cache();',
-      ),
+      lines('const cache = memo(() => fetchAll(), { capacity: 1 });', 'const v = cache();'),
     ),
   },
   {

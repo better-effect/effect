@@ -1,4 +1,4 @@
-import { posix } from 'node:path';
+import { posix, resolve } from 'node:path';
 import ts from 'typescript';
 import type { Ports } from './ports.ts';
 
@@ -186,4 +186,35 @@ export async function detectFormatter(cwd: string, ports: Ports): Promise<Format
     }
   }
   return { name: 'none', bin: '', args: [] };
+}
+
+/** What one formatter run did: the formatter it used and, when that failed, why. */
+export interface FormatOutcome {
+  readonly formatter: FormatterName;
+  /** Why the formatter failed; the files keep the text they had. */
+  readonly formatError?: string;
+}
+
+/**
+ * Formats the given files (relative to `cwd`, or absolute) with the project's own formatter, in one process.
+ * Starts no process for `none` or an empty list; a failure keeps the text and is returned, never thrown.
+ */
+export async function formatFiles(
+  cwd: string,
+  files: readonly string[],
+  ports: Ports,
+): Promise<FormatOutcome> {
+  const plan = await detectFormatter(cwd, ports);
+  if (plan.name === 'none' || files.length === 0) return { formatter: plan.name };
+  try {
+    const paths = files.map((file) => resolve(cwd, file));
+    const run = await ports.exec.run(plan.bin, [...plan.args, ...paths], cwd);
+    if (run.code === 0) return { formatter: plan.name };
+    return { formatter: plan.name, formatError: run.stderr.trim() || `exit ${String(run.code)}` };
+  } catch (cause) {
+    return {
+      formatter: plan.name,
+      formatError: cause instanceof Error ? cause.message : String(cause),
+    };
+  }
 }
