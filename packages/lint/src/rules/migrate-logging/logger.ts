@@ -21,6 +21,43 @@ function messageName(fn: NodeRecord): string | undefined {
   return nameOf(property['key']) === 'message' ? nameOf(property['value']) : undefined;
 }
 
+/** `const write = ...;` and the returned logger of `Logger.make(({ message }) => body)`, or undefined. */
+function loggerLines(
+  sourceCode: SourceCode,
+  make: NodeRecord,
+): { readonly write: string; readonly result: string } | undefined {
+  const args = make['arguments'] as readonly NodeRecord[];
+  const fn = args[0];
+  if (args.length !== 1 || fn?.['type'] !== 'ArrowFunctionExpression' || fn['async'] === true) {
+    return undefined;
+  }
+  const message = messageName(fn);
+  if (message === undefined) return undefined;
+  const body = fn['body'] as NodeRecord;
+  const bodyText = sourceCode.getText(asNode(body));
+  const wrapped = body['type'] === 'ObjectExpression' ? `(${bodyText})` : bodyText;
+  return {
+    write: `const write = (${message}: string) => ${wrapped};`,
+    result: 'return { ...consoleLogger(), debug: write, info: write, warn: write, error: write };',
+  };
+}
+
+/**
+ * Block body for a function that returns `Logger.make(({ message }) => body)` directly: the converted callback and
+ * the logger built from it, at `indent`, closed at `closeIndent`. Undefined when the callback reads more than the message.
+ */
+export function standaloneLoggerBlock(
+  sourceCode: SourceCode,
+  make: NodeRecord,
+  indent: string,
+  closeIndent: string,
+): string | undefined {
+  const lines = loggerLines(sourceCode, make);
+  return lines === undefined
+    ? undefined
+    : `{\n${indent}${lines.write}\n${indent}${lines.result}\n${closeIndent}}`;
+}
+
 /**
  * Factory entry text for `Logger.make(({ message }) => body)`: a `log` factory whose logger writes every level
  * through the callback and keeps `child` from `consoleLogger()`. Undefined when the callback reads more than the

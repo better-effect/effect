@@ -11,7 +11,7 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import { opBlock, queryOf } from './migrate-combinators/suggest.ts';
-import { loggerFactory } from './migrate-logging/logger.ts';
+import { loggerFactory, standaloneLoggerBlock } from './migrate-logging/logger.ts';
 import { LEVEL_OF, loggerArguments } from './migrate-logging/message.ts';
 import { enclosingFunction, logBodyEdits, LOGGER_TYPE } from './migrate-logging/op-body.ts';
 import type { LogStatement } from './migrate-logging/op-body.ts';
@@ -208,9 +208,45 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
       );
     };
 
+    /** `Logger.make(...)` as the expression body of an arrow function annotated `Logger.Logger<...>`. */
+    const standalone = (node: Node, record: NodeRecord): boolean => {
+      const fn = parentOf(record);
+      const annotation = fn?.['returnType'];
+      const typeNode = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
+      if (
+        fn?.['type'] !== 'ArrowFunctionExpression' ||
+        fn['body'] !== record ||
+        !isRecord(typeNode) ||
+        typeNode['type'] !== 'TSTypeReference' ||
+        !isRecord(typeNode['typeName'])
+      ) {
+        return false;
+      }
+      const named = resolveEffectMember(asNode(typeNode['typeName']), bindings);
+      if (named?.module !== 'Logger' || named.member !== 'Logger') return false;
+      const [typeStart, typeEnd] = rangeOf(typeNode);
+      const [bodyStart, bodyEnd] = rangeOf(record);
+      const block = standaloneLoggerBlock(
+        context.sourceCode,
+        record,
+        lineIndent(context.sourceCode, record),
+        lineIndent(context.sourceCode, fn),
+      );
+      if (block === undefined) return false;
+      const between = context.sourceCode.text.slice(typeEnd, bodyStart).trimEnd();
+      context.report({
+        node,
+        messageId: 'autoLogger',
+        fix: fixOf([typeStart, bodyEnd], `${LOGGER_TYPE}${between} ${block}`),
+      });
+      return true;
+    };
+
     const loggerCall = (node: Node, record: NodeRecord, use: EffectMember): void => {
       if (use.member === 'make') {
-        if (!isLayerMake(record)) context.report({ node, messageId: 'fallbackLogger' });
+        if (!isLayerMake(record) && !standalone(node, record)) {
+          context.report({ node, messageId: 'fallbackLogger' });
+        }
         return;
       }
       if (use.member !== 'layer') return;
