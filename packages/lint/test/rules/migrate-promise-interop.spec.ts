@@ -12,7 +12,7 @@ Rewrites:
 - `Effect.tryPromise(f)` (function form, no catch) widens to the typed failure `UnknownFailure`: `classify: (cause) => new UnknownFailure({ cause })`, and the rule adds `import { UnknownFailure } from './airlocks/unknown.ts';` (path relative to the file, generated file `airlocks/unknown.ts`, P-07, F2, Q-MIG-05). `Effect.try(f)` without catch is handled the same.
 - `Effect.try({ try, catch })` is the same airlock with a synchronous thunk (the call may return a plain value).
 - `Effect.promise(f)`: a rejection is a defect, so `classify: (cause) => { throw cause; }`.
-- `Effect.callback((resume, signal) => body)` becomes a Promise executor: `airlock({ classify })((signal) => new Promise<A>((resolve, reject) => body))`. `resume(Effect.succeed(v))` becomes `resolve(v)`, `resume(Effect.fail(e))` and `resume(Effect.die(d))` become `reject(e)` / `reject(d)`. `reject` is a parameter only when used. `classify` returns the cause when its `_tag` equals one of the tags of the failure classes constructed in the executor (a tag comparison, never `instanceof`), otherwise it rethrows (defect). A returned `Effect.sync(f)` finalizer becomes `signal.addEventListener('abort', f, { once: true })`; the `signal` parameter is added when the old callback did not declare it.
+- `Effect.callback((resume, signal) => body)` becomes a Promise executor: `airlock({ classify })((signal) => new Promise<A>((resolve, reject) => body))`. `resume(Effect.succeed(v))` becomes `resolve(v)`, `resume(Effect.fail(e))` and `resume(Effect.die(d))` become `reject(e)` / `reject(d)`. `reject` is a parameter only when used. `classify` returns the cause when its `name` (the failure's tag, as core `Tagged` keys it) equals one of the names of the failure classes constructed in the executor (a tag comparison, never `instanceof`), otherwise it rethrows (defect). A returned `Effect.sync(f)` finalizer becomes `signal.addEventListener('abort', f, { once: true })`; the `signal` parameter is added when the old callback did not declare it.
 - Generic type arguments of the effect call are dropped (the callback form keeps its type argument on `Promise`).
 - Inside a generator the call that is the operand of `yield*` is rewritten as a whole; migrate-gen later turns `yield*` into `await use(...)` (inner-first).
 - Imports are not edited here except `UnknownFailure` (D-YE-06 otherwise).
@@ -226,7 +226,7 @@ airlock({ classify: (cause) => { throw cause; } })(() => new Promise<SendOutcome
 Scenario: callback with fail resumes of tagged classes
   Given resumes of `Effect.fail(new Closed())` and `Effect.fail(new Refused())` next to a succeed
   When the rule runs with --fix
-  Then `Effect.fail(x)` becomes `reject(x)` and `classify` returns the cause when its `_tag` is `Closed` or `Refused` (no `instanceof`), else rethrows
+  Then `Effect.fail(x)` becomes `reject(x)` and `classify` returns the cause when its `name` is `Closed` or `Refused` (no `instanceof`), else rethrows
 ```
 ```ts
 Effect.callback<string, Closed | Refused>((resume) => {
@@ -236,7 +236,7 @@ Effect.callback<string, Closed | Refused>((resume) => {
 });
 ```
 ```ts
-airlock({ classify: (cause) => { if (typeof cause === 'object' && cause !== null && '_tag' in cause && (cause._tag === 'Closed' || cause._tag === 'Refused')) return cause as Closed | Refused; throw cause; } })(() => new Promise<string>((resolve, reject) => {
+airlock({ classify: (cause) => { if (typeof cause === 'object' && cause !== null && 'name' in cause && (cause.name === 'Closed' || cause.name === 'Refused')) return cause as Closed | Refused; throw cause; } })(() => new Promise<string>((resolve, reject) => {
   sock.on('close', () => reject(new Closed()));
   sock.on('refused', () => reject(new Refused()));
   sock.on('data', (d) => resolve(String(d)));
@@ -558,7 +558,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoCallback')],
     output: withHeader(
       lines(
-        "airlock({ classify: (cause) => { if (typeof cause === 'object' && cause !== null && '_tag' in cause && (cause._tag === 'Closed' || cause._tag === 'Refused')) return cause as Closed | Refused; throw cause; } })(() => new Promise<string>((resolve, reject) => {",
+        "airlock({ classify: (cause) => { if (typeof cause === 'object' && cause !== null && 'name' in cause && (cause.name === 'Closed' || cause.name === 'Refused')) return cause as Closed | Refused; throw cause; } })(() => new Promise<string>((resolve, reject) => {",
         "  sock.on('close', () => reject(new Closed()));",
         "  sock.on('refused', () => reject(new Refused()));",
         "  sock.on('data', (d) => resolve(String(d)));",
