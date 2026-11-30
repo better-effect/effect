@@ -52,7 +52,17 @@ export type CheckedFactories<F> = {
 
 export interface WireOptions {
   readonly signal?: AbortSignal;
+  /**
+   * What happens after a failed build (typed failure or defect). `true` (default,
+   * `WIRE_DEFAULTS.retryFailedBuild`): nothing is kept and the next run builds again. `false`: the failed
+   * result is kept and every later run gets the same failure or defect, without running a factory, until
+   * the wiring is disposed. A build that was abandoned (every caller left) is never kept.
+   */
+  readonly retryFailedBuild?: boolean;
 }
+
+/** Every default of this package, by name. */
+export const WIRE_DEFAULTS = { retryFailedBuild: true } as const;
 
 export interface Wired<D, E = never> extends AsyncDisposable {
   readonly deps: Op<D, E>;
@@ -256,6 +266,7 @@ export function wire<F extends Record<string, AnyFactory>>(
     if (typeof factory !== 'function') throw new TypeError(INVALID_INPUT_MESSAGE);
   }
   const map = factories as unknown as Readonly<Record<string, Factory>>;
+  const retryFailedBuild = options?.retryFailedBuild ?? WIRE_DEFAULTS.retryFailedBuild;
   const lingering: Array<Promise<void>> = [];
   let current: Build | undefined;
   let disposed = false;
@@ -272,7 +283,8 @@ export function wire<F extends Record<string, AnyFactory>>(
       current = fresh;
       lingering.push(fresh.settled);
       void fresh.result.then((final) => {
-        if (final.kind !== 'ok' && current === fresh) current = undefined;
+        const kept = !retryFailedBuild && final.kind !== 'aborted';
+        if (final.kind !== 'ok' && !kept && current === fresh) current = undefined;
       });
     }
     const build = current;
