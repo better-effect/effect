@@ -196,11 +196,12 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
     const resourceParts = (
       shape: ResourceShape,
       useName: string,
+      site: NodeRecord,
     ): { acquireQuery: string | undefined; useQuery: string; useLines: string[] } | undefined => {
       const { acquire, use, result, statements, useIsName, binding } = shape;
       const inlineAcquire = migratedOpThunk(acquire) !== undefined;
-      const acquireQuery = inlineAcquire ? undefined : queryOf(acquire, coreOf, text);
-      const bodyQuery = queryOf(result, coreOf, text);
+      const acquireQuery = inlineAcquire ? undefined : queryOf(acquire, coreOf, text, site);
+      const bodyQuery = queryOf(result, coreOf, text, site);
       const useQuery =
         useIsName && bodyQuery !== undefined ? `ReturnType<${bodyQuery}>` : bodyQuery;
       const names = new Set([binding]);
@@ -234,14 +235,16 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
         context.report({ node, messageId: 'pendingInner' });
         return;
       }
-      const parts = resourceParts(shape, useName);
+      const parts = resourceParts(shape, useName, record);
       if (parts === undefined) {
         context.report({ node, messageId: 'fallbackResourceShape' });
         return;
       }
       const { acquireQuery, useQuery, useLines } = parts;
       const releaseQuery =
-        released.operand === undefined ? undefined : queryOf(released.operand, coreOf, text);
+        released.operand === undefined
+          ? undefined
+          : queryOf(released.operand, coreOf, text, record);
       const block = opBlock(
         context.sourceCode,
         [...optional(acquireQuery, 'ErrorOf'), `ErrorOf<${useQuery}>`],
@@ -273,8 +276,8 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
         context.report({ node, messageId: 'pendingInner' });
         return;
       }
-      const operandQuery = queryOf(operand, coreOf);
-      const cleanupQuery = queryOf(cleanup, coreOf);
+      const operandQuery = queryOf(operand, coreOf, undefined, record);
+      const cleanupQuery = queryOf(cleanup, coreOf, undefined, record);
       if (operandQuery === undefined || cleanupQuery === undefined) {
         context.report({ node, messageId: 'fallbackResourceShape' });
         return;

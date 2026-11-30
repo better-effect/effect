@@ -108,7 +108,7 @@ export function wrapperSpecOf(
   coreOf: CoreCallee,
   text: TextOf,
 ): WrapperSpec | undefined {
-  const query = queryOf(operand, coreOf, text);
+  const query = queryOf(operand, coreOf, text, operand);
   const shape = mapShapeOf(map);
   if (query === undefined || shape === undefined) return undefined;
   const keys = [...shape.types.map((type) => `keyof ${type}`), ...shape.keys];

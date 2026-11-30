@@ -3,9 +3,9 @@ import { emittedName } from '../../kit/emitted-names.ts';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
-import { declaredBy } from '../../kit/effect-bindings.ts';
 import type { EffectMember } from '../../kit/effect-bindings.ts';
 import { withOpName } from '../../kit/op-naming.ts';
+import { inScopeAt, isModuleName, typeofRoots } from '../../kit/spec-scope.ts';
 
 function nameOf(node: unknown): string | undefined {
   return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
@@ -111,7 +111,7 @@ function memberQueries(
   const queries: string[] = [];
   for (const member of members) {
     if (!isRecord(member) || member['type'] === 'SpreadElement') return undefined;
-    const query = queryOf(member, coreOf, text);
+    const query = readQuery(member, coreOf, text);
     if (query === undefined) return undefined;
     queries.push(query);
   }
@@ -132,7 +132,7 @@ function isMapMember(callee: unknown): boolean {
 function arrowQuery(mapper: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
   const body = mapper['type'] === 'ArrowFunctionExpression' ? mapper['body'] : undefined;
   return isRecord(body) && body['type'] !== 'BlockStatement'
-    ? queryOf(body, coreOf, text)
+    ? readQuery(body, coreOf, text)
     : undefined;
 }
 
@@ -212,7 +212,7 @@ function innerQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | und
   const [operand] = args;
   return operand === undefined || operand['type'] === 'SpreadElement'
     ? undefined
-    : queryOf(operand, coreOf, text);
+    : readQuery(operand, coreOf, text);
 }
 
 /** `settle(op)`: never fails, keeps the deps of `op`. */
@@ -299,65 +299,6 @@ function readableCombinatorQuery(
 /** `[tag, query]` of each handler of a recover: the tag text (`'Boom'`) and the query of what the handler returns. */
 type HandlerQueries = readonly (readonly [string, string])[];
 
-/** Root name of every `typeof <path>` in a type text. */
-const TYPEOF_ROOT = /typeof ([A-Za-z_$][\w$]*)/g;
-
-const FUNCTION_TYPES: ReadonlySet<string> = new Set([
-  'ArrowFunctionExpression',
-  'FunctionExpression',
-  'FunctionDeclaration',
-]);
-
-/** True when `node` or any node inside it declares `name` (a parameter, a local, a hoisted `var`, a catch binding). */
-function declaresWithin(node: NodeRecord, name: string): boolean {
-  return (
-    declaredBy(node).has(name) || childNodes(node).some((child) => declaresWithin(child, name))
-  );
-}
-
-/** True when the module declares or imports `name` at its top level. */
-function programBinds(program: NodeRecord, name: string): boolean {
-  if (declaredBy(program).has(name)) return true;
-  return (program['body'] as readonly NodeRecord[]).some(
-    (statement) =>
-      statement['type'] === 'ImportDeclaration' &&
-      (statement['specifiers'] as readonly NodeRecord[]).some(
-        (specifier) => nameOf(specifier['local']) === name,
-      ),
-  );
-}
-
-/** The scopes from `from` up to the program, without it; undefined when the parents do not lead to a program. */
-function scopesUpToProgram(
-  from: NodeRecord,
-): { readonly scopes: readonly NodeRecord[]; readonly program: NodeRecord } | undefined {
-  const scopes: NodeRecord[] = [];
-  for (let at: NodeRecord | undefined = from; at !== undefined; at = parentOf(at)) {
-    if (at['type'] === 'Program') return { scopes, program: at };
-    scopes.push(at);
-  }
-  return undefined;
-}
-
-/** True when `scope` binds `name`: a function anywhere inside it (a hoisted `var` too), any other scope directly. */
-function bindsLocally(scope: NodeRecord, name: string): boolean {
-  return FUNCTION_TYPES.has(String(scope['type']))
-    ? declaresWithin(scope, name)
-    : declaredBy(scope).has(name);
-}
-
-/**
- * True when `name`, read where `from` stands, is a top-level declaration or import of the module: no function around
- * `from` declares it anywhere inside, and no block, loop or catch clause between `from` and the program does. Such a
- * name is in scope at any op spec of the module. False when the parents do not lead to the program (the repair
- * stage's view of a `use` argument has no parent links), so an unproven name is never written.
- */
-function isModuleName(from: NodeRecord, name: string): boolean {
-  const found = scopesUpToProgram(from);
-  if (found === undefined || found.scopes.some((scope) => bindsLocally(scope, name))) return false;
-  return programBinds(found.program, name);
-}
-
 /**
  * Query of an inline arrow handler (`(e) => onBoom(e)`): the query of its expression body, which is what the handler
  * returns, when every name the query reads with `typeof` is a module name where the arrow stands. A parameter of the
@@ -371,8 +312,7 @@ function inlineHandlerQuery(
 ): string | undefined {
   const query = handler['async'] === true ? undefined : arrowQuery(handler, coreOf, text);
   if (query === undefined) return undefined;
-  const roots = [...query.matchAll(TYPEOF_ROOT)].map(([, root]) => root ?? '');
-  return roots.every((root) => isModuleName(handler, root)) ? query : undefined;
+  return typeofRoots(query).every((root) => isModuleName(handler, root)) ? query : undefined;
 }
 
 /**
@@ -466,18 +406,8 @@ function migratedOpQuery(call: NodeRecord, text: TextOf): string | undefined {
   return `ReturnType<ReturnType<typeof op<${spec}>>>`;
 }
 
-/**
- * `typeof f` for a path, `ReturnType<typeof f>` for a call of a path; undefined for anything else.
- * `ReturnType<typeof map>` of a GENERIC function drops its type arguments (`Op<unknown, unknown, {}>`), so a call of a
- * generic core combinator (one bound to `@better-effect/core`, see `coreCalleeOf`) is read from its op arguments:
- * `map(inner, f)` is the query of `inner`, `settle`/`timeout`/`provide`/`all`/`race`/`any` an op type built from the
- * queries of their ops, `recover` by handlers it can name the op type of core's `Recovered`, and a combinator whose
- * result the syntax cannot state (`mapError`, `orElse`, a recover by a handler over a local, ...) has no query: the
- * caller falls back instead of writing a wrong spec. A call of any other function,
- * including an own function named `map`, keeps `ReturnType<typeof f>`. A `coreOf` composed with `effectFormOf` also
- * reads the Effect forms of those combinators (T-1370) and gives no query for a call of any other `effect` member.
- */
-export function queryOf(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
+/** Query of `node` before the scope check (see `queryOf`); the combinator readers recurse through it. */
+function readQuery(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
   if (node['type'] === 'CallExpression') {
     const migrated = text === undefined ? undefined : migratedOpQuery(node, text);
     if (migrated !== undefined) return migrated;
@@ -490,6 +420,46 @@ export function queryOf(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): st
   }
   const path = entityPath(node);
   return path === undefined ? undefined : `typeof ${path}`;
+}
+
+/**
+ * `typeof f` for a path, `ReturnType<typeof f>` for a call of a path; undefined for anything else.
+ * `ReturnType<typeof map>` of a GENERIC function drops its type arguments (`Op<unknown, unknown, {}>`), so a call of a
+ * generic core combinator (one bound to `@better-effect/core`, see `coreCalleeOf`) is read from its op arguments:
+ * `map(inner, f)` is the query of `inner`, `settle`/`timeout`/`provide`/`all`/`race`/`any` an op type built from the
+ * queries of their ops, `recover` by handlers it can name the op type of core's `Recovered`, and a combinator whose
+ * result the syntax cannot state (`mapError`, `orElse`, a recover by a handler over a local, ...) has no query: the
+ * caller falls back instead of writing a wrong spec. A call of any other function,
+ * including an own function named `map`, keeps `ReturnType<typeof f>`. A `coreOf` composed with `effectFormOf` also
+ * reads the Effect forms of those combinators (T-1370) and gives no query for a call of any other `effect` member.
+ *
+ * Every name the query reads with `typeof` must be in scope at the op spec (T-1395): `site` is the outermost node
+ * between `node` and the spec (the generator body, a callback around `node`, `node` itself), and a query that names
+ * something declared inside it (a callback parameter, a body local, a shadowing block local) is undefined. Without a
+ * `site` nothing is checked: the repair stage reads a view without parameters and checks the scope itself.
+ */
+export function queryOf(
+  node: NodeRecord,
+  coreOf: CoreCallee,
+  text?: TextOf,
+  site?: NodeRecord,
+): string | undefined {
+  return scopedAt(readQuery(node, coreOf, text), site);
+}
+
+/** `type` when there is no `site` or nothing it reads with `typeof` is declared inside `site` (see `queryOf`). */
+function scopedAt(type: string | undefined, site: NodeRecord | undefined): string | undefined {
+  return site === undefined ? type : inScopeAt(type, site);
+}
+
+/** Recovered entries (see `recoveredParts`) when neither names anything declared inside `site`. */
+function scopedParts(
+  parts: CallSpecParts | undefined,
+  site: NodeRecord | undefined,
+): CallSpecParts | undefined {
+  return parts === undefined || scopedAt(`${parts.error} & ${parts.deps}`, site) === undefined
+    ? undefined
+    : parts;
 }
 
 /** Class name of a `new X(...)` expression. */
@@ -604,21 +574,27 @@ export function textOf(sourceCode: SourceCode, node: NodeRecord): string {
  * inline arrow over module names stands for its body's query, T-1389); with a handler it cannot name at the op spec
  * it keeps the deps of `op` and no errors entry, so the repair stage adds what tsc reports. Any other core combinator
  * call states nothing: `ReturnType<typeof all>` of a generic function erases its type arguments, so naming it would
- * declare the wrong deps. Undefined when the callee is not a path.
+ * declare the wrong deps. With a `site` (see `queryOf`), an entry that names something declared inside it is dropped
+ * the same way (T-1395): a recover keeps the deps of `op` when those are in scope, any other call keeps no entry, so
+ * an out-of-scope name is never written and repair adds what tsc reports. Undefined when the callee is not a path.
  */
 export function callSpecOf(
   node: NodeRecord,
   coreOf: CoreCallee,
   text?: TextOf,
+  site?: NodeRecord,
 ): CallSpec | undefined {
   const core = coreOf(node['callee']);
   const args = node['arguments'] as Args;
   const recovering = core !== undefined && RECOVERING.has(core);
-  const recovered = recovering ? recoveredParts(core, args, coreOf, text) : undefined;
+  const recovered = recovering
+    ? scopedParts(recoveredParts(core, args, coreOf, text), site)
+    : undefined;
   if (recovered !== undefined) return recovered;
-  const query = queryOf(node, coreOf, text);
+  const raw = readQuery(node, coreOf, text);
+  const query = scopedAt(raw, site);
   if (query !== undefined) return { error: `ErrorOf<${query}>`, deps: `Deps<${query}>` };
-  if (core === undefined || !COMBINATORS.has(core)) return undefined;
-  const inner = recovering ? innerQuery(args, coreOf, text) : undefined;
+  if (raw === undefined && (core === undefined || !COMBINATORS.has(core))) return undefined;
+  const inner = recovering ? scopedAt(innerQuery(args, coreOf, text), site) : undefined;
   return { error: '', deps: inner === undefined ? undefined : `Deps<${inner}>` };
 }

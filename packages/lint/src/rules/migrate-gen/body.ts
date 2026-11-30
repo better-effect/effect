@@ -8,6 +8,7 @@ import type { EffectMember } from '../../kit/effect-bindings.ts';
 import { coreCalleeOf } from '../../kit/core-callee.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
 import { depKey } from '../../kit/names.ts';
+import { inScopeAt } from '../../kit/spec-scope.ts';
 import { callSpecOf, effectFormOf } from '../migrate-combinators/suggest.ts';
 import { failureStatementRange, isFailure } from './failure.ts';
 import type { FailureScope } from './failure.ts';
@@ -305,9 +306,12 @@ class Renderer {
   private readonly memoLocals = new Map<string, string>();
   /** Core callees, then `effect` members: an operand still in its Effect form is read as its core form (T-1370). */
   private readonly combinatorOf: CoreCallee;
+  /** The generator body: what it declares is out of scope at the op spec, so no spec entry names it (T-1395). */
+  private readonly body: NodeRecord;
 
   constructor(env: BodyEnv, body: NodeRecord) {
     this.env = env;
+    this.body = body;
     const coreOf = coreCalleeOf(env.sourceCode);
     this.combinatorOf = (callee) =>
       coreOf(callee) ?? effectFormOf(effectMemberOf(callee, env.bindings));
@@ -526,7 +530,7 @@ class Renderer {
   private plainCall(call: NodeRecord, callee: unknown): string | undefined {
     const memo = this.boundMemo(callee);
     if (memo !== undefined) return this.memoCall(memo, call);
-    const spec = callSpecOf(call, this.combinatorOf, (node) => this.text(node));
+    const spec = callSpecOf(call, this.combinatorOf, (node) => this.text(node), this.body);
     return spec === undefined ? undefined : this.use(call, spec.error, spec.deps);
   }
 
@@ -547,11 +551,14 @@ class Renderer {
     return wrap ? `(${text})` : text;
   }
 
+  /** `yield* <path>` is typed from the path; a path rooted at a body local is used with no entry (T-1395). */
   private query(operand: NodeRecord, target: unknown): string | undefined {
     const path = entityPath(target);
     if (path === undefined) return undefined;
-    const subject = `typeof ${path}`;
-    return this.use(operand, `ErrorOf<${subject}>`, `Deps<${subject}>`);
+    const subject = inScopeAt(`typeof ${path}`, this.body);
+    return subject === undefined
+      ? this.use(operand, '', undefined)
+      : this.use(operand, `ErrorOf<${subject}>`, `Deps<${subject}>`);
   }
 }
 
