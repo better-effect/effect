@@ -1,0 +1,166 @@
+import type { SourceCode } from '@oxlint/plugins';
+import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import type { NodeRecord } from '../../kit/ast.ts';
+import { resolveEffectMember } from '../../kit/effect-bindings.ts';
+import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import { applyEdits } from '../../kit/edits.ts';
+import type { Edit } from '../../kit/edits.ts';
+import { releaseText } from './release.ts';
+import { identifierNames, valueReadEdits, valueReadText } from './rename.ts';
+
+type Bindings = ReadonlyMap<string, EffectBinding>;
+
+/** What the rule reports on one `acquireRelease` or `addFinalizer` call of an op body. */
+export interface SiteReport {
+  readonly messageId: string;
+  readonly auto: boolean;
+}
+
+/** Rewrite of one op body: the edits, the report of each site call, and the call that owns the whole fix. */
+export interface BodyPlan {
+  readonly edits: readonly Edit[];
+  readonly sites: ReadonlyMap<NodeRecord, SiteReport>;
+  /** The first rewritten site: it carries the fix of a body that is not inside `Effect.scoped`. */
+  readonly owner: NodeRecord | undefined;
+}
+
+/** Name of the first finalizer resource; later ones get a counter. */
+export const FINALIZER_NAME = 'finalizer';
+
+function nameOf(node: unknown): string | undefined {
+  return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
+}
+
+function effectMember(node: unknown, bindings: Bindings): string | undefined {
+  if (!isRecord(node) || node['type'] !== 'CallExpression' || !isRecord(node['callee'])) {
+    return undefined;
+  }
+  const callee = node['callee'];
+  if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return undefined;
+  const used = resolveEffectMember(asNode(callee), bindings);
+  return used?.module === 'Effect' ? used.member : undefined;
+}
+
+/** `await use(<call>)` as an expression: the inner call, when its callee is `use`. */
+function awaitedUse(node: unknown): NodeRecord | undefined {
+  if (!isRecord(node) || node['type'] !== 'AwaitExpression') return undefined;
+  const call = node['argument'];
+  if (!isRecord(call) || call['type'] !== 'CallExpression' || nameOf(call['callee']) !== 'use') {
+    return undefined;
+  }
+  const args = call['arguments'] as readonly NodeRecord[];
+  return args.length === 1 ? args[0] : undefined;
+}
+
+interface Site {
+  readonly kind: 'acquire' | 'finalizer';
+  readonly statement: NodeRecord;
+  readonly call: NodeRecord;
+  readonly binding: string | undefined;
+}
+
+function siteOf(statement: NodeRecord, bindings: Bindings): Site | undefined {
+  if (statement['type'] === 'VariableDeclaration') {
+    const declarations = statement['declarations'] as readonly NodeRecord[];
+    const declarator = declarations[0];
+    const call = declarator === undefined ? undefined : awaitedUse(declarator['init']);
+    const binding = nameOf(declarator?.['id']);
+    if (declarations.length !== 1 || call === undefined || binding === undefined) return undefined;
+    return effectMember(call, bindings) === 'acquireRelease'
+      ? { kind: 'acquire', statement, call, binding }
+      : undefined;
+  }
+  if (statement['type'] !== 'ExpressionStatement') return undefined;
+  const call = awaitedUse(statement['expression']);
+  return call !== undefined && effectMember(call, bindings) === 'addFinalizer'
+    ? { kind: 'finalizer', statement, call, binding: undefined }
+    : undefined;
+}
+
+/** The statements of an op body function that bind or register resources, rewritten as `await using` declarations. */
+export function planBody(sourceCode: SourceCode, bindings: Bindings, fn: NodeRecord): BodyPlan {
+  const block = fn['body'];
+  const statements =
+    isRecord(block) && Array.isArray(block['body']) ? (block['body'] as readonly NodeRecord[]) : [];
+  const edits: Edit[] = [];
+  const sites = new Map<NodeRecord, SiteReport>();
+  const bound = new Set<string>();
+  const taken = new Set(identifierNames(fn));
+  let owner: NodeRecord | undefined;
+  let finalizers = 0;
+  for (const statement of statements) {
+    const site = siteOf(statement, bindings);
+    if (site === undefined) {
+      edits.push(...(valueReadEdits(statement, bound) ?? []));
+      continue;
+    }
+    const args = site.call['arguments'] as readonly NodeRecord[];
+    const isAcquire = site.kind === 'acquire';
+    const acquire = isAcquire ? args[0] : undefined;
+    const release = isAcquire ? args[1] : args[0];
+    const acquireText =
+      acquire === undefined ? undefined : valueReadText(sourceCode, acquire, bound);
+    const released = releaseText(sourceCode, bindings, release, bound);
+    const wrongShape =
+      args.length !== (isAcquire ? 2 : 1) ||
+      acquire?.['type'] === 'SpreadElement' ||
+      (isAcquire && acquireText === undefined);
+    if (wrongShape) {
+      sites.set(site.call, { messageId: 'fallbackResourceShape', auto: false });
+      continue;
+    }
+    if (released.kind !== 'ok') {
+      const messageId = released.kind === 'exit' ? 'fallbackReleaseExit' : 'fallbackRelease';
+      sites.set(site.call, { messageId, auto: false });
+      continue;
+    }
+    let text: string;
+    if (isAcquire && site.binding !== undefined) {
+      text = `await using ${site.binding} = await use(resource(${acquireText ?? ''}, ${released.text}));`;
+      bound.add(site.binding);
+    } else {
+      finalizers += 1;
+      let name = finalizers === 1 ? FINALIZER_NAME : `${FINALIZER_NAME}${String(finalizers)}`;
+      while (taken.has(name)) {
+        finalizers += 1;
+        name = `${FINALIZER_NAME}${String(finalizers)}`;
+      }
+      text = `await using ${name} = await use(resource(op()(async () => undefined), ${released.text}));`;
+    }
+    edits.push({ range: rangeOf(site.statement), text });
+    sites.set(site.call, { messageId: isAcquire ? 'autoResource' : 'autoFinalizer', auto: true });
+    owner ??= site.call;
+  }
+  return { edits, sites, owner };
+}
+
+/** Fix over the span of the edits of a body plan: from the first edit to the last. */
+export function spanFix(
+  sourceCode: SourceCode,
+  edits: readonly Edit[],
+): { readonly range: readonly [number, number]; readonly text: string } | undefined {
+  const first = edits.reduce<number | undefined>(
+    (low, edit) => (low === undefined ? edit.range[0] : Math.min(low, edit.range[0])),
+    undefined,
+  );
+  const last = edits.reduce<number | undefined>(
+    (high, edit) => (high === undefined ? edit.range[1] : Math.max(high, edit.range[1])),
+    undefined,
+  );
+  if (first === undefined || last === undefined) return undefined;
+  return { range: [first, last], text: applyEdits(sourceCode, [first, last], edits) };
+}
+
+/** Nearest enclosing function of a node. */
+export function enclosingFunction(from: NodeRecord): NodeRecord | undefined {
+  let current = parentOf(from);
+  while (
+    current !== undefined &&
+    current['type'] !== 'ArrowFunctionExpression' &&
+    current['type'] !== 'FunctionExpression' &&
+    current['type'] !== 'FunctionDeclaration'
+  ) {
+    current = parentOf(current);
+  }
+  return current;
+}

@@ -491,32 +491,40 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
   }),
   migrate(
     'migrate-resources',
-    'Acquire/release and ensuring become resource and try/finally',
-    'suggestion',
+    'Acquire/release and ensuring become resource, await using and try/finally',
+    'fix',
     {
-      suggestResource: [
-        'An acquire/release pair has a better-effect form',
-        'Replace it with `resource(...)` and `await using`; see `#resources`',
+      autoResource: [
+        'Acquire and release of Effect have a counterpart',
+        'Write `await using x = await use(resource(acquire, release))` and read the value as `x.value`; see `#resources`',
       ],
-      toResource: [
-        'The resource is acquired the Effect way',
-        'Rewrite it into `resource(...)` bound with `await using`',
+      autoEnsuring: [
+        'A finalizer of Effect has no counterpart',
+        'Write `try { ... } finally { await use(shield(cleanup)); }`; see `#resources`',
       ],
-      suggestEnsuring: [
-        'An `ensuring` call has a better-effect form',
-        'Replace it with a try/finally; see `#resources`',
+      autoFinalizer: [
+        'A scope finalizer has no counterpart',
+        'Put a resource with a no-op acquire in its place: `await using f = await use(resource(op()(async () => undefined), release))`; see `#resources`',
       ],
-      toTryFinally: [
-        'The cleanup is attached the Effect way',
-        'Rewrite it into a try/finally body',
+      autoScoped: [
+        'A scope is the body of an op',
+        'Drop `Effect.scoped`, because `await using` releases at the end of the body; see `#resources`',
       ],
-      manualResource: [
-        'This resource scope has no automatic migration',
-        'Rewrite it by hand; see `#resources`',
+      fallbackReleaseExit: [
+        '`release` receives only the value, never the exit',
+        'Handle the exit inside the using code with `try` and `catch`, and release by value; see `#resources`',
       ],
-      manualReleaseExit: [
-        'A release receives only the value, never the exit',
-        'Rewrite the release without the exit; see `#resources`',
+      fallbackRelease: [
+        'The release is not a function literal, so its effect cannot be seen',
+        'Write `resource(acquire, (x) => { ... })` with a plain or async body; see `#resources`',
+      ],
+      fallbackResourceShape: [
+        'This resource call has a shape with no automatic rewrite',
+        'Write `await using x = await use(resource(acquire, release))` by hand; see `#resources`',
+      ],
+      pendingInner: [
+        'An argument still holds an Effect call that another migration rule rewrites first',
+        'Keep this call as it is, because the inner rule converts it first, then run this rule again',
       ],
     },
     'migrate-resources-logging',
