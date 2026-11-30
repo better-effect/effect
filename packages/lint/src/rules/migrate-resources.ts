@@ -67,6 +67,17 @@ function opBodyFunction(node: unknown): NodeRecord | undefined {
   return isOp && fn !== undefined && fn['type'] !== 'SpreadElement' ? fn : undefined;
 }
 
+/** `lines` then `last`, or undefined when one of `lines` has no text. */
+function linesThen(lines: readonly (string | undefined)[], last: string): string[] | undefined {
+  const out: string[] = [];
+  for (const line of lines) {
+    if (line === undefined) return undefined;
+    out.push(line);
+  }
+  out.push(last);
+  return out;
+}
+
 /** Name of the op context member for a body that already has the identifiers `taken`: `use`, else `useOp`, `useOp2`, ... */
 function freshUseName(taken: ReadonlySet<string>): string {
   if (!taken.has('use')) return 'use';
@@ -201,13 +212,8 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
       );
       if (acquireQuery === undefined && !inlineAcquire) return undefined;
       if (useQuery === undefined || resultText === undefined) return undefined;
-      const lines: string[] = [];
-      for (const line of before) {
-        if (line === undefined) return undefined;
-        lines.push(line);
-      }
-      lines.push(`return await ${useName}(${resultText});`);
-      return { acquireQuery, useQuery, useLines: lines };
+      const useLines = linesThen(before, `return await ${useName}(${resultText});`);
+      return useLines === undefined ? undefined : { acquireQuery, useQuery, useLines };
     };
 
     const acquireUseRelease = (node: Node, record: NodeRecord): void => {

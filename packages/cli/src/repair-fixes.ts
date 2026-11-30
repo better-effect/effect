@@ -1,5 +1,8 @@
 import { posix } from 'node:path';
+import { callSpecOf } from '@better-effect/lint';
+import type { CoreCallee } from '@better-effect/lint';
 import ts from 'typescript';
+import { coreCalleeOfFile, estreeView } from './repair-estree.ts';
 import type { ImportExtension, ImportStyle, TsDiagnostic } from './types.ts';
 
 /** One text replacement of a source file, in offsets of the original text. */
@@ -22,13 +25,23 @@ const MESSAGE_DEP = /use: dep not declared: /;
 
 const TAG_IN_MESSAGE = /use: error not declared: ([^"]+)"/;
 const PLAIN_NAME = /^[A-Za-z_$][\w$]*$/;
+/** Root name of every `typeof <path>` in a type text. */
+const TYPEOF_ROOT = /typeof ([A-Za-z_$][\w$]*)/g;
+/** Core type names an operand query can spell (`Op<unknown, E, R>`, `ErrorOf<q>`, `Deps<q>`, `... | Timeout`). */
+const CORE_TYPE_NAME = /(?<![\w$.])(Deps|ErrorOf|Op|Timeout)(?![\w$])/g;
 
-/** `needs` is the core type the added text refers to (so its import is added), absent for a plain tag name. */
+/** `needs` are the core types the added text refers to (so their import is added), empty for a plain tag name. */
 type Addition = {
   readonly kind: 'errors' | 'deps';
   readonly type: string;
-  readonly needs?: 'ErrorOf' | 'Deps';
+  readonly needs: readonly string[];
 };
+
+/** One file under repair and its resolver of core callees. */
+interface SpecReader {
+  readonly file: ts.SourceFile;
+  readonly coreOf: CoreCallee;
+}
 
 /** Walks from `node` to the root and returns the first ancestor (or the node itself) that satisfies `test`. */
 function closest(node: ts.Node, test: (candidate: ts.Node) => boolean): ts.Node | undefined {
@@ -96,27 +109,58 @@ function enclosingOp(
   return undefined;
 }
 
-/** Type text that names the failure or deps of the argument of `use`, or `undefined` for a shape we do not read. */
+/**
+ * Type text that names the failure or deps of the argument of `use`, or `undefined` for a shape we do not read. The
+ * answer is the one the migrate rules give (`callSpecOf` of `@better-effect/lint`): a call of a path is
+ * `ReturnType<typeof f>`, a generic core combinator is read through its operands (`all(xs.map((x) => f(x)))`,
+ * `provide(f(a), { db })`, `recover(f(a), handlers)` for deps), and one whose result the syntax cannot state gets no
+ * entry: `ReturnType<typeof all>` erases the type arguments, so it would declare nothing and hide the diagnostic.
+ */
 function typeOfArgument(
   arg: ts.Expression,
-  wrapper: 'ErrorOf' | 'Deps',
-  file: ts.SourceFile,
+  kind: Addition['kind'],
+  reader: SpecReader,
 ): string | undefined {
-  if (ts.isCallExpression(arg)) {
-    if (!isTypeofPath(arg.expression)) return undefined;
-    if (isLocalToOp(rootIdentifier(arg.expression), arg)) return undefined;
-    return `${wrapper}<ReturnType<typeof ${arg.expression.getText(file)}>>`;
-  }
-  if (ts.isIdentifier(arg))
-    return isLocalToOp(arg, arg) ? undefined : `${wrapper}<typeof ${arg.text}>`;
-  return undefined;
+  const view = estreeView(arg, reader.file);
+  const spec = callSpecOf(view.node, reader.coreOf, view.text);
+  const type = kind === 'errors' ? spec?.error : spec?.deps;
+  if (type === undefined || type === '') return undefined;
+  return inScopeAtSpec(type, arg) ? type : undefined;
 }
 
-/** True for an identifier or a property-access chain ending in one: the only callees valid after `typeof`. */
-function isTypeofPath(expression: ts.Expression): boolean {
-  let at = expression;
-  while (ts.isPropertyAccessExpression(at)) at = at.expression;
-  return ts.isIdentifier(at);
+/** True when every name `type` reads with `typeof` is in scope at the op spec: bound neither inside `arg` nor in the op body. */
+function inScopeAtSpec(type: string, arg: ts.Expression): boolean {
+  const inner = namesBoundIn(arg);
+  for (const [, root] of type.matchAll(TYPEOF_ROOT)) {
+    if (root === undefined || inner.has(root) || isLocalToOp(root, arg)) return false;
+  }
+  return true;
+}
+
+/** Parameter and variable names bound anywhere inside `node` (the `x` of `xs.map((x) => x.load())`). */
+function namesBoundIn(node: ts.Node): ReadonlySet<string> {
+  const names = new Set<string>();
+  const visit = (at: ts.Node): void => {
+    if (ts.isParameter(at) || ts.isVariableDeclaration(at)) addBoundNames(at.name, names);
+    ts.forEachChild(at, visit);
+  };
+  visit(node);
+  return names;
+}
+
+function addBoundNames(binding: ts.BindingName, names: Set<string>): void {
+  if (ts.isIdentifier(binding)) {
+    names.add(binding.text);
+    return;
+  }
+  for (const element of binding.elements) {
+    if (!ts.isOmittedExpression(element)) addBoundNames(element.name, names);
+  }
+}
+
+/** Core type names `type` refers to, so their import can be added. */
+function coreTypesIn(type: string): readonly string[] {
+  return [...new Set([...type.matchAll(CORE_TYPE_NAME)].map((match) => match[1] ?? ''))];
 }
 
 /** Names declared at the top of `file` or imported into it: the only names valid at an op spec. */
@@ -147,12 +191,6 @@ function tagsOfMessage(message: string, file: ts.SourceFile): readonly string[] 
   return tags.every((tag) => PLAIN_NAME.test(tag) && known.has(tag)) ? tags : undefined;
 }
 
-function rootIdentifier(expression: ts.Expression): ts.Identifier | undefined {
-  let at = expression;
-  while (ts.isPropertyAccessExpression(at) || ts.isElementAccessExpression(at)) at = at.expression;
-  return ts.isIdentifier(at) ? at : undefined;
-}
-
 /** True when a block declares `name` with a variable statement. */
 function blockDeclares(block: ts.Block, name: string): boolean {
   return block.statements.some(
@@ -173,10 +211,9 @@ function scopeVerdict(at: ts.Node, name: string): boolean | undefined {
 }
 
 /** True when `root` is bound inside the op body around `from` (a local or parameter), so it is out of scope at the op spec. */
-function isLocalToOp(root: ts.Identifier | undefined, from: ts.Node): boolean {
-  if (root === undefined) return false;
+function isLocalToOp(root: string, from: ts.Node): boolean {
   for (let at: ts.Node = from.parent; !ts.isSourceFile(at); at = at.parent) {
-    const verdict = scopeVerdict(at, root.text);
+    const verdict = scopeVerdict(at, root);
     if (verdict !== undefined) return verdict;
   }
   return false;
@@ -342,43 +379,43 @@ function diagnosticKind(message: string): Addition['kind'] | undefined {
   return MESSAGE_DEP.test(message) ? 'deps' : undefined;
 }
 
-/** What to add for one diagnostic: the types named by `typeof` the argument, else the tags of the message (errors only). */
+/** What to add for one diagnostic: the operand type of the argument, else the tags of the message (errors only). */
 function additionsFor(
   kind: Addition['kind'],
   arg: ts.Expression,
   message: string,
-  file: ts.SourceFile,
+  reader: SpecReader,
 ): readonly Addition[] {
-  const wrapper = kind === 'errors' ? 'ErrorOf' : 'Deps';
-  const type = typeOfArgument(arg, wrapper, file);
-  if (type !== undefined) return [{ kind, type, needs: wrapper }];
+  const type = typeOfArgument(arg, kind, reader);
+  if (type !== undefined) return [{ kind, type, needs: coreTypesIn(type) }];
   if (kind !== 'errors') return [];
-  return (tagsOfMessage(message, file) ?? []).map((tag) => ({ kind, type: tag }));
+  return (tagsOfMessage(message, reader.file) ?? []).map((tag) => ({ kind, type: tag, needs: [] }));
 }
 
 /** The op and the additions one diagnostic asks for; `undefined` when it names nothing we can widen. */
 function additionOf(
-  file: ts.SourceFile,
+  reader: SpecReader,
   diagnostic: TsDiagnostic,
 ): { readonly target: OpTarget; readonly found: readonly Addition[] } | undefined {
   const kind = diagnosticKind(diagnostic.message);
   if (kind === undefined) return undefined;
+  const { file } = reader;
   const position = file.getPositionOfLineAndCharacter(diagnostic.line - 1, diagnostic.column - 1);
   const used = useCallAt(file, position);
   const target = used === undefined ? undefined : enclosingOp(used.call);
   if (target === undefined || used === undefined) return undefined;
-  const found = additionsFor(kind, used.arg, diagnostic.message, file);
+  const found = additionsFor(kind, used.arg, diagnostic.message, reader);
   return found.length === 0 ? undefined : { target, found };
 }
 
 /** Additions per op builder, in the order the diagnostics name them. */
 function collectAdditions(
-  file: ts.SourceFile,
+  reader: SpecReader,
   diagnostics: readonly TsDiagnostic[],
 ): Map<ts.CallExpression, { target: OpTarget; additions: Addition[] }> {
   const bySpec = new Map<ts.CallExpression, { target: OpTarget; additions: Addition[] }>();
   for (const diagnostic of diagnostics) {
-    const addition = additionOf(file, diagnostic);
+    const addition = additionOf(reader, diagnostic);
     if (addition === undefined) continue;
     const { target, found } = addition;
     const entry = bySpec.get(target.builder) ?? { target, additions: [] };
@@ -395,18 +432,17 @@ export function fixSpecs(
   context: FixContext,
 ): string | undefined {
   const file = ts.createSourceFile(context.file, source, ts.ScriptTarget.Latest, true);
+  const reader: SpecReader = { file, coreOf: coreCalleeOfFile(file) };
   const edits: TextEdit[] = [];
   const wanted = new Set<string>();
-  for (const { target, additions } of collectAdditions(file, diagnostics).values()) {
+  for (const { target, additions } of collectAdditions(reader, diagnostics).values()) {
     const edit = specEdit(file, target, additions);
     if (edit === undefined) continue;
     edits.push(edit);
-    for (const addition of additions) {
-      if (addition.needs !== undefined) wanted.add(addition.needs);
-    }
+    for (const name of additions.flatMap((addition) => addition.needs)) wanted.add(name);
   }
   if (edits.length === 0) return undefined;
-  const have = importedNames(file);
+  const have = moduleNames(file);
   const source$ = context.importStyle === 'kit' ? '@better-effect/kit' : '@better-effect/core';
   const missing = [...wanted].filter((name) => !have.has(name)).sort();
   if (missing.length > 0)

@@ -63,26 +63,44 @@ function memberQueries(
   return queries;
 }
 
-/**
- * Query of the members of `xs.map((x) => op(x))`: every member has the op type of the arrow's expression body, so one
- * query states them all. Undefined for any other shape (a block body, a function reference, a spread).
- */
-function mappedQuery(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
-  if (node['type'] !== 'CallExpression') return undefined;
-  const callee = node['callee'];
-  if (!isRecord(callee) || callee['type'] !== 'MemberExpression' || callee['computed'] === true) {
-    return undefined;
-  }
-  if (nameOf(callee['property']) !== 'map') return undefined;
-  const args = node['arguments'] as Args;
+/** True when `callee` is a non-computed `<object>.map` member. */
+function isMapMember(callee: unknown): boolean {
+  return (
+    isRecord(callee) &&
+    callee['type'] === 'MemberExpression' &&
+    callee['computed'] !== true &&
+    nameOf(callee['property']) === 'map'
+  );
+}
+
+/** Expression body of the only argument when it is an arrow; undefined for a block body or any other argument list. */
+function arrowExpressionBody(args: Args): NodeRecord | undefined {
   const [mapper] = args;
   if (args.length !== 1 || mapper === undefined || mapper['type'] !== 'ArrowFunctionExpression') {
     return undefined;
   }
   const body = mapper['body'];
-  return isRecord(body) && body['type'] !== 'BlockStatement'
-    ? queryOf(body, coreOf, text)
-    : undefined;
+  return isRecord(body) && body['type'] !== 'BlockStatement' ? body : undefined;
+}
+
+/**
+ * Query of the members of `xs.map((x) => op(x))`: every member has the op type of the arrow's expression body, so one
+ * query states them all. Undefined for any other shape (a block body, a function reference, a spread).
+ */
+function mappedQuery(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
+  if (node['type'] !== 'CallExpression' || !isMapMember(node['callee'])) return undefined;
+  const body = arrowExpressionBody(node['arguments'] as Args);
+  return body === undefined ? undefined : queryOf(body, coreOf, text);
+}
+
+/** `'name'` for a plain or string-literal key that needs no escaping; undefined for any other property. */
+function literalKeyText(property: NodeRecord): string | undefined {
+  const key = property['key'];
+  if (property['type'] !== 'Property' || property['computed'] === true || !isRecord(key)) {
+    return undefined;
+  }
+  const name = key['type'] === 'Identifier' ? key['name'] : key['value'];
+  return typeof name !== 'string' || /['\\\n]/.test(name) ? undefined : `'${name}'`;
 }
 
 /** Union of the literal keys an object literal provides, `keyof typeof path` for a path; undefined otherwise. */
@@ -93,13 +111,9 @@ function providedKeys(node: NodeRecord): string | undefined {
   }
   const keys: string[] = [];
   for (const property of node['properties'] as readonly NodeRecord[]) {
-    const key = property['key'];
-    if (property['type'] !== 'Property' || property['computed'] === true || !isRecord(key)) {
-      return undefined;
-    }
-    const name = key['type'] === 'Identifier' ? key['name'] : key['value'];
-    if (typeof name !== 'string' || /['\\\n]/.test(name)) return undefined;
-    keys.push(`'${name}'`);
+    const key = literalKeyText(property);
+    if (key === undefined) return undefined;
+    keys.push(key);
   }
   return keys.length === 0 ? 'never' : keys.join(' | ');
 }
@@ -111,6 +125,47 @@ function innerQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | und
     : queryOf(operand, coreOf, text);
 }
 
+/** `settle(op)`: never fails, keeps the deps of `op`. */
+function settleQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | undefined {
+  const inner = innerQuery(args, coreOf, text);
+  return inner === undefined ? undefined : opText('never', `Deps<${inner}>`);
+}
+
+/** `timeout(op, ms)`: the errors of `op` plus `Timeout`, its deps. */
+function timeoutQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | undefined {
+  const inner = args.length === 2 ? innerQuery(args, coreOf, text) : undefined;
+  return inner === undefined ? undefined : opText(`ErrorOf<${inner}> | Timeout`, `Deps<${inner}>`);
+}
+
+/** `provide(op, deps)`: the errors of `op`, its deps without the provided keys. */
+function provideQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | undefined {
+  const inner = args.length === 2 ? innerQuery(args, coreOf, text) : undefined;
+  const keys = args[1] === undefined ? undefined : providedKeys(args[1]);
+  return inner === undefined || keys === undefined
+    ? undefined
+    : opText(`ErrorOf<${inner}>`, `Omit<Deps<${inner}>, ${keys}>`);
+}
+
+/** `all`/`race`/`any` over a literal or a mapped list: the union of the member errors, the intersection of their deps. */
+function collectionQuery(
+  name: string,
+  args: Args,
+  coreOf: CoreCallee,
+  text?: TextOf,
+): string | undefined {
+  const [literal] = args;
+  if (literal === undefined || (name !== 'all' && args.length !== 1)) return undefined;
+  const mapped = mappedQuery(literal, coreOf, text);
+  if (mapped !== undefined) return opText(`ErrorOf<${mapped}>`, `Deps<${mapped}>`);
+  const queries = memberQueries(literal, coreOf, name === 'all', text);
+  return queries === undefined
+    ? undefined
+    : opText(
+        queries.map((query) => `ErrorOf<${query}>`).join(' | '),
+        queries.map((query) => `Deps<${query}>`).join(' & '),
+      );
+}
+
 /** Query of a call of core combinator `name`: an op type built from the queries of its op arguments. */
 function combinatorQuery(
   name: string,
@@ -120,38 +175,16 @@ function combinatorQuery(
 ): string | undefined {
   if (SPEC_PRESERVING.has(name)) return innerQuery(args, coreOf, text);
   switch (name) {
-    case 'settle': {
-      const inner = innerQuery(args, coreOf, text);
-      return inner === undefined ? undefined : opText('never', `Deps<${inner}>`);
-    }
-    case 'timeout': {
-      const inner = args.length === 2 ? innerQuery(args, coreOf, text) : undefined;
-      return inner === undefined
-        ? undefined
-        : opText(`ErrorOf<${inner}> | Timeout`, `Deps<${inner}>`);
-    }
-    case 'provide': {
-      const inner = args.length === 2 ? innerQuery(args, coreOf, text) : undefined;
-      const keys = args[1] === undefined ? undefined : providedKeys(args[1]);
-      return inner === undefined || keys === undefined
-        ? undefined
-        : opText(`ErrorOf<${inner}>`, `Omit<Deps<${inner}>, ${keys}>`);
-    }
+    case 'settle':
+      return settleQuery(args, coreOf, text);
+    case 'timeout':
+      return timeoutQuery(args, coreOf, text);
+    case 'provide':
+      return provideQuery(args, coreOf, text);
     case 'all':
     case 'race':
-    case 'any': {
-      const [literal] = args;
-      if (literal === undefined || (name !== 'all' && args.length !== 1)) return undefined;
-      const mapped = mappedQuery(literal, coreOf, text);
-      if (mapped !== undefined) return opText(`ErrorOf<${mapped}>`, `Deps<${mapped}>`);
-      const queries = memberQueries(literal, coreOf, name === 'all', text);
-      return queries === undefined
-        ? undefined
-        : opText(
-            queries.map((query) => `ErrorOf<${query}>`).join(' | '),
-            queries.map((query) => `Deps<${query}>`).join(' & '),
-          );
-    }
+    case 'any':
+      return collectionQuery(name, args, coreOf, text);
     default:
       return undefined;
   }
