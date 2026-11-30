@@ -7,7 +7,7 @@ const ALIAS_SUFFIX = 'Op';
 const declaredCache = new WeakMap<SourceCode, ReadonlySet<string>>();
 
 /** Every name declared anywhere in the file (any scope, imports included). */
-function declaredNames(sourceCode: SourceCode): ReadonlySet<string> {
+export function declaredNames(sourceCode: SourceCode): ReadonlySet<string> {
   const cached = declaredCache.get(sourceCode);
   if (cached !== undefined) return cached;
   const names = new Set<string>();

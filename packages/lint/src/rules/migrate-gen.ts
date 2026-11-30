@@ -19,6 +19,8 @@ import { opText } from './migrate-gen/spec.ts';
 import { syncFunctions } from './migrate-gen/sync.ts';
 import type { ResolvedRef } from './migrate-gen/spec.ts';
 import { typeOnlyImportAfterGen } from './migrate-gen/type-import.ts';
+import { opContextTidies } from './migrate-gen/op-context.ts';
+import { coreNames } from '../kit/core-ops.ts';
 import { printRef } from './migrate-gen/typed-inline.ts';
 import { messagesOf } from '../catalogue.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
@@ -264,6 +266,21 @@ export const migrateGenRule: YagniRule = defineYagniRule({
       });
     };
 
+    /** Reports the op context parameters that destructure an unread member or hide an outer name (T-1391). */
+    const checkContexts = (programNode: Node): void => {
+      const env = { sourceCode: context.sourceCode, bindings, names: coreNames(programNode) };
+      for (const tidy of opContextTidies(asRecord(programNode), env)) {
+        context.report({
+          node: asNode(tidy.node),
+          messageId: 'autoOpContext',
+          fix: (fixer: Fixer) =>
+            tidy.edits.map((edit) =>
+              fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text),
+            ),
+        });
+      }
+    };
+
     return {
       before(): void {
         const [options] = readOptions<Options>(context, DEFAULT_OPTIONS);
@@ -279,6 +296,7 @@ export const migrateGenRule: YagniRule = defineYagniRule({
           context.sourceCode,
           programNode as unknown as ESTree.Program,
         );
+        checkContexts(programNode);
       },
       CallExpression: checkCall,
       TSQualifiedName: checkType,

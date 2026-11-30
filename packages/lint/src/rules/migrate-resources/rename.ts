@@ -38,11 +38,12 @@ export function identifierNames(node: NodeRecord): ReadonlySet<string> {
   return names;
 }
 
-/** Edit that reads the shorthand property `{ x }` as `{ x: x.value }` when `x` is a resource binding. */
-function shorthandReadEdit(node: NodeRecord, names: ReadonlySet<string>): Edit | undefined {
+/** Edit that reads the shorthand property `{ x }` as `{ x: <read> }` when `x` has a replacement read. */
+function shorthandReadEdit(node: NodeRecord, reads: ReadonlyMap<string, string>): Edit | undefined {
   const key = nameOf(node['key']);
-  return key !== undefined && names.has(key)
-    ? { range: rangeOf(node), text: `${key}: ${key}.value` }
+  const read = key === undefined ? undefined : reads.get(key);
+  return key !== undefined && read !== undefined
+    ? { range: rangeOf(node), text: `${key}: ${read}` }
     : undefined;
 }
 
@@ -58,31 +59,49 @@ function isNonReadPosition(node: NodeRecord): boolean {
   return isMember || isKey;
 }
 
-/** Edit that reads the identifier `node` as `<name>.value` when it is a resource binding read. */
-function identifierReadEdit(node: NodeRecord, names: ReadonlySet<string>): Edit | undefined {
+/** Edit that reads the identifier `node` through its replacement read, when it has one and is a read. */
+function identifierReadEdit(
+  node: NodeRecord,
+  reads: ReadonlyMap<string, string>,
+): Edit | undefined {
   const name = nameOf(node);
-  if (name === undefined || !names.has(name) || isNonReadPosition(node)) return undefined;
-  return { range: rangeOf(node), text: `${name}.value` };
+  const read = name === undefined ? undefined : reads.get(name);
+  if (read === undefined || isNonReadPosition(node)) return undefined;
+  return { range: rangeOf(node), text: read };
+}
+
+/** Replacement read per name: a resource binding in `names` reads `<name>.value`, a renamed one its new name. */
+function readsOf(
+  names: ReadonlySet<string>,
+  renames: ReadonlyMap<string, string>,
+): ReadonlyMap<string, string> {
+  const reads = new Map<string, string>();
+  for (const name of names) reads.set(name, `${name}.value`);
+  for (const [from, to] of renames) reads.set(from, to);
+  return reads;
 }
 
 /**
  * Edits that read each resource binding in `names` as `<name>.value` inside `root` (a shorthand property `{ x }`
- * becomes `{ x: x.value }`). Undefined when `root` declares a binding of one of the names (shadowing).
+ * becomes `{ x: x.value }`), and each name in `renames` as its new name. Undefined when `root` declares a binding
+ * of one of the names (shadowing).
  */
 export function valueReadEdits(
   root: NodeRecord,
   names: ReadonlySet<string>,
+  renames: ReadonlyMap<string, string> = new Map(),
 ): readonly Edit[] | undefined {
-  if (names.size === 0) return [];
+  const reads = readsOf(names, renames);
+  if (reads.size === 0) return [];
   const declared = new Set<string>();
   boundNames(root, declared);
-  for (const name of names) if (declared.has(name)) return undefined;
+  for (const name of reads.keys()) if (declared.has(name)) return undefined;
   const edits: Edit[] = [];
   const walk = (node: NodeRecord): void => {
     const edit =
       node['type'] === 'Property' && node['shorthand'] === true
-        ? shorthandReadEdit(node, names)
-        : identifierReadEdit(node, names);
+        ? shorthandReadEdit(node, reads)
+        : identifierReadEdit(node, reads);
     if (edit !== undefined) edits.push(edit);
     if (node['type'] === 'Property' && node['shorthand'] === true) return;
     for (const child of childNodes(node)) walk(child);
@@ -91,12 +110,13 @@ export function valueReadEdits(
   return edits;
 }
 
-/** Source text of `root` with the resource bindings in `names` read as `<name>.value`; undefined on shadowing. */
+/** Source text of `root` with the resource bindings in `names` read as `<name>.value` and `renames` applied; undefined on shadowing. */
 export function valueReadText(
   sourceCode: SourceCode,
   root: NodeRecord,
   names: ReadonlySet<string>,
+  renames: ReadonlyMap<string, string> = new Map(),
 ): string | undefined {
-  const edits = valueReadEdits(root, names);
+  const edits = valueReadEdits(root, names, renames);
   return edits === undefined ? undefined : applyEdits(sourceCode, rangeOf(root), edits);
 }

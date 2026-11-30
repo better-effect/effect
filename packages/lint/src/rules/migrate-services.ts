@@ -38,6 +38,7 @@ import { layerTypeIsDeps, layerValueIsDeps } from './migrate-services/provided-d
 import { staticFixes, staticHintsOf } from './migrate-services/statics.ts';
 import type { StaticHints } from './migrate-services/statics.ts';
 import { layerTypeFix, serviceDepsFix, typeArgCount } from './migrate-services/types.ts';
+import { unusedTypeParamsEdit } from './migrate-services/type-params.ts';
 import { messagesOf } from '../catalogue.ts';
 import { depKey } from '../kit/names.ts';
 import {
@@ -325,21 +326,62 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
         : undefined;
     };
 
+    /** True when `ref` is a `Layer.Layer` type reference. */
+    const isLayerRef = (ref: NodeRecord): boolean => {
+      const name = ref['typeName'];
+      if (!isRecord(name) || name['type'] !== 'TSQualifiedName') return false;
+      const use = resolveEffectMember(asNode(name), bindings);
+      return use?.module === 'Layer' && use.member === 'Layer';
+    };
+
+    /** True when this rule removes the layer type `ref` from its signature: a dropped return type or a parameter type. */
+    const disappears = (ref: NodeRecord): boolean => {
+      if (!isLayerRef(ref)) return false;
+      if (droppedReturnType(ref) !== undefined) return true;
+      const fix = layerTypeFix(ref, layerTypeIsDeps(ref, bindings, hinted));
+      return fix === undefined && isParameterAnnotation(ref);
+    };
+
+    /** Reports a signature edit of `ref` together with the drop of the type parameters it leaves unread (T-1391). */
+    const fixedSignature = (
+      node: Node,
+      messageId: string,
+      ref: NodeRecord,
+      edit: { readonly range: readonly [number, number]; readonly text: string },
+    ): void => {
+      const typeParams = unusedTypeParamsEdit(context.sourceCode, ref, disappears);
+      const edits = typeParams === undefined ? [edit] : [typeParams, edit];
+      context.report({
+        node,
+        messageId,
+        fix: (fixer: Fixer) =>
+          edits.map((one) => fixer.replaceTextRange([one.range[0], one.range[1]], one.text)),
+      });
+    };
+
+    /** Rewrites the `Layer.Layer` type reference `ref`: a dropped return type, a deps type, a factory map parameter. */
+    const checkLayerRef = (node: Node, ref: NodeRecord): void => {
+      const dropped = droppedReturnType(ref);
+      if (dropped !== undefined) {
+        fixedSignature(node, 'autoLayerReturnType', ref, { range: dropped, text: '' });
+        return;
+      }
+      const fix = layerTypeFix(ref, layerTypeIsDeps(ref, bindings, hinted));
+      if (fix !== undefined) fixed(node, 'autoLayerType', fix.range, fix.text);
+      else if (isParameterAnnotation(ref)) {
+        fixedSignature(node, 'autoLayerParamType', ref, {
+          range: rangeOf(ref),
+          text: FACTORY_MAP_TYPE,
+        });
+      } else context.report({ node, messageId: 'fallbackLayer' });
+    };
+
     const checkType = (node: Node): void => {
       const use = resolveEffectMember(node, bindings);
       if (use?.module !== 'Layer' || use.member !== 'Layer') return;
       const ref = referenceOf(node);
-      const dropped = ref === undefined ? undefined : droppedReturnType(ref);
-      if (dropped !== undefined) {
-        fixed(node, 'autoLayerReturnType', dropped, '');
-        return;
-      }
-      const fix =
-        ref === undefined ? undefined : layerTypeFix(ref, layerTypeIsDeps(ref, bindings, hinted));
-      if (fix !== undefined) fixed(node, 'autoLayerType', fix.range, fix.text);
-      else if (ref !== undefined && isParameterAnnotation(ref)) {
-        fixed(node, 'autoLayerParamType', rangeOf(ref), FACTORY_MAP_TYPE);
-      } else context.report({ node, messageId: 'fallbackLayer' });
+      if (ref === undefined) context.report({ node, messageId: 'fallbackLayer' });
+      else checkLayerRef(node, ref);
     };
 
     const checkTypeReference = (node: Node): void => {

@@ -1,10 +1,10 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { isEmitted, emittedName } from '../../kit/emitted-names.ts';
+import { declaredNames, isEmitted, emittedName } from '../../kit/emitted-names.ts';
 import { asNode, isRecord, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
-import { valueReadText } from './rename.ts';
+import { identifierNames, valueReadText } from './rename.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -157,31 +157,73 @@ export function releaseText(
   bindings: Bindings,
   release: NodeRecord | undefined,
   names: ReadonlySet<string>,
-  useName = 'use',
+  context: ReleaseContext = {},
 ): ReleaseResult {
   if (!isPlainFunction(release)) return UNSUPPORTED;
   const params = release['params'] as readonly NodeRecord[];
   if (params.length > 1) return { kind: 'exit' };
   const body = release['body'];
   if (!isRecord(body)) return UNSUPPORTED;
-  const param = params[0] === undefined ? '' : sourceCode.text.slice(...rangeOf(params[0]));
+  const { param, renames } = releaseParam(sourceCode, release, context.hidden);
+  const reads: BodyReads = { names, renames };
   const migrated = migratedOpThunk(body);
-  if (migrated !== undefined) return migratedRelease(sourceCode, migrated, names, param);
+  if (migrated !== undefined) return migratedRelease(sourceCode, migrated, reads, param);
   const swallowed = swallowedOperand(body, bindings);
-  if (swallowed !== undefined)
-    return swallowedRelease(sourceCode, swallowed, names, param, useName);
-  return plainRelease(sourceCode, bindings, body, names, param);
+  if (swallowed !== undefined) {
+    return swallowedRelease(sourceCode, swallowed, reads, param, context.useName ?? 'use');
+  }
+  return plainRelease(sourceCode, bindings, body, reads, param);
+}
+
+/** Where a release is written: the op context `use` it reaches (default `use`) and a name its parameter must not hide. */
+export interface ReleaseContext {
+  readonly useName?: string;
+  /** The `await using` binding the release is the initializer of; a parameter of that name would shadow it (T-1391). */
+  readonly hidden?: string;
+}
+
+/** Names a release body reads differently: resource bindings (`<name>.value`) and its renamed parameter. */
+interface BodyReads {
+  readonly names: ReadonlySet<string>;
+  readonly renames: ReadonlyMap<string, string>;
+}
+
+/** `name2`, `name3`, ...: the first one not in `taken`. */
+function freshName(name: string, taken: ReadonlySet<string>): string {
+  let counter = 2;
+  while (taken.has(`${name}${String(counter)}`)) counter += 1;
+  return `${name}${String(counter)}`;
+}
+
+/**
+ * Parameter text of the release and the rename it needs: a parameter named like the `await using` binding `hidden`
+ * would shadow it, so it gets the first free `<name>2`, `<name>3`, ... (a name neither the file nor the release
+ * uses) and the release body reads the new name.
+ */
+function releaseParam(
+  sourceCode: SourceCode,
+  release: NodeRecord,
+  hidden: string | undefined,
+): { readonly param: string; readonly renames: ReadonlyMap<string, string> } {
+  const first = (release['params'] as readonly NodeRecord[])[0];
+  if (first === undefined) return { param: '', renames: new Map() };
+  const text = sourceCode.text.slice(...rangeOf(first));
+  const name = first['type'] === 'Identifier' ? String(first['name']) : undefined;
+  if (name === undefined || name !== hidden) return { param: text, renames: new Map() };
+  const taken = new Set([...declaredNames(sourceCode), ...identifierNames(release)]);
+  const fresh = freshName(name, taken);
+  return { param: `${fresh}${text.slice(name.length)}`, renames: new Map([[name, fresh]]) };
 }
 
 /** Release of an already migrated `op()(async () => ...)` thunk as the async release with the same body. */
 function migratedRelease(
   sourceCode: SourceCode,
   thunk: NodeRecord,
-  names: ReadonlySet<string>,
+  reads: BodyReads,
   param: string,
 ): ReleaseResult {
   const thunkBody = thunk['body'] as NodeRecord;
-  const text = valueReadText(sourceCode, thunkBody, names);
+  const text = valueReadText(sourceCode, thunkBody, reads.names, reads.renames);
   if (text === undefined) return UNSUPPORTED;
   const statements = thunkBody['type'] === 'BlockStatement' ? text.slice(1, -1).trim() : `${text};`;
   return { kind: 'ok', text: `async (${param}) => { ${statements} }` };
@@ -191,11 +233,11 @@ function migratedRelease(
 function swallowedRelease(
   sourceCode: SourceCode,
   swallowed: NodeRecord,
-  names: ReadonlySet<string>,
+  reads: BodyReads,
   param: string,
   useName: string,
 ): ReleaseResult {
-  const operandText = valueReadText(sourceCode, swallowed, names);
+  const operandText = valueReadText(sourceCode, swallowed, reads.names, reads.renames);
   return operandText === undefined
     ? UNSUPPORTED
     : {
@@ -228,13 +270,13 @@ function plainRelease(
   sourceCode: SourceCode,
   bindings: Bindings,
   body: NodeRecord,
-  names: ReadonlySet<string>,
+  reads: BodyReads,
   param: string,
 ): ReleaseResult {
   const shape = syncOrPromiseThunk(body, bindings);
   if (shape === undefined) return UNSUPPORTED;
   const inner = shape.thunk['body'] as NodeRecord;
-  const text = valueReadText(sourceCode, inner, names);
+  const text = valueReadText(sourceCode, inner, reads.names, reads.renames);
   if (text === undefined) return UNSUPPORTED;
   const isBlock = inner['type'] === 'BlockStatement';
   const isPromise = shape.member === 'promise';
