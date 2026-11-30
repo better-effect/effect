@@ -1,0 +1,55 @@
+/** Names of the Node built-in modules (sub-paths such as `fs/promises` are matched by their first segment). */
+export const NODE_BUILTIN_MODULES: readonly string[] = [
+  'assert',
+  'async_hooks',
+  'buffer',
+  'child_process',
+  'cluster',
+  'console',
+  'constants',
+  'crypto',
+  'dgram',
+  'diagnostics_channel',
+  'dns',
+  'domain',
+  'events',
+  'fs',
+  'http',
+  'http2',
+  'https',
+  'inspector',
+  'module',
+  'net',
+  'os',
+  'path',
+  'perf_hooks',
+  'process',
+  'punycode',
+  'querystring',
+  'readline',
+  'repl',
+  'sea',
+  'sqlite',
+  'stream',
+  'string_decoder',
+  'sys',
+  'test',
+  'timers',
+  'tls',
+  'trace_events',
+  'tty',
+  'url',
+  'util',
+  'v8',
+  'vm',
+  'wasi',
+  'worker_threads',
+  'zlib',
+];
+
+/** True for `node:*` and for a bare built-in module name or one of its sub-paths. */
+export function isNodeModule(source: string): boolean {
+  if (source.startsWith('node:')) return true;
+  const head = source.split('/')[0] ?? source;
+  return NODE_BUILTIN_MODULES.includes(head);
+}
