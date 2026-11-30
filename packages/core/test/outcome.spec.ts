@@ -1,10 +1,10 @@
 /*
 # core/outcome
 
-Package `@better-effect/core`, unit `outcome`: `settle`, `asResult`, the `Outcome` union, the lost-endings side channel, defect/failure/abort precedence, and the op boundary rules for cleanup that throws.
+Package `@better-effect/core`, unit `outcome`: `settle`, `asResult`, the `Result` union, the lost-endings side channel, defect/failure/abort precedence, and the op boundary rules for cleanup that throws.
 
 ```gherkin
-# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Outcome: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `suppressed`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; inside asResult / allSettled data the Result shape `{ ok, value|error }` is unchanged.
+# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Result: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `errors`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; since DL-62 asResult / allSettled data use the same kind forms (only `ok` and `failure` there).
 Feature: core/outcome
   As a developer who needs to see how an op ended
   I want one classified outcome for every run
@@ -34,7 +34,7 @@ Feature: core/outcome
     Given an op that ends with `fail(<failure>)`
     When it is settled
     Then the outcome has `kind: 'failure'` and its `error` is the identical value
-    And `Object.keys(outcome)` is exactly ['kind', 'error'] (no `value`, `defect`, `reason`, and no `suppressed` key)
+    And `Object.keys(outcome)` is exactly ['kind', 'error'] (no `value`, `defect`, `reason`, and no `errors` key)
 
     Examples:
       | failure                              |
@@ -66,7 +66,7 @@ Feature: core/outcome
   Scenario: a throw after an await is also a defect with the same identity
     Given an op whose body awaits `sleep(1)` on a manual clock and then throws the error E
     When it is settled while the clock advances by 1 ms
-    Then the outcome is `{ kind: 'defect', error: E }`
+    Then the outcome is `{ kind: 'defect', defect: E }`
 
   @B-Cause-coreconc01-01 @B-Effect-coreconc02-11 @upstream:Cause.test.ts:350-445 @upstream:Fiber.test.ts:294
   Scenario: an abort is reported as aborted with the signal's reason
@@ -145,9 +145,9 @@ Feature: core/outcome
 
   @B-Effect-coreconc01-76 @upstream:Effect.test.ts:3601
   Scenario: the same recipe passes a defect on by rethrowing it
-    Given `sub` throws the error E and the recipe rethrows `o.error` for kind 'defect'
+    Given `sub` throws the error E and the recipe rethrows `o.defect` for kind 'defect'
     When it is settled
-    Then the log is ['defect'] and the outcome is `{ kind: 'defect', error: E }` with the identical instance
+    Then the log is ['defect'] and the outcome is `{ kind: 'defect', defect: E }` with the identical instance
 
   @B-Effect-coreconc01-76 @upstream:Effect.test.ts:3618
   Scenario: the same recipe sees an abort and passes it on
@@ -232,7 +232,7 @@ Feature: core/outcome
     Then the sum over all attributes after each run is 1, 2, 3
     And the sum over `outcome = 'failure'` is 0, 1, 1
     And the sum over `outcome = 'defect'` is 0, 0, 1
-    And the callers saw `{ kind: 'ok', value: 1 }`, `{ kind: 'failure', error: 1 }` and `{ kind: 'defect', error: 1 }` (the thrown number, same value)
+    And the callers saw `{ kind: 'ok', value: 1 }`, `{ kind: 'failure', error: 1 }` and `{ kind: 'defect', defect: 1 }` (the thrown number, same value)
 
   @B-Metric-coreother03-01 @Q-B-coreother03-02
   Scenario: an aborted op is counted as aborted and not as a failure
@@ -246,20 +246,20 @@ Feature: core/outcome
   Scenario: asResult turns a typed failure into a value
     Given an op that fails with 'bad'
     When `asResult(op)` is run
-    Then the result is `{ kind: 'ok', value: { ok: false, error: 'bad' } }`
-    And in a body `const r = await use(asResult(sub)); if (!r.ok) return fail(r.error)` the op ends `err('bad')` with the identical failure value
+    Then the result is `{ kind: 'ok', value: { kind: 'failure', error: 'bad' } }`
+    And in a body `const r = await use(asResult(sub)); if (r.kind !== 'ok') return fail(r.error)` the op ends `err('bad')` with the identical failure value
 
   @B-SchemaParser-schema05-04 @D-02
   Scenario: asResult of a success is the success data
     Given an op that returns 5
     When `asResult(op)` is run
-    Then the result is `{ kind: 'ok', value: { ok: true, value: 5 } }`
+    Then the result is `{ kind: 'ok', value: { kind: 'ok', value: 5 } }`
 
   @B-SchemaParser-schema05-03 @B-Effect-coreconc01-80 @D-02
   Scenario: asResult does not hide a defect or an abort
     Given an op throwing the error E and an op aborted by its signal with reason 'halt'
     When each is wrapped by `asResult` and settled
-    Then the outcomes are `{ kind: 'defect', error: E }` and `{ kind: 'aborted', reason: 'halt' }`
+    Then the outcomes are `{ kind: 'defect', defect: E }` and `{ kind: 'aborted', reason: 'halt' }`
 
   # ------------------------------------------------------------------ schema-style failures
 
@@ -281,15 +281,15 @@ Feature: core/outcome
   Scenario: valid input gives the validator output through all three shapes
     Given `decodeLike` over valid input returning 'OK'
     When it is settled, run through `asResult`, and run directly
-    Then the three give `{ kind: 'ok', value: 'OK' }`, `{ kind: 'ok', value: { ok: true, value: 'OK' } }`, and `{ kind: 'ok', value: 'OK' }`
-    And the "none of an option" shape is plain code: `r.ok ? r.value : undefined`
+    Then the three give `{ kind: 'ok', value: 'OK' }`, `{ kind: 'ok', value: { kind: 'ok', value: 'OK' } }`, and `{ kind: 'ok', value: 'OK' }`
+    And the "none of an option" shape is plain code: `r.kind === 'ok' ? r.value : undefined`
 
   @B-SchemaParser-schema05-03 @D-32 @upstream:SchemaParser.test.ts:46 @upstream:SchemaParser.test.ts:52 @upstream:SchemaParser.test.ts:62
   Scenario: a validator that throws is a defect with the identical thrown value
     Given `decodeLike` whose validator throws the error V
     When it is settled
-    Then the outcome is `{ kind: 'defect', error: V }`, never a failure and never ok
-    And `run` resolves `{ kind: 'defect', error: V }` with V itself (nothing is wrapped)
+    Then the outcome is `{ kind: 'defect', defect: V }`, never a failure and never ok
+    And `run` resolves `{ kind: 'defect', defect: V }` with V itself (nothing is wrapped)
 
   @B-SchemaParser-schema05-03 @upstream:SchemaParser.test.ts:461 @upstream:SchemaParser.test.ts:473
   Scenario: building the decoding op does not throw, running it does
@@ -310,14 +310,14 @@ Feature: core/outcome
   Scenario: a throw inside a nested element is a defect, a rejection inside it is a failure
     Given an op over the list ['ok1', 'boom', 'ok2'] where the element validator throws V for 'boom'
     When it is settled
-    Then the outcome is `{ kind: 'defect', error: V }`
+    Then the outcome is `{ kind: 'defect', defect: V }`
     And with a validator that rejects 'boom' instead of throwing, the outcome is a ParseError failure
 
   @B-SchemaParser-schema05-03 @upstream:SchemaParser.test.ts:735 @upstream:SchemaParser.test.ts:748 @upstream:SchemaParser.test.ts:785
   Scenario: a throwing validator under asResult and a custom check
     Given a custom check function and a transform function that each throw V in separate runs
     When each decode is wrapped with `asResult` and run
-    Then each run resolves `{ kind: 'defect', error: V }` (asResult still reports the defect)
+    Then each run resolves `{ kind: 'defect', defect: V }` (asResult still reports the defect)
 
   @B-Data-coreother02-03 @upstream:Data.test.ts:232 @upstream:Data.test.ts:263
   Scenario: a tagged failure instance is reported as the failure and can be recovered
@@ -360,43 +360,43 @@ Feature: core/outcome
   Scenario: a body that succeeds but whose finally throws is a defect, never ok
     Given an op whose body is `try { return 'value' } finally { throw cleanupError }`
     When it is settled
-    Then the outcome is `{ kind: 'defect', error: cleanupError }`
-    And `suppressed` is absent from the outcome (not an empty list)
+    Then the outcome is `{ kind: 'defect', defect: cleanupError }`
+    And `errors` is absent from the outcome (not an empty list)
 
   @B-Effect-coreconc01-74 @upstream:Effect.test.ts:3431
   Scenario: a reporting step that throws after the body succeeded is a defect
     Given the recipe `const o = await use(settle(sub)); await report(o)` where `sub` returns 1 and `report` throws R
     When it is settled
-    Then the outcome is `{ kind: 'defect', error: R }`
+    Then the outcome is `{ kind: 'defect', defect: R }`
 
   @B-Effect-coreconc01-74 @upstream:Effect.test.ts:3485
   Scenario: twenty thousand nested settle-and-rethrow layers finish
-    Given 20 000 nested layers where each layer's body does `const o = await use(settle(inner)); if (o.kind === 'defect') throw o.error; …` and the innermost throws the error LAST
+    Given 20 000 nested layers where each layer's body does `const o = await use(settle(inner)); if (o.kind === 'defect') throw o.defect; …` and the innermost throws the error LAST
     When the outermost op is settled
-    Then the outcome is `{ kind: 'defect', error: LAST }` with the identical instance
+    Then the outcome is `{ kind: 'defect', defect: LAST }` with the identical instance
     And no stack overflow occurred
 
   @B-Effect-coreconc01-73 @D-04 @core-A14 @upstream:Effect.test.ts:3396
-  Scenario: a typed failure followed by a throwing cleanup is a defect with the failure suppressed
+  Scenario: a typed failure followed by a throwing cleanup is a defect with the failure errors
     Given a body that declares `await using g = disposer(async () => { throw C })` and then returns `fail('e1')`
     When it is settled
     Then the outcome kind is 'defect' and its `defect` is C, the identical instance
-    And `suppressed` is ['e1']
+    And `errors` is ['e1']
     And the defect is not a `SuppressedError` instance (the native wrapper is unwrapped)
 
   @B-Effect-coreconc01-73 @D-04 @core-A14 @upstream:Effect.test.ts:3411
   Scenario: a throwing reporter in a finally block after a typed failure
     Given a body `try { await use(sub) } finally { await report() }` where `sub` fails with 'e1' and `report` throws R
     When it is settled
-    Then the outcome is a defect with R and `suppressed` is ['e1']
+    Then the outcome is a defect with R and `errors` is ['e1']
 
   @B-Effect-coreconc01-73 @D-04 @core-A14 @upstream:Effect.test.ts:3467
-  Scenario: several throwing cleanups after a failure keep the first as the defect and the rest as suppressed in order
+  Scenario: several throwing cleanups after a failure keep the first as the defect and the rest as errors in order
     Given a body that declares two disposers (declared first: throws C2, declared second: throws C1) and returns `fail('e1')`
     And disposers run in reverse declaration order
     When it is settled
     Then the outcome is a defect whose `defect` is C1 (the first cleanup error observed)
-    And `suppressed` is ['e1', C2] in observation order
+    And `errors` is ['e1', C2] in observation order
 
   @B-Effect-coreconc01-73 @B-Effect-coreconc02-09 @D-04 @D-61 @core-A14 @upstream:Effect.test.ts:3507
   Scenario: an abort followed by a throwing cleanup still runs the outer cleanup
@@ -405,21 +405,21 @@ Feature: core/outcome
     And a controller aborted with reason 'halt'
     When the outer op is settled with that signal
     Then the log is ['outer'] once
-    And the outcome is `{ kind: 'defect', error: C }` with `suppressed: ['halt']`
+    And the outcome is `{ kind: 'defect', defect: C }` with `errors: ['halt']`
 
   @B-Effect-coreconc02-09 @D-61 @Q-B-coreconc02-02 @upstream:Fiber.test.ts:264
   Scenario: abort cleanup that throws an Error without cause gets the reason as its cause
     Given a child op awaiting its signal with a `finally` that throws `Error('boom')` (no `cause`)
     And a controller aborted with the Error R1
     When the child is settled
-    Then the outcome is `{ kind: 'defect' }` with `defect.message === 'boom'`, `defect.cause === R1` and `suppressed` equal to [R1]
+    Then the outcome is `{ kind: 'defect' }` with `defect.message === 'boom'`, `defect.cause === R1` and `errors` equal to [R1]
     And the defect is not swallowed by the abort (kind is not 'aborted')
 
   @B-Effect-coreconc02-09 @D-61 @Q-B-coreconc02-02
   Scenario Outline: the cause is only set when it is free and the thrown value is an Error
     Given abort cleanup that throws <thrown> and a controller aborted with the reason 'halt'
     When the op is settled
-    Then the outcome is a defect with the identical thrown value and `suppressed` is ['halt']
+    Then the outcome is a defect with the identical thrown value and `errors` is ['halt']
     And the thrown value's `cause` is <cause>
 
     Examples:
@@ -433,36 +433,36 @@ Feature: core/outcome
   Scenario: lost endings reach settle through the library side channel and never pollute the thrown value
     Given a throwing cleanup C (an Error) after a typed failure 'e1', wrapped in two extra `map` layers
     When the outermost op is settled
-    Then `suppressed` is ['e1'] at the outermost settle
-    And `Object.keys(C)` is unchanged (no enumerable property such as `suppressed` was added)
-    And a defect X thrown by user code with no lost endings has no `suppressed` key on the outcome
+    Then `errors` is ['e1'] at the outermost settle
+    And `Object.keys(C)` is unchanged (no enumerable property such as `errors` was added)
+    And a defect X thrown by user code with no lost endings has no `errors` key on the outcome
 
   @B-Effect-coreconc01-73 @core-A2
   Scenario: a lost-ending record is used only for the very ending it was written for
-    Given a body that catches a defect D1 (with recorded suppressed ['e1']) and throws a different error D2 on purpose
+    Given a body that catches a defect D1 (with recorded errors ['e1']) and throws a different error D2 on purpose
     When it is settled
-    Then the outcome is a defect with D2 and `suppressed` is absent
+    Then the outcome is a defect with D2 and `errors` is absent
 
   @D-04 @core-A15
   Scenario: a rejection counts as an abort only when it is the signal's reason
     Given a controller aborted with reason R and a body that catches the abort and throws a different Error O
     When it is settled
-    Then the outcome is `{ kind: 'defect', error: O }`
+    Then the outcome is `{ kind: 'defect', defect: O }`
     And when the body rethrows `signal.reason` instead, the outcome is `{ kind: 'aborted', reason: R }`
     And when the body ignores the abort and returns 'late' without awaiting anything abort-aware, the outcome is `{ kind: 'ok', value: 'late' }`
 
   @D-04
   Scenario: precedence, a defect wins over a failure and a failure wins over an abort
-    Given a body with a disposer that throws C while the body ends with `fail('e1')`: defect wins, `suppressed` is ['e1']
-    And a body whose disposer calls nothing and that ends with `fail('e1')` after the run's signal was aborted with 'halt': the failure wins, `suppressed` is ['halt']
+    Given a body with a disposer that throws C while the body ends with `fail('e1')`: defect wins, `errors` is ['e1']
+    And a body whose disposer calls nothing and that ends with `fail('e1')` after the run's signal was aborted with 'halt': the failure wins, `errors` is ['halt']
     When each is settled
     Then the outcomes match the two statements above, in that order of observation
 
   @D-04
-  Scenario: suppressed is absent, not empty, when nothing was lost
+  Scenario: errors is absent, not empty, when nothing was lost
     Given the four simple ops (returns 1, fails 'e', throws X, aborted by 'halt')
     When each is settled
-    Then `'suppressed' in outcome` is false for all four
+    Then `'errors' in outcome` is false for all four
 ```
 
 Unit tests are generated from this BDD description.
@@ -476,7 +476,8 @@ import { run } from '../src/run.ts';
 import { airlock } from '../src/airlock.ts';
 import { Tagged } from '../src/tagged.ts';
 import { map, orElse } from '../src/transform.ts';
-import type { Op, OpContext, Outcome, RunContext, SleepOptions } from '../src/types.ts';
+import type { Result } from '../src/result.ts';
+import type { Op, OpContext, RunContext, SleepOptions } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import { manualClock } from './support/manual-clock.ts';
 
@@ -512,7 +513,7 @@ function early<T>(pending: Promise<T>): Promise<T> {
 }
 
 /** The real settle through the edge; async so a throwing stub becomes a rejection of the test's await. */
-async function settled<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Outcome<A, E>> {
+async function settled<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Result<A, E>> {
   const outcome = await run(settle(target), {}, ctx);
   if (outcome.kind !== 'ok') {
     throw new Error(`settle itself ended ${outcome.kind}`);
@@ -526,7 +527,7 @@ async function settleThenAbort<A, E>(
   controller: AbortController,
   abort: () => void,
   extra?: RunContext,
-): Promise<Outcome<A, E>> {
+): Promise<Result<A, E>> {
   const pending = early(settled(target, { ...extra, signal: controller.signal }));
   await flush();
   abort();
@@ -537,7 +538,7 @@ function settleAborted<A, E>(
   target: Op<A, E>,
   reason: unknown,
   extra?: RunContext,
-): Promise<Outcome<A, E>> {
+): Promise<Result<A, E>> {
   const controller = new AbortController();
   return settleThenAbort(
     target,
@@ -602,25 +603,25 @@ function keysOf(value: unknown): string[] {
   return typeof value === 'object' && value !== null ? Object.keys(value) : [];
 }
 
-function suppressedOf(outcome: Outcome<unknown, unknown>): readonly unknown[] | undefined {
-  return 'suppressed' in outcome ? outcome.suppressed : undefined;
+function suppressedOf(outcome: Result<unknown, unknown>): readonly unknown[] | undefined {
+  return 'errors' in outcome ? outcome.errors : undefined;
 }
 
-function failureOf(outcome: Outcome<unknown, unknown>): unknown {
+function failureOf(outcome: Result<unknown, unknown>): unknown {
   if (outcome.kind !== 'failure') {
     throw new Error(`expected a failure outcome, got ${outcome.kind}`);
   }
   return outcome.error;
 }
 
-function defectOf(outcome: Outcome<unknown, unknown>): unknown {
+function defectOf(outcome: Result<unknown, unknown>): unknown {
   if (outcome.kind !== 'defect') {
     throw new Error(`expected a defect outcome, got ${outcome.kind}`);
   }
-  return outcome.error;
+  return outcome.defect;
 }
 
-function reasonOf(outcome: Outcome<unknown, unknown>): unknown {
+function reasonOf(outcome: Result<unknown, unknown>): unknown {
   if (outcome.kind !== 'aborted') {
     throw new Error(`expected an aborted outcome, got ${outcome.kind}`);
   }
@@ -628,14 +629,14 @@ function reasonOf(outcome: Outcome<unknown, unknown>): unknown {
 }
 
 /** Passes an outcome on unchanged: value, failure, rethrown defect, rethrown abort reason. */
-function passOn(outcome: Outcome<unknown, string>, ctx: OpContext<string, object>): unknown {
+function passOn(outcome: Result<unknown, string>, ctx: OpContext<string, object>): unknown {
   switch (outcome.kind) {
     case 'ok':
       return outcome.value;
     case 'failure':
       return ctx.fail(outcome.error);
     case 'defect':
-      throw outcome.error;
+      throw outcome.defect;
     case 'aborted':
       throw outcome.reason;
   }
@@ -753,7 +754,7 @@ describe('core/outcome', () => {
       const outcome = await settled(throwing(thrown));
       expect(outcome.kind).toBe('defect');
       expect(defectOf(outcome)).toBe(thrown);
-      expect(Object.keys(outcome)).toEqual(['kind', 'error']);
+      expect(Object.keys(outcome)).toEqual(['kind', 'defect']);
       if (thrown instanceof Error) {
         expect(stackOf(thrown)).toBe(stackBefore);
         expect(thrown instanceof AggregateError).toBe(false);
@@ -851,7 +852,7 @@ describe('core/outcome', () => {
           break;
         case 'defect':
           log.push('defect');
-          seen.push(o.error);
+          seen.push(o.defect);
           break;
         case 'aborted':
           log.push('aborted');
@@ -887,7 +888,7 @@ describe('core/outcome', () => {
       await ctx.sleep(10);
       return 42;
     });
-    const followUp = spy((o: Outcome<number, never>) => (o.kind === 'ok' ? o.value * 2 + 100 : 0));
+    const followUp = spy((o: Result<number, never>) => (o.kind === 'ok' ? o.value * 2 + 100 : 0));
     const settledOp = settle(target);
     const composed = map(settledOp, followUp.fn);
     expect(followUp.calls.length).toBe(0);
@@ -902,7 +903,7 @@ describe('core/outcome', () => {
     const thrown = new Error('E');
     const first = settle(throwing(thrown))({}, {});
     expect(first).toBeInstanceOf(Promise);
-    expect(await first).toEqual({ ok: true, value: { kind: 'defect', error: thrown } });
+    expect(await first).toEqual({ kind: 'ok', value: { kind: 'defect', defect: thrown } });
 
     const controller = new AbortController();
     const second = settle(abortAware())({}, { signal: controller.signal });
@@ -910,8 +911,8 @@ describe('core/outcome', () => {
     await flush();
     controller.abort('stop');
     const result = await second;
-    expect(result.ok).toBe(true);
-    expect(result).toEqual({ ok: true, value: { kind: 'aborted', reason: 'stop' } });
+    expect(result.kind === 'ok').toBe(true);
+    expect(result).toEqual({ kind: 'ok', value: { kind: 'aborted', reason: 'stop' } });
   });
 
   // ------------------------------------------------------------ recipes
@@ -1070,7 +1071,7 @@ describe('core/outcome', () => {
         case 'failure':
           return ctx.fail(outcome.error);
         case 'defect':
-          throw outcome.error;
+          throw outcome.defect;
         case 'aborted':
           throw outcome.reason;
       }
@@ -1087,7 +1088,7 @@ describe('core/outcome', () => {
     expect([c.sum(), c.sum('failure'), c.sum('defect')]).toEqual([3, 1, 1]);
     expect(first).toEqual({ kind: 'ok', value: 1 });
     expect(second).toEqual({ kind: 'failure', error: 1 });
-    expect(third).toEqual({ kind: 'defect', error: 1 });
+    expect(third).toEqual({ kind: 'defect', defect: 1 });
   });
 
   it('[B-Metric-coreother03-01] an aborted op is counted as aborted and not as a failure', async () => {
@@ -1109,12 +1110,13 @@ describe('core/outcome', () => {
   it('[B-SchemaParser-schema05-04] asResult turns a typed failure into a value', async () => {
     expect(await run(asResult(failing('bad')))).toEqual({
       kind: 'ok',
-      value: { ok: false, error: 'bad' },
+      value: { kind: 'failure', error: 'bad' },
     });
     const failure = { code: 'bad' };
     const body = op<{ errors: { code: string } }>()(async (ctx) => {
       const r = await ctx.use(asResult(failing(failure)));
-      if (!r.ok) return ctx.fail(r.error);
+      if (r.kind === 'failure') return ctx.fail(r.error);
+      if (r.kind !== 'ok') throw new Error(`unexpected ${r.kind}`);
       return r.value;
     });
     const result = await run(body);
@@ -1125,7 +1127,7 @@ describe('core/outcome', () => {
   it('[B-SchemaParser-schema05-04] asResult of a success is the success data', async () => {
     expect(await run(asResult(returning(5)))).toEqual({
       kind: 'ok',
-      value: { ok: true, value: 5 },
+      value: { kind: 'ok', value: 5 },
     });
   });
 
@@ -1164,10 +1166,10 @@ describe('core/outcome', () => {
     const target = decodeLike(() => 'OK')('good');
     expect(await settled(target)).toEqual({ kind: 'ok', value: 'OK' });
     const asRun = await run(asResult(target));
-    expect(asRun).toEqual({ kind: 'ok', value: { ok: true, value: 'OK' } });
+    expect(asRun).toEqual({ kind: 'ok', value: { kind: 'ok', value: 'OK' } });
     expect(await run(target)).toEqual({ kind: 'ok', value: 'OK' });
     const r = asRun.kind === 'ok' ? asRun.value : undefined;
-    expect(r?.ok ? r.value : undefined).toBe('OK');
+    expect(r?.kind === 'ok' ? r.value : undefined).toBe('OK');
   });
 
   it('[B-SchemaParser-schema05-03] a validator that throws is a defect with the identical thrown value', async () => {
@@ -1179,8 +1181,8 @@ describe('core/outcome', () => {
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(thrown);
     const viaRun = await run(target);
-    expect(viaRun).toEqual({ kind: 'defect', error: thrown });
-    expect(viaRun.kind === 'defect' && Object.is(viaRun.error, thrown)).toBe(true);
+    expect(viaRun).toEqual({ kind: 'defect', defect: thrown });
+    expect(viaRun.kind === 'defect' && Object.is(viaRun.defect, thrown)).toBe(true);
   });
 
   it('[B-SchemaParser-schema05-03] building the decoding op does not throw, running it does', async () => {
@@ -1240,7 +1242,7 @@ describe('core/outcome', () => {
       return s;
     });
     const viaCheck = await run(asResult(check('x')));
-    expect(viaCheck).toEqual({ kind: 'defect', error: thrown });
+    expect(viaCheck).toEqual({ kind: 'defect', defect: thrown });
     const viaTransform = await run(
       asResult(
         map(decodeLike((s) => s)('x'), () => {
@@ -1248,7 +1250,7 @@ describe('core/outcome', () => {
         }),
       ),
     );
-    expect(viaTransform).toEqual({ kind: 'defect', error: thrown });
+    expect(viaTransform).toEqual({ kind: 'defect', defect: thrown });
   });
 
   it('[B-Data-coreother02-03] a tagged failure instance is reported as the failure and can be recovered', async () => {
@@ -1333,12 +1335,12 @@ describe('core/outcome', () => {
     const outcome = await settled(target);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(cleanupError);
-    expect('suppressed' in outcome).toBe(false);
+    expect('errors' in outcome).toBe(false);
   });
 
   it('[B-Effect-coreconc01-74] a reporting step that throws after the body succeeded is a defect', async () => {
     const reported = new Error('R');
-    const report = (outcome: Outcome<number, never>): Promise<never> =>
+    const report = (outcome: Result<number, never>): Promise<never> =>
       rejecting(outcome.kind === 'ok' ? reported : undefined);
     const target = op()(async (ctx) => {
       const o = await ctx.use(settle(returning(1)));
@@ -1356,7 +1358,7 @@ describe('core/outcome', () => {
       const inner = current;
       current = op()(async (ctx) => {
         const o = await ctx.use(settle(inner));
-        if (o.kind === 'defect') throw o.error;
+        if (o.kind === 'defect') throw o.defect;
         return undefined;
       });
     }
@@ -1365,7 +1367,7 @@ describe('core/outcome', () => {
     expect(defectOf(outcome)).toBe(last);
   }, 60_000);
 
-  it('[B-Effect-coreconc01-73] a typed failure followed by a throwing cleanup is a defect with the failure suppressed', async () => {
+  it('[B-Effect-coreconc01-73] a typed failure followed by a throwing cleanup is a defect with the failure errors', async () => {
     const cleanupError = new Error('C');
     const target = op<{ errors: string }>()(async (ctx) => {
       await using guard = disposer(() => rejecting(cleanupError));
@@ -1394,7 +1396,7 @@ describe('core/outcome', () => {
     expect(suppressedOf(outcome)).toEqual(['e1']);
   });
 
-  it('[B-Effect-coreconc01-73] several throwing cleanups after a failure keep the first as the defect and the rest as suppressed in order', async () => {
+  it('[B-Effect-coreconc01-73] several throwing cleanups after a failure keep the first as the defect and the rest as errors in order', async () => {
     const c1 = new Error('C1');
     const c2 = new Error('C2');
     const target = op<{ errors: string }>()(async (ctx) => {
@@ -1496,7 +1498,7 @@ describe('core/outcome', () => {
     const x = new Error('X');
     const plain = await settled(throwing(x));
     expect(plain.kind).toBe('defect');
-    expect('suppressed' in plain).toBe(false);
+    expect('errors' in plain).toBe(false);
   });
 
   it('[B-Effect-coreconc01-73] a lost-ending record is used only for the very ending it was written for', async () => {
@@ -1518,7 +1520,7 @@ describe('core/outcome', () => {
     const outcome = await settled(outer);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(d2);
-    expect('suppressed' in outcome).toBe(false);
+    expect('errors' in outcome).toBe(false);
   });
 
   it('[B-Effect-coreconc02-11] a rejection counts as an abort only when it is the signal reason', async () => {
@@ -1591,7 +1593,7 @@ describe('core/outcome', () => {
     expect(suppressedOf(second)).toEqual(['halt']);
   });
 
-  it('[B-Effect-coreconc01-73] suppressed is absent, not empty, when nothing was lost', async () => {
+  it('[B-Effect-coreconc01-73] errors is absent, not empty, when nothing was lost', async () => {
     const outcomes = [
       await settled(returning(1)),
       await settled(failing('e')),
@@ -1600,8 +1602,8 @@ describe('core/outcome', () => {
     ];
     expect(outcomes.map((o) => o.kind)).toEqual(['ok', 'failure', 'defect', 'aborted']);
     for (const outcome of outcomes) {
-      expect('suppressed' in outcome).toBe(false);
-      expect(keysOf(outcome)).not.toContain('suppressed');
+      expect('errors' in outcome).toBe(false);
+      expect(keysOf(outcome)).not.toContain('errors');
     }
   });
 });

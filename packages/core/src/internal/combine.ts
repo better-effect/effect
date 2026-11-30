@@ -1,4 +1,4 @@
-// Internal precedence helper: several endings observed in order become one winner plus the rest as suppressed.
+// Internal precedence helper: several endings observed in order become one winner plus the rest as errors.
 import type { EndingKind } from './ending.ts';
 
 export interface ObservedEnding {
@@ -9,7 +9,7 @@ export interface ObservedEnding {
 export interface CombinedEnding {
   readonly kind: EndingKind;
   readonly value: unknown;
-  readonly suppressed: readonly unknown[];
+  readonly errors: readonly unknown[];
 }
 
 export const NO_ENDINGS_MESSAGE = 'combineEndings needs at least one ending';
@@ -25,7 +25,7 @@ export function combineEndings(observed: readonly ObservedEnding[]): CombinedEnd
     return {
       kind: 'defect',
       value,
-      suppressed: observed.filter((ending) => ending.kind !== 'defect').map((e) => e.value),
+      errors: observed.filter((ending) => ending.kind !== 'defect').map((e) => e.value),
     };
   }
   const winner =
@@ -37,6 +37,6 @@ export function combineEndings(observed: readonly ObservedEnding[]): CombinedEnd
   return {
     kind: winner.kind,
     value: winner.value,
-    suppressed: observed.filter((ending) => ending !== winner).map((e) => e.value),
+    errors: observed.filter((ending) => ending !== winner).map((e) => e.value),
   };
 }

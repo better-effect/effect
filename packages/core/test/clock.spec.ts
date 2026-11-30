@@ -151,14 +151,14 @@ Feature: core/clock
     Given a clock whose sleep(ms, options) rejects with the object X = { code: "tick-broke" } while the run is not aborted
     And a body that awaits sleep(5)
     When the op is settled
-    Then the outcome is `{ kind: 'defect', error: X }` with the identical object
+    Then the outcome is `{ kind: 'defect', defect: X }` with the identical object
     # a clock failure is never a typed failure; Clock has no error channel
 
   @new @DL-25 @phase3
   Scenario: a throwing clock sleep (synchronous throw) is a defect with the thrown value
     Given a clock whose sleep throws the Error "no timers" synchronously
     When settle(sleeping op) runs with { clock }
-    Then the outcome is `{ kind: 'defect', error: that Error }`
+    Then the outcome is `{ kind: 'defect', defect: that Error }`
 Unit tests are generated from this BDD description.
 */
 
@@ -583,9 +583,8 @@ describe('core/clock', () => {
     });
     const outcome = await settledPlain(target, { clock });
     expect(outcome.kind).toBe('defect');
-    expect(outcome).toEqual({ kind: 'defect', error: broken });
-    const held = outcome as { readonly error?: unknown };
-    expect(held.error).toBe(broken);
+    expect(outcome).toEqual({ kind: 'defect', defect: broken });
+    expect(outcome.kind === 'defect' ? outcome.defect : undefined).toBe(broken);
   });
 
   it('[new] a throwing clock sleep (synchronous throw) is a defect with the thrown value', async () => {
@@ -600,8 +599,7 @@ describe('core/clock', () => {
       await sleep(5);
     });
     const outcome = await settledPlain(target, { clock });
-    expect(outcome).toEqual({ kind: 'defect', error: thrown });
-    const held = outcome as { readonly error?: unknown };
-    expect(held.error).toBe(thrown);
+    expect(outcome).toEqual({ kind: 'defect', defect: thrown });
+    expect(outcome.kind === 'defect' ? outcome.defect : undefined).toBe(thrown);
   });
 });

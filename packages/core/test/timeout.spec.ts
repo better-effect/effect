@@ -2,7 +2,7 @@
 # core/timeout
 
 Source: T-139, rewritten by T-617 (phase 3, wave P3-A). Contract: docs/architecture/phase2/core.d.ts (`timeout`, `Timeout`), core.md S-core-06, S-core-44, S-core-45, S-core-46.
-Phase 3 rewrite (T-617): at the deadline the op's signal aborts and `timeout` WAITS until the op has stopped, then ends with `Timeout { ms }` or the `orElse` result (Effect parity, migration SP-04; CC-02 rule 3; DL-15 guarantee 3; DL-17; DV-06; QG-15; CF-06). Ledger rows B-Effect-coreconc01-02, -45 and -53 were re-based in the ledger to "returns at the deadline" (pre-propagation, D-03 / Q-API-core-06 premise); the scenarios below re-state them with the same row ids and the tag @phase3. Flags: D-03 `Timeout { ms }` typed failure kept; core-A18 RangeError for a negative or NaN limit (a misuse defect, reported by `run` as a defect outcome); core-A8 (late defect re-raise) is obsolete because nothing is abandoned. `run` never rejects (DL-27): the outcome forms are `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }`, `{ kind: 'aborted', reason }`. An op that ignores its signal keeps `timeout` pending; the bound for that lives in an enclosing `scope` with `abandonAfter` (wave B). Every scenario with such an op releases it through a gate it opens itself, so no spec can hang.
+Phase 3 rewrite (T-617): at the deadline the op's signal aborts and `timeout` WAITS until the op has stopped, then ends with `Timeout { ms }` or the `orElse` result (Effect parity, migration SP-04; CC-02 rule 3; DL-15 guarantee 3; DL-17; DV-06; QG-15; CF-06). Ledger rows B-Effect-coreconc01-02, -45 and -53 were re-based in the ledger to "returns at the deadline" (pre-propagation, D-03 / Q-API-core-06 premise); the scenarios below re-state them with the same row ids and the tag @phase3. Flags: D-03 `Timeout { ms }` typed failure kept; core-A18 RangeError for a negative or NaN limit (a misuse defect, reported by `run` as a defect outcome); core-A8 (late defect re-raise) is obsolete because nothing is abandoned. `run` never rejects (DL-27): the outcome forms are `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }`, `{ kind: 'aborted', reason }`. An op that ignores its signal keeps `timeout` pending; the bound for that lives in an enclosing `scope` with `abandonAfter` (wave B). Every scenario with such an op releases it through a gate it opens itself, so no spec can hang.
 Vocabulary: "neverOp" in a scenario below is an op that waits on its own signal and ends (rejecting with signal.reason) when that signal aborts; it is abort-aware, so `timeout` can finish. An op that does not look at its signal is always named "ignores its signal" and has a gate.
 Test support assumed (RED-SPEC): a manual clock implementing Clock (`advance(ms)`, `pending()` = number of timers not yet fired or cleared), a `deferred()`, a `gate()`, an unhandled-rejection probe (collects process-level `unhandledRejection` events), and a helper `watch(label)` op that records its own abort in a shared `log` array.
 
@@ -43,7 +43,7 @@ Feature: core/timeout
   Scenario: a defect of the op passes through as a defect outcome with the same value
     Given an op that throws the Error instance "boom"
     When timeout(op, 100) runs
-    Then the run resolves { kind: 'defect', error } with error being that same Error instance
+    Then the run resolves { kind: 'defect', defect } with error being that same Error instance
     And clock.pending() is 0
 
   # ------------------------------------------------------------ deadline first
@@ -109,12 +109,12 @@ Feature: core/timeout
     # the deadline passed first: the late typed failure is discarded like a late value (Effect parity)
 
   @B-Effect-coreconc01-02 @CF-06 @DL-15 @QS-19 @D-03 @phase3
-  Scenario: a defect of an op that stops after the deadline is reported, with the Timeout kept as suppressed
+  Scenario: a defect of an op that stops after the deadline is reported, with the Timeout kept as errors
     # core-A8 (late defect re-raised as an unhandled rejection) is obsolete: nothing is abandoned any more; precedence defect > failure (DL-15, flagged: our proposal for the combination with Timeout)
     Given a gate, a manual clock and an op that ignores its signal, waits on the gate and then throws Error("late-defect")
     When settle(timeout(op, 10)) runs, the clock advances by 10 ms and then the gate opens
-    Then the outcome is { kind: 'defect', error: that Error("late-defect") instance }
-    And suppressed holds one Timeout with ms 10
+    Then the outcome is { kind: 'defect', defect: that Error("late-defect") instance }
+    And errors holds one Timeout with ms 10
     And the unhandled-rejection probe collected nothing
 
   @B-Effect-coreconc01-02 @CF-06 @D-03 @phase3
@@ -290,7 +290,7 @@ Feature: core/timeout
   @B-Effect-coreconc01-46 @core-A18 @D-21 @DL-27 @phase3
   Scenario Outline: a negative or NaN limit is a misuse defect
     When timeout(op, <ms>) is built (it does not throw) and run
-    Then the run resolves { kind: 'defect', error } where error is a RangeError
+    Then the run resolves { kind: 'defect', defect } where defect is a RangeError
     And the op body was never called
     And no timer was created
 
@@ -344,7 +344,7 @@ Feature: core/timeout
     Then the run is still pending (the op has not stopped)
     When the gate opens
     Then the run resolves { kind: 'aborted', reason: "halt" }
-    And suppressed holds the Timeout with ms 10
+    And errors holds the Timeout with ms 10
     # flagged: our proposal for a caller abort that arrives after the deadline (precedence abort is lowest, DL-15, but the caller's request wins as the reason)
 
   @B-Effect-coreconc01-46 @DL-25 @phase3
@@ -367,7 +367,8 @@ import { shield } from '../src/shield.ts';
 import { Tagged, Timeout } from '../src/tagged.ts';
 import { timeout } from '../src/timeout.ts';
 import { map } from '../src/transform.ts';
-import type { Op, Outcome, RunContext } from '../src/types.ts';
+import type { Result } from '../src/result.ts';
+import type { Op, RunContext } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import { typeOnly } from './support/expect-type.ts';
 import type { Deferred } from './support/deferred.ts';
@@ -463,7 +464,7 @@ function stoppingOnGate(gate: Deferred<undefined>): Op<void> {
   });
 }
 
-function expectTimeout(outcome: Outcome<unknown, unknown>, ms: number): void {
+function expectTimeout(outcome: Result<unknown, unknown>, ms: number): void {
   expect(outcome.kind).toBe('failure');
   if (outcome.kind !== 'failure') return;
   expect(outcome.error).toBeInstanceOf(Timeout);
@@ -661,7 +662,7 @@ describe('core/timeout', () => {
   );
 
   it(
-    '[B-Effect-coreconc01-02] a defect of an op that stops after the deadline is reported, with the Timeout kept as suppressed',
+    '[B-Effect-coreconc01-02] a defect of an op that stops after the deadline is reported, with the Timeout kept as errors',
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock();
@@ -679,10 +680,10 @@ describe('core/timeout', () => {
           if (outer.kind !== 'ok') return;
           expect(outer.value.kind).toBe('defect');
           expect(defectOf(outer.value)).toBe(late);
-          const suppressed = suppressedOf(outer.value);
-          expect(suppressed).toHaveLength(1);
-          expect(suppressed?.[0]).toBeInstanceOf(Timeout);
-          expect(timeoutMs(suppressed?.[0])).toBe(10);
+          const errors = suppressedOf(outer.value);
+          expect(errors).toHaveLength(1);
+          expect(errors?.[0]).toBeInstanceOf(Timeout);
+          expect(timeoutMs(errors?.[0])).toBe(10);
         });
         expect(seen).toEqual([]);
       });
@@ -1289,10 +1290,10 @@ describe('core/timeout', () => {
         if (outer.kind !== 'ok') return;
         expect(outer.value.kind).toBe('aborted');
         expect(reasonOf(outer.value)).toBe('halt');
-        const suppressed = suppressedOf(outer.value);
-        expect(suppressed).toHaveLength(1);
-        expect(suppressed?.[0]).toBeInstanceOf(Timeout);
-        expect(timeoutMs(suppressed?.[0])).toBe(10);
+        const errors = suppressedOf(outer.value);
+        expect(errors).toHaveLength(1);
+        expect(errors?.[0]).toBeInstanceOf(Timeout);
+        expect(timeoutMs(errors?.[0])).toBe(10);
       });
     },
     SPEC_TIMEOUT_MS,

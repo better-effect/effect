@@ -4,7 +4,7 @@ import type { ResolvedContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { invoke } from './internal/invoke.ts';
 import { ok } from './result.ts';
-import type { Result } from './result.ts';
+import type { OpResult } from './result.ts';
 import type { Op, Resource, ResourceOptions, RunContext } from './types.ts';
 
 export const DEFAULT_RELEASE_DEADLINE_MS = 30000;
@@ -46,7 +46,7 @@ async function runResource(
   options: ResourceOptions | undefined,
   deps: unknown,
   ctx: RunContext | undefined,
-): Promise<Result<unknown, unknown>> {
+): Promise<OpResult<unknown, unknown>> {
   const deadline = options?.releaseDeadline ?? DEFAULT_RELEASE_DEADLINE_MS;
   if (Number.isNaN(deadline) || deadline < 0) {
     throw new RangeError(INVALID_RELEASE_DEADLINE_MESSAGE);
@@ -56,16 +56,16 @@ async function runResource(
   if (signal.aborted) {
     throw signal.reason;
   }
-  let acquired: Result<unknown, unknown>;
+  let acquired: OpResult<unknown, unknown>;
   try {
     acquired = await invoke(acquire, deps, { ...ctx, signal: NEVER_ABORTED_SIGNAL });
   } catch (thrown) {
     if (isAborted(signal)) {
-      reportEnding(ctx, { kind: 'defect', value: thrown, suppressed: [signal.reason] });
+      reportEnding(ctx, { kind: 'defect', value: thrown, errors: [signal.reason] });
     }
     throw thrown;
   }
-  if (!acquired.ok) {
+  if (acquired.kind !== 'ok') {
     if (isAborted(signal)) {
       throw signal.reason;
     }
@@ -76,7 +76,7 @@ async function runResource(
     try {
       await bounded(() => release(value), deadline, resolved);
     } catch (thrown) {
-      reportEnding(ctx, { kind: 'defect', value: thrown, suppressed: [signal.reason] });
+      reportEnding(ctx, { kind: 'defect', value: thrown, errors: [signal.reason] });
       throw thrown;
     }
     throw signal.reason;
