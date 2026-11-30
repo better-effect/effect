@@ -105,6 +105,13 @@ Feature: Rule catalogue
     And it holds noteErrorWire, which says the new failure has `name` where the old one had `_tag` and tells the user to check the wire format
     And its other message ids stay as they were
 
+  @T-1317
+  Scenario: the migrate-cache row has a message for a memo moved out of an op body
+    Given the row migrate-cache
+    Then it holds autoMemoHoist, which says a cache made inside an op is built again on every run and tells the user to create it once at module level
+    And its other message ids stay as they were
+    And its fix is still `fix` and its needs stay as they were
+
   @DL-50 @DL-49
   Scenario: name-your-ops shows the named form
     Given the row name-your-ops
@@ -1109,6 +1116,24 @@ describe('catalogue H7 texts', () => {
     });
     expect(row?.fix).toBe('fix');
     expect(row?.needs).toBe('syntax-subset');
+  });
+
+  it('[T-1317] migrate-cache has the hoist message, its other ids stay', () => {
+    const row = rowOf('migrate-cache');
+    expect(Object.keys(row?.messages ?? {}).sort()).toEqual([
+      'autoCacheGet',
+      'autoCacheMember',
+      'autoMemo',
+      'autoMemoHoist',
+      'fallbackCacheMember',
+      'fallbackCacheShape',
+      'fallbackTtl',
+    ]);
+    expect(row?.messages['autoMemoHoist']).toEqual({
+      what: 'A cache made inside an op is built again on every run',
+      fix: 'Create it once at module level and read it in the op; if it needs a value of the op, build it in a `wire` factory by hand; see `#cache-memo`',
+    });
+    expect(row?.fix).toBe('fix');
   });
 
   it('[DL-50] name-your-ops shows the named form op<Spec>(name)', () => {

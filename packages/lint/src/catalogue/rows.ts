@@ -273,6 +273,10 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       "Effect's cache object becomes a memoised factory",
       'Use `memo(factory, { key, ttl, capacity })`; the TTL reads a Result (`result.kind`), not an Exit; see `#cache-memo`',
     ],
+    autoMemoHoist: [
+      'A cache made inside an op is built again on every run',
+      'Create it once at module level and read it in the op; if it needs a value of the op, build it in a `wire` factory by hand; see `#cache-memo`',
+    ],
     autoCacheGet: [
       '`Cache.get` is a call of the memoised function',
       'Call `cache(key)`; see `#cache-memo`',

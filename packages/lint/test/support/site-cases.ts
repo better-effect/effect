@@ -21,6 +21,11 @@ export const SITE_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-cache',
+    messageId: 'autoMemoHoist',
+    code: "import { Cache, Duration, Effect, Exit } from 'effect';\nconst program = op()(async ({ use }) => {\n  const cache = await use(Cache.make({ lookup, capacity: 2 }));\n  return await use(cache('a'));\n});",
+  },
+  {
+    rule: 'migrate-cache',
     messageId: 'autoMemo',
     code: "import { Cache, Duration, Effect, Exit } from 'effect';\nconst c = Cache.make({ lookup, timeToLive: Duration.seconds(30) });",
   },
