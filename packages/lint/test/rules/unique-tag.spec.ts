@@ -1,0 +1,515 @@
+/*
+# Feature: yagni-effect/unique-tag (packages/lint, src/rules/unique-tag.ts)
+
+Task T-904 (lint backlog batch A, REPLAN 2026-11-30). Catalogue row: #4 `unique-tag` (QG-10 G1; S-core-18, S-core-20, D-29, D-37), severity error, needs syntax, fix none, engine L1 + L3, preset R. Rule name in configs: `@better-effect/unique-tag` (until PT-01 the prefix is `yagni-effect/`). Unit tests are generated from this BDD description.
+
+A failure is told apart by its tag, on the wire and in `recover`. When two failure classes carry the same tag string they merge there, whatever their class names are. The rule finds the second class. In one file the check is exact. Across files it is editor feedback: the rule remembers the tags of the files linted earlier in the same process (kit `program-registry`, S-lint-05); the authority is the whole-program pass of `be check` (not built in this wave, reserved T-993).
+
+Message id and text (catalogue, "what is wrong. Fix: how"):
+- `duplicateTag`: "Two failure classes use the same tag string, so they merge in `recover` and on the wire. Fix: rename one class; the tag equals the class name." Data `{ tag, other }`: `tag` is the duplicated string, `other` is `<file>:<line>` of the first class that registered it (path relative to the lint root with forward slashes, the line of that class declaration). The text has no placeholder; the data is for the spec and for `--format json` consumers. Reported on the tag literal (the argument of `Tagged(...)`) of the later class. No fix, no suggestion (renaming a tag changes the wire shape; the owner of the rename is `no-tag-class-mismatch`).
+
+Rule contract:
+- Judged: `class X extends Tagged(<literal>)` (declaration or class expression) where `Tagged` is imported from `@better-effect/core` (alias aware; kit failure-tag `taggedClasses`). The literal is a string literal or a template literal without substitutions. A `Tagged` of another library, a non-literal tag (`Tagged(name)`, a template with substitutions) and a class that only extends another judged class are not judged.
+- Registration order: classes of a file are registered in source order, files in the order the process lints them. The first registered location of a tag is the owner; every later class with the same tag in the same registry key is reported, each with `other` pointing at the owner (three classes with one tag give two reports, both naming the first).
+- Re-linting a file (an editor re-run) first drops that file's previous entries, so a file never collides with its own earlier run and a renamed tag frees the old one.
+- Option `scope` (`'package' | 'workspace'`, default exported constant `DEFAULT_UNIQUE_TAG_SCOPE = 'package'`): the registry key is the directory of the nearest `package.json` above the file (`package`) or one key for everything (`workspace`). The lookup probes the directory tree and reads no file content (⚑ LB-20, a reading of S-lint-01); a file with no `package.json` above it shares the key of every other such file.
+- Engine note: the registry lives in the lint process. ESLint 10 keeps it between files of one run; oxlint with several workers and rslint may lint files in separate processes, so the cross-file scenarios run in ESLint 10 only (the spec drives one `Linter` for several files and resets the registry in `beforeEach`). In-file scenarios are identical in every host.
+- Syntax only; `@typed` does not apply.
+
+How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks. A scenario with several files lists them in lint order; `in block N` names the block a position belongs to. Positions are 1-based line:column with the text that starts there (`at L:C covering "text"`). Sources carry the `Tagged` import because the rule only judges `Tagged` imported from core.
+
+Background:
+```gherkin
+Background:
+  Given the rule `yagni-effect/unique-tag` is enabled at severity error
+  And the file under lint is `src/sample.ts` unless a scenario names files
+  And the host is any of oxlint, ESLint 10 or rslint unless a scenario says ESLint 10 only
+  And the option `scope` is `package` unless a scenario says otherwise
+  And the registry is empty at the start of every scenario
+```
+
+```gherkin
+@rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10 @S-core-18 @D-29
+Scenario: two classes in one file with the same tag: the second tag literal is reported
+  Given the source below
+  When the rule runs
+  Then it reports `duplicateTag` at 3:37 covering "'NotFound'" with data `{ tag: 'NotFound', other: 'src/sample.ts:2' }`
+  And no fix and no suggestion is offered
+```
+```ts
+import { Tagged } from '@better-effect/core';
+export class NotFound extends Tagged('NotFound')<{ id: string }> {}
+export class Missing extends Tagged('NotFound')<{ path: string }> {}
+```
+
+```gherkin
+@rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10 @S-core-20
+Scenario: three classes with one tag give two reports, both naming the first class
+  Given the source below
+  When the rule runs
+  Then it reports `duplicateTag` at 3:34 covering "'Gone'" with data `{ tag: 'Gone', other: 'src/sample.ts:2' }`
+  And it reports `duplicateTag` at 4:34 covering "'Gone'" with data `{ tag: 'Gone', other: 'src/sample.ts:2' }`
+```
+```ts
+import { Tagged } from '@better-effect/core';
+export class Gone extends Tagged('Gone')<{}> {}
+export class Away extends Tagged('Gone')<{}> {}
+export class Left extends Tagged('Gone')<{}> {}
+```
+
+```gherkin
+@rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10
+Scenario: an aliased import and a class expression are judged like the plain form
+  Given the source below
+  When the rule runs
+  Then it reports `duplicateTag` at 3:44 covering "'Busy'" with data `{ tag: 'Busy', other: 'src/sample.ts:2' }`
+```
+```ts
+import { Tagged as Failure } from '@better-effect/core';
+export class Busy extends Failure('Busy')<{}> {}
+export const Other = class extends Failure('Busy')<{}> {};
+```
+
+```gherkin
+@rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10
+Scenario: a template literal without substitutions counts as a literal tag
+  Given the source below
+  When the rule runs
+  Then it reports `duplicateTag` at 3:35 covering "`Busy`" with data `{ tag: 'Busy', other: 'src/sample.ts:2' }`
+```
+```ts
+import { Tagged } from '@better-effect/core';
+export class Busy extends Tagged('Busy')<{}> {}
+export class Other extends Tagged(`Busy`)<{}> {}
+```
+
+```gherkin
+@rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10
+Scenario: valid, different tags, and a Tagged of another library
+  Given the source below
+  When the rule runs
+  Then it reports nothing
+```
+```ts
+import { Tagged } from '@better-effect/core';
+import { Tagged as Foreign } from 'some-other-library';
+export class NotFound extends Tagged('NotFound')<{}> {}
+export class Gone extends Tagged('Gone')<{}> {}
+export class Alien extends Foreign('NotFound')<{}> {}
+```
+
+```gherkin
+@rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10
+Scenario: exceptional, a tag that is not a literal is skipped, no report and no crash
+  Given the source below
+  When the rule runs
+  Then it reports nothing
+```
+```ts
+import { Tagged } from '@better-effect/core';
+declare const name: 'Dynamic';
+export class First extends Tagged('First')<{}> {}
+export class Second extends Tagged(name)<{}> {}
+export class Third extends Tagged(`First${name}`)<{}> {}
+export class Fourth extends Tagged(name)<{}> {}
+```
+
+```gherkin
+@rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10 @S-lint-05
+Scenario: cross-file, the same tag in `src/a.ts` and then `src/b.ts` is reported in the second file (ESLint 10 only)
+  Given the files below, linted in this order in one process with an empty registry: block 1 is `src/a.ts`, block 2 is `src/b.ts`
+  When the rule runs on both files
+  Then linting block 1 reports nothing
+  And linting block 2 reports `duplicateTag` at 2:35 covering "'Shared'" in block 2 with data `{ tag: 'Shared', other: 'src/a.ts:2' }`
+```
+```ts
+import { Tagged } from '@better-effect/core';
+export class Shared extends Tagged('Shared')<{}> {}
+```
+```ts
+import { Tagged } from '@better-effect/core';
+export class Clash extends Tagged('Shared')<{ why: string }> {}
+```
+
+```gherkin
+@rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10 @S-lint-05
+Scenario: valid, linting the same file again does not collide with its own earlier entry (ESLint 10 only)
+  Given the file below is linted twice in one process with the same text
+  When the rule runs on both passes
+  Then neither pass reports anything
+```
+```ts
+import { Tagged } from '@better-effect/core';
+export class Retry extends Tagged('Retry')<{}> {}
+```
+
+```gherkin
+@rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10 @S-lint-05
+Scenario: exceptional, a tag renamed in an earlier file frees the old tag (ESLint 10 only)
+  Given the files below, linted in this order in one process: block 1 and block 2 are two passes over `src/a.ts` (the second pass renames the tag), block 3 is `src/b.ts`
+  When the rule runs on the three passes
+  Then no pass reports anything, because the second pass of `src/a.ts` dropped the entry for `'Old'`
+```
+```ts
+import { Tagged } from '@better-effect/core';
+export class Name extends Tagged('Old')<{}> {}
+```
+```ts
+import { Tagged } from '@better-effect/core';
+export class Name extends Tagged('Name')<{}> {}
+```
+```ts
+import { Tagged } from '@better-effect/core';
+export class Other extends Tagged('Old')<{}> {}
+```
+
+```gherkin
+@rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10 @S-lint-01 @⚑LB-20
+Scenario: scope `package`, the same tag in two different packages is not reported (ESLint 10 only)
+  Given a workspace with two folders that each hold a `package.json`: `pkg-a/package.json` and `pkg-b/package.json`
+  And the files below, linted in this order: block 1 is `pkg-a/src/a.ts`, block 2 is `pkg-b/src/b.ts`
+  When the rule runs with the default `scope`
+  Then neither file reports anything
+```
+```ts
+import { Tagged } from '@better-effect/core';
+export class Shared extends Tagged('Shared')<{}> {}
+```
+```ts
+import { Tagged } from '@better-effect/core';
+export class Clash extends Tagged('Shared')<{}> {}
+```
+
+```gherkin
+@rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10 @S-lint-01 @⚑LB-20
+Scenario: scope `workspace`, the same two files collide (ESLint 10 only)
+  Given the same workspace and file order as the scenario "scope `package`, the same tag in two different packages is not reported"
+  And the option `scope` is `workspace`
+  When the rule runs
+  Then linting block 1 reports nothing
+  And linting block 2 reports `duplicateTag` at 2:35 covering "'Shared'" in block 2 with data `{ tag: 'Shared', other: 'pkg-a/src/a.ts:2' }`
+```
+```ts
+import { Tagged } from '@better-effect/core';
+export class Shared extends Tagged('Shared')<{}> {}
+```
+```ts
+import { Tagged } from '@better-effect/core';
+export class Clash extends Tagged('Shared')<{}> {}
+```
+
+```gherkin
+@rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10
+Scenario: the option schema accepts the two scopes and rejects anything else
+  Given the option objects `{}`, `{ scope: 'package' }` and `{ scope: 'workspace' }`
+  Then the schema accepts all three
+  And the schema rejects `{ scope: 'repo' }`, `{ scope: 1 }` and `{ unknown: true }`
+```
+
+```gherkin
+@rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10
+Scenario: same output in all hosts (in-file case)
+  Given the source below
+  When the rule runs
+  Then oxlint, ESLint 10 and rslint report `duplicateTag` at 4:34 covering "'Slow'" with the same message text and data `{ tag: 'Slow', other: 'src/sample.ts:3' }`
+```
+```ts
+import { Tagged } from '@better-effect/core';
+
+export class Slow extends Tagged('Slow')<{ ms: number }> {}
+export class Late extends Tagged('Slow')<{ ms: number }> {}
+```
+
+Unit tests are generated from this BDD description.
+*/
+
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { eslintCompatPlugin } from '@oxlint/plugins';
+import { Linter } from 'eslint';
+import type { Rule } from 'eslint';
+import tseslint from 'typescript-eslint';
+import { runRuleCases } from '../harness.ts';
+import type { InvalidCase, ValidCase } from '../harness.ts';
+import { reportAt } from '../support/cases.ts';
+import { acceptsOptions } from '../support/options.ts';
+import { resetRegistries } from '../../src/kit/program-registry.ts';
+import { uniqueTagRule } from '../../src/rules/unique-tag.ts';
+
+const lines = (...rows: string[]): string => rows.join('\n');
+
+const valid: ValidCase[] = [
+  // @rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10
+  {
+    name: '[unique-tag] valid, different tags, and a Tagged of another library',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "import { Tagged as Foreign } from 'some-other-library';",
+      "export class NotFound extends Tagged('NotFound')<{}> {}",
+      "export class Gone extends Tagged('Gone')<{}> {}",
+      "export class Alien extends Foreign('NotFound')<{}> {}",
+    ),
+    filename: 'src/sample.ts',
+  },
+  // @rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10
+  {
+    name: '[unique-tag] exceptional, a tag that is not a literal is skipped, no report and no crash',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "declare const name: 'Dynamic';",
+      "export class First extends Tagged('First')<{}> {}",
+      'export class Second extends Tagged(name)<{}> {}',
+      'export class Third extends Tagged(`First${name}`)<{}> {}',
+      'export class Fourth extends Tagged(name)<{}> {}',
+    ),
+    filename: 'src/sample.ts',
+  },
+];
+
+const invalid: InvalidCase[] = [
+  // @rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10 @S-core-18 @D-29
+  {
+    name: '[unique-tag] two classes in one file with the same tag: the second tag literal is reported',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "export class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "export class Missing extends Tagged('NotFound')<{ path: string }> {}",
+    ),
+    filename: 'src/sample.ts',
+    errors: [reportAt('duplicateTag', 3, 37, { tag: 'NotFound', other: 'src/sample.ts:2' })],
+    output: null,
+  },
+  // @rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10 @S-core-20
+  {
+    name: '[unique-tag] three classes with one tag give two reports, both naming the first class',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "export class Gone extends Tagged('Gone')<{}> {}",
+      "export class Away extends Tagged('Gone')<{}> {}",
+      "export class Left extends Tagged('Gone')<{}> {}",
+    ),
+    filename: 'src/sample.ts',
+    errors: [
+      reportAt('duplicateTag', 3, 34, { tag: 'Gone', other: 'src/sample.ts:2' }),
+      reportAt('duplicateTag', 4, 34, { tag: 'Gone', other: 'src/sample.ts:2' }),
+    ],
+    output: null,
+  },
+  // @rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10
+  {
+    name: '[unique-tag] an aliased import and a class expression are judged like the plain form',
+    code: lines(
+      "import { Tagged as Failure } from '@better-effect/core';",
+      "export class Busy extends Failure('Busy')<{}> {}",
+      "export const Other = class extends Failure('Busy')<{}> {};",
+    ),
+    filename: 'src/sample.ts',
+    errors: [reportAt('duplicateTag', 3, 44, { tag: 'Busy', other: 'src/sample.ts:2' })],
+    output: null,
+  },
+  // @rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10
+  {
+    name: '[unique-tag] a template literal without substitutions counts as a literal tag',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "export class Busy extends Tagged('Busy')<{}> {}",
+      'export class Other extends Tagged(`Busy`)<{}> {}',
+    ),
+    filename: 'src/sample.ts',
+    errors: [reportAt('duplicateTag', 3, 35, { tag: 'Busy', other: 'src/sample.ts:2' })],
+    output: null,
+  },
+  // @rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10
+  {
+    name: '[unique-tag] same output in all hosts (in-file case)',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      '',
+      "export class Slow extends Tagged('Slow')<{ ms: number }> {}",
+      "export class Late extends Tagged('Slow')<{ ms: number }> {}",
+    ),
+    filename: 'src/sample.ts',
+    errors: [reportAt('duplicateTag', 4, 34, { tag: 'Slow', other: 'src/sample.ts:3' })],
+    output: null,
+  },
+];
+
+beforeEach(() => {
+  resetRegistries();
+});
+
+runRuleCases('unique-tag', uniqueTagRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+
+// Cross-file scenarios: ESLint 10 only. One Linter lints several files in order; the registry of the kit
+// lives in the process and is reset before every test.
+interface Pass {
+  readonly file: string;
+  readonly code: string;
+}
+
+function lintPasses(
+  passes: readonly Pass[],
+  options: readonly unknown[],
+  cwd: string = process.cwd(),
+): string[][] {
+  const plugin = eslintCompatPlugin({
+    meta: { name: 'better-effect-lint-harness' },
+    rules: { 'unique-tag': uniqueTagRule },
+  });
+  const eslintRule = plugin.rules['unique-tag'] as unknown as Rule.RuleModule;
+  const linter = new Linter({ cwd });
+  const config: Linter.Config[] = [
+    {
+      files: ['**/*.ts'],
+      languageOptions: { parser: tseslint.parser },
+      plugins: { h: { rules: { 'unique-tag': eslintRule } } },
+      rules: { 'h/unique-tag': ['error', ...options] },
+    },
+  ];
+  return passes.map((pass) =>
+    linter
+      .verify(pass.code, config, { filename: pass.file })
+      .map((message) =>
+        [
+          message.messageId ?? message.message,
+          '@',
+          String(message.line),
+          ':',
+          String(message.column),
+        ].join(''),
+      ),
+  );
+}
+
+const sharedA = lines(
+  "import { Tagged } from '@better-effect/core';",
+  "export class Shared extends Tagged('Shared')<{}> {}",
+);
+const sharedB = lines(
+  "import { Tagged } from '@better-effect/core';",
+  "export class Clash extends Tagged('Shared')<{ why: string }> {}",
+);
+const retry = lines(
+  "import { Tagged } from '@better-effect/core';",
+  "export class Retry extends Tagged('Retry')<{}> {}",
+);
+const oldName = lines(
+  "import { Tagged } from '@better-effect/core';",
+  "export class Name extends Tagged('Old')<{}> {}",
+);
+const newName = lines(
+  "import { Tagged } from '@better-effect/core';",
+  "export class Name extends Tagged('Name')<{}> {}",
+);
+const oldOther = lines(
+  "import { Tagged } from '@better-effect/core';",
+  "export class Other extends Tagged('Old')<{}> {}",
+);
+const pkgA = lines(
+  "import { Tagged } from '@better-effect/core';",
+  "export class Shared extends Tagged('Shared')<{}> {}",
+);
+const pkgB = lines(
+  "import { Tagged } from '@better-effect/core';",
+  "export class Clash extends Tagged('Shared')<{}> {}",
+);
+
+describe('unique-tag cross-file (eslint)', () => {
+  const roots: string[] = [];
+  beforeEach(() => {
+    resetRegistries();
+  });
+  afterEach(() => {
+    for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  });
+  const workspace = (): string => {
+    const root = mkdtempSync(join(tmpdir(), 'unique-tag-'));
+    roots.push(root);
+    for (const folder of ['pkg-a', 'pkg-b']) {
+      mkdirSync(join(root, folder, 'src'), { recursive: true });
+      writeFileSync(join(root, folder, 'package.json'), '{}');
+    }
+    return root;
+  };
+
+  // @rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10 @S-lint-05
+  it('[unique-tag] cross-file, the same tag in `src/a.ts` and then `src/b.ts` is reported in the second file (ESLint 10 only)', () => {
+    const results = lintPasses(
+      [
+        { file: 'src/a.ts', code: sharedA },
+        { file: 'src/b.ts', code: sharedB },
+      ],
+      [],
+    );
+    expect(results).toEqual([[], ['duplicateTag@2:35']]);
+  });
+
+  // @rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10 @S-lint-05
+  it('[unique-tag] valid, linting the same file again does not collide with its own earlier entry (ESLint 10 only)', () => {
+    const results = lintPasses(
+      [
+        { file: 'src/a.ts', code: retry },
+        { file: 'src/a.ts', code: retry },
+      ],
+      [],
+    );
+    expect(results).toEqual([[], []]);
+  });
+
+  // @rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10 @S-lint-05
+  it('[unique-tag] exceptional, a tag renamed in an earlier file frees the old tag (ESLint 10 only)', () => {
+    const results = lintPasses(
+      [
+        { file: 'src/a.ts', code: oldName },
+        { file: 'src/a.ts', code: newName },
+        { file: 'src/b.ts', code: oldOther },
+      ],
+      [],
+    );
+    expect(results).toEqual([[], [], []]);
+  });
+
+  // @rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10 @S-lint-01 @⚑LB-20
+  it('[unique-tag] scope `package`, the same tag in two different packages is not reported (ESLint 10 only)', () => {
+    const root = workspace();
+    const results = lintPasses(
+      [
+        { file: join(root, 'pkg-a', 'src', 'a.ts'), code: pkgA },
+        { file: join(root, 'pkg-b', 'src', 'b.ts'), code: pkgB },
+      ],
+      [],
+      root,
+    );
+    expect(results).toEqual([[], []]);
+  });
+
+  // @rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10 @S-lint-01 @⚑LB-20
+  it('[unique-tag] scope `workspace`, the same two files collide (ESLint 10 only)', () => {
+    const root = workspace();
+    const results = lintPasses(
+      [
+        { file: join(root, 'pkg-a', 'src', 'a.ts'), code: pkgA },
+        { file: join(root, 'pkg-b', 'src', 'b.ts'), code: pkgB },
+      ],
+      [{ scope: 'workspace' }],
+      root,
+    );
+    expect(results).toEqual([[], ['duplicateTag@2:35']]);
+  });
+});
+
+describe('unique-tag options', () => {
+  // @rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10
+  it('[unique-tag] the option schema accepts the two scopes', () => {
+    expect(acceptsOptions('unique-tag', uniqueTagRule, [{}])).toBe(true);
+    expect(acceptsOptions('unique-tag', uniqueTagRule, [{ scope: 'package' }])).toBe(true);
+    expect(acceptsOptions('unique-tag', uniqueTagRule, [{ scope: 'workspace' }])).toBe(true);
+  });
+  it('[unique-tag] the option schema rejects anything else', () => {
+    expect(acceptsOptions('unique-tag', uniqueTagRule, [{ scope: 'repo' }])).toBe(false);
+    expect(acceptsOptions('unique-tag', uniqueTagRule, [{ scope: 1 }])).toBe(false);
+    expect(acceptsOptions('unique-tag', uniqueTagRule, [{ unknown: true }])).toBe(false);
+  });
+});
