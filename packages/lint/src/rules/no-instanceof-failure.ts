@@ -4,7 +4,7 @@ import type { NodeRecord } from '../kit/ast.ts';
 import { coreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { FIX_TAG_KEY } from '../kit/failure-tag.ts';
+import { FAILURE_TAG_KEYS } from '../kit/failure-tag.ts';
 import { failureClassesOf } from './no-instanceof-failure/classes.ts';
 import type { FailureClass } from './no-instanceof-failure/classes.ts';
 import { isTypedFailureOperand, needsParens } from './no-instanceof-failure/operand.ts';
@@ -44,7 +44,8 @@ export const noInstanceofFailureRule: YagniRule = defineYagniRule({
   createOnce: (context) => {
     let listed: readonly string[] = DEFAULT_FAILURE_CLASSES;
     let classes: ReadonlyMap<string, FailureClass> = new Map();
-    const key = FIX_TAG_KEY;
+    /** The H7 failure discriminant `name` (DL-58, DV-35); the fix never writes the legacy `_tag`. */
+    const key = FAILURE_TAG_KEYS[0] ?? 'name';
 
     const scopeOf = (node: NodeRecord): ReturnType<Context['sourceCode']['getScope']> =>
       context.sourceCode.getScope(
