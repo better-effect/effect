@@ -141,8 +141,8 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       'Write `unwrap(await run(op, deps))` where the caller relied on the rejection, or switch on the result kind; see `#running`',
     ],
     autoRunExit: [
-      'The exit value of Effect is a cause tree, while `run` returns a flat Outcome',
-      'Use `run` and check `kind`; see `#running`',
+      'The exit value of Effect is a cause tree, while `run` returns a flat result read by `kind`',
+      'Use `run` and switch on `kind` (`ok`, `failure`, `defect`, `aborted`); see `#running`',
     ],
     autoRunFactoryDeps: [
       'A factory map is not a deps object',
@@ -388,11 +388,11 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       ],
       fallbackExitUsage: [
         'This use of the exit value has no automatic rewrite',
-        'Switch on `kind` instead; see `#error-handling`',
+        'Switch on `kind` (`ok`, `failure`, `defect`, `aborted`) instead; see `#error-handling`',
       ],
       fallbackCause: [
         'This handler reads the cause structure, which is flat here',
-        'Check `kind`, `error` and `suppressed` of the Outcome yourself; see `#compensation-settle`',
+        'Switch on `kind` of the result and read `error`, `defect`, `reason` or `errors` yourself; see `#compensation-settle`',
       ],
       pendingInner: [
         'An argument still holds an Effect call that another migration rule rewrites first',
@@ -494,6 +494,14 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       fallbackSchemaError: [
         'A schema-backed error has no automatic rewrite',
         'Write a `Tagged` class plus a plain decoder; see `#tagged-errors`',
+      ],
+      autoErrorTagRead: [
+        'A failure is told apart by `name`, not by the old `_tag` field',
+        "Compare `e.name === 'Name'` or `switch (e.name)`; see `#tagged-errors`",
+      ],
+      noteErrorWire: [
+        'This failure is serialised as a whole, and the new failure has `name` where the old one had `_tag`',
+        'Check the wire format and write the encoder for the fields it needs by hand; see `#tagged-errors`',
       ],
     },
   ),

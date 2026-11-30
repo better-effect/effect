@@ -468,6 +468,11 @@ export const SITE_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-tagged-error',
+    messageId: 'autoErrorTagRead',
+    code: "class Gone extends Tagged('Gone') {}\nconst is = (e: Gone) => e._tag === 'Gone';",
+  },
+  {
+    rule: 'migrate-tagged-error',
     messageId: 'fallbackAnonymous',
     code: 'register(class extends Data.Error {});',
   },
@@ -480,6 +485,11 @@ export const SITE_CASES: readonly SiteCase[] = [
     rule: 'migrate-tagged-error',
     messageId: 'fallbackSchemaError',
     code: "class P extends Schema.TaggedError<P>()('P', {}) {}",
+  },
+  {
+    rule: 'migrate-tagged-error',
+    messageId: 'noteErrorWire',
+    code: "class Gone extends Tagged('Gone') {}\nconst wire = (e: unknown) => (e instanceof Gone ? JSON.stringify(e) : '');",
   },
   {
     rule: 'migrate-tagged-error',

@@ -59,6 +59,13 @@ Feature: codemod stage (in-process ESLint fix loop with the migrate rules)
     Then the migrate-cache autoMemo draft of the read line has the key Cache.makeWith
     And every applied draft key is the key of a row of the lint mapping table (no unmapped report site)
 
+  Scenario: a failure's tag read becomes `name` and its site keeps the Data.TaggedError key (T-1172)
+    Given a file with a `Data.TaggedError` class and a function that compares `e._tag` on a parameter typed with it
+    When the codemod runs with the real migrate rules
+    Then the comparison reads `e.name === 'NotFound'` and the class extends `Tagged('NotFound')`
+    And the migrate-tagged-error autoErrorTagRead draft of the comparison line has the key Data.TaggedError
+    And a read of `_tag` on a value that is not provably a failure is left as written
+
   Scenario: a diagnostic without a mapping row keeps no invented key (T-1002)
     Given a plugin rule that reports a fixable site whose message quotes a name no mapping row has
     When the codemod runs
@@ -235,6 +242,15 @@ const malformedRule: Rule.RuleModule = {
 };
 const MALFORMED_PLUGIN: ESLint.Plugin = { rules: { 'migrate-malformed': malformedRule } };
 
+const TAG_READ = [
+  "import { Data } from 'effect';",
+  "export class NotFound extends Data.TaggedError('NotFound')<{ readonly id: string }> {}",
+  'export const isMissing = (e: NotFound): boolean =>',
+  "  e._tag === 'NotFound';",
+  "export const other = (x: { _tag: string }): boolean => x._tag === 'NotFound';",
+  '',
+].join('\n');
+
 afterAll(cleanupProjects);
 
 describe('codemod', () => {
@@ -351,6 +367,24 @@ describe('codemod', () => {
     );
     expect(read).toEqual(expect.objectContaining({ file: 'src/m.ts', key: 'Cache.makeWith' }));
     expect(applied.filter((draft) => draft.key === undefined || !known.has(draft.key))).toEqual([]);
+  });
+
+  it("[codemod] a failure's tag read becomes name and its site keeps the Data.TaggedError key (T-1172)", async () => {
+    const dir = await makeProject({ 'src/t.ts': TAG_READ });
+    const plugin = await loadRealPlugin();
+    const result = await runCodemod({ cwd: dir, files: ['src/t.ts'], plugin }, realPorts);
+    const text = await readFileText(dir, 'src/t.ts');
+    expect(text).toContain("class NotFound extends Tagged('NotFound')");
+    expect(text).toContain("e.name === 'NotFound'");
+    expect(text).toContain("x._tag === 'NotFound'");
+    const read = (result.applied ?? []).find(
+      (draft) => draft.rule === 'migrate-tagged-error' && draft.messageId === 'autoErrorTagRead',
+    );
+    expect(read).toEqual(expect.objectContaining({ file: 'src/t.ts', key: 'Data.TaggedError' }));
+    const known = new Set(MAPPING.map((entry) => entry.key));
+    expect((result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key))).toEqual(
+      [],
+    );
   });
 
   it('[codemod] a diagnostic that names no mapping row keeps no invented mapping key (T-1002)', async () => {
