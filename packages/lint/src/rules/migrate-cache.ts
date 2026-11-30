@@ -9,7 +9,14 @@ import type { EffectBinding, EffectMember } from '../kit/effect-bindings.ts';
 import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
-import { hoistEdits, planHoist, programOf, useWrapperOf } from './migrate-cache/hoist.ts';
+import {
+  hoistEdits,
+  isUnresolvedUse,
+  planHoist,
+  programOf,
+  useWrapperOf,
+} from './migrate-cache/hoist.ts';
+import type { HoistPlan } from './migrate-cache/hoist.ts';
 import { ttlText } from './migrate-cache/ttl.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -177,6 +184,48 @@ function delegatedYield(node: NodeRecord): NodeRecord | undefined {
   return parent?.['type'] === 'YieldExpression' && parent['delegate'] === true ? parent : undefined;
 }
 
+const PATTERNS: ReadonlySet<string> = new Set(['ObjectPattern', 'ArrayPattern']);
+
+/** True when `value` is destructured: the init of `const { a } = value` or the right side of `({ a } = value)`. */
+function isDestructured(value: NodeRecord): boolean {
+  const parent = parentOf(value);
+  const target =
+    parent?.['init'] === value
+      ? parent['id']
+      : parent?.['right'] === value
+        ? parent['left']
+        : undefined;
+  return isRecord(target) && PATTERNS.has(String(target['type']));
+}
+
+/** Reports a construction that cannot become `memo`: an unreadable time to live on its value, else the construction. */
+function reportMakeProblem(context: Context, node: NodeRecord, problem: MakeProblem): void {
+  if (problem.kind === 'ttl') {
+    context.report({ node: asNode(problem.value), messageId: 'fallbackTtl' });
+    return;
+  }
+  context.report({ node: asNode(node), messageId: 'fallbackCacheShape' });
+}
+
+/** Reports a construction awaited in an op body, moved to module level by the fix. */
+function reportHoist(
+  context: Context,
+  file: CacheFile,
+  node: NodeRecord,
+  plan: HoistPlan,
+  call: MemoCall,
+): void {
+  const declaration = `const ${plan.name} = ${memoText(file, call, lineIndent(file.sourceCode, plan.host))};`;
+  context.report({
+    node: asNode(node),
+    messageId: 'autoMemoHoist',
+    fix: (fixer: Fixer) =>
+      hoistEdits(file.sourceCode, plan, declaration).map((edit) =>
+        fixer.replaceTextRange([...edit.range] as [number, number], edit.text),
+      ),
+  });
+}
+
 function migrateMake(
   context: Context,
   file: CacheFile,
@@ -185,26 +234,21 @@ function migrateMake(
 ): void {
   const call = memoCallOf(node, member, file);
   if ('kind' in call) {
-    const target = call.kind === 'ttl' ? call.value : node;
-    const messageId = call.kind === 'ttl' ? 'fallbackTtl' : 'fallbackCacheShape';
-    context.report({ node: asNode(target), messageId });
+    reportMakeProblem(context, node, call);
     return;
   }
   const wrapper = useWrapperOf(node);
-  const plan = wrapper === undefined ? undefined : planHoist(node, wrapper);
-  if (plan !== undefined) {
-    const declaration = `const ${plan.name} = ${memoText(file, call, lineIndent(file.sourceCode, plan.host))};`;
-    context.report({
-      node: asNode(node),
-      messageId: 'autoMemoHoist',
-      fix: (fixer: Fixer) =>
-        hoistEdits(file.sourceCode, plan, declaration).map((edit) =>
-          fixer.replaceTextRange([...edit.range] as [number, number], edit.text),
-        ),
-    });
+  const replaced = wrapper ?? delegatedYield(node) ?? node;
+  // A memo is one function: it can be neither destructured nor handed to a `use` that may be the op runner (T-1376).
+  if (isUnresolvedUse(node) || isDestructured(replaced)) {
+    reportMakeProblem(context, node, SHAPE_PROBLEM);
     return;
   }
-  const replaced = wrapper ?? delegatedYield(node) ?? node;
+  const plan = wrapper === undefined ? undefined : planHoist(node, wrapper);
+  if (plan !== undefined) {
+    reportHoist(context, file, node, plan, call);
+    return;
+  }
   context.report({
     node: asNode(node),
     messageId: 'autoMemo',

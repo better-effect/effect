@@ -1,0 +1,14 @@
+declare const x: unknown;
+declare const fn: () => number;
+
+export const method = Effect.retry(x, {
+  times() {
+    return 2;
+  },
+});
+export const getter = Effect.retry(x, {
+  get times() {
+    return 2;
+  },
+});
+export const counted = Effect.retry(x, { times: fn() });

@@ -1,6 +1,7 @@
 import type { Scope, SourceCode } from '@oxlint/plugins';
-import { asNode, childNodes, isRecord, rangeOf } from '../../kit/ast.ts';
+import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { isFunctionNode } from '../../kit/core-ops.ts';
 import { durationToMs } from '../../kit/duration.ts';
 import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
@@ -111,6 +112,8 @@ function isSuccessTest(node: NodeRecord, param: string | undefined, bindings: Bi
 /** What the collection of one callback body reads and writes. */
 interface CollectScope {
   readonly sourceCode: SourceCode;
+  /** The time-to-live callback whose body is collected. */
+  readonly callback: NodeRecord;
   readonly param: string | undefined;
   readonly bindings: Bindings;
   readonly edits: Edit[];
@@ -156,12 +159,54 @@ function tagStep(node: NodeRecord, scope: CollectScope): boolean | undefined {
   return tagTest === undefined ? undefined : pushEdit(scope, node, tagTest);
 }
 
-/** A string literal: converted when it is duration text, else kept. */
+/** True when `parent` hands the value of its child `child` on as its own value. */
+function passesValueOn(parent: NodeRecord, child: NodeRecord): boolean {
+  switch (parent['type']) {
+    case 'ConditionalExpression':
+      return parent['test'] !== child;
+    case 'SequenceExpression':
+      return (parent['expressions'] as readonly NodeRecord[]).at(-1) === child;
+    case 'LogicalExpression':
+    case 'ParenthesizedExpression':
+    case 'TSAsExpression':
+    case 'TSSatisfiesExpression':
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** The closest function around `node`. */
+function enclosingFunction(node: NodeRecord): NodeRecord | undefined {
+  let current = parentOf(node);
+  while (current !== undefined && !isFunctionNode(current)) current = parentOf(current);
+  return current;
+}
+
+/** True when the callback returns the value of `node`: its concise body or a `return` of its own, through branches. */
+function isReturned(node: NodeRecord, callback: NodeRecord): boolean {
+  let current = node;
+  let parent = parentOf(current);
+  while (parent !== undefined && passesValueOn(parent, current)) {
+    current = parent;
+    parent = parentOf(current);
+  }
+  if (parent === callback) return callback['body'] === current;
+  return parent?.['type'] === 'ReturnStatement' && enclosingFunction(parent) === callback;
+}
+
+/** A string literal: converted when it is duration text; other text is kept unless the callback returns it (a ttl returns milliseconds). */
 function literalStep(node: NodeRecord, scope: CollectScope): boolean | undefined {
   if (node['type'] !== 'Literal' || typeof node['value'] !== 'string') return undefined;
   const ms = durationToMs(asNode(node), scope.bindings, scope.sourceCode);
-  if (ms !== undefined) pushEdit(scope, node, ms);
-  return true;
+  if (ms !== undefined) return pushEdit(scope, node, ms);
+  return !isReturned(node, scope.callback);
+}
+
+/** A template literal is text: kept unless the callback returns it. */
+function templateStep(node: NodeRecord, scope: CollectScope): boolean | undefined {
+  if (node['type'] !== 'TemplateLiteral' || !isReturned(node, scope.callback)) return undefined;
+  return false;
 }
 
 /** `<param>.cause.error._tag`, read as the error name. */
@@ -196,6 +241,7 @@ const COLLECT_STEPS: readonly CollectStep[] = [
   durationStep,
   tagStep,
   literalStep,
+  templateStep,
   errorTagStep,
   paramMemberStep,
 ];
@@ -210,17 +256,6 @@ function collectIn(node: NodeRecord, scope: CollectScope): boolean {
     return false;
   }
   return childNodes(node).every((child) => collectIn(child, scope));
-}
-
-/** Collects the edits that turn the body of a TTL callback from Exit/Duration into Result/milliseconds; false when unsupported. */
-function collect(
-  sourceCode: SourceCode,
-  node: NodeRecord,
-  param: string | undefined,
-  bindings: Bindings,
-  edits: Edit[],
-): boolean {
-  return collectIn(node, { sourceCode, param, bindings, edits });
 }
 
 type ScopeArgument = Parameters<SourceCode['getScope']>[0];
@@ -288,7 +323,9 @@ function callbackTtlText(
   const edits: Edit[] =
     first === undefined ? [] : [{ range: rangeOf(first), text: TTL_RESULT_PARAM }];
   const body = value['body'];
-  if (!isRecord(body) || !collect(sourceCode, body, param, bindings, edits)) return undefined;
+  // Collects the edits that turn the body from Exit/Duration into Result/milliseconds; false when unsupported.
+  const scope: CollectScope = { sourceCode, callback: value, param, bindings, edits };
+  if (!isRecord(body) || !collectIn(body, scope)) return undefined;
   return applyEdits(sourceCode, rangeOf(value), edits);
 }
 
