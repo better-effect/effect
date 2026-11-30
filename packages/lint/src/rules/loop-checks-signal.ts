@@ -5,7 +5,7 @@ import { coreNames, enclosingFunction, isOpBody, accessOfParam } from '../kit/co
 import type { CoreNames, OpContextAccess } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { someOutsideFunctions } from './no-signal-swallow/scan.ts';
+import { someOutsideFunctions } from './loop-checks-signal/scan.ts';
 
 /** Options of `loop-checks-signal`. */
 export interface LoopChecksSignalOptions {
