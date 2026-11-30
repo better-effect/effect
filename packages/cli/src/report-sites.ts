@@ -32,10 +32,7 @@ export function resolveSite(
   generated: readonly GeneratedNameRow[],
 ): ResolvedSite {
   const known = draft.key === undefined || draft.key === '' ? undefined : table.rows.get(draft.key);
-  const fallback =
-    fate === 'residual'
-      ? { kind: 'F3' as const, reason: draft.message === '' ? NO_REASON : draft.message }
-      : undefined;
+  const fallback = fallbackOf(draft, fate);
   const key = known === undefined ? unmappedKey(draft) : (draft.key ?? unmappedKey(draft));
   const row = known ?? unmappedRow(key, draft, fate);
   const site: SiteInput = {
@@ -43,11 +40,22 @@ export function resolveSite(
     line: draft.line,
     column: draft.column,
     from: { module: key, name: draft.rule },
-    to: known === undefined && fate === 'residual' ? LEFT_IN_PLACE : targetOf(row, generated),
+    to: targetFor(known, fate) ?? targetOf(row, generated),
     key,
     ...(fallback === undefined ? {} : { fallback }),
   };
   return { site, row };
+}
+
+/** F3 fallback of a leftover draft; none for an applied one. */
+function fallbackOf(draft: SiteDraft, fate: DraftFate): SiteInput['fallback'] {
+  if (fate !== 'residual') return undefined;
+  return { kind: 'F3', reason: draft.message === '' ? NO_REASON : draft.message };
+}
+
+/** Fixed target of a leftover site without a mapping row; undefined when the row decides. */
+function targetFor(known: MappingRow | undefined, fate: DraftFate): SiteInput['to'] | undefined {
+  return known === undefined && fate === 'residual' ? LEFT_IN_PLACE : undefined;
 }
 
 /** Target of a leftover site no mapping row describes: the code stays as written and its owner supplies the replacement. */
