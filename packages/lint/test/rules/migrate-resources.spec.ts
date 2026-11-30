@@ -307,13 +307,13 @@ op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps:
 Scenario: a block body use that only returns the effect, inside a service member
   Given `{ write: (id) => Effect.acquireUseRelease(makeTemp, (dir) => { return put(id, dir); }, (dir) => Effect.sync(() => rm(dir))) }`, the shape of an `OperatorSecrets` member
   When the rule runs with --fix
-  Then the member becomes an op named after its key, so the enclosing object holds no unconverted `acquireUseRelease`
+  Then the member becomes an op named by file and line (a function value takes no binding name), so the enclosing object holds no unconverted `acquireUseRelease`
 ```
 ```ts
 const secrets = { write: (id) => Effect.acquireUseRelease(makeTemp, (dir) => { return put(id, dir); }, (dir) => Effect.sync(() => rm(dir))) };
 ```
 ```ts
-const secrets = { write: (id) => op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof put>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof put>> }>('write')(async ({ use }) => {
+const secrets = { write: (id) => op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof put>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof put>> }>('sample_L2')(async ({ use }) => {
   await using dir = await use(resource(makeTemp, (dir) => { rm(dir); }));
   return await use(put(id, dir.value));
 }) };
@@ -712,7 +712,7 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[migrate-resources] a block body use inside a service member becomes an op named after the key',
+    name: '[migrate-resources] a block body use inside a service member becomes an op named by file and line',
     filename: 'src/sample.ts',
     code: withHeader(
       'const secrets = { write: (id) => Effect.acquireUseRelease(makeTemp, (dir) => { return put(id, dir); }, (dir) => Effect.sync(() => rm(dir))) };',
@@ -720,7 +720,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoResource')],
     output: withHeader(
       lines(
-        "const secrets = { write: (id) => op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof put>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof put>> }>('write')(async ({ use }) => {",
+        "const secrets = { write: (id) => op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof put>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof put>> }>('sample_L2')(async ({ use }) => {",
         '  await using dir = await use(resource(makeTemp, (dir) => { rm(dir); }));',
         '  return await use(put(id, dir.value));',
         '}) };',
