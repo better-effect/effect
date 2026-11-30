@@ -219,28 +219,28 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
   ),
   migrate('migrate-schedule', 'Retry and repeat schedules become retry and repeat options', 'fix', {
     autoRetry: [
-      'An Effect retry has a direct better-effect form',
-      'Replace it with `retry(op, { times, delay })`; see `#retry`',
+      "Effect's schedule options map to explicit `retry` options",
+      'Write `times`, `delay` or `policy`, and `retryOnError`; see `#retry`',
     ],
     autoRepeat: [
-      'An Effect repeat has a direct better-effect form',
-      'Replace it with `repeat(op, { times, delay })`; see `#retry`',
+      "Effect's `repeat` options map to `repeat(op, { times, delay })`",
+      'Write the count and the wait explicitly; see `#retry`',
     ],
     suggestRetryOnValue: [
-      'A fake error is used to retry on a value',
-      'Use `retryIf` on the value; see `#retry-on-value`',
+      'A fake error forces this retry',
+      'Use `retryIf` on the value and delete the fake error; see `#retry-on-value`',
     ],
     retryOnValue: [
       'The check retries through an error',
       'Rewrite the check into `retryIf` on the value',
     ],
-    manualSchedule: [
-      'This schedule has no automatic migration',
-      'Rewrite it by hand; see `#retry`',
+    fallbackSchedule: [
+      'This schedule has no `retry` counterpart yet',
+      'Write `times`, `delay` or a `policy` function by hand; see `#retry`',
     ],
-    manualRetryUnbounded: [
-      'Effect retries forever here, but better-effect requires a bound',
-      'Add a bound; see `#retry`',
+    fallbackDuration: [
+      'This duration is not a constant',
+      'Pass the number of milliseconds, computed by hand; see `#retry`',
     ],
   }),
   migrate('migrate-cache', 'Caches become memoised factories', 'suggestion', {

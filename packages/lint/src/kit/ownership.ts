@@ -81,6 +81,7 @@ export function isOwnedCallbackReturn(node: Node, bindings: Bindings): boolean {
 }
 
 const pendingInnerCache = new WeakMap<object, boolean>();
+const pendingInnerWithCalleeCache = new WeakMap<object, boolean>();
 
 function isOwnedElsewhere(node: NodeRecord, bindings: Bindings): boolean {
   const type = node['type'];
@@ -93,14 +94,20 @@ function isOwnedElsewhere(node: NodeRecord, bindings: Bindings): boolean {
 
 /**
  * Phase 3 ownership check: true when any descendant of `node` still resolves to a mapping entry with fix `auto`
- * (an inner rule has not rewritten it yet). The callee of a call node is the node's own use and is not counted.
+ * (an inner rule has not rewritten it yet). The callee of a call node is the node's own use and is not counted,
+ * unless `includeCallee` is set (the node is an operand of the caller, so its callee is an inner use).
  */
-export function hasPendingInnerUse(node: Node, bindings: Bindings): boolean {
+export function hasPendingInnerUse(node: Node, bindings: Bindings, includeCallee = false): boolean {
   const root = asRecord(node);
-  const cached = pendingInnerCache.get(root);
+  const cache = includeCallee ? pendingInnerWithCalleeCache : pendingInnerCache;
+  const cached = cache.get(root);
   if (cached !== undefined) return cached;
   const stack: NodeRecord[] = [];
-  const callee = root['type'] === 'CallExpression' ? root['callee'] : undefined;
+  const callee = root['type'] === 'CallExpression' && !includeCallee ? root['callee'] : undefined;
+  if (includeCallee && isOwnedElsewhere(root, bindings)) {
+    cache.set(root, true);
+    return true;
+  }
   for (const child of childNodes(root)) if (child !== callee) stack.push(child);
   let found = false;
   while (stack.length > 0 && !found) {
@@ -109,6 +116,6 @@ export function hasPendingInnerUse(node: Node, bindings: Bindings): boolean {
     if (isOwnedElsewhere(current, bindings)) found = true;
     else stack.push(...childNodes(current));
   }
-  pendingInnerCache.set(root, found);
+  cache.set(root, found);
   return found;
 }

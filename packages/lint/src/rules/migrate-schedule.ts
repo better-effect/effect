@@ -1,14 +1,14 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { defineYagniRule } from '../kit/create-rule.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { durationToMs } from '../kit/duration.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding, EffectMember } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
-import { hasPendingAutoDescendant } from '../kit/ownership.ts';
-import { guideUrl, lookup } from '../mapping.ts';
+import { hasPendingInnerUse } from '../kit/ownership.ts';
+import { guideUrl } from '../mapping.ts';
 import { buildRetryOnValueFix, recoverOverRetry } from './migrate-schedule/retry-on-value.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -18,6 +18,19 @@ type Bindings = ReadonlyMap<string, EffectBinding>;
 export const EFFECT_DEFAULT_EXPONENTIAL_FACTOR = 2;
 
 type Part = { readonly slot: 'times' | 'delay' | 'policy'; readonly text: string };
+type Problem = { readonly problem: 'schedule' | 'duration' };
+
+const SCHEDULE_PROBLEM: Problem = { problem: 'schedule' };
+const DURATION_PROBLEM: Problem = { problem: 'duration' };
+
+/** Filter written on every migrated `retry`: Effect retries every typed failure when no filter is given. */
+export const RETRY_ALL_FAILURES = 'retryOnError: () => true';
+
+/** Policy written for an `Effect.retry` with neither a bound nor a wait: retry without waiting, without a limit. */
+export const UNBOUNDED_NO_WAIT_POLICY = 'policy: () => 0';
+
+/** Default of the rule option that offers the retry-on-value modernisation as a suggestion. */
+export const DEFAULT_MODERNIZE = false;
 
 function useOf(node: unknown, bindings: Bindings): EffectMember | undefined {
   if (!isRecord(node)) return undefined;
@@ -42,16 +55,23 @@ export const migrateScheduleRule: YagniRule = defineYagniRule({
     type: 'problem',
     fixable: 'code',
     hasSuggestions: true,
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: { modernize: { type: 'boolean' } },
+        additionalProperties: false,
+      },
+    ],
     docs: {
       description: 'Replace Effect retry and repeat with Schedule by retry and repeat options.',
       url: guideUrl('retry'),
     },
     messages: messagesOf('migrate-schedule'),
   },
-  defaultOptions: [],
+  defaultOptions: [{ modernize: DEFAULT_MODERNIZE }],
   createOnce: (context) => {
     let bindings: Bindings = new Map();
+    let modernize = DEFAULT_MODERNIZE;
 
     /** Milliseconds text of a delay argument: a converted duration, or an identifier / member kept as written. */
     const delayText = (node: NodeRecord | undefined): string | undefined => {
@@ -63,99 +83,96 @@ export const migrateScheduleRule: YagniRule = defineYagniRule({
         : undefined;
     };
 
-    /** Option part a `Schedule.*` call stands for, or undefined when it has no automatic form. */
-    const partOf = (node: unknown): Part | undefined => {
-      if (!isRecord(node) || node['type'] !== 'CallExpression') return undefined;
+    /** Option part a `Schedule.*` call stands for, or the reason it has none. */
+    const partOf = (node: unknown): Part | Problem => {
+      if (!isRecord(node) || node['type'] !== 'CallExpression') return SCHEDULE_PROBLEM;
       const use = useOf(node, bindings);
       const args = node['arguments'] as readonly NodeRecord[];
-      if (use?.module !== 'Schedule') return undefined;
+      if (use?.module !== 'Schedule') return SCHEDULE_PROBLEM;
       const first = args[0];
       if (use.member === 'recurs' && args.length === 1 && first !== undefined) {
         return first['type'] === 'SpreadElement'
-          ? undefined
+          ? SCHEDULE_PROBLEM
           : { slot: 'times', text: context.sourceCode.getText(asNode(first)) };
       }
       if (use.member === 'spaced' && args.length === 1) {
         const text = delayText(first);
-        return text === undefined ? undefined : { slot: 'delay', text };
+        return text === undefined ? DURATION_PROBLEM : { slot: 'delay', text };
       }
       if (use.member === 'exponential' && (args.length === 1 || args.length === 2)) {
         const base = delayText(first);
         const factor = args[1];
-        if (base === undefined || (factor !== undefined && factor['type'] === 'SpreadElement')) {
-          return undefined;
-        }
+        if (base === undefined) return DURATION_PROBLEM;
+        if (factor !== undefined && factor['type'] === 'SpreadElement') return SCHEDULE_PROBLEM;
         const factorText =
           factor === undefined
             ? String(EFFECT_DEFAULT_EXPONENTIAL_FACTOR)
             : context.sourceCode.getText(asNode(factor));
-        return {
-          slot: 'policy',
-          text: `exponential({ base: ${base}, factor: ${factorText}, jitter: false })`,
-        };
+        return { slot: 'policy', text: `exponential({ base: ${base}, factor: ${factorText} })` };
       }
-      return undefined;
+      return SCHEDULE_PROBLEM;
     };
 
-    /** Option text pieces (in source order) or undefined when the options are not convertible. */
-    const optionParts = (options: NodeRecord): readonly Part[] | undefined => {
-      const direct = partOf(options);
-      if (direct !== undefined) return [direct];
-      if (options['type'] !== 'ObjectExpression') return undefined;
+    /** Option text pieces (in source order), or the reason the options are not convertible. */
+    const optionParts = (options: NodeRecord): readonly Part[] | Problem => {
+      if (options['type'] !== 'ObjectExpression') {
+        const direct = partOf(options);
+        return 'problem' in direct ? direct : [direct];
+      }
       const parts: Part[] = [];
       for (const property of options['properties'] as readonly NodeRecord[]) {
         const key = property['key'];
         const name = isRecord(key) && property['computed'] !== true ? key['name'] : undefined;
         const value = property['value'];
-        if (property['type'] !== 'Property' || !isRecord(value)) return undefined;
+        if (property['type'] !== 'Property' || !isRecord(value)) return SCHEDULE_PROBLEM;
         if (name === 'times') {
           parts.push({ slot: 'times', text: context.sourceCode.getText(asNode(value)) });
         } else if (name === 'schedule') {
           const part = partOf(value);
-          if (part === undefined) return undefined;
+          if ('problem' in part) return part;
           parts.push(part);
-        } else return undefined;
+        } else return SCHEDULE_PROBLEM;
       }
       return parts;
+    };
+
+    /** Option entries of the new call: the old parts, a bound for `retry`, and `retryOnError` for `retry`. */
+    const entriesOf = (parts: readonly Part[], member: 'retry' | 'repeat'): readonly string[] => {
+      const bounded = parts.some((part) => part.slot === 'times' || part.slot === 'policy');
+      const entries = parts.map((part) =>
+        part.slot === 'delay' && member === 'retry' && !bounded
+          ? `policy: () => ${part.text}`
+          : `${part.slot}: ${part.text}`,
+      );
+      if (member === 'retry') {
+        const waits = parts.some((part) => part.slot === 'delay');
+        if (!bounded && !waits) entries.push(UNBOUNDED_NO_WAIT_POLICY);
+        entries.push(RETRY_ALL_FAILURES);
+      }
+      return entries;
     };
 
     const migrateCall = (node: NodeRecord, member: 'retry' | 'repeat'): void => {
       const args = node['arguments'] as readonly NodeRecord[];
       const [operand, options] = args;
       const target = asNode(node);
-      if (args.length !== 2 || operand === undefined || options === undefined) {
-        context.report({ node: target, messageId: 'manualSchedule' });
+      const parts = options === undefined ? SCHEDULE_PROBLEM : optionParts(options);
+      if (args.length !== 2 || operand === undefined || 'problem' in parts) {
+        const duration = 'problem' in parts && parts.problem === 'duration';
+        context.report({
+          node: target,
+          messageId: duration ? 'fallbackDuration' : 'fallbackSchedule',
+        });
         return;
       }
-      const parts = optionParts(options);
-      const slots = parts?.map((part) => part.slot) ?? [];
-      if (parts === undefined || new Set(slots).size !== slots.length) {
-        context.report({ node: target, messageId: 'manualSchedule' });
+      const slots = parts.map((part) => part.slot);
+      if (new Set(slots).size !== slots.length) {
+        context.report({ node: target, messageId: 'fallbackSchedule' });
         return;
       }
-      if (!slots.includes('times') && member === 'retry') {
-        context.report({ node: target, messageId: 'manualRetryUnbounded' });
-        return;
-      }
-      if (parts.length === 0) {
-        context.report({ node: target, messageId: 'manualSchedule' });
-        return;
-      }
-      const pieces = parts.map((part) =>
-        part.slot === 'times'
-          ? `times: ${part.text}`
-          : part.slot === 'delay'
-            ? `delay: ${part.text}`
-            : `policy: ${part.text}`,
-      );
-      const bare = options['type'] !== 'ObjectExpression';
-      if (!bare && !slots.includes('delay') && !slots.includes('policy')) pieces.push('delay: 0');
-      const text = `${member}(${context.sourceCode.getText(asNode(operand))}, { ${pieces.join(', ')} })`;
+      const text = `${member}(${context.sourceCode.getText(asNode(operand))}, { ${entriesOf(parts, member).join(', ')} })`;
       const messageId = member === 'retry' ? 'autoRetry' : 'autoRepeat';
-      const pending =
-        (operand['type'] === 'CallExpression' && isAutoCallee(operand)) ||
-        hasPendingAutoDescendant(asNode(operand), bindings);
-      if (pending) {
+      if (hasPendingInnerUse(asNode(operand), bindings, true)) {
         context.report({ node: target, messageId });
         return;
       }
@@ -167,11 +184,6 @@ export const migrateScheduleRule: YagniRule = defineYagniRule({
       });
     };
 
-    const isAutoCallee = (call: NodeRecord): boolean => {
-      const use = useOf(call, bindings);
-      return use !== undefined && lookup(use.module, use.member)?.legacyFix === 'auto';
-    };
-
     const checkCall = (node: Node): void => {
       const record = asRecord(node);
       const use = useOf(record, bindings);
@@ -181,11 +193,11 @@ export const migrateScheduleRule: YagniRule = defineYagniRule({
       }
       if (use?.module === 'Schedule' && use.member === 'fixed') {
         if (!isFixedOrScheduleArg(record, bindings)) {
-          context.report({ node, messageId: 'manualSchedule' });
+          context.report({ node, messageId: 'fallbackSchedule' });
         }
         return;
       }
-      const recover = recoverOverRetry(record);
+      const recover = modernize ? recoverOverRetry(record) : undefined;
       if (recover === undefined) return;
       const fix = buildRetryOnValueFix(context.sourceCode, recover);
       context.report({
@@ -206,6 +218,12 @@ export const migrateScheduleRule: YagniRule = defineYagniRule({
     };
 
     return {
+      before(): void {
+        const [options] = readOptions<readonly [{ readonly modernize: boolean }]>(context, [
+          { modernize: DEFAULT_MODERNIZE },
+        ]);
+        modernize = options.modernize;
+      },
       Program(program: Node): void {
         bindings = collectBindingsWithGlobals(
           context.sourceCode,

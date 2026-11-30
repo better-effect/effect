@@ -25,6 +25,20 @@ function isCallOf(node: unknown, name: string): node is NodeRecord {
   );
 }
 
+/** True for the property `retryOnError: () => true` that the migration writes: it filters nothing, so it goes. */
+function isRetryAll(property: NodeRecord): boolean {
+  const value = property['value'];
+  return (
+    identifierName(property['key']) === 'retryOnError' &&
+    isRecord(value) &&
+    value['type'] === 'ArrowFunctionExpression' &&
+    (value['params'] as readonly unknown[]).length === 0 &&
+    isRecord(value['body']) &&
+    value['body']['type'] === 'Literal' &&
+    value['body']['value'] === true
+  );
+}
+
 /** Parts of `recover(retry(A, opts), { T: (e) => e.F })`, or undefined when the call has another shape. */
 export function recoverOverRetry(node: NodeRecord):
   | {
@@ -84,12 +98,12 @@ type UseRole = 'declaration' | 'guarded-new' | 'handler-key' | 'type';
 /** Role of one identifier use of the error class, or undefined for a use the rewrite cannot account for. */
 function roleOf(
   use: NodeRecord,
-  classNode: NodeRecord,
+  classNode: NodeRecord | undefined,
   constructed: NodeRecord,
   handlerKey: unknown,
 ): UseRole | undefined {
   const parent = parentOf(use);
-  if (use === classNode['id']) return 'declaration';
+  if (use === classNode?.['id']) return 'declaration';
   if (use === constructed['callee']) return 'guarded-new';
   if (use === handlerKey) return 'handler-key';
   if (parent?.['type'] === 'TSTypeReference' && parent['typeName'] === use) return 'type';
@@ -124,7 +138,7 @@ function wholeLines(text: string, start: number, end: number): readonly [number,
 function classifyUses(
   program: NodeRecord,
   recover: NonNullable<ReturnType<typeof recoverOverRetry>>,
-  classNode: NodeRecord,
+  classNode: NodeRecord | undefined,
   constructed: NodeRecord,
   removedSpec: readonly [number, number],
 ): { readonly remaining: boolean } | undefined {
@@ -156,7 +170,7 @@ function classifyUses(
 
 /**
  * Builds the suggestion for the fake-error retry pattern, or undefined when the pattern is not safe:
- * the error class must be declared in the file and used only by the one op, the op must hold exactly one
+ * the error class (when declared in the file) must be used only by the one op, the op must hold exactly one
  * guarded `return fail(new T({ F: v }))`, and `retry` options must be an object literal.
  */
 export function buildRetryOnValueFix(
@@ -177,10 +191,15 @@ export function buildRetryOnValueFix(
     .flatMap((statement) => statement['declarations'] as readonly NodeRecord[])
     .find((declarator) => identifierName(declarator['id']) === recover.operand);
   const outerCall = opDeclarator?.['init'];
-  if (classNode === undefined || !isRecord(outerCall) || outerCall['type'] !== 'CallExpression') {
+  if (!isRecord(outerCall) || outerCall['type'] !== 'CallExpression') {
     return undefined;
   }
-  if (isExportedDeclaration(topLevel[statements.indexOf(classNode)] ?? classNode)) return undefined;
+  if (
+    classNode !== undefined &&
+    isExportedDeclaration(topLevel[statements.indexOf(classNode)] ?? classNode)
+  ) {
+    return undefined;
+  }
   const typed = outerCall['callee'];
   const body = (outerCall['arguments'] as readonly NodeRecord[])[0];
   if (
@@ -234,20 +253,22 @@ export function buildRetryOnValueFix(
   const [paramStart, paramEnd] = rangeOf(onlyParam ?? body);
   const typedRange = rangeOf(typed);
   const [optionsStart, optionsEnd] = rangeOf(recover.options);
-  const optionsText = text.slice(optionsStart, optionsEnd);
+  const keptOptions = (recover.options['properties'] as readonly NodeRecord[])
+    .filter((property) => !isRetryAll(property))
+    .map((property) => text.slice(...rangeOf(property)));
   const edits: Edit[] = [
-    ...(classified.remaining ? [] : [{ range: wholeLines(text, ...rangeOf(classNode)), text: '' }]),
+    ...(classified.remaining || classNode === undefined
+      ? []
+      : [{ range: wholeLines(text, ...rangeOf(classNode)), text: '' }]),
     { range: typedRange, text: 'op()' },
     { range: [paramStart, paramEnd], text: '' },
     { range: wholeLines(text, guardStart, guardEnd), text: '' },
     {
       range: [recoverStart, recoverEnd],
-      text: `${text.slice(rangeOf(recover.retryCall)[0], optionsStart)}${optionsText
-        .slice(0, -1)
-        .trimEnd()}, retryIf: (${valueName}) => ${sourceCode.getText(asNode(test))} }${text.slice(
-        optionsEnd,
-        rangeOf(recover.retryCall)[1],
-      )}`,
+      text: `${text.slice(rangeOf(recover.retryCall)[0], optionsStart)}{ ${[
+        ...keptOptions,
+        `retryIf: (${valueName}) => ${sourceCode.getText(asNode(test))}`,
+      ].join(', ')} }${text.slice(optionsEnd, rangeOf(recover.retryCall)[1])}`,
     },
   ];
   const sorted = [...edits].sort((a, b) => a.range[0] - b.range[0]);
