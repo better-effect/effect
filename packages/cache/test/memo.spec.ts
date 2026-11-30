@@ -41,7 +41,7 @@ Scenario: ten concurrent secret lookups make one request
 Scenario: very many waiters do not slow down per waiter
   Given `capacity: 1` and a loader that resolves after one tick
   When 20000 calls for one key start together
-  Then one load ran, all results are ok, and the time for 20000 calls is within 10 times the time for 2000 calls
+  Then one load ran, all results are ok, and the time for 20000 calls is within 30 times the time for 2000 calls (linear growth is about 10 times, quadratic about 100 times)
 
 @phase3 @DL-26 @Q-RP-03 @CF-13 @B-Cache-coreconc01-03 @upstream:Cache.test.ts:46
 Scenario: default ttl keeps successes and typed failures alike (supersedes success-only default)
@@ -366,7 +366,9 @@ describe('cache/memo', () => {
         expect(r.loads).toBe(1);
         expect(r.ok).toBe(true);
       }
-      expect(large).toBeLessThanOrEqual(10 * Math.max(small, WAIT_FLOOR_MS));
+      // linear cost gives about 10x for 10x the waiters and a per-waiter cost that grows with the
+      // queue gives about 100x; 30x sits between the two, so scheduler noise cannot trip it
+      expect(large).toBeLessThanOrEqual(30 * Math.max(small, WAIT_FLOOR_MS));
     },
     SPEC_TIMEOUT_MS,
   );
