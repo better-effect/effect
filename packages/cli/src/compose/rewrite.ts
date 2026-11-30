@@ -180,6 +180,9 @@ function declarationOf(sf: SourceFile, call: CallExpression): VariableDeclaratio
   return statement.declarationList.declarations.find((d) => d.initializer === call);
 }
 
+/** The wire options every composed root carries. */
+const KEEP_FAILED_BUILD = '{ retryFailedBuild: false }';
+
 /** Plans the composition root of one entry that has not been composed yet. */
 export function rewriteEntry(
   project: ProjectInfo,
@@ -226,7 +229,17 @@ export function rewriteEntry(
   ];
   const removed: Node[] = [];
   const imports = [`import type { Factories } from '${factoriesPackage(project)}';`];
-  let wireEdit: Edit | undefined = { start: arg.getStart(sf), end: arg.end, text: 'factories' };
+  const ownOptions = wireCall.arguments[1];
+  // A failed composition-root build is kept (DV-34); an options argument the author wrote stays untouched.
+  const wireArgs =
+    ownOptions === undefined
+      ? `factories, ${KEEP_FAILED_BUILD}`
+      : `factories, ${ownOptions.getText(sf)}`;
+  let wireEdit: Edit | undefined = {
+    start: arg.getStart(sf),
+    end: arg.end,
+    text: ownOptions === undefined ? wireArgs : 'factories',
+  };
 
   const handler = asLambda ? findHandler(sf) : undefined;
   if (handler !== undefined && !handler.composed && handler.handle !== undefined) {
@@ -255,7 +268,7 @@ export function rewriteEntry(
           text: [
             `const ${constant} = ${ABANDON_AFTER_VALUE};`,
             'export const handler = lambdaHandler({',
-            '  app: wire(factories),',
+            `  app: wire(${wireArgs}),`,
             `  handle: ${handler.handle},`,
             `  abandonAfter: ${constant},`,
             '});',
