@@ -130,6 +130,10 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       'The exit value of Effect is a cause tree, while `run` returns a flat Outcome',
       'Use `run` and check `kind`; see `#running`',
     ],
+    autoRunFactoryDeps: [
+      'A factory map is not a deps object',
+      'Create the deps with `wire(map)` and run the op with them; see `#running`',
+    ],
     autoRunProvide: [
       '`run` takes the deps as its second argument',
       'Write `run(op, deps)` instead of providing them with `Effect.provide`; see `#running`',

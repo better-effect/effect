@@ -21,7 +21,67 @@ import {
   planHoist,
 } from './migrate-run/hoist-run.ts';
 import type { HoistPlan } from './migrate-run/hoist-run.ts';
+import { descendantsOf } from './migrate-services/edits.ts';
 import { callsSyncPlainFunction, enclosingFunction } from './migrate-run/run-sync.ts';
+
+/** Names of the consts of a program initialised by `fakeClock(...)` or by a call `isClockLayer` accepts. */
+function fakeClockNames(
+  program: NodeRecord,
+  isClockLayer: (callee: NodeRecord) => boolean,
+): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const node of descendantsOf(program)) {
+    const init = node['init'];
+    const id = node['id'];
+    if (node['type'] !== 'VariableDeclarator' || !isRecord(init) || !isRecord(id)) continue;
+    const callee = init['callee'];
+    if (init['type'] !== 'CallExpression' || !isRecord(callee) || id['type'] !== 'Identifier') {
+      continue;
+    }
+    if (
+      (callee['type'] === 'Identifier' && callee['name'] === 'fakeClock') ||
+      isClockLayer(callee)
+    ) {
+      names.add(String(id['name']));
+    }
+  }
+  return names;
+}
+
+/** True for an object literal whose members are all functions (a factory map: `{ store: () => impl }`). */
+function isFactoryObject(object: NodeRecord): boolean {
+  const properties = object['properties'] as readonly NodeRecord[];
+  return (
+    properties.length > 0 &&
+    properties.every((property) => {
+      const value = property['value'];
+      return (
+        property['type'] === 'Property' &&
+        isRecord(value) &&
+        (value['type'] === 'ArrowFunctionExpression' || value['type'] === 'FunctionExpression')
+      );
+    })
+  );
+}
+
+/** True for a return type annotation that is an object type whose members are all function-typed properties. */
+function isFactoryMapType(annotation: unknown): boolean {
+  const type = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
+  if (!isRecord(type) || type['type'] !== 'TSTypeLiteral') return false;
+  const members = type['members'] as readonly NodeRecord[];
+  return (
+    members.length > 0 &&
+    members.every((member) => {
+      const typed = member['typeAnnotation'];
+      const inner = isRecord(typed) ? typed['typeAnnotation'] : undefined;
+      return (
+        member['type'] === 'TSPropertySignature' &&
+        isRecord(inner) &&
+        inner['type'] === 'TSFunctionType'
+      );
+    })
+  );
+}
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 type ScopeArgument = Parameters<Context['sourceCode']['getScope']>[0];
@@ -45,6 +105,11 @@ export const migrateRunRule: YagniRule = defineYagniRule({
     let bindings: Bindings = new Map();
     let testFile = false;
     let claimed = new WeakMap<object, Set<string>>();
+    let clockNames: ReadonlySet<string> = new Set();
+
+    /** Identifier bound in the file to a fake clock (`fakeClock(...)` or `TestClock.layer()`): a run option, never deps. */
+    const isClockName = (node: NodeRecord): boolean =>
+      node['type'] === 'Identifier' && clockNames.has(String(node['name']));
 
     /** `Effect.provide(op, deps)` call: the op and the deps nodes, or undefined for any other node. */
     const providedParts = (
@@ -64,7 +129,8 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       return op === undefined ||
         deps === undefined ||
         op['type'] === 'SpreadElement' ||
-        deps['type'] === 'SpreadElement'
+        deps['type'] === 'SpreadElement' ||
+        isClockName(deps)
         ? undefined
         : { op, deps };
     };
@@ -315,11 +381,86 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       return true;
     };
 
+    /** Declaration node of the variable `name` visible from `from`, or undefined. */
+    const declarationOf = (from: NodeRecord, name: string): NodeRecord | undefined => {
+      let scope: ReturnType<Context['sourceCode']['getScope']> | null = context.sourceCode.getScope(
+        asNode(from) as unknown as ScopeArgument,
+      );
+      while (scope !== null) {
+        const variable = scope.set.get(name);
+        if (variable !== undefined) {
+          const definition: unknown = variable.defs[0]?.node;
+          return variable.defs.length === 1 && isRecord(definition) ? definition : undefined;
+        }
+        scope = scope.upper;
+      }
+      return undefined;
+    };
+
+    /** True when `name` is a const of the file that holds a factory map, literally or as the result of a function typed as one. */
+    const isFactoryMap = (from: NodeRecord, name: string): boolean => {
+      const declarator = declarationOf(from, name);
+      const init = declarator?.['type'] === 'VariableDeclarator' ? declarator['init'] : undefined;
+      if (!isRecord(init)) return false;
+      if (init['type'] === 'ObjectExpression') return isFactoryObject(init);
+      const callee = init['callee'];
+      if (
+        init['type'] !== 'CallExpression' ||
+        !isRecord(callee) ||
+        callee['type'] !== 'Identifier'
+      ) {
+        return false;
+      }
+      const target = declarationOf(from, String(callee['name']));
+      const fn =
+        target?.['type'] === 'VariableDeclarator' && isRecord(target['init'])
+          ? target['init']
+          : target;
+      return fn !== undefined && isFactoryMapType(fn['returnType']);
+    };
+
+    /** `run(op, factoryMap[, options])`: builds the deps with `wire(map)` first. */
+    const checkRunFactoryDeps = (record: NodeRecord): boolean => {
+      const callee = record['callee'];
+      const args = record['arguments'] as readonly NodeRecord[];
+      const [operand, deps, options] = args;
+      if (
+        !isRecord(callee) ||
+        callee['type'] !== 'Identifier' ||
+        callee['name'] !== 'run' ||
+        resolveEffectMember(asNode(callee), bindings) !== undefined ||
+        args.length < 2 ||
+        args.length > 3 ||
+        operand === undefined ||
+        operand['type'] === 'SpreadElement' ||
+        deps?.['type'] !== 'Identifier' ||
+        !isFactoryMap(record, String(deps['name']))
+      ) {
+        return false;
+      }
+      const node = asNode(record);
+      if (hasPendingInnerUse(asNode(operand), bindings, true)) {
+        context.report({ node, messageId: 'autoRunFactoryDeps' });
+        return true;
+      }
+      const code = context.sourceCode;
+      const tail = options === undefined ? '' : `, ${code.getText(asNode(options))}`;
+      context.report({
+        node,
+        messageId: 'autoRunFactoryDeps',
+        fix: replaceFix(
+          rangeOf(record),
+          `run(op()(async ({ use }) => use(provide(${code.getText(asNode(operand))}, await use(wire(${String(deps['name'])}).deps)))), {}${tail})`,
+        ),
+      });
+      return true;
+    };
+
     const checkCall = (node: Node): void => {
       const record = asRecord(node);
       const callee = record['callee'];
       if (!isRecord(callee)) return;
-      if (checkRunProvide(record)) return;
+      if (checkRunProvide(record) || checkRunFactoryDeps(record)) return;
       if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return;
       const use = resolveEffectMember(asNode(callee), bindings);
       if (use?.module !== 'Effect') return;
@@ -336,6 +477,10 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       },
       Program(program: Node): void {
         claimed = new WeakMap<object, Set<string>>();
+        clockNames = fakeClockNames(asRecord(program), (callee) => {
+          const used = resolveEffectMember(asNode(callee), bindings);
+          return used?.module === 'TestClock' && used.member === 'layer';
+        });
         bindings = collectBindingsWithGlobals(
           context.sourceCode,
           program as unknown as ESTree.Program,
