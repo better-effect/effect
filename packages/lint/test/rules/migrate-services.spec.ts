@@ -23,6 +23,8 @@ Message ids and texts (what is wrong, then Fix):
 - `autoManagedRuntime`: "A managed runtime is a `wire` handle, built lazily on first use. Fix: `wire(factories)` and `run(op, deps)` with the kind check."
 - `fallbackLayer`: "This layer use has no per-file rewrite. Fix: build the dependency from a factory function by hand."
 - `fallbackServiceMember`: "This static member has no counterpart on an interface. Fix: move it to a plain function or constant by hand."
+- `autoServiceDeps`: "The service named as the R of an effect type is a key of the deps object. Fix: write `{ <key>: X }` and import `X` as a type."
+- `autoLayerType`: "A `Layer.Layer<X>` return type is the factory map of the entry. Fix: write `{ <key>: () => X }`."
 
 How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output). Unit tests are generated from this BDD description.
 
@@ -336,6 +338,116 @@ export const makeRuntime = () => ManagedRuntime.make({ ...makeStoreLayer(fetchIt
 export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) });
 ```
 
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @T-879 @map:Context.Service
+Scenario: a service declared in the file and named as the R of an effect type becomes a keyed deps object
+  Given a service class and a function annotated `Effect.Effect<Item, NotFound, Store>`
+  When the rule runs with --fix
+  Then it reports `autoServiceInterface` at 2:7 and `autoServiceDeps` at 3:65
+  And the class becomes a type alias and the R argument becomes `{ store: Store }` (the key is the one chosen for the class), so the annotated type and the body deps agree
+```
+```ts
+class Store extends Context.Service<Store, StoreShape>()('k') {}
+export const load = (id: string): Effect.Effect<Item, NotFound, Store> => impl(id);
+```
+```ts
+type Store = StoreShape;
+export const load = (id: string): Effect.Effect<Item, NotFound, { store: Store }> => impl(id);
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @T-879 @e2e:e2e-sample/src/lookup.ts:3
+Scenario: an imported service named as the R of an op type becomes a keyed deps object and a type-only import
+  Given `import { Store } from './store.ts'` where `Store` is now an interface, and a function annotated `Op<Item, NotFound, Store>`
+  When the rule runs with --fix
+  Then it reports `autoServiceDeps` at 3:54, the R argument becomes `{ store: Store }`
+  And the import becomes `import type { Store }` because every remaining use is a type position (a value import of an interface fails under verbatimModuleSyntax, TS1484)
+```
+```ts
+import { Store } from './store.ts';
+export const load = (id: string): Op<Item, NotFound, Store> => impl(id);
+```
+```ts
+import type { Store } from './store.ts';
+export const load = (id: string): Op<Item, NotFound, { store: Store }> => impl(id);
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @T-880 @map:Layer.Layer @e2e:e2e-sample/src/store.ts:17
+Scenario: a single-service Layer return type becomes the factory map type
+  Given a function annotated `Layer.Layer<Store>` that returns `Layer.succeed(Store)({ load: ... })`
+  When the rule runs with --fix
+  Then it reports `autoLayerType` at 2:43 and `autoLayerEntry` at 3:10
+  And the type becomes `{ store: () => Store }` and the body becomes the factory map, so `id` in the member is typed by context (no implicit any) and the type and the value agree
+  And a layer type with an error argument or more than one service keeps `fallbackLayer`
+```
+```ts
+export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {
+  return Layer.succeed(Store)({ load: (id) => f(id) });
+}
+```
+```ts
+export function makeStoreLayer(f: Fetch): { store: () => Store } {
+  return { store: () => ({ load: (id) => f(id) }) };
+}
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @DL-32 @T-881 @map:ManagedRuntime.make @e2e:e2e-sample/test/sample.test.ts:22
+Scenario: runPromise and dispose in statement position are rewritten, not only arrow bodies
+  Given a runtime made by `ManagedRuntime.make`, `const out = await rt.runPromise(handler(ids))` and `await rt.dispose()` in a function body
+  When the rule runs with --fix
+  Then it reports `autoManagedRuntime` once at 1:12 and no `rt.runPromise` / `rt.dispose` is left
+  And the run is hoisted with the kind check before the statement and `out` is bound to `r.value`; the disposal is `await rt[Symbol.asyncDispose]()`
+```
+```ts
+const rt = ManagedRuntime.make(layer);
+export async function check(ids: string[]) {
+  const out = await rt.runPromise(handler(ids));
+  await rt.dispose();
+  return out;
+}
+```
+```ts
+const rt = wire(layer);
+export async function check(ids: string[]) {
+  const r = await run(op()(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {});
+  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  const out = r.value;
+  await rt[Symbol.asyncDispose]();
+  return out;
+}
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @DL-32 @T-881 @map:ManagedRuntime.make @e2e:e2e-sample/test/sample.test.ts:21
+Scenario: a runtime handed out by a factory function of the file is still a managed runtime for its consumers
+  Given `const makeRuntime = () => ManagedRuntime.make(layer)` and a consumer that does `const rt = makeRuntime()` and uses `rt.runPromise(...)` and `rt.dispose()`
+  When the rule runs with --fix
+  Then it reports `autoManagedRuntime` once at 1:27 (the factory body) and the consumer's `rt` uses are rewritten exactly as for a runtime made in place
+```
+```ts
+const makeRuntime = () => ManagedRuntime.make(layer);
+export async function check(ids: string[]) {
+  const rt = makeRuntime();
+  const out = await rt.runPromise(handler(ids));
+  await rt.dispose();
+  return out;
+}
+```
+```ts
+const makeRuntime = () => wire(layer);
+export async function check(ids: string[]) {
+  const rt = makeRuntime();
+  const r = await run(op()(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {});
+  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  const out = r.value;
+  await rt[Symbol.asyncDispose]();
+  return out;
+}
+```
+
 ## Fallback reports (no edit)
 
 ```gherkin
@@ -400,6 +512,19 @@ client.runPromise(x);
 ```
 
 ```gherkin
+@rule:migrate-services @fix:none @T-879
+Scenario: an R argument that is already a keyed deps object or never
+  Given `Op<Item, NotFound, { store: Store }>` with a type-only import, and `Op<Item, NotFound, never>`
+  When the rule runs
+  Then it reports 0 diagnostics
+```
+```ts
+import type { Store } from './store.ts';
+export const a = (id: string): Op<Item, NotFound, { store: Store }> => impl(id);
+export const b = (id: string): Op<Item, NotFound, never> => impl(id);
+```
+
+```gherkin
 @rule:migrate-services @fix:none @D-YE-05
 Scenario: Idempotent second pass
   Given the output of every auto scenario above
@@ -452,6 +577,16 @@ const valid: ValidCase[] = [
   {
     name: '[migrate-services] a runPromise method of an object that is not a managed runtime from effect',
     code: withHeader('client.runPromise(x);'),
+  },
+  {
+    name: '[migrate-services] an R argument that is already a keyed deps object or never',
+    code: withHeader(
+      lines(
+        "import type { Store } from './store.ts';",
+        'export const a = (id: string): Op<Item, NotFound, { store: Store }> => impl(id);',
+        'export const b = (id: string): Op<Item, NotFound, never> => impl(id);',
+      ),
+    ),
   },
 ];
 
@@ -671,6 +806,110 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('fallbackServiceMember')],
     output: null,
+  },
+  {
+    name: '[migrate-services] a service declared in the file and named as the R of an effect type becomes a keyed deps object',
+    code: withHeader(
+      lines(
+        "class Store extends Context.Service<Store, StoreShape>()('k') {}",
+        'export const load = (id: string): Effect.Effect<Item, NotFound, Store> => impl(id);',
+      ),
+    ),
+    errors: [reportAt('autoServiceInterface', 2, 1), reportAt('autoServiceDeps', 3, 65)],
+    output: withHeader(
+      lines(
+        'type Store = StoreShape;',
+        'export const load = (id: string): Effect.Effect<Item, NotFound, { store: Store }> => impl(id);',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] an imported service named as the R of an op type becomes a keyed deps object and a type-only import',
+    code: withHeader(
+      lines(
+        "import { Store } from './store.ts';",
+        'export const load = (id: string): Op<Item, NotFound, Store> => impl(id);',
+      ),
+    ),
+    errors: [reportAt('autoServiceDeps', 3, 54)],
+    output: withHeader(
+      lines(
+        "import type { Store } from './store.ts';",
+        'export const load = (id: string): Op<Item, NotFound, { store: Store }> => impl(id);',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] a single-service Layer return type becomes the factory map type',
+    code: withHeader(
+      lines(
+        'export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {',
+        '  return Layer.succeed(Store)({ load: (id) => f(id) });',
+        '}',
+      ),
+    ),
+    errors: [reportAt('autoLayerType', 2, 43), reportAt('autoLayerEntry', 3, 10)],
+    output: withHeader(
+      lines(
+        'export function makeStoreLayer(f: Fetch): { store: () => Store } {',
+        '  return { store: () => ({ load: (id) => f(id) }) };',
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] runPromise and dispose in statement position are rewritten, not only arrow bodies',
+    code: withHeader(
+      lines(
+        'const rt = ManagedRuntime.make(layer);',
+        'export async function check(ids: string[]) {',
+        '  const out = await rt.runPromise(handler(ids));',
+        '  await rt.dispose();',
+        '  return out;',
+        '}',
+      ),
+    ),
+    errors: [reportAt('autoManagedRuntime', 2, 12)],
+    output: withHeader(
+      lines(
+        'const rt = wire(layer);',
+        'export async function check(ids: string[]) {',
+        '  const r = await run(op()(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {});',
+        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        '  const out = r.value;',
+        '  await rt[Symbol.asyncDispose]();',
+        '  return out;',
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] a runtime handed out by a factory function of the file is still a managed runtime for its consumers',
+    code: withHeader(
+      lines(
+        'const makeRuntime = () => ManagedRuntime.make(layer);',
+        'export async function check(ids: string[]) {',
+        '  const rt = makeRuntime();',
+        '  const out = await rt.runPromise(handler(ids));',
+        '  await rt.dispose();',
+        '  return out;',
+        '}',
+      ),
+    ),
+    errors: [reportAt('autoManagedRuntime', 2, 27)],
+    output: withHeader(
+      lines(
+        'const makeRuntime = () => wire(layer);',
+        'export async function check(ids: string[]) {',
+        '  const rt = makeRuntime();',
+        '  const r = await run(op()(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {});',
+        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        '  const out = r.value;',
+        '  await rt[Symbol.asyncDispose]();',
+        '  return out;',
+        '}',
+      ),
+    ),
   },
 ];
 
