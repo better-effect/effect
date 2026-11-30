@@ -26,6 +26,17 @@ Feature: check command (is the migration done?)
     When check runs
     Then a CK-02 finding names package.json and the exit code is 1
 
+  Scenario: effect kept for leftover imports is not also a CK-02 finding (T-884)
+    Given package.json lists effect and src/late.ts still imports it
+    When check runs
+    Then the only finding is the CK-01 residue naming src/late.ts and there is no CK-02 finding
+    And the same holds for a test file that imports `effect/testing` and for `@effect/platform` listed while a source imports it
+
+  Scenario: effect listed while no source imports it stays a CK-02 error (T-884)
+    Given package.json lists effect and no source file imports any Effect package
+    When check runs
+    Then a CK-02 finding names package.json
+
   Scenario: a transitive Effect package in the lockfile is a warning
     Given a pnpm lockfile where some-lib depends on @effect/platform
     When check runs without strict
@@ -182,6 +193,52 @@ describe('check', () => {
     });
     const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
     expect(result.exitCode).toBe(1);
+    expect(result.findings.map((f) => [f.rule, f.file])).toContainEqual(['CK-02', 'package.json']);
+  });
+
+  it('[check] effect kept for leftover imports is not also a CK-02 finding', async () => {
+    const dir = await makeProject({
+      'src/a.ts': CLEAN_SOURCE,
+      'src/late.ts': LATE_SOURCE,
+      'package.json': JSON.stringify({ name: 'fixture', dependencies: { effect: '3.0.0' } }),
+    });
+    const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
+    expect(result.findings.map((f) => f.rule)).not.toContain('CK-02');
+    expect(result.findings.map((f) => f.file)).toEqual(['src/late.ts']);
+    expect(result.findings[0]?.rule).toContain('no-effect-import');
+  });
+
+  it('[check] a subpath import in a test file also keeps effect without CK-02', async () => {
+    const dir = await makeProject({
+      'src/a.ts': CLEAN_SOURCE,
+      'src/a.test.ts': "import { it } from 'effect/testing';\nit('x', () => {});\n",
+      'package.json': JSON.stringify({ name: 'fixture', devDependencies: { effect: '3.0.0' } }),
+    });
+    const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
+    expect(result.findings.map((f) => f.rule)).not.toContain('CK-02');
+    expect(result.findings.some((f) => f.file === 'src/a.test.ts')).toBe(true);
+  });
+
+  it('[check] a scoped @effect package kept for a leftover import is not a CK-02 finding', async () => {
+    const dir = await makeProject({
+      'src/a.ts': CLEAN_SOURCE,
+      'src/late.ts': "import { Path } from '@effect/platform';\nexport const p = Path;\n",
+      'package.json': JSON.stringify({
+        name: 'fixture',
+        dependencies: { '@effect/platform': '0.1.0' },
+      }),
+    });
+    const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
+    expect(result.findings.map((f) => f.rule)).not.toContain('CK-02');
+    expect(result.findings.some((f) => f.file === 'src/late.ts')).toBe(true);
+  });
+
+  it('[check] effect listed while no source imports it is still a CK-02 error', async () => {
+    const dir = await makeProject({
+      'src/a.ts': CLEAN_SOURCE,
+      'package.json': JSON.stringify({ name: 'fixture', dependencies: { effect: '3.0.0' } }),
+    });
+    const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
     expect(result.findings.map((f) => [f.rule, f.file])).toContainEqual(['CK-02', 'package.json']);
   });
 
