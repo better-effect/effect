@@ -545,6 +545,84 @@ Scenario Outline: Same output in oxlint, ESLint and rslint
     | rslint |
 ```
 
+## Gap scenarios from the e2e re-run #3 (T-886, T-887)
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @T-886 @map:Layer.succeed @map:Layer.Layer @e2e:e2e-sample/src/store.ts:17
+Scenario: a layer function whose result is provided as deps in the same file returns the plain service value
+  Given a function annotated `Layer.Layer<Store>` that returns `Layer.succeed(Store)({ load: ... })`, and the file hands `makeStoreLayer(f)` to `Effect.provide` as the deps
+  When the rule runs with --fix
+  Then it reports `autoLayerType` at 2:43 and `autoLayerEntry` at 3:10
+  And the type becomes `{ store: Store }` and the body `{ store: { load: ... } }` (no thunk: a deps object holds the service itself, the factory shape is only for `wire`), so the result is usable as the deps of `run` and `provide`
+  And the `Effect.provide` call is left for migrate-run
+```
+```ts
+export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {
+  return Layer.succeed(Store)({ load: (id) => f(id) });
+}
+export const check = Effect.provide(program, makeStoreLayer(f));
+```
+```ts
+export function makeStoreLayer(f: Fetch): { store: Store } {
+  return { store: { load: (id) => f(id) } };
+}
+export const check = Effect.provide(program, makeStoreLayer(f));
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @T-886 @map:Layer.succeed @e2e:e2e-sample/test/sample.test.ts:33
+Scenario: a layer constant provided as deps in the same file holds the plain service value
+  Given `const okStore = Layer.succeed(Store)({ load: ... })` and `Effect.provide(program, okStore)` in the same file
+  When the rule runs with --fix
+  Then it reports `autoLayerEntry` at 2:17 and the constant becomes `{ store: { load: ... } }`
+  And a layer constant that is only handed to `ManagedRuntime.make` or merged into another layer stays a factory entry `{ store: () => ... }`
+```
+```ts
+const okStore = Layer.succeed(Store)({ load: (id) => f(id) });
+export const check = Effect.provide(program, okStore);
+```
+```ts
+const okStore = { store: { load: (id) => f(id) } };
+export const check = Effect.provide(program, okStore);
+```
+
+```gherkin
+@rule:migrate-services @fix:auto @phase3 @MG-07 @D-YE-03 @T-887 @map:ManagedRuntime.make @e2e:e2e-sample/test/sample.test.ts:21
+Scenario: a runtime handle from an imported factory function is consumed through the wire handle
+  Given `const rt = makeRuntime(items)` where `makeRuntime` is imported from a relative module (the file that builds it was migrated to `wire`), and the same `rt` calls `rt.runPromise(...)` and `rt.dispose()`
+  When the rule runs with --fix
+  Then it reports `autoManagedRuntime` at the `rt.runPromise` call (5:21)
+  And `runPromise` becomes the hoisted `run` over `rt.deps` with the kind check and `dispose()` becomes `await rt[Symbol.asyncDispose]()` (the `Wired` handle has no `runPromise` or `dispose` member)
+  And a receiver of the same shape that never calls `dispose()` is not a runtime handle: no report
+```
+```ts
+import { makeRuntime } from './app.ts';
+export async function check(ids: string[]) {
+  const rt = makeRuntime(items);
+  const out = await rt.runPromise(handler(ids));
+  await rt.dispose();
+  return out;
+}
+```
+```ts
+import { makeRuntime } from './app.ts';
+export async function check(ids: string[]) {
+  const rt = makeRuntime(items);
+  const r = await run(op()(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {});
+  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  const out = r.value;
+  await rt[Symbol.asyncDispose]();
+  return out;
+}
+```
+```ts
+import { makeClient } from './client.ts';
+export async function check(x: Job) {
+  const c = makeClient();
+  return c.runPromise(x);
+}
+```
+
 Unit tests are generated from this BDD description.
 */
 
@@ -585,6 +663,18 @@ const valid: ValidCase[] = [
         "import type { Store } from './store.ts';",
         'export const a = (id: string): Op<Item, NotFound, { store: Store }> => impl(id);',
         'export const b = (id: string): Op<Item, NotFound, never> => impl(id);',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] an imported factory result that never calls dispose is not a runtime handle',
+    code: withHeader(
+      lines(
+        "import { makeClient } from './client.ts';",
+        'export async function check(x: Job) {',
+        '  const c = makeClient();',
+        '  return c.runPromise(x);',
+        '}',
       ),
     ),
   },
@@ -902,6 +992,70 @@ const invalid: InvalidCase[] = [
         'const makeRuntime = () => wire(layer);',
         'export async function check(ids: string[]) {',
         '  const rt = makeRuntime();',
+        '  const r = await run(op()(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {});',
+        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        '  const out = r.value;',
+        '  await rt[Symbol.asyncDispose]();',
+        '  return out;',
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] a layer function whose result is provided as deps in the same file returns the plain service value',
+    code: withHeader(
+      lines(
+        'export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {',
+        '  return Layer.succeed(Store)({ load: (id) => f(id) });',
+        '}',
+        'export const check = Effect.provide(program, makeStoreLayer(f));',
+      ),
+    ),
+    errors: [reportAt('autoLayerType', 2, 43), reportAt('autoLayerEntry', 3, 10)],
+    output: withHeader(
+      lines(
+        'export function makeStoreLayer(f: Fetch): { store: Store } {',
+        '  return { store: { load: (id) => f(id) } };',
+        '}',
+        'export const check = Effect.provide(program, makeStoreLayer(f));',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] a layer constant provided as deps in the same file holds the plain service value',
+    code: withHeader(
+      lines(
+        'const okStore = Layer.succeed(Store)({ load: (id) => f(id) });',
+        'export const check = Effect.provide(program, okStore);',
+      ),
+    ),
+    errors: [reportAt('autoLayerEntry', 2, 17)],
+    output: withHeader(
+      lines(
+        'const okStore = { store: { load: (id) => f(id) } };',
+        'export const check = Effect.provide(program, okStore);',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-services] a runtime handle from an imported factory function is consumed through the wire handle',
+    code: withHeader(
+      lines(
+        "import { makeRuntime } from './app.ts';",
+        'export async function check(ids: string[]) {',
+        '  const rt = makeRuntime(items);',
+        '  const out = await rt.runPromise(handler(ids));',
+        '  await rt.dispose();',
+        '  return out;',
+        '}',
+      ),
+    ),
+    errors: [reportAt('autoManagedRuntime', 5, 21)],
+    output: withHeader(
+      lines(
+        "import { makeRuntime } from './app.ts';",
+        'export async function check(ids: string[]) {',
+        '  const rt = makeRuntime(items);',
         '  const r = await run(op()(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {});',
         "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
         '  const out = r.value;',
