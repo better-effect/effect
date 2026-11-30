@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import { callSpecOf } from '@better-effect/lint';
+import { KNOWN_NAMES, callSpecOf } from '@better-effect/lint';
 import type { CoreCallee } from '@better-effect/lint';
 import ts from 'typescript';
 import { coreCalleeOfFile, estreeView } from './repair-estree.ts';
@@ -27,8 +27,13 @@ const TAG_IN_MESSAGE = /use: error not declared: ([^"]+)"/;
 const PLAIN_NAME = /^[A-Za-z_$][\w$]*$/;
 /** Root name of every `typeof <path>` in a type text. */
 const TYPEOF_ROOT = /typeof ([A-Za-z_$][\w$]*)/g;
-/** Core type names an operand query can spell (`Op<unknown, E, R>`, `ErrorOf<q>`, `Deps<q>`, `... | Timeout`). */
-const CORE_TYPE_NAME = /(?<![\w$.])(Deps|ErrorOf|Op|Timeout)(?![\w$])/g;
+/**
+ * Names `@better-effect/core` exports, read from lint's table of names its fixers may import: the table migrate-imports
+ * reads for the specs the codemod writes, so a name `callSpecOf` starts to spell is imported here too.
+ */
+const CORE_NAMES: ReadonlySet<string> = new Set(
+  KNOWN_NAMES.filter((known) => known.from === '@better-effect/core').map((known) => known.name),
+);
 
 /** `needs` are the core types the added text refers to (so their import is added), empty for a plain tag name. */
 type Addition = {
@@ -158,9 +163,24 @@ function addBoundNames(binding: ts.BindingName, names: Set<string>): void {
   }
 }
 
-/** Core type names `type` refers to, so their import can be added. */
+/**
+ * Core names `type` uses as types (`Op<...>`, `ReturnedDeps<q>`, `... | Timeout`), so their import can be added. A
+ * TypeScript built-in (`Exclude`, `ReturnType`) is not a core name, and a name read only through `typeof` is a value
+ * already in scope, so neither is imported.
+ */
 function coreTypesIn(type: string): readonly string[] {
-  return [...new Set([...type.matchAll(CORE_TYPE_NAME)].map((match) => match[1] ?? ''))];
+  const names = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isTypeReferenceNode(node) &&
+      ts.isIdentifier(node.typeName) &&
+      CORE_NAMES.has(node.typeName.text)
+    )
+      names.add(node.typeName.text);
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile('spec.ts', `type Spec = ${type};`, ts.ScriptTarget.Latest));
+  return [...names];
 }
 
 /** Names declared at the top of `file` or imported into it: the only names valid at an op spec. */
