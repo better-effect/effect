@@ -37,35 +37,42 @@ function isEffectTypeReference(ref: NodeRecord, bindings: Bindings): boolean {
   return use?.module === 'Effect' && use.member === 'Effect';
 }
 
+function declaresTypeParameter(node: NodeRecord, name: string): boolean {
+  const holder = node['typeParameters'];
+  if (!isRecord(holder) || !Array.isArray(holder['params'])) return false;
+  return (holder['params'] as readonly unknown[]).some(
+    (param) => isRecord(param) && identifierName(param['name']) === name,
+  );
+}
+
 function isTypeParameterName(from: NodeRecord, name: string): boolean {
   let current = parentOf(from);
   while (current !== undefined) {
-    const holder = current['typeParameters'];
-    if (isRecord(holder) && Array.isArray(holder['params'])) {
-      for (const param of holder['params'] as readonly unknown[]) {
-        if (isRecord(param) && identifierName(param['name']) === name) return true;
-      }
-    }
+    if (declaresTypeParameter(current, name)) return true;
     current = parentOf(current);
   }
   return false;
+}
+
+/** Names one top-level statement brings into scope as a value or type: its imports, or the class or type it declares. */
+function topLevelTypeNamesOf(inner: NodeRecord): readonly (string | undefined)[] {
+  if (inner['type'] === 'ImportDeclaration') {
+    return (inner['specifiers'] as readonly NodeRecord[]).map((specifier) =>
+      identifierName(specifier['local']),
+    );
+  }
+  const declares =
+    inner['type'] === 'ClassDeclaration' ||
+    inner['type'] === 'TSInterfaceDeclaration' ||
+    inner['type'] === 'TSTypeAliasDeclaration';
+  return declares ? [identifierName(inner['id'])] : [];
 }
 
 function topLevelTypeNames(program: NodeRecord): ReadonlySet<string> {
   const names = new Set<string>();
   for (const statement of program['body'] as readonly NodeRecord[]) {
     const inner = isRecord(statement['declaration']) ? statement['declaration'] : statement;
-    if (inner['type'] === 'ImportDeclaration') {
-      for (const specifier of inner['specifiers'] as readonly NodeRecord[]) {
-        const local = identifierName(specifier['local']);
-        if (local !== undefined) names.add(local);
-      }
-    } else if (
-      inner['type'] === 'ClassDeclaration' ||
-      inner['type'] === 'TSInterfaceDeclaration' ||
-      inner['type'] === 'TSTypeAliasDeclaration'
-    ) {
-      const local = identifierName(inner['id']);
+    for (const local of topLevelTypeNamesOf(inner)) {
       if (local !== undefined) names.add(local);
     }
   }

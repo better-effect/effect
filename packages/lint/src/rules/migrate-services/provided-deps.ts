@@ -93,16 +93,16 @@ export function layerTypeIsDeps(ref: NodeRecord, bindings: Bindings, hinted: Hin
   const annotation = parentOf(ref);
   const owner = annotation === undefined ? undefined : parentOf(annotation);
   if (program === undefined || owner === undefined) return false;
-  if (isRecord(owner['returnType']) && owner['returnType']['typeAnnotation'] === ref) {
-    const name = holderName(owner);
-    return name !== undefined && nameIsProvided(program, name, bindings, hinted);
-  }
+  const returned = isRecord(owner['returnType']) && owner['returnType']['typeAnnotation'] === ref;
+  const name = returned ? holderName(owner) : annotatedConstName(owner);
+  return name !== undefined && nameIsProvided(program, name, bindings, hinted);
+}
+
+/** Name of the constant whose identifier `owner` carries the annotation, or undefined. */
+function annotatedConstName(owner: NodeRecord): string | undefined {
   const declarator = parentOf(owner);
   const name = owner['type'] === 'Identifier' ? identifierName(owner) : undefined;
-  return (
-    declarator?.['type'] === 'VariableDeclarator' &&
-    declarator['id'] === owner &&
-    name !== undefined &&
-    nameIsProvided(program, name, bindings, hinted)
-  );
+  return declarator?.['type'] === 'VariableDeclarator' && declarator['id'] === owner
+    ? name
+    : undefined;
 }

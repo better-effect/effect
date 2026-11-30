@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { writeAtomic } from './atomic-write.ts';
 import type { Ports } from './ports.ts';
 import type { PolishResult, TestRewrite } from './polish.ts';
-import type { CheckResult } from './types.ts';
+import type { CheckResult, IdempotentMark } from './types.ts';
 
 /** How a site was decided. */
 export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';
@@ -141,6 +141,8 @@ export interface MigrationReport {
   readonly polish?: PolishResult;
   /** Tests the polish loop rewrote because they were tied to old internals; present with `polish`. */
   readonly testsRewritten?: readonly TestRewrite[];
+  /** Every `idempotent(...)` the codemod wrote, ordered by file then line (SP-17). */
+  readonly idempotentMarks: readonly IdempotentMark[];
   /** Faults of the report itself (a site without a mapping entry, a missing field); empty when valid. */
   readonly problems: readonly string[];
   /** 7 when `problems` is not empty, else the check's exit code. */
@@ -171,6 +173,8 @@ export interface ReportParts {
   readonly harness?: Readonly<Record<string, unknown>>;
   readonly polish?: PolishResult;
   readonly testsRewritten?: readonly TestRewrite[];
+  /** Marks the codemod wrote; absent means none. */
+  readonly idempotentMarks?: readonly IdempotentMark[];
 }
 
 const OUTCOMES: readonly SiteOutcome[] = ['exact', 'inferred', 'defaulted', 'fallback'];
@@ -277,6 +281,9 @@ export function buildReport(parts: ReportParts): MigrationReport {
     ...(parts.polish === undefined
       ? {}
       : { polish: parts.polish, testsRewritten: parts.testsRewritten ?? [] }),
+    idempotentMarks: [...(parts.idempotentMarks ?? [])].sort(
+      (a, b) => compare(a.file, b.file) || a.line - b.line,
+    ),
     problems,
     exitCode: problems.length > 0 ? 7 : parts.check.exitCode,
   };
@@ -392,6 +399,16 @@ export function renderMarkdown(report: MigrationReport): string {
     }
     lines.push('');
   }
+  lines.push(
+    '## Marked idempotent, not proven',
+    ...(report.idempotentMarks.length === 0
+      ? ['-']
+      : report.idempotentMarks.map(
+          (mark) =>
+            `- ${mark.file}:${String(mark.line)} ${mark.op} · was \`${mark.oldRetry.replace(/\s+/gu, ' ')}\``,
+        )),
+    '',
+  );
   const decisions = [...new Set(sites.flatMap(({ site }) => site.decisions))].sort(compare);
   if (decisions.length > 0) {
     lines.push('## Decisions used (recommended, not decided)', decisions.join(', '), '');

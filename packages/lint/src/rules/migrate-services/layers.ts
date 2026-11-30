@@ -5,6 +5,7 @@ import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { depKey } from '../../kit/names.ts';
 import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
+import { WIRE_OPTIONS } from '../../kit/wire-options.ts';
 import { descendantsOf, enclosingFunction, identifierName, spanningReplacement } from './edits.ts';
 import type { Edit } from './edits.ts';
 
@@ -49,9 +50,6 @@ function plainDepsEntry(
 /** Name of the function that builds the dependency handle. */
 export const WIRE_NAME = 'wire';
 
-/** Options text of every migrated `wire` call: a failed build is memoised by the layers it replaces (SP-14). */
-export const WIRE_OPTIONS = '{ retryFailedBuild: false }';
-
 /** `Layer.*` members that merge layers into one. */
 export const LAYER_MERGE_MEMBERS: ReadonlySet<string> = new Set([
   'mergeAll',
@@ -63,19 +61,22 @@ export const LAYER_MERGE_MEMBERS: ReadonlySet<string> = new Set([
 /** `Layer.*` members that build one service. */
 export const LAYER_ENTRY_MEMBERS: ReadonlySet<string> = new Set(['succeed', 'sync', 'effect']);
 
+/** Entry member of the curried head `Layer.succeed(Tag)`, or undefined. */
+function curriedHeadMember(head: NodeRecord, bindings: Bindings): string | undefined {
+  const member = layerCallMember(head, bindings);
+  const headArgs = head['arguments'] as readonly unknown[];
+  return member !== undefined && LAYER_ENTRY_MEMBERS.has(member) && headArgs.length === 1
+    ? member
+    : undefined;
+}
+
 /** Member of `Layer` called by `node`, or undefined. */
 export function layerCallMember(node: unknown, bindings: Bindings): string | undefined {
   if (!isRecord(node) || node['type'] !== 'CallExpression' || !isRecord(node['callee'])) {
     return undefined;
   }
   const callee = node['callee'];
-  if (callee['type'] === 'CallExpression') {
-    const head = layerCallMember(callee, bindings);
-    const headArgs = callee['arguments'] as readonly unknown[];
-    return head !== undefined && LAYER_ENTRY_MEMBERS.has(head) && headArgs.length === 1
-      ? head
-      : undefined;
-  }
+  if (callee['type'] === 'CallExpression') return curriedHeadMember(callee, bindings);
   if (callee['type'] !== 'MemberExpression') return undefined;
   const use = resolveEffectMember(asNode(callee), bindings);
   return use?.module === 'Layer' ? use.member : undefined;
@@ -145,6 +146,21 @@ export function typedEntry(
   return entryFor(member, key, typed ?? text, plain);
 }
 
+/** Arguments of an entry layer call, the curried head's ones first. */
+function entryArguments(call: NodeRecord): readonly NodeRecord[] {
+  const callee = call['callee'];
+  const own = call['arguments'] as readonly NodeRecord[];
+  return isRecord(callee) && callee['type'] === 'CallExpression'
+    ? [...(callee['arguments'] as readonly NodeRecord[]), ...own]
+    : own;
+}
+
+/** True when `call` is `Layer.succeed(Tag)(value)`, a call whose callee is itself a call. */
+function isCurriedCall(call: NodeRecord): boolean {
+  const callee = call['callee'];
+  return isRecord(callee) && callee['type'] === 'CallExpression';
+}
+
 /** The service identifier and value node of a two-argument entry layer call, or undefined. */
 function entryParts(
   call: NodeRecord,
@@ -158,20 +174,14 @@ function entryParts(
     }
   | undefined {
   const member = layerCallMember(call, bindings);
-  const callee = call['callee'];
-  const curried = isRecord(callee) && callee['type'] === 'CallExpression';
-  const args = curried
-    ? [
-        ...(callee['arguments'] as readonly NodeRecord[]),
-        ...(call['arguments'] as readonly NodeRecord[]),
-      ]
-    : (call['arguments'] as readonly NodeRecord[]);
+  const args = entryArguments(call);
   const [service, value] = args;
   const name = identifierName(service);
   if (member === undefined || !LAYER_ENTRY_MEMBERS.has(member) || args.length !== 2) {
     return undefined;
   }
-  if (curried && (call['arguments'] as readonly unknown[]).length !== 1) return undefined;
+  if (isCurriedCall(call) && (call['arguments'] as readonly unknown[]).length !== 1)
+    return undefined;
   if (name === undefined || value === undefined || value['type'] === 'SpreadElement') {
     return undefined;
   }
@@ -210,6 +220,24 @@ export function copiedParts(call: NodeRecord, bindings: Bindings): readonly Node
   return out;
 }
 
+/** Map items one merge argument stands for, or undefined when it has no map form. */
+function mergeArgumentItems(
+  sourceCode: SourceCode,
+  arg: NodeRecord,
+  bindings: Bindings,
+  plain: PlainDeps,
+): readonly string[] | undefined {
+  if (arg['type'] === 'SpreadElement') return undefined;
+  const member = layerCallMember(arg, bindings);
+  if (member === undefined) {
+    return [plainDepsEntry(sourceCode, arg, plain) ?? `...${sourceCode.getText(asNode(arg))}`];
+  }
+  if (LAYER_MERGE_MEMBERS.has(member)) return mergeItems(sourceCode, arg, bindings, plain);
+  if (!LAYER_ENTRY_MEMBERS.has(member)) return undefined;
+  const entry = entryText(sourceCode, arg, bindings);
+  return entry === undefined ? undefined : [entry];
+}
+
 /** Spread items of a merge call; nested merges are flattened and entry layers become map entries. */
 export function mergeItems(
   sourceCode: SourceCode,
@@ -219,21 +247,9 @@ export function mergeItems(
 ): readonly string[] | undefined {
   const items: string[] = [];
   for (const arg of call['arguments'] as readonly NodeRecord[]) {
-    if (arg['type'] === 'SpreadElement') return undefined;
-    const member = layerCallMember(arg, bindings);
-    if (member !== undefined && LAYER_MERGE_MEMBERS.has(member)) {
-      const nested = mergeItems(sourceCode, arg, bindings, plain);
-      if (nested === undefined) return undefined;
-      items.push(...nested);
-    } else if (member !== undefined && LAYER_ENTRY_MEMBERS.has(member)) {
-      const entry = entryText(sourceCode, arg, bindings);
-      if (entry === undefined) return undefined;
-      items.push(entry);
-    } else if (member !== undefined) {
-      return undefined;
-    } else {
-      items.push(plainDepsEntry(sourceCode, arg, plain) ?? `...${sourceCode.getText(asNode(arg))}`);
-    }
+    const argItems = mergeArgumentItems(sourceCode, arg, bindings, plain);
+    if (argItems === undefined) return undefined;
+    items.push(...argItems);
   }
   return items;
 }
@@ -332,25 +348,34 @@ export function pipeRole(
   plain: PlainDeps = NO_PLAIN_DEPS,
 ): { readonly call: NodeRecord; readonly items: readonly string[] | undefined } | undefined {
   const holder = parentOf(node);
-  const asReceiver =
-    holder?.['type'] === 'MemberExpression' && holder['object'] === node
-      ? parentOf(holder)
-      : undefined;
+  const asReceiver = receiverCallOf(node, holder);
   const parent = asReceiver ?? holder;
   if (parent === undefined || parent['type'] !== 'CallExpression') return undefined;
-  const callee = parent['callee'];
-  const isPipe =
-    isRecord(callee) &&
-    callee['type'] === 'MemberExpression' &&
-    callee['computed'] !== true &&
-    identifierName(callee['property']) === 'pipe';
-  if (!isPipe) return undefined;
+  if (!isPipeCallee(parent['callee'])) return undefined;
   const direct =
-    (asReceiver !== undefined && callee === holder) ||
-    (asReceiver === undefined && (parent['arguments'] as readonly unknown[]).includes(node));
+    asReceiver === undefined
+      ? (parent['arguments'] as readonly unknown[]).includes(node)
+      : parent['callee'] === holder;
   return direct
     ? { call: parent, items: pipeItems(sourceCode, parent, bindings, plain) }
     : undefined;
+}
+
+/** The call whose callee is `node.<member>` when `holder` is that member expression, else undefined. */
+function receiverCallOf(node: NodeRecord, holder: NodeRecord | undefined): NodeRecord | undefined {
+  return holder?.['type'] === 'MemberExpression' && holder['object'] === node
+    ? parentOf(holder)
+    : undefined;
+}
+
+/** True when `callee` is the non-computed member `<expr>.pipe`. */
+function isPipeCallee(callee: unknown): boolean {
+  return (
+    isRecord(callee) &&
+    callee['type'] === 'MemberExpression' &&
+    callee['computed'] !== true &&
+    identifierName(callee['property']) === 'pipe'
+  );
 }
 
 /** True when `call` is the head `Layer.succeed(Tag)` of a curried entry call. */
@@ -411,6 +436,75 @@ function isNonReference(node: NodeRecord, parent: NodeRecord): boolean {
   );
 }
 
+type RuntimeFix = { readonly range: readonly [number, number]; readonly text: string };
+
+/** The `Program` node holding `node`, or undefined for a detached node. */
+function programOf(node: NodeRecord): NodeRecord | undefined {
+  let program: NodeRecord | undefined = node;
+  while (program !== undefined && program['type'] !== 'Program') program = parentOf(program);
+  return program;
+}
+
+/** Text of the single layer argument of `ManagedRuntime.make(layer)` as a factory map, or undefined. */
+function managedLayerText(
+  sourceCode: SourceCode,
+  make: NodeRecord,
+  bindings: Bindings,
+  plain: PlainDeps,
+): string | undefined {
+  const makeArgs = make['arguments'] as readonly NodeRecord[];
+  const layer = makeArgs[0];
+  return layer === undefined || layer['type'] === 'SpreadElement' || makeArgs.length !== 1
+    ? undefined
+    : layerValueText(sourceCode, layer, bindings, plain);
+}
+
+/** Fix for a `ManagedRuntime.make` that is returned by a factory function whose call sites hold the runtime. */
+function heldRuntimeFix(
+  sourceCode: SourceCode,
+  filename: string,
+  program: NodeRecord,
+  make: NodeRecord,
+  wireEdit: Edit,
+): RuntimeFix | undefined {
+  const holders = factoryConsumers(program, make);
+  if (holders.length === 0) return { range: rangeOf(make), text: wireEdit.text };
+  const edits: Edit[] = [wireEdit];
+  const handled = new Set<string>();
+  for (const holder of holders) {
+    const holderName = identifierName(holder['id']);
+    if (holderName === undefined || handled.has(holderName)) continue;
+    handled.add(holderName);
+    const own = new Set(
+      holders.filter((h) => identifierName(h['id']) === holderName).map((h) => h['id']),
+    );
+    const used = runtimeUseEdits(sourceCode, filename, program, holderName, own);
+    if (used !== undefined) edits.push(...used);
+  }
+  return spanningReplacement(sourceCode.text, edits);
+}
+
+/** Fix for `const rt = ManagedRuntime.make(layer)` declared directly as the only declarator of its statement. */
+function declaredRuntimeFix(
+  sourceCode: SourceCode,
+  filename: string,
+  program: NodeRecord,
+  declarator: NodeRecord,
+  wireEdit: Edit,
+): RuntimeFix | undefined {
+  const declaration = parentOf(declarator);
+  const name = identifierName(declarator['id']);
+  if (
+    declaration?.['type'] !== 'VariableDeclaration' ||
+    (declaration['declarations'] as readonly unknown[]).length !== 1 ||
+    name === undefined
+  ) {
+    return undefined;
+  }
+  const used = runtimeUseEdits(sourceCode, filename, program, name, new Set([declarator['id']]));
+  return used === undefined ? undefined : spanningReplacement(sourceCode.text, [wireEdit, ...used]);
+}
+
 /**
  * Replacement for `const rt = ManagedRuntime.make(layer)` and the uses of `rt`: `wire(layer)` for the handle,
  * `rt.runPromise(x)` as the run of an op that provides the built deps (`unwrap(await ...)`, or `.then(unwrap)` when it
@@ -422,88 +516,44 @@ export function managedRuntimeFix(
   make: NodeRecord,
   bindings: Bindings,
   plain: PlainDeps = NO_PLAIN_DEPS,
-): { readonly range: readonly [number, number]; readonly text: string } | undefined {
+): RuntimeFix | undefined {
   const declarator = parentOf(make);
-  const declaration = declarator === undefined ? undefined : parentOf(declarator);
-  const name = identifierName(declarator?.['id']);
-  const makeArgs = make['arguments'] as readonly NodeRecord[];
-  const layer = makeArgs[0];
-  const layerText =
-    layer === undefined || layer['type'] === 'SpreadElement' || makeArgs.length !== 1
-      ? undefined
-      : layerValueText(sourceCode, layer, bindings, plain);
+  const layerText = managedLayerText(sourceCode, make, bindings, plain);
   if (layerText === undefined) return undefined;
   const wireEdit: Edit = {
     range: rangeOf(make),
     text: `${WIRE_NAME}(${layerText}, ${WIRE_OPTIONS})`,
   };
-  const direct = declarator?.['type'] === 'VariableDeclarator' && declarator['init'] === make;
-  let program: NodeRecord | undefined = make;
-  while (program !== undefined && program['type'] !== 'Program') program = parentOf(program);
+  const program = programOf(make);
   if (program === undefined) return undefined;
-  if (!direct) {
-    const holders = factoryConsumers(program, make);
-    if (holders.length === 0) return { range: rangeOf(make), text: wireEdit.text };
-    const edits: Edit[] = [wireEdit];
-    const handled = new Set<string>();
-    for (const holder of holders) {
-      const holderName = identifierName(holder['id']);
-      if (holderName === undefined || handled.has(holderName)) continue;
-      handled.add(holderName);
-      const own = new Set(
-        holders.filter((h) => identifierName(h['id']) === holderName).map((h) => h['id']),
-      );
-      const used = runtimeUseEdits(sourceCode, filename, program, holderName, own);
-      if (used !== undefined) edits.push(...used);
-    }
-    return spanningReplacement(sourceCode.text, edits);
+  if (declarator?.['type'] !== 'VariableDeclarator' || declarator['init'] !== make) {
+    return heldRuntimeFix(sourceCode, filename, program, make, wireEdit);
   }
-  if (
-    declaration?.['type'] !== 'VariableDeclaration' ||
-    (declaration['declarations'] as readonly unknown[]).length !== 1 ||
-    name === undefined ||
-    makeArgs.length !== 1 ||
-    layer === undefined ||
-    layer['type'] === 'SpreadElement'
-  ) {
-    return undefined;
-  }
-  const used = runtimeUseEdits(sourceCode, filename, program, name, new Set([declarator['id']]));
-  if (used === undefined) return undefined;
-  const edits: Edit[] = [wireEdit, ...used];
-  return spanningReplacement(sourceCode.text, edits);
+  return declaredRuntimeFix(sourceCode, filename, program, declarator, wireEdit);
 }
 
-/**
- * Fix for `const rt = makeRuntime(...)` where `makeRuntime` is imported from a relative module (built by a migrated
- * file) and `rt` is used through `runPromise` and `dispose` only: those uses become the run of the wired deps and the
- * async dispose of the handle. Undefined for any other shape. `node` is the first `rt.runPromise(...)` call.
- */
-export function importedRuntimeFix(
-  sourceCode: SourceCode,
-  filename: string,
+/** The runtime variable declared by `const rt = <init>` as the only declarator of its statement, or undefined. */
+function declaredRuntime(
   init: NodeRecord,
-):
-  | { readonly node: NodeRecord; readonly range: readonly [number, number]; readonly text: string }
-  | undefined {
+): { readonly id: unknown; readonly name: string } | undefined {
   const declarator = parentOf(init);
   const declaration = declarator === undefined ? undefined : parentOf(declarator);
   const name = identifierName(declarator?.['id']);
-  const factory = identifierName(init['callee']);
-  let program: NodeRecord | undefined = init;
-  while (program !== undefined && program['type'] !== 'Program') program = parentOf(program);
   if (
-    program === undefined ||
     declarator?.['type'] !== 'VariableDeclarator' ||
     declarator['init'] !== init ||
     declaration?.['type'] !== 'VariableDeclaration' ||
     (declaration['declarations'] as readonly unknown[]).length !== 1 ||
-    name === undefined ||
-    factory === undefined
+    name === undefined
   ) {
     return undefined;
   }
-  const relative = (program['body'] as readonly NodeRecord[]).some((statement) => {
+  return { id: declarator['id'], name };
+}
+
+/** True when the program imports `factory` from a relative module. */
+function importsRelative(program: NodeRecord, factory: string): boolean {
+  return (program['body'] as readonly NodeRecord[]).some((statement) => {
     const source = statement['source'];
     return (
       statement['type'] === 'ImportDeclaration' &&
@@ -515,27 +565,53 @@ export function importedRuntimeFix(
       )
     );
   });
-  if (!relative) return undefined;
-  const methodCalls = (method: string): readonly NodeRecord[] =>
-    descendantsOf(program).filter((node) => {
-      const parent = parentOf(node);
-      return (
-        identifierName(node) === name &&
-        parent?.['type'] === 'MemberExpression' &&
-        parent['object'] === node &&
-        identifierName(parent['property']) === method
-      );
-    });
-  const first = methodCalls('runPromise')[0];
+}
+
+/** The `name.<method>` member expressions under `program`. */
+function methodCalls(program: NodeRecord, name: string, method: string): readonly NodeRecord[] {
+  return descendantsOf(program).filter((node) => {
+    const parent = parentOf(node);
+    return (
+      identifierName(node) === name &&
+      parent?.['type'] === 'MemberExpression' &&
+      parent['object'] === node &&
+      identifierName(parent['property']) === method
+    );
+  });
+}
+
+/** The first `name.runPromise(...)` call when the runtime is also disposed somewhere, else undefined. */
+function firstRunCall(program: NodeRecord, name: string): NodeRecord | undefined {
+  const first = methodCalls(program, name, 'runPromise')[0];
   const call = first === undefined ? undefined : parentOf(parentOf(first) ?? first);
-  if (
-    call === undefined ||
-    call['type'] !== 'CallExpression' ||
-    methodCalls('dispose').length === 0
-  ) {
-    return undefined;
-  }
-  const edits = runtimeUseEdits(sourceCode, filename, program, name, new Set([declarator['id']]));
+  if (call === undefined || call['type'] !== 'CallExpression') return undefined;
+  return methodCalls(program, name, 'dispose').length === 0 ? undefined : call;
+}
+
+/**
+ * Fix for `const rt = makeRuntime(...)` where `makeRuntime` is imported from a relative module (built by a migrated
+ * file) and `rt` is used through `runPromise` and `dispose` only: those uses become the run of the wired deps and the
+ * async dispose of the handle. Undefined for any other shape. `node` is the first `rt.runPromise(...)` call.
+ */
+export function importedRuntimeFix(
+  sourceCode: SourceCode,
+  filename: string,
+  init: NodeRecord,
+): (RuntimeFix & { readonly node: NodeRecord }) | undefined {
+  const declared = declaredRuntime(init);
+  const factory = identifierName(init['callee']);
+  const program = programOf(init);
+  if (program === undefined || declared === undefined || factory === undefined) return undefined;
+  if (!importsRelative(program, factory)) return undefined;
+  const call = firstRunCall(program, declared.name);
+  if (call === undefined) return undefined;
+  const edits = runtimeUseEdits(
+    sourceCode,
+    filename,
+    program,
+    declared.name,
+    new Set([declared.id]),
+  );
   const spanned = edits === undefined ? undefined : spanningReplacement(sourceCode.text, edits);
   return spanned === undefined ? undefined : { node: call, ...spanned };
 }
@@ -578,6 +654,72 @@ function isSoleReturn(fn: NodeRecord, make: NodeRecord): boolean {
   return returns.length === 1 && returns[0]?.['argument'] === make;
 }
 
+/** Edit for `rt.runPromise(operand)`: the run of an op that provides the built deps. */
+function runPromiseEdit(
+  sourceCode: SourceCode,
+  filename: string,
+  name: string,
+  call: NodeRecord,
+  operand: NodeRecord,
+): Edit {
+  const site = siteNameOf(filename, sourceCode.getLocFromIndex(rangeOf(call)[0]).line);
+  const wrapper = withOpName(
+    `op()(async ({ use }) => use(provide(${sourceCode.getText(asNode(operand))}, await use(${name}.deps))))`,
+    site,
+  );
+  const runText = `run(${wrapper}, {})`;
+  const parent = parentOf(call);
+  return parent?.['type'] === 'AwaitExpression'
+    ? { range: rangeOf(parent), text: `unwrap(await ${runText})` }
+    : { range: rangeOf(call), text: `${runText}.then(unwrap)` };
+}
+
+/** Edits for one `name.<method>(...args)` call, or undefined when the method is not `dispose` or `runPromise`. */
+function methodUseEdits(
+  sourceCode: SourceCode,
+  filename: string,
+  name: string,
+  member: NodeRecord,
+  call: NodeRecord,
+  args: readonly unknown[],
+): readonly Edit[] | undefined {
+  const method = identifierName(member['property']);
+  if (method === 'dispose' && args.length === 0) {
+    return [{ range: rangeOf(member), text: `${name}[Symbol.asyncDispose]` }];
+  }
+  const operand: unknown = args[0];
+  if (method !== 'runPromise' || args.length !== 1 || !isRecord(operand)) return undefined;
+  return [runPromiseEdit(sourceCode, filename, name, call, operand)];
+}
+
+/** True when `member` is the non-computed member expression `node.<property>`. */
+function isPlainMemberOf(member: NodeRecord, node: NodeRecord): boolean {
+  return (
+    member['type'] === 'MemberExpression' &&
+    member['object'] === node &&
+    member['computed'] !== true
+  );
+}
+
+/** Edits for one reference `node` to the runtime `name` (none for a non-reference); undefined when it is used in another way. */
+function referenceUseEdits(
+  sourceCode: SourceCode,
+  filename: string,
+  name: string,
+  node: NodeRecord,
+): readonly Edit[] | undefined {
+  const member = parentOf(node);
+  if (member === undefined) return undefined;
+  if (isNonReference(node, member)) return [];
+  const call = parentOf(member);
+  const args = call?.['arguments'];
+  if (!isPlainMemberOf(member, node)) return undefined;
+  if (call?.['type'] !== 'CallExpression' || call['callee'] !== member || !Array.isArray(args)) {
+    return undefined;
+  }
+  return methodUseEdits(sourceCode, filename, name, member, call, args);
+}
+
 /** Edits turning the uses of the runtime `name` (`runPromise`, `dispose`) into run and dispose of the wired deps; undefined when it is used in another way. */
 function runtimeUseEdits(
   sourceCode: SourceCode,
@@ -589,40 +731,9 @@ function runtimeUseEdits(
   const edits: Edit[] = [];
   for (const node of descendantsOf(program)) {
     if (identifierName(node) !== name || skip.has(node)) continue;
-    const member = parentOf(node);
-    if (member === undefined) return undefined;
-    if (isNonReference(node, member)) continue;
-    const call = parentOf(member);
-    const args = call?.['arguments'];
-    const method = identifierName(member['property']);
-    if (
-      member['type'] !== 'MemberExpression' ||
-      member['object'] !== node ||
-      member['computed'] === true ||
-      call?.['type'] !== 'CallExpression' ||
-      call['callee'] !== member ||
-      !Array.isArray(args)
-    ) {
-      return undefined;
-    }
-    if (method === 'dispose' && args.length === 0) {
-      edits.push({ range: rangeOf(member), text: `${name}[Symbol.asyncDispose]` });
-      continue;
-    }
-    const operand: unknown = args[0];
-    if (method !== 'runPromise' || args.length !== 1 || !isRecord(operand)) return undefined;
-    const site = siteNameOf(filename, sourceCode.getLocFromIndex(rangeOf(call)[0]).line);
-    const wrapper = withOpName(
-      `op()(async ({ use }) => use(provide(${sourceCode.getText(asNode(operand))}, await use(${name}.deps))))`,
-      site,
-    );
-    const runText = `run(${wrapper}, {})`;
-    const parent = parentOf(call);
-    edits.push(
-      parent?.['type'] === 'AwaitExpression'
-        ? { range: rangeOf(parent), text: `unwrap(await ${runText})` }
-        : { range: rangeOf(call), text: `${runText}.then(unwrap)` },
-    );
+    const used = referenceUseEdits(sourceCode, filename, name, node);
+    if (used === undefined) return undefined;
+    edits.push(...used);
   }
   return edits;
 }

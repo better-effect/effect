@@ -85,9 +85,9 @@ declare const process: {
 };
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-const okOp = op()(async () => 1);
-const failOp = op<{ errors: string }>()(async ({ fail }) => fail('boom'));
-const defectOp = op()(async (): Promise<number> => { throw new Error('kaput'); });
+const okOp = op('okOp')(async () => 1);
+const failOp = op<{ errors: string }>('failOp')(async ({ fail }) => fail('boom'));
+const defectOp = op('defectOp')(async (): Promise<number> => { throw new Error('kaput'); });
 
 let hookRuns = 0;
 const okCode = await runMain(okOp, {}, { onShutdown: () => { hookRuns += 1; } });
@@ -97,7 +97,7 @@ const defectCode = await runMain(defectOp, {}, { onShutdown: () => {} });
 const mapped = await runMain(failOp, {}, { onShutdown: () => {}, exitCode: (r) => (r.kind === 'failure' ? 64 : 0) });
 
 const order: string[] = [];
-const longOp = op()(async ({ signal }) => {
+const longOp = op('longOp')(async ({ signal }) => {
   await new Promise<void>((resolve) => { signal?.addEventListener('abort', () => { order.push('aborted'); resolve(); }); });
   signal?.throwIfAborted();
   return 0;
