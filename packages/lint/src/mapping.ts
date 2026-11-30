@@ -122,7 +122,7 @@ export interface MappingEntry {
   readonly source: string;
 }
 
-/** Fate of one upstream module, used by the `manualModule` report. */
+/** Fate of one upstream module, used by the `fallbackModule` report. */
 export interface ModuleFate {
   /** Upstream module name. */
   readonly module: string;
@@ -183,7 +183,6 @@ export const KNOWN_NAMES: readonly KnownName[] = [
     'airlock',
     'Tagged',
     'Timeout',
-    'OpFailure',
     'map',
     'mapError',
     'tap',
@@ -218,12 +217,11 @@ export const KNOWN_NAMES: readonly KnownName[] = [
     from: '@better-effect/test',
     typeOnly: false,
   })),
-  ...['wire', 'lazy'].map((name): KnownName => ({
-    name,
-    from: '@better-effect/wire',
-    typeOnly: false,
-  })),
+  { name: 'wire', from: '@better-effect/wire', typeOnly: false },
 ];
+
+/** Names that no better-effect package exports any more: an unbound use is reported, never imported. */
+export const RETIRED_NAMES: readonly string[] = ['runOrThrow', 'fromPromise', 'OpFailure', 'lazy'];
 
 /** Names provided by generated modules, not by a better-effect package. */
 export const GENERATED_NAMES: readonly GeneratedName[] = [

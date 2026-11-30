@@ -548,7 +548,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       ],
       fallbackLogger: [
         'This logger reads more than the message',
-        'Implement `MigratedLogger` by hand, one method per level; see `#logging`',
+        'Write a `MigratedLogger` by hand, one method per level; see `#logging`',
       ],
       fallbackLogAnnotation: [
         'Log spans and computed annotations have no counterpart',
@@ -574,21 +574,25 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       'The effect import `{{name}}` has no references left',
       'Remove the specifier',
     ],
-    manualMember: [
+    fallbackMember: [
       '`{{api}}` has no automatic migration',
       'Rewrite it by hand; see the guide section `#{{anchor}}`',
     ],
-    manualModule: [
+    fallbackModule: [
       'The effect module `{{module}}` has no automatic path ({{fate}})',
       'Rewrite it by hand; see `#not-yet-covered`',
     ],
-    manualImportShape: [
+    fallbackImportShape: [
       'A default import of effect cannot be migrated automatically',
       'Rewrite it by hand; see `#imports`',
     ],
-    manualReExport: [
+    fallbackReExport: [
       'A re-export from effect cannot be migrated automatically',
-      'Rewrite it by hand; see `#imports`',
+      'Write the re-export from the better-effect package by hand; see `#imports`',
+    ],
+    retiredName: [
+      'The name `{{name}}` is retired and has no better-effect import',
+      'Use `run`, an inline `airlock` or `wire` instead; see `#imports`',
     ],
   }),
   migrate('migrate-pipe', 'pipe chains become nested data-first calls', 'fix', {

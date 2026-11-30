@@ -1,12 +1,25 @@
 import type { Context, ESTree, Fixer, Node, Reference, SourceCode } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { defineYagniRule } from '../kit/create-rule.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { collectEffectBindings, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
-import { fateOf, guideUrl, KNOWN_NAMES, lookup, MAPPING } from '../mapping.ts';
-import type { GuideAnchor, KnownName } from '../mapping.ts';
+import {
+  fateOf,
+  GENERATED_NAMES,
+  guideUrl,
+  KNOWN_NAMES,
+  lookup,
+  MAPPING,
+  RETIRED_NAMES,
+} from '../mapping.ts';
+import type { GeneratedName, GuideAnchor, KnownName } from '../mapping.ts';
+import {
+  generatedImportStyle,
+  relativeModuleSpecifier,
+  sourceRelativePath,
+} from '../kit/generated.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Order in which added import declarations are emitted. */
@@ -18,11 +31,27 @@ export const PACKAGE_ORDER: readonly string[] = [
   '@better-effect/test',
 ];
 
-/** Mapped members whose owning rule has no rewrite for any shape (it only reports a fallback), so they stay a manual member here. */
-const FALLBACK_ONLY_MEMBERS: ReadonlySet<string> = new Set([
-  'Effect.runFork',
-  'Effect.runSyncExit',
-]);
+/** How added imports of better-effect names are spelled: one package per module, or the umbrella package's subpaths. */
+export type ImportStyle = 'packages' | 'kit';
+
+/** Style used when the rule gets no option. */
+export const DEFAULT_IMPORT_STYLE: ImportStyle = 'packages';
+
+const PACKAGE_PREFIX = '@better-effect/';
+const KIT_SOURCE = '@better-effect/kit';
+
+/** Import source of a package under a style: the package itself, or the umbrella package (subpath except for core). */
+function sourceFor(pkg: string, style: ImportStyle): string {
+  if (style === 'packages' || pkg === '@better-effect/core') {
+    return style === 'packages' ? pkg : KIT_SOURCE;
+  }
+  return `${KIT_SOURCE}/${pkg.slice(PACKAGE_PREFIX.length)}`;
+}
+
+const GENERATED_BY_NAME: ReadonlyMap<string, GeneratedName> = new Map(
+  GENERATED_NAMES.map((entry) => [entry.name, entry]),
+);
+const RETIRED: ReadonlySet<string> = new Set(RETIRED_NAMES);
 
 const KNOWN_BY_NAME: ReadonlyMap<string, KnownName> = new Map(
   KNOWN_NAMES.map((entry) => [entry.name, entry]),
@@ -47,7 +76,10 @@ interface Finding {
 }
 
 interface ImportGroup {
+  /** Package the names belong to, or the generated module specifier. */
+  readonly pkg: string;
   readonly source: string;
+  readonly generated: boolean;
   readonly kind: 'type' | 'value';
   readonly names: string[];
 }
@@ -149,12 +181,16 @@ function reexportFindings(program: NodeRecord, into: Finding[]): void {
     into.push({
       node: asNode(statement),
       position: rangeOf(statement)[0],
-      messageId: 'manualReExport',
+      messageId: 'fallbackReExport',
     });
   }
 }
 
-function collectFindings(context: Context, programNode: Node): readonly Finding[] {
+function collectFindings(
+  context: Context,
+  programNode: Node,
+  style: ImportStyle,
+): readonly Finding[] {
   const sourceCode: SourceCode = context.sourceCode;
   const text = sourceCode.text;
   const program = asRecord(programNode);
@@ -183,7 +219,7 @@ function collectFindings(context: Context, programNode: Node): readonly Finding[
         findings.push({
           node: asNode(specifier),
           position: rangeOf(specifier)[0],
-          messageId: 'manualImportShape',
+          messageId: 'fallbackImportShape',
         });
         continue;
       }
@@ -195,7 +231,7 @@ function collectFindings(context: Context, programNode: Node): readonly Finding[
         findings.push({
           node: asNode(specifier),
           position: rangeOf(specifier)[0],
-          messageId: 'manualModule',
+          messageId: 'fallbackModule',
           data: {
             module: importedName(specifier),
             fate: moduleFate(importedName(specifier)),
@@ -227,7 +263,14 @@ function collectFindings(context: Context, programNode: Node): readonly Finding[
   for (const reference of through) {
     const identifier = reference.identifier as unknown as NodeRecord;
     const name = String(identifier['name']);
-    if (KNOWN_BY_NAME.has(name)) {
+    if (RETIRED.has(name)) {
+      findings.push({
+        node: asNode(identifier),
+        position: rangeOf(identifier)[0],
+        messageId: 'retiredName',
+        data: { name },
+      });
+    } else if (KNOWN_BY_NAME.has(name) || GENERATED_BY_NAME.has(name)) {
       const known = firstUse.get(name);
       if (known === undefined || rangeOf(identifier)[0] < rangeOf(known)[0]) {
         firstUse.set(name, identifier);
@@ -245,19 +288,14 @@ function collectFindings(context: Context, programNode: Node): readonly Finding[
     const use = useAt(identifier, bindings);
     if (use === undefined) continue;
     const entry = lookup(use.module, use.member);
-    if (
-      entry !== undefined &&
-      entry.fix !== 'manual' &&
-      entry.rule !== 'migrate-imports' &&
-      !FALLBACK_ONLY_MEMBERS.has(entry.key)
-    ) {
+    if (entry !== undefined && entry.fix !== 'manual' && entry.rule !== 'migrate-imports') {
       continue;
     }
     const anchor: GuideAnchor = entry?.anchor ?? fateOf(use.module)?.anchor ?? 'not-yet-covered';
     findings.push({
       node: asNode(use.node),
       position: rangeOf(use.node)[0],
-      messageId: 'manualMember',
+      messageId: 'fallbackMember',
       data: { api: `${use.module}.${use.member}`, anchor },
     });
   }
@@ -271,15 +309,49 @@ function collectFindings(context: Context, programNode: Node): readonly Finding[
   const addFindings: Array<{
     readonly node: NodeRecord;
     readonly name: string;
+    readonly source: string;
     readonly group: ImportGroup | NodeRecord;
   }> = [];
+  const fromFile = sourceRelativePath(context.filename, context.cwd);
+  const generatedStyle = generatedImportStyle(sourceCode);
+  const addToGroup = (
+    identifier: NodeRecord,
+    name: string,
+    pkg: string,
+    source: string,
+    generated: boolean,
+    kind: 'type' | 'value',
+  ): void => {
+    const key = `${pkg}|${kind}`;
+    let group = newGroups.get(key);
+    if (group === undefined) {
+      group = { pkg, source, generated, kind, names: [] };
+      newGroups.set(key, group);
+    }
+    group.names.push(name);
+    addFindings.push({ node: identifier, name, source, group });
+  };
   for (const [name, identifier] of firstUse) {
     const known = KNOWN_BY_NAME.get(name);
+    const generated = known === undefined ? GENERATED_BY_NAME.get(name) : undefined;
+    if (generated !== undefined) {
+      const specifier = relativeModuleSpecifier(fromFile, generated.module, generatedStyle);
+      addToGroup(
+        identifier,
+        name,
+        specifier,
+        specifier,
+        true,
+        generated.typeOnly ? 'type' : 'value',
+      );
+      continue;
+    }
     if (known === undefined) continue;
     const kind = known.typeOnly ? 'type' : 'value';
+    const spellings = [known.from, sourceFor(known.from, 'kit')];
     const existing = declarations.find(
       (declaration) =>
-        stringValue(declaration['source']) === known.from &&
+        spellings.includes(stringValue(declaration['source'])) &&
         (declaration['importKind'] === 'type' ? 'type' : 'value') === kind &&
         specifiersOf(declaration).length > 0 &&
         specifiersOf(declaration).every((specifier) => specifier['type'] === 'ImportSpecifier'),
@@ -288,27 +360,34 @@ function collectFindings(context: Context, programNode: Node): readonly Finding[
       const names = mergeGroups.get(existing) ?? [];
       names.push(name);
       mergeGroups.set(existing, names);
-      addFindings.push({ node: identifier, name, group: existing });
+      addFindings.push({
+        node: identifier,
+        name,
+        source: stringValue(existing['source']),
+        group: existing,
+      });
       continue;
     }
-    const key = `${known.from}|${kind}`;
-    let group = newGroups.get(key);
-    if (group === undefined) {
-      group = { source: known.from, kind, names: [] };
-      newGroups.set(key, group);
-    }
-    group.names.push(name);
-    addFindings.push({ node: identifier, name, group });
+    addToGroup(identifier, name, known.from, sourceFor(known.from, style), false, kind);
   }
 
   // Edits.
   const blockLines: string[] = [];
-  for (const source of PACKAGE_ORDER) {
+  const groupsOf = (predicate: (group: ImportGroup) => boolean): void => {
     for (const kind of ['type', 'value'] as const) {
-      const group = newGroups.get(`${source}|${kind}`);
-      if (group !== undefined) blockLines.push(groupText(group));
+      for (const group of [...newGroups.values()].filter(
+        (candidate) => candidate.kind === kind && predicate(candidate),
+      )) {
+        blockLines.push(groupText(group));
+      }
     }
-  }
+  };
+  for (const pkg of PACKAGE_ORDER) groupsOf((group) => !group.generated && group.pkg === pkg);
+  const generatedSources = [
+    ...new Set([...newGroups.values()].filter((g) => g.generated).map((g) => g.source)),
+  ].sort();
+  for (const source of generatedSources)
+    groupsOf((group) => group.generated && group.source === source);
   const block = blockLines.join(eol);
   const placed =
     block === '' ? undefined : deadDeclarations.find((entry) => entry.full)?.declaration;
@@ -379,14 +458,13 @@ function collectFindings(context: Context, programNode: Node): readonly Finding[
       });
     }
   }
-  for (const { node, name, group } of addFindings) {
-    const known = KNOWN_BY_NAME.get(name);
+  for (const { node, name, source, group } of addFindings) {
     const edit = 'names' in group ? placeEdit : mergeEdits.get(group);
     findings.push({
       node: asNode(node),
       position: rangeOf(node)[0],
       messageId: 'autoAddImport',
-      data: { name, source: known?.from ?? '' },
+      data: { name, source },
       ...(edit === undefined ? {} : { edit }),
     });
   }
@@ -399,29 +477,44 @@ export const migrateImportsRule: YagniRule = defineYagniRule({
   meta: {
     type: 'problem',
     fixable: 'code',
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: { importStyle: { enum: ['packages', 'kit'] } },
+        additionalProperties: false,
+      },
+    ],
     docs: {
       description: 'Move effect imports to the better-effect packages.',
       url: guideUrl('imports'),
     },
     messages: messagesOf('migrate-imports'),
   },
-  defaultOptions: [],
-  createOnce: (context) => ({
-    'Program:exit'(program: Node): void {
-      for (const finding of collectFindings(context, program)) {
-        const edit = finding.edit;
-        context.report({
-          node: finding.node,
-          messageId: finding.messageId,
-          ...(finding.data === undefined ? {} : { data: finding.data }),
-          ...(edit === undefined
-            ? {}
-            : {
-                fix: (fixer: Fixer) => fixer.replaceTextRange([edit.start, edit.end], edit.text),
-              }),
-        });
-      }
-    },
-  }),
+  defaultOptions: [{ importStyle: DEFAULT_IMPORT_STYLE }],
+  createOnce: (context) => {
+    let style: ImportStyle = DEFAULT_IMPORT_STYLE;
+    return {
+      before(): void {
+        const [options] = readOptions<readonly [{ readonly importStyle: ImportStyle }]>(context, [
+          { importStyle: DEFAULT_IMPORT_STYLE },
+        ]);
+        style = options.importStyle;
+      },
+      'Program:exit'(program: Node): void {
+        for (const finding of collectFindings(context, program, style)) {
+          const edit = finding.edit;
+          context.report({
+            node: finding.node,
+            messageId: finding.messageId,
+            ...(finding.data === undefined ? {} : { data: finding.data }),
+            ...(edit === undefined
+              ? {}
+              : {
+                  fix: (fixer: Fixer) => fixer.replaceTextRange([edit.start, edit.end], edit.text),
+                }),
+          });
+        }
+      },
+    };
+  },
 });
