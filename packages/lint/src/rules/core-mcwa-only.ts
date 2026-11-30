@@ -126,10 +126,18 @@ export const coreMcwaOnlyRule: YagniRule = defineYagniRule({
           context.report({ node: asNode(identifier), messageId: 'nonMcwaGlobal', data: { name } });
         }
       },
-      ImportDeclaration: (node: Node) => checkSource(asRecord(node)),
-      ExportNamedDeclaration: (node: Node) => checkSource(asRecord(node)),
-      ExportAllDeclaration: (node: Node) => checkSource(asRecord(node)),
-      ImportExpression: (node: Node) => checkSource(asRecord(node)),
+      ImportDeclaration(node: Node): void {
+        checkSource(asRecord(node));
+      },
+      ExportNamedDeclaration(node: Node): void {
+        checkSource(asRecord(node));
+      },
+      ExportAllDeclaration(node: Node): void {
+        checkSource(asRecord(node));
+      },
+      ImportExpression(node: Node): void {
+        checkSource(asRecord(node));
+      },
     };
   },
 });
