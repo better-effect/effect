@@ -40,7 +40,7 @@ Feature: codemod tells a file that merges an imported plain deps factory into a 
     Given a real project with store.ts, provide.ts that provides makeStoreLayer(f) and app.ts with ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(f)))
     When the codemod runs over the three files
     Then store.ts returns the plain deps value { store: Store }
-    And app.ts holds wire({ store: () => makeStoreLayer((id) => id).store }) and no spread of makeStoreLayer
+    And app.ts holds wire({ store: () => makeStoreLayer((id) => id).store }, { retryFailedBuild: false }) and no spread of makeStoreLayer
 
 Unit tests are generated from this BDD description.
 */
@@ -178,7 +178,7 @@ describe('codemod with plain deps imports', () => {
       'makeStoreLayer(fetchItem: (id: string) => string): { store: Store }',
     );
     const app = await readFileText(dir, 'src/app.ts');
-    expect(app).toContain('wire({ store: () => makeStoreLayer((id) => id).store })');
+    expect(app).toContain('wire({ store: () => makeStoreLayer((id) => id).store }, { retryFailedBuild: false })');
     expect(app).not.toContain('...makeStoreLayer');
   });
 });
