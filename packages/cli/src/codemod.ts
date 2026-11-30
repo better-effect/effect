@@ -408,7 +408,7 @@ interface CodemodRun {
   readonly channel: KeyChannel;
   readonly errors: Map<string, CodemodWriteError>;
   readonly changed: Set<string>;
-  /** Sites a rule offered a fix for in the first pass. */
+  /** Sites a rule offered a fix for, from every pass (each listed once). */
   readonly applied: SiteDraft[];
 }
 
@@ -445,18 +445,53 @@ async function readOrEmpty(run: CodemodRun, file: string): Promise<string> {
   return run.ports.fs.readText(resolve(run.cwd, file)).catch(() => '');
 }
 
-/** The first pass without fixing: every site a rule would rewrite (they are what the report lists as applied). */
-async function probeApplied(run: CodemodRun, active: readonly string[]): Promise<void> {
+/** The text a diagnostic covers (the rest of its line when the rule gave no end): it names a site when the position moves between passes. */
+function coveredText(text: string, message: Linter.LintMessage): string {
+  const start = offsetOf(text, message.line, message.column);
+  const lineEnd = text.indexOf('\n', start);
+  const end =
+    message.endLine === undefined || message.endColumn === undefined
+      ? lineEnd < 0
+        ? text.length
+        : lineEnd
+      : offsetOf(text, message.endLine, message.endColumn);
+  return text.slice(start, Math.max(start, end));
+}
+
+/** Identity of a site across passes: its file, rule, message and the text it covers (never a position, which a rewrite elsewhere in the file moves). */
+function identityOf(draft: SiteDraft, text: string, message: Linter.LintMessage): string {
+  const parts = [
+    draft.file,
+    draft.rule,
+    draft.messageId,
+    draft.key ?? '',
+    coveredText(text, message),
+  ];
+  return parts.join('\u0000');
+}
+
+/** Every site a rule would rewrite in the text a pass starts from (they are what the report lists as applied). A site that the previous pass already listed and that is still there (the same identity, counted by multiplicity) is not listed again. Returns the identity counts of this pass. */
+async function probeApplied(
+  run: CodemodRun,
+  active: readonly string[],
+  previous: ReadonlyMap<string, number>,
+): Promise<ReadonlyMap<string, number>> {
   const eslint = createEslint(run.cwd, run.plugin, run.rules, false, await passConfigs(run));
   const probe = await eslint.lintFiles(active.map((file) => resolve(run.cwd, file)));
+  const counts = new Map<string, number>();
   for (const result of probe) {
     const file = toRelative(run.cwd, result.filePath);
     const text = await readOrEmpty(run, file);
     for (const message of result.messages) {
       if (message.ruleId === null || message.fix === undefined) continue;
-      run.applied.push(draftOf(file, message, siteKey(text, message, run.channel)));
+      const draft = draftOf(file, message, siteKey(text, message, run.channel));
+      const id = identityOf(draft, text, message);
+      const seen = (counts.get(id) ?? 0) + 1;
+      counts.set(id, seen);
+      if (seen > (previous.get(id) ?? 0)) run.applied.push(draft);
     }
   }
+  return counts;
 }
 
 /** What one linted file leaves behind after a fix pass. */
@@ -553,9 +588,10 @@ async function fixToFixpoint(
   let passes = 0;
   let maxPassesReached = false;
   let residual: readonly SiteDraft[] = [];
+  let probed: ReadonlyMap<string, number> = new Map();
   while (active.length > 0 && passes < maxPasses) {
     passes += 1;
-    if (passes === 1) await probeApplied(run, active);
+    probed = await probeApplied(run, active, probed);
     const pass = await fixPass(run, active);
     residual = pass.residual;
     if (pass.failed.size > 0) {
