@@ -31,7 +31,8 @@ export type MemoRest<Args extends readonly unknown[], A, E> = [] extends Args
       },
     ];
 
-export type Memoised<Args extends readonly unknown[], A, E, R> = (...args: Args) => Op<A, E, R>;
+/** The function returned by `memo`: same arguments as the factory, returns the memoized op. */
+export type Memoized<Args extends readonly unknown[], A, E, R> = (...args: Args) => Op<A, E, R>;
 
 type Key = string | number;
 
@@ -70,7 +71,7 @@ function loadContext(ctx: RunContext | undefined, signal: AbortSignal): RunConte
 export function memo<Args extends readonly unknown[], A, E, R>(
   factory: (...args: Args) => Op<A, E, R>,
   ...rest: MemoRest<Args, A, E>
-): Memoised<Args, A, E, R> {
+): Memoized<Args, A, E, R> {
   const options = rest[0] as MemoOptions<Args, A, E> | undefined;
   const capacity = options?.capacity ?? DEFAULT_MEMO_CAPACITY;
   if (!Number.isInteger(capacity) || capacity < 1) {
