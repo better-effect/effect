@@ -503,6 +503,6 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
     }
     return code;
   } finally {
-    if (before !== undefined) await removeWorktree(cwd, before.path, ports);
+    if (before !== undefined) await removeWorktree(cwd, before.root, ports);
   }
 }
