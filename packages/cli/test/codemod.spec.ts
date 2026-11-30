@@ -74,6 +74,13 @@ Feature: codemod stage (in-process ESLint fix loop with the migrate rules)
     And the migrate-cache draft of the construction line (taken from the first probe of the original text) has the key Cache.makeWith
     And every applied draft key is the key of a row of the lint mapping table
 
+  Scenario: a test fixture clock layer derived from the real clock becomes a fake clock (T-1315)
+    Given a helper `(nowMs) => Layer.effect(Clock.Clock, Effect.map(Clock.Clock, (real) => ({ ... })))` that pins the wall time and delegates sleep and monotonic time to `real`
+    When the codemod runs with the real migrate rules
+    Then the helper is `(nowMs) => fakeClock({ now: nowMs, sleep: 'real' })` and no `Clock.Clock` or `Layer.effect` is left
+    And the migrate-time autoFakeClock draft has the key of a row of the lint mapping table
+    And a second run changes nothing and leaves no residual site
+
   Scenario: a diagnostic without a mapping row keeps no invented key (T-1002)
     Given a plugin rule that reports a fixable site whose message quotes a name no mapping row has
     When the codemod runs
@@ -195,6 +202,24 @@ const FAKE_CLOCK = [
   "import { TestClock } from 'effect/testing';",
   'export const clock = TestClock.layer();',
   'export const go = () => Effect.runPromise(Effect.succeed(1));',
+  '',
+].join('\n');
+
+const CLOCK_FIXTURE = [
+  "import { Clock, Effect, Layer } from 'effect';",
+  'export const fixedClock = (nowMs: number) =>',
+  '  Layer.effect(',
+  '    Clock.Clock,',
+  '    Effect.map(Clock.Clock, (real) => ({',
+  '      currentTimeMillisUnsafe: () => nowMs,',
+  '      currentTimeMillis: Effect.succeed(nowMs),',
+  '      currentTimeNanosUnsafe: () => BigInt(nowMs) * 1_000_000n,',
+  '      currentTimeNanos: Effect.succeed(BigInt(nowMs) * 1_000_000n),',
+  '      monotonicTimeNanosUnsafe: () => real.monotonicTimeNanosUnsafe(),',
+  '      monotonicTimeNanos: real.monotonicTimeNanos,',
+  '      sleep: (duration) => real.sleep(duration),',
+  '    })),',
+  '  );',
   '',
 ].join('\n');
 
@@ -423,6 +448,27 @@ describe('codemod', () => {
     expect((result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key))).toEqual(
       [],
     );
+  });
+
+  it('[codemod] a fixture clock layer derived from the real clock becomes fakeClock and stays put (T-1315)', async () => {
+    const dir = await makeProject({ 'src/clock.ts': CLOCK_FIXTURE });
+    const plugin = await loadRealPlugin();
+    const first = await runCodemod({ cwd: dir, files: ['src/clock.ts'], plugin }, realPorts);
+    const text = await readFileText(dir, 'src/clock.ts');
+    expect(first.errors).toEqual([]);
+    expect(first.residual).toEqual([]);
+    expect(text).toContain("fakeClock({ now: nowMs, sleep: 'real' })");
+    expect(text).not.toContain('Clock.Clock');
+    expect(text).not.toContain('Layer.effect');
+    const known = new Set(MAPPING.map((entry) => entry.key));
+    const fake = (first.applied ?? []).find(
+      (draft) => draft.rule === 'migrate-time' && draft.messageId === 'autoFakeClock',
+    );
+    expect(fake?.key !== undefined && known.has(fake.key)).toBe(true);
+    const second = await runCodemod({ cwd: dir, files: ['src/clock.ts'], plugin }, realPorts);
+    expect(second.changedFiles).toEqual([]);
+    expect(second.residual).toEqual([]);
+    expect(await readFileText(dir, 'src/clock.ts')).toBe(text);
   });
 
   it('[codemod] a diagnostic that names no mapping row keeps no invented mapping key (T-1002)', async () => {
