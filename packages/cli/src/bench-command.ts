@@ -66,6 +66,6 @@ export async function runBenchCommand(args: readonly string[], io: Io): Promise<
     io.err(`better-effect bench: ${cause instanceof Error ? cause.message : String(cause)}\n`);
     return cause instanceof BenchError ? cause.exitCode : ExitCode.INTERNAL;
   } finally {
-    if (before !== undefined) await removeWorktree(io.cwd, before.path, io);
+    if (before !== undefined) await removeWorktree(io.cwd, before.root, io);
   }
 }
