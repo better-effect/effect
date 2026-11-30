@@ -17,6 +17,7 @@ import { migrateTaggedErrorRule } from './migrate-tagged-error.ts';
 import { migrateTimeRule } from './migrate-time.ts';
 import { noEffectImportRule } from './no-effect-import.ts';
 import { noFloatingOpRule } from './no-floating-op.ts';
+import { noThrowFailureRule } from './no-throw-failure.ts';
 import { noTagClassMismatchRule } from './no-tag-class-mismatch.ts';
 
 /** All rules of the plugin by name; each rule RED-SPEC adds one entry. */
@@ -39,5 +40,6 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'migrate-time': migrateTimeRule,
   'no-effect-import': noEffectImportRule,
   'no-floating-op': noFloatingOpRule,
+  'no-throw-failure': noThrowFailureRule,
   'no-tag-class-mismatch': noTagClassMismatchRule,
 };

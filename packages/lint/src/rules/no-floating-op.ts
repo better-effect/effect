@@ -11,8 +11,8 @@ import {
   enclosingFunction,
   isOpBuild,
   opContextAt,
-} from './no-floating-op/core-bindings.ts';
-import type { CoreNames, OpContextAccess } from './no-floating-op/core-bindings.ts';
+} from '../kit/core-ops.ts';
+import type { CoreNames, OpContextAccess } from '../kit/core-ops.ts';
 
 /** Core functions whose result carries a failure and must not be dropped. */
 export const RESULT_FUNCTIONS: ReadonlySet<string> = new Set(['run', 'settle', 'asResult']);
@@ -97,7 +97,7 @@ export const noFloatingOpRule: YagniRule = defineYagniRule({
       const wrapInUse = exported !== undefined && OP_RETURNING.has(exported);
       const fixable = canAwait(statement) && (!wrapInUse || access !== undefined);
       const text =
-        wrapInUse && access !== undefined ? `${access.useText}(${textOf(call)})` : textOf(call);
+        wrapInUse && access !== undefined ? `${access.text}(${textOf(call)})` : textOf(call);
       const [start, end] = rangeOf(expression);
       context.report({
         node: asNode(expression),
@@ -133,10 +133,7 @@ export const noFloatingOpRule: YagniRule = defineYagniRule({
                 {
                   messageId: 'awaitUse',
                   fix: (fixer: Fixer) =>
-                    fixer.replaceTextRange(
-                      [start, end],
-                      `await ${access.useText}(${textOf(call)})`,
-                    ),
+                    fixer.replaceTextRange([start, end], `await ${access.text}(${textOf(call)})`),
                 },
               ],
             }

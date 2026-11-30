@@ -1,6 +1,6 @@
 import type { Node } from '@oxlint/plugins';
-import { asRecord, isRecord, parentOf } from '../../kit/ast.ts';
-import type { NodeRecord } from '../../kit/ast.ts';
+import { asRecord, isRecord, parentOf } from './ast.ts';
+import type { NodeRecord } from './ast.ts';
 
 const CORE_SOURCE = '@better-effect/core';
 
@@ -52,8 +52,8 @@ export function isOpBuild(node: unknown, names: CoreNames): boolean {
 
 /** How the op context is reachable inside an op body. */
 export interface OpContextAccess {
-  /** Text that calls `use`: the destructured name, or `<ctx>.use`. */
-  readonly useText: string;
+  /** Text that reaches the member: the destructured name, or `<ctx>.<member>`. */
+  readonly text: string;
   /** Name of the identifier or member object that identifies the `use` callee. */
   readonly kind: 'destructured' | 'member';
   readonly name: string;
@@ -68,45 +68,50 @@ export function isFunctionNode(node: NodeRecord): boolean {
   );
 }
 
-function accessOfParam(param: unknown): OpContextAccess | undefined {
+/** Access to member `member` of the context parameter: destructured binding (alias aware) or `<ctx>.<member>`. */
+export function accessOfParam(param: unknown, member: string): OpContextAccess | undefined {
   if (!isRecord(param)) return undefined;
   if (param['type'] === 'Identifier') {
     const name = String(param['name']);
-    return { useText: `${name}.use`, kind: 'member', name };
+    return { text: `${name}.${member}`, kind: 'member', name };
   }
   if (param['type'] !== 'ObjectPattern' || !Array.isArray(param['properties'])) return undefined;
   for (const property of param['properties'] as readonly unknown[]) {
     if (!isRecord(property) || property['type'] !== 'Property') continue;
     const key = property['key'];
     const value = property['value'];
-    if (!isRecord(key) || key['name'] !== 'use' || property['computed'] === true) continue;
+    if (!isRecord(key) || key['name'] !== member || property['computed'] === true) continue;
     const target = isRecord(value) && value['type'] === 'AssignmentPattern' ? value['left'] : value;
     if (isRecord(target) && target['type'] === 'Identifier') {
       const name = String(target['name']);
-      return { useText: name, kind: 'destructured', name };
+      return { text: name, kind: 'destructured', name };
     }
   }
   return undefined;
+}
+
+/** True when the function is the body argument of an `op(...)(body)` call. */
+export function isOpBody(fn: NodeRecord, names: CoreNames): boolean {
+  const call = parentOf(fn);
+  const args = call?.['arguments'];
+  if (call === undefined || !Array.isArray(args) || args[0] !== fn || !isOpBuild(call, names)) {
+    return false;
+  }
+  const factory = call['callee'];
+  return isRecord(factory) && coreExportOf(factory['callee'], names) === 'op';
+}
+
+/** How the context parameter of a body function exposes `use` (or any named member), by parameter shape. */
+export function contextAccessOf(fn: NodeRecord): OpContextAccess | undefined {
+  const params = fn['params'];
+  return accessOfParam(Array.isArray(params) ? (params[0] as unknown) : undefined, 'use');
 }
 
 /** Context access of the nearest enclosing function that is the body of an `op(...)(body)` call. */
 export function opContextAt(node: NodeRecord, names: CoreNames): OpContextAccess | undefined {
   let current = parentOf(node);
   while (current !== undefined) {
-    if (isFunctionNode(current)) {
-      const call = parentOf(current);
-      const args = call?.['arguments'];
-      if (
-        call !== undefined &&
-        Array.isArray(args) &&
-        args[0] === current &&
-        isOpBuild(call, names) &&
-        coreExportOf(asRecord(call['callee'] as Node)['callee'], names) === 'op'
-      ) {
-        const params = current['params'];
-        return accessOfParam(Array.isArray(params) ? (params[0] as unknown) : undefined);
-      }
-    }
+    if (isFunctionNode(current) && isOpBody(current, names)) return contextAccessOf(current);
     current = parentOf(current);
   }
   return undefined;

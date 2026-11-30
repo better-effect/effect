@@ -703,8 +703,19 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'suggestion',
     letter: 'R',
     renamedFrom: 'no-throw-in-op',
+    status: 'built',
     what: 'A tagged failure is thrown, so it becomes a defect and `recover` and `retryOnError` never see it',
     how: 'Return it with `return fail(new X(...))`',
+    messages: {
+      throwFailure: [
+        'A tagged failure is thrown, so it becomes a defect and `recover` and `retryOnError` never see it',
+        'Return it with `return fail(new X(...))`',
+      ],
+      returnFail: [
+        'The failure is thrown, not returned',
+        'Return the failure with `return fail(...)`',
+      ],
+    },
   }),
   plan({
     id: 'no-nested-run',
