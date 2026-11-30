@@ -1,0 +1,8 @@
+[
+  {
+    "rule": "@better-effect/no-floating-op",
+    "file": "src/floating-op.ts",
+    "line": 6,
+    "col": 3
+  }
+]

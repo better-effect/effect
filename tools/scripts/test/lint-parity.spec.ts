@@ -1,4 +1,12 @@
 /*
+How to add a fixture (no shared table to edit, so parallel PRs do not conflict):
+  1. add `tools/fixtures/lint-parity/<migrate|recommended>/src/<name>.ts` and its fixed text `expected/<name>.ts`;
+  2. if a rule reports on it, add `tools/fixtures/lint-parity/<migrate|recommended>/findings/<name>.json`, an array of
+     `{ "rule": "@better-effect/<rule>", "file": "src/<name>.ts", "line": N, "col": N }` that every host must report;
+  3. report-only or clean sources need no findings file. This spec discovers the files; it needs no edit.
+*/
+
+/*
 Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/fixtures/lint-parity)
   As a maintainer of the better-effect lint rules
   I want ESLint, oxlint and rslint to give the same diagnostics and the same fixed files on one small fixture project
@@ -52,7 +60,7 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
 Unit tests are generated from this BDD description.
 */
 
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -73,56 +81,18 @@ const FIXTURES: readonly FixtureName[] = ['migrate', 'recommended'];
 const REPO_NODE_MODULES = path.resolve(import.meta.dirname, '../../../node_modules');
 const SLOW_MS = 240_000;
 
-/** Findings that every host must report on the fixtures (file relative to the project, rule with plugin prefix). */
+/** Findings that every host must report on the fixtures: the union of `<fixture>/findings/*.json` (sorted by file name). */
+function loadExpected(fixture: FixtureName): readonly ParityFinding[] {
+  const dir = path.join(FIXTURE_ROOT, fixture, 'findings');
+  return readdirSync(dir)
+    .filter((name) => name.endsWith('.json'))
+    .sort()
+    .flatMap((name) => JSON.parse(readFileSync(path.join(dir, name), 'utf8')) as ParityFinding[]);
+}
+
 const EXPECTED: Readonly<Record<FixtureName, readonly ParityFinding[]>> = {
-  migrate: [
-    { rule: '@better-effect/no-effect-import', file: 'src/effect-import.ts', line: 1, col: 46 },
-    { rule: '@better-effect/migrate-gen', file: 'src/gen.ts', line: 1, col: 20 },
-    { rule: '@better-effect/migrate-gen', file: 'src/gen-yields.ts', line: 1, col: 18 },
-    { rule: '@better-effect/migrate-gen', file: 'src/clock-yield.ts', line: 1, col: 18 },
-    { rule: '@better-effect/migrate-run', file: 'src/run-exit.ts', line: 7, col: 19 },
-    { rule: '@better-effect/migrate-run', file: 'src/run-flip.test.ts', line: 8, col: 17 },
-    { rule: '@better-effect/migrate-run', file: 'src/run-flip.test.ts', line: 13, col: 16 },
-    { rule: '@better-effect/migrate-time', file: 'src/time.ts', line: 2, col: 24 },
-    { rule: '@better-effect/migrate-time', file: 'src/clock.ts', line: 5, col: 28 },
-    { rule: '@better-effect/migrate-tagged-error', file: 'src/tagged-error.ts', line: 3, col: 31 },
-    { rule: '@better-effect/migrate-resources', file: 'src/resources.ts', line: 1, col: 30 },
-    { rule: '@better-effect/migrate-resources', file: 'src/resources-ignore.ts', line: 2, col: 24 },
-    { rule: '@better-effect/migrate-services', file: 'src/services.ts', line: 1, col: 14 },
-    { rule: '@better-effect/migrate-services', file: 'src/services.ts', line: 4, col: 21 },
-  ],
-  recommended: [
-    { rule: '@better-effect/no-duration-string', file: 'src/duration-string.ts', line: 4, col: 15 },
-    { rule: '@better-effect/no-floating-op', file: 'src/floating-op.ts', line: 6, col: 3 },
-    { rule: '@better-effect/no-pipe-chains', file: 'src/pipe-chain.ts', line: 5, col: 31 },
-    {
-      rule: '@better-effect/no-nonexhaustive-tag-switch',
-      file: 'src/nonexhaustive-tag-switch.ts',
-      line: 6,
-      col: 3,
-    },
-    {
-      rule: '@better-effect/no-instanceof-failure',
-      file: 'src/instanceof-failure.ts',
-      line: 7,
-      col: 7,
-    },
-    {
-      rule: '@better-effect/no-use-in-stream-callback',
-      file: 'src/use-in-stream-callback.ts',
-      line: 8,
-      col: 40,
-    },
-    {
-      rule: '@better-effect/no-platform-duplicate',
-      file: 'src/platform-duplicate.ts',
-      line: 2,
-      col: 43,
-    },
-    { rule: '@better-effect/no-empty-catch', file: 'src/empty-catch.ts', line: 6, col: 5 },
-    { rule: '@better-effect/no-shared-op-state', file: 'src/shared-op-state.ts', line: 6, col: 3 },
-    { rule: '@better-effect/no-signal-swallow', file: 'src/signal-swallow.ts', line: 9, col: 5 },
-  ],
+  migrate: loadExpected('migrate'),
+  recommended: loadExpected('recommended'),
 };
 
 const tempRoot = mkdtempSync(path.join(tmpdir(), 'lint-parity-'));
