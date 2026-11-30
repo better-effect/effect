@@ -6,7 +6,7 @@ Task T-777 (phase 3 re-plan; supersedes T-313/T-314/T-315). Rule kind: migration
 Target (`ai-plans/bdd/core/op.feature.md`): `op<Spec>()(async ({ use, fail, deps, signal, now, sleep }) => body)`, with `Spec = { errors?: ...; deps?: ... }` DECLARED from the old effect's own type (DV-12, T-01); native `async`/`await` instead of generators (DV-13).
 
 New in phase 3:
-- `Effect.fn('name')(function* ...)` keeps the name as the NAME of the async function expression that is the op body: `op()(async function name({ use }) { ... })`. The span is not created (Q-P3-06 open, DV-23: spans come from `traced`), but stack frames and `name-your-ops` see the name (QG-02). A name that is not an identifier is camel-cased (`'cli.verify'` gives `cliVerify`). `Effect.gen` and an anonymous `Effect.fnUntraced` stay anonymous arrows; a NAMED generator function passed to `Effect.fnUntraced` keeps its name.
+- `Effect.fn('name')(function* ...)` keeps the name as the NAME of the async function expression that is the op body: `op()(async function name({ use }) { ... })`. The span is not created (Q-P3-06 open, DV-23: spans come from `traced`), but stack frames and `name-your-ops` see the name (QG-02). A name that is not an identifier is camel-cased (`'cli.verify'` gives `cliVerify`). `Effect.gen` and an anonymous `Effect.fnUntraced` are named from their binding or site (SP-15, T-1053a); a NAMED generator function passed to `Effect.fnUntraced` keeps its name.
 - A generator that is sync-proven (see the section below) becomes a plain function and `yield* new X()` becomes `throw new X()` (migration-automatic section 2.6, T-01).
 - Unsupported shapes are fallback reports with valid code, never manual items.
 
@@ -59,7 +59,7 @@ Scenario: a leaf-only body
 const one = Effect.gen(function* () { return 1; });
 ```
 ```ts
-const one = op()(async () => { return 1; });
+const one = op()(async function one() { return 1; });
 ```
 
 ```gherkin
@@ -118,16 +118,16 @@ const b = (n: number) => op()(async function fanOut() { return n; });
 
 ```gherkin
 @rule:migrate-gen @fix:auto @phase3 @DV-23 @map:Effect.fnUntraced @D-YE-05
-Scenario: Effect.fnUntraced with an anonymous generator stays anonymous
+Scenario: Effect.fnUntraced with an anonymous generator is named from its binding
   Given the source below
   When the rule runs with --fix
-  Then the output is the second block and the async function has no name
+  Then the output is the second block and the async function is named after the binding `double` (SP-15)
 ```
 ```ts
 const double = Effect.fnUntraced(function* (n: number) { return n * 2; });
 ```
 ```ts
-const double = (n: number) => op()(async () => { return n * 2; });
+const double = (n: number) => op()(async function double() { return n * 2; });
 ```
 
 ```gherkin
@@ -160,7 +160,7 @@ Effect.gen(function* () {
 });
 ```
 ```ts
-op<{ errors: ErrorOf<ReturnType<typeof verify>> | ErrorOf<typeof load>; deps: Deps<ReturnType<typeof verify>> & Deps<typeof load> }>()(async ({ use }) => {
+op<{ errors: ErrorOf<ReturnType<typeof verify>> | ErrorOf<typeof load>; deps: Deps<ReturnType<typeof verify>> & Deps<typeof load> }>()(async function sample_L2({ use }) {
   const s = await use(verify(x));
   const p = await use(load);
   return s + p;
@@ -183,7 +183,7 @@ Effect.gen(function* () {
 });
 ```
 ```ts
-op<{ deps: { routerConfig: RouterConfig } }>()(async ({ deps }) => {
+op<{ deps: { routerConfig: RouterConfig } }>()(async function sample_L2({ deps }) {
   const cfg = deps.routerConfig;
   return cfg.port;
 });
@@ -203,7 +203,7 @@ Effect.gen(function* () {
 });
 ```
 ```ts
-op<{ deps: { sqsClient: SQSClient } }>()(async ({ deps }) => {
+op<{ deps: { sqsClient: SQSClient } }>()(async function sample_L2({ deps }) {
   const c = deps.sqsClient;
   return c;
 });
@@ -224,7 +224,7 @@ Effect.gen(function* () {
 });
 ```
 ```ts
-op<{ errors: ErrorOf<SigningSecret['get']>; deps: { signingSecret: SigningSecret } }>()(async ({ use, deps }) => {
+op<{ errors: ErrorOf<SigningSecret['get']>; deps: { signingSecret: SigningSecret } }>()(async function sample_L2({ use, deps }) {
   const secret = await use(deps.signingSecret.get);
   return secret;
 });
@@ -248,7 +248,7 @@ Effect.gen(function* () {
 });
 ```
 ```ts
-op<{ errors: Gone }>()(async ({ fail, sleep }) => {
+op<{ errors: Gone }>()(async function sample_L2({ fail, sleep }) {
   const a = x;
   const b = f();
   await sleep(250);
@@ -304,7 +304,7 @@ Effect.gen(function* () {
 });
 ```
 ```ts
-op<{ errors: Neg }>()(async ({ fail, now }) => {
+op<{ errors: Neg }>()(async function sample_L2({ fail, now }) {
   const t = now();
   if (t < 0) return fail(new Neg());
   return t;
@@ -327,7 +327,7 @@ Effect.gen(function* () {
 });
 ```
 ```ts
-op<{ errors: ErrorOf<ReturnType<typeof send>>; deps: Deps<ReturnType<typeof send>> }>()(async ({ use }) => {
+op<{ errors: ErrorOf<ReturnType<typeof send>>; deps: Deps<ReturnType<typeof send>> }>()(async function sample_L2({ use }) {
   outer: for (const t of ts) {
     const r = await use(send(t));
     if (r.done) break outer;
@@ -349,7 +349,7 @@ Effect.gen(function* () {
 });
 ```
 ```ts
-op<{ errors: ErrorOf<typeof a>; deps: Deps<typeof a> }>()(async ({ use }) => {
+op<{ errors: ErrorOf<typeof a>; deps: Deps<typeof a> }>()(async function sample_L2({ use }) {
   try { await use(a); } finally { cleanup(); }
 });
 ```
@@ -385,7 +385,7 @@ Effect.gen(function* () {
 });
 ```
 ```ts
-op<{ errors: RetryableOutcome | ErrorOf<ReturnType<Delivery['send']>>; deps: { delivery: Delivery } }>()(async ({ use, fail, deps }) => {
+op<{ errors: RetryableOutcome | ErrorOf<ReturnType<Delivery['send']>>; deps: { delivery: Delivery } }>()(async function sample_L2({ use, fail, deps }) {
   const delivery = deps.delivery;
   let last = NOT_ATTEMPTED;
   last = await use(delivery.send(req));
@@ -519,7 +519,7 @@ Scenario: typed mode offers an inlined spec
 Effect.gen(function* () { return yield* verify(x); });
 ```
 ```ts
-op<{ errors: Rejected | DiscoveryFailed; deps: { routerConfig: RouterConfig } }>()(async ({ use }) => { return await use(verify(x)); });
+op<{ errors: Rejected | DiscoveryFailed; deps: { routerConfig: RouterConfig } }>()(async function sample_L2({ use }) { return await use(verify(x)); });
 ```
 
 ```gherkin
@@ -614,10 +614,10 @@ Scenario: a pending inner generator is converted first
 Effect.gen(function* () { const a = yield* Effect.gen(function* () { return 1; }); });
 ```
 ```ts
-Effect.gen(function* () { const a = yield* op()(async () => { return 1; }); });
+Effect.gen(function* () { const a = yield* op()(async function sample_L2() { return 1; }); });
 ```
 ```ts
-op()(async ({ use }) => { const a = await use(op()(async () => { return 1; })); });
+op()(async function sample_L2Op({ use }) { const a = await use(op()(async function sample_L2() { return 1; })); });
 ```
 
 ## Valid
@@ -656,7 +656,7 @@ const stamp = (label: string) => Effect.gen(function* () {
 });
 ```
 ```ts
-const stamp = (label: string) => op()(async ({ now: ctxNow }) => {
+const stamp = (label: string) => op()(async function stamp({ now: ctxNow }) {
   const now: number = ctxNow();
   return `${label}@${now}`;
 });
@@ -677,7 +677,7 @@ Effect.gen(function* () {
 });
 ```
 ```ts
-op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> }>()(async ({ use: ctxUse, now }) => {
+op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> }>()(async function sample_L2({ use: ctxUse, now }) {
   const use = await ctxUse(load(id));
   const t = now();
   return [use, t];
@@ -698,7 +698,7 @@ Effect.gen(function* () {
 });
 ```
 ```ts
-op()(async ({ now }) => {
+op()(async function sample_L2({ now }) {
   const t = now();
   return [1].map((now) => now + t);
 });
@@ -718,7 +718,7 @@ const load = (id: string) => Effect.gen(function* () {
 });
 ```
 ```ts
-const load = (id: string) => op<{ errors: ErrorOf<ReturnType<Store['load']>>; deps: { store: Store } }>()(async ({ use, deps }) => {
+const load = (id: string) => op<{ errors: ErrorOf<ReturnType<Store['load']>>; deps: { store: Store } }>()(async function load({ use, deps }) {
   const store = deps.store;
   return await use(store.load(id));
 });
@@ -741,7 +741,7 @@ const load = (id: string) => Effect.gen(function* () {
 ```
 ```ts
 import type { Store } from './store.ts';
-const load = (id: string) => op<{ errors: ErrorOf<ReturnType<Store['load']>>; deps: { store: Store } }>()(async ({ use, deps }) => {
+const load = (id: string) => op<{ errors: ErrorOf<ReturnType<Store['load']>>; deps: { store: Store } }>()(async function load({ use, deps }) {
   const store = deps.store;
   return await use(store.load(id));
 });
@@ -762,7 +762,7 @@ Effect.gen(function* () {
 });
 ```
 ```ts
-op<{ errors: ErrorOf<ReturnType<typeof loadOrDefault>>; deps: Deps<ReturnType<typeof loadOrDefault>> }>()(async ({ use }) => {
+op<{ errors: ErrorOf<ReturnType<typeof loadOrDefault>>; deps: Deps<ReturnType<typeof loadOrDefault>> }>()(async function sample_L2({ use }) {
   const name = await use(loadOrDefault(id));
   await use(Effect.logInfo(`loaded ${name}`));
   return name;
@@ -784,7 +784,7 @@ Effect.gen(function* () {
 });
 ```
 ```ts
-op<{ errors: ErrorOf<typeof makeItemCache>; deps: Deps<typeof makeItemCache> }>()(async ({ use }) => {
+op<{ errors: ErrorOf<typeof makeItemCache>; deps: Deps<typeof makeItemCache> }>()(async function sample_L2({ use }) {
   const cache = await use(makeItemCache);
   const first = await use(Cache.get(cache, 'a'));
   return first.name;
@@ -796,7 +796,7 @@ op<{ errors: ErrorOf<typeof makeItemCache>; deps: Deps<typeof makeItemCache> }>(
 Scenario Outline: Same output in oxlint, ESLint and rslint
   Given the source `Effect.gen(function* () { return yield* Effect.succeed(1); })`
   When the rule runs with --fix in <host>
-  Then the output is `op()(async () => { return 1; })` byte for byte
+  Then the output is `op()(async function sample_L1() { return 1; })` byte for byte
   Examples:
     | host   |
     | oxlint |
@@ -805,6 +805,77 @@ Scenario Outline: Same output in oxlint, ESLint and rslint
 ```
 
 Unit tests are generated from this BDD description.
+
+## Named ops (SP-15, DL-50, DV-37, T-1053a)
+
+Every op this rule writes is named where it is defined, as a named async function body (`name-your-ops` accepts it, core `op()` has no name argument yet). `Effect.fn('name')` and a named `fnUntraced` generator keep their own name. Otherwise the name is, in order: the const the call is initialised to, the const that holds the arrow function whose body is the call, the property key the call is the value of; with none of these the fallback site name `<file stem>_L<line>` (SP-15 gives `<file>:<line>`, not an identifier). A name the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` would stay an arrow, but a generator using `this` is already a `fallbackYield` report, so no such output exists. Naming is shared with migrate-combinators (`migrate-combinators/naming.ts`).
+
+```gherkin
+@rule:migrate-gen @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.gen
+Scenario: an op that is a property value is named by its key
+  Given `Effect.gen` as the value of the property `run`
+  When the rule runs with --fix
+  Then the op body is `async function run()`
+```
+```ts
+const api = { run: Effect.gen(function* () { return 1; }) };
+```
+```ts
+const api = { run: op()(async function run() { return 1; }) };
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.gen
+Scenario: an op returned by a named arrow takes the arrow's name
+  Given `const boot = () => Effect.gen(...)`
+  When the rule runs with --fix
+  Then the op body is `async function boot()`
+```
+```ts
+const boot = () => Effect.gen(function* () { return 1; });
+```
+```ts
+const boot = () => op()(async function boot() { return 1; });
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.gen
+Scenario: an op with no binding gets the fallback site name
+  Given `Effect.gen` passed as an argument in `src/sample.ts` on line 2
+  When the rule runs with --fix
+  Then the op body is `async function sample_L2()`
+```
+```ts
+Effect.retry(Effect.gen(function* () { return 1; }), policy);
+```
+```ts
+Effect.retry(op()(async function sample_L2() { return 1; }), policy);
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @SP-15 @DL-50 @DV-37 @map:Effect.gen
+Scenario: a binding the body mentions gets the suffix Op
+  Given `const loop = Effect.gen(...)` whose body returns `loop`
+  When the rule runs with --fix
+  Then the op body is `async function loopOp()`, so the body still reaches the outer `loop`
+```
+```ts
+const loop = Effect.gen(function* () { return loop; });
+```
+```ts
+const loop = op()(async function loopOp() { return loop; });
+```
+
+```gherkin
+@rule:migrate-gen @SP-15 @DL-50 @DV-37
+Scenario: an already named op is left alone
+  Given `const nap = op()(async function nap() { return 1; })`
+  When the rule runs
+  Then it reports nothing
+```
+```ts
+const nap = op()(async function nap() { return 1; });
+```
 */
 
 import { runRuleCases } from '../harness.ts';
@@ -824,6 +895,10 @@ const valid: ValidCase[] = [
     name: '[migrate-gen] a plain generator that is not an Effect.gen argument',
     code: withHeader(lines('function* ids() { yield 1; }', 'for (const i of ids()) use(i);')),
   },
+  {
+    name: '[migrate-gen] SP-15 an already named op is left alone',
+    code: withHeader('const nap = op()(async function nap() { return 1; });'),
+  },
 ];
 
 const invalid: InvalidCase[] = [
@@ -831,7 +906,7 @@ const invalid: InvalidCase[] = [
     name: '[migrate-gen] a leaf-only body',
     code: withHeader('const one = Effect.gen(function* () { return 1; });'),
     errors: [reportAt('autoGen', 2, 13)],
-    output: withHeader('const one = op()(async () => { return 1; });'),
+    output: withHeader('const one = op()(async function one() { return 1; });'),
   },
   {
     name: '[migrate-gen] Effect.fn with a name becomes a function returning an op with a named async function body',
@@ -878,10 +953,12 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[migrate-gen] Effect.fnUntraced with an anonymous generator stays anonymous',
+    name: '[migrate-gen] Effect.fnUntraced with an anonymous generator is named from its binding',
     code: withHeader('const double = Effect.fnUntraced(function* (n: number) { return n * 2; });'),
     errors: [report('autoGen')],
-    output: withHeader('const double = (n: number) => op()(async () => { return n * 2; });'),
+    output: withHeader(
+      'const double = (n: number) => op()(async function double() { return n * 2; });',
+    ),
   },
   {
     name: '[migrate-gen] Effect.fnUntraced with a named generator keeps the name',
@@ -895,6 +972,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-gen] sub-effects become await use(sub) with the spec from type queries',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines(
         'Effect.gen(function* () {',
@@ -907,7 +985,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoGen')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<ReturnType<typeof verify>> | ErrorOf<typeof load>; deps: Deps<ReturnType<typeof verify>> & Deps<typeof load> }>()(async ({ use }) => {',
+        'op<{ errors: ErrorOf<ReturnType<typeof verify>> | ErrorOf<typeof load>; deps: Deps<ReturnType<typeof verify>> & Deps<typeof load> }>()(async function sample_L2({ use }) {',
         '  const s = await use(verify(x));',
         '  const p = await use(load);',
         '  return s + p;',
@@ -917,6 +995,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-gen] service yields become deps entries with lowerCamel keys',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines(
         'Effect.gen(function* () {',
@@ -928,7 +1007,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoGen')],
     output: withHeader(
       lines(
-        'op<{ deps: { routerConfig: RouterConfig } }>()(async ({ deps }) => {',
+        'op<{ deps: { routerConfig: RouterConfig } }>()(async function sample_L2({ deps }) {',
         '  const cfg = deps.routerConfig;',
         '  return cfg.port;',
         '});',
@@ -937,13 +1016,14 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-gen] a leading acronym in the service name is fully lower-cased',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines('Effect.gen(function* () {', '  const c = yield* SQSClient;', '  return c;', '});'),
     ),
     errors: [report('autoGen')],
     output: withHeader(
       lines(
-        'op<{ deps: { sqsClient: SQSClient } }>()(async ({ deps }) => {',
+        'op<{ deps: { sqsClient: SQSClient } }>()(async function sample_L2({ deps }) {',
         '  const c = deps.sqsClient;',
         '  return c;',
         '});',
@@ -952,6 +1032,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-gen] a member effect of a service',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines(
         'Effect.gen(function* () {',
@@ -963,7 +1044,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoGen')],
     output: withHeader(
       lines(
-        "op<{ errors: ErrorOf<SigningSecret['get']>; deps: { signingSecret: SigningSecret } }>()(async ({ use, deps }) => {",
+        "op<{ errors: ErrorOf<SigningSecret['get']>; deps: { signingSecret: SigningSecret } }>()(async function sample_L2({ use, deps }) {",
         '  const secret = await use(deps.signingSecret.get);',
         '  return secret;',
         '});',
@@ -972,6 +1053,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-gen] leaf rewrites inside the body',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines(
         'Effect.gen(function* () {',
@@ -986,7 +1068,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoGen')],
     output: withHeader(
       lines(
-        'op<{ errors: Gone }>()(async ({ fail, sleep }) => {',
+        'op<{ errors: Gone }>()(async function sample_L2({ fail, sleep }) {',
         '  const a = x;',
         '  const b = f();',
         '  await sleep(250);',
@@ -1022,6 +1104,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-gen] the context lists only used members in the fixed order',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines(
         'Effect.gen(function* () {',
@@ -1034,7 +1117,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoGen')],
     output: withHeader(
       lines(
-        'op<{ errors: Neg }>()(async ({ fail, now }) => {',
+        'op<{ errors: Neg }>()(async function sample_L2({ fail, now }) {',
         '  const t = now();',
         '  if (t < 0) return fail(new Neg());',
         '  return t;',
@@ -1044,6 +1127,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-gen] yield inside loops and labels is a straight rewrite',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines(
         'Effect.gen(function* () {',
@@ -1057,7 +1141,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoGen')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<ReturnType<typeof send>>; deps: Deps<ReturnType<typeof send>> }>()(async ({ use }) => {',
+        'op<{ errors: ErrorOf<ReturnType<typeof send>>; deps: Deps<ReturnType<typeof send>> }>()(async function sample_L2({ use }) {',
         '  outer: for (const t of ts) {',
         '    const r = await use(send(t));',
         '    if (r.done) break outer;',
@@ -1068,13 +1152,14 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-gen] try and finally around a yield',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines('Effect.gen(function* () {', '  try { yield* a; } finally { cleanup(); }', '});'),
     ),
     errors: [report('autoGen')],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof a>; deps: Deps<typeof a> }>()(async ({ use }) => {',
+        'op<{ errors: ErrorOf<typeof a>; deps: Deps<typeof a> }>()(async function sample_L2({ use }) {',
         '  try { await use(a); } finally { cleanup(); }',
         '});',
       ),
@@ -1090,6 +1175,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-gen] a router-style body with closures and a retryable fake error',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines(
         'Effect.gen(function* () {',
@@ -1104,7 +1190,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoGen')],
     output: withHeader(
       lines(
-        "op<{ errors: RetryableOutcome | ErrorOf<ReturnType<Delivery['send']>>; deps: { delivery: Delivery } }>()(async ({ use, fail, deps }) => {",
+        "op<{ errors: RetryableOutcome | ErrorOf<ReturnType<Delivery['send']>>; deps: { delivery: Delivery } }>()(async function sample_L2({ use, fail, deps }) {",
         '  const delivery = deps.delivery;',
         '  let last = NOT_ATTEMPTED;',
         '  last = await use(delivery.send(req));',
@@ -1264,23 +1350,25 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-gen] a pending inner generator is converted first (pass 1)',
+    filename: 'src/sample.ts',
     code: withHeader(
       'Effect.gen(function* () { const a = yield* Effect.gen(function* () { return 1; }); });',
     ),
     errors: [report('pendingInner'), report('autoGen')],
     output: withHeader(
-      'Effect.gen(function* () { const a = yield* op()(async () => { return 1; }); });',
+      'Effect.gen(function* () { const a = yield* op()(async function sample_L2() { return 1; }); });',
     ),
     followUp: true,
   },
   {
     name: '[migrate-gen] a pending inner generator is converted first (pass 2)',
+    filename: 'src/sample.ts',
     code: withHeader(
-      'Effect.gen(function* () { const a = yield* op()(async () => { return 1; }); });',
+      'Effect.gen(function* () { const a = yield* op()(async function sample_L2() { return 1; }); });',
     ),
     errors: [report('autoGen')],
     output: withHeader(
-      'op()(async ({ use }) => { const a = await use(op()(async () => { return 1; })); });',
+      'op()(async function sample_L2Op({ use }) { const a = await use(op()(async function sample_L2() { return 1; })); });',
     ),
   },
   {
@@ -1296,7 +1384,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoGen', 2, 34)],
     output: withHeader(
       lines(
-        'const stamp = (label: string) => op()(async ({ now: ctxNow }) => {',
+        'const stamp = (label: string) => op()(async function stamp({ now: ctxNow }) {',
         '  const now: number = ctxNow();',
         '  return `${label}@${now}`;',
         '});',
@@ -1305,6 +1393,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-gen] every context member whose name is taken by a body-level local is aliased',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines(
         'Effect.gen(function* () {',
@@ -1317,7 +1406,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoGen', 2, 1)],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> }>()(async ({ use: ctxUse, now }) => {',
+        'op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> }>()(async function sample_L2({ use: ctxUse, now }) {',
         '  const use = await ctxUse(load(id));',
         '  const t = now();',
         '  return [use, t];',
@@ -1327,6 +1416,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-gen] a nested function parameter named now does not trigger an alias',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines(
         'Effect.gen(function* () {',
@@ -1338,7 +1428,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoGen', 2, 1)],
     output: withHeader(
       lines(
-        'op()(async ({ now }) => {',
+        'op()(async function sample_L2({ now }) {',
         '  const t = now();',
         '  return [1].map((now) => now + t);',
         '});',
@@ -1358,7 +1448,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoGen', 2, 30)],
     output: withHeader(
       lines(
-        "const load = (id: string) => op<{ errors: ErrorOf<ReturnType<Store['load']>>; deps: { store: Store } }>()(async ({ use, deps }) => {",
+        "const load = (id: string) => op<{ errors: ErrorOf<ReturnType<Store['load']>>; deps: { store: Store } }>()(async function load({ use, deps }) {",
         '  const store = deps.store;',
         '  return await use(store.load(id));',
         '});',
@@ -1380,7 +1470,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "import type { Store } from './store.ts';",
-        "const load = (id: string) => op<{ errors: ErrorOf<ReturnType<Store['load']>>; deps: { store: Store } }>()(async ({ use, deps }) => {",
+        "const load = (id: string) => op<{ errors: ErrorOf<ReturnType<Store['load']>>; deps: { store: Store } }>()(async function load({ use, deps }) {",
         '  const store = deps.store;',
         '  return await use(store.load(id));',
         '});',
@@ -1404,7 +1494,7 @@ const invalid: InvalidCase[] = [
       lines(
         "import { Store } from './store.ts';",
         'export const tag = Store;',
-        "const load = (id: string) => op<{ errors: ErrorOf<ReturnType<Store['load']>>; deps: { store: Store } }>()(async ({ use, deps }) => {",
+        "const load = (id: string) => op<{ errors: ErrorOf<ReturnType<Store['load']>>; deps: { store: Store } }>()(async function load({ use, deps }) {",
         '  const store = deps.store;',
         '  return await use(store.load(id));',
         '});',
@@ -1413,6 +1503,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-gen] an operand that is a call on an effect namespace adds no type query',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines(
         'Effect.gen(function* () {',
@@ -1425,7 +1516,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoGen', 2, 1)],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<ReturnType<typeof loadOrDefault>>; deps: Deps<ReturnType<typeof loadOrDefault>> }>()(async ({ use }) => {',
+        'op<{ errors: ErrorOf<ReturnType<typeof loadOrDefault>>; deps: Deps<ReturnType<typeof loadOrDefault>> }>()(async function sample_L2({ use }) {',
         '  const name = await use(loadOrDefault(id));',
         '  await use(Effect.logInfo(`loaded ${name}`));',
         '  return name;',
@@ -1435,6 +1526,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-gen] a Cache.get operand adds no type query and the other operands keep theirs',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines(
         'Effect.gen(function* () {',
@@ -1447,13 +1539,41 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoGen', 2, 1)],
     output: withHeader(
       lines(
-        'op<{ errors: ErrorOf<typeof makeItemCache>; deps: Deps<typeof makeItemCache> }>()(async ({ use }) => {',
+        'op<{ errors: ErrorOf<typeof makeItemCache>; deps: Deps<typeof makeItemCache> }>()(async function sample_L2({ use }) {',
         '  const cache = await use(makeItemCache);',
         "  const first = await use(Cache.get(cache, 'a'));",
         '  return first.name;',
         '});',
       ),
     ),
+  },
+  {
+    name: '[migrate-gen] SP-15 an op that is a property value is named by its key',
+    filename: 'src/sample.ts',
+    code: withHeader('const api = { run: Effect.gen(function* () { return 1; }) };'),
+    errors: [report('autoGen')],
+    output: withHeader('const api = { run: op()(async function run() { return 1; }) };'),
+  },
+  {
+    name: "[migrate-gen] SP-15 an op returned by a named arrow takes the arrow's name",
+    filename: 'src/sample.ts',
+    code: withHeader('const boot = () => Effect.gen(function* () { return 1; });'),
+    errors: [report('autoGen')],
+    output: withHeader('const boot = () => op()(async function boot() { return 1; });'),
+  },
+  {
+    name: '[migrate-gen] SP-15 an op with no binding gets the fallback site name',
+    filename: 'src/sample.ts',
+    code: withHeader('Effect.retry(Effect.gen(function* () { return 1; }), policy);'),
+    errors: [report('autoGen')],
+    output: withHeader('Effect.retry(op()(async function sample_L2() { return 1; }), policy);'),
+  },
+  {
+    name: '[migrate-gen] SP-15 a binding the body mentions gets the suffix Op',
+    filename: 'src/sample.ts',
+    code: withHeader('const loop = Effect.gen(function* () { return loop; });'),
+    errors: [report('autoGen')],
+    output: withHeader('const loop = op()(async function loopOp() { return loop; });'),
   },
 ];
 
@@ -1482,7 +1602,7 @@ const typedInvalid: InvalidCase[] = [
               'class DiscoveryFailed {}',
               'declare const x: number;',
               'declare const verify: (x: number) => Effect<string, Rejected | DiscoveryFailed>;',
-              'op<{ errors: Rejected | DiscoveryFailed }>()(async ({ use }) => { return await use(verify(x)); });',
+              'op<{ errors: Rejected | DiscoveryFailed }>()(async function file_L6({ use }) { return await use(verify(x)); });',
             ),
           },
         ]),
@@ -1494,7 +1614,7 @@ const typedInvalid: InvalidCase[] = [
       'class DiscoveryFailed {}',
       'declare const x: number;',
       'declare const verify: (x: number) => Effect<string, Rejected | DiscoveryFailed>;',
-      'op<{ errors: ErrorOf<ReturnType<typeof verify>>; deps: Deps<ReturnType<typeof verify>> }>()(async ({ use }) => { return await use(verify(x)); });',
+      'op<{ errors: ErrorOf<ReturnType<typeof verify>>; deps: Deps<ReturnType<typeof verify>> }>()(async function file_L6({ use }) { return await use(verify(x)); });',
     ),
     followUp: true,
   },
