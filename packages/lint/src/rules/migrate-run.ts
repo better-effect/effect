@@ -24,6 +24,7 @@ import {
 import type { HoistPlan } from './migrate-run/hoist-run.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
 import { callsSyncPlainFunction, enclosingFunction } from './migrate-run/run-sync.ts';
+import { siteNameOf, withOpName } from './migrate-combinators/naming.ts';
 
 /** Names of the consts of a program initialised by `fakeClock(...)` or by a call `isClockLayer` accepts. */
 function fakeClockNames(
@@ -446,13 +447,15 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       }
       const code = context.sourceCode;
       const tail = options === undefined ? '' : `, ${code.getText(asNode(options))}`;
+      const site = siteNameOf(context.filename, code.getLocFromIndex(rangeOf(record)[0]).line);
+      const wrapper = withOpName(
+        `op()(async ({ use }) => use(provide(${code.getText(asNode(operand))}, await use(wire(${String(deps['name'])}).deps))))`,
+        site,
+      );
       context.report({
         node,
         messageId: 'autoRunFactoryDeps',
-        fix: replaceFix(
-          rangeOf(record),
-          `run(op()(async ({ use }) => use(provide(${code.getText(asNode(operand))}, await use(wire(${String(deps['name'])}).deps)))), {}${tail})`,
-        ),
+        fix: replaceFix(rangeOf(record), `run(${wrapper}, {}${tail})`),
       });
       return true;
     };
