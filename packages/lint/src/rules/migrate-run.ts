@@ -22,6 +22,7 @@ import { flippedFailureTag, flippedTagEdits } from './migrate-run/flip-tag.ts';
 import { descendantsOf, identifierName } from './migrate-services/edits.ts';
 import { countRunMaps, planWiring } from './migrate-run/wire-hoist.ts';
 import { callsSyncPlainFunction, enclosingFunction } from './migrate-run/run-sync.ts';
+import { hintedRunSyncEdits, isHintedOpCall } from './migrate-run/run-sync-op.ts';
 import { siteNameOf, withOpName } from '../kit/op-naming.ts';
 import { coreCalleeOf } from '../kit/core-callee.ts';
 import { specText, wrapperSpecOf } from './migrate-run/wrapper-spec.ts';
@@ -45,8 +46,10 @@ function fakeClockNames(
 }
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
-type Options = readonly [{ readonly factoryMapImports: readonly string[] }];
-const DEFAULT_OPTIONS: Options = [{ factoryMapImports: [] }];
+type Options = readonly [
+  { readonly factoryMapImports: readonly string[]; readonly opImports: readonly string[] },
+];
+const DEFAULT_OPTIONS: Options = [{ factoryMapImports: [], opImports: [] }];
 
 /** The op and the deps of `Effect.provide(op, deps)`. */
 interface ProvidedParts {
@@ -104,7 +107,10 @@ export const migrateRunRule: YagniRule = defineYagniRule({
     schema: [
       {
         type: 'object',
-        properties: { factoryMapImports: { type: 'array', items: { type: 'string' } } },
+        properties: {
+          factoryMapImports: { type: 'array', items: { type: 'string' } },
+          opImports: { type: 'array', items: { type: 'string' } },
+        },
         additionalProperties: false,
       },
     ],
@@ -123,6 +129,8 @@ export const migrateRunRule: YagniRule = defineYagniRule({
     let clockNames: ReadonlySet<string> = new Set();
     /** Local names the CLI importer scan reports as a factory map, or as a function that makes one (T-1361). */
     let hinted: ReadonlySet<string> = new Set();
+    /** Local names the CLI importer scan reports as an imported function that is an op now (T-1410). */
+    let hintedOps: ReadonlySet<string> = new Set();
     /** Names the emitted core calls carry in this file (an alias when the file declares `run` or `unwrap` itself). */
     const runName = (): string => emittedName(context.sourceCode, 'run');
     const unwrapName = (): string => emittedName(context.sourceCode, 'unwrap');
@@ -221,6 +229,23 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       });
     };
 
+    /** A hinted op call in a function that can become async is run in place; any other call keeps the fallback. */
+    const reportHintedOrFallback = (call: NodeRecord, operand: NodeRecord, text: string): void => {
+      const edits = isHintedOpCall(operand, hintedOps)
+        ? hintedRunSyncEdits(call, { run: text, unwrap: unwrapName(), textOf })
+        : undefined;
+      if (edits === undefined) {
+        context.report({ node: asNode(call), messageId: 'fallbackRunSync' });
+        return;
+      }
+      context.report({
+        node: asNode(call),
+        messageId: 'autoRun',
+        fix: (fixer: Fixer) =>
+          edits.map(({ range, text: edit }) => fixer.replaceTextRange([range[0], range[1]], edit)),
+      });
+    };
+
     /** `Effect.runSync(operand)`: unwraps a plain call, waits for pending inner uses, needs an async function. */
     const checkRunSync = (call: NodeRecord, operand: NodeRecord, text: string): void => {
       const node = asNode(call);
@@ -240,7 +265,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         return;
       }
       if (enclosingFunction(call)?.['async'] !== true) {
-        context.report({ node, messageId: 'fallbackRunSync' });
+        reportHintedOrFallback(call, operand, text);
         return;
       }
       context.report({
@@ -534,6 +559,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         testFile = isTestFile(context.filename);
         const [options] = readOptions<Options>(context, DEFAULT_OPTIONS);
         hinted = new Set(options.factoryMapImports);
+        hintedOps = new Set(options.opImports);
       },
       Program(program: Node): void {
         bindings = withTestingBindings(
