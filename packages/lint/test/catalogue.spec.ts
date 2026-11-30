@@ -150,7 +150,7 @@ Feature: Rule catalogue
   Scenario: migrate-services autoLayerParamType says why the parameter type changes
     Given the migrate-services row autoLayerParamType
     Then the what part says a `Layer.Layer<...>` parameter type holds a factory map now, which has no error or requirement arguments
-    And the fix says to type the parameter as a map of factories, `Record<string, (deps: never) => unknown>`
+    And the fix says to write `Record<string, (deps: never) => unknown>` as the parameter type
 
   @T-1316
   Scenario: the migrate-run fallbacks name the exact edit
@@ -1460,7 +1460,7 @@ describe('formatFinding', () => {
       'A `Layer.Layer<...>` parameter holds a factory map now, and a map has no error or requirement arguments',
     );
     expect(fixOf('migrate-services', 'autoLayerParamType')).toBe(
-      'Type the parameter as a map of factories, `Record<string, (deps: never) => unknown>`; see `#services-wire`',
+      'Write `Record<string, (deps: never) => unknown>` as the parameter type; see `#services-wire`',
     );
   });
 

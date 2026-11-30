@@ -25,7 +25,7 @@ Feature: codemod rewrites the layer composition root (T-1312, router upgrade T-8
   Scenario: a pipe with an operator that has no map counterpart is left alone (exceptional)
     Given handler.ts holds `Layer.mergeAll(a, b).pipe(Layer.tap(log))`
     When the codemod runs
-    Then the text keeps `Layer.mergeAll` and `.pipe(Layer.tap`
+    Then the text keeps `Layer.mergeAll` and `Layer.tap` (migrate-pipe may nest them) and holds no map
 
 Unit tests are generated from this BDD description.
 */
@@ -96,6 +96,7 @@ describe('codemod over the layer composition root', () => {
       ].join('\n'),
     );
     expect(first).toContain('Layer.mergeAll');
-    expect(first).toContain('.pipe(Layer.tap');
+    expect(first).toContain('Layer.tap');
+    expect(first).not.toContain('{ ...a');
   });
 });
