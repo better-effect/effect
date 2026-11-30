@@ -4,7 +4,7 @@
 Package `@better-effect/core`, unit `recover`: handle typed failures by their `_tag`; handled tags leave the failure union.
 
 ```gherkin
-# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Outcome: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `suppressed`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; inside asResult / allSettled data the Result shape `{ ok, value|error }` is unchanged.
+# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Result: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `errors`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; since DL-62 asResult / allSettled data use the same kind forms (only `ok` and `failure` there).
 Feature: core/recover
   As a developer whose ops fail with tagged failures
   I want to handle some tags and leave the rest alone
@@ -218,19 +218,19 @@ Feature: core/recover
   Scenario: a defect passes through, no handler runs
     Given an op that throws the error X
     When `recover(source, { FailA: spy })` is settled
-    Then the outcome is `{ kind: 'defect', error: X }` with the identical instance and the spy never ran
+    Then the outcome is `{ kind: 'defect', defect: X }` with the identical instance and the spy never ran
 
   @B-Effect-coreconc01-81 @D-61
   Scenario: a throw inside a handler is a defect with that value
     Given an op failing with FailA and a handler that throws the error H
     When `recover` is settled
-    Then the outcome is `{ kind: 'defect', error: H }`
+    Then the outcome is `{ kind: 'defect', defect: H }`
 
   @B-Effect-coreconc01-81
   Scenario: a rejection inside an asynchronous handler is a defect
     Given a handler for FailA that returns a promise rejected with the error H
     When `recover` is settled over an op failing with FailA
-    Then the outcome is `{ kind: 'defect', error: H }`
+    Then the outcome is `{ kind: 'defect', defect: H }`
 
   @B-Effect-coreconc01-81 @B-SchemaTransformation-schema03-01
   Scenario: building a recovered op runs nothing, each run calls the handler at most once
@@ -253,7 +253,8 @@ import { provide } from '../src/provide.ts';
 import { recover } from '../src/recover.ts';
 import { Tagged } from '../src/tagged.ts';
 import { orElse } from '../src/transform.ts';
-import type { ErrorOf, Op, Outcome, RunContext } from '../src/types.ts';
+import type { Result } from '../src/result.ts';
+import type { ErrorOf, Op, RunContext } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import { expectEqual } from './support/expect-type.ts';
 import { manualClock } from './support/manual-clock.ts';
@@ -261,26 +262,22 @@ import { manualClock } from './support/manual-clock.ts';
 // ---------------------------------------------------------------- local helpers
 
 /** Local stand-in for settle (a later unit owns the real one): wraps an op into one that never fails. */
-function settleOf<A, E, R extends object>(target: Op<A, E, R>): Op<Outcome<A, E>, never, R> {
+function settleOf<A, E, R extends object>(target: Op<A, E, R>): Op<Result<A, E>, never, R> {
   return async (deps, ctx) => {
     try {
       const result = await target(deps, ctx);
-      return ok(
-        result.ok
-          ? { kind: 'ok' as const, value: result.value }
-          : { kind: 'failure' as const, error: result.error },
-      );
+      return ok(result);
     } catch (thrown) {
       const signal = ctx?.signal;
       if (signal?.aborted === true && Object.is(thrown, signal.reason)) {
         return ok({ kind: 'aborted' as const, reason: thrown });
       }
-      return ok({ kind: 'defect' as const, error: thrown });
+      return ok({ kind: 'defect' as const, defect: thrown });
     }
   };
 }
 
-async function settle<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Outcome<A, E>> {
+async function settle<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Result<A, E>> {
   const result = await run(settleOf(target), {}, ctx);
   if (result.kind !== 'ok') {
     throw new Error('settle never fails');
@@ -305,7 +302,7 @@ function spy<Args extends unknown[], Out>(impl: (...args: Args) => Out) {
 }
 
 /** The failure of a failure outcome; throws for any other kind so a wrong shape fails the test. */
-function failureOf<A, E>(outcome: Outcome<A, E>): E {
+function failureOf<A, E>(outcome: Result<A, E>): E {
   if (outcome.kind !== 'failure') {
     throw new Error(`expected a failure outcome, got ${outcome.kind}`);
   }
@@ -761,7 +758,7 @@ describe('core/recover', () => {
     const thrower: Op<never, FailA> = throws(x);
     const outcome = await settle(recover(thrower, { FailA: handler.fn }));
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && Object.is(outcome.error, x)).toBe(true);
+    expect(outcome.kind === 'defect' && Object.is(outcome.defect, x)).toBe(true);
     expect(handler.calls.length).toBe(0);
   });
 
@@ -776,7 +773,7 @@ describe('core/recover', () => {
       }),
     );
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && Object.is(outcome.error, h)).toBe(true);
+    expect(outcome.kind === 'defect' && Object.is(outcome.defect, h)).toBe(true);
   });
 
   it('[B-Effect-coreconc01-81] a rejection inside an asynchronous handler is a defect', async () => {
@@ -784,7 +781,7 @@ describe('core/recover', () => {
     const source: Op<never, FailA> = failsWith(new FailA({ n: 1 }));
     const outcome = await settle(recover(source, { FailA: () => Promise.reject(h) }));
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && Object.is(outcome.error, h)).toBe(true);
+    expect(outcome.kind === 'defect' && Object.is(outcome.defect, h)).toBe(true);
   });
 
   it('[B-Effect-coreconc01-81] building a recovered op runs nothing, each run calls the handler at most once', async () => {

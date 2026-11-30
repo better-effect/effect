@@ -6,7 +6,7 @@ Feature: Kind-check text
 
   Scenario: the documented one-liner
     Given the result name r
-    Then the text is: if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+    Then the text is: if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
 
   Scenario: the result name is inserted verbatim
     Given other names such as outcome, res2 and $r
@@ -24,7 +24,7 @@ import { kindCheckThrow } from '../../src/kit/outcome-text.ts';
 describe('kindCheckThrow', () => {
   it('[kit-phase3] produces the documented one-liner for r', () => {
     expect(kindCheckThrow('r')).toBe(
-      "if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+      "if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
     );
   });
 
@@ -32,7 +32,7 @@ describe('kindCheckThrow', () => {
   for (const name of names) {
     it(`[kit-phase3] inserts ${name} verbatim`, () => {
       expect(kindCheckThrow(name)).toBe(
-        `if (${name}.kind !== 'ok') throw ${name}.kind === 'aborted' ? ${name}.reason : ${name}.error;`,
+        `if (${name}.kind !== 'ok') throw ${name}.kind === 'failure' ? ${name}.error : ${name}.kind === 'defect' ? ${name}.defect : ${name}.reason;`,
       );
     });
   }

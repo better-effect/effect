@@ -2,7 +2,7 @@
 // recover: handles typed failures by their _tag; handled tags leave the failure union.
 import { invoke } from './internal/invoke.ts';
 import { runReturned } from './internal/returned.ts';
-import type { Result } from './result.ts';
+import type { OpResult } from './result.ts';
 import type { Handlers, Op, Recovered, RunContext, UnknownTags } from './types.ts';
 
 function tagOf(error: unknown): string | undefined {
@@ -18,9 +18,9 @@ export function recover<A, E, R, H extends Handlers<E>>(
   handlers: H,
   ..._unknownTags: UnknownTags<E, H>
 ): NoInfer<Recovered<Op<A, E, R>, H>> {
-  const run = async (deps: unknown, ctx?: RunContext): Promise<Result<unknown, unknown>> => {
+  const run = async (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> => {
     const r = await invoke(op as unknown as Op<unknown, unknown, unknown>, deps, ctx);
-    if (r.ok) {
+    if (r.kind === 'ok') {
       return r;
     }
     const tag = tagOf(r.error);
