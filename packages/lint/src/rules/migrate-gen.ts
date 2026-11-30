@@ -1,9 +1,10 @@
 import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import { emittedName } from '../kit/emitted-names.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { calledDeclarator, effectMemberOf } from '../kit/call-shapes.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import type { RuleHints } from '../kit/cross-file-hints.ts';
@@ -28,20 +29,16 @@ type DeclaredNode = Parameters<SourceCode['getDeclaredVariables']>[0];
 type Options = readonly [{ readonly memoExports: RuleHints['memoExports'] }];
 const DEFAULT_OPTIONS: Options = [{ memoExports: [] }];
 
+/** `Cache` members that construct a cache. */
+const CACHE_CONSTRUCTORS: ReadonlySet<string> = new Set(['make', 'makeWith']);
+
 /** Names declared in the file as `const name = Cache.make(...)` / `Cache.makeWith(...)` (T-887, T-1261). */
 function cacheConstructions(program: NodeRecord, bindings: Bindings): readonly string[] {
   return descendantsOf(program).flatMap((node) => {
-    const init = node['init'];
-    const id = node['id'];
-    if (node['type'] !== 'VariableDeclarator' || !isRecord(init) || !isRecord(id)) return [];
-    const callee = init['callee'];
-    if (init['type'] !== 'CallExpression' || !isRecord(callee) || id['type'] !== 'Identifier')
-      return [];
-    if (callee['type'] !== 'MemberExpression') return [];
-    const used = resolveEffectMember(asNode(callee), bindings);
-    return used?.module === 'Cache' && (used.member === 'make' || used.member === 'makeWith')
-      ? [String(id['name'])]
-      : [];
+    const bound = calledDeclarator(node);
+    if (bound === undefined || bound.callee['type'] !== 'MemberExpression') return [];
+    const used = effectMemberOf(bound.callee, bindings);
+    return used?.module === 'Cache' && CACHE_CONSTRUCTORS.has(used.member) ? [bound.name] : [];
   });
 }
 
