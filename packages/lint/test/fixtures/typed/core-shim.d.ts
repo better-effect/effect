@@ -26,4 +26,22 @@ declare module '@better-effect/core' {
   export function fromPromise<A>(promise: () => Promise<A>): Op<A, unknown>;
   export function run<A, D>(op: Op<A, unknown, D>, deps?: D): Promise<unknown>;
   export function runOrThrow<A, D>(op: Op<A, unknown, D>, deps?: D): Promise<A>;
+  // Added for the backlog typed rules (T-900): tagged failures, outcomes, scopes.
+  export type Tag<E> = E extends { readonly _tag: infer T extends string } ? T : never;
+  export function Tagged<T extends string>(
+    tag: T,
+  ): <Fields extends object = object>() => new (
+    fields: Fields,
+  ) => Error & Fields & { readonly _tag: T };
+  export function fail<E>(error: E): Op<never, E>;
+  export type Outcome<A, E = never> =
+    | { readonly kind: 'ok'; readonly value: A }
+    | { readonly kind: 'fail'; readonly error: E }
+    | { readonly kind: 'abort'; readonly reason: unknown };
+  export function settle<A, E, D>(op: Op<A, E, D>, deps?: D): Promise<Outcome<A, E>>;
+  export interface Scope {
+    readonly signal: AbortSignal;
+    spawn<A, E>(op: Op<A, E>): Promise<A>;
+  }
+  export function scope<A, E = never>(body: (scope: Scope) => Promise<A>): Op<A, E>;
 }
