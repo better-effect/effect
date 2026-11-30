@@ -189,14 +189,19 @@ export const migrateCacheRule: YagniRule = defineYagniRule({
         return [init, ...descendantsOf(init)].some((call) => {
           const callee = call['callee'];
           if (call['type'] !== 'CallExpression' || !isRecord(callee)) return false;
-          const use = resolveEffectMember(asNode(callee), bindings);
-          if (use?.module !== 'Cache' || (use.member !== 'make' && use.member !== 'makeWith')) {
-            return false;
-          }
           const args = call['arguments'] as readonly NodeRecord[];
           const [first] = args;
+          // An already migrated `memo(() => ...)` counts too: a later pass must see the same arity.
+          const migrated = callee['type'] === 'Identifier' && callee['name'] === 'memo';
+          const use = migrated ? undefined : resolveEffectMember(asNode(callee), bindings);
+          if (
+            !migrated &&
+            (use?.module !== 'Cache' || (use.member !== 'make' && use.member !== 'makeWith'))
+          ) {
+            return false;
+          }
           let lookup: unknown = first;
-          if (use.member === 'make') {
+          if (use?.member === 'make') {
             lookup =
               first?.['type'] === 'ObjectExpression'
                 ? (first['properties'] as readonly NodeRecord[]).find(
