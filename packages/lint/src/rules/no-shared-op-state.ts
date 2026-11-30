@@ -1,5 +1,11 @@
-import { defineYagniRule } from '../kit/create-rule.ts';
+import type { Node, Scope, Variable } from '@oxlint/plugins';
+import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
+import type { NodeRecord } from '../kit/ast.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { coreNames, opBodyAt } from '../kit/core-ops.ts';
+import type { CoreNames } from '../kit/core-ops.ts';
+import { isCollectionInit, writtenIdentifiers } from './no-shared-op-state/targets.ts';
 
 /** Collection methods that count as a write to the binding they are called on. */
 export const DEFAULT_MUTATING_METHODS: readonly string[] = [
@@ -20,7 +26,7 @@ export interface NoSharedOpStateOptions {
   readonly mutatingMethods: readonly string[];
 }
 
-/** Default options (stub: the visitor is empty until GREEN, T-941). */
+/** Default options. */
 export const DEFAULT_NO_SHARED_OP_STATE_OPTIONS: NoSharedOpStateOptions = {
   mutatingMethods: DEFAULT_MUTATING_METHODS,
 };
@@ -46,5 +52,84 @@ export const noSharedOpStateRule: YagniRule = defineYagniRule({
     },
   },
   defaultOptions: [DEFAULT_NO_SHARED_OP_STATE_OPTIONS],
-  createOnce: () => ({}),
+  createOnce: (context) => {
+    let names: CoreNames = new Map();
+    let mutating: ReadonlySet<string> = new Set(DEFAULT_MUTATING_METHODS);
+
+    const variableNamed = (scope: Scope, name: string): Variable | undefined => {
+      let current: Scope | null = scope;
+      while (current !== null) {
+        const found = current.set.get(name);
+        if (found !== undefined) return found;
+        current = current.upper;
+      }
+      return undefined;
+    };
+
+    /** The variable `identifier` names when it is declared outside `body`. */
+    const outerVariable = (
+      node: Node,
+      identifier: NodeRecord,
+      body: NodeRecord,
+    ): Variable | undefined => {
+      const variable = variableNamed(context.sourceCode.getScope(node), String(identifier['name']));
+      if (variable === undefined || variable.defs.length === 0) return undefined;
+      const [bodyStart, bodyEnd] = rangeOf(body);
+      const [start, end] = rangeOf(asRecord(variable.scope.block));
+      return start >= bodyStart && end <= bodyEnd ? undefined : variable;
+    };
+
+    const isCollectionBinding = (variable: Variable): boolean => {
+      const definition = variable.defs[0];
+      const declarator: unknown = definition?.node;
+      return (
+        isRecord(declarator) &&
+        declarator['type'] === 'VariableDeclarator' &&
+        isCollectionInit(declarator['init'])
+      );
+    };
+
+    const checkWrite = (node: Node, target: unknown): void => {
+      const body = opBodyAt(asRecord(node), names);
+      if (body === undefined) return;
+      const writes = writtenIdentifiers(target);
+      if (writes.some((identifier) => outerVariable(node, identifier, body) !== undefined)) {
+        context.report({ node, messageId: 'sharedOpState' });
+      }
+    };
+
+    return {
+      before(): void {
+        const [options] = readOptions<readonly [NoSharedOpStateOptions]>(context, [
+          DEFAULT_NO_SHARED_OP_STATE_OPTIONS,
+        ]);
+        mutating = new Set(options.mutatingMethods);
+      },
+      Program(program: Node): void {
+        names = coreNames(program);
+      },
+      AssignmentExpression(node: Node): void {
+        checkWrite(node, asRecord(node)['left']);
+      },
+      UpdateExpression(node: Node): void {
+        checkWrite(node, asRecord(node)['argument']);
+      },
+      CallExpression(node: Node): void {
+        const call = asRecord(node);
+        const callee = call['callee'];
+        if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return;
+        if (callee['computed'] === true) return;
+        const object = callee['object'];
+        const property = callee['property'];
+        if (!isRecord(object) || object['type'] !== 'Identifier') return;
+        if (!isRecord(property) || !mutating.has(String(property['name']))) return;
+        const body = opBodyAt(call, names);
+        if (body === undefined) return;
+        const variable = outerVariable(node, object, body);
+        if (variable !== undefined && isCollectionBinding(variable)) {
+          context.report({ node: asNode(call), messageId: 'sharedOpState' });
+        }
+      },
+    };
+  },
 });
