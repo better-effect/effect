@@ -19,6 +19,8 @@ export interface SpecState {
   readonly services: Map<string, string>;
   readonly context: Set<ContextMember>;
   readonly serviceVars: Map<string, string>;
+  /** Context members renamed in the destructuring because a body-level local already uses the name. */
+  readonly aliases: Map<ContextMember, string>;
 }
 
 /** Fresh collector. */
@@ -29,6 +31,7 @@ export function newState(): SpecState {
     services: new Map(),
     context: new Set(),
     serviceVars: new Map(),
+    aliases: new Map(),
   };
 }
 
@@ -76,7 +79,8 @@ export function opText(
   resolve?: (ref: SpecRef) => ResolvedRef,
   name?: string,
 ): string {
-  const context = state.context.size === 0 ? '()' : `(${contextDestructuring(state.context)})`;
+  const context =
+    state.context.size === 0 ? '()' : `(${contextDestructuring(state.context, state.aliases)})`;
   const fn =
     name === undefined ? `async ${context} => ${body}` : `async function ${name}${context} ${body}`;
   return `op${specText(state, resolve)}()(${fn})`;

@@ -7,6 +7,7 @@ import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { depKey } from '../../kit/names.ts';
 import { newState } from './spec.ts';
 import type { SpecState } from './spec.ts';
+import type { ContextMember } from '../../kit/text.ts';
 import type { GenSite, SiteLookup } from './site.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -173,13 +174,83 @@ function inlineOpSpec(source: SourceCode, operand: NodeRecord): { errors?: strin
   return spec;
 }
 
+const CONTEXT_NAMES: readonly ContextMember[] = [
+  'use',
+  'fail',
+  'deps',
+  'signal',
+  'now',
+  'sleep',
+  'random',
+];
+
+function patternNames(node: unknown, into: Set<string>): void {
+  if (!isRecord(node)) return;
+  const name = nameOf(node);
+  if (name !== undefined) {
+    into.add(name);
+    return;
+  }
+  switch (node['type']) {
+    case 'ObjectPattern':
+      for (const property of node['properties'] as readonly NodeRecord[]) {
+        patternNames(
+          property['type'] === 'RestElement' ? property['argument'] : property['value'],
+          into,
+        );
+      }
+      return;
+    case 'ArrayPattern':
+      for (const element of node['elements'] as readonly unknown[]) patternNames(element, into);
+      return;
+    case 'AssignmentPattern':
+      patternNames(node['left'], into);
+      return;
+    case 'RestElement':
+      patternNames(node['argument'], into);
+  }
+}
+
+/** Names declared by the body itself (not inside nested functions): variables, catch params, function declarations. */
+function bodyLocals(body: NodeRecord): ReadonlySet<string> {
+  const names = new Set<string>();
+  const walk = (node: NodeRecord): void => {
+    for (const child of childNodes(node)) {
+      const type = String(child['type']);
+      if (type === 'FunctionDeclaration') {
+        patternNames(child['id'], names);
+        continue;
+      }
+      if (FUNCTIONS.has(type)) continue;
+      if (type === 'VariableDeclarator') patternNames(child['id'], names);
+      if (type === 'CatchClause') patternNames(child['param'], names);
+      walk(child);
+    }
+  };
+  walk(body);
+  return names;
+}
+
+function capitalised(name: string): string {
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
 class Renderer {
   readonly state = newState();
   readonly rejected: NodeRecord[] = [];
   private readonly env: BodyEnv;
 
-  constructor(env: BodyEnv) {
+  constructor(env: BodyEnv, body: NodeRecord) {
     this.env = env;
+    const locals = bodyLocals(body);
+    for (const member of CONTEXT_NAMES) {
+      if (locals.has(member)) this.state.aliases.set(member, `ctx${capitalised(member)}`);
+    }
+  }
+
+  /** Name under which a context member is visible in the generated body. */
+  private m(member: ContextMember): string {
+    return this.state.aliases.get(member) ?? member;
   }
 
   text(node: NodeRecord): string {
@@ -202,7 +273,7 @@ class Renderer {
   private use(operand: NodeRecord, error: string, deps: string | undefined): string {
     this.state.context.add('use');
     this.state.refs.push({ error, deps, operand });
-    return `await use(${this.text(operand)})`;
+    return `await ${this.m('use')}(${this.text(operand)})`;
   }
 
   private service(klass: string): string {
@@ -228,7 +299,7 @@ class Renderer {
         const id = nameOf(parent['id']);
         if (id !== undefined) state.serviceVars.set(id, klass);
       }
-      return `deps.${this.service(klass)}`;
+      return `${this.m('deps')}.${this.service(klass)}`;
     }
     const member = serviceMember(operand);
     if (member !== undefined) {
@@ -239,7 +310,7 @@ class Renderer {
         deps: undefined,
         operand,
       });
-      return `await use(deps.${key}.${member.member})`;
+      return `await ${this.m('use')}(${this.m('deps')}.${key}.${member.member})`;
     }
     const type = String(operand['type']);
     const callee = type === 'CallExpression' ? operand['callee'] : operand;
@@ -247,18 +318,31 @@ class Renderer {
       const owner = state.serviceVars.get(nameOf(callee['object']) ?? '');
       const name = nameOf(callee['property']);
       if (owner !== undefined && name !== undefined) {
-        return this.use(operand, `ErrorOf<${owner}['${name}']>`, undefined);
+        const member = `${owner}['${name}']`;
+        return this.use(
+          operand,
+          type === 'CallExpression' ? `ErrorOf<ReturnType<${member}>>` : `ErrorOf<${member}>`,
+          undefined,
+        );
       }
     }
     if (type === 'MemberExpression' || type === 'Identifier') {
       const resolved = resolveEffectMember(asNode(operand), this.env.bindings);
       if (resolved?.module === 'Clock' && resolved.member === 'currentTimeMillis') {
         state.context.add('now');
-        return 'now()';
+        return `${this.m('now')}()`;
       }
     }
     if (type === 'NewExpression') return this.fail(operand, parent);
-    if (type !== 'CallExpression') return this.query(operand, operand);
+    if (type !== 'CallExpression') {
+      const effectMember =
+        type === 'MemberExpression' || type === 'Identifier'
+          ? resolveEffectMember(asNode(operand), this.env.bindings)
+          : undefined;
+      return effectMember === undefined
+        ? this.query(operand, operand)
+        : this.use(operand, '', undefined);
+    }
     return this.call(operand, parent);
   }
 
@@ -268,7 +352,7 @@ class Renderer {
     this.state.errorClasses.push(klass);
     this.state.context.add('fail');
     const prefix = parent?.['type'] === 'ExpressionStatement' ? 'return ' : '';
-    return `${prefix}fail(${this.node(error)})`;
+    return `${prefix}${this.m('fail')}(${this.node(error)})`;
   }
 
   private call(call: NodeRecord, parent: NodeRecord | undefined): string | undefined {
@@ -280,7 +364,7 @@ class Renderer {
       const spec = inlineOpSpec(this.env.sourceCode, call);
       this.state.context.add('use');
       this.state.refs.push({ error: spec.errors ?? '', deps: spec.deps, operand: undefined });
-      return `await use(${this.text(call)})`;
+      return `await ${this.m('use')}(${this.text(call)})`;
     }
     const used =
       isRecord(callee) && (callee['type'] === 'MemberExpression' || callee['type'] === 'Identifier')
@@ -300,15 +384,16 @@ class Renderer {
         if (klass === undefined) return undefined;
         this.state.errorClasses.push(klass);
         this.state.context.add('fail');
-        return `fail(${this.text(first)})`;
+        return `${this.m('fail')}(${this.text(first)})`;
       }
       if (used.member === 'sleep' && args.length === 1) {
         const ms = durationToMs(asNode(first), this.env.bindings, this.env.sourceCode);
         if (ms === undefined) return undefined;
         this.state.context.add('sleep');
-        return `await sleep(${ms})`;
+        return `await ${this.m('sleep')}(${ms})`;
       }
     }
+    if (used !== undefined) return this.use(call, '', undefined);
     return this.query(call, callee, true);
   }
 
@@ -336,7 +421,7 @@ export function analyzeSite(site: GenSite, env: BodyEnv): Analysis {
   const found = collect(site, env);
   if (found.issues.length > 0) return { kind: 'manual', nodes: found.issues };
   if (found.pending) return { kind: 'pending' };
-  const renderer = new Renderer(env);
+  const renderer = new Renderer(env, site.fn['body'] as NodeRecord);
   const body = renderer.node(site.fn['body'] as NodeRecord);
   if (renderer.rejected.length > 0) return { kind: 'manual', nodes: renderer.rejected };
   return { kind: 'ok', state: renderer.state, body };

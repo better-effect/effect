@@ -21,8 +21,14 @@ export function textOf(sourceCode: SourceCode, node: Node): string {
 }
 
 /** Destructuring pattern of the used members in fixed order: use, fail, deps, signal, now, sleep, random. */
-export function contextDestructuring(used: ReadonlySet<ContextMember>): string {
-  const members = CONTEXT_MEMBER_ORDER.filter((member) => used.has(member));
+export function contextDestructuring(
+  used: ReadonlySet<ContextMember>,
+  aliases?: ReadonlyMap<ContextMember, string>,
+): string {
+  const members = CONTEXT_MEMBER_ORDER.filter((member) => used.has(member)).map((member) => {
+    const alias = aliases?.get(member);
+    return alias === undefined ? member : `${member}: ${alias}`;
+  });
   return members.length === 0 ? '{}' : `{ ${members.join(', ')} }`;
 }
 
