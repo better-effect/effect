@@ -93,6 +93,7 @@ function dependenciesOf(
       .filter((change) => change.action === 'removed')
       .map((change) => ({ name: change.name, version: change.spec })),
     ...(plan.kept === undefined ? {} : { kept: plan.kept }),
+    ...((outcome.tooling ?? []).length === 0 ? {} : { tooling: outcome.tooling }),
   };
 }
 
