@@ -66,6 +66,18 @@
       "options": {
         "command": "node tools/scripts/clean-room-check.ts"
       }
+    },
+    "jscpd": {
+      "cache": true,
+      "inputs": [
+        "{workspaceRoot}/.jscpd.json",
+        "{workspaceRoot}/packages/*/src/**/*",
+        "{workspaceRoot}/pnpm-lock.yaml"
+      ],
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "jscpd --config .jscpd.json"
+      }
     }
   }
 }
