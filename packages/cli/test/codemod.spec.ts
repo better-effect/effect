@@ -71,7 +71,7 @@ Feature: codemod stage (in-process ESLint fix loop with the migrate rules)
     When the codemod runs with the real migrate rules
     Then the output has `const cache = memo(` before the op and no `use(memo(` anywhere
     And the op reads the cache as `await use(cache('a'))`
-    And a migrate-cache draft for the construction has the key Cache.makeWith
+    And the migrate-cache draft of the construction line (taken from the first probe of the original text) has the key Cache.makeWith
     And every applied draft key is the key of a row of the lint mapping table
 
   Scenario: a diagnostic without a mapping row keeps no invented key (T-1002)
@@ -397,10 +397,10 @@ describe('codemod', () => {
     const memoAt = text.indexOf('const cache = memo(');
     expect(memoAt).toBeGreaterThan(-1);
     expect(memoAt).toBeLessThan(text.indexOf('export const program'));
-    const hoist = (result.applied ?? []).find(
-      (draft) => draft.rule === 'migrate-cache' && draft.messageId === 'autoMemoHoist',
+    const draft = (result.applied ?? []).find(
+      (entry) => entry.rule === 'migrate-cache' && entry.line === 4,
     );
-    expect(hoist).toEqual(expect.objectContaining({ file: 'src/h.ts', key: 'Cache.makeWith' }));
+    expect(draft).toEqual(expect.objectContaining({ file: 'src/h.ts', key: 'Cache.makeWith' }));
     const known = new Set(MAPPING.map((entry) => entry.key));
     expect((result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key))).toEqual(
       [],
