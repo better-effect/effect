@@ -7,6 +7,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { applyEdits } from '../kit/edits.ts';
+import { replacedImportEdits } from '../kit/import-kind.ts';
 import type { Edit } from '../kit/edits.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
@@ -19,6 +20,7 @@ import { enclosingFunction, planBody, spanFix } from './migrate-resources/body.t
 import type { BodyPlan } from './migrate-resources/body.ts';
 import { migratedOpThunk, releaseText } from './migrate-resources/release.ts';
 import { identifierNames, valueReadText } from './migrate-resources/rename.ts';
+import { spanningReplacement } from './migrate-services/edits.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -175,10 +177,17 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
       plans.set(fn, plan);
       return plan;
     };
+    /** The replacement, plus the removal of a better-effect import whose last use it rewrites (T-1390). */
     const fixOf =
       (range: readonly [number, number], text: string) =>
-      (fixer: Fixer): ReturnType<Fixer['replaceTextRange']> =>
-        fixer.replaceTextRange([range[0], range[1]], text);
+      (fixer: Fixer): ReturnType<Fixer['replaceTextRange']> => {
+        const source = context.sourceCode.text;
+        const program = asRecord(context.sourceCode.ast);
+        const leftovers = replacedImportEdits(source, program, range, text);
+        const spanned = spanningReplacement(source, [{ range, text }, ...leftovers]);
+        const edit = spanned ?? { range, text };
+        return fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text);
+      };
     const replaceCall = (node: Node, record: NodeRecord, messageId: string, text: string): void => {
       context.report({ node, messageId, fix: fixOf(rangeOf(record), text) });
     };
