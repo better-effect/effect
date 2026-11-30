@@ -142,12 +142,12 @@ Feature: core/airlock
     And the classify spy was not called and no typed failure appeared
 
   @B-Effect-coreconc01-61 @Q-RP-07 @DV-06 @phase3
-  Scenario: a late rejection after the abort is neither classified nor reported as unhandled
+  Scenario: a late non-abort rejection after the abort is classified and wins over the abort
     Given a call returning a deferred promise that ignores the signal, and a classify spy
     And the run was aborted with reason R and is still waiting
     When the test rejects the deferred with new Error("late")
-    Then the run resolves { kind: 'aborted', reason: R }
-    And the classify spy was not called
+    Then the classify spy was called once with that error
+    And the run resolves { kind: 'failure', error: <what classify returned>, suppressed: [R] } (DL-15 precedence)
     And the unhandled-rejection probe collected nothing during the test
 
   @B-Effect-coreconc01-61 @DL-29 @phase3
@@ -576,7 +576,7 @@ describe('core/airlock', () => {
   }, 5000);
 
   // Orchestrator ruling 1 (findings.md, phase3 BDD rulings): a non-abort rejection after the abort is classified,
-  // the typed failure wins and the abort reason is kept as suppressed. The feature text still says "neither classified".
+  // the typed failure wins and the abort reason is kept as suppressed.
   it('[B-Effect-coreconc01-61] a late non-abort rejection after the abort is classified, the failure wins and the reason is suppressed', async () => {
     await withGate<number>(async (gate) => {
       const reason = new Error('R');

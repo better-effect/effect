@@ -473,7 +473,7 @@ import { op } from '../src/op.ts';
 import { asResult, settle } from '../src/outcome.ts';
 import { recover } from '../src/recover.ts';
 import { run } from '../src/run.ts';
-import { fromPromise } from '../src/from-promise.ts';
+import { airlock } from '../src/airlock.ts';
 import { Tagged } from '../src/tagged.ts';
 import { map, orElse } from '../src/transform.ts';
 import type { Op, OpContext, Outcome, RunContext, SleepOptions } from '../src/types.ts';
@@ -1284,8 +1284,8 @@ describe('core/outcome', () => {
     expect(stackOf(defectOf(outcome))).toContain('outcome.spec.ts');
   });
 
-  it('[B-Cause-coreconc01-05] a defect thrown by a fromPromise mapper', async () => {
-    const target = fromPromise(() => rejecting('r'), mapperThrows);
+  it('[B-Cause-coreconc01-05] a defect thrown by an airlock classifier', async () => {
+    const target = airlock({ classify: mapperThrows })(() => rejecting('r'));
     const outcome = await settled(target);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(captured.error);
