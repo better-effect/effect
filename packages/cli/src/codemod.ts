@@ -5,6 +5,7 @@ import { parser } from 'typescript-eslint';
 import { writeAtomic } from './atomic-write.ts';
 import {
   scanClockRuntimeFactories,
+  scanFactoryMapImports,
   scanImporters,
   scanMemoReads,
   scanPlainDepsImports,
@@ -47,6 +48,8 @@ const SERVICES_RULE = 'migrate-services';
 /** Rule that takes the clock runtime import hint: it passes the fixture clock to the factory (T-1360). */
 const TIME_RULE = 'migrate-time';
 
+/** Rule that takes the factory map hint; it is read again before every pass, because earlier passes make the factory maps (T-1361). */
+const RUN_RULE = 'migrate-run';
 /** Rule that takes the memo hint; it fixes the module that reads the memo, by its local name. */
 const CACHE_RULE = 'migrate-cache';
 /** Rule that takes the same memo hint to build the op generic from the memo, not from the read (T-1261). */
@@ -97,6 +100,25 @@ export function hintRuleOptions(
       .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
       .map((file) => [file, options.get(file) ?? {}]),
   );
+}
+
+/** The factory map hint of every listed file as its current text reads, keyed by relative path (T-1361). */
+async function readFactoryHints(
+  cwd: string,
+  files: readonly string[],
+  ports: Ports,
+): Promise<ReadonlyMap<string, FileHintOptions>> {
+  const texts = new Map<string, string>();
+  for (const file of files) {
+    const absolute = resolve(cwd, file);
+    const text = await ports.fs.readText(absolute).catch(() => undefined);
+    if (text !== undefined) texts.set(absolute.split(sep).join('/'), text);
+  }
+  const hints = new Map<string, FileHintOptions>();
+  for (const [absolute, names] of scanFactoryMapImports(texts)) {
+    hints.set(toRelative(cwd, absolute), { [RUN_RULE]: { factoryMapImports: names } });
+  }
+  return hints;
 }
 
 /** A file the codemod could not read, parse or write. */
@@ -383,11 +405,24 @@ interface CodemodRun {
   readonly plugin: ESLint.Plugin;
   readonly rules: Linter.RulesRecord;
   readonly perFile: readonly Linter.Config[];
+  /** Every listed file, also those that --only leaves unrewritten (the factory map hint reads them all). */
+  readonly files: readonly string[];
+  readonly ruleOptions: Readonly<Record<string, unknown>>;
   readonly channel: KeyChannel;
   readonly errors: Map<string, CodemodWriteError>;
   readonly changed: Set<string>;
   /** Sites a rule offered a fix for in the first pass. */
   readonly applied: SiteDraft[];
+}
+
+/** The per-file configs of one pass: the hints of the start plus the factory map hint of the files as they read now. */
+async function passConfigs(run: CodemodRun): Promise<readonly Linter.Config[]> {
+  const late = hintEntries(
+    await readFactoryHints(run.cwd, run.files, run.ports),
+    run.ruleOptions,
+    run.rules,
+  );
+  return [...run.perFile, ...late];
 }
 
 function failFile(run: CodemodRun, file: string, cause: unknown): void {
@@ -415,7 +450,7 @@ async function readOrEmpty(run: CodemodRun, file: string): Promise<string> {
 
 /** The first pass without fixing: every site a rule would rewrite (they are what the report lists as applied). */
 async function probeApplied(run: CodemodRun, active: readonly string[]): Promise<void> {
-  const eslint = createEslint(run.cwd, run.plugin, run.rules, false, run.perFile);
+  const eslint = createEslint(run.cwd, run.plugin, run.rules, false, await passConfigs(run));
   const probe = await eslint.lintFiles(active.map((file) => resolve(run.cwd, file)));
   for (const result of probe) {
     const file = toRelative(run.cwd, result.filePath);
@@ -493,7 +528,7 @@ async function fixPass(
   readonly fixedAny: boolean;
   readonly residual: readonly SiteDraft[];
 }> {
-  const eslint = createEslint(run.cwd, run.plugin, run.rules, true, run.perFile);
+  const eslint = createEslint(run.cwd, run.plugin, run.rules, true, await passConfigs(run));
   const results = await eslint.lintFiles(active.map((file) => resolve(run.cwd, file)));
   const failed = new Set<string>();
   const residual: SiteDraft[] = [];
@@ -557,6 +592,8 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
     plugin,
     rules,
     perFile,
+    files: options.files,
+    ruleOptions: options.ruleOptions ?? {},
     channel,
     errors: new Map(),
     changed: new Set(),
