@@ -1,10 +1,18 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- stub: signatures only until GREEN */
-import type { ESLint } from 'eslint';
+import { matchesGlob, relative, resolve, sep } from 'node:path';
+import { ESLint } from 'eslint';
+import type { Linter } from 'eslint';
+import { parser } from 'typescript-eslint';
 import type { Ports } from './ports.ts';
 import type { SiteDraft } from './types.ts';
 
 /** Upper bound of fix passes when the caller gives none. */
 export const DEFAULT_MAX_PASSES = 10;
+
+/** Namespace under which the plugin is registered while the codemod runs. */
+const PLUGIN_NAMESPACE = 'be';
+
+/** Prefix of the rules the codemod switches on. */
+const MIGRATE_PREFIX = 'migrate-';
 
 /** Options of one codemod run. Paths are relative to `cwd` and use `/`. */
 export interface CodemodOptions {
@@ -19,7 +27,7 @@ export interface CodemodOptions {
   readonly plugin?: ESLint.Plugin;
 }
 
-/** A file the codemod could not write. */
+/** A file the codemod could not read, parse or write. */
 export interface CodemodWriteError {
   readonly file: string;
   readonly message: string;
@@ -35,11 +43,169 @@ export interface CodemodResult {
   readonly errors: readonly CodemodWriteError[];
 }
 
-function notImplemented(): never {
-  throw new Error('not implemented');
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isPlugin(value: unknown): value is ESLint.Plugin {
+  return isRecord(value) && isRecord(value['rules']);
+}
+
+/** The workspace lint plugin: its `plugin` or default export, or the bare `rules` map. */
+async function loadDefaultPlugin(): Promise<ESLint.Plugin> {
+  const loaded: unknown = await import('@better-effect/lint');
+  if (isRecord(loaded)) {
+    for (const candidate of [loaded['plugin'], loaded['default'], loaded]) {
+      if (isPlugin(candidate)) return candidate;
+    }
+  }
+  throw new Error('@better-effect/lint exports no plugin with rules; pass `plugin` explicitly');
+}
+
+function errorMessage(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
+/** Path relative to `cwd`, with `/` separators. */
+function toRelative(cwd: string, absolute: string): string {
+  return relative(cwd, absolute).split(sep).join('/');
+}
+
+/** First back-quoted token of a diagnostic message (the mapping key of the site). */
+function mappingKey(message: string): string | undefined {
+  return /`([^`]+)`/.exec(message)?.[1];
+}
+
+function ruleName(ruleId: string): string {
+  const prefix = `${PLUGIN_NAMESPACE}/`;
+  return ruleId.startsWith(prefix) ? ruleId.slice(prefix.length) : ruleId;
+}
+
+function buildRules(
+  plugin: ESLint.Plugin,
+  ruleOptions: Readonly<Record<string, unknown>>,
+): Linter.RulesRecord {
+  const rules: Linter.RulesRecord = {};
+  for (const name of Object.keys(plugin.rules ?? {})) {
+    if (!name.startsWith(MIGRATE_PREFIX)) continue;
+    const options = ruleOptions[name];
+    rules[`${PLUGIN_NAMESPACE}/${name}`] = options === undefined ? 'error' : ['error', options];
+  }
+  return rules;
+}
+
+function createEslint(cwd: string, plugin: ESLint.Plugin, rules: Linter.RulesRecord): ESLint {
+  return new ESLint({
+    cwd,
+    overrideConfigFile: true,
+    ignore: false,
+    fix: true,
+    overrideConfig: [
+      {
+        files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
+        plugins: { [PLUGIN_NAMESPACE]: plugin },
+        rules,
+        languageOptions: {
+          parser,
+          parserOptions: { projectService: true, tsconfigRootDir: cwd },
+        },
+      },
+    ],
+  });
+}
+
+/** Replaces `path` through a temp file and a rename; the temp file is removed when a step fails. */
+async function writeAtomic(ports: Ports, path: string, content: string): Promise<void> {
+  const temp = `${path}.be-tmp`;
+  try {
+    await ports.fs.writeText(temp, content);
+    await ports.fs.rename(temp, path);
+  } catch (cause) {
+    await ports.fs.remove(temp).catch(() => undefined);
+    throw cause;
+  }
 }
 
 /** Runs the migrate rules with `fix: true` to a fixpoint and writes every changed file atomically through `ports.fs`. */
-export function runCodemod(_options: CodemodOptions, _ports: Ports): Promise<CodemodResult> {
-  return notImplemented();
+export async function runCodemod(options: CodemodOptions, ports: Ports): Promise<CodemodResult> {
+  const { cwd, only } = options;
+  const maxPasses = options.maxPasses ?? DEFAULT_MAX_PASSES;
+  const plugin = options.plugin ?? (await loadDefaultPlugin());
+  const rules = buildRules(plugin, options.ruleOptions ?? {});
+
+  const errors = new Map<string, CodemodWriteError>();
+  const changed = new Set<string>();
+  const fail = (file: string, cause: unknown): void => {
+    errors.set(file, { file, message: errorMessage(cause) });
+  };
+
+  let active: string[] = [];
+  for (const file of options.files) {
+    if (only !== undefined && !matchesGlob(file, only)) continue;
+    if (await ports.fs.exists(resolve(cwd, file))) active.push(file);
+    else fail(file, new Error(`file not found: ${file}`));
+  }
+
+  let passes = 0;
+  let maxPassesReached = false;
+  let residual: SiteDraft[] = [];
+
+  while (active.length > 0 && passes < maxPasses) {
+    passes += 1;
+    const eslint = createEslint(cwd, plugin, rules);
+    const results = await eslint.lintFiles(active.map((file) => resolve(cwd, file)));
+    const failed = new Set<string>();
+    let fixedAny = false;
+    residual = [];
+    for (const result of results) {
+      const file = toRelative(cwd, result.filePath);
+      const fatal = result.messages.find((message) => message.fatal === true);
+      if (fatal !== undefined) {
+        fail(file, new Error(`${fatal.message} (${String(fatal.line)}:${String(fatal.column)})`));
+        failed.add(file);
+        continue;
+      }
+      for (const message of result.messages) {
+        if (message.ruleId === null) continue;
+        residual.push({
+          rule: ruleName(message.ruleId),
+          messageId: message.messageId ?? '',
+          file,
+          line: message.line,
+          column: message.column,
+          key: mappingKey(message.message),
+          message: message.message,
+        });
+      }
+      if (result.output === undefined) continue;
+      fixedAny = true;
+      try {
+        const current = await ports.fs.readText(resolve(cwd, file));
+        if (result.output !== current) {
+          await writeAtomic(ports, resolve(cwd, file), result.output);
+          changed.add(file);
+        }
+      } catch (cause) {
+        fail(file, cause);
+        failed.add(file);
+      }
+    }
+    if (failed.size > 0) {
+      active = active.filter((file) => !failed.has(file));
+      residual = residual.filter((draft) => !failed.has(draft.file));
+    }
+    if (!fixedAny) break;
+    if (passes === maxPasses) maxPassesReached = true;
+  }
+
+  return {
+    passes,
+    changedFiles: options.files.filter((file) => changed.has(file)),
+    residual,
+    maxPassesReached,
+    errors: options.files.flatMap((file) => {
+      const error = errors.get(file);
+      return error === undefined ? [] : [error];
+    }),
+  };
 }
