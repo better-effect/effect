@@ -822,7 +822,24 @@ const invalid: InvalidCase[] = [
       "import { object, string } from 'valibot';",
       'export const load20 = config(object({ apiKey: secret(string()) }), envSource());',
     ),
-    [at('unlistedSecret', 3, 39, 'apiKey: secret(string())', undefined)],
+    [
+      at(
+        'unlistedSecret',
+        3,
+        39,
+        'apiKey: secret(string())',
+        { path: 'apiKey' },
+        {
+          messageId: 'addSecretPath',
+          output: lines(
+            "import { config, envSource, secret } from '@better-effect/config';",
+            "import { object, string } from 'valibot';",
+            "export const load20 = config(object({ apiKey: secret(string()) }), envSource(), { secrets: [['apiKey']] });",
+          ),
+          data: { path: 'apiKey' },
+        },
+      ),
+    ],
     null,
     {},
   ),
