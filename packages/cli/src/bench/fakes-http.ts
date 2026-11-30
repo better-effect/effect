@@ -1,4 +1,5 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- stub: signatures only until GREEN */
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 
 /** A running fake upstream; disposing it closes the server. */
 export type FakeUpstreams = AsyncDisposable & {
@@ -9,11 +10,28 @@ export type FakeUpstreams = AsyncDisposable & {
 /** Latency of the fake upstreams in the harness (milliseconds). */
 export const UPSTREAM_LATENCY_MS = 5;
 
-function notImplemented(): never {
-  throw new Error('not implemented');
-}
-
 /** Starts a `node:http` server on a free local port that answers every request with 200 and `{"ok":true}` after `latencyMs`. */
-export function startFakeUpstreams(_latencyMs: number): Promise<FakeUpstreams> {
-  return notImplemented();
+export function startFakeUpstreams(latencyMs: number): Promise<FakeUpstreams> {
+  const server = createServer((_request, response) => {
+    setTimeout(() => {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end('{"ok":true}');
+    }, latencyMs);
+  });
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address() as AddressInfo;
+      resolve({
+        url: `http://127.0.0.1:${String(port)}`,
+        [Symbol.asyncDispose]: () =>
+          new Promise<void>((done) => {
+            server.close(() => {
+              done();
+            });
+            server.closeAllConnections();
+          }),
+      });
+    });
+  });
 }

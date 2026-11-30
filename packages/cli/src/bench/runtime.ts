@@ -1,6 +1,11 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- stub: signatures only until GREEN */
-import type { Ports } from '../ports.ts';
+import { isAbsolute, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import type { Clock, Ports } from '../ports.ts';
+import { runInvocations } from './driver.ts';
+import { startFakeUpstreams } from './fakes-http.ts';
+import { series } from './stats.ts';
 import type { Series } from './stats.ts';
+import { runTests } from './tests.ts';
 import type { Worktree } from './types.ts';
 
 /** A built entry of a worktree: its name and the module file (absolute, or relative to the worktree) that exports `handler(event, context)`. */
@@ -58,27 +63,191 @@ export interface RuntimeSeries {
   readonly memory?: { readonly heapAfterGc: Series; readonly peakRss: number };
 }
 
-function notImplemented(): never {
-  throw new Error('not implemented');
+/** Environment variable that tells an entry where the fake upstreams listen. */
+export const UPSTREAM_ENV = 'BE_BENCH_UPSTREAM_URL';
+
+/** Sub-millisecond clock for latencies (the `Clock` port has millisecond resolution). */
+const preciseClock: Clock = { nowMs: () => performance.now() };
+
+type Handler = (event: unknown, context: unknown) => Promise<unknown>;
+
+const isFunction = (value: unknown): value is (...args: readonly unknown[]) => unknown =>
+  typeof value === 'function';
+
+function messageOf(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
+/** Nearest-rank percentile of an ascending list. */
+function percentile(sorted: readonly number[], fraction: number): number {
+  const rank = Math.max(1, Math.ceil(fraction * sorted.length));
+  return sorted[rank - 1] ?? 0;
+}
+
+async function loadHandler(entry: RuntimeEntry, side: Worktree): Promise<Handler> {
+  const file = isAbsolute(entry.file) ? entry.file : join(side.path, entry.file);
+  const loaded: unknown = await import(`${pathToFileURL(file).href}?bench=${String(Date.now())}`);
+  const handler: unknown =
+    typeof loaded === 'object' && loaded !== null ? Reflect.get(loaded, 'handler') : undefined;
+  if (!isFunction(handler)) {
+    throw new Error(`entry \`${entry.name}\` exports no \`handler\` function`);
+  }
+  return async (event, context) => await handler(event, context);
+}
+
+function contextFor(entry: RuntimeEntry): unknown {
+  return {
+    functionName: entry.name,
+    awsRequestId: 'be-bench',
+    getRemainingTimeInMillis: () => 30_000,
+  };
+}
+
+/** Heap in use, after a forced collection when the process runs with `--expose-gc`. */
+function heapAfterGc(): number {
+  const gc: unknown = Reflect.get(globalThis, 'gc');
+  if (isFunction(gc)) gc();
+  return process.memoryUsage().heapUsed;
+}
+
+async function measureLive(
+  side: Worktree,
+  entry: RuntimeEntry,
+  fixtures: readonly RuntimeFixture[],
+  ports: Ports,
+  options: RuntimeOptions,
+): Promise<RuntimeSeries> {
+  const handler = await loadHandler(entry, side);
+  const context = contextFor(entry);
+  const events = fixtures.map((fixture) => fixture.event);
+  let turn = 0;
+  const invoke = (): Promise<unknown> => {
+    const event = events[turn % events.length];
+    turn += 1;
+    return handler(event, context);
+  };
+  await invoke();
+  const upstream = await startFakeUpstreams(options.latencyMs);
+  const previous = process.env[UPSTREAM_ENV];
+  process.env[UPSTREAM_ENV] = upstream.url;
+  try {
+    const throughput: number[] = [];
+    const p50: number[] = [];
+    const p99: number[] = [];
+    const loop: number[] = [];
+    const heaps: number[] = [];
+    for (let round = 0; round < options.rounds; round += 1) {
+      const io = await runInvocations(
+        invoke,
+        events[0],
+        { total: options.invocations, warmup: options.warmup, concurrency: options.concurrency },
+        preciseClock,
+      );
+      const sorted = [...io.latenciesMs].sort((a, b) => a - b);
+      throughput.push(io.elapsedMs === 0 ? 0 : (io.completed / io.elapsedMs) * 1000);
+      p50.push(percentile(sorted, 0.5));
+      p99.push(percentile(sorted, 0.99));
+      if (options.memory) heaps.push(heapAfterGc());
+      const tight = await runInvocations(
+        invoke,
+        events[0],
+        { total: options.loopIterations, warmup: 0, concurrency: 1 },
+        preciseClock,
+      );
+      loop.push((tight.elapsedMs * 1000) / Math.max(1, options.loopIterations));
+    }
+    const cold =
+      options.coldStartRuns > 0
+        ? await coldStart(
+            { ...entry, file: isAbsolute(entry.file) ? entry.file : join(side.path, entry.file) },
+            events[0],
+            options.coldStartRuns,
+            ports,
+          )
+        : undefined;
+    return {
+      entry: entry.name,
+      proxy: false,
+      io: {
+        throughput: series(throughput, 'inv/s'),
+        p50: series(p50, 'ms'),
+        p99: series(p99, 'ms'),
+      },
+      loop: series(loop, 'µs/op'),
+      ...(cold === undefined ? {} : { coldStart: cold }),
+      ...(options.memory
+        ? {
+            memory: {
+              heapAfterGc: series(heaps, 'bytes'),
+              peakRss: process.resourceUsage().maxRSS * 1024,
+            },
+          }
+        : {}),
+    };
+  } finally {
+    if (previous === undefined) Reflect.deleteProperty(process.env, UPSTREAM_ENV);
+    else process.env[UPSTREAM_ENV] = previous;
+    await upstream[Symbol.asyncDispose]();
+  }
 }
 
 /** Measures one entry: I/O throughput and latency, tight loop, memory and cold start; with no fixtures the test suite is the (proxy) workload; an entry that throws gives a `failure` instead of rejecting. */
-export function measureRuntime(
-  _side: Worktree,
-  _entry: RuntimeEntry,
-  _fixtures: readonly RuntimeFixture[],
-  _ports: Ports,
-  _options?: RuntimeOptions,
+export async function measureRuntime(
+  side: Worktree,
+  entry: RuntimeEntry,
+  fixtures: readonly RuntimeFixture[],
+  ports: Ports,
+  options: RuntimeOptions = RUNTIME_DEFAULTS,
 ): Promise<RuntimeSeries> {
-  return notImplemented();
+  try {
+    if (fixtures.length === 0) {
+      await runTests(side, options.rounds, ports);
+      return { entry: entry.name, proxy: true };
+    }
+    return await measureLive(side, entry, fixtures, ports, options);
+  } catch (cause) {
+    return { entry: entry.name, proxy: fixtures.length === 0, failure: messageOf(cause) };
+  }
 }
 
+/** Child program of a cold start: import the entry, call it once, print the time since the process began. */
+const COLD_START_PROGRAM = [
+  "const { pathToFileURL } = await import('node:url');",
+  'const [file, json] = process.argv.slice(1);',
+  'const loaded = await import(pathToFileURL(file).href);',
+  'await loaded.handler(JSON.parse(json), {});',
+  'console.log(JSON.stringify({ coldStartMs: performance.now() }));',
+].join('\n');
+
 /** Starts a fresh process per run that imports the entry and calls it once with `event`; the child prints `{"coldStartMs": <number>}`; a failing child rejects with its stderr. */
-export function coldStart(
-  _entry: RuntimeEntry,
-  _event: unknown,
-  _runs: number,
-  _ports: Ports,
+export async function coldStart(
+  entry: RuntimeEntry,
+  event: unknown,
+  runs: number,
+  ports: Ports,
 ): Promise<Series> {
-  return notImplemented();
+  const times: number[] = [];
+  for (let run = 0; run < runs; run += 1) {
+    const result = await ports.exec.run(
+      process.execPath,
+      ['--input-type=module', '-e', COLD_START_PROGRAM, entry.file, JSON.stringify(event ?? null)],
+      process.cwd(),
+    );
+    if (result.code !== 0) {
+      throw new Error(
+        `cold start of \`${entry.name}\` failed (exit ${String(result.code)}): ${result.stderr.trim()}`,
+      );
+    }
+    const last = result.stdout.trim().split('\n').pop() ?? '';
+    const parsed: unknown = JSON.parse(last);
+    const value: unknown =
+      typeof parsed === 'object' && parsed !== null
+        ? Reflect.get(parsed, 'coldStartMs')
+        : undefined;
+    if (typeof value !== 'number') {
+      throw new Error(`cold start of \`${entry.name}\` printed no coldStartMs: ${last}`);
+    }
+    times.push(value);
+  }
+  return series(times, 'ms');
 }
