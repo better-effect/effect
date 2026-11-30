@@ -198,7 +198,7 @@ Unit tests are generated from this BDD description.
 */
 import { describe, expect, it } from '@rstest/core';
 import { op, run, timeout } from '@better-effect/core';
-import type { Outcome } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
 import { fakeClock } from '../src/index.ts';
 import { early, flush, flushAll, untilAborted, watch } from './support/async.ts';
 
@@ -457,7 +457,7 @@ describe('test/fake-clock', () => {
     });
     const controller = new AbortController();
     const reason = new Error('abort reason');
-    const pending: Promise<Outcome<never, never>> = early(
+    const pending: Promise<Result<never, never>> = early(
       run(target, {}, { clock, signal: controller.signal }),
     );
     const watcher = watch(pending);

@@ -5,13 +5,13 @@ Feature: core/run
   So that the edge of a program switches on a plain outcome and never needs try/catch
 
   Phase 3 rewrite (T-606). Replaces the phase 2 pair run / runOrThrow. Governing rules: DL-27 (never throws; one runner), DV-01, DV-02, DV-03, DV-04, CC-01, G2 section 3.2 interface 1 and RT-01 (presented, not yet confirmed by the user), QS-19, QS-29, CF-01, CF-02, CF-04; D-36 / Q-U-P02-11 (run(op) without deps kept); V-31 (the name RunContext is kept).
-  Marked with a flag: the defect kind carries its object in the field `error` (CF-04: DV-03 and RT-01 spell it `error`, core.d.ts says `defect`), cheap to flip. A body that ignores an abort and then returns keeps its value (Q-RP-09).
+  The defect kind carries its object in the field `defect` (DL-62 closes CF-04 on the core.d.ts spelling); the lost endings are the field `errors` (DL-46); `Result` is the only result type (DL-62). A body that ignores an abort and then returns keeps its value (Q-RP-09).
   Shapes: run resolves exactly one of
     { kind: 'ok', value }
     { kind: 'failure', error }
-    { kind: 'defect', error }
+    { kind: 'defect', defect }
     { kind: 'aborted', reason }
-  and a failure, defect or aborted outcome carries an optional `suppressed` array that is absent when nothing was lost.
+  and a failure, defect or aborted outcome carries an optional `errors` array that is absent when nothing was lost.
   The internal op call protocol (calling an op directly gives Promise<Result>, with defects and aborts as rejections) is not the public edge; it is described in the op feature.
   Fixtures: class NotFound extends Tagged('NotFound')<{ message: string; id: string }> {}.
   Helpers (RED-SPEC): a gate (a promise plus open and reject handles), a manual clock, a counting AbortSignal listener probe, an unhandled-rejection probe collecting process-level "unhandledRejection" events. Every scenario that has a body ignoring its signal opens its gate before the end, so no spec can hang.
@@ -25,14 +25,14 @@ Feature: core/run
     Given an op whose body returns 1
     When I await run(op, {})
     Then the result is { kind: 'ok', value: 1 }
-    And the result has no key named "error" and no key named "suppressed"
+    And the result has no key named "error" and no key named "errors"
 
   @B-Effect-coreconc01-06 @D-36 @DL-27 @phase3
   Scenario: run drives the op call and reshapes its result
     Given an op needing deps { n: number } that returns deps.n * 2
     When I call run(op, { n: 4 }, ctx) and, separately, op({ n: 4 }, ctx) with the same ctx
     Then run resolves { kind: 'ok', value: 8 }
-    And the direct call resolves the internal result { ok: true, value: 8 }
+    And the direct call resolves the internal result { kind: 'ok', value: 8 }
     And the context seen by the body is the same object in both calls
 
   @B-Effect-coreconc01-06 @D-36 @Q-U-P02-11 @DL-27 @phase3
@@ -87,9 +87,9 @@ Feature: core/run
   @B-Result-coreother04-04 @DL-27 @CF-02 @phase3 @upstream:Result.test.ts:186
   Scenario: a Result unwrapped by hand throws whatever the caller throws
     Given r = err(f) with f = new NotFound({ message: "x", id: "1" })
-    And a body that does "if (!r.ok) throw r.error"
+    And a body that does "if (r.kind !== 'ok') throw r.error"
     When I await run(op)
-    Then it resolves { kind: 'defect', error: f } with the identical object
+    Then it resolves { kind: 'defect', defect: f } with the identical object
     # the failing branch of a Result is turned into a typed failure with fail(r.error), not by throwing
 
   @B-Result-coreother04-04 @DL-27 @D-01 @phase3
@@ -110,15 +110,15 @@ Feature: core/run
   Scenario: a thrown Error resolves as a defect with the same object and its original stack
     Given an op whose body throws e = new Error("boom") from a function named explodeHere
     When I await run(op)
-    Then it resolves { kind: 'defect', error: e } and error is e (Object.is)
+    Then it resolves { kind: 'defect', defect: e } and defect is e (Object.is)
     And error.stack still contains "explodeHere"
-    And the outcome is not an OpFailure and not a wrapper of any kind
+    And the outcome is not a wrapper of any kind
 
   @B-Effect-coreconc01-06 @DV-03 @DL-27 @phase3
   Scenario Outline: a thrown value that is not an Error is kept as it is
     Given an op whose body throws <thrown>
     When I await run(op)
-    Then it resolves { kind: 'defect', error: <thrown> } with exactly that value (Object.is)
+    Then it resolves { kind: 'defect', defect: <thrown> } with exactly that value (Object.is)
 
     Examples:
       | thrown                     |
@@ -134,13 +134,13 @@ Feature: core/run
     Given the function () => { throw new Error("sync") } used as an op
     When I call run(fn) without awaiting
     Then the call returns a Promise and does not throw
-    And awaiting it resolves { kind: 'defect', error } with that very Error
+    And awaiting it resolves { kind: 'defect', defect } with that very Error
 
   @B-Effect-coreconc01-06 @DL-27 @DV-01 @phase3
   Scenario: a hand-written op that returns a rejected promise resolves a defect
     Given the function () => Promise.reject(d) with d = { code: "rejected" }
     When I await run(fn)
-    Then it resolves { kind: 'defect', error: d } with the identical object
+    Then it resolves { kind: 'defect', defect: d } with the identical object
 
   @new @DL-27 @DV-01 @QS-29 @phase3
   Scenario Outline: the promise of run never rejects, whatever the ending
@@ -209,8 +209,8 @@ Feature: core/run
     Given a gate and a body that awaits the gate without looking at its signal and then throws d = new Error("late failure")
     And a controller on the run
     When the controller aborts with "stop" and then the test rejects the gate with d
-    Then the run resolves { kind: 'defect', error: d }
-    And suppressed contains "stop"
+    Then the run resolves { kind: 'defect', defect: d }
+    And errors contains "stop"
 
   @B-Effect-coreconc01-58 @DL-27 @phase3
   Scenario: the signal given to run is handed to the body unchanged
@@ -230,28 +230,28 @@ Feature: core/run
     Given a body that holds "await using" a resource whose dispose throws c = new Error("cleanup-broke")
     And the body waits on its signal inside that block
     When the controller aborts with "halt"
-    Then the run resolves { kind: 'defect', error: c }
-    And suppressed contains "halt"
+    Then the run resolves { kind: 'defect', defect: c }
+    And errors contains "halt"
     And a test that awaits the run sees the defect without any extra listener on the process
 
-  # ---------------------------------------------------------------- precedence and suppressed
+  # ---------------------------------------------------------------- precedence and errors
 
   @new @QS-19 @DL-15 @DV-04 @CC-01 @phase3
-  Scenario: defect beats failure beats abort, the others are kept in suppressed
+  Scenario: defect beats failure beats abort, the others are kept in errors
     Given all of three children on a manual clock: child A fails with "f" at 10 ms, child B throws d = new Error("bug") at 20 ms, child C waits on its signal
     And a controller on the run that aborts with "halt" at 5 ms
     When the clock advances by 20 ms
-    Then the run resolves { kind: 'defect', error: d }
-    And suppressed holds exactly the two values "f" and "halt" (compared as a set)
-    And the same op without the throwing child resolves { kind: 'failure', error: "f" } with suppressed holding "halt"
-    And the same op with only the abort resolves { kind: 'aborted', reason: "halt" } with no suppressed key
+    Then the run resolves { kind: 'defect', defect: d }
+    And errors holds exactly the two values "f" and "halt" (compared as a set)
+    And the same op without the throwing child resolves { kind: 'failure', error: "f" } with errors holding "halt"
+    And the same op with only the abort resolves { kind: 'aborted', reason: "halt" } with no errors key
 
   @new @DV-02 @DL-27 @phase3
   Scenario: the outcome is flat, there is no cause tree
     Given an op that fails with "e" while its cleanup also throws c = new Error("c")
     When I await run(op)
-    Then the outcome keys are exactly "kind", "error" and "suppressed"
-    And outcome.error is c and outcome.suppressed is a plain array holding "e"
+    Then the outcome keys are exactly "kind", "defect" and "errors"
+    And outcome.defect is c and outcome.errors is a plain array holding "e"
     And the outcome has no key named "cause" and no nested outcome object
 
   # ---------------------------------------------------------------- removed names
@@ -269,7 +269,7 @@ Feature: core/run
     Given an op typed with deps { db: Db }
     Then run(op) is a compile error
     And run(op, {}) is a compile error because "db" is missing
-    And run(op, { db }) compiles and has the type Promise of Outcome of the op's value and failures
+    And run(op, { db }) compiles and has the type Promise of Result of the op's value and failures
 
   @new @D-36 @Q-U-P02-11 @phase3
   Scenario: run without deps compiles when the empty object satisfies the deps type
@@ -294,7 +294,7 @@ import { err, ok } from '../src/result.ts';
 import type { Result } from '../src/result.ts';
 import { run } from '../src/run.ts';
 import { Tagged } from '../src/tagged.ts';
-import type { Op, Outcome, RunContext } from '../src/types.ts';
+import type { Op, RunContext } from '../src/types.ts';
 import { expectType, typeOnly } from './support/expect-type.ts';
 import { abortListenerCount } from './support/listeners.ts';
 import { manualClock } from './support/manual-clock.ts';
@@ -397,9 +397,9 @@ function keysOf(value: unknown): string[] {
   return typeof value === 'object' && value !== null ? Object.keys(value).sort() : [];
 }
 
-function expectDefect(outcome: Outcome<unknown, unknown>, error: unknown): void {
+function expectDefect(outcome: Result<unknown, unknown>, error: unknown): void {
   expect(outcome.kind).toBe('defect');
-  expect(outcome.kind === 'defect' && Object.is(outcome.error, error)).toBe(true);
+  expect(outcome.kind === 'defect' && Object.is(outcome.defect, error)).toBe(true);
 }
 
 describe('core/run', () => {
@@ -410,7 +410,7 @@ describe('core/run', () => {
     const outcome = await run(one, {});
     expect(outcome).toEqual({ kind: 'ok', value: 1 });
     expect('error' in outcome).toBe(false);
-    expect('suppressed' in outcome).toBe(false);
+    expect('errors' in outcome).toBe(false);
   });
 
   it('[B-Effect-coreconc01-06] run drives the op call and reshapes its result', async () => {
@@ -427,7 +427,7 @@ describe('core/run', () => {
     const viaRun = await run(spy, { n: 4 }, ctx);
     const direct = await spy({ n: 4 }, ctx);
     expect(viaRun).toEqual({ kind: 'ok', value: 8 });
-    expect(direct).toEqual({ ok: true, value: 8 });
+    expect(direct).toEqual({ kind: 'ok', value: 8 });
     expect(seen).toHaveLength(2);
     expect(seen[0]).toBe(ctx);
     expect(seen[1]).toBe(ctx);
@@ -510,7 +510,7 @@ describe('core/run', () => {
     const r = lookup(failure);
     const unwrapping = op()(async () => {
       await Promise.resolve();
-      if (!r.ok) throw r.error;
+      if (r.kind === 'failure') throw r.error;
       return 1;
     });
     expectDefect(await run(unwrapping), failure);
@@ -546,9 +546,9 @@ describe('core/run', () => {
     const outcome = await run(crashing);
     expectDefect(outcome, boom);
     expect(
-      outcome.kind === 'defect' && outcome.error instanceof Error ? outcome.error.stack : '',
+      outcome.kind === 'defect' && outcome.defect instanceof Error ? outcome.defect.stack : '',
     ).toBe(stackAtCreation);
-    expect(keysOf(outcome)).toEqual(['error', 'kind']);
+    expect(keysOf(outcome)).toEqual(['defect', 'kind']);
   });
 
   const thrownRows: readonly (readonly [string, () => unknown])[] = [
@@ -759,7 +759,7 @@ describe('core/run', () => {
       gate.reject(late);
       const outcome = await running;
       expectDefect(outcome, late);
-      expect(outcome.kind === 'defect' ? outcome.suppressed : undefined).toContain('stop');
+      expect(outcome.kind === 'defect' ? outcome.errors : undefined).toContain('stop');
     },
     COOPERATIVE_TIMEOUT,
   );
@@ -839,17 +839,17 @@ describe('core/run', () => {
         controller.abort('halt');
         const outcome = await running;
         expectDefect(outcome, cleanupError);
-        expect(outcome.kind === 'defect' ? outcome.suppressed : undefined).toContain('halt');
+        expect(outcome.kind === 'defect' ? outcome.errors : undefined).toContain('halt');
       });
       expect(unhandled).toEqual([]);
     },
     COOPERATIVE_TIMEOUT,
   );
 
-  // ---------------------------------------------------------------- precedence and suppressed
+  // ---------------------------------------------------------------- precedence and errors
 
   it(
-    '[new] defect beats failure beats abort, the others are kept in suppressed',
+    '[new] defect beats failure beats abort, the others are kept in errors',
     async () => {
       const bug = new Error('bug');
       const clock = manualClock();
@@ -882,18 +882,18 @@ describe('core/run', () => {
 
       const full = await runWith([childA, childB, childC], 5);
       expectDefect(full, bug);
-      const lost = full.kind === 'defect' ? (full.suppressed ?? []) : [];
+      const lost = full.kind === 'defect' ? (full.errors ?? []) : [];
       expect(lost).toHaveLength(2);
       expect(new Set(lost)).toEqual(new Set(['f', 'halt']));
 
       const noThrow = await runWith([childA, childC], 5);
       expect(noThrow.kind).toBe('failure');
       expect(noThrow.kind === 'failure' ? noThrow.error : undefined).toBe('f');
-      expect(noThrow.kind === 'failure' ? noThrow.suppressed : undefined).toEqual(['halt']);
+      expect(noThrow.kind === 'failure' ? noThrow.errors : undefined).toEqual(['halt']);
 
       const onlyAbort = await runWith([childC], 5);
       expect(onlyAbort).toEqual({ kind: 'aborted', reason: 'halt' });
-      expect('suppressed' in onlyAbort).toBe(false);
+      expect('errors' in onlyAbort).toBe(false);
       expect(clock.pending()).toBe(0);
     },
     COOPERATIVE_TIMEOUT,
@@ -907,9 +907,9 @@ describe('core/run', () => {
       return fail('e');
     });
     const outcome = await run(failingWithCleanup);
-    expect(keysOf(outcome)).toEqual(['error', 'kind', 'suppressed']);
+    expect(keysOf(outcome)).toEqual(['defect', 'errors', 'kind']);
     expectDefect(outcome, cleanupError);
-    const lost = outcome.kind === 'defect' ? outcome.suppressed : undefined;
+    const lost = outcome.kind === 'defect' ? outcome.errors : undefined;
     expect(Array.isArray(lost)).toBe(true);
     expect(lost).toEqual(['e']);
     expect('cause' in outcome).toBe(false);
@@ -940,7 +940,7 @@ describe('core/run', () => {
       void run(needsDb);
       // @ts-expect-error "db" is missing
       void run(needsDb, {});
-      expectType<Promise<Outcome<string, NotFound>>>()(run(needsDb, { db }));
+      expectType<Promise<Result<string, NotFound>>>()(run(needsDb, { db }));
     });
     expect(true).toBe(true);
   });

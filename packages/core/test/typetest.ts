@@ -36,9 +36,8 @@ import type {
   Deps,
   ErrorOf,
   Op,
-  Outcome,
-  Resource,
   Result,
+  Resource,
   RunContext,
   SleepOptions,
   Timeout,
@@ -121,7 +120,7 @@ declare const cache: Cache;
   const plain = op()(async ({ now }) => now());
   expectType<Op<number, never, {}>>()(plain);
 
-  const byHand: Op<number, never, {}> = async () => ({ ok: true, value: 1 });
+  const byHand: Op<number, never, {}> = async () => ({ kind: 'ok', value: 1 });
   void byHand;
 
   const p1: Promise<Result<User, NotFound | DbError>> = loadUser('1')({ db });
@@ -182,7 +181,7 @@ declare const cache: Cache;
 // @scenario run
 async function running() {
   const signal = new AbortController().signal;
-  expectType<Promise<Outcome<{ user: User; at: number }, NotFound | DbError | Forbidden>>>()(
+  expectType<Promise<Result<{ user: User; at: number }, NotFound | DbError | Forbidden>>>()(
     run(adminPage('42'), { db }, { signal }),
   );
   const o = await run(adminPage('42'), { db }, { signal });
@@ -194,7 +193,7 @@ async function running() {
       expectType<NotFound | DbError | Forbidden>()(o.error);
       break;
     case 'defect':
-      expectType<unknown>()(o.error);
+      expectType<unknown>()(o.defect);
       break;
     case 'aborted':
       expectType<unknown>()(o.reason);
@@ -211,7 +210,7 @@ async function running() {
   await run(adminPage('42'), { db }, { clok: { now: () => 0, sleep: () => Promise.resolve() } });
 
   const n = await run(op()(async () => 1));
-  expectType<Outcome<number, never>>()(n);
+  expectType<Result<number, never>>()(n);
   await run(
     op()(async () => 1),
     {},
@@ -233,6 +232,8 @@ import type { runOrThrow } from '../src/index.ts';
 import type { OpFailure } from '../src/index.ts';
 // @ts-expect-error fromPromise is replaced by airlock
 import type { fromPromise } from '../src/index.ts';
+// @ts-expect-error Outcome is gone, Result is the one result type
+import type { Outcome } from '../src/index.ts';
 {
   const present: typeof airlock = airlock;
   void present;
@@ -246,10 +247,10 @@ async function exhaustive(target: Op<number, NotFound, {}>) {
       return o.value;
     case 'failure':
       expectType<NotFound>()(o.error);
-      expectType<readonly unknown[] | undefined>()(o.suppressed);
+      expectType<readonly unknown[] | undefined>()(o.errors);
       return 0;
     case 'defect':
-      expectType<unknown>()(o.error);
+      expectType<unknown>()(o.defect);
       return 1;
     case 'aborted':
       expectType<unknown>()(o.reason);
@@ -306,10 +307,14 @@ async function earlyRead(target: Op<number, NotFound, {}>) {
 {
   const a = ok(42);
   const b = err('boom');
-  expectType<{ readonly ok: true; readonly value: number }>()(a);
-  expectType<{ readonly ok: false; readonly error: string }>()(b);
+  expectType<{ readonly kind: 'ok'; readonly value: number }>()(a);
+  expectType<{
+    readonly kind: 'failure';
+    readonly error: string;
+    readonly errors?: readonly unknown[];
+  }>()(b);
   const r: Result<number, string> = Math.random() > 0.5 ? a : b;
-  if (r.ok) expectType<number>()(r.value);
+  if (r.kind === 'ok') expectType<number>()(r.value);
   else expectType<string>()(r.error);
   // @ts-expect-error value does not exist before narrowing
   void r.value;
@@ -369,7 +374,7 @@ async function providing() {
 
 // @scenario settle
 async function observing() {
-  expectType<Op<Outcome<User, NotFound | DbError>, never, { db: Db }>>()(settle(loadUser('1')));
+  expectType<Op<Result<User, NotFound | DbError>, never, { db: Db }>>()(settle(loadUser('1')));
   const body = op<{ deps: { db: Db } }>()(async ({ use }) => {
     const o = await use(settle(loadUser('1')));
     switch (o.kind) {
@@ -378,7 +383,7 @@ async function observing() {
       case 'failure':
         return o.error._tag;
       case 'defect':
-        return String(o.error);
+        return String(o.defect);
       case 'aborted':
         return String(o.reason);
       default:
@@ -397,7 +402,7 @@ async function observing() {
   await settle(loadUser('1')).kind;
   op<{ errors: Forbidden; deps: { db: Db } }>()(async ({ use, fail }) => {
     const res = await use(asResult(loadUser('1')));
-    if (!res.ok) return fail(new Forbidden());
+    if (res.kind !== 'ok') return fail(new Forbidden());
     // @ts-expect-error use takes an op, never a Result
     await use(res);
     return res.value;
@@ -492,7 +497,7 @@ async function observing() {
   // @ts-expect-error the classifier is required
   airlock((signal: AbortSignal) => dial('db://', { signal }));
   // @ts-expect-error release receives the value only
-  resource(connect, (c: Conn, outcome: Outcome<unknown, unknown>) => c.close());
+  resource(connect, (c: Conn, outcome: Result<unknown, unknown>) => c.close());
   op<{ errors: ConnectFailed }>()(async ({ use }) => {
     // @ts-expect-error an async disposable needs await using
     using db2 = await use(conn);
@@ -566,7 +571,7 @@ async function observing() {
   });
   op<{ deps: { db: Db } }>()(async ({ use }) => {
     const e = await use(settle(timeout(loadUser('1'), 1)));
-    expectType<Outcome<User, NotFound | DbError | Timeout>>()(e);
+    expectType<Result<User, NotFound | DbError | Timeout>>()(e);
     return 1;
   });
 }

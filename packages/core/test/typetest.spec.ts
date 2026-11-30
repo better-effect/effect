@@ -2,7 +2,7 @@
 # core/typetest
 
 Source: T-151, rewritten by T-626 (phase 3, wave P3-A). No ledger rows. Driven by docs/architecture/phase2/core.typetest.ts (sections 1 to 14, 38 expected-error lines), core.d.ts, core.md (compile-time guarantees), DL-02, D-36, Q-API-core-07, BP-02, BP-03, BP-04.
-Phase 3 notes (T-626): `run` returns `Promise<Outcome<A, E>>` and never rejects (DL-27, QS-29, DV-01); `runOrThrow` and `OpFailure` are gone, `fromPromise` is replaced by `airlock` (DL-29, CC-17); `Outcome` is a flat union of four kinds checked by an exhaustive switch (DV-02), the defect kind carries `error` (CF-04); `Clock.sleep(ms, options?)` takes `{ signal }` (DL-25, V-01); `scope`, `spawn`, `Task` and the scope type checks (old section 10) belong to wave B and move to the scope unit (T-643). Flags: Q-RP-01 the airlock union is checked by assignment to an annotation; CF-04 field name `error`. Sections that keep their text are unchanged from phase 2; changed or new sections carry @phase3. Calling an op directly still gives `Promise<Result<A, E>>` (internal protocol); only `run` and `settle` give outcomes.
+Phase 3 notes (T-626): `run` returns `Promise<Result<A, E>>` and never rejects (DL-27, QS-29, DV-01); `runOrThrow` and `OpFailure` are gone, `fromPromise` is replaced by `airlock` (DL-29, CC-17); `Result` is a flat union of four kinds checked by an exhaustive switch (DV-02), the defect kind carries `defect` and there is one `Result` type, `Outcome` is gone (DL-62); `Clock.sleep(ms, options?)` takes `{ signal }` (DL-25, V-01); `scope`, `spawn`, `Task` and the scope type checks (old section 10) belong to wave B and move to the scope unit (T-643). Flags: Q-RP-01 the airlock union is checked by assignment to an annotation. Sections that keep their text are unchanged from phase 2; changed or new sections carry @phase3. Calling an op directly still gives `Promise<Result<A, E>>` (internal protocol); only `run` and `settle` give outcomes.
 Tags: `@typetest:<n>` per section of the fixture file. Decisions: `@D-36` (AnyOp without any, no brand), `@core-A10`.
 How RED-SPEC checks this: the fixture file `packages/core/test/typetest.ts` (adapted: imports from `../src/index.ts`, `AnyOp = Op<unknown, unknown, never>`, no `any`, no non-null assertion) is compiled by the type checker with the repo's strict flags; the spec spawns the compiler and asserts exit code 0 and an empty diagnostics list. Each line marked as an expected error must still be an error: when it stops being one the compiler reports an unused-directive error and the spec fails. The unit may be green on arrival (see task); a fix-only GREEN then adjusts signatures.
 Fixture vocabulary: User { id, admin }, Db, Cache, Conn; failures NotFound { id }, DbError { cause }, Forbidden; ops loadUser(id) (errors NotFound or DbError, deps db) and adminPage(id) (adds Forbidden, returns { user, at }). `expectType<T>()(value)` is the exact-equality helper.
@@ -40,7 +40,7 @@ Feature: core/typetest
     And adminPage("1") has exactly Op<{ user: User; at: number }, NotFound | DbError | Forbidden, { db: Db }>
     And ValueOf, ErrorOf and Deps of loadUser's type are User, NotFound | DbError and { db: Db }
     And op()(async ({ now }) => now()) has exactly Op<number, never, {}>
-    And a hand written async function returning { ok: true, value: 1 } is assignable to Op<number, never, {}>
+    And a hand written async function returning { kind: 'ok', value: 1 } is assignable to Op<number, never, {}>
     And calling loadUser("1")({ db }) gives Promise<Result<User, NotFound | DbError>> and a context object as second argument is accepted
     And passing an AbortSignal directly as the second argument is a compile error (the old call shape is gone)
 
@@ -62,32 +62,33 @@ Feature: core/typetest
 
   @typetest:5 @D-36 @Q-API-core-07 @DL-27 @DV-01 @QS-29 @CF-01 @phase3
   Scenario: run returns a promise of the outcome and checks its arguments
-    Then run(adminPage("42"), { db }, { signal }) has the exact type Promise of Outcome<{ user: User; at: number }, NotFound | DbError | Forbidden>
+    Then run(adminPage("42"), { db }, { signal }) has the exact type Promise of Result<{ user: User; at: number }, NotFound | DbError | Forbidden>
     And there is no overload of run that returns the bare value A and no overload that returns Result
-    And on the ok branch value has that exact type, on the failure branch error is NotFound | DbError | Forbidden, on the defect branch error is unknown and on the aborted branch reason is unknown
+    And on the ok branch value has that exact type, on the failure branch error is NotFound | DbError | Forbidden, on the defect branch defect is unknown and on the aborted branch reason is unknown
     And these are compile errors:
       | statement                                       | why                                 |
       | run(adminPage("42"))                            | deps required when declared         |
       | run(adminPage("42"), {})                        | required dep missing                |
       | run(adminPage("42"), { db: "postgres://" })     | dep of wrong type                   |
       | run(adminPage("42"), { db }, { clok: clock })   | unknown context field               |
-    And run(op()(async () => 1)) with no deps compiles and has type Promise of Outcome<number, never>
+    And run(op()(async () => 1)) with no deps compiles and has type Promise of Result<number, never>
     And run with deps {} and a context holding only random compiles
     And passing an object variable with extra keys as deps compiles
     And a Clock with now, sleep(ms, options?) and monotonic and a RunContext with clock and random are assignable
 
-  @typetest:5 @DL-27 @CF-02 @phase3
+  @typetest:5 @DL-27 @CF-02 @DL-62 @phase3
   Scenario: the removed runners are not part of the entry
     Then a fixture line that imports runOrThrow or OpFailure from the entry is a compile error (no such export)
     And a fixture line that imports fromPromise from the entry is a compile error
+    And a fixture line that imports the type Outcome from the entry is a compile error (one `Result` type, DL-62)
     And the entry's declared exports include airlock
 
   @typetest:5 @DV-02 @DL-27 @phase3
   Scenario: a switch over the four outcome kinds is exhaustive and three cases are not
-    Given o of type Outcome<number, NotFound> obtained from await run(op)
+    Given o of type Result<number, NotFound> obtained from await run(op)
     Then a switch (o.kind) with cases "ok", "failure", "defect" and "aborted" and a default that assigns o to a variable of type never compiles
     And the same switch with only three of the four cases makes the never assignment a compile error
-    And inside case "failure" the field error has the type NotFound and suppressed has the type readonly unknown[] | undefined
+    And inside case "failure" the field error has the type NotFound and errors has the type readonly unknown[] | undefined
     And inside case "defect" the field error has the type unknown
     And inside case "aborted" the field reason has the type unknown
     And reading o.error before narrowing is a compile error, because the "ok" and "aborted" kinds have no error field
@@ -102,7 +103,7 @@ Feature: core/typetest
   Scenario: Result is a plain data union that narrows
     Then ok(42) has the exact type { readonly ok: true; readonly value: number }
     And err("boom") has the exact type { readonly ok: false; readonly error: string }
-    And after checking r.ok the value is number and the else branch has error string
+    And after checking r.kind === 'ok' the value is number and the else branch has error string
     And reading r.value before narrowing is a compile error
 
   @typetest:7 @Q-API-core-01 @D-37
@@ -130,7 +131,7 @@ Feature: core/typetest
 
   @typetest:9 @D-01 @D-02
   Scenario: settle, asResult and shield types and misuse
-    Then settle(loadUser("1")) has exactly Op<Outcome<User, NotFound | DbError>, never, { db: Db }>
+    Then settle(loadUser("1")) has exactly Op<Result<User, NotFound | DbError>, never, { db: Db }>
     And in an op that declares no errors, a switch over o.kind with cases ok, failure, defect, aborted and a never-typed default compiles
     And asResult(loadUser("1")) has exactly Op<Result<User, NotFound | DbError>, never, { db: Db }>
     And shield keeps all three type arguments unchanged
@@ -206,7 +207,7 @@ Feature: core/typetest
     And use(orElse(loadUser("1"), async () => "later")) has exactly User | string
     And use(orElse(loadUser("1"), (cause) => { throw ... })) has exactly User and adds no deps and no failures
     And use(orElse(loadUser("1"), (e) => e._tag === "NotFound" ? cachedOpNeedingCache : 0)) in a parent without cache is a compile error
-    And in an op that declares only db, use(settle(timeout(loadUser("1"), 1))) has exactly Outcome<User, NotFound | DbError | Timeout>
+    And in an op that declares only db, use(settle(timeout(loadUser("1"), 1))) has exactly Result<User, NotFound | DbError | Timeout>
 
   @typetest:3 @DL-02 @QS-38 @phase3
   Scenario: use of a sub-op with an undeclared error or dep is a one-line type error that names it
@@ -438,7 +439,7 @@ describe('core/typetest', () => {
   it(
     '[new] the removed runners are not part of the entry',
     () => {
-      expectRegionClean('removed-runners', 3);
+      expectRegionClean('removed-runners', 4);
     },
     COMPILE_TIMEOUT_MS,
   );
