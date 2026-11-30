@@ -5,6 +5,7 @@ import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { depKey } from '../../kit/names.ts';
 import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
+import { isClockFixture } from '../migrate-time/clock-fixture.ts';
 import { descendantsOf, enclosingFunction, identifierName, spanningReplacement } from './edits.ts';
 import type { Edit } from './edits.ts';
 
@@ -174,6 +175,9 @@ export function mergeItems(
       items.push(entry);
     } else if (member !== undefined) {
       return undefined;
+    } else if (isClockFixture(arg, sourceCode, bindings)) {
+      // A clock is a run option, not a map: a spread would hand `wire` a non-function (T-1333).
+      items.push(`clock: () => ${sourceCode.getText(asNode(arg))}`);
     } else {
       items.push(plainDepsEntry(sourceCode, arg, plain) ?? `...${sourceCode.getText(asNode(arg))}`);
     }
