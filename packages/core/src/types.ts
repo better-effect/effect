@@ -1,16 +1,6 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` is the intended "no deps" type: neutral element of intersection, and `{} extends R` detects optional deps */
 import type { Result } from './result.ts';
 
-export type Outcome<A, E> =
-  | { readonly kind: 'ok'; readonly value: A }
-  | { readonly kind: 'failure'; readonly error: E; readonly suppressed?: readonly unknown[] }
-  | { readonly kind: 'defect'; readonly error: unknown; readonly suppressed?: readonly unknown[] }
-  | {
-      readonly kind: 'aborted';
-      readonly reason: unknown;
-      readonly suppressed?: readonly unknown[];
-    };
-
 export interface Clock {
   now(): number;
   sleep(ms: number, options?: SleepOptions): Promise<void>;
@@ -102,7 +92,7 @@ export interface SpawnOptions {
   readonly signal?: AbortSignal;
 }
 export interface Task<A, E> {
-  readonly done: Promise<Outcome<A, E>>;
+  readonly done: Promise<Result<A, E>>;
   abort(reason?: unknown): void;
 }
 export interface Scope<E, R> {

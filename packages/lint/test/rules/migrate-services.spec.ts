@@ -10,7 +10,7 @@ Rewrites:
 - A service class whose static members are layers (`static readonly alb = Layer.effect(this, ...)`) becomes the interface plus an exported factory constant `<key><Member>` next to it, holding the entry; `this` as the tag is dropped.
 - `Layer.succeed(X, impl)` becomes the factory entry `{ x: () => impl }`; `Layer.sync(X, f)` becomes `{ x: f }`; `Layer.effect(X, eff)` becomes `{ x: () => eff }` where `eff` is the already migrated op (wire runs it with the deps built so far; its typed failure joins the error type of `deps`, so nothing is thrown).
 - `Layer.mergeAll(a, b)`, `Layer.merge(a, b)`, `Layer.provide(a, b)` and `Layer.provideMerge(a, b)` become spreads of factory maps in the order of the arguments (wire resolves the graph from the keys that factories read).
-- `ManagedRuntime.make(layer)` becomes `wire(layer)`; `runtime.runPromise(x)` becomes the hoisted run over the handle, `run(op()(async function <file stem>_L<line>({ use }) { return use(provide(x, await use(rt.deps))); }), {})`, plus the kind check of migrate-run (`if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;`) (Q-RP-02); `runtime.dispose()` becomes `await rt[Symbol.asyncDispose]()`. The enclosing arrow function gets a block body when it had an expression body.
+- `ManagedRuntime.make(layer)` becomes `wire(layer)`; `runtime.runPromise(x)` becomes the hoisted run over the handle, `run(op()(async function <file stem>_L<line>({ use }) { return use(provide(x, await use(rt.deps))); }), {})`, plus the kind check of migrate-run (`if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;`) (Q-RP-02); `runtime.dispose()` becomes `await rt[Symbol.asyncDispose]()`. The enclosing arrow function gets a block body when it had an expression body.
 - Layer types, `Layer.scoped` and layers used as values elsewhere are reported (`fallbackLayer`). A static member that is not a layer is reported (`fallbackServiceMember`): there is no mechanical place for it.
 - Cross-file work (entry-point graph, the `src/index.ts` composition root, the Lambda inbound recipe) is NOT done here: the CLI compose stage (T-828, T-829) owns it. This rule emits code that type-checks per file. `yield* X` is handled by migrate-gen (it becomes `deps.x`).
 - Option `providedDepsExports` (T-1187, T-1000 part 2; type `RuleHints` of `@better-effect/lint`): `{ providedDepsExports?: string[] }`, default none; the CLI importer scan (T-1186) fills it with the names of exports of this file whose call result another file passes as deps. A listed export built from `Layer.succeed` (a constant, or a function whose result it is) gets the plain deps value (`{ store: Store }` / `{ store: impl }`), exactly as if the same file had provided it; any other layer stays the factory thunk (`{ store: () => ... }`, T-880). Entries are strings, other keys and shapes are a schema error. The rule never reads other files.
@@ -232,7 +232,7 @@ export const handler = (e: Ev) => rt.runPromise(route(e));
 const rt = wire(layer);
 export const handler = async (e: Ev) => {
   const r = await run(op()(async function sample_L3({ use }) { return use(provide(route(e), await use(rt.deps))); }), {});
-  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
   return r.value;
 };
 ```
@@ -415,7 +415,7 @@ export async function check(ids: string[]) {
 const rt = wire(layer);
 export async function check(ids: string[]) {
   const r = await run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});
-  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
   const out = r.value;
   await rt[Symbol.asyncDispose]();
   return out;
@@ -443,7 +443,7 @@ const makeRuntime = () => wire(layer);
 export async function check(ids: string[]) {
   const rt = makeRuntime();
   const r = await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});
-  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
   const out = r.value;
   await rt[Symbol.asyncDispose]();
   return out;
@@ -611,7 +611,7 @@ import { makeRuntime } from './app.ts';
 export async function check(ids: string[]) {
   const rt = makeRuntime(items);
   const r = await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});
-  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
   const out = r.value;
   await rt[Symbol.asyncDispose]();
   return out;
@@ -785,7 +785,7 @@ export function start(ids: string[]) {
 ```ts
 const rt = wire(layer);
 export function start(ids: string[]) {
-  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error; return r.value; });
+  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason; return r.value; });
 }
 ```
 
@@ -804,7 +804,7 @@ export const handler = (e: Ev) => rt.runPromise(sample_L3);
 const rt = wire(layer);
 export const handler = async (e: Ev) => {
   const r = await run(op()(async function sample_L3Op({ use }) { return use(provide(sample_L3, await use(rt.deps))); }), {});
-  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
   return r.value;
 };
 ```
@@ -824,7 +824,7 @@ export const handler = (e: Ev) => rt.runPromise(this.route(e));
 const rt = wire(layer);
 export const handler = async (e: Ev) => {
   const r = await run(op()(async ({ use }) => use(provide(this.route(e), await use(rt.deps)))), {});
-  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;
+  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;
   return r.value;
 };
 ```
@@ -1004,7 +1004,7 @@ const invalid: InvalidCase[] = [
         'const rt = wire(layer);',
         'export const handler = async (e: Ev) => {',
         '  const r = await run(op()(async function sample_L3({ use }) { return use(provide(route(e), await use(rt.deps))); }), {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '  return r.value;',
         '};',
       ),
@@ -1175,7 +1175,7 @@ const invalid: InvalidCase[] = [
         'const rt = wire(layer);',
         'export async function check(ids: string[]) {',
         '  const r = await run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '  const out = r.value;',
         '  await rt[Symbol.asyncDispose]();',
         '  return out;',
@@ -1204,7 +1204,7 @@ const invalid: InvalidCase[] = [
         'export async function check(ids: string[]) {',
         '  const rt = makeRuntime();',
         '  const r = await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '  const out = r.value;',
         '  await rt[Symbol.asyncDispose]();',
         '  return out;',
@@ -1269,7 +1269,7 @@ const invalid: InvalidCase[] = [
         'export async function check(ids: string[]) {',
         '  const rt = makeRuntime(items);',
         '  const r = await run(op()(async function sample_L5({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '  const out = r.value;',
         '  await rt[Symbol.asyncDispose]();',
         '  return out;',
@@ -1390,7 +1390,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const rt = wire(layer);',
         'export function start(ids: string[]) {',
-        "  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error; return r.value; });",
+        "  return run(op()(async function sample_L4({ use }) { return use(provide(handler(ids), await use(rt.deps))); }), {}).then((r) => { if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason; return r.value; });",
         '}',
       ),
     ),
@@ -1410,7 +1410,7 @@ const invalid: InvalidCase[] = [
         'const rt = wire(layer);',
         'export const handler = async (e: Ev) => {',
         '  const r = await run(op()(async function sample_L3Op({ use }) { return use(provide(sample_L3, await use(rt.deps))); }), {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '  return r.value;',
         '};',
       ),
@@ -1431,7 +1431,7 @@ const invalid: InvalidCase[] = [
         'const rt = wire(layer);',
         'export const handler = async (e: Ev) => {',
         '  const r = await run(op()(async ({ use }) => use(provide(this.route(e), await use(rt.deps)))), {});',
-        "  if (r.kind !== 'ok') throw r.kind === 'aborted' ? r.reason : r.error;",
+        "  if (r.kind !== 'ok') throw r.kind === 'failure' ? r.error : r.kind === 'defect' ? r.defect : r.reason;",
         '  return r.value;',
         '};',
       ),

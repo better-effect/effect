@@ -231,7 +231,7 @@ const job = op()(async ({ use }) => {
   return await use(scope(async (s) => {
     const child = s.spawn(work);
     const o = await child.done;
-    if (o.kind !== 'ok') throw o.kind === 'aborted' ? o.reason : o.error;
+    if (o.kind !== 'ok') throw o.kind === 'failure' ? o.error : o.kind === 'defect' ? o.defect : o.reason;
     const out = o.value;
     return out;
   }, { onExit: 'abort' }));
@@ -594,7 +594,7 @@ const invalid: InvalidCase[] = [
         '  return await use(scope(async (s) => {',
         '    const child = s.spawn(work);',
         '    const o = await child.done;',
-        "    if (o.kind !== 'ok') throw o.kind === 'aborted' ? o.reason : o.error;",
+        "    if (o.kind !== 'ok') throw o.kind === 'failure' ? o.error : o.kind === 'defect' ? o.defect : o.reason;",
         '    const out = o.value;',
         '    return out;',
         "  }, { onExit: 'abort' }));",
