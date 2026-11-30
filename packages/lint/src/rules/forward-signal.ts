@@ -8,6 +8,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import { messagesOf } from '../catalogue.ts';
 import { planInsertion } from './forward-signal/insertion.ts';
+import type { Insertion } from './forward-signal/insertion.ts';
 import { importBindings, matchListed } from './forward-signal/matching.ts';
 import type { ImportBinding, SignalFunction, SignalTarget } from './forward-signal/matching.ts';
 import { isShadowed, placeFunction, signalPlace } from './forward-signal/place.ts';
@@ -33,6 +34,20 @@ function calleeName(callee: NodeRecord): string | undefined {
     typeof property['name'] === 'string'
     ? property['name']
     : undefined;
+}
+
+type Signal = NonNullable<ReturnType<typeof signalPlace>>;
+type FixInsertion = Extract<Insertion, { readonly kind: 'fix' }>;
+
+/** The suggestion that adds the signal and inserts it into the call. */
+function suggestion(signal: Signal, insertion: FixInsertion) {
+  return {
+    messageId: 'addSignal' as const,
+    fix: (fixer: Parameters<typeof signal.edits>[0]) => [
+      ...signal.edits(fixer),
+      ...insertion.edit(fixer),
+    ],
+  };
 }
 
 /** Requires cancellable calls inside an op or airlock callback to receive the run signal. */
@@ -105,26 +120,23 @@ export const forwardSignalRule: YagniRule = defineYagniRule({
       const insertion =
         signal === undefined ? undefined : planInsertion(call, target, signal.valueText, source);
       if (insertion?.kind === 'valid') return;
-      const shadowed =
-        signal !== undefined && isShadowed(scopeOf(call), place, signal.guardName, signal.adds);
       context.report({
         node,
         messageId: 'missingSignal',
         data: { name: target.name },
-        ...(insertion?.kind === 'fix' && signal !== undefined && !shadowed
-          ? {
-              suggest: [
-                {
-                  messageId: 'addSignal',
-                  fix: (fixer: Parameters<typeof signal.edits>[0]) => [
-                    ...signal.edits(fixer),
-                    ...insertion.edit(fixer),
-                  ],
-                },
-              ],
-            }
-          : {}),
+        ...suggestFor(call, place, signal, insertion),
       });
+    };
+
+    const suggestFor = (
+      call: NodeRecord,
+      place: ReturnType<typeof placeFunction>,
+      signal: Signal | undefined,
+      insertion: Insertion | undefined,
+    ) => {
+      if (insertion?.kind !== 'fix' || signal === undefined || place === undefined) return {};
+      if (isShadowed(scopeOf(call), place, signal.guardName, signal.adds)) return {};
+      return { suggest: [suggestion(signal, insertion)] };
     };
 
     return {

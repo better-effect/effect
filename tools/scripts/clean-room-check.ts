@@ -167,38 +167,60 @@ interface Options {
   readonly allow: string;
 }
 
+interface MutableOptions {
+  paths: string[];
+  upstream: string;
+  min: number;
+  allow: string;
+}
+
+const VALUE_OPTIONS: ReadonlySet<string> = new Set(['--upstream', '--root', '--min', '--allow']);
+
+/** Applies a value option; returns an error message when the value is invalid. */
+function applyValueOption(state: MutableOptions, arg: string, value: string): string | undefined {
+  switch (arg) {
+    case '--upstream':
+      state.upstream = value;
+      return undefined;
+    case '--root':
+      state.paths.push(value);
+      return undefined;
+    case '--allow':
+      state.allow = value;
+      return undefined;
+    default:
+      state.min = Number(value);
+      return !Number.isInteger(state.min) || state.min < 1 ? `invalid --min: ${value}` : undefined;
+  }
+}
+
 function parseArgs(args: readonly string[]): Options | string {
-  const paths: string[] = [];
-  let upstream = DEFAULT_UPSTREAM;
-  let min = MIN_SHARED_LINE_LENGTH;
-  let allow = DEFAULT_ALLOW_FILE;
+  const state: MutableOptions = {
+    paths: [],
+    upstream: DEFAULT_UPSTREAM,
+    min: MIN_SHARED_LINE_LENGTH,
+    allow: DEFAULT_ALLOW_FILE,
+  };
   for (let index = 0; index < args.length; index++) {
     const arg = args[index] ?? '';
-    if (arg === '--upstream' || arg === '--root' || arg === '--min' || arg === '--allow') {
-      const value = args[index + 1];
-      if (value === undefined) {
-        return `missing value for ${arg}`;
+    if (!VALUE_OPTIONS.has(arg)) {
+      if (arg.startsWith('--')) {
+        return `unknown option: ${arg}`;
       }
-      index++;
-      if (arg === '--upstream') {
-        upstream = value;
-      } else if (arg === '--root') {
-        paths.push(value);
-      } else if (arg === '--allow') {
-        allow = value;
-      } else {
-        min = Number(value);
-        if (!Number.isInteger(min) || min < 1) {
-          return `invalid --min: ${value}`;
-        }
-      }
-    } else if (arg.startsWith('--')) {
-      return `unknown option: ${arg}`;
-    } else {
-      paths.push(arg);
+      state.paths.push(arg);
+      continue;
+    }
+    const value = args[index + 1];
+    if (value === undefined) {
+      return `missing value for ${arg}`;
+    }
+    index++;
+    const problem = applyValueOption(state, arg, value);
+    if (problem !== undefined) {
+      return problem;
     }
   }
-  return { paths, upstream, min, allow };
+  return state;
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -234,6 +256,27 @@ function loadAllowed(file: string): ReadonlySet<string> | string {
   return allowed;
 }
 
+function countSharedLines(
+  roots: readonly string[],
+  options: Options,
+  cwd: string,
+  upstream: ReadonlyMap<string, LineLocation>,
+  allowed: ReadonlySet<string>,
+): number {
+  let count = 0;
+  for (const root of roots) {
+    const display = path.isAbsolute(root) ? path.relative(cwd, root) : root;
+    const ours = collectAllLocations(display, options.min, cwd);
+    for (const hit of findSharedLines(ours, upstream, allowed)) {
+      count++;
+      console.error(
+        `${hit.ours.file}:${String(hit.ours.line)} shares a line with upstream ${hit.upstream.file}:${String(hit.upstream.line)}: ${hit.text}`,
+      );
+    }
+  }
+  return count;
+}
+
 export function main(args: readonly string[], cwd: string): Promise<number> {
   const options = parseArgs(args);
   if (typeof options === 'string') {
@@ -249,11 +292,10 @@ export function main(args: readonly string[], cwd: string): Promise<number> {
     options.paths.length > 0
       ? options.paths
       : DEFAULT_ROOTS.filter((candidate) => existsSync(path.resolve(cwd, candidate)));
-  for (const root of options.paths) {
-    if (!existsSync(path.resolve(cwd, root))) {
-      console.error(`path not found: ${root}`);
-      return Promise.resolve(2);
-    }
+  const missing = options.paths.find((root) => !existsSync(path.resolve(cwd, root)));
+  if (missing !== undefined) {
+    console.error(`path not found: ${missing}`);
+    return Promise.resolve(2);
   }
   const upstreamDir = path.resolve(cwd, options.upstream);
   if (!existsSync(upstreamDir)) {
@@ -261,17 +303,7 @@ export function main(args: readonly string[], cwd: string): Promise<number> {
     return Promise.resolve(0);
   }
   const upstream = collectLines(upstreamDir, options.min);
-  let count = 0;
-  for (const root of roots) {
-    const display = path.isAbsolute(root) ? path.relative(cwd, root) : root;
-    const ours = collectAllLocations(display, options.min, cwd);
-    for (const hit of findSharedLines(ours, upstream, allowed)) {
-      count++;
-      console.error(
-        `${hit.ours.file}:${String(hit.ours.line)} shares a line with upstream ${hit.upstream.file}:${String(hit.upstream.line)}: ${hit.text}`,
-      );
-    }
-  }
+  const count = countSharedLines(roots, options, cwd, upstream, allowed);
   console.log(`clean-room: ${String(count)} shared lines`);
   return Promise.resolve(count > 0 ? 1 : 0);
 }

@@ -839,7 +839,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   plan({
     id: 'no-tag-on-data',
     docRow: 'lint-and-tooling-plan §3.1 #10',
-    goal: '_tag is reserved for failures',
+    goal: 'data unions use kind; failures use name',
     severity: 'warn',
     needs: 'types',
     fix: 'none',
@@ -1659,27 +1659,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
       topLevelAwait: [
         '`await` or `for await` runs at module top level in a package we publish, which breaks `require()` of our ESM on Node 22.12 and later',
         'move the work into a function that the caller awaits',
-      ],
-    },
-    status: 'built',
-  }),
-  plan({
-    id: 'explicit-concurrency',
-    goal: 'Every `all` states how many ops run at once (⚑ LB-01, Q-P3-23)',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'suggestion',
-    letter: 'flag',
-    docRow: 'lint-and-tooling-plan §3.2b P1',
-    messages: {
-      missingConcurrency: [
-        '`all` is called without `concurrency`, so a reader has to know the default',
-        "State it, for example `{ concurrency: 1 }` or `{ concurrency: 'unbounded' }`",
-      ],
-      addConcurrencyOne: ['Run the ops one after another', 'Add `concurrency: 1` to the options'],
-      addConcurrencyUnbounded: [
-        'Start all ops at once, as `Promise.all` does',
-        "Add `concurrency: 'unbounded'` to the options",
       ],
     },
     status: 'built',

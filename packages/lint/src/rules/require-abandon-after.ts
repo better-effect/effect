@@ -116,6 +116,31 @@ export const requireAbandonAfterRule: YagniRule = defineYagniRule({
       return (fixer) => fixer.insertTextAfterRange([at, at], `,${added}`);
     };
 
+    /** The fix to offer (when there is one), or undefined when the call needs no report. */
+    const planFix = (
+      first: NodeRecord | undefined,
+      second: NodeRecord | undefined,
+      value: string,
+    ): { readonly fix: ((fixer: Fixer) => Edit) | undefined } | undefined => {
+      if (second === undefined) {
+        if (first === undefined || first['type'] === 'SpreadElement') return { fix: undefined };
+        return {
+          fix: (fixer) =>
+            fixer.insertTextAfterRange(
+              rangeOf(first) as [number, number],
+              `, { abandonAfter: ${value} }`,
+            ),
+        };
+      }
+      if (second['type'] !== 'ObjectExpression') return undefined;
+      const properties = second['properties'] as readonly NodeRecord[];
+      if (properties.some((property) => keyName(property) === 'abandonAfter')) return undefined;
+      if (properties.some((property) => property['type'] === 'SpreadElement')) {
+        return { fix: undefined };
+      }
+      return { fix: addToObject(second, value) };
+    };
+
     return {
       before(): void {
         const [options] = readOptions<readonly [RequireAbandonAfterOptions]>(context, [
@@ -134,25 +159,9 @@ export const requireAbandonAfterRule: YagniRule = defineYagniRule({
         const callee = call['callee'];
         if (!isRecord(callee) || !isCoreScope(callee)) return;
         const args = call['arguments'] as readonly NodeRecord[];
-        const [first, second] = args;
-        const value = formatMs(suggestMs);
-        let fix: ((fixer: Fixer) => Edit) | undefined;
-        if (second === undefined) {
-          if (first !== undefined && first['type'] !== 'SpreadElement') {
-            fix = (fixer) =>
-              fixer.insertTextAfterRange(
-                rangeOf(first) as [number, number],
-                `, { abandonAfter: ${value} }`,
-              );
-          }
-        } else {
-          if (second['type'] !== 'ObjectExpression') return;
-          const properties = second['properties'] as readonly NodeRecord[];
-          if (properties.some((property) => keyName(property) === 'abandonAfter')) return;
-          if (!properties.some((property) => property['type'] === 'SpreadElement')) {
-            fix = addToObject(second, value);
-          }
-        }
+        const plan = planFix(args[0], args[1], formatMs(suggestMs));
+        if (plan === undefined) return;
+        const { fix } = plan;
         context.report({
           node,
           messageId: 'missingAbandonAfter',
