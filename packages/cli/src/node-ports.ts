@@ -35,7 +35,7 @@ export const nodeFs: Fs = {
     ),
   list: (dir) => readdir(dir),
   rename: (from, to) => rename(from, to),
-  remove: (path) => rm(path, { force: true }),
+  remove: (path) => rm(path, { force: true, recursive: true }),
   realpath: (path) => realpath(path),
 };
 

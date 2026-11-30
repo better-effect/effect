@@ -10,6 +10,9 @@ import {
   literalOf,
   touchesEffect,
 } from './no-underscore-tag/shapes.ts';
+import { isCertainFailureRead, isErrorOrTaggedClass } from './no-underscore-tag/provenance.ts';
+import { coreNames } from '../kit/core-ops.ts';
+import type { CoreNames } from '../kit/core-ops.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Options of `no-underscore-tag`. */
@@ -35,11 +38,12 @@ export const DEFAULT_NO_UNDERSCORE_TAG_OPTIONS: NoUnderscoreTagOptions = {
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
 
-/** Reports every use of the `_tag` discriminant (DL-58: `name` is the discriminant); suggests `name` on member access. */
+/** Reports every use of the `_tag` discriminant (DL-58: `name` is the discriminant); autofixes the three shapes whose provenance is certain, suggests `name` on other member access. */
 export const noUnderscoreTagRule: YagniRule = defineYagniRule({
   name: 'no-underscore-tag',
   meta: {
     type: 'suggestion',
+    fixable: 'code',
     hasSuggestions: true,
     schema: [
       {
@@ -55,6 +59,7 @@ export const noUnderscoreTagRule: YagniRule = defineYagniRule({
   createOnce: (context) => {
     let ignored: readonly string[] = DEFAULT_IGNORE_TAGS;
     let skip = false;
+    let names: CoreNames = new Map();
 
     /** Suggestion that renames the member access to `name`, keeping everything before the key. */
     const rename = (member: NodeRecord, property: NodeRecord): ((fixer: Fixer) => Edit) => {
@@ -86,6 +91,7 @@ export const noUnderscoreTagRule: YagniRule = defineYagniRule({
       },
       Program(program: Node): void {
         skip = touchesEffect(program);
+        names = coreNames(program);
       },
       MemberExpression(node: Node): void {
         if (skip) return;
@@ -93,6 +99,11 @@ export const noUnderscoreTagRule: YagniRule = defineYagniRule({
         const property = member['property'];
         if (!isRecord(property) || !isTagKey(property, member['computed'])) return;
         if (isIgnoredRead(member, ignored)) return;
+        if (isCertainFailureRead(member, names)) {
+          const edit = rename(member, property);
+          context.report({ node: asNode(property), messageId: 'underscoreTag', fix: edit });
+          return;
+        }
         context.report({
           node: asNode(property),
           messageId: 'underscoreTag',
@@ -115,7 +126,25 @@ export const noUnderscoreTagRule: YagniRule = defineYagniRule({
         if (skip) return;
         const property = asRecord(node);
         if (!isTagKey(property['key'], property['computed'])) return;
-        reportKey(property['key'], literalOf(property['value']));
+        const key = property['key'];
+        const literal = literalOf(property['value']);
+        const cls = parentOf(parentOf(property) ?? property);
+        if (
+          isRecord(key) &&
+          literal !== undefined &&
+          !ignored.includes(literal) &&
+          property['computed'] !== true &&
+          isErrorOrTaggedClass(cls, names)
+        ) {
+          const [start, end] = rangeOf(key);
+          context.report({
+            node: asNode(key),
+            messageId: 'underscoreTag',
+            fix: (fixer) => fixer.replaceTextRange([start, end], 'name'),
+          });
+          return;
+        }
+        reportKey(key, literal);
       },
       TSPropertySignature(node: Node): void {
         if (skip) return;
