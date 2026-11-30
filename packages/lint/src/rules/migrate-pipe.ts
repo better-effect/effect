@@ -161,6 +161,22 @@ function classify(context: Context, call: NodeRecord, bindings: Bindings): Shape
   return { kind: 'auto', receiver, operators: rest };
 }
 
+/** How a call looks to the pipe rule: not a pipe, a pipe it unfolds, or a pipe it leaves to the user. */
+export type PipeUse = 'none' | 'auto' | 'manual';
+
+/**
+ * Whether `call` is an Effect pipeline and whether this rule unfolds it into nested data-first calls. A `recv.pipe(...)`
+ * call the rule does not recognise as an Effect pipeline (no Effect operator among its arguments) is `manual`: it is
+ * still a pipe, and nothing here will ever unfold it.
+ */
+export function pipeUseOf(context: Context, call: NodeRecord, bindings: Bindings): PipeUse {
+  const kind = classify(context, call, bindings).kind;
+  if (kind === 'auto') return 'auto';
+  if (kind !== 'none') return 'manual';
+  const callee = call['callee'];
+  return isRecord(callee) && isMethodPipeCallee(callee) ? 'manual' : 'none';
+}
+
 function hasPipelineBelow(context: Context, root: NodeRecord, bindings: Bindings): boolean {
   const stack: NodeRecord[] = [...childNodes(root)];
   while (stack.length > 0) {

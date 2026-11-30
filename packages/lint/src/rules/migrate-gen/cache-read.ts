@@ -68,12 +68,13 @@ function lookupQuery(lookup: NodeRecord, coreOf: CoreCallee, text: TextOf): stri
   return path === undefined ? undefined : `ReturnType<${path}>`;
 }
 
-/** The name of the one plain parameter of a non-async arrow callback; undefined for any other callback. */
+/** The name of the one plain parameter of a non-async arrow callback; undefined for any other callback (a path, a call). */
 function onlyParameter(callback: NodeRecord): string | undefined {
+  if (callback['type'] !== 'ArrowFunctionExpression' || callback['async'] === true)
+    return undefined;
   const params = callback['params'] as readonly NodeRecord[];
   const [param] = params;
-  const plain = callback['type'] === 'ArrowFunctionExpression' && callback['async'] !== true;
-  return plain && params.length === 1 && param?.['type'] === 'Identifier'
+  return params.length === 1 && param?.['type'] === 'Identifier'
     ? String(param['name'])
     : undefined;
 }
