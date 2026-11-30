@@ -1,3 +1,4 @@
+import { emittedName } from '../../kit/emitted-names.ts';
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -372,7 +373,8 @@ export function provideClockPlan(call: NodeRecord, context: ClockContext): Plan 
     return { messageId: 'fallbackClock', auto: false };
   }
   if (isEffectRunner(parent, context)) return { messageId: 'pendingInner', auto: false };
-  if (nameOf(parent['callee']) !== RUN_NAME) return { messageId: 'fallbackClock', auto: false };
+  if (nameOf(parent['callee']) !== emittedName(context.sourceCode, RUN_NAME))
+    return { messageId: 'fallbackClock', auto: false };
   const edits = runOptionsEdit(context, parent, context.clockName);
   if (edits === undefined) return { messageId: 'fallbackClock', auto: false };
   const outer = rangeOf(parent);

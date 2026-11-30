@@ -1,3 +1,4 @@
+import { emittedName } from '../../kit/emitted-names.ts';
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -270,7 +271,12 @@ function fiberEdits(
       : undefined;
   }
   // `unwrap` returns the value or throws the failure, the defect or the abort reason: Effect's join, kept at this edge.
-  return [{ range: rangeOf(holder.awaited), text: `unwrap(await ${name}.done)` }];
+  return [
+    {
+      range: rangeOf(holder.awaited),
+      text: `${emittedName(sourceCode, 'unwrap')}(await ${name}.done)`,
+    },
+  ];
 }
 
 /** True when `node` is a fork call that the rule handles (`Effect.fork` or `Effect.forkChild`). */

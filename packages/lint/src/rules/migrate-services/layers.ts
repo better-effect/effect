@@ -1,3 +1,4 @@
+import { emittedName } from '../../kit/emitted-names.ts';
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -6,6 +7,7 @@ import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { depKey } from '../../kit/names.ts';
 import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
 import { WIRE_OPTIONS } from '../../kit/wire-options.ts';
+import { isClockFixture } from '../migrate-time/clock-fixture.ts';
 import { descendantsOf, enclosingFunction, identifierName, spanningReplacement } from './edits.ts';
 import type { Edit } from './edits.ts';
 
@@ -230,6 +232,10 @@ function mergeArgumentItems(
   if (arg['type'] === 'SpreadElement') return undefined;
   const member = layerCallMember(arg, bindings);
   if (member === undefined) {
+    // A clock is a run option, not a map: a spread would hand `wire` a non-function (T-1333).
+    if (isClockFixture(arg, sourceCode, bindings)) {
+      return [`clock: () => ${sourceCode.getText(asNode(arg))}`];
+    }
     return [plainDepsEntry(sourceCode, arg, plain) ?? `...${sourceCode.getText(asNode(arg))}`];
   }
   if (LAYER_MERGE_MEMBERS.has(member)) return mergeItems(sourceCode, arg, bindings, plain);
@@ -667,11 +673,13 @@ function runPromiseEdit(
     `op()(async ({ use }) => use(provide(${sourceCode.getText(asNode(operand))}, await use(${name}.deps))))`,
     site,
   );
-  const runText = `run(${wrapper}, {})`;
+  const runName = emittedName(sourceCode, 'run');
+  const unwrapName = emittedName(sourceCode, 'unwrap');
+  const runText = `${runName}(${wrapper}, {})`;
   const parent = parentOf(call);
   return parent?.['type'] === 'AwaitExpression'
-    ? { range: rangeOf(parent), text: `unwrap(await ${runText})` }
-    : { range: rangeOf(call), text: `${runText}.then(unwrap)` };
+    ? { range: rangeOf(parent), text: `${unwrapName}(await ${runText})` }
+    : { range: rangeOf(call), text: `${runText}.then(${unwrapName})` };
 }
 
 /** Edits for one `name.<method>(...args)` call, or undefined when the method is not `dispose` or `runPromise`. */
