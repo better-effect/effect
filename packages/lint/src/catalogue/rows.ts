@@ -542,7 +542,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       ],
       fallbackReleaseExit: [
         '`release` receives only the value, never the exit',
-        'Release by value, and check the `kind` of the `Result` inside the using code (`ok`, `failure`, `defect`, `aborted`); see `#resources`',
+        'Check the `kind` of the `Result` inside the using code (`ok`, `failure`, `defect`, `aborted`) and release by value; see `#resources`',
       ],
       fallbackRelease: [
         'The release is not a function literal, so its effect cannot be seen',
