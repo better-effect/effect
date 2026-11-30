@@ -3,13 +3,17 @@
 
 Task T-904 (lint backlog batch A, REPLAN 2026-11-30). Catalogue row: #4 `unique-tag` (QG-10 G1; S-core-18, S-core-20, D-29, D-37), severity error, needs syntax, fix none, engine L1 + L3, preset R. Rule name in configs: `@better-effect/unique-tag` (until PT-01 the prefix is `yagni-effect/`). Unit tests are generated from this BDD description.
 
-A failure is told apart by its tag, on the wire and in `recover`. When two failure classes carry the same tag string they merge there, whatever their class names are. The rule finds the second class. In one file the check is exact. Across files it is editor feedback: the rule remembers the tags of the files linted earlier in the same process (kit `program-registry`, S-lint-05); the authority is the whole-program pass of `better-effect check` (not built in this wave, reserved T-993).
+H7 update, task T-1123 (DL-58 C4, PC-118, DV-35; lint-and-tooling-plan row 4): a failure is now told apart by the platform `name` field, and `Tagged('X')` sets `name` to `'X'`. The rule keeps judging the `Tagged` argument, which is the `name`. Because `name` is the field every `Error` already has, a tag can now also collide with a name the platform or core gives to its own errors; those names are reserved (see Rule contract). Scenarios marked `@H7` are new in this update; the earlier scenarios keep their ids.
+
+A failure is told apart by its `name`, on the wire and in `recover`; the tag given to `Tagged(...)` is that `name`. When two failure classes carry the same `name` string they merge there, whatever their class names are. The rule finds the second class. In one file the check is exact. Across files it is editor feedback: the rule remembers the tags of the files linted earlier in the same process (kit `program-registry`, S-lint-05); the authority is the whole-program pass of `better-effect check` (not built in this wave, reserved T-993).
 
 Message id and text (catalogue, "what is wrong. Fix: how"):
-- `duplicateTag`: "Two failure classes use the same tag string, so they merge in `recover` and on the wire. Fix: rename one class; the tag equals the class name." Data `{ tag, other }`: `tag` is the duplicated string, `other` is `<file>:<line>` of the first class that registered it (path relative to the lint root with forward slashes, the line of that class declaration). The text has no placeholder; the data is for the spec and for `--format json` consumers. Reported on the tag literal (the argument of `Tagged(...)`) of the later class. No fix, no suggestion (renaming a tag changes the wire shape; the owner of the rename is `no-tag-class-mismatch`).
+- `duplicateTag`: "Two failure classes carry the same `name` string, so they merge in `recover` and on the wire. Fix: rename one class; the `name` equals the class name." Data `{ tag, other }`: `tag` is the duplicated string, `other` is `<file>:<line>` of the first class that registered it (path relative to the lint root with forward slashes, the line of that class declaration), or the owner of a reserved name: `platform` or `@better-effect/core`. The text has no placeholder; the data is for the spec and for `--format json` consumers. Reported on the tag literal (the argument of `Tagged(...)`) of the later class. No fix, no suggestion (renaming a tag changes the wire shape; the owner of the rename is `no-tag-class-mismatch`).
 
 Rule contract:
-- Judged: `class X extends Tagged(<literal>)` (declaration or class expression) where `Tagged` is imported from `@better-effect/core` (alias aware; kit failure-tag `taggedClasses`). The literal is a string literal or a template literal without substitutions. A `Tagged` of another library, a non-literal tag (`Tagged(name)`, a template with substitutions) and a class that only extends another judged class are not judged.
+- Judged: `class X extends Tagged(<literal>)` (declaration or class expression) where `Tagged` is imported from `@better-effect/core` (alias aware; kit failure-tag `taggedClasses`). The literal is a string literal or a template literal without substitutions. A `Tagged` of another library, a non-literal tag (`Tagged(name)`, a template with substitutions, a spread argument, a computed member read, no argument at all) and a class that only extends another judged class are not judged.
+- Only the `Tagged` argument counts. Members of the class body are not read: a legacy `_tag` member or a `name` member neither adds a second tag nor hides the `Tagged` one (a member that disagrees with the argument is the business of `no-tag-class-mismatch`). A class that does not extend core `Tagged` is not judged, whatever `name` it declares. Reads such as `e.name === 'NotFound'` are never reports.
+- Reserved names (H7): a tag equal to a name that an error of the platform or of core already carries is reported on its first use, with `other` naming the owner. `platform`: `Error`, `EvalError`, `RangeError`, `ReferenceError`, `SyntaxError`, `TypeError`, `URIError`, `AggregateError` (the standard error classes) and `AbortError`, `TimeoutError` (the names of the reasons an aborted or timed-out signal carries). `@better-effect/core`: `Timeout` (the failure of `timeout`) and `AbandonedWork` (the defect of abandoned work). The match is exact and case-sensitive. Reserved names are not entered in the registry, so every class that uses one is reported.
 - Registration order: classes of a file are registered in source order, files in the order the process lints them. The first registered location of a tag is the owner; every later class with the same tag in the same registry key is reported, each with `other` pointing at the owner (three classes with one tag give two reports, both naming the first).
 - Re-linting a file (an editor re-run) first drops that file's previous entries, so a file never collides with its own earlier run and a renamed tag frees the old one.
 - Option `scope` (`'package' | 'workspace'`, default exported constant `DEFAULT_UNIQUE_TAG_SCOPE = 'package'`): the registry key is the directory of the nearest `package.json` above the file (`package`) or one key for everything (`workspace`). The lookup probes the directory tree and reads no file content (⚑ LB-20, a reading of S-lint-01); a file with no `package.json` above it shares the key of every other such file.
@@ -220,6 +224,101 @@ export class Slow extends Tagged('Slow')<{ ms: number }> {}
 export class Late extends Tagged('Slow')<{ ms: number }> {}
 ```
 
+```gherkin
+@rule:unique-tag @catalogue:4 @fix:none @QG-10 @H7 @DL-58 @PC-118 @DV-35
+Scenario: H7, a tag equal to a standard platform error name is reported, naming the platform
+  Given the source below
+  When the rule runs
+  Then it reports `duplicateTag` at 2:39 covering "'TypeError'" with data `{ tag: 'TypeError', other: 'platform' }`
+  And it reports `duplicateTag` at 3:37 covering "'AbortError'" with data `{ tag: 'AbortError', other: 'platform' }`
+  And no fix and no suggestion is offered
+```
+```ts
+import { Tagged } from '@better-effect/core';
+export class BadInput extends Tagged('TypeError')<{ field: string }> {}
+export class Aborted extends Tagged('AbortError')<{}> {}
+```
+
+```gherkin
+@rule:unique-tag @catalogue:4 @fix:none @QG-10 @H7 @DL-58 @PC-118 @DV-35
+Scenario: H7, a tag equal to a core error name is reported on every use, naming core
+  Given the source below
+  When the rule runs
+  Then it reports `duplicateTag` at 2:34 covering "'Timeout'" with data `{ tag: 'Timeout', other: '@better-effect/core' }`
+  And it reports `duplicateTag` at 3:34 covering "'Timeout'" with data `{ tag: 'Timeout', other: '@better-effect/core' }`
+  And it reports `duplicateTag` at 4:35 covering "'AbandonedWork'" with data `{ tag: 'AbandonedWork', other: '@better-effect/core' }`
+```
+```ts
+import { Tagged } from '@better-effect/core';
+export class Slow extends Tagged('Timeout')<{ ms: number }> {}
+export class Late extends Tagged('Timeout')<{ ms: number }> {}
+export class Stuck extends Tagged('AbandonedWork')<{}> {}
+```
+
+```gherkin
+@rule:unique-tag @catalogue:4 @fix:none @QG-10 @H7 @DL-58 @PC-118
+Scenario: H7 legacy fixture, two classes with one `Tagged` name are still reported when their legacy `_tag` members differ
+  Given the source below
+  When the rule runs
+  Then it reports `duplicateTag` at 3:37 covering "'NotFound'" with data `{ tag: 'NotFound', other: 'src/sample.ts:2' }`
+```
+```ts
+import { Tagged } from '@better-effect/core';
+export class NotFound extends Tagged('NotFound')<{}> { readonly _tag = 'NotFound'; }
+export class Missing extends Tagged('NotFound')<{}> { readonly _tag = 'Missing'; }
+```
+
+```gherkin
+@rule:unique-tag @catalogue:4 @fix:none @QG-10 @H7 @DL-58 @PC-118
+Scenario: H7 valid, only the `Tagged` argument counts: members, plain errors and `e.name` reads are silent
+  Given the source below
+  When the rule runs
+  Then it reports nothing
+```
+```ts
+import { Tagged } from '@better-effect/core';
+export class NotFound extends Tagged('NotFound')<{ id: string }> {}
+export class Legacy extends Tagged('Legacy')<{}> { readonly _tag = 'NotFound'; }
+export class Renamed extends Tagged('Renamed')<{}> { override readonly name = 'NotFound'; }
+export class Plain extends Error { override readonly name = 'NotFound'; }
+export class Typed extends Error { override readonly name = 'TypeError'; }
+export const isNotFound = (e: { readonly name: string }): boolean => e.name === 'NotFound';
+```
+
+```gherkin
+@rule:unique-tag @catalogue:4 @fix:none @QG-10 @H7 @DL-58
+Scenario: H7 valid, names that only resemble a reserved name are not reserved
+  Given the source below
+  When the rule runs
+  Then it reports nothing
+```
+```ts
+import { Tagged } from '@better-effect/core';
+import { Tagged as Foreign } from 'some-other-library';
+export class Waited extends Tagged('TimeoutReached')<{}> {}
+export class Lower extends Tagged('typeerror')<{}> {}
+export class Wrapped extends Tagged('MyError')<{}> {}
+export class Alien extends Foreign('Timeout')<{}> {}
+```
+
+```gherkin
+@rule:unique-tag @catalogue:4 @fix:none @QG-10 @H7
+Scenario: H7 exceptional, a spread, a computed member read or a missing argument is skipped, no report and no crash
+  Given the source below
+  When the rule runs
+  Then it reports nothing
+```
+```ts
+import { Tagged } from '@better-effect/core';
+declare const names: readonly ['Spread'];
+declare const table: { readonly Key: 'Key' };
+export class First extends Tagged(...names)<{}> {}
+export class Second extends Tagged()<{}> {}
+export class Third extends Tagged(table['Key'])<{}> {}
+export class Fourth extends Tagged(...names)<{}> {}
+export class Fifth extends Tagged(table['Key'])<{}> {}
+```
+
 Unit tests are generated from this BDD description.
 */
 
@@ -263,6 +362,48 @@ const valid: ValidCase[] = [
       'export class Second extends Tagged(name)<{}> {}',
       'export class Third extends Tagged(`First${name}`)<{}> {}',
       'export class Fourth extends Tagged(name)<{}> {}',
+    ),
+    filename: 'src/sample.ts',
+  },
+  // @rule:unique-tag @catalogue:4 @fix:none @QG-10 @H7 @DL-58 @PC-118
+  {
+    name: '[unique-tag] H7 valid, only the `Tagged` argument counts: members, plain errors and `e.name` reads are silent',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "export class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "export class Legacy extends Tagged('Legacy')<{}> { readonly _tag = 'NotFound'; }",
+      "export class Renamed extends Tagged('Renamed')<{}> { override readonly name = 'NotFound'; }",
+      "export class Plain extends Error { override readonly name = 'NotFound'; }",
+      "export class Typed extends Error { override readonly name = 'TypeError'; }",
+      "export const isNotFound = (e: { readonly name: string }): boolean => e.name === 'NotFound';",
+    ),
+    filename: 'src/sample.ts',
+  },
+  // @rule:unique-tag @catalogue:4 @fix:none @QG-10 @H7 @DL-58
+  {
+    name: '[unique-tag] H7 valid, names that only resemble a reserved name are not reserved',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "import { Tagged as Foreign } from 'some-other-library';",
+      "export class Waited extends Tagged('TimeoutReached')<{}> {}",
+      "export class Lower extends Tagged('typeerror')<{}> {}",
+      "export class Wrapped extends Tagged('MyError')<{}> {}",
+      "export class Alien extends Foreign('Timeout')<{}> {}",
+    ),
+    filename: 'src/sample.ts',
+  },
+  // @rule:unique-tag @catalogue:4 @fix:none @QG-10 @H7
+  {
+    name: '[unique-tag] H7 exceptional, a spread, a computed member read or a missing argument is skipped, no report and no crash',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "declare const names: readonly ['Spread'];",
+      "declare const table: { readonly Key: 'Key' };",
+      'export class First extends Tagged(...names)<{}> {}',
+      'export class Second extends Tagged()<{}> {}',
+      "export class Third extends Tagged(table['Key'])<{}> {}",
+      'export class Fourth extends Tagged(...names)<{}> {}',
+      "export class Fifth extends Tagged(table['Key'])<{}> {}",
     ),
     filename: 'src/sample.ts',
   },
@@ -332,6 +473,50 @@ const invalid: InvalidCase[] = [
     ),
     filename: 'src/sample.ts',
     errors: [reportAt('duplicateTag', 4, 34, { tag: 'Slow', other: 'src/sample.ts:3' })],
+    output: null,
+  },
+  // @rule:unique-tag @catalogue:4 @fix:none @QG-10 @H7 @DL-58 @PC-118 @DV-35
+  {
+    name: '[unique-tag] H7, a tag equal to a standard platform error name is reported, naming the platform',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "export class BadInput extends Tagged('TypeError')<{ field: string }> {}",
+      "export class Aborted extends Tagged('AbortError')<{}> {}",
+    ),
+    filename: 'src/sample.ts',
+    errors: [
+      reportAt('duplicateTag', 2, 39, { tag: 'TypeError', other: 'platform' }),
+      reportAt('duplicateTag', 3, 37, { tag: 'AbortError', other: 'platform' }),
+    ],
+    output: null,
+  },
+  // @rule:unique-tag @catalogue:4 @fix:none @QG-10 @H7 @DL-58 @PC-118 @DV-35
+  {
+    name: '[unique-tag] H7, a tag equal to a core error name is reported on every use, naming core',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "export class Slow extends Tagged('Timeout')<{ ms: number }> {}",
+      "export class Late extends Tagged('Timeout')<{ ms: number }> {}",
+      "export class Stuck extends Tagged('AbandonedWork')<{}> {}",
+    ),
+    filename: 'src/sample.ts',
+    errors: [
+      reportAt('duplicateTag', 2, 34, { tag: 'Timeout', other: '@better-effect/core' }),
+      reportAt('duplicateTag', 3, 34, { tag: 'Timeout', other: '@better-effect/core' }),
+      reportAt('duplicateTag', 4, 35, { tag: 'AbandonedWork', other: '@better-effect/core' }),
+    ],
+    output: null,
+  },
+  // @rule:unique-tag @catalogue:4 @fix:none @QG-10 @H7 @DL-58 @PC-118
+  {
+    name: '[unique-tag] H7 legacy fixture, two classes with one `Tagged` name are still reported when their legacy `_tag` members differ',
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "export class NotFound extends Tagged('NotFound')<{}> { readonly _tag = 'NotFound'; }",
+      "export class Missing extends Tagged('NotFound')<{}> { readonly _tag = 'Missing'; }",
+    ),
+    filename: 'src/sample.ts',
+    errors: [reportAt('duplicateTag', 3, 37, { tag: 'NotFound', other: 'src/sample.ts:2' })],
     output: null,
   },
 ];
