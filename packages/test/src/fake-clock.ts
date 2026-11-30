@@ -17,6 +17,6 @@ export interface FakeClock extends Clock {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- stub: the signature is final, the body is GREEN's
-export function fakeClock(options?: FakeClockOptions): FakeClock {
+export function fakeClock(_options?: FakeClockOptions): FakeClock {
   throw new Error('not implemented');
 }
