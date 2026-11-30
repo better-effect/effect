@@ -65,6 +65,49 @@ Feature: migration report (what was rewritten into what)
     When writeReport runs
     Then it rejects with that failure
 
+  Scenario: a site takes group, outcome, confidence and target from the row of its key (T-1002)
+    Given a rewritten draft whose key is `Effect.runPromise` and a table with that row (group MG-01, target @better-effect/core, introduces run)
+    When resolveSite runs
+    Then the site and its row carry group MG-01 and the row's outcome and confidence, never `unmapped`
+    And the target kind is better-effect with module @better-effect/core
+    And the site key and from.module are the key, not the rule name
+
+  Scenario: a row with target platform becomes a native site (T-1002)
+    Given a draft whose row target is platform
+    When resolveSite runs
+    Then the target kind is native
+
+  Scenario: a site that introduces a generated name counts as generated (T-1002)
+    Given a draft whose row introduces `consoleLogger` and a generated-name list that has it in src/migrated/log.ts
+    When resolveSite runs
+    Then the target kind is generated with that module and name
+    And buildReport counts it under byTarget generated
+
+  Scenario: a name that is not generated keeps the package target (T-1002)
+    Given a row that introduces `run`, which no generated module provides
+    When resolveSite runs
+    Then the target kind is better-effect
+
+  Scenario: a residual draft keeps the group of its row and is marked as a fallback (T-1002)
+    Given a residual draft with a row
+    When resolveSite runs
+    Then the group and target come from the row and the site has fallback F3 with the message as reason
+
+  Scenario: a draft with no row is unmapped (T-1002, invalid)
+    Given a draft whose key is in no row, and one whose key is undefined
+    When resolveSite runs
+    Then the group is `unmapped`, the row id is never empty, an applied site is inferred and a residual site is a fallback
+
+  Scenario: a malformed draft never throws (T-1002, exceptional)
+    Given a draft with an empty rule, an empty message id, an empty key and position 0:0
+    When resolveSite runs
+    Then it returns an unmapped site with a non-empty row id and validateReport finds no fault in the report built from it
+
+  Scenario: the lint table reaches the report with target and introduces (T-1002)
+    When the table is read from @better-effect/lint
+    Then the row of Effect.runPromise has target @better-effect/core and introduces run
+    And the row of Function.pipe has target platform
+
 Unit tests are generated from this BDD description.
 */
 import { describe, expect, it } from '@rstest/core';
@@ -76,6 +119,11 @@ import {
   validateReport,
   writeReport,
 } from '../src/report.ts';
+import { UNMAPPED_GROUP, resolveSite } from '../src/report-sites.ts';
+import type { GeneratedNameRow } from '../src/report-sites.ts';
+import { loadMappingTable } from '../src/mapping-table.ts';
+import type { MappingTable } from '../src/mapping-table.ts';
+import type { SiteDraft } from '../src/types.ts';
 import type { MappingRow, MigrationReport, ReportParts, SiteInput } from '../src/report.ts';
 import type { Fs, Ports } from '../src/ports.ts';
 import { realPorts } from './support/project.ts';
@@ -395,5 +443,149 @@ describe('report', () => {
     const report = buildReport(parts());
     const { fs } = memoryFs(true);
     await expect(writeReport('/p', report, portsWith(fs))).rejects.toThrow('disk full');
+  });
+});
+
+const DRAFT: SiteDraft = {
+  rule: 'migrate-run',
+  messageId: 'direct',
+  file: 'src/a.ts',
+  line: 3,
+  column: 7,
+  key: 'Effect.runPromise',
+  message: 'Effect.runPromise is run; see `run`',
+};
+
+const ROW_RUN: MappingRow = {
+  group: 'MG-01',
+  outcome: 'exact',
+  confidence: 'high',
+  semantics: ['SP-01'],
+  decisions: [],
+  target: '@better-effect/core',
+  introduces: ['run'],
+  row: { id: 'Effect.runPromise', ref: 'core.md' },
+};
+
+const ROW_PIPE: MappingRow = {
+  ...ROW_RUN,
+  target: 'platform',
+  introduces: [],
+  row: { id: 'Function.pipe', ref: '' },
+};
+
+const ROW_LOG: MappingRow = {
+  ...ROW_RUN,
+  group: 'MG-16',
+  introduces: ['consoleLogger'],
+  row: { id: 'Logger.layer', ref: '' },
+};
+
+const TABLE: MappingTable = {
+  hash: 'abc12345',
+  rows: new Map([
+    ['Effect.runPromise', ROW_RUN],
+    ['Function.pipe', ROW_PIPE],
+    ['Logger.layer', ROW_LOG],
+  ]),
+};
+
+const GENERATED: readonly GeneratedNameRow[] = [
+  { name: 'consoleLogger', module: 'src/migrated/log.ts', typeOnly: false },
+  { name: 'MigratedLogger', module: 'src/migrated/log.ts', typeOnly: true },
+];
+
+describe('[report sites from mapping rows] (T-1002)', () => {
+  it('[report-sites] a site takes group, outcome, confidence and target from the row of its key', () => {
+    const { site, row } = resolveSite(DRAFT, 'applied', TABLE, GENERATED);
+    expect(row).toEqual(ROW_RUN);
+    expect(row.group).not.toBe(UNMAPPED_GROUP);
+    expect(site.key).toBe('Effect.runPromise');
+    expect(site.from.module).toBe('Effect.runPromise');
+    expect(site.to).toEqual({ kind: 'better-effect', module: '@better-effect/core' });
+    expect(site.fallback).toBeUndefined();
+    expect([site.file, site.line, site.column]).toEqual(['src/a.ts', 3, 7]);
+  });
+
+  it('[report-sites] a row with target platform becomes a native site', () => {
+    const { site } = resolveSite({ ...DRAFT, key: 'Function.pipe' }, 'applied', TABLE, GENERATED);
+    expect(site.to.kind).toBe('native');
+  });
+
+  it('[report-sites] a site that introduces a generated name is a generated target and is counted', () => {
+    const draft: SiteDraft = { ...DRAFT, rule: 'migrate-logging', key: 'Logger.layer' };
+    const { site, row } = resolveSite(draft, 'applied', TABLE, GENERATED);
+    expect(site.to).toEqual({
+      kind: 'generated',
+      module: 'src/migrated/log.ts',
+      name: 'consoleLogger',
+    });
+    const report = buildReport({
+      ...parts(),
+      sites: [site],
+      mapping: { 'Logger.layer': row },
+      files: [{ file: 'src/a.ts', sha256Before: 'a', sha256After: 'b' }],
+    });
+    expect(report.summary.byTarget.generated).toBe(1);
+    expect(report.summary.byGroup).toEqual({ 'MG-16': 1 });
+  });
+
+  it('[report-sites] a name no generated module provides keeps the package target', () => {
+    const { site } = resolveSite(DRAFT, 'applied', TABLE, []);
+    expect(site.to.kind).toBe('better-effect');
+    const typeOnly = resolveSite({ ...DRAFT, key: 'Logger.layer' }, 'applied', TABLE, [
+      { name: 'other', module: 'src/migrated/other.ts', typeOnly: false },
+    ]);
+    expect(typeOnly.site.to.kind).toBe('better-effect');
+  });
+
+  it('[report-sites] a residual draft keeps the group of its row and becomes an F3 fallback', () => {
+    const { site, row } = resolveSite(DRAFT, 'residual', TABLE, GENERATED);
+    expect(row.group).toBe('MG-01');
+    expect(site.to.module).toBe('@better-effect/core');
+    expect(site.fallback).toEqual({ kind: 'F3', reason: DRAFT.message });
+  });
+
+  it('[report-sites] a draft with no row is unmapped (invalid)', () => {
+    const applied = resolveSite({ ...DRAFT, key: 'Nope.nothing' }, 'applied', TABLE, GENERATED);
+    expect(applied.row.group).toBe(UNMAPPED_GROUP);
+    expect(applied.row.outcome).toBe('inferred');
+    expect(applied.row.row.id).not.toBe('');
+    expect(applied.site.fallback).toBeUndefined();
+    const residual = resolveSite({ ...DRAFT, key: undefined }, 'residual', TABLE, GENERATED);
+    expect(residual.row.group).toBe(UNMAPPED_GROUP);
+    expect(residual.row.outcome).toBe('fallback');
+    expect(residual.site.key).toBe('migrate-run/direct');
+    expect(residual.site.fallback?.kind).toBe('F3');
+  });
+
+  it('[report-sites] a malformed draft never throws and yields a valid unmapped site (exceptional)', () => {
+    const draft: SiteDraft = {
+      rule: '',
+      messageId: '',
+      file: 'src/a.ts',
+      line: 0,
+      column: 0,
+      key: '',
+      message: '',
+    };
+    const { site, row } = resolveSite(draft, 'residual', TABLE, GENERATED);
+    expect(row.group).toBe(UNMAPPED_GROUP);
+    expect(site.key).not.toBe('');
+    expect(row.row.id).not.toBe('');
+    const report = buildReport({
+      ...parts(),
+      sites: [site],
+      mapping: { [site.key]: row },
+      files: [{ file: 'src/a.ts', sha256Before: 'a', sha256After: 'b' }],
+    });
+    expect(validateReport(report)).toEqual([]);
+  });
+
+  it('[report-sites] the lint table reaches the report with target and introduces', async () => {
+    const table = await loadMappingTable();
+    expect(table.rows.get('Effect.runPromise')?.target).toBe('@better-effect/core');
+    expect(table.rows.get('Effect.runPromise')?.introduces).toContain('run');
+    expect(table.rows.get('Function.pipe')?.target).toBe('platform');
   });
 });

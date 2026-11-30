@@ -1,10 +1,10 @@
 import type { ESTree, SourceCode } from '@oxlint/plugins';
-import { MAPPING, MODULE_FATES } from '../mapping.ts';
+import { BARE_IMPORT_MODULES, MAPPING, MODULE_FATES } from '../mapping.ts';
 import { collectEffectBindings } from './effect-bindings.ts';
 import type { EffectBinding } from './effect-bindings.ts';
 
 const EFFECT_MODULES: ReadonlySet<string> = new Set([
-  ...MAPPING.map((entry) => entry.module),
+  ...MAPPING.map((entry) => entry.module).filter((module) => !BARE_IMPORT_MODULES.has(module)),
   ...MODULE_FATES.map((fate) => fate.module),
 ]);
 

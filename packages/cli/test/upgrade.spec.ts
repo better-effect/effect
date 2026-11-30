@@ -115,6 +115,23 @@ Feature: be upgrade
     And at least one site is found in the mapping
     And report.json tool.mappingsHash is a hex hash, not "unavailable"
 
+  Scenario: reported sites take group and target from their mapping row (T-1002)
+    Given a codemod that rewrote an `Effect.runPromise` and a `Function.pipe` site and left a site whose key is in no row
+    When upgrade runs
+    Then byGroup holds the row group MG-01 for the two mapped sites and `unmapped` only for the unknown one
+    And byTarget counts the runPromise site as better-effect and the pipe site as native
+    And the unmapped site is a fallback
+
+  Scenario: a malformed draft does not stop the run (T-1002)
+    Given a codemod result whose draft has an empty rule, message id and key
+    When upgrade runs
+    Then the report is written, lists the site as unmapped and has no problems
+
+  Scenario: the sample rule set leaves no site unmapped (T-1002, T-849 re-run 4)
+    Given the real codemod on files with pipe, runPromise, a Context.Service with Layer.succeed and a fake clock
+    When upgrade runs
+    Then no site of report.json has the group `unmapped` and every site key is a mapping key
+
   Scenario: the arguments are parsed into options
     When parseUpgradeArgs reads no flags, all flags, an unknown flag, a missing value or a bad enum
     Then defaults, the parsed options, or a usage message naming the problem
@@ -729,6 +746,121 @@ describe('[upgrade real mapping]', () => {
       ]);
     }
     expect(report.tool.mappingsHash).toMatch(/^[0-9a-f]{8,}$/);
+  });
+});
+
+const DRAFT_BASE = {
+  rule: 'migrate-run',
+  messageId: 'direct',
+  file: 'src/index.ts',
+  line: 2,
+  column: 20,
+};
+
+interface ReportView {
+  problems: string[];
+  summary: { byGroup: Record<string, number>; byTarget: Record<string, number> };
+  files: {
+    sites: { group: string; outcome: string; row: { id: string }; to: { kind: string } }[];
+  }[];
+}
+
+function reportOf(w: FakeWorld): ReportView {
+  return JSON.parse(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}') as ReportView;
+}
+
+describe('[upgrade report groups from mapping rows] (T-1002)', () => {
+  it('[upgrade] sites take group and target from their mapping row, unknown keys are unmapped', async () => {
+    const codemod: CodemodResult = {
+      passes: 1,
+      changedFiles: ['src/index.ts'],
+      maxPassesReached: false,
+      errors: [],
+      applied: [
+        { ...DRAFT_BASE, key: 'Effect.runPromise', message: 'run it; see `run`' },
+        {
+          ...DRAFT_BASE,
+          rule: 'migrate-pipe',
+          messageId: 'pipe',
+          line: 3,
+          key: 'Function.pipe',
+          message: 'see `#pipe`',
+        },
+      ],
+      residual: [{ ...DRAFT_BASE, line: 4, key: 'Nope.nothing', message: 'no row' }],
+    };
+    const f = fakes({ codemod });
+    const w = world();
+    await upgrade({ ...BASE, stages: f.stages }, w.ports);
+    const report = reportOf(w);
+    expect(report.summary.byGroup).toEqual({ 'MG-01': 2, unmapped: 1 });
+    expect(report.summary.byTarget['better-effect']).toBe(1);
+    expect(report.summary.byTarget['native']).toBe(1);
+    const sites = report.files.flatMap((file) => file.sites);
+    expect(sites.find((site) => site.row.id === 'Nope.nothing')?.outcome).toBe('fallback');
+  });
+
+  it('[upgrade] a malformed draft is reported as unmapped and the run still completes', async () => {
+    const codemod: CodemodResult = {
+      passes: 1,
+      changedFiles: [],
+      maxPassesReached: false,
+      errors: [],
+      residual: [
+        { rule: '', messageId: '', file: 'src/index.ts', line: 0, column: 0, key: '', message: '' },
+      ],
+    };
+    const f = fakes({ codemod });
+    const w = world();
+    await upgrade({ ...BASE, stages: f.stages }, w.ports);
+    const report = reportOf(w);
+    expect(report.problems).toEqual([]);
+    expect(report.summary.byGroup).toEqual({ unmapped: 1 });
+  });
+
+  it('[upgrade] the sample rule set leaves no site unmapped', async () => {
+    const dir = await makeProject({
+      'package.json': JSON.stringify({
+        name: 'sample',
+        type: 'module',
+        engines: { node: '>=20' },
+        dependencies: { effect: '3.0.0' },
+      }),
+      'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+      'src/index.ts': [
+        "import { Context, Effect, Layer, pipe } from 'effect';",
+        "import { TestClock } from 'effect/testing';",
+        "export class Store extends Context.Service<Store, { readonly load: (id: string) => Effect.Effect<string> }>()('sample/Store') {}",
+        'export const storeLayer: Layer.Layer<Store> = Layer.succeed(Store)({ load: (id) => Effect.succeed(id) });',
+        'export const clock = TestClock.layer();',
+        'export const go = () => pipe(Effect.succeed(1), Effect.map((n) => n + 1));',
+        'export const plain = () => Effect.runPromise(Effect.succeed(1));',
+        '',
+      ].join('\n'),
+    });
+    await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
+    const plugin = await loadRealPlugin();
+    const ports = {
+      ...realPorts,
+      git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+    };
+    await upgrade(
+      {
+        ...BASE,
+        cwd: dir,
+        install: false,
+        stages: { codemod: (options, p) => runCodemod({ ...options, plugin }, p) },
+      },
+      ports,
+    );
+    const report = JSON.parse(
+      await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),
+    ) as ReportView;
+    const table = await loadMappingTable();
+    const sites = report.files.flatMap((file) => file.sites);
+    expect(sites.length).toBeGreaterThan(0);
+    expect(report.summary.byGroup['unmapped']).toBeUndefined();
+    expect(sites.filter((site) => !table.has(site.row.id))).toEqual([]);
   });
 });
 

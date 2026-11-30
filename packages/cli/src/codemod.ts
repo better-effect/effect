@@ -3,7 +3,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { writeAtomic } from './atomic-write.ts';
-import { loadMappingTable } from './mapping-table.ts';
+import { loadMappingTable, loadMessageKeys } from './mapping-table.ts';
 import type { Ports } from './ports.ts';
 import type { SiteDraft } from './types.ts';
 
@@ -75,8 +75,8 @@ function toRelative(cwd: string, absolute: string): string {
   return relative(cwd, absolute).split(sep).join('/');
 }
 
-/** First back-quoted token of a diagnostic message (the mapping key of the site). */
-function mappingKey(message: string): string | undefined {
+/** First back-quoted token of a diagnostic message; names a module or API, not always a mapping key. */
+function quotedToken(message: string): string | undefined {
   return /`([^`]+)`/.exec(message)?.[1];
 }
 
@@ -106,6 +106,27 @@ function keyFromSource(
   return key !== undefined && known.has(key) ? key : undefined;
 }
 
+/** The lint facts that turn a diagnostic into a mapping key. */
+interface KeyChannel {
+  readonly rows: ReadonlyMap<string, unknown>;
+  /** `<rule>/<messageId>` to key, for reports that sit on no `Module.member` text. */
+  readonly messageKeys: ReadonlyMap<string, string>;
+}
+
+/** Mapping key of a diagnostic: the member at its location, else the key of its rule message; `undefined` when no mapping row is behind it (message text is never read). */
+function siteKey(
+  text: string,
+  message: Linter.LintMessage,
+  channel: KeyChannel,
+): string | undefined {
+  const fromSource = keyFromSource(text, message, channel.rows);
+  if (fromSource !== undefined) return fromSource;
+  const viaMessage = channel.messageKeys.get(
+    `${ruleName(message.ruleId ?? '')}/${message.messageId ?? ''}`,
+  );
+  return viaMessage !== undefined && channel.rows.has(viaMessage) ? viaMessage : undefined;
+}
+
 function ruleName(ruleId: string): string {
   const prefix = `${PLUGIN_NAMESPACE}/`;
   return ruleId.startsWith(prefix) ? ruleId.slice(prefix.length) : ruleId;
@@ -118,7 +139,7 @@ function draftOf(file: string, message: Linter.LintMessage, key?: string): SiteD
     file,
     line: message.line,
     column: message.column,
-    key: key ?? mappingKey(message.message),
+    key,
     message: message.message,
   };
 }
@@ -181,6 +202,10 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
     else fail(file, new Error(`file not found: ${file}`));
   }
 
+  const channel: KeyChannel = {
+    rows: (await loadMappingTable()).rows,
+    messageKeys: await loadMessageKeys(),
+  };
   let passes = 0;
   let maxPassesReached = false;
   let residual: SiteDraft[] = [];
@@ -192,13 +217,12 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
       const probe = await createEslint(cwd, plugin, rules, false).lintFiles(
         active.map((file) => resolve(cwd, file)),
       );
-      const table = await loadMappingTable();
       for (const result of probe) {
         const file = toRelative(cwd, result.filePath);
         const text = await ports.fs.readText(resolve(cwd, file)).catch(() => '');
         for (const message of result.messages) {
           if (message.ruleId === null || message.fix === undefined) continue;
-          applied.push(draftOf(file, message, keyFromSource(text, message, table.rows)));
+          applied.push(draftOf(file, message, siteKey(text, message, channel)));
         }
       }
     }
@@ -215,9 +239,21 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
         failed.add(file);
         continue;
       }
-      for (const message of result.messages) {
-        if (message.ruleId === null) continue;
-        residual.push(draftOf(file, message));
+      const left = result.messages.filter((message) => message.ruleId !== null);
+      // Positions of the leftover messages refer to the fixed text.
+      const leftText =
+        left.length === 0
+          ? ''
+          : (result.output ?? (await ports.fs.readText(resolve(cwd, file)).catch(() => '')));
+      for (const message of left) {
+        // A leftover diagnostic that maps to no row keeps the token its message quotes (a module such as `pipe`).
+        residual.push(
+          draftOf(
+            file,
+            message,
+            siteKey(leftText, message, channel) ?? quotedToken(message.message),
+          ),
+        );
       }
       if (result.output === undefined) continue;
       fixedAny = true;

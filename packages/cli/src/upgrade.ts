@@ -9,7 +9,11 @@ import { compose } from './compose.ts';
 import { applyDependencies, planDependencies } from './deps.ts';
 import type { DepSource, UsedImport } from './deps.ts';
 import { EXIT_PRIORITY, ExitCode } from './exit-codes.ts';
-import { MAPPINGS_HASH_UNAVAILABLE, loadMappingTable } from './mapping-table.ts';
+import {
+  MAPPINGS_HASH_UNAVAILABLE,
+  loadGeneratedNames,
+  loadMappingTable,
+} from './mapping-table.ts';
 import { generateModules } from './generate.ts';
 import { DEFAULT_HARNESS_RUNS, runHarness } from './harness.ts';
 import type { HarnessResult } from './harness.ts';
@@ -19,7 +23,9 @@ import { bundlerEntriesOf, effectStillImported, listSourceFiles, loadProject } f
 import { REPORT_DIR, buildReport, renderMarkdown, writeReport } from './report.ts';
 import type { DependencyRecord, MappingRow, SiteInput } from './report.ts';
 import { repairLoop } from './repair.ts';
-import type { ImportStyle, ProjectInfo } from './types.ts';
+import { resolveSite } from './report-sites.ts';
+import type { DraftFate } from './report-sites.ts';
+import type { ImportStyle, ProjectInfo, SiteDraft } from './types.ts';
 import { addBeforeWorktree, removeWorktree } from './worktree.ts';
 
 /** How `timeout` semantics are migrated (`--semantics timeout=...`). */
@@ -111,12 +117,6 @@ export interface UpgradeRecord {
 export const CLI_VERSION = '0.1.0';
 
 export { MAPPINGS_HASH_UNAVAILABLE };
-
-/** Group of the stand-in row for a rewritten site whose key the lint mapping does not list. */
-export const APPLIED_GROUP = 'unmapped';
-
-/** Group of the mapping row that stands in for a residual site the codemod left in place. */
-export const RESIDUAL_GROUP = 'unmapped';
 
 const OK_RESULT: readonly ExitCode[] = [ExitCode.OK];
 
@@ -413,46 +413,15 @@ export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<Ex
     const hashAfter = await hashes(cwd, sourceAfter, ports);
     const finishedAt = new Date(ports.clock.nowMs()).toISOString();
     const table = await loadMappingTable();
+    const generatedNames = await loadGeneratedNames();
     const rows: Record<string, MappingRow> = {};
-    const rewritten: SiteInput[] = (codemod.applied ?? []).map((draft) => {
-      const key = draft.key ?? `${draft.rule}/${draft.messageId}`;
-      rows[key] = table.rows.get(key) ?? {
-        group: APPLIED_GROUP,
-        outcome: 'inferred',
-        confidence: 'medium',
-        semantics: [],
-        decisions: [],
-        row: { id: key, ref: draft.rule },
-      };
-      return {
-        file: draft.file,
-        line: draft.line,
-        column: draft.column,
-        from: { module: key, name: draft.rule },
-        to: { kind: 'better-effect' },
-        key,
-      };
-    });
-    const leftover: SiteInput[] = codemod.residual.map((draft) => {
-      const key = draft.key ?? `${draft.rule}/${draft.messageId}`;
-      rows[key] ??= table.rows.get(key) ?? {
-        group: RESIDUAL_GROUP,
-        outcome: 'fallback',
-        confidence: 'low',
-        semantics: [],
-        decisions: [],
-        row: { id: key, ref: draft.rule },
-      };
-      return {
-        file: draft.file,
-        line: draft.line,
-        column: draft.column,
-        from: { module: key, name: draft.rule },
-        to: { kind: 'better-effect' },
-        key,
-        fallback: { kind: 'F3', reason: draft.message },
-      };
-    });
+    const siteOf = (draft: SiteDraft, fate: DraftFate): SiteInput => {
+      const resolved = resolveSite(draft, fate, table, generatedNames);
+      rows[resolved.site.key] ??= resolved.row;
+      return resolved.site;
+    };
+    const rewritten: SiteInput[] = (codemod.applied ?? []).map((draft) => siteOf(draft, 'applied'));
+    const leftover: SiteInput[] = codemod.residual.map((draft) => siteOf(draft, 'residual'));
     const sites: SiteInput[] = [...rewritten, ...leftover];
     const added: DependencyRecord[] = outcome.changes
       .filter((change) => change.action === 'added')
