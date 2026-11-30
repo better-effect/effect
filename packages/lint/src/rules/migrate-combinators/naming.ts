@@ -36,7 +36,7 @@ export function siteNameOf(filename: string, line: number): string {
   const base = filename.split(/[\\/]/).pop() ?? 'file';
   const stem = base.replace(/\.[^.]*$/, '').replace(/[^\w$]/g, '_');
   const safe = IDENTIFIER.test(stem) ? stem : `_${stem}`;
-  return `${safe}_L${line}`;
+  return `${safe}_L${String(line)}`;
 }
 
 /**
