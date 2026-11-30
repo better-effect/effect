@@ -126,7 +126,8 @@ function startBuild(
       shut();
     }
   };
-  const park = async (key: string, target: string): Promise<void> => {
+  const park = async (key: string, target: string | undefined): Promise<void> => {
+    if (target === undefined) return;
     const path = [key];
     for (let at: string | undefined = target; at !== undefined; at = waits.get(at)) {
       path.push(at);
@@ -135,6 +136,15 @@ function startBuild(
     waits.set(key, target);
     await Promise.race([running.get(target), shutSignal]);
     waits.delete(key);
+  };
+  // A returned function with the declared shape of an op `(deps, ctx)` is run; its typed failure ends the build.
+  const produce = async (factory: Factory, deps: object): Promise<unknown> => {
+    const value = await factory(deps, { signal });
+    if (typeof value !== 'function' || value.length !== OP_ARITY) return value;
+    const result = await (value as Op<unknown, unknown, object>)(deps, { ...starter, signal });
+    if (result.kind !== 'failure') return unwrap(result);
+    close({ kind: 'failure', value: result.error });
+    throw signal.reason;
   };
   const entry = async (key: string, factory: Factory): Promise<void> => {
     started.add(key);
@@ -156,39 +166,24 @@ function startBuild(
       let thrown: unknown;
       let failed = false;
       try {
-        value = await factory(deps, { signal });
-        // A returned function with the declared shape of an op `(deps, ctx)` is run; its typed failure ends the build.
-        if (typeof value === 'function' && value.length === OP_ARITY) {
-          const result = await (value as Op<unknown, unknown, object>)(deps, {
-            ...starter,
-            signal,
-          });
-          if (result.kind === 'failure') {
-            close({ kind: 'failure', value: result.error });
-            throw signal.reason;
-          }
-          // A defect or an abort reported as data (a hand-written op) is thrown like a rejection.
-          value = unwrap(result);
-        }
+        value = await produce(factory, deps);
       } catch (caught) {
         thrown = caught;
         failed = true;
       }
       if (touched.length > 0) {
-        const target = touched.find((name) => !built.has(name));
-        if (target !== undefined) await park(key, target);
+        await park(key, touched.find((name) => !built.has(name)));
         if (state.closed) throw signal.reason;
         continue;
       }
       if (failed) throw thrown;
       built.set(key, value);
       const held = Object(value) as object;
-      if (Symbol.asyncDispose in held || Symbol.dispose in held) {
-        // A value that arrives after the build ended is released on its own.
-        const owner = state.sealed ? new AsyncDisposableStack() : stack;
-        owner.use(held as Disposable);
-        if (state.sealed) await owner.disposeAsync();
-      }
+      if (!(Symbol.asyncDispose in held || Symbol.dispose in held)) return;
+      // A value that arrives after the build ended is released on its own.
+      const owner = state.sealed ? new AsyncDisposableStack() : stack;
+      owner.use(held as Disposable);
+      if (state.sealed) await owner.disposeAsync();
       return;
     }
   };
