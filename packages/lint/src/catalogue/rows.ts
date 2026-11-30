@@ -8,12 +8,15 @@ import type {
 } from '../catalogue.ts';
 
 type Pair = readonly [what: string, fix: string];
-type Letter = 'R' | 'S' | 'M' | 'none';
+/** Preset letter of a row: R recommended, S strict, M migrate, I repository-internal, flag = in no preset (flagged), none = excluded. */
+type Letter = 'R' | 'S' | 'M' | 'I' | 'flag' | 'none';
 
 const PRESETS_OF: Readonly<Record<Letter, readonly PresetName[]>> = {
   R: ['recommended', 'strict', 'migrate-from-effect'],
-  S: ['strict', 'migrate-from-effect'],
+  S: ['strict'],
   M: ['migrate-from-effect'],
+  I: ['internal'],
+  flag: [],
   none: [],
 };
 
@@ -40,7 +43,9 @@ function messagesOfPairs(pairs: Readonly<Record<string, Pair>>): Record<string, 
 
 function toRow(input: RowInput): CatalogueRow {
   const presets: readonly PresetName[] =
-    input.needs === 'types' ? [...PRESETS_OF[input.letter], 'typed'] : PRESETS_OF[input.letter];
+    input.needs === 'types' && input.letter !== 'flag'
+      ? [...PRESETS_OF[input.letter], 'typed']
+      : PRESETS_OF[input.letter];
   const base = {
     id: input.id,
     kind: input.kind,
@@ -93,13 +98,22 @@ interface PlanInput {
   readonly fix: RuleFix;
   readonly engine?: RuleEngine;
   readonly letter: Letter;
-  readonly what: string;
-  readonly how: string;
+  /** Single message of a row that has no message contract (borrowed rows); `messages` wins. */
+  readonly what?: string;
+  readonly how?: string;
   readonly status?: 'built' | 'backlog';
   readonly renamedFrom?: string;
   readonly kind?: CatalogueRow['kind'];
   readonly docRow?: string;
   readonly messages?: Readonly<Record<string, Pair>>;
+}
+
+function messagesOfPlan(input: PlanInput): Readonly<Record<string, Pair>> {
+  if (input.messages !== undefined) return input.messages;
+  if (input.what === undefined || input.how === undefined) {
+    throw new Error(`catalogue row "${input.id}" has neither messages nor what and how`);
+  }
+  return { found: [input.what, input.how] };
 }
 
 function plan(input: PlanInput): CatalogueRow {
@@ -112,7 +126,7 @@ function plan(input: PlanInput): CatalogueRow {
     fix: input.fix,
     engine: input.engine ?? 'L1',
     letter: input.letter,
-    messages: input.messages ?? { found: [input.what, input.how] },
+    messages: messagesOfPlan(input),
     status: input.status ?? 'backlog',
     docRow: input.docRow ?? PLAN,
     ...(input.renamedFrom === undefined ? {} : { renamedFrom: input.renamedFrom }),
@@ -635,8 +649,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'suggestion',
     letter: 'R',
-    what: 'An exported function has no declared return type',
-    how: 'Declare the return type of this exported function',
     status: 'built',
     docRow: 'REPLAN-tooling §3.3',
     messages: {
@@ -655,8 +667,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'fix',
     letter: 'R',
     status: 'built',
-    what: 'The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost',
-    how: 'Put `await` (or `return`) in front of it',
     messages: {
       floatingCall: [
         'The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost',
@@ -678,8 +688,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     letter: 'R',
     renamedFrom: 'no-dropped-signal',
     status: 'built',
-    what: 'This call can be cancelled but the run signal is not passed, so cancelling will not stop it',
-    how: 'Add `{ signal }` to the call options (options go last)',
     messages: {
       missingSignal: [
         'This call can be cancelled but the run signal is not passed, so cancelling will not stop it',
@@ -695,8 +703,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'fix',
     letter: 'R',
-    what: 'A `switch` on `_tag` or `kind` has no exhaustive default, so a new failure falls through silently',
-    how: 'Add `default: return x satisfies never;`',
+    messages: {
+      nonExhaustiveSwitch: [
+        'A `switch` on `_tag` or `kind` has no exhaustive default, so a new failure falls through silently',
+        'add `default: return x satisfies never;`',
+      ],
+    },
   }),
   plan({
     id: 'unique-tag',
@@ -706,8 +718,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'none',
     engine: 'L1+L3',
     letter: 'R',
-    what: 'Two failure classes use the same tag string, so they merge in `recover` and on the wire',
-    how: 'Rename one class, because the tag equals the class name',
+    messages: {
+      duplicateTag: [
+        'Two failure classes use the same tag string, so they merge in `recover` and on the wire',
+        'rename one class; the tag equals the class name',
+      ],
+    },
   }),
   plan({
     id: 'no-fail-without-return',
@@ -717,8 +733,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'fix',
     letter: 'R',
     status: 'built',
-    what: '`fail(...)` is not returned, so the code below it still runs and the op may end ok',
-    how: 'Write `return fail(...)`',
     messages: {
       failNotReturned: [
         '`fail(...)` is not returned, so the code below it still runs and the op may end ok',
@@ -735,8 +749,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     letter: 'R',
     renamedFrom: 'no-throw-in-op',
     status: 'built',
-    what: 'A tagged failure is thrown, so it becomes a defect and `recover` and `retryOnError` never see it',
-    how: 'Return it with `return fail(new X(...))`',
     messages: {
       throwFailure: [
         'A tagged failure is thrown, so it becomes a defect and `recover` and `retryOnError` never see it',
@@ -755,8 +767,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax-subset',
     fix: 'suggestion',
     letter: 'R',
-    what: '`run(...)` inside an op starts a fresh call that loses the signal, clock and deps',
-    how: 'Call the sub-op with `await use(sub)`',
     status: 'built',
     messages: {
       nestedRun: [
@@ -780,8 +790,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax-subset',
     fix: 'fix',
     letter: 'R',
-    what: '`instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy',
-    how: "Compare `e._tag === 'Name'`",
+    messages: {
+      instanceofFailure: [
+        '`instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy',
+        "compare `e._tag === 'Name'`",
+      ],
+    },
   }),
   plan({
     id: 'no-tag-class-mismatch',
@@ -792,8 +806,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     letter: 'R',
     renamedFrom: 'error-extends-tagged',
     status: 'built',
-    what: 'The class name and its tag string differ, so logs and `_tag` disagree',
-    how: 'Make the tag equal the class name',
     messages: {
       tagMismatch: [
         'The tag of this failure class differs from the class name',
@@ -819,8 +831,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'none',
     engine: 'L2',
     letter: 'S',
-    what: 'A `_tag` union is used for plain data, but `_tag` is for failures',
-    how: 'Use a `kind` field for data unions',
+    messages: {
+      tagOnData: [
+        'A `_tag` union is used for plain data, but `_tag` is for failures',
+        'use a `kind` field for data unions',
+      ],
+    },
   }),
   plan({
     id: 'no-ignored-outcome',
@@ -829,8 +845,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax-subset',
     fix: 'suggestion',
     letter: 'R',
-    what: 'A settled outcome is unused or never branched on `kind`, so abort and defect are dropped',
-    how: 'Handle every `kind`, or pass the outcome on',
+    messages: {
+      ignoredOutcome: [
+        'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
+        'handle every `kind`, pass the result on, or in a test wrap it in `expectOk`',
+      ],
+      expectOk: [
+        'A test drops the result of `run` or `settle`',
+        'wrap the awaited call in `expectOk(...)`',
+      ],
+    },
   }),
   plan({
     id: 'no-signal-swallow',
@@ -840,8 +864,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'suggestion',
     letter: 'R',
     renamedFrom: 'no-swallowed-abort',
-    what: 'This catch or ignored result eats an abort, so a cancelled run carries on as if nothing happened',
-    how: 'Rethrow the abort, or move the recovery into `recover` or `orElse`',
+    messages: {
+      abortSwallowed: [
+        'This catch or ignored result eats an abort, so a cancelled run carries on as if nothing happened',
+        'Rethrow the abort, or move the recovery into `recover` or `orElse`',
+      ],
+      rethrowAbort: [
+        'Rethrow the abort before the catch block handles the error',
+        'Add a check of the run signal that rethrows the error as the first statement of the catch block',
+      ],
+    },
   }),
   plan({
     id: 'no-promise-all-in-op',
@@ -851,8 +883,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'suggestion',
     letter: 'R',
     renamedFrom: 'no-promise-all-of-ops',
-    what: '`Promise.all`, `allSettled`, `race` or `any` inside an op leaves losers running and loses typed failures',
-    how: 'Use `await use(all([...]))` (or `allSettled`, `race`, `any`)',
+    messages: {
+      promiseCombinator: [
+        '`Promise.all`, `allSettled`, `race` or `any` inside an op leaves losers running and loses typed failures',
+        'Use `await use(all([...]))` (or `allSettled`, `race`, `any`)',
+      ],
+      useCombinator: [
+        'Run the ops through the core combinator instead of the `Promise` one',
+        'Replace the call with `use(<combinator>([...]))` of the matching core combinator',
+      ],
+    },
   }),
   plan({
     id: 'no-ambient-clock',
@@ -861,8 +901,20 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'suggestion',
     letter: 'R',
-    what: '`Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests',
-    how: 'Use `now()`, `await sleep(ms)` or `random()` from the op context',
+    messages: {
+      ambientClock: [
+        '`Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests',
+        'Use `now()`, `await sleep(ms)` or `random()` from the op context',
+      ],
+      useNow: [
+        'The op context has a clock that tests can control',
+        'Use `now()` from the op context',
+      ],
+      useRandom: [
+        'The op context has a random source that tests can seed',
+        'Use `random()` from the op context',
+      ],
+    },
   }),
   plan({
     id: 'require-using',
@@ -872,8 +924,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'fix',
     letter: 'R',
     renamedFrom: 'no-undisposed-handle',
-    what: 'A resource, lease or permit is bound with `const`, so it is never released',
-    how: 'Use `await using x = ...` (resource, lease) or `using x = ...` (permit)',
     status: 'built',
     messages: {
       requireUsing: [
@@ -889,8 +939,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'suggestion',
     letter: 'R',
-    what: 'A number under 50 is passed as milliseconds, which is almost always seconds',
-    how: 'Write the value in ms, for example `30_000`',
+    messages: {
+      suspiciousDuration: [
+        'A number under 50 is passed as milliseconds, which is almost always seconds',
+        'Write the value in ms, for example `30_000`',
+      ],
+      toMilliseconds: [
+        'The number reads as seconds',
+        'Replace it with the value in milliseconds, for example `30_000`',
+      ],
+    },
   }),
   plan({
     id: 'no-escaping-lease-value',
@@ -899,8 +957,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'none',
     letter: 'R',
-    what: '`lease.value` is stored or returned past the lease block, so it may be disposed when used',
-    how: 'Keep every use inside the lease block',
+    messages: {
+      escapingLeaseValue: [
+        '`lease.value` is stored or returned past the lease block, so it may be disposed when used',
+        'Keep every use inside the lease block',
+      ],
+    },
   }),
   plan({
     id: 'no-unannotated-factory',
@@ -909,8 +971,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'suggestion',
     letter: 'R',
-    what: 'A `wire` factory reads its deps without a type annotation, so the compiler cannot infer the chain',
-    how: 'Add `satisfies Factories<AppDeps>` to the map',
+    messages: {
+      unannotatedFactory: [
+        'A `wire` factory reads its deps without a type annotation, so the compiler cannot infer the chain',
+        'Add `satisfies Factories<AppDeps>` to the map',
+      ],
+      addSatisfies: [
+        'The map has no type that anchors inference of its factories',
+        'Add `satisfies Factories<AppDeps>` after the map',
+      ],
+    },
   }),
   plan({
     id: 'no-result-in-factory',
@@ -919,8 +989,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax-subset',
     fix: 'none',
     letter: 'R',
-    what: 'A `wire` factory returns a `Result` or an op, which would be stored as the dependency',
-    how: 'Throw for a failed build (a startup defect)',
+    messages: {
+      resultInFactory: [
+        'A `wire` factory returns `ok(...)` or `err(...)`, which would be stored as the dependency itself',
+        'Return the value, or raise a typed failure through the factory context `fail`',
+      ],
+    },
   }),
   plan({
     id: 'no-handle-in-op-body',
@@ -929,8 +1003,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'none',
     letter: 'R',
-    what: '`memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache',
-    how: 'Create it once in a `wire` factory or at module level',
+    messages: {
+      handleInOpBody: [
+        '`memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache',
+        'Create it once in a `wire` factory or at module level',
+      ],
+    },
   }),
   plan({
     id: 'no-retry-if',
@@ -939,8 +1017,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'fix',
     letter: 'R',
-    what: '`retryIf` is the name from other libraries, but here the option is `retryOnError`',
-    how: 'Rename the key',
+    messages: {
+      retryIfName: [
+        '`retryIf` is the name from other libraries, but here the option is `retryOnError`',
+        'Rename the key',
+      ],
+    },
   }),
   plan({
     id: 'no-unfiltered-retry',
@@ -949,8 +1031,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'none',
     letter: 'R',
-    what: '`retry` without `retryOnError` retries permanent failures such as `NotFound`',
-    how: 'Add `retryOnError` with the transient tags',
+    messages: {
+      unfilteredRetry: [
+        '`retry` without `retryOnError` retries permanent failures such as `NotFound`',
+        'Add `retryOnError` with the transient tags',
+      ],
+    },
   }),
   plan({
     id: 'no-unbounded-repeat',
@@ -959,8 +1045,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'none',
     letter: 'R',
-    what: '`repeat` has no `times` and no `until`, so only the signal can end it',
-    how: 'Add a bound, or run it with a signal',
+    messages: {
+      unboundedRepeat: [
+        '`repeat` has no `times` and no `until`, so only the signal can end it',
+        'Add a bound, or run it with a signal',
+      ],
+    },
   }),
   plan({
     id: 'no-unbounded-capacity',
@@ -969,8 +1059,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'none',
     letter: 'S',
-    what: '`Infinity` capacity on a channel, topic or semaphore hides a memory risk',
-    how: 'Write a number, or justify `Infinity` in a comment',
+    messages: {
+      unboundedCapacity: [
+        '`Infinity` capacity on a channel, topic or semaphore hides a memory risk',
+        'Write a number, or justify `Infinity` in a comment',
+      ],
+    },
   }),
   plan({
     id: 'no-use-in-stream-callback',
@@ -979,8 +1073,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'fix',
     letter: 'R',
-    what: '`use(...)` inside a stream element callback ties the element to the body and loses the per-element signal',
-    how: 'Return the op instead of calling `use`',
+    messages: {
+      useInStreamCallback: [
+        '`use(...)` inside a stream element callback ties the element to the body and loses the per-element signal',
+        'return the op instead of calling `use`',
+      ],
+    },
   }),
   plan({
     id: 'no-throwing-parse',
@@ -989,8 +1087,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'suggestion',
     letter: 'R',
-    what: '`v.parse` throws, so bad input becomes a defect',
-    how: 'Use `await use(decode(schema)(input))` to get a typed `ParseError`',
+    messages: {
+      throwingParse: [
+        '`v.parse` throws, so bad input becomes a defect',
+        'Use `await use(decode(schema)(input))` to get a typed `ParseError`',
+      ],
+      useDecode: [
+        'A typed `ParseError` replaces the thrown library error',
+        'Use `await use(decode(schema)(input))`',
+      ],
+    },
   }),
   plan({
     id: 'no-leaked-secret',
@@ -999,8 +1105,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax-subset',
     fix: 'none',
     letter: 'R',
-    what: '`reveal(x)` is used in a log, template string, `JSON.stringify`, span attribute or failure, which would print the secret',
-    how: 'Call `reveal` only at the last step, at the boundary that needs the raw value',
+    messages: {
+      leakedSecret: [
+        '`reveal(x)` is used in a log, template string, `JSON.stringify`, span attribute or failure, which would print the secret',
+        'call `reveal` only at the last step, at the boundary that needs the raw value',
+      ],
+      revealOutsideBoundary: [
+        '`reveal(...)` is called in a file that is not listed in `allowRevealIn`',
+        'move the call into one of the boundary modules',
+      ],
+    },
   }),
   plan({
     id: 'no-unlisted-secret',
@@ -1009,8 +1123,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'suggestion',
     letter: 'S',
-    what: 'A secret is wrapped in the schema but its path is not in `secrets`, so validator messages may echo it',
-    how: 'Add the path to `config(..., { secrets })`',
+    messages: {
+      unlistedSecret: [
+        'The secret at `{{path}}` is wrapped in the schema but its path is not in `secrets`, so validator messages may echo it',
+        'add the path to `config(..., { secrets })`',
+      ],
+      addSecretPath: [
+        'The path `{{path}}` is missing from the `secrets` option',
+        'add it to `secrets`',
+      ],
+    },
   }),
   plan({
     id: 'no-dynamic-span-name',
@@ -1019,8 +1141,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'none',
     letter: 'S',
-    what: 'A span name is built at run time, so cardinality explodes in the tracing backend',
-    how: 'Use a literal name and put ids in `attributes`',
+    messages: {
+      dynamicSpanName: [
+        'A span name is built at run time, so cardinality explodes in the tracing backend',
+        'use a literal name and put ids in `attributes`',
+      ],
+    },
   }),
   plan({
     id: 'no-unmapped-failure',
@@ -1030,8 +1156,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'none',
     engine: 'L2',
     letter: 'R',
-    what: '`failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check',
-    how: 'Remove the cast and add the missing tag entry',
+    messages: {
+      widenedFailures: [
+        '`failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check',
+        'remove the cast and add the missing tag entry',
+      ],
+    },
   }),
   plan({
     id: 'no-leaky-failure-body',
@@ -1041,8 +1171,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'none',
     engine: 'L2',
     letter: 'S',
-    what: 'A numeric status shorthand sends every field of a failure that has a sensitive field (`cause`, `stack`, `sql`, `token`)',
-    how: 'Write a mapper that picks the public fields',
+    messages: {
+      leakyFailureBody: [
+        'A numeric status shorthand sends every field of `{{tag}}`, which has the sensitive field `{{field}}`',
+        'write a mapper that picks the public fields',
+      ],
+    },
   }),
   plan({
     id: 'no-ambient-deps',
@@ -1051,8 +1185,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax-subset',
     fix: 'none',
     letter: 'R',
-    what: 'An op reads a global or module-level singleton instead of its `deps`, so the compiler cannot see the dependency',
-    how: "Add it to the op's declared deps and read it from `deps`",
+    messages: {
+      ambientDep: [
+        'An op reads `{{name}}`, a global or module-level singleton, instead of its deps, so the compiler cannot see the dependency',
+        'add it to the deps of the op and read it from `deps`',
+      ],
+    },
   }),
   plan({
     id: 'no-orphan-promise',
@@ -1062,8 +1200,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'none',
     engine: 'L2',
     letter: 'R',
-    what: 'A promise is started inside an op and not awaited, returned or given to a scope, so cancel cannot reach it',
-    how: 'Await it, or spawn it with `s.spawn(...)` so the scope waits for it',
+    messages: {
+      orphanPromise: [
+        'A promise is started inside an op and not awaited, returned or given to a scope, so cancel cannot reach it (`void p` and `.catch(() => {})` do not count)',
+        'Await it, or wrap it in an airlock op and give that op to `s.spawn(...)` so the scope waits for it',
+      ],
+    },
   }),
   plan({
     id: 'require-abandon-after',
@@ -1072,8 +1214,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'suggestion',
     letter: 'R',
-    what: 'A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it',
-    how: 'Pass `{ abandonAfter: <ms> }` as the last argument',
+    messages: {
+      missingAbandonAfter: [
+        'A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it',
+        'Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does',
+      ],
+      addAbandonAfter: [
+        'Bound the wait of this scope',
+        'Add `abandonAfter` with the suggested milliseconds to the scope options',
+      ],
+    },
   }),
   plan({
     id: 'no-manual-release',
@@ -1082,8 +1232,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'suggestion',
     letter: 'R',
-    what: '`release()`, `dispose()` or `[Symbol.dispose]()` is called by hand on a lease, permit or resource, so cleanup may run twice or be skipped',
-    how: 'Declare it with `using` or `await using` and let the scope release it',
+    messages: {
+      manualRelease: [
+        '`release()`, `dispose()` or `[Symbol.dispose]()` is called by hand on a lease, permit or resource, so cleanup may run twice or be skipped',
+        'Declare it with `using` or `await using` and let the scope release it',
+      ],
+      removeManualRelease: [
+        'The block that declares the binding already releases it',
+        'Delete the manual call',
+      ],
+    },
   }),
   plan({
     id: 'no-floating-spawn',
@@ -1092,8 +1250,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax-subset',
     fix: 'none',
     letter: 'R',
-    what: '`s.spawn(...)` is used on a scope handle that outlives the scope body, so the child has no owner to wait for it',
-    how: 'Spawn only inside the `scope` callback and keep `s` local',
+    messages: {
+      escapingScope: [
+        '`s.spawn(...)` is used on a scope handle that outlives the scope body (stored, returned, used in a timer or callback), so the child has no owner to wait for it',
+        'Spawn only inside the `scope` callback and keep `s` local',
+      ],
+    },
   }),
   plan({
     id: 'no-detached-work',
@@ -1102,8 +1264,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax-subset',
     fix: 'none',
     letter: 'R',
-    what: 'Work is started outside the structured scope (`queueMicrotask`, timer callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it',
-    how: 'Use `s.spawn` inside a scope',
+    messages: {
+      detachedWork: [
+        'Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it',
+        'Use `s.spawn` inside a scope',
+      ],
+    },
   }),
   plan({
     id: 'loop-checks-signal',
@@ -1112,8 +1278,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'suggestion',
     letter: 'R',
-    what: 'A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it',
-    how: 'Add `signal.throwIfAborted()` in the loop body, or `await yieldNow()` in a long CPU loop',
+    messages: {
+      loopIgnoresSignal: [
+        'A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it',
+        'Add `signal.throwIfAborted()` in the loop body, or `await yieldNow()` in a long CPU loop',
+      ],
+      throwIfAborted: [
+        'Check the run signal at the start of each pass',
+        'Add `<signal>.throwIfAborted();` as the first statement of the loop body',
+      ],
+    },
   }),
   plan({
     id: 'no-empty-catch',
@@ -1122,18 +1296,27 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'suggestion',
     letter: 'R',
-    what: 'A `catch` block is empty or swallows the error, so the outcome is lost',
-    how: 'Handle the error (convert it with `recover` by tag), or rethrow it',
+    messages: {
+      emptyCatch: [
+        'A `catch` block is empty or swallows the error, so the outcome is lost',
+        'handle the error (convert it with `recover` by tag), or rethrow it',
+      ],
+      rethrow: ['The caught error is dropped', 'rethrow it with `throw` and the caught name'],
+    },
   }),
   plan({
     id: 'no-catch-all-in-op',
     goal: 'Defects stay defects (G6)',
     severity: 'error',
     needs: 'syntax-subset',
-    fix: 'suggestion',
+    fix: 'none',
     letter: 'R',
-    what: 'A bare `catch` turns every error, including defects, into a typed failure',
-    how: 'Use `recover` and list the tags you handle, and let defects pass through',
+    messages: {
+      catchAllToFailure: [
+        'A bare `catch` turns every error, including defects, into a typed failure',
+        'use `recover` and list the tags you handle; let defects pass through',
+      ],
+    },
   }),
   plan({
     id: 'no-shared-op-state',
@@ -1142,18 +1325,30 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax-subset',
     fix: 'none',
     letter: 'R',
-    what: 'An op writes to module-level or closure-captured mutable state, so a retry or memo re-run sees half-finished state',
-    how: 'Keep state inside the op body, or put it in a handle created in a `wire` factory',
+    messages: {
+      sharedOpState: [
+        'An op writes to state that outlives one run, so a retry or a memo re-run sees half-finished data',
+        'keep the state inside the op body, or put it in a handle created in a `wire` factory',
+      ],
+    },
   }),
   plan({
     id: 'name-your-ops',
     goal: 'Ops have names in traces (QG-02)',
-    severity: 'warn',
+    severity: 'error',
     needs: 'syntax',
     fix: 'suggestion',
     letter: 'R',
-    what: 'An op is an anonymous function, so traces and stack frames show no name',
-    how: "Pass a name (`op('chargeCard', ...)`) or use a named function",
+    messages: {
+      unnamedOp: [
+        'An op has no name, so traces and stack frames show an anonymous function',
+        "pass a name (`op('chargeCard')(...)`) or use a named function as the body",
+      ],
+      nameFromBinding: [
+        'The constant that holds the op already has a good name',
+        'use `{{name}}` as the name of the op',
+      ],
+    },
   }),
   plan({
     id: 'no-generator-ops',
@@ -1163,8 +1358,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'none',
     letter: 'R',
     status: 'built',
-    what: 'An op body is a generator (`function*`, `yield*`), but op bodies are plain async functions',
-    how: 'Rewrite it as `async` with `await use(...)`',
     messages: {
       generatorOp: [
         'An op body is a generator (`function*`, `yield*`), but op bodies are plain async functions',
@@ -1184,8 +1377,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'none',
     letter: 'R',
     status: 'built',
-    what: 'A `pipe(...)` or `flow(...)` chain is used to build an op',
-    how: 'Write the steps as named `const`s and plain `await` calls',
     messages: {
       pipeChain: [
         'A `pipe(...)` or `flow(...)` chain is used to build an op',
@@ -1200,8 +1391,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax-subset',
     fix: 'suggestion',
     letter: 'R',
-    what: 'Wrappers are nested deeper than 2, for example `retry(timeout(cached(op)))`',
-    how: 'Name the inner step as a constant, then wrap that constant',
+    messages: {
+      wrapperTooDeep: [
+        'Wrappers are nested {{depth}} deep, more than the limit of {{max}}',
+        'name the inner step as a constant, then wrap that constant',
+      ],
+      extractInner: [
+        'The inner wrappers can be a constant of their own',
+        'move them into `const {{name}}` and wrap that constant',
+      ],
+    },
   }),
   plan({
     id: 'suggest-extract',
@@ -1211,8 +1410,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'none',
     engine: 'L1+L3',
     letter: 'S',
-    what: 'The same wrapper or policy combination, or the same raw library call, appears several times',
-    how: 'Move the combination into a named policy in `policies.ts`, or create an airlock for the library',
+    messages: {
+      repeatedPolicy: [
+        'The wrapper combination `{{combination}}` appears {{count}} times',
+        'move it into a named policy in `policies.ts` and use that policy',
+      ],
+      repeatedRawCall: [
+        'The library call `{{callee}}` appears {{count}} times outside an airlock',
+        'create an airlock for the library in `airlocks/` and call that',
+      ],
+    },
   }),
   plan({
     id: 'no-platform-duplicate',
@@ -1221,8 +1428,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax-subset',
     fix: 'fix',
     letter: 'R',
-    what: 'Our helper or a hand-written version is used where the platform has one (`structuredClone`, `AbortSignal.timeout`, `AbortSignal.any`)',
-    how: 'Use the platform function',
+    messages: {
+      platformDuplicate: [
+        '`{{name}}` from `{{module}}` duplicates a function the platform already has',
+        'use `{{platform}}`',
+      ],
+    },
   }),
   plan({
     id: 'airlock-transient-safe',
@@ -1231,8 +1442,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'none',
     letter: 'R',
-    what: '`transient` lists an error that is not known to be safe to repeat, so a retry could repeat a side effect',
-    how: 'Justify it in a comment next to the entry, or remove it from `transient`',
     status: 'built',
     messages: {
       transientUnjustified: [
@@ -1252,8 +1461,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax-subset',
     fix: 'none',
     letter: 'R',
-    what: 'A third-party call inside an op does not go through an airlock, so its errors arrive untyped',
-    how: "Wrap it with the library's airlock, or create `airlocks/<lib>.ts`",
     status: 'built',
     messages: {
       rawThrowingCall: [
@@ -1270,8 +1477,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'none',
     letter: 'M',
     status: 'built',
-    what: 'This file still imports Effect (`effect`, `@effect/*`)',
-    how: 'Run the migration codemod, or rewrite it with the Effect to better-effect table in the agent guide',
     messages: {
       effectImport: [
         'This file still imports Effect (`effect`, `@effect/*`)',
@@ -1286,8 +1491,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax-subset',
     fix: 'none',
     letter: 'M',
-    what: 'Effect-style code remains (`Effect.gen`, `yield*` in an op, `Layer`, `Context.Tag`, `Effect.runPromise`, `pipe(Effect...)`)',
-    how: 'Replace it with the matching better-effect function listed in the migration report',
+    messages: {
+      effectConstruct: [
+        'Effect-style code remains (`Effect.gen`, `yield*` in an op, `Layer`, `Context.Tag`, `Effect.runPromise`, `pipe(Effect...)`)',
+        'Replace it with the matching better-effect function listed in the migration report',
+      ],
+    },
   }),
   plan({
     id: 'explicit-scope-exit',
@@ -1298,8 +1507,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     letter: 'R',
     docRow: 'REPLAN-tooling §3.3 (A4)',
     status: 'built',
-    what: 'A `scope` call does not state `onExit`, so how it ends its children is a silent default',
-    how: "Pass `{ onExit: 'abort' }` (aborts children still running, then waits, like Effect) or `{ onExit: 'join' }` (waits for them)",
     messages: {
       missingOnExit: [
         'A `scope` call does not state `onExit`, so how it ends its children is a silent default',
@@ -1319,13 +1526,11 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     id: 'no-instant-network-retry',
     goal: 'Retries wait before the next attempt (DL-33)',
     severity: 'warn',
-    needs: 'syntax',
+    needs: 'syntax-subset',
     fix: 'none',
     letter: 'R',
     docRow: 'REPLAN-tooling §3.3 (A4)',
     status: 'built',
-    what: 'A retry of a network call has no delay, so a failing service is hit again at once',
-    how: 'Add `delay: <milliseconds>` or a `policy` to the retry options',
     messages: {
       instantNetworkRetry: [
         'A retry of a network call has no delay, so a failing service is hit again at once',
@@ -1342,8 +1547,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     docRow: 'REPLAN-tooling §3.3 (CK-05)',
     fix: 'fix',
     status: 'built',
-    what: 'A duration is written as a string such as `"5 seconds"`, but durations are plain milliseconds',
-    how: 'Write the number of milliseconds, for example `5_000`',
     messages: {
       durationString: [
         'A duration is written as a string such as `"5 seconds"`, but durations are plain milliseconds',
@@ -1360,12 +1563,126 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     letter: 'R',
     docRow: 'REPLAN-tooling §3.3 (CK-05)',
     status: 'built',
-    what: "An object or comparison uses an Effect data shape (`_tag` of `'Some'`, `'None'`, `'Left'`, `'Right'`, `'Success'` or `'Failure'`), but better-effect uses plain data",
-    how: 'Use `T | undefined` for a missing value, a `Result` (`ok` / `err`) for success or failure, or `{ kind }` for your own variants',
     messages: {
       effectDataShape: [
         "An object or comparison uses an Effect data shape (`_tag` of `'Some'`, `'None'`, `'Left'`, `'Right'`, `'Success'` or `'Failure'`), but better-effect uses plain data",
         'Use `T | undefined` for a missing value, a `Result` (`ok` / `err`) for success or failure, or `{ kind }` for your own variants',
+      ],
+    },
+  }),
+  plan({
+    id: 'core-mcwa-only',
+    goal: 'Core uses only the WinterTC Minimum Common Web API (C-03, DL-36)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'I',
+    docRow: 'lint-and-tooling-plan §3.2a #54',
+    messages: {
+      nonMcwaGlobal: [
+        '`{{name}}` is a global that is not in the WinterTC Minimum Common Web API, so core would fail on runtimes that lack it',
+        'use the listed web API, or move the code out of core',
+      ],
+      nonMcwaImport: [
+        '`{{source}}` is a Node module, which core must not import',
+        'use a web API, or move the code out of core',
+      ],
+    },
+  }),
+  plan({
+    id: 'no-top-level-await',
+    goal: 'Published packages have no top-level await (C-06, DL-37)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'I',
+    docRow: 'lint-and-tooling-plan §3.2a #55',
+    messages: {
+      topLevelAwait: [
+        '`await` or `for await` runs at module top level in a package we publish, which breaks `require()` of our ESM on Node 22.12 and later',
+        'move the work into a function that the caller awaits',
+      ],
+    },
+  }),
+  plan({
+    id: 'explicit-concurrency',
+    goal: 'Every `all` states how many ops run at once (⚑ LB-01, Q-P3-23)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'suggestion',
+    letter: 'flag',
+    docRow: 'lint-and-tooling-plan §3.2b P1',
+    messages: {
+      missingConcurrency: [
+        '`all` is called without `concurrency`, so a reader has to know the default',
+        "State it, for example `{ concurrency: 1 }` or `{ concurrency: 'unbounded' }`",
+      ],
+      addConcurrencyOne: ['Run the ops one after another', 'Add `concurrency: 1` to the options'],
+      addConcurrencyUnbounded: [
+        'Start all ops at once, as `Promise.all` does',
+        "Add `concurrency: 'unbounded'` to the options",
+      ],
+    },
+  }),
+  plan({
+    id: 'race-semantics',
+    goal: 'Every `race` is confirmed as first-to-settle (⚑ LB-01, DV-11)',
+    severity: 'warn',
+    needs: 'syntax-subset',
+    fix: 'none',
+    letter: 'flag',
+    docRow: 'lint-and-tooling-plan §3.2b P2',
+    messages: {
+      raceSemantics: [
+        '`race` here means the first to settle; in code that came from Effect it meant the first to succeed',
+        'Use `any` for the first success; keep `race` only where the first to settle is meant',
+      ],
+    },
+  }),
+  plan({
+    id: 'unwrap-at-edges',
+    goal: '`unwrap` is for edges, never inside an op (⚑ LB-02, DL-62)',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'none',
+    letter: 'flag',
+    docRow: 'D1 DL-62, DV-36',
+    messages: {
+      unwrapInOp: [
+        '`unwrap` throws the failure as an error, and inside an op that throw becomes a defect instead of a typed failure',
+        'keep `unwrap` for edges such as handlers, scripts and the `airlocks` directory, and let an op pass the failure on with `use`',
+      ],
+    },
+  }),
+  plan({
+    id: 'no-underscore-tag',
+    goal: 'The `name` field, not `_tag`, tells errors apart (⚑ LB-02, DL-58)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'suggestion',
+    letter: 'flag',
+    docRow: 'D1 DL-58, DV-35, PC-118',
+    messages: {
+      underscoreTag: [
+        'The `_tag` field tells errors apart, but the platform `name` field is the discriminant',
+        'use `name` instead of `_tag`',
+      ],
+      useName: ['This reads `_tag`', 'read `name` instead'],
+    },
+  }),
+  plan({
+    id: 'consistent-dep-names',
+    goal: 'One dependency has one name in every op (DL-47, whole-program, L3 pass reserved T-993)',
+    severity: 'warn',
+    needs: 'types',
+    fix: 'none',
+    engine: 'L1+L3',
+    letter: 'flag',
+    docRow: 'D1 DL-47',
+    messages: {
+      inconsistentDepName: [
+        'The same dependency is read under different names in different ops, so a reader cannot tell it is one thing',
+        'Use one name for the dependency in every op',
       ],
     },
   }),
@@ -1378,6 +1695,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     engine: 'L2',
     letter: 'R',
     kind: 'borrowed',
+    status: 'built',
     docRow: 'lint-and-tooling-plan §4.1',
     what: 'A promise is created and neither awaited nor handled',
     how: 'Await it, return it, or hand it to a scope',
@@ -1391,6 +1709,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     engine: 'L2',
     letter: 'R',
     kind: 'borrowed',
+    status: 'built',
     docRow: 'lint-and-tooling-plan §4.1',
     what: 'A promise is passed where a plain value or a synchronous callback is expected',
     how: 'Await the promise first, or pass a synchronous callback',
@@ -1403,6 +1722,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'none',
     letter: 'R',
     kind: 'borrowed',
+    status: 'built',
     docRow: 'lint-and-tooling-plan §4.1',
     what: 'A namespace is declared, but only erasable syntax is allowed',
     how: 'Replace it with a module or a plain object',

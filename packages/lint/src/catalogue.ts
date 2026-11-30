@@ -1,7 +1,7 @@
 import { ALL_ROWS } from './catalogue/rows.ts';
 
-/** Name of a generated preset (flat-config array). */
-export type PresetName = 'recommended' | 'strict' | 'migrate-from-effect' | 'typed';
+/** Name of a generated preset (flat-config array); `internal` is repository-only and not in the plugin configs. */
+export type PresetName = 'recommended' | 'strict' | 'migrate-from-effect' | 'typed' | 'internal';
 
 /** Where a rule comes from: our migration rules, our enforcers, or a configured third-party rule. */
 export type RuleKind = 'migrate' | 'enforce' | 'borrowed';
@@ -71,11 +71,11 @@ export function messagesOf(id: string): Record<string, string> {
   return texts;
 }
 
-/** Ids of the built rows that belong to a preset, in catalogue order. */
+/** Ids of the built plugin rows (not borrowed ones) that belong to a preset, in catalogue order. */
 export function presetMembers(preset: PresetName): readonly string[] {
-  return CATALOGUE.filter((row) => row.status === 'built' && row.presets.includes(preset)).map(
-    (row) => row.id,
-  );
+  return CATALOGUE.filter(
+    (row) => row.status === 'built' && row.kind !== 'borrowed' && row.presets.includes(preset),
+  ).map((row) => row.id);
 }
 
 /** One-line agent-readable finding: `<severity> <rule> <file>:<line>:<col> <what> | fix: <fix>[ | autofix: be check --fix]`. */

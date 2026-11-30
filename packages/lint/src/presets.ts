@@ -10,7 +10,7 @@ export type RuleLevel = 'error' | 'warn' | 'off';
 /** Rule settings of a preset keyed by the full rule id (`@better-effect/<name>`). */
 export type PresetRules = Readonly<Record<string, RuleLevel>>;
 
-/** The four generated presets, each a rule map. */
+/** The generated presets (the four plugin presets plus the repository-only `internal`), each a rule map. */
 export type Presets = Readonly<Record<PresetName, PresetRules>>;
 
 /** One configured third-party rule of a borrowed list, with the agent-facing note that says why it is on. */
@@ -24,7 +24,14 @@ export interface BorrowedRule {
 /** Borrowed rule lists by name (`repo` = the repository hard rules). */
 export interface Borrowed {
   readonly repo: readonly BorrowedRule[];
+  /** Third-party rules the recommended set relies on (rows of kind borrowed). */
+  readonly recommended: readonly BorrowedRule[];
+  /** Third-party rules that need a type program (rows of kind borrowed). */
+  readonly typed: readonly BorrowedRule[];
 }
+
+/** Presets that ship in the plugin `configs`; `internal` is exported separately as `repoConfigs`. */
+export type PluginPresetName = Exclude<PresetName, 'internal'>;
 
 /** One flat-config object that ESLint and rslint accept. */
 export interface FlatConfigEntry {
@@ -37,7 +44,7 @@ export interface FlatConfigEntry {
 export interface YagniPlugin {
   readonly meta: { readonly name: string; readonly version: string };
   readonly rules: Readonly<Record<string, YagniRule>>;
-  readonly configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>>;
+  readonly configs: Readonly<Record<PluginPresetName, readonly FlatConfigEntry[]>>;
   readonly borrowed: Borrowed;
 }
 
@@ -50,6 +57,7 @@ const PRESET_NAMES: readonly PresetName[] = [
   'strict',
   'migrate-from-effect',
   'typed',
+  'internal',
 ];
 
 /** Rows kept out of every preset until PT-15 decides how return types are enforced. */
@@ -60,24 +68,32 @@ function isPresetName(value: string): value is PresetName {
 }
 
 function levelIn(preset: PresetName, row: CatalogueRow): RuleLevel {
-  return preset === 'strict' || preset === 'migrate-from-effect' ? 'error' : row.severity;
+  return preset === 'strict' || preset === 'migrate-from-effect' || preset === 'internal'
+    ? 'error'
+    : row.severity;
 }
 
-/** Builds the four presets from catalogue rows (built rows only); throws naming a row whose preset is unknown. */
+/**
+ * Builds the presets from catalogue rows (built plugin rows only; borrowed rows are config-only and never get a
+ * `@better-effect/` id). `internal` holds every `strict` row plus the rows that name `internal`. Throws naming a
+ * row whose preset is unknown.
+ */
 export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
   const out: Record<PresetName, Record<string, RuleLevel>> = {
     recommended: {},
     strict: {},
     'migrate-from-effect': {},
     typed: {},
+    internal: {},
   };
   for (const row of catalogue) {
     for (const name of row.presets) {
       if (!isPresetName(name)) {
         throw new Error(`catalogue row "${row.id}" names unknown preset "${String(name)}"`);
       }
-      if (row.status !== 'built' || EXCLUDED_ROWS.has(row.id)) continue;
+      if (row.status !== 'built' || row.kind === 'borrowed' || EXCLUDED_ROWS.has(row.id)) continue;
       out[name][`${PLUGIN_PREFIX}/${row.id}`] = levelIn(name, row);
+      if (name === 'strict') out.internal[`${PLUGIN_PREFIX}/${row.id}`] = levelIn('internal', row);
     }
   }
   return out;
@@ -144,6 +160,28 @@ export const borrowed: Borrowed = {
       note: 'Library sources never depend on effect or @effect/* packages.',
     },
   ],
+  recommended: [
+    {
+      id: '@typescript-eslint/no-namespace',
+      level: 'warn',
+      options: [],
+      note: 'Only erasable syntax is allowed, so declare a module or a plain object instead of a namespace.',
+    },
+  ],
+  typed: [
+    {
+      id: '@typescript-eslint/no-floating-promises',
+      level: 'error',
+      options: [{ ignoreVoid: false, ignoreIIFE: false }],
+      note: 'Await, return or hand every promise to a scope; "void p" and an unawaited IIFE do not count as handled.',
+    },
+    {
+      id: '@typescript-eslint/no-misused-promises',
+      level: 'error',
+      options: [],
+      note: 'Await a promise before using it where a plain value or a synchronous callback is expected.',
+    },
+  ],
 };
 
 const base = eslintCompatPlugin({ meta: { name: PLUGIN_PREFIX }, rules });
@@ -184,11 +222,16 @@ function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
 }
 
 /** Flat-config arrays per preset, usable in ESLint and rslint. */
-export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>> = {
+export const configs: Readonly<Record<PluginPresetName, readonly FlatConfigEntry[]>> = {
   recommended: flatConfigs('recommended'),
   strict: flatConfigs('strict'),
   'migrate-from-effect': flatConfigs('migrate-from-effect'),
   typed: flatConfigs('typed'),
+};
+
+/** Repository-only flat configs (plan BP 18): not part of `plugin.configs`. */
+export const repoConfigs: { readonly internal: readonly FlatConfigEntry[] } = {
+  internal: flatConfigs('internal'),
 };
 
 /** Renders the oxlint JSON preset text of a preset: our plugin as a jsPlugin plus the rule levels. */
