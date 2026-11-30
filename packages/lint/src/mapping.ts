@@ -204,7 +204,7 @@ export const KNOWN_NAMES: readonly KnownName[] = [
     'err',
     'DEFAULT_RELEASE_DEADLINE_MS',
   ].map((name): KnownName => ({ name, from: '@better-effect/core', typeOnly: false })),
-  ...['Op', 'AnyOp', 'ValueOf', 'ErrorOf', 'Deps', 'Result', 'Outcome', 'RunContext', 'Clock'].map(
+  ...['Op', 'AnyOp', 'ValueOf', 'ErrorOf', 'Deps', 'Result', 'RunContext', 'Clock'].map(
     (name): KnownName => ({ name, from: '@better-effect/core', typeOnly: true }),
   ),
   ...['retry', 'exponential', 'repeat'].map((name): KnownName => ({
@@ -222,7 +222,7 @@ export const KNOWN_NAMES: readonly KnownName[] = [
 ];
 
 /** Names that no better-effect package exports any more: an unbound use is reported, never imported. */
-export const RETIRED_NAMES: readonly string[] = ['runOrThrow', 'fromPromise', 'OpFailure', 'lazy'];
+export const RETIRED_NAMES: readonly string[] = ['runOrThrow', 'fromPromise', 'OpFailure', 'Outcome', 'lazy'];
 
 /** Names provided by generated modules, not by a better-effect package. */
 export const GENERATED_NAMES: readonly GeneratedName[] = [
