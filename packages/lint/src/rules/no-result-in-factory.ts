@@ -1,7 +1,13 @@
+import type { Node } from '@oxlint/plugins';
+import { asNode, asRecord, childNodes } from '../kit/ast.ts';
+import type { NodeRecord } from '../kit/ast.ts';
+import { beCallee, betterEffectNames, betterEffectNamespaces } from '../kit/be-imports.ts';
+import { isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { factoriesOfWireCall, returnedExpressions } from './no-result-in-factory/factories.ts';
 
-/** Reports a `wire` factory that returns `ok(...)` or `err(...)` (stub: empty visitor until GREEN, T-955). */
+/** Reports a `wire` factory that returns `ok(...)` or `err(...)` . */
 export const noResultInFactoryRule: YagniRule = defineYagniRule({
   name: 'no-result-in-factory',
   meta: {
@@ -14,5 +20,30 @@ export const noResultInFactoryRule: YagniRule = defineYagniRule({
     },
   },
   defaultOptions: [],
-  createOnce: () => ({}),
+  createOnce: (context) => ({
+    Program(program: Node): void {
+      const names = betterEffectNames(program);
+      const namespaces = betterEffectNamespaces(program);
+      const isWire = (callee: unknown): boolean => {
+        const found = beCallee(callee, names, namespaces);
+        return found?.pkg === 'wire' && found.name === 'wire';
+      };
+      const isResultCall = (node: NodeRecord): boolean => {
+        if (node['type'] !== 'CallExpression') return false;
+        const found = beCallee(node['callee'], names, namespaces);
+        return found?.pkg === 'core' && (found.name === 'ok' || found.name === 'err');
+      };
+      const walk = (node: NodeRecord): void => {
+        for (const factory of factoriesOfWireCall(node, isWire)) {
+          for (const expression of returnedExpressions(factory, isFunctionNode)) {
+            if (isResultCall(expression)) {
+              context.report({ node: asNode(expression), messageId: 'resultInFactory' });
+            }
+          }
+        }
+        for (const child of childNodes(node)) walk(child);
+      };
+      walk(asRecord(program));
+    },
+  }),
 });
