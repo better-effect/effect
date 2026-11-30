@@ -62,6 +62,56 @@ function appendProperty(
   ];
 }
 
+/** Insertion when the options argument is already present at its index. */
+function planExisting(
+  existing: NodeRecord,
+  requestStyle: boolean,
+  option: string,
+  valueText: string,
+  text: string,
+): Insertion {
+  if (existing['type'] !== 'ObjectExpression') {
+    if (!requestStyle) return VALID;
+    return {
+      kind: 'fix',
+      edit: (fixer) => [
+        fixer.insertTextBeforeRange(span(existing), `{ ${propertyText(option, valueText)} }, `),
+      ],
+    };
+  }
+  const properties = Array.isArray(existing['properties'])
+    ? (existing['properties'] as readonly NodeRecord[])
+    : [];
+  if (properties.some((property) => property['type'] !== 'Property')) return VALID;
+  if (properties.some((property) => keyName(property) === option)) return VALID;
+  return {
+    kind: 'fix',
+    edit: appendProperty(existing, properties, text, propertyText(option, valueText)),
+  };
+}
+
+/** Insertion that appends a fresh options argument after the last argument, padding gaps. */
+function planAppended(
+  args: readonly NodeRecord[],
+  first: NodeRecord,
+  index: number,
+  option: string,
+  valueText: string,
+): Insertion {
+  const padding = 'undefined, '.repeat(index - args.length);
+  const last = args[args.length - 1] ?? first;
+  const [, lastEnd] = span(last);
+  return {
+    kind: 'fix',
+    edit: (fixer) => [
+      fixer.insertTextAfterRange(
+        [lastEnd, lastEnd],
+        `, ${padding}{ ${propertyText(option, valueText)} }`,
+      ),
+    ],
+  };
+}
+
 /**
  * Plans how the run signal enters a call of a signal-taking function. `valueText` is how the signal is written
  * (`signal`, `sig`, `ctx.signal`), `text` the source of the file.
@@ -78,38 +128,9 @@ export function planInsertion(
   if (first === undefined) return NONE;
   const requestStyle = target.argIndex === undefined;
   const index = target.argIndex ?? (first['type'] === 'ObjectExpression' ? 0 : 1);
-  const option = target.option;
   const existing = args[index];
   if (existing !== undefined) {
-    if (existing['type'] !== 'ObjectExpression') {
-      if (!requestStyle) return VALID;
-      return {
-        kind: 'fix',
-        edit: (fixer) => [
-          fixer.insertTextBeforeRange(span(existing), `{ ${propertyText(option, valueText)} }, `),
-        ],
-      };
-    }
-    const properties = Array.isArray(existing['properties'])
-      ? (existing['properties'] as readonly NodeRecord[])
-      : [];
-    if (properties.some((property) => property['type'] !== 'Property')) return VALID;
-    if (properties.some((property) => keyName(property) === option)) return VALID;
-    return {
-      kind: 'fix',
-      edit: appendProperty(existing, properties, text, propertyText(option, valueText)),
-    };
+    return planExisting(existing, requestStyle, target.option, valueText, text);
   }
-  const padding = 'undefined, '.repeat(index - args.length);
-  const last = args[args.length - 1] ?? first;
-  const [, lastEnd] = span(last);
-  return {
-    kind: 'fix',
-    edit: (fixer) => [
-      fixer.insertTextAfterRange(
-        [lastEnd, lastEnd],
-        `, ${padding}{ ${propertyText(option, valueText)} }`,
-      ),
-    ],
-  };
+  return planAppended(args, first, index, target.option, valueText);
 }

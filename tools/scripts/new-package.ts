@@ -226,12 +226,16 @@ export function renderPackage(options: PackageOptions): readonly RenderedFile[] 
   return files.map(([file, content]) => ({ path: `${dir}/${file}`, content }));
 }
 
-/** Parses CLI arguments; throws `UsageError` on invalid input. */
-export function parseArgs(args: readonly string[]): PackageOptions & { readonly dryRun: boolean } {
-  let name: string | undefined;
-  let kind: string | undefined;
-  let peerText = '';
-  let description: string | undefined;
+const VALUE_FLAGS: ReadonlySet<string> = new Set(['--name', '--kind', '--peer', '--description']);
+
+interface RawFlags {
+  readonly values: ReadonlyMap<string, string>;
+  readonly dryRun: boolean;
+}
+
+/** Splits the arguments into flag values; throws `UsageError` on unknown flags or missing values. */
+function readFlags(args: readonly string[]): RawFlags {
+  const values = new Map<string, string>();
   let dryRun = false;
   for (let index = 0; index < args.length; index += 1) {
     const flag = args[index];
@@ -239,7 +243,7 @@ export function parseArgs(args: readonly string[]): PackageOptions & { readonly 
       dryRun = true;
       continue;
     }
-    if (flag !== '--name' && flag !== '--kind' && flag !== '--peer' && flag !== '--description') {
+    if (flag === undefined || !VALUE_FLAGS.has(flag)) {
       throw new UsageError(`unknown argument ${String(flag)}`);
     }
     index += 1;
@@ -247,25 +251,44 @@ export function parseArgs(args: readonly string[]): PackageOptions & { readonly 
     if (value === undefined) {
       throw new UsageError(`missing value for ${flag}`);
     }
-    if (flag === '--name') name = value;
-    else if (flag === '--kind') kind = value;
-    else if (flag === '--peer') peerText = value;
-    else description = value;
+    values.set(flag, value);
   }
-  if (name === undefined || !NAME_PATTERN.test(name)) {
-    throw new UsageError('--name is required and must match /^[a-z][a-z0-9-]*$/');
-  }
-  if (kind === undefined || !isKind(kind)) {
-    throw new UsageError('--kind must be one of core|package|plugin');
-  }
+  return { values, dryRun };
+}
+
+function parsePeers(peerText: string): readonly string[] {
   const peers = peerText === '' ? [] : [...new Set(peerText.split(','))];
   for (const peer of peers) {
     if (!NAME_PATTERN.test(peer)) {
       throw new UsageError(`invalid peer name ${peer}`);
     }
   }
+  return peers;
+}
+
+/** Parses CLI arguments; throws `UsageError` on invalid input. */
+export function parseArgs(args: readonly string[]): PackageOptions & { readonly dryRun: boolean } {
+  const { values, dryRun } = readFlags(args);
+  const name = values.get('--name');
+  const kind = values.get('--kind');
+  if (name === undefined || !NAME_PATTERN.test(name)) {
+    throw new UsageError('--name is required and must match /^[a-z][a-z0-9-]*$/');
+  }
+  if (kind === undefined || !isKind(kind)) {
+    throw new UsageError('--kind must be one of core|package|plugin');
+  }
+  const peers = parsePeers(values.get('--peer') ?? '');
   const options = { name, kind, peers, description: '', dryRun };
+  const description = values.get('--description');
   return { ...options, description: description ?? `TODO: describe ${npmName(options)}.` };
+}
+
+function referencePath(reference: unknown): string | undefined {
+  if (typeof reference !== 'object' || reference === null) {
+    return undefined;
+  }
+  const value: unknown = Object.fromEntries(Object.entries(reference))['path'];
+  return typeof value === 'string' ? value : undefined;
 }
 
 /** Adds `./packages/<name>` to the root tsconfig references (sorted, unique). */
@@ -277,13 +300,9 @@ export function addRootReference(tsconfigText: string, name: string): string {
   const root: Readonly<Record<string, unknown>> = Object.fromEntries(Object.entries(parsed));
   const existing: unknown = root['references'];
   const paths = new Set<string>();
-  if (Array.isArray(existing)) {
-    for (const reference of existing as readonly unknown[]) {
-      if (typeof reference === 'object' && reference !== null) {
-        const value: unknown = Object.fromEntries(Object.entries(reference))['path'];
-        if (typeof value === 'string') paths.add(value);
-      }
-    }
+  for (const reference of Array.isArray(existing) ? (existing as readonly unknown[]) : []) {
+    const value = referencePath(reference);
+    if (value !== undefined) paths.add(value);
   }
   paths.add(`./packages/${name}`);
   const references = [...paths].sort().map((entry) => ({ path: entry }));

@@ -1,5 +1,5 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -91,6 +91,17 @@ export const noManualReleaseRule: YagniRule = defineYagniRule({
       Program(program: Node): void {
         const matcher: HandleMatcher = createHandleMatcher(context, asRecord(program));
         const text = context.sourceCode.text;
+        /** Identifiers that refer to the declarator's binding, apart from its own id. */
+        const usesOf = (declarator: NodeRecord, id: NodeRecord): readonly NodeRecord[] =>
+          context.sourceCode
+            .getDeclaredVariables(
+              declarator as unknown as Parameters<
+                typeof context.sourceCode.getDeclaredVariables
+              >[0],
+            )
+            .flatMap((variable) => variable.references)
+            .map((reference) => reference.identifier as unknown as NodeRecord)
+            .filter((identifier) => identifier !== id);
         const visit = (declaration: NodeRecord): void => {
           const kind = declaration['kind'];
           const declarators = declaration['declarations'];
@@ -99,26 +110,26 @@ export const noManualReleaseRule: YagniRule = defineYagniRule({
             const id = declarator['id'];
             if (!isRecord(id) || id['type'] !== 'Identifier') continue;
             if (!matcher.isAcquisition(declarator['init'])) continue;
-            const variables = context.sourceCode.getDeclaredVariables(
-              declarator as unknown as Parameters<
-                typeof context.sourceCode.getDeclaredVariables
-              >[0],
-            );
-            for (const variable of variables) {
-              for (const reference of variable.references) {
-                const identifier = reference.identifier as unknown as NodeRecord;
-                if (identifier === id) continue;
-                reportIfManual(identifier, kind === 'using' || kind === 'await using');
-              }
+            for (const identifier of usesOf(declarator, id)) {
+              reportIfManual(identifier, kind === 'using' || kind === 'await using');
             }
           }
         };
-        const reportIfManual = (identifier: NodeRecord, owned: boolean): void => {
+        /** The call `identifier.<method>(...)` when the identifier is the callee's object. */
+        const methodCallOn = (
+          identifier: NodeRecord,
+        ): { readonly call: NodeRecord; readonly member: NodeRecord } | undefined => {
           const member = parentOf(identifier);
-          if (member === undefined || member['object'] !== identifier) return;
+          if (member === undefined || member['object'] !== identifier) return undefined;
           const call = parentOf(member);
           if (call === undefined || call['type'] !== 'CallExpression' || call['callee'] !== member)
-            return;
+            return undefined;
+          return { call, member };
+        };
+        const reportIfManual = (identifier: NodeRecord, owned: boolean): void => {
+          const invocation = methodCallOn(identifier);
+          if (invocation === undefined) return;
+          const { call, member } = invocation;
           const name = invokedMethod(member, text);
           if (name === undefined || !methods.includes(name)) return;
           const statement = owned ? wholeStatement(call) : undefined;
@@ -140,15 +151,7 @@ export const noManualReleaseRule: YagniRule = defineYagniRule({
         };
         const walk = (node: NodeRecord): void => {
           if (node['type'] === 'VariableDeclaration') visit(node);
-          for (const key of Object.keys(node)) {
-            if (key === 'parent') continue;
-            const value = node[key];
-            if (Array.isArray(value)) {
-              for (const item of value as readonly unknown[]) {
-                if (isRecord(item) && typeof item['type'] === 'string') walk(item);
-              }
-            } else if (isRecord(value) && typeof value['type'] === 'string') walk(value);
-          }
+          for (const child of childNodes(node)) walk(child);
         };
         walk(asRecord(program));
       },
