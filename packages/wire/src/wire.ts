@@ -2,7 +2,7 @@
 // that is not built yet is parked until that key is built and then restarted (documented limit: code before
 // its first such read may run twice). Entries are adopted into a native AsyncDisposableStack in completion order.
 /* eslint-disable @typescript-eslint/only-throw-error, @typescript-eslint/prefer-promise-reject-errors -- failures, defects and abort reasons are arbitrary values thrown as-is by design */
-import { err, ok } from '@better-effect/core';
+import { err, ok, unwrap } from '@better-effect/core';
 import type {
   AnyOp,
   Deps,
@@ -157,9 +157,8 @@ function startBuild(
             close({ kind: 'failure', value: result.error });
             throw signal.reason;
           }
-          if (result.kind === 'defect') throw result.defect;
-          if (result.kind === 'aborted') throw result.reason;
-          value = result.value;
+          // A defect or an abort reported as data (a hand-written op) is thrown like a rejection.
+          value = unwrap(result);
         }
       } catch (caught) {
         thrown = caught;
@@ -243,7 +242,8 @@ function conclude(ctx: RunContext | undefined, final: Final): Result<unknown, un
   const sink = (ctx as { readonly [ENDING_SINK]?: (record: unknown) => void } | undefined)?.[
     ENDING_SINK
   ];
-  sink?.({ kind: final.kind, value: final.value, errors: final.errors });
+  // The final ending already has the record's fields (kind, value, errors).
+  sink?.(final);
   if (final.kind === 'failure') return err(final.value);
   throw final.value;
 }
