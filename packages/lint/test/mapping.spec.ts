@@ -127,6 +127,9 @@ Feature: Migration mapping table
     Then Effect.zip and Effect.zipWith show "concurrency: 1"
     And Effect.tryPromise shows "retry: false" and DL-54
 
+  [T-1179] Scenario: every promise lifter shows retry false
+    Then Effect.tryPromise, try, promise and callback all show "retry: false" in their replacement
+
   [h7-content] Scenario: entry points and detached work live in recipes
     Then the Runtime module fate names the process-main recipe airlocks/main.ts
     And Effect.forkDetach names recipes for waitUntil
@@ -833,6 +836,12 @@ describe('mapping H7 content', () => {
     const tryPromise = entryOf('Effect', 'tryPromise');
     expect(tryPromise.replacement).toContain('retry: false');
     expect(tryPromise.replacement).toContain('DL-54');
+  });
+
+  it('[T-1179] every promise lifter that becomes an inline airlock shows retry: false', () => {
+    for (const member of ['tryPromise', 'try', 'promise', 'callback']) {
+      expect(entryOf('Effect', member).replacement, member).toContain('retry: false');
+    }
   });
 
   it('[h7-content] entry points and detached work live in recipes', () => {

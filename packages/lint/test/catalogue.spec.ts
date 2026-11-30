@@ -126,6 +126,12 @@ Feature: Rule catalogue
     And the fix says to list only classes declared with the `transient` flag, or to list a deadlock on the airlock that wraps the whole transaction, or to remove the entry
     And the message ids stay as they are
 
+  @T-1179 @DL-54 @D-H7-01
+  Scenario: migrate-promise-interop writes retry false
+    Given the row migrate-promise-interop
+    Then the autoAirlock fix says to wrap the call once in an inline `airlock({ classify, retry: false })` that names the failure
+    And the message ids stay as they are
+
   @DL-62 @DL-49
   Scenario: unwrap-at-edges says what to type
     Given the row unwrap-at-edges
@@ -1068,6 +1074,13 @@ describe('catalogue H7 texts', () => {
     expect(whatOf('no-tag-class-mismatch', 'tagMismatch')).toContain('`name`');
     expect(fixOf('no-empty-catch', 'emptyCatch')).toContain('`name`');
     expect(fixOf('no-catch-all-in-op', 'catchAllToFailure')).toContain('error names');
+  });
+
+  it('[T-1179] the autoAirlock fix of migrate-promise-interop writes retry: false', () => {
+    expect(fixOf('migrate-promise-interop', 'autoAirlock')).toContain(
+      'inline `airlock({ classify, retry: false })`',
+    );
+    expect(fixOf('migrate-promise-interop', 'autoCallback')).not.toContain('retry: undefined');
   });
 
   it('[DL-49] the fix of no-instanceof-failure tells the user what to type', () => {
