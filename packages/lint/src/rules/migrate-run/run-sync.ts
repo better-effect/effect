@@ -35,7 +35,11 @@ function isPlainFunction(fn: NodeRecord): boolean {
   );
 }
 
-function findVariable(scope: Scope | null, name: string): Scope['variables'][number] | undefined {
+/** The variable `name` resolves to from `scope` outwards, or undefined. */
+export function findVariable(
+  scope: Scope | null,
+  name: string,
+): Scope['variables'][number] | undefined {
   for (let current = scope; current !== null; current = current.upper) {
     const found = current.set.get(name);
     if (found !== undefined) return found;
