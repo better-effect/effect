@@ -88,7 +88,8 @@ export const migrateRunRule: YagniRule = defineYagniRule({
     fixable: 'code',
     schema: [],
     docs: {
-      description: 'Replace Effect run functions with run, wrapped in unwrap where the caller relied on the rejection.',
+      description:
+        'Replace Effect run functions with run, wrapped in unwrap where the caller relied on the rejection.',
       url: guideUrl('running'),
     },
     messages: messagesOf('migrate-run'),
