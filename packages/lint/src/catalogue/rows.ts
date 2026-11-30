@@ -1566,16 +1566,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
     messages: {
       missingOnExit: [
-        'A `scope` call does not state `onExit`, so how it ends its children is a silent default',
-        "Pass `{ onExit: 'abort' }` (aborts children still running, then waits, like Effect) or `{ onExit: 'join' }` (waits for them)",
+        'A `scope(...)` call does not state how it ends its children, so that is a silent default',
+        "Pass `scope(fn, { onExit: 'abort' })` (aborts children still running, then waits, like Effect) or `scope(fn, { onExit: 'join' })` (waits for them)",
       ],
       addOnExitAbort: [
         'This scope aborts the children still running when its body returns, then waits for them',
-        "State `onExit: 'abort'`",
+        "State `scope(fn, { onExit: 'abort' })`",
       ],
       addOnExitJoin: [
         'This scope waits for the children still running when its body returns',
-        "State `onExit: 'join'`",
+        "State `scope(fn, { onExit: 'join' })`",
       ],
     },
   }),
