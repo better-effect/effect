@@ -331,6 +331,10 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
         'A `Layer.Layer<X, E>` return type has no factory map counterpart, because the error comes from the factory',
         'Drop the annotation and let the type be inferred; see `#services-wire`',
       ],
+      autoLayerParamType: [
+        'A `Layer.Layer<...>` parameter holds a factory map now, and a map has no error or requirement arguments',
+        'Write `Record<string, (deps: never) => unknown>` as the parameter type; see `#services-wire`',
+      ],
       autoManagedRuntime: [
         'A managed runtime is a `wire` handle, built lazily on first use',
         'Use `wire(factories, { retryFailedBuild: false })` and `unwrap(await run(op, deps))`; see `#services-wire`',
