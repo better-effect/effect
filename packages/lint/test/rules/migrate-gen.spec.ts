@@ -17,7 +17,8 @@ Rewrite of a `yield*` operand `x`:
 - `Effect.succeed(v)` becomes `v`; `Effect.sync(f)` becomes `f()`; `Effect.fail(e)` and `new X(...)` of a class that extends a tagged base become `return fail(e)` / `return fail(new X(...))`; `Effect.sleep(d)` becomes `await sleep(<ms>)` (durations per D-YE-21).
 - An identifier that starts with an upper-case letter and is not called is a service tag: `yield* RouterConfig` becomes `deps.routerConfig` (key = lowerCamel of the class name, a leading acronym fully lower-cased: `SQSClient` gives `sqsClient`, D-YE-03). `yield* (yield* S).member` becomes `await use(deps.s.member)`.
 - Any other operand becomes `await use(x)`.
-- A `yield*` may sit anywhere inside an expression of the body (T-1313): a call argument, an operand of an operator, an object member value, the object of a member access. Only its own text is replaced, so `pick(yield* (yield* Discovery).activeItems, c)` becomes `pick(await use(deps.discovery.activeItems), c)`, `(yield* RouterConfig).port` becomes `(deps.routerConfig).port` and `a - (yield* Clock.currentTimeMillis)` becomes `a - (now())`. Two shapes still keep the fallback: a failure (`yield* new X()`, `yield* Effect.fail(...)`) outside a statement, a return, a declarator or an assignment (`return fail(...)` cannot be written there), and a `yield*` inside the operand of another `yield*` (other than the service-member shape).
+- A `yield*` may sit anywhere inside an expression of the body (T-1313): a call argument, an operand of an operator, an object member value, the object of a member access. Only its own text is replaced, so `pick(yield* (yield* Discovery).activeItems, c)` becomes `pick(await use(deps.discovery.activeItems), c)`, `(yield* RouterConfig).port` becomes `(deps.routerConfig).port` and `a - (yield* Clock.currentTimeMillis)` becomes `a - (now())`. One shape keeps the fallback here: a failure (`yield* new X()`, `yield* Effect.fail(...)`) outside a statement, a return, a declarator or an assignment (`return fail(...)` cannot be written there).
+- A `yield*` inside the operand of another `yield*` is rewritten inside-out (T-1330): the inner read is replaced first, and the outer operand is copied with that replacement in place, so `yield* log.emit({ ms: (yield* Clock.currentTimeMillis) - t })` becomes `await use(log.emit({ ms: (now()) - t }))` and `yield* foo(yield* a)` becomes `await use(foo(await use(a)))`. The spec entries of the inner read come before those of the outer one. Only a shape with no in-place text keeps the fallback: a failure inside the operand of another `yield*`, and a yield that is itself the operand of another yield (`yield* (yield* a)`).
 
 Spec is built from type queries so it stays syntax-only and type-correct (D-YE-04): `errors` is the union of `ErrorOf<typeof ref>` / `ErrorOf<ReturnType<typeof fn>>` for used operands and of the classes passed to `fail`; `deps` is the intersection of `Deps<...>` queries plus `{ key: Service }` entries for service tags. A spec key with no members is omitted; with no members at all the call is `op()`.
 
@@ -1158,17 +1159,73 @@ Effect.gen(function* () { return foo(yield* Effect.fail(new Gone())); });
 ```
 
 ```gherkin
-@rule:migrate-gen @fix:none @map:Effect.gen @T-1313 @DL-24
-Scenario: a yield inside the operand of another yield keeps the fallback
-  Given `yield* foo(yield* a)`
+@rule:migrate-gen @fix:none @map:Effect.gen @T-1313 @T-1330 @DL-24
+Scenario: a failure inside the operand of another yield, or a yield that is directly the operand of another, keeps the fallback
+  Given `yield* foo(yield* new Gone())` and `yield* (yield* a)`
   When the rule runs with --fix
-  Then it reports `fallbackYield` for the inner yield, because the copied operand text would keep a raw `yield*`
+  Then it reports `fallbackYield` and the text does not change, because `fail(...)` cannot stand inside a call and a bare yield has no text of its own to copy
 ```
 ```ts
-Effect.gen(function* () { return yield* foo(yield* a); });
+Effect.gen(function* () { return yield* foo(yield* new Gone()); });
+Effect.gen(function* () { return yield* (yield* a); });
+```
+
+## Yields inside another yield's operand (T-1330)
+
+```gherkin
+@rule:migrate-gen @fix:auto @map:Effect.fn @T-1330 @router:src/handler.ts:87
+Scenario: a clock read inside an object member of a yielded call
+  Given a service local `log` and `yield* log.emit({ event: 'done', ms: (yield* Clock.currentTimeMillis) - startedAt })`
+  When the rule runs with --fix
+  Then the inner read becomes `now()` first and the outer call becomes `await use(log.emit({ ... ms: (now()) - startedAt }))`
+  And no `yield*` and no fallback remain, and `now` and `use` are both destructured
+```
+```ts
+const fanOut = Effect.fn('fanOut')(function* (startedAt: number) {
+  const log = yield* RouterLog;
+  yield* log.emit({ event: 'done', ms: (yield* Clock.currentTimeMillis) - startedAt });
+});
+```
+```ts
+const fanOut = (startedAt: number) => op<{ errors: ErrorOf<ReturnType<RouterLog['emit']>>; deps: { routerLog: RouterLog } }>('fanOut')(async ({ use, deps, now }) => {
+  const log = deps.routerLog;
+  await use(log.emit({ event: 'done', ms: (now()) - startedAt }));
+});
 ```
 
 ```gherkin
+@rule:migrate-gen @fix:auto @map:Effect.gen @T-1330
+Scenario: a nested read inside a nested read, three levels deep
+  Given `return yield* a(yield* b(yield* c))` with plain function names
+  When the rule runs with --fix
+  Then every level is rewritten from the inside out: `await use(a(await use(b(await use(c)))))`
+```
+```ts
+Effect.gen(function* () { return yield* a(yield* b(yield* c)); });
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @map:Effect.gen @T-1330
+Scenario: a service read inside the argument of a yielded call
+  Given `yield* send(yield* (yield* Discovery).activeItems)`
+  When the rule runs with --fix
+  Then the inner service member becomes `await use(deps.discovery.activeItems)` and the outer call wraps it
+```
+```ts
+Effect.gen(function* () { return yield* send(yield* (yield* Discovery).activeItems); });
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @map:Effect.gen @T-1330
+Scenario: a clock read inside the value of a yielded Effect.succeed
+  Given `yield* Effect.succeed((yield* Clock.currentTimeMillis) + 1)`
+  When the rule runs with --fix
+  Then the value is `(now()) + 1` with no `yield*` left
+```
+```ts
+Effect.gen(function* () { const t = yield* Effect.succeed((yield* Clock.currentTimeMillis) + 1); return t; });
+```
+
 @rule:migrate-gen @fix:auto @map:Effect.fn @T-1313
 Scenario: a generator run by runSync with a yield inside a call becomes an op, not a plain function
   Given a generator run by runSync whose only yield is `foo(yield* Effect.succeed(1))`
@@ -2142,13 +2199,63 @@ const yieldShapeCases: InvalidCase[] = [
     'Effect.gen(function* () { const a = foo(yield* new Gone()); return a; });',
     'Effect.gen(function* () { const a = ok ? 1 : yield* new Gone(); return a; });',
     'Effect.gen(function* () { return foo(yield* Effect.fail(new Gone())); });',
-    'Effect.gen(function* () { return yield* foo(yield* a); });',
+    'Effect.gen(function* () { return yield* foo(yield* new Gone()); });',
+    'Effect.gen(function* () { return yield* (yield* a); });',
   ].map((code): InvalidCase => ({
     name: `[migrate-gen] T-1313 a yield that cannot be written in place keeps the fallback: ${code}`,
     code: withHeader(code),
     errors: [report('fallbackYield')],
     output: null,
   })),
+  {
+    name: '[migrate-gen] T-1330 a clock read inside an object member of a yielded call',
+    code: withHeader(
+      lines(
+        "const fanOut = Effect.fn('fanOut')(function* (startedAt: number) {",
+        '  const log = yield* RouterLog;',
+        "  yield* log.emit({ event: 'done', ms: (yield* Clock.currentTimeMillis) - startedAt });",
+        '});',
+      ),
+    ),
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        "const fanOut = (startedAt: number) => op<{ errors: ErrorOf<ReturnType<RouterLog['emit']>>; deps: { routerLog: RouterLog } }>('fanOut')(async ({ use, deps, now }) => {",
+        '  const log = deps.routerLog;',
+        "  await use(log.emit({ event: 'done', ms: (now()) - startedAt }));",
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] T-1330 a nested read inside a nested read, three levels deep',
+    filename: 'src/sample.ts',
+    code: withHeader('Effect.gen(function* () { return yield* a(yield* b(yield* c)); });'),
+    errors: [report('autoGen')],
+    output: withHeader(
+      "op<{ errors: ErrorOf<typeof c> | ErrorOf<ReturnType<typeof b>> | ErrorOf<ReturnType<typeof a>>; deps: Deps<typeof c> & Deps<ReturnType<typeof b>> & Deps<ReturnType<typeof a>> }>('sample_L2')(async ({ use }) => { return await use(a(await use(b(await use(c))))); });",
+    ),
+  },
+  {
+    name: '[migrate-gen] T-1330 a service read inside the argument of a yielded call',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      'Effect.gen(function* () { return yield* send(yield* (yield* Discovery).activeItems); });',
+    ),
+    errors: [report('autoGen')],
+    output: withHeader(
+      "op<{ errors: ErrorOf<Discovery['activeItems']> | ErrorOf<ReturnType<typeof send>>; deps: { discovery: Discovery } & Deps<ReturnType<typeof send>> }>('sample_L2')(async ({ use, deps }) => { return await use(send(await use(deps.discovery.activeItems))); });",
+    ),
+  },
+  {
+    name: '[migrate-gen] T-1330 a clock read inside the value of a yielded Effect.succeed',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      'Effect.gen(function* () { const t = yield* Effect.succeed((yield* Clock.currentTimeMillis) + 1); return t; });',
+    ),
+    errors: [report('autoGen')],
+    output: withHeader("op('sample_L2')(async ({ now }) => { const t = (now()) + 1; return t; });"),
+  },
   {
     name: '[migrate-gen] T-1313 a generator run by runSync with a yield inside a call becomes an op, not a plain function',
     code: withHeader(
