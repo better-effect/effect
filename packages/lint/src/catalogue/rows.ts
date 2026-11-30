@@ -1496,7 +1496,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     docRow: 'lint-and-tooling-plan §3.2 #48',
     goal: 'Transient lists contain only repeat-safe errors (G7)',
     severity: 'error',
-    needs: 'syntax',
+    needs: 'syntax-subset',
     fix: 'none',
     letter: 'R',
     status: 'built',
