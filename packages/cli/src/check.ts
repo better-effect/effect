@@ -149,41 +149,61 @@ export function agentBatch(findings: readonly CheckFinding[], size: number): Age
 
 const USAGE_TEXT = 'Usage: better-effect check [--strict] [--json | --agent [--batch-size <n>]]';
 
-/** Reads `--strict`, `--json`, `--agent` and `--batch-size <n>`; any other argument is a usage error. */
-export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
-  let strict = false;
-  let json = false;
-  let agent = false;
+type BooleanFlag = 'strict' | 'json' | 'agent';
+
+interface ScannedArgs {
+  readonly flags: Record<BooleanFlag, boolean>;
+  readonly batchSize: number | undefined;
+}
+
+const BOOLEAN_FLAGS: ReadonlyMap<string, BooleanFlag> = new Map([
+  ['--strict', 'strict'],
+  ['--json', 'json'],
+  ['--agent', 'agent'],
+]);
+
+function batchSizeError(value: string | undefined): string {
+  return `--batch-size needs a whole number of 1 or more, got ${value ?? 'nothing'}. ${USAGE_TEXT}`;
+}
+
+/** Walks the arguments; returns the scanned flags or the first usage error message. */
+function scanCheckArgs(args: readonly string[]): ScannedArgs | string {
+  const flags: Record<BooleanFlag, boolean> = { strict: false, json: false, agent: false };
   let batchSize: number | undefined;
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
-    if (arg === '--strict') strict = true;
-    else if (arg === '--json') json = true;
-    else if (arg === '--agent') agent = true;
-    else if (arg === '--batch-size') {
+    const flag = arg === undefined ? undefined : BOOLEAN_FLAGS.get(arg);
+    if (flag !== undefined) {
+      flags[flag] = true;
+    } else if (arg === '--batch-size') {
       const value = args[index + 1];
       index += 1;
-      if (value === undefined || !/^[1-9][0-9]*$/.test(value)) {
-        return {
-          ok: false,
-          message: `--batch-size needs a whole number of 1 or more, got ${value ?? 'nothing'}. ${USAGE_TEXT}`,
-        };
-      }
+      if (value === undefined || !/^[1-9][0-9]*$/.test(value)) return batchSizeError(value);
       batchSize = Number(value);
-    } else return { ok: false, message: `Unknown option: ${String(arg)}. ${USAGE_TEXT}` };
+    } else {
+      return `Unknown option: ${String(arg)}. ${USAGE_TEXT}`;
+    }
   }
-  if (batchSize !== undefined && !agent) {
+  return { flags, batchSize };
+}
+
+/** Reads `--strict`, `--json`, `--agent` and `--batch-size <n>`; any other argument is a usage error. */
+export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
+  const scanned = scanCheckArgs(args);
+  if (typeof scanned === 'string') return { ok: false, message: scanned };
+  const { flags, batchSize } = scanned;
+  if (batchSize !== undefined && !flags.agent) {
     return { ok: false, message: `--batch-size needs --agent. ${USAGE_TEXT}` };
   }
-  if (agent && json) {
+  if (flags.agent && flags.json) {
     return { ok: false, message: `--agent cannot be combined with --json. ${USAGE_TEXT}` };
   }
   return {
     ok: true,
     options: {
-      strict,
-      json,
-      ...(agent ? { agent } : {}),
+      strict: flags.strict,
+      json: flags.json,
+      ...(flags.agent ? { agent: true } : {}),
       ...(batchSize === undefined ? {} : { batchSize }),
     },
   };

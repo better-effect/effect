@@ -54,6 +54,10 @@ Feature: better-effect upgrade
     Then the exit code is 5 and the harness was asked to gate
     And without --gate the harness is told not to gate
 
+  Scenario: --semantics airlockTransient chooses whether migrated airlocks carry retry false (T-1179, D-H7-01)
+    Given airlockTransient=preserve (the default), airlockTransient=enable, or a value that is neither
+    Then preserve is read as the default, enable is read next to timeout=..., and any other value is a usage error
+
   Scenario: several outcomes follow the priority 7, 2, 6, 3, 1, 4, 5, 0
     Given type errors, findings and differing tests together
     Then the exit code is 3
@@ -900,6 +904,7 @@ describe('[upgrade args]', () => {
         gate: false,
         reportDir: 'be-migration',
         timeout: 'wait-for-cleanup',
+        airlockTransient: 'preserve',
         importStyle: 'packages',
         allowNodeMismatch: false,
       },
@@ -919,6 +924,8 @@ describe('[upgrade args]', () => {
       'out',
       '--semantics',
       'timeout=deadline',
+      '--semantics',
+      'airlockTransient=enable',
       '--import-style',
       'kit',
       '--allow-node-mismatch',
@@ -933,6 +940,7 @@ describe('[upgrade args]', () => {
         gate: true,
         reportDir: 'out',
         timeout: 'deadline',
+        airlockTransient: 'enable',
         importStyle: 'kit',
         allowNodeMismatch: true,
       },
@@ -954,6 +962,8 @@ describe('[upgrade args]', () => {
   it('[upgrade args] a bad enum value is a usage error', () => {
     for (const args of [
       ['--semantics', 'timeout=never'],
+      ['--semantics', 'airlockTransient=always'],
+      ['--semantics', 'airlockTransient='],
       ['--semantics', 'retry=wait-for-cleanup'],
       ['--import-style', 'barrel'],
     ]) {

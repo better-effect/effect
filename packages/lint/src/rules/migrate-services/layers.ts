@@ -3,10 +3,8 @@ import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
-import { canIntroduceName, depKey } from '../../kit/names.ts';
-import { kindCheckThrow } from '../../kit/outcome-text.ts';
+import { depKey } from '../../kit/names.ts';
 import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
-import { hoistedLines, inlineThen, planHoist } from '../migrate-run/hoist-run.ts';
 import { descendantsOf, enclosingFunction, identifierName, spanningReplacement } from './edits.ts';
 import type { Edit } from './edits.ts';
 
@@ -50,6 +48,9 @@ function plainDepsEntry(
 
 /** Name of the function that builds the dependency handle. */
 export const WIRE_NAME = 'wire';
+
+/** Options text of every migrated `wire` call: a failed build is memoised by the layers it replaces (SP-14). */
+export const WIRE_OPTIONS = '{ retryFailedBuild: false }';
 
 /** `Layer.*` members that merge layers into one. */
 export const LAYER_MERGE_MEMBERS: ReadonlySet<string> = new Set([
@@ -232,17 +233,6 @@ export function layerValueText(
   return undefined;
 }
 
-const RUNTIME_RUN_NAME = 'r';
-
-type ScopeArgument = Parameters<SourceCode['getScope']>[0];
-
-function indentOf(sourceCode: SourceCode, node: NodeRecord): string {
-  const [start] = rangeOf(node);
-  const text = sourceCode.text;
-  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
-  return /^[ \t]*/.exec(text.slice(lineStart, start))?.[0] ?? '';
-}
-
 function isNonReference(node: NodeRecord, parent: NodeRecord): boolean {
   return (
     (parent['type'] === 'MemberExpression' &&
@@ -257,7 +247,7 @@ function isNonReference(node: NodeRecord, parent: NodeRecord): boolean {
 
 /**
  * Replacement for `const rt = ManagedRuntime.make(layer)` and the uses of `rt`: `wire(layer)` for the handle,
- * `rt.runPromise(x)` as the run of an op that provides the built deps (hoisted with the kind check, or `.then` when it
+ * `rt.runPromise(x)` as the run of an op that provides the built deps (`unwrap(await ...)`, or `.then(unwrap)` when it
  * cannot be hoisted) and `rt.dispose()` as `rt[Symbol.asyncDispose]()`. Undefined when the runtime is used in another way.
  */
 export function managedRuntimeFix(
@@ -277,7 +267,10 @@ export function managedRuntimeFix(
       ? undefined
       : layerValueText(sourceCode, layer, bindings, plain);
   if (layerText === undefined) return undefined;
-  const wireEdit: Edit = { range: rangeOf(make), text: `${WIRE_NAME}(${layerText})` };
+  const wireEdit: Edit = {
+    range: rangeOf(make),
+    text: `${WIRE_NAME}(${layerText}, ${WIRE_OPTIONS})`,
+  };
   const direct = declarator?.['type'] === 'VariableDeclarator' && declarator['init'] === make;
   let program: NodeRecord | undefined = make;
   while (program !== undefined && program['type'] !== 'Program') program = parentOf(program);
@@ -286,7 +279,6 @@ export function managedRuntimeFix(
     const holders = factoryConsumers(program, make);
     if (holders.length === 0) return { range: rangeOf(make), text: wireEdit.text };
     const edits: Edit[] = [wireEdit];
-    const claimed = new Set<string>();
     const handled = new Set<string>();
     for (const holder of holders) {
       const holderName = identifierName(holder['id']);
@@ -295,7 +287,7 @@ export function managedRuntimeFix(
       const own = new Set(
         holders.filter((h) => identifierName(h['id']) === holderName).map((h) => h['id']),
       );
-      const used = runtimeUseEdits(sourceCode, filename, program, holderName, own, claimed);
+      const used = runtimeUseEdits(sourceCode, filename, program, holderName, own);
       if (used !== undefined) edits.push(...used);
     }
     return spanningReplacement(sourceCode.text, edits);
@@ -310,14 +302,7 @@ export function managedRuntimeFix(
   ) {
     return undefined;
   }
-  const used = runtimeUseEdits(
-    sourceCode,
-    filename,
-    program,
-    name,
-    new Set([declarator['id']]),
-    new Set(),
-  );
+  const used = runtimeUseEdits(sourceCode, filename, program, name, new Set([declarator['id']]));
   if (used === undefined) return undefined;
   const edits: Edit[] = [wireEdit, ...used];
   return spanningReplacement(sourceCode.text, edits);
@@ -384,14 +369,7 @@ export function importedRuntimeFix(
   ) {
     return undefined;
   }
-  const edits = runtimeUseEdits(
-    sourceCode,
-    filename,
-    program,
-    name,
-    new Set([declarator['id']]),
-    new Set(),
-  );
+  const edits = runtimeUseEdits(sourceCode, filename, program, name, new Set([declarator['id']]));
   const spanned = edits === undefined ? undefined : spanningReplacement(sourceCode.text, edits);
   return spanned === undefined ? undefined : { node: call, ...spanned };
 }
@@ -441,22 +419,8 @@ function runtimeUseEdits(
   program: NodeRecord,
   name: string,
   skip: ReadonlySet<unknown>,
-  claimed: Set<string>,
 ): readonly Edit[] | undefined {
   const edits: Edit[] = [];
-  const outcomeName = (at: NodeRecord): string => {
-    const scope = sourceCode.getScope(asNode(at) as unknown as ScopeArgument);
-    let candidate = RUNTIME_RUN_NAME;
-    for (
-      let counter = 2;
-      claimed.has(candidate) || !canIntroduceName(scope, candidate);
-      counter += 1
-    ) {
-      candidate = `${RUNTIME_RUN_NAME}${String(counter)}`;
-    }
-    claimed.add(candidate);
-    return candidate;
-  };
   for (const node of descendantsOf(program)) {
     if (identifierName(node) !== name || skip.has(node)) continue;
     const member = parentOf(node);
@@ -487,39 +451,12 @@ function runtimeUseEdits(
       site,
     );
     const runText = `run(${wrapper}, {})`;
-    const fn = enclosingFunction(call);
     const parent = parentOf(call);
-    const awaited = parent?.['type'] === 'AwaitExpression' ? parent : undefined;
-    const plan =
-      awaited === undefined || fn?.['async'] !== true ? undefined : planHoist(call, awaited);
-    if (fn?.['type'] === 'ArrowFunctionExpression' && fn['body'] === call) {
-      const outcome = outcomeName(call);
-      const indent = indentOf(sourceCode, fn);
-      const inner = `${indent}  `;
-      if (fn['async'] !== true) {
-        const start = rangeOf(fn)[0];
-        edits.push({ range: [start, start], text: 'async ' });
-      }
-      edits.push({
-        range: rangeOf(call),
-        text: `{\n${inner}const ${outcome} = await ${runText};\n${inner}${kindCheckThrow(outcome)}\n${inner}return ${outcome}.value;\n${indent}}`,
-      });
-    } else if (plan !== undefined) {
-      const outcome = outcomeName(call);
-      const indent = indentOf(sourceCode, plan.statement);
-      const lines = hoistedLines(outcome, runText, indent);
-      if (plan.standalone) edits.push({ range: rangeOf(plan.statement), text: lines });
-      else {
-        const start = rangeOf(plan.statement)[0];
-        edits.push(
-          { range: [start, start], text: `${lines}\n${indent}` },
-          { range: rangeOf(plan.valueNode), text: `${outcome}.value` },
-        );
-      }
-    } else {
-      const outcome = outcomeName(call);
-      edits.push({ range: rangeOf(call), text: `${runText}.then(${inlineThen(outcome)})` });
-    }
+    edits.push(
+      parent?.['type'] === 'AwaitExpression'
+        ? { range: rangeOf(parent), text: `unwrap(await ${runText})` }
+        : { range: rangeOf(call), text: `${runText}.then(unwrap)` },
+    );
   }
   return edits;
 }
