@@ -940,6 +940,7 @@ Scenario Outline: without the name in the list an imported read stays an ordinar
   Given the option <options>, the import `import { makeItemCache as itemCache } from './lookup.ts';` and the same generator
   When the rule runs with --fix
   Then the read is `await use(itemCache)` and the spec is built from type queries as for any operand
+  And the later `cache('a')` adds no entry: `cache` is a body local, out of scope at the op spec (T-1395)
   Examples:
     | options                         |
     | none                            |
@@ -947,7 +948,7 @@ Scenario Outline: without the name in the list an imported read stays an ordinar
     | `{ memoExports: ['otherCache'] }` |
 ```
 ```ts
-const program = op<{ errors: ErrorOf<typeof itemCache> | ErrorOf<ReturnType<typeof cache>>; deps: Deps<typeof itemCache> & Deps<ReturnType<typeof cache>> }>('program')(async ({ use }) => {
+const program = op<{ errors: ErrorOf<typeof itemCache>; deps: Deps<typeof itemCache> }>('program')(async ({ use }) => {
   const cache = await use(itemCache);
   return await use(cache('a'));
 });
@@ -1998,7 +1999,7 @@ const memoInvalid: InvalidCase[] = [
     output: withHeader(
       lines(
         RENAMED_IMPORT,
-        "const program = op<{ errors: ErrorOf<typeof itemCache> | ErrorOf<ReturnType<typeof cache>>; deps: Deps<typeof itemCache> & Deps<ReturnType<typeof cache>> }>('program')(async ({ use }) => {",
+        "const program = op<{ errors: ErrorOf<typeof itemCache>; deps: Deps<typeof itemCache> }>('program')(async ({ use }) => {",
         '  const cache = await use(itemCache);',
         "  return await use(cache('a'));",
         '});',
