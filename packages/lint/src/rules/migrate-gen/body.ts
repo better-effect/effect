@@ -103,13 +103,13 @@ function isFailure(operand: unknown, bindings: Bindings): boolean {
 /**
  * True when a `yield*` sits inside a larger expression (call argument, operand of an operator, object member, ...)
  * where its value is replaced in place (T-1313). A failure operand needs a statement-like position (`positionOk`),
- * and a yield inside another yield's operand would leave a raw `yield*` in the copied operand text.
+ * and a yield inside another yield's operand is rewritten first (T-1330): the outer operand text is copied with
+ * the inner yields already replaced.
  */
 export function inlinePositionOk(node: NodeRecord, bindings: Bindings): boolean {
   if (positionOk(node)) return true;
   if (isFailure(node['argument'], bindings)) return false;
   for (let up = parentOf(node); up !== undefined; up = parentOf(up)) {
-    if (up['type'] === 'YieldExpression') return false;
     if (FUNCTIONS.has(String(up['type']))) return true;
   }
   return false;
@@ -304,9 +304,10 @@ class Renderer {
   }
 
   private use(operand: NodeRecord, error: string, deps: string | undefined): string {
+    const text = this.node(operand);
     this.state.context.add('use');
     this.state.refs.push({ error, deps, operand });
-    return `await ${this.m('use')}(${this.text(operand)})`;
+    return `await ${this.m('use')}(${text})`;
   }
 
   private service(klass: string): string {
@@ -406,9 +407,10 @@ class Renderer {
     if (isRecord(callee) && callee['type'] === 'CallExpression') {
       if (nameOf(callee['callee']) !== 'op') return undefined;
       const spec = inlineOpSpec(this.env.sourceCode, call);
+      const text = this.node(call);
       this.state.context.add('use');
       this.state.refs.push({ error: spec.errors ?? '', deps: spec.deps, operand: undefined });
-      return `await ${this.m('use')}(${this.text(call)})`;
+      return `await ${this.m('use')}(${text})`;
     }
     const used =
       isRecord(callee) && (callee['type'] === 'MemberExpression' || callee['type'] === 'Identifier')
@@ -428,7 +430,7 @@ class Renderer {
         if (klass === undefined) return undefined;
         this.state.errorClasses.push(klass);
         this.state.context.add('fail');
-        return `${this.m('fail')}(${this.text(first)})`;
+        return `${this.m('fail')}(${this.node(first)})`;
       }
       if (used.member === 'sleep' && args.length === 1) {
         const ms = durationToMs(asNode(first), this.env.bindings, this.env.sourceCode);
@@ -456,7 +458,7 @@ class Renderer {
   }
 
   private succeed(value: NodeRecord, parent: NodeRecord | undefined): string {
-    const text = this.text(value);
+    const text = this.node(value);
     const type = String(value['type']);
     const wrap =
       type === 'SequenceExpression' ||
