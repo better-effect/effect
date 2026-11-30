@@ -570,6 +570,41 @@ Scenario Outline: Same output in oxlint, ESLint and rslint
     | rslint |
 ```
 
+## Gap scenario from the e2e re-run #3 (T-889)
+
+```gherkin
+@rule:migrate-run @fix:auto @phase3 @DV-01 @T-889 @map:Effect.provide @map:TestClock.layer @e2e:e2e-sample/test/sample.test.ts:94
+Scenario: a test clock layer provided to a runner stays a clock and is not turned into deps
+  Given the test file `src/sample.test.ts` with `const clock = TestClock.layer()` (TestClock imported from `effect/testing`, not yet migrated by migrate-time) and `expect(await Effect.runPromise(Effect.provide(p, clock))).toBe(1)`
+  When the rule runs with --fix
+  Then it reports `autoRun` and the provide is kept inside the run (`run(Effect.provide(p, clock), {})`) for migrate-time, exactly like a `fakeClock(...)` binding; the layer is not the deps argument (a clock handed to `run` as deps made the test read the wall clock: `t@<now>` instead of `t@0`)
+```
+```ts
+import { TestClock } from 'effect/testing';
+const clock = TestClock.layer();
+expect(await Effect.runPromise(Effect.provide(p, clock))).toBe(1);
+```
+```ts
+import { TestClock } from 'effect/testing';
+const clock = TestClock.layer();
+expect(await run(Effect.provide(p, clock), {}).then(expectOk)).toBe(1);
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @phase3 @DV-01 @T-889 @map:Effect.provide @e2e:e2e-sample/test/sample.test.ts:93
+Scenario: a standalone provide of deps outside any runner becomes the core provide
+  Given `const logged = Effect.provide(loggedLoad('b'), { ...okStore, ...{ log: collectLogs(lines) } })` (a provided op kept in a variable and run later)
+  When the rule runs with --fix
+  Then it reports `autoRunProvide` at 2:16 and the call becomes `provide(loggedLoad('b'), { ...okStore, ...{ log: collectLogs(lines) } })` (the `provide` of `@better-effect/core`, same argument order)
+  And an `Effect.provide` that is the operand of a runner keeps the runner scenarios above
+```
+```ts
+const logged = Effect.provide(loggedLoad('b'), { ...okStore, ...{ log: collectLogs(lines) } });
+```
+```ts
+const logged = provide(loggedLoad('b'), { ...okStore, ...{ log: collectLogs(lines) } });
+```
+
 Unit tests are generated from this BDD description.
 */
 
@@ -1006,6 +1041,35 @@ const invalid: InvalidCase[] = [
         "const clock = fakeClock({ sleep: 'virtual' });",
         'expect(await run(Effect.provide(p, clock), {}).then(expectOk)).toBe(1);',
       ),
+    ),
+  },
+  {
+    name: '[migrate-run] a test clock layer provided to a runner stays a clock and is not turned into deps',
+    code: withHeader(
+      lines(
+        "import { TestClock } from 'effect/testing';",
+        'const clock = TestClock.layer();',
+        'expect(await Effect.runPromise(Effect.provide(p, clock))).toBe(1);',
+      ),
+    ),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        "import { TestClock } from 'effect/testing';",
+        'const clock = TestClock.layer();',
+        'expect(await run(Effect.provide(p, clock), {}).then(expectOk)).toBe(1);',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] a standalone provide of deps outside any runner becomes the core provide',
+    code: withHeader(
+      "const logged = Effect.provide(loggedLoad('b'), { ...okStore, ...{ log: collectLogs(lines) } });",
+    ),
+    errors: [reportAt('autoRunProvide', 2, 16)],
+    output: withHeader(
+      "const logged = provide(loggedLoad('b'), { ...okStore, ...{ log: collectLogs(lines) } });",
     ),
   },
 ];
