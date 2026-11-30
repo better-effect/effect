@@ -1,6 +1,7 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { withOpName } from './naming.ts';
 
 function nameOf(node: unknown): string | undefined {
   return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
@@ -58,12 +59,16 @@ export function failureTypeOf(node: unknown): string | undefined {
   }
 }
 
-/** Renders `op<{ errors; deps }>()(async ({ ... }) => { body })` with the given context members. */
+/**
+ * Renders `op<{ errors; deps }>()(async function name({ ... }) { body })` with the given context members. The
+ * caller passes the SP-15 name of the op (`opNameAt`); without one the body stays an anonymous arrow.
+ */
 export function opBlock(
   errors: readonly string[],
   deps: readonly string[],
   context: readonly string[],
   body: readonly string[],
+  name?: string,
 ): string {
   const members: string[] = [];
   const errorList = [...new Set(errors)];
@@ -72,7 +77,8 @@ export function opBlock(
   if (depList.length > 0) members.push(`deps: ${depList.join(' & ')}`);
   const spec = members.length === 0 ? '' : `<{ ${members.join('; ')} }>`;
   const ctx = context.length === 0 ? '()' : `({ ${context.join(', ')} })`;
-  return `op${spec}()(async ${ctx} => {\n${body.map((line) => `  ${line}`).join('\n')}\n})`;
+  const text = `op${spec}()(async ${ctx} => {\n${body.map((line) => `  ${line}`).join('\n')}\n})`;
+  return name === undefined ? text : withOpName(text, name);
 }
 
 /** Source text of `body` with every reference to parameter `param` renamed to `to`. */

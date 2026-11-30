@@ -1,4 +1,4 @@
-import { isRecord, parentOf } from '../../kit/ast.ts';
+import { isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
 /** Suffix that keeps a derived op name from shadowing an identifier the body already uses. */
@@ -37,6 +37,14 @@ export function siteNameOf(filename: string, line: number): string {
   const stem = base.replace(/\.[^.]*$/, '').replace(/[^\w$]/g, '_');
   const safe = IDENTIFIER.test(stem) ? stem : `_${stem}`;
   return `${safe}_L${String(line)}`;
+}
+
+/** SP-15 name of the op written in place of `call`: its binding, else the file and line of the call. */
+export function opNameAt(call: NodeRecord, filename: string, sourceText: string): string {
+  return (
+    bindingNameOf(call) ??
+    siteNameOf(filename, sourceText.slice(0, rangeOf(call)[0]).split('\n').length)
+  );
 }
 
 /**
