@@ -54,7 +54,15 @@ export function monotonicNow(clock: Clock): number {
   return clock.monotonic === undefined ? clock.now() : clock.monotonic();
 }
 
-export function linkAbort(parent: AbortSignal, child: AbortController): () => void {
+// Read through a function so the state is re-read after the awaits (it may have changed meanwhile).
+export function isAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
+}
+
+export function linkAbort(parent: AbortSignal | undefined, child: AbortController): () => void {
+  if (parent === undefined) {
+    return () => undefined;
+  }
   if (parent.aborted) {
     child.abort(parent.reason);
     return () => undefined;

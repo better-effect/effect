@@ -1,11 +1,10 @@
 // scope: a region that owns concurrent children, ends them by one rule and reports one ending.
 /* eslint-disable @typescript-eslint/no-empty-object-type -- {} is the empty deps default */
-import { combineEndings } from './internal/combine.ts';
+import { endWith } from './internal/combine.ts';
 import type { ObservedEnding } from './internal/combine.ts';
-import { linkAbort, resolveContext } from './internal/context.ts';
-import { reportEnding } from './internal/ending.ts';
+import { isAborted, linkAbort, resolveContext } from './internal/context.ts';
 import { settle } from './outcome.ts';
-import { err, ok, unwrap } from './result.ts';
+import { ok, unwrap } from './result.ts';
 import type { OpResult, Result } from './result.ts';
 import type { Op, RunContext, Scope, SpawnOptions, Task } from './types.ts';
 
@@ -36,11 +35,6 @@ type Body = (s: Scope<unknown, unknown>) => Promise<unknown>;
 
 const NOTHING = (): void => undefined;
 
-// Read through a function so the state is re-read after the awaits (it may have changed meanwhile).
-function isAborted(signal: AbortSignal | undefined): boolean {
-  return signal?.aborted === true;
-}
-
 async function runScope(
   body: Body,
   join: boolean,
@@ -49,13 +43,11 @@ async function runScope(
   ctx: RunContext | undefined,
 ): Promise<OpResult<unknown, unknown>> {
   const caller = ctx?.signal;
-  if (isAborted(caller)) {
-    throw caller?.reason;
-  }
+  caller?.throwIfAborted();
   const { clock } = resolveContext(ctx);
   const controller = new AbortController();
   const scopeSignal = controller.signal;
-  const unlink = caller === undefined ? NOTHING : linkAbort(caller, controller);
+  const unlink = linkAbort(caller, controller);
   const running = new Map<number, string>();
   const pending = new Set<Promise<unknown>>();
   const keyed = new Map<PropertyKey, AbortController>();
@@ -197,14 +189,7 @@ async function runScope(
   if (endings.length === 0) {
     return ok(value);
   }
-  const combined = combineEndings(endings);
-  if (combined.errors.length > 0) {
-    reportEnding(ctx, combined);
-  }
-  if (combined.kind === 'failure') {
-    return err(combined.value);
-  }
-  throw combined.value;
+  return endWith(ctx, endings);
 }
 
 export function scope<A, E = never, R = {}>(
