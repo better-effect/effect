@@ -14,6 +14,8 @@ import { wireCall } from '../kit/wire-options.ts';
 import { guideUrl } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import { declaratorOfAwaitedRun, exitUsage } from './migrate-run/exit-usage.ts';
+import { enclosingSpecEdits } from './migrate-run/enclosing-spec.ts';
+import type { Rewrite } from './migrate-run/enclosing-spec.ts';
 import { declarationOf, isFactoryDeps } from './migrate-run/factory-deps.ts';
 import type { FactoryEnv } from './migrate-run/factory-deps.ts';
 import { flippedFailureTag, flippedTagEdits } from './migrate-run/flip-tag.ts';
@@ -21,6 +23,9 @@ import { descendantsOf, identifierName } from './migrate-services/edits.ts';
 import { countRunMaps, planWiring } from './migrate-run/wire-hoist.ts';
 import { callsSyncPlainFunction, enclosingFunction } from './migrate-run/run-sync.ts';
 import { siteNameOf, withOpName } from '../kit/op-naming.ts';
+import { coreCalleeOf } from '../kit/core-callee.ts';
+import { specText, wrapperSpecOf } from './migrate-run/wrapper-spec.ts';
+import type { WrapperSpec } from './migrate-run/wrapper-spec.ts';
 
 /** Names of the consts of a program initialised by `fakeClock(...)` or by a call `isClockLayer` accepts. */
 function fakeClockNames(
@@ -47,12 +52,6 @@ const DEFAULT_OPTIONS: Options = [{ factoryMapImports: [] }];
 interface ProvidedParts {
   readonly op: NodeRecord;
   readonly deps: NodeRecord;
-}
-
-/** One text replacement of a fix. */
-interface Rewrite {
-  readonly range: readonly [number, number];
-  readonly text: string;
 }
 
 function argumentsOf(call: NodeRecord): readonly NodeRecord[] {
@@ -326,15 +325,20 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       record: NodeRecord,
       messageId: 'autoRunProvide' | 'autoRunFactoryDeps',
       pending: boolean,
-      rewrite: () => Rewrite,
+      rewrite: () => readonly Rewrite[],
     ): boolean => {
       const node = asNode(record);
       if (pending) {
         context.report({ node, messageId });
         return true;
       }
-      const { range, text } = rewrite();
-      context.report({ node, messageId, fix: replaceFix(range, text) });
+      const edits = rewrite();
+      context.report({
+        node,
+        messageId,
+        fix: (fixer: Fixer) =>
+          edits.map(({ range, text }) => fixer.replaceTextRange([range[0], range[1]], text)),
+      });
       return true;
     };
 
@@ -354,18 +358,29 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         record,
         'autoRunProvide',
         hasPendingInnerUse(asNode(provided.op), bindings, true),
-        () => ({
-          range: rangeOf(record),
-          text: `${runName()}(${textOf(provided.op)}, ${textOf(provided.deps)}${optionsTail(rest[0])})`,
-        }),
+        () => [
+          {
+            range: rangeOf(record),
+            text: `${runName()}(${textOf(provided.op)}, ${textOf(provided.deps)}${optionsTail(rest[0])})`,
+          },
+        ],
       );
     };
 
-    /** `op()(async ({ use }) => use(provide(operand, await use(<wiring>.deps))))`, named after the site of `record`. */
-    const wrappedOp = (record: NodeRecord, operand: NodeRecord, wiring: string): string => {
+    /** Spec of the wrapper that provides the built `map` to `operand` (T-1372), or undefined when it cannot be stated. */
+    const wrapperSpec = (operand: NodeRecord, map: NodeRecord): WrapperSpec | undefined =>
+      wrapperSpecOf(operand, map, coreCalleeOf(context.sourceCode), textOf);
+
+    /** `op<spec>()(async ({ use }) => use(provide(operand, await use(<wiring>.deps))))`, named after the site of `record`. */
+    const wrappedOp = (
+      record: NodeRecord,
+      operand: NodeRecord,
+      wiring: string,
+      spec: string,
+    ): string => {
       const line = context.sourceCode.getLocFromIndex(rangeOf(record)[0]).line;
       return withOpName(
-        `${emitted('op')}()(async ({ use }) => use(${emitted('provide')}(${textOf(operand)}, await use(${wiring}.deps))))`,
+        `${emitted('op')}${spec}()(async ({ use }) => use(${emitted('provide')}(${textOf(operand)}, await use(${wiring}.deps))))`,
         siteNameOf(context.filename, line),
       );
     };
@@ -379,13 +394,15 @@ export const migrateRunRule: YagniRule = defineYagniRule({
     ): Rewrite => {
       const code = context.sourceCode;
       const map = textOf(deps);
+      const spec = wrapperSpec(operand, deps);
+      const specSource = spec === undefined ? '' : specText(spec, true);
       const plan =
         deps['type'] === 'Identifier'
           ? planWiring(code, record, map, declarationOf(code, record, map), runMaps)
           : undefined;
       const wireName = emitted('wire');
       const wiring = plan === undefined ? wireCall(map, wireName) : plan.name;
-      const call = `${runName()}(${wrappedOp(record, operand, wiring)}, {}${optionsTail(options)})`;
+      const call = `${runName()}(${wrappedOp(record, operand, wiring, specSource)}, {}${optionsTail(options)})`;
       if (plan === undefined) return { range: rangeOf(record), text: call };
       const [from, to] = rangeOf(record);
       return {
@@ -406,7 +423,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         record,
         'autoRunFactoryDeps',
         hasPendingInnerUse(asNode(operand), bindings, true),
-        () => runFactoryRewrite(record, operand, deps, options),
+        () => [runFactoryRewrite(record, operand, deps, options)],
       );
     };
 
@@ -424,10 +441,30 @@ export const migrateRunRule: YagniRule = defineYagniRule({
     const checkStandaloneProvide = (record: NodeRecord): boolean => {
       const parts = providedParts(record);
       if (parts === undefined || isRunnerOperand(record)) return false;
-      return reportRewrite(record, 'autoRunProvide', pendingIn(record), () => ({
-        range: rangeOf(record),
-        text: `${emitted('provide')}(${textOf(parts.op)}, ${textOf(parts.deps)})`,
-      }));
+      return reportRewrite(record, 'autoRunProvide', pendingIn(record), () => [
+        {
+          range: rangeOf(record),
+          text: `${emitted('provide')}(${textOf(parts.op)}, ${textOf(parts.deps)})`,
+        },
+      ]);
+    };
+
+    /** The wrapper of `provide(op, factoryMap)` with its spec, and the same spec added to the op whose body uses it. */
+    const provideFactoryRewrite = (
+      record: NodeRecord,
+      parts: ProvidedParts,
+    ): readonly Rewrite[] => {
+      const spec = wrapperSpec(parts.op, parts.deps);
+      const wiring = wireCall(textOf(parts.deps), emitted('wire'));
+      const text = wrappedOp(
+        record,
+        parts.op,
+        wiring,
+        spec === undefined ? '' : specText(spec, false),
+      );
+      const enclosing =
+        spec === undefined ? [] : enclosingSpecEdits(record, spec, context.sourceCode);
+      return [...enclosing, { range: rangeOf(record), text }];
     };
 
     /** `provide(op, factoryMap)`: the core `provide` takes built deps, so the map is built with `wire` in a wrapper op (T-1361). */
@@ -444,10 +481,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         record,
         'autoRunFactoryDeps',
         hasPendingInnerUse(asNode(parts.op), bindings, true),
-        () => ({
-          range: rangeOf(record),
-          text: wrappedOp(record, parts.op, wireCall(textOf(parts.deps), emitted('wire'))),
-        }),
+        () => provideFactoryRewrite(record, parts),
       );
     };
 
