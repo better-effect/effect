@@ -107,10 +107,9 @@ export const noUseInStreamCallbackRule: YagniRule = defineYagniRule({
       const args = Array.isArray(call['arguments'])
         ? (call['arguments'] as readonly NodeRecord[])
         : [];
-      const only = args[0] as NodeRecord | undefined;
-      const fixable =
-        alone && args.length === 1 && only !== undefined && only['type'] !== 'SpreadElement';
-      if (!fixable || only === undefined) {
+      const candidate: NodeRecord | undefined = args.length === 1 ? args[0] : undefined;
+      const only = alone && candidate?.['type'] !== 'SpreadElement' ? candidate : undefined;
+      if (only === undefined) {
         context.report({ node: asNode(call), messageId: 'useInStreamCallback' });
         return;
       }
