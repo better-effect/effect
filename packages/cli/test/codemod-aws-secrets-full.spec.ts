@@ -80,7 +80,7 @@ export const awsSecretsLayer = Layer.succeed(OperatorSecrets, {
       },
       (directory) =>
         local('remove secret temp directory', () =>
-          rmSync(directory, { recursive: true, force: true }),
+          rmSync(directory, { force: true, recursive: true }),
         ).pipe(Effect.ignore),
     ),
 });
