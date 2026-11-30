@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { asRecord, isRecord } from '../kit/ast.ts';
+import { asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -10,6 +10,7 @@ import {
   isAirlockCallback,
   isFunctionNode,
   isOpBody,
+  opContextAt,
 } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { DEFAULT_EDGE_DIRS, isEdgeFile } from '../kit/edges.ts';
@@ -32,6 +33,7 @@ export const unwrapAtEdgesRule: YagniRule = defineYagniRule({
   name: 'unwrap-at-edges',
   meta: {
     type: 'problem',
+    hasSuggestions: true,
     schema: [
       {
         type: 'object',
@@ -65,6 +67,19 @@ export const unwrapAtEdgesRule: YagniRule = defineYagniRule({
       return false;
     };
 
+    /** `unwrap(await run(x, ...))` inside an op body: the node of `x`. */
+    const awaitedRunTarget = (call: NodeRecord): NodeRecord | undefined => {
+      const args = call['arguments'];
+      const arg: unknown = Array.isArray(args) ? args[0] : undefined;
+      if (!isRecord(arg) || arg['type'] !== 'AwaitExpression') return undefined;
+      const inner = arg['argument'];
+      if (!isRecord(inner) || inner['type'] !== 'CallExpression') return undefined;
+      if (coreExportOf(inner['callee'], names) !== 'run') return undefined;
+      const innerArgs = inner['arguments'];
+      const target: unknown = Array.isArray(innerArgs) ? innerArgs[0] : undefined;
+      return isRecord(target) && target['type'] !== 'SpreadElement' ? target : undefined;
+    };
+
     return {
       before(): void {
         const [options] = readOptions<readonly [UnwrapAtEdgesOptions]>(context, [
@@ -81,7 +96,27 @@ export const unwrapAtEdgesRule: YagniRule = defineYagniRule({
         if (exempt) return;
         const call = asRecord(node);
         if (coreExportOf(call['callee'], names) !== 'unwrap') return;
-        if (insideOpOrAirlock(call)) context.report({ node, messageId: 'unwrapInOp' });
+        if (!insideOpOrAirlock(call)) return;
+        const target = awaitedRunTarget(call);
+        const access = target === undefined ? undefined : opContextAt(call, names);
+        if (target === undefined || access === undefined) {
+          context.report({ node, messageId: 'unwrapInOp' });
+          return;
+        }
+        const [start, end] = rangeOf(target);
+        const sub = context.sourceCode.text.slice(start, end);
+        const [callStart, callEnd] = rangeOf(call);
+        context.report({
+          node,
+          messageId: 'unwrapInOp',
+          suggest: [
+            {
+              messageId: 'useUse',
+              fix: (fixer) =>
+                fixer.replaceTextRange([callStart, callEnd], `await ${access.text}(${sub})`),
+            },
+          ],
+        });
       },
     };
   },
