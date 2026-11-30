@@ -1211,7 +1211,7 @@ Handles are created once, not per run (G7). Severity: warn. Fix: Create it once 
 
 ### rule-no-ignored-outcome
 
-Settled outcomes are branched on kind (G6). Severity: warn. Fix: handle every `kind`, pass the result on, or in a test wrap it in `expectOk`.
+Settled outcomes are branched on kind (G6). Severity: warn. Fix: check `kind`, pass the result to `unwrap` or another function, or in a test wrap it in `expectOk`.
 
 ### rule-no-instanceof-failure
 
