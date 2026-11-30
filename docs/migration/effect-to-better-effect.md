@@ -389,7 +389,7 @@ The built rules of the preset migrate-from-effect.
 | `no-floating-spawn` | `s.spawn(...)` is used on a scope handle that outlives the scope body (stored, returned, used in a timer or callback), so the child has no owner to wait for it | Spawn only inside the `scope` callback and keep `s` local | error | recommended, strict, migrate-from-effect |
 | `no-generator-ops` | An op body is a generator (`function*`, `yield*`), but op bodies are plain async functions<br>An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions | Rewrite it as `async` with `await use(...)`<br>Run `better-effect upgrade` (the `migrate-gen` rule converts it), or write an `async` op body with `await use(...)` | error | recommended, strict, migrate-from-effect |
 | `no-handle-in-op-body` | `memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache | Create it once in a `wire` factory or at module level | warn | recommended, strict, migrate-from-effect |
-| `no-ignored-outcome` | The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost<br>A test drops the result of `run` or `settle` | handle every `kind`, pass the result on, or in a test wrap it in `expectOk`<br>wrap the awaited call in `expectOk(...)` | warn | recommended, strict, migrate-from-effect |
+| `no-ignored-outcome` | The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost<br>A test drops the result of `run` or `settle` | check `kind`, pass the result to `unwrap` or another function, or in a test wrap it in `expectOk`<br>wrap the awaited call in `expectOk(...)` | warn | recommended, strict, migrate-from-effect |
 | `no-instanceof-failure` | `instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy | compare `e.name === 'Name'` | error | recommended, strict, migrate-from-effect |
 | `no-instant-network-retry` | A retry of a network call has no delay, so a failing service is hit again at once | Add `delay: <milliseconds>` or a `policy` to the retry options | warn | recommended, strict, migrate-from-effect |
 | `no-leaked-secret` | `reveal(x)` is used in a log, template string, `JSON.stringify`, span attribute or failure, which would print the secret<br>`reveal(...)` is called in a file that is not listed in `allowRevealIn` | call `reveal` only at the last step, at the boundary that needs the raw value<br>move the call into one of the boundary modules | error | recommended, strict, migrate-from-effect |
@@ -1211,7 +1211,7 @@ Handles are created once, not per run (G7). Severity: warn. Fix: Create it once 
 
 ### rule-no-ignored-outcome
 
-Settled outcomes are branched on kind (G6). Severity: warn. Fix: handle every `kind`, pass the result on, or in a test wrap it in `expectOk`.
+Settled outcomes are branched on kind (G6). Severity: warn. Fix: check `kind`, pass the result to `unwrap` or another function, or in a test wrap it in `expectOk`.
 
 ### rule-no-instanceof-failure
 
