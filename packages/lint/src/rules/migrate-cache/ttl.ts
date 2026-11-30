@@ -93,7 +93,7 @@ function collect(
 ): boolean {
   if (node['type'] === 'UnaryExpression' && node['operator'] === '!') {
     const operand = node['argument'];
-    if (isRecord(operand) && isSuccessTest(asNode(operand), param, bindings)) {
+    if (isRecord(operand) && isSuccessTest(operand, param, bindings)) {
       edits.push({ range: rangeOfNode(node), text: okTest(false) });
       return true;
     }
