@@ -27,6 +27,9 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
   T-1172: the `migrate` fixture also holds `tagged-error.ts`: a `Data.TaggedError` class and a comparison of `e._tag` on a parameter
   typed with it; after --fix the class extends `Tagged` and the comparison reads `e.name`, identical in the three hosts.
 
+  T-1317: the `migrate` fixture also holds `cache-hoist.ts`: an op body that builds a cache with `Cache.make` and reads only module names;
+  after --fix the memo sits at module level before the op, the declaration is gone from the op body, identical in the three hosts.
+
   T-1316: the `migrate` fixture also holds `run-flip.test.ts`: a flipped promise awaited in a test with no failure tag to find, and a
   `runSync` of an imported operand inside an arrow. After --fix the flip becomes a plain failure read (`await run(write, {}).then(...)`
   that yields `error` on a failure result and unwraps any other result) and the `runSync` stays as it is, identical in the three hosts.

@@ -1,0 +1,14 @@
+[
+  {
+    "rule": "@better-effect/migrate-run",
+    "file": "src/run-flip.test.ts",
+    "line": 8,
+    "col": 17
+  },
+  {
+    "rule": "@better-effect/migrate-run",
+    "file": "src/run-flip.test.ts",
+    "line": 13,
+    "col": 16
+  }
+]

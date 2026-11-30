@@ -1,0 +1,8 @@
+[
+  {
+    "rule": "@better-effect/migrate-resources",
+    "file": "src/resources-ignore.ts",
+    "line": 2,
+    "col": 24
+  }
+]

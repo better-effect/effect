@@ -8,6 +8,7 @@ import type { EffectBinding } from '../kit/effect-bindings.ts';
 import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
+import { hoistEdits, planHoist, useWrapperOf } from './migrate-cache/hoist.ts';
 import { ttlText } from './migrate-cache/ttl.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -138,17 +139,34 @@ export const migrateCacheRule: YagniRule = defineYagniRule({
       }
       if (converted.key !== undefined) parts.unshift(`key: ${converted.key}`);
       const multiline = text(options).includes('\n');
-      const indent = lineIndent(context.sourceCode, node);
-      const body = multiline
-        ? `{\n${parts.map((part) => `${indent}  ${part},\n`).join('')}${indent}}`
-        : `{ ${parts.join(', ')} }`;
+      const build = (indent: string): string => {
+        const body = multiline
+          ? `{\n${parts.map((part) => `${indent}  ${part},\n`).join('')}${indent}}`
+          : `{ ${parts.join(', ')} }`;
+        return `memo(${converted.lookup}, ${body})`;
+      };
       const parent = parentOf(node);
+      const wrapper = useWrapperOf(node);
+      const plan = wrapper === undefined ? undefined : planHoist(node, wrapper);
+      if (plan !== undefined) {
+        const declaration = `const ${plan.name} = ${build(lineIndent(context.sourceCode, plan.host))};`;
+        context.report({
+          node: asNode(node),
+          messageId: 'autoMemoHoist',
+          fix: (fixer: Fixer) =>
+            hoistEdits(context.sourceCode, plan, declaration).map((edit) =>
+              fixer.replaceTextRange([...edit.range] as [number, number], edit.text),
+            ),
+        });
+        return;
+      }
       const replaced =
-        parent?.['type'] === 'YieldExpression' && parent['delegate'] === true ? parent : node;
+        wrapper ??
+        (parent?.['type'] === 'YieldExpression' && parent['delegate'] === true ? parent : node);
       context.report({
         node: asNode(node),
         messageId: 'autoMemo',
-        fix: replaceFix(replaced, `memo(${converted.lookup}, ${body})`),
+        fix: replaceFix(replaced, build(lineIndent(context.sourceCode, node))),
       });
     };
 
