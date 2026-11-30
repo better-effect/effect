@@ -9,6 +9,7 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingAutoDescendant } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import { settleBodyText } from './migrate-error-handling/catch-cause.ts';
+import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -61,20 +62,7 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
       description: 'Replace Effect error handling combinators with recover, orElse and settle.',
       url: guideUrl('error-handling'),
     },
-    messages: {
-      autoRecover: 'Replace this call with `recover(x, { Tag: handler })`; see `#error-handling`.',
-      autoOrElse: 'Replace this call with `orElse`; see `#error-handling`.',
-      autoMapError: 'Replace this call with `mapError`; see `#error-handling`.',
-      autoAsResult: 'Replace this call with `asResult`; see `#error-handling`.',
-      suggestRecoverFail: 'This handler fails, so it must become an op; see `#error-handling`.',
-      opHandler: 'Wrap the failure in a failing op.',
-      suggestCatchCause:
-        'Rewrite this `catchCause` into a `settle` body; see `#compensation-settle`.',
-      suggestExit: 'Replace `Effect.exit` with `settle`; see `#error-handling`.',
-      settleBody: 'Rewrite into a body that uses `settle`.',
-      manualErrorHandling:
-        'This error handling form has no automatic migration; see `#error-handling`.',
-    },
+    messages: messagesOf('migrate-error-handling'),
   },
   defaultOptions: [],
   createOnce: (context) => {

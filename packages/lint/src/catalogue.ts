@@ -1,3 +1,5 @@
+import { ALL_ROWS } from './catalogue/rows.ts';
+
 /** Name of a generated preset (flat-config array). */
 export type PresetName = 'recommended' | 'strict' | 'migrate-from-effect' | 'typed';
 
@@ -48,24 +50,36 @@ export interface Finding {
 }
 
 /** Every rule row (built and backlog). */
-export const CATALOGUE: readonly CatalogueRow[] = [];
+export const CATALOGUE: readonly CatalogueRow[] = ALL_ROWS;
+
+/** Suffix of a finding whose fix `be check --fix` can apply. */
+export const AUTOFIX_SUFFIX = ' | autofix: be check --fix';
 
 /** The row of a rule id, or undefined when the catalogue has none. */
 export function rowOf(id: string): CatalogueRow | undefined {
-  throw new Error(`not implemented: rowOf(${id})`);
+  return CATALOGUE.find((row) => row.id === id);
 }
 
 /** Message texts of a rule keyed by message id, each `<what>. Fix: <fix>`; throws for an id without a row. */
 export function messagesOf(id: string): Record<string, string> {
-  throw new Error(`not implemented: messagesOf(${id})`);
+  const row = rowOf(id);
+  if (row === undefined) throw new Error(`catalogue has no row for rule "${id}"`);
+  const texts: Record<string, string> = {};
+  for (const [messageId, message] of Object.entries(row.messages)) {
+    texts[messageId] = `${message.what}. Fix: ${message.fix}`;
+  }
+  return texts;
 }
 
 /** Ids of the built rows that belong to a preset, in catalogue order. */
 export function presetMembers(preset: PresetName): readonly string[] {
-  throw new Error(`not implemented: presetMembers(${preset})`);
+  return CATALOGUE.filter((row) => row.status === 'built' && row.presets.includes(preset)).map(
+    (row) => row.id,
+  );
 }
 
 /** One-line agent-readable finding: `<severity> <rule> <file>:<line>:<col> <what> | fix: <fix>[ | autofix: be check --fix]`. */
 export function formatFinding(finding: Finding): string {
-  throw new Error(`not implemented: formatFinding(${finding.rule})`);
+  const head = `${finding.severity} ${finding.rule} ${finding.file}:${String(finding.line)}:${String(finding.col)}`;
+  return `${head} ${finding.what} | fix: ${finding.fix}${finding.autofix ? AUTOFIX_SUFFIX : ''}`;
 }

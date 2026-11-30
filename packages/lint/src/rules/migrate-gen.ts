@@ -15,6 +15,7 @@ import type { GenSite, SiteLookup } from './migrate-gen/site.ts';
 import { opText } from './migrate-gen/spec.ts';
 import type { ResolvedRef } from './migrate-gen/spec.ts';
 import { printRef } from './migrate-gen/typed-inline.ts';
+import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -54,14 +55,7 @@ export const migrateGenRule: YagniRule = defineYagniRule({
       description: 'Replace Effect generators and Effect types with op and Op.',
       url: guideUrl('generators'),
     },
-    messages: {
-      autoGen: 'Replace this Effect generator with `op()(async (...) => ...)`; see `#generators`.',
-      autoEffectType:
-        'Replace this Effect type with its better-effect counterpart; see `#generators`.',
-      inlineSpec: 'Inline the resolved spec types instead of type queries.',
-      pendingInner: 'Convert the inner generator first; see `#generators`.',
-      manualGenShape: 'This generator shape has no automatic migration; see `#generators`.',
-    },
+    messages: messagesOf('migrate-gen'),
   },
   defaultOptions: [],
   createOnce: (context) => {

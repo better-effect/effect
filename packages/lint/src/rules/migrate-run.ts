@@ -10,6 +10,7 @@ import { hasPendingAutoDescendant } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import { declaratorOfAwaitedRun, exitUsageEdits } from './migrate-run/exit-usage.ts';
 import { rejectionInspections } from './migrate-run/wrap-info.ts';
+import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -25,17 +26,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       description: 'Replace Effect run functions with runOrThrow and settle.',
       url: guideUrl('running'),
     },
-    messages: {
-      autoRunOrThrow: 'Replace this run call with `runOrThrow`; see `#running`.',
-      autoRunExit: 'Replace this exit run with `runOrThrow(settle(...))`; see `#running`.',
-      suggestRunExit:
-        'Replace this exit run with `runOrThrow(settle(...))` and review the exit usage; see `#running`.',
-      settleExit: 'Rewrite the run call to `runOrThrow(settle(...))`.',
-      manualRunSync:
-        'An op is async and has no synchronous run: make it a plain function or await run(...); see `#running`.',
-      infoOpFailureWrap:
-        'runOrThrow rejects with an OpFailure whose `error` field is the original failure; check this rejection.',
-    },
+    messages: messagesOf('migrate-run'),
   },
   defaultOptions: [],
   createOnce: (context) => {

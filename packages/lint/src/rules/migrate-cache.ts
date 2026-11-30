@@ -8,6 +8,7 @@ import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
 import { ttlText } from './migrate-cache/ttl.ts';
+import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -47,17 +48,7 @@ export const migrateCacheRule: YagniRule = defineYagniRule({
       description: 'Replace Effect Cache with a memoised factory built by memo.',
       url: guideUrl('cache-memo'),
     },
-    messages: {
-      suggestMemo:
-        'Replace this cache with `memo(factory, { key, ttl, capacity })`; see `#cache-memo`.',
-      toMemo: 'Rewrite into `memo`.',
-      suggestCacheGet: 'Call the memoised factory instead of `Cache.get`; see `#cache-memo`.',
-      callMemo: 'Call the memoised factory with the key.',
-      manualTtl:
-        'This TTL cannot be translated automatically; `ttl` receives a Result, not an Exit; see `#cache-memo`.',
-      manualCacheApi:
-        'Use `invalidate`, `clear` and `peek` on the memoised function; see `#cache-memo`.',
-    },
+    messages: messagesOf('migrate-cache'),
   },
   defaultOptions: [],
   createOnce: (context) => {

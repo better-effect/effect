@@ -6,6 +6,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import { insertReturnType, printedReturnType } from './explicit-return-type/annotation.ts';
 import { coreImportNames, returnsCoreOp } from './explicit-return-type/core-calls.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Default of the `onlyOps` option: every exported function is checked, not only op factories. */
 export const DEFAULT_ONLY_OPS = false;
@@ -101,10 +102,7 @@ export const explicitReturnTypeRule: YagniRule = defineYagniRule({
     docs: {
       description: 'Require a declared return type on exported functions.',
     },
-    messages: {
-      missingReturnType: 'Declare the return type of this exported function.',
-      addReturnType: 'Insert the inferred return type.',
-    },
+    messages: messagesOf('explicit-return-type'),
   },
   defaultOptions: [{ onlyOps: DEFAULT_ONLY_OPS }],
   createOnce: (context) => {

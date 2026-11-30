@@ -6,6 +6,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { collectEffectBindings, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { guideUrl } from '../mapping.ts';
+import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -208,13 +209,7 @@ export const migratePipeRule: YagniRule = defineYagniRule({
       description: 'Replace Effect pipelines with nested data-first calls.',
       url: guideUrl('pipe'),
     },
-    messages: {
-      autoPipe: 'Write this pipeline as nested data-first calls; see `#pipe`.',
-      manualPipeArg:
-        'This pipeline argument is not an Effect member and cannot be nested; see `#pipe`.',
-      manualPipeShape:
-        'This pipeline shape (spread or optional call) cannot be rewritten; see `#pipe`.',
-    },
+    messages: messagesOf('migrate-pipe'),
   },
   defaultOptions: [],
   createOnce: (context) => {

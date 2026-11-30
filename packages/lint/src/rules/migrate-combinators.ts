@@ -10,6 +10,7 @@ import { depKey } from '../kit/names.ts';
 import { hasPendingAutoDescendant, isOwnedCallbackReturn } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import { newClassOf, opBlock, queryOf, renamed, textOf } from './migrate-combinators/suggest.ts';
+import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -45,14 +46,7 @@ export const migrateCombinatorsRule: YagniRule = defineYagniRule({
       description: 'Replace Effect value combinators with better-effect combinators and ops.',
       url: guideUrl('combinators'),
     },
-    messages: {
-      autoCombinator:
-        'Replace this Effect combinator with its better-effect form; see `#combinators`.',
-      suggestCombinator: 'This combinator can be rewritten into an op; see `#combinators`.',
-      rewriteCombinator: 'Rewrite this combinator into an op.',
-      manualFlatMap:
-        '`flatMap` has no automatic migration: write a body with `use`; see `#combinators`.',
-    },
+    messages: messagesOf('migrate-combinators'),
   },
   defaultOptions: [],
   createOnce: (context) => {

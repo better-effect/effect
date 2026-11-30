@@ -7,6 +7,7 @@ import type { EffectBinding, EffectMember } from '../kit/effect-bindings.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
+import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -34,15 +35,7 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
       description: 'Replace Effect tagged error classes with Tagged.',
       url: guideUrl('tagged-errors'),
     },
-    messages: {
-      autoTaggedError:
-        'Extend `Tagged(tag)` instead of `Data.TaggedError(tag)`; see `#tagged-errors`.',
-      suggestTaggedFromError:
-        '`Data.Error` carries no tag; consider `Tagged(name)`; see `#tagged-errors`.',
-      useTagged: 'Extend `Tagged` with the class name as tag.',
-      manualSchemaError: '`Schema.TaggedError` has no automatic migration; see `#tagged-errors`.',
-      manualTaggedClass: 'Tagged data classes have no automatic migration; see `#tagged-errors`.',
-    },
+    messages: messagesOf('migrate-tagged-error'),
   },
   defaultOptions: [],
   createOnce: (context) => {

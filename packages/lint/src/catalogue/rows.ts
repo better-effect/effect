@@ -1,0 +1,1181 @@
+import type {
+  CatalogueMessage,
+  CatalogueRow,
+  PresetName,
+  RuleEngine,
+  RuleFix,
+  RuleNeeds,
+} from '../catalogue.ts';
+
+type Pair = readonly [what: string, fix: string];
+type Letter = 'R' | 'S' | 'M' | 'none';
+
+const PRESETS_OF: Readonly<Record<Letter, readonly PresetName[]>> = {
+  R: ['recommended', 'strict', 'migrate-from-effect'],
+  S: ['strict', 'migrate-from-effect'],
+  M: ['migrate-from-effect'],
+  none: [],
+};
+
+interface RowInput {
+  readonly id: string;
+  readonly kind: CatalogueRow['kind'];
+  readonly goal: string;
+  readonly severity: CatalogueRow['severity'];
+  readonly needs: RuleNeeds;
+  readonly fix: RuleFix;
+  readonly engine: RuleEngine;
+  readonly letter: Letter;
+  readonly messages: Readonly<Record<string, Pair>>;
+  readonly status: CatalogueRow['status'];
+  readonly renamedFrom?: string;
+  readonly docRow: string;
+}
+
+function messagesOfPairs(pairs: Readonly<Record<string, Pair>>): Record<string, CatalogueMessage> {
+  const out: Record<string, CatalogueMessage> = {};
+  for (const [key, [what, fix]] of Object.entries(pairs)) out[key] = { what, fix };
+  return out;
+}
+
+function toRow(input: RowInput): CatalogueRow {
+  const presets: readonly PresetName[] =
+    input.needs === 'types' ? [...PRESETS_OF[input.letter], 'typed'] : PRESETS_OF[input.letter];
+  const base = {
+    id: input.id,
+    kind: input.kind,
+    goal: input.goal,
+    severity: input.severity,
+    needs: input.needs,
+    fix: input.fix,
+    engine: input.engine,
+    presets: input.letter === 'none' ? [] : presets,
+    messages: messagesOfPairs(input.messages),
+    status: input.status,
+    docRow: input.docRow,
+  };
+  return input.renamedFrom === undefined ? base : { ...base, renamedFrom: input.renamedFrom };
+}
+
+const PLAN = 'lint-and-tooling-plan §3';
+const MIGRATION = 'migration-automatic §2';
+
+/** A migrate row: built, warn-free, hosted in L1, only in the migrate-from-effect preset. */
+function migrate(
+  id: string,
+  goal: string,
+  fix: RuleFix,
+  messages: Readonly<Record<string, Pair>>,
+  renamedFrom?: string,
+): CatalogueRow {
+  const input: RowInput = {
+    id,
+    kind: 'migrate',
+    goal,
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix,
+    engine: 'L1',
+    letter: 'M',
+    messages,
+    status: 'built',
+    docRow: MIGRATION,
+    ...(renamedFrom === undefined ? {} : { renamedFrom }),
+  };
+  return toRow(input);
+}
+
+interface PlanInput {
+  readonly id: string;
+  readonly goal: string;
+  readonly severity: 'error' | 'warn';
+  readonly needs: RuleNeeds;
+  readonly fix: RuleFix;
+  readonly engine?: RuleEngine;
+  readonly letter: Letter;
+  readonly what: string;
+  readonly how: string;
+  readonly status?: 'built' | 'backlog';
+  readonly renamedFrom?: string;
+  readonly kind?: CatalogueRow['kind'];
+  readonly docRow?: string;
+  readonly messages?: Readonly<Record<string, Pair>>;
+}
+
+function plan(input: PlanInput): CatalogueRow {
+  const row: RowInput = {
+    id: input.id,
+    kind: input.kind ?? 'enforce',
+    goal: input.goal,
+    severity: input.severity,
+    needs: input.needs,
+    fix: input.fix,
+    engine: input.engine ?? 'L1',
+    letter: input.letter,
+    messages: input.messages ?? { found: [input.what, input.how] },
+    status: input.status ?? 'backlog',
+    docRow: input.docRow ?? PLAN,
+    ...(input.renamedFrom === undefined ? {} : { renamedFrom: input.renamedFrom }),
+  };
+  return toRow(row);
+}
+
+const MIGRATE_ROWS: readonly CatalogueRow[] = [
+  migrate('migrate-run', 'Effect run entry points become run and its result kinds', 'fix', {
+    autoRunOrThrow: [
+      'An Effect run call has a direct better-effect form',
+      'Replace it with `runOrThrow`; see `#running`',
+    ],
+    autoRunExit: [
+      'An exit run has a direct better-effect form',
+      'Replace it with `runOrThrow(settle(...))`; see `#running`',
+    ],
+    suggestRunExit: [
+      'An exit run is used in a way that needs review',
+      'Replace it with `runOrThrow(settle(...))` and review the exit usage; see `#running`',
+    ],
+    settleExit: ['The run call reads an exit', 'Rewrite the run call to `runOrThrow(settle(...))`'],
+    manualRunSync: [
+      'An op is async and has no synchronous run',
+      'Make it a plain function or await `run(...)`; see `#running`',
+    ],
+    infoOpFailureWrap: [
+      '`runOrThrow` rejects with an OpFailure whose `error` field is the original failure',
+      'Check this rejection',
+    ],
+  }),
+  migrate(
+    'migrate-promise-interop',
+    'Promise bridges become fromPromise and inline airlocks',
+    'fix',
+    {
+      autoFromPromise: [
+        'A promise bridge has a direct better-effect form',
+        'Replace it with `fromPromise(f, mapError)`; see `#promise-interop`',
+      ],
+      suggestFromPromise: [
+        'This call has no `catch`, but `fromPromise` needs a `mapError`',
+        'Add a `mapError`; see `#promise-interop`',
+      ],
+      fromPromiseDefaultError: [
+        'The error mapper is missing',
+        'Use `fromPromise(f, (cause) => cause)`',
+      ],
+      suggestCallback: [
+        'A callback bridge has no direct form',
+        'Wrap this callback in `fromPromise` and `new Promise`; see `#promise-interop`',
+      ],
+      callbackToPromise: [
+        'The callback is not a promise yet',
+        'Rewrite the callback into `fromPromise` with `new Promise`',
+      ],
+      manualCallback: [
+        'This callback has no automatic migration',
+        'Rewrite it by hand; see `#promise-interop`',
+      ],
+      manualCatchEffect: [
+        'A `catch` that returns an Effect has no automatic migration',
+        'Rewrite it by hand; see `#promise-interop`',
+      ],
+    },
+  ),
+  migrate(
+    'migrate-concurrency',
+    'All, race, timeout and fork calls become their better-effect forms',
+    'fix',
+    {
+      autoAll: [
+        'An Effect `all` call has a direct better-effect form',
+        'Replace it with `all`; see `#concurrency`',
+      ],
+      autoRace: [
+        'An Effect `race` call has a direct better-effect form',
+        'Replace it with `race`; see `#concurrency`',
+      ],
+      autoTimeoutOrElse: [
+        'A timeout with a fallback has a direct better-effect form',
+        'Replace it with `timeout(op, ms, { orElse })`; see `#timeout`',
+      ],
+      suggestTimeout: [
+        'The failure type of a timeout becomes `Timeout`',
+        'Update the failure handling; see `#timeout`',
+      ],
+      timeout: ['The timeout wraps an op in the Effect way', 'Rewrite it into `timeout(op, ms)`'],
+      suggestSpreadIterable: [
+        'The iterable is not an array',
+        'Convert it into an array before `.map`',
+      ],
+      spreadIterable: [
+        'The iterable is not an array',
+        'Convert the iterable into an array before `.map`',
+      ],
+      manualConcurrency: [
+        'This concurrency form has no automatic migration',
+        'Rewrite it by hand; see `#concurrency`',
+      ],
+      manualFork: [
+        'Fibers have no better-effect counterpart',
+        'Use `scope` and `s.spawn` instead; see `#concurrency`',
+      ],
+    },
+  ),
+  migrate('migrate-schedule', 'Retry and repeat schedules become retry and repeat options', 'fix', {
+    autoRetry: [
+      'An Effect retry has a direct better-effect form',
+      'Replace it with `retry(op, { times, delay })`; see `#retry`',
+    ],
+    autoRepeat: [
+      'An Effect repeat has a direct better-effect form',
+      'Replace it with `repeat(op, { times, delay })`; see `#retry`',
+    ],
+    suggestRetryOnValue: [
+      'A fake error is used to retry on a value',
+      'Use `retryIf` on the value; see `#retry-on-value`',
+    ],
+    retryOnValue: [
+      'The check retries through an error',
+      'Rewrite the check into `retryIf` on the value',
+    ],
+    manualSchedule: [
+      'This schedule has no automatic migration',
+      'Rewrite it by hand; see `#retry`',
+    ],
+    manualRetryUnbounded: [
+      'Effect retries forever here, but better-effect requires a bound',
+      'Add a bound; see `#retry`',
+    ],
+  }),
+  migrate('migrate-cache', 'Caches become memoised factories', 'suggestion', {
+    suggestMemo: [
+      'A cache has a better-effect counterpart in `memo`',
+      'Replace it with `memo(factory, { key, ttl, capacity })`; see `#cache-memo`',
+    ],
+    toMemo: ['The cache is built the Effect way', 'Rewrite it into `memo`'],
+    suggestCacheGet: [
+      '`Cache.get` has no counterpart on a memoised factory',
+      'Call the memoised factory instead; see `#cache-memo`',
+    ],
+    callMemo: ['The cache lookup is a method call', 'Call the memoised factory with the key'],
+    manualTtl: [
+      'This TTL cannot be translated automatically, because `ttl` receives a Result and not an Exit',
+      'Rewrite it by hand; see `#cache-memo`',
+    ],
+    manualCacheApi: [
+      'This cache member has no automatic migration',
+      'Use `invalidate`, `clear` and `peek` on the memoised function; see `#cache-memo`',
+    ],
+  }),
+  migrate(
+    'migrate-services',
+    'Service classes, layers and runtimes become interfaces, factories and wire',
+    'suggestion',
+    {
+      autoServiceInterface: [
+        'A service class has a direct form as an interface or type alias',
+        'Replace it with an interface or type alias; see `#services-wire`',
+      ],
+      suggestServiceFactory: [
+        'A service class has a better-effect form as an interface and a factory',
+        'Replace it with an interface and a factory; see `#services-wire`',
+      ],
+      toFactory: [
+        'The service is a class',
+        'Rewrite it into an interface plus an exported factory',
+      ],
+      suggestLayerEntry: [
+        'A layer has a better-effect form as a factory entry',
+        'Replace it with a factory entry; see `#services-wire`',
+      ],
+      toFactoryEntry: ['The layer is built the Effect way', 'Rewrite it into a factory map entry'],
+      suggestLayerMerge: [
+        'A layer merge has a better-effect form as a spread',
+        'Replace it with a spread of factory maps; see `#services-wire`',
+      ],
+      toFactoryMap: [
+        'The layers are merged the Effect way',
+        'Rewrite them into a spread of factory maps',
+      ],
+      suggestManagedRuntime: [
+        'A managed runtime has a better-effect form',
+        'Replace it with `lazy(() => wire(...))`; see `#runtime-lazy`',
+      ],
+      toLazyWire: ['The runtime is built the Effect way', 'Rewrite it into `lazy` and `wire`'],
+      manualLayerType: [
+        'Layer types and scoped layers have no automatic migration',
+        'Rewrite them by hand; see `#services-wire`',
+      ],
+      manualServiceMember: [
+        'This service member has no automatic migration',
+        'Rewrite it by hand; see `#services-wire`',
+      ],
+    },
+  ),
+  migrate(
+    'migrate-error-handling',
+    'Catch, orElse and mapError calls become recover, orElse and mapError',
+    'fix',
+    {
+      autoRecover: [
+        'An Effect catch has a direct better-effect form',
+        'Replace it with `recover(x, { Tag: handler })`; see `#error-handling`',
+      ],
+      autoOrElse: [
+        'An Effect fallback has a direct better-effect form',
+        'Replace it with `orElse`; see `#error-handling`',
+      ],
+      autoMapError: [
+        'An Effect error mapping has a direct better-effect form',
+        'Replace it with `mapError`; see `#error-handling`',
+      ],
+      autoAsResult: [
+        'An Effect either has a direct better-effect form',
+        'Replace it with `asResult`; see `#error-handling`',
+      ],
+      suggestRecoverFail: [
+        'This handler fails, so it must become an op',
+        'Wrap the failure in a failing op; see `#error-handling`',
+      ],
+      opHandler: ['The handler fails with a plain value', 'Wrap the failure in a failing op'],
+      suggestCatchCause: [
+        'A `catchCause` has no direct form',
+        'Rewrite it into a `settle` body; see `#compensation-settle`',
+      ],
+      suggestExit: [
+        '`Effect.exit` has a better-effect form in `settle`',
+        'Replace it with `settle`; see `#error-handling`',
+      ],
+      settleBody: ['The exit is read the Effect way', 'Rewrite it into a body that uses `settle`'],
+      manualErrorHandling: [
+        'This error handling form has no automatic migration',
+        'Rewrite it by hand; see `#error-handling`',
+      ],
+    },
+  ),
+  migrate('migrate-combinators', 'Map, tap and flatMap style combinators become ops', 'fix', {
+    autoCombinator: [
+      'An Effect combinator has a direct better-effect form',
+      'Replace it with the better-effect form; see `#combinators`',
+    ],
+    suggestCombinator: [
+      'A combinator can be written as an op',
+      'Rewrite it into an op; see `#combinators`',
+    ],
+    rewriteCombinator: ['The combinator is a chain of Effect calls', 'Rewrite it into an op'],
+    manualFlatMap: [
+      '`flatMap` has no automatic migration',
+      'Write a body with `use`; see `#combinators`',
+    ],
+  }),
+  migrate(
+    'migrate-time',
+    'Durations, sleeps and clocks become milliseconds and op context calls',
+    'fix',
+    {
+      autoDuration: [
+        'A duration is built with an Effect helper, but a duration is a plain number of milliseconds',
+        'Write the number of milliseconds; see `#time`',
+      ],
+      autoDurationType: [
+        'The type `Duration.Duration` has no better-effect counterpart',
+        'Change it to `number`; see `#time`',
+      ],
+      autoSleep: ['A sleep is an Effect call', 'Use the op context `sleep(ms)`; see `#time`'],
+      autoClock: [
+        'The clock is an Effect service',
+        'Use the op context `now()` to read the time; see `#time`',
+      ],
+      manualClock: [
+        'This clock use has no automatic migration',
+        'Pass `{ clock }` in the run context instead; see `#time`',
+      ],
+      manualDuration: [
+        'This duration cannot be converted to milliseconds automatically',
+        'Write the number of milliseconds by hand; see `#time`',
+      ],
+    },
+  ),
+  migrate('migrate-tagged-error', 'Tagged error classes become Tagged(tag) classes', 'fix', {
+    autoTaggedError: [
+      'A tagged error class extends `Data.TaggedError(tag)`',
+      'Use `Tagged(tag)` as the base class; see `#tagged-errors`',
+    ],
+    suggestTaggedFromError: [
+      '`Data.Error` carries no tag',
+      'Use `Tagged(name)` if the error needs a tag; see `#tagged-errors`',
+    ],
+    useTagged: [
+      'The class does not extend `Tagged`',
+      'Use `Tagged` as the base class with the class name as tag',
+    ],
+    manualSchemaError: [
+      '`Schema.TaggedError` has no automatic migration',
+      'Rewrite it by hand; see `#tagged-errors`',
+    ],
+    manualTaggedClass: [
+      'Tagged data classes have no automatic migration',
+      'Rewrite them by hand; see `#tagged-errors`',
+    ],
+  }),
+  migrate('migrate-gen', 'Effect generators become async op bodies', 'fix', {
+    autoGen: [
+      'An Effect generator has a direct better-effect form',
+      'Replace it with `op()(async (...) => ...)`; see `#generators`',
+    ],
+    autoEffectType: [
+      'An Effect type has a better-effect counterpart',
+      'Replace it with the better-effect type; see `#generators`',
+    ],
+    inlineSpec: [
+      'The spec types are written as type queries',
+      'Replace the type queries with the resolved spec types',
+    ],
+    pendingInner: [
+      'An inner generator is not converted yet',
+      'Convert the inner generator first; see `#generators`',
+    ],
+    manualGenShape: [
+      'This generator shape has no automatic migration',
+      'Rewrite it by hand; see `#generators`',
+    ],
+  }),
+  migrate(
+    'migrate-resources',
+    'Acquire/release and ensuring become resource and try/finally',
+    'suggestion',
+    {
+      suggestResource: [
+        'An acquire/release pair has a better-effect form',
+        'Replace it with `resource(...)` and `await using`; see `#resources`',
+      ],
+      toResource: [
+        'The resource is acquired the Effect way',
+        'Rewrite it into `resource(...)` bound with `await using`',
+      ],
+      suggestEnsuring: [
+        'An `ensuring` call has a better-effect form',
+        'Replace it with a try/finally; see `#resources`',
+      ],
+      toTryFinally: [
+        'The cleanup is attached the Effect way',
+        'Rewrite it into a try/finally body',
+      ],
+      manualResource: [
+        'This resource scope has no automatic migration',
+        'Rewrite it by hand; see `#resources`',
+      ],
+      manualReleaseExit: [
+        'A release receives only the value, never the exit',
+        'Rewrite the release without the exit; see `#resources`',
+      ],
+    },
+    'migrate-resources-logging',
+  ),
+  migrate(
+    'migrate-logging',
+    'Effect log calls and logger layers become the log port',
+    'suggestion',
+    {
+      suggestLog: [
+        'An Effect log call has a better-effect form as the log port, and the level is dropped',
+        'Replace it with `deps.log(...)`; see `#logging`',
+      ],
+      toLogPort: ['The message is logged the Effect way', 'Rewrite it into a `deps.log(...)` call'],
+      suggestLogger: [
+        'A logger layer has a better-effect form as a dependency',
+        'Replace it with a `log` dependency; see `#logging`',
+      ],
+      toLogDep: ['The logger is provided as a layer', 'Rewrite it into a `log` dependency entry'],
+      manualLogging: [
+        'This logging call has no automatic migration',
+        'Rewrite it by hand; see `#logging`',
+      ],
+    },
+    'migrate-resources-logging',
+  ),
+  migrate('migrate-imports', 'Effect imports are added, removed and reported', 'fix', {
+    autoAddImport: [
+      'A better-effect name is used but not imported',
+      'Import `{{name}}` from `{{source}}`',
+    ],
+    autoRemoveSpecifier: [
+      'The effect import `{{name}}` has no references left',
+      'Remove the specifier',
+    ],
+    manualMember: [
+      '`{{api}}` has no automatic migration',
+      'Rewrite it by hand; see the guide section `#{{anchor}}`',
+    ],
+    manualModule: [
+      'The effect module `{{module}}` has no automatic path ({{fate}})',
+      'Rewrite it by hand; see `#not-yet-covered`',
+    ],
+    manualImportShape: [
+      'A default import of effect cannot be migrated automatically',
+      'Rewrite it by hand; see `#imports`',
+    ],
+    manualReExport: [
+      'A re-export from effect cannot be migrated automatically',
+      'Rewrite it by hand; see `#imports`',
+    ],
+  }),
+  migrate('migrate-pipe', 'pipe chains become nested data-first calls', 'fix', {
+    autoPipe: [
+      'A pipe chain has a direct form as nested data-first calls',
+      'Write this pipeline as nested data-first calls; see `#pipe`',
+    ],
+    manualPipeArg: [
+      'This pipeline argument is not an Effect member and cannot be nested',
+      'Rewrite it by hand; see `#pipe`',
+    ],
+    manualPipeShape: [
+      'This pipeline shape (spread or optional call) cannot be rewritten',
+      'Rewrite it by hand; see `#pipe`',
+    ],
+  }),
+];
+
+const ENFORCE_ROWS: readonly CatalogueRow[] = [
+  plan({
+    id: 'explicit-return-type',
+    goal: 'Exported functions declare their return type, so op types stay visible',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'suggestion',
+    letter: 'R',
+    what: 'An exported function has no declared return type',
+    how: 'Declare the return type of this exported function',
+    status: 'built',
+    docRow: 'REPLAN-tooling §3.3',
+    messages: {
+      missingReturnType: [
+        'An exported function has no declared return type',
+        'Declare the return type of this exported function',
+      ],
+      addReturnType: ['The return type is inferred only', 'Add the inferred return type'],
+    },
+  }),
+  plan({
+    id: 'no-floating-op',
+    goal: 'A dropped result loses its failure (G1)',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'fix',
+    letter: 'R',
+    what: 'The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost',
+    how: 'Put `await` (or `return`) in front of it',
+  }),
+  plan({
+    id: 'forward-signal',
+    goal: 'Cancellable calls receive the run signal (G3)',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'suggestion',
+    letter: 'R',
+    renamedFrom: 'no-dropped-signal',
+    what: 'This call can be cancelled but the run signal is not passed, so cancelling will not stop it',
+    how: 'Add `{ signal }` to the call options (options go last)',
+  }),
+  plan({
+    id: 'no-nonexhaustive-tag-switch',
+    goal: 'New failures never fall through a tag switch (G1)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'fix',
+    letter: 'R',
+    what: 'A `switch` on `_tag` or `kind` has no exhaustive default, so a new failure falls through silently',
+    how: 'Add `default: return x satisfies never;`',
+  }),
+  plan({
+    id: 'unique-tag',
+    goal: 'Failure tags identify one class (G1)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1+L3',
+    letter: 'R',
+    what: 'Two failure classes use the same tag string, so they merge in `recover` and on the wire',
+    how: 'Rename one class, because the tag equals the class name',
+  }),
+  plan({
+    id: 'no-fail-without-return',
+    goal: 'A failure ends the op body (G1)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'fix',
+    letter: 'R',
+    what: '`fail(...)` is not returned, so the code below it still runs and the op may end ok',
+    how: 'Write `return fail(...)`',
+  }),
+  plan({
+    id: 'no-throw-failure',
+    goal: 'Tagged failures are returned, not thrown (G1)',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'suggestion',
+    letter: 'R',
+    renamedFrom: 'no-throw-in-op',
+    what: 'A tagged failure is thrown, so it becomes a defect and `recover` and `retryOnError` never see it',
+    how: 'Return it with `return fail(new X(...))`',
+  }),
+  plan({
+    id: 'no-nested-run',
+    goal: 'Sub-ops are called with use, not run (G2)',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'suggestion',
+    letter: 'R',
+    what: '`run(...)` inside an op starts a fresh call that loses the signal, clock and deps',
+    how: 'Call the sub-op with `await use(sub)`',
+  }),
+  plan({
+    id: 'no-instanceof-failure',
+    goal: 'Failures are compared by tag (G1)',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'fix',
+    letter: 'R',
+    what: '`instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy',
+    how: "Compare `e._tag === 'Name'`",
+  }),
+  plan({
+    id: 'no-tag-class-mismatch',
+    goal: 'A failure class and its tag agree (G1, QG-02)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'fix',
+    letter: 'R',
+    renamedFrom: 'error-extends-tagged',
+    status: 'built',
+    what: 'The class name and its tag string differ, so logs and `_tag` disagree',
+    how: 'Make the tag equal the class name',
+    messages: {
+      tagMismatch: [
+        'The tag of this failure class differs from the class name',
+        'Make the tag equal the class name',
+      ],
+      extendsError: [
+        'A failure class extends an error class directly',
+        'Use `Tagged(tag)` as the base class instead of the error class',
+      ],
+      notTagged: ['This class still extends an Effect tagged error', 'Rewrite it to `Tagged(tag)`'],
+      renameTag: ['The tag differs from the class name', 'Replace the tag with the class name'],
+      extendTagged: [
+        'The class does not extend `Tagged`',
+        "Use `Tagged('<ClassName>')<{}>` as the base class",
+      ],
+    },
+  }),
+  plan({
+    id: 'no-tag-on-data',
+    goal: '_tag is reserved for failures',
+    severity: 'warn',
+    needs: 'types',
+    fix: 'none',
+    engine: 'L2',
+    letter: 'S',
+    what: 'A `_tag` union is used for plain data, but `_tag` is for failures',
+    how: 'Use a `kind` field for data unions',
+  }),
+  plan({
+    id: 'no-ignored-outcome',
+    goal: 'Settled outcomes are branched on kind (G6)',
+    severity: 'warn',
+    needs: 'syntax-subset',
+    fix: 'suggestion',
+    letter: 'R',
+    what: 'A settled outcome is unused or never branched on `kind`, so abort and defect are dropped',
+    how: 'Handle every `kind`, or pass the outcome on',
+  }),
+  plan({
+    id: 'no-signal-swallow',
+    goal: 'Aborts are not swallowed (G3)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'suggestion',
+    letter: 'R',
+    renamedFrom: 'no-swallowed-abort',
+    what: 'This catch or ignored result eats an abort, so a cancelled run carries on as if nothing happened',
+    how: 'Rethrow the abort, or move the recovery into `recover` or `orElse`',
+  }),
+  plan({
+    id: 'no-promise-all-in-op',
+    goal: 'Concurrency inside ops uses typed combinators (G5)',
+    severity: 'warn',
+    needs: 'syntax-subset',
+    fix: 'suggestion',
+    letter: 'R',
+    renamedFrom: 'no-promise-all-of-ops',
+    what: '`Promise.all`, `allSettled`, `race` or `any` inside an op leaves losers running and loses typed failures',
+    how: 'Use `await use(all([...]))` (or `allSettled`, `race`, `any`)',
+  }),
+  plan({
+    id: 'no-ambient-clock',
+    goal: 'Time and randomness come from the op context (G2)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'suggestion',
+    letter: 'R',
+    what: '`Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests',
+    how: 'Use `now()`, `await sleep(ms)` or `random()` from the op context',
+  }),
+  plan({
+    id: 'require-using',
+    goal: 'Resources, leases and permits are released (G4)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'fix',
+    letter: 'R',
+    renamedFrom: 'no-undisposed-handle',
+    what: 'A resource, lease or permit is bound with `const`, so it is never released',
+    how: 'Use `await using x = ...` (resource, lease) or `using x = ...` (permit)',
+  }),
+  plan({
+    id: 'no-suspicious-duration',
+    goal: 'Durations are written in milliseconds (QG-14)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'suggestion',
+    letter: 'R',
+    what: 'A number under 50 is passed as milliseconds, which is almost always seconds',
+    how: 'Write the value in ms, for example `30_000`',
+  }),
+  plan({
+    id: 'no-escaping-lease-value',
+    goal: 'Lease values stay inside the lease block (G4)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'R',
+    what: '`lease.value` is stored or returned past the lease block, so it may be disposed when used',
+    how: 'Keep every use inside the lease block',
+  }),
+  plan({
+    id: 'no-unannotated-factory',
+    goal: 'Wire factories are typed so the chain infers (G2)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'suggestion',
+    letter: 'R',
+    what: 'A `wire` factory reads its deps without a type annotation, so the compiler cannot infer the chain',
+    how: 'Add `satisfies Factories<AppDeps>` to the map',
+  }),
+  plan({
+    id: 'no-result-in-factory',
+    goal: 'Factories return the dependency itself (G2)',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'none',
+    letter: 'R',
+    what: 'A `wire` factory returns a `Result` or an op, which would be stored as the dependency',
+    how: 'Throw for a failed build (a startup defect)',
+  }),
+  plan({
+    id: 'no-handle-in-op-body',
+    goal: 'Handles are created once, not per run (G7)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'R',
+    what: '`memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache',
+    how: 'Create it once in a `wire` factory or at module level',
+  }),
+  plan({
+    id: 'no-retry-if',
+    goal: 'The retry option has one name (QG-12)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'fix',
+    letter: 'R',
+    what: '`retryIf` is the name from other libraries, but here the option is `retryOnError`',
+    how: 'Rename the key',
+  }),
+  plan({
+    id: 'no-unfiltered-retry',
+    goal: 'Retries skip permanent failures (G1)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'R',
+    what: '`retry` without `retryOnError` retries permanent failures such as `NotFound`',
+    how: 'Add `retryOnError` with the transient tags',
+  }),
+  plan({
+    id: 'no-unbounded-repeat',
+    goal: 'Repeats are bounded (G3)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'R',
+    what: '`repeat` has no `times` and no `until`, so only the signal can end it',
+    how: 'Add a bound, or run it with a signal',
+  }),
+  plan({
+    id: 'no-unbounded-capacity',
+    goal: 'Capacities are finite (G5)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'S',
+    what: '`Infinity` capacity on a channel, topic or semaphore hides a memory risk',
+    how: 'Write a number, or justify `Infinity` in a comment',
+  }),
+  plan({
+    id: 'no-use-in-stream-callback',
+    goal: 'Stream callbacks return ops (G3)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'fix',
+    letter: 'R',
+    what: '`use(...)` inside a stream element callback ties the element to the body and loses the per-element signal',
+    how: 'Return the op instead of calling `use`',
+  }),
+  plan({
+    id: 'no-throwing-parse',
+    goal: 'Bad input is a typed failure (G1)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'suggestion',
+    letter: 'R',
+    what: '`v.parse` throws, so bad input becomes a defect',
+    how: 'Use `await use(decode(schema)(input))` to get a typed `ParseError`',
+  }),
+  plan({
+    id: 'no-leaked-secret',
+    goal: 'Secrets are revealed only at the boundary',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'none',
+    letter: 'R',
+    what: '`reveal(x)` is used in a log, template string, `JSON.stringify`, span attribute or failure, which would print the secret',
+    how: 'Call `reveal` only at the last step, at the boundary that needs the raw value',
+  }),
+  plan({
+    id: 'no-unlisted-secret',
+    goal: 'Secret paths are listed in the config schema',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'suggestion',
+    letter: 'S',
+    what: 'A secret is wrapped in the schema but its path is not in `secrets`, so validator messages may echo it',
+    how: 'Add the path to `config(..., { secrets })`',
+  }),
+  plan({
+    id: 'no-dynamic-span-name',
+    goal: 'Span names have low cardinality (QG-02)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'S',
+    what: 'A span name is built at run time, so cardinality explodes in the tracing backend',
+    how: 'Use a literal name and put ids in `attributes`',
+  }),
+  plan({
+    id: 'no-unmapped-failure',
+    goal: 'Every failure tag has a mapping entry (G1)',
+    severity: 'error',
+    needs: 'types',
+    fix: 'none',
+    engine: 'L2',
+    letter: 'R',
+    what: '`failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check',
+    how: 'Remove the cast and add the missing tag entry',
+  }),
+  plan({
+    id: 'no-leaky-failure-body',
+    goal: 'HTTP failure bodies expose public fields only',
+    severity: 'warn',
+    needs: 'types',
+    fix: 'none',
+    engine: 'L2',
+    letter: 'S',
+    what: 'A numeric status shorthand sends every field of a failure that has a sensitive field (`cause`, `stack`, `sql`, `token`)',
+    how: 'Write a mapper that picks the public fields',
+  }),
+  plan({
+    id: 'no-ambient-deps',
+    goal: 'Ops declare every dependency they read (G2)',
+    severity: 'warn',
+    needs: 'syntax-subset',
+    fix: 'none',
+    letter: 'R',
+    what: 'An op reads a global or module-level singleton instead of its `deps`, so the compiler cannot see the dependency',
+    how: "Add it to the op's declared deps and read it from `deps`",
+  }),
+  plan({
+    id: 'no-orphan-promise',
+    goal: 'Started promises have an owner (G3)',
+    severity: 'error',
+    needs: 'types',
+    fix: 'none',
+    engine: 'L2',
+    letter: 'R',
+    what: 'A promise is started inside an op and not awaited, returned or given to a scope, so cancel cannot reach it',
+    how: 'Await it, or spawn it with `s.spawn(...)` so the scope waits for it',
+  }),
+  plan({
+    id: 'require-abandon-after',
+    goal: 'Hard-deadline edges cannot hang (G3)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'suggestion',
+    letter: 'R',
+    what: 'A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it',
+    how: 'Pass `{ abandonAfter: <ms> }` as the last argument',
+  }),
+  plan({
+    id: 'no-manual-release',
+    goal: 'Scopes release handles (G4)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'suggestion',
+    letter: 'R',
+    what: '`release()`, `dispose()` or `[Symbol.dispose]()` is called by hand on a lease, permit or resource, so cleanup may run twice or be skipped',
+    how: 'Declare it with `using` or `await using` and let the scope release it',
+  }),
+  plan({
+    id: 'no-floating-spawn',
+    goal: 'Spawned children have an owner (G5)',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'none',
+    letter: 'R',
+    what: '`s.spawn(...)` is used on a scope handle that outlives the scope body, so the child has no owner to wait for it',
+    how: 'Spawn only inside the `scope` callback and keep `s` local',
+  }),
+  plan({
+    id: 'no-detached-work',
+    goal: 'Work runs inside a structured scope (G5)',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'none',
+    letter: 'R',
+    what: 'Work is started outside the structured scope (`queueMicrotask`, timer callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it',
+    how: 'Use `s.spawn` inside a scope',
+  }),
+  plan({
+    id: 'loop-checks-signal',
+    goal: 'Long loops can be cancelled (G5)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'suggestion',
+    letter: 'R',
+    what: 'A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it',
+    how: 'Add `signal.throwIfAborted()` in the loop body, or `await yieldNow()` in a long CPU loop',
+  }),
+  plan({
+    id: 'no-empty-catch',
+    goal: 'Errors are handled, not dropped (G6)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'suggestion',
+    letter: 'R',
+    what: 'A `catch` block is empty or swallows the error, so the outcome is lost',
+    how: 'Handle the error (convert it with `recover` by tag), or rethrow it',
+  }),
+  plan({
+    id: 'no-catch-all-in-op',
+    goal: 'Defects stay defects (G6)',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'suggestion',
+    letter: 'R',
+    what: 'A bare `catch` turns every error, including defects, into a typed failure',
+    how: 'Use `recover` and list the tags you handle, and let defects pass through',
+  }),
+  plan({
+    id: 'no-shared-op-state',
+    goal: 'Ops are re-runnable (G7)',
+    severity: 'warn',
+    needs: 'syntax-subset',
+    fix: 'none',
+    letter: 'R',
+    what: 'An op writes to module-level or closure-captured mutable state, so a retry or memo re-run sees half-finished state',
+    how: 'Keep state inside the op body, or put it in a handle created in a `wire` factory',
+  }),
+  plan({
+    id: 'name-your-ops',
+    goal: 'Ops have names in traces (QG-02)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'suggestion',
+    letter: 'R',
+    what: 'An op is an anonymous function, so traces and stack frames show no name',
+    how: "Pass a name (`op('chargeCard', ...)`) or use a named function",
+  }),
+  plan({
+    id: 'no-generator-ops',
+    goal: 'Op bodies are plain async functions (QG-11)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'R',
+    what: 'An op body is a generator (`function*`, `yield*`), but op bodies are plain async functions',
+    how: 'Rewrite it as `async` with `await use(...)`',
+  }),
+  plan({
+    id: 'no-pipe-chains',
+    goal: 'Ops are built with named steps (QG-11)',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'none',
+    letter: 'R',
+    what: 'A `pipe(...)` or `flow(...)` chain is used to build an op',
+    how: 'Write the steps as named `const`s and plain `await` calls',
+  }),
+  plan({
+    id: 'max-wrapper-depth',
+    goal: 'Wrappers nest at most two deep (QG-11)',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'suggestion',
+    letter: 'R',
+    what: 'Wrappers are nested deeper than 2, for example `retry(timeout(cached(op)))`',
+    how: 'Name the inner step as a constant, then wrap that constant',
+  }),
+  plan({
+    id: 'suggest-extract',
+    goal: 'Repeated policies are named (QG-11)',
+    severity: 'warn',
+    needs: 'syntax-subset',
+    fix: 'none',
+    engine: 'L1+L3',
+    letter: 'S',
+    what: 'The same wrapper or policy combination, or the same raw library call, appears several times',
+    how: 'Move the combination into a named policy in `policies.ts`, or create an airlock for the library',
+  }),
+  plan({
+    id: 'no-platform-duplicate',
+    goal: 'Platform functions are used where they exist (QG-11, QG-14)',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'fix',
+    letter: 'R',
+    what: 'Our helper or a hand-written version is used where the platform has one (`structuredClone`, `AbortSignal.timeout`, `AbortSignal.any`)',
+    how: 'Use the platform function',
+  }),
+  plan({
+    id: 'airlock-transient-safe',
+    goal: 'Transient lists contain only repeat-safe errors (G7)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'R',
+    what: '`transient` lists an error that is not known to be safe to repeat, so a retry could repeat a side effect',
+    how: 'Justify it in a comment next to the entry, or remove it from `transient`',
+  }),
+  plan({
+    id: 'no-raw-throwing-call',
+    goal: 'Third-party calls go through an airlock (G1)',
+    severity: 'warn',
+    needs: 'syntax-subset',
+    fix: 'none',
+    letter: 'R',
+    what: 'A third-party call inside an op does not go through an airlock, so its errors arrive untyped',
+    how: "Wrap it with the library's airlock, or create `airlocks/<lib>.ts`",
+  }),
+  plan({
+    id: 'no-effect-import',
+    goal: 'Migration is done when no Effect import remains (QG-03)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'M',
+    what: 'This file still imports Effect (`effect`, `@effect/*`)',
+    how: 'Run the migration codemod, or rewrite it with the Effect to better-effect table in the agent guide',
+  }),
+  plan({
+    id: 'no-effect-construct',
+    goal: 'Migration is done when no Effect construct remains (QG-03)',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'none',
+    letter: 'M',
+    what: 'Effect-style code remains (`Effect.gen`, `yield*` in an op, `Layer`, `Context.Tag`, `Effect.runPromise`, `pipe(Effect...)`)',
+    how: 'Replace it with the matching better-effect function listed in the migration report',
+  }),
+  plan({
+    id: 'explicit-scope-exit',
+    goal: 'Scope exits are explicit after migration (DV-05)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'R',
+    docRow: 'REPLAN-tooling §3.3 (A4)',
+    what: 'A scope ends without a stated exit, so the way it closes is implicit',
+    how: 'State the exit of the scope in the call options',
+  }),
+  plan({
+    id: 'no-instant-network-retry',
+    goal: 'Retries wait before the next attempt (DL-33)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'R',
+    docRow: 'REPLAN-tooling §3.3 (A4)',
+    what: 'A retry of a network call has no delay, so a failing service is hit again at once',
+    how: 'Add a `delay` to the retry options',
+  }),
+  plan({
+    id: 'no-duration-string',
+    goal: 'Durations are numbers of milliseconds (CK-05, MR-04)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'R',
+    docRow: 'REPLAN-tooling §3.3 (CK-05)',
+    what: 'A duration is written as a string such as `"5 seconds"`, but durations are plain milliseconds',
+    how: 'Write the number of milliseconds',
+  }),
+  plan({
+    id: 'no-effect-data-shape',
+    goal: 'Plain data replaces Effect data shapes (CK-05, MR-04)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'R',
+    docRow: 'REPLAN-tooling §3.3 (CK-05)',
+    what: 'An Effect data shape (`Data.struct`, `Option`, `Either`) is still used',
+    how: 'Replace it with a plain object, a nullable value or a Result',
+  }),
+  plan({
+    id: 'no-floating-promises',
+    goal: 'Borrowed: promises are awaited or handled',
+    severity: 'error',
+    needs: 'types',
+    fix: 'none',
+    engine: 'L2',
+    letter: 'R',
+    kind: 'borrowed',
+    docRow: 'lint-and-tooling-plan §4.1',
+    what: 'A promise is created and neither awaited nor handled',
+    how: 'Await it, return it, or hand it to a scope',
+  }),
+  plan({
+    id: 'no-misused-promises',
+    goal: 'Borrowed: promises are not used where a value is expected',
+    severity: 'error',
+    needs: 'types',
+    fix: 'none',
+    engine: 'L2',
+    letter: 'R',
+    kind: 'borrowed',
+    docRow: 'lint-and-tooling-plan §4.1',
+    what: 'A promise is passed where a plain value or a synchronous callback is expected',
+    how: 'Await the promise first, or pass a synchronous callback',
+  }),
+  plan({
+    id: 'no-namespace',
+    goal: 'Borrowed: namespaces are not erasable syntax',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'R',
+    kind: 'borrowed',
+    docRow: 'lint-and-tooling-plan §4.1',
+    what: 'A namespace is declared, but only erasable syntax is allowed',
+    how: 'Replace it with a module or a plain object',
+  }),
+];
+
+/** All rows in catalogue order: migrate rows first, then enforcers and borrowed rules. */
+export const ALL_ROWS: readonly CatalogueRow[] = [...MIGRATE_ROWS, ...ENFORCE_ROWS];

@@ -15,6 +15,7 @@ import {
   ensuringOp,
   resourceCall,
 } from './migrate-resources-logging/resource.ts';
+import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -90,19 +91,8 @@ export const migrateResourcesLoggingRule: YagniRule = defineYagniRule({
       url: guideUrl('resources'),
     },
     messages: {
-      suggestResource:
-        'Replace this acquire/release with `resource(...)` and `await using`; see `#resources`.',
-      toResource: 'Rewrite into `resource(...)` bound with `await using`.',
-      suggestEnsuring: 'Replace this `ensuring` with a try/finally; see `#resources`.',
-      toTryFinally: 'Rewrite into a try/finally body.',
-      suggestLog:
-        'Replace this log call with the log port `deps.log(...)` (the level is dropped); see `#logging`.',
-      toLogPort: 'Rewrite into a `deps.log(...)` call.',
-      suggestLogger: 'Replace this logger layer with a `log` dependency; see `#logging`.',
-      toLogDep: 'Rewrite into a `log` dependency entry.',
-      manualResource: 'This resource scope has no automatic migration; see `#resources`.',
-      manualLogging: 'This logging call has no automatic migration; see `#logging`.',
-      manualReleaseExit: 'A release receives only the value, never the exit; see `#resources`.',
+      ...messagesOf('migrate-resources'),
+      ...messagesOf('migrate-logging'),
     },
   },
   defaultOptions: [],

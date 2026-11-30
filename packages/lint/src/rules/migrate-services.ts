@@ -18,6 +18,7 @@ import {
   mergeItems,
 } from './migrate-services/layers.ts';
 import { declarationText, readServiceClass } from './migrate-services/service-class.ts';
+import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -33,24 +34,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
       description: 'Replace Effect services and layers with interfaces, factories and wire.',
       url: guideUrl('services-wire'),
     },
-    messages: {
-      autoServiceInterface:
-        'Replace this service class with an interface or type alias; see `#services-wire`.',
-      suggestServiceFactory:
-        'Replace this service class with an interface and a factory; see `#services-wire`.',
-      toFactory: 'Rewrite into an interface plus an exported factory.',
-      suggestLayerEntry: 'Replace this layer with a factory entry; see `#services-wire`.',
-      toFactoryEntry: 'Rewrite into a factory map entry.',
-      suggestLayerMerge:
-        'Replace this layer merge with a spread of factory maps; see `#services-wire`.',
-      toFactoryMap: 'Rewrite into a spread of factory maps.',
-      suggestManagedRuntime:
-        'Replace this runtime with `lazy(() => wire(...))`; see `#runtime-lazy`.',
-      toLazyWire: 'Rewrite into `lazy` and `wire`.',
-      manualLayerType:
-        'Layer types and scoped layers have no automatic migration; see `#services-wire`.',
-      manualServiceMember: 'This service member has no automatic migration; see `#services-wire`.',
-    },
+    messages: messagesOf('migrate-services'),
   },
   defaultOptions: [],
   createOnce: (context) => {

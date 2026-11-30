@@ -9,6 +9,7 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingAutoDescendant } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import { callbackSuggestion } from './migrate-promise-interop/callback.ts';
+import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -78,18 +79,7 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
       description: 'Replace Effect promise interop constructors with fromPromise.',
       url: guideUrl('promise-interop'),
     },
-    messages: {
-      autoFromPromise: 'Replace this call with `fromPromise(f, mapError)`; see `#promise-interop`.',
-      suggestFromPromise:
-        'This call has no `catch`; `fromPromise` needs a `mapError`; see `#promise-interop`.',
-      fromPromiseDefaultError: 'Use `fromPromise(f, (cause) => cause)`.',
-      suggestCallback:
-        'Wrap this callback in `fromPromise` and `new Promise`; see `#promise-interop`.',
-      callbackToPromise: 'Rewrite the callback into `fromPromise` with `new Promise`.',
-      manualCallback: 'This callback has no automatic migration; see `#promise-interop`.',
-      manualCatchEffect:
-        'A `catch` that returns an Effect has no automatic migration; see `#promise-interop`.',
-    },
+    messages: messagesOf('migrate-promise-interop'),
   },
   defaultOptions: [],
   createOnce: (context) => {

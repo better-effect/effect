@@ -10,6 +10,7 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingAutoDescendant } from '../kit/ownership.ts';
 import { guideUrl, lookup } from '../mapping.ts';
 import { buildRetryOnValueFix, recoverOverRetry } from './migrate-schedule/retry-on-value.ts';
+import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -46,16 +47,7 @@ export const migrateScheduleRule: YagniRule = defineYagniRule({
       description: 'Replace Effect retry and repeat with Schedule by retry and repeat options.',
       url: guideUrl('retry'),
     },
-    messages: {
-      autoRetry: 'Replace this call with `retry(op, { times, delay })`; see `#retry`.',
-      autoRepeat: 'Replace this call with `repeat(op, { times, delay })`; see `#retry`.',
-      suggestRetryOnValue:
-        'Retry on the value with `retryIf` instead of a fake error; see `#retry-on-value`.',
-      retryOnValue: 'Turn the check into `retryIf` on the value.',
-      manualSchedule: 'This schedule has no automatic migration; see `#retry`.',
-      manualRetryUnbounded:
-        'Effect retries forever here, better-effect requires a bound; see `#retry`.',
-    },
+    messages: messagesOf('migrate-schedule'),
   },
   defaultOptions: [],
   createOnce: (context) => {

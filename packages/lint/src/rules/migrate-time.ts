@@ -8,6 +8,7 @@ import { isInsideEffectGenerator, resolveEffectMember } from '../kit/effect-bind
 import type { EffectBinding, EffectMember } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
+import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -171,15 +172,7 @@ export const migrateTimeRule: YagniRule = defineYagniRule({
         'Replace Effect durations and clock access with milliseconds and op context members.',
       url: guideUrl('time'),
     },
-    messages: {
-      autoDuration: 'A duration is a plain number of milliseconds; see `#time`.',
-      autoDurationType: 'The type `Duration.Duration` becomes `number`; see `#time`.',
-      autoSleep: 'Sleep through the op context `sleep(ms)`; see `#time`.',
-      autoClock: 'Read the time through the op context `now()`; see `#time`.',
-      manualClock: 'Pass `{ clock }` in the run context instead; see `#time`.',
-      manualDuration:
-        'This duration cannot be converted to milliseconds automatically; see `#time`.',
-    },
+    messages: messagesOf('migrate-time'),
   },
   defaultOptions: [],
   createOnce: (context) => {

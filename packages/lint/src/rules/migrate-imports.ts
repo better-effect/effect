@@ -7,6 +7,7 @@ import { collectEffectBindings, resolveEffectMember } from '../kit/effect-bindin
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { fateOf, guideUrl, KNOWN_NAMES, lookup, MAPPING } from '../mapping.ts';
 import type { GuideAnchor, KnownName } from '../mapping.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Order in which added import declarations are emitted. */
 export const PACKAGE_ORDER: readonly string[] = [
@@ -391,16 +392,7 @@ export const migrateImportsRule: YagniRule = defineYagniRule({
       description: 'Move effect imports to the better-effect packages.',
       url: guideUrl('imports'),
     },
-    messages: {
-      autoAddImport: 'Import `{{name}}` from `{{source}}`.',
-      autoRemoveSpecifier: 'The effect import `{{name}}` has no references left.',
-      manualMember: '`{{api}}` has no automatic migration; see the guide section `#{{anchor}}`.',
-      manualModule:
-        'The effect module `{{module}}` has no automatic path ({{fate}}); see `#not-yet-covered`.',
-      manualImportShape:
-        'A default import of effect cannot be migrated automatically; see `#imports`.',
-      manualReExport: 'A re-export from effect cannot be migrated automatically; see `#imports`.',
-    },
+    messages: messagesOf('migrate-imports'),
   },
   defaultOptions: [],
   createOnce: (context) => ({
