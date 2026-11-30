@@ -14,6 +14,7 @@ Rule contract:
   - assignment or update whose target is a member of an outer binding: `state.count = 1`, `cache[key] = value`, `state.items.length++` (the root object of the member chain is outer);
   - a call `name.method(...)` where `method` is in `mutatingMethods` and `name` is an outer binding initialised with `new Map(...)`, `new Set(...)`, `new WeakMap(...)`, `new WeakSet(...)`, an array literal or an object literal (syntax-subset: a binding whose initialiser is not one of these is not judged, and a method call on a member chain `a.b.set(...)` is not judged).
 - Not reported: reads of outer constants, locals of the body, writes through the body's own parameters (`deps.store.set(...)`, `ctx.deps.count = 1`), a body-local variable that shadows an outer name, writes outside any op body.
+- Test files: a file that `isTestFile` accepts (`*.test.*`, `*.spec.*`, or under a `test/` or `__tests__/` directory) is not judged at all. A fake built for one test (a recording `push`, a call counter) is meant to keep state, runs once, and is never retried or memoised; the migration of such fakes (`Effect.sync(() => { calls.push(x) })` to `op()(async ...)`) would otherwise be flagged by the check right after `upgrade` (T-1318). A file whose name only contains the letters (`latest.ts`, `src/testing/x.ts`) is judged as before.
 - Same diagnostics and positions in oxlint, ESLint 10 and rslint; no type information; no fix.
 
 How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source). Positions are 1-based line:column of the reported node; `covering "text"` names the text the node starts with.
@@ -252,6 +253,34 @@ Scenario: invalid option values are rejected by the schema
 ```
 
 ```gherkin
+@rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28 @T-1318
+Scenario: test fakes that record into captured state are not reported
+  Given the file under lint is `test/fixtures.ts`, `src/router.test.ts` or `src/__tests__/fake.ts`
+  And the source below
+  When the rule runs
+  Then it reports nothing
+```
+```ts
+import { op } from '@better-effect/core';
+const calls: string[] = [];
+let count = 0;
+export const send = (id: string) =>
+  op()(async () => {
+    calls.push(id);
+    count++;
+  });
+```
+
+```gherkin
+@rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28 @T-1318
+Scenario: a path that only resembles a test path is still judged (exceptional)
+  Given the file under lint is `src/latest.ts` or `src/testing/fake.ts`
+  And the source of the previous scenario
+  When the rule runs
+  Then it reports `sharedOpState` at 6:5 covering "calls.push(id)" and at 7:5 covering "count++"
+```
+
+```gherkin
 @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28
 Scenario: same output in all hosts
   Given the source below
@@ -341,9 +370,88 @@ const valid: ValidCase[] = [
       '});',
     ),
   },
+  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28 @T-1318
+  {
+    name: '[no-shared-op-state] valid, a test fake in test/fixtures.ts may record into captured state',
+    code: lines(
+      "import { op } from '@better-effect/core';",
+      'const calls: string[] = [];',
+      'let count = 0;',
+      'export const send = (id: string) =>',
+      '  op()(async () => {',
+      '    calls.push(id);',
+      '    count++;',
+      '  });',
+    ),
+    filename: 'test/fixtures.ts',
+  },
+  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28 @T-1318
+  {
+    name: '[no-shared-op-state] valid, a test fake in src/router.test.ts may record into captured state',
+    code: lines(
+      "import { op } from '@better-effect/core';",
+      'const calls: string[] = [];',
+      'let count = 0;',
+      'export const send = (id: string) =>',
+      '  op()(async () => {',
+      '    calls.push(id);',
+      '    count++;',
+      '  });',
+    ),
+    filename: 'src/router.test.ts',
+  },
+  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28 @T-1318
+  {
+    name: '[no-shared-op-state] valid, a test fake in src/__tests__/fake.ts may record into captured state',
+    code: lines(
+      "import { op } from '@better-effect/core';",
+      'const calls: string[] = [];',
+      'let count = 0;',
+      'export const send = (id: string) =>',
+      '  op()(async () => {',
+      '    calls.push(id);',
+      '    count++;',
+      '  });',
+    ),
+    filename: 'src/__tests__/fake.ts',
+  },
 ];
 
 const invalid: InvalidCase[] = [
+  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28 @T-1318
+  {
+    name: '[no-shared-op-state] exceptional, src/latest.ts only resembles a test path and is still judged',
+    code: lines(
+      "import { op } from '@better-effect/core';",
+      'const calls: string[] = [];',
+      'let count = 0;',
+      'export const send = (id: string) =>',
+      '  op()(async () => {',
+      '    calls.push(id);',
+      '    count++;',
+      '  });',
+    ),
+    filename: 'src/latest.ts',
+    errors: [reportAt('sharedOpState', 6, 5), reportAt('sharedOpState', 7, 5)],
+    output: null,
+  },
+  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28 @T-1318
+  {
+    name: '[no-shared-op-state] exceptional, src/testing/fake.ts only resembles a test path and is still judged',
+    code: lines(
+      "import { op } from '@better-effect/core';",
+      'const calls: string[] = [];',
+      'let count = 0;',
+      'export const send = (id: string) =>',
+      '  op()(async () => {',
+      '    calls.push(id);',
+      '    count++;',
+      '  });',
+    ),
+    filename: 'src/testing/fake.ts',
+    errors: [reportAt('sharedOpState', 6, 5), reportAt('sharedOpState', 7, 5)],
+    output: null,
+  },
   // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28
   {
     name: '[no-shared-op-state] an update of a module-level counter in an op body is reported',
