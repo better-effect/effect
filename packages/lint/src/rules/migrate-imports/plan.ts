@@ -5,13 +5,7 @@ import {
 } from '../../kit/generated.ts';
 import type { Context } from '@oxlint/plugins';
 import type { NodeRecord } from '../../kit/ast.ts';
-import {
-  GENERATED_BY_NAME,
-  KNOWN_BY_NAME,
-  sourceFor,
-  specifiersOf,
-  stringValue,
-} from './support.ts';
+import { GENERATED_BY_NAME, knownFor, sourceFor, specifiersOf, stringValue } from './support.ts';
 import type { ImportGroup, ImportStyle } from './support.ts';
 import type { GeneratedName, KnownName } from '../../mapping.ts';
 
@@ -72,18 +66,24 @@ function isMergeTarget(
   );
 }
 
+/** `run` for a name imported as itself, `run as runOp` for the alias a fixer wrote where the file declares `run`. */
+function specifierText(known: KnownName, local: string): string {
+  return local === known.name ? local : `${known.name} as ${local}`;
+}
+
 function addKnown(
   plan: AdditionPlan,
   declarations: readonly NodeRecord[],
   identifier: NodeRecord,
   known: KnownName,
+  local: string,
   style: ImportStyle,
 ): void {
   const kind = known.typeOnly ? 'type' : 'value';
   const spellings = [known.from, sourceFor(known.from, 'kit')];
   const existing = declarations.find((declaration) => isMergeTarget(declaration, spellings, kind));
   if (existing === undefined) {
-    addToGroup(plan, identifier, known.name, {
+    addToGroup(plan, identifier, specifierText(known, local), {
       pkg: known.from,
       source: sourceFor(known.from, style),
       generated: false,
@@ -92,11 +92,11 @@ function addKnown(
     return;
   }
   const names = plan.mergeGroups.get(existing) ?? [];
-  names.push(known.name);
+  names.push(specifierText(known, local));
   plan.mergeGroups.set(existing, names);
   plan.addFindings.push({
     node: identifier,
-    name: known.name,
+    name: specifierText(known, local),
     source: stringValue(existing['source']),
     group: existing,
   });
@@ -112,9 +112,9 @@ export function planAdditions(
   const fromFile = sourceRelativePath(context.filename, context.cwd);
   const generatedStyle = generatedImportStyle(context.sourceCode);
   for (const [name, identifier] of firstUse) {
-    const known = KNOWN_BY_NAME.get(name);
+    const known = knownFor(name);
     if (known !== undefined) {
-      addKnown(plan, declarations, identifier, known, style);
+      addKnown(plan, declarations, identifier, known, name, style);
       continue;
     }
     const generated = GENERATED_BY_NAME.get(name);

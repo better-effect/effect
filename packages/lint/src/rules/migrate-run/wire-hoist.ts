@@ -15,8 +15,8 @@ function wiringName(map: string): string {
   return `${map}Wiring`;
 }
 
-/** How many `run(op, <identifier>)` calls the program holds for each identifier. */
-export function countRunMaps(program: NodeRecord): ReadonlyMap<string, number> {
+/** How many `run(op, <identifier>)` calls the program holds for each identifier; `run` is the name the file calls the runner. */
+export function countRunMaps(program: NodeRecord, run = 'run'): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
   const visit = (node: NodeRecord): void => {
     const callee = node['callee'];
@@ -25,7 +25,7 @@ export function countRunMaps(program: NodeRecord): ReadonlyMap<string, number> {
       node['type'] === 'CallExpression' &&
       isRecord(callee) &&
       callee['type'] === 'Identifier' &&
-      callee['name'] === 'run' &&
+      callee['name'] === run &&
       second?.['type'] === 'Identifier'
     ) {
       const name = String(second['name']);

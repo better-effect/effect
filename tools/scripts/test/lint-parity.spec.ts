@@ -30,6 +30,9 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
   T-1317: the `migrate` fixture also holds `cache-hoist.ts`: an op body that builds a cache with `Cache.make` and reads only module names;
   after --fix the memo sits at module level before the op, the declaration is gone from the op body, identical in the three hosts.
 
+  T-1335: the `migrate` fixture also holds `cache-keyless.ts`: a cache built from a lookup without parameters and read with a constant key;
+  after --fix the construction is `memo(() => ...)` and the read is `cache()` with no key, identical in the three hosts.
+
   T-1316: the `migrate` fixture also holds `run-flip.test.ts`: a flipped promise awaited in a test with no failure tag to find, and a
   `runSync` of an imported operand inside an arrow. After --fix the flip becomes a plain failure read (`await run(write, {}).then(...)`
   that yields `error` on a failure result and unwraps any other result) and the `runSync` stays as it is, identical in the three hosts.
@@ -53,6 +56,10 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
   T-1320: the `migrate` fixture also holds `clock-yield.ts`, an `Effect.gen` that reads `yield* Clock.currentTimeMillis` with no imports;
   after --fix the file holds `import { op }` only (no `import type { Clock }` left unused), in all three hosts. EXPECTED lists the
   `migrate-gen` finding (1:18).
+
+  T-1330: the `migrate` fixture also holds `gen-nested-yield.ts`, an `Effect.gen` with `yield* sink({ ms: (yield* Clock.currentTimeMillis) - 5 })`,
+  a yield inside another yield's operand; after --fix the inner read is `now()` and the outer is `await use(sink({ ms: (now()) - 5 }))`,
+  with no generator left, in all three hosts. EXPECTED lists the `migrate-gen` finding (2:18).
 
   Scenario: the allow-list names the four typed rows as typed-only (no-leaky-failure-body, no-orphan-promise, no-tag-on-data, no-unmapped-failure)
 

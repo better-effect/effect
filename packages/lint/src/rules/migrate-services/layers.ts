@@ -1,3 +1,4 @@
+import { emittedName } from '../../kit/emitted-names.ts';
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -6,6 +7,7 @@ import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { depKey } from '../../kit/names.ts';
 import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
 import { WIRE_OPTIONS } from '../../kit/wire-options.ts';
+import { isClockFixture } from '../migrate-time/clock-fixture.ts';
 import { descendantsOf, enclosingFunction, identifierName, spanningReplacement } from './edits.ts';
 import type { Edit } from './edits.ts';
 
@@ -96,6 +98,56 @@ export function entryFor(
   return undefined;
 }
 
+/**
+ * Text of a zero-parameter, non-async, non-generator `function`/arrow with the return type `type` added, or undefined
+ * when the node is anything else, already has a return type or returns neither a block nor an object literal (a call
+ * or a name has a type of its own).
+ */
+function withReturnType(sourceCode: SourceCode, fn: NodeRecord, type: string): string | undefined {
+  const body = fn['body'];
+  const isArrow = fn['type'] === 'ArrowFunctionExpression';
+  if (
+    (!isArrow && fn['type'] !== 'FunctionExpression') ||
+    fn['async'] === true ||
+    fn['generator'] === true ||
+    (fn['returnType'] !== null && fn['returnType'] !== undefined) ||
+    (fn['params'] as readonly unknown[]).length !== 0 ||
+    !isRecord(body) ||
+    (body['type'] !== 'BlockStatement' && body['type'] !== 'ObjectExpression')
+  ) {
+    return undefined;
+  }
+  const [start, end] = rangeOf(fn);
+  const bodyStart = rangeOf(body)[0];
+  const head = sourceCode.text.slice(start, bodyStart);
+  const cut = isArrow ? head.lastIndexOf('=>') : head.length;
+  if (cut < 0) return undefined;
+  const typed = `${head.slice(0, cut).trimEnd()}: ${type} `;
+  return `${typed}${sourceCode.text.slice(start + cut, end)}`;
+}
+
+/**
+ * Factory map entry for a layer entry call whose factory returns `serviceType` (T-1331): the return type gives the
+ * members of an object literal (`succeed`) or of a thunk (`sync`) their parameter types, as `Layer.succeed(Tag, ...)`
+ * did. Any other value (an identifier, a call, an effect) is not annotated and gives the plain entry of `entryFor`.
+ */
+export function typedEntry(
+  sourceCode: SourceCode,
+  member: string,
+  key: string,
+  value: NodeRecord,
+  serviceType: string,
+  plain = false,
+): string | undefined {
+  const text = sourceCode.getText(asNode(value));
+  if (!plain && member === 'succeed' && value['type'] === 'ObjectExpression') {
+    return `${key}: (): ${serviceType} => (${text})`;
+  }
+  const typed =
+    !plain && member === 'sync' ? withReturnType(sourceCode, value, serviceType) : undefined;
+  return entryFor(member, key, typed ?? text, plain);
+}
+
 /** Arguments of an entry layer call, the curried head's ones first. */
 function entryArguments(call: NodeRecord): readonly NodeRecord[] {
   const callee = call['callee'];
@@ -115,7 +167,14 @@ function isCurriedCall(call: NodeRecord): boolean {
 function entryParts(
   call: NodeRecord,
   bindings: Bindings,
-): { readonly member: string; readonly key: string; readonly value: NodeRecord } | undefined {
+):
+  | {
+      readonly member: string;
+      readonly key: string;
+      readonly service: string;
+      readonly value: NodeRecord;
+    }
+  | undefined {
   const member = layerCallMember(call, bindings);
   const args = entryArguments(call);
   const [service, value] = args;
@@ -128,7 +187,7 @@ function entryParts(
   if (name === undefined || value === undefined || value['type'] === 'SpreadElement') {
     return undefined;
   }
-  return { member, key: depKey(name), value };
+  return { member, key: depKey(name), service: name, value };
 }
 
 /** Factory map entry (`key: factory`) for `Layer.succeed|sync|effect(Service, value)`, or undefined. */
@@ -141,7 +200,7 @@ export function entryText(
   const parts = entryParts(call, bindings);
   return parts === undefined
     ? undefined
-    : entryFor(parts.member, parts.key, sourceCode.getText(asNode(parts.value)), plain);
+    : typedEntry(sourceCode, parts.member, parts.key, parts.value, parts.service, plain);
 }
 
 /**
@@ -173,6 +232,10 @@ function mergeArgumentItems(
   if (arg['type'] === 'SpreadElement') return undefined;
   const member = layerCallMember(arg, bindings);
   if (member === undefined) {
+    // A clock is a run option, not a map: a spread would hand `wire` a non-function (T-1333).
+    if (isClockFixture(arg, sourceCode, bindings)) {
+      return [`clock: () => ${sourceCode.getText(asNode(arg))}`];
+    }
     return [plainDepsEntry(sourceCode, arg, plain) ?? `...${sourceCode.getText(asNode(arg))}`];
   }
   if (LAYER_MERGE_MEMBERS.has(member)) return mergeItems(sourceCode, arg, bindings, plain);
@@ -610,11 +673,13 @@ function runPromiseEdit(
     `op()(async ({ use }) => use(provide(${sourceCode.getText(asNode(operand))}, await use(${name}.deps))))`,
     site,
   );
-  const runText = `run(${wrapper}, {})`;
+  const runName = emittedName(sourceCode, 'run');
+  const unwrapName = emittedName(sourceCode, 'unwrap');
+  const runText = `${runName}(${wrapper}, {})`;
   const parent = parentOf(call);
   return parent?.['type'] === 'AwaitExpression'
-    ? { range: rangeOf(parent), text: `unwrap(await ${runText})` }
-    : { range: rangeOf(call), text: `${runText}.then(unwrap)` };
+    ? { range: rangeOf(parent), text: `${unwrapName}(await ${runText})` }
+    : { range: rangeOf(call), text: `${runText}.then(${unwrapName})` };
 }
 
 /** Edits for one `name.<method>(...args)` call, or undefined when the method is not `dispose` or `runPromise`. */
