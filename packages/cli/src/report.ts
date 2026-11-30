@@ -205,6 +205,103 @@ function tally(values: readonly string[]): Record<string, number> {
   return Object.fromEntries([...counts].sort(([a], [b]) => compare(a, b)));
 }
 
+const siteId = (site: SiteInput): string =>
+  `${site.file}:${String(site.line)}:${String(site.column)}`;
+
+/** Row standing in for a site whose key has no mapping entry. */
+const missingRow = (site: SiteInput): MappingRow => ({
+  row: { id: site.key, ref: '' },
+  group: UNKNOWN_GROUP,
+  outcome: 'defaulted',
+  confidence: 'low',
+  semantics: [],
+  decisions: [],
+});
+
+/** The site joined with its mapping row. */
+function recordOf(site: SiteInput, row: MappingRow | undefined): SiteRecord {
+  const mapped = row ?? missingRow(site);
+  return {
+    id: siteId(site),
+    line: site.line,
+    column: site.column,
+    from: site.from,
+    to: site.to,
+    row: mapped.row,
+    group: mapped.group,
+    outcome: site.fallback === undefined ? mapped.outcome : 'fallback',
+    confidence: mapped.confidence,
+    semantics: mapped.semantics,
+    decisions: mapped.decisions,
+    ...(site.fallback === undefined ? {} : { fallback: site.fallback }),
+  };
+}
+
+/** Faults of one site against the mapping and the scanned files. */
+function siteProblems(site: SiteInput, row: MappingRow | undefined, known: ReadonlySet<string>) {
+  const id = siteId(site);
+  const problems: string[] = [];
+  if (row === undefined) problems.push(`site ${id}: no mapping entry for \`${site.key}\``);
+  if (!known.has(site.file)) problems.push(`site ${id}: file is not in the scanned files`);
+  return problems;
+}
+
+/** File records of the scanned files plus any file only the sites name, sorted by path. */
+function fileRecords(
+  scanned: ReportParts['files'],
+  byFile: ReadonlyMap<string, SiteRecord[]>,
+): FileRecord[] {
+  const known = new Set(scanned.map((entry) => entry.file));
+  const listed = scanned.map((entry) => entry.file);
+  const unlisted = [...byFile.keys()].filter((file) => !known.has(file));
+  const hashes = new Map(scanned.map((entry) => [entry.file, entry] as const));
+  return [...listed, ...unlisted].sort(compare).map((file) => ({
+    file,
+    changed: (hashes.get(file)?.sha256Before ?? '') !== (hashes.get(file)?.sha256After ?? ''),
+    sha256Before: hashes.get(file)?.sha256Before ?? '',
+    sha256After: hashes.get(file)?.sha256After ?? '',
+    sites: byFile.get(file) ?? [],
+  }));
+}
+
+/** Counts over the files and sites of the report. */
+function summaryOf(
+  files: readonly FileRecord[],
+  sites: readonly SiteRecord[],
+  repairRounds: number,
+): MigrationReport['summary'] {
+  return {
+    files: files.length,
+    filesChanged: files.filter((file) => file.changed).length,
+    sites: sites.length,
+    byOutcome: countBy(
+      OUTCOMES,
+      sites.map((site) => site.outcome),
+    ),
+    byConfidence: countBy(
+      CONFIDENCES,
+      sites.map((site) => site.confidence),
+    ),
+    byTarget: countBy(
+      TARGETS,
+      sites.map((site) => site.to.kind),
+    ),
+    byGroup: tally(sites.map((site) => site.group)),
+    semantics: tally(sites.flatMap((site) => site.semantics)),
+    repairRounds,
+  };
+}
+
+/** Optional report sections: present only when the run produced them. */
+function optionalSections(parts: ReportParts): Partial<MigrationReport> {
+  return {
+    ...(parts.harness === undefined ? {} : { harness: parts.harness }),
+    ...(parts.polish === undefined
+      ? {}
+      : { polish: parts.polish, testsRewritten: parts.testsRewritten ?? [] }),
+  };
+}
+
 /** Builds the report: sites joined with their mapping rows, sorted by file, line, column; counts filled. */
 export function buildReport(parts: ReportParts): MigrationReport {
   const problems: string[] = [];
@@ -214,36 +311,11 @@ export function buildReport(parts: ReportParts): MigrationReport {
   const known = new Set(parts.files.map((entry) => entry.file));
   const byFile = new Map<string, SiteRecord[]>();
   for (const site of sorted) {
-    const id = `${site.file}:${String(site.line)}:${String(site.column)}`;
     const row = parts.mapping[site.key];
-    if (row === undefined) problems.push(`site ${id}: no mapping entry for \`${site.key}\``);
-    if (!known.has(site.file)) problems.push(`site ${id}: file is not in the scanned files`);
-    const record: SiteRecord = {
-      id,
-      line: site.line,
-      column: site.column,
-      from: site.from,
-      to: site.to,
-      row: row?.row ?? { id: site.key, ref: '' },
-      group: row?.group ?? UNKNOWN_GROUP,
-      outcome: site.fallback === undefined ? (row?.outcome ?? 'defaulted') : 'fallback',
-      confidence: row?.confidence ?? 'low',
-      semantics: row?.semantics ?? [],
-      decisions: row?.decisions ?? [],
-      ...(site.fallback === undefined ? {} : { fallback: site.fallback }),
-    };
-    byFile.set(site.file, [...(byFile.get(site.file) ?? []), record]);
+    problems.push(...siteProblems(site, row, known));
+    byFile.set(site.file, [...(byFile.get(site.file) ?? []), recordOf(site, row)]);
   }
-  const listed = parts.files.map((entry) => entry.file);
-  const unlisted = [...byFile.keys()].filter((file) => !known.has(file));
-  const hashes = new Map(parts.files.map((entry) => [entry.file, entry] as const));
-  const files: FileRecord[] = [...listed, ...unlisted].sort(compare).map((file) => ({
-    file,
-    changed: (hashes.get(file)?.sha256Before ?? '') !== (hashes.get(file)?.sha256After ?? ''),
-    sha256Before: hashes.get(file)?.sha256Before ?? '',
-    sha256After: hashes.get(file)?.sha256After ?? '',
-    sites: byFile.get(file) ?? [],
-  }));
+  const files = fileRecords(parts.files, byFile);
   const sites = files.flatMap((file) => file.sites);
   return {
     schemaVersion: 1,
@@ -253,34 +325,12 @@ export function buildReport(parts: ReportParts): MigrationReport {
     mode: parts.mode,
     configHash: parts.configHash,
     project: parts.project,
-    summary: {
-      files: files.length,
-      filesChanged: files.filter((file) => file.changed).length,
-      sites: sites.length,
-      byOutcome: countBy(
-        OUTCOMES,
-        sites.map((site) => site.outcome),
-      ),
-      byConfidence: countBy(
-        CONFIDENCES,
-        sites.map((site) => site.confidence),
-      ),
-      byTarget: countBy(
-        TARGETS,
-        sites.map((site) => site.to.kind),
-      ),
-      byGroup: tally(sites.map((site) => site.group)),
-      semantics: tally(sites.flatMap((site) => site.semantics)),
-      repairRounds: parts.repairRounds,
-    },
+    summary: summaryOf(files, sites, parts.repairRounds),
     dependencies: parts.dependencies,
     generated: parts.generated,
     files,
     check: parts.check,
-    ...(parts.harness === undefined ? {} : { harness: parts.harness }),
-    ...(parts.polish === undefined
-      ? {}
-      : { polish: parts.polish, testsRewritten: parts.testsRewritten ?? [] }),
+    ...optionalSections(parts),
     idempotentMarks: [...(parts.idempotentMarks ?? [])].sort(
       (a, b) => compare(a.file, b.file) || a.line - b.line,
     ),
@@ -337,18 +387,26 @@ const countsLine = (
   keys: readonly string[],
 ): string => `${label} ${keys.map((key) => `${key} ${String(counts[key] ?? 0)}`).join(' · ')}`;
 
-/** Renders the Markdown from the report only. */
-export function renderMarkdown(report: MigrationReport): string {
-  const { summary, dependencies } = report;
-  const sites = report.files.flatMap((file) =>
-    file.sites.map((site) => ({ file: file.file, site })),
-  );
+/** Joined list, or `-` when empty. */
+const listOrDash = (items: readonly string[]): string =>
+  items.length === 0 ? '-' : items.join(', ');
+
+type SiteEntry = { readonly file: string; readonly site: SiteRecord };
+
+function polishLines(report: MigrationReport): string[] {
+  const { polish } = report;
+  if (polish === undefined) return [];
+  return [
+    `Polish loop ${polish.harness} ${polish.harnessVersion}: ${plural(polish.rounds.length, 'round', 'rounds')}, stopped because ${polish.stoppedBecause}, assertions ${polish.assertionsUnchanged ? 'unchanged' : 'changed'} · tests rewritten ${String((report.testsRewritten ?? []).length)}`,
+  ];
+}
+
+function summaryLines(report: MigrationReport): string[] {
+  const { summary } = report;
   const semantics = Object.entries(summary.semantics).map(
     ([id, count]) => `${id} ×${String(count)}`,
   );
-  const added = dependencies.added.map((dep) => `${dep.name} ${dep.version}`);
-  const removed = dependencies.removed.map((dep) => `${dep.name} ${dep.version}`);
-  const lines = [
+  return [
     '# be-codemod migration report',
     `Mode ${report.mode} · tool ${report.tool.name} ${report.tool.version} · mappings ${report.tool.mappingsHash} · ${report.startedAt} · git ${report.project.gitBefore} → ${report.project.gitAfter ?? '(working tree)'}`,
     '',
@@ -357,63 +415,95 @@ export function renderMarkdown(report: MigrationReport): string {
     countsLine('Outcome', summary.byOutcome, OUTCOMES),
     countsLine('Confidence', summary.byConfidence, CONFIDENCES),
     countsLine('Target', summary.byTarget, TARGETS),
-    `Semantic rules applied ${semantics.length === 0 ? '-' : semantics.join(', ')}`,
+    `Semantic rules applied ${listOrDash(semantics)}`,
     `Check ${report.check.clean ? 'clean' : 'not clean'} (${plural(report.check.findings.length, 'finding', 'findings')}) · repair rounds ${String(summary.repairRounds)}`,
-    ...(report.polish === undefined
-      ? []
-      : [
-          `Polish loop ${report.polish.harness} ${report.polish.harnessVersion}: ${plural(report.polish.rounds.length, 'round', 'rounds')}, stopped because ${report.polish.stoppedBecause}, assertions ${report.polish.assertionsUnchanged ? 'unchanged' : 'changed'} · tests rewritten ${String((report.testsRewritten ?? []).length)}`,
-        ]),
+    ...polishLines(report),
     '',
-    '## Dependencies',
-    `Added: ${added.length === 0 ? '-' : added.join(', ')}`,
-    `Removed: ${removed.length === 0 ? '-' : removed.join(', ')}`,
-    ...(dependencies.kept === undefined || dependencies.kept.length === 0
-      ? []
-      : [`Kept (still imported): ${dependencies.kept.join(', ')}`]),
-    '',
-    '## Generated',
-    `Airlocks: ${report.generated.airlocks.length === 0 ? '-' : report.generated.airlocks.join(', ')}`,
-    `Helpers: ${report.generated.helpers.length === 0 ? '-' : report.generated.helpers.join(', ')}`,
-    '',
-    '## Files',
   ];
+}
+
+function dependencyLines({ dependencies }: MigrationReport): string[] {
+  const kept = dependencies.kept ?? [];
+  return [
+    '## Dependencies',
+    `Added: ${listOrDash(dependencies.added.map((dep) => `${dep.name} ${dep.version}`))}`,
+    `Removed: ${listOrDash(dependencies.removed.map((dep) => `${dep.name} ${dep.version}`))}`,
+    ...(kept.length === 0 ? [] : [`Kept (still imported): ${kept.join(', ')}`]),
+    '',
+  ];
+}
+
+function generatedLines({ generated }: MigrationReport): string[] {
+  return [
+    '## Generated',
+    `Airlocks: ${listOrDash(generated.airlocks)}`,
+    `Helpers: ${listOrDash(generated.helpers)}`,
+    '',
+  ];
+}
+
+const siteRow = (site: SiteRecord): string =>
+  `| ${String(site.line)} | ${site.from.module}.${site.from.name} | ${targetText(site.to)} | ${site.row.ref} | ${site.group} | ${site.outcome} | ${initial(site.confidence)} | ${site.semantics.length === 0 ? '-' : site.semantics.join(', ')} |`;
+
+function fileLines(report: MigrationReport): string[] {
+  const lines = ['## Files'];
   for (const file of report.files) {
     if (file.sites.length === 0) continue;
     lines.push(
       `### ${file.file} (${plural(file.sites.length, 'site', 'sites')})`,
       '| Line | From | To | Row | Group | Outcome | Conf | Rules |',
+      ...file.sites.map(siteRow),
+      '',
     );
-    for (const site of file.sites) {
-      lines.push(
-        `| ${String(site.line)} | ${site.from.module}.${site.from.name} | ${targetText(site.to)} | ${site.row.ref} | ${site.group} | ${site.outcome} | ${initial(site.confidence)} | ${site.semantics.length === 0 ? '-' : site.semantics.join(', ')} |`,
-      );
-    }
-    lines.push('');
   }
+  return lines;
+}
+
+function fallbackLines(sites: readonly SiteEntry[]): string[] {
   const fallbacks = sites.filter(({ site }) => site.fallback !== undefined);
-  if (fallbacks.length > 0) {
-    lines.push('## Fallbacks');
-    for (const { site } of fallbacks) {
-      lines.push(`- ${site.id} ${site.fallback?.kind ?? ''} ${site.fallback?.reason ?? ''}`);
-    }
-    lines.push('');
-  }
-  lines.push(
+  if (fallbacks.length === 0) return [];
+  return [
+    '## Fallbacks',
+    ...fallbacks.map(
+      ({ site }) => `- ${site.id} ${site.fallback?.kind ?? ''} ${site.fallback?.reason ?? ''}`,
+    ),
+    '',
+  ];
+}
+
+function markLines({ idempotentMarks }: MigrationReport): string[] {
+  return [
     '## Marked idempotent, not proven',
-    ...(report.idempotentMarks.length === 0
+    ...(idempotentMarks.length === 0
       ? ['-']
-      : report.idempotentMarks.map(
+      : idempotentMarks.map(
           (mark) =>
             `- ${mark.file}:${String(mark.line)} ${mark.op} · was \`${mark.oldRetry.replace(/\s+/gu, ' ')}\``,
         )),
     '',
-  );
+  ];
+}
+
+function decisionLines(sites: readonly SiteEntry[]): string[] {
   const decisions = [...new Set(sites.flatMap(({ site }) => site.decisions))].sort(compare);
-  if (decisions.length > 0) {
-    lines.push('## Decisions used (recommended, not decided)', decisions.join(', '), '');
-  }
-  return lines.join('\n');
+  if (decisions.length === 0) return [];
+  return ['## Decisions used (recommended, not decided)', decisions.join(', '), ''];
+}
+
+/** Renders the Markdown from the report only. */
+export function renderMarkdown(report: MigrationReport): string {
+  const sites = report.files.flatMap((file) =>
+    file.sites.map((site) => ({ file: file.file, site })),
+  );
+  return [
+    ...summaryLines(report),
+    ...dependencyLines(report),
+    ...generatedLines(report),
+    ...fileLines(report),
+    ...fallbackLines(sites),
+    ...markLines(report),
+    ...decisionLines(sites),
+  ].join('\n');
 }
 
 /** Writes `be-migration/report.json` and `be-migration/report.md` below `dir`; resolves with the two paths. */
