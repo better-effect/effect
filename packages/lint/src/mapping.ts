@@ -276,11 +276,13 @@ const effectEntries: readonly MappingEntry[] = EFFECT_ROWS.filter(
 
 /**
  * Names that `effect` exports at its top level (not as a module member). A bare import of one has no automatic path, so
- * its row is a generic manual row and the import rule keeps reporting the import (see `BARE_IMPORT_MODULES`).
+ * its row is a generic manual row and the import rule keeps reporting the import while a use is left; once nothing reads
+ * it, the import is dead and is dropped (see `BARE_IMPORT_MODULES`, T-1399).
  */
 const bareImportEntries: readonly MappingEntry[] = [
   build('pipe', '', {
-    replacement: 'nested data-first calls; the bare pipe import is left for the owner',
+    replacement:
+      'nested data-first calls; a bare pipe import still in use is left for the owner, an unused one is dropped',
     target: 'platform',
     fix: 'manual',
     rule: 'migrate-imports',
