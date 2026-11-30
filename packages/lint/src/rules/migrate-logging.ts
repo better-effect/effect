@@ -9,6 +9,7 @@ import type { EffectBinding, EffectMember } from '../kit/effect-bindings.ts';
 import { applyEdits } from '../kit/edits.ts';
 import type { Edit } from '../kit/edits.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
+import { localNameOf } from '../kit/core-ops.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
@@ -33,10 +34,11 @@ function lineIndent(sourceCode: SourceCode, node: NodeRecord): string {
   return /^\s*/.exec(sourceCode.lines[line - 1] ?? '')?.[0] ?? '';
 }
 
-/** The statement `await use(<call>);` that holds `call`, when it has that shape. */
+/** The statement `await use(<call>);` that holds `call` (`use` under the local name the body binds it to), when it has that shape. */
 function awaitedStatement(call: NodeRecord): NodeRecord | undefined {
   const wrapper = parentOf(call);
-  if (wrapper?.['type'] !== 'CallExpression' || nameOf(wrapper['callee']) !== 'use') {
+  const useName = localNameOf(enclosingFunction(call), 'use');
+  if (wrapper?.['type'] !== 'CallExpression' || nameOf(wrapper['callee']) !== useName) {
     return undefined;
   }
   const awaited = parentOf(wrapper);
