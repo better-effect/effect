@@ -1,6 +1,5 @@
 import type { Node } from '@oxlint/plugins';
 import { asRecord, isRecord } from '../../kit/ast.ts';
-import type { NodeRecord } from '../../kit/ast.ts';
 
 const BETTER_EFFECT_SCOPE = '@better-effect/';
 
@@ -50,7 +49,7 @@ export function isSingletonInit(
     );
   }
   if (init['type'] !== 'CallExpression') return false;
-  const root = rootName((init as NodeRecord)['callee']);
+  const root = rootName(init['callee']);
   const source = root === undefined ? undefined : imports.get(root);
   return source !== undefined && !source.startsWith(BETTER_EFFECT_SCOPE);
 }

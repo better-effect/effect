@@ -72,7 +72,12 @@ export const noSharedOpStateRule: YagniRule = defineYagniRule({
       identifier: NodeRecord,
       body: NodeRecord,
     ): Variable | undefined => {
-      const variable = variableNamed(context.sourceCode.getScope(node), String(identifier['name']));
+      const variable = variableNamed(
+        context.sourceCode.getScope(
+          node as unknown as Parameters<typeof context.sourceCode.getScope>[0],
+        ),
+        String(identifier['name']),
+      );
       if (variable === undefined || variable.defs.length === 0) return undefined;
       const [bodyStart, bodyEnd] = rangeOf(body);
       const [start, end] = rangeOf(asRecord(variable.scope.block));

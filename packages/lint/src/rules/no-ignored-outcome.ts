@@ -102,7 +102,9 @@ export const noIgnoredOutcomeRule: YagniRule = defineYagniRule({
       }
       if (id['type'] !== 'Identifier') return;
       const checked = context.sourceCode
-        .getDeclaredVariables(node)
+        .getDeclaredVariables(
+          node as unknown as Parameters<typeof context.sourceCode.getDeclaredVariables>[0],
+        )
         .some((variable) =>
           variable.references.some((reference) =>
             isCheckingReference(reference.identifier as unknown as NodeRecord),

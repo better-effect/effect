@@ -95,7 +95,9 @@ export const noAmbientDepsRule: YagniRule = defineYagniRule({
       if (!isFunctionNode(record) || !isOpBody(record, names)) return;
       if (opBodyAt(record, names) !== undefined) return;
       const reported = new Set<string>();
-      for (const reference of context.sourceCode.getScope(fn).through) {
+      for (const reference of context.sourceCode.getScope(
+        fn as unknown as Parameters<typeof context.sourceCode.getScope>[0],
+      ).through) {
         const identifier = reference.identifier as unknown as NodeRecord;
         const name = String(identifier['name']);
         const [start] = rangeOf(identifier);

@@ -77,7 +77,7 @@ export const noNonexhaustiveTagSwitchRule: YagniRule = defineYagniRule({
         context.report({
           node,
           messageId: 'nonExhaustiveSwitch',
-          ...(fixable && last !== undefined
+          ...(fixable
             ? {
                 fix: (fixer: Fixer) =>
                   fixer.insertTextAfterRange(

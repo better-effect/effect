@@ -76,7 +76,9 @@ export const maxWrapperDepthRule: YagniRule = defineYagniRule({
       if (target === undefined || inner === undefined) return [];
       const text = context.sourceCode.text;
       const name = freshName(
-        context.sourceCode.getScope(asNode(declaration)),
+        context.sourceCode.getScope(
+          asNode(declaration) as unknown as Parameters<typeof context.sourceCode.getScope>[0],
+        ),
         `${String(id['name'])}Inner`,
       );
       const [statementStart] = rangeOf(asRecord(target.statement));

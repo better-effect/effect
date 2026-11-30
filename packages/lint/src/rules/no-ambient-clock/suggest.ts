@@ -1,4 +1,4 @@
-import type { Context, Fixer, Scope } from '@oxlint/plugins';
+import type { Context, Fixer, Scope, Variable } from '@oxlint/plugins';
 import { asNode, isRecord, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { accessOfParam } from '../../kit/core-ops.ts';
@@ -10,7 +10,7 @@ export type ClockMember = 'now' | 'random';
 export type FixBuilder = (fixer: Fixer) => ReturnType<Fixer['replaceText']>[];
 
 /** Scope chain lookup of a declared (not implicit global) variable. */
-export function declaredVariable(scope: Scope | null, name: string) {
+export function declaredVariable(scope: Scope | null, name: string): Variable | undefined {
   for (let current = scope; current !== null; current = current.upper) {
     const variable = current.set.get(name);
     if (variable !== undefined && variable.defs.length > 0) return variable;
