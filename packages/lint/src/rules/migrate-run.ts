@@ -46,6 +46,39 @@ export const migrateRunRule: YagniRule = defineYagniRule({
     let testFile = false;
     let claimed = new WeakMap<object, Set<string>>();
 
+    /** `Effect.provide(op, deps)` call: the op and the deps nodes, or undefined for any other node. */
+    const providedParts = (
+      node: NodeRecord | undefined,
+    ): { readonly op: NodeRecord; readonly deps: NodeRecord } | undefined => {
+      if (node?.['type'] !== 'CallExpression' || !isRecord(node['callee'])) return undefined;
+      const callee = node['callee'];
+      if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') {
+        return undefined;
+      }
+      const used = resolveEffectMember(asNode(callee), bindings);
+      const args = node['arguments'] as readonly NodeRecord[];
+      const [op, deps] = args;
+      if (used?.module !== 'Effect' || used.member !== 'provide' || args.length !== 2) {
+        return undefined;
+      }
+      return op === undefined ||
+        deps === undefined ||
+        op['type'] === 'SpreadElement' ||
+        deps['type'] === 'SpreadElement'
+        ? undefined
+        : { op, deps };
+    };
+
+    /** True when the call still holds a use that another rule rewrites first (a provided op is read through its parts). */
+    const pendingIn = (call: NodeRecord): boolean => {
+      const operand = (call['arguments'] as readonly NodeRecord[])[0];
+      const provided = providedParts(operand);
+      return provided === undefined
+        ? hasPendingInnerUse(asNode(call), bindings)
+        : hasPendingInnerUse(asNode(provided.op), bindings, true) ||
+            hasPendingInnerUse(asNode(provided.deps), bindings, true);
+    };
+
     /** `run(operand, {}[, options])` text, or undefined for a call shape that is not translated. */
     const runText = (call: NodeRecord): string | undefined => {
       const args = call['arguments'] as readonly NodeRecord[];
@@ -60,10 +93,13 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       return runOf(operand, options);
     };
     const runOf = (operand: NodeRecord, options: NodeRecord | undefined): string => {
-      const operandText = context.sourceCode.getText(asNode(operand));
+      const provided = providedParts(operand);
+      const operandText = context.sourceCode.getText(asNode(provided?.op ?? operand));
+      const depsText =
+        provided === undefined ? '{}' : context.sourceCode.getText(asNode(provided.deps));
       return options === undefined
-        ? `run(${operandText}, {})`
-        : `run(${operandText}, {}, ${context.sourceCode.getText(asNode(options))})`;
+        ? `run(${operandText}, ${depsText})`
+        : `run(${operandText}, ${depsText}, ${context.sourceCode.getText(asNode(options))})`;
     };
 
     const freshOutcomeName = (call: NodeRecord, statement: NodeRecord): string => {
@@ -167,7 +203,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
           });
           return;
         }
-        if (hasPendingInnerUse(node, bindings)) {
+        if (pendingIn(call)) {
           context.report({ node, messageId: 'pendingInner' });
           return;
         }
@@ -190,7 +226,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
           return;
         }
       }
-      if (hasPendingInnerUse(node, bindings)) {
+      if (pendingIn(call)) {
         context.report({ node: reportNode, messageId: 'autoRun' });
         return;
       }
@@ -216,7 +252,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
     const checkExit = (call: NodeRecord): void => {
       const node = asNode(call);
       const text = runText(call);
-      if (text === undefined || hasPendingInnerUse(node, bindings)) {
+      if (text === undefined || pendingIn(call)) {
         context.report({ node, messageId: 'autoRunExit' });
         return;
       }
@@ -242,10 +278,48 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       });
     };
 
+    /** `run(Effect.provide(op, deps), {})`: the provided deps are the second argument of `run`. */
+    const checkRunProvide = (record: NodeRecord): boolean => {
+      const callee = record['callee'];
+      const args = record['arguments'] as readonly NodeRecord[];
+      const [first, second, ...rest] = args;
+      const provided = providedParts(first);
+      if (
+        !isRecord(callee) ||
+        callee['type'] !== 'Identifier' ||
+        callee['name'] !== 'run' ||
+        resolveEffectMember(asNode(callee), bindings) !== undefined ||
+        provided === undefined ||
+        second?.['type'] !== 'ObjectExpression' ||
+        (second['properties'] as readonly unknown[]).length > 0 ||
+        rest.length > 1
+      ) {
+        return false;
+      }
+      const node = asNode(record);
+      if (hasPendingInnerUse(asNode(provided.op), bindings, true)) {
+        context.report({ node, messageId: 'autoRunProvide' });
+        return true;
+      }
+      const code = context.sourceCode;
+      const options = rest[0];
+      const tail = options === undefined ? '' : `, ${code.getText(asNode(options))}`;
+      context.report({
+        node,
+        messageId: 'autoRunProvide',
+        fix: replaceFix(
+          rangeOf(record),
+          `run(${code.getText(asNode(provided.op))}, ${code.getText(asNode(provided.deps))}${tail})`,
+        ),
+      });
+      return true;
+    };
+
     const checkCall = (node: Node): void => {
       const record = asRecord(node);
       const callee = record['callee'];
       if (!isRecord(callee)) return;
+      if (checkRunProvide(record)) return;
       if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return;
       const use = resolveEffectMember(asNode(callee), bindings);
       if (use?.module !== 'Effect') return;
