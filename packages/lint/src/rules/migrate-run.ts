@@ -46,32 +46,6 @@ function fakeClockNames(
   return names;
 }
 
-/**
- * True for an object literal whose members are all functions (a factory map: `{ store: () => impl }`). A spread of an object
- * literal that is itself a factory map counts too (`{ store: () => impl, ...{ log: () => logger } }`, T-1351); a spread of
- * anything else is unknown, so the object is not taken for a factory map.
- */
-function isFactoryObject(object: NodeRecord): boolean {
-  const properties = object['properties'] as readonly NodeRecord[];
-  return (
-    properties.length > 0 &&
-    properties.every((property) => {
-      const value = property['value'];
-      if (property['type'] === 'SpreadElement') {
-        const argument = property['argument'];
-        return (
-          isRecord(argument) && argument['type'] === 'ObjectExpression' && isFactoryObject(argument)
-        );
-      }
-      return (
-        property['type'] === 'Property' &&
-        isRecord(value) &&
-        (value['type'] === 'ArrowFunctionExpression' || value['type'] === 'FunctionExpression')
-      );
-    })
-  );
-}
-
 /** True for a return type annotation that is an object type whose members are all function-typed properties. */
 function isFactoryMapType(annotation: unknown): boolean {
   const type = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
