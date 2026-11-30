@@ -9,7 +9,7 @@ type Bindings = ReadonlyMap<string, EffectBinding>;
 
 /** Result of reading a release callback, told apart by `kind`. */
 export type ReleaseResult =
-  | { readonly kind: 'ok'; readonly text: string }
+  | { readonly kind: 'ok'; readonly text: string; readonly operand?: NodeRecord }
   | { readonly kind: 'exit' }
   | { readonly kind: 'unsupported' };
 
@@ -128,13 +128,18 @@ export function migratedOpThunk(node: unknown): NodeRecord | undefined {
  * `Effect.promise(() => call)` an async release awaiting the call, and `Effect.ignore(...)` around either wraps them
  * in `try { ... } catch {}`. `names` are earlier resource bindings read as `<name>.value`. A release that takes the
  * exit (a second parameter) is `exit`; any other shape is `unsupported`. An already migrated `op()(async () => ...)`
- * release (an inner rule converted the `Effect.sync` first) becomes the async release with the same body.
+ * release (an inner rule converted the `Effect.sync` first) becomes the async release with the same body. A release
+ * that swallows an effect-valued call becomes `async (x) => { void await <use>(settle(shield(call))); }` where
+ * `<use>` is `useName`, the op context of the enclosing body (a release only receives the value, so it reaches the
+ * run context, and the deps of the call, through the closure over `use`; `shield` lets the call finish, `settle` turns its failure or defect into a value, so the release cannot fail).
+ * The `operand` of that release is returned so the caller can add its deps to the op spec.
  */
 export function releaseText(
   sourceCode: SourceCode,
   bindings: Bindings,
   release: NodeRecord | undefined,
   names: ReadonlySet<string>,
+  useName = 'use',
 ): ReleaseResult {
   if (!isPlainFunction(release)) return UNSUPPORTED;
   const params = release['params'] as readonly NodeRecord[];
@@ -160,7 +165,11 @@ export function releaseText(
     const operandText = valueReadText(sourceCode, swallowed, names);
     return operandText === undefined
       ? UNSUPPORTED
-      : { kind: 'ok', text: `async (${param}) => { await run(${operandText}); }` };
+      : {
+          kind: 'ok',
+          text: `async (${param}) => { void await ${useName}(settle(shield(${operandText}))); }`,
+          operand: swallowed,
+        };
   }
   let wrapper: NodeRecord | undefined = body;
   const ignored = effectMember(body, bindings) === 'ignore';

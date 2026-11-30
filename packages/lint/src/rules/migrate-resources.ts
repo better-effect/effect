@@ -103,7 +103,15 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
     const acquireUseRelease = (node: Node, record: NodeRecord): void => {
       const args = record['arguments'] as readonly NodeRecord[];
       const [acquire, use, release] = args;
-      const released = releaseText(context.sourceCode, bindings, release, new Set());
+      const taken = identifierNames(record);
+      let useName = 'use';
+      if (taken.has('use')) {
+        useName = USE_ALIAS;
+        for (let counter = 2; taken.has(useName); counter += 1) {
+          useName = `${USE_ALIAS}${String(counter)}`;
+        }
+      }
+      const released = releaseText(context.sourceCode, bindings, release, new Set(), useName);
       if (args.length === 3 && released.kind !== 'ok') {
         const messageId = released.kind === 'exit' ? 'fallbackReleaseExit' : 'fallbackRelease';
         context.report({ node, messageId });
@@ -152,17 +160,14 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
         context.report({ node, messageId: 'fallbackResourceShape' });
         return;
       }
-      const taken = identifierNames(record);
-      let useName = 'use';
-      if (taken.has('use')) {
-        useName = USE_ALIAS;
-        for (let counter = 2; taken.has(useName); counter += 1) {
-          useName = `${USE_ALIAS}${String(counter)}`;
-        }
-      }
+      const releaseQuery = released.operand === undefined ? undefined : queryOf(released.operand);
       const block = opBlock(
         [...optional(acquireQuery, 'ErrorOf'), `ErrorOf<${useQuery}>`],
-        [...optional(acquireQuery, 'Deps'), `Deps<${useQuery}>`],
+        [
+          ...optional(acquireQuery, 'Deps'),
+          `Deps<${useQuery}>`,
+          ...optional(releaseQuery, 'Deps'),
+        ],
         [useName === 'use' ? 'use' : `use: ${useName}`],
         [
           `await using ${binding} = await ${useName}(resource(${text(acquire)}, ${released.text}));`,
