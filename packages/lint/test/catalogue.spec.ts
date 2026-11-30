@@ -1109,7 +1109,7 @@ describe('catalogue H7 texts', () => {
       'no-empty-catch': ['error', 'syntax', 'suggestion', 'L1'],
       'no-catch-all-in-op': ['error', 'syntax-subset', 'none', 'L1'],
       'name-your-ops': ['error', 'syntax', 'suggestion', 'L1'],
-      'airlock-transient-safe': ['error', 'syntax', 'none', 'L1'],
+      'airlock-transient-safe': ['error', 'syntax-subset', 'none', 'L1'],
       'unwrap-at-edges': ['error', 'syntax-subset', 'none', 'L1'],
       'no-underscore-tag': ['warn', 'syntax', 'suggestion', 'L1'],
     };
