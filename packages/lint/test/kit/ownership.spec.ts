@@ -45,10 +45,10 @@ describe('hasPendingAutoDescendant', () => {
   });
 
   it('is false when descendants are only manual entries', () => {
-    const { parsed, bindings } = setup('const a = wrap(Effect.runSync(x));');
+    const { parsed, bindings } = setup('const a = wrap(Effect.runForkWith(x));');
     expect(
       hasPendingAutoDescendant(
-        nodeOf(parsed, 'CallExpression', 'wrap(Effect.runSync(x))'),
+        nodeOf(parsed, 'CallExpression', 'wrap(Effect.runForkWith(x))'),
         bindings,
       ),
     ).toBe(false);
