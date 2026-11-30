@@ -494,6 +494,205 @@ const b = op<{ errors: Retryable }>()(async ({ fail }) => fail(new Retryable()))
 export const out = recover(retry(a, { times: 1, delay: 5, retryOnError: () => true }), { Retryable: () => 0 });
 ```
 
+## Idempotent mark over a timeout (T-1177)
+
+SP-17 (DL-48, DV-38, Q-MIG-20). Our `retry` does not compile around an op that can fail with `Timeout` unless the op is marked `idempotent(op)`. To keep what the old code did, the rule writes the mark exactly where the old code retried an effect that could time out, and nowhere else: `retry(idempotent(timeout(x, ms)), { ... })`. The mark is a promise nobody made, so every mark is reported, with its own message id, for the upgrade report to list ("Marked idempotent, not proven").
+
+- An operand "could time out" when it is a core `timeout(op, ms)` call WITHOUT a fallback option, or such a call wrapped only by `map`, `tap`, `provide` or `shield` (they keep the error type). The call is found through the file's import from `@better-effect/core`, alias included; a function of another name or source is not a deadline. The old `Effect.timeout(x, d)` is rewritten by `migrate-concurrency` first (inner-first ownership), so the retry is rewritten in the next pass and the mark is decided then.
+- A `timeout` with a fallback (`{ orElse }`) cannot fail with `Timeout`; `recover` and `mapError` around a deadline may swallow or change it. None of them gets a mark.
+- Message id `autoRetryIdempotent` (fix: auto): "A retry around a deadline needs the `idempotent` mark. Fix: check that the call is safe to repeat, or remove the retry; see `#retry`". It replaces `autoRetry` on the marked site, at the same position, and carries the same fix plus the mark. The mark is written by the same edit; the `idempotent` import is added by `migrate-imports` (a known core name).
+- Nothing else changes: the old call is never removed, `repeat` gets no mark, an operand that is already `idempotent(...)` is not wrapped twice.
+
+```gherkin
+@rule:migrate-schedule @fix:auto @SP-17 @DL-48 @DV-38 @T-20 @Q-MIG-20
+Scenario: a retry over a deadline marks the op
+  Given `Effect.retry(timeout(x, 500), { times: 3 })` with `timeout` imported from `@better-effect/core`
+  When the rule runs with --fix
+  Then it reports `autoRetryIdempotent` at the retry call
+  And the output is `retry(idempotent(timeout(x, 500)), { times: 3, retryOnError: () => true })`
+```
+```ts
+Effect.retry(timeout(x, 500), { times: 3 });
+```
+```ts
+retry(idempotent(timeout(x, 500)), { times: 3, retryOnError: () => true });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @SP-17 @DL-48
+Scenario: the mark goes around the whole operand when the deadline is wrapped by a pass-through combinator
+  Given `Effect.retry(map(timeout(x, 500), f), { times: 2 })`
+  When the rule runs with --fix
+  Then it reports `autoRetryIdempotent`
+  And the mark wraps the `map` call, not the inner call
+```
+```ts
+Effect.retry(map(timeout(x, 500), f), { times: 2 });
+```
+```ts
+retry(idempotent(map(timeout(x, 500), f)), { times: 2, retryOnError: () => true });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @SP-17 @DL-48
+Scenario: a deadline imported under another name is still a deadline
+  Given `import { timeout as within } from '@better-effect/core'` and `Effect.retry(within(x, 500), Schedule.recurs(2))`
+  When the rule runs with --fix
+  Then it reports `autoRetryIdempotent` and the output marks the operand
+```
+```ts
+Effect.retry(within(x, 500), Schedule.recurs(2));
+```
+```ts
+retry(idempotent(within(x, 500)), { times: 2, retryOnError: () => true });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @SP-17 @DL-48
+Scenario: only the retry that could time out is marked
+  Given two retries in one file, the first over a deadline and the second over a plain op
+  When the rule runs with --fix
+  Then the first is reported `autoRetryIdempotent` and marked
+  And the second is reported `autoRetry` and not marked
+```
+```ts
+Effect.retry(timeout(a, 500), { times: 1 });
+Effect.retry(b, { times: 1 });
+```
+```ts
+retry(idempotent(timeout(a, 500)), { times: 1, retryOnError: () => true });
+retry(b, { times: 1, retryOnError: () => true });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @SP-17 @DL-48 @exceptional
+Scenario: an operand that is already marked is not wrapped twice
+  Given `Effect.retry(idempotent(timeout(x, 500)), { times: 2 })`
+  When the rule runs with --fix
+  Then it reports `autoRetry` and the output keeps the single mark
+```
+```ts
+Effect.retry(idempotent(timeout(x, 500)), { times: 2 });
+```
+```ts
+retry(idempotent(timeout(x, 500)), { times: 2, retryOnError: () => true });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @SP-17 @DL-48
+Scenario: no deadline, no mark
+  Given `Effect.retry(fetchRow, { times: 3 })` and `Effect.retry(map(x, f), { times: 3 })`
+  When the rule runs with --fix
+  Then both are reported `autoRetry` and neither is marked
+```
+```ts
+Effect.retry(fetchRow, { times: 3 });
+Effect.retry(map(x, f), { times: 3 });
+```
+```ts
+retry(fetchRow, { times: 3, retryOnError: () => true });
+retry(map(x, f), { times: 3, retryOnError: () => true });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @SP-17 @DL-48
+Scenario: a deadline with a fallback, or one that is recovered or re-mapped, gets no mark
+  Given `Effect.retry(timeout(x, 500, { orElse: g }), ...)`, `Effect.retry(recover(timeout(x, 500), h), ...)` and `Effect.retry(mapError(timeout(x, 500), f), ...)`
+  When the rule runs with --fix
+  Then each is reported `autoRetry` and none is marked
+```
+```ts
+Effect.retry(timeout(x, 500, { orElse: g }), { times: 1 });
+Effect.retry(recover(timeout(x, 500), h), { times: 1 });
+Effect.retry(mapError(timeout(x, 500), f), { times: 1 });
+```
+```ts
+retry(timeout(x, 500, { orElse: g }), { times: 1, retryOnError: () => true });
+retry(recover(timeout(x, 500), h), { times: 1, retryOnError: () => true });
+retry(mapError(timeout(x, 500), f), { times: 1, retryOnError: () => true });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @SP-17 @DL-48
+Scenario: repeat over a deadline gets no mark
+  Given `Effect.repeat(timeout(x, 500), { times: 2 })`
+  When the rule runs with --fix
+  Then it reports `autoRepeat` and the operand is not marked
+```
+```ts
+Effect.repeat(timeout(x, 500), { times: 2 });
+```
+```ts
+repeat(timeout(x, 500), { times: 2 });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:none @SP-17 @DL-48
+Scenario: a deadline without a retry is not reported
+  Given `timeout(x, 500)` alone, imported from `@better-effect/core`
+  When the rule runs
+  Then it reports 0 diagnostics
+```
+```ts
+export const timed = timeout(x, 500);
+```
+
+```gherkin
+@rule:migrate-schedule @fix:none @SP-17 @DL-48 @exceptional
+Scenario: a function named timeout that is not the core deadline is not one
+  Given a local `function timeout(op, ms)` and `Effect.retry(timeout(x, 500), { times: 2 })`
+  When the rule runs with --fix
+  Then it reports `autoRetry` and the operand is not marked
+```
+```ts
+function timeout(op: unknown, ms: number): unknown {
+  return [op, ms];
+}
+Effect.retry(timeout(x, 500), { times: 2 });
+```
+```ts
+function timeout(op: unknown, ms: number): unknown {
+  return [op, ms];
+}
+retry(timeout(x, 500), { times: 2, retryOnError: () => true });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:none @SP-17 @DL-48 @exceptional
+Scenario: a schedule that cannot be rewritten leaves a retry over a deadline alone
+  Given `Effect.retry(timeout(x, 500), Schedule.intersect(Schedule.recurs(3), Schedule.spaced(10)))`
+  When the rule runs with --fix
+  Then it reports `fallbackSchedule` and the text does not change (no mark without a rewrite)
+```
+```ts
+Effect.retry(timeout(x, 500), Schedule.intersect(Schedule.recurs(3), Schedule.spaced(10)));
+```
+
+```gherkin
+@rule:migrate-schedule @fix:none @SP-17 @DL-48
+Scenario: the old deadline is rewritten first and the mark is decided in the next pass
+  Given `Effect.retry(Effect.timeout(x, '1 second'), { times: 2 })` in a file that still imports Effect
+  When the rule runs with --fix
+  Then it reports `autoRetry` without a fix (the inner `Effect.timeout` is rewritten by its own rule first)
+  And no mark is written in this pass
+```
+```ts
+Effect.retry(Effect.timeout(x, '1 second'), { times: 2 });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:none @SP-17 @DL-48
+Scenario: the marked output is already migrated
+  Given `retry(idempotent(timeout(x, 500)), { times: 3, retryOnError: () => true })` with the imports of the better-effect names
+  When the rule runs with --fix a second time
+  Then it reports 0 diagnostics and the text does not change
+```
+```ts
+import { idempotent, timeout } from '@better-effect/core';
+import { retry } from '@better-effect/schedule';
+retry(idempotent(timeout(x, 500)), { times: 3, retryOnError: () => true });
+```
+
 ## Idempotency, host parity
 
 ```gherkin
@@ -539,6 +738,11 @@ const HEADER = "import { Duration, Effect, Schedule } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
 
+// T-1177: the better-effect names the operand of a retry can be built from (the deadline and the combinators
+// that keep the error type, or change it).
+const CORE_HEADER = `${HEADER}import { map, mapError, recover, timeout } from '@better-effect/core';\n`;
+const withCore = (code: string): string => `${CORE_HEADER}${code}`;
+
 const valid: ValidCase[] = [
   {
     name: '[migrate-schedule] the fake-error retry-on-value pattern is not reported by default',
@@ -560,6 +764,18 @@ const valid: ValidCase[] = [
         "import { retry } from '@better-effect/schedule';",
         'retry(x, { times: 3, retryOnError: () => true });',
       ),
+    ),
+  },
+  {
+    name: '[migrate-schedule] [SP-17] a deadline without a retry is not reported',
+    code: "import { timeout } from '@better-effect/core';\nexport const timed = timeout(x, 500);",
+  },
+  {
+    name: '[migrate-schedule] [SP-17] the marked output is already migrated',
+    code: lines(
+      "import { idempotent, timeout } from '@better-effect/core';",
+      "import { retry } from '@better-effect/schedule';",
+      'retry(idempotent(timeout(x, 500)), { times: 3, retryOnError: () => true });',
     ),
   },
   {
@@ -717,6 +933,116 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoRetry')],
     output: withHeader('retry(x, { times: 2, delay: pause, retryOnError: () => true });'),
+  },
+  {
+    name: '[migrate-schedule] [SP-17] a retry over a deadline marks the op',
+    code: withCore('Effect.retry(timeout(x, 500), { times: 3 });'),
+    errors: [reportAt('autoRetryIdempotent', 3, 1)],
+    output: withCore('retry(idempotent(timeout(x, 500)), { times: 3, retryOnError: () => true });'),
+  },
+  {
+    name: '[migrate-schedule] [SP-17] the mark goes around the whole operand when the deadline is wrapped by a pass-through combinator',
+    code: withCore('Effect.retry(map(timeout(x, 500), f), { times: 2 });'),
+    errors: [report('autoRetryIdempotent')],
+    output: withCore(
+      'retry(idempotent(map(timeout(x, 500), f)), { times: 2, retryOnError: () => true });',
+    ),
+  },
+  {
+    name: '[migrate-schedule] [SP-17] a deadline imported under another name is still a deadline',
+    code: `${HEADER}import { timeout as within } from '@better-effect/core';\nEffect.retry(within(x, 500), Schedule.recurs(2));`,
+    errors: [report('autoRetryIdempotent')],
+    output: `${HEADER}import { timeout as within } from '@better-effect/core';\nretry(idempotent(within(x, 500)), { times: 2, retryOnError: () => true });`,
+  },
+  {
+    name: '[migrate-schedule] [SP-17] only the retry that could time out is marked',
+    code: withCore(
+      lines('Effect.retry(timeout(a, 500), { times: 1 });', 'Effect.retry(b, { times: 1 });'),
+    ),
+    errors: [report('autoRetryIdempotent'), report('autoRetry')],
+    output: withCore(
+      lines(
+        'retry(idempotent(timeout(a, 500)), { times: 1, retryOnError: () => true });',
+        'retry(b, { times: 1, retryOnError: () => true });',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-schedule] [SP-17] an operand that is already marked is not wrapped twice',
+    code: `${CORE_HEADER}import { idempotent } from '@better-effect/core';\nEffect.retry(idempotent(timeout(x, 500)), { times: 2 });`,
+    errors: [report('autoRetry')],
+    output: `${CORE_HEADER}import { idempotent } from '@better-effect/core';\nretry(idempotent(timeout(x, 500)), { times: 2, retryOnError: () => true });`,
+  },
+  {
+    name: '[migrate-schedule] [SP-17] no deadline, no mark',
+    code: withCore(
+      lines('Effect.retry(fetchRow, { times: 3 });', 'Effect.retry(map(x, f), { times: 3 });'),
+    ),
+    errors: [report('autoRetry'), report('autoRetry')],
+    output: withCore(
+      lines(
+        'retry(fetchRow, { times: 3, retryOnError: () => true });',
+        'retry(map(x, f), { times: 3, retryOnError: () => true });',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-schedule] [SP-17] a deadline with a fallback, or one that is recovered or re-mapped, gets no mark',
+    code: withCore(
+      lines(
+        'Effect.retry(timeout(x, 500, { orElse: g }), { times: 1 });',
+        'Effect.retry(recover(timeout(x, 500), h), { times: 1 });',
+        'Effect.retry(mapError(timeout(x, 500), f), { times: 1 });',
+      ),
+    ),
+    errors: [report('autoRetry'), report('autoRetry'), report('autoRetry')],
+    output: withCore(
+      lines(
+        'retry(timeout(x, 500, { orElse: g }), { times: 1, retryOnError: () => true });',
+        'retry(recover(timeout(x, 500), h), { times: 1, retryOnError: () => true });',
+        'retry(mapError(timeout(x, 500), f), { times: 1, retryOnError: () => true });',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-schedule] [SP-17] repeat over a deadline gets no mark',
+    code: withCore('Effect.repeat(timeout(x, 500), { times: 2 });'),
+    errors: [report('autoRepeat')],
+    output: withCore('repeat(timeout(x, 500), { times: 2 });'),
+  },
+  {
+    name: '[migrate-schedule] [SP-17] a function named timeout that is not the core deadline is not one',
+    code: withHeader(
+      lines(
+        'function timeout(op: unknown, ms: number): unknown {',
+        '  return [op, ms];',
+        '}',
+        'Effect.retry(timeout(x, 500), { times: 2 });',
+      ),
+    ),
+    errors: [report('autoRetry')],
+    output: withHeader(
+      lines(
+        'function timeout(op: unknown, ms: number): unknown {',
+        '  return [op, ms];',
+        '}',
+        'retry(timeout(x, 500), { times: 2, retryOnError: () => true });',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-schedule] [SP-17] a schedule that cannot be rewritten leaves a retry over a deadline alone',
+    code: withCore(
+      'Effect.retry(timeout(x, 500), Schedule.intersect(Schedule.recurs(3), Schedule.spaced(10)));',
+    ),
+    errors: [report('fallbackSchedule')],
+    output: null,
+  },
+  {
+    name: '[migrate-schedule] [SP-17] the old deadline is rewritten first and the mark is decided in the next pass',
+    code: withHeader("Effect.retry(Effect.timeout(x, '1 second'), { times: 2 });"),
+    errors: [report('autoRetry')],
+    output: null,
   },
   {
     name: '[migrate-schedule] while and until predicates and composed schedules',
