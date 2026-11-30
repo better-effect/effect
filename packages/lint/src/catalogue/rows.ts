@@ -741,6 +741,21 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     letter: 'R',
     what: '`run(...)` inside an op starts a fresh call that loses the signal, clock and deps',
     how: 'Call the sub-op with `await use(sub)`',
+    status: 'built',
+    messages: {
+      nestedRun: [
+        '`run(...)` inside an op starts a fresh call that loses the signal, clock and deps',
+        'Call the sub-op with `await use(sub)`',
+      ],
+      useSub: [
+        'The deps and options of this `run` call are inherited by `use`',
+        'Call the sub-op with `use(sub)`',
+      ],
+      useSubAddBinding: [
+        'The op context does not destructure `use` yet',
+        'Call the sub-op with `use(sub)` and add `use` to the destructured context parameter',
+      ],
+    },
   }),
   plan({
     id: 'no-instanceof-failure',

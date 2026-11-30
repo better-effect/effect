@@ -22,6 +22,7 @@ import { noEffectImportRule } from './no-effect-import.ts';
 import { noFailWithoutReturnRule } from './no-fail-without-return.ts';
 import { noFloatingOpRule } from './no-floating-op.ts';
 import { noGeneratorOpsRule } from './no-generator-ops.ts';
+import { noNestedRunRule } from './no-nested-run.ts';
 import { noPipeChainsRule } from './no-pipe-chains.ts';
 import { noRawThrowingCallRule } from './no-raw-throwing-call.ts';
 import { noThrowFailureRule } from './no-throw-failure.ts';
@@ -52,6 +53,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-fail-without-return': noFailWithoutReturnRule,
   'no-floating-op': noFloatingOpRule,
   'no-generator-ops': noGeneratorOpsRule,
+  'no-nested-run': noNestedRunRule,
   'no-pipe-chains': noPipeChainsRule,
   'no-raw-throwing-call': noRawThrowingCallRule,
   'no-throw-failure': noThrowFailureRule,
