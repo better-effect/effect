@@ -1107,7 +1107,7 @@ Catch, orElse and mapError calls become recover, orElse and mapError. Severity: 
 
 ### rule-migrate-gen
 
-Effect generators become async op bodies and plain functions. Severity: error. Fix: Write `op<Spec>()(async ({ use }) => ...)` with `await use(...)`, a named `Effect.fn` keeps its name as the function name; see `#generators`.
+Effect generators become async op bodies and plain functions. Severity: error. Fix: Write `op<Spec>('name')(async ({ use }) => ...)` with `await use(...)`, a named `Effect.fn` keeps its span string as the op name; see `#generators`.
 
 ### rule-migrate-imports
 
