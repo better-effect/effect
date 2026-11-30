@@ -275,7 +275,11 @@ function readTap(text: string): Map<string, Observed> {
   return found;
 }
 
-function readOutput(runner: RunnerName, stdout: string, root: readonly string[]): Map<string, Observed> {
+function readOutput(
+  runner: RunnerName,
+  stdout: string,
+  root: readonly string[],
+): Map<string, Observed> {
   if (runner === 'node-test') return readTap(stdout);
   const data = parseJson(stdout);
   if (!isRecord(data)) throw new Error('the result is not a JSON object');
