@@ -10,13 +10,13 @@ and the class lookup of airlock-transient-safe), pinned before the refactor.
       any, mapError, orElse and recover
     Then map/tap/shield keep the query of their op, settle drops the errors, timeout adds Timeout, provide omits the
       provided keys (literal keys, `never` for `{}`, `keyof typeof` for a path), all/race/any join their members (all
-      also over an object) or read one member of `xs.map((x) => op(x))`
+      also over an object) or read one member of `xs.map((x) => op(x))` or of `xs.map(f)` (T-1382)
     And a call of a non-core function is `ReturnType<typeof f>` and a path is `typeof path`
 
   Scenario: a combinator call whose result the syntax cannot state has no query (invalid input)
     Given timeout with one argument, provide with a computed, quoted-apostrophe, spread or call key source, race over
-      an object or with two arguments, all over an empty list, a spread, a literal, a block-bodied mapper or a function
-      reference, settle over a spread, and mapError
+      an object or with two arguments, all over an empty list, a spread, a literal or a block-bodied mapper, settle
+      over a spread, and mapError
     Then each has no query
 
   Scenario: a migrated op call reads its spec, and callSpecOf falls back for recover and other combinators (exceptional)
@@ -125,6 +125,7 @@ describe('queryOf (characterization)', () => {
     expect(query('all(xs.map((x) => f(x)), { concurrency: 2 })')).toBe(
       `Op<unknown, ErrorOf<${R}>, Deps<${R}>>`,
     );
+    expect(query('all(xs.map(f))')).toBe(`Op<unknown, ErrorOf<${R}>, Deps<${R}>>`);
   });
 
   it('[T-1365] has no query when the syntax cannot state the result (invalid input)', () => {
@@ -142,7 +143,6 @@ describe('queryOf (characterization)', () => {
       'all([1])',
       'all()',
       'all(xs.map((x) => { return f(x); }))',
-      'all(xs.map(f))',
       "all(xs['map']((x) => f(x)))",
       'all(xs.map((x) => f(x), y))',
       'all(xs.map(...fs))',
