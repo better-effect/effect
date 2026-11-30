@@ -108,11 +108,26 @@ export function flippedFailureTag(declarator: NodeRecord): string | undefined {
   return undefined;
 }
 
-/** Property node of a `_tag` read of `name` (`name._tag`, `name?._tag`, `name['_tag']`), or undefined. */
+/** The text of a template literal without placeholders (`` `_tag` ``), or undefined. */
+function plainTemplateText(node: NodeRecord): string | undefined {
+  const quasis = node['quasis'];
+  if (node['type'] !== 'TemplateLiteral' || !Array.isArray(quasis) || quasis.length !== 1) {
+    return undefined;
+  }
+  const value: unknown = isRecord(quasis[0]) ? quasis[0]['value'] : undefined;
+  return isRecord(value) && typeof value['cooked'] === 'string' ? value['cooked'] : undefined;
+}
+
+/** True for a `_tag` key or member property: the plain, quoted or bracketed spelling, or a bracketed `` `_tag` `` template. */
+function isFlipTagKey(key: unknown, computed: unknown): boolean {
+  if (!isRecord(key)) return false;
+  return isTagKey(key, computed) || (computed === true && plainTemplateText(key) === '_tag');
+}
+
+/** Property node of a `_tag` read of `name` (`name._tag`, `name?._tag`, `name['_tag']`, ``name[`_tag`]``), or undefined. */
 function tagReadOf(node: NodeRecord, name: string): NodeRecord | undefined {
   if (node['type'] !== 'MemberExpression' || nameOf(node['object']) !== name) return undefined;
-  const property = node['property'];
-  return isRecord(property) && isTagKey(property, node['computed']) ? node : undefined;
+  return isFlipTagKey(node['property'], node['computed']) ? node : undefined;
 }
 
 /** Offsets and replacement text of one rewrite. */
@@ -146,23 +161,29 @@ function havePropertyEdits(argument: NodeRecord, sourceText: string): readonly T
   return [[start, end, `${sourceText.charAt(start)}name${sourceText.charAt(start)}`]];
 }
 
-/** Key node of a `_tag` property of an object literal, or undefined. */
-function tagKeyOf(property: unknown): NodeRecord | undefined {
+/**
+ * Rewrite of the `_tag` key of `property` to the key `name`, or undefined for any other property. A bracketed
+ * string or template keeps its brackets and quotes (`['name']`, `` [`name`] ``), so it never reads a variable
+ * `name`; a shorthand keeps its value (`name: _tag`); a plain or quoted key becomes `name`.
+ */
+function tagKeyEdit(property: unknown, sourceText: string): TextEdit | undefined {
   if (!isRecord(property) || property['type'] !== 'Property') return undefined;
   const key = property['key'];
-  return isRecord(key) && isTagKey(key, property['computed']) ? key : undefined;
+  if (!isRecord(key) || !isFlipTagKey(key, property['computed'])) return undefined;
+  const [start, end] = rangeOf(key);
+  if (property['shorthand'] === true) return [start, end, `name: ${sourceText.slice(start, end)}`];
+  const quote = property['computed'] === true ? sourceText.charAt(start) : '';
+  return [start, end, `${quote}name${quote}`];
 }
 
-/** Every top-level `_tag` key of `expected` becomes `name`. */
-function tagKeyEdits(expected: NodeRecord | undefined): readonly TextEdit[] {
+/** Every top-level `_tag` key of `expected` becomes the key `name`. */
+function tagKeyEdits(expected: NodeRecord | undefined, sourceText: string): readonly TextEdit[] {
   const properties = expected?.['properties'];
   if (!Array.isArray(properties)) return [];
   const edits: TextEdit[] = [];
   for (const property of properties as readonly unknown[]) {
-    const key = tagKeyOf(property);
-    if (key === undefined) continue;
-    const [start, end] = rangeOf(key);
-    edits.push([start, end, 'name']);
+    const edit = tagKeyEdit(property, sourceText);
+    if (edit !== undefined) edits.push(edit);
   }
   return edits;
 }
@@ -174,7 +195,10 @@ function expectationEdits(call: NodeRecord, name: string, sourceText: string): r
   const { matcher, argument } = expectation;
   if (!isRecord(argument)) return [];
   if (matcher === 'toHaveProperty') return havePropertyEdits(argument, sourceText);
-  return tagKeyEdits(OBJECT_MATCHERS.has(matcher) ? expectedObject(argument) : undefined);
+  return tagKeyEdits(
+    OBJECT_MATCHERS.has(matcher) ? expectedObject(argument) : undefined,
+    sourceText,
+  );
 }
 
 /** Edits at one node: a `_tag` read of `name`, or the `_tag` keys of an expectation on it. */
@@ -189,7 +213,7 @@ function tagEditsAt(node: NodeRecord, name: string, sourceText: string): readonl
 
 /**
  * Rewrites of every `_tag` use of the variable bound by `declarator` in the statements after it in the same block,
- * at any nesting: member reads (dot, optional or string-key spelling) and the `_tag` key of an expectation on it
+ * at any nesting: member reads (dot, optional, string-key or template-key spelling) and the `_tag` key of an expectation on it
  * (`toMatchObject`, `toEqual`, `toStrictEqual`, `toHaveProperty`). The flipped value is a failure, which carries `name`.
  */
 export function flippedTagEdits(declarator: NodeRecord, sourceText: string): readonly TextEdit[] {

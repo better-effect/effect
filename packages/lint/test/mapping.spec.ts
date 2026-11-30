@@ -315,6 +315,7 @@ const OTHER_PACKAGE_NAMES: ReadonlySet<string> = new Set([
   'repeat',
   'memo',
   'wire',
+  'WireErrors',
   'lazy',
 ]);
 

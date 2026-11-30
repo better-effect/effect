@@ -229,6 +229,7 @@ export const KNOWN_NAMES: readonly KnownName[] = [
     typeOnly: false,
   })),
   { name: 'wire', from: '@better-effect/wire', typeOnly: false },
+  { name: 'WireErrors', from: '@better-effect/wire', typeOnly: true },
 ];
 
 /** Names that no better-effect package exports any more: an unbound use is reported, never imported. */
