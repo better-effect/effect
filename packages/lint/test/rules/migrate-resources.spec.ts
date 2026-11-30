@@ -143,7 +143,7 @@ const job = Effect.scoped(op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof o
 ```ts
 const job = op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {
   await using conn = await use(resource(open, (c) => { c.end(); }));
-  await using finalizer = await use(resource(op()(async function file_L4() { return undefined; }), () => { audit(conn.value); }));
+  await using finalizer = await use(resource(op()(async function sample_L4() { return undefined; }), () => { audit(conn.value); }));
   return await use(query(conn.value));
 });
 ```
@@ -509,6 +509,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-resources] scoped body with a resource and a finalizer',
+    filename: 'src/sample.ts',
     code: withHeader(
       lines(
         'const job = Effect.scoped(op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {',
@@ -523,7 +524,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const job = op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {',
         '  await using conn = await use(resource(open, (c) => { c.end(); }));',
-        '  await using finalizer = await use(resource(op()(async function file_L4() { return undefined; }), () => { audit(conn.value); }));',
+        '  await using finalizer = await use(resource(op()(async function sample_L4() { return undefined; }), () => { audit(conn.value); }));',
         '  return await use(query(conn.value));',
         '});',
       ),
