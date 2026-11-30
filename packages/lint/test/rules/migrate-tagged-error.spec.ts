@@ -115,9 +115,11 @@ Scenario: an aliased Data namespace is recognised
   Then the alias is matched by its local name
 ```
 ```ts
+import { Data as D } from 'effect';
 class X extends D.TaggedError('X')<{ cause: unknown }> {}
 ```
 ```ts
+import { Data as D } from 'effect';
 class X extends Tagged('X')<{ cause: unknown }> {}
 ```
 
@@ -448,9 +450,9 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-tagged-error] an aliased Data namespace is recognised',
-    code: "class X extends D.TaggedError('X')<{ cause: unknown }> {}",
+    code: "import { Data as D } from 'effect';\nclass X extends D.TaggedError('X')<{ cause: unknown }> {}",
     errors: [report('autoTaggedError')],
-    output: "class X extends Tagged('X')<{ cause: unknown }> {}",
+    output: "import { Data as D } from 'effect';\nclass X extends Tagged('X')<{ cause: unknown }> {}",
   },
   {
     name: '[migrate-tagged-error] a computed tag expression is copied verbatim',
