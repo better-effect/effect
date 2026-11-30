@@ -89,6 +89,32 @@ export function positionOk(node: NodeRecord): boolean {
   }
 }
 
+/** True when the operand ends the body (`return fail(...)`), so its rewrite only fits a statement-like position. */
+function isFailure(operand: unknown, bindings: Bindings): boolean {
+  if (!isRecord(operand)) return false;
+  if (operand['type'] === 'NewExpression') return true;
+  const callee = operand['callee'];
+  if (operand['type'] !== 'CallExpression' || !isRecord(callee)) return false;
+  if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return false;
+  const used = resolveEffectMember(asNode(callee), bindings);
+  return used?.module === 'Effect' && used.member === 'fail';
+}
+
+/**
+ * True when a `yield*` sits inside a larger expression (call argument, operand of an operator, object member, ...)
+ * where its value is replaced in place (T-1313). A failure operand needs a statement-like position (`positionOk`),
+ * and a yield inside another yield's operand would leave a raw `yield*` in the copied operand text.
+ */
+export function inlinePositionOk(node: NodeRecord, bindings: Bindings): boolean {
+  if (positionOk(node)) return true;
+  if (isFailure(node['argument'], bindings)) return false;
+  for (let up = parentOf(node); up !== undefined; up = parentOf(up)) {
+    if (up['type'] === 'YieldExpression') return false;
+    if (FUNCTIONS.has(String(up['type']))) return true;
+  }
+  return false;
+}
+
 export interface Collected {
   readonly issues: NodeRecord[];
   pending: boolean;
@@ -117,7 +143,10 @@ export function collect(site: GenSite, env: BodyEnv): Collected {
       }
     }
     if (type === 'ThisExpression' && thisOk) found.issues.push(node);
-    if (type === 'YieldExpression' && (node['delegate'] !== true || !positionOk(node))) {
+    if (
+      type === 'YieldExpression' &&
+      (node['delegate'] !== true || !inlinePositionOk(node, env.bindings))
+    ) {
       found.issues.push(node);
     }
     for (const child of childNodes(node)) walk(child, thisOk);

@@ -70,6 +70,7 @@ const EXPECTED: Readonly<Record<FixtureName, readonly ParityFinding[]>> = {
   migrate: [
     { rule: '@better-effect/no-effect-import', file: 'src/effect-import.ts', line: 1, col: 46 },
     { rule: '@better-effect/migrate-gen', file: 'src/gen.ts', line: 1, col: 20 },
+    { rule: '@better-effect/migrate-gen', file: 'src/gen-yields.ts', line: 1, col: 18 },
     { rule: '@better-effect/migrate-run', file: 'src/run-exit.ts', line: 7, col: 19 },
     { rule: '@better-effect/migrate-time', file: 'src/time.ts', line: 2, col: 24 },
     { rule: '@better-effect/migrate-tagged-error', file: 'src/tagged-error.ts', line: 3, col: 31 },
