@@ -64,6 +64,37 @@ export function readServiceClass(node: NodeRecord, bindings: Bindings): ServiceC
   return undefined;
 }
 
+/** True when `declarator` is the only declarator of `declaration` and initialises it with `call`. */
+function isSoleDeclarator(
+  declarator: NodeRecord | undefined,
+  declaration: NodeRecord | undefined,
+  call: NodeRecord,
+): boolean {
+  return (
+    declarator?.['type'] === 'VariableDeclarator' &&
+    declarator['init'] === call &&
+    declaration?.['type'] === 'VariableDeclaration' &&
+    (declaration['declarations'] as readonly unknown[]).length === 1
+  );
+}
+
+/** The identifier of `const X = <call>` when it is the only declarator of its statement, with that statement. */
+function soleDeclaredIdentifier(
+  call: NodeRecord,
+):
+  | { readonly declaration: NodeRecord; readonly id: NodeRecord; readonly name: string }
+  | undefined {
+  const declarator = parentOf(call);
+  const declaration = declarator === undefined ? undefined : parentOf(declarator);
+  const id = declarator?.['id'];
+  if (!isSoleDeclarator(declarator, declaration, call) || declaration === undefined) {
+    return undefined;
+  }
+  return isRecord(id) && id['type'] === 'Identifier' && typeof id['name'] === 'string'
+    ? { declaration, id, name: id['name'] }
+    : undefined;
+}
+
 /**
  * Alias text for `const X = Context.GenericTag<Shape>('k')` (or `<Id, Shape>`), and the range of the whole
  * declaration, or undefined when the call has another shape.
@@ -76,27 +107,14 @@ export function genericTagReplacement(
   | { readonly range: readonly [number, number]; readonly text: string; readonly id: NodeRecord }
   | undefined {
   if (contextMember(call['callee'], bindings) !== 'GenericTag') return undefined;
-  const declarator = parentOf(call);
-  const declaration = declarator === undefined ? undefined : parentOf(declarator);
-  const id = declarator?.['id'];
+  const declared = soleDeclaredIdentifier(call);
   const typeArgs = callTypeArgs(call);
   const shape = typeArgs.length === 1 ? typeArgs[0] : typeArgs[1];
-  if (
-    declarator?.['type'] !== 'VariableDeclarator' ||
-    declarator['init'] !== call ||
-    declaration?.['type'] !== 'VariableDeclaration' ||
-    (declaration['declarations'] as readonly unknown[]).length !== 1 ||
-    !isRecord(id) ||
-    id['type'] !== 'Identifier' ||
-    typeof id['name'] !== 'string' ||
-    shape === undefined
-  ) {
-    return undefined;
-  }
+  if (declared === undefined || shape === undefined) return undefined;
   return {
-    range: rangeOf(declaration),
-    text: `type ${id['name']} = ${sourceCode.getText(asNode(shape))};`,
-    id,
+    range: rangeOf(declared.declaration),
+    text: `type ${declared.name} = ${sourceCode.getText(asNode(shape))};`,
+    id: declared.id,
   };
 }
 

@@ -39,11 +39,14 @@ export function childNodes(node: NodeRecord): readonly NodeRecord[] {
   const children: NodeRecord[] = [];
   for (const [key, value] of Object.entries(node)) {
     if (SKIPPED_KEYS.has(key)) continue;
-    if (Array.isArray(value)) {
-      for (const item of value as readonly unknown[]) if (isNode(item)) children.push(item);
-    } else if (isNode(value)) children.push(value);
+    children.push(...nodesIn(value));
   }
   return children;
+}
+
+function nodesIn(value: unknown): readonly NodeRecord[] {
+  if (Array.isArray(value)) return (value as readonly unknown[]).filter(isNode);
+  return isNode(value) ? [value] : [];
 }
 
 /** Parent of a node, when the host links parents. */
@@ -73,7 +76,10 @@ export function stringTextOf(node: unknown): string | undefined {
   if (node['type'] === 'Literal') {
     return typeof node['value'] === 'string' ? node['value'] : undefined;
   }
-  if (node['type'] !== 'TemplateLiteral') return undefined;
+  return node['type'] === 'TemplateLiteral' ? templateText(node) : undefined;
+}
+
+function templateText(node: NodeRecord): string | undefined {
   const quasis = node['quasis'];
   const expressions = node['expressions'];
   if (!Array.isArray(quasis) || quasis.length !== 1) return undefined;

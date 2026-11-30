@@ -1,7 +1,7 @@
 // resource: pairs an acquisition with its release; the value is handed out as an async disposable.
-import { NEVER_ABORTED_SIGNAL, isAborted, resolveContext } from './internal/context.ts';
+import { NEVER_ABORTED_SIGNAL, checkMs, isAborted, resolveContext } from './internal/context.ts';
 import type { ResolvedContext } from './internal/context.ts';
-import { reportEnding } from './internal/ending.ts';
+import { rethrowDefect } from './internal/ending.ts';
 import { invoke } from './internal/invoke.ts';
 import { ok } from './result.ts';
 import type { OpResult } from './result.ts';
@@ -38,14 +38,11 @@ async function bounded(
 async function runResource(
   acquire: Op<unknown, unknown, unknown>,
   release: (value: unknown) => void | PromiseLike<void>,
-  options: ResourceOptions | undefined,
+  deadline: number,
   deps: unknown,
   ctx: RunContext | undefined,
 ): Promise<OpResult<unknown, unknown>> {
-  const deadline = options?.releaseDeadline ?? DEFAULT_RELEASE_DEADLINE_MS;
-  if (Number.isNaN(deadline) || deadline < 0) {
-    throw new RangeError(INVALID_RELEASE_DEADLINE_MESSAGE);
-  }
+  checkMs(deadline, INVALID_RELEASE_DEADLINE_MESSAGE);
   const resolved = resolveContext(ctx);
   const { signal } = resolved;
   if (signal.aborted) {
@@ -55,10 +52,7 @@ async function runResource(
   try {
     acquired = await invoke(acquire, deps, { ...ctx, signal: NEVER_ABORTED_SIGNAL });
   } catch (thrown) {
-    if (isAborted(signal)) {
-      reportEnding(ctx, { kind: 'defect', value: thrown, errors: [signal.reason] });
-    }
-    throw thrown;
+    rethrowDefect(ctx, thrown);
   }
   if (acquired.kind !== 'ok') {
     if (isAborted(signal)) {
@@ -71,8 +65,7 @@ async function runResource(
     try {
       await bounded(() => release(value), deadline, resolved);
     } catch (thrown) {
-      reportEnding(ctx, { kind: 'defect', value: thrown, errors: [signal.reason] });
-      throw thrown;
+      rethrowDefect(ctx, thrown);
     }
     throw signal.reason;
   }
@@ -101,5 +94,12 @@ export function resource(
   release: (value: unknown) => void | PromiseLike<void>,
   options?: ResourceOptions,
 ): Op<unknown, unknown, unknown> {
-  return (deps: unknown, ctx?: RunContext) => runResource(acquire, release, options, deps, ctx);
+  return (deps: unknown, ctx?: RunContext) =>
+    runResource(
+      acquire,
+      release,
+      options?.releaseDeadline ?? DEFAULT_RELEASE_DEADLINE_MS,
+      deps,
+      ctx,
+    );
 }

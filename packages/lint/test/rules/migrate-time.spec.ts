@@ -700,6 +700,89 @@ Scenario: an already named op is left alone
 const nap = op('nap')(async ({ sleep }) => { await sleep(250); });
 ```
 
+```gherkin
+@rule:migrate-time @fix:auto @T-1201 @DL-58 @PC-118 @map:TestClock.setTime
+Scenario: setTime with a constant Date becomes the epoch-millisecond number
+  Given a file with one `fakeClock(...)` binding named `clock` and `await use(TestClock.setTime(new Date('2024-01-01T00:00:00Z')))` in an op body
+  When the rule runs with --fix
+  Then the call becomes `await clock.set(1704067200000)`
+  And it reports `autoClockMover`
+```
+```ts
+const clock = fakeClock({ now: NOW_MS });
+const t = op()(async ({ use }) => {
+  await use(TestClock.setTime(new Date('2024-01-01T00:00:00Z')));
+});
+```
+```ts
+const clock = fakeClock({ now: NOW_MS });
+const t = op()(async () => {
+  await clock.set(1704067200000);
+});
+```
+
+```gherkin
+@rule:migrate-time @fix:auto @T-1201 @DL-58 @PC-118 @map:TestClock.setTime
+Scenario: setTime with a computed Date reads its epoch milliseconds
+  Given `await use(TestClock.setTime(new Date(start + 1000)))` and a one-argument `new Date(0)`
+  When the rule runs with --fix
+  Then the computed Date becomes `new Date(start + 1000).getTime()` and `new Date(0)` becomes `0`
+```
+```ts
+const clock = fakeClock({ now: NOW_MS });
+const t = op()(async ({ use }) => {
+  await use(TestClock.setTime(new Date(start + 1000)));
+  await use(TestClock.setTime(new Date(0)));
+});
+```
+```ts
+const clock = fakeClock({ now: NOW_MS });
+const t = op()(async () => {
+  await clock.set(new Date(start + 1000).getTime());
+  await clock.set(0);
+});
+```
+
+```gherkin
+@rule:migrate-time @fix:auto @T-1201 @DL-58 @PC-118 @map:TestClock.setTime
+Scenario: an unreadable date text keeps the Date so the run still fails the way Effect would
+  Given `await use(TestClock.setTime(new Date('nope')))`
+  When the rule runs with --fix
+  Then the call becomes `await clock.set(new Date('nope').getTime())` (NaN, which `set` rejects with RangeError)
+```
+```ts
+const clock = fakeClock({ now: NOW_MS });
+const t = op()(async ({ use }) => {
+  await use(TestClock.setTime(new Date('nope')));
+});
+```
+```ts
+const clock = fakeClock({ now: NOW_MS });
+const t = op()(async () => {
+  await clock.set(new Date('nope').getTime());
+});
+```
+
+```gherkin
+@rule:migrate-time @fix:auto @T-1201 @DL-58 @PC-118 @map:TestClock.setTime
+Scenario: setTime with a number or a name is left as written
+  Given `await use(TestClock.setTime(NOW_MS + 5))`
+  When the rule runs with --fix
+  Then the call becomes `await clock.set(NOW_MS + 5)` with no `.getTime()`
+```
+```ts
+const clock = fakeClock({ now: NOW_MS });
+const t = op()(async ({ use }) => {
+  await use(TestClock.setTime(NOW_MS + 5));
+});
+```
+```ts
+const clock = fakeClock({ now: NOW_MS });
+const t = op()(async () => {
+  await clock.set(NOW_MS + 5);
+});
+```
+
 Unit tests are generated from this BDD description.
 */
 
@@ -1082,6 +1165,88 @@ const invalid: InvalidCase[] = [
         '  await clock.advance(1000);',
         '  await clock.advance(2_000);',
         '  await clock.set(NOW_MS);',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-time] setTime with a constant Date becomes the epoch-millisecond number',
+    code: withHeader(
+      lines(
+        'const clock = fakeClock({ now: NOW_MS });',
+        'const t = op()(async ({ use }) => {',
+        "  await use(TestClock.setTime(new Date('2024-01-01T00:00:00Z')));",
+        '});',
+      ),
+    ),
+    errors: [report('autoClockMover')],
+    output: withHeader(
+      lines(
+        'const clock = fakeClock({ now: NOW_MS });',
+        'const t = op()(async () => {',
+        '  await clock.set(1704067200000);',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-time] setTime with a computed Date reads its epoch milliseconds',
+    code: withHeader(
+      lines(
+        'const clock = fakeClock({ now: NOW_MS });',
+        'const t = op()(async ({ use }) => {',
+        '  await use(TestClock.setTime(new Date(start + 1000)));',
+        '  await use(TestClock.setTime(new Date(0)));',
+        '});',
+      ),
+    ),
+    errors: [report('autoClockMover'), report('autoClockMover')],
+    output: withHeader(
+      lines(
+        'const clock = fakeClock({ now: NOW_MS });',
+        'const t = op()(async () => {',
+        '  await clock.set(new Date(start + 1000).getTime());',
+        '  await clock.set(0);',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-time] an unreadable date text keeps the Date so the run still fails the way Effect would',
+    code: withHeader(
+      lines(
+        'const clock = fakeClock({ now: NOW_MS });',
+        'const t = op()(async ({ use }) => {',
+        "  await use(TestClock.setTime(new Date('nope')));",
+        '});',
+      ),
+    ),
+    errors: [report('autoClockMover')],
+    output: withHeader(
+      lines(
+        'const clock = fakeClock({ now: NOW_MS });',
+        'const t = op()(async () => {',
+        "  await clock.set(new Date('nope').getTime());",
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-time] setTime with a number or a name is left as written',
+    code: withHeader(
+      lines(
+        'const clock = fakeClock({ now: NOW_MS });',
+        'const t = op()(async ({ use }) => {',
+        '  await use(TestClock.setTime(NOW_MS + 5));',
+        '});',
+      ),
+    ),
+    errors: [report('autoClockMover')],
+    output: withHeader(
+      lines(
+        'const clock = fakeClock({ now: NOW_MS });',
+        'const t = op()(async () => {',
+        '  await clock.set(NOW_MS + 5);',
         '});',
       ),
     ),

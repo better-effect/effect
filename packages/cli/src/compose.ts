@@ -3,6 +3,7 @@ import { createProgram, parseJsonConfigFileContent, readConfigFile, sys } from '
 import type { Program } from 'typescript';
 import { writeAtomic } from './atomic-write.ts';
 import { analyseEntry } from './compose/analysis.ts';
+import type { EntryAnalysis } from './compose/analysis.ts';
 import { findHandler, isComposed, rewriteEntry } from './compose/rewrite.ts';
 import type { Ports } from './ports.ts';
 import type { ProjectInfo } from './types.ts';
@@ -124,6 +125,67 @@ function projectProgram(project: ProjectInfo, entries: readonly string[]): Progr
   return createProgram({ rootNames, options: parsed.options });
 }
 
+interface ComposeAccumulator {
+  readonly changedFiles: string[];
+  readonly entries: { entry: string; kind: EntryKind; factories: number }[];
+  readonly fallbacks: ComposeFallback[];
+}
+
+type Unusable = { readonly fallback: Omit<ComposeFallback, 'entry'> | undefined };
+
+const LAMBDA_NOT_REWIRED =
+  '`handler` is not a function that runs `provide(op(event), ...)` over the wired app; it keeps its hand-written run';
+
+function entryKind(analysis: EntryAnalysis): EntryKind {
+  const handler = analysis.sf === undefined ? undefined : findHandler(analysis.sf);
+  if (handler !== undefined) return 'lambda';
+  return analysis.wireCall !== undefined ? 'main' : 'library';
+}
+
+/** Why an analysed entry cannot be rewritten (with the fallback to report, if any); undefined when it can. */
+function unusable(analysis: EntryAnalysis): Unusable | undefined {
+  if (analysis.sf === undefined || analysis.wireCall === undefined) return { fallback: undefined };
+  if (analysis.problem !== undefined) {
+    return { fallback: { reason: 'unrecognised', detail: analysis.problem } };
+  }
+  const keys = analysis.graph.cycle;
+  if (keys.length === 0) return undefined;
+  const detail = `factories read each other: ${[...keys, keys[0] ?? ''].join(' -> ')}`;
+  return { fallback: { reason: 'cycle', detail } };
+}
+
+async function composeEntry(
+  project: ProjectInfo,
+  ports: Ports,
+  program: Program,
+  item: { readonly entry: string; readonly absolute: string },
+  acc: ComposeAccumulator,
+): Promise<void> {
+  const { entry, absolute } = item;
+  const analysis = analyseEntry(program, absolute);
+  const kind = entryKind(analysis);
+  const blocked = unusable(analysis);
+  if (blocked !== undefined) {
+    if (blocked.fallback !== undefined) acc.fallbacks.push({ entry, ...blocked.fallback });
+    acc.entries.push({ entry, kind, factories: 0 });
+    return;
+  }
+  acc.entries.push({ entry, kind, factories: analysis.graph.factories.length });
+  if (isComposed(analysis)) return;
+  const outcome = rewriteEntry(project, entry, analysis, kind === 'lambda');
+  if (outcome.kind === 'unchanged') {
+    if (outcome.reason !== undefined) {
+      acc.fallbacks.push({ entry, reason: 'unrecognised', detail: outcome.reason });
+    }
+    return;
+  }
+  if (kind === 'lambda' && !outcome.text.includes('lambdaHandler(')) {
+    acc.fallbacks.push({ entry, reason: 'unrecognised', detail: LAMBDA_NOT_REWIRED });
+  }
+  await writeAtomic(ports, absolute, outcome.text);
+  acc.changedFiles.push(toRelative(project.cwd, absolute));
+}
+
 /** Writes the composition root (and the Lambda recipe call) into each application entry. */
 export async function compose(project: ProjectInfo, ports: Ports): Promise<ComposeResult> {
   const found = findEntries(project).map((entry) => ({
@@ -136,54 +198,7 @@ export async function compose(project: ProjectInfo, ports: Ports): Promise<Compo
     project,
     present.map((item) => item.absolute),
   );
-  const changedFiles: string[] = [];
-  const entries: { entry: string; kind: EntryKind; factories: number }[] = [];
-  const fallbacks: ComposeFallback[] = [];
-  for (const { entry, absolute } of present) {
-    const analysis = analyseEntry(program, absolute);
-    const { sf, wireCall } = analysis;
-    const handler = sf === undefined ? undefined : findHandler(sf);
-    const kind: EntryKind =
-      handler !== undefined ? 'lambda' : wireCall !== undefined ? 'main' : 'library';
-    const skip = (factories: number): void => {
-      entries.push({ entry, kind, factories });
-    };
-    if (sf === undefined || wireCall === undefined) {
-      skip(0);
-      continue;
-    }
-    if (analysis.problem !== undefined) {
-      fallbacks.push({ entry, reason: 'unrecognised', detail: analysis.problem });
-      skip(0);
-      continue;
-    }
-    if (analysis.graph.cycle.length > 0) {
-      const keys = analysis.graph.cycle;
-      const detail = `factories read each other: ${[...keys, keys[0] ?? ''].join(' -> ')}`;
-      fallbacks.push({ entry, reason: 'cycle', detail });
-      skip(0);
-      continue;
-    }
-    const count = analysis.graph.factories.length;
-    skip(count);
-    if (isComposed(analysis)) continue;
-    const outcome = rewriteEntry(project, entry, analysis, kind === 'lambda');
-    if (outcome.kind === 'unchanged') {
-      if (outcome.reason !== undefined) {
-        fallbacks.push({ entry, reason: 'unrecognised', detail: outcome.reason });
-      }
-      continue;
-    }
-    if (kind === 'lambda' && !outcome.text.includes('lambdaHandler(')) {
-      fallbacks.push({
-        entry,
-        reason: 'unrecognised',
-        detail:
-          '`handler` is not a function that runs `provide(op(event), ...)` over the wired app; it keeps its hand-written run',
-      });
-    }
-    await writeAtomic(ports, absolute, outcome.text);
-    changedFiles.push(toRelative(project.cwd, absolute));
-  }
-  return { changedFiles, entries, fallbacks };
+  const acc: ComposeAccumulator = { changedFiles: [], entries: [], fallbacks: [] };
+  for (const item of present) await composeEntry(project, ports, program, item, acc);
+  return acc;
 }

@@ -1,51 +1,32 @@
 import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
+import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { coreExportOf, coreNames, isOpBuild } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
-import {
-  namedFromArrow,
-  namedFromFunction,
-  rewriteChangesMeaning,
-} from './name-your-ops/rewrite.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Options of `name-your-ops`. */
-export interface NameYourOpsOptions {
-  /** Demand the factory argument `op('name')`; a named body function no longer counts. */
-  readonly requireNameArgument: boolean;
+/** The text of a string literal node, or `undefined` for any other node. */
+function stringValue(node: unknown): string | undefined {
+  if (!isRecord(node) || node['type'] !== 'Literal') return undefined;
+  const value = node['value'];
+  return typeof value === 'string' ? value : undefined;
 }
 
-/** Default of `requireNameArgument`: core `op()` takes no name argument yet. */
-export const DEFAULT_REQUIRE_NAME_ARGUMENT = false;
-
-/** Default options. */
-export const DEFAULT_NAME_YOUR_OPS_OPTIONS: NameYourOpsOptions = {
-  requireNameArgument: DEFAULT_REQUIRE_NAME_ARGUMENT,
-};
-
-/** Reports an op that has neither a name argument nor a named body function. */
+/** Reports an op whose factory call has no literal, non-blank name argument. */
 export const nameYourOpsRule: YagniRule = defineYagniRule({
   name: 'name-your-ops',
   meta: {
     type: 'suggestion',
     hasSuggestions: true,
-    schema: [
-      {
-        type: 'object',
-        properties: { requireNameArgument: { type: 'boolean' } },
-        additionalProperties: false,
-      },
-    ],
-    docs: { description: 'Require every op to have a name for traces and stack frames.' },
+    schema: [],
+    docs: { description: 'Require every op to be named by the argument of op<Spec>(name).' },
     messages: messagesOf('name-your-ops'),
   },
-  defaultOptions: [DEFAULT_NAME_YOUR_OPS_OPTIONS],
+  defaultOptions: [],
   createOnce: (context) => {
     let names: CoreNames = new Map();
-    let requireNameArgument = DEFAULT_REQUIRE_NAME_ARGUMENT;
 
     /** `const <name> = <build>`: the binding name, when the build is the initialiser of a const. */
     const constBindingOf = (build: NodeRecord): string | undefined => {
@@ -59,54 +40,42 @@ export const nameYourOpsRule: YagniRule = defineYagniRule({
       return String(id['name']);
     };
 
-    /** Suggestion that names the op, or none when the rewrite is not safe or not possible. */
+    /** Name of a named function expression used as the body. */
+    const bodyNameOf = (body: unknown): string | undefined => {
+      if (!isRecord(body) || body['type'] !== 'FunctionExpression') return undefined;
+      const id = body['id'];
+      return isRecord(id) && id['type'] === 'Identifier' ? String(id['name']) : undefined;
+    };
+
+    /** Suggestion that puts the name into the factory argument, or none when there is no name or the author wrote one. */
     const suggestionFor = (build: NodeRecord, factory: NodeRecord, body: unknown) => {
-      const name = constBindingOf(build);
+      const name = bodyNameOf(body) ?? constBindingOf(build);
       if (name === undefined) return [];
-      const factoryArgs = factory['arguments'];
-      if (Array.isArray(factoryArgs) && factoryArgs.length > 0) return [];
-      const text = context.sourceCode.text;
-      const bodyNode = isRecord(body) ? body : undefined;
-      const isArrow = bodyNode?.['type'] === 'ArrowFunctionExpression';
-      const isFunction = bodyNode?.['type'] === 'FunctionExpression';
-      if (bodyNode !== undefined && (isArrow || isFunction)) {
-        if (rewriteChangesMeaning(bodyNode, name, isArrow)) return [];
-      }
-      if (requireNameArgument) {
-        const [start, end] = rangeOf(factory);
-        const match = /\(\s*\)$/.exec(text.slice(start, end));
+      const args = factory['arguments'];
+      if (!Array.isArray(args)) return [];
+      const [start, end] = rangeOf(factory);
+      let range: [number, number];
+      if (args.length === 0) {
+        const match = /\(\s*\)$/.exec(context.sourceCode.text.slice(start, end));
         if (match === null) return [];
         const at = start + match.index + 1;
-        return [
-          {
-            messageId: 'nameFromBinding',
-            data: { name },
-            fix: (fixer: Fixer) => fixer.replaceTextRange([at, end - 1], `'${name}'`),
-          },
-        ];
+        range = [at, end - 1];
+      } else {
+        const only: unknown = args.length === 1 ? args[0] : undefined;
+        if (stringValue(only)?.trim() !== '' || !isRecord(only)) return [];
+        const [from, to] = rangeOf(only);
+        range = [from, to];
       }
-      if (bodyNode === undefined) return [];
-      const replacement = isArrow
-        ? namedFromArrow(bodyNode, name, text)
-        : namedFromFunction(bodyNode, name, text);
-      if (replacement === undefined) return [];
-      const [bodyStart, bodyEnd] = rangeOf(bodyNode);
       return [
         {
           messageId: 'nameFromBinding',
           data: { name },
-          fix: (fixer: Fixer) => fixer.replaceTextRange([bodyStart, bodyEnd], replacement),
+          fix: (fixer: Fixer) => fixer.replaceTextRange(range, `'${name}'`),
         },
       ];
     };
 
     return {
-      before(): void {
-        const [options] = readOptions<readonly [NameYourOpsOptions]>(context, [
-          DEFAULT_NAME_YOUR_OPS_OPTIONS,
-        ]);
-        requireNameArgument = options.requireNameArgument;
-      },
       Program(program: Node): void {
         names = coreNames(program);
       },
@@ -116,16 +85,11 @@ export const nameYourOpsRule: YagniRule = defineYagniRule({
         const factory = build['callee'];
         if (!isRecord(factory) || coreExportOf(factory['callee'], names) !== 'op') return;
         const factoryArgs = factory['arguments'];
-        const hasName = Array.isArray(factoryArgs) && factoryArgs.length > 0;
+        const first: unknown = Array.isArray(factoryArgs) ? factoryArgs[0] : undefined;
+        const literal = stringValue(first);
+        if (literal !== undefined && literal.trim() !== '') return;
         const buildArgs = build['arguments'];
         const body: unknown = Array.isArray(buildArgs) ? buildArgs[0] : undefined;
-        const bodyType = isRecord(body) ? body['type'] : undefined;
-        const unnamed = requireNameArgument
-          ? !hasName
-          : !hasName &&
-            (bodyType === 'ArrowFunctionExpression' ||
-              (bodyType === 'FunctionExpression' && !isRecord((body as NodeRecord)['id'])));
-        if (!unnamed) return;
         context.report({
           node: asNode(factory),
           messageId: 'unnamedOp',

@@ -18,6 +18,21 @@ import type {
   SpecErrors,
 } from './types.ts';
 
+// A defect that ends an aborted run keeps the abort reason: among the lost endings, and as its cause when it has none.
+function noteAbort(defect: unknown, reason: unknown, lost: unknown[]): void {
+  if (!lost.includes(reason)) {
+    lost.push(reason);
+  }
+  if (defect instanceof Error && !Object.hasOwn(defect, 'cause')) {
+    Object.defineProperty(defect, 'cause', {
+      value: reason,
+      writable: true,
+      configurable: true,
+      enumerable: false,
+    });
+  }
+}
+
 // Cleanup throws replace the ending they ran after. The thrown value stays the defect; what it replaced is reported as errors.
 function boundaryDefect(
   thrown: unknown,
@@ -41,17 +56,7 @@ function boundaryDefect(
     lost.push(failed.error);
   }
   if (signal.aborted && defect !== reason) {
-    if (!lost.includes(reason)) {
-      lost.push(reason);
-    }
-    if (defect instanceof Error && !Object.hasOwn(defect, 'cause')) {
-      Object.defineProperty(defect, 'cause', {
-        value: reason,
-        writable: true,
-        configurable: true,
-        enumerable: false,
-      });
-    }
+    noteAbort(defect, reason, lost);
   }
   if (lost.length > 0) {
     reportEnding(ctx, { kind: 'defect', value: defect, errors: lost });
@@ -60,7 +65,7 @@ function boundaryDefect(
 }
 
 export function op<Spec extends OpSpec = {}>(
-  name?: string,
+  name: string,
 ): <A>(
   body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>,
 ) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>> {
@@ -134,7 +139,7 @@ export function op<Spec extends OpSpec = {}>(
       }
       return ok(value);
     };
-    // The name is the function's own name: it shows in stack frames. Without one the body's name is used.
-    return Object.defineProperty(run, 'name', { value: name ?? (body.name || 'anonymous') });
+    // The name is the function's own name: it shows in stack frames.
+    return Object.defineProperty(run, 'name', { value: name });
   };
 }

@@ -1,8 +1,10 @@
 import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { emittedName } from '../kit/emitted-names.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { calledDeclarator, effectMemberOf } from '../kit/call-shapes.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import type { RuleHints } from '../kit/cross-file-hints.ts';
@@ -27,20 +29,16 @@ type DeclaredNode = Parameters<SourceCode['getDeclaredVariables']>[0];
 type Options = readonly [{ readonly memoExports: RuleHints['memoExports'] }];
 const DEFAULT_OPTIONS: Options = [{ memoExports: [] }];
 
+/** `Cache` members that construct a cache. */
+const CACHE_CONSTRUCTORS: ReadonlySet<string> = new Set(['make', 'makeWith']);
+
 /** Names declared in the file as `const name = Cache.make(...)` / `Cache.makeWith(...)` (T-887, T-1261). */
 function cacheConstructions(program: NodeRecord, bindings: Bindings): readonly string[] {
   return descendantsOf(program).flatMap((node) => {
-    const init = node['init'];
-    const id = node['id'];
-    if (node['type'] !== 'VariableDeclarator' || !isRecord(init) || !isRecord(id)) return [];
-    const callee = init['callee'];
-    if (init['type'] !== 'CallExpression' || !isRecord(callee) || id['type'] !== 'Identifier')
-      return [];
-    if (callee['type'] !== 'MemberExpression') return [];
-    const used = resolveEffectMember(asNode(callee), bindings);
-    return used?.module === 'Cache' && (used.member === 'make' || used.member === 'makeWith')
-      ? [String(id['name'])]
-      : [];
+    const bound = calledDeclarator(node);
+    if (bound === undefined || bound.callee['type'] !== 'MemberExpression') return [];
+    const used = effectMemberOf(bound.callee, bindings);
+    return used?.module === 'Cache' && CACHE_CONSTRUCTORS.has(used.member) ? [bound.name] : [];
   });
 }
 
@@ -109,6 +107,12 @@ export const migrateGenRule: YagniRule = defineYagniRule({
       get sourceCode() {
         return context.sourceCode;
       },
+      referencesOf: (declarator) =>
+        context.sourceCode
+          .getDeclaredVariables(declarator as unknown as DeclaredNode)
+          .flatMap((variable) =>
+            variable.references.map((reference) => reference.identifier as unknown as NodeRecord),
+          ),
       get bindings() {
         return bindings;
       },
@@ -133,13 +137,7 @@ export const migrateGenRule: YagniRule = defineYagniRule({
 
     const syncFunctionTexts = (): ReadonlyMap<NodeRecord, string> => {
       if (syncTexts !== undefined) return syncTexts;
-      const referencesOf = (declarator: NodeRecord): readonly NodeRecord[] =>
-        context.sourceCode
-          .getDeclaredVariables(declarator as unknown as DeclaredNode)
-          .flatMap((variable) =>
-            variable.references.map((reference) => reference.identifier as unknown as NodeRecord),
-          );
-      syncTexts = program === undefined ? new Map() : syncFunctions(program, env, referencesOf);
+      syncTexts = program === undefined ? new Map() : syncFunctions(program, env);
       return syncTexts;
     };
 
@@ -173,7 +171,17 @@ export const migrateGenRule: YagniRule = defineYagniRule({
       const opName = opNameAt(call, context.filename, source);
       const named = (text: string): string =>
         site.name === undefined ? withOpName(text, opName) : text;
-      const fixText = wrap(named(opText(result.state, result.body, undefined, site.name)));
+      const fixText = wrap(
+        named(
+          opText(
+            result.state,
+            result.body,
+            undefined,
+            site.name,
+            emittedName(context.sourceCode, 'op'),
+          ),
+        ),
+      );
       const suggest: {
         messageId: string;
         fix: (fixer: Fixer) => ReturnType<Fixer['replaceTextRange']>;
@@ -189,7 +197,17 @@ export const migrateGenRule: YagniRule = defineYagniRule({
           }
           return printed;
         };
-        const inlineText = wrap(named(opText(result.state, result.body, resolve, site.name)));
+        const inlineText = wrap(
+          named(
+            opText(
+              result.state,
+              result.body,
+              resolve,
+              site.name,
+              emittedName(context.sourceCode, 'op'),
+            ),
+          ),
+        );
         if (state.complete && inlineText !== fixText) {
           suggest.push({
             messageId: 'inlineSpec',
@@ -197,10 +215,9 @@ export const migrateGenRule: YagniRule = defineYagniRule({
           });
         }
       }
-      const importEdits = [...result.state.services.values()].flatMap((klass) => {
-        const edit = typeOnlyImportAfterGen(context.sourceCode, call, klass);
-        return edit === undefined ? [] : [edit];
-      });
+      const importEdits = typeOnlyImportAfterGen(context.sourceCode, call, [
+        ...result.state.services.values(),
+      ]);
       context.report({
         node,
         messageId: 'autoGen',

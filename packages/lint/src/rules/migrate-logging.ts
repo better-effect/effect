@@ -1,4 +1,5 @@
 import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
+import { emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
@@ -11,6 +12,8 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
+import { coreCalleeOf } from '../kit/core-callee.ts';
+import type { CoreCallee } from '../kit/core-callee.ts';
 import { opBlock, queryOf } from './migrate-combinators/suggest.ts';
 import { loggerFactory, standaloneLoggerBlock } from './migrate-logging/logger.ts';
 import { LEVEL_OF, loggerArguments } from './migrate-logging/message.ts';
@@ -43,6 +46,61 @@ function awaitedStatement(call: NodeRecord): NodeRecord | undefined {
     : undefined;
 }
 
+/** The callee of a call, when it is a member expression or an identifier. */
+function callableCallee(call: NodeRecord): NodeRecord | undefined {
+  const callee = call['callee'];
+  return isRecord(callee) &&
+    (callee['type'] === 'MemberExpression' || callee['type'] === 'Identifier')
+    ? callee
+    : undefined;
+}
+
+/** First argument of the `use(...)` call inside `await use(...)` of an expression statement. */
+function loggedCallOf(statement: NodeRecord): NodeRecord | undefined {
+  const awaited = statement['expression'];
+  const use = isRecord(awaited) ? awaited['argument'] : undefined;
+  return isRecord(use) ? (use['arguments'] as readonly NodeRecord[])[0] : undefined;
+}
+
+/** Operand and attributes of `annotateLogs(operand, { ... })`; undefined for any other shape. */
+function annotateOperands(
+  args: readonly NodeRecord[],
+): { readonly body: NodeRecord; readonly attributes: NodeRecord } | undefined {
+  const [body, attributes] = args;
+  if (
+    args.length !== 2 ||
+    body === undefined ||
+    body['type'] === 'SpreadElement' ||
+    attributes?.['type'] !== 'ObjectExpression'
+  ) {
+    return undefined;
+  }
+  return { body, attributes };
+}
+
+/** The call inside `Logger.layer([<call>])`, when the layer has exactly that shape. */
+function soleLoggerCall(layer: NodeRecord): NodeRecord | undefined {
+  const args = layer['arguments'] as readonly NodeRecord[];
+  const list = args[0];
+  const elements = list?.['type'] === 'ArrayExpression' ? list['elements'] : undefined;
+  const make: unknown = Array.isArray(elements) && elements.length === 1 ? elements[0] : undefined;
+  return args.length === 1 && isRecord(make) && make['type'] === 'CallExpression'
+    ? make
+    : undefined;
+}
+
+/** The `Logger.Logger<...>` return type of an arrow function whose expression body is `record`, if any. */
+function loggerReturnType(fn: NodeRecord | undefined, record: NodeRecord): NodeRecord | undefined {
+  const annotation = fn?.['returnType'];
+  const typeNode = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
+  if (fn?.['type'] !== 'ArrowFunctionExpression' || fn['body'] !== record) return undefined;
+  return isRecord(typeNode) &&
+    typeNode['type'] === 'TSTypeReference' &&
+    isRecord(typeNode['typeName'])
+    ? typeNode
+    : undefined;
+}
+
 interface GroupPlan {
   readonly edits: readonly Edit[] | undefined;
   readonly owner: NodeRecord | undefined;
@@ -67,6 +125,8 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
     let bindings: Bindings = new Map();
     let groups = new WeakMap<object, GroupPlan>();
     const text = (node: NodeRecord): string => context.sourceCode.getText(asNode(node));
+    /** Core export of a callee; resolved per file (the source code is not readable while the rule is created). */
+    const coreOf: CoreCallee = (callee) => coreCalleeOf(context.sourceCode)(callee);
     const fixOf =
       (range: readonly [number, number], replacement: string) =>
       (fixer: Fixer): ReturnType<Fixer['replaceTextRange']> =>
@@ -76,44 +136,40 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
     };
 
     const logMember = (call: NodeRecord): string | undefined => {
-      const callee = call['callee'];
-      if (call['type'] !== 'CallExpression' || !isRecord(callee)) return undefined;
-      if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier')
-        return undefined;
+      const callee = call['type'] === 'CallExpression' ? callableCallee(call) : undefined;
+      if (callee === undefined) return undefined;
       const used = resolveEffectMember(asNode(callee), bindings);
       return used?.module === 'Effect' && LEVEL_OF[used.member] !== undefined
         ? used.member
         : undefined;
     };
 
-    const firstCall = (statement: NodeRecord): NodeRecord | undefined => {
-      const awaited = statement['expression'];
-      const use = isRecord(awaited) ? awaited['argument'] : undefined;
-      return isRecord(use) ? (use['arguments'] as readonly NodeRecord[])[0] : undefined;
+    const logStatementOf = (node: NodeRecord, fn: NodeRecord): LogStatement | undefined => {
+      if (node['type'] !== 'ExpressionStatement' || enclosingFunction(node) !== fn)
+        return undefined;
+      const call = loggedCallOf(node);
+      const member = call === undefined ? undefined : logMember(call);
+      const args = call === undefined ? [] : (call['arguments'] as readonly NodeRecord[]);
+      const rendered = loggerArguments(context.sourceCode, args);
+      if (
+        call === undefined ||
+        member === undefined ||
+        awaitedStatement(call) !== node ||
+        rendered === undefined
+      ) {
+        return undefined;
+      }
+      return {
+        statement: node,
+        replacement: (deps) => `${deps}.log.${LEVEL_OF[member] ?? 'info'}(${rendered});`,
+      };
     };
 
     const statementsOf = (fn: NodeRecord): readonly LogStatement[] => {
       const found: LogStatement[] = [];
       const walk = (node: NodeRecord): void => {
-        if (node['type'] === 'ExpressionStatement' && enclosingFunction(node) === fn) {
-          const awaited = node['expression'];
-          const use = isRecord(awaited) ? awaited['argument'] : undefined;
-          const call = isRecord(use) ? (use['arguments'] as readonly NodeRecord[])[0] : undefined;
-          const member = call === undefined ? undefined : logMember(call);
-          const args = call === undefined ? [] : (call['arguments'] as readonly NodeRecord[]);
-          const rendered = loggerArguments(context.sourceCode, args);
-          if (
-            call !== undefined &&
-            member !== undefined &&
-            awaitedStatement(call) === node &&
-            rendered !== undefined
-          ) {
-            found.push({
-              statement: node,
-              replacement: (deps) => `${deps}.log.${LEVEL_OF[member] ?? 'info'}(${rendered});`,
-            });
-          }
-        }
+        const entry = logStatementOf(node, fn);
+        if (entry !== undefined) found.push(entry);
         for (const child of childNodes(node)) walk(child);
       };
       walk(fn['body'] as NodeRecord);
@@ -129,10 +185,21 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
       const first = statements[0];
       const plan: GroupPlan = {
         edits,
-        owner: first === undefined ? undefined : firstCall(first.statement),
+        owner: first === undefined ? undefined : loggedCallOf(first.statement),
       };
       groups.set(fn, plan);
       return plan;
+    };
+
+    const reportGrouped = (node: Node, edits: readonly Edit[], isOwner: boolean): void => {
+      if (!isOwner) {
+        context.report({ node, messageId: 'autoLog' });
+        return;
+      }
+      const first = Math.min(...edits.map((edit) => edit.range[0]));
+      const last = Math.max(...edits.map((edit) => edit.range[1]));
+      const out = applyEdits(context.sourceCode, [first, last], edits);
+      context.report({ node, messageId: 'autoLog', fix: fixOf([first, last], out) });
     };
 
     const logCall = (node: Node, record: NodeRecord, member: string): void => {
@@ -146,13 +213,7 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
       const fn = statement === undefined ? undefined : enclosingFunction(statement);
       const group = fn === undefined ? undefined : groupOf(fn);
       if (group?.edits !== undefined) {
-        const edits = group.edits;
-        const first = Math.min(...edits.map((edit) => edit.range[0]));
-        const last = Math.max(...edits.map((edit) => edit.range[1]));
-        if (group.owner === record) {
-          const out = applyEdits(context.sourceCode, [first, last], edits);
-          context.report({ node, messageId: 'autoLog', fix: fixOf([first, last], out) });
-        } else context.report({ node, messageId: 'autoLog' });
+        reportGrouped(node, group.edits, group.owner === record);
         return;
       }
       const level = LEVEL_OF[member] ?? 'info';
@@ -161,7 +222,7 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
         record,
         'autoLog',
         withOpName(
-          `op<{ deps: { log: ${LOGGER_TYPE} } }>()(async ({ deps }) => { deps.log.${level}(${rendered}); })`,
+          `${emittedName(context.sourceCode, 'op')}<{ deps: { log: ${LOGGER_TYPE} } }>()(async ({ deps }) => { deps.log.${level}(${rendered}); })`,
           opNameAt(record, context.filename, context.sourceCode.text),
         ),
       );
@@ -169,30 +230,29 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
 
     const annotate = (node: Node, record: NodeRecord): void => {
       const args = record['arguments'] as readonly NodeRecord[];
-      const [body, attributes] = args;
-      if (
-        args.length !== 2 ||
-        body === undefined ||
-        body['type'] === 'SpreadElement' ||
-        attributes?.['type'] !== 'ObjectExpression'
-      ) {
+      const operands = annotateOperands(args);
+      if (operands === undefined) {
         context.report({ node, messageId: 'fallbackLogAnnotation' });
         return;
       }
+      const { body, attributes } = operands;
       if (hasPendingInnerUse(asNode(body), bindings, true)) {
         context.report({ node, messageId: 'pendingInner' });
         return;
       }
-      const query = queryOf(body);
+      const query = queryOf(body, coreOf);
       if (query === undefined) {
         context.report({ node, messageId: 'fallbackLogAnnotation' });
         return;
       }
       const block = opBlock(
+        context.sourceCode,
         [`ErrorOf<${query}>`],
         [`Deps<${query}> & { log: ${LOGGER_TYPE} }`],
         ['use', 'deps'],
-        [`return await use(provide(${text(body)}, { log: deps.log.child(${text(attributes)}) }));`],
+        [
+          `return await use(${emittedName(context.sourceCode, 'provide')}(${text(body)}, { log: deps.log.child(${text(attributes)}) }));`,
+        ],
         opNameAt(record, context.filename, context.sourceCode.text),
       );
       replaceCall(
@@ -217,18 +277,9 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
     /** `Logger.make(...)` as the expression body of an arrow function annotated `Logger.Logger<...>`. */
     const standalone = (node: Node, record: NodeRecord): boolean => {
       const fn = parentOf(record);
-      const annotation = fn?.['returnType'];
-      const typeNode = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
-      if (
-        fn?.['type'] !== 'ArrowFunctionExpression' ||
-        fn['body'] !== record ||
-        !isRecord(typeNode) ||
-        typeNode['type'] !== 'TSTypeReference' ||
-        !isRecord(typeNode['typeName'])
-      ) {
-        return false;
-      }
-      const named = resolveEffectMember(asNode(typeNode['typeName']), bindings);
+      const typeNode = loggerReturnType(fn, record);
+      if (fn === undefined || typeNode === undefined) return false;
+      const named = resolveEffectMember(asNode(typeNode['typeName'] as NodeRecord), bindings);
       if (named?.module !== 'Logger' || named.member !== 'Logger') return false;
       const [typeStart, typeEnd] = rangeOf(typeNode);
       const [bodyStart, bodyEnd] = rangeOf(record);
@@ -254,6 +305,19 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
      * into plain deps, which hold the service itself.
      */
     const isProvideDeps = (call: NodeRecord): boolean => {
+      const { deps, parent } = outermostDeps(call);
+      const callee = parent?.['type'] === 'CallExpression' ? callableCallee(parent) : undefined;
+      if (parent === undefined || callee === undefined) return false;
+      const used = resolveEffectMember(asNode(callee), bindings);
+      const args = parent['arguments'] as readonly NodeRecord[];
+      const isDeps = args.length === 1 ? args[0] === deps : args[1] === deps;
+      return used?.module === 'Effect' && used.member === 'provide' && isDeps;
+    };
+
+    /** Climbs from `call` through the `Layer.merge`-like calls that hold it as an argument. */
+    const outermostDeps = (
+      call: NodeRecord,
+    ): { readonly deps: NodeRecord; readonly parent: NodeRecord | undefined } => {
       let deps = call;
       let parent = parentOf(deps);
       while (
@@ -264,13 +328,27 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
         deps = parent;
         parent = parentOf(deps);
       }
-      const callee = parent?.['callee'];
-      if (parent?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
-      if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return false;
-      const used = resolveEffectMember(asNode(callee), bindings);
-      const args = parent['arguments'] as readonly NodeRecord[];
-      const isDeps = args.length === 1 ? args[0] === deps : args[1] === deps;
-      return used?.module === 'Effect' && used.member === 'provide' && isDeps;
+      return { deps, parent };
+    };
+
+    /** Replacement of `Logger.layer([<make>])`; undefined when the argument is not a supported logger. */
+    const layerFactory = (record: NodeRecord): string | undefined => {
+      const make = soleLoggerCall(record);
+      const callee = make?.['callee'];
+      if (make === undefined || !isRecord(callee)) return undefined;
+      const resolved = resolveEffectMember(asNode(callee), bindings);
+      if (resolved?.member === 'make') {
+        return loggerFactory(
+          context.sourceCode,
+          make,
+          lineIndent(context.sourceCode, record),
+          isProvideDeps(record),
+        );
+      }
+      if (callee['type'] === 'Identifier' && resolved === undefined) {
+        return `{ log: ${isProvideDeps(record) ? '' : '() => '}${context.sourceCode.getText(asNode(make))} }`;
+      }
+      return undefined;
     };
 
     const loggerCall = (node: Node, record: NodeRecord, use: EffectMember): void => {
@@ -281,35 +359,16 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
         return;
       }
       if (use.member !== 'layer') return;
-      const args = record['arguments'] as readonly NodeRecord[];
-      const list = args[0];
-      const elements = list?.['type'] === 'ArrayExpression' ? list['elements'] : undefined;
-      const make: unknown =
-        Array.isArray(elements) && elements.length === 1 ? elements[0] : undefined;
-      const isMake =
-        isRecord(make) &&
-        make['type'] === 'CallExpression' &&
-        isRecord(make['callee']) &&
-        resolveEffectMember(asNode(make['callee']), bindings)?.member === 'make';
-      const projectLogger =
-        isRecord(make) &&
-        make['type'] === 'CallExpression' &&
-        isRecord(make['callee']) &&
-        make['callee']['type'] === 'Identifier' &&
-        resolveEffectMember(asNode(make['callee']), bindings) === undefined;
-      const factory =
-        args.length === 1 && isMake
-          ? loggerFactory(
-              context.sourceCode,
-              make,
-              lineIndent(context.sourceCode, record),
-              isProvideDeps(record),
-            )
-          : args.length === 1 && projectLogger
-            ? `{ log: ${isProvideDeps(record) ? '' : '() => '}${context.sourceCode.getText(asNode(make))} }`
-            : undefined;
+      const factory = layerFactory(record);
       if (factory === undefined) context.report({ node, messageId: 'fallbackLogger' });
       else replaceCall(node, record, 'autoLogger', factory);
+    };
+
+    const effectCall = (node: Node, record: NodeRecord, member: string): void => {
+      if (LEVEL_OF[member] !== undefined) logCall(node, record, member);
+      else if (member === 'annotateLogs') annotate(node, record);
+      else if (member === 'withLogSpan')
+        context.report({ node, messageId: 'fallbackLogAnnotation' });
     };
 
     const checkCall = (node: Node): void => {
@@ -322,11 +381,7 @@ export const migrateLoggingRule: YagniRule = defineYagniRule({
         return;
       }
       if (use?.module !== 'Effect' || isInsideEffectGenerator(node, bindings)) return;
-      if (LEVEL_OF[use.member] !== undefined) logCall(node, record, use.member);
-      else if (use.member === 'annotateLogs') annotate(node, record);
-      else if (use.member === 'withLogSpan') {
-        context.report({ node, messageId: 'fallbackLogAnnotation' });
-      }
+      effectCall(node, record, use.member);
     };
 
     return {

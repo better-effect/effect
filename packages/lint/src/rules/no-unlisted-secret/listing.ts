@@ -34,6 +34,21 @@ function readPaths(array: NodeRecord): readonly (readonly string[])[] | undefine
   return paths;
 }
 
+/** Listing of a `config` options object that has no `secrets` key. */
+function absentListing(options: NodeRecord): SecretsListing {
+  const properties = options['properties'];
+  return Array.isArray(properties) && properties.length === 0
+    ? { kind: 'empty-object', object: options }
+    : { kind: 'object', object: options };
+}
+
+/** Listing read from the value of the `secrets` key. */
+function valueListing(value: unknown): SecretsListing {
+  if (!isRecord(value) || value['type'] !== 'ArrayExpression') return { kind: 'unknown' };
+  const paths = readPaths(value);
+  return paths === undefined ? { kind: 'unknown' } : { kind: 'list', array: value, paths };
+}
+
 /** Reads the third argument of a `config(...)` call. */
 export function readListing(call: NodeRecord): SecretsListing {
   const args = call['arguments'];
@@ -43,16 +58,7 @@ export function readListing(call: NodeRecord): SecretsListing {
   if (!isRecord(options) || options['type'] !== 'ObjectExpression') return { kind: 'unknown' };
   if (hasSpread(options) || hasOpaqueKey(options)) return { kind: 'unknown' };
   const property = objectProperty(options, 'secrets');
-  if (property === undefined) {
-    const properties = options['properties'];
-    return Array.isArray(properties) && properties.length === 0
-      ? { kind: 'empty-object', object: options }
-      : { kind: 'object', object: options };
-  }
-  const value = property['value'];
-  if (!isRecord(value) || value['type'] !== 'ArrayExpression') return { kind: 'unknown' };
-  const paths = readPaths(value);
-  return paths === undefined ? { kind: 'unknown' } : { kind: 'list', array: value, paths };
+  return property === undefined ? absentListing(options) : valueListing(property['value']);
 }
 
 /** True when the listing names exactly this path. */

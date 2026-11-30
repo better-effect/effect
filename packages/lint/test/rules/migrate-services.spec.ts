@@ -307,7 +307,7 @@ Scenario: the curried Layer.succeed with an object literal wraps the value in pa
 const storeLayer = Layer.succeed(Store)({ load: (id) => fetchItem(id) });
 ```
 ```ts
-const storeLayer = { store: () => ({ load: (id) => fetchItem(id) }) };
+const storeLayer = { store: (): Store => ({ load: (id) => fetchItem(id) }) };
 ```
 
 ```gherkin
@@ -390,7 +390,7 @@ export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {
 ```
 ```ts
 export function makeStoreLayer(f: Fetch): { store: () => Store } {
-  return { store: () => ({ load: (id) => f(id) }) };
+  return { store: (): Store => ({ load: (id) => f(id) }) };
 }
 ```
 
@@ -659,7 +659,7 @@ Scenario: without a hint, or with an empty or unrelated list, the layer function
   Given a function annotated `Layer.Layer<Store>` that returns `Layer.succeed(Store)({ load: ... })`, with no provide in the file
   When the rule runs with the option `{ providedDepsExports: [] }`, or `{ providedDepsExports: ['otherLayer'] }`, or with no option
   Then it reports `autoLayerType` at 2:43 and `autoLayerEntry` at 3:10
-  And the type becomes `{ store: () => Store }` and the body `{ store: () => ({ load: ... }) }` (behaviour of T-880 is unchanged)
+  And the type becomes `{ store: () => Store }` and the body `{ store: (): Store => ({ load: ... }) }` (behaviour of T-880 is unchanged)
 ```
 ```ts
 export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {
@@ -668,7 +668,7 @@ export function makeStoreLayer(f: Fetch): Layer.Layer<Store> {
 ```
 ```ts
 export function makeStoreLayer(f: Fetch): { store: () => Store } {
-  return { store: () => ({ load: (id) => f(id) }) };
+  return { store: (): Store => ({ load: (id) => f(id) }) };
 }
 ```
 
@@ -917,6 +917,7 @@ Scenario: an imported static layer becomes the constant, the import gets it and 
   When the rule runs with --fix
   Then it reports `autoServiceImport` at 2:1 and `autoStaticLayerUse` at 3:21
   And the import is `import { type Delivery, makeRequest, deliveryAlb }` and the use reads `deliveryAlb`
+  And the next pass drops `type Delivery`, which nothing names any more (T-1390, `ai-plans/bdd/lint/import-hygiene.feature.md`)
 ```
 ```ts
 import { Delivery, makeRequest } from './delivery.ts';
@@ -1392,7 +1393,9 @@ const invalid: InvalidCase[] = [
     name: '[migrate-services] curried Layer.succeed with an object literal wraps the value in parentheses',
     code: withHeader('const storeLayer = Layer.succeed(Store)({ load: (id) => fetchItem(id) });'),
     errors: [reportAt('autoLayerEntry', 2, 20)],
-    output: withHeader('const storeLayer = { store: () => ({ load: (id) => fetchItem(id) }) };'),
+    output: withHeader(
+      'const storeLayer = { store: (): Store => ({ load: (id) => fetchItem(id) }) };',
+    ),
   },
   {
     name: '[migrate-services] ManagedRuntime over mergeAll of one call becomes wire over a spread',
@@ -1482,7 +1485,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'export function makeStoreLayer(f: Fetch): { store: () => Store } {',
-        '  return { store: () => ({ load: (id) => f(id) }) };',
+        '  return { store: (): Store => ({ load: (id) => f(id) }) };',
         '}',
       ),
     ),
@@ -1645,7 +1648,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'export function makeStoreLayer(f: Fetch): { store: () => Store } {',
-        '  return { store: () => ({ load: (id) => f(id) }) };',
+        '  return { store: (): Store => ({ load: (id) => f(id) }) };',
         '}',
       ),
     ),
@@ -1770,6 +1773,8 @@ const invalid: InvalidCase[] = [
         'export const live = deliveryAlb;',
       ),
     ),
+    // T-1390: the next pass drops the type specifier that nothing names any more.
+    followUp: true,
   },
   {
     name: '[migrate-services] [T-1310] a renamed import is read through its alias and keeps the alias in the type specifier',
@@ -1784,6 +1789,8 @@ const invalid: InvalidCase[] = [
         'export const live = deliveryAlb;',
       ),
     ),
+    // T-1390: the next pass drops the type specifier that nothing names any more.
+    followUp: true,
   },
   {
     name: '[migrate-services] [T-1310] two classes of one import are both handled in one edit of the declaration',
@@ -1810,6 +1817,8 @@ const invalid: InvalidCase[] = [
         'export const live = [deliveryAlb, discoveryLayer];',
       ),
     ),
+    // T-1390: the next pass drops the type specifier that nothing names any more.
+    followUp: true,
   },
   {
     name: '[migrate-services] [T-1310] the constant is already imported, so only the use and the type specifier change',
@@ -1827,6 +1836,8 @@ const invalid: InvalidCase[] = [
         'export const live = deliveryAlb;',
       ),
     ),
+    // T-1390: the next pass drops the type specifier that nothing names any more.
+    followUp: true,
   },
   {
     name: '[migrate-services] [T-1310] a class that is still read as a value keeps its value import and only gains the constant',
@@ -1860,6 +1871,8 @@ const invalid: InvalidCase[] = [
         'export const live = deliveryAlb;',
       ),
     ),
+    // T-1390: the next pass drops the type specifier that nothing names any more.
+    followUp: true,
   },
   {
     name: '[migrate-services] [T-1310] an imported service class that is only named in types becomes a type import',

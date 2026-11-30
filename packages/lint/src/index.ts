@@ -25,8 +25,8 @@ export { FIX_MESSAGE_MISSING, checkFixMessages } from './catalogue.ts';
 export type { FixMessageFinding, FixMessagePlugin } from './catalogue.ts';
 export { CHECK_DEFAULTS } from './check-defaults.ts';
 export type { CheckDefaults } from './check-defaults.ts';
-export { GENERATED_NAMES, MAPPING, MAPPING_HASH } from './mapping.ts';
-export { GENERATES, MESSAGE_KEYS } from './mapping/site-keys.ts';
+export { GENERATED_NAMES, KNOWN_NAMES, MAPPING, MAPPING_HASH } from './mapping.ts';
+export { MESSAGE_KEYS } from './mapping/site-keys.ts';
 export type {
   Confidence,
   FixKind,
@@ -34,9 +34,24 @@ export type {
   GeneratedModuleId,
   GroupId,
   GuideAnchor,
+  KnownName,
   MappingEntry,
   RuleId,
   SiteOutcome,
   TargetPackage,
 } from './mapping.ts';
 export type { RuleHints } from './kit/cross-file-hints.ts';
+export { callSpecOf } from './rules/migrate-combinators/suggest.ts';
+export type { CallSpec, TextOf } from './rules/migrate-combinators/suggest.ts';
+export type { CoreCallee } from './kit/core-callee.ts';
+export type { NodeRecord } from './kit/ast.ts';
+export type {
+  BetterEffectLintPlugin,
+  QualifiedRuleName,
+  RuleMeta,
+  RuleModule,
+  RuleName,
+  RuleNeeds,
+  RuleOptions,
+  Severity,
+} from './types.ts';

@@ -1,3 +1,4 @@
+import { emittedName, isEmitted } from '../../kit/emitted-names.ts';
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -5,6 +6,7 @@ import { isInsideEffectGenerator } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
+import { fallbackClock } from './plan.ts';
 import type { Fix, Plan } from './plan.ts';
 import { durationArgument, memberOf } from './duration.ts';
 
@@ -55,12 +57,26 @@ export function isTestClockLayerCall(node: NodeRecord, bindings: Bindings): bool
 /** Plan of `TestClock.layer()`: a virtual fake clock that starts at 0, like the test clock; a fallback when it has arguments. */
 export function testClockLayerPlan(call: NodeRecord, context: ClockContext): Plan | undefined {
   if (!isTestClockLayerCall(call, context.bindings)) return undefined;
-  if (argumentsOf(call).length > 0) return { messageId: 'fallbackClock', auto: false };
+  if (argumentsOf(call).length > 0) return fallbackClock();
   return {
     messageId: 'autoFakeClock',
     auto: true,
-    fix: { range: rangeOf(call), text: `${FAKE_CLOCK_NAME}({ sleep: 'virtual' })` },
+    fix: {
+      range: rangeOf(call),
+      text: `${emittedName(context.sourceCode, FAKE_CLOCK_NAME)}({ sleep: 'virtual' })`,
+    },
   };
+}
+
+/** The bound name of `const x = fakeClock(...)` (or of a test clock layer); undefined for any other node. */
+function fakeClockBindingName(node: NodeRecord, bindings: Bindings): string | undefined {
+  if (node['type'] !== 'VariableDeclarator') return undefined;
+  const init = node['init'];
+  const id = nameOf(node['id']);
+  if (id === undefined || !isRecord(init) || init['type'] !== 'CallExpression') return undefined;
+  const creates =
+    isEmitted(nameOf(init['callee']), FAKE_CLOCK_NAME) || isTestClockLayerCall(init, bindings);
+  return creates ? id : undefined;
 }
 
 /** Name of the only `const x = fakeClock(...)` binding of a program; undefined for none or several. */
@@ -70,21 +86,26 @@ export function singleFakeClockName(program: NodeRecord, bindings: Bindings): st
   while (stack.length > 0) {
     const current = stack.pop();
     if (current === undefined) break;
-    if (current['type'] === 'VariableDeclarator') {
-      const init = current['init'];
-      const id = nameOf(current['id']);
-      if (id !== undefined && isRecord(init) && init['type'] === 'CallExpression') {
-        if (nameOf(init['callee']) === FAKE_CLOCK_NAME || isTestClockLayerCall(init, bindings)) {
-          names.push(id);
-        }
-      }
-    }
+    const name = fakeClockBindingName(current, bindings);
+    if (name !== undefined) names.push(name);
     stack.push(...childNodes(current));
   }
   return names.length === 1 ? names[0] : undefined;
 }
 
-function isConstantTime(node: unknown): boolean {
+/** True for `Date.UTC(...)` with literal arguments only. */
+function isDateUtcCall(node: NodeRecord): boolean {
+  const callee = node['callee'];
+  return (
+    isRecord(callee) &&
+    callee['type'] === 'MemberExpression' &&
+    nameOf(callee['object']) === 'Date' &&
+    nameOf(callee['property']) === 'UTC' &&
+    argumentsOf(node).every((argument) => isRecord(argument) && argument['type'] === 'Literal')
+  );
+}
+
+function isConstantTime(node: unknown): node is NodeRecord {
   if (!isRecord(node)) return false;
   const type = node['type'];
   if (type === 'Identifier') return true;
@@ -95,17 +116,12 @@ function isConstantTime(node: unknown): boolean {
   if (type === 'MemberExpression') {
     return node['computed'] !== true && isConstantTime(node['object']);
   }
-  if (type === 'CallExpression') {
-    const callee = node['callee'];
-    return (
-      isRecord(callee) &&
-      callee['type'] === 'MemberExpression' &&
-      nameOf(callee['object']) === 'Date' &&
-      nameOf(callee['property']) === 'UTC' &&
-      argumentsOf(node).every((argument) => isRecord(argument) && argument['type'] === 'Literal')
-    );
-  }
-  return false;
+  return type === 'CallExpression' && isDateUtcCall(node);
+}
+
+/** `node` when it is a constant time; undefined otherwise. */
+function constantTime(node: unknown): NodeRecord | undefined {
+  return isConstantTime(node) ? node : undefined;
 }
 
 function thunkBody(node: unknown): NodeRecord | undefined {
@@ -116,50 +132,59 @@ function thunkBody(node: unknown): NodeRecord | undefined {
   return noParams && isRecord(body) && body['type'] !== 'BlockStatement' ? body : undefined;
 }
 
-/** The constant a migrated op `op('name')(async () => x)` returns; undefined for any other shape. */
-function migratedOpTime(call: NodeRecord): NodeRecord | undefined {
+/** The function of a migrated op call `op(...)(fn)` (at most one name argument); undefined for any other shape. */
+function migratedOpFunction(call: NodeRecord): NodeRecord | undefined {
   const callee = call['callee'];
   const args = argumentsOf(call);
   const fn = args[0];
-  if (
-    !isRecord(callee) ||
-    callee['type'] !== 'CallExpression' ||
-    nameOf(callee['callee']) !== 'op' ||
-    argumentsOf(callee).length > 1 ||
-    args.length !== 1 ||
-    fn === undefined ||
-    (fn['type'] !== 'ArrowFunctionExpression' && fn['type'] !== 'FunctionExpression')
-  ) {
+  if (!isRecord(callee) || callee['type'] !== 'CallExpression') return undefined;
+  if (!isEmitted(nameOf(callee['callee']), 'op') || argumentsOf(callee).length > 1) {
     return undefined;
   }
-  const params = fn['params'];
-  if (!Array.isArray(params) || params.length !== 0) return undefined;
-  const body = fn['body'];
-  if (!isRecord(body)) return undefined;
-  if (body['type'] !== 'BlockStatement') return isConstantTime(body) ? body : undefined;
+  if (args.length !== 1 || fn === undefined) return undefined;
+  const isFunction =
+    fn['type'] === 'ArrowFunctionExpression' || fn['type'] === 'FunctionExpression';
+  return isFunction ? fn : undefined;
+}
+
+/** The constant time a block body `{ return x; }` returns; undefined for any other body. */
+function returnedConstantTime(body: NodeRecord): NodeRecord | undefined {
   const statements = body['body'];
   const only: unknown =
     Array.isArray(statements) && statements.length === 1 ? (statements[0] as unknown) : undefined;
   if (!isRecord(only) || only['type'] !== 'ReturnStatement') return undefined;
-  const result = only['argument'];
-  return isRecord(result) && isConstantTime(result) ? result : undefined;
+  return constantTime(only['argument']);
+}
+
+/** The constant a migrated op `op('name')(async () => x)` returns; undefined for any other shape. */
+function migratedOpTime(call: NodeRecord): NodeRecord | undefined {
+  const fn = migratedOpFunction(call);
+  if (fn === undefined) return undefined;
+  const params = fn['params'];
+  if (!Array.isArray(params) || params.length !== 0) return undefined;
+  const body = fn['body'];
+  if (!isRecord(body)) return undefined;
+  return body['type'] === 'BlockStatement' ? returnedConstantTime(body) : constantTime(body);
+}
+
+/** The constant of `Effect.succeed(x)` or `Effect.sync(() => x)`; undefined for any other call. */
+function effectPinnedTime(call: NodeRecord, context: ClockContext): NodeRecord | undefined {
+  const use = memberOf(call['callee'], context.bindings);
+  const args = argumentsOf(call);
+  const first = args[0];
+  if (use?.module !== 'Effect' || args.length !== 1 || first === undefined) return undefined;
+  if (use.member === 'succeed') return constantTime(first);
+  if (use.member !== 'sync') return undefined;
+  const body = thunkBody(first);
+  return body === undefined ? undefined : constantTime(body);
 }
 
 /** The expression a clock's `currentTimeMillis` pins, when it is written as a thunk, `Effect.succeed` or `Effect.sync` of a constant. */
 function pinnedTime(value: unknown, context: ClockContext): NodeRecord | undefined {
   const direct = thunkBody(value);
-  if (direct !== undefined) return isConstantTime(direct) ? direct : undefined;
+  if (direct !== undefined) return constantTime(direct);
   if (!isRecord(value) || value['type'] !== 'CallExpression') return undefined;
-  const migrated = migratedOpTime(value);
-  if (migrated !== undefined) return migrated;
-  const use = memberOf(value['callee'], context.bindings);
-  const args = argumentsOf(value);
-  const first = args[0];
-  if (use?.module !== 'Effect' || args.length !== 1 || first === undefined) return undefined;
-  if (use.member === 'succeed') return isConstantTime(first) ? first : undefined;
-  if (use.member !== 'sync') return undefined;
-  const body = thunkBody(first);
-  return body !== undefined && isConstantTime(body) ? body : undefined;
+  return migratedOpTime(value) ?? effectPinnedTime(value, context);
 }
 
 function isClockService(node: unknown, context: ClockContext): boolean {
@@ -175,34 +200,51 @@ export function isClockLayerCall(node: NodeRecord, context: ClockContext): boole
   return use?.module === 'Layer' && use.member === 'succeed' && isClockService(args[0], context);
 }
 
-/** Plan of a `Layer.succeed(Clock.Clock, { ... })` call: a fake clock when the time is a pinned constant, else a fallback report. */
-export function clockLayerPlan(call: NodeRecord, context: ClockContext): Plan | undefined {
-  if (!isClockLayerCall(call, context)) return undefined;
-  const fallback: Plan = { messageId: 'fallbackClock', auto: false };
-  const implementation = argumentsOf(call)[1];
-  if (!isRecord(implementation) || implementation['type'] !== 'ObjectExpression') return fallback;
-  const properties = implementation['properties'];
-  if (!Array.isArray(properties)) return fallback;
-  let time: NodeRecord | undefined;
-  for (const property of properties as readonly NodeRecord[]) {
-    if (property['type'] === 'SpreadElement') continue;
-    const key = nameOf(property['key']);
-    if (property['type'] !== 'Property' || property['computed'] === true || key === undefined) {
-      return fallback;
-    }
-    if (key !== 'currentTimeMillis' || time !== undefined) return fallback;
-    time = pinnedTime(property['value'], context);
-    if (time === undefined) return fallback;
-  }
-  if (time === undefined) return fallback;
+/** The `autoFakeClock` plan that replaces `call` with a fake clock pinned at `now` that sleeps in real time. */
+function pinnedFakeClockPlan(call: NodeRecord, context: ClockContext, now: string): Plan {
   return {
     messageId: 'autoFakeClock',
     auto: true,
     fix: {
       range: rangeOf(call),
-      text: `${FAKE_CLOCK_NAME}({ now: ${textOf(context, time)}, sleep: 'real' })`,
+      text: `${emittedName(context.sourceCode, FAKE_CLOCK_NAME)}({ now: ${now}, sleep: 'real' })`,
     },
   };
+}
+
+/** Entries of an object literal; undefined for any other node. */
+function objectEntries(node: unknown): readonly NodeRecord[] | undefined {
+  if (!isRecord(node) || node['type'] !== 'ObjectExpression') return undefined;
+  const properties = node['properties'];
+  return Array.isArray(properties) ? (properties as readonly NodeRecord[]) : undefined;
+}
+
+/** Key of a plain `key: value` entry; undefined for computed keys and other entry shapes. */
+function plainKey(property: NodeRecord): string | undefined {
+  const key = nameOf(property['key']);
+  return property['type'] === 'Property' && property['computed'] !== true ? key : undefined;
+}
+
+/** The pinned time of a clock object whose only entry (spreads aside) is `currentTimeMillis`; undefined otherwise. */
+function layerTime(entries: readonly NodeRecord[], context: ClockContext): NodeRecord | undefined {
+  let time: NodeRecord | undefined;
+  for (const property of entries) {
+    if (property['type'] === 'SpreadElement') continue;
+    if (plainKey(property) !== 'currentTimeMillis' || time !== undefined) return undefined;
+    time = pinnedTime(property['value'], context);
+    if (time === undefined) return undefined;
+  }
+  return time;
+}
+
+/** Plan of a `Layer.succeed(Clock.Clock, { ... })` call: a fake clock when the time is a pinned constant, else a fallback report. */
+export function clockLayerPlan(call: NodeRecord, context: ClockContext): Plan | undefined {
+  if (!isClockLayerCall(call, context)) return undefined;
+  const entries = objectEntries(argumentsOf(call)[1]);
+  const time = entries === undefined ? undefined : layerTime(entries, context);
+  return time === undefined
+    ? fallbackClock()
+    : pinnedFakeClockPlan(call, context, textOf(context, time));
 }
 
 /** The `(real) => ({ ... })` mapper of `Effect.map(Clock.Clock, ...)` that builds a clock from the real one. */
@@ -273,50 +315,93 @@ const REAL_KEYS: ReadonlySet<string> = new Set([
   'sleep',
 ]);
 
+/** One entry of a derived clock the fake clock absorbs; `time` is set for a pinned wall-time entry. */
+interface DerivedEntry {
+  readonly time: NodeRecord | undefined;
+}
+
+/** The entry of a derived clock when it pins the wall time, derives from it or delegates to `real`; undefined otherwise. */
+function derivedEntry(
+  property: NodeRecord,
+  real: string,
+  context: ClockContext,
+): DerivedEntry | undefined {
+  const key = plainKey(property);
+  if (key === undefined) return undefined;
+  if (PINNED_KEYS.has(key)) {
+    const time = pinnedTime(property['value'], context);
+    return time === undefined ? undefined : { time };
+  }
+  const kept = REAL_KEYS.has(key) ? delegatesTo(property['value'], real) : DERIVED_KEYS.has(key);
+  return kept ? { time: undefined } : undefined;
+}
+
+/** The pinned times of a derived clock's entries; undefined when any entry keeps it from being a fake clock. */
+function derivedTimes(
+  entries: readonly NodeRecord[],
+  real: string,
+  context: ClockContext,
+): readonly NodeRecord[] | undefined {
+  const times: NodeRecord[] = [];
+  for (const property of entries) {
+    const entry = derivedEntry(property, real, context);
+    if (entry === undefined) return undefined;
+    if (entry.time !== undefined) times.push(entry.time);
+  }
+  return times;
+}
+
+/** Text of the one time every pinned entry shares; undefined when there is none or they differ. */
+function sharedTimeText(times: readonly NodeRecord[], context: ClockContext): string | undefined {
+  const first = times[0];
+  if (first === undefined) return undefined;
+  const text = textOf(context, first);
+  return times.some((time) => textOf(context, time) !== text) ? undefined : text;
+}
+
+/** Name of the single plain parameter of a mapper; undefined for any other parameter list. */
+function soleParameterName(mapper: NodeRecord | undefined): string | undefined {
+  const params = mapper?.['params'];
+  return Array.isArray(params) && params.length === 1 ? nameOf(params[0]) : undefined;
+}
+
 /**
  * Plan of `Layer.effect(Clock.Clock, Effect.map(Clock.Clock, (real) => ({ ... })))`: a fake clock when the wall time
  * is one pinned constant, the nanosecond members derive from it and the rest delegates to `real`; else a fallback report.
  */
 export function clockEffectLayerPlan(call: NodeRecord, context: ClockContext): Plan | undefined {
   if (!isClockEffectLayerCall(call, context)) return undefined;
-  const fallback: Plan = { messageId: 'fallbackClock', auto: false };
   const mapper = clockMapper(argumentsOf(call)[1], context);
-  const params = mapper?.['params'];
-  const real = Array.isArray(params) && params.length === 1 ? nameOf(params[0]) : undefined;
-  const body = mapper?.['body'];
-  if (real === undefined || !isRecord(body) || body['type'] !== 'ObjectExpression') return fallback;
-  const properties = body['properties'];
-  if (!Array.isArray(properties)) return fallback;
-  const times: NodeRecord[] = [];
-  for (const property of properties as readonly NodeRecord[]) {
-    const key = nameOf(property['key']);
-    if (property['type'] !== 'Property' || property['computed'] === true || key === undefined) {
-      return fallback;
-    }
-    if (PINNED_KEYS.has(key)) {
-      const time = pinnedTime(property['value'], context);
-      if (time === undefined) return fallback;
-      times.push(time);
-    } else if (REAL_KEYS.has(key)) {
-      if (!delegatesTo(property['value'], real)) return fallback;
-    } else if (!DERIVED_KEYS.has(key)) {
-      return fallback;
-    }
-  }
-  const first = times[0];
-  if (first === undefined) return fallback;
-  const text = textOf(context, first);
-  if (times.some((time) => textOf(context, time) !== text)) return fallback;
-  return {
-    messageId: 'autoFakeClock',
-    auto: true,
-    fix: { range: rangeOf(call), text: `${FAKE_CLOCK_NAME}({ now: ${text}, sleep: 'real' })` },
-  };
+  const real = soleParameterName(mapper);
+  const entries = objectEntries(mapper?.['body']);
+  if (real === undefined || entries === undefined) return fallbackClock();
+  const times = derivedTimes(entries, real, context);
+  const text = times === undefined ? undefined : sharedTimeText(times, context);
+  return text === undefined ? fallbackClock() : pinnedFakeClockPlan(call, context, text);
 }
 
 function isEffectRunner(node: NodeRecord, context: ClockContext): boolean {
   const use = memberOf(node['callee'], context.bindings);
   return use?.module === 'Effect' && use.member.startsWith('run');
+}
+
+/** Edit that adds the clock option to the run options argument `options` of `run`; undefined when it already has one. */
+function runOptionEntryEdit(
+  context: ClockContext,
+  options: NodeRecord,
+  option: string,
+): Edit | undefined {
+  if (options['type'] !== 'ObjectExpression') {
+    return { range: rangeOf(options), text: `{ ...${textOf(context, options)}, ${option} }` };
+  }
+  const members = Array.isArray(options['properties'])
+    ? (options['properties'] as NodeRecord[])
+    : [];
+  if (members.some((member) => nameOf(member['key']) === 'clock')) return undefined;
+  const last = members[members.length - 1];
+  if (last === undefined) return { range: rangeOf(options), text: `{ ${option} }` };
+  const end = rangeOf(last)[1];
+  return { range: [end, end], text: `, ${option}` };
 }
 
 function runOptionsEdit(
@@ -342,15 +427,8 @@ function runOptionsEdit(
     const end = rangeOf(second)[1];
     return [head, { range: [end, end], text: `, { ${option} }` }];
   }
-  if (third['type'] !== 'ObjectExpression') {
-    return [head, { range: rangeOf(third), text: `{ ...${textOf(context, third)}, ${option} }` }];
-  }
-  const members = Array.isArray(third['properties']) ? (third['properties'] as NodeRecord[]) : [];
-  if (members.some((member) => nameOf(member['key']) === 'clock')) return undefined;
-  const last = members[members.length - 1];
-  if (last === undefined) return [head, { range: rangeOf(third), text: `{ ${option} }` }];
-  const end = rangeOf(last)[1];
-  return [head, { range: [end, end], text: `, ${option}` }];
+  const entry = runOptionEntryEdit(context, third, option);
+  return entry === undefined ? undefined : [head, entry];
 }
 
 /**
@@ -358,26 +436,38 @@ function runOptionsEdit(
  * program of a migrated `run`, a pending report when a not yet migrated runner holds it, a fallback elsewhere.
  */
 export function provideClockPlan(call: NodeRecord, context: ClockContext): Plan | undefined {
-  if (call['type'] !== 'CallExpression' || context.clockName === undefined) return undefined;
-  const use = memberOf(call['callee'], context.bindings);
-  const args = argumentsOf(call);
-  if (use?.module !== 'Effect' || use.member !== 'provide' || args.length !== 2) return undefined;
-  if (nameOf(args[1]) !== context.clockName) return undefined;
+  const clockName = context.clockName;
+  if (clockName === undefined || !isProvideOf(call, clockName, context)) return undefined;
   const parent = parentOf(call);
   if (
     parent === undefined ||
     parent['type'] !== 'CallExpression' ||
     argumentsOf(parent)[0] !== call
   ) {
-    return { messageId: 'fallbackClock', auto: false };
+    return fallbackClock();
   }
   if (isEffectRunner(parent, context)) return { messageId: 'pendingInner', auto: false };
-  if (nameOf(parent['callee']) !== RUN_NAME) return { messageId: 'fallbackClock', auto: false };
-  const edits = runOptionsEdit(context, parent, context.clockName);
-  if (edits === undefined) return { messageId: 'fallbackClock', auto: false };
+  if (nameOf(parent['callee']) !== emittedName(context.sourceCode, RUN_NAME)) {
+    return fallbackClock();
+  }
+  const edits = runOptionsEdit(context, parent, clockName);
+  if (edits === undefined) return fallbackClock();
   const outer = rangeOf(parent);
   const text = applyEdits(context.sourceCode, outer, edits);
   return { messageId: 'autoFakeClock', auto: true, fix: { range: outer, text } };
+}
+
+/** True for `Effect.provide(program, <clockName>)`. */
+function isProvideOf(call: NodeRecord, clockName: string, context: ClockContext): boolean {
+  if (call['type'] !== 'CallExpression') return false;
+  const use = memberOf(call['callee'], context.bindings);
+  const args = argumentsOf(call);
+  return (
+    use?.module === 'Effect' &&
+    use.member === 'provide' &&
+    args.length === 2 &&
+    nameOf(args[1]) === clockName
+  );
 }
 
 /** One `use(TestClock.adjust(d))` or `use(TestClock.setTime(t))` call that becomes a mover call. */
@@ -414,40 +504,91 @@ export function isMoverCall(call: NodeRecord, context: ClockContext): boolean {
   return moverMember(call, context) !== undefined;
 }
 
+/** Epoch milliseconds a `set` takes for the argument of `TestClock.setTime`: a `new Date(...)` becomes a number, other shapes stay. */
+function epochMillisText(argument: NodeRecord, context: ClockContext): string {
+  if (argument['type'] !== 'NewExpression' || nameOf(argument['callee']) !== 'Date') {
+    return textOf(context, argument);
+  }
+  const only = argumentsOf(argument);
+  const first = only.length === 1 ? only[0] : undefined;
+  if (first !== undefined && first['type'] === 'Literal') {
+    const raw = first['value'];
+    const millis =
+      typeof raw === 'string' ? Date.parse(raw) : typeof raw === 'number' ? raw : Number.NaN;
+    if (Number.isFinite(millis)) return String(millis);
+  }
+  return `${textOf(context, argument)}.getTime()`;
+}
+
+/** The `use(<call>)` wrapper of a mover call; undefined unless the call is the only argument of `use`. */
+function useWrapperOf(call: NodeRecord): NodeRecord | undefined {
+  const wrapper = parentOf(call);
+  if (wrapper === undefined || wrapper['type'] !== 'CallExpression') return undefined;
+  const isUse = nameOf(wrapper['callee']) === USE_NAME && argumentsOf(wrapper).length === 1;
+  return isUse ? wrapper : undefined;
+}
+
+/** The only argument of a call; undefined for any other argument count. */
+function onlyArgumentOf(call: NodeRecord): NodeRecord | undefined {
+  const args = argumentsOf(call);
+  return args.length === 1 ? args[0] : undefined;
+}
+
+/** The value text a mover takes: milliseconds for `adjust`, epoch milliseconds for `setTime`. */
+function moverValueText(
+  member: string,
+  argument: NodeRecord,
+  context: ClockContext,
+): string | undefined {
+  return member === 'adjust'
+    ? durationArgument(argument, context.bindings, context.sourceCode)?.text
+    : epochMillisText(argument, context);
+}
+
 function siteOf(
   call: NodeRecord,
   context: ClockContext,
   pending: (node: NodeRecord) => boolean,
 ): MoverSite | undefined {
   const member = moverMember(call, context);
-  const mover = member === undefined ? undefined : MOVER_OF[member];
-  const args = argumentsOf(call);
-  const argument = args[0];
-  const wrapper = parentOf(call);
+  const clockName = context.clockName;
+  const argument = onlyArgumentOf(call);
+  const wrapper = useWrapperOf(call);
   if (
     member === undefined ||
-    mover === undefined ||
-    context.clockName === undefined ||
-    args.length !== 1 ||
+    clockName === undefined ||
     argument === undefined ||
-    wrapper === undefined ||
-    wrapper['type'] !== 'CallExpression' ||
-    nameOf(wrapper['callee']) !== USE_NAME ||
-    argumentsOf(wrapper).length !== 1
+    wrapper === undefined
   ) {
     return undefined;
   }
-  const value =
-    member === 'adjust'
-      ? durationArgument(argument, context.bindings, context.sourceCode)?.text
-      : textOf(context, argument);
-  if (value === undefined) return undefined;
+  const mover = MOVER_OF[member];
+  const value = moverValueText(member, argument, context);
+  if (mover === undefined || value === undefined) return undefined;
   return {
     call,
     wrapper,
-    text: `${context.clockName}.${mover}(${value})`,
+    text: `${clockName}.${mover}(${value})`,
     rewritable: !pending(argument),
   };
+}
+
+/** True for an identifier that names a member or an object key (not a reference). */
+function isPropertyName(node: NodeRecord): boolean {
+  const parent = parentOf(node);
+  if (parent === undefined || parent['computed'] === true) return false;
+  if (parent['type'] === 'MemberExpression') return parent['property'] === node;
+  return parent['type'] === 'Property' && parent['key'] === node && parent['shorthand'] !== true;
+}
+
+/** True for a reference to `use` that is not in `ignored`. */
+function isUseReference(node: NodeRecord, ignored: ReadonlySet<NodeRecord>): boolean {
+  return (
+    node['type'] === 'Identifier' &&
+    node['name'] === USE_NAME &&
+    !ignored.has(node) &&
+    !isPropertyName(node)
+  );
 }
 
 function countUses(root: NodeRecord, ignored: ReadonlySet<NodeRecord>): number {
@@ -456,50 +597,77 @@ function countUses(root: NodeRecord, ignored: ReadonlySet<NodeRecord>): number {
   while (stack.length > 0) {
     const current = stack.pop();
     if (current === undefined) break;
-    if (current['type'] === 'Identifier' && current['name'] === USE_NAME && !ignored.has(current)) {
-      const parent = parentOf(current);
-      const isMemberName =
-        parent !== undefined &&
-        parent['type'] === 'MemberExpression' &&
-        parent['property'] === current &&
-        parent['computed'] !== true;
-      const isKey =
-        parent !== undefined &&
-        parent['type'] === 'Property' &&
-        parent['key'] === current &&
-        parent['computed'] !== true &&
-        parent['shorthand'] !== true;
-      if (!isMemberName && !isKey) count += 1;
-    }
+    if (isUseReference(current, ignored)) count += 1;
     stack.push(...childNodes(current));
   }
   return count;
+}
+
+/** Properties of an untyped object pattern; undefined for other patterns or when any is a rest or computed entry. */
+function plainPatternProperties(
+  pattern: NodeRecord | undefined,
+): readonly NodeRecord[] | undefined {
+  if (pattern === undefined || pattern['type'] !== 'ObjectPattern') return undefined;
+  if (pattern['typeAnnotation'] !== undefined && pattern['typeAnnotation'] !== null) {
+    return undefined;
+  }
+  const properties = Array.isArray(pattern['properties'])
+    ? (pattern['properties'] as NodeRecord[])
+    : [];
+  const plain = properties.every(
+    (property) => property['type'] === 'Property' && property['computed'] !== true,
+  );
+  return plain ? properties : undefined;
+}
+
+/** Text of the pattern once `use` is gone: the remaining entries, `{}`, or nothing when it was the only parameter. */
+function remainingPatternText(
+  context: ClockContext,
+  rest: readonly NodeRecord[],
+  parameterCount: number,
+): string {
+  if (rest.length > 0) return `{ ${rest.map((property) => textOf(context, property)).join(', ')} }`;
+  return parameterCount === 1 ? '' : '{}';
 }
 
 /** Edit that drops `use` from the destructured context parameter of `fn`, when that parameter has the simple shape. */
 function contextParameterEdit(context: ClockContext, fn: NodeRecord): Edit | undefined {
   const params = Array.isArray(fn['params']) ? (fn['params'] as readonly NodeRecord[]) : [];
   const pattern = params[0];
-  if (pattern === undefined || pattern['type'] !== 'ObjectPattern') return undefined;
-  if (pattern['typeAnnotation'] !== undefined && pattern['typeAnnotation'] !== null)
-    return undefined;
-  const properties = Array.isArray(pattern['properties'])
-    ? (pattern['properties'] as NodeRecord[])
-    : [];
-  if (
-    properties.some((property) => property['type'] !== 'Property' || property['computed'] === true)
-  ) {
-    return undefined;
-  }
+  const properties = plainPatternProperties(pattern);
+  if (pattern === undefined || properties === undefined) return undefined;
   const rest = properties.filter((property) => nameOf(property['key']) !== USE_NAME);
   if (rest.length === properties.length) return undefined;
-  const text =
-    rest.length === 0
-      ? params.length === 1
-        ? ''
-        : '{}'
-      : `{ ${rest.map((property) => textOf(context, property)).join(', ')} }`;
-  return { range: rangeOf(pattern), text };
+  return { range: rangeOf(pattern), text: remainingPatternText(context, rest, params.length) };
+}
+
+/** The `use` callees of the rewritten wrappers, which disappear with the rewrite. */
+function wrapperCallees(sites: readonly MoverSite[]): ReadonlySet<NodeRecord> {
+  const callees = new Set<NodeRecord>();
+  for (const site of sites) {
+    const callee = site.wrapper['callee'];
+    if (isRecord(callee)) callees.add(callee);
+  }
+  return callees;
+}
+
+/** One fix spanning every rewritable site of `fn` that also drops `use`; undefined when `use` stays referenced. */
+function sharedMoverFix(
+  context: ClockContext,
+  fn: NodeRecord,
+  rewritable: readonly MoverSite[],
+): Fix | undefined {
+  const last = rewritable[rewritable.length - 1];
+  const body = fn['body'];
+  const parameter = contextParameterEdit(context, fn);
+  if (last === undefined || parameter === undefined || !isRecord(body)) return undefined;
+  if (countUses(body, wrapperCallees(rewritable)) !== 0) return undefined;
+  const outer: readonly [number, number] = [parameter.range[0], rangeOf(last.wrapper)[1]];
+  const edits: Edit[] = [
+    parameter,
+    ...rewritable.map((site) => ({ range: rangeOf(site.wrapper), text: site.text })),
+  ];
+  return { range: outer, text: applyEdits(context.sourceCode, outer, edits) };
 }
 
 /** Fixes of the mover sites of one function: each site carries its own, or the first carries one span that also drops `use`. */
@@ -514,22 +682,9 @@ function groupFixes(
     .sort((left, right) => rangeOf(left.wrapper)[0] - rangeOf(right.wrapper)[0]);
   for (const site of sites) result.set(site.call, undefined);
   const first = rewritable[0];
-  const last = rewritable[rewritable.length - 1];
-  if (first === undefined || last === undefined) return result;
-  const body = fn?.['body'];
-  const parameter = fn === undefined ? undefined : contextParameterEdit(context, fn);
-  const ignored = new Set<NodeRecord>();
-  for (const site of rewritable) {
-    const callee = site.wrapper['callee'];
-    if (isRecord(callee)) ignored.add(callee);
-  }
-  if (parameter !== undefined && isRecord(body) && countUses(body, ignored) === 0) {
-    const outer: readonly [number, number] = [parameter.range[0], rangeOf(last.wrapper)[1]];
-    const edits: Edit[] = [
-      parameter,
-      ...rewritable.map((site) => ({ range: rangeOf(site.wrapper), text: site.text })),
-    ];
-    result.set(first.call, { range: outer, text: applyEdits(context.sourceCode, outer, edits) });
+  const shared = fn === undefined ? undefined : sharedMoverFix(context, fn, rewritable);
+  if (first !== undefined && shared !== undefined) {
+    result.set(first.call, shared);
     return result;
   }
   for (const site of rewritable) {
@@ -559,7 +714,7 @@ export function planMovers(
     }
     const site = siteOf(current, context, pending);
     if (site === undefined) {
-      plans.set(current, { messageId: 'fallbackClock', auto: false });
+      plans.set(current, fallbackClock());
       continue;
     }
     const fn = enclosingFunction(site.wrapper);

@@ -1,8 +1,18 @@
 import type { Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { isEmitted } from '../../kit/emitted-names.ts';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  isRecord,
+  parentOf,
+  rangeOf,
+  stringTextOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { coreNames, isFunctionNode } from '../../kit/core-ops.ts';
 import type { CoreNames } from '../../kit/core-ops.ts';
+import { anchorStart } from '../../kit/comment-anchor.ts';
 
 /** Where a cache construction moves to: in front of `host`, with the declaration `declaration` removed from its op body. */
 export interface HoistPlan {
@@ -17,10 +27,37 @@ export interface RangeEdit {
   readonly text: string;
 }
 
-function programOf(node: NodeRecord): NodeRecord | undefined {
+/** The program node above `node`, when the host links parents. */
+export function programOf(node: NodeRecord): NodeRecord | undefined {
   let current: NodeRecord | undefined = node;
   while (current !== undefined && current['type'] !== 'Program') current = parentOf(current);
   return current;
+}
+
+/** The name a callee calls: an identifier, or the property of a member access (a computed one only by a string key). */
+function calledName(callee: NodeRecord): unknown {
+  if (callee['type'] === 'Identifier') return callee['name'];
+  if (callee['type'] !== 'MemberExpression') return undefined;
+  const property = callee['property'] as NodeRecord | undefined;
+  return callee['computed'] === true ? stringTextOf(property) : property?.['name'];
+}
+
+/**
+ * True when `call` is an argument of `<object>[use](...)`: a computed key read from a variable named `use`, which may or
+ * may not be the op runner, so no rewrite of the call is safe.
+ */
+function isUnresolvedUse(call: NodeRecord): boolean {
+  const outer = parentOf(call);
+  const callee = outer?.['callee'];
+  if (outer?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
+  const property = callee['property'];
+  return (
+    callee['type'] === 'MemberExpression' &&
+    callee['computed'] === true &&
+    isRecord(property) &&
+    property['type'] === 'Identifier' &&
+    property['name'] === 'use'
+  );
 }
 
 /** The `await use(<call>)` expression around a construction, or undefined. */
@@ -30,28 +67,72 @@ export function useWrapperOf(call: NodeRecord): NodeRecord | undefined {
   const args = outer['arguments'] as readonly NodeRecord[];
   const callee = outer['callee'];
   if (args.length !== 1 || args[0] !== call || !isRecord(callee)) return undefined;
-  const name =
-    callee['type'] === 'Identifier'
-      ? callee['name']
-      : callee['type'] === 'MemberExpression' && callee['computed'] !== true
-        ? (callee['property'] as NodeRecord | undefined)?.['name']
-        : undefined;
-  if (name !== 'use') return undefined;
+  if (calledName(callee) !== 'use') return undefined;
   const wrapper = parentOf(outer);
   return wrapper?.['type'] === 'AwaitExpression' ? wrapper : undefined;
 }
 
-/** True for the body function of `op(...)(fn)`, with `op` imported from core or, before the import is added, spelled `op`. */
-function isOpFunction(fn: NodeRecord, names: CoreNames): boolean {
+/**
+ * True when a memo written in place of `call` would be handed to a `use` call, which runs ops and cannot run a plain
+ * function: `<object>[use](call)` (T-1376), or `call` as an argument of a `use` call other than the `await use(call)` the
+ * rewrite removes, such as a `use` that is not awaited or has more arguments (T-1381).
+ */
+function reachesUse(call: NodeRecord): boolean {
+  if (isUnresolvedUse(call)) return true;
+  const outer = parentOf(call);
+  const callee = outer?.['callee'];
+  if (outer?.['type'] !== 'CallExpression' || !isRecord(callee) || calledName(callee) !== 'use') {
+    return false;
+  }
+  const args = outer['arguments'] as readonly NodeRecord[];
+  return args.includes(call) && useWrapperOf(call) === undefined;
+}
+
+/**
+ * True for a callee that names core `run`: imported from core under any local name, or, before the import is added,
+ * spelled `run` or the alias `runOp<N>` that the codemod writes when the file declares its own `run`.
+ */
+function isCoreRun(callee: NodeRecord, program: NodeRecord | undefined): boolean {
+  if (callee['type'] !== 'Identifier' || program === undefined) return false;
+  const local = String(callee['name']);
+  const names = coreNames(asNode(program));
+  return names.get(local) === 'run' || (!names.has(local) && isEmitted(local, 'run'));
+}
+
+/** True when `call` is an argument of a core `run` call (T-1386): `run` would then receive a plain function. */
+function reachesRun(call: NodeRecord): boolean {
+  const outer = parentOf(call);
+  const callee = outer?.['callee'];
+  if (outer?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
+  const args = outer['arguments'] as readonly NodeRecord[];
+  return args.includes(call) && isCoreRun(callee, programOf(call));
+}
+
+/**
+ * True when a memo written in place of `call` would be handed to something that runs ops: a `use` call the rewrite
+ * cannot remove (T-1376, T-1381), or the op runner `run` (T-1386). `runOrThrow` was dropped (DL-26), so `run` is the
+ * only runner.
+ */
+export function reachesRunner(call: NodeRecord): boolean {
+  return reachesUse(call) || reachesRun(call);
+}
+
+/** The local name of `factory` in `factory(...)(fn)` when `fn` is its first argument; undefined otherwise. */
+function factoryNameOf(fn: NodeRecord): string | undefined {
   const build = parentOf(fn);
   const args = build?.['arguments'];
-  if (build === undefined || !Array.isArray(args) || args[0] !== fn) return false;
+  if (build === undefined || !Array.isArray(args) || args[0] !== fn) return undefined;
   const factory = build['callee'];
-  if (!isRecord(factory) || factory['type'] !== 'CallExpression') return false;
+  if (!isRecord(factory) || factory['type'] !== 'CallExpression') return undefined;
   const callee = factory['callee'];
-  if (!isRecord(callee) || callee['type'] !== 'Identifier') return false;
-  const local = String(callee['name']);
-  return names.get(local) === 'op' || (!names.has(local) && local === 'op');
+  return isRecord(callee) && callee['type'] === 'Identifier' ? String(callee['name']) : undefined;
+}
+
+/** True for the body function of `op(...)(fn)`, with `op` imported from core or, before the import is added, spelled `op`. */
+function isOpFunction(fn: NodeRecord, names: CoreNames): boolean {
+  const local = factoryNameOf(fn);
+  if (local === undefined) return false;
+  return names.get(local) === 'op' || (!names.has(local) && isEmitted(local, 'op'));
 }
 
 function patternNames(pattern: unknown, out: Set<string>): void {
@@ -121,6 +202,18 @@ function declaredNames(root: NodeRecord, skip: NodeRecord | undefined): Readonly
   return names;
 }
 
+/** True for an identifier that reads a name: not a property key and not a member name. */
+function isNameRead(node: NodeRecord, parent: NodeRecord | undefined): boolean {
+  if (node['type'] !== 'Identifier') return false;
+  const key =
+    parent?.['key'] === node && parent['computed'] !== true && parent['shorthand'] !== true;
+  const member =
+    parent?.['type'] === 'MemberExpression' &&
+    parent['property'] === node &&
+    parent['computed'] !== true;
+  return !key && !member;
+}
+
 /** Names the subtree reads (property keys and member names excluded) plus whether it reads `this` or `arguments`. */
 function readNames(root: NodeRecord): {
   readonly names: ReadonlySet<string>;
@@ -131,15 +224,7 @@ function readNames(root: NodeRecord): {
   const visit = (node: NodeRecord, parent: NodeRecord | undefined): void => {
     const type = node['type'];
     if (type === 'ThisExpression' || type === 'Super') dynamic = true;
-    if (type === 'Identifier') {
-      const key =
-        parent?.['key'] === node && parent['computed'] !== true && parent['shorthand'] !== true;
-      const member =
-        parent?.['type'] === 'MemberExpression' &&
-        parent['property'] === node &&
-        parent['computed'] !== true;
-      if (!key && !member) names.add(String(node['name']));
-    }
+    if (isNameRead(node, parent)) names.add(String(node['name']));
     for (const child of childNodes(node)) visit(child, node);
   };
   visit(root, undefined);
@@ -158,44 +243,75 @@ function hostStatement(fn: NodeRecord): NodeRecord | undefined {
   }
 }
 
+function parentOrNone(node: NodeRecord | undefined): NodeRecord | undefined {
+  return node === undefined ? undefined : parentOf(node);
+}
+
+/** The name of the declarator `<identifier> = <wrapper>`; undefined for any other node. */
+function declaredName(declarator: NodeRecord | undefined, wrapper: NodeRecord): string | undefined {
+  const id = declarator?.['id'];
+  if (declarator?.['type'] !== 'VariableDeclarator' || declarator['init'] !== wrapper) {
+    return undefined;
+  }
+  return isRecord(id) && id['type'] === 'Identifier' ? String(id['name']) : undefined;
+}
+
+/** True for a `const` declaration with a single declarator. */
+function isSingleConst(declaration: NodeRecord | undefined): declaration is NodeRecord {
+  return (
+    declaration?.['type'] === 'VariableDeclaration' &&
+    declaration['kind'] === 'const' &&
+    (declaration['declarations'] as readonly unknown[]).length === 1
+  );
+}
+
+/** `const name = <wrapper>`, alone in its declaration, as a statement of a function body block. */
+interface HoistSite {
+  readonly declarator: NodeRecord;
+  readonly declaration: NodeRecord;
+  readonly fn: NodeRecord;
+  readonly name: string;
+}
+
+function hoistSiteOf(wrapper: NodeRecord): HoistSite | undefined {
+  const declarator = parentOf(wrapper);
+  const declaration = parentOrNone(declarator);
+  const block = parentOrNone(declaration);
+  const fn = parentOrNone(block);
+  const name = declaredName(declarator, wrapper);
+  if (declarator === undefined || name === undefined || !isSingleConst(declaration)) {
+    return undefined;
+  }
+  if (block?.['type'] !== 'BlockStatement' || fn === undefined || !isFunctionNode(fn)) {
+    return undefined;
+  }
+  return { declarator, declaration, fn, name };
+}
+
+/** True when nothing the construction reads is bound in the host statement or declared after it, and it reads no `this`. */
+function readsSurviveHoist(call: NodeRecord, host: NodeRecord): boolean {
+  const reads = readNames(call);
+  if (reads.dynamic) return false;
+  const insideCall = declaredNames(call, undefined);
+  const free = [...reads.names].filter((entry) => !insideCall.has(entry));
+  const inHost = declaredNames(host, call);
+  const after = laterNames(host);
+  return !free.some((entry) => inHost.has(entry) || after.has(entry));
+}
+
 /**
  * Plan for moving `const name = await use(<call>)` out of an op body, or undefined when the declaration is not that
  * shape, the memo reads a name bound inside the host statement, or the name is taken anywhere in the file.
  */
 export function planHoist(call: NodeRecord, wrapper: NodeRecord): HoistPlan | undefined {
-  const declarator = parentOf(wrapper);
-  const declaration = declarator === undefined ? undefined : parentOf(declarator);
-  const block = declaration === undefined ? undefined : parentOf(declaration);
-  const fn = block === undefined ? undefined : parentOf(block);
-  const id = declarator?.['id'];
-  if (
-    declarator?.['type'] !== 'VariableDeclarator' ||
-    declarator['init'] !== wrapper ||
-    !isRecord(id) ||
-    id['type'] !== 'Identifier' ||
-    declaration?.['type'] !== 'VariableDeclaration' ||
-    declaration['kind'] !== 'const' ||
-    (declaration['declarations'] as readonly unknown[]).length !== 1 ||
-    block?.['type'] !== 'BlockStatement' ||
-    fn === undefined ||
-    !isFunctionNode(fn)
-  ) {
-    return undefined;
-  }
+  const site = hoistSiteOf(wrapper);
   const program = programOf(call);
-  if (program === undefined || !isOpFunction(fn, coreNames(asNode(program)))) return undefined;
-  const host = hostStatement(fn);
-  if (host === undefined) return undefined;
-  const name = String(id['name']);
-  const reads = readNames(call);
-  if (reads.dynamic) return undefined;
-  const insideCall = declaredNames(call, undefined);
-  const free = [...reads.names].filter((entry) => !insideCall.has(entry));
-  const inHost = declaredNames(host, call);
-  const after = laterNames(host);
-  if (free.some((entry) => inHost.has(entry) || after.has(entry))) return undefined;
-  if (declaredNames(program, declarator).has(name)) return undefined;
-  return { declaration, host, name };
+  if (site === undefined || program === undefined) return undefined;
+  if (!isOpFunction(site.fn, coreNames(asNode(program)))) return undefined;
+  const host = hostStatement(site.fn);
+  if (host === undefined || !readsSurviveHoist(call, host)) return undefined;
+  if (declaredNames(program, site.declarator).has(site.name)) return undefined;
+  return { declaration: site.declaration, host, name: site.name };
 }
 
 /** Constants and classes declared by the statements that follow `host` (not yet initialised where a hoisted memo would sit). */
@@ -216,27 +332,6 @@ function laterNames(host: NodeRecord): ReadonlySet<string> {
     }
   }
   return names;
-}
-
-/** Start of the comment block that sits directly above `node` (no blank line between), else the start of `node`. */
-function anchorStart(sourceCode: SourceCode, node: NodeRecord): number {
-  let start = rangeOf(node)[0];
-  const text = sourceCode.text;
-  for (;;) {
-    const comment = sourceCode.getAllComments().find((entry) => {
-      const [from, to] = entry.range;
-      const gap = text.slice(to, start);
-      const lineStart = text.lastIndexOf('\n', from - 1) + 1;
-      return (
-        to <= start &&
-        /^\s*$/.test(gap) &&
-        !/\n\s*\n/.test(gap) &&
-        /^\s*$/.test(text.slice(lineStart, from))
-      );
-    });
-    if (comment === undefined) return start;
-    start = comment.range[0];
-  }
 }
 
 /** Edits that insert `declarationText` before the host statement and remove the declaration from the op body. */

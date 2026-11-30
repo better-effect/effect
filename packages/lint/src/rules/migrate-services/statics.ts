@@ -2,8 +2,9 @@ import type { SourceCode } from '@oxlint/plugins';
 import { isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import { importRewriteEdits, nameUseOf } from '../../kit/import-kind.ts';
+import type { SpecifierFate } from '../../kit/import-kind.ts';
 import { descendantsOf, identifierName, spanningReplacement } from './edits.ts';
-import type { Edit } from './edits.ts';
 import { factoryConstName, staticLayerNames } from './factory.ts';
 import { declarationText, readServiceClass } from './service-class.ts';
 
@@ -51,6 +52,28 @@ function classOf(statement: NodeRecord): NodeRecord | undefined {
   return inner['type'] === 'ClassDeclaration' ? inner : undefined;
 }
 
+/** The rewrite description of `record` when its static layers become factory constants, else undefined. */
+function ownClassOf(
+  sourceCode: SourceCode,
+  record: NodeRecord,
+  name: string,
+  bindings: Bindings,
+): OwnClass | undefined {
+  const service = readServiceClass(record, bindings);
+  const implemented = record['implements'];
+  if (
+    service?.kind !== 'service' ||
+    service.shape === undefined ||
+    declarationText(sourceCode, record, service.shape) === undefined ||
+    (Array.isArray(implemented) && implemented.length > 0)
+  ) {
+    return undefined;
+  }
+  const members = (isRecord(record['body']) ? record['body']['body'] : []) as readonly NodeRecord[];
+  const names = staticLayerNames(sourceCode, name, members, bindings);
+  return names === undefined ? undefined : { members: new Set(names), range: rangeOf(record) };
+}
+
 /** Service classes of the file whose static layers become factory constants (same conditions as the class rewrite). */
 function ownClasses(
   sourceCode: SourceCode,
@@ -62,30 +85,42 @@ function ownClasses(
     const record = classOf(statement);
     const name = record === undefined ? undefined : identifierName(record['id']);
     if (record === undefined || name === undefined) continue;
-    const service = readServiceClass(record, bindings);
-    const implemented = record['implements'];
-    if (
-      service?.kind !== 'service' ||
-      service.shape === undefined ||
-      declarationText(sourceCode, record, service.shape) === undefined ||
-      (Array.isArray(implemented) && implemented.length > 0)
-    ) {
-      continue;
-    }
-    const members = (
-      isRecord(record['body']) ? record['body']['body'] : []
-    ) as readonly NodeRecord[];
-    const names = staticLayerNames(sourceCode, name, members, bindings);
-    if (names !== undefined) found.set(name, { members: new Set(names), range: rangeOf(record) });
+    const own = ownClassOf(sourceCode, record, name, bindings);
+    if (own !== undefined) found.set(name, own);
   }
   return found;
 }
 
+/** A named import specifier, value or inline `type` (a first pass may have written `type` before the uses were rewritten). */
 interface ImportedName {
   readonly declaration: NodeRecord;
   readonly specifier: NodeRecord;
-  /** True for an inline `type` specifier, which a first pass may have written before the uses were rewritten. */
-  readonly inlineType: boolean;
+}
+
+/** Records the specifiers of an import declaration as value imports or as declared names. */
+function recordImports(
+  inner: NodeRecord,
+  imported: Map<string, ImportedName>,
+  declared: Set<string>,
+): void {
+  for (const specifier of inner['specifiers'] as readonly NodeRecord[]) {
+    const local = identifierName(specifier['local']);
+    if (local === undefined) continue;
+    if (inner['importKind'] === 'type' || specifier['type'] !== 'ImportSpecifier') {
+      declared.add(local);
+    } else {
+      imported.set(local, { declaration: inner, specifier });
+    }
+  }
+}
+
+/** Names a non-import top-level statement declares. */
+function declaredNames(inner: NodeRecord): readonly (string | undefined)[] {
+  return inner['type'] === 'VariableDeclaration'
+    ? (inner['declarations'] as readonly NodeRecord[]).map((declarator) =>
+        identifierName(declarator['id']),
+      )
+    : [identifierName(inner['id'])];
 }
 
 /** Value import specifiers by local name, and every other name the file declares at top level. */
@@ -98,43 +133,116 @@ function topLevelNames(program: NodeRecord): {
   for (const statement of program['body'] as readonly NodeRecord[]) {
     const inner = isRecord(statement['declaration']) ? statement['declaration'] : statement;
     if (inner['type'] === 'ImportDeclaration') {
-      for (const specifier of inner['specifiers'] as readonly NodeRecord[]) {
-        const local = identifierName(specifier['local']);
-        if (local === undefined) continue;
-        if (inner['importKind'] === 'type' || specifier['type'] !== 'ImportSpecifier') {
-          declared.add(local);
-        } else {
-          const inlineType = specifier['importKind'] === 'type';
-          imported.set(local, { declaration: inner, specifier, inlineType });
-        }
-      }
-    } else if (inner['type'] === 'VariableDeclaration') {
-      for (const declarator of inner['declarations'] as readonly NodeRecord[]) {
-        const local = identifierName(declarator['id']);
-        if (local !== undefined) declared.add(local);
-      }
-    } else {
-      const local = identifierName(inner['id']);
+      recordImports(inner, imported, declared);
+      continue;
+    }
+    for (const local of declaredNames(inner)) {
       if (local !== undefined) declared.add(local);
     }
   }
   return { imported, declared };
 }
 
-function isMemberUse(
-  node: NodeRecord,
-): { readonly local: string; readonly member: string } | undefined {
+interface MemberUse {
+  readonly local: string;
+  readonly member: string;
+}
+
+function isMemberUse(node: NodeRecord): MemberUse | undefined {
   if (node['type'] !== 'MemberExpression' || node['computed'] === true) return undefined;
   const local = identifierName(node['object']);
   const member = identifierName(node['property']);
   return local === undefined || member === undefined ? undefined : { local, member };
 }
 
+/** What the use scan reads and records while it rewrites static layer uses. */
+interface StaticScope {
+  readonly own: ReadonlyMap<string, OwnClass>;
+  readonly imported: ReadonlyMap<string, ImportedName>;
+  readonly declared: ReadonlySet<string>;
+  readonly hints: StaticHints;
+  /** Constants to add to each import declaration. */
+  readonly added: Map<NodeRecord, Set<string>>;
+}
+
+/** Constant standing for a use of a static layer of a class declared in this file, outside the class itself. */
+function ownUseText(mine: OwnClass, use: MemberUse, node: NodeRecord): string | undefined {
+  const [from, to] = rangeOf(node);
+  const inside = from >= mine.range[0] && to <= mine.range[1];
+  return mine.members.has(use.member) && !inside
+    ? factoryConstName(use.local, use.member)
+    : undefined;
+}
+
+/** Constant standing for a use of a static layer of a listed imported class; records the import to extend. */
+function importedUseText(scope: StaticScope, use: MemberUse): string | undefined {
+  const className = scope.hints.statics.get(`${use.local}.${use.member}`);
+  const source = scope.imported.get(use.local);
+  if (className === undefined || source === undefined) return undefined;
+  const constant = factoryConstName(className, use.member);
+  const existing = scope.imported.get(constant);
+  if (
+    scope.declared.has(constant) ||
+    (existing !== undefined && existing.declaration !== source.declaration)
+  ) {
+    return undefined;
+  }
+  const names = scope.added.get(source.declaration) ?? new Set<string>();
+  if (existing === undefined) names.add(constant);
+  scope.added.set(source.declaration, names);
+  return constant;
+}
+
+/** Import declarations that may need a fix: those getting constants, and those of a listed service class. */
+function importTargets(scope: StaticScope): ReadonlySet<NodeRecord> {
+  const declarations = new Set<NodeRecord>(scope.added.keys());
+  for (const name of scope.hints.services) {
+    const source = scope.imported.get(name);
+    if (source !== undefined) declarations.add(source.declaration);
+  }
+  return declarations;
+}
+
+/** Whether `node` names a free variable read: neither a property label nor a type name. */
+function isFreeRead(node: NodeRecord): boolean {
+  const parent = parentOf(node);
+  if (parent === undefined) return false;
+  if (parent['type'] === 'MemberExpression')
+    return parent['property'] !== node || parent['computed'] === true;
+  if (parent['type'] === 'Property') return parent['key'] !== node || parent['shorthand'] === true;
+  return parent['type'] !== 'TSTypeReference' && parent['type'] !== 'ImportSpecifier';
+}
+
+/**
+ * Constants a use already reads without an import: an earlier pass rewrote `X.alb` to `xAlb`, but its import edit lost to
+ * a larger edit of another rule over the same import block (the use edit did not overlap and was applied). The listed
+ * static of an imported class still names the constant, so the import gets it now.
+ */
+function orphanConstants(scope: StaticScope, all: readonly NodeRecord[]): void {
+  for (const [key, className] of scope.hints.statics) {
+    const [local = '', member = ''] = key.split('.');
+    const source = scope.imported.get(local);
+    const constant = factoryConstName(className, member);
+    if (
+      source === undefined ||
+      scope.declared.has(constant) ||
+      scope.imported.has(constant) ||
+      !all.some((node) => identifierName(node) === constant && isFreeRead(node))
+    ) {
+      continue;
+    }
+    const names = scope.added.get(source.declaration) ?? new Set<string>();
+    names.add(constant);
+    scope.added.set(source.declaration, names);
+  }
+}
+
 /**
  * The fixes of the static members of service classes (T-1310): a use of a static layer (`X.alb`) becomes the factory
  * constant the class rewrite exports (`xAlb`) when the class is in this file or listed by `staticLayerImports`; the import
  * of such a class gets the constant added, and every import of a listed service class that no value use is left for becomes
- * a type import. Uses inside the class itself are left to the class rewrite.
+ * a type import, or goes when nothing names the class any more (T-1390). Uses inside the class itself are left to the
+ * class rewrite.
  */
 export function staticFixes(
   sourceCode: SourceCode,
@@ -142,77 +250,81 @@ export function staticFixes(
   bindings: Bindings,
   hints: StaticHints,
 ): readonly StaticFix[] {
-  const own = ownClasses(sourceCode, program, bindings);
   const { imported, declared } = topLevelNames(program);
+  const scope: StaticScope = {
+    own: ownClasses(sourceCode, program, bindings),
+    imported,
+    declared,
+    hints,
+    added: new Map(),
+  };
   const all = descendantsOf(program);
   const fixes: StaticFix[] = [];
   const rewrittenObjects = new Set<NodeRecord>();
-  const added = new Map<NodeRecord, Set<string>>();
   for (const node of all) {
     const use = isMemberUse(node);
     if (use === undefined) continue;
-    const mine = own.get(use.local);
-    let text: string | undefined;
-    if (mine !== undefined) {
-      const [from, to] = rangeOf(node);
-      if (mine.members.has(use.member) && !(from >= mine.range[0] && to <= mine.range[1])) {
-        text = factoryConstName(use.local, use.member);
-      }
-    } else {
-      const className = hints.statics.get(`${use.local}.${use.member}`);
-      const source = imported.get(use.local);
-      if (className !== undefined && source !== undefined) {
-        const constant = factoryConstName(className, use.member);
-        const existing = imported.get(constant);
-        if (
-          !declared.has(constant) &&
-          (existing === undefined || existing.declaration === source.declaration)
-        ) {
-          text = constant;
-          const names = added.get(source.declaration) ?? new Set<string>();
-          if (existing === undefined) names.add(constant);
-          added.set(source.declaration, names);
-        }
-      }
-    }
+    const mine = scope.own.get(use.local);
+    const text = mine === undefined ? importedUseText(scope, use) : ownUseText(mine, use, node);
     if (text === undefined) continue;
     const object = node['object'];
     if (isRecord(object)) rewrittenObjects.add(object);
     fixes.push({ node, messageId: 'autoStaticLayerUse', range: rangeOf(node), text });
   }
-  const declarations = new Set<NodeRecord>(added.keys());
-  for (const name of hints.services) {
-    const source = imported.get(name);
-    if (source !== undefined && !source.inlineType) declarations.add(source.declaration);
-  }
-  for (const declaration of declarations) {
+  orphanConstants(scope, all);
+  for (const declaration of importTargets(scope)) {
     const fix = importFix(
       sourceCode,
       declaration,
       all,
       rewrittenObjects,
       hints,
-      added.get(declaration),
+      scope.added.get(declaration),
     );
     if (fix !== undefined) fixes.push(fix);
   }
   return fixes;
 }
 
-function hasValueUse(
+/**
+ * Fate of a listed service specifier once the static uses this fix rewrites are gone; undefined keeps it. A class
+ * named only by those uses becomes a type import first and goes in the next pass, when no mention is left: the use
+ * edit may lose to a larger edit of another rule in this pass, and the next pass can only rewrite a use whose class is
+ * still imported.
+ */
+function serviceFate(
   all: readonly NodeRecord[],
   declaration: NodeRecord,
-  name: string,
+  specifier: NodeRecord,
   rewritten: ReadonlySet<NodeRecord>,
-): boolean {
-  const [from, to] = rangeOf(declaration);
-  return all.some((node) => {
-    if (identifierName(node) !== name || rewritten.has(node)) return false;
-    const start = rangeOf(node)[0];
-    if (start >= from && start < to) return false;
-    const parent = parentOf(node);
-    return !(parent?.['type'] === 'TSTypeReference' && parent['typeName'] === node);
-  });
+): SpecifierFate | undefined {
+  const local = identifierName(specifier['local']) ?? '';
+  const mentioned = nameUseOf(all, declaration, local) !== 'none';
+  if (specifier['importKind'] === 'type') return mentioned ? undefined : 'drop';
+  const left = nameUseOf(all, declaration, local, (node) => rewritten.has(node));
+  if (left === 'value') return undefined;
+  return left === 'type' || mentioned ? 'type' : 'drop';
+}
+
+/**
+ * Fates of the listed service imports of `declaration`: a type import when only type positions name the class, no
+ * import when nothing names it any more (T-1390: a kept `type X` with no use fails `no-unused-vars`).
+ */
+function serviceFates(
+  declaration: NodeRecord,
+  all: readonly NodeRecord[],
+  rewritten: ReadonlySet<NodeRecord>,
+  hints: StaticHints,
+): ReadonlyMap<NodeRecord, SpecifierFate> {
+  const fates = new Map<NodeRecord, SpecifierFate>();
+  for (const specifier of declaration['specifiers'] as readonly NodeRecord[]) {
+    const local = identifierName(specifier['local']);
+    if (local === undefined || !hints.services.has(local)) continue;
+    if (specifier['type'] !== 'ImportSpecifier') continue;
+    const fate = serviceFate(all, declaration, specifier, rewritten);
+    if (fate !== undefined) fates.set(specifier, fate);
+  }
+  return fates;
 }
 
 function importFix(
@@ -223,27 +335,8 @@ function importFix(
   hints: StaticHints,
   constants: ReadonlySet<string> | undefined,
 ): StaticFix | undefined {
-  const specifiers = declaration['specifiers'] as readonly NodeRecord[];
-  const edits: Edit[] = [];
-  for (const specifier of specifiers) {
-    const local = identifierName(specifier['local']);
-    if (
-      local === undefined ||
-      !hints.services.has(local) ||
-      specifier['type'] !== 'ImportSpecifier' ||
-      specifier['importKind'] === 'type' ||
-      hasValueUse(all, declaration, local, rewritten)
-    ) {
-      continue;
-    }
-    const start = rangeOf(specifier)[0];
-    edits.push({ range: [start, start], text: 'type ' });
-  }
-  const last = specifiers.filter((s) => s['type'] === 'ImportSpecifier').at(-1);
-  if (last !== undefined && constants !== undefined && constants.size > 0) {
-    const end = rangeOf(last)[1];
-    edits.push({ range: [end, end], text: [...constants].map((name) => `, ${name}`).join('') });
-  }
+  const fates = serviceFates(declaration, all, rewritten, hints);
+  const edits = importRewriteEdits(sourceCode.text, declaration, fates, [...(constants ?? [])]);
   const spanned = spanningReplacement(sourceCode.text, edits);
   return spanned === undefined
     ? undefined

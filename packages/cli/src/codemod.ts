@@ -4,16 +4,19 @@ import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { writeAtomic } from './atomic-write.ts';
 import {
+  scanClockRuntimeFactories,
+  scanFactoryMapImports,
   scanImporters,
   scanMemoReads,
   scanPlainDepsImports,
   scanServiceImports,
 } from './compose/importers.ts';
+import { idempotentCalls, retryCalls } from './idempotent-marks.ts';
 import { loadMappingTable, loadMessageKeys } from './mapping-table.ts';
 import type { Ports } from './ports.ts';
-import { detectFormatter, mergeImports } from './tidy.ts';
-import type { FormatterName } from './tidy.ts';
-import type { SiteDraft } from './types.ts';
+import { formatFiles, mergeImports } from './tidy.ts';
+import type { FormatOutcome, FormatterName } from './tidy.ts';
+import type { IdempotentMark, SiteDraft } from './types.ts';
 
 /** Upper bound of fix passes when the caller gives none. */
 export const DEFAULT_MAX_PASSES = 10;
@@ -42,6 +45,11 @@ export type FileHintOptions = Readonly<Record<string, Readonly<Record<string, re
 
 /** Rule that takes the provided-deps hint; it fixes the module that exports the layer factory. */
 const SERVICES_RULE = 'migrate-services';
+/** Rule that takes the clock runtime import hint: it passes the fixture clock to the factory (T-1360). */
+const TIME_RULE = 'migrate-time';
+
+/** Rule that takes the factory map hint; it is read again before every pass, because earlier passes make the factory maps (T-1361). */
+const RUN_RULE = 'migrate-run';
 /** Rule that takes the memo hint; it fixes the module that reads the memo, by its local name. */
 const CACHE_RULE = 'migrate-cache';
 /** Rule that takes the same memo hint to build the op generic from the memo, not from the read (T-1261). */
@@ -74,6 +82,13 @@ export function hintRuleOptions(
       serviceImports: found.serviceImports,
     };
   }
+  const clockRuntime = scanClockRuntimeFactories(sources);
+  for (const [file, names] of clockRuntime.exports) {
+    entry(file)[SERVICES_RULE] = { ...entry(file)[SERVICES_RULE], clockRuntimeExports: names };
+  }
+  for (const [file, names] of clockRuntime.imports) {
+    entry(file)[TIME_RULE] = { runtimeFactoryImports: names };
+  }
   for (const [file, names] of scanMemoReads(sources)) {
     if (names.length > 0) {
       entry(file)[CACHE_RULE] = { memoExports: names };
@@ -85,6 +100,25 @@ export function hintRuleOptions(
       .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
       .map((file) => [file, options.get(file) ?? {}]),
   );
+}
+
+/** The factory map hint of every listed file as its current text reads, keyed by relative path (T-1361). */
+async function readFactoryHints(
+  cwd: string,
+  files: readonly string[],
+  ports: Ports,
+): Promise<ReadonlyMap<string, FileHintOptions>> {
+  const texts = new Map<string, string>();
+  for (const file of files) {
+    const absolute = resolve(cwd, file);
+    const text = await ports.fs.readText(absolute).catch(() => undefined);
+    if (text !== undefined) texts.set(absolute.split(sep).join('/'), text);
+  }
+  const hints = new Map<string, FileHintOptions>();
+  for (const [absolute, names] of scanFactoryMapImports(texts)) {
+    hints.set(toRelative(cwd, absolute), { [RUN_RULE]: { factoryMapImports: names } });
+  }
+  return hints;
 }
 
 /** A file the codemod could not read, parse or write. */
@@ -101,6 +135,8 @@ export interface CodemodResult {
   readonly residual: readonly SiteDraft[];
   /** Sites a migrate rule offered a fix for in the first pass (the rewrites); optional so fake results may omit it. */
   readonly applied?: readonly SiteDraft[];
+  /** Every `idempotent(...)` the codemod wrote (SP-17); optional so fake results may omit it. */
+  readonly idempotentMarks?: readonly IdempotentMark[];
   readonly maxPassesReached: boolean;
   readonly errors: readonly CodemodWriteError[];
   /** Formatter that ran over the changed files; `none` when the project has none. Optional so fake results may omit it. */
@@ -305,7 +341,7 @@ async function tidyChanged(
   files: readonly string[],
   ports: Ports,
   fail: (file: string, cause: unknown) => void,
-): Promise<{ readonly formatter: FormatterName; readonly formatError?: string }> {
+): Promise<FormatOutcome> {
   const tidied: string[] = [];
   for (const file of files) {
     try {
@@ -317,25 +353,215 @@ async function tidyChanged(
       fail(file, cause);
     }
   }
-  const plan = await detectFormatter(cwd, ports);
-  if (plan.name === 'none' || tidied.length === 0) return { formatter: plan.name };
-  try {
-    const run = await ports.exec.run(
-      plan.bin,
-      [...plan.args, ...tidied.map((file) => resolve(cwd, file))],
-      cwd,
+  return formatFiles(cwd, tidied, ports);
+}
+
+/** The `idempotent(` calls the run wrote (SP-17): read from the final text of each changed file, since the schedule rule marks a retry inside one of the engine's own passes, after the operand has been rewritten. The old retry is the original text of the retry at the same position among the file's retry calls; empty when the retry calls no longer pair one to one. */
+async function readMarks(
+  cwd: string,
+  before: ReadonlyMap<string, string>,
+  changed: ReadonlySet<string>,
+  ports: Ports,
+): Promise<readonly IdempotentMark[]> {
+  const marks: IdempotentMark[] = [];
+  for (const file of [...changed].sort()) {
+    const text = await ports.fs.readText(resolve(cwd, file)).catch(() => '');
+    const calls = idempotentCalls(text);
+    if (calls.length === 0) continue;
+    const after = retryCalls(text);
+    const olds = retryCalls(before.get(file) ?? '');
+    const paired = after.length === olds.length;
+    const wrapped = after.flatMap((retry, index) =>
+      retry.marked ? [olds[index]?.text ?? ''] : [],
     );
-    if (run.code === 0) return { formatter: plan.name };
-    return { formatter: plan.name, formatError: run.stderr.trim() || `exit ${String(run.code)}` };
-  } catch (cause) {
-    return { formatter: plan.name, formatError: errorMessage(cause) };
+    calls.forEach((call, index) => {
+      marks.push({
+        file,
+        line: call.line,
+        op: call.op,
+        oldRetry: paired && wrapped.length === calls.length ? (wrapped[index] ?? '') : '',
+      });
+    });
   }
+  return marks;
+}
+
+/** What one codemod run shares between its phases. */
+interface CodemodRun {
+  readonly cwd: string;
+  readonly ports: Ports;
+  readonly plugin: ESLint.Plugin;
+  readonly rules: Linter.RulesRecord;
+  readonly perFile: readonly Linter.Config[];
+  /** Every listed file, also those that --only leaves unrewritten (the factory map hint reads them all). */
+  readonly files: readonly string[];
+  readonly ruleOptions: Readonly<Record<string, unknown>>;
+  readonly channel: KeyChannel;
+  readonly errors: Map<string, CodemodWriteError>;
+  readonly changed: Set<string>;
+  /** Sites a rule offered a fix for in the first pass. */
+  readonly applied: SiteDraft[];
+}
+
+/** The per-file configs of one pass: the hints of the start plus the factory map hint of the files as they read now. */
+async function passConfigs(run: CodemodRun): Promise<readonly Linter.Config[]> {
+  const late = hintEntries(
+    await readFactoryHints(run.cwd, run.files, run.ports),
+    run.ruleOptions,
+    run.rules,
+  );
+  return [...run.perFile, ...late];
+}
+
+function failFile(run: CodemodRun, file: string, cause: unknown): void {
+  run.errors.set(file, { file, message: errorMessage(cause) });
+}
+
+/** The listed files that pass `--only` and exist; a missing one is an error entry. */
+async function activeFiles(
+  run: CodemodRun,
+  files: readonly string[],
+  only: string | undefined,
+): Promise<string[]> {
+  const active: string[] = [];
+  for (const file of files) {
+    if (only !== undefined && !matchesGlob(file, only)) continue;
+    if (await run.ports.fs.exists(resolve(run.cwd, file))) active.push(file);
+    else failFile(run, file, new Error(`file not found: ${file}`));
+  }
+  return active;
+}
+
+async function readOrEmpty(run: CodemodRun, file: string): Promise<string> {
+  return run.ports.fs.readText(resolve(run.cwd, file)).catch(() => '');
+}
+
+/** The first pass without fixing: every site a rule would rewrite (they are what the report lists as applied). */
+async function probeApplied(run: CodemodRun, active: readonly string[]): Promise<void> {
+  const eslint = createEslint(run.cwd, run.plugin, run.rules, false, await passConfigs(run));
+  const probe = await eslint.lintFiles(active.map((file) => resolve(run.cwd, file)));
+  for (const result of probe) {
+    const file = toRelative(run.cwd, result.filePath);
+    const text = await readOrEmpty(run, file);
+    for (const message of result.messages) {
+      if (message.ruleId === null || message.fix === undefined) continue;
+      run.applied.push(draftOf(file, message, siteKey(text, message, run.channel)));
+    }
+  }
+}
+
+/** What one linted file leaves behind after a fix pass. */
+interface FileOutcome {
+  readonly failed: boolean;
+  readonly fixed: boolean;
+  readonly residual: readonly SiteDraft[];
+}
+
+/** The leftover diagnostics of a file as drafts; positions refer to the fixed text. */
+async function residualOf(
+  run: CodemodRun,
+  file: string,
+  result: ESLint.LintResult,
+): Promise<SiteDraft[]> {
+  const left = result.messages.filter((message) => message.ruleId !== null);
+  if (left.length === 0) return [];
+  const leftText = result.output ?? (await readOrEmpty(run, file));
+  // A leftover diagnostic that maps to no row keeps the token its message quotes (a module such as `pipe`).
+  return left.map((message) =>
+    draftOf(file, message, siteKey(leftText, message, run.channel) ?? quotedToken(message.message)),
+  );
+}
+
+/** Writes the fixed text when it differs from the file; false when reading or writing failed. */
+async function writeFixed(run: CodemodRun, file: string, output: string): Promise<boolean> {
+  try {
+    const path = resolve(run.cwd, file);
+    const current = await run.ports.fs.readText(path);
+    if (output !== current) {
+      await writeAtomic(run.ports, path, output);
+      run.changed.add(file);
+    }
+    return true;
+  } catch (cause) {
+    failFile(run, file, cause);
+    return false;
+  }
+}
+
+async function fixFile(run: CodemodRun, result: ESLint.LintResult): Promise<FileOutcome> {
+  const file = toRelative(run.cwd, result.filePath);
+  const fatal = result.messages.find((message) => message.fatal === true);
+  if (fatal !== undefined) {
+    if (await usesEffect(resolve(run.cwd, file), run.ports)) {
+      failFile(
+        run,
+        file,
+        new Error(`${fatal.message} (${String(fatal.line)}:${String(fatal.column)})`),
+      );
+    }
+    return { failed: true, fixed: false, residual: [] };
+  }
+  const residual = await residualOf(run, file, result);
+  if (result.output === undefined) return { failed: false, fixed: false, residual };
+  const written = await writeFixed(run, file, result.output);
+  return { failed: !written, fixed: true, residual };
+}
+
+/** One fix pass over the active files. */
+async function fixPass(
+  run: CodemodRun,
+  active: readonly string[],
+): Promise<{
+  readonly failed: ReadonlySet<string>;
+  readonly fixedAny: boolean;
+  readonly residual: readonly SiteDraft[];
+}> {
+  const eslint = createEslint(run.cwd, run.plugin, run.rules, true, await passConfigs(run));
+  const results = await eslint.lintFiles(active.map((file) => resolve(run.cwd, file)));
+  const failed = new Set<string>();
+  const residual: SiteDraft[] = [];
+  let fixedAny = false;
+  for (const result of results) {
+    const outcome = await fixFile(run, result);
+    if (outcome.failed) failed.add(toRelative(run.cwd, result.filePath));
+    fixedAny ||= outcome.fixed;
+    residual.push(...outcome.residual);
+  }
+  return { failed, fixedAny, residual };
+}
+
+/** Fix passes until one changes nothing, the passes run out, or no file is left. */
+async function fixToFixpoint(
+  run: CodemodRun,
+  files: readonly string[],
+  maxPasses: number,
+): Promise<{
+  readonly passes: number;
+  readonly residual: readonly SiteDraft[];
+  readonly maxPassesReached: boolean;
+}> {
+  let active = [...files];
+  let passes = 0;
+  let maxPassesReached = false;
+  let residual: readonly SiteDraft[] = [];
+  while (active.length > 0 && passes < maxPasses) {
+    passes += 1;
+    if (passes === 1) await probeApplied(run, active);
+    const pass = await fixPass(run, active);
+    residual = pass.residual;
+    if (pass.failed.size > 0) {
+      active = active.filter((file) => !pass.failed.has(file));
+      residual = residual.filter((draft) => !pass.failed.has(draft.file));
+    }
+    if (!pass.fixedAny) break;
+    if (passes === maxPasses) maxPassesReached = true;
+  }
+  return { passes, residual, maxPassesReached };
 }
 
 /** Runs the migrate rules with `fix: true` to a fixpoint and writes every changed file atomically through `ports.fs`. */
 export async function runCodemod(options: CodemodOptions, ports: Ports): Promise<CodemodResult> {
-  const { cwd, only } = options;
-  const maxPasses = options.maxPasses ?? DEFAULT_MAX_PASSES;
+  const { cwd } = options;
   const plugin = options.plugin ?? (await loadDefaultPlugin());
   const rules = buildRules(plugin, options.ruleOptions ?? {});
   // Hints come from every listed file, also those that --only leaves unrewritten.
@@ -344,107 +570,54 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
     options.ruleOptions ?? {},
     rules,
   );
-
-  const errors = new Map<string, CodemodWriteError>();
-  const changed = new Set<string>();
-  const fail = (file: string, cause: unknown): void => {
-    errors.set(file, { file, message: errorMessage(cause) });
-  };
-
-  let active: string[] = [];
-  for (const file of options.files) {
-    if (only !== undefined && !matchesGlob(file, only)) continue;
-    if (await ports.fs.exists(resolve(cwd, file))) active.push(file);
-    else fail(file, new Error(`file not found: ${file}`));
-  }
-
   const channel: KeyChannel = {
     rows: (await loadMappingTable()).rows,
     messageKeys: await loadMessageKeys(),
   };
-  let passes = 0;
-  let maxPassesReached = false;
-  let residual: SiteDraft[] = [];
-  const applied: SiteDraft[] = [];
+  const run: CodemodRun = {
+    cwd,
+    ports,
+    plugin,
+    rules,
+    perFile,
+    files: options.files,
+    ruleOptions: options.ruleOptions ?? {},
+    channel,
+    errors: new Map(),
+    changed: new Set(),
+    applied: [],
+  };
+  const active = await activeFiles(run, options.files, options.only);
+  const before = new Map<string, string>();
+  for (const file of active) before.set(file, await readOrEmpty(run, file));
 
-  while (active.length > 0 && passes < maxPasses) {
-    passes += 1;
-    if (passes === 1) {
-      const probe = await createEslint(cwd, plugin, rules, false, perFile).lintFiles(
-        active.map((file) => resolve(cwd, file)),
-      );
-      for (const result of probe) {
-        const file = toRelative(cwd, result.filePath);
-        const text = await ports.fs.readText(resolve(cwd, file)).catch(() => '');
-        for (const message of result.messages) {
-          if (message.ruleId === null || message.fix === undefined) continue;
-          applied.push(draftOf(file, message, siteKey(text, message, channel)));
-        }
-      }
-    }
-    const eslint = createEslint(cwd, plugin, rules, true, perFile);
-    const results = await eslint.lintFiles(active.map((file) => resolve(cwd, file)));
-    const failed = new Set<string>();
-    let fixedAny = false;
-    residual = [];
-    for (const result of results) {
-      const file = toRelative(cwd, result.filePath);
-      const fatal = result.messages.find((message) => message.fatal === true);
-      if (fatal !== undefined) {
-        failed.add(file);
-        if (!(await usesEffect(resolve(cwd, file), ports))) continue;
-        fail(file, new Error(`${fatal.message} (${String(fatal.line)}:${String(fatal.column)})`));
-        continue;
-      }
-      const left = result.messages.filter((message) => message.ruleId !== null);
-      // Positions of the leftover messages refer to the fixed text.
-      const leftText =
-        left.length === 0
-          ? ''
-          : (result.output ?? (await ports.fs.readText(resolve(cwd, file)).catch(() => '')));
-      for (const message of left) {
-        // A leftover diagnostic that maps to no row keeps the token its message quotes (a module such as `pipe`).
-        residual.push(
-          draftOf(
-            file,
-            message,
-            siteKey(leftText, message, channel) ?? quotedToken(message.message),
-          ),
-        );
-      }
-      if (result.output === undefined) continue;
-      fixedAny = true;
-      try {
-        const current = await ports.fs.readText(resolve(cwd, file));
-        if (result.output !== current) {
-          await writeAtomic(ports, resolve(cwd, file), result.output);
-          changed.add(file);
-        }
-      } catch (cause) {
-        fail(file, cause);
-        failed.add(file);
-      }
-    }
-    if (failed.size > 0) {
-      active = active.filter((file) => !failed.has(file));
-      residual = residual.filter((draft) => !failed.has(draft.file));
-    }
-    if (!fixedAny) break;
-    if (passes === maxPasses) maxPassesReached = true;
-  }
+  const { passes, residual, maxPassesReached } = await fixToFixpoint(
+    run,
+    active,
+    options.maxPasses ?? DEFAULT_MAX_PASSES,
+  );
 
-  const { formatter, formatError } = await tidyChanged(cwd, [...changed], ports, fail);
+  const { formatter, formatError } = await tidyChanged(
+    cwd,
+    [...run.changed],
+    ports,
+    (file, cause) => {
+      failFile(run, file, cause);
+    },
+  );
+  const idempotentMarks = await readMarks(cwd, before, run.changed, ports);
 
   return {
     passes,
     formatter,
+    idempotentMarks,
     ...(formatError === undefined ? {} : { formatError }),
-    changedFiles: options.files.filter((file) => changed.has(file)),
+    changedFiles: options.files.filter((file) => run.changed.has(file)),
     residual,
-    applied: applied.filter((draft) => changed.has(draft.file)),
+    applied: run.applied.filter((draft) => run.changed.has(draft.file)),
     maxPassesReached,
     errors: options.files.flatMap((file) => {
-      const error = errors.get(file);
+      const error = run.errors.get(file);
       return error === undefined ? [] : [error];
     }),
   };

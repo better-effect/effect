@@ -4,9 +4,8 @@ Feature: core/op-name
   I want to give an op its name where I define it, op<Spec>('loadUser')(body)
   So that the name is the function's own name and shows up in stack frames, spans and lists of live ops
 
-  Governing rules: DL-50 (name at definition), DV-37, SP-15. Transitional (D-H7-02): the name argument is optional
-  until T-1105 makes it required; without a name the op falls back to the body function's name, then to "anonymous".
-  Naming never changes how an op runs. Reading the name is plain `Function.name`.
+  Governing rules: DL-50 (name at definition), DV-37, SP-15. The name argument is required (T-1105); leaving it out
+  is a compile error, see typetest-op-name.ts. Naming never changes how an op runs. Reading the name is plain `Function.name`.
   Fixtures: class NotFound extends Tagged('NotFound') {}; type Spec = { errors: NotFound }.
 
   @DL-50 @DV-37 @SP-15
@@ -26,20 +25,10 @@ Feature: core/op-name
     When I build two ops from two different bodies
     Then both have name "loadUser" and they are two different values
 
-  @DL-50 @DV-37
-  Scenario: without a name the body function's name is used (transitional)
-    Given op() and a body declared as async function fetchRow
-    Then the returned op has name "fetchRow"
-
-  @DL-50 @DV-37
-  Scenario: without a name and with an anonymous body the name is "anonymous"
-    Given op() and an arrow function passed inline as the body
-    Then the returned op has name "anonymous"
-
   @DL-50 @SP-15
   Scenario: the name is also accepted together with a spec type
     Given op<Spec>('loadUser')
-    Then the returned op has name "loadUser" and its type is the same as the one op<Spec>() builds
+    Then the returned op has name "loadUser" and its type is the same as the one op<Spec>('other') builds
 
   @DL-50 @SP-15
   Scenario: naming does not change behaviour
@@ -94,23 +83,12 @@ describe('core/op-name', () => {
     expect(first).not.toBe(second);
   });
 
-  it("[DL-50 DV-37] without a name the body function's name is used (transitional)", () => {
-    async function fetchRow(): Promise<number> {
-      return Promise.resolve(1);
-    }
-    expect(op()(fetchRow).name).toBe('fetchRow');
-  });
-
-  it('[DL-50 DV-37] without a name and with an anonymous body the name is "anonymous"', () => {
-    expect(op()(async () => Promise.resolve(1)).name).toBe('anonymous');
-  });
-
   it('[DL-50 SP-15] the name is also accepted together with a spec type', () => {
     const named = op<Spec>('loadUser')(async () => Promise.resolve(1));
-    const unnamed = op<Spec>()(async () => Promise.resolve(1));
+    const other = op<Spec>('other')(async () => Promise.resolve(1));
     expect(named.name).toBe('loadUser');
-    expect(unnamed.name).toBe('anonymous');
-    expectEqual<typeof named, typeof unnamed>();
+    expect(other.name).toBe('other');
+    expectEqual<typeof named, typeof other>();
   });
 
   it('[DL-50 SP-15] naming does not change behaviour', async () => {

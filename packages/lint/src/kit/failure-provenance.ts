@@ -1,4 +1,4 @@
-import { isRecord, literalOf, parentOf, rangeOf } from './ast.ts';
+import { isRecord, literalOf, parentOf, rangeOf, stringTextOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { coreExportOf, isFunctionNode } from './core-ops.ts';
 import type { CoreNames } from './core-ops.ts';
@@ -6,24 +6,21 @@ import type { CoreNames } from './core-ops.ts';
 /** The discriminant key this rule hunts. */
 const UNDERSCORE_TAG = '_tag';
 
-/** True for a key node (identifier or string literal) that spells `_tag`. */
+/** True for a key node that spells `_tag`: a plain identifier, a string literal or a placeholder-free template. */
 export function isTagKey(key: unknown, computed: unknown): boolean {
   if (!isRecord(key)) return false;
   if (key['type'] === 'Identifier') return computed !== true && key['name'] === UNDERSCORE_TAG;
-  return key['type'] === 'Literal' && key['value'] === UNDERSCORE_TAG;
+  return stringTextOf(key) === UNDERSCORE_TAG;
 }
 
 const COMPARISONS: ReadonlySet<string> = new Set(['===', '!==', '==', '!=']);
 const FAILURE_KIND = 'failure';
 
+/** The key a member access reads: `r.kind`, `r['kind']` and `` r[`kind`] `` all read `kind`; any other computed key is unknown. */
 export function keyName(member: NodeRecord): string | undefined {
   const property = member['property'];
   if (!isRecord(property)) return undefined;
-  if (member['computed'] === true) {
-    return property['type'] === 'Literal' && typeof property['value'] === 'string'
-      ? property['value']
-      : undefined;
-  }
+  if (member['computed'] === true) return stringTextOf(property);
   return property['type'] === 'Identifier' ? String(property['name']) : undefined;
 }
 
@@ -47,10 +44,32 @@ function isFailureTest(test: unknown, name: string): boolean {
   }
   if (test['type'] !== 'BinaryExpression') return false;
   if (test['operator'] !== '===' && test['operator'] !== '==') return false;
-  const { left, right } = test;
   return (
-    (isKindOf(left, name) && literalOf(right) === FAILURE_KIND) ||
-    (isKindOf(right, name) && literalOf(left) === FAILURE_KIND)
+    isKindComparison(test['left'], test['right'], name) ||
+    isKindComparison(test['right'], test['left'], name)
+  );
+}
+
+/** True for `<name>.kind` against the failure literal (one operand order). */
+function isKindComparison(kind: unknown, literal: unknown, name: string): boolean {
+  return isKindOf(kind, name) && literalOf(literal) === FAILURE_KIND;
+}
+
+/** True when `ancestor` runs `child` only if `holds` accepts its guard (if / ternary consequent, right side of `&&`). */
+function guardsBranch(
+  ancestor: NodeRecord,
+  child: NodeRecord,
+  holds: (test: unknown) => boolean,
+): boolean {
+  const type = ancestor['type'];
+  if (type === 'IfStatement' || type === 'ConditionalExpression') {
+    return ancestor['consequent'] === child && holds(ancestor['test']);
+  }
+  return (
+    type === 'LogicalExpression' &&
+    ancestor['operator'] === '&&' &&
+    ancestor['right'] === child &&
+    holds(ancestor['left'])
   );
 }
 
@@ -59,22 +78,7 @@ export function inGuardedBranch(node: NodeRecord, holds: (test: unknown) => bool
   let child = node;
   let ancestor = parentOf(child);
   while (ancestor !== undefined && !isFunctionNode(ancestor)) {
-    const type = ancestor['type'];
-    if (
-      (type === 'IfStatement' || type === 'ConditionalExpression') &&
-      ancestor['consequent'] === child &&
-      holds(ancestor['test'])
-    ) {
-      return true;
-    }
-    if (
-      type === 'LogicalExpression' &&
-      ancestor['operator'] === '&&' &&
-      ancestor['right'] === child &&
-      holds(ancestor['left'])
-    ) {
-      return true;
-    }
+    if (guardsBranch(ancestor, child, holds)) return true;
     child = ancestor;
     ancestor = parentOf(child);
   }
@@ -197,7 +201,7 @@ export function renameTagRead(
   const [, objectEnd] = isRecord(object) ? rangeOf(object) : rangeOf(member);
   const [, end] = rangeOf(member);
   const tail = sourceText.slice(objectEnd, end);
-  const match = /(\?\.?)\[\s*['"]_tag['"]\s*\]$/.exec(tail);
+  const match = /(\?\.?)\[\s*['"`]_tag['"`]\s*\]$/.exec(tail);
   const prefix = match === null ? '' : tail.slice(0, match.index);
   return [objectEnd, end, `${prefix}${member['optional'] === true ? '?.' : '.'}name`];
 }

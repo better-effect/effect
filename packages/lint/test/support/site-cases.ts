@@ -378,6 +378,11 @@ export const SITE_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-schedule',
+    messageId: 'autoRetryIdempotent',
+    code: "import { Duration, Effect, Schedule } from 'effect';\nimport { timeout } from '@better-effect/core';\nEffect.retry(timeout(x, 500), { times: 3 });",
+  },
+  {
+    rule: 'migrate-schedule',
     messageId: 'fallbackDuration',
     code: "import { Duration, Effect, Schedule } from 'effect';\nEffect.retry(x, { times: 2, schedule: Schedule.spaced(`${n} seconds`) });",
   },

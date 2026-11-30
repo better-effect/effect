@@ -3,6 +3,7 @@ import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import { importRewriteEdits, nameUseOf } from '../../kit/import-kind.ts';
 import { depKey } from '../../kit/names.ts';
 import { descendantsOf, identifierName, spanningReplacement } from './edits.ts';
 import type { Edit } from './edits.ts';
@@ -37,35 +38,42 @@ function isEffectTypeReference(ref: NodeRecord, bindings: Bindings): boolean {
   return use?.module === 'Effect' && use.member === 'Effect';
 }
 
+function declaresTypeParameter(node: NodeRecord, name: string): boolean {
+  const holder = node['typeParameters'];
+  if (!isRecord(holder) || !Array.isArray(holder['params'])) return false;
+  return (holder['params'] as readonly unknown[]).some(
+    (param) => isRecord(param) && identifierName(param['name']) === name,
+  );
+}
+
 function isTypeParameterName(from: NodeRecord, name: string): boolean {
   let current = parentOf(from);
   while (current !== undefined) {
-    const holder = current['typeParameters'];
-    if (isRecord(holder) && Array.isArray(holder['params'])) {
-      for (const param of holder['params'] as readonly unknown[]) {
-        if (isRecord(param) && identifierName(param['name']) === name) return true;
-      }
-    }
+    if (declaresTypeParameter(current, name)) return true;
     current = parentOf(current);
   }
   return false;
+}
+
+/** Names one top-level statement brings into scope as a value or type: its imports, or the class or type it declares. */
+function topLevelTypeNamesOf(inner: NodeRecord): readonly (string | undefined)[] {
+  if (inner['type'] === 'ImportDeclaration') {
+    return (inner['specifiers'] as readonly NodeRecord[]).map((specifier) =>
+      identifierName(specifier['local']),
+    );
+  }
+  const declares =
+    inner['type'] === 'ClassDeclaration' ||
+    inner['type'] === 'TSInterfaceDeclaration' ||
+    inner['type'] === 'TSTypeAliasDeclaration';
+  return declares ? [identifierName(inner['id'])] : [];
 }
 
 function topLevelTypeNames(program: NodeRecord): ReadonlySet<string> {
   const names = new Set<string>();
   for (const statement of program['body'] as readonly NodeRecord[]) {
     const inner = isRecord(statement['declaration']) ? statement['declaration'] : statement;
-    if (inner['type'] === 'ImportDeclaration') {
-      for (const specifier of inner['specifiers'] as readonly NodeRecord[]) {
-        const local = identifierName(specifier['local']);
-        if (local !== undefined) names.add(local);
-      }
-    } else if (
-      inner['type'] === 'ClassDeclaration' ||
-      inner['type'] === 'TSInterfaceDeclaration' ||
-      inner['type'] === 'TSTypeAliasDeclaration'
-    ) {
-      const local = identifierName(inner['id']);
+    for (const local of topLevelTypeNamesOf(inner)) {
       if (local !== undefined) names.add(local);
     }
   }
@@ -78,35 +86,25 @@ function rootOf(node: NodeRecord): NodeRecord | undefined {
   return current;
 }
 
-/** The import of `name` that becomes type-only because every use left is a type position, as an edit; undefined when none. */
-function typeOnlyImportEdit(
+/**
+ * Edits that make the import of `name` type-only because every use left is a type position: an inline `type`
+ * specifier, or `import type { ... }` when no value specifier is left (T-1390). None when it is still read as a value.
+ */
+function typeOnlyImportEdits(
   sourceCode: SourceCode,
   program: NodeRecord,
   name: string,
-): Edit | undefined {
+): readonly Edit[] {
   for (const statement of program['body'] as readonly NodeRecord[]) {
     if (statement['type'] !== 'ImportDeclaration' || statement['importKind'] === 'type') continue;
     const specifiers = statement['specifiers'] as readonly NodeRecord[];
     const target = specifiers.find((s) => identifierName(s['local']) === name);
     if (target === undefined) continue;
-    if (target['type'] !== 'ImportSpecifier' || target['importKind'] === 'type') return undefined;
-    const [from, to] = rangeOf(statement);
-    const usedAsValue = descendantsOf(program).some((node) => {
-      if (identifierName(node) !== name) return false;
-      const start = rangeOf(node)[0];
-      if (start >= from && start < to) return false;
-      const parent = parentOf(node);
-      return !(parent?.['type'] === 'TSTypeReference' && parent['typeName'] === node);
-    });
-    if (usedAsValue) return undefined;
-    const text = sourceCode.getText(asNode(statement));
-    if (specifiers.length === 1) {
-      return { range: [from, to], text: text.replace(/^import\s+/, 'import type ') };
-    }
-    const [sFrom] = rangeOf(target);
-    return { range: [sFrom, sFrom], text: 'type ' };
+    if (target['type'] !== 'ImportSpecifier' || target['importKind'] === 'type') return [];
+    if (nameUseOf(descendantsOf(program), statement, name) === 'value') return [];
+    return importRewriteEdits(sourceCode.text, statement, new Map([[target, 'type']]));
   }
-  return undefined;
+  return [];
 }
 
 /**
@@ -127,8 +125,7 @@ export function serviceDepsFix(
   if (requirement === undefined || name === undefined || program === undefined) return undefined;
   if (isTypeParameterName(ref, name) || !topLevelTypeNames(program).has(name)) return undefined;
   const edits: Edit[] = [{ range: rangeOf(requirement), text: `{ ${depKey(name)}: ${name} }` }];
-  const importEdit = typeOnlyImportEdit(sourceCode, program, name);
-  if (importEdit !== undefined) edits.push(importEdit);
+  edits.push(...typeOnlyImportEdits(sourceCode, program, name));
   const spanned = spanningReplacement(sourceCode.text, edits);
   return spanned === undefined ? undefined : { node: requirement, ...spanned };
 }

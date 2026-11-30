@@ -38,6 +38,33 @@ export function identifierNames(node: NodeRecord): ReadonlySet<string> {
   return names;
 }
 
+/** Edit that reads the shorthand property `{ x }` as `{ x: x.value }` when `x` is a resource binding. */
+function shorthandReadEdit(node: NodeRecord, names: ReadonlySet<string>): Edit | undefined {
+  const key = nameOf(node['key']);
+  return key !== undefined && names.has(key)
+    ? { range: rangeOf(node), text: `${key}: ${key}.value` }
+    : undefined;
+}
+
+/** True when `node` is a member name or a property key, which does not read a binding. */
+function isNonReadPosition(node: NodeRecord): boolean {
+  const parent = parentOf(node);
+  const isMember =
+    parent?.['type'] === 'MemberExpression' &&
+    parent['property'] === node &&
+    parent['computed'] !== true;
+  const isKey =
+    parent?.['type'] === 'Property' && parent['key'] === node && parent['computed'] !== true;
+  return isMember || isKey;
+}
+
+/** Edit that reads the identifier `node` as `<name>.value` when it is a resource binding read. */
+function identifierReadEdit(node: NodeRecord, names: ReadonlySet<string>): Edit | undefined {
+  const name = nameOf(node);
+  if (name === undefined || !names.has(name) || isNonReadPosition(node)) return undefined;
+  return { range: rangeOf(node), text: `${name}.value` };
+}
+
 /**
  * Edits that read each resource binding in `names` as `<name>.value` inside `root` (a shorthand property `{ x }`
  * becomes `{ x: x.value }`). Undefined when `root` declares a binding of one of the names (shadowing).
@@ -52,24 +79,12 @@ export function valueReadEdits(
   for (const name of names) if (declared.has(name)) return undefined;
   const edits: Edit[] = [];
   const walk = (node: NodeRecord): void => {
-    const name = nameOf(node);
-    if (node['type'] === 'Property' && node['shorthand'] === true) {
-      const key = nameOf(node['key']);
-      if (key !== undefined && names.has(key)) {
-        edits.push({ range: rangeOf(node), text: `${key}: ${key}.value` });
-      }
-      return;
-    }
-    if (name !== undefined && names.has(name)) {
-      const parent = parentOf(node);
-      const isMember =
-        parent?.['type'] === 'MemberExpression' &&
-        parent['property'] === node &&
-        parent['computed'] !== true;
-      const isKey =
-        parent?.['type'] === 'Property' && parent['key'] === node && parent['computed'] !== true;
-      if (!isMember && !isKey) edits.push({ range: rangeOf(node), text: `${name}.value` });
-    }
+    const edit =
+      node['type'] === 'Property' && node['shorthand'] === true
+        ? shorthandReadEdit(node, names)
+        : identifierReadEdit(node, names);
+    if (edit !== undefined) edits.push(edit);
+    if (node['type'] === 'Property' && node['shorthand'] === true) return;
     for (const child of childNodes(node)) walk(child);
   };
   walk(root);

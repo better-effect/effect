@@ -1,4 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
+import { emittedName } from '../../kit/emitted-names.ts';
 import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
@@ -60,22 +61,133 @@ interface Site {
   readonly binding: string | undefined;
 }
 
+/** The `acquireRelease` site declared by `const x = await use(Effect.acquireRelease(...))`, or undefined. */
+function acquireSiteOf(statement: NodeRecord, bindings: Bindings): Site | undefined {
+  const declarations = statement['declarations'] as readonly NodeRecord[];
+  const declarator = declarations[0];
+  const call = declarator === undefined ? undefined : awaitedUse(declarator['init']);
+  const binding = nameOf(declarator?.['id']);
+  if (declarations.length !== 1 || call === undefined || binding === undefined) return undefined;
+  return effectMember(call, bindings) === 'acquireRelease'
+    ? { kind: 'acquire', statement, call, binding }
+    : undefined;
+}
+
 function siteOf(statement: NodeRecord, bindings: Bindings): Site | undefined {
-  if (statement['type'] === 'VariableDeclaration') {
-    const declarations = statement['declarations'] as readonly NodeRecord[];
-    const declarator = declarations[0];
-    const call = declarator === undefined ? undefined : awaitedUse(declarator['init']);
-    const binding = nameOf(declarator?.['id']);
-    if (declarations.length !== 1 || call === undefined || binding === undefined) return undefined;
-    return effectMember(call, bindings) === 'acquireRelease'
-      ? { kind: 'acquire', statement, call, binding }
-      : undefined;
-  }
+  if (statement['type'] === 'VariableDeclaration') return acquireSiteOf(statement, bindings);
   if (statement['type'] !== 'ExpressionStatement') return undefined;
   const call = awaitedUse(statement['expression']);
   return call !== undefined && effectMember(call, bindings) === 'addFinalizer'
     ? { kind: 'finalizer', statement, call, binding: undefined }
     : undefined;
+}
+
+/** What `planBody` collects while it walks the statements of an op body. */
+interface PlanState {
+  readonly edits: Edit[];
+  readonly sites: Map<NodeRecord, SiteReport>;
+  /** Resource bindings declared so far; later reads of them become `<name>.value`. */
+  readonly bound: Set<string>;
+  /** Every identifier the body uses, which a finalizer name must not take. */
+  readonly taken: ReadonlySet<string>;
+  owner: NodeRecord | undefined;
+  finalizers: number;
+}
+
+/** True when a site call has the wrong number or kind of arguments for its kind. */
+function hasWrongShape(
+  args: readonly NodeRecord[],
+  isAcquire: boolean,
+  acquire: NodeRecord | undefined,
+  acquireText: string | undefined,
+): boolean {
+  return (
+    args.length !== (isAcquire ? 2 : 1) ||
+    acquire?.['type'] === 'SpreadElement' ||
+    (isAcquire && acquireText === undefined)
+  );
+}
+
+/** Statement that declares the resource `binding`; later reads of it become `<binding>.value`. */
+function acquireStatement(
+  sourceCode: SourceCode,
+  state: PlanState,
+  binding: string,
+  acquireText: string,
+  releaseText: string,
+): string {
+  state.bound.add(binding);
+  return `await using ${binding} = await use(${emittedName(sourceCode, 'resource')}(${acquireText}, ${releaseText}));`;
+}
+
+/** Statement that declares the next free finalizer resource named `finalizer`, `finalizer2`, ... */
+function finalizerStatement(
+  sourceCode: SourceCode,
+  filename: string,
+  state: PlanState,
+  site: Site,
+  releaseText: string,
+): string {
+  state.finalizers += 1;
+  let name =
+    state.finalizers === 1 ? FINALIZER_NAME : `${FINALIZER_NAME}${String(state.finalizers)}`;
+  while (state.taken.has(name)) {
+    state.finalizers += 1;
+    name = `${FINALIZER_NAME}${String(state.finalizers)}`;
+  }
+  const line = sourceCode.text.slice(0, rangeOf(site.statement)[0]).split('\n').length;
+  const noop = `${emittedName(sourceCode, 'op')}(${quoteOpName(siteNameOf(filename, line))})(async () => undefined)`;
+  return `await using ${name} = await use(${emittedName(sourceCode, 'resource')}(${noop}, ${releaseText}));`;
+}
+
+/** The arguments of a site call: an acquire site is `(acquire, release)`, a finalizer site `(release)`. */
+function siteArguments(site: Site): {
+  readonly args: readonly NodeRecord[];
+  readonly isAcquire: boolean;
+  readonly acquire: NodeRecord | undefined;
+  readonly release: NodeRecord | undefined;
+} {
+  const args = site.call['arguments'] as readonly NodeRecord[];
+  const isAcquire = site.kind === 'acquire';
+  return {
+    args,
+    isAcquire,
+    acquire: isAcquire ? args[0] : undefined,
+    release: isAcquire ? args[1] : args[0],
+  };
+}
+
+/** Plans the rewrite of one `acquireRelease` or `addFinalizer` site: an edit, or the reason it stays as it is. */
+function planSite(
+  sourceCode: SourceCode,
+  bindings: Bindings,
+  filename: string,
+  state: PlanState,
+  site: Site,
+): void {
+  const { args, isAcquire, acquire, release } = siteArguments(site);
+  const acquireText =
+    acquire === undefined ? undefined : valueReadText(sourceCode, acquire, state.bound);
+  const released = releaseText(sourceCode, bindings, release, state.bound);
+  if (hasWrongShape(args, isAcquire, acquire, acquireText)) {
+    state.sites.set(site.call, { messageId: 'fallbackResourceShape', auto: false });
+    return;
+  }
+  if (released.kind !== 'ok') {
+    const messageId = released.kind === 'exit' ? 'fallbackReleaseExit' : 'fallbackRelease';
+    state.sites.set(site.call, { messageId, auto: false });
+    return;
+  }
+  const text =
+    isAcquire && site.binding !== undefined
+      ? acquireStatement(sourceCode, state, site.binding, acquireText ?? '', released.text)
+      : finalizerStatement(sourceCode, filename, state, site, released.text);
+  state.edits.push({ range: rangeOf(site.statement), text });
+  state.sites.set(site.call, {
+    messageId: isAcquire ? 'autoResource' : 'autoFinalizer',
+    auto: true,
+  });
+  state.owner ??= site.call;
 }
 
 /** The statements of an op body function that bind or register resources, rewritten as `await using` declarations. */
@@ -88,58 +200,20 @@ export function planBody(
   const block = fn['body'];
   const statements =
     isRecord(block) && Array.isArray(block['body']) ? (block['body'] as readonly NodeRecord[]) : [];
-  const edits: Edit[] = [];
-  const sites = new Map<NodeRecord, SiteReport>();
-  const bound = new Set<string>();
-  const taken = new Set(identifierNames(fn));
-  let owner: NodeRecord | undefined;
-  let finalizers = 0;
+  const state: PlanState = {
+    edits: [],
+    sites: new Map(),
+    bound: new Set(),
+    taken: new Set(identifierNames(fn)),
+    owner: undefined,
+    finalizers: 0,
+  };
   for (const statement of statements) {
     const site = siteOf(statement, bindings);
-    if (site === undefined) {
-      edits.push(...(valueReadEdits(statement, bound) ?? []));
-      continue;
-    }
-    const args = site.call['arguments'] as readonly NodeRecord[];
-    const isAcquire = site.kind === 'acquire';
-    const acquire = isAcquire ? args[0] : undefined;
-    const release = isAcquire ? args[1] : args[0];
-    const acquireText =
-      acquire === undefined ? undefined : valueReadText(sourceCode, acquire, bound);
-    const released = releaseText(sourceCode, bindings, release, bound);
-    const wrongShape =
-      args.length !== (isAcquire ? 2 : 1) ||
-      acquire?.['type'] === 'SpreadElement' ||
-      (isAcquire && acquireText === undefined);
-    if (wrongShape) {
-      sites.set(site.call, { messageId: 'fallbackResourceShape', auto: false });
-      continue;
-    }
-    if (released.kind !== 'ok') {
-      const messageId = released.kind === 'exit' ? 'fallbackReleaseExit' : 'fallbackRelease';
-      sites.set(site.call, { messageId, auto: false });
-      continue;
-    }
-    let text: string;
-    if (isAcquire && site.binding !== undefined) {
-      text = `await using ${site.binding} = await use(resource(${acquireText ?? ''}, ${released.text}));`;
-      bound.add(site.binding);
-    } else {
-      finalizers += 1;
-      let name = finalizers === 1 ? FINALIZER_NAME : `${FINALIZER_NAME}${String(finalizers)}`;
-      while (taken.has(name)) {
-        finalizers += 1;
-        name = `${FINALIZER_NAME}${String(finalizers)}`;
-      }
-      const line = sourceCode.text.slice(0, rangeOf(site.statement)[0]).split('\n').length;
-      const noop = `op(${quoteOpName(siteNameOf(filename, line))})(async () => undefined)`;
-      text = `await using ${name} = await use(resource(${noop}, ${released.text}));`;
-    }
-    edits.push({ range: rangeOf(site.statement), text });
-    sites.set(site.call, { messageId: isAcquire ? 'autoResource' : 'autoFinalizer', auto: true });
-    owner ??= site.call;
+    if (site === undefined) state.edits.push(...(valueReadEdits(statement, state.bound) ?? []));
+    else planSite(sourceCode, bindings, filename, state, site);
   }
-  return { edits, sites, owner };
+  return { edits: state.edits, sites: state.sites, owner: state.owner };
 }
 
 /** Fix over the span of the edits of a body plan: from the first edit to the last. */

@@ -89,6 +89,11 @@ export const noAmbientDepsRule: YagniRule = defineYagniRule({
       });
     };
 
+    const isAmbient = (variable: Variable | null, identifier: NodeRecord, name: string): boolean =>
+      variable === null || variable.defs.length === 0
+        ? globals.has(name) || isProcessEnv(identifier)
+        : isModuleSingleton(variable);
+
     const checkBody = (fn: Node): void => {
       const record = asRecord(fn);
       if (!isFunctionNode(record) || !isOpBody(record, names)) return;
@@ -102,12 +107,7 @@ export const noAmbientDepsRule: YagniRule = defineYagniRule({
         const [start] = rangeOf(identifier);
         const key = String(start);
         if (reported.has(key) || allow.has(name)) continue;
-        const variable = reference.resolved;
-        const ambient =
-          variable === null || variable.defs.length === 0
-            ? globals.has(name) || isProcessEnv(identifier)
-            : isModuleSingleton(variable);
-        if (!ambient) continue;
+        if (!isAmbient(reference.resolved, identifier, name)) continue;
         reported.add(key);
         context.report({ node: asNode(identifier), messageId: 'ambientDep', data: { name } });
       }

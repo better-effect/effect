@@ -11,7 +11,7 @@ Rewrites:
 - Inside an op body the failure is read with `use`, never with `unwrap` (the rule leaves a call whose operand still has pending inner use unchanged, `autoRun` without a fix).
 - The deps argument is filled with `{}`. Options `{ signal }` move to the third argument; an options identifier is copied as is.
 - Inside `expect(...)` (tests) the subject is not an edge, so the call becomes `run(p, {}).then(expectOk)`: `expectOk` returns the value or throws an AssertionError carrying the failure message and the original error as `cause` (C-TEST expect, PT-12).
-- `Effect.flip` directly inside a runner (tests) becomes `expectFailure(await run(op, {}), 'Tag')`; the tag comes from a following `toBeInstanceOf(Class)` or `_tag` assertion on the same variable. When no tag can be found (T-1316: the failure comes from a service method, so the type does not name it) the awaited call still becomes a plain failure read, `await run(op, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)))`: the failure itself when the result is a failure, and the rejection the flipped promise would have raised otherwise (a defect, an abort). Only a flip that is not awaited at the call reports `fallbackFlipTag`, code unchanged. (T-1173) The flipped variable is a failure, which carries `name` and no `_tag`: every later `_tag` read of that variable (dot, optional or string-key spelling) is rewritten to `name`; other values are not touched.
+- `Effect.flip` directly inside a runner (tests) becomes `expectFailure(await run(op, {}), 'Tag')`; the tag comes from a following `toBeInstanceOf(Class)` or `_tag` assertion on the same variable. When no tag can be found (T-1316: the failure comes from a service method, so the type does not name it) the awaited call still becomes a plain failure read, `await run(op, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)))`: the failure itself when the result is a failure, and the rejection the flipped promise would have raised otherwise (a defect, an abort). Only a flip that is not awaited at the call reports `fallbackFlipTag`, code unchanged. (T-1173) The flipped variable is a failure, which carries `name` and no `_tag`: every later `_tag` read of that variable (dot, optional or string-key spelling) is rewritten to `name`; other values are not touched. (T-1363) The same holds for the `_tag` key of an expectation on that variable: the top-level key of the object given to `expect(error).toMatchObject(..)`, `.toEqual(..)`, `.toStrictEqual(..)` (also inside `expect.objectContaining(..)`) and the property name of `expect(error).toHaveProperty('_tag', ..)` become `name`; keys of nested objects and expectations on other values stay.
 - `runPromiseExit` becomes `run`; its exit usage is rewritten by recognised patterns: `Exit.isFailure(e)` gives `e.kind !== 'ok'`, `Exit.isSuccess(e)` gives `e.kind === 'ok'`, `Cause.squash(e.cause)` gives `e.kind === 'aborted' ? e.reason : e.kind === 'defect' ? e.defect : e.error` (the three non-ok kinds each read their own member: `reason` for aborted, `defect` for defect, `error` for failure). Other exit usage keeps working as a value (the value is now a result read by `kind`) and gets the fallback report `fallbackExitUsage`.
 - Synchronous runners: a call whose operand was already turned into a plain function in the same file (migrate-gen produced a function without `op(`) is unwrapped to the plain call; otherwise, when the enclosing function is already async, `unwrap(await run(...))` in place; otherwise report `fallbackRunSync` (code unchanged, R-01). A `runSync` whose operand is still an `Effect.gen` waits for migrate-gen (`pendingInner`).
 - `runFork` has no counterpart yet (D-05 open): report `fallbackRunFork`, code unchanged.
@@ -325,6 +325,67 @@ log(error.name, other._tag);
 ```
 
 ```gherkin
+@rule:migrate-run @fix:auto @T-1363 @map:Effect.flip @router:test/aws-secrets.test.ts:32
+Scenario: a `_tag` key in an expectation on the flipped failure becomes `name`
+  Given the test file with `await Effect.runPromise(Effect.flip(write))` and later `expect(error).toMatchObject({ _tag: 'OperatorCallFailed', message: expect.stringMatching(/^x/) })`
+  When the rule runs with --fix
+  Then the awaited call becomes the plain failure read as before
+  And the key `_tag` of the expectation object becomes `name`, the other keys stay
+```
+```ts
+const error = await Effect.runPromise(Effect.flip(write));
+expect(error).toMatchObject({
+  _tag: 'OperatorCallFailed',
+  message: expect.stringMatching(/^x/),
+});
+```
+```ts
+const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));
+expect(error).toMatchObject({
+  name: 'OperatorCallFailed',
+  message: expect.stringMatching(/^x/),
+});
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @T-1363 @map:Effect.flip
+Scenario: other expectation spellings on the flipped failure read `name`
+  Given the test file with a flipped failure `error` and later `expect(error).toEqual({ '_tag': 'A' })`, `expect(error).toMatchObject(expect.objectContaining({ _tag: 'B' }))` and `expect(error).toHaveProperty('_tag', 'C')`
+  When the rule runs with --fix
+  Then each of the three `_tag` spellings becomes `name`
+```
+```ts
+const error = await Effect.runPromise(Effect.flip(write));
+expect(error).toEqual({ '_tag': 'A' });
+expect(error).toMatchObject(expect.objectContaining({ _tag: 'B' }));
+expect(error).toHaveProperty('_tag', 'C');
+```
+```ts
+const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));
+expect(error).toEqual({ name: 'A' });
+expect(error).toMatchObject(expect.objectContaining({ name: 'B' }));
+expect(error).toHaveProperty('name', 'C');
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @T-1363 @map:Effect.flip
+Scenario: a `_tag` key of data stays (exceptional)
+  Given the test file with a flipped failure `error`, an expectation `expect(other).toMatchObject({ _tag: 'D' })` on an unrelated value and `expect(error).toMatchObject({ cause: { _tag: 'E' } })` with the key inside a nested object
+  When the rule runs with --fix
+  Then both `_tag` keys stay as written
+```
+```ts
+const error = await Effect.runPromise(Effect.flip(write));
+expect(other).toMatchObject({ _tag: 'D' });
+expect(error).toMatchObject({ cause: { _tag: 'E' } });
+```
+```ts
+const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));
+expect(other).toMatchObject({ _tag: 'D' });
+expect(error).toMatchObject({ cause: { _tag: 'E' } });
+```
+
+```gherkin
 @rule:migrate-run @fix:none @T-1316 @map:Effect.runSync @pr55:test/endpoint.test.ts:79
 Scenario: runSync of an imported operand inside an assertion arrow reports and changes nothing
   Given the test file `src/sample.test.ts` with `expect(() => Effect.runSync(requireKey(k))).toThrow(/x/)` where `requireKey` is imported
@@ -521,7 +582,7 @@ expect(await run(p, deps).then(expectOk)).toBe(1);
 Scenario: a factory map handed to run as deps is built first
   Given a constant that is an object literal whose members are all arrow functions (a factory map left by migrate-services) and `run(p, flaky)`
   When the rule runs with --fix
-  Then it reports `autoRunFactoryDeps` at 3:17 and the deps argument becomes the built deps of `wire(flaky)`: `run(op('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {})`
+  Then it reports `autoRunFactoryDeps` at 3:17, the wiring `const flakyWiring = wire(flaky, { retryFailedBuild: false });` is written in front of the statement that holds the run (T-1334: the run is at module level, so the wiring is made once and not inside the wrapper op), and the deps argument becomes its built deps: `run(op('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {})`
 ```
 ```ts
 const flaky = { store: () => impl };
@@ -529,7 +590,8 @@ const r = await run(p, flaky);
 ```
 ```ts
 const flaky = { store: () => impl };
-const r = await run(op('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});
+const flakyWiring = wire(flaky, { retryFailedBuild: false });
+const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {});
 ```
 
 ```gherkin
@@ -537,7 +599,7 @@ const r = await run(op('sample_L3')(async ({ use }) => use(provide(p, await use(
 Scenario: a factory map returned by a function of the file with a factory map return type is built before the run
   Given `function makeStoreLayer(): { store: () => Store }`, `const flaky = makeStoreLayer()` and `run(p, flaky)`
   When the rule runs with --fix
-  Then it reports `autoRunFactoryDeps` at 4:17 and the deps are built with `wire(flaky)` as above, the wrapper named `sample_L4` (a plain object of values is never wrapped)
+  Then it reports `autoRunFactoryDeps` at 4:17 and the deps are built with a hoisted `flakyWiring` as above, the wrapper named `sample_L4` (a plain object of values is never wrapped)
 ```
 ```ts
 function makeStoreLayer(): { store: () => Store } { return { store: () => impl }; }
@@ -547,7 +609,8 @@ const r = await run(p, flaky);
 ```ts
 function makeStoreLayer(): { store: () => Store } { return { store: () => impl }; }
 const flaky = makeStoreLayer();
-const r = await run(op('sample_L4')(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});
+const flakyWiring = wire(flaky, { retryFailedBuild: false });
+const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {});
 ```
 
 ```gherkin
@@ -781,7 +844,7 @@ const logged = provide(loggedLoad('b'), { ...okStore, ...{ log: collectLogs(line
 
 ## Named ops (SP-15, DL-50, DV-37, T-1053b)
 
-The only op this rule writes is the wrapper of a factory map run (`autoRunFactoryDeps`): `op()(async ({ use }) => use(provide(operand, await use(wire(map).deps))))`. It is named where it is defined, in its final SP-15 form, `op<Spec>('name')(async (ctx) => …)`: the name is the string argument of `op` and the body stays an arrow. The wrapper is an argument of `run`, so it has no binding of its own and is always named by the fallback site name `<file stem>_L<line>`, the line being that of the `run` call; the const that receives the `run` result is a promise, not the op, so it never lends its name. A name that the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` stays an arrow and is named like any other op. Naming is shared with migrate-combinators (`kit/op-naming.ts`).
+The only op this rule writes is the wrapper of a factory map run (`autoRunFactoryDeps`): `op()(async ({ use }) => use(provide(operand, await use(wiring.deps))))` (the wiring is `wire(map, { retryFailedBuild: false })`, made in front of the run when that is allowed, see the T-1334 section, else inside the wrapper). It is named where it is defined, in its final SP-15 form, `op<Spec>('name')(async (ctx) => …)`: the name is the string argument of `op` and the body stays an arrow. The wrapper is an argument of `run`, so it has no binding of its own and is always named by the fallback site name `<file stem>_L<line>`, the line being that of the `run` call; the const that receives the `run` result is a promise, not the op, so it never lends its name. A name that the body already mentions as an identifier gets the suffix `Op`. A body that uses `this` or `arguments` stays an arrow and is named like any other op. Naming is shared with migrate-combinators (`kit/op-naming.ts`).
 
 ```gherkin
 @rule:migrate-run @fix:auto @SP-15 @DL-50 @DV-37 @T-1053b @map:Layer.succeed
@@ -796,7 +859,8 @@ const r = await run(p, flaky);
 ```
 ```ts
 const flaky = { store: () => impl };
-const r = await run(op('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});
+const flakyWiring = wire(flaky, { retryFailedBuild: false });
+const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {});
 ```
 
 ```gherkin
@@ -812,7 +876,8 @@ const pending = run(p, flaky);
 ```
 ```ts
 const flaky = { store: () => impl };
-const pending = run(op('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});
+const flakyWiring = wire(flaky, { retryFailedBuild: false });
+const pending = run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {});
 ```
 
 ```gherkin
@@ -828,7 +893,8 @@ const r = await run(sample_L3, flaky);
 ```
 ```ts
 const flaky = { store: () => impl };
-const r = await run(op('sample_L3Op')(async ({ use }) => use(provide(sample_L3, await use(wire(flaky).deps)))), {});
+const flakyWiring = wire(flaky, { retryFailedBuild: false });
+const r = await run(op<{ errors: ErrorOf<typeof sample_L3> | WireErrors<typeof flaky> }>('sample_L3Op')(async ({ use }) => use(provide(sample_L3, await use(flakyWiring.deps)))), {});
 ```
 
 ```gherkin
@@ -844,7 +910,8 @@ const r = await run(this.build(), flaky);
 ```
 ```ts
 const flaky = { store: () => impl };
-const r = await run(op('sample_L3')(async ({ use }) => use(provide(this.build(), await use(wire(flaky).deps)))), {});
+const flakyWiring = wire(flaky, { retryFailedBuild: false });
+const r = await run(op('sample_L3')(async ({ use }) => use(provide(this.build(), await use(flakyWiring.deps)))), {});
 ```
 
 ```gherkin
@@ -858,6 +925,138 @@ Scenario: a run whose deps are a plain object is left alone
 const deps = { store: impl };
 const r = await run(p, deps);
 ```
+
+## Built deps never retry a failed build (T-1181, SP-14, DL-56, DV-34)
+
+The wrapper of a factory map run builds the deps with `wire(map, { retryFailedBuild: false })`. Core `wire` retries a failed build by default (`WIRE_DEFAULTS.retryFailedBuild`), which Effect's runtime does not, so the migrated call states `false` to keep the old behaviour. The option text comes from `kit/wire-options.ts`, shared with migrate-services.
+
+```gherkin
+@rule:migrate-run @fix:auto @SP-14 @DL-56 @DV-34
+Scenario: the built deps carry retryFailedBuild false
+  Given `const flaky = { store: () => impl }` and `run(p, flaky)`
+  When the rule runs with --fix
+  Then the wiring `const flakyWiring = wire(flaky, { retryFailedBuild: false });` is written before the run and the wrapper reads `flakyWiring.deps`
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @SP-14 @DL-56 @DV-34
+Scenario: run options still move after the empty deps and the option stays on the wire call
+  Given `run(p, flaky, { signal })`
+  When the rule runs with --fix
+  Then the wiring keeps `{ retryFailedBuild: false }`, the wrapper reads `flakyWiring.deps` and `{ signal }` is the third argument after `{}`
+```
+
+```gherkin
+@rule:migrate-run @SP-14 @DL-56 @DV-34
+Scenario: an already migrated run is left alone (the fix is idempotent)
+  Given `run(op('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }).deps)))), {})`
+  When the rule runs
+  Then it reports nothing
+```
+## The wiring of a module-level run is made once, outside the wrapper op (T-1334, router upgrade T-852 run 2)
+
+Router evidence (T-852, read only): `Effect.runPromiseExit(main.pipe(Effect.provide(plainLogger)))` at module level of `src/cli/ensure-endpoint.ts` became `run(op('ensure_endpoint_L122')(async ({ use }) => use(provide(main, await use(wire(plainLogger, ...).deps)))), {})`; `wire` inside the wrapper op is what `no-handle-in-op-body` reports. The call is the whole program of a CLI, so the wiring belongs in front of it.
+
+Rules of the rewrite: when the `run` call sits at module level (no function around it), the factory map is a `const` declared at module level before the statement that holds the run, and no other `run` call of the file hands the same map over, the wiring `const <map>Wiring = wire(<map>, { retryFailedBuild: false });` is written in front of that statement (its comment block stays attached to the statement) and the wrapper reads `<map>Wiring.deps`. In every other case the wiring stays inside the wrapper (a run inside a function or a test wants deps built per run; two runs would write the same name twice; a name that is taken or a map that is declared later cannot be used in front).
+
+```gherkin
+@rule:migrate-run @fix:auto @T-1334 @map:Layer.succeed @router:src/cli/ensure-endpoint.ts:143
+Scenario: an exported module-level run gets its wiring in front of the export
+  Given `const flaky = { store: () => impl }` and `export const r = await run(p, flaky);`
+  When the rule runs with --fix
+  Then it reports `autoRunFactoryDeps` at 3:24
+  And `const flakyWiring = wire(flaky, { retryFailedBuild: false });` is written between the two lines and the run reads `flakyWiring.deps`
+```
+```ts
+const flaky = { store: () => impl };
+export const r = await run(p, flaky);
+```
+```ts
+const flaky = { store: () => impl };
+const flakyWiring = wire(flaky, { retryFailedBuild: false });
+export const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {});
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @T-1334 @map:Layer.succeed
+Scenario: a run inside a function keeps the wiring inside the wrapper (valid, per-run deps)
+  Given `run(p, flaky)` inside the async function `go`
+  When the rule runs with --fix
+  Then the wrapper builds `wire(flaky, { retryFailedBuild: false }).deps` and no wiring is written in front
+```
+```ts
+const flaky = { store: () => impl };
+async function go() {
+  return await run(p, flaky);
+}
+```
+```ts
+const flaky = { store: () => impl };
+async function go() {
+  return await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }).deps)))), {});
+}
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @T-1334 @map:Layer.succeed
+Scenario: a name that is taken keeps the wiring inside the wrapper (exceptional)
+  Given a module-level `flakyWiring` that is not a wiring and `run(p, flaky)` at module level
+  When the rule runs with --fix
+  Then the wrapper builds `wire(flaky, { retryFailedBuild: false }).deps` in place
+```
+```ts
+const flaky = { store: () => impl };
+const flakyWiring = 1;
+const r = await run(p, flaky);
+```
+```ts
+const flaky = { store: () => impl };
+const flakyWiring = 1;
+const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }).deps)))), {});
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @T-1334 @map:Layer.succeed
+Scenario: two module-level runs of the same map keep their wirings inside the wrappers (exceptional)
+  Given `run(p, flaky)` and `run(q, flaky)` at module level
+  When the rule runs with --fix
+  Then both wrappers build `wire(flaky, { retryFailedBuild: false }).deps` in place, so no name is written twice
+```
+```ts
+const flaky = { store: () => impl };
+const a = await run(p, flaky);
+const b = await run(q, flaky);
+```
+```ts
+const flaky = { store: () => impl };
+const a = await run(op('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }).deps)))), {});
+const a = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }).deps)))), {});
+```
+
+```gherkin
+@rule:migrate-run @fix:auto @T-1334 @map:Layer.succeed
+Scenario: a map declared after the run keeps the wiring inside the wrapper (exceptional)
+  Given `run(p, later)` on line 2 and `const later = { store: () => impl }` on line 3
+  When the rule runs with --fix
+  Then the wrapper builds `wire(later, { retryFailedBuild: false }).deps` in place, because a wiring in front would read `later` before it exists
+```
+```ts
+const r = await run(p, later);
+const later = { store: () => impl };
+```
+```ts
+const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof later> }>('sample_L2')(async ({ use }) => use(provide(p, await use(wire(later, { retryFailedBuild: false }).deps)))), {});
+const later = { store: () => impl };
+```
+
+```gherkin
+@rule:migrate-run @T-1334
+Scenario: the hoisted output is clean (idempotent)
+  Given `const flakyWiring = wire(flaky, { retryFailedBuild: false });` in front of `run(op('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {})`
+  When the rule runs
+  Then it reports nothing
+```
+
 Unit tests are generated from this BDD description.
 */
 
@@ -874,6 +1073,27 @@ const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
+  {
+    name: '[migrate-run][T-1334] an already hoisted factory run is left alone',
+    code: withHeader(
+      lines(
+        'const flaky = { store: () => impl };',
+        'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {});",
+      ),
+    ),
+    filename: 'src/sample.ts',
+  },
+  {
+    name: '[migrate-run][SP-14] an already migrated factory run with retryFailedBuild false is left alone',
+    code: withHeader(
+      lines(
+        'const flaky = { store: () => impl };',
+        "const r = await run(op('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }).deps)))), {});",
+      ),
+    ),
+    filename: 'src/sample.ts',
+  },
   {
     name: '[migrate-run] SP-15 a run whose deps are a plain object is left alone',
     code: withHeader(lines('const deps = { store: impl };', 'const r = await run(p, deps);')),
@@ -920,6 +1140,109 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
+  {
+    name: '[migrate-run][T-1334] an exported module-level run gets its wiring in front of the export',
+    code: withHeader(
+      lines('const flaky = { store: () => impl };', 'export const r = await run(p, flaky);'),
+    ),
+    filename: 'src/sample.ts',
+    errors: [reportAt('autoRunFactoryDeps', 3, 24)],
+    output: withHeader(
+      lines(
+        'const flaky = { store: () => impl };',
+        'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+        "export const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {});",
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run][T-1334] a run inside a function keeps the wiring inside the wrapper',
+    code: withHeader(
+      lines(
+        'const flaky = { store: () => impl };',
+        'async function go() {',
+        '  return await run(p, flaky);',
+        '}',
+      ),
+    ),
+    filename: 'src/sample.ts',
+    errors: [reportAt('autoRunFactoryDeps', 4, 16)],
+    output: withHeader(
+      lines(
+        'const flaky = { store: () => impl };',
+        'async function go() {',
+        "  return await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }).deps)))), {});",
+        '}',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run][T-1334] a taken wiring name keeps the wiring inside the wrapper',
+    code: withHeader(
+      lines(
+        'const flaky = { store: () => impl };',
+        'const flakyWiring = 1;',
+        'const r = await run(p, flaky);',
+      ),
+    ),
+    filename: 'src/sample.ts',
+    errors: [reportAt('autoRunFactoryDeps', 4, 17)],
+    output: withHeader(
+      lines(
+        'const flaky = { store: () => impl };',
+        'const flakyWiring = 1;',
+        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }).deps)))), {});",
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run][T-1334] two module-level runs of one map keep their wirings inside the wrappers',
+    code: withHeader(
+      lines(
+        'const flaky = { store: () => impl };',
+        'const a = await run(p, flaky);',
+        'const b = await run(q, flaky);',
+      ),
+    ),
+    filename: 'src/sample.ts',
+    errors: [reportAt('autoRunFactoryDeps', 3, 17), reportAt('autoRunFactoryDeps', 4, 17)],
+    output: withHeader(
+      lines(
+        'const flaky = { store: () => impl };',
+        "const a = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }).deps)))), {});",
+        "const b = await run(op<{ errors: ErrorOf<typeof q> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(q, await use(wire(flaky, { retryFailedBuild: false }).deps)))), {});",
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run][T-1334] a map declared after the run keeps the wiring inside the wrapper',
+    code: withHeader(
+      lines('const r = await run(p, later);', 'const later = { store: () => impl };'),
+    ),
+    filename: 'src/sample.ts',
+    errors: [reportAt('autoRunFactoryDeps', 2, 17)],
+    output: withHeader(
+      lines(
+        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof later> }>('sample_L2')(async ({ use }) => use(provide(p, await use(wire(later, { retryFailedBuild: false }).deps)))), {});",
+        'const later = { store: () => impl };',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run][SP-14] run options move after the empty deps and the wire call keeps retryFailedBuild false',
+    code: withHeader(
+      lines('const flaky = { store: () => impl };', 'const r = await run(p, flaky, { signal });'),
+    ),
+    filename: 'src/sample.ts',
+    errors: [reportAt('autoRunFactoryDeps', 3, 17)],
+    output: withHeader(
+      lines(
+        'const flaky = { store: () => impl };',
+        'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {}, { signal });",
+      ),
+    ),
+  },
   {
     name: '[migrate-run] a provided op handed to run in a test moves the provided deps to the run argument',
     code: withHeader('const r = await run(Effect.provide(p, deps), {});'),
@@ -1175,6 +1498,69 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
+    name: '[migrate-run] a `_tag` key in an expectation on the flipped failure becomes `name`',
+    code: withHeader(
+      lines(
+        'const error = await Effect.runPromise(Effect.flip(write));',
+        'expect(error).toMatchObject({',
+        "  _tag: 'OperatorCallFailed',",
+        '  message: expect.stringMatching(/^x/),',
+        '});',
+      ),
+    ),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        "const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));",
+        'expect(error).toMatchObject({',
+        "  name: 'OperatorCallFailed',",
+        '  message: expect.stringMatching(/^x/),',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] other expectation spellings on the flipped failure read `name`',
+    code: withHeader(
+      lines(
+        'const error = await Effect.runPromise(Effect.flip(write));',
+        "expect(error).toEqual({ '_tag': 'A' });",
+        "expect(error).toMatchObject(expect.objectContaining({ _tag: 'B' }));",
+        "expect(error).toHaveProperty('_tag', 'C');",
+      ),
+    ),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        "const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));",
+        "expect(error).toEqual({ name: 'A' });",
+        "expect(error).toMatchObject(expect.objectContaining({ name: 'B' }));",
+        "expect(error).toHaveProperty('name', 'C');",
+      ),
+    ),
+  },
+  {
+    name: '[migrate-run] a `_tag` key of data stays',
+    code: withHeader(
+      lines(
+        'const error = await Effect.runPromise(Effect.flip(write));',
+        "expect(other).toMatchObject({ _tag: 'D' });",
+        "expect(error).toMatchObject({ cause: { _tag: 'E' } });",
+      ),
+    ),
+    filename: 'src/sample.test.ts',
+    errors: [report('autoRun')],
+    output: withHeader(
+      lines(
+        "const error = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));",
+        "expect(other).toMatchObject({ _tag: 'D' });",
+        "expect(error).toMatchObject({ cause: { _tag: 'E' } });",
+      ),
+    ),
+  },
+  {
     name: '[migrate-run] runSync of an imported operand inside an assertion arrow reports and changes nothing',
     code: withHeader('expect(() => Effect.runSync(requireKey(k))).toThrow(/x/);'),
     filename: 'src/sample.test.ts',
@@ -1407,7 +1793,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const flaky = { store: () => impl };',
-        "const r = await run(op('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});",
+        'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {});",
       ),
     ),
   },
@@ -1426,7 +1813,8 @@ const invalid: InvalidCase[] = [
       lines(
         'function makeStoreLayer(): { store: () => Store } { return { store: () => impl }; }',
         'const flaky = makeStoreLayer();',
-        "const r = await run(op('sample_L4')(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});",
+        'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {});",
       ),
     ),
   },
@@ -1440,7 +1828,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const flaky = { store: () => impl };',
-        "const pending = run(op('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky).deps)))), {});",
+        'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+        "const pending = run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {});",
       ),
     ),
   },
@@ -1454,7 +1843,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const flaky = { store: () => impl };',
-        "const r = await run(op('sample_L3Op')(async ({ use }) => use(provide(sample_L3, await use(wire(flaky).deps)))), {});",
+        'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+        "const r = await run(op<{ errors: ErrorOf<typeof sample_L3> | WireErrors<typeof flaky> }>('sample_L3Op')(async ({ use }) => use(provide(sample_L3, await use(flakyWiring.deps)))), {});",
       ),
     ),
   },
@@ -1468,7 +1858,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const flaky = { store: () => impl };',
-        "const r = await run(op('sample_L3')(async ({ use }) => use(provide(this.build(), await use(wire(flaky).deps)))), {});",
+        'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+        "const r = await run(op('sample_L3')(async ({ use }) => use(provide(this.build(), await use(flakyWiring.deps)))), {});",
       ),
     ),
   },

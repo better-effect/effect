@@ -1,16 +1,20 @@
 import type { SourceCode } from '@oxlint/plugins';
+import { isEmitted } from '../../kit/emitted-names.ts';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { durationToMs } from '../../kit/duration.ts';
-import { resolveEffectMember } from '../../kit/effect-bindings.ts';
-import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
+import type { EffectMember } from '../../kit/effect-bindings.ts';
+import { coreCalleeOf } from '../../kit/core-callee.ts';
+import type { CoreCallee } from '../../kit/core-callee.ts';
 import { depKey } from '../../kit/names.ts';
+import { callSpecOf, effectFormOf } from '../migrate-combinators/suggest.ts';
+import { failureStatementRange, isFailure } from './failure.ts';
+import type { FailureScope } from './failure.ts';
 import { newState } from './spec.ts';
 import type { SpecState } from './spec.ts';
 import type { ContextMember } from '../../kit/text.ts';
 import type { GenSite, SiteLookup } from './site.ts';
-
-type Bindings = ReadonlyMap<string, EffectBinding>;
 
 /** Result of analysing one generator site. */
 export type Analysis =
@@ -19,9 +23,7 @@ export type Analysis =
   | { readonly kind: 'ok'; readonly state: SpecState; readonly body: string };
 
 /** What the analysis needs from the rule. */
-export interface BodyEnv {
-  readonly sourceCode: SourceCode;
-  readonly bindings: Bindings;
+export interface BodyEnv extends FailureScope {
   /** Names whose `yield*` reads a memoised function: listed by `memoExports` or a same-file cache construction. */
   readonly memos: ReadonlySet<string>;
   lookup(call: NodeRecord): SiteLookup;
@@ -74,42 +76,37 @@ export function positionOk(node: NodeRecord): boolean {
     case 'ExpressionStatement':
     case 'ReturnStatement':
       return true;
-    case 'MemberExpression': {
-      const outer = parentOf(parent);
-      return (
-        parent['object'] === node &&
-        outer !== undefined &&
-        isYield(outer) &&
-        outer['argument'] === parent &&
-        serviceOperand(node['argument']) !== undefined
-      );
-    }
+    case 'MemberExpression':
+      return isServiceMemberObject(node, parent);
     default:
       return false;
   }
 }
 
-/** True when the operand ends the body (`return fail(...)`), so its rewrite only fits a statement-like position. */
-function isFailure(operand: unknown, bindings: Bindings): boolean {
-  if (!isRecord(operand)) return false;
-  if (operand['type'] === 'NewExpression') return true;
-  const callee = operand['callee'];
-  if (operand['type'] !== 'CallExpression' || !isRecord(callee)) return false;
-  if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return false;
-  const used = resolveEffectMember(asNode(callee), bindings);
-  return used?.module === 'Effect' && used.member === 'fail';
+/** True for the `yield* Service` object of `(yield* Service).member` that is itself the operand of a `yield*`. */
+function isServiceMemberObject(node: NodeRecord, member: NodeRecord): boolean {
+  const outer = parentOf(member);
+  return (
+    member['object'] === node &&
+    outer !== undefined &&
+    isYield(outer) &&
+    outer['argument'] === member &&
+    serviceOperand(node['argument']) !== undefined
+  );
 }
 
 /**
  * True when a `yield*` sits inside a larger expression (call argument, operand of an operator, object member, ...)
- * where its value is replaced in place (T-1313). A failure operand needs a statement-like position (`positionOk`),
- * and a yield inside another yield's operand would leave a raw `yield*` in the copied operand text.
+ * where its value is replaced in place (T-1313). A failure operand must end a statement, which then becomes
+ * `return fail(...)` (T-1378), and a yield inside another yield's operand is rewritten first (T-1330): the outer
+ * operand text is copied with the inner yields already replaced.
  */
-export function inlinePositionOk(node: NodeRecord, bindings: Bindings): boolean {
+export function inlinePositionOk(node: NodeRecord, scope: FailureScope): boolean {
+  if (isFailure(node['argument'], scope.bindings)) {
+    return failureStatementRange(node, scope) !== undefined;
+  }
   if (positionOk(node)) return true;
-  if (isFailure(node['argument'], bindings)) return false;
   for (let up = parentOf(node); up !== undefined; up = parentOf(up)) {
-    if (up['type'] === 'YieldExpression') return false;
     if (FUNCTIONS.has(String(up['type']))) return true;
   }
   return false;
@@ -120,38 +117,57 @@ export interface Collected {
   pending: boolean;
 }
 
+/** One walk over a generator body: the environment and what it found so far. */
+interface BodyWalk {
+  readonly env: BodyEnv;
+  readonly found: Collected;
+}
+
+/** A `this` where it is still the generator's own, or a `yield` with no in-place rewrite. */
+function isBlockingShape(
+  node: NodeRecord,
+  type: string,
+  thisOk: boolean,
+  scope: FailureScope,
+): boolean {
+  if (type === 'ThisExpression') return thisOk;
+  return (
+    type === 'YieldExpression' && (node['delegate'] !== true || !inlinePositionOk(node, scope))
+  );
+}
+
+/** True when the walk stops at `call`: a manual shape, or an inner generator site (pending unless it is manual). */
+function stopsAtCall(walk: BodyWalk, call: NodeRecord): boolean {
+  const looked = walk.env.lookup(call);
+  if (looked.kind === 'none') return false;
+  if (looked.kind === 'site' && walk.env.analyze(call).kind !== 'manual') walk.found.pending = true;
+  return true;
+}
+
+/** A nested generator blocks the rewrite; another nested function keeps `this` only when it is an arrow. */
+function walkFunction(walk: BodyWalk, fn: NodeRecord, thisOk: boolean): void {
+  if (fn['generator'] === true) {
+    walk.found.issues.push(fn);
+    return;
+  }
+  for (const child of childNodes(fn)) walkBody(walk, child, thisOk);
+}
+
+function walkBody(walk: BodyWalk, node: NodeRecord, thisOk: boolean): void {
+  const type = String(node['type']);
+  if (FUNCTIONS.has(type)) {
+    walkFunction(walk, node, type === 'ArrowFunctionExpression' && thisOk);
+    return;
+  }
+  if (type === 'CallExpression' && stopsAtCall(walk, node)) return;
+  if (isBlockingShape(node, type, thisOk, walk.env)) walk.found.issues.push(node);
+  for (const child of childNodes(node)) walkBody(walk, child, thisOk);
+}
+
 /** Shapes inside a generator body that block the rewrite, and whether an inner generator is still pending. */
 export function collect(site: GenSite, env: BodyEnv): Collected {
   const found: Collected = { issues: [], pending: false };
-  const walk = (node: NodeRecord, thisOk: boolean): void => {
-    const type = String(node['type']);
-    if (FUNCTIONS.has(type)) {
-      if (node['generator'] === true) {
-        found.issues.push(node);
-        return;
-      }
-      for (const child of childNodes(node))
-        walk(child, type === 'ArrowFunctionExpression' && thisOk);
-      return;
-    }
-    if (type === 'CallExpression') {
-      const looked = env.lookup(node);
-      if (looked.kind === 'manual') return;
-      if (looked.kind === 'site') {
-        if (env.analyze(node).kind !== 'manual') found.pending = true;
-        return;
-      }
-    }
-    if (type === 'ThisExpression' && thisOk) found.issues.push(node);
-    if (
-      type === 'YieldExpression' &&
-      (node['delegate'] !== true || !inlinePositionOk(node, env.bindings))
-    ) {
-      found.issues.push(node);
-    }
-    for (const child of childNodes(node)) walk(child, thisOk);
-  };
-  walk(site.fn['body'] as NodeRecord, true);
+  walkBody({ env, found }, site.fn['body'] as NodeRecord, true);
   return found;
 }
 
@@ -188,14 +204,19 @@ function memberTypeText(source: SourceCode, node: unknown): string | undefined {
   return isRecord(inner) ? source.getText(asNode(inner)) : undefined;
 }
 
-/** Spec members declared by the type argument of an inline `op<S>()(...)` operand. */
-function inlineOpSpec(source: SourceCode, operand: NodeRecord): { errors?: string; deps?: string } {
-  const inner = operand['callee'];
-  if (!isRecord(inner)) return {};
+/** The type literal given as the first type argument of `inner` (`op<{ ... }>`), or undefined. */
+function typeLiteralArgument(inner: unknown): NodeRecord | undefined {
+  if (!isRecord(inner)) return undefined;
   const holder = inner['typeArguments'] ?? inner['typeParameters'];
   const params = isRecord(holder) && Array.isArray(holder['params']) ? holder['params'] : [];
   const literal: unknown = params[0];
-  if (!isRecord(literal) || literal['type'] !== 'TSTypeLiteral') return {};
+  return isRecord(literal) && literal['type'] === 'TSTypeLiteral' ? literal : undefined;
+}
+
+/** Spec members declared by the type argument of an inline `op<S>()(...)` operand. */
+function inlineOpSpec(source: SourceCode, operand: NodeRecord): { errors?: string; deps?: string } {
+  const literal = typeLiteralArgument(operand['callee']);
+  if (literal === undefined) return {};
   const spec: { errors?: string; deps?: string } = {};
   for (const member of literal['members'] as readonly NodeRecord[]) {
     const key = nameOf(member['key']);
@@ -203,6 +224,13 @@ function inlineOpSpec(source: SourceCode, operand: NodeRecord): { errors?: strin
     if (text !== undefined && (key === 'errors' || key === 'deps')) spec[key] = text;
   }
   return spec;
+}
+
+/** `text` (the source of `node`) called with no arguments: bare for a name or a member, else parenthesised. */
+export function calledText(node: NodeRecord, text: string): string {
+  return node['type'] === 'Identifier' || node['type'] === 'MemberExpression'
+    ? `${text}()`
+    : `(${text})()`;
 }
 
 const CONTEXT_NAMES: readonly ContextMember[] = [
@@ -266,15 +294,23 @@ function capitalised(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
+/** Rewrite of the single argument of an Effect constructor call, or undefined when it has none. */
+type EffectLeaf = (value: NodeRecord, parent: NodeRecord | undefined) => string | undefined;
+
 class Renderer {
   readonly state = newState();
   readonly rejected: NodeRecord[] = [];
   private readonly env: BodyEnv;
   /** Body locals bound by `const local = yield* memo`, to the memo name (T-1261). */
   private readonly memoLocals = new Map<string, string>();
+  /** Core callees, then `effect` members: an operand still in its Effect form is read as its core form (T-1370). */
+  private readonly combinatorOf: CoreCallee;
 
   constructor(env: BodyEnv, body: NodeRecord) {
     this.env = env;
+    const coreOf = coreCalleeOf(env.sourceCode);
+    this.combinatorOf = (callee) =>
+      coreOf(callee) ?? effectFormOf(effectMemberOf(callee, env.bindings));
     const locals = bodyLocals(body);
     for (const member of CONTEXT_NAMES) {
       if (locals.has(member)) this.state.aliases.set(member, `ctx${capitalised(member)}`);
@@ -290,23 +326,30 @@ class Renderer {
     return this.env.sourceCode.getText(asNode(node));
   }
 
+  /**
+   * `node` with every top yield replaced; a failure that ends a statement replaces the whole statement (up to its
+   * semicolon) with `return fail(...)` (T-1378).
+   */
   node(node: NodeRecord): string {
     const [start, end] = rangeOf(node);
     const source = this.env.sourceCode.text;
     let out = '';
     let position = start;
     for (const y of topYields(node)) {
-      const [yStart, yEnd] = rangeOf(y);
-      out += source.slice(position, yStart) + this.yielded(y);
-      position = yEnd;
+      const statement = failureStatementRange(y, this.env);
+      const [from, to] = statement ?? rangeOf(y);
+      out += source.slice(position, from) + (statement === undefined ? '' : 'return ');
+      out += this.yielded(y);
+      position = to;
     }
     return out + source.slice(position, end);
   }
 
   private use(operand: NodeRecord, error: string, deps: string | undefined): string {
+    const text = this.node(operand);
     this.state.context.add('use');
     this.state.refs.push({ error, deps, operand });
-    return `await ${this.m('use')}(${this.text(operand)})`;
+    return `await ${this.m('use')}(${text})`;
   }
 
   private service(klass: string): string {
@@ -334,119 +377,157 @@ class Renderer {
   }
 
   private operand(operand: NodeRecord, parent: NodeRecord | undefined): string | undefined {
-    const state = this.state;
-    const memo = this.memoRead(operand, parent);
-    if (memo !== undefined) return memo;
-    const klass = serviceOperand(operand);
-    if (klass !== undefined) {
-      if (parent?.['type'] === 'VariableDeclarator') {
-        const id = nameOf(parent['id']);
-        if (id !== undefined) state.serviceVars.set(id, klass);
-      }
-      return `${this.m('deps')}.${this.service(klass)}`;
-    }
-    const member = serviceMember(operand);
-    if (member !== undefined) {
-      const key = this.service(member.klass);
-      state.context.add('use');
-      state.refs.push({
-        error: `ErrorOf<${member.klass}['${member.member}']>`,
-        deps: undefined,
-        operand,
-      });
-      return `await ${this.m('use')}(${this.m('deps')}.${key}.${member.member})`;
-    }
-    const type = String(operand['type']);
-    const callee = type === 'CallExpression' ? operand['callee'] : operand;
-    if (isRecord(callee) && callee['type'] === 'MemberExpression' && callee['computed'] !== true) {
-      const owner = state.serviceVars.get(nameOf(callee['object']) ?? '');
-      const name = nameOf(callee['property']);
-      if (owner !== undefined && name !== undefined) {
-        const member = `${owner}['${name}']`;
-        return this.use(
-          operand,
-          type === 'CallExpression' ? `ErrorOf<ReturnType<${member}>>` : `ErrorOf<${member}>`,
-          undefined,
-        );
-      }
-    }
-    if (type === 'MemberExpression' || type === 'Identifier') {
-      const resolved = resolveEffectMember(asNode(operand), this.env.bindings);
-      if (resolved?.module === 'Clock' && resolved.member === 'currentTimeMillis') {
-        state.context.add('now');
-        return `${this.m('now')}()`;
-      }
-    }
-    if (type === 'NewExpression') return this.fail(operand, parent);
-    if (type !== 'CallExpression') {
-      const effectMember =
-        type === 'MemberExpression' || type === 'Identifier'
-          ? resolveEffectMember(asNode(operand), this.env.bindings)
-          : undefined;
-      return effectMember === undefined
-        ? this.query(operand, operand)
-        : this.use(operand, '', undefined);
-    }
-    return this.call(operand, parent);
+    return (
+      this.memoRead(operand, parent) ??
+      this.serviceRead(operand, parent) ??
+      this.serviceMemberRead(operand) ??
+      this.serviceVarRead(operand) ??
+      this.clockRead(operand) ??
+      this.plainOperand(operand, parent)
+    );
   }
 
-  private fail(error: NodeRecord, parent: NodeRecord | undefined): string | undefined {
+  /** `yield* Service` reads the service from the deps (and records the local it is bound to). */
+  private serviceRead(operand: NodeRecord, parent: NodeRecord | undefined): string | undefined {
+    const klass = serviceOperand(operand);
+    if (klass === undefined) return undefined;
+    const id = parent?.['type'] === 'VariableDeclarator' ? nameOf(parent['id']) : undefined;
+    if (id !== undefined) this.state.serviceVars.set(id, klass);
+    return `${this.m('deps')}.${this.service(klass)}`;
+  }
+
+  /** `yield* (yield* Service).member` uses the member of the service from the deps. */
+  private serviceMemberRead(operand: NodeRecord): string | undefined {
+    const member = serviceMember(operand);
+    if (member === undefined) return undefined;
+    const key = this.service(member.klass);
+    this.state.context.add('use');
+    this.state.refs.push({
+      error: `ErrorOf<${member.klass}['${member.member}']>`,
+      deps: undefined,
+      operand,
+    });
+    return `await ${this.m('use')}(${this.m('deps')}.${key}.${member.member})`;
+  }
+
+  /** `yield* svc.member` / `yield* svc.method(...)` on a local bound to a service is typed from the service. */
+  private serviceVarRead(operand: NodeRecord): string | undefined {
+    const called = operand['type'] === 'CallExpression';
+    const callee = called ? operand['callee'] : operand;
+    if (!isRecord(callee) || callee['type'] !== 'MemberExpression' || callee['computed'] === true) {
+      return undefined;
+    }
+    const owner = this.state.serviceVars.get(nameOf(callee['object']) ?? '');
+    const name = nameOf(callee['property']);
+    if (owner === undefined || name === undefined) return undefined;
+    const member = `${owner}['${name}']`;
+    return this.use(
+      operand,
+      called ? `ErrorOf<ReturnType<${member}>>` : `ErrorOf<${member}>`,
+      undefined,
+    );
+  }
+
+  private clockRead(operand: NodeRecord): string | undefined {
+    const resolved = effectMemberOf(operand, this.env.bindings);
+    if (!isMember(resolved, 'Clock', 'currentTimeMillis')) return undefined;
+    this.state.context.add('now');
+    return `${this.m('now')}()`;
+  }
+
+  /** A failure, a call, an Effect value used as an op, or a query of any other entity. */
+  private plainOperand(operand: NodeRecord, parent: NodeRecord | undefined): string | undefined {
+    const type = String(operand['type']);
+    if (type === 'NewExpression') return this.failWith(operand);
+    if (type === 'CallExpression') return this.call(operand, parent);
+    return effectMemberOf(operand, this.env.bindings) === undefined
+      ? this.query(operand, operand)
+      : this.use(operand, '', undefined);
+  }
+
+  /**
+   * `fail(<error>)`, recording the error class; undefined when the class has no plain path. `node` writes the
+   * `return` in front, for the statement the failure ends.
+   */
+  private failWith(error: NodeRecord): string | undefined {
     const klass = entityPath(error['callee']);
     if (klass === undefined) return undefined;
     this.state.errorClasses.push(klass);
     this.state.context.add('fail');
-    const prefix = parent?.['type'] === 'ExpressionStatement' ? 'return ' : '';
-    return `${prefix}${this.m('fail')}(${this.node(error)})`;
+    return `${this.m('fail')}(${this.node(error)})`;
+  }
+
+  /** Rewrite of each single-argument Effect constructor that has a direct counterpart. */
+  private readonly effectLeaves: ReadonlyMap<string, EffectLeaf> = new Map<string, EffectLeaf>([
+    ['succeed', (value, parent) => this.succeed(value, parent)],
+    ['sync', (value) => calledText(value, this.text(value))],
+    ['fail', (value) => (value['type'] === 'NewExpression' ? this.failWith(value) : undefined)],
+    ['sleep', (value) => this.sleep(value)],
+  ]);
+
+  /** The leaf rewrite for a single-argument Effect constructor call, or undefined for any other call. */
+  private effectLeafOf(
+    used: EffectMember | undefined,
+    args: readonly NodeRecord[],
+  ): EffectLeaf | undefined {
+    if (used?.module !== 'Effect' || args.length !== 1) return undefined;
+    return this.effectLeaves.get(used.member);
+  }
+
+  private sleep(duration: NodeRecord): string | undefined {
+    const ms = durationToMs(asNode(duration), this.env.bindings, this.env.sourceCode);
+    if (ms === undefined) return undefined;
+    this.state.context.add('sleep');
+    return `await ${this.m('sleep')}(${ms})`;
+  }
+
+  /** `yield* op<S>()(...)`: used as is, contributing the members of its own spec. */
+  private inlineOp(call: NodeRecord, callee: NodeRecord): string | undefined {
+    if (!isEmitted(nameOf(callee['callee']), 'op')) return undefined;
+    const spec = inlineOpSpec(this.env.sourceCode, call);
+    const text = this.node(call);
+    this.state.context.add('use');
+    this.state.refs.push({ error: spec.errors ?? '', deps: spec.deps, operand: undefined });
+    return `await ${this.m('use')}(${text})`;
+  }
+
+  /** The memo a body local is bound to, by the name of `node`. */
+  private boundMemo(node: unknown): string | undefined {
+    return this.memoLocals.get(nameOf(node) ?? '');
+  }
+
+  /** `Cache.get(local, key)` on a memo-bound local: the memo name. */
+  private cacheGetMemo(
+    used: EffectMember | undefined,
+    args: readonly NodeRecord[],
+  ): string | undefined {
+    return isMember(used, 'Cache', 'get') && args.length === 2
+      ? this.boundMemo(args[0])
+      : undefined;
   }
 
   private call(call: NodeRecord, parent: NodeRecord | undefined): string | undefined {
     const callee = call['callee'];
+    if (isRecord(callee) && callee['type'] === 'CallExpression') return this.inlineOp(call, callee);
     const args = call['arguments'] as readonly NodeRecord[];
+    const used = effectMemberOf(callee, this.env.bindings);
+    const leaf = this.effectLeafOf(used, args);
     const first = args[0];
-    if (isRecord(callee) && callee['type'] === 'CallExpression') {
-      if (nameOf(callee['callee']) !== 'op') return undefined;
-      const spec = inlineOpSpec(this.env.sourceCode, call);
-      this.state.context.add('use');
-      this.state.refs.push({ error: spec.errors ?? '', deps: spec.deps, operand: undefined });
-      return `await ${this.m('use')}(${this.text(call)})`;
-    }
-    const used =
-      isRecord(callee) && (callee['type'] === 'MemberExpression' || callee['type'] === 'Identifier')
-        ? resolveEffectMember(asNode(callee), this.env.bindings)
-        : undefined;
-    if (used?.module === 'Effect' && first !== undefined) {
-      if (used.member === 'succeed' && args.length === 1) return this.succeed(first, parent);
-      if (used.member === 'sync' && args.length === 1) {
-        const text = this.text(first);
-        return first['type'] === 'Identifier' || first['type'] === 'MemberExpression'
-          ? `${text}()`
-          : `(${text})()`;
-      }
-      if (used.member === 'fail' && args.length === 1) {
-        if (first['type'] !== 'NewExpression') return undefined;
-        const klass = entityPath(first['callee']);
-        if (klass === undefined) return undefined;
-        this.state.errorClasses.push(klass);
-        this.state.context.add('fail');
-        return `${this.m('fail')}(${this.text(first)})`;
-      }
-      if (used.member === 'sleep' && args.length === 1) {
-        const ms = durationToMs(asNode(first), this.env.bindings, this.env.sourceCode);
-        if (ms === undefined) return undefined;
-        this.state.context.add('sleep');
-        return `await ${this.m('sleep')}(${ms})`;
-      }
-    }
-    if (used?.module === 'Cache' && used.member === 'get' && args.length === 2) {
-      const bound = this.memoLocals.get(
-        first?.['type'] === 'Identifier' ? (nameOf(first) ?? '') : '',
-      );
-      if (bound !== undefined) return this.memoCall(bound, call);
-    }
-    if (used !== undefined) return this.use(call, '', undefined);
-    const memo = this.memoLocals.get(nameOf(callee) ?? '');
+    if (leaf !== undefined && first !== undefined) return leaf(first, parent);
+    const memo = this.cacheGetMemo(used, args);
     if (memo !== undefined) return this.memoCall(memo, call);
-    return this.query(call, callee, true);
+    return this.plainCall(call, callee);
+  }
+
+  /**
+   * A call of a memo-bound local, or a call typed by the combinator rules: an `effect` member call gets the entries of
+   * its core form when it has one (`Effect.forEach`, `Effect.catchTags`, ...), else none.
+   */
+  private plainCall(call: NodeRecord, callee: unknown): string | undefined {
+    const memo = this.boundMemo(callee);
+    if (memo !== undefined) return this.memoCall(memo, call);
+    const spec = callSpecOf(call, this.combinatorOf, (node) => this.text(node));
+    return spec === undefined ? undefined : this.use(call, spec.error, spec.deps);
   }
 
   /** A call of a memo-bound local (`cache(key)` or `Cache.get(cache, key)`) is typed from the memo (T-1261, T-1275). */
@@ -456,7 +537,7 @@ class Renderer {
   }
 
   private succeed(value: NodeRecord, parent: NodeRecord | undefined): string {
-    const text = this.text(value);
+    const text = this.node(value);
     const type = String(value['type']);
     const wrap =
       type === 'SequenceExpression' ||
@@ -466,10 +547,10 @@ class Renderer {
     return wrap ? `(${text})` : text;
   }
 
-  private query(operand: NodeRecord, target: unknown, called = false): string | undefined {
+  private query(operand: NodeRecord, target: unknown): string | undefined {
     const path = entityPath(target);
     if (path === undefined) return undefined;
-    const subject = called ? `ReturnType<typeof ${path}>` : `typeof ${path}`;
+    const subject = `typeof ${path}`;
     return this.use(operand, `ErrorOf<${subject}>`, `Deps<${subject}>`);
   }
 }

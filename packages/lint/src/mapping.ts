@@ -199,15 +199,24 @@ export const KNOWN_NAMES: readonly KnownName[] = [
     'race',
     'any',
     'timeout',
+    'idempotent',
     'resource',
     'ok',
     'err',
     'unwrap',
     'DEFAULT_RELEASE_DEADLINE_MS',
   ].map((name): KnownName => ({ name, from: '@better-effect/core', typeOnly: false })),
-  ...['Op', 'AnyOp', 'ValueOf', 'ErrorOf', 'Deps', 'Result', 'RunContext', 'Clock'].map(
-    (name): KnownName => ({ name, from: '@better-effect/core', typeOnly: true }),
-  ),
+  ...[
+    'Op',
+    'AnyOp',
+    'ValueOf',
+    'ErrorOf',
+    'Deps',
+    'ReturnedDeps',
+    'Result',
+    'RunContext',
+    'Clock',
+  ].map((name): KnownName => ({ name, from: '@better-effect/core', typeOnly: true })),
   ...['retry', 'exponential', 'repeat'].map((name): KnownName => ({
     name,
     from: '@better-effect/schedule',
@@ -220,6 +229,7 @@ export const KNOWN_NAMES: readonly KnownName[] = [
     typeOnly: false,
   })),
   { name: 'wire', from: '@better-effect/wire', typeOnly: false },
+  { name: 'WireErrors', from: '@better-effect/wire', typeOnly: true },
 ];
 
 /** Names that no better-effect package exports any more: an unbound use is reported, never imported. */

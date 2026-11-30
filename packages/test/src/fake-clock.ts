@@ -6,14 +6,14 @@ import type { Clock, SleepOptions } from '@better-effect/core';
 export const DEFAULT_FAKE_CLOCK_START = 0;
 
 export interface FakeClockOptions {
-  readonly now?: number | Date;
+  readonly now?: number;
   readonly sleep?: 'virtual' | 'real';
 }
 
 export interface FakeClock extends Clock {
   monotonic(): number;
   advance(ms: number): Promise<void>;
-  set(time: number | Date): Promise<void>;
+  set(time: number): Promise<void>;
   readonly pending: readonly number[];
 }
 
@@ -35,11 +35,10 @@ function settle(): Promise<void> {
   });
 }
 
-function toMillis(time: number | Date, what: string): number {
-  const ms = time instanceof Date ? time.getTime() : time;
-  if (!Number.isFinite(ms))
-    throw new RangeError(`${what}: expected a finite time, got ${String(ms)}`);
-  return ms;
+function toMillis(time: number, what: string): number {
+  if (!Number.isFinite(time))
+    throw new RangeError(`${what}: expected a finite time, got ${String(time)}`);
+  return time;
 }
 
 export function fakeClock(options: FakeClockOptions = {}): FakeClock {

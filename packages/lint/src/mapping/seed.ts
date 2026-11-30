@@ -235,6 +235,23 @@ const KEY_META: Readonly<Record<string, Partial<Meta>>> = {
   'Imports.remove': { outcome: 'exact', confidence: 'high' },
 };
 
+function metaOf(key: string, rule: Spec['rule']): Meta {
+  const base: Meta = RULE_META[rule] ?? { group: 'IL', outcome: 'fallback', confidence: 'low' };
+  return { ...base, ...KEY_META[key] };
+}
+
+/** The list-valued provenance fields of a row, empty when the metadata names none. */
+function provenanceOf(
+  meta: Meta,
+): Pick<MappingEntry, 'deviations' | 'semantics' | 'decisions' | 'testOnlyIntroduces'> {
+  return {
+    deviations: meta.deviations ?? [],
+    semantics: meta.semantics ?? [],
+    decisions: meta.decisions ?? [],
+    testOnlyIntroduces: meta.testOnly ?? [],
+  };
+}
+
 export function build(
   module: string,
   member: string,
@@ -242,12 +259,7 @@ export function build(
   isType: boolean = spec.type === true,
 ): MappingEntry {
   const key = member === '' ? module : `${module}.${member}`;
-  const base: Meta = RULE_META[spec.rule] ?? {
-    group: 'IL',
-    outcome: 'fallback',
-    confidence: 'low',
-  };
-  const meta: Meta = { ...base, ...KEY_META[key] };
+  const meta = metaOf(key, spec.rule);
   return {
     key,
     module,
@@ -264,10 +276,7 @@ export function build(
     group: meta.group,
     outcome: meta.outcome,
     confidence: meta.confidence,
-    deviations: meta.deviations ?? [],
-    semantics: meta.semantics ?? [],
-    decisions: meta.decisions ?? [],
-    testOnlyIntroduces: meta.testOnly ?? [],
+    ...provenanceOf(meta),
     source: spec.source,
   };
 }
@@ -427,7 +436,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
   }),
   build(E, 'flip', {
     replacement: 'asResult(op) and swap the branches',
-    introduces: ['asResult'],
+    introduces: ['asResult', 'flip'],
     fix: 'auto',
     rule: 'migrate-combinators',
     anchor: 'flip',
@@ -436,7 +445,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
   build(E, 'tryPromise', {
     replacement:
       "airlock({ classify, retry: false })((signal) => call) written inline; the old mapper becomes classify, and `retry: false` keeps Effect's no-retry behaviour (DL-54)",
-    introduces: ['airlock'],
+    introduces: ['airlock', 'UnknownFailure'],
     fix: 'auto',
     rule: 'migrate-promise-interop',
     anchor: 'promise-interop',
@@ -450,7 +459,11 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     rule: 'migrate-promise-interop',
     anchor: 'promise-interop',
     source: 'C08:2487-2509',
-  }),
+  }).map((entry) =>
+    entry.member === 'try'
+      ? { ...entry, introduces: [...entry.introduces, 'UnknownFailure'] }
+      : entry,
+  ),
   build(E, 'callback', {
     replacement:
       'airlock({ classify, retry: false })((signal) => new Promise(…)) written inline; `retry: false` keeps the no-retry behaviour (DL-54)',
@@ -605,7 +618,16 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     anchor: 'time',
     source: 'docs/architecture/arc42/G1.md',
   }),
-  ...many('Duration', ['millis', 'seconds', 'minutes', 'zero', 'toMillis'], {
+  ...many('Duration', ['millis', 'seconds', 'minutes'], {
+    replacement: 'a number of milliseconds',
+    target: 'platform',
+    introduces: ['parseDurationMs'],
+    fix: 'auto',
+    rule: 'migrate-time',
+    anchor: 'time',
+    source: 'C08:2337-2349',
+  }),
+  ...many('Duration', ['zero', 'toMillis'], {
     replacement: 'a number of milliseconds',
     target: 'platform',
     fix: 'auto',
@@ -802,6 +824,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
   }),
   ...many('Logger', ['make', 'layer'], {
     replacement: 'an injected log port',
+    introduces: ['consoleLogger', 'MigratedLogger'],
     fix: 'auto',
     rule: 'migrate-logging',
     anchor: 'logging',

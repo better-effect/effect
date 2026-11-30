@@ -1,4 +1,5 @@
 import type { Node } from '@oxlint/plugins';
+import { isEmitted } from '../../kit/emitted-names.ts';
 import { asRecord, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { coreExportOf, isFunctionNode } from '../../kit/core-ops.ts';
@@ -26,7 +27,7 @@ function isEffectData(node: unknown, member: string, bindings: FailureScope['bin
 /** True for a call of core `Tagged`, imported or written bare (a file that is not migrated yet has no import). */
 function isTaggedCall(callee: unknown, names: CoreNames): boolean {
   if (!isRecord(callee)) return false;
-  if (callee['type'] === 'Identifier' && callee['name'] === TAGGED) return true;
+  if (callee['type'] === 'Identifier' && isEmitted(callee['name'], TAGGED)) return true;
   return coreExportOf(callee, names) === TAGGED;
 }
 
@@ -61,6 +62,52 @@ function classNameOf(cls: NodeRecord): string | undefined {
   return isRecord(id) && typeof id['name'] === 'string' ? id['name'] : undefined;
 }
 
+/** Name of a top-level `class X` / `export class X` that is a failure class, else undefined. */
+function declaredFailureName(
+  statement: unknown,
+  bindings: FailureScope['bindings'],
+  names: CoreNames,
+): string | undefined {
+  const cls = classOf(statement);
+  const name = cls === undefined ? undefined : classNameOf(cls);
+  return cls !== undefined && name !== undefined && isFailureClass(cls, bindings, names)
+    ? name
+    : undefined;
+}
+
+/** Name of `const X = class extends ..` when the class expression is a failure class, else undefined. */
+function constFailureName(
+  declarator: unknown,
+  bindings: FailureScope['bindings'],
+  names: CoreNames,
+): string | undefined {
+  if (!isRecord(declarator)) return undefined;
+  const init = declarator['init'];
+  const id = declarator['id'];
+  if (!isRecord(init) || init['type'] !== 'ClassExpression') return undefined;
+  if (!isRecord(id) || typeof id['name'] !== 'string') return undefined;
+  return isFailureClass(init, bindings, names) ? id['name'] : undefined;
+}
+
+/** Names of the failure classes among the declarators of a (possibly exported) `const` statement. */
+function constFailureNames(
+  statement: unknown,
+  bindings: FailureScope['bindings'],
+  names: CoreNames,
+): readonly string[] {
+  const inner =
+    isRecord(statement) && statement['type'] === 'ExportNamedDeclaration'
+      ? statement['declaration']
+      : statement;
+  if (!isRecord(inner) || inner['type'] !== 'VariableDeclaration') return [];
+  const declarations = Array.isArray(inner['declarations'])
+    ? (inner['declarations'] as readonly unknown[])
+    : [];
+  return declarations
+    .map((declarator) => constFailureName(declarator, bindings, names))
+    .filter((name): name is string => name !== undefined);
+}
+
 /** Names of the failure classes declared at the top level of the file: `class X`, `export class X`, `const X = class ...`. */
 export function failureClassNames(
   program: Node,
@@ -71,35 +118,29 @@ export function failureClassNames(
   const body = asRecord(program)['body'];
   if (!Array.isArray(body)) return found;
   for (const statement of body as readonly unknown[]) {
-    const cls = classOf(statement);
-    const name = cls === undefined ? undefined : classNameOf(cls);
-    if (cls !== undefined && name !== undefined && isFailureClass(cls, bindings, names)) {
-      found.add(name);
-      continue;
-    }
-    const inner =
-      isRecord(statement) && statement['type'] === 'ExportNamedDeclaration'
-        ? statement['declaration']
-        : statement;
-    if (!isRecord(inner) || inner['type'] !== 'VariableDeclaration') continue;
-    for (const declarator of Array.isArray(inner['declarations'])
-      ? (inner['declarations'] as readonly unknown[])
-      : []) {
-      if (!isRecord(declarator)) continue;
-      const init = declarator['init'];
-      const id = declarator['id'];
-      if (
-        isRecord(init) &&
-        init['type'] === 'ClassExpression' &&
-        isRecord(id) &&
-        typeof id['name'] === 'string' &&
-        isFailureClass(init, bindings, names)
-      ) {
-        found.add(id['name']);
-      }
-    }
+    const declared = declaredFailureName(statement, bindings, names);
+    if (declared !== undefined) found.add(declared);
+    else for (const name of constFailureNames(statement, bindings, names)) found.add(name);
   }
   return found;
+}
+
+/** True for an identifier node called `name`. */
+function isIdentifierNamed(node: unknown, name: string): boolean {
+  return isRecord(node) && node['type'] === 'Identifier' && node['name'] === name;
+}
+
+/** True for `<name> instanceof C` where `C` is a failure class of the file. */
+function isInstanceOfClass(test: NodeRecord, name: string, scope: FailureScope): boolean {
+  if (test['type'] !== 'BinaryExpression' || test['operator'] !== 'instanceof') return false;
+  const { left, right } = test;
+  return (
+    isIdentifierNamed(left, name) &&
+    isRecord(right) &&
+    right['type'] === 'Identifier' &&
+    typeof right['name'] === 'string' &&
+    scope.classes.has(right['name'])
+  );
 }
 
 /** True for `<name> instanceof C` where `C` is a failure class of the file; a `&&` chain counts. */
@@ -108,42 +149,40 @@ function isInstanceTest(test: unknown, name: string, scope: FailureScope): boole
   if (test['type'] === 'LogicalExpression' && test['operator'] === '&&') {
     return isInstanceTest(test['left'], name, scope) || isInstanceTest(test['right'], name, scope);
   }
-  if (test['type'] !== 'BinaryExpression' || test['operator'] !== 'instanceof') return false;
-  const { left, right } = test;
-  return (
-    isRecord(left) &&
-    left['type'] === 'Identifier' &&
-    left['name'] === name &&
-    isRecord(right) &&
-    right['type'] === 'Identifier' &&
-    typeof right['name'] === 'string' &&
-    scope.classes.has(right['name'])
-  );
+  return isInstanceOfClass(test, name, scope);
+}
+
+/** The first parameter of `fn` called `name`, if any. */
+function paramNamed(fn: NodeRecord, name: string): NodeRecord | undefined {
+  const params: readonly unknown[] = Array.isArray(fn['params'])
+    ? (fn['params'] as readonly unknown[])
+    : [];
+  for (const param of params) {
+    if (isRecord(param) && param['name'] === name) return param;
+  }
+  return undefined;
+}
+
+/** Name of the type a parameter is annotated with (`p: Type`), if it is a plain type reference. */
+function annotatedTypeName(param: NodeRecord): string | undefined {
+  const annotation = isRecord(param['typeAnnotation'])
+    ? param['typeAnnotation']['typeAnnotation']
+    : undefined;
+  const typeName =
+    isRecord(annotation) && annotation['type'] === 'TSTypeReference'
+      ? annotation['typeName']
+      : undefined;
+  return isRecord(typeName) && typeof typeName['name'] === 'string' ? typeName['name'] : undefined;
 }
 
 /** True when the first parameter named `name` that encloses `node` is annotated with a failure class of the file. */
 function isAnnotatedParam(node: NodeRecord, name: string, scope: FailureScope): boolean {
   let ancestor = parentOf(node);
   while (ancestor !== undefined) {
-    if (isFunctionNode(ancestor)) {
-      const params: readonly unknown[] = Array.isArray(ancestor['params'])
-        ? (ancestor['params'] as readonly unknown[])
-        : [];
-      for (const param of params) {
-        if (!isRecord(param) || param['name'] !== name) continue;
-        const annotation = isRecord(param['typeAnnotation'])
-          ? param['typeAnnotation']['typeAnnotation']
-          : undefined;
-        const typeName =
-          isRecord(annotation) && annotation['type'] === 'TSTypeReference'
-            ? annotation['typeName']
-            : undefined;
-        return (
-          isRecord(typeName) &&
-          typeof typeName['name'] === 'string' &&
-          scope.classes.has(typeName['name'])
-        );
-      }
+    const param = isFunctionNode(ancestor) ? paramNamed(ancestor, name) : undefined;
+    if (param !== undefined) {
+      const typeName = annotatedTypeName(param);
+      return typeName !== undefined && scope.classes.has(typeName);
     }
     ancestor = parentOf(ancestor);
   }

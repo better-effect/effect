@@ -5,8 +5,8 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { isInsideEffectGenerator, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
+import { emittedName } from '../kit/emitted-names.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
-import { depKey } from '../kit/names.ts';
 import { hasPendingInnerUse, isOwnedCallbackReturn } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import {
@@ -14,14 +14,9 @@ import {
   relativeModuleSpecifier,
   sourceRelativePath,
 } from '../kit/generated.ts';
-import {
-  callbackBody,
-  filterBody,
-  isFunctionNode,
-  looksLikeEffect,
-  sequenceBody,
-} from './migrate-combinators/bodies.ts';
-import { failureTypeOf, newClassOf, textOf } from './migrate-combinators/suggest.ts';
+import { planCombinator } from './migrate-combinators/plans.ts';
+import type { FailureInfo, Plan } from './migrate-combinators/plans.ts';
+import { newClassOf, textOf } from './migrate-combinators/suggest.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -29,16 +24,6 @@ type Bindings = ReadonlyMap<string, EffectBinding>;
 
 /** Members that migrate-gen rewrites itself when they are the operand of `yield*`. */
 const GENERATOR_LEAVES: ReadonlySet<string> = new Set(['succeed', 'sync', 'fail']);
-
-/** Wraps expressions that would read as a block or a comma list when used as an arrow body. */
-function bodyText(text: string, node: NodeRecord): string {
-  const type = node['type'];
-  return type === 'ObjectExpression' ||
-    type === 'SequenceExpression' ||
-    type === 'AssignmentExpression'
-    ? `(${text})`
-    : text;
-}
 
 /** Rewrites data-first value combinators and constructors (map, tap, succeed, ...) outside generators. */
 export const migrateCombinatorsRule: YagniRule = defineYagniRule({
@@ -71,9 +56,7 @@ export const migrateCombinatorsRule: YagniRule = defineYagniRule({
     };
 
     /** The argument and class of `Effect.fail(new X(...))`, when `node` is that call. */
-    const failureOf = (
-      node: unknown,
-    ): { readonly klass: string | undefined; readonly text: string } | undefined => {
+    const failureOf = (node: unknown): FailureInfo | undefined => {
       if (memberOfCall(node) !== 'fail' || !isRecord(node)) return undefined;
       const args = node['arguments'] as readonly NodeRecord[];
       const arg = args[0];
@@ -127,129 +110,71 @@ export const migrateCombinatorsRule: YagniRule = defineYagniRule({
       return withOpName(text, opNameAt(call, context.filename, context.sourceCode.text));
     };
 
+    /** Calls another rule owns or that must stay as written. */
+    const isSkipped = (node: Node, call: NodeRecord, member: string): boolean => {
+      if (isOwnedCallbackReturn(node, bindings)) return true;
+      const parent = parentOf(call);
+      if (member === 'fail' && memberOfCall(parent) === 'andThen') return true;
+      if (member === 'flip' && insideRunner(call)) return true;
+      return (
+        isInsideEffectGenerator(node, bindings) &&
+        GENERATOR_LEAVES.has(member) &&
+        parent?.['type'] === 'YieldExpression'
+      );
+    };
+
+    /** Reports a planned rewrite, or the pending-inner-use diagnostic when it would drop an unawaited use. */
+    const reportPlanned = (
+      node: Node,
+      call: NodeRecord,
+      plan: Extract<Plan, { readonly kind: 'report' }>,
+    ): void => {
+      const text = namedOp(plan.messageId, plan.source, call);
+      const parts = plan.parts;
+      const pending =
+        parts === undefined
+          ? hasPendingInnerUse(node, bindings)
+          : parts.some((part) => hasPendingInnerUse(asNode(part), bindings, true));
+      if (pending) context.report({ node, messageId: 'pendingInner' });
+      else {
+        context.report({
+          node,
+          messageId: plan.messageId,
+          fix: replacing(rangeOf(call), text, plan.messageId === 'autoFlip'),
+        });
+      }
+    };
+
+    const reportRename = (node: Node, callee: NodeRecord, member: string): void => {
+      if (hasPendingInnerUse(node, bindings)) {
+        context.report({ node, messageId: 'pendingInner' });
+        return;
+      }
+      const [calleeStart, calleeEnd] = rangeOf(callee);
+      context.report({
+        node,
+        messageId: 'autoCombinator',
+        fix: (fixer) =>
+          fixer.replaceTextRange([calleeStart, calleeEnd], emittedName(context.sourceCode, member)),
+      });
+    };
+
     const check = (node: Node): void => {
       const call = asRecord(node);
       const callee = call['callee'];
       const member = memberOfCall(call);
       if (member === undefined || !isRecord(callee)) return;
-      const args = call['arguments'] as readonly NodeRecord[];
-      const code = sourceCode();
-      const [a, b, c] = args;
-      if (isOwnedCallbackReturn(node, bindings)) return;
-      const parent = parentOf(call);
-      if (member === 'fail' && memberOfCall(parent) === 'andThen') return;
-      if (
-        isInsideEffectGenerator(node, bindings) &&
-        GENERATOR_LEAVES.has(member) &&
-        parent?.['type'] === 'YieldExpression'
-      ) {
-        return;
-      }
-      if (member === 'flip' && insideRunner(call)) return;
-      const range = rangeOf(call);
-      const [calleeStart, calleeEnd] = rangeOf(callee);
-      const report = (messageId: string, source: string, parts?: readonly NodeRecord[]): void => {
-        const text = namedOp(messageId, source, call);
-        const pending =
-          parts === undefined
-            ? hasPendingInnerUse(node, bindings)
-            : parts.some((part) => hasPendingInnerUse(asNode(part), bindings, true));
-        if (pending) context.report({ node, messageId: 'pendingInner' });
-        else
-          context.report({
-            node,
-            messageId,
-            fix: replacing(range, text, messageId === 'autoFlip'),
-          });
-      };
-      const fallback = (): void => {
-        context.report({ node, messageId: 'fallbackCombinator' });
-      };
-
-      if ((member === 'map' || member === 'tap') && args.length === 2) {
-        if (hasPendingInnerUse(node, bindings)) context.report({ node, messageId: 'pendingInner' });
-        else {
-          context.report({
-            node,
-            messageId: 'autoCombinator',
-            fix: (fixer) => fixer.replaceTextRange([calleeStart, calleeEnd], member),
-          });
-        }
-      } else if (
-        (member === 'as' && args.length === 2) ||
-        (member === 'asVoid' && args.length === 1)
-      ) {
-        if (a === undefined) return;
-        const value =
-          member === 'as' && b !== undefined ? bodyText(textOf(code, b), b) : 'undefined';
-        report('autoCombinator', `map(${textOf(code, a)}, () => ${value})`);
-      } else if (member === 'provideService' && args.length === 3) {
-        const tag = b?.['type'] === 'Identifier' ? String(b['name']) : undefined;
-        if (a === undefined || b === undefined || c === undefined || tag === undefined) {
-          fallback();
-          return;
-        }
-        report(
-          'autoCombinator',
-          `provide(${textOf(code, a)}, { ${depKey(tag)}: ${textOf(code, c)} })`,
-        );
-      } else if (member === 'succeed' && args.length === 1 && a !== undefined) {
-        report('autoOp', `op()(async () => ${bodyText(textOf(code, a), a)})`);
-      } else if (member === 'sync' && args.length === 1 && a !== undefined) {
-        const body = isFunctionNode(a) ? a['body'] : undefined;
-        const params = isFunctionNode(a) ? (a['params'] as readonly unknown[]) : [];
-        let text: string;
-        if (a['type'] === 'ArrowFunctionExpression' && params.length === 0 && isRecord(body)) {
-          text =
-            body['type'] === 'BlockStatement'
-              ? textOf(code, body)
-              : bodyText(textOf(code, body), body);
-        } else {
-          text = `${a['type'] === 'Identifier' || a['type'] === 'MemberExpression' ? textOf(code, a) : `(${textOf(code, a)})`}()`;
-        }
-        report('autoOp', `op()(async () => ${text})`);
-      } else if (member === 'ignore' && args.length === 1 && a !== undefined) {
-        report('autoCombinator', `orElse(${textOf(code, a)}, () => undefined)`);
-      } else if (member === 'orDie' && args.length === 1 && a !== undefined) {
-        report('autoCombinator', `orElse(${textOf(code, a)}, (e) => { throw e; })`);
-      } else if (member === 'fail' && args.length === 1 && a !== undefined) {
-        const failure = failureTypeOf(a);
-        const spec = failure === undefined ? '' : `<{ errors: ${failure} }>`;
-        report('autoOp', `op${spec}()(async ({ fail }) => fail(${textOf(code, a)}))`);
-      } else if (member === 'die' && args.length === 1 && a !== undefined) {
-        report('autoOp', `op()(async () => { throw ${textOf(code, a)}; })`);
-      } else if (member === 'flip' && args.length === 1 && a !== undefined) {
-        report('autoFlip', `flip(${textOf(code, a)})`);
-      } else if ((member === 'andThen' || member === 'flatMap') && args.length === 2) {
-        if (a === undefined || b === undefined || args.some((x) => x['type'] === 'SpreadElement')) {
-          fallback();
-          return;
-        }
-        if (isFunctionNode(b)) {
-          const body = b['body'];
-          if (isRecord(body) && body['type'] !== 'BlockStatement' && !looksLikeEffect(body)) {
-            report('autoCombinator', `map(${textOf(code, a)}, ${textOf(code, b)})`);
-            return;
-          }
-          const text = callbackBody(code, a, b);
-          if (text === undefined) fallback();
-          else report('autoBody', text, [a, b]);
-        } else if (member === 'andThen') {
-          const failure = failureOf(b);
-          report(
-            'autoBody',
-            sequenceBody(code, a, b, failure),
-            failure === undefined ? [a, b] : [a],
-          );
-        } else fallback();
-      } else if (member === 'filterOrFail' && args.length === 3) {
-        const text =
-          a === undefined || b === undefined || c === undefined
-            ? undefined
-            : filterBody(code, a, b, c);
-        if (text === undefined) fallback();
-        else report('autoBody', text);
-      }
+      if (isSkipped(node, call, member)) return;
+      const plan = planCombinator({
+        code: sourceCode(),
+        member,
+        args: call['arguments'] as readonly NodeRecord[],
+        failureOf,
+      });
+      if (plan === undefined) return;
+      if (plan.kind === 'fallback') context.report({ node, messageId: 'fallbackCombinator' });
+      else if (plan.kind === 'rename') reportRename(node, callee, plan.member);
+      else reportPlanned(node, call, plan);
     };
 
     return {

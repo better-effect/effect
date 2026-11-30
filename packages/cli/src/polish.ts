@@ -153,6 +153,31 @@ function removedAssertions(before: string, after: string): boolean {
   return false;
 }
 
+/** The fence result of one changed test file that still exists. */
+function checkTestFile(
+  file: string,
+  before: string,
+  after: string,
+  marked: ReadonlySet<string>,
+): {
+  readonly violations: readonly string[];
+  readonly removed: boolean;
+  readonly rewritten: boolean;
+} {
+  const violations: string[] = [];
+  if (countOf(after, SKIPPED) > countOf(before, SKIPPED)) {
+    violations.push(`${file}: test skipped or marked todo`);
+  }
+  if (countOf(after, WEAK) > countOf(before, WEAK)) violations.push(`${file}: matcher loosened`);
+  const removed = removedAssertions(before, after);
+  if (removed && !marked.has(file)) violations.push(`${file}: assertion removed or changed`);
+  return {
+    violations,
+    removed,
+    rewritten: marked.has(file) && (removed || before !== after),
+  };
+}
+
 /** Checks the uncommitted changes of one round against the fences: tests never weakened or deleted, no edit under the report folder. */
 export function fenceCheck(
   changes: readonly FileChange[],
@@ -162,35 +187,19 @@ export function fenceCheck(
   const violations: string[] = [];
   const testsRewritten: TestRewrite[] = [];
   let assertionsRemoved = false;
-  for (const change of changes) {
-    const { file } = change;
+  for (const { file, before = '', after } of changes) {
     if (file === reportDir || file.startsWith(`${reportDir}/`)) {
       violations.push(`${file}: edit under the report folder ${reportDir}`);
-      continue;
-    }
-    if (!TEST_PATH.test(file)) continue;
-    const before = change.before ?? '';
-    if (change.after === undefined) {
-      violations.push(`${file}: test file deleted`);
-      assertionsRemoved ||= removedAssertions(before, '');
-      continue;
-    }
-    const { after } = change;
-    if (countOf(after, SKIPPED) > countOf(before, SKIPPED)) {
-      violations.push(`${file}: test skipped or marked todo`);
-    }
-    if (countOf(after, WEAK) > countOf(before, WEAK)) {
-      violations.push(`${file}: matcher loosened`);
-    }
-    if (removedAssertions(before, after)) {
-      assertionsRemoved = true;
-      if (marked.has(file)) {
-        testsRewritten.push({ file, testId: file, reason: REWRITE_REASON });
-      } else {
-        violations.push(`${file}: assertion removed or changed`);
+    } else if (TEST_PATH.test(file)) {
+      if (after === undefined) {
+        violations.push(`${file}: test file deleted`);
+        assertionsRemoved ||= removedAssertions(before, '');
+        continue;
       }
-    } else if (marked.has(file) && before !== after) {
-      testsRewritten.push({ file, testId: file, reason: REWRITE_REASON });
+      const checked = checkTestFile(file, before, after, marked);
+      violations.push(...checked.violations);
+      assertionsRemoved ||= checked.removed;
+      if (checked.rewritten) testsRewritten.push({ file, testId: file, reason: REWRITE_REASON });
     }
   }
   return { violations, testsRewritten, assertionsRemoved };
@@ -271,6 +280,76 @@ function exitFor(
   return 1;
 }
 
+interface LoopState {
+  readonly rounds: PolishRound[];
+  readonly testsRewritten: TestRewrite[];
+  violations: readonly string[];
+  assertionsUnchanged: boolean;
+  stoppedBecause: PolishResult['stoppedBecause'];
+  batch: PolishBatch;
+}
+
+interface LoopContext {
+  readonly options: PolishOptions;
+  readonly deps: PolishDeps;
+  readonly reportDir: string;
+}
+
+/** Runs one round; resolves with true when the loop goes on and false when it stopped (the reason is on the state). */
+async function runRound(round: number, ctx: LoopContext, state: LoopState): Promise<boolean> {
+  const { harness, git, markedTests } = ctx.deps;
+  const { cwd } = ctx.options;
+  const { batch } = state;
+  try {
+    await harness.fix({ batch: batch.text, repo: cwd, round });
+  } catch {
+    await git.discard(cwd);
+    state.stoppedBecause = 'harness-failed';
+    return false;
+  }
+  const changes = await git.changes(cwd);
+  const filesChanged = changes.map((change) => change.file).sort();
+  const fence = fenceCheck(changes, markedTests ?? new Set(), ctx.reportDir);
+  if (fence.assertionsRemoved) state.assertionsUnchanged = false;
+  if (fence.violations.length > 0) {
+    state.assertionsUnchanged = false;
+    state.violations = fence.violations;
+    await git.discard(cwd);
+    state.rounds.push({
+      round,
+      findingsBefore: batch.total,
+      findingsAfter: batch.total,
+      filesChanged,
+    });
+    state.stoppedBecause = 'fence-violated';
+    return false;
+  }
+  const after = await ctx.deps.batch();
+  state.rounds.push({
+    round,
+    findingsBefore: batch.total,
+    findingsAfter: after.total,
+    filesChanged,
+  });
+  if (after.total >= batch.total) {
+    await git.discard(cwd);
+    state.stoppedBecause = 'no-progress';
+    return false;
+  }
+  await git.commit(
+    cwd,
+    `polish round ${String(round)}: ${String(batch.total)} to ${String(after.total)} findings`,
+  );
+  for (const entry of fence.testsRewritten) {
+    if (!state.testsRewritten.some((known) => known.file === entry.file)) {
+      state.testsRewritten.push(entry);
+    }
+  }
+  state.batch = after;
+  if (after.total === 0) state.stoppedBecause = 'zero-findings';
+  return after.total !== 0;
+}
+
 /** Runs the loop: the harness fixes one batch per round, the CLI checks, fences and commits it. Resolves with nothing when the loop is off. */
 export async function runPolish(
   options: PolishOptions,
@@ -281,61 +360,26 @@ export async function runPolish(
   if (!Number.isInteger(maxRounds) || maxRounds < 1) {
     throw new RangeError(`maxRounds must be a positive integer, got ${String(maxRounds)}`);
   }
-  const reportDir = options.reportDir ?? 'be-migration';
-  const { harness, git, markedTests } = deps;
-  const { cwd } = options;
-  const gitBeforePolish = await git.head(cwd);
+  const ctx: LoopContext = { options, deps, reportDir: options.reportDir ?? 'be-migration' };
+  const { harness, git } = deps;
+  const gitBeforePolish = await git.head(options.cwd);
   const harnessVersion = await harness.version();
-  const rounds: PolishRound[] = [];
-  const testsRewritten: TestRewrite[] = [];
-  let violations: readonly string[] = [];
-  let assertionsUnchanged = true;
-  let stoppedBecause: PolishResult['stoppedBecause'] = 'max-rounds';
-  let batch = await deps.batch();
+  const state: LoopState = {
+    rounds: [],
+    testsRewritten: [],
+    violations: [],
+    assertionsUnchanged: true,
+    stoppedBecause: 'max-rounds',
+    batch: await deps.batch(),
+  };
   for (let round = 1; round <= maxRounds; round += 1) {
-    if (batch.total === 0) {
-      stoppedBecause = 'zero-findings';
+    if (state.batch.total === 0) {
+      state.stoppedBecause = 'zero-findings';
       break;
     }
-    try {
-      await harness.fix({ batch: batch.text, repo: cwd, round });
-    } catch {
-      await git.discard(cwd);
-      stoppedBecause = 'harness-failed';
-      break;
-    }
-    const changes = await git.changes(cwd);
-    const filesChanged = changes.map((change) => change.file).sort();
-    const fence = fenceCheck(changes, markedTests ?? new Set(), reportDir);
-    if (fence.assertionsRemoved) assertionsUnchanged = false;
-    if (fence.violations.length > 0) {
-      assertionsUnchanged = false;
-      violations = fence.violations;
-      await git.discard(cwd);
-      rounds.push({ round, findingsBefore: batch.total, findingsAfter: batch.total, filesChanged });
-      stoppedBecause = 'fence-violated';
-      break;
-    }
-    const after = await deps.batch();
-    rounds.push({ round, findingsBefore: batch.total, findingsAfter: after.total, filesChanged });
-    if (after.total >= batch.total) {
-      await git.discard(cwd);
-      stoppedBecause = 'no-progress';
-      break;
-    }
-    await git.commit(
-      cwd,
-      `polish round ${String(round)}: ${String(batch.total)} to ${String(after.total)} findings`,
-    );
-    for (const entry of fence.testsRewritten) {
-      if (!testsRewritten.some((known) => known.file === entry.file)) testsRewritten.push(entry);
-    }
-    batch = after;
-    if (after.total === 0) {
-      stoppedBecause = 'zero-findings';
-      break;
-    }
+    if (!(await runRound(round, ctx, state))) break;
   }
+  const { rounds, testsRewritten, violations, assertionsUnchanged, stoppedBecause } = state;
   return {
     result: {
       harness: harness.name,
@@ -349,6 +393,6 @@ export async function runPolish(
     },
     testsRewritten,
     violations,
-    exitCode: exitFor(stoppedBecause, violations, reportDir),
+    exitCode: exitFor(stoppedBecause, violations, ctx.reportDir),
   };
 }

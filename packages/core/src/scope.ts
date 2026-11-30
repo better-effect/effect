@@ -82,15 +82,13 @@ async function runScope(
       if (closed) {
         return endedTask(new DOMException('the scope has ended', 'AbortError'), own);
       }
+      const { signal: extra, key } = options ?? {};
       const signal = AbortSignal.any(
-        options?.signal === undefined
-          ? [scopeSignal, own.signal]
-          : [scopeSignal, own.signal, options.signal],
+        extra === undefined ? [scopeSignal, own.signal] : [scopeSignal, own.signal, extra],
       );
       if (signal.aborted) {
         return endedTask(signal.reason, own);
       }
-      const key = options?.key;
       if (key !== undefined) {
         keyed.get(key)?.abort();
         keyed.set(key, own);
@@ -192,6 +190,11 @@ async function runScope(
   return endWith(ctx, endings);
 }
 
+// Unset, or a positive finite number of milliseconds.
+function isAbandonAfter(value: unknown): value is number | undefined {
+  return value === undefined || (typeof value === 'number' && Number.isFinite(value) && value > 0);
+}
+
 export function scope<A, E = never, R = {}>(
   body: (s: Scope<E, R>) => Promise<A>,
   options?: ScopeOptions,
@@ -201,7 +204,7 @@ export function scope<A, E = never, R = {}>(
   if (exit !== 'abort' && exit !== 'join') {
     throw new RangeError(INVALID_ON_EXIT_MESSAGE);
   }
-  if (after !== undefined && !(typeof after === 'number' && Number.isFinite(after) && after > 0)) {
+  if (!isAbandonAfter(after)) {
     throw new RangeError(INVALID_ABANDON_AFTER_MESSAGE);
   }
   return ((deps: unknown, ctx?: RunContext) =>

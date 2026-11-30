@@ -1,4 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
+import { isEmitted } from '../../kit/emitted-names.ts';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { Edit } from '../../kit/edits.ts';
@@ -36,7 +37,7 @@ export function opSpecCall(fn: NodeRecord): NodeRecord | undefined {
   const opCall = outer['callee'];
   return isRecord(opCall) &&
     opCall['type'] === 'CallExpression' &&
-    nameOf(opCall['callee']) === 'op'
+    isEmitted(nameOf(opCall['callee']), 'op')
     ? opCall
     : undefined;
 }
@@ -51,18 +52,8 @@ function appendMember(sourceCode: SourceCode, literal: NodeRecord, member: strin
   return { range: [end, end], text: closed ? ` ${member}${separator}` : `; ${member}` };
 }
 
-/** Edits that add the logger to the `deps` of the op spec; `[]` when it is there; undefined when the spec has no supported shape. */
-function specEdits(sourceCode: SourceCode, opCall: NodeRecord): readonly Edit[] | undefined {
-  const holder = opCall['typeArguments'] ?? opCall['typeParameters'];
-  const params = isRecord(holder) && Array.isArray(holder['params']) ? holder['params'] : [];
-  const spec: unknown = params[0];
-  if (spec === undefined) {
-    const callee = opCall['callee'];
-    if (!isRecord(callee)) return undefined;
-    const end = rangeOf(callee)[1];
-    return [{ range: [end, end], text: `<{ deps: { ${LOG_ENTRY} } }>` }];
-  }
-  if (!isRecord(spec) || spec['type'] !== 'TSTypeLiteral') return undefined;
+/** Edits that add the logger to the `deps` entry of the spec literal. */
+function depsEdits(sourceCode: SourceCode, spec: NodeRecord): readonly Edit[] | undefined {
   const members = spec['members'] as readonly NodeRecord[];
   const deps = members.find((member) => nameOf(member['key']) === 'deps');
   if (deps === undefined) return [appendMember(sourceCode, spec, `deps: { ${LOG_ENTRY} }`)];
@@ -76,6 +67,21 @@ function specEdits(sourceCode: SourceCode, opCall: NodeRecord): readonly Edit[] 
   const entries = type['members'] as readonly NodeRecord[];
   if (entries.some((member) => nameOf(member['key']) === 'log')) return [];
   return [appendMember(sourceCode, type, LOG_ENTRY)];
+}
+
+/** Edits that add the logger to the `deps` of the op spec; `[]` when it is there; undefined when the spec has no supported shape. */
+function specEdits(sourceCode: SourceCode, opCall: NodeRecord): readonly Edit[] | undefined {
+  const holder = opCall['typeArguments'] ?? opCall['typeParameters'];
+  const params = isRecord(holder) && Array.isArray(holder['params']) ? holder['params'] : [];
+  const spec: unknown = params[0];
+  if (spec === undefined) {
+    const callee = opCall['callee'];
+    if (!isRecord(callee)) return undefined;
+    const end = rangeOf(callee)[1];
+    return [{ range: [end, end], text: `<{ deps: { ${LOG_ENTRY} } }>` }];
+  }
+  if (!isRecord(spec) || spec['type'] !== 'TSTypeLiteral') return undefined;
+  return depsEdits(sourceCode, spec);
 }
 
 function countUses(
@@ -113,28 +119,32 @@ interface ContextPlan {
   readonly depsName: string;
 }
 
-/** Edit of the context parameter: drops `use` when nothing outside the replaced statements uses it, and makes sure `deps` is destructured. */
-function contextPlan(
+/** Context plan for an op body without a parameter: `() => ...` becomes `({ deps }) => ...`. */
+function emptyParamPlan(sourceCode: SourceCode, fn: NodeRecord): ContextPlan | undefined {
+  if (isRecord(fn['typeParameters'])) return undefined;
+  const open = sourceCode.text.indexOf('(', rangeOf(fn)[0]);
+  const close = open < 0 ? -1 : sourceCode.text.indexOf(')', open);
+  if (open < 0 || close < 0 || sourceCode.text.slice(open + 1, close).trim() !== '') {
+    return undefined;
+  }
+  return { edit: { range: [open + 1, close], text: '{ deps }' }, depsName: 'deps' };
+}
+
+interface KeptProperty {
+  readonly name: string;
+  readonly text: string;
+}
+
+/** Properties of the context pattern that stay, and the local name bound to `deps`, if present. */
+function keptProperties(
   sourceCode: SourceCode,
   fn: NodeRecord,
+  pattern: NodeRecord,
   replaced: readonly (readonly [number, number])[],
-): ContextPlan | undefined {
-  const params = fn['params'] as readonly NodeRecord[];
-  const pattern = params[0];
-  if (pattern === undefined) {
-    if (isRecord(fn['typeParameters'])) return undefined;
-    const open = sourceCode.text.indexOf('(', rangeOf(fn)[0]);
-    const close = open < 0 ? -1 : sourceCode.text.indexOf(')', open);
-    if (open < 0 || close < 0 || sourceCode.text.slice(open + 1, close).trim() !== '') {
-      return undefined;
-    }
-    return { edit: { range: [open + 1, close], text: '{ deps }' }, depsName: 'deps' };
-  }
-  if (pattern['type'] !== 'ObjectPattern' || params.length !== 1) return undefined;
-  const properties = pattern['properties'] as readonly NodeRecord[];
-  const kept: { readonly name: string; readonly text: string }[] = [];
+): { readonly kept: KeptProperty[]; readonly depsName: string | undefined } | undefined {
+  const kept: KeptProperty[] = [];
   let depsName: string | undefined;
-  for (const property of properties) {
+  for (const property of pattern['properties'] as readonly NodeRecord[]) {
     const key = nameOf(property['key']);
     const value = nameOf(property['value']);
     if (property['type'] !== 'Property' || key === undefined || value === undefined) {
@@ -144,6 +154,19 @@ function contextPlan(
     if (key === 'use' && countUses(fn['body'] as NodeRecord, value, replaced) === 0) continue;
     kept.push({ name: key, text: sourceCode.getText(asNode(property)) });
   }
+  return { kept, depsName };
+}
+
+/** Context plan for a destructured parameter: drops an unused `use`, adds `deps` in its fixed position. */
+function patternPlan(
+  sourceCode: SourceCode,
+  fn: NodeRecord,
+  pattern: NodeRecord,
+  replaced: readonly (readonly [number, number])[],
+): ContextPlan | undefined {
+  const found = keptProperties(sourceCode, fn, pattern, replaced);
+  if (found === undefined) return undefined;
+  const { kept, depsName } = found;
   if (depsName === undefined) {
     const at = kept.findIndex((entry) => orderOf(entry.name) > orderOf('deps'));
     kept.splice(at < 0 ? kept.length : at, 0, { name: 'deps', text: 'deps' });
@@ -156,37 +179,62 @@ function contextPlan(
   };
 }
 
+/** Edit of the context parameter: drops `use` when nothing outside the replaced statements uses it, and makes sure `deps` is destructured. */
+function contextPlan(
+  sourceCode: SourceCode,
+  fn: NodeRecord,
+  replaced: readonly (readonly [number, number])[],
+): ContextPlan | undefined {
+  const params = fn['params'] as readonly NodeRecord[];
+  const pattern = params[0];
+  if (pattern === undefined) return emptyParamPlan(sourceCode, fn);
+  if (pattern['type'] !== 'ObjectPattern' || params.length !== 1) return undefined;
+  return patternPlan(sourceCode, fn, pattern, replaced);
+}
+
 /** Name of the op type of the better-effect core, whose third argument is the deps requirement. */
 const OP_TYPE_NAME = 'Op';
+
+/** The function that returns the op built by `opCall` (arrow expression body or sole return), if any. */
+function opOwner(opCall: NodeRecord): NodeRecord | undefined {
+  const built = parentOf(opCall);
+  const holder = built === undefined ? undefined : parentOf(built);
+  if (built === undefined || holder === undefined) return undefined;
+  if (holder['type'] === 'ArrowFunctionExpression' && holder['body'] === built) return holder;
+  return holder['type'] === 'ReturnStatement' ? enclosingFunction(holder) : undefined;
+}
+
+/** The `Op<A, E, R>` return annotation of a function, when it has that shape. */
+function opReturnType(owner: NodeRecord | undefined): NodeRecord | undefined {
+  const annotation = owner?.['returnType'];
+  const type = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
+  return isRecord(type) &&
+    type['type'] === 'TSTypeReference' &&
+    nameOf(type['typeName']) === OP_TYPE_NAME
+    ? type
+    : undefined;
+}
+
+/** The deps requirement (third type argument) of an `Op<A, E, R>` return annotation, when it is a literal or reference. */
+function opRequirement(owner: NodeRecord | undefined): NodeRecord | undefined {
+  const type = opReturnType(owner);
+  if (type === undefined) return undefined;
+  const args = type['typeArguments'] ?? type['typeParameters'];
+  const params: unknown = isRecord(args) ? args['params'] : undefined;
+  const requirement: unknown = Array.isArray(params) ? params[2] : undefined;
+  return isRecord(requirement) &&
+    (requirement['type'] === 'TSTypeLiteral' || requirement['type'] === 'TSTypeReference')
+    ? requirement
+    : undefined;
+}
 
 /**
  * Edit that adds the logger to the deps requirement of the `Op<A, E, R>` annotation of the function that returns the
  * op built by `opCall` (arrow expression body or sole return); undefined when there is no such annotation.
  */
 function annotationEdit(sourceCode: SourceCode, opCall: NodeRecord): Edit | undefined {
-  const built = parentOf(opCall);
-  const holder = built === undefined ? undefined : parentOf(built);
-  if (built === undefined || holder === undefined) return undefined;
-  let owner: NodeRecord | undefined;
-  if (holder['type'] === 'ArrowFunctionExpression' && holder['body'] === built) owner = holder;
-  else if (holder['type'] === 'ReturnStatement') owner = enclosingFunction(holder);
-  const annotation = owner?.['returnType'];
-  const type = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
-  if (
-    !isRecord(type) ||
-    type['type'] !== 'TSTypeReference' ||
-    nameOf(type['typeName']) !== OP_TYPE_NAME
-  ) {
-    return undefined;
-  }
-  const args = type['typeArguments'] ?? type['typeParameters'];
-  const params: unknown = isRecord(args) ? args['params'] : undefined;
-  const requirement: unknown = Array.isArray(params) ? params[2] : undefined;
-  if (
-    !isRecord(requirement) ||
-    (requirement['type'] !== 'TSTypeLiteral' && requirement['type'] !== 'TSTypeReference') ||
-    sourceCode.getText(asNode(requirement)).includes(LOGGER_TYPE)
-  ) {
+  const requirement = opRequirement(opOwner(opCall));
+  if (requirement === undefined || sourceCode.getText(asNode(requirement)).includes(LOGGER_TYPE)) {
     return undefined;
   }
   const end = rangeOf(requirement)[1];

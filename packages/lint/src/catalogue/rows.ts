@@ -247,6 +247,10 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       "Effect's schedule options map to explicit `retry` options",
       'Write `times`, `delay` or `policy`, and `retryOnError`; see `#retry`',
     ],
+    autoRetryIdempotent: [
+      'A retry around a deadline needs the `idempotent` mark',
+      'Check that the call is safe to repeat, or remove the retry; see `#retry`',
+    ],
     autoRepeat: [
       "Effect's `repeat` options map to `repeat(op, { times, delay })`",
       'Write the count and the wait explicitly; see `#retry`',
@@ -459,6 +463,10 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       autoParseDuration: [
         'This duration text is not a plain literal of the duration grammar',
         'Wrap it in `parseDurationMs(text)` from the generated duration helper; see `#time`',
+      ],
+      fallbackDuration: [
+        'This duration has no automatic rewrite',
+        'Write the number of milliseconds by hand, e.g. `5_000`; see `#time`',
       ],
       fallbackClock: [
         'This clock use has no automatic rewrite',
@@ -1701,7 +1709,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     severity: 'warn',
     needs: 'syntax-subset',
     fix: 'none',
-    letter: 'flag',
+    letter: 'M',
     docRow: 'lint-and-tooling-plan §3.2b P2',
     messages: {
       raceSemantics: [
@@ -1717,7 +1725,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     severity: 'error',
     needs: 'syntax-subset',
     fix: 'suggestion',
-    letter: 'flag',
+    letter: 'R',
     docRow: 'lint-and-tooling-plan §3.2c #57',
     messages: {
       unwrapInOp: [
@@ -1734,10 +1742,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   plan({
     id: 'no-underscore-tag',
     goal: 'The `name` field, not `_tag`, tells errors apart (⚑ LB-02, DL-58)',
-    severity: 'warn',
+    severity: 'error',
     needs: 'syntax',
     fix: 'fix',
-    letter: 'flag',
+    letter: 'R',
     docRow: 'lint-and-tooling-plan §3.2c #58',
     messages: {
       underscoreTag: [
@@ -1754,7 +1762,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     severity: 'warn',
     needs: 'syntax-subset',
     fix: 'suggestion',
-    letter: 'flag',
+    letter: 'R',
     docRow: 'lint-and-tooling-plan §3.2c #59',
     messages: {
       unusedDep: [
@@ -1762,16 +1770,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'remove the dep from the spec, or read it from `deps`',
       ],
     },
-    status: 'backlog',
+    status: 'built',
   }),
   plan({
     id: 'consistent-dep-names',
     goal: 'One dependency has one name in every op (DL-47, whole-program, L3 pass reserved T-993)',
-    severity: 'warn',
+    severity: 'error',
     needs: 'types',
     fix: 'none',
     engine: 'L1+L3',
-    letter: 'flag',
+    letter: 'R',
     docRow: 'D1 DL-47',
     messages: {
       inconsistentDepName: [

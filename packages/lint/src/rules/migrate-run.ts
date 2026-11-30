@@ -1,85 +1,99 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
-import { renameTagRead } from '../kit/failure-provenance.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { defineYagniRule } from '../kit/create-rule.ts';
+import { calledDeclarator, effectMemberOf, isMember } from '../kit/call-shapes.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
+import { emittedName } from '../kit/emitted-names.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { withTestingBindings } from './migrate-time/testing-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { isTestFile } from '../kit/test-file.ts';
+import { wireCall } from '../kit/wire-options.ts';
 import { guideUrl } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import { declaratorOfAwaitedRun, exitUsage } from './migrate-run/exit-usage.ts';
-import { flippedFailureTag, flippedTagReads } from './migrate-run/flip-tag.ts';
-import { descendantsOf } from './migrate-services/edits.ts';
+import { enclosingSpecEdits } from './migrate-run/enclosing-spec.ts';
+import type { Rewrite } from './migrate-run/enclosing-spec.ts';
+import { declarationOf, isFactoryDeps } from './migrate-run/factory-deps.ts';
+import type { FactoryEnv } from './migrate-run/factory-deps.ts';
+import { flippedFailureTag, flippedTagEdits } from './migrate-run/flip-tag.ts';
+import { descendantsOf, identifierName } from './migrate-services/edits.ts';
+import { countRunMaps, planWiring } from './migrate-run/wire-hoist.ts';
 import { callsSyncPlainFunction, enclosingFunction } from './migrate-run/run-sync.ts';
 import { siteNameOf, withOpName } from '../kit/op-naming.ts';
+import { coreCalleeOf } from '../kit/core-callee.ts';
+import { specText, wrapperSpecOf } from './migrate-run/wrapper-spec.ts';
+import type { WrapperSpec } from './migrate-run/wrapper-spec.ts';
 
 /** Names of the consts of a program initialised by `fakeClock(...)` or by a call `isClockLayer` accepts. */
 function fakeClockNames(
   program: NodeRecord,
+  fakeClockName: string,
   isClockLayer: (callee: NodeRecord) => boolean,
 ): ReadonlySet<string> {
   const names = new Set<string>();
   for (const node of descendantsOf(program)) {
-    const init = node['init'];
-    const id = node['id'];
-    if (node['type'] !== 'VariableDeclarator' || !isRecord(init) || !isRecord(id)) continue;
-    const callee = init['callee'];
-    if (init['type'] !== 'CallExpression' || !isRecord(callee) || id['type'] !== 'Identifier') {
-      continue;
-    }
-    if (
-      (callee['type'] === 'Identifier' && callee['name'] === 'fakeClock') ||
-      isClockLayer(callee)
-    ) {
-      names.add(String(id['name']));
+    const bound = calledDeclarator(node);
+    if (bound === undefined) continue;
+    if (identifierName(bound.callee) === fakeClockName || isClockLayer(bound.callee)) {
+      names.add(bound.name);
     }
   }
   return names;
 }
 
-/** True for an object literal whose members are all functions (a factory map: `{ store: () => impl }`). */
-function isFactoryObject(object: NodeRecord): boolean {
-  const properties = object['properties'] as readonly NodeRecord[];
-  return (
-    properties.length > 0 &&
-    properties.every((property) => {
-      const value = property['value'];
-      return (
-        property['type'] === 'Property' &&
-        isRecord(value) &&
-        (value['type'] === 'ArrowFunctionExpression' || value['type'] === 'FunctionExpression')
-      );
-    })
-  );
-}
-
-/** True for a return type annotation that is an object type whose members are all function-typed properties. */
-function isFactoryMapType(annotation: unknown): boolean {
-  const type = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
-  if (!isRecord(type) || type['type'] !== 'TSTypeLiteral') return false;
-  const members = type['members'] as readonly NodeRecord[];
-  return (
-    members.length > 0 &&
-    members.every((member) => {
-      const typed = member['typeAnnotation'];
-      const inner = isRecord(typed) ? typed['typeAnnotation'] : undefined;
-      return (
-        member['type'] === 'TSPropertySignature' &&
-        isRecord(inner) &&
-        inner['type'] === 'TSFunctionType'
-      );
-    })
-  );
-}
-
 type Bindings = ReadonlyMap<string, EffectBinding>;
-type ScopeArgument = Parameters<Context['sourceCode']['getScope']>[0];
-type Context = Parameters<Parameters<typeof defineYagniRule>[0]['createOnce']>[0];
+type Options = readonly [{ readonly factoryMapImports: readonly string[] }];
+const DEFAULT_OPTIONS: Options = [{ factoryMapImports: [] }];
+
+/** The op and the deps of `Effect.provide(op, deps)`. */
+interface ProvidedParts {
+  readonly op: NodeRecord;
+  readonly deps: NodeRecord;
+}
+
+function argumentsOf(call: NodeRecord): readonly NodeRecord[] {
+  return call['arguments'] as readonly NodeRecord[];
+}
+
+/** An argument that is present and not a spread. */
+function isPlainArgument(argument: NodeRecord | undefined): argument is NodeRecord {
+  return argument !== undefined && argument['type'] !== 'SpreadElement';
+}
+
+/** The two arguments of a call with exactly two arguments, neither of them a spread. */
+function plainPair(args: readonly NodeRecord[]): ProvidedParts | undefined {
+  const [op, deps] = args;
+  return args.length === 2 && isPlainArgument(op) && isPlainArgument(deps)
+    ? { op, deps }
+    : undefined;
+}
+
+function isEmptyObject(node: NodeRecord | undefined): boolean {
+  return (
+    node?.['type'] === 'ObjectExpression' && (node['properties'] as readonly unknown[]).length === 0
+  );
+}
+
+/** The `await` around `call`, when the call is awaited directly. */
+function awaitedOf(call: NodeRecord): NodeRecord | undefined {
+  const parent = parentOf(call);
+  return parent?.['type'] === 'AwaitExpression' ? parent : undefined;
+}
+
+/** Subject of `expect(<call>)` or `expect(await <call>)`. */
+function isExpectSubject(valueNode: NodeRecord): boolean {
+  const parent = parentOf(valueNode);
+  const args = parent?.['arguments'];
+  return (
+    parent?.['type'] === 'CallExpression' &&
+    identifierName(parent['callee']) === 'expect' &&
+    Array.isArray(args) &&
+    args[0] === valueNode
+  );
+}
 
 /** Rewrites Effect run functions into `run` wrapped in `unwrap` where the caller relied on the rejection. */
 export const migrateRunRule: YagniRule = defineYagniRule({
@@ -87,7 +101,13 @@ export const migrateRunRule: YagniRule = defineYagniRule({
   meta: {
     type: 'problem',
     fixable: 'code',
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: { factoryMapImports: { type: 'array', items: { type: 'string' } } },
+        additionalProperties: false,
+      },
+    ],
     docs: {
       description:
         'Replace Effect run functions with run, wrapped in unwrap where the caller relied on the rejection.',
@@ -99,40 +119,42 @@ export const migrateRunRule: YagniRule = defineYagniRule({
   createOnce: (context) => {
     let bindings: Bindings = new Map();
     let testFile = false;
+    let runMaps: ReadonlyMap<string, number> = new Map();
     let clockNames: ReadonlySet<string> = new Set();
+    /** Local names the CLI importer scan reports as a factory map, or as a function that makes one (T-1361). */
+    let hinted: ReadonlySet<string> = new Set();
+    /** Names the emitted core calls carry in this file (an alias when the file declares `run` or `unwrap` itself). */
+    const runName = (): string => emittedName(context.sourceCode, 'run');
+    const unwrapName = (): string => emittedName(context.sourceCode, 'unwrap');
+    const emitted = (name: string): string => emittedName(context.sourceCode, name);
+    const textOf = (node: NodeRecord): string => context.sourceCode.getText(asNode(node));
+    const optionsTail = (options: NodeRecord | undefined): string =>
+      options === undefined ? '' : `, ${textOf(options)}`;
+    const factoryEnv: FactoryEnv = {
+      get sourceCode() {
+        return context.sourceCode;
+      },
+      get hinted() {
+        return hinted;
+      },
+    };
 
     /** Identifier bound in the file to a fake clock (`fakeClock(...)` or `TestClock.layer()`): a run option, never deps. */
     const isClockName = (node: NodeRecord): boolean =>
       node['type'] === 'Identifier' && clockNames.has(String(node['name']));
 
     /** `Effect.provide(op, deps)` call: the op and the deps nodes, or undefined for any other node. */
-    const providedParts = (
-      node: NodeRecord | undefined,
-    ): { readonly op: NodeRecord; readonly deps: NodeRecord } | undefined => {
-      if (node?.['type'] !== 'CallExpression' || !isRecord(node['callee'])) return undefined;
-      const callee = node['callee'];
-      if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') {
+    const providedParts = (node: NodeRecord | undefined): ProvidedParts | undefined => {
+      if (node?.['type'] !== 'CallExpression') return undefined;
+      if (!isMember(effectMemberOf(node['callee'], bindings), 'Effect', 'provide'))
         return undefined;
-      }
-      const used = resolveEffectMember(asNode(callee), bindings);
-      const args = node['arguments'] as readonly NodeRecord[];
-      const [op, deps] = args;
-      if (used?.module !== 'Effect' || used.member !== 'provide' || args.length !== 2) {
-        return undefined;
-      }
-      return op === undefined ||
-        deps === undefined ||
-        op['type'] === 'SpreadElement' ||
-        deps['type'] === 'SpreadElement' ||
-        isClockName(deps)
-        ? undefined
-        : { op, deps };
+      const parts = plainPair(argumentsOf(node));
+      return parts === undefined || isClockName(parts.deps) ? undefined : parts;
     };
 
     /** True when the call still holds a use that another rule rewrites first (a provided op is read through its parts). */
     const pendingIn = (call: NodeRecord): boolean => {
-      const operand = (call['arguments'] as readonly NodeRecord[])[0];
-      const provided = providedParts(operand);
+      const provided = providedParts(argumentsOf(call)[0]);
       return provided === undefined
         ? hasPendingInnerUse(asNode(call), bindings)
         : hasPendingInnerUse(asNode(provided.op), bindings, true) ||
@@ -141,7 +163,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
 
     /** `run(operand, {}[, options])` text, or undefined for a call shape that is not translated. */
     const runText = (call: NodeRecord): string | undefined => {
-      const args = call['arguments'] as readonly NodeRecord[];
+      const args = argumentsOf(call);
       const [operand, options] = args;
       if (
         operand === undefined ||
@@ -154,38 +176,24 @@ export const migrateRunRule: YagniRule = defineYagniRule({
     };
     const runOf = (operand: NodeRecord, options: NodeRecord | undefined): string => {
       const provided = providedParts(operand);
-      const operandText = context.sourceCode.getText(asNode(provided?.op ?? operand));
-      const depsText =
-        provided === undefined ? '{}' : context.sourceCode.getText(asNode(provided.deps));
-      return options === undefined
-        ? `run(${operandText}, ${depsText})`
-        : `run(${operandText}, ${depsText}, ${context.sourceCode.getText(asNode(options))})`;
+      const operandText = textOf(provided?.op ?? operand);
+      const depsText = provided === undefined ? '{}' : textOf(provided.deps);
+      return `${runName()}(${operandText}, ${depsText}${optionsTail(options)})`;
     };
 
     const replaceFix = (range: readonly [number, number], text: string) => (fixer: Fixer) =>
       fixer.replaceTextRange([range[0], range[1]], text);
 
-    /** Subject of `expect(<call>)` or `expect(await <call>)`. */
-    const isExpectSubject = (valueNode: NodeRecord): boolean => {
-      const parent = parentOf(valueNode);
-      const callee = parent?.['callee'];
-      const args = parent?.['arguments'];
-      return (
-        parent?.['type'] === 'CallExpression' &&
-        isRecord(callee) &&
-        callee['type'] === 'Identifier' &&
-        callee['name'] === 'expect' &&
-        Array.isArray(args) &&
-        args[0] === valueNode
-      );
-    };
+    const isFlipCall = (operand: NodeRecord): boolean =>
+      operand['type'] === 'CallExpression' &&
+      isMember(effectMemberOf(operand['callee'], bindings), 'Effect', 'flip');
 
     const checkFlip = (
       call: NodeRecord,
       operand: NodeRecord,
       awaited: NodeRecord | undefined,
     ): void => {
-      const flipArgs = operand['arguments'] as readonly NodeRecord[];
+      const flipArgs = argumentsOf(operand);
       const inner = flipArgs[0];
       const declarator = awaited === undefined ? undefined : parentOf(awaited);
       const tag =
@@ -194,100 +202,88 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         context.report({ node: asNode(call), messageId: 'fallbackFlipTag' });
         return;
       }
-      const options = (call['arguments'] as readonly NodeRecord[])[1];
-      const text = runOf(inner, options);
+      const text = runOf(inner, argumentsOf(call)[1]);
       const read =
         tag === undefined
-          ? `await ${text}.then((r) => (r.kind === 'failure' ? r.error : unwrap(r)))`
-          : `expectFailure(await ${text}, '${tag}')`;
+          ? `await ${text}.then((r) => (r.kind === 'failure' ? r.error : ${unwrapName()}(r)))`
+          : `${emitted('expectFailure')}(await ${text}, '${tag}')`;
       const renames =
-        declarator?.['type'] === 'VariableDeclarator' ? flippedTagReads(declarator) : [];
+        declarator?.['type'] === 'VariableDeclarator'
+          ? flippedTagEdits(declarator, context.sourceCode.text)
+          : [];
       context.report({
         node: asNode(awaited),
         messageId: 'autoRun',
         fix: (fixer: Fixer) => [
           fixer.replaceTextRange([...rangeOf(awaited)], read),
-          ...renames.map((member) => {
-            const property = member['property'];
-            const [start, end, text] = renameTagRead(
-              context.sourceCode.text,
-              member,
-              isRecord(property) ? property : member,
-            );
-            return fixer.replaceTextRange([start, end], text);
-          }),
+          ...renames.map(([start, end, text]) => fixer.replaceTextRange([start, end], text)),
         ],
       });
     };
 
-    const checkRun = (call: NodeRecord, sync: boolean): void => {
+    /** `Effect.runSync(operand)`: unwraps a plain call, waits for pending inner uses, needs an async function. */
+    const checkRunSync = (call: NodeRecord, operand: NodeRecord, text: string): void => {
       const node = asNode(call);
-      const parent = parentOf(call);
-      const awaited = parent?.['type'] === 'AwaitExpression' ? parent : undefined;
-      const valueNode = awaited ?? call;
-      const reportNode = asNode(valueNode);
-      const text = runText(call);
-      const operand = (call['arguments'] as readonly NodeRecord[])[0];
-      const failMessage = sync ? 'fallbackRunSync' : 'autoRun';
-      if (text === undefined || operand === undefined) {
-        context.report({ node, messageId: failMessage });
-        return;
-      }
-      if (sync) {
-        if (
-          operand['type'] === 'CallExpression' &&
-          callsSyncPlainFunction(context.sourceCode, operand)
-        ) {
-          context.report({
-            node,
-            messageId: 'autoRunSyncUnwrap',
-            fix: replaceFix(rangeOf(call), context.sourceCode.getText(asNode(operand))),
-          });
-          return;
-        }
-        if (pendingIn(call)) {
-          context.report({ node, messageId: 'pendingInner' });
-          return;
-        }
-        if (enclosingFunction(call)?.['async'] !== true) {
-          context.report({ node, messageId: 'fallbackRunSync' });
-          return;
-        }
+      if (
+        operand['type'] === 'CallExpression' &&
+        callsSyncPlainFunction(context.sourceCode, operand)
+      ) {
         context.report({
-          node: reportNode,
-          messageId: 'autoRun',
-          fix: replaceFix(rangeOf(call), `unwrap(await ${text})`),
+          node,
+          messageId: 'autoRunSyncUnwrap',
+          fix: replaceFix(rangeOf(call), textOf(operand)),
         });
         return;
-      }
-      if (testFile && operand['type'] === 'CallExpression') {
-        const callee = operand['callee'];
-        const flip = isRecord(callee) ? resolveEffectMember(asNode(callee), bindings) : undefined;
-        if (flip?.module === 'Effect' && flip.member === 'flip') {
-          checkFlip(call, operand, awaited);
-          return;
-        }
       }
       if (pendingIn(call)) {
-        context.report({ node: reportNode, messageId: 'autoRun' });
+        context.report({ node, messageId: 'pendingInner' });
         return;
       }
-      if (testFile && isExpectSubject(valueNode)) {
-        context.report({
-          node: reportNode,
-          messageId: 'autoRun',
-          fix: replaceFix(rangeOf(call), `${text}.then(expectOk)`),
-        });
+      if (enclosingFunction(call)?.['async'] !== true) {
+        context.report({ node, messageId: 'fallbackRunSync' });
         return;
       }
       context.report({
-        node: reportNode,
+        node: asNode(awaitedOf(call) ?? call),
         messageId: 'autoRun',
-        fix:
-          awaited === undefined
-            ? replaceFix(rangeOf(call), `${text}.then(unwrap)`)
-            : replaceFix(rangeOf(awaited), `unwrap(await ${text})`),
+        fix: replaceFix(rangeOf(call), `${unwrapName()}(await ${text})`),
       });
+    };
+
+    /** Fix of `Effect.runPromise(...)`: `expectOk` for an expectation subject in a test, else `unwrap`. */
+    const runPromiseFix = (call: NodeRecord, awaited: NodeRecord | undefined, text: string) => {
+      if (testFile && isExpectSubject(awaited ?? call)) {
+        return replaceFix(rangeOf(call), `${text}.then(${emitted('expectOk')})`);
+      }
+      return awaited === undefined
+        ? replaceFix(rangeOf(call), `${text}.then(${unwrapName()})`)
+        : replaceFix(rangeOf(awaited), `${unwrapName()}(await ${text})`);
+    };
+
+    /** `Effect.runPromise(operand)`: a flipped operand in a test reads the failure, else the run is unwrapped. */
+    const checkRunPromise = (call: NodeRecord, operand: NodeRecord, text: string): void => {
+      const awaited = awaitedOf(call);
+      if (testFile && isFlipCall(operand)) {
+        checkFlip(call, operand, awaited);
+        return;
+      }
+      const node = asNode(awaited ?? call);
+      if (pendingIn(call)) {
+        context.report({ node, messageId: 'autoRun' });
+        return;
+      }
+      context.report({ node, messageId: 'autoRun', fix: runPromiseFix(call, awaited, text) });
+    };
+
+    const checkRun = (call: NodeRecord, sync: boolean): void => {
+      const text = runText(call);
+      const operand = argumentsOf(call)[0];
+      if (text === undefined || operand === undefined) {
+        context.report({ node: asNode(call), messageId: sync ? 'fallbackRunSync' : 'autoRun' });
+        return;
+      }
+      if (sync) checkRunSync(call, operand, text);
+      else checkRunPromise(call, operand, text);
     };
 
     const checkExit = (call: NodeRecord): void => {
@@ -319,128 +315,125 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       });
     };
 
+    /** A call of the core function `name`: a plain identifier callee that is not an Effect import. */
+    const isCoreCall = (record: NodeRecord, name: string): boolean =>
+      identifierName(record['callee']) === name &&
+      effectMemberOf(record['callee'], bindings) === undefined;
+
+    /** Reports `record`: without a fix while an inner use is still pending, else with the rewrite. */
+    const reportRewrite = (
+      record: NodeRecord,
+      messageId: 'autoRunProvide' | 'autoRunFactoryDeps',
+      pending: boolean,
+      rewrite: () => readonly Rewrite[],
+    ): boolean => {
+      const node = asNode(record);
+      if (pending) {
+        context.report({ node, messageId });
+        return true;
+      }
+      const edits = rewrite();
+      context.report({
+        node,
+        messageId,
+        fix: (fixer: Fixer) =>
+          edits.map(({ range, text }) => fixer.replaceTextRange([range[0], range[1]], text)),
+      });
+      return true;
+    };
+
     /** `run(Effect.provide(op, deps), {})`: the provided deps are the second argument of `run`. */
     const checkRunProvide = (record: NodeRecord): boolean => {
-      const callee = record['callee'];
-      const args = record['arguments'] as readonly NodeRecord[];
-      const [first, second, ...rest] = args;
+      const [first, second, ...rest] = argumentsOf(record);
       const provided = providedParts(first);
       if (
-        !isRecord(callee) ||
-        callee['type'] !== 'Identifier' ||
-        callee['name'] !== 'run' ||
-        resolveEffectMember(asNode(callee), bindings) !== undefined ||
+        !isCoreCall(record, runName()) ||
         provided === undefined ||
-        second?.['type'] !== 'ObjectExpression' ||
-        (second['properties'] as readonly unknown[]).length > 0 ||
+        !isEmptyObject(second) ||
         rest.length > 1
       ) {
         return false;
       }
-      const node = asNode(record);
-      if (hasPendingInnerUse(asNode(provided.op), bindings, true)) {
-        context.report({ node, messageId: 'autoRunProvide' });
-        return true;
-      }
-      const code = context.sourceCode;
-      const options = rest[0];
-      const tail = options === undefined ? '' : `, ${code.getText(asNode(options))}`;
-      context.report({
-        node,
-        messageId: 'autoRunProvide',
-        fix: replaceFix(
-          rangeOf(record),
-          `run(${code.getText(asNode(provided.op))}, ${code.getText(asNode(provided.deps))}${tail})`,
-        ),
-      });
-      return true;
-    };
-
-    /** Declaration node of the variable `name` visible from `from`, or undefined. */
-    const declarationOf = (from: NodeRecord, name: string): NodeRecord | undefined => {
-      let scope: ReturnType<Context['sourceCode']['getScope']> | null = context.sourceCode.getScope(
-        asNode(from) as unknown as ScopeArgument,
+      return reportRewrite(
+        record,
+        'autoRunProvide',
+        hasPendingInnerUse(asNode(provided.op), bindings, true),
+        () => [
+          {
+            range: rangeOf(record),
+            text: `${runName()}(${textOf(provided.op)}, ${textOf(provided.deps)}${optionsTail(rest[0])})`,
+          },
+        ],
       );
-      while (scope !== null) {
-        const variable = scope.set.get(name);
-        if (variable !== undefined) {
-          const definition: unknown = variable.defs[0]?.node;
-          return variable.defs.length === 1 && isRecord(definition) ? definition : undefined;
-        }
-        scope = scope.upper;
-      }
-      return undefined;
     };
 
-    /** True when `name` is a const of the file that holds a factory map, literally or as the result of a function typed as one. */
-    const isFactoryMap = (from: NodeRecord, name: string): boolean => {
-      const declarator = declarationOf(from, name);
-      const init = declarator?.['type'] === 'VariableDeclarator' ? declarator['init'] : undefined;
-      if (!isRecord(init)) return false;
-      if (init['type'] === 'ObjectExpression') return isFactoryObject(init);
-      const callee = init['callee'];
-      if (
-        init['type'] !== 'CallExpression' ||
-        !isRecord(callee) ||
-        callee['type'] !== 'Identifier'
-      ) {
-        return false;
-      }
-      const target = declarationOf(from, String(callee['name']));
-      const fn =
-        target?.['type'] === 'VariableDeclarator' && isRecord(target['init'])
-          ? target['init']
-          : target;
-      return fn !== undefined && isFactoryMapType(fn['returnType']);
+    /** Spec of the wrapper that provides the built `map` to `operand` (T-1372), or undefined when it cannot be stated. */
+    const wrapperSpec = (operand: NodeRecord, map: NodeRecord): WrapperSpec | undefined =>
+      wrapperSpecOf(operand, map, coreCalleeOf(context.sourceCode), textOf);
+
+    /** `op<spec>()(async ({ use }) => use(provide(operand, await use(<wiring>.deps))))`, named after the site of `record`. */
+    const wrappedOp = (
+      record: NodeRecord,
+      operand: NodeRecord,
+      wiring: string,
+      spec: string,
+    ): string => {
+      const line = context.sourceCode.getLocFromIndex(rangeOf(record)[0]).line;
+      return withOpName(
+        `${emitted('op')}${spec}()(async ({ use }) => use(${emitted('provide')}(${textOf(operand)}, await use(${wiring}.deps))))`,
+        siteNameOf(context.filename, line),
+      );
     };
 
-    /** `run(op, factoryMap[, options])`: builds the deps with `wire(map)` first. */
+    /** Rewrite of `run(op, factoryMap[, options])`; the wiring is hoisted in front of the statement when a plan allows it. */
+    const runFactoryRewrite = (
+      record: NodeRecord,
+      operand: NodeRecord,
+      deps: NodeRecord,
+      options: NodeRecord | undefined,
+    ): Rewrite => {
+      const code = context.sourceCode;
+      const map = textOf(deps);
+      const spec = wrapperSpec(operand, deps);
+      const specSource = spec === undefined ? '' : specText(spec, true);
+      const plan =
+        deps['type'] === 'Identifier'
+          ? planWiring(code, record, map, declarationOf(code, record, map), runMaps)
+          : undefined;
+      const wireName = emitted('wire');
+      const wiring = plan === undefined ? wireCall(map, wireName) : plan.name;
+      const call = `${runName()}(${wrappedOp(record, operand, wiring, specSource)}, {}${optionsTail(options)})`;
+      if (plan === undefined) return { range: rangeOf(record), text: call };
+      const [from, to] = rangeOf(record);
+      return {
+        range: [plan.anchor, to],
+        text: `const ${plan.name} = ${wireCall(map, wireName)};\n${code.text.slice(plan.anchor, from)}${call}`,
+      };
+    };
+
+    /** `run(op, factoryMap[, options])`: builds the deps with `wire(map, { retryFailedBuild: false })` first. */
     const checkRunFactoryDeps = (record: NodeRecord): boolean => {
-      const callee = record['callee'];
-      const args = record['arguments'] as readonly NodeRecord[];
+      const args = argumentsOf(record);
       const [operand, deps, options] = args;
-      if (
-        !isRecord(callee) ||
-        callee['type'] !== 'Identifier' ||
-        callee['name'] !== 'run' ||
-        resolveEffectMember(asNode(callee), bindings) !== undefined ||
-        args.length < 2 ||
-        args.length > 3 ||
-        operand === undefined ||
-        operand['type'] === 'SpreadElement' ||
-        deps?.['type'] !== 'Identifier' ||
-        !isFactoryMap(record, String(deps['name']))
-      ) {
+      if (!isCoreCall(record, runName()) || args.length < 2 || args.length > 3) return false;
+      if (!isPlainArgument(operand) || !isPlainArgument(deps) || !isFactoryDeps(deps, factoryEnv)) {
         return false;
       }
-      const node = asNode(record);
-      if (hasPendingInnerUse(asNode(operand), bindings, true)) {
-        context.report({ node, messageId: 'autoRunFactoryDeps' });
-        return true;
-      }
-      const code = context.sourceCode;
-      const tail = options === undefined ? '' : `, ${code.getText(asNode(options))}`;
-      const site = siteNameOf(context.filename, code.getLocFromIndex(rangeOf(record)[0]).line);
-      const wrapper = withOpName(
-        `op()(async ({ use }) => use(provide(${code.getText(asNode(operand))}, await use(wire(${String(deps['name'])}).deps))))`,
-        site,
+      return reportRewrite(
+        record,
+        'autoRunFactoryDeps',
+        hasPendingInnerUse(asNode(operand), bindings, true),
+        () => [runFactoryRewrite(record, operand, deps, options)],
       );
-      context.report({
-        node,
-        messageId: 'autoRunFactoryDeps',
-        fix: replaceFix(rangeOf(record), `run(${wrapper}, {}${tail})`),
-      });
-      return true;
     };
 
     /** True when `call` is an argument of a runner call (`run(...)` or `Effect.run*(...)`), which owns the provide. */
     const isRunnerOperand = (call: NodeRecord): boolean => {
       const parent = parentOf(call);
-      const callee = parent?.['callee'];
-      if (parent?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
-      if (callee['type'] === 'Identifier' && callee['name'] === 'run') return true;
-      if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return false;
-      const used = resolveEffectMember(asNode(callee), bindings);
+      if (parent?.['type'] !== 'CallExpression') return false;
+      const callee = parent['callee'];
+      if (identifierName(callee) === runName()) return true;
+      const used = effectMemberOf(callee, bindings);
       return used?.module === 'Effect' && used.member.startsWith('run');
     };
 
@@ -448,52 +441,109 @@ export const migrateRunRule: YagniRule = defineYagniRule({
     const checkStandaloneProvide = (record: NodeRecord): boolean => {
       const parts = providedParts(record);
       if (parts === undefined || isRunnerOperand(record)) return false;
-      const node = asNode(record);
-      if (pendingIn(record)) {
-        context.report({ node, messageId: 'autoRunProvide' });
-        return true;
-      }
-      const code = context.sourceCode;
-      context.report({
-        node,
-        messageId: 'autoRunProvide',
-        fix: replaceFix(
-          rangeOf(record),
-          `provide(${code.getText(asNode(parts.op))}, ${code.getText(asNode(parts.deps))})`,
-        ),
-      });
-      return true;
+      return reportRewrite(record, 'autoRunProvide', pendingIn(record), () => [
+        {
+          range: rangeOf(record),
+          text: `${emitted('provide')}(${textOf(parts.op)}, ${textOf(parts.deps)})`,
+        },
+      ]);
     };
+
+    /** The wrapper of `provide(op, factoryMap)` with its spec, and the same spec added to the op whose body uses it. */
+    const provideFactoryRewrite = (
+      record: NodeRecord,
+      parts: ProvidedParts,
+    ): readonly Rewrite[] => {
+      const spec = wrapperSpec(parts.op, parts.deps);
+      const wiring = wireCall(textOf(parts.deps), emitted('wire'));
+      const text = wrappedOp(
+        record,
+        parts.op,
+        wiring,
+        spec === undefined ? '' : specText(spec, false),
+      );
+      const enclosing =
+        spec === undefined ? [] : enclosingSpecEdits(record, spec, context.sourceCode);
+      return [...enclosing, { range: rangeOf(record), text }];
+    };
+
+    /** `provide(op, factoryMap)`: the core `provide` takes built deps, so the map is built with `wire` in a wrapper op (T-1361). */
+    const checkProvideFactoryDeps = (record: NodeRecord): boolean => {
+      const parts = plainPair(argumentsOf(record));
+      if (
+        !isCoreCall(record, emitted('provide')) ||
+        parts === undefined ||
+        !isFactoryDeps(parts.deps, factoryEnv)
+      ) {
+        return false;
+      }
+      return reportRewrite(
+        record,
+        'autoRunFactoryDeps',
+        hasPendingInnerUse(asNode(parts.op), bindings, true),
+        () => provideFactoryRewrite(record, parts),
+      );
+    };
+
+    /** Check per Effect runner member. */
+    const runners: ReadonlyMap<string, (record: NodeRecord) => void> = new Map([
+      [
+        'runPromise',
+        (record: NodeRecord) => {
+          checkRun(record, false);
+        },
+      ],
+      [
+        'runSync',
+        (record: NodeRecord) => {
+          checkRun(record, true);
+        },
+      ],
+      ['runPromiseExit', checkExit],
+      [
+        'runSyncExit',
+        (record: NodeRecord) => {
+          context.report({ node: asNode(record), messageId: 'fallbackRunSync' });
+        },
+      ],
+      [
+        'runFork',
+        (record: NodeRecord) => {
+          context.report({ node: asNode(record), messageId: 'fallbackRunFork' });
+        },
+      ],
+    ]);
 
     const checkCall = (node: Node): void => {
       const record = asRecord(node);
-      const callee = record['callee'];
-      if (!isRecord(callee)) return;
-      if (checkRunProvide(record) || checkRunFactoryDeps(record)) return;
-      if (checkStandaloneProvide(record)) return;
-      if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return;
-      const use = resolveEffectMember(asNode(callee), bindings);
-      if (use?.module !== 'Effect') return;
-      if (use.member === 'runPromise') checkRun(record, false);
-      else if (use.member === 'runSync') checkRun(record, true);
-      else if (use.member === 'runPromiseExit') checkExit(record);
-      else if (use.member === 'runSyncExit') context.report({ node, messageId: 'fallbackRunSync' });
-      else if (use.member === 'runFork') context.report({ node, messageId: 'fallbackRunFork' });
+      if (!isRecord(record['callee'])) return;
+      if (
+        checkRunProvide(record) ||
+        checkRunFactoryDeps(record) ||
+        checkProvideFactoryDeps(record) ||
+        checkStandaloneProvide(record)
+      ) {
+        return;
+      }
+      const use = effectMemberOf(record['callee'], bindings);
+      if (use?.module === 'Effect') runners.get(use.member)?.(record);
     };
 
     return {
       before(): void {
         testFile = isTestFile(context.filename);
+        const [options] = readOptions<Options>(context, DEFAULT_OPTIONS);
+        hinted = new Set(options.factoryMapImports);
       },
       Program(program: Node): void {
         bindings = withTestingBindings(
           collectBindingsWithGlobals(context.sourceCode, program as unknown as ESTree.Program),
           program as unknown as ESTree.Program,
         );
-        clockNames = fakeClockNames(asRecord(program), (callee) => {
-          const used = resolveEffectMember(asNode(callee), bindings);
-          return used?.module === 'TestClock' && used.member === 'layer';
-        });
+        runMaps = countRunMaps(asRecord(program), runName());
+        clockNames = fakeClockNames(asRecord(program), emitted('fakeClock'), (callee) =>
+          isMember(effectMemberOf(callee, bindings), 'TestClock', 'layer'),
+        );
       },
       CallExpression: checkCall,
     };

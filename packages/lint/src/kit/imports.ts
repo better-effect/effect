@@ -23,22 +23,28 @@ export function importedNames(program: Node): ReadonlyMap<string, ImportedName> 
   if (!Array.isArray(body)) return found;
   for (const statement of body as readonly unknown[]) {
     if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') continue;
-    const source = nameOf(statement['source']);
-    if (source === undefined || !Array.isArray(statement['specifiers'])) continue;
-    for (const specifier of statement['specifiers'] as readonly unknown[]) {
-      if (!isRecord(specifier)) continue;
-      const local = nameOf(specifier['local']);
-      if (local === undefined) continue;
-      if (specifier['type'] === 'ImportNamespaceSpecifier') {
-        found.set(local, { source, imported: '*' });
-      } else if (specifier['type'] === 'ImportDefaultSpecifier') {
-        found.set(local, { source, imported: 'default' });
-      } else if (specifier['type'] === 'ImportSpecifier') {
-        found.set(local, { source, imported: nameOf(specifier['imported']) ?? local });
-      }
-    }
+    addDeclarationNames(statement, found);
   }
   return found;
+}
+
+function addDeclarationNames(statement: NodeRecord, found: Map<string, ImportedName>): void {
+  const source = nameOf(statement['source']);
+  if (source === undefined || !Array.isArray(statement['specifiers'])) return;
+  for (const specifier of statement['specifiers'] as readonly unknown[]) {
+    if (!isRecord(specifier)) continue;
+    const local = nameOf(specifier['local']);
+    const imported = local === undefined ? undefined : importedOf(specifier, local);
+    if (local !== undefined && imported !== undefined) found.set(local, { source, imported });
+  }
+}
+
+/** Imported name of a specifier: `*` (namespace), `default`, or the named export (alias aware). */
+function importedOf(specifier: NodeRecord, local: string): string | undefined {
+  const type = specifier['type'];
+  if (type === 'ImportNamespaceSpecifier') return '*';
+  if (type === 'ImportDefaultSpecifier') return 'default';
+  return type === 'ImportSpecifier' ? (nameOf(specifier['imported']) ?? local) : undefined;
 }
 
 /**

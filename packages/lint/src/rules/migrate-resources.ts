@@ -1,21 +1,26 @@
 import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { isEmitted, emittedName } from '../kit/emitted-names.ts';
+import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { applyEdits } from '../kit/edits.ts';
+import { replacedImportEdits } from '../kit/import-kind.ts';
 import type { Edit } from '../kit/edits.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import { opNameAt } from '../kit/op-naming.ts';
+import { coreCalleeOf } from '../kit/core-callee.ts';
+import type { CoreCallee } from '../kit/core-callee.ts';
 import { opBlock, queryOf } from './migrate-combinators/suggest.ts';
 import { enclosingFunction, planBody, spanFix } from './migrate-resources/body.ts';
 import type { BodyPlan } from './migrate-resources/body.ts';
 import { migratedOpThunk, releaseText } from './migrate-resources/release.ts';
 import { identifierNames, valueReadText } from './migrate-resources/rename.ts';
+import { spanningReplacement } from './migrate-services/edits.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -59,9 +64,92 @@ function opBodyFunction(node: unknown): NodeRecord | undefined {
     callee['type'] === 'CallExpression' &&
     isRecord(callee['callee']) &&
     callee['callee']['type'] === 'Identifier' &&
-    callee['callee']['name'] === 'op';
+    isEmitted(callee['callee']['name'], 'op');
   const fn = args[0];
   return isOp && fn !== undefined && fn['type'] !== 'SpreadElement' ? fn : undefined;
+}
+
+/** `lines` then `last`, or undefined when one of `lines` has no text. */
+function linesThen(lines: readonly (string | undefined)[], last: string): string[] | undefined {
+  const out: string[] = [];
+  for (const line of lines) {
+    if (line === undefined) return undefined;
+    out.push(line);
+  }
+  out.push(last);
+  return out;
+}
+
+/** Name of the op context member for a body that already has the identifiers `taken`: `use`, else `useOp`, `useOp2`, ... */
+function freshUseName(taken: ReadonlySet<string>): string {
+  if (!taken.has('use')) return 'use';
+  let name = USE_ALIAS;
+  for (let counter = 2; taken.has(name); counter += 1) name = `${USE_ALIAS}${String(counter)}`;
+  return name;
+}
+
+/** True when `node` or a node below it, outside nested functions, is a `return`. */
+function hasReturn(node: NodeRecord): boolean {
+  if (node['type'] === 'ReturnStatement') return true;
+  return childNodes(node).some(
+    (child) =>
+      child['type'] !== 'ArrowFunctionExpression' &&
+      child['type'] !== 'FunctionExpression' &&
+      child['type'] !== 'FunctionDeclaration' &&
+      hasReturn(child),
+  );
+}
+
+/** The statements before the last one and the effect returned by it, for a block body of `use`; undefined for any other block. */
+function blockParts(
+  block: NodeRecord,
+): { readonly statements: readonly NodeRecord[]; readonly result: NodeRecord } | undefined {
+  const all = block['body'] as readonly NodeRecord[];
+  const last = all.at(-1);
+  const result = last?.['type'] === 'ReturnStatement' ? last['argument'] : undefined;
+  const before = all.slice(0, -1);
+  if (!isRecord(result) || before.some(hasReturn)) return undefined;
+  return { statements: before, result };
+}
+
+/** What the use function contributes to the rewrite. */
+interface UseParts {
+  readonly useBody: NodeRecord;
+  readonly result: NodeRecord;
+  readonly statements: readonly NodeRecord[];
+  readonly binding: string;
+}
+
+/** The function that takes the resource binding: the use function, or the release when `use` is a name. */
+function useBindingOf(use: NodeRecord, useIsName: boolean, source: unknown): UseParts | undefined {
+  if (!isPlainFunction(source)) return undefined;
+  const params = source['params'] as readonly NodeRecord[];
+  const first = params[0];
+  if (params.length !== 1 || first?.['type'] !== 'Identifier') return undefined;
+  const binding = String(first['name']);
+  const body = useIsName ? use : (use['body'] as NodeRecord);
+  if (useIsName || body['type'] !== 'BlockStatement') {
+    return { useBody: body, result: body, statements: [], binding };
+  }
+  const parts = blockParts(body);
+  return parts === undefined ? undefined : { useBody: body, ...parts, binding };
+}
+
+/** The parts of a three-argument `acquireUseRelease` call that the rewrite reads. */
+interface ResourceShape extends UseParts {
+  readonly acquire: NodeRecord;
+  readonly use: NodeRecord;
+  readonly useIsName: boolean;
+}
+
+/** The parts of `acquireUseRelease(acquire, use, release)` when it has the shape the rewrite handles, else undefined. */
+function resourceShape(args: readonly NodeRecord[]): ResourceShape | undefined {
+  const [acquire, use, release] = args;
+  if (args.length !== 3 || acquire === undefined || use === undefined) return undefined;
+  if (acquire['type'] === 'SpreadElement') return undefined;
+  const useIsName = use['type'] === 'Identifier';
+  const found = useBindingOf(use, useIsName, useIsName ? release : use);
+  return found === undefined ? undefined : { acquire, use, useIsName, ...found };
 }
 
 /** Rewrites Effect resource management into `await using` resources and try/finally. */
@@ -89,85 +177,88 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
       plans.set(fn, plan);
       return plan;
     };
+    /** The replacement, plus the removal of a better-effect import whose last use it rewrites (T-1390). */
     const fixOf =
       (range: readonly [number, number], text: string) =>
-      (fixer: Fixer): ReturnType<Fixer['replaceTextRange']> =>
-        fixer.replaceTextRange([range[0], range[1]], text);
+      (fixer: Fixer): ReturnType<Fixer['replaceTextRange']> => {
+        const source = context.sourceCode.text;
+        const program = asRecord(context.sourceCode.ast);
+        const leftovers = replacedImportEdits(source, program, range, text);
+        const spanned = spanningReplacement(source, [{ range, text }, ...leftovers]);
+        const edit = spanned ?? { range, text };
+        return fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text);
+      };
     const replaceCall = (node: Node, record: NodeRecord, messageId: string, text: string): void => {
       context.report({ node, messageId, fix: fixOf(rangeOf(record), text) });
     };
     const text = (node: NodeRecord): string => context.sourceCode.getText(asNode(node));
+    /** Core export of a callee; resolved per file (the source code is not readable while the rule is created). */
+    const coreOf: CoreCallee = (callee) => coreCalleeOf(context.sourceCode)(callee);
     const indented = (record: NodeRecord, block: string): string =>
       block.split('\n').join(`\n${lineIndent(context.sourceCode, record)}`);
 
+    /** True when any of `nodes` still holds an inner use that another rule must rewrite first. */
+    const hasPending = (...nodes: readonly NodeRecord[]): boolean =>
+      nodes.some((node) => hasPendingInnerUse(asNode(node), bindings, true));
+
+    /** Queries and lines of the acquire and use steps, or undefined when one of them has no op form. */
+    const resourceParts = (
+      shape: ResourceShape,
+      useName: string,
+    ): { acquireQuery: string | undefined; useQuery: string; useLines: string[] } | undefined => {
+      const { acquire, use, result, statements, useIsName, binding } = shape;
+      const inlineAcquire = migratedOpThunk(acquire) !== undefined;
+      const acquireQuery = inlineAcquire ? undefined : queryOf(acquire, coreOf, text);
+      const bodyQuery = queryOf(result, coreOf, text);
+      const useQuery =
+        useIsName && bodyQuery !== undefined ? `ReturnType<${bodyQuery}>` : bodyQuery;
+      const names = new Set([binding]);
+      const resultText = useIsName
+        ? `${text(use)}(${binding}.value)`
+        : valueReadText(context.sourceCode, result, names);
+      const before = statements.map((statement) =>
+        valueReadText(context.sourceCode, statement, names),
+      );
+      if (acquireQuery === undefined && !inlineAcquire) return undefined;
+      if (useQuery === undefined || resultText === undefined) return undefined;
+      const useLines = linesThen(before, `return await ${useName}(${resultText});`);
+      return useLines === undefined ? undefined : { acquireQuery, useQuery, useLines };
+    };
+
     const acquireUseRelease = (node: Node, record: NodeRecord): void => {
       const args = record['arguments'] as readonly NodeRecord[];
-      const [acquire, use, release] = args;
-      const taken = identifierNames(record);
-      let useName = 'use';
-      if (taken.has('use')) {
-        useName = USE_ALIAS;
-        for (let counter = 2; taken.has(useName); counter += 1) {
-          useName = `${USE_ALIAS}${String(counter)}`;
-        }
-      }
-      const released = releaseText(context.sourceCode, bindings, release, new Set(), useName);
+      const useName = freshUseName(identifierNames(record));
+      const released = releaseText(context.sourceCode, bindings, args[2], new Set(), useName);
       if (args.length === 3 && released.kind !== 'ok') {
         const messageId = released.kind === 'exit' ? 'fallbackReleaseExit' : 'fallbackRelease';
         context.report({ node, messageId });
         return;
       }
-      const useIsName = use?.['type'] === 'Identifier';
-      const source = useIsName ? release : use;
-      const params = isPlainFunction(source) ? (source['params'] as readonly NodeRecord[]) : [];
-      const first = params[0];
-      if (
-        args.length !== 3 ||
-        acquire === undefined ||
-        use === undefined ||
-        acquire['type'] === 'SpreadElement' ||
-        !isPlainFunction(source) ||
-        params.length !== 1 ||
-        first?.['type'] !== 'Identifier' ||
-        (!useIsName && (use['body'] as NodeRecord)['type'] === 'BlockStatement') ||
-        released.kind !== 'ok'
-      ) {
+      const shape = resourceShape(args);
+      if (shape === undefined || released.kind !== 'ok') {
         context.report({ node, messageId: 'fallbackResourceShape' });
         return;
       }
-      const useBody = useIsName ? use : (use['body'] as NodeRecord);
-      const binding = String(first['name']);
-      if (
-        hasPendingInnerUse(asNode(acquire), bindings, true) ||
-        hasPendingInnerUse(asNode(useBody), bindings, true)
-      ) {
+      if (hasPending(shape.acquire, shape.useBody)) {
         context.report({ node, messageId: 'pendingInner' });
         return;
       }
-      const inlineAcquire = migratedOpThunk(acquire) !== undefined;
-      const acquireQuery = inlineAcquire ? undefined : queryOf(acquire);
-      const bodyQuery = queryOf(useBody);
-      const useQuery =
-        useIsName && bodyQuery !== undefined ? `ReturnType<${bodyQuery}>` : bodyQuery;
-      const useText = useIsName
-        ? `${text(use)}(${binding}.value)`
-        : valueReadText(context.sourceCode, useBody, new Set([binding]));
-      if (
-        (acquireQuery === undefined && !inlineAcquire) ||
-        useQuery === undefined ||
-        useText === undefined
-      ) {
+      const parts = resourceParts(shape, useName);
+      if (parts === undefined) {
         context.report({ node, messageId: 'fallbackResourceShape' });
         return;
       }
-      const releaseQuery = released.operand === undefined ? undefined : queryOf(released.operand);
+      const { acquireQuery, useQuery, useLines } = parts;
+      const releaseQuery =
+        released.operand === undefined ? undefined : queryOf(released.operand, coreOf, text);
       const block = opBlock(
+        context.sourceCode,
         [...optional(acquireQuery, 'ErrorOf'), `ErrorOf<${useQuery}>`],
         [...optional(acquireQuery, 'Deps'), `Deps<${useQuery}>`, ...optional(releaseQuery, 'Deps')],
         [useName === 'use' ? 'use' : `use: ${useName}`],
         [
-          `await using ${binding} = await ${useName}(resource(${text(acquire)}, ${released.text}));`,
-          `return await ${useName}(${useText});`,
+          `await using ${shape.binding} = await ${useName}(${emittedName(context.sourceCode, 'resource')}(${text(shape.acquire)}, ${released.text}));`,
+          ...useLines,
         ],
         opNameAt(record, context.filename, context.sourceCode.text),
       );
@@ -187,29 +278,34 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
         context.report({ node, messageId: 'fallbackResourceShape' });
         return;
       }
-      if (
-        hasPendingInnerUse(asNode(operand), bindings, true) ||
-        hasPendingInnerUse(asNode(cleanup), bindings, true)
-      ) {
+      if (hasPending(operand, cleanup)) {
         context.report({ node, messageId: 'pendingInner' });
         return;
       }
-      const operandQuery = queryOf(operand);
-      const cleanupQuery = queryOf(cleanup);
+      const operandQuery = queryOf(operand, coreOf);
+      const cleanupQuery = queryOf(cleanup, coreOf);
       if (operandQuery === undefined || cleanupQuery === undefined) {
         context.report({ node, messageId: 'fallbackResourceShape' });
         return;
       }
       const block = opBlock(
+        context.sourceCode,
         [`ErrorOf<${operandQuery}>`],
         [`Deps<${operandQuery}>`, `Deps<${cleanupQuery}>`],
         ['use'],
         [
-          `try { return await use(${text(operand)}); } finally { await use(shield(${text(cleanup)})); }`,
+          `try { return await use(${text(operand)}); } finally { await use(${emittedName(context.sourceCode, 'shield')}(${text(cleanup)})); }`,
         ],
         opNameAt(record, context.filename, context.sourceCode.text),
       );
       replaceCall(node, record, 'autoEnsuring', indented(record, block));
+    };
+
+    /** True when the op body function `fn` is the argument of an `Effect.scoped` call. */
+    const isUnderScoped = (fn: NodeRecord | undefined): boolean => {
+      const opCall = fn === undefined ? undefined : parentOf(fn);
+      const scopedCall = opCall === undefined ? undefined : parentOf(opCall);
+      return scopedCall !== undefined && isScopedOf(scopedCall, opCall);
     };
 
     const siteCall = (node: Node, record: NodeRecord): void => {
@@ -220,11 +316,10 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
         context.report({ node, messageId: 'fallbackResourceShape' });
         return;
       }
-      const opCall = fn === undefined ? undefined : parentOf(fn);
-      const scopedCall = opCall === undefined ? undefined : parentOf(opCall);
-      const underScoped = scopedCall !== undefined && isScopedOf(scopedCall, opCall);
       const fix =
-        plan.owner === record && !underScoped ? spanFix(context.sourceCode, plan.edits) : undefined;
+        plan.owner === record && !isUnderScoped(fn)
+          ? spanFix(context.sourceCode, plan.edits)
+          : undefined;
       if (fix === undefined) context.report({ node, messageId: site.messageId });
       else context.report({ node, messageId: site.messageId, fix: fixOf(fix.range, fix.text) });
     };

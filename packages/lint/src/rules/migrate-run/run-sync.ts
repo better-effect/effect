@@ -1,4 +1,5 @@
 import type { Scope, SourceCode } from '@oxlint/plugins';
+import { isEmitted } from '../../kit/emitted-names.ts';
 import { asNode, childNodes, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
@@ -18,7 +19,7 @@ function containsOpOrYield(node: NodeRecord): boolean {
       current['type'] === 'CallExpression' &&
       isRecord(callee) &&
       callee['type'] === 'Identifier' &&
-      callee['name'] === OP_BUILDER_NAME
+      isEmitted(callee['name'], OP_BUILDER_NAME)
     ) {
       return true;
     }
@@ -34,7 +35,11 @@ function isPlainFunction(fn: NodeRecord): boolean {
   );
 }
 
-function findVariable(scope: Scope | null, name: string): Scope['variables'][number] | undefined {
+/** The variable `name` resolves to from `scope` outwards, or undefined. */
+export function findVariable(
+  scope: Scope | null,
+  name: string,
+): Scope['variables'][number] | undefined {
   for (let current = scope; current !== null; current = current.upper) {
     const found = current.set.get(name);
     if (found !== undefined) return found;

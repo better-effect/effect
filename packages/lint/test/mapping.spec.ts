@@ -26,7 +26,7 @@ Feature: Migration mapping table
 
   Scenario: introduced names are importable
     Given the names an entry introduces
-    Then each is a known name, or one of the context members use, fail, deps, signal, now, sleep, random
+    Then each is a known name, a generated name, or one of the context members use, fail, deps, signal, now, sleep, random
 
   Scenario: known names match the public surface
     Given the declared public surface of the core package
@@ -133,6 +133,22 @@ Feature: Migration mapping table
   [h7-content] Scenario: entry points and detached work live in recipes
     Then the Runtime module fate names the process-main recipe airlocks/main.ts
     And Effect.forkDetach names recipes for waitUntil
+
+  [T-1191] Scenario: every generated name is introduced by a row
+    Given the generated names UnknownFailure, flip, parseDurationMs, consoleLogger and MigratedLogger
+    Then each is listed in the introduces of at least one mapping row
+
+  [T-1191] Scenario: the rows whose fixer emits a generated helper list it
+    Then Logger.make and Logger.layer introduce consoleLogger and MigratedLogger
+    And Effect.flip introduces flip and keeps asResult
+    And Effect.tryPromise and Effect.try introduce UnknownFailure and keep airlock
+    And Duration.millis, Duration.seconds and Duration.minutes introduce parseDurationMs
+
+  [T-1191] Scenario: a row that emits no generated helper introduces none (invalid input)
+    Then Effect.runPromise, Effect.timeout, Effect.promise and Duration.zero introduce no generated name
+
+  [T-1191] Scenario: the site-key table does not carry a second list of generated names (exceptional)
+    Then the lint package no longer exports GENERATES, so no name is counted twice
 
 Unit tests are generated from this BDD description.
 */
@@ -273,7 +289,8 @@ const WAVE_A_CORE_NAMES: readonly string[] = [
   'tap',
   'timeout',
 ];
-const WAVE_B_CORE_NAMES: readonly string[] = ['scope'];
+// Known but not yet exported by core (size budget): `scope` (T-1108) and `idempotent` (T-1112; core exports only the type).
+const WAVE_B_CORE_NAMES: readonly string[] = ['idempotent', 'scope'];
 const EXPECTED_GENERATED: Readonly<Record<string, GeneratedModuleId>> = {
   UnknownFailure: 'airlocks/unknown.ts',
   flip: 'src/migrated/flip.ts',
@@ -298,6 +315,7 @@ const OTHER_PACKAGE_NAMES: ReadonlySet<string> = new Set([
   'repeat',
   'memo',
   'wire',
+  'WireErrors',
   'lazy',
 ]);
 
@@ -434,10 +452,11 @@ describe('mapping table', () => {
   it('[mapping] every introduced name is a known name or a context member', () => {
     expect(MAPPING.length).toBeGreaterThan(0);
     const known = new Set(KNOWN_NAMES.map((entry) => entry.name));
+    const generated = new Set(GENERATED_NAMES.map((entry) => entry.name));
     for (const entry of MAPPING) {
       for (const name of entry.introduces) {
         expect(
-          known.has(name) || CONTEXT_MEMBERS.has(name),
+          known.has(name) || generated.has(name) || CONTEXT_MEMBERS.has(name),
           `${entry.key} introduces ${name}`,
         ).toBe(true);
       }
@@ -643,6 +662,51 @@ describe('mapping table [phase3]', () => {
   });
 });
 
+describe('[mapping T-1191] generated helpers are introduced by their rows', () => {
+  it('[mapping-introduces-generated] every generated name is introduced by at least one row', () => {
+    expect(GENERATED_NAMES.length).toBeGreaterThan(0);
+    for (const generated of GENERATED_NAMES) {
+      const owners = MAPPING.filter((entry) => entry.introduces.includes(generated.name));
+      expect(owners.length, generated.name).toBeGreaterThan(0);
+    }
+  });
+
+  it('[mapping-introduces-generated] the rows whose fixer emits a generated helper list it', () => {
+    for (const member of ['make', 'layer']) {
+      const { introduces } = entryOf('Logger', member);
+      expect(introduces, member).toContain('consoleLogger');
+      expect(introduces, member).toContain('MigratedLogger');
+    }
+    expect(entryOf('Effect', 'flip').introduces).toEqual(['asResult', 'flip']);
+    for (const member of ['tryPromise', 'try']) {
+      const { introduces } = entryOf('Effect', member);
+      expect(introduces, member).toContain('UnknownFailure');
+      expect(introduces, member).toContain('airlock');
+    }
+    for (const member of ['millis', 'seconds', 'minutes']) {
+      expect(entryOf('Duration', member).introduces, member).toContain('parseDurationMs');
+    }
+  });
+
+  it('[mapping-introduces-generated] a row that emits no generated helper introduces none', () => {
+    const generated = new Set(GENERATED_NAMES.map((entry) => entry.name));
+    for (const [module, member] of [
+      ['Effect', 'runPromise'],
+      ['Effect', 'timeout'],
+      ['Effect', 'promise'],
+      ['Duration', 'zero'],
+    ] as const) {
+      const hits = entryOf(module, member).introduces.filter((name) => generated.has(name));
+      expect(hits, `${module}.${member}`).toEqual([]);
+    }
+  });
+
+  it('[mapping-introduces-generated] the lint package no longer exports a second GENERATES list', async () => {
+    const entry: Readonly<Record<string, unknown>> = await import('../src/index.ts');
+    expect(Object.keys(entry)).not.toContain('GENERATES');
+  });
+});
+
 interface CitedLine {
   readonly bundle: string;
   readonly from: number;
@@ -699,6 +763,16 @@ function onlyOriginTokens(source: string): boolean {
   return parts.length > 0 && parts.every((part) => ORIGIN_TOKEN.test(part));
 }
 
+function citesName(item: CitedLine | undefined, name: string): boolean {
+  let found = false;
+  if (item !== undefined) {
+    for (let line = item.from; line <= item.to; line += 1) {
+      found = found || lineAt(item.bundle, line).includes(name);
+    }
+  }
+  return found;
+}
+
 function mappingOffenders(): readonly string[] {
   const offenders: string[] = [];
   for (const entry of MAPPING) {
@@ -709,13 +783,7 @@ function mappingOffenders(): readonly string[] {
     }
     const items = cited.length === 0 ? [undefined] : cited;
     for (const item of items) {
-      let found = false;
-      if (item !== undefined) {
-        for (let line = item.from; line <= item.to; line += 1) {
-          found = found || lineAt(item.bundle, line).includes(name);
-        }
-      }
-      if (!found) {
+      if (!citesName(item, name)) {
         offenders.push(`${entry.key} (${name}) ${entry.source}`);
       }
     }

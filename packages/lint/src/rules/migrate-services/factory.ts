@@ -4,7 +4,7 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { depKey } from '../../kit/names.ts';
-import { entryFor } from './layers.ts';
+import { typedEntry } from './layers.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -34,20 +34,20 @@ export function isStaticLayerMember(member: NodeRecord, bindings: Bindings): boo
   );
 }
 
+/** Name of a non-computed identifier-keyed class property, or undefined. */
+function propertyName(member: NodeRecord): string | undefined {
+  const key = member['key'];
+  if (member['computed'] === true || !isRecord(key) || key['type'] !== 'Identifier') {
+    return undefined;
+  }
+  return typeof key['name'] === 'string' ? key['name'] : undefined;
+}
+
 function staticLayerOf(member: NodeRecord, bindings: Bindings): StaticLayer | undefined {
   const call = member['value'];
   const kind = layerMember(call, bindings);
-  const key = member['key'];
-  if (
-    !isRecord(call) ||
-    kind === undefined ||
-    member['computed'] === true ||
-    !isRecord(key) ||
-    key['type'] !== 'Identifier' ||
-    typeof key['name'] !== 'string'
-  ) {
-    return undefined;
-  }
+  const name = propertyName(member);
+  if (!isRecord(call) || kind === undefined || name === undefined) return undefined;
   const args = call['arguments'] as readonly NodeRecord[];
   const [target, value] = args;
   if (
@@ -58,7 +58,7 @@ function staticLayerOf(member: NodeRecord, bindings: Bindings): StaticLayer | un
   ) {
     return undefined;
   }
-  return { name: key['name'], member: kind, value };
+  return { name, member: kind, value };
 }
 
 /** Name of the exported factory constant of a static layer member (`Delivery` and `alb` give `deliveryAlb`). */
@@ -98,7 +98,7 @@ export function factoryConstants(
   for (const member of members) {
     const layer = staticLayerOf(member, bindings);
     if (layer === undefined) return undefined;
-    const entry = entryFor(layer.member, key, sourceCode.getText(asNode(layer.value)));
+    const entry = typedEntry(sourceCode, layer.member, key, layer.value, className);
     if (entry === undefined) return undefined;
     const constant = factoryConstName(className, layer.name);
     lines.push(`export const ${constant} = {\n  ${entry},\n};`);
