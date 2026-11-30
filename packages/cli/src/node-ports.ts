@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { access, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import type { Clock, Exec, Fs, Git, Io } from './ports.ts';
 
 export const nodeExec: Exec = {
@@ -14,7 +15,10 @@ export const nodeExec: Exec = {
 
 export const nodeFs: Fs = {
   readText: (path) => readFile(path, 'utf8'),
-  writeText: (path, content) => writeFile(path, content, 'utf8'),
+  writeText: async (path, content) => {
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, content, 'utf8');
+  },
   exists: (path) =>
     access(path).then(
       () => true,
