@@ -1,6 +1,17 @@
-import { defineYagniRule } from '../kit/create-rule.ts';
+import type { Fixer, Node } from '@oxlint/plugins';
+import { asNode, asRecord, rangeOf } from '../kit/ast.ts';
+import type { NodeRecord } from '../kit/ast.ts';
+import { enclosingFunction } from '../kit/core-ops.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { FAILURE_TAG_KEYS } from '../kit/failure-tag.ts';
+import {
+  discriminantObject,
+  endsExhaustively,
+  endsInExit,
+  isSideEffectFree,
+  newClauseText,
+} from './no-nonexhaustive-tag-switch/clauses.ts';
 
 /** Options of `no-nonexhaustive-tag-switch`. */
 export interface NoNonexhaustiveTagSwitchOptions {
@@ -11,7 +22,7 @@ export interface NoNonexhaustiveTagSwitchOptions {
 /** Default of `keys`: the failure tag keys (DL-58 flips them in one place) and the result `kind`. */
 export const DEFAULT_TAG_SWITCH_KEYS: readonly string[] = [...FAILURE_TAG_KEYS, 'kind'];
 
-/** Default options (stub: the visitor is empty until GREEN, T-903). */
+/** Default options. */
 export const DEFAULT_NO_NONEXHAUSTIVE_TAG_SWITCH_OPTIONS: NoNonexhaustiveTagSwitchOptions = {
   keys: DEFAULT_TAG_SWITCH_KEYS,
 };
@@ -36,5 +47,52 @@ export const noNonexhaustiveTagSwitchRule: YagniRule = defineYagniRule({
     },
   },
   defaultOptions: [DEFAULT_NO_NONEXHAUSTIVE_TAG_SWITCH_OPTIONS],
-  createOnce: () => ({}),
+  createOnce: (context) => {
+    let keys: readonly string[] = DEFAULT_TAG_SWITCH_KEYS;
+
+    return {
+      before(): void {
+        const [options] = readOptions<readonly [NoNonexhaustiveTagSwitchOptions]>(context, [
+          DEFAULT_NO_NONEXHAUSTIVE_TAG_SWITCH_OPTIONS,
+        ]);
+        keys = options.keys;
+      },
+      SwitchStatement(node: Node): void {
+        const statement = asRecord(node);
+        const cases = statement['cases'];
+        if (!Array.isArray(cases) || cases.length === 0) return;
+        const clauses = cases as readonly NodeRecord[];
+        const target = discriminantObject(statement['discriminant'], keys);
+        if (target === undefined) return;
+        const fallback = clauses.find((clause) => clause['test'] === null);
+        if (fallback !== undefined && endsExhaustively(fallback)) return;
+        const last = clauses[clauses.length - 1];
+        const fixable =
+          fallback === undefined &&
+          last !== undefined &&
+          enclosingFunction(statement) !== undefined &&
+          isSideEffectFree(target) &&
+          endsInExit(last);
+        const text = context.sourceCode.text;
+        context.report({
+          node,
+          messageId: 'nonExhaustiveSwitch',
+          ...(fixable && last !== undefined
+            ? {
+                fix: (fixer: Fixer) =>
+                  fixer.insertTextAfterRange(
+                    [rangeOf(last)[0], rangeOf(last)[1]],
+                    newClauseText(
+                      text,
+                      statement,
+                      clauses,
+                      context.sourceCode.getText(asNode(target)),
+                    ),
+                  ),
+              }
+            : {}),
+        });
+      },
+    };
+  },
 });
