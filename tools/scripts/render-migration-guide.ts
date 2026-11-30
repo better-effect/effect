@@ -58,7 +58,7 @@ export interface GuideFiles {
 export interface DriftFinding {
   readonly file: 'markdown' | 'llms';
   readonly block: string;
-  readonly kind: 'drift' | 'missing-anchor';
+  readonly kind: 'drift' | 'missing-anchor' | 'stale-fix';
   readonly message: string;
 }
 
@@ -273,6 +273,40 @@ export function checkDrift(files: GuideFiles): readonly DriftFinding[] {
         message: `no heading in the guide has the anchor "${anchor}"`,
       });
     }
+  }
+  findings.push(...staleRuleFixes(files.markdown, files.input.catalogue));
+  return findings;
+}
+
+/** Compares fix texts ignoring the case of the first letter and a final period. */
+function normalizeFix(text: string): string {
+  const trimmed = text.trim().replace(/\.$/, '');
+  return trimmed.charAt(0).toLowerCase() + trimmed.slice(1);
+}
+
+/**
+ * The hand-written `### rule-<id>` sections repeat a fix text; each `Fix:` sentence must be one of the
+ * catalogue row's message fixes, so a fix changed in the catalogue cannot leave the section behind.
+ */
+function staleRuleFixes(
+  markdown: string,
+  catalogue: readonly GuideCatalogueRow[],
+): readonly DriftFinding[] {
+  const rows = new Map(catalogue.map((row) => [row.id, row]));
+  const findings: DriftFinding[] = [];
+  for (const match of markdown.matchAll(/^### rule-(\S+)\n+([^\n]*)/gm)) {
+    const id = match[1] ?? '';
+    const row = rows.get(id);
+    if (row === undefined) continue;
+    const fix = /\bFix: (.*)$/.exec(match[2] ?? '')?.[1];
+    const known = Object.values(row.messages).map((message) => normalizeFix(message.fix));
+    if (fix !== undefined && known.includes(normalizeFix(fix))) continue;
+    findings.push({
+      file: 'markdown',
+      block: `rule-${id}`,
+      kind: 'stale-fix',
+      message: `section "rule-${id}" has a fix text that is not a catalogue fix of ${id}; copy one from packages/lint/src/catalogue/rows.ts`,
+    });
   }
   return findings;
 }
