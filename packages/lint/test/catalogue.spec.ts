@@ -554,6 +554,10 @@ const MESSAGE_CONTRACTS: MessageTable = {
       'The number reads as seconds',
       'Replace it with the value in milliseconds, for example `30_000`',
     ],
+    markMilliseconds: [
+      'The number is meant in milliseconds',
+      'Add the unit comment `/* ms */` right after the number',
+    ],
   },
   'no-tag-on-data': {
     tagOnData: [

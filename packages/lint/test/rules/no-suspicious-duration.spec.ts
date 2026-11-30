@@ -6,7 +6,9 @@ Enforcer rule, backlog batch D (plan row #16, QG-14, D-21, S-core-44, S-schedule
 Rule contract:
 - Severity `warn` (catalogue row `no-suspicious-duration`; presets `recommended`, `strict`, `migrate-from-effect`). Mode `syntax`: no type information, identical on oxlint, ESLint and rslint. Fix kind `suggestion`, never autofix: the author might really mean a few milliseconds.
 - Message id `suspiciousDuration`, reported on the numeric literal. Text (catalogue): "A number under 50 is passed as milliseconds, which is almost always seconds. Fix: Write the value in ms, for example `30_000`". The text names the default 50 as an example; with a custom `minMs` it is unchanged.
-- Suggestion id `toMilliseconds`, text: what "The number reads as seconds", fix "Replace it with the value in milliseconds, for example `30_000`". It replaces the literal by `n * 1000` written as a source number: computed on the decimal text (no floating point error: `1.1` gives `1_100`), integers from 1000 get `_` thousands separators, smaller results are plain (`0.5` gives `500`). When `n * 1000` is not a whole number (`0.0004`) the report has no suggestion.
+- Suggestion id `toMilliseconds`, text: what "The number reads as seconds", fix "Replace it with the value in milliseconds, for example `30_000`". It replaces the literal by `n * 1000` written as a source number: computed on the decimal text (no floating point error: `1.1` gives `1_100`), integers from 1000 get `_` thousands separators, smaller results are plain (`0.5` gives `500`). When `n * 1000` is not a whole number (`0.0004`) the report does not offer it.
+- Suggestion id `markMilliseconds` (T-1184, D-H7-05), offered on every report after `toMilliseconds`, text: what "The number is meant in milliseconds", fix "Add the unit comment `/* ms *\/` right after the number". It inserts ` /* ms *\/` directly after the literal and keeps the number.
+- Unit comment: a block comment whose text is exactly `ms` (surrounding spaces ignored, so `/*ms*\/` counts too) that follows the literal with only spaces or tabs in between marks the number as intended milliseconds, and the literal is not reported. Anything else is no mark: a comment with another text (`/* s *\/`, `/* ms, see retry *\/`), a line comment (`// ms`), a comment before the literal, a comment after a comma or other token, or a comment on the next line.
 - Millisecond positions (exported constant `MS_KEYS = ['delay', 'maxDelay', 'max', 'base', 'ttl', 'windowMs', 'idleTtl', 'maxWait', 'abandonAfter', 'releaseDeadline']`):
   - positional: the first argument of `sleep(...)`, where `sleep` is imported from `@better-effect/*` or is a destructured binding of the parameter of an op body (`op()(async ({ sleep }) => ...)`); the second argument of `timeout(op, ms)` with `timeout` imported from `@better-effect/*`;
   - option keys: a property whose key is in `MS_KEYS` (plain or string-literal key) in an object-literal argument of a call whose callee is imported from `@better-effect/*` (`retry(x, { delay })`, `memo(f, { ttl })`, `exponential({ base })`).
@@ -25,6 +27,7 @@ Feature: @better-effect/no-suspicious-duration
     And "op", "timeout" and "sleep" are imported from "@better-effect/core"
     And "retry" and "exponential" are imported from "@better-effect/schedule"
     And "memo" is imported from "@better-effect/cache"
+    And every report that shows applying toMilliseconds also offers markMilliseconds, which writes " /* ms *\/" right after the covered number
 
   @fix:suggest @rule:no-suspicious-duration @phase3 @catalogue:16 @DV-20
   Scenario: a timeout of 30 is thirty milliseconds
@@ -109,15 +112,16 @@ Feature: @better-effect/no-suspicious-duration
     And applying suggestion toMilliseconds to the first gives "timeout(load, 500)"
     And applying suggestion toMilliseconds to the second gives "timeout(save, 1_100)"
 
-  @fix:none @rule:no-suspicious-duration @phase3 @catalogue:16 @DV-20
-  Scenario: a value whose thousandfold is not whole gets no suggestion
+  @fix:suggest @rule:no-suspicious-duration @phase3 @catalogue:16 @DV-20 @DL-56 @D-H7-05
+  Scenario: a value whose thousandfold is not whole offers only the unit comment
     Given the source
       """ts
       timeout(load, 0.0004)
       """
     When the rule runs
     Then it reports suspiciousDuration at 1:15 covering "0.0004"
-    And the report has no suggestions
+    And the report does not offer toMilliseconds
+    And applying suggestion markMilliseconds gives "timeout(load, 0.0004 /* ms *\/)"
 
   @fix:suggest @rule:no-suspicious-duration @phase3 @catalogue:16 @DV-20
   Scenario: 49 is suspicious and 50 is not
@@ -216,8 +220,94 @@ Feature: @better-effect/no-suspicious-duration
       """
     When the rule runs on ESLint 10 without a type-aware parser, on oxlint and on rslint
     Then every host reports suspiciousDuration at 1:19 covering "12" with the same message text
-    And hosts that apply suggestions offer toMilliseconds with the same output
+    And hosts that apply suggestions offer toMilliseconds and markMilliseconds with the same output
     And no host crashes or needs type information
+  @fix:none @rule:no-suspicious-duration @DL-56 @D-H7-05 @T-1184
+  Scenario: a block unit comment right after the number marks intended milliseconds
+    Given the source
+      """ts
+      retry(call, { times: 3, delay: 10 /* ms *\/ })
+      timeout(load, 5 /*ms*\/)
+      await sleep(2/*  ms  *\/)
+      memo(load, { ttl: 30	/* ms *\/, idleTtl: 1 /* ms *\/ })
+      """
+    When the rule runs
+    Then it reports nothing
+
+  @fix:suggest @rule:no-suspicious-duration @DL-56 @D-H7-05 @T-1184
+  Scenario: the markMilliseconds suggestion writes the unit comment
+    Given the source
+      """ts
+      retry(call, { times: 3, delay: 5 })
+      """
+    When the rule runs
+    Then it reports suspiciousDuration at 1:32 covering "5"
+    And it offers toMilliseconds first and markMilliseconds second
+    And applying suggestion markMilliseconds gives
+      """ts
+      retry(call, { times: 3, delay: 5 /* ms *\/ })
+      """
+
+  @fix:suggest @rule:no-suspicious-duration @DL-56 @D-H7-05 @T-1184
+  Scenario: applying the markMilliseconds suggestion makes a second pass clean
+    Given the source
+      """ts
+      retry(sync, { times: 2, delay: 3 })
+      """
+    When the rule runs and suggestion markMilliseconds is applied
+    And the rule runs again on the output
+    Then the second run reports nothing
+
+  @fix:suggest @rule:no-suspicious-duration @DL-56 @D-H7-05 @T-1184
+  Scenario: a comment with another unit or text is no mark
+    Given the source
+      """ts
+      timeout(load, 10 /* s *\/)
+      timeout(save, 10 /* ms, see retry *\/)
+      """
+    When the rule runs
+    Then it reports suspiciousDuration at 1:15 covering "10"
+    And it reports suspiciousDuration at 2:15 covering "10"
+    And each report offers toMilliseconds (`10_000`) and markMilliseconds
+
+  @fix:suggest @rule:no-suspicious-duration @DL-56 @D-H7-05 @T-1184
+  Scenario: a line comment is no mark
+    Given the source
+      """ts
+      timeout(
+        load,
+        10 // ms
+      )
+      """
+    When the rule runs
+    Then it reports suspiciousDuration at 3:3 covering "10"
+    And applying suggestion markMilliseconds gives "  10 /* ms *\/ // ms" on line 3
+
+  @fix:suggest @rule:no-suspicious-duration @DL-56 @D-H7-05 @T-1184
+  Scenario: a unit comment before the number is no mark
+    Given the source
+      """ts
+      timeout(load, /* ms *\/ 10)
+      """
+    When the rule runs
+    Then it reports suspiciousDuration at 1:24 covering "10"
+    And it offers toMilliseconds (`10_000`) and markMilliseconds
+
+  @fix:suggest @rule:no-suspicious-duration @DL-56 @D-H7-05 @T-1184
+  Scenario: a unit comment that is not directly after the number is no mark
+    Given the source
+      """ts
+      retry(call, { delay: 10, /* ms *\/ times: 3 })
+      timeout(
+        load,
+        20
+        /* ms *\/
+      )
+      """
+    When the rule runs
+    Then it reports suspiciousDuration at 1:22 covering "10"
+    And it reports suspiciousDuration at 4:3 covering "20"
+    And each report offers toMilliseconds and markMilliseconds
 ```
 
 Unit tests are generated from this BDD description.
@@ -230,8 +320,10 @@ import type { ExpectedReport } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { noSuspiciousDurationRule } from '../../src/rules/no-suspicious-duration.ts';
 
-// The rule never autofixes (`output: null`); the one editor suggestion `toMilliseconds` is asserted per report
-// (the `suggestions` key is omitted when the feature says none is offered). The feature shows each source without
+// The header is the feature text verbatim except that every `*/` is written `*\/`, because a block comment
+// cannot contain its own terminator (the unit comment `/* ms */` of T-1184).
+// The rule never autofixes (`output: null`); the editor suggestions `toMilliseconds` (when the thousandfold is
+// whole) and `markMilliseconds` (always, second) are asserted per report. The feature shows each source without
 // imports (stated in the Background): every case prepends a head and the positions below are the feature's
 // positions shifted by the head length. A hit names its covered text and the replacement the suggestion writes;
 // the suggested output is the source with exactly that text replaced, so the position is checked too (a wrong
@@ -260,7 +352,7 @@ const IMPORTS = [
 ];
 const HEAD = [...IMPORTS, ...DECLS];
 
-/** One expected report: position, covered text, and the text the suggestion writes (omitted: no suggestion). */
+/** One expected report: position, covered text, and the text toMilliseconds writes (omitted: not offered). */
 type Hit = readonly [line: number, column: number, covering: string, replacement?: string];
 
 function reports(
@@ -274,15 +366,22 @@ function reports(
       throw new Error(`bad position ${String(line)}:${String(column)} "${covering}"`);
     }
     const base = { messageId: 'suspiciousDuration', line: head.length + line, column };
-    if (replacement === undefined) return base;
-    const fixed = body.map((text, index) =>
-      index === line - 1
-        ? `${text.slice(0, column - 1)}${replacement}${text.slice(column - 1 + covering.length)}`
-        : text,
-    );
+    const rewrite = (written: string): string =>
+      lines(
+        ...head,
+        ...body.map((text, index) =>
+          index === line - 1
+            ? `${text.slice(0, column - 1)}${written}${text.slice(column - 1 + covering.length)}`
+            : text,
+        ),
+      );
+    const marked = { messageId: 'markMilliseconds', output: rewrite(`${covering} /* ms */`) };
     return {
       ...base,
-      suggestions: [{ messageId: 'toMilliseconds', output: lines(...head, ...fixed) }],
+      suggestions:
+        replacement === undefined
+          ? [marked]
+          : [{ messageId: 'toMilliseconds', output: rewrite(replacement) }, marked],
     };
   });
 }
@@ -343,6 +442,15 @@ const valid: ValidCase[] = [
   valid1('applying the suggestion makes a second pass clean', [
     'retry(sync, { times: 2, delay: 3_000 })',
   ]),
+  valid1('a block unit comment right after the number marks intended milliseconds', [
+    'retry(call, { times: 3, delay: 10 /* ms */ })',
+    'timeout(load, 5 /*ms*/)',
+    'await sleep(2/*  ms  */)',
+    'memo(load, { ttl: 30\t/* ms */, idleTtl: 1 /* ms */ })',
+  ]),
+  valid1('applying the markMilliseconds suggestion makes a second pass clean', [
+    'retry(sync, { times: 2, delay: 3 /* ms */ })',
+  ]),
 ];
 
 const invalid: InvalidCase[] = [
@@ -387,7 +495,7 @@ const invalid: InvalidCase[] = [
     ],
   ),
   invalid1(
-    'a value whose thousandfold is not whole gets no suggestion',
+    'a value whose thousandfold is not whole offers only the unit comment',
     ['timeout(load, 0.0004)'],
     [[1, 15, '0.0004']],
   ),
@@ -406,6 +514,44 @@ const invalid: InvalidCase[] = [
     'identical reports on all hosts, no type information',
     ['timeout(fetchAll, 12)'],
     [[1, 19, '12', '12_000']],
+  ),
+  invalid1(
+    'the markMilliseconds suggestion writes the unit comment',
+    ['retry(call, { times: 3, delay: 5 })'],
+    [[1, 32, '5', '5_000']],
+  ),
+  invalid1(
+    'a comment with another unit or text is no mark',
+    ['timeout(load, 10 /* s */)', 'timeout(save, 10 /* ms, see retry */)'],
+    [
+      [1, 15, '10', '10_000'],
+      [2, 15, '10', '10_000'],
+    ],
+  ),
+  invalid1(
+    'a line comment is no mark',
+    ['timeout(', '  load,', '  10 // ms', ')'],
+    [[3, 3, '10', '10_000']],
+  ),
+  invalid1(
+    'a unit comment before the number is no mark',
+    ['timeout(load, /* ms */ 10)'],
+    [[1, 24, '10', '10_000']],
+  ),
+  invalid1(
+    'a unit comment that is not directly after the number is no mark',
+    [
+      'retry(call, { delay: 10, /* ms */ times: 3 })',
+      'timeout(',
+      '  load,',
+      '  20',
+      '  /* ms */',
+      ')',
+    ],
+    [
+      [1, 22, '10', '10_000'],
+      [4, 3, '20', '20_000'],
+    ],
   ),
 ];
 
