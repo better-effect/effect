@@ -188,8 +188,8 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
     ): { acquireQuery: string | undefined; useQuery: string; useLines: string[] } | undefined => {
       const { acquire, use, result, statements, useIsName, binding } = shape;
       const inlineAcquire = migratedOpThunk(acquire) !== undefined;
-      const acquireQuery = inlineAcquire ? undefined : queryOf(acquire, coreOf);
-      const bodyQuery = queryOf(result, coreOf);
+      const acquireQuery = inlineAcquire ? undefined : queryOf(acquire, coreOf, text);
+      const bodyQuery = queryOf(result, coreOf, text);
       const useQuery =
         useIsName && bodyQuery !== undefined ? `ReturnType<${bodyQuery}>` : bodyQuery;
       const names = new Set([binding]);
@@ -235,7 +235,7 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
       }
       const { acquireQuery, useQuery, useLines } = parts;
       const releaseQuery =
-        released.operand === undefined ? undefined : queryOf(released.operand, coreOf);
+        released.operand === undefined ? undefined : queryOf(released.operand, coreOf, text);
       const block = opBlock(
         context.sourceCode,
         [...optional(acquireQuery, 'ErrorOf'), `ErrorOf<${useQuery}>`],
