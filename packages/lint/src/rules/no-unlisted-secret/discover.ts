@@ -43,6 +43,56 @@ function returnedExpression(fn: NodeRecord): NodeRecord | undefined {
   return isRecord(argument) ? argument : undefined;
 }
 
+/** True for a plain `key: value` property the walk may descend into. */
+function isPlainProperty(property: NodeRecord): boolean {
+  if (property['type'] !== 'Property') return false;
+  if (property['computed'] === true || property['method'] === true) return false;
+  return property['kind'] === undefined || property['kind'] === 'init';
+}
+
+function discoverInObject(
+  node: NodeRecord,
+  path: readonly string[],
+  context: DiscoverContext,
+  found: FoundSecret[],
+): void {
+  const properties = node['properties'];
+  if (!Array.isArray(properties)) return;
+  for (const property of properties as readonly unknown[]) {
+    if (!isRecord(property) || !isPlainProperty(property)) continue;
+    const key = propertyKeyName(property);
+    if (key !== undefined)
+      discoverSecrets(property['value'], [...path, key], property, context, found);
+  }
+}
+
+function recordSecret(
+  path: readonly string[],
+  holder: NodeRecord | undefined,
+  found: FoundSecret[],
+): void {
+  const dotted = JSON.stringify(path);
+  if (holder !== undefined && !found.some((entry) => JSON.stringify(entry.path) === dotted)) {
+    found.push({ path, property: holder });
+  }
+}
+
+function discoverInArguments(
+  args: readonly unknown[],
+  path: readonly string[],
+  holder: NodeRecord | undefined,
+  context: DiscoverContext,
+  found: FoundSecret[],
+): void {
+  for (const argument of args) {
+    if (!isRecord(argument)) continue;
+    const type = argument['type'];
+    if (type === 'ArrowFunctionExpression' || type === 'FunctionExpression') {
+      discoverSecrets(returnedExpression(argument), path, holder, context, found);
+    } else discoverSecrets(argument, path, holder, context, found);
+  }
+}
+
 /** Secrets found in `node`, appended to `found` (one per distinct path, first one wins). */
 export function discoverSecrets(
   node: unknown,
@@ -53,33 +103,15 @@ export function discoverSecrets(
 ): void {
   if (!isRecord(node)) return;
   if (node['type'] === 'ObjectExpression') {
-    const properties = node['properties'];
-    if (!Array.isArray(properties)) return;
-    for (const property of properties as readonly unknown[]) {
-      if (!isRecord(property) || property['type'] !== 'Property') continue;
-      if (property['computed'] === true || property['method'] === true) continue;
-      if (property['kind'] !== undefined && property['kind'] !== 'init') continue;
-      const key = propertyKeyName(property);
-      if (key !== undefined)
-        discoverSecrets(property['value'], [...path, key], property, context, found);
-    }
+    discoverInObject(node, path, context, found);
     return;
   }
   if (node['type'] !== 'CallExpression') return;
   if (isConfigExport(node['callee'], context, ['secret', 'redacted'])) {
-    const dotted = JSON.stringify(path);
-    if (holder !== undefined && !found.some((entry) => JSON.stringify(entry.path) === dotted)) {
-      found.push({ path, property: holder });
-    }
+    recordSecret(path, holder, found);
     return;
   }
   const args = node['arguments'];
-  if (!Array.isArray(args)) return;
-  for (const argument of args as readonly unknown[]) {
-    if (!isRecord(argument)) continue;
-    const type = argument['type'];
-    if (type === 'ArrowFunctionExpression' || type === 'FunctionExpression') {
-      discoverSecrets(returnedExpression(argument), path, holder, context, found);
-    } else discoverSecrets(argument, path, holder, context, found);
-  }
+  if (Array.isArray(args))
+    discoverInArguments(args as readonly unknown[], path, holder, context, found);
 }

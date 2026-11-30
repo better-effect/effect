@@ -1,4 +1,5 @@
 import type { Node, SourceCode } from '@oxlint/plugins';
+import { isEmitted } from '../../kit/emitted-names.ts';
 import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { coreNames, isFunctionNode } from '../../kit/core-ops.ts';
@@ -52,7 +53,7 @@ function isOpFunction(fn: NodeRecord, names: CoreNames): boolean {
   const callee = factory['callee'];
   if (!isRecord(callee) || callee['type'] !== 'Identifier') return false;
   const local = String(callee['name']);
-  return names.get(local) === 'op' || (!names.has(local) && local === 'op');
+  return names.get(local) === 'op' || (!names.has(local) && isEmitted(local, 'op'));
 }
 
 function patternNames(pattern: unknown, out: Set<string>): void {

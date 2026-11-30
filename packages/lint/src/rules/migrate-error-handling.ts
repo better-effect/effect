@@ -1,4 +1,5 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
+import { emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
@@ -146,7 +147,7 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
         failing.push({
           range: rangeOf(body),
           text: withOpName(
-            `op<{ errors: ${klass} }>()(async ({ fail }) => fail(${text.slice(...rangeOf(fail))}))`,
+            `${emittedName(context.sourceCode, 'op')}<{ errors: ${klass} }>()(async ({ fail }) => fail(${text.slice(...rangeOf(fail))}))`,
             opNameFor(value, name),
           ),
         });
@@ -256,10 +257,10 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
         .map((query) => `ErrorOf<${query}>`);
       const spec = sources.length === 0 ? '' : `<{ errors: ${sources.join(' | ')} }>`;
       const opText = withOpName(
-        `op${spec}()(async ({ use, fail }) => (${callable(predicate)}(${name}) ? await use(${callable(handler)}(${name})) : fail(${name})))`,
+        `${emittedName(context.sourceCode, 'op')}${spec}()(async ({ use, fail }) => (${callable(predicate)}(${name}) ? await use(${callable(handler)}(${name})) : fail(${name})))`,
         opNameFor(call),
       );
-      const text = `orElse(${code.getText(asNode(operand))}, (${name}) => ${opText})`;
+      const text = `${emittedName(context.sourceCode, 'orElse')}(${code.getText(asNode(operand))}, (${name}) => ${opText})`;
       const [start, end] = rangeOf(call);
       context.report({
         node,
@@ -276,7 +277,11 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
       context.report({
         node,
         messageId: swap.messageId,
-        fix: (fixer: Fixer) => fixer.replaceTextRange([calleeRange[0], calleeRange[1]], swap.name),
+        fix: (fixer: Fixer) =>
+          fixer.replaceTextRange(
+            [calleeRange[0], calleeRange[1]],
+            emittedName(context.sourceCode, swap.name),
+          ),
       });
     };
 
@@ -325,7 +330,7 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
       reportRecover(
         node,
         failing.length > 0,
-        `recover(${context.sourceCode.getText(asNode(a))}, { ${keys.map((key) => `${key}: ${handler}`).join(', ')} })`,
+        `${emittedName(context.sourceCode, 'recover')}(${context.sourceCode.getText(asNode(a))}, { ${keys.map((key) => `${key}: ${handler}`).join(', ')} })`,
         call,
       );
     };
@@ -335,7 +340,10 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
       if (a === undefined || args.length !== 2) return;
       const failing: Edit[] = [];
       const edits = [...handlerEdits(b, failing), ...failing];
-      const swapCallee: Edit = { range: [calleeRange[0], calleeRange[1]], text: 'recover' };
+      const swapCallee: Edit = {
+        range: [calleeRange[0], calleeRange[1]],
+        text: emittedName(context.sourceCode, 'recover'),
+      };
       reportRecover(node, failing.length > 0, splice(call, [swapCallee, ...edits]), call);
     };
 

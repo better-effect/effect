@@ -1,5 +1,6 @@
 import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { emittedName } from '../kit/emitted-names.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -173,7 +174,17 @@ export const migrateGenRule: YagniRule = defineYagniRule({
       const opName = opNameAt(call, context.filename, source);
       const named = (text: string): string =>
         site.name === undefined ? withOpName(text, opName) : text;
-      const fixText = wrap(named(opText(result.state, result.body, undefined, site.name)));
+      const fixText = wrap(
+        named(
+          opText(
+            result.state,
+            result.body,
+            undefined,
+            site.name,
+            emittedName(context.sourceCode, 'op'),
+          ),
+        ),
+      );
       const suggest: {
         messageId: string;
         fix: (fixer: Fixer) => ReturnType<Fixer['replaceTextRange']>;
@@ -189,7 +200,17 @@ export const migrateGenRule: YagniRule = defineYagniRule({
           }
           return printed;
         };
-        const inlineText = wrap(named(opText(result.state, result.body, resolve, site.name)));
+        const inlineText = wrap(
+          named(
+            opText(
+              result.state,
+              result.body,
+              resolve,
+              site.name,
+              emittedName(context.sourceCode, 'op'),
+            ),
+          ),
+        );
         if (state.complete && inlineText !== fixText) {
           suggest.push({
             messageId: 'inlineSpec',

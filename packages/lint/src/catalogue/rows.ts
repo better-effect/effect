@@ -1705,7 +1705,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     severity: 'warn',
     needs: 'syntax-subset',
     fix: 'none',
-    letter: 'flag',
+    letter: 'M',
     docRow: 'lint-and-tooling-plan §3.2b P2',
     messages: {
       raceSemantics: [
@@ -1721,7 +1721,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     severity: 'error',
     needs: 'syntax-subset',
     fix: 'suggestion',
-    letter: 'flag',
+    letter: 'R',
     docRow: 'lint-and-tooling-plan §3.2c #57',
     messages: {
       unwrapInOp: [
@@ -1738,10 +1738,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   plan({
     id: 'no-underscore-tag',
     goal: 'The `name` field, not `_tag`, tells errors apart (⚑ LB-02, DL-58)',
-    severity: 'warn',
+    severity: 'error',
     needs: 'syntax',
     fix: 'fix',
-    letter: 'flag',
+    letter: 'R',
     docRow: 'lint-and-tooling-plan §3.2c #58',
     messages: {
       underscoreTag: [
@@ -1758,7 +1758,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     severity: 'warn',
     needs: 'syntax-subset',
     fix: 'suggestion',
-    letter: 'flag',
+    letter: 'R',
     docRow: 'lint-and-tooling-plan §3.2c #59',
     messages: {
       unusedDep: [
@@ -1766,16 +1766,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'remove the dep from the spec, or read it from `deps`',
       ],
     },
-    status: 'backlog',
+    status: 'built',
   }),
   plan({
     id: 'consistent-dep-names',
     goal: 'One dependency has one name in every op (DL-47, whole-program, L3 pass reserved T-993)',
-    severity: 'warn',
+    severity: 'error',
     needs: 'types',
     fix: 'none',
     engine: 'L1+L3',
-    letter: 'flag',
+    letter: 'R',
     docRow: 'D1 DL-47',
     messages: {
       inconsistentDepName: [

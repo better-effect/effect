@@ -1,6 +1,7 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { emittedName } from '../../kit/emitted-names.ts';
 import { depKey } from '../../kit/names.ts';
 import {
   callbackBody,
@@ -70,13 +71,19 @@ function planAs({ code, args }: PlanInput): Plan | undefined {
   const [a, b] = args;
   if (args.length !== 2 || a === undefined) return undefined;
   const value = b === undefined ? 'undefined' : bodyText(textOf(code, b), b);
-  return report('autoCombinator', `map(${textOf(code, a)}, () => ${value})`);
+  return report(
+    'autoCombinator',
+    `${emittedName(code, 'map')}(${textOf(code, a)}, () => ${value})`,
+  );
 }
 
 function planAsVoid({ code, args }: PlanInput): Plan | undefined {
   const [a] = args;
   if (args.length !== 1 || a === undefined) return undefined;
-  return report('autoCombinator', `map(${textOf(code, a)}, () => undefined)`);
+  return report(
+    'autoCombinator',
+    `${emittedName(code, 'map')}(${textOf(code, a)}, () => undefined)`,
+  );
 }
 
 function planProvideService({ code, args }: PlanInput): Plan | undefined {
@@ -86,7 +93,7 @@ function planProvideService({ code, args }: PlanInput): Plan | undefined {
   if (a === undefined || c === undefined || tag === undefined) return FALLBACK;
   return report(
     'autoCombinator',
-    `provide(${textOf(code, a)}, { ${depKey(tag)}: ${textOf(code, c)} })`,
+    `${emittedName(code, 'provide')}(${textOf(code, a)}, { ${depKey(tag)}: ${textOf(code, c)} })`,
   );
 }
 
@@ -110,13 +117,19 @@ function syncText(code: SourceCode, thunk: NodeRecord): string {
 function planFail(code: SourceCode, a: NodeRecord): Plan {
   const failure = failureTypeOf(a);
   const spec = failure === undefined ? '' : `<{ errors: ${failure} }>`;
-  return report('autoOp', `op${spec}()(async ({ fail }) => fail(${textOf(code, a)}))`);
+  return report(
+    'autoOp',
+    `${emittedName(code, 'op')}${spec}()(async ({ fail }) => fail(${textOf(code, a)}))`,
+  );
 }
 
 function planCallbackThen(code: SourceCode, a: NodeRecord, b: NodeRecord): Plan {
   const body = b['body'];
   if (isRecord(body) && body['type'] !== 'BlockStatement' && !looksLikeEffect(body)) {
-    return report('autoCombinator', `map(${textOf(code, a)}, ${textOf(code, b)})`);
+    return report(
+      'autoCombinator',
+      `${emittedName(code, 'map')}(${textOf(code, a)}, ${textOf(code, b)})`,
+    );
   }
   const text = callbackBody(code, a, b);
   return text === undefined ? FALLBACK : report('autoBody', text, [a, b]);
@@ -154,19 +167,41 @@ const PLANNERS: ReadonlyMap<string, Planner> = new Map<string, Planner>([
   ['provideService', planProvideService],
   [
     'succeed',
-    unary((code, a) => report('autoOp', `op()(async () => ${bodyText(textOf(code, a), a)})`)),
+    unary((code, a) =>
+      report('autoOp', `${emittedName(code, 'op')}()(async () => ${bodyText(textOf(code, a), a)})`),
+    ),
   ],
-  ['sync', unary((code, a) => report('autoOp', `op()(async () => ${syncText(code, a)})`))],
+  [
+    'sync',
+    unary((code, a) =>
+      report('autoOp', `${emittedName(code, 'op')}()(async () => ${syncText(code, a)})`),
+    ),
+  ],
   [
     'ignore',
-    unary((code, a) => report('autoCombinator', `orElse(${textOf(code, a)}, () => undefined)`)),
+    unary((code, a) =>
+      report(
+        'autoCombinator',
+        `${emittedName(code, 'orElse')}(${textOf(code, a)}, () => undefined)`,
+      ),
+    ),
   ],
   [
     'orDie',
-    unary((code, a) => report('autoCombinator', `orElse(${textOf(code, a)}, (e) => { throw e; })`)),
+    unary((code, a) =>
+      report(
+        'autoCombinator',
+        `${emittedName(code, 'orElse')}(${textOf(code, a)}, (e) => { throw e; })`,
+      ),
+    ),
   ],
   ['fail', unary(planFail)],
-  ['die', unary((code, a) => report('autoOp', `op()(async () => { throw ${textOf(code, a)}; })`))],
+  [
+    'die',
+    unary((code, a) =>
+      report('autoOp', `${emittedName(code, 'op')}()(async () => { throw ${textOf(code, a)}; })`),
+    ),
+  ],
   ['flip', unary((code, a) => report('autoFlip', `flip(${textOf(code, a)})`))],
   ['andThen', planAndThen],
   ['flatMap', planAndThen],

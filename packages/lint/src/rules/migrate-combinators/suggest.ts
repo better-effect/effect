@@ -1,4 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
+import { emittedName } from '../../kit/emitted-names.ts';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
@@ -39,6 +40,7 @@ function memberQueries(
   literal: NodeRecord,
   coreOf: CoreCallee,
   allowObject: boolean,
+  text?: TextOf,
 ): readonly string[] | undefined {
   let members: readonly unknown[];
   if (literal['type'] === 'ArrayExpression') {
@@ -54,7 +56,7 @@ function memberQueries(
   const queries: string[] = [];
   for (const member of members) {
     if (!isRecord(member) || member['type'] === 'SpreadElement') return undefined;
-    const query = queryOf(member, coreOf);
+    const query = queryOf(member, coreOf, text);
     if (query === undefined) return undefined;
     queries.push(query);
   }
@@ -80,29 +82,34 @@ function providedKeys(node: NodeRecord): string | undefined {
   return keys.length === 0 ? 'never' : keys.join(' | ');
 }
 
-function innerQuery(args: Args, coreOf: CoreCallee): string | undefined {
+function innerQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | undefined {
   const [operand] = args;
   return operand === undefined || operand['type'] === 'SpreadElement'
     ? undefined
-    : queryOf(operand, coreOf);
+    : queryOf(operand, coreOf, text);
 }
 
 /** Query of a call of core combinator `name`: an op type built from the queries of its op arguments. */
-function combinatorQuery(name: string, args: Args, coreOf: CoreCallee): string | undefined {
-  if (SPEC_PRESERVING.has(name)) return innerQuery(args, coreOf);
+function combinatorQuery(
+  name: string,
+  args: Args,
+  coreOf: CoreCallee,
+  text?: TextOf,
+): string | undefined {
+  if (SPEC_PRESERVING.has(name)) return innerQuery(args, coreOf, text);
   switch (name) {
     case 'settle': {
-      const inner = innerQuery(args, coreOf);
+      const inner = innerQuery(args, coreOf, text);
       return inner === undefined ? undefined : opText('never', `Deps<${inner}>`);
     }
     case 'timeout': {
-      const inner = args.length === 2 ? innerQuery(args, coreOf) : undefined;
+      const inner = args.length === 2 ? innerQuery(args, coreOf, text) : undefined;
       return inner === undefined
         ? undefined
         : opText(`ErrorOf<${inner}> | Timeout`, `Deps<${inner}>`);
     }
     case 'provide': {
-      const inner = args.length === 2 ? innerQuery(args, coreOf) : undefined;
+      const inner = args.length === 2 ? innerQuery(args, coreOf, text) : undefined;
       const keys = args[1] === undefined ? undefined : providedKeys(args[1]);
       return inner === undefined || keys === undefined
         ? undefined
@@ -113,7 +120,7 @@ function combinatorQuery(name: string, args: Args, coreOf: CoreCallee): string |
     case 'any': {
       const [literal] = args;
       if (literal === undefined || (name !== 'all' && args.length !== 1)) return undefined;
-      const queries = memberQueries(literal, coreOf, name === 'all');
+      const queries = memberQueries(literal, coreOf, name === 'all', text);
       return queries === undefined
         ? undefined
         : opText(
@@ -137,6 +144,24 @@ const COMBINATORS: ReadonlySet<string> = new Set([
   'any',
 ]);
 
+/** Source text of a node. */
+export type TextOf = (node: NodeRecord) => string;
+
+/**
+ * Type query of an already migrated `op<Spec>('name')(async ...)` call: `ReturnType<ReturnType<typeof op<Spec>>>`
+ * carries the spec's errors and deps (its value type is not read), so the call can feed `ErrorOf` and `Deps`.
+ * Undefined for any other call, or without a plain `op` callee.
+ */
+function migratedOpQuery(call: NodeRecord, text: TextOf): string | undefined {
+  const callee = call['callee'];
+  if (!isRecord(callee) || callee['type'] !== 'CallExpression') return undefined;
+  if (nameOf(callee['callee']) !== 'op') return undefined;
+  const typeArgs = callee['typeArguments'] ?? callee['typeParameters'];
+  const params = isRecord(typeArgs) ? typeArgs['params'] : undefined;
+  const spec = Array.isArray(params) && isRecord(params[0]) ? text(params[0]) : '{}';
+  return `ReturnType<ReturnType<typeof op<${spec}>>>`;
+}
+
 /**
  * `typeof f` for a path, `ReturnType<typeof f>` for a call of a path; undefined for anything else.
  * `ReturnType<typeof map>` of a GENERIC function drops its type arguments (`Op<unknown, unknown, {}>`), so a call of a
@@ -146,12 +171,14 @@ const COMBINATORS: ReadonlySet<string> = new Set([
  * has no query at all: the caller falls back instead of writing a wrong spec. A call of any other function,
  * including an own function named `map`, keeps `ReturnType<typeof f>`.
  */
-export function queryOf(node: NodeRecord, coreOf: CoreCallee): string | undefined {
+export function queryOf(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
   if (node['type'] === 'CallExpression') {
+    const migrated = text === undefined ? undefined : migratedOpQuery(node, text);
+    if (migrated !== undefined) return migrated;
     const core = coreOf(node['callee']);
     if (core !== undefined && COMBINATORS.has(core)) {
       if (SPEC_UNKNOWN.has(core)) return undefined;
-      return combinatorQuery(core, node['arguments'] as Args, coreOf);
+      return combinatorQuery(core, node['arguments'] as Args, coreOf, text);
     }
     const path = entityPath(node['callee']);
     return path === undefined ? undefined : `ReturnType<typeof ${path}>`;
@@ -203,6 +230,7 @@ export function failureTypeOf(node: unknown): string | undefined {
  * caller passes the SP-15 name of the op (`opNameAt`); without one the body stays an anonymous arrow.
  */
 export function opBlock(
+  sourceCode: SourceCode,
   errors: readonly string[],
   deps: readonly string[],
   context: readonly string[],
@@ -216,7 +244,7 @@ export function opBlock(
   if (depList.length > 0) members.push(`deps: ${depList.join(' & ')}`);
   const spec = members.length === 0 ? '' : `<{ ${members.join('; ')} }>`;
   const ctx = context.length === 0 ? '()' : `({ ${context.join(', ')} })`;
-  const text = `op${spec}()(async ${ctx} => {\n${body.map((line) => `  ${line}`).join('\n')}\n})`;
+  const text = `${emittedName(sourceCode, 'op')}${spec}()(async ${ctx} => {\n${body.map((line) => `  ${line}`).join('\n')}\n})`;
   return name === undefined ? text : withOpName(text, name);
 }
 

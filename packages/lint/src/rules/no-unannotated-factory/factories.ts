@@ -34,6 +34,15 @@ function isUsed(context: Context, factory: NodeRecord, param: NodeRecord): boole
   );
 }
 
+/** True when the first parameter is an unannotated destructure or a used unannotated identifier. */
+function needsAnnotation(context: Context, factory: NodeRecord, first: NodeRecord): boolean {
+  if (isRecord(first['typeAnnotation'])) return false;
+  if (first['type'] === 'ObjectPattern') {
+    return Array.isArray(first['properties']) && first['properties'].length > 0;
+  }
+  return first['type'] === 'Identifier' && isUsed(context, factory, first);
+}
+
 /** First parameters of the factories of `map` that have no annotation and are used. */
 export function unannotatedParams(map: NodeRecord, context: Context): readonly NodeRecord[] {
   const found: NodeRecord[] = [];
@@ -44,12 +53,8 @@ export function unannotatedParams(map: NodeRecord, context: Context): readonly N
     const factory = factoryOf(property);
     const params = factory?.['params'];
     const first: unknown = Array.isArray(params) ? params[0] : undefined;
-    if (factory === undefined || !isRecord(first) || isRecord(first['typeAnnotation'])) continue;
-    if (first['type'] === 'ObjectPattern') {
-      if (Array.isArray(first['properties']) && first['properties'].length > 0) found.push(first);
-    } else if (first['type'] === 'Identifier' && isUsed(context, factory, first)) {
-      found.push(first);
-    }
+    if (factory === undefined || !isRecord(first)) continue;
+    if (needsAnnotation(context, factory, first)) found.push(first);
   }
   return found;
 }
