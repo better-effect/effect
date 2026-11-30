@@ -46,12 +46,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
-import type { CatalogueRow, PresetName } from '../src/catalogue.ts';
+import type { CatalogueRow } from '../src/catalogue.ts';
 import { rules } from '../src/rules/index.ts';
 import { PLUGIN_PREFIX, borrowed, buildPresets, configs, plugin, presets } from '../src/presets.ts';
-import type { BorrowedRule, PresetRules } from '../src/presets.ts';
+import type { BorrowedRule, PluginPresetName, PresetRules } from '../src/presets.ts';
 
-const PRESET_NAMES: readonly PresetName[] = [
+const PRESET_NAMES: readonly PluginPresetName[] = [
   'recommended',
   'strict',
   'migrate-from-effect',
