@@ -196,7 +196,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'no fiber-local state to fork and merge (DL-01); application-level diffing uses a JSON diff/patch library',
     anchor: 'not-yet-covered',
-    source: 'C08:2274',
+    source: 'C08:2286',
   },
   {
     module: 'Duration',
@@ -204,7 +204,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'plain milliseconds (`number`) in every better-effect API; `Temporal.Duration` for ISO-8601 and calendar-aware durations; `Intl.DurationFormat` for display',
     anchor: 'time',
-    source: 'C08:2305',
+    source: 'C08:2317',
   },
   {
     module: 'Effect',
@@ -212,7 +212,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`@better-effect/core`: `Op`, `op`, `use`, `fail`, `recover`, `mapError`, `map`, `tap`, `orElse`, `provide`, `scope`/`spawn`, `all`, `race`, `timeout`, `settle`…',
     anchor: 'generators',
-    source: 'C08:2448',
+    source: 'C08:2460',
   },
   {
     module: 'Effectable',
@@ -220,7 +220,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'an `Op` is a function; anything that wants to "be an op" exposes one as a property or is one',
     anchor: 'not-yet-covered',
-    source: 'C08:2816',
+    source: 'C08:2828',
   },
   {
     module: 'Equal',
@@ -228,14 +228,14 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       "`===` / `Object.is` for identity, explicit key functions where better-effect compares (`memo`'s `key`), and a deep-equal function from the test runner or a uti…",
     anchor: 'not-yet-covered',
-    source: 'C08:2849',
+    source: 'C08:2861',
   },
   {
     module: 'Equivalence',
     disposition: 'not-needed',
     target: 'a plain function `(a: T, b: T) => boolean`',
     anchor: 'not-yet-covered',
-    source: 'C08:2897',
+    source: 'C08:2909',
   },
   {
     module: 'ErrorReporter',
@@ -294,28 +294,28 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`node:fs/promises` (Node, Bun, Deno) lifted with an inline `airlock`; a narrow port type in your deps where tests need a fake',
     anchor: 'not-yet-covered',
-    source: 'C09:426',
+    source: 'C09:429',
   },
   {
     module: 'Filter',
     disposition: 'not-needed',
     target: 'TypeScript type guards, `x._tag` checks and `recover` in `@better-effect/core`',
     anchor: 'not-yet-covered',
-    source: 'C09:500',
+    source: 'C09:503',
   },
   {
     module: 'Formatter',
     disposition: 'platform',
     target: '`util.inspect`, `JSON.stringify`, `String()`, `Date.prototype.toISOString`',
     anchor: 'not-yet-covered',
-    source: 'C09:598',
+    source: 'C09:601',
   },
   {
     module: 'Function',
     disposition: 'not-needed',
     target: 'plain function calls, arrow functions and TypeScript operators',
     anchor: 'imports',
-    source: 'C09:640',
+    source: 'C09:643',
   },
   {
     module: 'Glob',
@@ -323,7 +323,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`path.matchesGlob` and `fs.glob` in Node; a glob-matching library where the runtime has none',
     anchor: 'not-yet-covered',
-    source: 'C09:729',
+    source: 'C09:732',
   },
   {
     module: 'Graph',
@@ -331,21 +331,21 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'a general-purpose graph library chosen by the application; `Map`-based adjacency for small cases',
     anchor: 'not-yet-covered',
-    source: 'C09:772',
+    source: 'C09:775',
   },
   {
     module: 'HKT',
     disposition: 'not-needed',
     target: 'no HKT encoding (design stance; CC-09 limits conditional-type depth to 2)',
     anchor: 'not-yet-covered',
-    source: 'C09:1082',
+    source: 'C09:1085',
   },
   {
     module: 'Hash',
     disposition: 'not-needed',
     target: 'no structural hashing; `Map`/`Set` with primitive keys or a key function',
     anchor: 'not-yet-covered',
-    source: 'C09:1123',
+    source: 'C09:1126',
   },
   {
     module: 'HashMap',
@@ -353,14 +353,14 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`Map` (copy with `new Map(m)` when an update must not be shared), iterator helpers on `entries()`',
     anchor: 'not-yet-covered',
-    source: 'C09:1186',
+    source: 'C09:1189',
   },
   {
     module: 'HashRing',
     disposition: 'out-of-scope',
     target: 'cluster sharding belongs to the platform or a consistent-hashing library (DL-05)',
     anchor: 'not-yet-covered',
-    source: 'C09:1306',
+    source: 'C09:1309',
   },
   {
     module: 'HashSet',
@@ -368,14 +368,14 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`Set` with the ES2025 set methods (`union`, `intersection`, `difference`, `isSubsetOf`) and iterator helpers',
     anchor: 'not-yet-covered',
-    source: 'C09:1360',
+    source: 'C09:1363',
   },
   {
     module: 'IgnoreFile',
     disposition: 'out-of-scope',
     target: 'an ignore-file parsing library chosen by the application',
     anchor: 'not-yet-covered',
-    source: 'C09:1433',
+    source: 'C09:1436',
   },
   {
     module: 'Inspectable',
@@ -383,7 +383,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       "`toJSON()`, `toString()` and `Symbol.for('nodejs.util.inspect.custom')` implemented directly where wanted",
     anchor: 'not-yet-covered',
-    source: 'C09:1474',
+    source: 'C09:1477',
   },
   {
     module: 'Iterable',
@@ -391,14 +391,14 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'ES2025 iterator helpers (`Iterator.from(x).map/filter/take/drop/flatMap/some/every/find/reduce/forEach/toArray`), `Iterator.concat`, and short generator functi…',
     anchor: 'not-yet-covered',
-    source: 'C09:1525',
+    source: 'C09:1528',
   },
   {
     module: 'JsonPatch',
     disposition: 'standard',
     target: 'RFC 6902 JSON Patch through a JSON Patch library chosen by the application',
     anchor: 'not-yet-covered',
-    source: 'C09:1662',
+    source: 'C09:1665',
   },
   {
     module: 'JsonPointer',
@@ -406,7 +406,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       "RFC 6901 JSON Pointer; two `replaceAll` calls or the JSON Patch / JSON Schema library's pointer helper",
     anchor: 'not-yet-covered',
-    source: 'C09:1705',
+    source: 'C09:1708',
   },
   {
     module: 'JsonSchema',
@@ -414,14 +414,14 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'JSON Schema Draft 2020-12 emitted by the Standard Schema validator; dialect conversion is out of scope',
     anchor: 'not-yet-covered',
-    source: 'C09:1752',
+    source: 'C09:1755',
   },
   {
     module: 'Latch',
     disposition: 'new-in-be',
     target: '`@better-effect/sync` `gate({ open })` (proposal N-C09-03)',
     anchor: 'not-yet-covered',
-    source: 'C09:1838',
+    source: 'C09:1841',
   },
   {
     module: 'Layer',
@@ -429,7 +429,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`@better-effect/wire` `wire({ name: (deps) => service, … })` plus `lazy()`; fakes via `@better-effect/test`',
     anchor: 'services-wire',
-    source: 'C09:1881',
+    source: 'C09:1884',
   },
   {
     module: 'LayerMap',
@@ -437,7 +437,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`@better-effect/wire` `keyed((key) => wire({…}), { idleTtl, capacity })` (proposal N-C09-04)',
     anchor: 'not-yet-covered',
-    source: 'C09:2006',
+    source: 'C09:2009',
   },
   {
     module: 'LayerRef',
@@ -445,7 +445,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`@better-effect/wire` `lazy()` handle with `refresh()` and `invalidate()` (proposal N-C09-05)',
     anchor: 'not-yet-covered',
-    source: 'C09:2046',
+    source: 'C09:2049',
   },
   {
     module: 'Logger',
@@ -453,7 +453,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       "no own logger: the application's logger as a declared dep, or OpenTelemetry Logs (CC-07)",
     anchor: 'logging',
-    source: 'C09:2082',
+    source: 'C09:2085',
   },
   {
     module: 'index',
@@ -461,7 +461,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'no namespace barrel; each `@better-effect/*` package exposes per-function entry points (C-06)',
     anchor: 'not-yet-covered',
-    source: 'C09:2179',
+    source: 'C09:2182',
   },
   {
     module: 'LogLevel',
@@ -1055,7 +1055,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     disposition: 'not-needed',
     target: 'a `Map` in a variable or a dep, updated in a synchronous block',
     anchor: 'not-yet-covered',
-    source: 'C12:1487',
+    source: 'C12:1495',
   },
   {
     module: 'TxHashSet',
@@ -1063,7 +1063,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'a `Set` in a variable or a dep, with the ES2025 set methods, updated in a synchronous block',
     anchor: 'not-yet-covered',
-    source: 'C12:1602',
+    source: 'C12:1610',
   },
   {
     module: 'TxPriorityQueue',
@@ -1071,7 +1071,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'a binary heap from a heap library (or a sorted array for small sizes) in a variable; a `gate` from `@better-effect/sync` (N-C09-03) when a consumer must wait f…',
     anchor: 'not-yet-covered',
-    source: 'C12:1689',
+    source: 'C12:1697',
   },
   {
     module: 'TxPubSub',
@@ -1079,7 +1079,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`@better-effect/sync` `topic<T>({ capacity, overflow, replay })` (proposal N-C10-02, reused)',
     anchor: 'not-yet-covered',
-    source: 'C12:1768',
+    source: 'C12:1776',
   },
   {
     module: 'TxQueue',
@@ -1087,7 +1087,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`@better-effect/sync` `channel<T>({ capacity, overflow })` (same mapping as the Queue module, batch C10)',
     anchor: 'not-yet-covered',
-    source: 'C12:1818',
+    source: 'C12:1826',
   },
   {
     module: 'TxReentrantLock',
@@ -1095,7 +1095,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`@better-effect/sync` `semaphore(n)` used as a read/write lock: a reader takes 1 permit, a writer takes all `n`',
     anchor: 'not-yet-covered',
-    source: 'C12:1894',
+    source: 'C12:1902',
   },
   {
     module: 'TxRef',
@@ -1103,7 +1103,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'a plain variable (`let`) or a `{ current: T }` holder; updates in a synchronous block are atomic',
     anchor: 'not-yet-covered',
-    source: 'C12:1957',
+    source: 'C12:1965',
   },
   {
     module: 'TxSemaphore',
@@ -1111,7 +1111,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`@better-effect/sync` `semaphore(permits)`; permits are `Disposable` and released by `using`',
     anchor: 'not-yet-covered',
-    source: 'C12:2010',
+    source: 'C12:2018',
   },
   {
     module: 'TxSubscriptionRef',
@@ -1119,7 +1119,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'Q-C12-01 (same decision as SubscriptionRef): `observable<T>(initial)` in `@better-effect/sync`, or the composition of a variable and `topic<T>({ replay: 1 })`…',
     anchor: 'not-yet-covered',
-    source: 'C12:2060',
+    source: 'C12:2068',
   },
   {
     module: 'Types',
@@ -1127,14 +1127,14 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'TypeScript built-in utility types (`Extract`, `Exclude`, `NoInfer`, `Pick`, `Omit`, mapped-type modifiers) written inline; `ValueOf` / `ErrorOf` / `Deps` in `@…',
     anchor: 'not-yet-covered',
-    source: 'C12:2115',
+    source: 'C12:2123',
   },
   {
     module: 'UndefinedOr',
     disposition: 'platform',
     target: '`??`, `?.`, `if (x === undefined)` and control-flow narrowing',
     anchor: 'not-yet-covered',
-    source: 'C12:2226',
+    source: 'C12:2234',
   },
   {
     module: 'Unify',
@@ -1142,14 +1142,14 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'declared specs: `op<{ errors: NotFound | DbError; deps: { db: Db } }>()` states the union once, so there is nothing to unify (DL-02)',
     anchor: 'not-yet-covered',
-    source: 'C12:2274',
+    source: 'C12:2282',
   },
   {
     module: 'Utils',
     disposition: 'not-needed',
     target: 'native `async` / `await` with `await use(sub)`; native stack traces (QG-02)',
     anchor: 'not-yet-covered',
-    source: 'C12:2327',
+    source: 'C12:2335',
   },
   {
     module: 'Version',
@@ -1157,6 +1157,6 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'no runtime version registry; the version is a build-time constant that `@better-effect/otel` attaches as the ST-42 version attribute',
     anchor: 'not-yet-covered',
-    source: 'C12:2369',
+    source: 'C12:2377',
   },
 ];

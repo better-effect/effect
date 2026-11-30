@@ -274,7 +274,7 @@ const bareImportEntries: readonly MappingEntry[] = [
     fix: 'manual',
     rule: 'migrate-imports',
     anchor: 'pipe',
-    source: 'C08:2192',
+    source: 'C09:2195',
   }),
 ];
 

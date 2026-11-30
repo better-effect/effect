@@ -282,7 +282,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-gen',
     anchor: 'generators',
-    source: 'C08:2490',
+    source: 'C08:2502',
   }),
   ...many(E, ['fn', 'fnUntraced'], {
     replacement: '(args) => op<Spec>()(…)',
@@ -290,7 +290,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-gen',
     anchor: 'generators',
-    source: 'C08:2666-2667',
+    source: 'C08:2677-2678',
   }),
   build(E, 'Effect', {
     replacement: 'Op',
@@ -299,7 +299,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     rule: 'migrate-gen',
     anchor: 'generators',
     type: true,
-    source: 'C08:2460',
+    source: 'C08:2468',
   }),
   build(E, 'Success', {
     replacement: 'ValueOf',
@@ -308,7 +308,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     rule: 'migrate-gen',
     anchor: 'generators',
     type: true,
-    source: 'C08:2461',
+    source: 'C08:2472',
   }),
   build(E, 'Error', {
     replacement: 'ErrorOf',
@@ -317,7 +317,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     rule: 'migrate-gen',
     anchor: 'generators',
     type: true,
-    source: 'C08:2461',
+    source: 'C08:2473',
   }),
   build(E, 'Services', {
     replacement: 'Deps',
@@ -326,7 +326,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     rule: 'migrate-gen',
     anchor: 'generators',
     type: true,
-    source: 'C08:2462',
+    source: 'C08:2474',
   }),
   ...many(E, ['succeed', 'sync'], {
     replacement: 'a plain value or statement; standalone use becomes op()(async () => v)',
@@ -334,7 +334,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-combinators',
     anchor: 'combinators',
-    source: 'C08:2477,2481',
+    source: 'C08:2489-2493',
   }),
   ...many(E, ['fail'], {
     replacement: 'return fail(e) in a body; a failing op when standalone',
@@ -342,14 +342,14 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-combinators',
     anchor: 'combinators',
-    source: 'C08:2492',
+    source: 'C08:2504',
   }),
   ...many(E, ['die'], {
     replacement: 'throw',
     fix: 'auto',
     rule: 'migrate-combinators',
     anchor: 'combinators',
-    source: 'C08:2496',
+    source: 'C08:2508',
   }),
   build(E, 'map', {
     replacement: 'map(op, f)',
@@ -357,7 +357,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-combinators',
     anchor: 'combinators',
-    source: 'C08:2509',
+    source: 'C08:2525',
   }),
   build(E, 'tap', {
     replacement: 'tap(op, f)',
@@ -365,7 +365,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-combinators',
     anchor: 'combinators',
-    source: 'C08:2513',
+    source: 'C08:2521',
   }),
   ...many(E, ['as', 'asVoid'], {
     replacement: 'map(op, () => v)',
@@ -373,21 +373,21 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-combinators',
     anchor: 'combinators',
-    source: 'C08:2515-2516',
+    source: 'C08:2526-2528',
   }),
   build(E, 'andThen', {
     replacement: 'a sequence of statements in one op body',
     fix: 'auto',
     rule: 'migrate-combinators',
     anchor: 'combinators',
-    source: 'C08:2506',
+    source: 'C08:2520',
   }),
   build(E, 'flatMap', {
     replacement: 'a sequence of statements in one op body',
     fix: 'auto',
     rule: 'migrate-combinators',
     anchor: 'combinators',
-    source: 'C08:2508',
+    source: 'C08:2518',
   }),
   build(E, 'provideService', {
     replacement: 'provide(op, { key: impl })',
@@ -395,7 +395,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-combinators',
     anchor: 'services-wire',
-    source: 'C08:2591',
+    source: 'C08:2603',
   }),
   build(E, 'filterOrFail', {
     replacement: 'an if statement that returns fail(e) inside the body',
@@ -403,7 +403,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-combinators',
     anchor: 'combinators',
-    source: 'C08:2569',
+    source: 'C08:2581',
   }),
   build(E, 'ignore', {
     replacement: 'orElse(op, () => undefined)',
@@ -411,7 +411,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-combinators',
     anchor: 'error-handling',
-    source: 'C08:2536',
+    source: 'C08:2560',
   }),
   build(E, 'orDie', {
     replacement: 'orElse(op, (e) => { throw e })',
@@ -427,7 +427,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-combinators',
     anchor: 'flip',
-    source: 'C08:2517',
+    source: 'C08:2529',
   }),
   ...many(E, ['tryPromise', 'try', 'promise'], {
     replacement:
@@ -436,7 +436,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-promise-interop',
     anchor: 'promise-interop',
-    source: 'C08:2475-2476,2497',
+    source: 'C08:2487-2509',
   }),
   build(E, 'callback', {
     replacement: 'airlock({ classify })((signal) => new Promise(…)) written inline',
@@ -444,7 +444,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-promise-interop',
     anchor: 'promise-interop',
-    source: 'C08:2484',
+    source: 'C08:2496',
   }),
   ...many(E, ['catchTag', 'catchTags'], {
     replacement: 'recover(op, { Tag: handler })',
@@ -452,7 +452,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-error-handling',
     anchor: 'recover',
-    source: 'C08:2521-2522',
+    source: 'C08:2533-2534',
   }),
   ...many(E, ['catch', 'catchAll', 'orElseSucceed'], {
     replacement: 'orElse(op, handler)',
@@ -460,7 +460,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-error-handling',
     anchor: 'error-handling',
-    source: 'C08:2520,2552',
+    source: 'C08:2532-2564',
   }),
   build(E, 'mapError', {
     replacement: 'mapError(op, f)',
@@ -468,7 +468,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-error-handling',
     anchor: 'error-handling',
-    source: 'C08:2534',
+    source: 'C08:2546',
   }),
   ...many(E, ['result', 'either'], {
     replacement: 'asResult(op)',
@@ -476,7 +476,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-error-handling',
     anchor: 'error-handling',
-    source: 'C08:2510',
+    source: 'C08:2522',
   }),
   ...many(E, ['exit', 'catchCause', 'failCause'], {
     replacement: 'settle(op) and branch on the outcome kind',
@@ -484,7 +484,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-error-handling',
     anchor: 'compensation-settle',
-    source: 'C08:2494,2512,2527',
+    source: 'C08:2506-2539',
   }),
   ...many('Cause', ['squash', 'hasInterruptsOnly'], {
     replacement: 'settle(op) and check the outcome kind',
@@ -500,7 +500,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-concurrency',
     anchor: 'concurrency',
-    source: 'C08:2466,2472',
+    source: 'C08:2478-2484',
   }),
   ...many(E, ['race', 'raceAll'], {
     replacement: 'any([...]): the first success wins (race stays for first-to-settle)',
@@ -508,7 +508,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-concurrency',
     anchor: 'concurrency',
-    source: 'C08:2560-2562',
+    source: 'C08:2572-2574',
   }),
   build(E, 'timeoutOrElse', {
     replacement: 'core timeout(op, ms, { orElse }); waits for the aborted op to stop',
@@ -516,7 +516,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-concurrency',
     anchor: 'timeout',
-    source: 'C08:2556',
+    source: 'C08:2568',
   }),
   build(E, 'timeout', {
     replacement: 'core timeout(op, ms); waits for the aborted op to stop',
@@ -524,7 +524,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-concurrency',
     anchor: 'timeout',
-    source: 'C08:2554',
+    source: 'C08:2566',
   }),
   ...many(E, ['fork', 'forkChild'], {
     replacement: 'scope(async (s) => { s.spawn(…) })',
@@ -532,7 +532,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-concurrency',
     anchor: 'concurrency',
-    source: 'C08:2645',
+    source: 'C08:2657',
   }),
   build('Fiber', '', {
     replacement: 'tasks returned by s.spawn inside scope',
@@ -540,7 +540,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-concurrency',
     anchor: 'concurrency',
-    source: 'C08:2645',
+    source: 'C09:209',
   }),
   build(E, 'sleep', {
     replacement: 'ctx.sleep(ms)',
@@ -548,7 +548,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-time',
     anchor: 'time',
-    source: 'C08:2558',
+    source: 'C08:2570',
   }),
   build('Clock', 'currentTimeMillis', {
     replacement: 'ctx.now()',
@@ -581,7 +581,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-time',
     anchor: 'time',
-    source: 'C08:2325-2337',
+    source: 'C08:2337-2349',
   }),
   build(E, 'retry', {
     replacement: 'retry(op, { times, delay | policy, retryOnError })',
@@ -590,7 +590,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-schedule',
     anchor: 'retry',
-    source: 'C08:2545',
+    source: 'C08:2557',
   }),
   ...many('Schedule', ['spaced', 'recurs'], {
     replacement: 'the delay or times option of retry',
@@ -617,7 +617,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-schedule',
     anchor: 'retry',
-    source: 'C08:2620',
+    source: 'C08:2632',
   }),
   build('Schedule', 'fixed', {
     replacement: 'repeat(op, { every })',
@@ -658,7 +658,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-tagged-error',
     anchor: 'tagged-errors',
-    source: 'C08:1995',
+    source: 'C08:1999',
   }),
   ...many('Data', ['TaggedClass', 'Class'], {
     replacement: 'a plain TypeScript class or object type',
@@ -666,7 +666,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-tagged-error',
     anchor: 'tagged-errors',
-    source: 'C08:1996-1999',
+    source: 'C08:1994-1995',
   }),
   build('Context', 'Service', {
     replacement: 'an interface plus a key in the deps type',
@@ -689,7 +689,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-services',
     anchor: 'services-wire',
-    source: 'C09:1909-1922',
+    source: 'C09:1912-1925',
   }),
   build('ManagedRuntime', 'make', {
     replacement: 'wire(factories) built once; ops run with run(op, deps) over its deps',
@@ -706,7 +706,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-run',
     anchor: 'running',
-    source: 'C08:2657',
+    source: 'C08:2669',
   }),
   build(E, 'runPromiseExit', {
     replacement: 'run(op, deps), whose outcome is already a flat kind value',
@@ -714,14 +714,14 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-run',
     anchor: 'running',
-    source: 'C08:2659',
+    source: 'C08:2671',
   }),
   ...many(E, ['runSync', 'runSyncExit', 'runFork'], {
     replacement: 'no synchronous runner exists; await run',
     fix: 'auto',
     rule: 'migrate-run',
     anchor: 'running',
-    source: 'C08:2653,2661',
+    source: 'C08:2665-2675',
   }),
   ...many(E, ['acquireUseRelease', 'acquireRelease', 'ensuring', 'addFinalizer', 'scoped'], {
     replacement: 'resource(acquire, release) with await using, or try/finally',
@@ -729,21 +729,21 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-resources',
     anchor: 'resources',
-    source: 'C08:2594-2600',
+    source: 'C08:2606-2612',
   }),
   ...many(E, ['log', 'logInfo', 'logWarning', 'logError', 'logDebug'], {
     replacement: 'a call on an injected log port',
     fix: 'auto',
     rule: 'migrate-logging',
     anchor: 'logging',
-    source: 'C08:2670-2675',
+    source: 'C08:2682-2687',
   }),
   ...many('Logger', ['make', 'layer'], {
     replacement: 'an injected log port',
     fix: 'auto',
     rule: 'migrate-logging',
     anchor: 'logging',
-    source: 'C09:2099-2113',
+    source: 'C09:2102-2116',
   }),
   build('Function', 'pipe', {
     replacement: 'nested data-first calls',
@@ -751,6 +751,6 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-pipe',
     anchor: 'pipe',
-    source: 'C09:667,2192',
+    source: 'C09:670,2192',
   }),
 ];
