@@ -104,48 +104,129 @@ const CONVERTERS: readonly Converter[] = [
       : undefined,
 ];
 
+/**
+ * The TypeScript node each record came from. One table for every view, so the resolver can ask where a callee stands
+ * (its use site) and `text` can read its source; the first node recorded for a record wins (parentheses unwrap).
+ */
+const ORIGINS = new WeakMap<NodeRecord, ts.Node>();
+
+/** A node the parser made up for a token it did not find (`use(f.)` lacks the name): zero width at a real position. */
+function isMissing(node: ts.Node): boolean {
+  return node.pos >= 0 && node.pos === node.end && node.kind !== ts.SyntaxKind.EndOfFileToken;
+}
+
 /** The ESTree view of `root`, an expression of `file`. */
 export function estreeView(root: ts.Expression, file: ts.SourceFile): EstreeView {
-  const origin = new WeakMap<NodeRecord, ts.Node>();
   const convert: Convert = (node) => {
-    let record: NodeRecord | undefined;
+    let record: NodeRecord | undefined = isMissing(node) ? unsupported() : undefined;
     for (const converter of CONVERTERS) {
       record ??= converter(node, convert);
     }
     const found = record ?? unsupported();
-    if (!origin.has(found)) origin.set(found, node);
+    if (!ORIGINS.has(found)) ORIGINS.set(found, node);
     return found;
   };
-  return { node: convert(root), text: (node) => origin.get(node)?.getText(file) ?? '' };
+  return { node: convert(root), text: (node) => ORIGINS.get(node)?.getText(file) ?? '' };
 }
 
-/** Named value imports of a core module in one statement (a type-only import has none). */
-function coreSpecifiers(statement: ts.Statement): readonly ts.ImportSpecifier[] {
+/** Value names a file imports from core: named imports by local name (alias aware) and namespace imports. */
+interface CoreBindings {
+  readonly names: ReadonlyMap<string, string>;
+  readonly namespaces: ReadonlySet<string>;
+}
+
+/** The value bindings of a core import statement (a type-only import has none). */
+function coreBindingsIn(statement: ts.Statement): ts.NamedImportBindings | undefined {
   if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
-    return [];
+    return undefined;
   }
   const clause = statement.importClause;
-  if (!CORE_SOURCES.has(statement.moduleSpecifier.text) || clause === undefined) return [];
-  const typeOnly = clause.phaseModifier === ts.SyntaxKind.TypeKeyword;
-  const bindings = typeOnly ? undefined : clause.namedBindings;
-  return bindings !== undefined && ts.isNamedImports(bindings) ? bindings.elements : [];
+  if (!CORE_SOURCES.has(statement.moduleSpecifier.text) || clause === undefined) return undefined;
+  return clause.phaseModifier === ts.SyntaxKind.TypeKeyword ? undefined : clause.namedBindings;
+}
+
+function coreBindingsOf(file: ts.SourceFile): CoreBindings {
+  const names = new Map<string, string>();
+  const namespaces = new Set<string>();
+  for (const statement of file.statements) {
+    const bindings = coreBindingsIn(statement);
+    if (bindings !== undefined && ts.isNamespaceImport(bindings))
+      namespaces.add(bindings.name.text);
+    const specifiers =
+      bindings !== undefined && ts.isNamedImports(bindings) ? bindings.elements : [];
+    for (const specifier of specifiers.filter((element) => !element.isTypeOnly)) {
+      names.set(specifier.name.text, (specifier.propertyName ?? specifier.name).text);
+    }
+  }
+  return { names, namespaces };
+}
+
+/** A checker over `file` alone (no lib, no module resolution): enough to tell which declaration a name binds to. */
+function checkerOf(file: ts.SourceFile): ts.TypeChecker {
+  const options: ts.CompilerOptions = { noLib: true, noResolve: true, types: [] };
+  const host: ts.CompilerHost = { ...ts.createCompilerHost(options), getSourceFile: () => file };
+  return ts.createProgram([file.fileName], options, host).getTypeChecker();
 }
 
 /**
- * Resolves callees to core exports by their import binding (alias aware): `rescue` imported as `recover as rescue`
- * is `recover`; a name the file declares itself, or imports from anywhere else, is no core export.
+ * True when an identifier record names the file's import binding where it stands: the checker symbol of its node is
+ * declared by an import, not by a parameter or local that shadows it. A record with no node in `file` (built by hand)
+ * has no use site and keeps the file-level answer.
+ */
+function importBoundIn(file: ts.SourceFile): (record: NodeRecord) => boolean {
+  let checker: ts.TypeChecker | undefined;
+  return (record) => {
+    const node = ORIGINS.get(record);
+    if (node === undefined || node.getSourceFile() !== file) return true;
+    checker ??= checkerOf(file);
+    const declaration = checker.getSymbolAtLocation(node)?.declarations?.[0];
+    return (
+      declaration !== undefined &&
+      (ts.isImportSpecifier(declaration) || ts.isNamespaceImport(declaration))
+    );
+  };
+}
+
+/** The string `name` of an `Identifier` record, or undefined. */
+function identifierName(node: unknown): string | undefined {
+  if (!isRecord(node) || node['type'] !== 'Identifier') return undefined;
+  const name = node['name'];
+  return typeof name === 'string' ? name : undefined;
+}
+
+/** `ns.member` with a plain property where `ns` is a core namespace: the `ns` record and the member (as lint reads it). */
+function namespaceMember(
+  callee: NodeRecord,
+  namespaces: ReadonlySet<string>,
+): { readonly namespace: NodeRecord; readonly member: string } | undefined {
+  const object = callee['object'];
+  if (callee['type'] !== 'MemberExpression' || callee['computed'] === true || !isRecord(object)) {
+    return undefined;
+  }
+  const namespace = identifierName(object);
+  const member = identifierName(callee['property']);
+  if (namespace === undefined || member === undefined) return undefined;
+  return namespaces.has(namespace) ? { namespace: object, member } : undefined;
+}
+
+/**
+ * Resolves callees to core exports by their import binding (alias aware), at the callee's use site: `rescue` imported
+ * as `recover as rescue` is `recover`, `core.all` with `import * as core` is `all`; a name the file declares itself,
+ * imports from anywhere else, or that a parameter or local shadows where it is called, is no core export.
  */
 export function coreCalleeOfFile(file: ts.SourceFile): CoreCallee {
-  const names = new Map<string, string>();
-  for (const statement of file.statements) {
-    for (const specifier of coreSpecifiers(statement)) {
-      if (!specifier.isTypeOnly) {
-        names.set(specifier.name.text, (specifier.propertyName ?? specifier.name).text);
-      }
-    }
-  }
-  return (callee) =>
-    isRecord(callee) && callee['type'] === 'Identifier' && typeof callee['name'] === 'string'
-      ? names.get(callee['name'])
-      : undefined;
+  const { names, namespaces } = coreBindingsOf(file);
+  const importBound = importBoundIn(file);
+  const identifier = (callee: NodeRecord): string | undefined => {
+    const name = names.get(identifierName(callee) ?? '');
+    return name !== undefined && importBound(callee) ? name : undefined;
+  };
+  const member = (callee: NodeRecord): string | undefined => {
+    const parts = namespaceMember(callee, namespaces);
+    return parts !== undefined && importBound(parts.namespace) ? parts.member : undefined;
+  };
+  return (callee) => {
+    if (!isRecord(callee)) return undefined;
+    return callee['type'] === 'Identifier' ? identifier(callee) : member(callee);
+  };
 }
