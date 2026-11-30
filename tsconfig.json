@@ -4,6 +4,7 @@
   "files": [],
   "references": [
     { "path": "./packages/cache" },
+    { "path": "./packages/cli" },
     { "path": "./packages/core" },
     { "path": "./packages/lint" },
     { "path": "./packages/schedule" },

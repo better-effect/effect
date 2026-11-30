@@ -1,0 +1,40 @@
+{
+  "name": "@better-effect/cli",
+  "version": "0.0.0",
+  "description": "be: deterministic Effect to better-effect migration CLI.",
+  "license": "MIT",
+  "bin": {
+    "be": "./dist/main.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@better-effect/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "dependencies": {
+    "@better-effect/lint": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

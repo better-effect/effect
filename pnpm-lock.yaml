@@ -263,6 +263,12 @@ importers:
         specifier: workspace:*
         version: link:../test
 
+  packages/cli:
+    dependencies:
+      '@better-effect/lint':
+        specifier: workspace:*
+        version: link:../lint
+
   packages/core: {}
 
   packages/lint: {}

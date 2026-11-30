@@ -1,0 +1,43 @@
+import { execFile } from 'node:child_process';
+import { access, readdir, readFile, writeFile } from 'node:fs/promises';
+import type { Clock, Exec, Fs, Git, Io } from './ports.ts';
+
+export const nodeExec: Exec = {
+  run: (command, args, cwd) =>
+    new Promise((resolve) => {
+      execFile(command, [...args], { cwd }, (error, stdout, stderr) => {
+        const code = error === null ? 0 : typeof error.code === 'number' ? error.code : 1;
+        resolve({ code, stdout, stderr });
+      });
+    }),
+};
+
+export const nodeFs: Fs = {
+  readText: (path) => readFile(path, 'utf8'),
+  writeText: (path, content) => writeFile(path, content, 'utf8'),
+  exists: (path) =>
+    access(path).then(
+      () => true,
+      () => false,
+    ),
+  list: (dir) => readdir(dir),
+};
+
+export const nodeGit: Git = {
+  isClean: async (cwd) => (await nodeExec.run('git', ['status', '--porcelain'], cwd)).stdout === '',
+  headSha: async (cwd) => (await nodeExec.run('git', ['rev-parse', 'HEAD'], cwd)).stdout.trim(),
+};
+
+export const nodeClock: Clock = { nowMs: () => Date.now() };
+
+export function nodeIo(cwd: string): Io {
+  return {
+    out: (text) => void process.stdout.write(text),
+    err: (text) => void process.stderr.write(text),
+    cwd,
+    exec: nodeExec,
+    fs: nodeFs,
+    git: nodeGit,
+    clock: nodeClock,
+  };
+}
