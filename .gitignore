@@ -4,6 +4,6 @@ dist/
 artifacts/
 coverage/
 *.tsbuildinfo
-ai-plans/
+/ai-plans
 out-tsc/
 .rslib/
