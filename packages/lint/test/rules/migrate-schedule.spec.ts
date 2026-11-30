@@ -12,6 +12,7 @@ Rewrites (literal translation first, `migration-automatic.md` section 7.7):
 - An unbounded `Schedule.spaced(d)` or `retry(x, {})` becomes `policy: () => <ms>` (no `times`).
 - `Effect.repeat(x, { times, schedule: Schedule.spaced(d) })` becomes `repeat(x, { times, delay })`.
 - Durations: `Duration.millis(n)` and simple strings are folded to milliseconds (D-YE-21, SP-06); anything not foldable is reported (`fallbackDuration`).
+- T-1051 (D-H7-05): a duration written in milliseconds (`'<n> millis'` or `Duration.millis(<number>)`) whose value is above 0 and below the `no-suspicious-duration` threshold (its default minimum, 50) is written with the unit comment `/* ms *\/` right after the number, so the migrated code is not reported by `no-suspicious-duration`. Values in other units, values at or above the threshold, `0`, names and bare numbers (no unit in the source, so the intent is unknown) get no comment.
 - Not supported before the schedule compiler exists (backlog T-06): `Schedule.fixed`, `until`, a `while` without a bound, composed schedules (`intersect`, `union`, `andThen`, `jittered`) are reported (`fallbackSchedule`) and left unchanged.
 - T-874 (e2e sample): `while: (e) => cond` next to a bound (`times` or `Schedule.recurs`) becomes `retryOnError: (e) => cond`; the written default `() => true` is then NOT added. A `while` with no bound stays `fallbackSchedule`.
 - The retry-on-value pattern (a local fake error raised only to force a retry, recovered right after) is NOT touched by default. With rule option `{ modernize: true }` it is offered as a suggestion (Q-MIG-09, T-391).
@@ -184,13 +185,13 @@ repeat(x, { times: 4 });
 Scenario: a while predicate next to a bound and a spaced schedule becomes retryOnError
   Given `Effect.retry(x, { times: 2, schedule: Schedule.spaced('10 millis'), while: (e) => e._tag === 'Unavailable' })`
   When the rule runs with --fix
-  Then it reports `autoRetry`, the duration is folded to 10, and the `while` predicate (it receives the typed failure) is the `retryOnError` filter, so `() => true` is NOT written
+  Then it reports `autoRetry`, the duration is folded to 10 with the unit comment (T-1051), and the `while` predicate (it receives the typed failure) is the `retryOnError` filter, so `() => true` is NOT written
 ```
 ```ts
 Effect.retry(x, { times: 2, schedule: Schedule.spaced('10 millis'), while: (e) => e._tag === 'Unavailable' });
 ```
 ```ts
-retry(x, { times: 2, delay: 10, retryOnError: (e) => e._tag === 'Unavailable' });
+retry(x, { times: 2, delay: 10 /* ms *\/, retryOnError: (e) => e._tag === 'Unavailable' });
 ```
 
 ```gherkin
@@ -205,6 +206,148 @@ Effect.retry(x, { times: 3, while: (e) => e.transient });
 ```
 ```ts
 retry(x, { times: 3, retryOnError: (e) => e.transient });
+```
+
+## Millisecond unit comment (T-1051)
+
+```gherkin
+@rule:migrate-schedule @fix:auto @D-H7-05 @T-1051 @map:Schedule.spaced @e2e:sample/src/lookup.ts:11
+Scenario: a small duration in millis is written with the unit comment
+  Given `Schedule.spaced('10 millis')` next to a bound
+  When the rule runs with --fix
+  Then the delay is `10 /* ms *\/`
+```
+```ts
+Effect.retry(x, { times: 2, schedule: Schedule.spaced('10 millis') });
+```
+```ts
+retry(x, { times: 2, delay: 10 /* ms *\/, retryOnError: () => true });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @D-H7-05 @T-1051 @map:Duration.millis
+Scenario: a small Duration.millis is written with the unit comment
+  Given `Schedule.spaced(Duration.millis(5))` in a `repeat`
+  When the rule runs with --fix
+  Then the delay is `5 /* ms *\/`
+```
+```ts
+Effect.repeat(x, { times: 3, schedule: Schedule.spaced(Duration.millis(5)) });
+```
+```ts
+repeat(x, { times: 3, delay: 5 /* ms *\/ });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @D-H7-05 @T-1051 @map:Schedule.exponential
+Scenario: a small exponential base in millis is written with the unit comment
+  Given `Schedule.exponential('20 millis')`
+  When the rule runs with --fix
+  Then the policy base is `20 /* ms *\/`
+```
+```ts
+Effect.retry(x, { times: 4, schedule: Schedule.exponential('20 millis') });
+```
+```ts
+retry(x, { times: 4, policy: exponential({ base: 20 /* ms *\/, factor: 2 }), retryOnError: () => true });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @D-H7-05 @T-1051 @map:Schedule.spaced
+Scenario: an unbounded small spaced schedule in millis keeps the unit comment in the policy
+  Given `Effect.retry(x, Schedule.spaced('49 millis'))`
+  When the rule runs with --fix
+  Then the policy returns `49 /* ms *\/`
+```
+```ts
+Effect.retry(x, Schedule.spaced('49 millis'));
+```
+```ts
+retry(x, { policy: () => 49 /* ms *\/, retryOnError: () => true });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @D-H7-05 @T-1051 @map:Schedule.spaced
+Scenario: a duration in seconds gets no unit comment
+  Given `Schedule.spaced('2 seconds')`
+  When the rule runs with --fix
+  Then the delay is `2_000` without a comment
+```
+```ts
+Effect.retry(x, { times: 2, schedule: Schedule.spaced('2 seconds') });
+```
+```ts
+retry(x, { times: 2, delay: 2_000, retryOnError: () => true });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @D-H7-05 @T-1051 @map:Schedule.spaced
+Scenario: a millis value at the threshold gets no unit comment
+  Given `Schedule.spaced('50 millis')` (50 is the default minimum of no-suspicious-duration)
+  When the rule runs with --fix
+  Then the delay is `50` without a comment
+```
+```ts
+Effect.retry(x, { times: 2, schedule: Schedule.spaced('50 millis') });
+```
+```ts
+retry(x, { times: 2, delay: 50, retryOnError: () => true });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @D-H7-05 @T-1051 @map:Schedule.spaced
+Scenario: zero millis gets no unit comment
+  Given `Schedule.spaced('0 millis')`
+  When the rule runs with --fix
+  Then the delay is `0` without a comment (0 is never suspicious)
+```
+```ts
+Effect.retry(x, { times: 2, schedule: Schedule.spaced('0 millis') });
+```
+```ts
+retry(x, { times: 2, delay: 0, retryOnError: () => true });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @D-H7-05 @T-1051 @map:Duration.millis
+Scenario: Duration.millis of a name gets no unit comment
+  Given `Schedule.spaced(Duration.millis(pause))`
+  When the rule runs with --fix
+  Then the delay is `pause` without a comment (its value is not known)
+```
+```ts
+Effect.retry(x, { times: 2, schedule: Schedule.spaced(Duration.millis(pause)) });
+```
+```ts
+retry(x, { times: 2, delay: pause, retryOnError: () => true });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @D-H7-05 @T-1051 @rule:no-suspicious-duration
+Scenario: the migrated output passes no-suspicious-duration
+  Given the source below in a file that imports `retry` from `@better-effect/schedule`
+  When migrate-schedule runs with --fix and then `no-suspicious-duration` runs at its default options on the output
+  Then the output is the second block and `no-suspicious-duration` reports 0 diagnostics
+```
+```ts
+Effect.retry(x, { times: 2, schedule: Schedule.spaced('10 millis') });
+```
+```ts
+retry(x, { times: 2, delay: 10 /* ms *\/, retryOnError: () => true });
+```
+
+```gherkin
+@rule:migrate-schedule @fix:auto @D-H7-05 @T-1051 @rule:no-suspicious-duration
+Scenario: a bare small number has no unit, so no-suspicious-duration still reports the output
+  Given `Schedule.spaced(10)` (a number without a unit) in a file that imports `retry` from `@better-effect/schedule`
+  When migrate-schedule runs with --fix and then `no-suspicious-duration` runs at its default options on the output
+  Then the delay is `10` without a comment and `no-suspicious-duration` reports 1 diagnostic `suspiciousDuration` (the author must say what was meant)
+```
+```ts
+Effect.retry(x, { times: 2, schedule: Schedule.spaced(10) });
+```
+```ts
+retry(x, { times: 2, delay: 10, retryOnError: () => true });
 ```
 
 ## Fallback reports (no edit)
@@ -350,10 +493,17 @@ Scenario Outline: Same output in oxlint, ESLint and rslint
 Unit tests are generated from this BDD description.
 */
 
+import { describe, expect, it } from '@rstest/core';
+import { eslintCompatPlugin } from '@oxlint/plugins';
+import { Linter } from 'eslint';
+import type { Rule } from 'eslint';
+import tseslint from 'typescript-eslint';
+import type { YagniRule } from '../../src/kit/create-rule.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report, reportAt, reportWithSuggestions } from '../support/cases.ts';
 import { migrateScheduleRule } from '../../src/rules/migrate-schedule.ts';
+import { noSuspiciousDurationRule } from '../../src/rules/no-suspicious-duration.ts';
 
 // The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
 // code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
@@ -399,7 +549,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoRetry')],
     output: withHeader(
-      "retry(x, { times: 2, delay: 10, retryOnError: (e) => e._tag === 'Unavailable' });",
+      "retry(x, { times: 2, delay: 10 /* ms */, retryOnError: (e) => e._tag === 'Unavailable' });",
     ),
   },
   {
@@ -488,6 +638,60 @@ const invalid: InvalidCase[] = [
     output: withHeader('repeat(x, { times: 4 });'),
   },
   {
+    name: '[T-1051] a small duration in millis is written with the unit comment',
+    code: withHeader("Effect.retry(x, { times: 2, schedule: Schedule.spaced('10 millis') });"),
+    errors: [report('autoRetry')],
+    output: withHeader('retry(x, { times: 2, delay: 10 /* ms */, retryOnError: () => true });'),
+  },
+  {
+    name: '[T-1051] a small Duration.millis is written with the unit comment',
+    code: withHeader(
+      'Effect.repeat(x, { times: 3, schedule: Schedule.spaced(Duration.millis(5)) });',
+    ),
+    errors: [report('autoRepeat')],
+    output: withHeader('repeat(x, { times: 3, delay: 5 /* ms */ });'),
+  },
+  {
+    name: '[T-1051] a small exponential base in millis is written with the unit comment',
+    code: withHeader("Effect.retry(x, { times: 4, schedule: Schedule.exponential('20 millis') });"),
+    errors: [report('autoRetry')],
+    output: withHeader(
+      'retry(x, { times: 4, policy: exponential({ base: 20 /* ms */, factor: 2 }), retryOnError: () => true });',
+    ),
+  },
+  {
+    name: '[T-1051] an unbounded small spaced schedule in millis keeps the unit comment in the policy',
+    code: withHeader("Effect.retry(x, Schedule.spaced('49 millis'));"),
+    errors: [report('autoRetry')],
+    output: withHeader('retry(x, { policy: () => 49 /* ms */, retryOnError: () => true });'),
+  },
+  {
+    name: '[T-1051] a duration in seconds gets no unit comment',
+    code: withHeader("Effect.retry(x, { times: 2, schedule: Schedule.spaced('2 seconds') });"),
+    errors: [report('autoRetry')],
+    output: withHeader('retry(x, { times: 2, delay: 2_000, retryOnError: () => true });'),
+  },
+  {
+    name: '[T-1051] a millis value at the threshold gets no unit comment',
+    code: withHeader("Effect.retry(x, { times: 2, schedule: Schedule.spaced('50 millis') });"),
+    errors: [report('autoRetry')],
+    output: withHeader('retry(x, { times: 2, delay: 50, retryOnError: () => true });'),
+  },
+  {
+    name: '[T-1051] zero millis gets no unit comment',
+    code: withHeader("Effect.retry(x, { times: 2, schedule: Schedule.spaced('0 millis') });"),
+    errors: [report('autoRetry')],
+    output: withHeader('retry(x, { times: 2, delay: 0, retryOnError: () => true });'),
+  },
+  {
+    name: '[T-1051] Duration.millis of a name gets no unit comment',
+    code: withHeader(
+      'Effect.retry(x, { times: 2, schedule: Schedule.spaced(Duration.millis(pause)) });',
+    ),
+    errors: [report('autoRetry')],
+    output: withHeader('retry(x, { times: 2, delay: pause, retryOnError: () => true });'),
+  },
+  {
     name: '[migrate-schedule] while and until predicates and composed schedules',
     code: withHeader(
       lines(
@@ -563,3 +767,69 @@ runRuleCases(
   { valid, invalid },
   { hosts: ['eslint', 'oxlint'] },
 );
+
+// Cross-rule scenarios (T-1051): migrate-schedule fixes the source, then no-suspicious-duration lints the
+// output. ESLint 10 only: the harness compares hosts per rule; both rules are syntax-only text rewrites.
+const CROSS_HEADER =
+  "import { retry } from '@better-effect/schedule';\nimport { Effect, Schedule } from 'effect';\n";
+
+function eslintRuleOf(name: string, rule: YagniRule): Rule.RuleModule {
+  const plugin = eslintCompatPlugin({
+    meta: { name: 'better-effect-lint-cross' },
+    rules: { [name]: rule },
+  });
+  return plugin.rules[name] as unknown as Rule.RuleModule;
+}
+
+function configFor(name: string, rule: YagniRule): Linter.Config[] {
+  return [
+    {
+      files: ['**/*.ts'],
+      languageOptions: { parser: tseslint.parser },
+      plugins: { h: { rules: { [name]: eslintRuleOf(name, rule) } } },
+      rules: { [`h/${name}`]: 'error' },
+    },
+  ];
+}
+
+/** Output of migrate-schedule (fixed) and the message ids no-suspicious-duration reports on it. */
+function migrateThenCheck(code: string): {
+  readonly output: string;
+  readonly findings: readonly string[];
+} {
+  const linter = new Linter();
+  const fixed = linter.verifyAndFix(
+    `${CROSS_HEADER}${code}`,
+    configFor('migrate-schedule', migrateScheduleRule),
+    'src/sample.ts',
+  );
+  const messages = linter.verify(
+    fixed.output,
+    configFor('no-suspicious-duration', noSuspiciousDurationRule),
+    'src/sample.ts',
+  );
+  return {
+    output: fixed.output.slice(CROSS_HEADER.length),
+    findings: messages.map((message) => message.messageId ?? message.message),
+  };
+}
+
+describe('migrate-schedule output under no-suspicious-duration', () => {
+  it('[T-1051] the migrated output passes no-suspicious-duration', () => {
+    const result = migrateThenCheck(
+      "Effect.retry(x, { times: 2, schedule: Schedule.spaced('10 millis') });",
+    );
+    expect(result.output).toBe(
+      'retry(x, { times: 2, delay: 10 /* ms */, retryOnError: () => true });',
+    );
+    expect(result.findings).toEqual([]);
+  });
+
+  it('[T-1051] a bare small number has no unit, so no-suspicious-duration still reports the output', () => {
+    const result = migrateThenCheck(
+      'Effect.retry(x, { times: 2, schedule: Schedule.spaced(10) });',
+    );
+    expect(result.output).toBe('retry(x, { times: 2, delay: 10, retryOnError: () => true });');
+    expect(result.findings).toEqual(['suspiciousDuration']);
+  });
+});
