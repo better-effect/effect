@@ -1,5 +1,5 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -26,6 +26,7 @@ import {
   genericTagReplacement,
   readServiceClass,
 } from './migrate-services/service-class.ts';
+import { layerTypeFix, serviceDepsFix } from './migrate-services/types.ts';
 import { messagesOf } from '../catalogue.ts';
 import { depKey } from '../kit/names.ts';
 
@@ -165,9 +166,19 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
 
     const checkType = (node: Node): void => {
       const use = resolveEffectMember(node, bindings);
-      if (use?.module === 'Layer' && use.member === 'Layer') {
-        context.report({ node, messageId: 'fallbackLayer' });
-      }
+      if (use?.module !== 'Layer' || use.member !== 'Layer') return;
+      const parent = parentOf(asRecord(node));
+      const fix =
+        parent?.['type'] === 'TSTypeReference' && parent['typeName'] === asRecord(node)
+          ? layerTypeFix(parent)
+          : undefined;
+      if (fix === undefined) context.report({ node, messageId: 'fallbackLayer' });
+      else fixed(node, 'autoLayerType', fix.range, fix.text);
+    };
+
+    const checkTypeReference = (node: Node): void => {
+      const fix = serviceDepsFix(context.sourceCode, asRecord(node), bindings);
+      if (fix !== undefined) fixed(asNode(fix.node), 'autoServiceDeps', fix.range, fix.text);
     };
 
     return {
@@ -180,6 +191,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
       ClassDeclaration: checkClass,
       CallExpression: checkCall,
       TSQualifiedName: checkType,
+      TSTypeReference: checkTypeReference,
     };
   },
 });

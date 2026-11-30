@@ -227,8 +227,28 @@ export function managedRuntimeFix(
       ? undefined
       : layerValueText(sourceCode, layer, bindings);
   if (layerText === undefined) return undefined;
-  if (declarator?.['type'] !== 'VariableDeclarator' || declarator['init'] !== make) {
-    return { range: rangeOf(make), text: `${WIRE_NAME}(${layerText})` };
+  const wireEdit: Edit = { range: rangeOf(make), text: `${WIRE_NAME}(${layerText})` };
+  const direct = declarator?.['type'] === 'VariableDeclarator' && declarator['init'] === make;
+  let program: NodeRecord | undefined = make;
+  while (program !== undefined && program['type'] !== 'Program') program = parentOf(program);
+  if (program === undefined) return undefined;
+  if (!direct) {
+    const holders = factoryConsumers(program, make);
+    if (holders.length === 0) return { range: rangeOf(make), text: wireEdit.text };
+    const edits: Edit[] = [wireEdit];
+    const claimed = new Set<string>();
+    const handled = new Set<string>();
+    for (const holder of holders) {
+      const holderName = identifierName(holder['id']);
+      if (holderName === undefined || handled.has(holderName)) continue;
+      handled.add(holderName);
+      const own = new Set(
+        holders.filter((h) => identifierName(h['id']) === holderName).map((h) => h['id']),
+      );
+      const used = runtimeUseEdits(sourceCode, program, holderName, own, claimed);
+      if (used !== undefined) edits.push(...used);
+    }
+    return spanningReplacement(sourceCode.text, edits);
   }
   if (
     declaration?.['type'] !== 'VariableDeclaration' ||
@@ -240,11 +260,59 @@ export function managedRuntimeFix(
   ) {
     return undefined;
   }
-  let program: NodeRecord | undefined = declaration;
-  while (program !== undefined && program['type'] !== 'Program') program = parentOf(program);
-  if (program === undefined) return undefined;
-  const edits: Edit[] = [{ range: rangeOf(make), text: `${WIRE_NAME}(${layerText})` }];
-  const claimed = new Set<string>();
+  const used = runtimeUseEdits(sourceCode, program, name, new Set([declarator['id']]), new Set());
+  if (used === undefined) return undefined;
+  const edits: Edit[] = [wireEdit, ...used];
+  return spanningReplacement(sourceCode.text, edits);
+}
+
+/** Declarators `const x = makeRuntime()` that call the function returning `make` (same-file evidence only). */
+function factoryConsumers(program: NodeRecord, make: NodeRecord): readonly NodeRecord[] {
+  const fn = enclosingFunction(make);
+  if (fn === undefined) return [];
+  const returned = fn['body'] === make || isSoleReturn(fn, make);
+  if (!returned) return [];
+  const holder = parentOf(fn);
+  const fnName =
+    fn['type'] === 'FunctionDeclaration'
+      ? identifierName(fn['id'])
+      : holder?.['type'] === 'VariableDeclarator' && holder['init'] === fn
+        ? identifierName(holder['id'])
+        : undefined;
+  if (fnName === undefined) return [];
+  return descendantsOf(program).filter((node) => {
+    const init = node['init'];
+    if (node['type'] !== 'VariableDeclarator' || !isRecord(init)) return false;
+    const callee = init['callee'];
+    const parent = parentOf(node);
+    return (
+      init['type'] === 'CallExpression' &&
+      identifierName(callee) === fnName &&
+      identifierName(node['id']) !== undefined &&
+      parent?.['type'] === 'VariableDeclaration' &&
+      (parent['declarations'] as readonly unknown[]).length === 1
+    );
+  });
+}
+
+function isSoleReturn(fn: NodeRecord, make: NodeRecord): boolean {
+  const body = fn['body'];
+  if (!isRecord(body) || body['type'] !== 'BlockStatement') return false;
+  const returns = descendantsOf(body).filter(
+    (node) => node['type'] === 'ReturnStatement' && enclosingFunction(node) === fn,
+  );
+  return returns.length === 1 && returns[0]?.['argument'] === make;
+}
+
+/** Edits turning the uses of the runtime `name` (`runPromise`, `dispose`) into run and dispose of the wired deps; undefined when it is used in another way. */
+function runtimeUseEdits(
+  sourceCode: SourceCode,
+  program: NodeRecord,
+  name: string,
+  skip: ReadonlySet<unknown>,
+  claimed: Set<string>,
+): readonly Edit[] | undefined {
+  const edits: Edit[] = [];
   const outcomeName = (at: NodeRecord): string => {
     const scope = sourceCode.getScope(asNode(at) as unknown as ScopeArgument);
     let candidate = RUNTIME_RUN_NAME;
@@ -259,7 +327,7 @@ export function managedRuntimeFix(
     return candidate;
   };
   for (const node of descendantsOf(program)) {
-    if (identifierName(node) !== name || node === declarator['id']) continue;
+    if (identifierName(node) !== name || skip.has(node)) continue;
     const member = parentOf(node);
     if (member === undefined) return undefined;
     if (isNonReference(node, member)) continue;
@@ -317,5 +385,5 @@ export function managedRuntimeFix(
       edits.push({ range: rangeOf(call), text: `${runText}.then(${inlineThen(outcome)})` });
     }
   }
-  return spanningReplacement(sourceCode.text, edits);
+  return edits;
 }

@@ -301,6 +301,14 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
         'Merged layers are merged factory maps',
         'Put the maps into one object with spreads; see `#services-wire`',
       ],
+      autoServiceDeps: [
+        'The service named as the R of an effect type is a key of the deps object',
+        'Write `{ <key>: X }` and import `X` as a type; see `#services-wire`',
+      ],
+      autoLayerType: [
+        'A `Layer.Layer<X>` return type is the factory map of the entry',
+        'Write `{ <key>: () => X }`; see `#services-wire`',
+      ],
       autoManagedRuntime: [
         'A managed runtime is a `wire` handle, built lazily on first use',
         'Use `wire(factories)` and `run(op, deps)` with the kind check; see `#services-wire`',
