@@ -1,4 +1,4 @@
-import { isRecord, literalOf, parentOf, rangeOf } from './ast.ts';
+import { isRecord, literalOf, parentOf, rangeOf, stringTextOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { coreExportOf, isFunctionNode } from './core-ops.ts';
 import type { CoreNames } from './core-ops.ts';
@@ -6,11 +6,11 @@ import type { CoreNames } from './core-ops.ts';
 /** The discriminant key this rule hunts. */
 const UNDERSCORE_TAG = '_tag';
 
-/** True for a key node (identifier or string literal) that spells `_tag`. */
+/** True for a key node that spells `_tag`: a plain identifier, a string literal or a placeholder-free template. */
 export function isTagKey(key: unknown, computed: unknown): boolean {
   if (!isRecord(key)) return false;
   if (key['type'] === 'Identifier') return computed !== true && key['name'] === UNDERSCORE_TAG;
-  return key['type'] === 'Literal' && key['value'] === UNDERSCORE_TAG;
+  return stringTextOf(key) === UNDERSCORE_TAG;
 }
 
 const COMPARISONS: ReadonlySet<string> = new Set(['===', '!==', '==', '!=']);
@@ -204,7 +204,7 @@ export function renameTagRead(
   const [, objectEnd] = isRecord(object) ? rangeOf(object) : rangeOf(member);
   const [, end] = rangeOf(member);
   const tail = sourceText.slice(objectEnd, end);
-  const match = /(\?\.?)\[\s*['"]_tag['"]\s*\]$/.exec(tail);
+  const match = /(\?\.?)\[\s*['"`]_tag['"`]\s*\]$/.exec(tail);
   const prefix = match === null ? '' : tail.slice(0, match.index);
   return [objectEnd, end, `${prefix}${member['optional'] === true ? '?.' : '.'}name`];
 }
