@@ -4,6 +4,7 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { canIntroduceName } from '../../kit/names.ts';
+import { withOpName } from '../migrate-combinators/naming.ts';
 import { wrapTernary } from '../migrate-run/exit-usage.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -184,6 +185,7 @@ export function planCatchCause(
   sourceCode: SourceCode,
   bindings: Bindings,
   call: NodeRecord,
+  opName: string,
 ): CausePlan {
   const fallback: CausePlan = { kind: 'fallback' };
   const args = call['arguments'] as readonly NodeRecord[];
@@ -336,6 +338,6 @@ export function planCatchCause(
   return {
     kind: 'fix',
     range: rangeOf(call),
-    text: `op${spec}()(async (${context}) => {\n${joined}\n${indent}})`,
+    text: withOpName(`op${spec}()(async (${context}) => {\n${joined}\n${indent}})`, opName),
   };
 }

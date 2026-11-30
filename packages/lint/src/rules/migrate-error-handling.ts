@@ -9,6 +9,7 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { canIntroduceName } from '../kit/names.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
+import { bindingNameOf, siteNameOf, withOpName } from './migrate-combinators/naming.ts';
 import { planCatchCause, queryOf, returnQueryOf } from './migrate-error-handling/catch-cause.ts';
 import { exitUsage } from './migrate-run/exit-usage.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -79,8 +80,32 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
         : undefined;
     };
 
+    /** SP-15 name of an op written at `call`: the explicit name, else the binding, else the site name. */
+    const opNameFor = (call: NodeRecord, explicit?: string): string =>
+      explicit ??
+      bindingNameOf(call) ??
+      siteNameOf(
+        context.filename,
+        context.sourceCode.text.slice(0, rangeOf(call)[0]).split('\n').length,
+      );
+
+    /** Name a handler gets from its key: an identifier, or a string literal that is one. */
+    const keyName = (key: unknown): string | undefined => {
+      if (!isRecord(key)) return undefined;
+      if (key['type'] === 'Identifier') return String(key['name']);
+      return key['type'] === 'Literal' &&
+        typeof key['value'] === 'string' &&
+        IDENTIFIER.test(key['value'])
+        ? key['value']
+        : undefined;
+    };
+
     /** Edit for one handler function: unwraps `Effect.succeed(v)`; `failing` collects `Effect.fail` bodies. */
-    const handlerEdit = (value: unknown, failing: Edit[]): Edit | undefined => {
+    const handlerEdit = (
+      value: unknown,
+      failing: Edit[],
+      name: string | undefined,
+    ): Edit | undefined => {
       if (!isFunction(value)) return undefined;
       const body = value['body'];
       if (!isRecord(body) || body['type'] === 'BlockStatement') return undefined;
@@ -99,7 +124,10 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
         const klass = text.slice(...rangeOf(argument['callee'] as NodeRecord));
         failing.push({
           range: rangeOf(body),
-          text: `op<{ errors: ${klass} }>()(async ({ fail }) => fail(${argText}))`,
+          text: withOpName(
+            `op<{ errors: ${klass} }>()(async ({ fail }) => fail(${argText}))`,
+            opNameFor(value, name),
+          ),
         });
       }
       return undefined;
@@ -111,7 +139,9 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
       const edits: Edit[] = [];
       for (const property of handlers['properties'] as readonly NodeRecord[]) {
         const edit =
-          property['type'] === 'Property' ? handlerEdit(property['value'], failing) : undefined;
+          property['type'] === 'Property'
+            ? handlerEdit(property['value'], failing, keyName(property['key']))
+            : undefined;
         if (edit !== undefined) edits.push(edit);
       }
       return edits;
@@ -204,7 +234,11 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
         .filter((query): query is string => query !== undefined)
         .map((query) => `ErrorOf<${query}>`);
       const spec = sources.length === 0 ? '' : `<{ errors: ${sources.join(' | ')} }>`;
-      const text = `orElse(${code.getText(asNode(operand))}, (${name}) => op${spec}()(async ({ use, fail }) => (${callable(predicate)}(${name}) ? await use(${callable(handler)}(${name})) : fail(${name}))))`;
+      const opText = withOpName(
+        `op${spec}()(async ({ use, fail }) => (${callable(predicate)}(${name}) ? await use(${callable(handler)}(${name})) : fail(${name})))`,
+        opNameFor(call),
+      );
+      const text = `orElse(${code.getText(asNode(operand))}, (${name}) => ${opText})`;
       const [start, end] = rangeOf(call);
       context.report({
         node,
@@ -257,7 +291,7 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
         return;
       }
       if (member === 'catchCause' || member === 'catchAllCause') {
-        const plan = planCatchCause(code, bindings, call);
+        const plan = planCatchCause(code, bindings, call, opNameFor(call));
         if (plan.kind === 'fallback') {
           context.report({ node, messageId: 'fallbackCause' });
           return;
@@ -276,7 +310,7 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
         const handlerNode = args[args.length - 1];
         const tags = args.slice(1, -1);
         if (handlerNode === undefined) return;
-        const edit = handlerEdit(handlerNode, failing);
+        const edit = handlerEdit(handlerNode, failing, keyName(tags[0]));
         const handler = splice(handlerNode, [...(edit === undefined ? [] : [edit]), ...failing]);
         const keys = tags.map((tag) =>
           tag['type'] === 'Literal' && typeof tag['value'] === 'string'
