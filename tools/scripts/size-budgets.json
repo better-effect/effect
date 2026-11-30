@@ -3,5 +3,6 @@
   "schedule": { "entry": "packages/schedule/dist/index.js", "limitBytes": 1536 },
   "cache": { "entry": "packages/cache/dist/index.js", "limitBytes": 1536 },
   "wire": { "entry": "packages/wire/dist/index.js", "limitBytes": 1650 },
+  "schema": { "entry": "packages/schema/dist/index.js", "limitBytes": 2048 },
   "test": { "entry": "packages/test/dist/index.js", "limitBytes": 2048 }
 }
