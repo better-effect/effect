@@ -18,6 +18,7 @@ import { migrateScheduleRule } from './migrate-schedule.ts';
 import { migrateServicesRule } from './migrate-services.ts';
 import { migrateTaggedErrorRule } from './migrate-tagged-error.ts';
 import { migrateTimeRule } from './migrate-time.ts';
+import { noEffectDataShapeRule } from './no-effect-data-shape.ts';
 import { noEffectImportRule } from './no-effect-import.ts';
 import { noDurationStringRule } from './no-duration-string.ts';
 import { noFailWithoutReturnRule } from './no-fail-without-return.ts';
@@ -52,6 +53,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'migrate-services': migrateServicesRule,
   'migrate-tagged-error': migrateTaggedErrorRule,
   'migrate-time': migrateTimeRule,
+  'no-effect-data-shape': noEffectDataShapeRule,
   'no-effect-import': noEffectImportRule,
   'no-duration-string': noDurationStringRule,
   'no-fail-without-return': noFailWithoutReturnRule,

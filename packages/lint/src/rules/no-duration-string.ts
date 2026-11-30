@@ -1,5 +1,5 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, rangeOf, stringTextOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { accessOfParam, coreNames, opBodyAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
@@ -27,21 +27,6 @@ export const EFFECT_DURATION_CALLS: readonly string[] = [
   'Schedule.windowed',
   'Schedule.exponential',
 ];
-
-/** Text of a string literal or a substitution-free template literal, or undefined for any other node. */
-function stringTextOf(node: unknown): string | undefined {
-  if (!isRecord(node)) return undefined;
-  if (node['type'] === 'Literal')
-    return typeof node['value'] === 'string' ? node['value'] : undefined;
-  if (node['type'] !== 'TemplateLiteral') return undefined;
-  const quasis = node['quasis'];
-  const expressions = node['expressions'];
-  if (!Array.isArray(quasis) || quasis.length !== 1) return undefined;
-  if (Array.isArray(expressions) && expressions.length > 0) return undefined;
-  const value = isRecord(quasis[0]) ? (quasis[0] as NodeRecord)['value'] : undefined;
-  const cooked = isRecord(value) ? value['cooked'] : undefined;
-  return typeof cooked === 'string' ? cooked : undefined;
-}
 
 function keyOf(property: NodeRecord): string | undefined {
   const key = property['key'];

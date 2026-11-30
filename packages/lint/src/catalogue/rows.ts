@@ -1343,8 +1343,15 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     fix: 'none',
     letter: 'R',
     docRow: 'REPLAN-tooling §3.3 (CK-05)',
-    what: 'An Effect data shape (`Data.struct`, `Option`, `Either`) is still used',
-    how: 'Replace it with a plain object, a nullable value or a Result',
+    status: 'built',
+    what: "An object or comparison uses an Effect data shape (`_tag` of `'Some'`, `'None'`, `'Left'`, `'Right'`, `'Success'` or `'Failure'`), but better-effect uses plain data",
+    how: 'Use `T | undefined` for a missing value, a `Result` (`ok` / `err`) for success or failure, or `{ kind }` for your own variants',
+    messages: {
+      effectDataShape: [
+        "An object or comparison uses an Effect data shape (`_tag` of `'Some'`, `'None'`, `'Left'`, `'Right'`, `'Success'` or `'Failure'`), but better-effect uses plain data",
+        'Use `T | undefined` for a missing value, a `Result` (`ok` / `err`) for success or failure, or `{ kind }` for your own variants',
+      ],
+    },
   }),
   plan({
     id: 'no-floating-promises',

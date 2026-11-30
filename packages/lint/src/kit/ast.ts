@@ -66,3 +66,19 @@ export function span(node: NodeRecord): [number, number] {
   const [start, end] = rangeOf(node);
   return [start, end];
 }
+
+/** Text of a string literal or a substitution-free template literal, or undefined for any other node. */
+export function stringTextOf(node: unknown): string | undefined {
+  if (!isRecord(node)) return undefined;
+  if (node['type'] === 'Literal') {
+    return typeof node['value'] === 'string' ? node['value'] : undefined;
+  }
+  if (node['type'] !== 'TemplateLiteral') return undefined;
+  const quasis = node['quasis'];
+  const expressions = node['expressions'];
+  if (!Array.isArray(quasis) || quasis.length !== 1) return undefined;
+  if (Array.isArray(expressions) && expressions.length > 0) return undefined;
+  const value = isRecord(quasis[0]) ? quasis[0]['value'] : undefined;
+  const cooked = isRecord(value) ? value['cooked'] : undefined;
+  return typeof cooked === 'string' ? cooked : undefined;
+}
