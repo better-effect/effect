@@ -15,6 +15,7 @@ Rewrites:
 - The whole expression `yield* Cache.makeWith(...)` is replaced by the `memo(...)` call (the construction is no longer effectful, so no `yield*` remains).
 - `Cache.get(cache, key)` becomes the call `cache(key)`; inside a generator only the operand is rewritten and migrate-gen later wraps it in `await use(...)`.
 - `Cache.invalidate(c, k)` becomes `c.invalidate(k)`; `Cache.invalidateAll(c)` becomes `c.clear()`.
+- A TTL that picks failures by the error's tag reads them by `name` (T-1175, SP-16): `exit.cause._tag === 'Fail'` becomes `result.kind === 'failure'` (`!==` stays `!==`) and `exit.cause.error._tag` becomes `result.error.name`; the comparison operator and the operand order stay. Any other cause tag, or any other member of `exit.cause` or of the error, is a fallback (`fallbackTtl`).
 - A TTL that reads `exit.cause` or other Exit members, or that is an identifier of a function (its body cannot be inspected), is reported (`fallbackTtl`). `Cache.refresh` and `Cache.set` have no counterpart (`fallbackCacheMember`).
 - Option `memoExports` (T-1188, T-1000 part 3; type `RuleHints` of `@better-effect/lint`): `{ memoExports?: string[] }`, default none; the CLI importer scan (T-1186) fills it with the names of cache constructions that another module exports and this file reads. A listed name read as `yield* name` (or, after migrate-gen, as `await use(name)`) becomes the plain name `name`, exactly as when the construction sits in the same file (T-887): the memoised function is not an op, so later `cache(key)` is the op that runs (`await use(cache(key))`). Any other use of a listed name (a call `name(key)`, passing it on) is left as written, and an unlisted name is never touched. Entries are strings, other keys and shapes are a schema error. The rule never reads other files.
 - Imports are not edited here (D-YE-06). Guide anchor `#cache-memo`.
@@ -274,6 +275,37 @@ const cache = Cache.makeWith((id: string) => load(id), { capacity: 4, timeToLive
 const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 4, ttl: (result) => (result.kind === 'ok' ? 60_000 : 0) });
 ```
 
+```gherkin
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @T-1175 @SP-16 @map:Cache.makeWith
+Scenario: makeWith with a TTL that picks a failure by the tag of its error
+  Given `timeToLive: (exit) => (exit._tag === 'Failure' && exit.cause._tag === 'Fail' && exit.cause.error._tag === 'NotFound' ? Duration.seconds(5) : Duration.minutes(1))`
+  When the rule runs with --fix
+  Then it reports `autoMemo` at 2:15
+  And `exit.cause._tag === 'Fail'` becomes `result.kind === 'failure'` and `exit.cause.error._tag` becomes `result.error.name`, so the failure is picked by `name`
+  And the Failure tag test and the Duration constructors convert as in the neighbouring scenarios
+```
+```ts
+const cache = Cache.makeWith((id: string) => load(id), { capacity: 4, timeToLive: (exit) => (exit._tag === 'Failure' && exit.cause._tag === 'Fail' && exit.cause.error._tag === 'NotFound' ? Duration.seconds(5) : Duration.minutes(1)) });
+```
+```ts
+const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 4, ttl: (result) => (result.kind !== 'ok' && result.kind === 'failure' && result.error.name === 'NotFound' ? 5_000 : 60_000) });
+```
+
+```gherkin
+@rule:migrate-cache @fix:auto @phase3 @MG-11 @T-1175 @SP-16 @map:Cache.makeWith
+Scenario: makeWith with a TTL that compares the error tag loosely and with the literal first
+  Given `timeToLive: (exit) => (exit._tag === 'Failure' && exit.cause._tag !== 'Fail' ? 0 : 'NotFound' == exit.cause.error._tag ? 1000 : 60000)`
+  When the rule runs with --fix
+  Then it reports `autoMemo` at 2:15
+  And `exit.cause._tag !== 'Fail'` becomes `result.kind !== 'failure'` and `'NotFound' == exit.cause.error._tag` becomes `'NotFound' == result.error.name` (operator and operand order unchanged)
+```
+```ts
+const cache = Cache.makeWith((id: string) => load(id), { capacity: 4, timeToLive: (exit) => (exit._tag === 'Failure' && exit.cause._tag !== 'Fail' ? 0 : 'NotFound' == exit.cause.error._tag ? 1000 : 60000) });
+```
+```ts
+const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 4, ttl: (result) => (result.kind !== 'ok' && result.kind !== 'failure' ? 0 : 'NotFound' == result.error.name ? 1000 : 60000) });
+```
+
 ## Fallback reports (no edit)
 
 ```gherkin
@@ -311,6 +343,34 @@ Scenario: refresh and set have no counterpart
 ```ts
 Cache.refresh(c, k);
 Cache.set(c, k, v);
+```
+
+```gherkin
+@rule:migrate-cache @fix:none @phase3 @MG-11 @T-1175 @SP-16 @map:Cache.makeWith
+Scenario: a TTL that tests a cause tag other than Fail
+  Given `timeToLive: (exit) => (exit._tag === 'Failure' && exit.cause._tag === 'Die' ? 0 : 60000)`
+  When the rule runs
+  Then it reports `fallbackTtl` at the callback (3:15) and the text does not change
+```
+```ts
+Cache.makeWith(load, {
+  capacity: 1,
+  timeToLive: (exit) => (exit._tag === 'Failure' && exit.cause._tag === 'Die' ? 0 : 60000),
+});
+```
+
+```gherkin
+@rule:migrate-cache @fix:none @phase3 @MG-11 @T-1175 @SP-16 @map:Cache.makeWith
+Scenario: a TTL that reads another member of the error
+  Given `timeToLive: (exit) => (exit._tag === 'Failure' && exit.cause.error.retryable ? 1000 : 60000)`
+  When the rule runs
+  Then it reports `fallbackTtl` at the callback (3:15) and the text does not change (only the error tag has a counterpart)
+```
+```ts
+Cache.makeWith(load, {
+  capacity: 1,
+  timeToLive: (exit) => (exit._tag === 'Failure' && exit.cause.error.retryable ? 1000 : 60000),
+});
 ```
 
 ## Valid, idempotency, host parity
@@ -368,6 +428,17 @@ Scenario Outline: Same output in oxlint, ESLint and rslint
     | oxlint |
     | eslint |
     | rslint |
+```
+
+```gherkin
+@rule:migrate-cache @fix:none @MG-11 @T-1175 @SP-16
+Scenario: a TTL already picking the failure by name
+  Given `memo(f, { key: (k) => k, ttl: (result) => (result.kind === 'failure' && result.error.name === 'NotFound' ? 1000 : 60_000) })`
+  When the rule runs
+  Then it reports 0 diagnostics
+```
+```ts
+memo(f, { key: (k) => k, ttl: (result) => (result.kind === 'failure' && result.error.name === 'NotFound' ? 1000 : 60_000) });
 ```
 
 ## Gap scenario from the e2e re-run #3 (T-887)
@@ -527,6 +598,12 @@ const valid: ValidCase[] = [
     name: '[migrate-cache] a TTL already written over the result kind',
     code: withHeader(
       "memo(f, { key: (k) => k, ttl: (result) => (result.kind === 'ok' ? 60_000 : 0) });",
+    ),
+  },
+  {
+    name: '[migrate-cache] a TTL already picking the failure by name',
+    code: withHeader(
+      "memo(f, { key: (k) => k, ttl: (result) => (result.kind === 'failure' && result.error.name === 'NotFound' ? 1000 : 60_000) });",
     ),
   },
   {
@@ -719,12 +796,58 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
+    name: '[migrate-cache] makeWith with a TTL that picks a failure by the tag of its error',
+    code: withHeader(
+      "const cache = Cache.makeWith((id: string) => load(id), { capacity: 4, timeToLive: (exit) => (exit._tag === 'Failure' && exit.cause._tag === 'Fail' && exit.cause.error._tag === 'NotFound' ? Duration.seconds(5) : Duration.minutes(1)) });",
+    ),
+    errors: [reportAt('autoMemo', 2, 15)],
+    output: withHeader(
+      "const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 4, ttl: (result) => (result.kind !== 'ok' && result.kind === 'failure' && result.error.name === 'NotFound' ? 5_000 : 60_000) });",
+    ),
+  },
+  {
+    name: '[migrate-cache] makeWith with a TTL that compares the error tag loosely and with the literal first',
+    code: withHeader(
+      "const cache = Cache.makeWith((id: string) => load(id), { capacity: 4, timeToLive: (exit) => (exit._tag === 'Failure' && exit.cause._tag !== 'Fail' ? 0 : 'NotFound' == exit.cause.error._tag ? 1000 : 60000) });",
+    ),
+    errors: [reportAt('autoMemo', 2, 15)],
+    output: withHeader(
+      "const cache = memo((id: string) => load(id), { key: (id) => id, capacity: 4, ttl: (result) => (result.kind !== 'ok' && result.kind !== 'failure' ? 0 : 'NotFound' == result.error.name ? 1000 : 60000) });",
+    ),
+  },
+  {
     name: '[migrate-cache] a TTL reading the cause or other Exit members',
     code: withHeader(
       lines(
         'Cache.makeWith(load, {',
         '  capacity: 1,',
         '  timeToLive: (exit) => (Exit.isFailure(exit) && isTransient(exit.cause) ? Duration.seconds(1) : Duration.zero),',
+        '});',
+      ),
+    ),
+    errors: [reportAt('fallbackTtl', 4, 15)],
+    output: null,
+  },
+  {
+    name: '[migrate-cache] a TTL that tests a cause tag other than Fail',
+    code: withHeader(
+      lines(
+        'Cache.makeWith(load, {',
+        '  capacity: 1,',
+        "  timeToLive: (exit) => (exit._tag === 'Failure' && exit.cause._tag === 'Die' ? 0 : 60000),",
+        '});',
+      ),
+    ),
+    errors: [reportAt('fallbackTtl', 4, 15)],
+    output: null,
+  },
+  {
+    name: '[migrate-cache] a TTL that reads another member of the error',
+    code: withHeader(
+      lines(
+        'Cache.makeWith(load, {',
+        '  capacity: 1,',
+        "  timeToLive: (exit) => (exit._tag === 'Failure' && exit.cause.error.retryable ? 1000 : 60000),",
         '});',
       ),
     ),
