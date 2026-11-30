@@ -23,13 +23,12 @@ function strings(value: unknown): readonly string[] {
     : [];
 }
 
-function rowOf(entry: unknown, generatesOf: unknown): readonly [string, MappingRow] | undefined {
+function rowOf(entry: unknown): readonly [string, MappingRow] | undefined {
   if (!isRecord(entry)) return undefined;
   const { key, group, outcome, confidence, source } = entry;
   if (typeof key !== 'string' || typeof group !== 'string') return undefined;
   if (typeof outcome !== 'string' || !OUTCOMES.includes(outcome)) return undefined;
   if (typeof confidence !== 'string' || !CONFIDENCES.includes(confidence)) return undefined;
-  const generates = isRecord(generatesOf) ? strings(generatesOf[key]) : [];
   const target = entry['target'];
   return [
     key,
@@ -40,7 +39,7 @@ function rowOf(entry: unknown, generatesOf: unknown): readonly [string, MappingR
       semantics: strings(entry['semantics']),
       decisions: strings(entry['decisions']),
       ...(typeof target === 'string' ? { target } : {}),
-      introduces: [...strings(entry['introduces']), ...generates],
+      introduces: strings(entry['introduces']),
       row: { id: key, ref: typeof source === 'string' ? source : '' },
     },
   ];
@@ -55,7 +54,7 @@ export async function loadMappingTable(): Promise<MappingTable> {
     const hash = loaded['MAPPING_HASH'];
     const rows = new Map<string, MappingRow>();
     for (const entry of Array.isArray(table) ? (table as readonly unknown[]) : []) {
-      const row = rowOf(entry, loaded['GENERATES']);
+      const row = rowOf(entry);
       if (row !== undefined) rows.set(row[0], row[1]);
     }
     return { hash: typeof hash === 'string' ? hash : MAPPINGS_HASH_UNAVAILABLE, rows };

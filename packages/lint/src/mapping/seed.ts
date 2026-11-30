@@ -427,7 +427,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
   }),
   build(E, 'flip', {
     replacement: 'asResult(op) and swap the branches',
-    introduces: ['asResult'],
+    introduces: ['asResult', 'flip'],
     fix: 'auto',
     rule: 'migrate-combinators',
     anchor: 'flip',
@@ -436,7 +436,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
   build(E, 'tryPromise', {
     replacement:
       "airlock({ classify, retry: false })((signal) => call) written inline; the old mapper becomes classify, and `retry: false` keeps Effect's no-retry behaviour (DL-54)",
-    introduces: ['airlock'],
+    introduces: ['airlock', 'UnknownFailure'],
     fix: 'auto',
     rule: 'migrate-promise-interop',
     anchor: 'promise-interop',
@@ -450,7 +450,11 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     rule: 'migrate-promise-interop',
     anchor: 'promise-interop',
     source: 'C08:2487-2509',
-  }),
+  }).map((entry) =>
+    entry.member === 'try'
+      ? { ...entry, introduces: [...entry.introduces, 'UnknownFailure'] }
+      : entry,
+  ),
   build(E, 'callback', {
     replacement:
       'airlock({ classify, retry: false })((signal) => new Promise(…)) written inline; `retry: false` keeps the no-retry behaviour (DL-54)',
@@ -605,7 +609,16 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     anchor: 'time',
     source: 'docs/architecture/arc42/G1.md',
   }),
-  ...many('Duration', ['millis', 'seconds', 'minutes', 'zero', 'toMillis'], {
+  ...many('Duration', ['millis', 'seconds', 'minutes'], {
+    replacement: 'a number of milliseconds',
+    target: 'platform',
+    introduces: ['parseDurationMs'],
+    fix: 'auto',
+    rule: 'migrate-time',
+    anchor: 'time',
+    source: 'C08:2337-2349',
+  }),
+  ...many('Duration', ['zero', 'toMillis'], {
     replacement: 'a number of milliseconds',
     target: 'platform',
     fix: 'auto',
@@ -802,6 +815,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
   }),
   ...many('Logger', ['make', 'layer'], {
     replacement: 'an injected log port',
+    introduces: ['consoleLogger', 'MigratedLogger'],
     fix: 'auto',
     rule: 'migrate-logging',
     anchor: 'logging',
