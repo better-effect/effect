@@ -421,9 +421,9 @@ const invalid: InvalidCase[] = [
   ),
   invalid1(
     'identical reports and output on all hosts, no type information',
-    ["retry(call, { delay: '5 seconds' })"],
+    ["retry(call, { delay: '2 seconds' })"],
     [[1, 22]],
-    ['retry(call, { delay: 5_000 })'],
+    ['retry(call, { delay: 2_000 })'],
   ),
 ];
 

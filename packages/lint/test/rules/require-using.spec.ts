@@ -540,11 +540,11 @@ const invalid: InvalidCase[] = [
   fixed(
     'identical reports and output on all hosts, no type information',
     [OP],
-    ['op()(async ({ use }) => {', '  const dir = await use(resource(makeDir, removeDir))', '})'],
+    ['op()(async ({ use }) => {', '  const tmp = await use(resource(makeDir, removeDir))', '})'],
     [2, 3],
     [
       'op()(async ({ use }) => {',
-      '  await using dir = await use(resource(makeDir, removeDir))',
+      '  await using tmp = await use(resource(makeDir, removeDir))',
       '})',
     ],
   ),
