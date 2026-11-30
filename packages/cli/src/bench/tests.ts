@@ -165,15 +165,26 @@ function parseJson(text: string): unknown {
   }
 }
 
-function relativeId(root: string, file: string): string {
-  const inside = file.startsWith(root) ? relative(root, file) : file;
+/** The roots a runner may report files under: the side path and its symlink-resolved form. */
+async function rootsOf(path: string, ports: Ports): Promise<readonly string[]> {
+  try {
+    const real = (await ports.fs.realpath?.(path)) ?? path;
+    return real === path ? [path] : [path, real];
+  } catch {
+    return [path];
+  }
+}
+
+function relativeId(roots: readonly string[], file: string): string {
+  const root = roots.find((candidate) => file.startsWith(candidate));
+  const inside = root === undefined ? file : relative(root, file);
   return inside.split(sep).join('/');
 }
 
 /** Tests of a jest or vitest JSON result (`testResults[].assertionResults[]`). */
 function readJestShape(
   data: Readonly<Record<string, unknown>>,
-  root: string,
+  root: readonly string[],
 ): Map<string, Observed> {
   const found = new Map<string, Observed>();
   for (const file of asArray(data['testResults'])) {
@@ -213,7 +224,7 @@ function readRstestShape(data: Readonly<Record<string, unknown>>): Map<string, O
 /** Tests of the mocha JSON reporter (`tests[]` with `err` when failed, `pending` list for skipped). */
 function readMochaShape(
   data: Readonly<Record<string, unknown>>,
-  root: string,
+  root: readonly string[],
 ): Map<string, Observed> {
   const found = new Map<string, Observed>();
   const pending = new Set(
@@ -264,7 +275,11 @@ function readTap(text: string): Map<string, Observed> {
   return found;
 }
 
-function readOutput(runner: RunnerName, stdout: string, root: string): Map<string, Observed> {
+function readOutput(
+  runner: RunnerName,
+  stdout: string,
+  root: readonly string[],
+): Map<string, Observed> {
   if (runner === 'node-test') return readTap(stdout);
   const data = parseJson(stdout);
   if (!isRecord(data)) throw new Error('the result is not a JSON object');
@@ -308,6 +323,7 @@ export async function runTests(side: Worktree, runs: number, ports: Ports): Prom
     );
   }
   const { spec, args } = detected;
+  const roots = await rootsOf(side.path, ports);
   const observations: Map<string, Observed>[] = [];
   for (let round = 0; round < runs; round += 1) {
     const result = await ports.exec.run(
@@ -316,7 +332,7 @@ export async function runTests(side: Worktree, runs: number, ports: Ports): Prom
       side.path,
     );
     try {
-      observations.push(readOutput(spec.name, result.stdout, side.path));
+      observations.push(readOutput(spec.name, result.stdout, roots));
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : String(cause);
       throw new BenchError(

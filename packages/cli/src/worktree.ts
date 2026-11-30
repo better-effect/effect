@@ -42,6 +42,15 @@ async function projectPrefix(cwd: string, ports: Ports): Promise<string> {
   return result.stdout.trim().replace(/\/+$/, '');
 }
 
+/** The temp directory with symlinks resolved (macOS `/var` is `/private/var`), so tools that report real paths match it. */
+async function realTmpdir(ports: Ports): Promise<string> {
+  try {
+    return (await ports.fs.realpath?.(tmpdir())) ?? tmpdir();
+  } catch {
+    return tmpdir();
+  }
+}
+
 /**
  * Adds a git worktree of HEAD in a temp directory and installs it with the frozen lockfile; the caller
  * removes `root`. When the project is a subdirectory of the git root, `path` is that same subdirectory
@@ -49,7 +58,7 @@ async function projectPrefix(cwd: string, ports: Ports): Promise<string> {
  */
 export async function addBeforeWorktree(cwd: string, ports: Ports): Promise<BeforeWorktree> {
   const prefix = await projectPrefix(cwd, ports);
-  const root = join(tmpdir(), `be-before-${randomUUID()}`);
+  const root = join(await realTmpdir(ports), `be-before-${randomUUID()}`);
   const path = prefix === '' ? root : join(root, prefix);
   const gitSha = await ports.git.headSha(cwd);
   const add = await ports.exec.run('git', ['worktree', 'add', '--detach', root, 'HEAD'], cwd);
