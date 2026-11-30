@@ -147,12 +147,12 @@ export const held: Layer.Layer<Services, E> = make();
 ```gherkin
 @rule:migrate-services @fix:none @T-1312
 Scenario: a return annotation of a function that returns something else is a fallback (exceptional)
-  Given `(l: Layer.Layer<Services, E>): Layer.Layer<Services, E> => l`
+  Given `(l: Record<string, (deps: never) => unknown>): Layer.Layer<Services, E> => l`
   When the rule runs
-  Then the parameter becomes a map type and the return annotation is reported `fallbackLayer` and kept
+  Then the return annotation is reported `fallbackLayer` and the text does not change
 ```
 ```ts
-export const same = (l: Layer.Layer<Services, E>): Layer.Layer<Services, E> => l;
+export const same = (l: Record<string, (deps: never) => unknown>): Layer.Layer<Services, E> => l;
 ```
 
 ```gherkin
@@ -307,10 +307,10 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-services] [T-1312] a return annotation of a function that returns something else is a fallback',
     code: withHeader(
-      'export const same = (l: Layer.Layer<Services, E>): Layer.Layer<Services, E> => l;',
+      'export const same = (l: Record<string, (deps: never) => unknown>): Layer.Layer<Services, E> => l;',
     ),
-    errors: [report('autoLayerParamType'), report('fallbackLayer')],
-    output: withHeader(`export const same = (l: ${MAP}): Layer.Layer<Services, E> => l;`),
+    errors: [report('fallbackLayer')],
+    output: null,
   },
 ];
 
