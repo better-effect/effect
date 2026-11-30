@@ -1449,6 +1449,15 @@ describe('formatFinding', () => {
     );
   });
 
+  it('[T-1180] migrate-services autoManagedRuntime keeps a failed build memoised and unwraps the run', () => {
+    expect(whatOf('migrate-services', 'autoManagedRuntime')).toBe(
+      'A managed runtime is a `wire` handle, built lazily on first use',
+    );
+    expect(fixOf('migrate-services', 'autoManagedRuntime')).toBe(
+      'Use `wire(factories, { retryFailedBuild: false })` and `unwrap(await run(op, deps))`; see `#services-wire`',
+    );
+  });
+
   it('[T-1167] no catalogue text names an Outcome type', () => {
     const offenders = CATALOGUE.flatMap((row) =>
       Object.entries(row.messages)
