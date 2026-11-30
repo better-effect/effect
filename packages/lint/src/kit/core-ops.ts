@@ -102,19 +102,25 @@ export function isOpBody(fn: NodeRecord, names: CoreNames): boolean {
 }
 
 /** How the context parameter of a body function exposes `use` (or any named member), by parameter shape. */
-export function contextAccessOf(fn: NodeRecord): OpContextAccess | undefined {
+export function contextAccessOf(fn: NodeRecord, member = 'use'): OpContextAccess | undefined {
   const params = fn['params'];
-  return accessOfParam(Array.isArray(params) ? (params[0] as unknown) : undefined, 'use');
+  return accessOfParam(Array.isArray(params) ? (params[0] as unknown) : undefined, member);
 }
 
-/** Context access of the nearest enclosing function that is the body of an `op(...)(body)` call. */
-export function opContextAt(node: NodeRecord, names: CoreNames): OpContextAccess | undefined {
+/** The nearest enclosing function (at any depth) that is the body of an `op(...)(body)` call. */
+export function opBodyAt(node: NodeRecord, names: CoreNames): NodeRecord | undefined {
   let current = parentOf(node);
   while (current !== undefined) {
-    if (isFunctionNode(current) && isOpBody(current, names)) return contextAccessOf(current);
+    if (isFunctionNode(current) && isOpBody(current, names)) return current;
     current = parentOf(current);
   }
   return undefined;
+}
+
+/** Context access (`use`) of the nearest enclosing op body. */
+export function opContextAt(node: NodeRecord, names: CoreNames): OpContextAccess | undefined {
+  const fn = opBodyAt(node, names);
+  return fn === undefined ? undefined : contextAccessOf(fn);
 }
 
 /** Nearest enclosing function, or undefined at module top level. */

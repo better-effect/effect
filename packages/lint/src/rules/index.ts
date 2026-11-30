@@ -16,6 +16,7 @@ import { migrateServicesRule } from './migrate-services.ts';
 import { migrateTaggedErrorRule } from './migrate-tagged-error.ts';
 import { migrateTimeRule } from './migrate-time.ts';
 import { noEffectImportRule } from './no-effect-import.ts';
+import { noFailWithoutReturnRule } from './no-fail-without-return.ts';
 import { noFloatingOpRule } from './no-floating-op.ts';
 import { noThrowFailureRule } from './no-throw-failure.ts';
 import { noTagClassMismatchRule } from './no-tag-class-mismatch.ts';
@@ -39,6 +40,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'migrate-tagged-error': migrateTaggedErrorRule,
   'migrate-time': migrateTimeRule,
   'no-effect-import': noEffectImportRule,
+  'no-fail-without-return': noFailWithoutReturnRule,
   'no-floating-op': noFloatingOpRule,
   'no-throw-failure': noThrowFailureRule,
   'no-tag-class-mismatch': noTagClassMismatchRule,

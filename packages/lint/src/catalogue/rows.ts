@@ -692,8 +692,15 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax',
     fix: 'fix',
     letter: 'R',
+    status: 'built',
     what: '`fail(...)` is not returned, so the code below it still runs and the op may end ok',
     how: 'Write `return fail(...)`',
+    messages: {
+      failNotReturned: [
+        '`fail(...)` is not returned, so the code below it still runs and the op may end ok',
+        'Write `return fail(...)`',
+      ],
+    },
   }),
   plan({
     id: 'no-throw-failure',
