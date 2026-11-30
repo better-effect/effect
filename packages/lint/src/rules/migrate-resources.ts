@@ -1,5 +1,5 @@
 import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -72,29 +72,58 @@ function freshUseName(taken: ReadonlySet<string>): string {
   return name;
 }
 
+/** True when `node` or a node below it, outside nested functions, is a `return`. */
+function hasReturn(node: NodeRecord): boolean {
+  if (node['type'] === 'ReturnStatement') return true;
+  return childNodes(node).some(
+    (child) =>
+      child['type'] !== 'ArrowFunctionExpression' &&
+      child['type'] !== 'FunctionExpression' &&
+      child['type'] !== 'FunctionDeclaration' &&
+      hasReturn(child),
+  );
+}
+
+/** The statements before the last one and the effect returned by it, for a block body of `use`; undefined for any other block. */
+function blockParts(
+  block: NodeRecord,
+): { readonly statements: readonly NodeRecord[]; readonly result: NodeRecord } | undefined {
+  const all = block['body'] as readonly NodeRecord[];
+  const last = all.at(-1);
+  const result = last?.['type'] === 'ReturnStatement' ? last['argument'] : undefined;
+  const before = all.slice(0, -1);
+  if (!isRecord(result) || before.some(hasReturn)) return undefined;
+  return { statements: before, result };
+}
+
+/** What the use function contributes to the rewrite. */
+interface UseParts {
+  readonly useBody: NodeRecord;
+  readonly result: NodeRecord;
+  readonly statements: readonly NodeRecord[];
+  readonly binding: string;
+}
+
 /** The function that takes the resource binding: the use function, or the release when `use` is a name. */
-function useBindingOf(
-  use: NodeRecord,
-  useIsName: boolean,
-  source: unknown,
-): { readonly useBody: NodeRecord; readonly binding: string } | undefined {
+function useBindingOf(use: NodeRecord, useIsName: boolean, source: unknown): UseParts | undefined {
   if (!isPlainFunction(source)) return undefined;
   const params = source['params'] as readonly NodeRecord[];
   const first = params[0];
   if (params.length !== 1 || first?.['type'] !== 'Identifier') return undefined;
+  const binding = String(first['name']);
   const body = useIsName ? use : (use['body'] as NodeRecord);
-  return !useIsName && body['type'] === 'BlockStatement'
-    ? undefined
-    : { useBody: body, binding: String(first['name']) };
+  if (useIsName || body['type'] !== 'BlockStatement') {
+    return { useBody: body, result: body, statements: [], binding };
+  }
+  const parts = blockParts(body);
+  return parts === undefined ? undefined : { useBody: body, ...parts, binding };
 }
 
 /** The parts of a three-argument `acquireUseRelease` call that the rewrite reads. */
-interface ResourceShape {
+interface ResourceShape extends UseParts {
   readonly acquire: NodeRecord;
   readonly use: NodeRecord;
   readonly useIsName: boolean;
-  readonly useBody: NodeRecord;
-  readonly binding: string;
 }
 
 /** The parts of `acquireUseRelease(acquire, use, release)` when it has the shape the rewrite handles, else undefined. */
@@ -147,23 +176,33 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
     const hasPending = (...nodes: readonly NodeRecord[]): boolean =>
       nodes.some((node) => hasPendingInnerUse(asNode(node), bindings, true));
 
-    /** Queries and text of the acquire and use steps, or undefined when one of them has no op form. */
+    /** Queries and lines of the acquire and use steps, or undefined when one of them has no op form. */
     const resourceParts = (
       shape: ResourceShape,
-    ): { acquireQuery: string | undefined; useQuery: string; useText: string } | undefined => {
-      const { acquire, use, useBody, useIsName, binding } = shape;
+      useName: string,
+    ): { acquireQuery: string | undefined; useQuery: string; useLines: string[] } | undefined => {
+      const { acquire, use, result, statements, useIsName, binding } = shape;
       const inlineAcquire = migratedOpThunk(acquire) !== undefined;
       const acquireQuery = inlineAcquire ? undefined : queryOf(acquire);
-      const bodyQuery = queryOf(useBody);
+      const bodyQuery = queryOf(result);
       const useQuery =
         useIsName && bodyQuery !== undefined ? `ReturnType<${bodyQuery}>` : bodyQuery;
-      const useText = useIsName
+      const names = new Set([binding]);
+      const resultText = useIsName
         ? `${text(use)}(${binding}.value)`
-        : valueReadText(context.sourceCode, useBody, new Set([binding]));
+        : valueReadText(context.sourceCode, result, names);
+      const before = statements.map((statement) =>
+        valueReadText(context.sourceCode, statement, names),
+      );
       if (acquireQuery === undefined && !inlineAcquire) return undefined;
-      return useQuery === undefined || useText === undefined
-        ? undefined
-        : { acquireQuery, useQuery, useText };
+      if (useQuery === undefined || resultText === undefined) return undefined;
+      const lines: string[] = [];
+      for (const line of before) {
+        if (line === undefined) return undefined;
+        lines.push(line);
+      }
+      lines.push(`return await ${useName}(${resultText});`);
+      return { acquireQuery, useQuery, useLines: lines };
     };
 
     const acquireUseRelease = (node: Node, record: NodeRecord): void => {
@@ -184,12 +223,12 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
         context.report({ node, messageId: 'pendingInner' });
         return;
       }
-      const parts = resourceParts(shape);
+      const parts = resourceParts(shape, useName);
       if (parts === undefined) {
         context.report({ node, messageId: 'fallbackResourceShape' });
         return;
       }
-      const { acquireQuery, useQuery, useText } = parts;
+      const { acquireQuery, useQuery, useLines } = parts;
       const releaseQuery = released.operand === undefined ? undefined : queryOf(released.operand);
       const block = opBlock(
         [...optional(acquireQuery, 'ErrorOf'), `ErrorOf<${useQuery}>`],
@@ -197,7 +236,7 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
         [useName === 'use' ? 'use' : `use: ${useName}`],
         [
           `await using ${shape.binding} = await ${useName}(resource(${text(shape.acquire)}, ${released.text}));`,
-          `return await ${useName}(${useText});`,
+          ...useLines,
         ],
         opNameAt(record, context.filename, context.sourceCode.text),
       );
