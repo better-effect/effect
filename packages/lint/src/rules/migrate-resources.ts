@@ -84,7 +84,7 @@ export const migrateResourcesRule: YagniRule = defineYagniRule({
     const bodyPlan = (fn: NodeRecord): BodyPlan => {
       const cached = plans.get(fn);
       if (cached !== undefined) return cached;
-      const plan = planBody(context.sourceCode, bindings, fn);
+      const plan = planBody(context.sourceCode, bindings, fn, context.filename);
       plans.set(fn, plan);
       return plan;
     };

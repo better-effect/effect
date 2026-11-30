@@ -39,7 +39,10 @@ function onlyArgument(call: NodeRecord): NodeRecord | undefined {
   return args.length === 1 ? args[0] : undefined;
 }
 
-/** Async thunk of an already migrated `op()(async () => ...)` call, when `node` is such a call. */
+/**
+ * Async thunk of an already migrated `op()(async () => ...)` or named `op()(async function name() { ... })` call
+ * (SP-15), when `node` is such a call.
+ */
 export function migratedOpThunk(node: unknown): NodeRecord | undefined {
   if (!isRecord(node) || node['type'] !== 'CallExpression') return undefined;
   const callee = node['callee'];
@@ -53,8 +56,9 @@ export function migratedOpThunk(node: unknown): NodeRecord | undefined {
     inner['name'] === 'op';
   return isOp &&
     thunk !== undefined &&
-    thunk['type'] === 'ArrowFunctionExpression' &&
+    (thunk['type'] === 'ArrowFunctionExpression' || thunk['type'] === 'FunctionExpression') &&
     thunk['async'] === true &&
+    thunk['generator'] !== true &&
     (thunk['params'] as readonly unknown[]).length === 0
     ? thunk
     : undefined;
