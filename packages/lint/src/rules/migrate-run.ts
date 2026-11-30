@@ -16,7 +16,7 @@ import { declaratorOfAwaitedRun, exitUsage } from './migrate-run/exit-usage.ts';
 import { flippedFailureTag, flippedTagReads } from './migrate-run/flip-tag.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
 import { callsSyncPlainFunction, enclosingFunction } from './migrate-run/run-sync.ts';
-import { siteNameOf, withOpName } from './migrate-combinators/naming.ts';
+import { siteNameOf, withOpName } from '../kit/op-naming.ts';
 
 /** Names of the consts of a program initialised by `fakeClock(...)` or by a call `isClockLayer` accepts. */
 function fakeClockNames(

@@ -161,7 +161,7 @@ Feature: better-effect upgrade
     Given lookup.ts exports makeItemCache = Cache.makeWith(...) and consumer.ts imports it as itemCache, reads const cache = yield* itemCache and then yield* Cache.get(cache, 'abc')
     When upgrade runs the real pipeline
     Then consumer.ts reads const cache = itemCache and calls use(cache('abc')) with no Cache.get left
-    And the op generic of consumer.ts is op<{ errors: ErrorOf<ReturnType<typeof itemCache>>; deps: Deps<ReturnType<typeof itemCache>> }>()
+    And the op generic of consumer.ts is op<{ errors: ErrorOf<ReturnType<typeof itemCache>>; deps: Deps<ReturnType<typeof itemCache>> }>('...') named after its binding
     And the exit code is 0
 
   Scenario: the multi-file sample without any importer that provides the factory keeps the thunk (T-1189)
@@ -1132,7 +1132,7 @@ describe('[upgrade cross-file hints] (T-1189)', () => {
     const consumer = await readFileText(dir, 'src/consumer.ts');
     expect(consumer).toContain('const cache = itemCache;');
     expect(consumer).toContain(
-      'op<{ errors: ErrorOf<ReturnType<typeof itemCache>>; deps: Deps<ReturnType<typeof itemCache>> }>()',
+      "op<{ errors: ErrorOf<ReturnType<typeof itemCache>>; deps: Deps<ReturnType<typeof itemCache>> }>('",
     );
     expect(consumer).toContain("use(cache('abc'))");
     expect(consumer).not.toContain('Cache.get');

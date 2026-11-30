@@ -22,7 +22,7 @@ import {
   testClockLayerPlan,
 } from './migrate-time/clock.ts';
 import type { ClockContext } from './migrate-time/clock.ts';
-import { bindingNameOf, siteNameOf, withOpName } from './migrate-combinators/naming.ts';
+import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { constructorToMs, durationArgument, memberOf } from './migrate-time/duration.ts';
 import type { Plan } from './migrate-time/plan.ts';
 
@@ -52,15 +52,9 @@ function sleepText(ms: string): string {
   return `op()(async ({ sleep }) => { await sleep(${ms}); })`;
 }
 
-/** Names an op text at its definition (SP-15): binding, property or function name, else the site name. */
+/** Names an op text at its definition (SP-15): span wrapper, binding, property key, else the site name. */
 function named(node: NodeRecord, context: ClockContext, text: string): string {
-  const name =
-    bindingNameOf(node) ??
-    siteNameOf(
-      context.filename,
-      context.sourceCode.text.slice(0, rangeOf(node)[0]).split('\n').length,
-    );
-  return withOpName(text, name);
+  return withOpName(text, opNameAt(node, context.filename, context.sourceCode.text));
 }
 
 function wrapped(node: NodeRecord, text: string): string {

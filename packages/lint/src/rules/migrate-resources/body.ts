@@ -5,7 +5,7 @@ import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
-import { siteNameOf } from '../migrate-combinators/naming.ts';
+import { quoteOpName, siteNameOf } from '../../kit/op-naming.ts';
 import { releaseText } from './release.ts';
 import { identifierNames, valueReadEdits, valueReadText } from './rename.ts';
 
@@ -132,7 +132,7 @@ export function planBody(
         name = `${FINALIZER_NAME}${String(finalizers)}`;
       }
       const line = sourceCode.text.slice(0, rangeOf(site.statement)[0]).split('\n').length;
-      const noop = `op()(async function ${siteNameOf(filename, line)}() { return undefined; })`;
+      const noop = `op(${quoteOpName(siteNameOf(filename, line))})(async () => undefined)`;
       text = `await using ${name} = await use(resource(${noop}, ${released.text}));`;
     }
     edits.push({ range: rangeOf(site.statement), text });
