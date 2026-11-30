@@ -1,10 +1,10 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { resolveEffectMember } from '../../kit/effect-bindings.ts';
+import { effectMemberOf } from '../../kit/call-shapes.ts';
 import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
-import { collect, entityPath, nameOf, positionOk, topYields } from './body.ts';
+import { calledText, collect, entityPath, nameOf, positionOk, topYields } from './body.ts';
 import type { BodyEnv } from './body.ts';
 import type { GenSite } from './site.ts';
 
@@ -33,10 +33,7 @@ function containsYield(node: NodeRecord): boolean {
 }
 
 function effectMember(call: NodeRecord, env: BodyEnv): string | undefined {
-  const callee = call['callee'];
-  if (!isRecord(callee)) return undefined;
-  if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return undefined;
-  const used = resolveEffectMember(asNode(callee), env.bindings);
+  const used = effectMemberOf(call['callee'], env.bindings);
   return used?.module === 'Effect' ? used.member : undefined;
 }
 
@@ -45,35 +42,56 @@ function isThrowPosition(y: NodeRecord): boolean {
   return parent?.['type'] === 'ReturnStatement' || parent?.['type'] === 'ExpressionStatement';
 }
 
-/** Classifies one `yield*` of a candidate body; `calleeIndex` is set for a call of another candidate. */
-function classify(
-  y: NodeRecord,
-  env: BodyEnv,
-  candidates: readonly Candidate[],
-): { kind: LeafKind; calleeIndex?: number } | undefined {
-  const operand = y['argument'];
-  if (!isRecord(operand) || containsYield(operand)) return undefined;
-  if (operand['type'] === 'NewExpression') {
-    return isThrowPosition(y) && entityPath(operand['callee']) !== undefined
-      ? { kind: 'throw' }
-      : undefined;
-  }
-  if (operand['type'] !== 'CallExpression') return undefined;
+/** How one `yield*` of a candidate body is rewritten; `calleeIndex` is set for a call of another candidate. */
+interface Leaf {
+  readonly kind: LeafKind;
+  readonly calleeIndex?: number;
+}
+
+/** Leaf kinds of single-argument Effect constructors whose value is computed in place. */
+const VALUE_LEAVES: ReadonlyMap<string, LeafKind> = new Map<string, LeafKind>([
+  ['succeed', 'value'],
+  ['sync', 'sync'],
+]);
+
+/** The constructed class of a failure operand: `new X()` or `Effect.fail(new X())`, else undefined. */
+function failureClass(operand: NodeRecord, env: BodyEnv): { readonly klass: unknown } | undefined {
+  if (operand['type'] === 'NewExpression') return { klass: operand['callee'] };
+  if (operand['type'] !== 'CallExpression' || effectMember(operand, env) !== 'fail')
+    return undefined;
+  const callArgs = args(operand);
+  const [first] = callArgs;
+  return callArgs.length === 1 && first?.['type'] === 'NewExpression'
+    ? { klass: first['callee'] }
+    : undefined;
+}
+
+/** A failure becomes a `throw` only where the yield is a statement or a return, and of a plain class path. */
+function throwLeaf(y: NodeRecord, klass: unknown): Leaf | undefined {
+  return isThrowPosition(y) && entityPath(klass) !== undefined ? { kind: 'throw' } : undefined;
+}
+
+function valueLeaf(operand: NodeRecord, env: BodyEnv): Leaf | undefined {
+  const kind = VALUE_LEAVES.get(effectMember(operand, env) ?? '');
+  return kind !== undefined && args(operand).length === 1 ? { kind } : undefined;
+}
+
+function callLeaf(operand: NodeRecord, candidates: readonly Candidate[]): Leaf | undefined {
   const callee = operand['callee'];
-  const member = effectMember(operand, env);
-  const [first] = args(operand);
-  if (member === 'fail' && args(operand).length === 1 && first?.['type'] === 'NewExpression') {
-    return isThrowPosition(y) && entityPath(first['callee']) !== undefined
-      ? { kind: 'throw' }
-      : undefined;
-  }
-  if (!positionOk(y)) return undefined;
-  if (member === 'succeed' && args(operand).length === 1) return { kind: 'value' };
-  if (member === 'sync' && args(operand).length === 1) return { kind: 'sync' };
   const calleeIndex = candidates.findIndex((candidate) =>
     candidate.refs.includes(callee as NodeRecord),
   );
   return calleeIndex >= 0 ? { kind: 'call', calleeIndex } : undefined;
+}
+
+/** Classifies one `yield*` of a candidate body; `calleeIndex` is set for a call of another candidate. */
+function classify(y: NodeRecord, env: BodyEnv, candidates: readonly Candidate[]): Leaf | undefined {
+  const operand = y['argument'];
+  if (!isRecord(operand) || containsYield(operand)) return undefined;
+  const failure = failureClass(operand, env);
+  if (failure !== undefined) return throwLeaf(y, failure.klass);
+  if (operand['type'] !== 'CallExpression' || !positionOk(y)) return undefined;
+  return valueLeaf(operand, env) ?? callLeaf(operand, candidates);
 }
 
 function isRunSyncOperand(ref: NodeRecord, env: BodyEnv): boolean {
@@ -187,32 +205,58 @@ function wrapValue(node: NodeRecord, text: string): string {
   return type === 'SequenceExpression' || type === 'AssignmentExpression' ? `(${text})` : text;
 }
 
-function leafText(y: NodeRecord, kind: LeafKind, source: SourceCode): Edit {
-  const operand = y['argument'] as NodeRecord;
-  const text = (node: NodeRecord): string => source.getText(asNode(node));
+function sourceText(source: SourceCode, node: NodeRecord): string {
+  return source.getText(asNode(node));
+}
+
+/** `() => expr`: the expression body, or undefined for any other function or value. */
+function thunkExpression(value: NodeRecord): NodeRecord | undefined {
+  const params = value['params'];
+  if (
+    value['type'] !== 'ArrowFunctionExpression' ||
+    !Array.isArray(params) ||
+    params.length !== 0
+  ) {
+    return undefined;
+  }
+  const body = value['body'] as NodeRecord;
+  return body['type'] === 'BlockStatement' ? undefined : body;
+}
+
+/** In-place value of `Effect.sync(value)`: the body of an expression thunk, else the thunk called. */
+function syncText(value: NodeRecord, source: SourceCode): string {
+  const body = thunkExpression(value);
+  if (body === undefined) return calledText(value, sourceText(source, value));
+  const type = String(body['type']);
+  const needsParens = type === 'SequenceExpression' || type === 'ObjectExpression';
+  return needsParens ? `(${sourceText(source, body)})` : sourceText(source, body);
+}
+
+/** `throw <error>` in place of the yield (and of its `return`). */
+function throwEdit(y: NodeRecord, operand: NodeRecord, source: SourceCode): Edit {
+  const thrown = operand['type'] === 'NewExpression' ? operand : (args(operand)[0] as NodeRecord);
   const parent = parentOf(y);
-  const [first] = args(operand);
-  if (kind === 'throw') {
-    const thrown = operand['type'] === 'NewExpression' ? operand : (first as NodeRecord);
-    const start = parent?.['type'] === 'ReturnStatement' ? rangeOf(parent)[0] : rangeOf(y)[0];
-    return { range: [start, rangeOf(y)[1]], text: `throw ${text(thrown)}` };
-  }
-  if (kind === 'call') return { range: rangeOf(y), text: text(operand) };
-  const value = first as NodeRecord;
-  if (kind === 'value') return { range: rangeOf(y), text: wrapValue(value, text(value)) };
-  const body =
-    value['type'] === 'ArrowFunctionExpression' &&
-    Array.isArray(value['params']) &&
-    value['params'].length === 0
-      ? (value['body'] as NodeRecord)
-      : undefined;
-  if (body !== undefined && body['type'] !== 'BlockStatement') {
-    const type = String(body['type']);
-    const needsParens = type === 'SequenceExpression' || type === 'ObjectExpression';
-    return { range: rangeOf(y), text: needsParens ? `(${text(body)})` : text(body) };
-  }
-  const callee = value['type'] === 'Identifier' || value['type'] === 'MemberExpression';
-  return { range: rangeOf(y), text: callee ? `${text(value)}()` : `(${text(value)})()` };
+  const start = parent?.['type'] === 'ReturnStatement' ? rangeOf(parent)[0] : rangeOf(y)[0];
+  return { range: [start, rangeOf(y)[1]], text: `throw ${sourceText(source, thrown)}` };
+}
+
+type LeafEdit = (y: NodeRecord, operand: NodeRecord, source: SourceCode) => Edit;
+
+const LEAF_EDITS: Readonly<Record<LeafKind, LeafEdit>> = {
+  throw: throwEdit,
+  call: (y, operand, source) => ({ range: rangeOf(y), text: sourceText(source, operand) }),
+  value: (y, operand, source) => {
+    const value = args(operand)[0] as NodeRecord;
+    return { range: rangeOf(y), text: wrapValue(value, sourceText(source, value)) };
+  },
+  sync: (y, operand, source) => ({
+    range: rangeOf(y),
+    text: syncText(args(operand)[0] as NodeRecord, source),
+  }),
+};
+
+function leafText(y: NodeRecord, kind: LeafKind, source: SourceCode): Edit {
+  return LEAF_EDITS[kind](y, y['argument'] as NodeRecord, source);
 }
 
 function paramsText(source: SourceCode, fn: NodeRecord): string {
