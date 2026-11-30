@@ -181,7 +181,7 @@ function settleOf<A, E, R extends object>(target: Op<A, E, R>): Op<Outcome<A, E>
       if (signal?.aborted === true && Object.is(thrown, signal.reason)) {
         return ok({ kind: 'aborted' as const, reason: thrown });
       }
-      return ok({ kind: 'defect' as const, defect: thrown });
+      return ok({ kind: 'defect' as const, error: thrown });
     }
   };
 }
@@ -237,7 +237,7 @@ describe('core/from-promise', () => {
       fromPromise(() => Promise.resolve(5), mapper.fn),
       {},
     );
-    expect(result).toEqual({ ok: true, value: 5 });
+    expect(result).toEqual({ kind: 'ok', value: 5 });
     expect(mapper.calls.length).toBe(0);
   });
 
@@ -261,7 +261,7 @@ describe('core/from-promise', () => {
     '[B-Effect-coreconc01-12] f may return a plain value or a thenable: $returned',
     async ({ make, value }) => {
       const result = await run(fromPromise(make, toFail), {});
-      expect(result).toEqual({ ok: true, value });
+      expect(result).toEqual({ kind: 'ok', value });
       expect(Object.keys(result)).toEqual(['ok', 'value']);
     },
   );
@@ -274,8 +274,8 @@ describe('core/from-promise', () => {
       fromPromise(() => Promise.reject(cause), toFail),
       {},
     );
-    expect(result.ok).toBe(false);
-    const error = result.ok ? undefined : result.error;
+    expect(result.kind).toBe('failure');
+    const error = result.kind === 'failure' ? result.error : undefined;
     expect(error instanceof FetchFailed).toBe(true);
     expect(Object.is(error?.cause, cause)).toBe(true);
   });
@@ -290,8 +290,8 @@ describe('core/from-promise', () => {
       pending = run(target, {});
     }).not.toThrow();
     const result = await pending;
-    expect(result?.ok).toBe(false);
-    const error = result === undefined || result.ok ? undefined : result.error;
+    expect(result?.kind).toBe('failure');
+    const error = result?.kind === 'failure' ? result.error : undefined;
     expect(error instanceof FetchFailed).toBe(true);
     expect(Object.is(error?.cause, cause)).toBe(true);
   });
@@ -308,8 +308,10 @@ describe('core/from-promise', () => {
         ),
         {},
       );
-      expect(result.ok).toBe(false);
-      expect(Object.is(result.ok ? 'ok' : result.error, value)).toBe(true);
+      expect(result.kind).toBe('failure');
+      expect(Object.is(result.kind === 'failure' ? result.error : 'not a failure', value)).toBe(
+        true,
+      );
     }
   });
 
@@ -349,9 +351,9 @@ describe('core/from-promise', () => {
       },
     );
     const outcome = await run(settleOf(target), {});
-    expect(outcome).toEqual({ ok: true, value: { kind: 'defect', defect: thrownByMapper } });
-    const value = outcome.ok ? outcome.value : undefined;
-    expect(value?.kind === 'defect' ? value.defect : undefined).toBe(thrownByMapper);
+    expect(outcome).toEqual({ kind: 'ok', value: { kind: 'defect', error: thrownByMapper } });
+    const value = outcome.kind === 'ok' ? outcome.value : undefined;
+    expect(value?.kind === 'defect' ? value.error : undefined).toBe(thrownByMapper);
     const raw = await rejection(() => run(target, {}));
     expect(Object.is(raw.thrown, thrownByMapper)).toBe(true);
   });
@@ -372,8 +374,8 @@ describe('core/from-promise', () => {
     const first = await run(target, {});
     const second = await run(target, {});
     expect(f.calls.length).toBe(2);
-    expect(first).toEqual({ ok: true, value: 1 });
-    expect(second).toEqual({ ok: true, value: 1 });
+    expect(first).toEqual({ kind: 'ok', value: 1 });
+    expect(second).toEqual({ kind: 'ok', value: 1 });
   });
 
   // ---------------------------------------------------------------- signal hand-off
@@ -385,8 +387,8 @@ describe('core/from-promise', () => {
       {},
       { signal: controller.signal },
     );
-    expect(result.ok).toBe(true);
-    expect(result.ok && Object.is(result.value, controller.signal)).toBe(true);
+    expect(result.kind).toBe('ok');
+    expect(result.kind === 'ok' && Object.is(result.value, controller.signal)).toBe(true);
   });
 
   it('[B-Effect-coreconc01-13] no AbortController is allocated per call', async () => {
@@ -443,7 +445,7 @@ describe('core/from-promise', () => {
     const { thrown } = await raw;
     expect(Object.is(thrown, reason)).toBe(true);
     const outcome = await settled;
-    expect(outcome).toEqual({ ok: true, value: { kind: 'aborted', reason } });
+    expect(outcome).toEqual({ kind: 'ok', value: { kind: 'aborted', reason } });
     gate.resolve(0);
   });
 

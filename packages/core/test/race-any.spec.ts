@@ -1,4 +1,12 @@
 /*
+# core/race-any
+
+Source: T-136. Contract: docs/architecture/phase2/core.d.ts (`race`, `any`), core.md S-core-42, S-core-43.
+Test support assumed (built by RED-SPEC): a manual clock (`clock.advance(ms)`), a `deferred()` (promise + resolve/reject), a `gate()` and a signal-aware single-slot queue `slot` (take(signal) rejects with signal.reason when aborted, size property).
+An "aborts-recorder" is an op that registers a listener on its own signal, pushes its label into a shared `aborted` array when it fires, and otherwise waits on `clock.sleep(ms, { signal })`.
+
+```gherkin
+# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Outcome: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `suppressed`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; inside asResult / allSettled data the Result shape `{ ok, value|error }` is unchanged.
 @core @race-any
 Feature: core/race-any
   As a developer composing typed async operations
@@ -12,7 +20,7 @@ Feature: core/race-any
     Given a manual clock
     And ops "a500", "a300", "a200" that succeed with 500, 300, 200 after that many ms and record their abort
     When race([a500, a300, a200, ok(100) after 100 ms]) runs and the clock advances by 100 ms
-    Then the result is { ok: true, value: 100 }
+    Then the result is { kind: 'ok', value: 100 }
     And the aborted array holds exactly "a500", "a300", "a200" (any order)
     And every loser has ended before the race promise resolved
 
@@ -39,7 +47,7 @@ Feature: core/race-any
     And a fourth op that fails with "boom" after 0 ms
     And a fifth op "a100" (succeeds after 100 ms) that records whether its body was called
     When race([a500, a300, a200, failAfter0, a100]) runs
-    Then the result is { ok: false, error: "boom" }
+    Then the result is { kind: 'failure', error: "boom" }
     And the aborted array holds "a500", "a300", "a200"
     And "a100" body was never called
     # re-base: plain race, no `until` option; first to settle includes typed failures
@@ -55,7 +63,7 @@ Feature: core/race-any
   Scenario: race settles with a typed failure that arrives before the slow success
     Given a manual clock, "bad" failing with "boom" after 100 ms, "slow" ok after 500 ms recording aborts
     When race([bad, slow]) runs and the clock advances by 100 ms
-    Then the result is { ok: false, error: "boom" }
+    Then the result is { kind: 'failure', error: "boom" }
     And the aborted array is ["slow"]
 
   @B-Effect-coreconc01-30 @upstream:Effect.test.ts:1628 @core-A7
@@ -85,7 +93,7 @@ Feature: core/race-any
     And racer 1 aborts that controller synchronously and then waits forever (recording its abort)
     And racer 2 succeeds at once
     When race([racer1, racer2]) runs with the controller's signal
-    Then the run rejects with the signal's reason (outcome "aborted")
+    Then the run resolves `{ kind: 'aborted', reason }` with the signal's reason
     And racer 1's abort listener ran
     And racer 2's body was not called
     # no further starts after the abort
@@ -106,7 +114,7 @@ Feature: core/race-any
     Given a deferred "go" that both racers await
     And racer 1 then fails with "error" and racer 2 then throws "defect" (a thrown string)
     When settle(race([racer1, racer2])) runs and "go" is resolved once
-    Then the outcome is { kind: "defect", defect: "defect", suppressed: [ "error" ] }
+    Then the outcome is { kind: "defect", error: "defect", suppressed: [ "error" ] }
     # endings observed in the same drain of the microtask queue are one batch; the typed failure lost to the defect
 
   @B-Effect-coreconc01-28 @upstream:Effect.test.ts:1543 @D-04 @Q-P01-06
@@ -136,22 +144,22 @@ Feature: core/race-any
   Scenario: caller abort mid-race aborts the losers with the caller's reason and removes its listener
     Given a controller, a manual clock and two ops sleeping 500 ms and 800 ms and recording the reason they see
     When race([a, b]) runs with the controller's signal and then controller.abort(new Error("stop")) is called
-    Then the run rejects with that Error instance
+    Then the run resolves `{ kind: 'aborted', reason }` with that Error instance
     And both ops recorded that same reason
-    And both ops ended before the run promise rejected
+    And both ops ended before the run promise resolved
     And the caller's signal has no abort listeners left added by race (listener count probe returns 0)
 
   @B-Effect-coreconc01-30 @D-04
   Scenario: race over a single op is that op
     Given one op returning ok 7
     When race([op]) runs
-    Then the result is { ok: true, value: 7 }
+    Then the result is { kind: 'ok', value: 7 }
 
   @B-Effect-coreconc01-31 @D-04
   Scenario: an already aborted caller signal means no racer body is called
     Given a signal that is already aborted with reason "gone"
     When race([a, b]) runs with that signal
-    Then the run rejects with "gone"
+    Then the run resolves `{ kind: 'aborted', reason: "gone" }`
     And neither body was called
 
   # ---------------------------------------------------------------- any
@@ -184,28 +192,28 @@ Feature: core/race-any
   Scenario: any with a typed failure and a defect ends with the defect and suppresses the failure
     Given op 1 fails with "error" at once and op 2 throws "defect" after 10 ms
     When settle(any([op1, op2])) runs and the clock advances by 10 ms
-    Then the outcome is { kind: "defect", defect: "defect", suppressed: [ "error" ] }
+    Then the outcome is { kind: "defect", error: "defect", suppressed: [ "error" ] }
 
   @B-Effect-coreconc01-28 @D-04
   Scenario: a defect ends any at once and aborts the others
     Given op 1 throws Error("bad") at once and op 2 would succeed after 500 ms, recording aborts
     When any([op1, op2]) runs
-    Then the run rejects with that same Error instance
-    And op 2 was aborted and ended before the rejection
+    Then the run resolves `{ kind: 'defect', error }` with that same Error instance
+    And op 2 was aborted and ended before the run resolved
     # a later success cannot rescue the run
 
   @B-Effect-coreconc01-27 @D-04
   Scenario: any ignores earlier typed failures until a success arrives
     Given op 1 fails with "e1" after 10 ms and op 2 succeeds with "late" after 20 ms
     When any([op1, op2]) runs and the clock advances by 20 ms
-    Then the result is { ok: true, value: "late" }
+    Then the result is { kind: 'ok', value: "late" }
     And no suppressed information is reported (the result is plain ok)
 
   @B-Effect-coreconc01-32 @D-04
-  Scenario: caller abort during any aborts every op and rejects with the reason
+  Scenario: caller abort during any aborts every op and ends aborted with the reason
     Given two ops sleeping 500 and 900 ms recording the reason they saw
     When any([a, b]) runs with a controller signal and the controller aborts with "halt"
-    Then the run rejects with "halt"
+    Then the run resolves `{ kind: 'aborted', reason: "halt" }`
     And both ops saw "halt"
     And no listener added by any remains on the caller's signal
 
@@ -230,8 +238,9 @@ Feature: core/race-any
   Scenario: first-to-settle and first-success differ only in how a typed failure is treated
     Given op 1 fails with "boom" after 10 ms and op 2 succeeds with 2 after 20 ms
     When race([op1, op2]) runs and any([op1, op2]) runs, each with its own manual clock advanced by 20 ms
-    Then race resolves { ok: false, error: "boom" }
-    And any resolves { ok: true, value: 2 }
+    Then race resolves { kind: 'failure', error: "boom" }
+    And any resolves { kind: 'ok', value: 2 }
+```
 
 Unit tests are generated from this BDD description.
 */
@@ -241,7 +250,6 @@ import { describe, expect, it } from '@rstest/core';
 import { op } from '../src/op.ts';
 import { settle } from '../src/outcome.ts';
 import { any, race } from '../src/race-any.ts';
-import { ok } from '../src/result.ts';
 import { run } from '../src/run.ts';
 import { shield } from '../src/shield.ts';
 import type { AnyOp, Op, Outcome } from '../src/types.ts';
@@ -585,7 +593,7 @@ describe('core/race-any', () => {
     const started = await start(race([failingOne, throwingOne]));
     go.resolve(undefined);
     const outcome = await started.pending;
-    expect(outcome).toEqual({ kind: 'defect', defect: 'defect', suppressed: ['error'] });
+    expect(outcome).toEqual({ kind: 'defect', error: 'defect', suppressed: ['error'] });
   });
 
   it('[B-Effect-coreconc01-28] a defect that settles first wins over a slower typed failure and aborts it', async () => {
@@ -651,7 +659,9 @@ describe('core/race-any', () => {
     await flushAll();
     const stop = new Error('stop');
     controller.abort(stop);
-    await expect(watched).rejects.toBe(stop);
+    const outcome = await watched;
+    expect(outcome.kind).toBe('aborted');
+    expect(outcome.kind === 'aborted' ? outcome.reason : undefined).toBe(stop);
     expect(reasons).toHaveLength(2);
     expect(reasons[0]).toBe(stop);
     expect(reasons[1]).toBe(stop);
@@ -660,7 +670,7 @@ describe('core/race-any', () => {
   });
 
   it('[B-Effect-coreconc01-30] race over a single op is that op', async () => {
-    expect(await run(race([returning(7)]))).toEqual(ok(7));
+    expect(await run(race([returning(7)]))).toEqual({ kind: 'ok', value: 7 });
   });
 
   it('[B-Effect-coreconc01-31] an already aborted caller signal means no racer body is called', async () => {
@@ -675,7 +685,9 @@ describe('core/race-any', () => {
         { signal: controller.signal, clock },
       ),
     );
-    await expect(pending).rejects.toBe('gone');
+    const outcome = await pending;
+    expect(outcome.kind).toBe('aborted');
+    expect(outcome.kind === 'aborted' ? outcome.reason : undefined).toBe('gone');
     expect(rec.bodies).toEqual([]);
   });
 
@@ -728,7 +740,7 @@ describe('core/race-any', () => {
     await started.clock.advance(10);
     expect(await started.pending).toEqual({
       kind: 'defect',
-      defect: 'defect',
+      error: 'defect',
       suppressed: ['error'],
     });
   });
@@ -741,7 +753,9 @@ describe('core/race-any', () => {
       run(any([throwing(bad), racer('slow', 500, 'slow', rec)]), {}, { clock }),
     );
     const watched = markSettled(rec, pending);
-    await expect(watched).rejects.toBe(bad);
+    const outcome = await watched;
+    expect(outcome.kind).toBe('defect');
+    expect(outcome.kind === 'defect' && Object.is(outcome.error, bad)).toBe(true);
     expect(rec.aborted).toEqual(['slow']);
     expect(rec.timeline.indexOf('ended slow')).toBeLessThan(rec.timeline.indexOf('settled'));
   });
@@ -751,11 +765,11 @@ describe('core/race-any', () => {
     const pending = early(run(any([failAfter(10, 'e1'), delayed(20, 'late')]), {}, { clock }));
     await clock.advance(20);
     const result = await pending;
-    expect(result).toEqual(ok('late'));
+    expect(result).toEqual({ kind: 'ok', value: 'late' });
     expect(Object.keys(result)).toEqual(['ok', 'value']);
   });
 
-  it('[B-Effect-coreconc01-32] caller abort during any aborts every op and rejects with the reason', async () => {
+  it('[B-Effect-coreconc01-32] caller abort during any aborts every op and ends aborted with the reason', async () => {
     const reasons: unknown[] = [];
     const watchReason = (ms: number): Op<number> =>
       op()(async (ctx) => {
@@ -774,7 +788,9 @@ describe('core/race-any', () => {
     );
     await flushAll();
     controller.abort('halt');
-    await expect(pending).rejects.toBe('halt');
+    const outcome = await pending;
+    expect(outcome.kind).toBe('aborted');
+    expect(outcome.kind === 'aborted' ? outcome.reason : undefined).toBe('halt');
     expect(reasons).toEqual(['halt', 'halt']);
     expect(abortListenerCount(controller.signal)).toBe(0);
   });

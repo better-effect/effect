@@ -1,4 +1,10 @@
 /*
+# core/recover
+
+Package `@better-effect/core`, unit `recover`: handle typed failures by their `_tag`; handled tags leave the failure union.
+
+```gherkin
+# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Outcome: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `suppressed`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; inside asResult / allSettled data the Result shape `{ ok, value|error }` is unchanged.
 Feature: core/recover
   As a developer whose ops fail with tagged failures
   I want to handle some tags and leave the rest alone
@@ -21,7 +27,7 @@ Feature: core/recover
     Given handlers `{ FailA: () => 1, FailB: () => 2 }` as spies
     And an op that fails with <failure>
     When `recover(source, handlers)` is run
-    Then the result is `ok(<value>)`
+    Then the result is `{ kind: 'ok', value: <value> }`
     And only the handler named <ran> was called, once, with the identical failure object
 
     Examples:
@@ -34,20 +40,20 @@ Feature: core/recover
     Given a single function `describe` that returns 'seen ' + error._tag
     And handlers `{ FailA: describe, FailB: describe }`
     When `recover` is run over an op failing with FailA and again over an op failing with FailB
-    Then the results are `ok('seen FailA')` and `ok('seen FailB')`
+    Then the results are `{ kind: 'ok', value: 'seen FailA' }` and `{ kind: 'ok', value: 'seen FailB' }`
 
   @B-Effect-coreconc01-81 @upstream:Effect.test.ts:3855
   Scenario: the rest is caught by orElse composed outside
     Given `orElse(recover(source, { FailA: () => 1 }), () => 3)` where the source fails with FailB
     When it is run
-    Then the result is `ok(3)`
-    And for a source failing with FailA the result is `ok(1)` and the fallback was not called
+    Then the result is `{ kind: 'ok', value: 3 }`
+    And for a source failing with FailA the result is `{ kind: 'ok', value: 1 }` and the fallback was not called
 
   @B-Effect-coreconc01-81
   Scenario: a successful op passes through and no handler runs
     Given an op that returns 'fine'
     When `recover(source, { FailA: spy })` is run
-    Then the result is `ok('fine')` and the spy was never called
+    Then the result is `{ kind: 'ok', value: 'fine' }` and the spy was never called
 
   @B-SchemaTransformation-schema03-02 @Q-API-core-01 @upstream:Schema.test.ts:8304
   Scenario: a handler may return an op and its deps join the result
@@ -55,14 +61,14 @@ Feature: core/recover
     And `decodeLike` failing with ParseError for the input 'bad'
     And `recover(decodeLike('bad'), { ParseError: () => lookupDefault })`
     When it is run with deps `{ defaults: { fallback: 'dflt' } }`
-    Then the result is `ok('dflt')`
+    Then the result is `{ kind: 'ok', value: 'dflt' }`
     And the handler's op saw the same signal and clock as the caller (same context)
 
   @B-SchemaTransformation-schema03-02 @upstream:Schema.test.ts:8304
   Scenario: valid input never touches the defaults
     Given the same recovered op and valid input 'good'
     When it is run with deps whose `defaults` getter records its reads
-    Then the result is `ok('good')` and `defaults` was never read
+    Then the result is `{ kind: 'ok', value: 'good' }` and `defaults` was never read
 
   @B-SchemaTransformation-schema03-02 @upstream:Schema.test.ts:8324
   Scenario: omitting a dep the handler needs is a compile-time error
@@ -75,20 +81,20 @@ Feature: core/recover
   Scenario: a handler can provide the dep itself
     Given a handler `() => provide(lookupDefault, { defaults: { fallback: 'own' } })`
     When the recovered op is run with deps `{}` and invalid input
-    Then the result is `ok('own')`
+    Then the result is `{ kind: 'ok', value: 'own' }`
     And the type of the recovered op requires no deps
 
   @B-SchemaTransformation-schema03-01 @upstream:Schema.test.ts:8272
   Scenario: valid input never calls the handler
     Given `recover(decodeLike('good'), { ParseError: () => 'b' })`
     When it is run
-    Then the result is `ok('good')` and the handler was not called
+    Then the result is `{ kind: 'ok', value: 'good' }` and the handler was not called
 
   @B-SchemaTransformation-schema03-01 @upstream:Schema.test.ts:8293
   Scenario: invalid input is replaced by the handler value, also when it is asynchronous
     Given `recover(decodeLike('bad'), { ParseError: async () => { await sleep(100); return 'b' } })` with the manual clock
     When it is run and the clock advances by 100 ms
-    Then the result is `ok('b')`
+    Then the result is `{ kind: 'ok', value: 'b' }`
     And before the advance the run was still pending
 
   @B-SchemaTransformation-schema03-01 @upstream:Schema.test.ts:8347
@@ -104,21 +110,21 @@ Feature: core/recover
     Given `decodeLike('bad')` that logs 'transform' before failing
     And a handler that logs 'handler' and returns 'fallback'
     When `recover(decodeLike('bad'), { ParseError: handler })` is run
-    Then the result is `ok('fallback')`
+    Then the result is `{ kind: 'ok', value: 'fallback' }`
     And the log is ['transform', 'handler']
 
   @B-Schema-schema01-03 @upstream:aot.ts:45-53
   Scenario: valid input returns the transformed value and the handler never runs
     Given `decodeLike('good')` that logs 'transform' and returns 'GOOD'
     When `recover(decodeLike('good'), { ParseError: handler })` is run
-    Then the result is `ok('GOOD')`, the log is ['transform'] and the handler was not called
+    Then the result is `{ kind: 'ok', value: 'GOOD' }`, the log is ['transform'] and the handler was not called
 
   @B-SchemaTransformation-schema05-01 @upstream:SchemaCompilerRegression.test.ts:76
   Scenario: the recovered value is not pushed through the later steps
     Given `decodeLike('bad')` whose later step would log 'later' and upper-case its value
     And a handler that returns 'fallback'
     When `recover(decodeLike('bad'), { ParseError: handler })` is run
-    Then the result is `ok('fallback')` exactly, not 'FALLBACK'
+    Then the result is `{ kind: 'ok', value: 'fallback' }` exactly, not 'FALLBACK'
     And the log contains the first transform once, the handler once, and never 'later'
 
   @B-SchemaTransformation-schema05-01
@@ -134,7 +140,7 @@ Feature: core/recover
     Given an op failing with FailA
     And a handler for FailA that returns an op returning 'from op'
     When `recover` is run
-    Then the result is `ok('from op')`
+    Then the result is `{ kind: 'ok', value: 'from op' }`
 
   # ------------------------------------------------------------------ invalid: other failures pass through
 
@@ -183,7 +189,7 @@ Feature: core/recover
     Given `class NotFound extends Tagged('NotFound')<{ resource: string }> {}`
     And an op that calls `fail(new NotFound({ resource: '/test' }))`
     When `recover(source, { NotFound: (e) => 'caught: ' + e.resource })` is run
-    Then the result is `ok('caught: /test')`
+    Then the result is `{ kind: 'ok', value: 'caught: /test' }`
     And a handler registered only for a different tag leaves the failure untouched, the identical instance
 
   # ------------------------------------------------------------------ exceptional
@@ -212,19 +218,19 @@ Feature: core/recover
   Scenario: a defect passes through, no handler runs
     Given an op that throws the error X
     When `recover(source, { FailA: spy })` is settled
-    Then the outcome is `{ kind: 'defect', defect: X }` with the identical instance and the spy never ran
+    Then the outcome is `{ kind: 'defect', error: X }` with the identical instance and the spy never ran
 
   @B-Effect-coreconc01-81 @D-61
   Scenario: a throw inside a handler is a defect with that value
     Given an op failing with FailA and a handler that throws the error H
     When `recover` is settled
-    Then the outcome is `{ kind: 'defect', defect: H }`
+    Then the outcome is `{ kind: 'defect', error: H }`
 
   @B-Effect-coreconc01-81
   Scenario: a rejection inside an asynchronous handler is a defect
     Given a handler for FailA that returns a promise rejected with the error H
     When `recover` is settled over an op failing with FailA
-    Then the outcome is `{ kind: 'defect', defect: H }`
+    Then the outcome is `{ kind: 'defect', error: H }`
 
   @B-Effect-coreconc01-81 @B-SchemaTransformation-schema03-01
   Scenario: building a recovered op runs nothing, each run calls the handler at most once
@@ -233,6 +239,7 @@ Feature: core/recover
     Then no spy was called
     When it is run twice with a source that fails with FailA both times
     Then the handler was called twice in total, once per run
+```
 
 Unit tests are generated from this BDD description.
 */
@@ -241,7 +248,6 @@ Unit tests are generated from this BDD description.
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../src/op.ts';
 import { ok } from '../src/result.ts';
-import type { Result } from '../src/result.ts';
 import { run } from '../src/run.ts';
 import { provide } from '../src/provide.ts';
 import { recover } from '../src/recover.ts';
@@ -269,14 +275,14 @@ function settleOf<A, E, R extends object>(target: Op<A, E, R>): Op<Outcome<A, E>
       if (signal?.aborted === true && Object.is(thrown, signal.reason)) {
         return ok({ kind: 'aborted' as const, reason: thrown });
       }
-      return ok({ kind: 'defect' as const, defect: thrown });
+      return ok({ kind: 'defect' as const, error: thrown });
     }
   };
 }
 
 async function settle<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Outcome<A, E>> {
   const result = await run(settleOf(target), {}, ctx);
-  if (!result.ok) {
+  if (result.kind !== 'ok') {
     throw new Error('settle never fails');
   }
   return result.value;
@@ -298,12 +304,12 @@ function spy<Args extends unknown[], Out>(impl: (...args: Args) => Out) {
   return { fn, calls };
 }
 
-/** The failure of an err result; throws when the result is ok so a wrong shape fails the test. */
-function failureOf<A, E>(result: Result<A, E>): E {
-  if (result.ok) {
-    throw new Error('expected an err result');
+/** The failure of a failure outcome; throws for any other kind so a wrong shape fails the test. */
+function failureOf<A, E>(outcome: Outcome<A, E>): E {
+  if (outcome.kind !== 'failure') {
+    throw new Error(`expected a failure outcome, got ${outcome.kind}`);
   }
-  return result.error;
+  return outcome.error;
 }
 
 const returns = <A>(value: A): Op<A> => op()(() => Promise.resolve(value));
@@ -390,7 +396,7 @@ describe('core/recover', () => {
       const b = spy<[FailB], number>(() => 2);
       const source: Op<never, FailA | FailB> = failsWith(failure);
       const result = await run(recover(source, { FailA: a.fn, FailB: b.fn }), {});
-      expect(result).toEqual({ ok: true, value });
+      expect(result).toEqual({ kind: 'ok', value });
       expect(a.calls.length).toBe(ran === 'FailA' ? 1 : 0);
       expect(b.calls.length).toBe(ran === 'FailB' ? 1 : 0);
       const called = ran === 'FailA' ? a.calls[0] : b.calls[0];
@@ -404,21 +410,21 @@ describe('core/recover', () => {
     const fromA: Op<never, FailA | FailB> = failsWith(new FailA({ n: 1 }));
     const fromB: Op<never, FailA | FailB> = failsWith(new FailB({ n: 2 }));
     const handlers = { FailA: describeFailure, FailB: describeFailure };
-    expect(await run(recover(fromA, handlers), {})).toEqual({ ok: true, value: 'seen FailA' });
-    expect(await run(recover(fromB, handlers), {})).toEqual({ ok: true, value: 'seen FailB' });
+    expect(await run(recover(fromA, handlers), {})).toEqual({ kind: 'ok', value: 'seen FailA' });
+    expect(await run(recover(fromB, handlers), {})).toEqual({ kind: 'ok', value: 'seen FailB' });
   });
 
   it('[B-Effect-coreconc01-81] the rest is caught by orElse composed outside', async () => {
     const fallback = spy<[FailB], number>(() => 3);
     const other: Op<never, FailA | FailB> = failsWith(new FailB({ n: 1 }));
     const caught = orElse(recover(other, { FailA: () => 1 }), fallback.fn);
-    expect(await run(caught, {})).toEqual({ ok: true, value: 3 });
+    expect(await run(caught, {})).toEqual({ kind: 'ok', value: 3 });
     expect(fallback.calls.length).toBe(1);
 
     const unused = spy<[FailB], number>(() => 3);
     const handled: Op<never, FailA | FailB> = failsWith(new FailA({ n: 1 }));
     const passed = orElse(recover(handled, { FailA: () => 1 }), unused.fn);
-    expect(await run(passed, {})).toEqual({ ok: true, value: 1 });
+    expect(await run(passed, {})).toEqual({ kind: 'ok', value: 1 });
     expect(unused.calls.length).toBe(0);
   });
 
@@ -426,7 +432,7 @@ describe('core/recover', () => {
     const handler = spy<[FailA], string>(() => 'handled');
     const source: Op<string, FailA> = returns('fine');
     expect(await run(recover(source, { FailA: handler.fn }), {})).toEqual({
-      ok: true,
+      kind: 'ok',
       value: 'fine',
     });
     expect(handler.calls.length).toBe(0);
@@ -447,7 +453,7 @@ describe('core/recover', () => {
       { defaults: { fallback: 'dflt' } },
       { signal: controller.signal, clock: manualClock(1000) },
     );
-    expect(result).toEqual({ ok: true, value: 'dflt' });
+    expect(result).toEqual({ kind: 'ok', value: 'dflt' });
     expect(Object.is(seen.signal, controller.signal)).toBe(true);
     expect(seen.at).toBe(1000);
   });
@@ -462,7 +468,7 @@ describe('core/recover', () => {
         return { fallback: 'dflt' };
       },
     };
-    expect(await run(recovered, deps)).toEqual({ ok: true, value: 'good' });
+    expect(await run(recovered, deps)).toEqual({ kind: 'ok', value: 'good' });
     expect(reads).toBe(0);
   });
 
@@ -471,7 +477,7 @@ describe('core/recover', () => {
     const recovered = recover(decodeLike('good', log), { ParseError: () => lookupDefault() });
     // @ts-expect-error the recovered op requires `defaults`, which is missing here
     const result = await run(recovered, {});
-    expect(result).toEqual({ ok: true, value: 'good' });
+    expect(result).toEqual({ kind: 'ok', value: 'good' });
   });
 
   it('[B-SchemaTransformation-schema03-02] a handler can provide the dep itself', async () => {
@@ -480,14 +486,14 @@ describe('core/recover', () => {
       ParseError: () => provide(lookupDefault(), { defaults: { fallback: 'own' } }),
     });
     // no deps argument at all: the recovered op requires none
-    expect(await run(recovered)).toEqual({ ok: true, value: 'own' });
-    expect(await run(recovered, {})).toEqual({ ok: true, value: 'own' });
+    expect(await run(recovered)).toEqual({ kind: 'ok', value: 'own' });
+    expect(await run(recovered, {})).toEqual({ kind: 'ok', value: 'own' });
   });
 
   it('[B-SchemaTransformation-schema03-01] valid input never calls the handler', async () => {
     const handler = spy<[ParseError], string>(() => 'b');
     const recovered = recover(decodeLike('good', []), { ParseError: handler.fn });
-    expect(await run(recovered, {})).toEqual({ ok: true, value: 'good' });
+    expect(await run(recovered, {})).toEqual({ kind: 'ok', value: 'good' });
     expect(handler.calls.length).toBe(0);
   });
 
@@ -508,7 +514,7 @@ describe('core/recover', () => {
     await flush();
     expect(settled).toBe(false);
     await clock.advance(100);
-    expect(await pending).toEqual({ ok: true, value: 'b' });
+    expect(await pending).toEqual({ kind: 'ok', value: 'b' });
     expect(handler.calls.length).toBe(1);
   });
 
@@ -523,7 +529,7 @@ describe('core/recover', () => {
     await flush();
     expect(settled).toBe(false);
     gate.resolve('b');
-    expect(await pending).toEqual({ ok: true, value: 'b' });
+    expect(await pending).toEqual({ kind: 'ok', value: 'b' });
   });
 
   it('[B-SchemaTransformation-schema03-01] a handler that wants a new failure returns an op that fails (re-based)', async () => {
@@ -544,7 +550,7 @@ describe('core/recover', () => {
     const mixed = (input: string): Op<string, ParseError> =>
       op<{ errors: ParseError }>()(({ fail }) => fail(new ParseError({ input })));
     expect(await run(recover(mixed('bad'), { ParseError: reraise }), {})).toEqual({
-      ok: true,
+      kind: 'ok',
       value: 'recovered',
     });
     const other = mixed('worse');
@@ -560,7 +566,7 @@ describe('core/recover', () => {
       return 'fallback';
     });
     const result = await run(recover(decodeLike('bad', log), { ParseError: handler.fn }), {});
-    expect(result).toEqual({ ok: true, value: 'fallback' });
+    expect(result).toEqual({ kind: 'ok', value: 'fallback' });
     expect(log.join(',')).toBe('transform,handler');
     expect(handler.calls.length).toBe(1);
   });
@@ -573,7 +579,7 @@ describe('core/recover', () => {
     });
     const source = decodeLike('good', log, { validValue: 'GOOD' });
     const result = await run(recover(source, { ParseError: handler.fn }), {});
-    expect(result).toEqual({ ok: true, value: 'GOOD' });
+    expect(result).toEqual({ kind: 'ok', value: 'GOOD' });
     expect(log.join(',')).toBe('transform');
     expect(handler.calls.length).toBe(0);
   });
@@ -586,7 +592,7 @@ describe('core/recover', () => {
     });
     const source = decodeLike('bad', log, { withLater: true });
     const result = await run(recover(source, { ParseError: handler.fn }), {});
-    expect(result).toEqual({ ok: true, value: 'fallback' });
+    expect(result).toEqual({ kind: 'ok', value: 'fallback' });
     expect(log.join(',')).toBe('transform,handler');
     expect(log.includes('later')).toBe(false);
   });
@@ -596,7 +602,7 @@ describe('core/recover', () => {
     const handler = spy<[ParseError], string>(() => 'fallback');
     const source = decodeLike('good', log, { withLater: true });
     const result = await run(recover(source, { ParseError: handler.fn }), {});
-    expect(result).toEqual({ ok: true, value: 'GOOD' });
+    expect(result).toEqual({ kind: 'ok', value: 'GOOD' });
     expect(log.join(',')).toBe('transform,later');
     expect(handler.calls.length).toBe(0);
   });
@@ -606,9 +612,9 @@ describe('core/recover', () => {
   it('[B-Effect-coreconc01-81] the value returned by a handler is used as is, a function is run as an op', async () => {
     const source: Op<never, FailA> = failsWith(new FailA({ n: 1 }));
     const viaOp = recover(source, { FailA: () => returns('from op') });
-    expect(await run(viaOp, {})).toEqual({ ok: true, value: 'from op' });
+    expect(await run(viaOp, {})).toEqual({ kind: 'ok', value: 'from op' });
     const viaValue = recover(source, { FailA: () => ({ plain: true }) });
-    expect(await run(viaValue, {})).toEqual({ ok: true, value: { plain: true } });
+    expect(await run(viaValue, {})).toEqual({ kind: 'ok', value: { plain: true } });
   });
 
   // ---------------------------------------------------------------- invalid: other failures pass through
@@ -627,7 +633,7 @@ describe('core/recover', () => {
       const handler = spy<[FailA], number>(() => 1);
       const source: Op<never, Anything> = failsWith(failure);
       const result = await run(recover(source, { FailA: handler.fn }), {});
-      expect(result.ok).toBe(false);
+      expect(result.kind).toBe('failure');
       expect(Object.is(failureOf(result), failure)).toBe(true);
       expect(handler.calls.length).toBe(0);
     });
@@ -645,7 +651,7 @@ describe('core/recover', () => {
       const failure: InheritedTag = { _tag: tag };
       const source: Op<never, FailA | InheritedTag> = failsWith(failure);
       const result = await run(recover(source, { FailA: handler.fn }), {});
-      expect(result.ok).toBe(false);
+      expect(result.kind).toBe('failure');
       expect(Object.is(failureOf(result), failure)).toBe(true);
       expect(handler.calls.length).toBe(0);
     });
@@ -656,22 +662,22 @@ describe('core/recover', () => {
     // @ts-expect-error FailZ is not a tag of the failures, so an `unknownTag` argument is demanded
     const unknownKey = recover(source, { FailZ: () => 1 });
     const unmatchedResult = await run(unknownKey, {});
-    expect(unmatchedResult.ok).toBe(false);
+    expect(unmatchedResult.kind).toBe('failure');
 
     const handled = recover(source, { FailA: () => 1, FailB: () => 2 });
     expectEqual<ErrorOf<typeof handled>, never>();
-    expect(await run(handled, {})).toEqual({ ok: true, value: 1 });
+    expect(await run(handled, {})).toEqual({ kind: 'ok', value: 1 });
 
     const partial = recover(source, { FailA: () => 1 });
     expectEqual<ErrorOf<typeof partial>, FailB>();
-    expect(await run(partial, {})).toEqual({ ok: true, value: 1 });
+    expect(await run(partial, {})).toEqual({ kind: 'ok', value: 1 });
   });
 
   it('[B-Effect-coreconc01-81] a tagged failure instance is handled by its class tag', async () => {
     const failure = new NotFound({ resource: '/test' });
     const source: Op<never, NotFound | FailA> = failsWith(failure);
     const caught = recover(source, { NotFound: (e) => `caught: ${e.resource}` });
-    expect(await run(caught, {})).toEqual({ ok: true, value: 'caught: /test' });
+    expect(await run(caught, {})).toEqual({ kind: 'ok', value: 'caught: /test' });
 
     const otherHandler = spy<[FailA], string>(() => 'unused');
     const untouched = await run(recover(source, { FailA: otherHandler.fn }), {});
@@ -755,7 +761,7 @@ describe('core/recover', () => {
     const thrower: Op<never, FailA> = throws(x);
     const outcome = await settle(recover(thrower, { FailA: handler.fn }));
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && Object.is(outcome.defect, x)).toBe(true);
+    expect(outcome.kind === 'defect' && Object.is(outcome.error, x)).toBe(true);
     expect(handler.calls.length).toBe(0);
   });
 
@@ -770,7 +776,7 @@ describe('core/recover', () => {
       }),
     );
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && Object.is(outcome.defect, h)).toBe(true);
+    expect(outcome.kind === 'defect' && Object.is(outcome.error, h)).toBe(true);
   });
 
   it('[B-Effect-coreconc01-81] a rejection inside an asynchronous handler is a defect', async () => {
@@ -778,7 +784,7 @@ describe('core/recover', () => {
     const source: Op<never, FailA> = failsWith(new FailA({ n: 1 }));
     const outcome = await settle(recover(source, { FailA: () => Promise.reject(h) }));
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && Object.is(outcome.defect, h)).toBe(true);
+    expect(outcome.kind === 'defect' && Object.is(outcome.error, h)).toBe(true);
   });
 
   it('[B-Effect-coreconc01-81] building a recovered op runs nothing, each run calls the handler at most once', async () => {
@@ -791,8 +797,8 @@ describe('core/recover', () => {
     const recovered = recover(source, { FailA: handler.fn });
     expect(handler.calls.length).toBe(0);
     expect(sourceCalls.length).toBe(0);
-    expect(await run(recovered, {})).toEqual({ ok: true, value: 'handled' });
-    expect(await run(recovered, {})).toEqual({ ok: true, value: 'handled' });
+    expect(await run(recovered, {})).toEqual({ kind: 'ok', value: 'handled' });
+    expect(await run(recovered, {})).toEqual({ kind: 'ok', value: 'handled' });
     expect(handler.calls.length).toBe(2);
     expect(sourceCalls.length).toBe(2);
   });

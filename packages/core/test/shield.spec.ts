@@ -1,4 +1,10 @@
 /*
+# core/shield
+
+Package `@better-effect/core`, unit `shield`: let an op finish although the caller is aborted, then end the caller aborted.
+
+```gherkin
+# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Outcome: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `suppressed`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; inside asResult / allSettled data the Result shape `{ ok, value|error }` is unchanged.
 Feature: core/shield
   As a developer with a step that must not be cut in half (a commit, a release, a flush)
   I want to run it to completion even when the caller aborts
@@ -25,7 +31,7 @@ Feature: core/shield
       | source                  | outcome                     |
       | returns 7               | { kind: 'ok', value: 7 }    |
       | fails with 'bad'        | { kind: 'failure', error: 'bad' } |
-      | throws the Error X      | { kind: 'defect', defect: X } |
+      | throws the Error X      | { kind: 'defect', error: X } |
 
   @B-Effect-coreconc01-55 @D-38
   Scenario: inside the shield the signal never aborts
@@ -65,7 +71,7 @@ Feature: core/shield
     Given `shield(critical)` as the whole op (nothing after it)
     And a controller aborted with 123 while `critical` waits
     When the gate opens
-    Then the run rejects with 123 and does not produce `ok('done')`
+    Then the run resolves `{ kind: 'aborted', reason: 123 }` and does not produce `{ kind: 'ok', value: 'done' }`
     And `critical`'s side effects ('critical end') did happen
 
   @B-Effect-coreconc01-55 @D-38 @Q-B-coreconc01-06 @upstream:Effect.test.ts:2586
@@ -111,14 +117,14 @@ Feature: core/shield
     Given a shielded op that waits at the gate and then throws the error X
     And a controller aborted with 123 while it waits
     When the gate opens and the run is settled
-    Then the outcome is `{ kind: 'defect', defect: X }` with the identical instance
+    Then the outcome is `{ kind: 'defect', error: X }` with the identical instance
     And `suppressed` is [123]
 
   @B-Effect-coreconc01-55 @D-38
   Scenario: a throwing cleanup inside the shield is a defect even without a pending abort
     Given a shielded op whose `finally` throws C after returning 'v'
     When it is settled without abort
-    Then the outcome is `{ kind: 'defect', defect: C }`
+    Then the outcome is `{ kind: 'defect', error: C }`
 
   @B-Effect-coreconc01-55 @D-38
   Scenario: the caller is already aborted on entry
@@ -147,7 +153,8 @@ Feature: core/shield
     Given `const s = shield(critical)` built
     Then 'critical start' was not logged
     When `s` is run twice, once aborted during the run and once undisturbed
-    Then the first ends aborted and the second ends `ok('done')`, each logging its own start and end once
+    Then the first ends aborted and the second ends `{ kind: 'ok', value: 'done' }`, each logging its own start and end once
+```
 
 Unit tests are generated from this BDD description.
 */
@@ -155,7 +162,6 @@ Unit tests are generated from this BDD description.
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../src/op.ts';
 import { recover } from '../src/recover.ts';
-import { ok } from '../src/result.ts';
 import { run } from '../src/run.ts';
 import { shield } from '../src/shield.ts';
 import { Tagged } from '../src/tagged.ts';
@@ -263,7 +269,7 @@ describe('core/shield', () => {
     {
       name: 'throws the Error X',
       source: () => throwing(failureX),
-      expected: { kind: 'defect', defect: failureX },
+      expected: { kind: 'defect', error: failureX },
     },
   ];
   for (const row of transparentRows) {
@@ -308,7 +314,7 @@ describe('core/shield', () => {
       Promise.resolve([ctx.deps.tag, ctx.now()] as const),
     );
     const result = await run(shield(reader), { tag: 'T' }, { clock });
-    expect(result).toEqual(ok(['T', 500]));
+    expect(result).toEqual({ kind: 'ok', value: ['T', 500] });
   });
 
   // ------------------------------------------------------------------ abort while running
@@ -356,7 +362,9 @@ describe('core/shield', () => {
     controller.abort(123);
     await flushAll();
     gate.resolve(undefined);
-    await expect(pending).rejects.toBe(123);
+    const outcome = await pending;
+    expect(outcome.kind).toBe('aborted');
+    expect(outcome.kind === 'aborted' ? outcome.reason : undefined).toBe(123);
     expect(log).toEqual(['critical start', 'critical end']);
   });
 

@@ -1,4 +1,10 @@
 /*
+# core/provide
+
+Package `@better-effect/core`, unit `provide`: supply some deps to an op for exactly as long as it runs; the nearest provider wins.
+
+```gherkin
+# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Outcome: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `suppressed`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; inside asResult / allSettled data the Result shape `{ ok, value|error }` is unchanged.
 Feature: core/provide
   As a developer wiring ops
   I want to hand some dependencies to one op without touching its callers
@@ -15,7 +21,7 @@ Feature: core/provide
   Scenario: a provided dep is visible inside the op
     Given an op that returns `deps.tag` and requires `{ tag: string }`
     When `provide(source, { tag: 'A' })` is run with no deps at all
-    Then the result is `ok('A')`
+    Then the result is `{ kind: 'ok', value: 'A' }`
     And the type of the provided op requires no deps (the spec calls `run` without a deps argument)
 
   @B-Context-coreother02-01 @B-Context-coreother02-02 @D-36 @Q-B-coreother02-01
@@ -49,21 +55,21 @@ Feature: core/provide
   Scenario: extra keys in the provided object or in the caller's deps are accepted
     Given an op requiring `{ tag: string }`
     When `provide(source, { tag: 'A', unrelated: 99 })` is run with deps `{ other: true }`
-    Then the result is `ok('A')`
+    Then the result is `{ kind: 'ok', value: 'A' }`
     And the inner deps object also holds `unrelated` and `other` unchanged
 
   @B-Effect-coreconc01-10 @D-36
   Scenario: nested providers, the one nearest to the op wins
     Given an op returning `deps.tag`
     When `provide(provide(source, { tag: 'inner' }), { tag: 'outer' })` is run
-    Then the result is `ok('inner')`
+    Then the result is `{ kind: 'ok', value: 'inner' }`
     And `provide(provide(source, { tag: 'a' }), { tag: 'b', extra: 1 })` still reports 'a' for `tag`
 
   @B-Effect-coreconc01-10 @D-36
   Scenario: an outer provider supplies what the inner one leaves out
     Given an op requiring `{ tag: string; n: number }` and returning both
     When `provide(provide(source, { tag: 'T' }), { n: 5 })` is run with no deps
-    Then the result is `ok({ tag: 'T', n: 5 })`
+    Then the result is `{ kind: 'ok', value: { tag: 'T', n: 5 } }`
 
   # ------------------------------------------------------------------ scoping
 
@@ -158,13 +164,13 @@ Feature: core/provide
   Scenario: a defect of the inner op passes through
     Given an inner op that throws the error X
     When `provide(source, { tag: 'A' })` is settled
-    Then the outcome is `{ kind: 'defect', defect: X }` with the identical instance
+    Then the outcome is `{ kind: 'defect', error: X }` with the identical instance
 
   @B-Effect-coreconc01-10
   Scenario: a typed failure of the inner op passes through unchanged
     Given an inner op that fails with the string 'bad'
     When `provide(source, { tag: 'A' })` is run
-    Then the result is `err('bad')`
+    Then the result is `{ kind: 'failure', error: 'bad' }`
 
   @B-Effect-coreconc01-95
   Scenario: building a provided op runs nothing and each run starts from the caller's deps
@@ -173,6 +179,7 @@ Feature: core/provide
     Then the spy was not called
     When it is run twice with deps `{ n: 1 }` and then `{ n: 100 }`
     Then the spy ran twice, saw `n === 2` both times, and each run's caller deps stayed as given
+```
 
 Unit tests are generated from this BDD description.
 */
@@ -204,14 +211,14 @@ function settleOf<A, E, R extends object>(target: Op<A, E, R>): Op<Outcome<A, E>
       if (signal?.aborted === true && Object.is(thrown, signal.reason)) {
         return ok({ kind: 'aborted' as const, reason: thrown });
       }
-      return ok({ kind: 'defect' as const, defect: thrown });
+      return ok({ kind: 'defect' as const, error: thrown });
     }
   };
 }
 
 async function settle<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Outcome<A, E>> {
   const result = await run(settleOf(target), {}, ctx);
-  if (!result.ok) {
+  if (result.kind !== 'ok') {
     throw new Error('settle never fails');
   }
   return result.value;
@@ -262,7 +269,7 @@ describe('core/provide', () => {
 
   it('[B-Effect-coreconc01-10] a provided dep is visible inside the op', async () => {
     const result = await run(provide(readDeps(), { tag: 'A' }));
-    expect(result).toEqual({ ok: true, value: 'A' });
+    expect(result).toEqual({ kind: 'ok', value: 'A' });
   });
 
   it("[B-Context-coreother02-01] the inner op sees the caller's deps plus the provided ones", async () => {
@@ -270,8 +277,8 @@ describe('core/provide', () => {
       Promise.resolve({ ...deps }),
     );
     const result = await run(provide(source, { b: 2 }), { a: 1 });
-    expect(result.ok).toBe(true);
-    const seen = result.ok ? result.value : { a: 0, b: 0 };
+    expect(result.kind).toBe('ok');
+    const seen = result.kind === 'ok' ? result.value : { a: 0, b: 0 };
     expect(Object.keys(seen).toSorted()).toEqual(['a', 'b']);
     expect(seen.a).toBe(1);
     expect(seen.b).toBe(2);
@@ -280,17 +287,17 @@ describe('core/provide', () => {
   it('[B-Context-coreother02-02] on a shared key the provided value wins, every other key from both sides is kept', async () => {
     const callerDeps = { a: 'outer', b: 'outer' };
     const result = await run(provide(copyDeps(), { b: 'inner', c: 'only-inner' }), callerDeps);
-    expect(result).toEqual({ ok: true, value: { a: 'outer', b: 'inner', c: 'only-inner' } });
+    expect(result).toEqual({ kind: 'ok', value: { a: 'outer', b: 'inner', c: 'only-inner' } });
   });
 
   it('[B-Context-coreother02-02] providing an empty object is transparent', async () => {
     const given = { a: 'x', b: 'y' };
     const result = await run(provide(copyDeps(), {}), given);
-    expect(result).toEqual({ ok: true, value: { a: 'x', b: 'y' } });
-    expect(Object.keys(result.ok ? result.value : {})).toEqual(Object.keys(given));
+    expect(result).toEqual({ kind: 'ok', value: { a: 'x', b: 'y' } });
+    expect(Object.keys(result.kind === 'ok' ? result.value : {})).toEqual(Object.keys(given));
     const plain = op()(() => Promise.resolve(1));
-    expect(await run(plain)).toEqual({ ok: true, value: 1 });
-    expect(await run(provide(plain, {}))).toEqual({ ok: true, value: 1 });
+    expect(await run(plain)).toEqual({ kind: 'ok', value: 1 });
+    expect(await run(provide(plain, {}))).toEqual({ kind: 'ok', value: 1 });
   });
 
   it('[B-Context-coreother02-01] a key given again keeps working and leaving a key out is expressed in plain code', async () => {
@@ -299,12 +306,12 @@ describe('core/provide', () => {
     );
     const original = { a: 1, b: 2 };
     const overridden = await run(provide(source, { b: 20 }), original);
-    expect(overridden).toEqual({ ok: true, value: { a: 1, b: 20 } });
+    expect(overridden).toEqual({ kind: 'ok', value: { a: 1, b: 20 } });
     const { b: left, ...rest } = original;
     expect(left).toBe(2);
     const withoutB = await run(source, rest);
-    expect(withoutB).toEqual({ ok: true, value: { a: 1 } });
-    expect(Object.keys(withoutB.ok ? withoutB.value : {})).not.toContain('b');
+    expect(withoutB).toEqual({ kind: 'ok', value: { a: 1 } });
+    expect(Object.keys(withoutB.kind === 'ok' ? withoutB.value : {})).not.toContain('b');
     expect(original).toEqual({ a: 1, b: 2 });
   });
 
@@ -316,7 +323,7 @@ describe('core/provide', () => {
     });
     const callerDeps = { other: true };
     const result = await run(provide(source, { tag: 'A', unrelated: 99 }), callerDeps);
-    expect(result).toEqual({ ok: true, value: 'A' });
+    expect(result).toEqual({ kind: 'ok', value: 'A' });
     expect(seenDeps.length).toBe(1);
     expect(seenDeps[0]).toEqual({ other: true, tag: 'A', unrelated: 99 });
     expect(callerDeps).toEqual({ other: true });
@@ -324,9 +331,9 @@ describe('core/provide', () => {
 
   it('[B-Effect-coreconc01-10] nested providers, the one nearest to the op wins', async () => {
     const nested = provide(provide(readDeps(), { tag: 'inner' }), { tag: 'outer' });
-    expect(await run(nested)).toEqual({ ok: true, value: 'inner' });
+    expect(await run(nested)).toEqual({ kind: 'ok', value: 'inner' });
     const withExtra = provide(provide(readDeps(), { tag: 'a' }), { tag: 'b', extra: 1 });
-    expect(await run(withExtra)).toEqual({ ok: true, value: 'a' });
+    expect(await run(withExtra)).toEqual({ kind: 'ok', value: 'a' });
   });
 
   it('[B-Effect-coreconc01-10] an outer provider supplies what the inner one leaves out', async () => {
@@ -334,7 +341,7 @@ describe('core/provide', () => {
       Promise.resolve({ tag: deps.tag, n: deps.n }),
     );
     const result = await run(provide(provide(source, { tag: 'T' }), { n: 5 }));
-    expect(result).toEqual({ ok: true, value: { tag: 'T', n: 5 } });
+    expect(result).toEqual({ kind: 'ok', value: { tag: 'T', n: 5 } });
   });
 
   // ---------------------------------------------------------------- scoping
@@ -348,7 +355,7 @@ describe('core/provide', () => {
       return [before, during, after];
     });
     const result = await run(outer, { n: 1 });
-    expect(result).toEqual({ ok: true, value: [1, 2, 1] });
+    expect(result).toEqual({ kind: 'ok', value: [1, 2, 1] });
   });
 
   it('[B-Effect-coreconc01-95] the same holds for a dep with a default', async () => {
@@ -359,14 +366,14 @@ describe('core/provide', () => {
       const after = deps.n ?? 1;
       return [before, during, after];
     });
-    expect(await run(outer, {})).toEqual({ ok: true, value: [1, 2, 1] });
-    expect(await run(outer, { n: 10 })).toEqual({ ok: true, value: [10, 11, 10] });
+    expect(await run(outer, {})).toEqual({ kind: 'ok', value: [1, 2, 1] });
+    expect(await run(outer, { n: 10 })).toEqual({ kind: 'ok', value: [10, 11, 10] });
   });
 
   it('[B-Effect-coreconc01-10] the override reaches ops started below the provided op', async () => {
     const child = readDeps();
     const parent = op<{ deps: { tag: string } }>()(({ use }) => use(child));
-    expect(await run(provide(parent, { tag: 'X' }))).toEqual({ ok: true, value: 'X' });
+    expect(await run(provide(parent, { tag: 'X' }))).toEqual({ kind: 'ok', value: 'X' });
   });
 
   it('[B-Effect-coreconc01-10] signal and clock of the caller are passed on unchanged', async () => {
@@ -382,7 +389,7 @@ describe('core/provide', () => {
       {},
       { signal: controller.signal, clock: manualClock(5000) },
     );
-    expect(result).toEqual({ ok: true, value: 'done' });
+    expect(result).toEqual({ kind: 'ok', value: 'done' });
     expect(Object.is(seen.signal, controller.signal)).toBe(true);
     expect(seen.at).toBe(5000);
   });
@@ -404,13 +411,13 @@ describe('core/provide', () => {
         {},
         { clock },
       );
-      expect(zoned.ok).toBe(true);
-      expect(zoned.ok ? zoned.value.date : '').toBe(row.date);
-      expect(zoned.ok ? zoned.value.hour : '').toBe(row.hour);
+      expect(zoned.kind).toBe('ok');
+      expect(zoned.kind === 'ok' ? zoned.value.date : '').toBe(row.date);
+      expect(zoned.kind === 'ok' ? zoned.value.hour : '').toBe(row.hour);
       const utc = await run(provide(formatNow(), { timeZone: 'UTC' }), {}, { clock });
-      expect(utc.ok ? utc.value.offset : '').toBe('UTC');
-      expect(utc.ok ? utc.value.date : '').not.toBe('');
-      expect(utc.ok ? `${utc.value.date} ${utc.value.hour}` : '').not.toBe(
+      expect(utc.kind === 'ok' ? utc.value.offset : '').toBe('UTC');
+      expect(utc.kind === 'ok' ? utc.value.date : '').not.toBe('');
+      expect(utc.kind === 'ok' ? `${utc.value.date} ${utc.value.hour}` : '').not.toBe(
         `${row.date} ${row.hour}`,
       );
     });
@@ -427,8 +434,8 @@ describe('core/provide', () => {
       {},
       { clock: manualClock(Date.parse('2024-07-01T00:00:00Z')) },
     );
-    expect(summer.ok ? summer.value.offset : '').toContain('+13');
-    expect(winter.ok ? winter.value.offset : '').toContain('+12');
+    expect(summer.kind === 'ok' ? summer.value.offset : '').toContain('+13');
+    expect(winter.kind === 'ok' ? winter.value.offset : '').toContain('+12');
   });
 
   it('[B-DateTime-coreother02-03] the formatted value is the same however the zone dep is given', async () => {
@@ -443,7 +450,7 @@ describe('core/provide', () => {
       { timeZone: 'Pacific/Auckland' },
       { clock: manualClock(instant) },
     );
-    expect(viaProvide.ok).toBe(true);
+    expect(viaProvide.kind).toBe('ok');
     expect(viaProvide).toEqual(direct);
   });
 
@@ -457,7 +464,7 @@ describe('core/provide', () => {
       return Promise.resolve({ ...deps });
     });
     const result = await run(provide(source, { b: 'new', c: 'added' }), callerDeps);
-    expect(result).toEqual({ ok: true, value: { a: 'old-a', b: 'new', c: 'added' } });
+    expect(result).toEqual({ kind: 'ok', value: { a: 'old-a', b: 'new', c: 'added' } });
     expect(Object.keys(callerDeps)).toEqual(['a', 'b']);
     expect(callerDeps).toEqual({ a: 'old-a', b: 'old-b' });
     expect(seen.length).toBe(1);
@@ -467,11 +474,11 @@ describe('core/provide', () => {
   it('[B-Context-coreother02-01] the provided object is not mutated either', async () => {
     const provided = Object.freeze({ tag: 'A' });
     const first = await run(provide(readDeps(), provided), { other: 1 });
-    expect(first).toEqual({ ok: true, value: 'A' });
+    expect(first).toEqual({ kind: 'ok', value: 'A' });
     expect(Object.keys(provided)).toEqual(['tag']);
     expect(provided.tag).toBe('A');
     const second = await run(provide(readDeps(), provided), { different: 'caller' });
-    expect(second).toEqual({ ok: true, value: 'A' });
+    expect(second).toEqual({ kind: 'ok', value: 'A' });
     expect(Object.keys(provided)).toEqual(['tag']);
   });
 
@@ -500,8 +507,8 @@ describe('core/provide', () => {
     gate.resolve(undefined);
     const settled = await pending;
     await flush();
-    expect(settled.ok).toBe(true);
-    const outcome = settled.ok ? settled.value : undefined;
+    expect(settled.kind).toBe('ok');
+    const outcome = settled.kind === 'ok' ? settled.value : undefined;
     expect(outcome?.kind).toBe('aborted');
     expect(outcome?.kind === 'aborted' && Object.is(outcome.reason, reason)).toBe(true);
     expect(innerStarted).toBe(false);
@@ -525,7 +532,7 @@ describe('core/provide', () => {
     const direct = await run(settleOf(provide(handWritten, { value: 2 })), callerDeps, {
       signal: controller.signal,
     });
-    expect(direct.ok).toBe(true);
+    expect(direct.kind).toBe('ok');
     expect(callerDeps).toEqual({});
   });
 
@@ -536,7 +543,7 @@ describe('core/provide', () => {
     const inner = op<{ deps: { tag: string } }>()(() => Promise.reject(x));
     const outcome = await settle(provide(inner, { tag: 'A' }));
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && Object.is(outcome.defect, x)).toBe(true);
+    expect(outcome.kind === 'defect' && Object.is(outcome.error, x)).toBe(true);
   });
 
   it('[B-Effect-coreconc01-10] a typed failure of the inner op passes through unchanged', async () => {
@@ -545,7 +552,7 @@ describe('core/provide', () => {
       deps: { tag: string };
     }>()(({ fail }) => fail('bad'));
     const result = await run(provide(inner, { tag: 'A' }));
-    expect(result).toEqual({ ok: false, error: 'bad' });
+    expect(result).toEqual({ kind: 'failure', error: 'bad' });
   });
 
   it("[B-Effect-coreconc01-95] building a provided op runs nothing and each run starts from the caller's deps", async () => {
@@ -558,8 +565,8 @@ describe('core/provide', () => {
     expect(seen.length).toBe(0);
     const first = { n: 1 };
     const second = { n: 100 };
-    expect(await run(provided, first)).toEqual({ ok: true, value: 2 });
-    expect(await run(provided, second)).toEqual({ ok: true, value: 2 });
+    expect(await run(provided, first)).toEqual({ kind: 'ok', value: 2 });
+    expect(await run(provided, second)).toEqual({ kind: 'ok', value: 2 });
     expect(seen).toEqual([2, 2]);
     expect(first).toEqual({ n: 1 });
     expect(second).toEqual({ n: 100 });

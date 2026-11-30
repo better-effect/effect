@@ -2,7 +2,7 @@
 // Test code only; frozen once committed. Only `import type` from src/ types plus the real op/run/settle edge.
 import { op } from '../../src/op.ts';
 import { settle } from '../../src/outcome.ts';
-import { runOrThrow } from '../../src/run.ts';
+import { run } from '../../src/run.ts';
 import type { Op, Outcome, RunContext } from '../../src/types.ts';
 import { deferred } from './deferred.ts';
 
@@ -36,7 +36,11 @@ export async function settledPlain<A, E>(
   target: Op<A, E>,
   ctx?: RunContext,
 ): Promise<Outcome<A, E>> {
-  return runOrThrow(settle(target), {}, ctx);
+  const outcome = await run(settle(target), {}, ctx);
+  if (outcome.kind !== 'ok') {
+    throw new Error(`settle itself ended ${outcome.kind}`);
+  }
+  return outcome.value;
 }
 
 export function returning<A>(value: A): Op<A> {
@@ -104,7 +108,7 @@ export function defectOf(outcome: Outcome<unknown, unknown>): unknown {
   if (outcome.kind !== 'defect') {
     throw new Error(`expected a defect outcome, got ${outcome.kind}`);
   }
-  return outcome.defect;
+  return outcome.error;
 }
 
 export function reasonOf(outcome: Outcome<unknown, unknown>): unknown {

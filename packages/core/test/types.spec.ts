@@ -1,4 +1,5 @@
 /*
+# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Outcome: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `suppressed`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; inside asResult / allSettled data the Result shape `{ ok, value|error }` is unchanged.
 Feature: core/types
   As a library user
   I want the type-only surface of the core package to infer the right shapes
@@ -68,7 +69,7 @@ Feature: core/types
   Scenario: a hand-written function is an op
     Given the function (deps: { n: number }, ctx?: RunContext) => Promise.resolve(ok(deps.n + 1))
     Then it is assignable to Op<number, never, { n: number }>
-    And run(thatFunction, { n: 1 }) resolves to { ok: true, value: 2 } at run time
+    And run(thatFunction, { n: 1 }) resolves to { kind: 'ok', value: 2 } at run time
 
   @types:Op
   Scenario: an op has no brand
@@ -80,14 +81,14 @@ Feature: core/types
     Given o of type Outcome<number, NotFound>
     Then inside "o.kind === 'ok'" the field value is number
     And inside "o.kind === 'failure'" the field error is NotFound
-    And inside "o.kind === 'defect'" the field defect is unknown
+    And inside "o.kind === 'defect'" the field error is unknown (renamed from defect, DL-27 / CF-04)
     And inside "o.kind === 'aborted'" the field reason is unknown
 
   @types:Outcome
   Scenario: fields exist only on their own kind
     Given o of type Outcome<number, NotFound> narrowed to kind "failure"
     Then reading o.value is a type error
-    And reading o.defect is a type error
+    And reading o.defect (the pre-DL-27 field name) is a type error; the defect kind carries `error`
     And reading o.reason is a type error
 
   @types:Outcome @D-04
@@ -173,6 +174,7 @@ Feature: core/types
     Then {} is assignable to RunContext
     And { signal, clock, random } with a Clock lacking monotonic is assignable
     And Clock.monotonic is optional while now and sleep are required
+    And Clock.sleep takes (ms, options?: SleepOptions) with the signal inside the options (DL-25, V-01); a clock with the positional (ms, signal?) form is not assignable
 
   @types:RunContext @Q-API-core-02
   Scenario: RunContext is open to declaration merging
@@ -342,7 +344,7 @@ describe('core/types', () => {
       void run(noDeps);
       void run(noDeps, {});
     });
-    expect(await run(noDeps)).toEqual({ ok: true, value: 1 });
+    expect(await run(noDeps)).toEqual({ kind: 'ok', value: 1 });
   });
 
   it('[types:RunArgs] deps are required when the op needs some', async () => {
@@ -357,7 +359,7 @@ describe('core/types', () => {
       const withExtra = { db, extra: 1 };
       void run(needsDb, withExtra);
     });
-    expect(await run(needsDb, { db })).toEqual({ ok: true, value: 'select 1' });
+    expect(await run(needsDb, { db })).toEqual({ kind: 'ok', value: 'select 1' });
   });
 
   it('[types:Intersect] a union becomes an intersection', () => {
@@ -394,7 +396,7 @@ describe('core/types', () => {
     typeOnly(() => {
       expectAssignable<Op<number, never, { n: number }>, typeof hand>();
     });
-    expect(await run(hand, { n: 1 })).toEqual({ ok: true, value: 2 });
+    expect(await run(hand, { n: 1 })).toEqual({ kind: 'ok', value: 2 });
   });
 
   it('[types:Op] an op has no brand', () => {
@@ -417,7 +419,7 @@ describe('core/types', () => {
       typeOnly((o: Outcome<number, NotFound>) => {
         if (o.kind === 'ok') expectType<number>()(o.value);
         if (o.kind === 'failure') expectType<NotFound>()(o.error);
-        if (o.kind === 'defect') expectType<unknown>()(o.defect);
+        if (o.kind === 'defect') expectType<unknown>()(o.error);
         if (o.kind === 'aborted') expectType<unknown>()(o.reason);
       });
     });
@@ -430,7 +432,7 @@ describe('core/types', () => {
         if (o.kind === 'failure') {
           // @ts-expect-error value belongs to kind "ok"
           void o.value;
-          // @ts-expect-error defect belongs to kind "defect"
+          // @ts-expect-error the pre-DL-27 field name defect no longer exists
           void o.defect;
           // @ts-expect-error reason belongs to kind "aborted"
           void o.reason;

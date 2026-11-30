@@ -1,4 +1,10 @@
 /*
+# core/outcome
+
+Package `@better-effect/core`, unit `outcome`: `settle`, `asResult`, the `Outcome` union, the lost-endings side channel, defect/failure/abort precedence, and the op boundary rules for cleanup that throws.
+
+```gherkin
+# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Outcome: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `suppressed`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; inside asResult / allSettled data the Result shape `{ ok, value|error }` is unchanged.
 Feature: core/outcome
   As a developer who needs to see how an op ended
   I want one classified outcome for every run
@@ -12,7 +18,7 @@ Feature: core/outcome
   #                          validator that throws is a defect
   #   disposer(fn) = an object `{ [Symbol.asyncDispose]: fn }` used with `await using` inside bodies
   #   controller = the AbortController whose signal is passed in the run context
-  #   "settle(o)" is run through `runOrThrow(settle(o))` at the edge; `settle` itself is an op
+  #   "settle(o)" is run through `run(settle(o))` at the edge; `settle` itself is an op
 
   # ------------------------------------------------------------------ valid: classification
 
@@ -60,7 +66,7 @@ Feature: core/outcome
   Scenario: a throw after an await is also a defect with the same identity
     Given an op whose body awaits `sleep(1)` on a manual clock and then throws the error E
     When it is settled while the clock advances by 1 ms
-    Then the outcome is `{ kind: 'defect', defect: E }`
+    Then the outcome is `{ kind: 'defect', error: E }`
 
   @B-Cause-coreconc01-01 @B-Effect-coreconc02-11 @upstream:Cause.test.ts:350-445 @upstream:Fiber.test.ts:294
   Scenario: an abort is reported as aborted with the signal's reason
@@ -100,7 +106,7 @@ Feature: core/outcome
   @B-Effect-coreconc02-07 @upstream:EffectEager.test.ts:512 @upstream:EffectEager.test.ts:537
   Scenario Outline: exactly one branch of a switch on kind runs
     Given an op that <source>
-    And a caller that does `const o = await runOrThrow(settle(op))` and records <branches> in a `switch (o.kind)` with a branch per kind
+    And a caller that does `const o = await run(settle(op))` and records <branches> in a `switch (o.kind)` with a branch per kind
     When it runs
     Then exactly one branch ran: <branch>
     And the data seen was <data>
@@ -125,8 +131,8 @@ Feature: core/outcome
     Given an op that throws the error E and an op aborted via its signal
     When `settle(op)` is called
     Then the call returns a promise (not an already-settled value)
-    And the promise resolves with `ok: true` and an outcome of kind 'defect' or 'aborted'
-    And it has no typed failure: its `run` result is never `err`
+    And the promise resolves with an outcome of kind 'defect' or 'aborted'
+    And it has no typed failure: its `run` result is never kind 'failure'
 
   # ------------------------------------------------------------------ recipes
 
@@ -135,13 +141,13 @@ Feature: core/outcome
     Given the recipe body: `const o = await use(settle(sub)); log.push(o.kind); if (o.kind === 'failure') return fail(o.error); …`
     And `sub` fails with 'e1'
     When the recipe is run
-    Then the log is ['failure'] and the result is `err('e1')` with the identical failure value
+    Then the log is ['failure'] and the result is `{ kind: 'failure', error: 'e1' }` with the identical failure value
 
   @B-Effect-coreconc01-76 @upstream:Effect.test.ts:3601
   Scenario: the same recipe passes a defect on by rethrowing it
-    Given `sub` throws the error E and the recipe rethrows `o.defect` for kind 'defect'
+    Given `sub` throws the error E and the recipe rethrows `o.error` for kind 'defect'
     When it is settled
-    Then the log is ['defect'] and the outcome is `{ kind: 'defect', defect: E }` with the identical instance
+    Then the log is ['defect'] and the outcome is `{ kind: 'defect', error: E }` with the identical instance
 
   @B-Effect-coreconc01-76 @upstream:Effect.test.ts:3618
   Scenario: the same recipe sees an abort and passes it on
@@ -154,38 +160,38 @@ Feature: core/outcome
   Scenario: the same recipe passes an ok value on
     Given `sub` returns 7 and the recipe returns `o.value` for kind 'ok'
     When it is run
-    Then the log is ['ok'] and the result is `ok(7)`
+    Then the log is ['ok'] and the result is `{ kind: 'ok', value: 7 }`
 
   @B-Effect-coreconc01-87 @upstream:Effect.test.ts:4122 @upstream:Effect.test.ts:4127 @upstream:Effect.test.ts:4134
   Scenario: conditional recovery on a matching failure
     Given the recipe `const o = await use(settle(sub)); if (o.kind === 'failure' && o.error === 'e1') return 'recovered: ' + o.error; …passes everything else on`
     And `sub` fails with 'e1'
     When it is run
-    Then the result is `ok('recovered: e1')`
+    Then the result is `{ kind: 'ok', value: 'recovered: e1' }`
 
   @B-Effect-coreconc01-87 @upstream:Effect.test.ts:4171 @upstream:Effect.test.ts:4180
   Scenario: conditional replacement with a new failure
     Given the same recipe but it ends `return fail('e2')` for a matching failure
     When it is run over a source failing with 'e1'
-    Then the result is `err('e2')`
+    Then the result is `{ kind: 'failure', error: 'e2' }`
 
   @B-Effect-coreconc01-87 @upstream:Effect.test.ts:4194 @upstream:Effect.test.ts:4207 @upstream:Effect.test.ts:4220
   Scenario: a tap-like step runs once and the failure passes on as e1
     Given the recipe that on a matching failure pushes 'tap' to a log and then returns `fail(o.error)`
     When it is run over a source failing with 'e1'
-    Then the log is ['tap'] (once) and the result is `err('e1')`
+    Then the log is ['tap'] (once) and the result is `{ kind: 'failure', error: 'e1' }`
 
   @B-Effect-coreconc01-87 @upstream:Effect.test.ts:4233 @upstream:Effect.test.ts:4246 @upstream:Effect.test.ts:4260
   Scenario: a non-matching failure triggers nothing
     Given the recipe from the previous scenarios and a source failing with 'other'
     When it is run
-    Then nothing was logged and the result is `err('other')`
+    Then nothing was logged and the result is `{ kind: 'failure', error: 'other' }`
 
   @B-Effect-coreconc01-87 @upstream:Effect.test.ts:4273 @upstream:Effect.test.ts:4286 @upstream:Effect.test.ts:4299
   Scenario: on success no failure handler runs
     Given a source returning 42 and the failure-only recipe
     When it is run
-    Then the result is `ok(42)` and no handler ran
+    Then the result is `{ kind: 'ok', value: 42 }` and no handler ran
 
   @B-Effect-coreconc01-87 @upstream:Effect.test.ts:4313 @upstream:Effect.test.ts:4329 @upstream:Effect.test.ts:4342 @upstream:Effect.test.ts:4360
   Scenario Outline: an exit-style handler whose condition accepts success also runs for success
@@ -196,27 +202,27 @@ Feature: core/outcome
 
     Examples:
       | sub              | entry         | ending           |
-      | returns 42       | 'success:42'  | ok(42)           |
-      | fails with 'e1'  | 'other:failure' | err('e1')      |
+      | returns 42       | 'success:42'  | { kind: 'ok', value: 42 }           |
+      | fails with 'e1'  | 'other:failure' | { kind: 'failure', error: 'e1' }      |
 
   @B-Effect-coreconc01-80 @upstream:Effect.test.ts:3756
   Scenario: dropping the outcome swallows a defect
     Given a body `await use(settle(sub))` that ignores the outcome and then returns 'continued'
     And `sub` throws the error E
     When it is run
-    Then the result is `ok('continued')`
+    Then the result is `{ kind: 'ok', value: 'continued' }`
 
   @B-Effect-coreconc01-80 @upstream:Effect.test.ts:3762 @upstream:Effect.test.ts:3768
   Scenario: dropping the outcome swallows an abort of the sub-op
     Given a body that runs `await use(settle(sub))` where `sub` is aborted by an abort of the run's own signal, then checks `signal.aborted` and returns it
     When it is run with a controller aborted while `sub` waits
-    Then the result is `ok(true)`: the body continued, and re-checking `signal.aborted` is how it notices
+    Then the result is `{ kind: 'ok', value: true }`: the body continued, and re-checking `signal.aborted` is how it notices
 
   @B-Effect-coreconc01-80 @upstream:Effect.test.ts:3774
   Scenario: dropping the outcome of a successful sub-op changes nothing
     Given a body that ignores the outcome of an op returning 1 and returns 'done'
     When it is run
-    Then the result is `ok('done')`
+    Then the result is `{ kind: 'ok', value: 'done' }`
 
   @B-Metric-coreother03-01 @Q-B-coreother03-02 @upstream:Metric.test.ts:939
   Scenario: counting outcomes by kind with one counter and an attribute
@@ -226,7 +232,7 @@ Feature: core/outcome
     Then the sum over all attributes after each run is 1, 2, 3
     And the sum over `outcome = 'failure'` is 0, 1, 1
     And the sum over `outcome = 'defect'` is 0, 0, 1
-    And the callers saw `ok(1)`, `err(1)` and a rejection with the number 1
+    And the callers saw `{ kind: 'ok', value: 1 }`, `{ kind: 'failure', error: 1 }` and `{ kind: 'defect', error: 1 }` (the thrown number, same value)
 
   @B-Metric-coreother03-01 @Q-B-coreother03-02
   Scenario: an aborted op is counted as aborted and not as a failure
@@ -240,20 +246,20 @@ Feature: core/outcome
   Scenario: asResult turns a typed failure into a value
     Given an op that fails with 'bad'
     When `asResult(op)` is run
-    Then the result is `ok({ ok: false, error: 'bad' })`
+    Then the result is `{ kind: 'ok', value: { ok: false, error: 'bad' } }`
     And in a body `const r = await use(asResult(sub)); if (!r.ok) return fail(r.error)` the op ends `err('bad')` with the identical failure value
 
   @B-SchemaParser-schema05-04 @D-02
   Scenario: asResult of a success is the success data
     Given an op that returns 5
     When `asResult(op)` is run
-    Then the result is `ok({ ok: true, value: 5 })`
+    Then the result is `{ kind: 'ok', value: { ok: true, value: 5 } }`
 
   @B-SchemaParser-schema05-03 @B-Effect-coreconc01-80 @D-02
   Scenario: asResult does not hide a defect or an abort
     Given an op throwing the error E and an op aborted by its signal with reason 'halt'
     When each is wrapped by `asResult` and settled
-    Then the outcomes are `{ kind: 'defect', defect: E }` and `{ kind: 'aborted', reason: 'halt' }`
+    Then the outcomes are `{ kind: 'defect', error: E }` and `{ kind: 'aborted', reason: 'halt' }`
 
   # ------------------------------------------------------------------ schema-style failures
 
@@ -264,27 +270,26 @@ Feature: core/outcome
     Then the outcome kind is 'failure' and `outcome.error._tag === 'ParseError'`
     And `outcome.error instanceof ParseError` is true
 
-  @B-SchemaParser-schema05-04 @D-01 @upstream:SchemaParser.test.ts:675
-  Scenario: runOrThrow rejects with an OpFailure whose error is the ParseError (re-based)
+  @B-SchemaParser-schema05-04 @D-01 @DL-27 @upstream:SchemaParser.test.ts:675
+  Scenario: run resolves a failure whose error is the very ParseError (re-based, DL-27: no OpFailure)
     Given the same rejected input
-    When `runOrThrow(decodeLike(…))` is awaited
-    Then it rejects with an instance of `OpFailure` (an `Error`)
-    And `rejection.error` and `rejection.cause` are the very same ParseError instance
-    And the message names the tag, for example it starts with 'ParseError'
+    When `run(decodeLike(…))` is awaited
+    Then it resolves `{ kind: 'failure', error }` where `error` is the very same ParseError instance
+    And nothing is thrown or wrapped; the message format for test assertions lives in `@better-effect/test` `expectOk` (T-715)
 
   @B-SchemaParser-schema05-04 @upstream:SchemaParser.test.ts:675
   Scenario: valid input gives the validator output through all three shapes
     Given `decodeLike` over valid input returning 'OK'
-    When it is settled, run through `asResult`, and run through `runOrThrow`
-    Then the three give `{ kind: 'ok', value: 'OK' }`, `ok({ ok: true, value: 'OK' })`, and 'OK'
+    When it is settled, run through `asResult`, and run directly
+    Then the three give `{ kind: 'ok', value: 'OK' }`, `{ kind: 'ok', value: { ok: true, value: 'OK' } }`, and `{ kind: 'ok', value: 'OK' }`
     And the "none of an option" shape is plain code: `r.ok ? r.value : undefined`
 
   @B-SchemaParser-schema05-03 @D-32 @upstream:SchemaParser.test.ts:46 @upstream:SchemaParser.test.ts:52 @upstream:SchemaParser.test.ts:62
   Scenario: a validator that throws is a defect with the identical thrown value
     Given `decodeLike` whose validator throws the error V
     When it is settled
-    Then the outcome is `{ kind: 'defect', defect: V }`, never a failure and never ok
-    And `runOrThrow` rejects with V itself (not an OpFailure)
+    Then the outcome is `{ kind: 'defect', error: V }`, never a failure and never ok
+    And `run` resolves `{ kind: 'defect', error: V }` with V itself (nothing is wrapped)
 
   @B-SchemaParser-schema05-03 @upstream:SchemaParser.test.ts:461 @upstream:SchemaParser.test.ts:473
   Scenario: building the decoding op does not throw, running it does
@@ -305,21 +310,21 @@ Feature: core/outcome
   Scenario: a throw inside a nested element is a defect, a rejection inside it is a failure
     Given an op over the list ['ok1', 'boom', 'ok2'] where the element validator throws V for 'boom'
     When it is settled
-    Then the outcome is `{ kind: 'defect', defect: V }`
+    Then the outcome is `{ kind: 'defect', error: V }`
     And with a validator that rejects 'boom' instead of throwing, the outcome is a ParseError failure
 
   @B-SchemaParser-schema05-03 @upstream:SchemaParser.test.ts:735 @upstream:SchemaParser.test.ts:748 @upstream:SchemaParser.test.ts:785
   Scenario: a throwing validator under asResult and a custom check
     Given a custom check function and a transform function that each throw V in separate runs
     When each decode is wrapped with `asResult` and run
-    Then each run rejects with V (asResult still reports the defect)
+    Then each run resolves `{ kind: 'defect', error: V }` (asResult still reports the defect)
 
   @B-Data-coreother02-03 @upstream:Data.test.ts:232 @upstream:Data.test.ts:263
   Scenario: a tagged failure instance is reported as the failure and can be recovered
     Given an op that calls `fail(new NotFound({ resource: '/test' }))`
     When it is settled
     Then the outcome kind is 'failure' and its `error` is that same NotFound instance, with `_tag === 'NotFound'` and `resource === '/test'`
-    And `recover(op, { NotFound: (e) => 'caught: ' + e.resource })` ends `ok('caught: /test')`
+    And `recover(op, { NotFound: (e) => 'caught: ' + e.resource })` ends `{ kind: 'ok', value: 'caught: /test' }`
     And `recover(op, { Other: …})` (a handler for another tag declared in the failure union) leaves the failure untouched
 
   # ------------------------------------------------------------------ defects from user code
@@ -328,13 +333,13 @@ Feature: core/outcome
   Scenario: a defect thrown by an op body keeps its native stack
     Given a function named `explodeInBody` that throws `new Error('body')`
     When the op calling it is settled
-    Then `outcome.defect.stack` contains 'explodeInBody'
+    Then `outcome.error.stack` contains 'explodeInBody'
 
-  @B-Cause-coreconc01-05 @upstream:Cause.test.ts:697
-  Scenario: a defect thrown by a fromPromise mapper
-    Given `fromPromise(() => Promise.reject('r'), function mapperThrows() { throw new Error('mapper') })`
+  @B-Cause-coreconc01-05 @DL-29 @upstream:Cause.test.ts:697
+  Scenario: a defect thrown by an airlock classifier (re-stated: fromPromise is replaced by airlock)
+    Given `airlock({ classify: function classifierThrows() { throw new Error('mapper') } })(() => Promise.reject('r'))`
     When it is settled
-    Then the outcome is a defect with that same error and its `stack` contains 'mapperThrows'
+    Then the outcome is a defect with that same error and its `stack` contains 'classifierThrows'
 
   @B-Cause-coreconc01-05 @upstream:Cause.test.ts:704
   Scenario: a defect thrown by a map callback
@@ -355,20 +360,20 @@ Feature: core/outcome
   Scenario: a body that succeeds but whose finally throws is a defect, never ok
     Given an op whose body is `try { return 'value' } finally { throw cleanupError }`
     When it is settled
-    Then the outcome is `{ kind: 'defect', defect: cleanupError }`
+    Then the outcome is `{ kind: 'defect', error: cleanupError }`
     And `suppressed` is absent from the outcome (not an empty list)
 
   @B-Effect-coreconc01-74 @upstream:Effect.test.ts:3431
   Scenario: a reporting step that throws after the body succeeded is a defect
     Given the recipe `const o = await use(settle(sub)); await report(o)` where `sub` returns 1 and `report` throws R
     When it is settled
-    Then the outcome is `{ kind: 'defect', defect: R }`
+    Then the outcome is `{ kind: 'defect', error: R }`
 
   @B-Effect-coreconc01-74 @upstream:Effect.test.ts:3485
   Scenario: twenty thousand nested settle-and-rethrow layers finish
-    Given 20 000 nested layers where each layer's body does `const o = await use(settle(inner)); if (o.kind === 'defect') throw o.defect; …` and the innermost throws the error LAST
+    Given 20 000 nested layers where each layer's body does `const o = await use(settle(inner)); if (o.kind === 'defect') throw o.error; …` and the innermost throws the error LAST
     When the outermost op is settled
-    Then the outcome is `{ kind: 'defect', defect: LAST }` with the identical instance
+    Then the outcome is `{ kind: 'defect', error: LAST }` with the identical instance
     And no stack overflow occurred
 
   @B-Effect-coreconc01-73 @D-04 @core-A14 @upstream:Effect.test.ts:3396
@@ -400,7 +405,7 @@ Feature: core/outcome
     And a controller aborted with reason 'halt'
     When the outer op is settled with that signal
     Then the log is ['outer'] once
-    And the outcome is `{ kind: 'defect', defect: C }` with `suppressed: ['halt']`
+    And the outcome is `{ kind: 'defect', error: C }` with `suppressed: ['halt']`
 
   @B-Effect-coreconc02-09 @D-61 @Q-B-coreconc02-02 @upstream:Fiber.test.ts:264
   Scenario: abort cleanup that throws an Error without cause gets the reason as its cause
@@ -442,7 +447,7 @@ Feature: core/outcome
   Scenario: a rejection counts as an abort only when it is the signal's reason
     Given a controller aborted with reason R and a body that catches the abort and throws a different Error O
     When it is settled
-    Then the outcome is `{ kind: 'defect', defect: O }`
+    Then the outcome is `{ kind: 'defect', error: O }`
     And when the body rethrows `signal.reason` instead, the outcome is `{ kind: 'aborted', reason: R }`
     And when the body ignores the abort and returns 'late' without awaiting anything abort-aware, the outcome is `{ kind: 'ok', value: 'late' }`
 
@@ -458,6 +463,7 @@ Feature: core/outcome
     Given the four simple ops (returns 1, fails 'e', throws X, aborted by 'halt')
     When each is settled
     Then `'suppressed' in outcome` is false for all four
+```
 
 Unit tests are generated from this BDD description.
 */
@@ -467,7 +473,7 @@ import { op } from '../src/op.ts';
 import { asResult, settle } from '../src/outcome.ts';
 import { recover } from '../src/recover.ts';
 import { err, ok } from '../src/result.ts';
-import { run, runOrThrow, OpFailure } from '../src/run.ts';
+import { run } from '../src/run.ts';
 import { fromPromise } from '../src/from-promise.ts';
 import { Tagged } from '../src/tagged.ts';
 import { map, orElse } from '../src/transform.ts';
@@ -508,7 +514,11 @@ function early<T>(pending: Promise<T>): Promise<T> {
 
 /** The real settle through the edge; async so a throwing stub becomes a rejection of the test's await. */
 async function settled<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Outcome<A, E>> {
-  return runOrThrow(settle(target), {}, ctx);
+  const outcome = await run(settle(target), {}, ctx);
+  if (outcome.kind !== 'ok') {
+    throw new Error(`settle itself ended ${outcome.kind}`);
+  }
+  return outcome.value;
 }
 
 /** Runs settle, then aborts the controller once the op is waiting; resolves with the outcome. */
@@ -608,7 +618,7 @@ function defectOf(outcome: Outcome<unknown, unknown>): unknown {
   if (outcome.kind !== 'defect') {
     throw new Error(`expected a defect outcome, got ${outcome.kind}`);
   }
-  return outcome.defect;
+  return outcome.error;
 }
 
 function reasonOf(outcome: Outcome<unknown, unknown>): unknown {
@@ -626,7 +636,7 @@ function passOn(outcome: Outcome<unknown, string>, ctx: OpContext<string, object
     case 'failure':
       return ctx.fail(outcome.error);
     case 'defect':
-      throw outcome.defect;
+      throw outcome.error;
     case 'aborted':
       throw outcome.reason;
   }
@@ -744,7 +754,7 @@ describe('core/outcome', () => {
       const outcome = await settled(throwing(thrown));
       expect(outcome.kind).toBe('defect');
       expect(defectOf(outcome)).toBe(thrown);
-      expect(Object.keys(outcome)).toEqual(['kind', 'defect']);
+      expect(Object.keys(outcome)).toEqual(['kind', 'error']);
       if (thrown instanceof Error) {
         expect(stackOf(thrown)).toBe(stackBefore);
         expect(thrown instanceof AggregateError).toBe(false);
@@ -826,7 +836,11 @@ describe('core/outcome', () => {
     it(`[B-Effect-coreconc02-07] exactly one branch of a switch on kind runs: ${source}`, async () => {
       const log: string[] = [];
       const seen: unknown[] = [];
-      const o = await runOrThrow(settle(build()));
+      const wrapped = await run(settle(build()));
+      if (wrapped.kind !== 'ok') {
+        throw new Error(`settle itself ended ${wrapped.kind}`);
+      }
+      const o = wrapped.value;
       switch (o.kind) {
         case 'ok':
           log.push('ok');
@@ -838,7 +852,7 @@ describe('core/outcome', () => {
           break;
         case 'defect':
           log.push('defect');
-          seen.push(o.defect);
+          seen.push(o.error);
           break;
         case 'aborted':
           log.push('aborted');
@@ -881,7 +895,7 @@ describe('core/outcome', () => {
     expect(reads.calls.length).toBe(0);
     const pending = early(run(composed, {}, { clock: counting }));
     await clock.advance(10);
-    expect(await pending).toEqual(ok(184));
+    expect(await pending).toEqual({ kind: 'ok', value: 184 });
     expect(followUp.calls.length).toBe(1);
   });
 
@@ -889,7 +903,7 @@ describe('core/outcome', () => {
     const thrown = new Error('E');
     const first = settle(throwing(thrown))({}, {});
     expect(first).toBeInstanceOf(Promise);
-    expect(await first).toEqual({ ok: true, value: { kind: 'defect', defect: thrown } });
+    expect(await first).toEqual({ ok: true, value: { kind: 'defect', error: thrown } });
 
     const controller = new AbortController();
     const second = settle(abortAware())({}, { signal: controller.signal });
@@ -908,8 +922,8 @@ describe('core/outcome', () => {
     const failure = 'e1';
     const result = await run(logging(failing(failure), log));
     expect(log).toEqual(['failure']);
-    expect(result.ok).toBe(false);
-    expect(result.ok ? undefined : result.error).toBe(failure);
+    expect(result.kind).toBe('failure');
+    expect(result.kind === 'failure' ? result.error : undefined).toBe(failure);
   });
 
   it('[B-Effect-coreconc01-76] the same recipe passes a defect on by rethrowing it', async () => {
@@ -932,17 +946,17 @@ describe('core/outcome', () => {
     const log: string[] = [];
     const result = await run(logging(returning(7) as Op<unknown, string>, log));
     expect(log).toEqual(['ok']);
-    expect(result).toEqual(ok(7));
+    expect(result).toEqual({ kind: 'ok', value: 7 });
   });
 
   it('[B-Effect-coreconc01-87] conditional recovery on a matching failure', async () => {
     const recipe = onlyFailureE1(failing('e1'), (error) => 'recovered: ' + error);
-    expect(await run(recipe)).toEqual(ok('recovered: e1'));
+    expect(await run(recipe)).toEqual({ kind: 'ok', value: 'recovered: e1' });
   });
 
   it('[B-Effect-coreconc01-87] conditional replacement with a new failure', async () => {
     const recipe = onlyFailureE1(failing('e1'), (_error, ctx) => ctx.fail('e2'));
-    expect(await run(recipe)).toEqual(err('e2'));
+    expect(await run(recipe)).toEqual({ kind: 'failure', error: 'e2' });
   });
 
   it('[B-Effect-coreconc01-87] a tap-like step runs once and the failure passes on as e1', async () => {
@@ -953,7 +967,7 @@ describe('core/outcome', () => {
     });
     const result = await run(recipe);
     expect(log).toEqual(['tap']);
-    expect(result).toEqual(err('e1'));
+    expect(result).toEqual({ kind: 'failure', error: 'e1' });
   });
 
   it('[B-Effect-coreconc01-87] a non-matching failure triggers nothing', async () => {
@@ -964,7 +978,7 @@ describe('core/outcome', () => {
     });
     const result = await run(recipe);
     expect(log).toEqual([]);
-    expect(result).toEqual(err('other'));
+    expect(result).toEqual({ kind: 'failure', error: 'other' });
   });
 
   it('[B-Effect-coreconc01-87] on success no failure handler runs', async () => {
@@ -975,7 +989,7 @@ describe('core/outcome', () => {
     });
     const result = await run(recipe);
     expect(log).toEqual([]);
-    expect(result).toEqual(ok(42));
+    expect(result).toEqual({ kind: 'ok', value: 42 });
   });
 
   const exitRows: [string, () => Op<unknown, string>, string, unknown][] = [
@@ -1004,7 +1018,7 @@ describe('core/outcome', () => {
       expect(dropped.kind).toBe('defect');
       return 'continued';
     });
-    expect(await run(body)).toEqual(ok('continued'));
+    expect(await run(body)).toEqual({ kind: 'ok', value: 'continued' });
   });
 
   it('[B-Effect-coreconc01-80] dropping the outcome swallows an abort of the sub-op', async () => {
@@ -1018,7 +1032,7 @@ describe('core/outcome', () => {
     const pending = early(run(body, {}, { signal: controller.signal }));
     await flush();
     controller.abort('stop');
-    expect(await pending).toEqual(ok(true));
+    expect(await pending).toEqual({ kind: 'ok', value: true });
     expect(seen).toEqual(['aborted']);
   });
 
@@ -1028,7 +1042,7 @@ describe('core/outcome', () => {
       expect(dropped).toEqual({ kind: 'ok', value: 1 });
       return 'done';
     });
-    expect(await run(body)).toEqual(ok('done'));
+    expect(await run(body)).toEqual({ kind: 'ok', value: 'done' });
   });
 
   function counter() {
@@ -1057,7 +1071,7 @@ describe('core/outcome', () => {
         case 'failure':
           return ctx.fail(outcome.error);
         case 'defect':
-          throw outcome.defect;
+          throw outcome.error;
         case 'aborted':
           throw outcome.reason;
       }
@@ -1070,16 +1084,11 @@ describe('core/outcome', () => {
     expect([c.sum(), c.sum('failure'), c.sum('defect')]).toEqual([1, 0, 0]);
     const second = await run(counted(failing(1), c));
     expect([c.sum(), c.sum('failure'), c.sum('defect')]).toEqual([2, 1, 0]);
-    let rejection: unknown = 'not rejected';
-    try {
-      await runOrThrow(counted(throwing(1), c));
-    } catch (thrown) {
-      rejection = thrown;
-    }
+    const third = await run(counted(throwing(1), c));
     expect([c.sum(), c.sum('failure'), c.sum('defect')]).toEqual([3, 1, 1]);
-    expect(first).toEqual(ok(1));
-    expect(second).toEqual(err(1));
-    expect(rejection).toBe(1);
+    expect(first).toEqual({ kind: 'ok', value: 1 });
+    expect(second).toEqual({ kind: 'failure', error: 1 });
+    expect(third).toEqual({ kind: 'defect', error: 1 });
   });
 
   it('[B-Metric-coreother03-01] an aborted op is counted as aborted and not as a failure', async () => {
@@ -1099,7 +1108,10 @@ describe('core/outcome', () => {
   // ------------------------------------------------------------ asResult
 
   it('[B-SchemaParser-schema05-04] asResult turns a typed failure into a value', async () => {
-    expect(await run(asResult(failing('bad')))).toEqual(ok({ ok: false, error: 'bad' }));
+    expect(await run(asResult(failing('bad')))).toEqual({
+      kind: 'ok',
+      value: { kind: 'failure', error: 'bad' },
+    });
     const failure = { code: 'bad' };
     const body = op<{ errors: { code: string } }>()(async (ctx) => {
       const r = await ctx.use(asResult(failing(failure)));
@@ -1107,12 +1119,15 @@ describe('core/outcome', () => {
       return r.value;
     });
     const result = await run(body);
-    expect(result.ok).toBe(false);
-    expect(result.ok ? undefined : result.error).toBe(failure);
+    expect(result.kind).toBe('failure');
+    expect(result.kind === 'failure' ? result.error : undefined).toBe(failure);
   });
 
   it('[B-SchemaParser-schema05-04] asResult of a success is the success data', async () => {
-    expect(await run(asResult(returning(5)))).toEqual(ok({ ok: true, value: 5 }));
+    expect(await run(asResult(returning(5)))).toEqual({
+      kind: 'ok',
+      value: { kind: 'ok', value: 5 },
+    });
   });
 
   it('[B-SchemaParser-schema05-03] asResult does not hide a defect or an abort', async () => {
@@ -1134,33 +1149,25 @@ describe('core/outcome', () => {
     expect(error instanceof ParseError ? error._tag : '').toBe('ParseError');
   });
 
-  it('[B-SchemaParser-schema05-04] runOrThrow rejects with an OpFailure whose error is the ParseError', async () => {
+  it('[B-SchemaParser-schema05-04] run resolves a failure whose error is the very ParseError (re-based, DL-27: no OpFailure)', async () => {
     const target = decodeLike(() => null)('bad');
     const outcome = await settled(target);
     expect(outcome.kind).toBe('failure');
-    let rejection: unknown;
-    try {
-      await runOrThrow(target);
-    } catch (thrown) {
-      rejection = thrown;
-    }
-    expect(rejection).toBeInstanceOf(OpFailure);
-    expect(rejection).toBeInstanceOf(Error);
-    const failure = rejection instanceof OpFailure ? rejection : undefined;
-    expect(failure?.error).toBeInstanceOf(ParseError);
-    expect(failure?.cause).toBe(failure?.error);
+    const viaRun = await run(target);
+    expect(viaRun.kind).toBe('failure');
+    const error = viaRun.kind === 'failure' ? viaRun.error : undefined;
+    expect(error).toBeInstanceOf(ParseError);
     // each run builds a fresh ParseError, so the two runs are compared structurally
-    expect(failure?.error).toEqual(failureOf(outcome));
-    expect(failure?.message.startsWith('ParseError')).toBe(true);
+    expect(error).toEqual(failureOf(outcome));
   });
 
   it('[B-SchemaParser-schema05-04] valid input gives the validator output through all three shapes', async () => {
     const target = decodeLike(() => 'OK')('good');
     expect(await settled(target)).toEqual({ kind: 'ok', value: 'OK' });
     const asRun = await run(asResult(target));
-    expect(asRun).toEqual(ok({ ok: true, value: 'OK' }));
-    expect(await runOrThrow(target)).toBe('OK');
-    const r = asRun.ok ? asRun.value : undefined;
+    expect(asRun).toEqual({ kind: 'ok', value: { kind: 'ok', value: 'OK' } });
+    expect(await run(target)).toEqual({ kind: 'ok', value: 'OK' });
+    const r = asRun.kind === 'ok' ? asRun.value : undefined;
     expect(r?.ok ? r.value : undefined).toBe('OK');
   });
 
@@ -1172,14 +1179,9 @@ describe('core/outcome', () => {
     const outcome = await settled(target);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(thrown);
-    let rejection: unknown;
-    try {
-      await runOrThrow(target);
-    } catch (caught) {
-      rejection = caught;
-    }
-    expect(rejection).toBe(thrown);
-    expect(rejection instanceof OpFailure).toBe(false);
+    const viaRun = await run(target);
+    expect(viaRun).toEqual({ kind: 'defect', error: thrown });
+    expect(viaRun.kind === 'defect' && Object.is(viaRun.error, thrown)).toBe(true);
   });
 
   it('[B-SchemaParser-schema05-03] building the decoding op does not throw, running it does', async () => {
@@ -1238,16 +1240,16 @@ describe('core/outcome', () => {
       if (s.length >= 0) throw thrown;
       return s;
     });
-    const viaCheck = runOrThrow(asResult(check('x')));
-    await expect(viaCheck).rejects.toBe(thrown);
-    const viaTransform = runOrThrow(
+    const viaCheck = await run(asResult(check('x')));
+    expect(viaCheck).toEqual({ kind: 'defect', error: thrown });
+    const viaTransform = await run(
       asResult(
         map(decodeLike((s) => s)('x'), () => {
           throw thrown;
         }),
       ),
     );
-    await expect(viaTransform).rejects.toBe(thrown);
+    expect(viaTransform).toEqual({ kind: 'defect', error: thrown });
   });
 
   it('[B-Data-coreother02-03] a tagged failure instance is reported as the failure and can be recovered', async () => {
@@ -1260,10 +1262,10 @@ describe('core/outcome', () => {
     expect(failure._tag).toBe('NotFound');
     expect(failure.resource).toBe('/test');
     const recovered = recover(source, { NotFound: (e) => 'caught: ' + e.resource });
-    expect(await run(recovered)).toEqual(ok('caught: /test'));
+    expect(await run(recovered)).toEqual({ kind: 'ok', value: 'caught: /test' });
     const untouched = await run(recover(source, { Other: () => 'other' }));
-    expect(untouched.ok).toBe(false);
-    expect(untouched.ok ? undefined : untouched.error).toBe(failure);
+    expect(untouched.kind).toBe('failure');
+    expect(untouched.kind === 'failure' ? untouched.error : undefined).toBe(failure);
   });
 
   // ------------------------------------------------------------ defects from user code
@@ -1313,7 +1315,6 @@ describe('core/outcome', () => {
     expect(stackOf(defectOf(outcome))).toBe(captured.stack);
     expect(stackOf(defectOf(outcome))).toContain('outcome.spec.ts');
     const defect = defectOf(outcome);
-    expect(defect instanceof OpFailure).toBe(false);
     expect(defect instanceof AggregateError).toBe(false);
     expect(Object.getPrototypeOf(defect)).toBe(Error.prototype);
   });
@@ -1356,7 +1357,7 @@ describe('core/outcome', () => {
       const inner = current;
       current = op()(async (ctx) => {
         const o = await ctx.use(settle(inner));
-        if (o.kind === 'defect') throw o.defect;
+        if (o.kind === 'defect') throw o.error;
         return undefined;
       });
     }

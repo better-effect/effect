@@ -1,4 +1,10 @@
 /*
+# core/all
+
+Package `@better-effect/core`, unit `all`: `all` and `allSettled` (result shape, concurrency, fail-fast, endings, iterables).
+
+```gherkin
+# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Outcome: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `suppressed`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; inside asResult / allSettled data the Result shape `{ ok, value|error }` is unchanged.
 Feature: core/all
   As a developer running several ops together
   I want their values back in the shape I gave them, with bounded concurrency and fail-fast
@@ -19,21 +25,21 @@ Feature: core/all
   Scenario: a tuple of ops gives a tuple of values typed per position
     Given ops returning 1, 2 and 3
     When `all([a, b, c])` is run
-    Then the result is `ok([1, 2, 3])`
+    Then the result is `{ kind: 'ok', value: [1, 2, 3] }`
     And the spec asserts the value type is `[number, number, number]`
 
   @B-Effect-coreconc01-22 @upstream:Effect.test.ts:1157
   Scenario: a record of ops gives a record typed per key
     Given ops returning 1, '2' and true under keys a, b, c
     When `all({ a, b, c })` is run
-    Then the result is `ok({ a: 1, b: '2', c: true })`
+    Then the result is `{ kind: 'ok', value: { a: 1, b: '2', c: true } }`
     And the spec asserts the value type is `{ a: number; b: string; c: boolean }`
 
   @B-Effect-coreconc01-15 @B-Result-coreother04-08 @upstream:Effect.test.ts:837 @upstream:Effect.test.ts:843 @upstream:Effect.test.ts:849 @upstream:Result.test.ts:398
   Scenario Outline: values come back in input order whatever the concurrency
     Given three ops finishing in the order c (1 ms), a (20 ms), b (5 ms) but listed as [a, b, c] returning 'a', 'b', 'c'
     When `all(ops, <options>)` is run and the clock advances by 20 ms
-    Then the result is `ok(['a', 'b', 'c'])`
+    Then the result is `{ kind: 'ok', value: ['a', 'b', 'c'] }`
 
     Examples:
       | options                         |
@@ -45,7 +51,7 @@ Feature: core/all
   @B-Effect-coreconc01-15 @B-Result-coreother04-08 @upstream:Effect.test.ts:1056 @upstream:Result.test.ts:398
   Scenario: the empty list and the empty record
     When `all([])` and `all({})` are run
-    Then the results are `ok([])` and `ok({})`
+    Then the results are `{ kind: 'ok', value: [] }` and `{ kind: 'ok', value: {} }`
     And no op, clock or signal was touched
 
   @B-Effect-coreconc01-20 @upstream:Effect.test.ts:1091
@@ -53,7 +59,7 @@ Feature: core/all
     Given `const sym = Symbol('s')` and the record `{ a: opReturning(1), [sym]: opReturning(2) }`
     When `all(record, { concurrency: <n> })` is run
     Then the result is an object with own keys 'a' then `sym` and values 1 and 2
-    And when one field fails with 'boom' the result is `err('boom')`
+    And when one field fails with 'boom' the result is `{ kind: 'failure', error: 'boom' }`
     And `allSettled(record)` gives `{ a: ok(1), [sym]: ok(2) }`
 
     Examples:
@@ -73,7 +79,7 @@ Feature: core/all
     Given `check(x)` returning `x % 2 === 1` after `sleep` of 20 ms for x = 1 and 0 ms otherwise
     And the body `const keep = await use(all(xs.map(check), { concurrency: 2 })); return xs.filter((_, i) => keep[i])`
     When it is run on [1, 2, 3, 4, 5] and the clock advances by 20 ms
-    Then the result is `ok([1, 3, 5])`
+    Then the result is `{ kind: 'ok', value: [1, 3, 5] }`
     And on [1, 2] with check(1) finishing last the kept values are [1] and the order matches the input
 
   @B-Effect-coreconc01-15 @D-61
@@ -90,7 +96,7 @@ Feature: core/all
     When `all([x, y])` is run
     Then the log starts with 'x start', 'y start' before any 'done'
     When the clock advances by 1 ms then by 49 ms
-    Then the log continues 'y done', 'x done' and the result is `ok(['a', 1])`
+    Then the log continues 'y done', 'x done' and the result is `{ kind: 'ok', value: ['a', 1] }`
 
   @B-Effect-coreconc01-86 @D-61 @upstream:Effect.test.ts:4032
   Scenario: with concurrency 1 x runs first and y after it (re-based sequential case)
@@ -98,19 +104,19 @@ Feature: core/all
     When `all([x, y], { concurrency: 1 })` is run
     Then the log is 'x start' only until the clock advanced 50 ms
     And then 'x done', 'y start', and after one more ms 'y done'
-    And the result is `ok(['a', 1])`
+    And the result is `{ kind: 'ok', value: ['a', 1] }`
 
   @B-Effect-coreconc01-86 @upstream:Effect.test.ts:4050 @upstream:Effect.test.ts:4067
   Scenario: concurrency 2 runs both at once and a failure of y aborts x
     Given x sleeping 50 ms with an abort listener logging 'abort x' and y failing with 'boom' at 10 ms
     When `all([x, y], { concurrency: 2 })` is run and the clock advances by 10 ms
-    Then 'abort x' was logged and the result is `err('boom')`
+    Then 'abort x' was logged and the result is `{ kind: 'failure', error: 'boom' }`
 
   @B-Effect-coreconc01-86 @upstream:Effect.test.ts:4085 @upstream:Effect.test.ts:4103
   Scenario: combining values is plain code over the result
     Given `x` returning 'a' and `y` returning 1
     When `map(all([x, y]), ([a, b]) => a + b)` is run
-    Then the result is `ok('a1')`
+    Then the result is `{ kind: 'ok', value: 'a1' }`
 
   @B-Effect-coreconc01-15 @upstream:Effect.test.ts:1056
   Scenario Outline: at most n ops run at once and the next starts when a slot frees
@@ -154,7 +160,7 @@ Feature: core/all
   Scenario: the first failure aborts the running ops and prevents later ones
     Given five ops where child i sleeps `i * 100` ms, then records i, and child 3 then fails with 'boom'
     When `all(children)` is run with unbounded concurrency and the clock advances to 300 ms
-    Then the result is `err('boom')` at 300 ms
+    Then the result is `{ kind: 'failure', error: 'boom' }` at 300 ms
     And each child records its index when its body runs after the sleep, so the recorded list is [1, 2, 3]
     And children 4 and 5 were aborted while sleeping and their bodies never ran
 
@@ -164,7 +170,7 @@ Feature: core/all
     When `all([c1, failing, c3, c4], { concurrency: 3 })` is run and the clock advances by 100 ms
     Then the abort listeners ran in start order: ['abort 1', 'abort 3']
     And 'start 4' was never logged
-    And the result is `err('boom')`
+    And the result is `{ kind: 'failure', error: 'boom' }`
     And `suppressed` is absent because those aborts were caused by `all` itself
 
   @B-Effect-coreconc01-17 @B-Effect-coreconc01-24 @D-38 @Q-B-coreconc03-10
@@ -181,7 +187,7 @@ Feature: core/all
     When `all` is run and the clock advances by 10 ms
     Then the run is still pending
     When the clock advances by 30 ms
-    Then 'sibling clean' was logged before the run settled with `err('boom')`
+    Then 'sibling clean' was logged before the run settled with `{ kind: 'failure', error: 'boom' }`
 
   @B-Cause-coreconc01-02 @upstream:Cause.test.ts:300 @upstream:Cause.test.ts:306 @upstream:Cause.test.ts:310
   Scenario: when only aborts end the run, the outcome is aborted with the first reason
@@ -196,7 +202,7 @@ Feature: core/all
   Scenario: a defect wins over a failure and the failure is suppressed
     Given one child failing with 'boom' and another throwing the error X at the same clock tick, in that order
     When `all([failing, throwing])` is settled
-    Then the outcome is `{ kind: 'defect', defect: X }` with `suppressed` equal to ['boom']
+    Then the outcome is `{ kind: 'defect', error: X }` with `suppressed` equal to ['boom']
 
   @B-Cause-coreconc01-03 @D-04 @upstream:Cause.test.ts:327
   Scenario: a failure wins over an independent abort and the abort is suppressed
@@ -210,7 +216,7 @@ Feature: core/all
     When `all` is settled
     Then the outcome is a defect whose value is an `AggregateError`
     And its `errors` is [X1, X2] (the identical instances, in that order)
-    And `run` of the same op rejects with that AggregateError
+    And `run` of the same op resolves `{ kind: 'defect', error }` with that AggregateError
 
   @B-Cause-coreconc01-03 @D-04 @upstream:Cause.test.ts:342
   Scenario: one aborted, one threw, two failed in one run
@@ -223,7 +229,7 @@ Feature: core/all
   Scenario: an external abort and a child whose cleanup throws
     Given a child whose abort cleanup throws the error C, a second child waiting, and a controller aborted with 'halt'
     When `all` is settled
-    Then the outcome is `{ kind: 'defect', defect: C, suppressed: ['halt'] }`
+    Then the outcome is `{ kind: 'defect', error: C, suppressed: ['halt'] }`
 
   @B-Effect-coreconc01-18 @D-04 @upstream:Effect.test.ts:918
   Scenario: an external abort arriving after a sibling already failed
@@ -236,13 +242,13 @@ Feature: core/all
   Scenario: a failure together with a sibling's cleanup defect
     Given a child failing with 'boom' and a sibling whose abort cleanup throws the error C
     When `all` is settled
-    Then the outcome is `{ kind: 'defect', defect: C, suppressed: ['boom'] }`
+    Then the outcome is `{ kind: 'defect', error: C, suppressed: ['boom'] }`
 
   @B-Effect-coreconc01-88 @D-04 @upstream:Effect.test.ts:4452
   Scenario Outline: recovery never hides a defect that came with a typed failure
     Given an `all` that ends with the failure 'boom' and the defect X together
     When it is wrapped as <wrapper> and settled
-    Then the outcome is `{ kind: 'defect', defect: X }`
+    Then the outcome is `{ kind: 'defect', error: X }`
     And the handler (a spy) was never called
 
     Examples:
@@ -256,7 +262,7 @@ Feature: core/all
   Scenario: a failure together with a sibling abort is still recoverable
     Given an `all` where one child fails with 'boom' and a sibling is aborted by `all` itself
     When it is wrapped as `orElse(all, () => 'recovered')`, `map(orElse(all, onFailure), onSuccess)` and `orElse(all, () => undefined)`
-    Then the results are `ok('recovered')`, the folded value, and `ok(undefined)`
+    Then the results are `{ kind: 'ok', value: 'recovered' }`, the folded value, and `{ kind: 'ok', value: undefined }`
     And each handler ran once
 
   @B-Effect-coreconc01-88 @D-04 @upstream:Effect.test.ts:4485
@@ -272,7 +278,7 @@ Feature: core/all
   Scenario Outline: any iterable of ops is accepted
     Given the ops a (returns 1) and b (returns 2) given as <iterable>
     When `all(iterable)` is run
-    Then the result is `ok([1, 2])`
+    Then the result is `{ kind: 'ok', value: [1, 2] }`
 
     Examples:
       | iterable                          |
@@ -295,20 +301,20 @@ Feature: core/all
     And the long-running op's abort cleanup throws the error C
     When `all(generator(), { concurrency: 2 })` is settled
     Then the running op was aborted and `all` waited for its cleanup
-    And the outcome is a defect; with no throwing cleanup it is `{ defect: P }`, with the throwing cleanup `defect` is C and `suppressed` is [P]
+    And the outcome is a defect; with no throwing cleanup it is `{ kind: 'defect', error: P }`, with the throwing cleanup `error` is C and `suppressed` is [P]
 
   @B-Effect-coreconc01-19 @core-A11 @D-61
   Scenario: a single-use generator is consumed per run
     Given an op built once as `const o = all(generatorOfTwoOps())`
     When `o` is run twice
-    Then the first result is `ok([1, 2])`
+    Then the first result is `{ kind: 'ok', value: [1, 2] }`
     And the second run sees an exhausted generator and gives `ok([])`
 
   @B-Effect-coreconc01-19 @D-61
   Scenario: a bounded run does not pull the iterable once the run has failed
     Given a generator that logs each pull, `concurrency: 1`, and the first op fails with 'boom'
     When `all(generator(), { concurrency: 1 })` is run
-    Then the result is `err('boom')` and only one pull was logged
+    Then the result is `{ kind: 'failure', error: 'boom' }` and only one pull was logged
 
   # ------------------------------------------------------------------ allSettled
 
@@ -346,13 +352,13 @@ Feature: core/all
   @B-Effect-coreconc01-23 @upstream:Effect.test.ts:1366 @upstream:Effect.test.ts:1373 @upstream:Effect.test.ts:1382
   Scenario: allSettled with an empty input and with every shape
     When `allSettled([])` and `allSettled({})` are run
-    Then the results are `ok([])` and `ok({})`
+    Then the results are `{ kind: 'ok', value: [] }` and `{ kind: 'ok', value: {} }`
 
   @B-Effect-coreconc01-23 @D-61
   Scenario: a defect still stops allSettled
     Given three children where child 2 throws the error X and child 3 is long running with an abort listener
     When `allSettled` is settled
-    Then the outcome is `{ kind: 'defect', defect: X }` and child 3 was aborted
+    Then the outcome is `{ kind: 'defect', error: X }` and child 3 was aborted
 
   @B-Effect-coreconc01-23 @D-61
   Scenario: a caller abort still stops allSettled
@@ -390,7 +396,7 @@ Feature: core/all
   Scenario: if one op fails the whole all fails with that failure
     Given ops a (returns 1) and b (fails with 'bad')
     When `all([a, b])` is run
-    Then the result is `err('bad')` with the identical failure value
+    Then the result is `{ kind: 'failure', error: 'bad' }` with the identical failure value
 
   # ------------------------------------------------------------------ exceptional
 
@@ -399,7 +405,7 @@ Feature: core/all
     Given three children with abort listeners that record `signal.reason`, each cleanup taking 20 ms
     When the controller is aborted with 'halt' and the clock advances by 20 ms
     Then each child recorded the reason 'halt'
-    And the run rejected with 'halt' only after the last cleanup finished
+    And the run resolved `{ kind: 'aborted', reason: 'halt' }` only after the last cleanup finished
 
   @B-Effect-coreconc01-16 @core-A6
   Scenario: no abort listener is left on the caller's signal
@@ -415,6 +421,7 @@ Feature: core/all
     Then no op body ran and the generator was not advanced
     When one of them is run twice
     Then each op body ran twice in total
+```
 
 Unit tests are generated from this BDD description.
 */
@@ -428,7 +435,7 @@ import type { Result } from '../src/result.ts';
 import { run } from '../src/run.ts';
 import { Tagged } from '../src/tagged.ts';
 import { map, mapError, orElse } from '../src/transform.ts';
-import type { AllOptions, Op, OpContext } from '../src/types.ts';
+import type { AllOptions, Op, OpContext, Outcome } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import { expectType } from './support/expect-type.ts';
 import { abortListenerCount } from './support/listeners.ts';
@@ -532,11 +539,11 @@ function finishedOf(log: string[]): number[] {
   return log.filter((entry) => entry.startsWith('done ')).map((entry) => Number(entry.slice(5)));
 }
 
-function valueOf<A, E>(result: Result<A, E>): A {
-  if (!result.ok) {
-    throw new Error('expected an ok result');
+function valueOf<A, E>(outcome: Outcome<A, E>): A {
+  if (outcome.kind !== 'ok') {
+    throw new Error('expected an ok outcome');
   }
-  return result.value;
+  return outcome.value;
 }
 
 describe('core/all', () => {
@@ -544,16 +551,16 @@ describe('core/all', () => {
 
   it('[B-Effect-coreconc01-22] a tuple of ops gives a tuple of values typed per position', async () => {
     const result = await run(all([returning(1), returning(2), returning(3)]));
-    expect(result).toEqual(ok([1, 2, 3]));
-    if (result.ok) {
+    expect(result).toEqual({ kind: 'ok', value: [1, 2, 3] });
+    if (result.kind === 'ok') {
       expectType<[number, number, number]>()(result.value);
     }
   });
 
   it('[B-Effect-coreconc01-22] a record of ops gives a record typed per key', async () => {
     const result = await run(all({ a: returning(1), b: returning('2'), c: returning(true) }));
-    expect(result).toEqual(ok({ a: 1, b: '2', c: true }));
-    if (result.ok) {
+    expect(result).toEqual({ kind: 'ok', value: { a: 1, b: '2', c: true } });
+    if (result.kind === 'ok') {
       expectType<{ a: number; b: string; c: boolean }>()(result.value);
     }
   });
@@ -577,8 +584,8 @@ describe('core/all', () => {
     const clock = manualClock();
     const controller = new AbortController();
     const ctx = { clock, signal: controller.signal };
-    expect(await run(all([]), {}, ctx)).toEqual(ok([]));
-    expect(await run(all({}), {}, ctx)).toEqual(ok({}));
+    expect(await run(all([]), {}, ctx)).toEqual({ kind: 'ok', value: [] });
+    expect(await run(all({}), {}, ctx)).toEqual({ kind: 'ok', value: {} });
     expect(clock.pending()).toBe(0);
     expect(abortListenerCount(controller.signal)).toBe(0);
     expect(controller.signal.aborted).toBe(false);
@@ -589,14 +596,14 @@ describe('core/all', () => {
       const sym = Symbol('s');
       const options: AllOptions = { concurrency };
       const result = await run(all({ a: returning(1), [sym]: returning(2) }, options));
-      expect(result.ok).toBe(true);
+      expect(result.kind).toBe('ok');
       const value = valueOf(result);
       expect(Reflect.ownKeys(value)).toEqual(['a', sym]);
       expect(Reflect.get(value, 'a')).toBe(1);
       expect(Reflect.get(value, sym)).toBe(2);
 
       const failed = await run(all({ a: returning(1), [sym]: failing('boom') }, options));
-      expect(failed).toEqual(err('boom'));
+      expect(failed).toEqual({ kind: 'failure', error: 'boom' });
 
       const settledRecord = valueOf(
         await run(allSettled({ a: returning(1), [sym]: returning(2) })),
@@ -699,7 +706,7 @@ describe('core/all', () => {
 
   it('[B-Effect-coreconc01-86] combining values is plain code over the result', async () => {
     const combined = map(all([returning('a'), returning(1)]), ([a, b]) => a + String(b));
-    expect(await run(combined)).toEqual(ok('a1'));
+    expect(await run(combined)).toEqual({ kind: 'ok', value: 'a1' });
   });
 
   for (const n of [1, 2, 3]) {
@@ -907,7 +914,9 @@ describe('core/all', () => {
     expect(errors).toHaveLength(2);
     expect(errors[0]).toBe(x1);
     expect(errors[1]).toBe(x2);
-    await expect(run(all([throwing(x1), throwing(x2)]))).rejects.toBeInstanceOf(AggregateError);
+    const viaRun = await run(all([throwing(x1), throwing(x2)]));
+    expect(viaRun.kind).toBe('defect');
+    expect(viaRun.kind === 'defect' && viaRun.error instanceof AggregateError).toBe(true);
   });
 
   it('[B-Cause-coreconc01-03] one aborted, one threw, two failed in one run', async () => {
@@ -1078,7 +1087,7 @@ describe('core/all', () => {
   ];
   for (const row of iterableRows) {
     it(`[B-Effect-coreconc01-19] any iterable of ops is accepted: ${row.name}`, async () => {
-      expect(await run(all(row.make()))).toEqual(ok([1, 2]));
+      expect(await run(all(row.make()))).toEqual({ kind: 'ok', value: [1, 2] });
     });
   }
 
@@ -1128,8 +1137,8 @@ describe('core/all', () => {
       yield returning(2);
     })();
     const o = all(source);
-    expect(await run(o)).toEqual(ok([1, 2]));
-    expect(await run(o)).toEqual(ok([]));
+    expect(await run(o)).toEqual({ kind: 'ok', value: [1, 2] });
+    expect(await run(o)).toEqual({ kind: 'ok', value: [] });
   });
 
   it('[B-Effect-coreconc01-19] a bounded run does not pull the iterable once the run has failed', async () => {
@@ -1141,7 +1150,7 @@ describe('core/all', () => {
       }
     };
     const result = await run(all(generator(), { concurrency: 1 }));
-    expect(result).toEqual(err('boom'));
+    expect(result).toEqual({ kind: 'failure', error: 'boom' });
     expect(log).toEqual(['pull 1']);
   });
 
@@ -1163,15 +1172,15 @@ describe('core/all', () => {
     });
     const result = await run(allSettled([a, b, c], { concurrency: 1 }));
     expect(log).toEqual(['one', 'two', 'three']);
-    expect(result).toEqual(ok([ok(1), err('boom'), ok(3)]));
+    expect(result).toEqual({ kind: 'ok', value: [ok(1), err('boom'), ok(3)] });
   });
 
   it('[B-Effect-coreconc01-23] allSettled on a record gives one Result per key in key order', async () => {
     const result = await run(
       allSettled({ a: returning(1), b: failing('boom'), c: returning(true) }),
     );
-    expect(result).toEqual(ok({ a: ok(1), b: err('boom'), c: ok(true) }));
-    if (result.ok) {
+    expect(result).toEqual({ kind: 'ok', value: { a: ok(1), b: err('boom'), c: ok(true) } });
+    if (result.kind === 'ok') {
       expectType<{
         a: Result<number, never>;
         b: Result<never, string>;
@@ -1212,9 +1221,9 @@ describe('core/all', () => {
   });
 
   it('[B-Effect-coreconc01-23] allSettled with an empty input and with every shape', async () => {
-    expect(await run(allSettled([]))).toEqual(ok([]));
-    expect(await run(allSettled({}))).toEqual(ok({}));
-    expect(await run(allSettled(new Set([returning(1)])))).toEqual(ok([ok(1)]));
+    expect(await run(allSettled([]))).toEqual({ kind: 'ok', value: [] });
+    expect(await run(allSettled({}))).toEqual({ kind: 'ok', value: {} });
+    expect(await run(allSettled(new Set([returning(1)])))).toEqual({ kind: 'ok', value: [ok(1)] });
   });
 
   it('[B-Effect-coreconc01-23] a defect still stops allSettled', async () => {
@@ -1269,8 +1278,8 @@ describe('core/all', () => {
   it('[B-Effect-coreconc01-17] if one op fails the whole all fails with that failure', async () => {
     const bad = { code: 'bad' };
     const result = await run(all([returning(1), failing(bad)]));
-    expect(result.ok).toBe(false);
-    expect(result.ok ? undefined : result.error).toBe(bad);
+    expect(result.kind).toBe('failure');
+    expect(result.kind === 'failure' ? result.error : undefined).toBe(bad);
   });
 
   // ------------------------------------------------------------------ exceptional
@@ -1321,7 +1330,7 @@ describe('core/all', () => {
       const longLived = new AbortController();
       for (let i = 0; i < 10_000; i += 1) {
         const result = await run(all([returning(i)]), {}, { signal: longLived.signal });
-        if (!result.ok || result.value[0] !== i) {
+        if (result.kind !== 'ok' || result.value[0] !== i) {
           throw new Error(`run ${String(i)} did not produce its value`);
         }
       }
@@ -1349,8 +1358,8 @@ describe('core/all', () => {
     expect(typeof o).toBe('function');
     expect(typeof fromGenerator).toBe('function');
     expect(typeof settledOp).toBe('function');
-    expect(await run(o)).toEqual(ok([0, 1]));
-    expect(await run(o)).toEqual(ok([0, 1]));
+    expect(await run(o)).toEqual({ kind: 'ok', value: [0, 1] });
+    expect(await run(o)).toEqual({ kind: 'ok', value: [0, 1] });
     expect(counters.map((c) => c.n)).toEqual([2, 2]);
   });
 });

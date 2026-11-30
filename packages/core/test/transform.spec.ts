@@ -1,4 +1,10 @@
 /*
+# core/transform
+
+Package `@better-effect/core`, unit `transform`: `map`, `mapError`, `tap`, `orElse` (and the shared rule for values returned by a callback).
+
+```gherkin
+# Phase 3 sweep (T-608, DL-27, CF-04): `run` never rejects and resolves the Outcome: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', error }` (original thrown object), `{ kind: 'aborted', reason }`, each with optional `suppressed`. Shorthand `ok(v)` / `err(e)` in a Then line about a run or settle result means the kind forms; inside asResult / allSettled data the Result shape `{ ok, value|error }` is unchanged.
 Feature: core/transform
   As a developer composing ops
   I want to transform the value, the typed failure, or replace a failure
@@ -9,7 +15,7 @@ Feature: core/transform
   #   "an op that returns v"        = op()(async () => v)
   #   "an op that fails with e"     = op<{ errors: E }>()(async ({ fail }) => fail(e))
   #   "an op that throws x"         = op()(async () => { throw x })
-  #   "run(o)" resolves Result; "settle(o)" is the Outcome reported by `settle`
+  #   "run(o)" resolves the Outcome (`{ kind: 'ok' | 'failure' | 'defect' | 'aborted' }`, DL-27); "settle(o)" is the Outcome reported by `settle`
   #   "manual clock" / "deferred" / "gate" are the local test helpers of the core specs
   #   Every callback below is a spy that records its arguments and its `this`.
   #   Building an op never calls anything; only calling the op does.
@@ -20,7 +26,7 @@ Feature: core/transform
   Scenario: map turns the value of a successful op
     Given an op that returns 5
     When it is wrapped as `map(source, (n) => n * 2)` and run
-    Then the result is `ok(10)`
+    Then the result is `{ kind: 'ok', value: 10 }`
     And the callback was called exactly once
 
   @B-Effect-coreconc02-03 @upstream:EffectEager.test.ts:198
@@ -28,14 +34,14 @@ Feature: core/transform
     Given an op that sleeps 1 ms on the run clock and then returns 10
     And the run uses a manual clock
     When `map(source, (n) => n + 5)` is run and the clock advances by 1 ms
-    Then the result is `ok(15)`
+    Then the result is `{ kind: 'ok', value: 15 }`
     And before the clock advanced the callback had not been called
 
   @B-Effect-coreconc02-03 @B-Result-coreother04-05 @upstream:EffectEager.test.ts:213 @upstream:Result.test.ts:208
   Scenario: map is skipped for a typed failure
     Given an op that fails with the string 'error'
     When it is wrapped as `map(source, f)` and run
-    Then the result is `err('error')` with the identical failure value
+    Then the result is `{ kind: 'failure', error: 'error' }` with the identical failure value
     And `f` was never called
 
   @B-Effect-coreconc01-85 @upstream:Effect.test.ts:4004
@@ -75,14 +81,14 @@ Feature: core/transform
   Scenario: mapError leaves a successful op alone
     Given an op that returns 5
     When it is wrapped as `mapError(source, g)` and run
-    Then the result is `ok(5)`
+    Then the result is `{ kind: 'ok', value: 5 }`
     And `g` was never called
 
   @B-Effect-coreconc02-04 @B-Result-coreother04-05 @upstream:EffectEager.test.ts:291 @upstream:EffectEager.test.ts:311
   Scenario: mapError rewrites a typed failure
     Given an op that fails with 'original error'
     When it is wrapped as `mapError(source, (e) => e.toUpperCase())` and run
-    Then the result is `err('ORIGINAL ERROR')`
+    Then the result is `{ kind: 'failure', error: 'ORIGINAL ERROR' }`
     And the callback received 'original error' exactly once
 
   @B-Effect-coreconc02-04 @upstream:EffectEager.test.ts:322
@@ -90,7 +96,7 @@ Feature: core/transform
     Given an op that sleeps 10 ms and then fails with 'late'
     And the run uses a manual clock
     When `mapError(source, (e) => 'wrapped:' + e)` is run and the clock advances by 10 ms
-    Then the result is `err('wrapped:late')`
+    Then the result is `{ kind: 'failure', error: 'wrapped:late' }`
 
   @B-Effect-coreconc02-04 @upstream:EffectEager.test.ts:340
   Scenario Outline: both sides combined run exactly one callback
@@ -101,8 +107,8 @@ Feature: core/transform
 
     Examples:
       | source           | f_calls | g_calls | result       |
-      | returns 3        | 1       | 0       | ok(6)        |
-      | fails with 'bad' | 0       | 1       | err('BAD')   |
+      | returns 3        | 1       | 0       | { kind: 'ok', value: 6 }        |
+      | fails with 'bad' | 0       | 1       | { kind: 'failure', error: 'BAD' }   |
 
   @B-Effect-coreconc01-82 @upstream:Effect.test.ts:3874
   Scenario: a per-tag tap recipe built on mapError runs only for its tag
@@ -120,7 +126,7 @@ Feature: core/transform
     And a tap callback that records its argument and returns 'ignored'
     When `tap(source, callback)` is run
     Then the callback was called once with 'v'
-    And the result is `ok('v')`, not 'ignored'
+    And the result is `{ kind: 'ok', value: 'v' }`, not 'ignored'
 
   @B-Result-coreother04-06
   Scenario: tap waits for an asynchronous callback before the value passes on
@@ -129,14 +135,14 @@ Feature: core/transform
     When `tap(source, callback)` is run and the gate has not opened
     Then the run is still pending
     When the gate opens
-    Then the result is `ok('v')`
+    Then the result is `{ kind: 'ok', value: 'v' }`
 
   @B-Result-coreother04-06 @upstream:Result.test.ts:242
   Scenario: tap is not called for a typed failure
     Given an op that fails with 'nope'
     When `tap(source, f)` is run
     Then `f` was never called
-    And the result is `err('nope')` with the identical failure value
+    And the result is `{ kind: 'failure', error: 'nope' }` with the identical failure value
 
   # ------------------------------------------------------------------ orElse
 
@@ -144,21 +150,21 @@ Feature: core/transform
   Scenario: orElse passes a success through without calling the handler
     Given an op that returns 42
     When `orElse(source, h)` is run
-    Then the result is `ok(42)`
+    Then the result is `{ kind: 'ok', value: 42 }`
     And `h` was never called
 
   @B-Effect-coreconc02-05 @B-Result-coreother04-07 @upstream:EffectEager.test.ts:365
   Scenario: orElse with a plain value handler recovers
     Given an op that fails with 'original error'
     When `orElse(source, (e) => 'recovered: ' + e)` is run
-    Then the result is `ok('recovered: original error')`
+    Then the result is `{ kind: 'ok', value: 'recovered: original error' }`
 
   @B-Effect-coreconc02-05 @upstream:EffectEager.test.ts:373
   Scenario: orElse after a delay on the manual clock
     Given an op that sleeps 20 ms and then fails with 'slow'
     And the run uses a manual clock
     When `orElse(source, (e) => 'recovered: ' + e)` is run and the clock advances by 20 ms
-    Then the result is `ok('recovered: slow')`
+    Then the result is `{ kind: 'ok', value: 'recovered: slow' }`
     And the handler had not been called before the clock advanced
 
   @B-Effect-coreconc01-83 @B-Result-coreother04-07 @Q-API-core-01 @upstream:Effect.test.ts:3920
@@ -166,14 +172,14 @@ Feature: core/transform
     Given an op that fails with 'e1'
     And a handler that returns an op that fails with 'e2'
     When `orElse(source, handler)` is run
-    Then the result is `err('e2')`
+    Then the result is `{ kind: 'failure', error: 'e2' }`
 
   @B-Effect-coreconc01-83 @B-Result-coreother04-07 @Q-API-core-01 @upstream:Effect.test.ts:4148
   Scenario: orElse handler returning an op that succeeds ends ok with its value
     Given an op that fails with 'e1'
     And a handler that returns an op that returns 'second'
     When `orElse(source, handler)` is run
-    Then the result is `ok('second')`
+    Then the result is `{ kind: 'ok', value: 'second' }`
 
   @B-Effect-coreconc01-83 @Q-API-core-01
   Scenario: the op returned by a handler runs with the same deps and context
@@ -191,24 +197,24 @@ Feature: core/transform
 
     Examples:
       | failure                | result                              |
-      | { _tag: 'ErrorA' }     | ok('fixed')                         |
+      | { _tag: 'ErrorA' }     | { kind: 'ok', value: 'fixed' }                         |
       | { _tag: 'ErrorB' }     | err with the identical object       |
-      | 'e1'                   | err('e1')                           |
+      | 'e1'                   | { kind: 'failure', error: 'e1' }                           |
 
   @B-Effect-coreconc01-83 @upstream:Effect.test.ts:4404 @upstream:Effect.test.ts:4409
   Scenario: a non-matching failure can be sent on to a chained fallback
     Given an op that fails with { _tag: 'ErrorB' }
     And `orElse(orElse(source, conditionalHandlerForA), (e) => 'fallback')`
     When it is run
-    Then the result is `ok('fallback')`
+    Then the result is `{ kind: 'ok', value: 'fallback' }`
     And the inner handler was called once and the outer handler was called once with the failure it passed on
 
   @B-Effect-coreconc01-83 @upstream:Effect.test.ts:4573 @upstream:Effect.test.ts:4578
   Scenario: orElse on success passes the value and a handler that re-fails with the same error leaves it unchanged
     Given an op that returns 1 and an op that fails with 'same'
     When each is wrapped in `orElse(source, (e) => opThatFailsWith(e))` and run
-    Then the first result is `ok(1)` with no handler call
-    And the second result is `err('same')`, the same failure value
+    Then the first result is `{ kind: 'ok', value: 1 }` with no handler call
+    And the second result is `{ kind: 'failure', error: 'same' }`, the same failure value
 
   @B-Effect-coreconc01-83 @Q-API-core-01
   Scenario: an asynchronous handler is awaited before it decides
@@ -217,21 +223,21 @@ Feature: core/transform
     When `orElse(source, handler)` is run and the gate has not opened
     Then the run is pending
     When the gate opens
-    Then the result is `ok('late value')`
+    Then the result is `{ kind: 'ok', value: 'late value' }`
 
   @B-Effect-coreconc01-83 @Q-API-core-01
   Scenario: a handler may return an op wrapped in a promise
     Given an op that fails with 'e1'
     And an async handler that resolves to an op returning 'from op'
     When `orElse(source, handler)` is run
-    Then the result is `ok('from op')`
+    Then the result is `{ kind: 'ok', value: 'from op' }`
 
   @B-Effect-coreconc01-79 @upstream:Effect.test.ts:3669 @upstream:Effect.test.ts:3675
   Scenario: dropping a failure with an undefined-returning handler
     Given an op that fails with 'boom'
     And the global console methods are spies
     When `orElse(source, () => undefined)` is run
-    Then the result is `ok(undefined)`
+    Then the result is `{ kind: 'ok', value: undefined }`
     And no console method was called
     And an op that returns 1 wrapped the same way still gives `ok(1)`
 
@@ -256,26 +262,26 @@ Feature: core/transform
     When the recipe is run
     Then neither handler has been called yet
     When the clock advances by 5 ms
-    Then the result is `ok('got failed with bad')` and each handler ran at most once
+    Then the result is `{ kind: 'ok', value: 'got failed with bad' }` and each handler ran at most once
 
   @B-Effect-coreconc02-06 @upstream:EffectEager.test.ts:449
   Scenario: the folding recipe can be run twice and picks one branch each time
     Given the folding recipe over an op that returns 'a' on the first call and fails with 'b' on the second
     When the same wrapped op is run twice
-    Then the first result is `ok('got a')` and the second is `ok('got failed with b')`
+    Then the first result is `{ kind: 'ok', value: 'got a' }` and the second is `{ kind: 'ok', value: 'got failed with b' }`
     And over both runs each handler was called once
 
   @B-Effect-coreconc01-84 @upstream:Effect.test.ts:3982
   Scenario: a throwing handler in the match recipe is a defect
     Given the recipe `map(orElse(sub, onFailure), onSuccess)` where `onSuccess` throws the error E1
     When `sub` returns 1 and the recipe is settled
-    Then the outcome is `{ kind: 'defect', defect: E1 }` with the identical error instance
+    Then the outcome is `{ kind: 'defect', error: E1 }` with the identical error instance
 
   @B-Effect-coreconc01-84 @upstream:Effect.test.ts:3994
   Scenario: a defect of the source never reaches the failure handler
     Given the match recipe and a source that throws the error E2
     When the recipe is settled
-    Then the outcome is `{ kind: 'defect', defect: E2 }`
+    Then the outcome is `{ kind: 'defect', error: E2 }`
     And neither `onFailure` nor `onSuccess` was called
 
   @B-Effect-coreconc01-89 @upstream:Effect.test.ts:4509
@@ -283,7 +289,7 @@ Feature: core/transform
     Given candidates 'first' (fails with 'e1'), 'second' (returns 'success') and 'third' (returns 'never')
     And the chain `orElse(first, () => orElse(second, () => third))`
     When it is run
-    Then the result is `ok('success')`
+    Then the result is `{ kind: 'ok', value: 'success' }`
     And only 'first' and 'second' ran, in that order
 
   @B-Effect-coreconc01-89 @upstream:Effect.test.ts:4528
@@ -291,7 +297,7 @@ Feature: core/transform
     Given three candidate ops failing with 'e1', 'e2', 'e3'
     And a helper `firstSuccess(candidates)` written as a body that loops over the candidates, tries each candidate in order with `orElse` and returns the first value
     When it is run
-    Then the result is `err('e3')`
+    Then the result is `{ kind: 'failure', error: 'e3' }`
     And the same holds for the nested `orElse` chain over the same candidates
 
   @B-Effect-coreconc01-89 @upstream:Effect.test.ts:4539
@@ -340,16 +346,16 @@ Feature: core/transform
   Scenario: the handler is not called when the read succeeds, and may return another op
     Given `readKey('PORT', { PORT: '80' })` returns '80'
     When `orElse(readKey('PORT', env), (error) => readKey('FALLBACK_PORT', env))` is run
-    Then the result is `ok('80')` and the handler was not called
+    Then the result is `{ kind: 'ok', value: '80' }` and the handler was not called
     When the env lacks PORT but has FALLBACK_PORT '81'
-    Then the result is `ok('81')`
+    Then the result is `{ kind: 'ok', value: '81' }`
 
   @B-Config-coreother01-08 @upstream:Config.test.ts:400 @upstream:Config.test.ts:1132 @upstream:Config.test.ts:1150 @upstream:Config.test.ts:1164 @upstream:Config.test.ts:1228
   Scenario: sequential reads fail with their own path
     Given a body that reads 'HOST' then 'PORT' with `use`, each op failing with its own ConfigProblem path
     When the env lacks 'PORT' only
     Then the run ends with the failure whose path is 'PORT'
-    And wrapping the body with `orElse(…, (e) => e.path)` ends `ok('PORT')`
+    And wrapping the body with `orElse(…, (e) => e.path)` ends `{ kind: 'ok', value: 'PORT' }`
 
   # ------------------------------------------------------------------ invalid: defects and aborts pass through
 
@@ -385,7 +391,7 @@ Feature: core/transform
   Scenario: mapError leaves an ok outcome untouched
     Given an op that returns 'v'
     When `mapError(source, f)` is run
-    Then the result is `ok('v')` and `f` was never called
+    Then the result is `{ kind: 'ok', value: 'v' }` and `f` was never called
 
   # ------------------------------------------------------------------ exceptional: throwing callbacks
 
@@ -394,8 +400,8 @@ Feature: core/transform
     Given an op that <source>
     And the callback of <combinator> throws the object T
     When the wrapped op is settled
-    Then the outcome is `{ kind: 'defect', defect: T }` with the identical object
-    And `run` of the same op rejects with T
+    Then the outcome is `{ kind: 'defect', error: T }` with the identical object
+    And `run` of the same op resolves `{ kind: 'defect', error: T }` with that same object
 
     Examples:
       | combinator | source          |
@@ -409,7 +415,7 @@ Feature: core/transform
     Given an op that <source>
     And the callback of <combinator> returns a promise rejected with the object T
     When the wrapped op is settled
-    Then the outcome is `{ kind: 'defect', defect: T }`
+    Then the outcome is `{ kind: 'defect', error: T }`
 
     Examples:
       | combinator | source         |
@@ -444,7 +450,7 @@ Feature: core/transform
     And the outermost layer (index 20 000) has a handler that throws the error LAST
     And the whole chain is wrapped in an op body whose `finally` increments a counter
     When it is settled
-    Then the outcome is `{ kind: 'defect', defect: LAST }` with the identical error
+    Then the outcome is `{ kind: 'defect', error: LAST }` with the identical error
     And no RangeError for stack depth occurred
     And the counter is exactly 1
 
@@ -453,6 +459,7 @@ Feature: core/transform
     Given `orElse(orElse(failing, () => { throw T }), spyOuter)`
     When it is settled
     Then the outcome is a defect with T and `spyOuter` was never called
+```
 
 Unit tests are generated from this BDD description.
 */
@@ -485,14 +492,14 @@ function settleOf<A, E, R extends object>(target: Op<A, E, R>): Op<Outcome<A, E>
       if (signal?.aborted === true && Object.is(thrown, signal.reason)) {
         return ok({ kind: 'aborted' as const, reason: thrown });
       }
-      return ok({ kind: 'defect' as const, defect: thrown });
+      return ok({ kind: 'defect' as const, error: thrown });
     }
   };
 }
 
 async function settle<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Outcome<A, E>> {
   const result = await run(settleOf(target), {}, ctx);
-  if (!result.ok) {
+  if (result.kind !== 'ok') {
     throw new Error('settle never fails');
   }
   return result.value;
@@ -502,15 +509,6 @@ function flush(): Promise<void> {
   return new Promise((resolve) => {
     setImmediate(resolve);
   });
-}
-
-async function rejection(call: () => Promise<unknown>): Promise<{ readonly thrown: unknown }> {
-  try {
-    await call();
-  } catch (thrown) {
-    return { thrown };
-  }
-  throw new Error('expected a rejection');
 }
 
 /** Counts calls and remembers the arguments of each call. */
@@ -574,7 +572,7 @@ describe('core/transform', () => {
   it('[B-Effect-coreconc02-03] map turns the value of a successful op', async () => {
     const f = spy((n: number) => n * 2);
     const result = await run(map(returns(5), f.fn), {});
-    expect(result).toEqual({ ok: true, value: 10 });
+    expect(result).toEqual({ kind: 'ok', value: 10 });
     expect(f.calls.length).toBe(1);
   });
 
@@ -589,14 +587,14 @@ describe('core/transform', () => {
     await flush();
     expect(f.calls.length).toBe(0);
     await clock.advance(1);
-    expect(await pending).toEqual({ ok: true, value: 15 });
+    expect(await pending).toEqual({ kind: 'ok', value: 15 });
     expect(f.calls.length).toBe(1);
   });
 
   it('[B-Effect-coreconc02-03] map is skipped for a typed failure', async () => {
     const f = spy((n: never) => n);
     const result = await run(map(failsWith('error'), f.fn), {});
-    expect(result).toEqual({ ok: false, error: 'error' });
+    expect(result).toEqual({ kind: 'failure', error: 'error' });
     expect(f.calls.length).toBe(0);
   });
 
@@ -604,8 +602,8 @@ describe('core/transform', () => {
   it('[B-Effect-coreconc02-03] map is skipped for a typed failure object and keeps its identity', async () => {
     const f = spy((n: never) => n);
     const result = await run(map(failsWith(failure), f.fn), {});
-    expect(result.ok).toBe(false);
-    expect(result.ok ? undefined : result.error).toBe(failure);
+    expect(result.kind).toBe('failure');
+    expect(result.kind === 'failure' ? result.error : undefined).toBe(failure);
     expect(f.calls.length).toBe(0);
   });
 
@@ -622,62 +620,67 @@ describe('core/transform', () => {
       let succeeded: boolean;
       switch (row) {
         case 'map/0':
-          succeeded = (
-            await run(
-              map(returns(7), function (this: unknown) {
-                seen.push({ args: arguments.length, self: this, extras: [] });
-                return 1;
-              }),
-              {},
-            )
-          ).ok;
+          succeeded =
+            (
+              await run(
+                map(returns(7), function (this: unknown) {
+                  seen.push({ args: arguments.length, self: this, extras: [] });
+                  return 1;
+                }),
+                {},
+              )
+            ).kind === 'ok';
           break;
         case 'map/3':
-          succeeded = (
-            await run(
-              map(returns(7), function (this: unknown, _a: number, b?: unknown, c?: unknown) {
-                seen.push({ args: arguments.length, self: this, extras: [b, c] });
-                return 1;
-              }),
-              {},
-            )
-          ).ok;
+          succeeded =
+            (
+              await run(
+                map(returns(7), function (this: unknown, _a: number, b?: unknown, c?: unknown) {
+                  seen.push({ args: arguments.length, self: this, extras: [b, c] });
+                  return 1;
+                }),
+                {},
+              )
+            ).kind === 'ok';
           break;
         case 'tap/2':
-          succeeded = (
-            await run(
-              tap(returns(7), function (this: unknown, _a: number, b?: unknown) {
-                seen.push({ args: arguments.length, self: this, extras: [b] });
-                return 1;
-              }),
-              {},
-            )
-          ).ok;
+          succeeded =
+            (
+              await run(
+                tap(returns(7), function (this: unknown, _a: number, b?: unknown) {
+                  seen.push({ args: arguments.length, self: this, extras: [b] });
+                  return 1;
+                }),
+                {},
+              )
+            ).kind === 'ok';
           break;
         case 'mapError/2':
-          succeeded = (
-            await run(
-              mapError(failsWith('x'), function (this: unknown, _a: string, b?: unknown) {
-                seen.push({ args: arguments.length, self: this, extras: [b] });
-                return 'y';
-              }),
-              {},
-            )
-          ).ok;
+          succeeded =
+            (
+              await run(
+                mapError(failsWith('x'), function (this: unknown, _a: string, b?: unknown) {
+                  seen.push({ args: arguments.length, self: this, extras: [b] });
+                  return 'y';
+                }),
+                {},
+              )
+            ).kind === 'ok';
           break;
         case 'orElse/4':
-          succeeded = (
-            await run(
-              orElse(
-                failsWith('x'),
-                function (this: unknown, _a: string, b?: unknown, c?: unknown, d?: unknown) {
-                  seen.push({ args: arguments.length, self: this, extras: [b, c, d] });
-                  return 'y';
-                },
-              ),
-              {},
-            )
-          ).ok;
+          succeeded =
+            (
+              await run(
+                orElse(
+                  failsWith('x'),
+                  function (this: unknown, _a: string, b?: unknown, c?: unknown, d?: unknown) {
+                    seen.push({ args: arguments.length, self: this, extras: [b, c, d] });
+                    return 'y';
+                  },
+                ),
+                {},
+              )
+            ).kind === 'ok';
           break;
       }
       expect(seen.length).toBe(1);
@@ -694,8 +697,8 @@ describe('core/transform', () => {
       map(returns(1), () => promise),
       {},
     );
-    expect(result.ok).toBe(true);
-    expect(result.ok ? result.value : undefined).toBe(promise);
+    expect(result.kind).toBe('ok');
+    expect(result.kind === 'ok' ? result.value : undefined).toBe(promise);
   });
 
   it('[B-Effect-coreconc02-03] a function returned by a map callback is not run as an op', async () => {
@@ -704,8 +707,8 @@ describe('core/transform', () => {
       map(returns(1), () => inner.fn),
       {},
     );
-    expect(result.ok).toBe(true);
-    expect(result.ok ? result.value : undefined).toBe(inner.fn);
+    expect(result.kind).toBe('ok');
+    expect(result.kind === 'ok' ? result.value : undefined).toBe(inner.fn);
     expect(inner.calls.length).toBe(0);
   });
 
@@ -714,14 +717,14 @@ describe('core/transform', () => {
   it('[B-Effect-coreconc02-04] mapError leaves a successful op alone', async () => {
     const g = spy((e: never) => e);
     const result = await run(mapError(returns(5), g.fn), {});
-    expect(result).toEqual({ ok: true, value: 5 });
+    expect(result).toEqual({ kind: 'ok', value: 5 });
     expect(g.calls.length).toBe(0);
   });
 
   it('[B-Effect-coreconc02-04] mapError rewrites a typed failure', async () => {
     const g = spy((e: string) => e.toUpperCase());
     const result = await run(mapError(failsWith('original error'), g.fn), {});
-    expect(result).toEqual({ ok: false, error: 'ORIGINAL ERROR' });
+    expect(result).toEqual({ kind: 'failure', error: 'ORIGINAL ERROR' });
     expect(g.calls).toEqual([['original error']]);
   });
 
@@ -737,12 +740,17 @@ describe('core/transform', () => {
       { clock },
     );
     await clock.advance(10);
-    expect(await pending).toEqual({ ok: false, error: 'wrapped:late' });
+    expect(await pending).toEqual({ kind: 'failure', error: 'wrapped:late' });
   });
 
   const bothRows = [
-    { source: 'returns 3', fCalls: 1, gCalls: 0, expected: { ok: true, value: 6 } },
-    { source: "fails with 'bad'", fCalls: 0, gCalls: 1, expected: { ok: false, error: 'BAD' } },
+    { source: 'returns 3', fCalls: 1, gCalls: 0, expected: { kind: 'ok', value: 6 } },
+    {
+      source: "fails with 'bad'",
+      fCalls: 0,
+      gCalls: 1,
+      expected: { kind: 'failure', error: 'BAD' },
+    },
   ] as const;
   for (const row of bothRows) {
     it(`[B-Effect-coreconc02-04] both sides combined run exactly one callback (${row.source})`, async () => {
@@ -771,13 +779,13 @@ describe('core/transform', () => {
     const denied = new Denied();
     const first = await run(recipe(failsWith(notFound)), {});
     expect(seen).toEqual(['A']);
-    expect(first.ok ? undefined : first.error).toBe(notFound);
+    expect(first.kind === 'failure' ? first.error : undefined).toBe(notFound);
     const second = await run(recipe(failsWith(denied)), {});
     expect(seen).toEqual(['A']);
-    expect(second.ok ? undefined : second.error).toBe(denied);
+    expect(second.kind === 'failure' ? second.error : undefined).toBe(denied);
     const third = await run(recipe(failsWith('untagged')), {});
     expect(seen).toEqual(['A']);
-    expect(third).toEqual({ ok: false, error: 'untagged' });
+    expect(third).toEqual({ kind: 'failure', error: 'untagged' });
   });
 
   // ---------------------------------------------------------------- tap
@@ -786,7 +794,7 @@ describe('core/transform', () => {
     const f = spy<[string], string>(() => 'ignored');
     const result = await run(tap(returns('v'), f.fn), {});
     expect(f.calls).toEqual([['v']]);
-    expect(result).toEqual({ ok: true, value: 'v' });
+    expect(result).toEqual({ kind: 'ok', value: 'v' });
   });
 
   it('[B-Result-coreother04-06] tap waits for an asynchronous callback before the value passes on', async () => {
@@ -802,14 +810,14 @@ describe('core/transform', () => {
     await flush();
     expect(finished).toBe(false);
     gate.resolve(undefined);
-    expect(await pending).toEqual({ ok: true, value: 'v' });
+    expect(await pending).toEqual({ kind: 'ok', value: 'v' });
   });
 
   it('[B-Result-coreother04-06] tap is not called for a typed failure', async () => {
     const f = spy<[never], number>(() => 1);
     const result = await run(tap(failsWith('nope'), f.fn), {});
     expect(f.calls.length).toBe(0);
-    expect(result).toEqual({ ok: false, error: 'nope' });
+    expect(result).toEqual({ kind: 'failure', error: 'nope' });
   });
 
   // ---------------------------------------------------------------- orElse
@@ -817,7 +825,7 @@ describe('core/transform', () => {
   it('[B-Effect-coreconc02-05] orElse passes a success through without calling the handler', async () => {
     const h = spy<[never], number>(() => 0);
     const result = await run(orElse(returns(42), h.fn), {});
-    expect(result).toEqual({ ok: true, value: 42 });
+    expect(result).toEqual({ kind: 'ok', value: 42 });
     expect(h.calls.length).toBe(0);
   });
 
@@ -826,7 +834,7 @@ describe('core/transform', () => {
       orElse(failsWith('original error'), (e) => 'recovered: ' + e),
       {},
     );
-    expect(result).toEqual({ ok: true, value: 'recovered: original error' });
+    expect(result).toEqual({ kind: 'ok', value: 'recovered: original error' });
   });
 
   it('[B-Effect-coreconc02-05] orElse after a delay on the manual clock', async () => {
@@ -840,7 +848,7 @@ describe('core/transform', () => {
     await flush();
     expect(h.calls.length).toBe(0);
     await clock.advance(20);
-    expect(await pending).toEqual({ ok: true, value: 'recovered: slow' });
+    expect(await pending).toEqual({ kind: 'ok', value: 'recovered: slow' });
     expect(h.calls.length).toBe(1);
   });
 
@@ -849,7 +857,7 @@ describe('core/transform', () => {
       orElse(failsWith('e1'), () => failsWith('e2')),
       {},
     );
-    expect(result).toEqual({ ok: false, error: 'e2' });
+    expect(result).toEqual({ kind: 'failure', error: 'e2' });
   });
 
   it('[B-Effect-coreconc01-83] orElse handler returning an op that succeeds ends ok with its value', async () => {
@@ -857,7 +865,7 @@ describe('core/transform', () => {
       orElse(failsWith('e1'), () => returns('second')),
       {},
     );
-    expect(result).toEqual({ ok: true, value: 'second' });
+    expect(result).toEqual({ kind: 'ok', value: 'second' });
   });
 
   it('[B-Effect-coreconc01-83] the op returned by a handler runs with the same deps and context', async () => {
@@ -875,7 +883,7 @@ describe('core/transform', () => {
       { greeting: 'hi' },
       { signal: controller.signal, clock: manualClock(1000) },
     );
-    expect(result.ok).toBe(true);
+    expect(result.kind).toBe('ok');
     expect(seen.greeting).toBe('hi');
     expect(Object.is(seen.signal, controller.signal)).toBe(true);
     expect(seen.at).toBe(1000);
@@ -895,10 +903,10 @@ describe('core/transform', () => {
         {},
       );
       if (row.fixed) {
-        expect(result).toEqual({ ok: true, value: 'fixed' });
+        expect(result).toEqual({ kind: 'ok', value: 'fixed' });
       } else {
-        expect(result.ok).toBe(false);
-        expect(result.ok ? undefined : result.error).toBe(row.failure);
+        expect(result.kind).toBe('failure');
+        expect(result.kind === 'failure' ? result.error : undefined).toBe(row.failure);
       }
     });
   }
@@ -908,7 +916,7 @@ describe('core/transform', () => {
     const inner = spy((e: unknown) => (isErrorA(e) ? 'fixed' : failsWith(e)));
     const outer = spy<[unknown], string>(() => 'fallback');
     const result = await run(orElse(orElse(failsWith<unknown>(failure), inner.fn), outer.fn), {});
-    expect(result).toEqual({ ok: true, value: 'fallback' });
+    expect(result).toEqual({ kind: 'ok', value: 'fallback' });
     expect(inner.calls.length).toBe(1);
     expect(outer.calls.length).toBe(1);
     expect(outer.calls[0]?.[0]).toBe(failure);
@@ -917,10 +925,10 @@ describe('core/transform', () => {
   it('[B-Effect-coreconc01-83] orElse on success passes the value and a handler that re-fails with the same error leaves it unchanged', async () => {
     const h = spy((e: string) => failsWith(e));
     const first = await run(orElse(returns(1), h.fn), {});
-    expect(first).toEqual({ ok: true, value: 1 });
+    expect(first).toEqual({ kind: 'ok', value: 1 });
     expect(h.calls.length).toBe(0);
     const second = await run(orElse(failsWith('same'), h.fn), {});
-    expect(second).toEqual({ ok: false, error: 'same' });
+    expect(second).toEqual({ kind: 'failure', error: 'same' });
     expect(h.calls.length).toBe(1);
   });
 
@@ -937,7 +945,7 @@ describe('core/transform', () => {
     await flush();
     expect(finished).toBe(false);
     gate.resolve('late value');
-    expect(await pending).toEqual({ ok: true, value: 'late value' });
+    expect(await pending).toEqual({ kind: 'ok', value: 'late value' });
   });
 
   it('[B-Effect-coreconc01-83] a handler may return an op wrapped in a promise', async () => {
@@ -945,8 +953,8 @@ describe('core/transform', () => {
       orElse(failsWith('e1'), () => Promise.resolve(returns('from op'))),
       {},
     );
-    expect(result.ok).toBe(true);
-    expect(result.ok ? result.value : undefined).toBe('from op');
+    expect(result.kind).toBe('ok');
+    expect(result.kind === 'ok' ? result.value : undefined).toBe('from op');
   });
 
   it('[B-Effect-coreconc01-79] dropping a failure with an undefined-returning handler', async () => {
@@ -963,13 +971,13 @@ describe('core/transform', () => {
         orElse(failsWith('boom'), () => undefined),
         {},
       );
-      expect(dropped.ok).toBe(true);
-      expect(dropped.ok ? dropped.value : 'not ok').toBeUndefined();
+      expect(dropped.kind).toBe('ok');
+      expect(dropped.kind === 'ok' ? dropped.value : 'not ok').toBeUndefined();
       const kept = await run(
         orElse(returns(1), () => undefined),
         {},
       );
-      expect(kept).toEqual({ ok: true, value: 1 });
+      expect(kept).toEqual({ kind: 'ok', value: 1 });
     } finally {
       methods.forEach((name, index) => {
         Reflect.set(console, name, originals[index]);
@@ -1002,7 +1010,7 @@ describe('core/transform', () => {
         (v) => onSuccess.fn(v),
       );
       const result = await run(recipe, {});
-      expect(result).toEqual({ ok: true, value: row.value });
+      expect(result).toEqual({ kind: 'ok', value: row.value });
       const failed = row.sub !== "returns 'a'";
       expect(onFailure.calls.length).toBe(failed ? 1 : 0);
       expect(onSuccess.calls.length).toBe(1);
@@ -1033,7 +1041,7 @@ describe('core/transform', () => {
     expect(onFailure.calls.length).toBe(0);
     expect(onSuccess.calls.length).toBe(0);
     await clock.advance(5);
-    expect(await pending).toEqual({ ok: true, value: 'got failed with bad' });
+    expect(await pending).toEqual({ kind: 'ok', value: 'got failed with bad' });
     expect(onFailure.calls.length).toBe(1);
     expect(onSuccess.calls.length).toBe(1);
   });
@@ -1052,8 +1060,8 @@ describe('core/transform', () => {
     );
     const first = await run(recipe, {});
     const second = await run(recipe, {});
-    expect(first).toEqual({ ok: true, value: 'got a' });
-    expect(second).toEqual({ ok: true, value: 'got failed with b' });
+    expect(first).toEqual({ kind: 'ok', value: 'got a' });
+    expect(second).toEqual({ kind: 'ok', value: 'got failed with b' });
     expect(onFailure.calls.length).toBe(1);
     expect(onSuccess.calls.length).toBe(2);
   });
@@ -1065,8 +1073,8 @@ describe('core/transform', () => {
       throw e1;
     });
     const outcome = await settle(recipe);
-    expect(outcome).toEqual({ kind: 'defect', defect: e1 });
-    expect(outcome.kind === 'defect' && Object.is(outcome.defect, e1)).toBe(true);
+    expect(outcome).toEqual({ kind: 'defect', error: e1 });
+    expect(outcome.kind === 'defect' && Object.is(outcome.error, e1)).toBe(true);
   });
 
   it('[B-Effect-coreconc01-84] a defect of the source never reaches the failure handler', async () => {
@@ -1075,7 +1083,7 @@ describe('core/transform', () => {
     const onSuccess = spy((v: unknown) => v);
     const outcome = await settle(map(orElse(throws(e2), onFailure.fn), onSuccess.fn));
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && Object.is(outcome.defect, e2)).toBe(true);
+    expect(outcome.kind === 'defect' && Object.is(outcome.error, e2)).toBe(true);
     expect(onFailure.calls.length).toBe(0);
     expect(onSuccess.calls.length).toBe(0);
   });
@@ -1092,7 +1100,7 @@ describe('core/transform', () => {
     const third = candidate('third', returns('never'));
     const chain = orElse(first, () => orElse(second, () => third));
     const result = await run(chain, {});
-    expect(result).toEqual({ ok: true, value: 'success' });
+    expect(result).toEqual({ kind: 'ok', value: 'success' });
     expect(ran.join(',')).toBe('first,second');
   });
 
@@ -1112,13 +1120,13 @@ describe('core/transform', () => {
       });
     const candidates = [failsWith('e1'), failsWith('e2'), failsWith('e3')];
     const looped = await run(firstSuccess(candidates), {});
-    expect(looped).toEqual({ ok: false, error: 'e3' });
+    expect(looped).toEqual({ kind: 'failure', error: 'e3' });
     const [a, b, c] = candidates;
     const nested = await run(
       orElse(a ?? failsWith('x'), () => orElse(b ?? failsWith('x'), () => c ?? failsWith('x'))),
       {},
     );
-    expect(nested).toEqual({ ok: false, error: 'e3' });
+    expect(nested).toEqual({ kind: 'failure', error: 'e3' });
   });
 
   it('[B-Effect-coreconc01-89] an empty candidate list is a defect', async () => {
@@ -1137,14 +1145,14 @@ describe('core/transform', () => {
       });
     const outcome = await settle(firstSuccess([]));
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && outcome.defect instanceof RangeError).toBe(true);
+    expect(outcome.kind === 'defect' && outcome.error instanceof RangeError).toBe(true);
     // The helper itself must not rely on orElse for this check, so also prove orElse is reachable.
     expect(
       await run(
         orElse(returns(1), () => 2),
         {},
       ),
-    ).toEqual({ ok: true, value: 1 });
+    ).toEqual({ kind: 'ok', value: 1 });
   });
 
   // ---------------------------------------------------------------- laziness
@@ -1223,7 +1231,7 @@ describe('core/transform', () => {
       },
     );
     const first = await run(wrapped, {});
-    expect(first).toEqual({ ok: true, value: 'xghf' });
+    expect(first).toEqual({ kind: 'ok', value: 'xghf' });
     expect(counters).toEqual({ source: 1, f: 1, g: 1, h: 1 });
     await run(wrapped, {});
     expect(counters).toEqual({ source: 2, f: 2, g: 2, h: 2 });
@@ -1242,12 +1250,12 @@ describe('core/transform', () => {
     expect(seen.length).toBe(1);
     expect(seen[0]).toBeInstanceOf(ConfigProblem);
     expect(seen[0]?.reason).toBe('missing');
-    expect(missing.ok).toBe(true);
-    expect(missing.ok ? missing.value : '').toContain('PORT');
+    expect(missing.kind).toBe('ok');
+    expect(missing.kind === 'ok' ? missing.value : '').toContain('PORT');
     const invalid = await run(recovered({ PORT: 'abc' }), {});
     expect(seen.length).toBe(2);
     expect(seen[1]?.reason).toBe('invalid');
-    expect(invalid.ok ? invalid.value : '').toContain('PORT');
+    expect(invalid.kind === 'ok' ? invalid.value : '').toContain('PORT');
   });
 
   it('[B-Config-coreother01-08] the handler is not called when the read succeeds, and may return another op', async () => {
@@ -1255,10 +1263,10 @@ describe('core/transform', () => {
       readKey('FALLBACK_PORT', { FALLBACK_PORT: '81' }),
     );
     const present = await run(orElse(readKey('PORT', { PORT: '80' }), handler.fn), {});
-    expect(present).toEqual({ ok: true, value: '80' });
+    expect(present).toEqual({ kind: 'ok', value: '80' });
     expect(handler.calls.length).toBe(0);
     const absent = await run(orElse(readKey('PORT', {}), handler.fn), {});
-    expect(absent).toEqual({ ok: true, value: '81' });
+    expect(absent).toEqual({ kind: 'ok', value: '81' });
     expect(handler.calls.length).toBe(1);
   });
 
@@ -1270,15 +1278,15 @@ describe('core/transform', () => {
       return host + ':' + port;
     });
     const failed = await run(body, {});
-    expect(failed.ok).toBe(false);
-    const problem = failed.ok ? undefined : failed.error;
+    expect(failed.kind).toBe('failure');
+    const problem = failed.kind === 'failure' ? failed.error : undefined;
     expect(problem).toBeInstanceOf(ConfigProblem);
     expect(problem?.path).toBe('PORT');
     const recovered = await run(
       orElse(body, (e) => e.path),
       {},
     );
-    expect(recovered).toEqual({ ok: true, value: 'PORT' });
+    expect(recovered).toEqual({ kind: 'ok', value: 'PORT' });
   });
 
   // ---------------------------------------------------------------- invalid: defects and aborts pass through
@@ -1300,7 +1308,7 @@ describe('core/transform', () => {
       const callback = spy((v: unknown) => v);
       const outcome = await settle(wrap(throws(x), callback.fn));
       expect(outcome.kind).toBe('defect');
-      expect(outcome.kind === 'defect' && Object.is(outcome.defect, x)).toBe(true);
+      expect(outcome.kind === 'defect' && Object.is(outcome.error, x)).toBe(true);
       expect(callback.calls.length).toBe(0);
     });
 
@@ -1366,9 +1374,10 @@ describe('core/transform', () => {
       const target = row.build();
       const outcome = await settle(target);
       expect(outcome.kind).toBe('defect');
-      expect(outcome.kind === 'defect' && Object.is(outcome.defect, boom)).toBe(true);
-      const raw = await rejection(() => run(target, {}));
-      expect(Object.is(raw.thrown, boom)).toBe(true);
+      expect(outcome.kind === 'defect' && Object.is(outcome.error, boom)).toBe(true);
+      const raw = await run(target, {});
+      expect(raw.kind).toBe('defect');
+      expect(raw.kind === 'defect' && Object.is(raw.error, boom)).toBe(true);
     });
   }
 
@@ -1383,7 +1392,7 @@ describe('core/transform', () => {
     it(`[B-Result-coreother04-06] a rejection inside an asynchronous callback is a defect (${row.name})`, async () => {
       const outcome = await settle(row.build());
       expect(outcome.kind).toBe('defect');
-      expect(outcome.kind === 'defect' && Object.is(outcome.defect, boom)).toBe(true);
+      expect(outcome.kind === 'defect' && Object.is(outcome.error, boom)).toBe(true);
     });
   }
 
@@ -1445,8 +1454,8 @@ describe('core/transform', () => {
     });
     const outcome = await settle(body);
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && Object.is(outcome.defect, last)).toBe(true);
-    expect(outcome.kind === 'defect' && outcome.defect instanceof RangeError).toBe(false);
+    expect(outcome.kind === 'defect' && Object.is(outcome.error, last)).toBe(true);
+    expect(outcome.kind === 'defect' && outcome.error instanceof RangeError).toBe(false);
     expect(finalized).toBe(1);
   });
 
@@ -1462,7 +1471,7 @@ describe('core/transform', () => {
       ),
     );
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && Object.is(outcome.defect, t)).toBe(true);
+    expect(outcome.kind === 'defect' && Object.is(outcome.error, t)).toBe(true);
     expect(spyOuter.calls.length).toBe(0);
   });
 });

@@ -461,7 +461,7 @@ async function settle<A, E, R>(
     if (signal?.aborted === true && Object.is(thrown, signal.reason)) {
       return { kind: 'aborted', reason: thrown };
     }
-    return { kind: 'defect', defect: thrown };
+    return { kind: 'defect', error: thrown };
   }
 }
 
@@ -665,9 +665,9 @@ describe('core/op', () => {
       pending = main(NONE);
     }).not.toThrow();
     await expect(pending).rejects.toBe(boom);
-    expect(await settle(main, NONE)).toEqual({ kind: 'defect', defect: boom });
+    expect(await settle(main, NONE)).toEqual({ kind: 'defect', error: boom });
     const outcome = await settle(main, NONE);
-    expect(outcome.kind === 'defect' && outcome.defect).toBe(boom);
+    expect(outcome.kind === 'defect' && outcome.error).toBe(boom);
   });
 
   it('[B-Effect-coreconc01-01] a non-Error value thrown synchronously is passed through untouched', async () => {
@@ -682,7 +682,7 @@ describe('core/op', () => {
       const main = op()((): Promise<number> => throwValue(thrown));
       const outcome = await settle(main, NONE);
       expect(outcome.kind).toBe('defect');
-      expect(outcome.kind === 'defect' && Object.is(outcome.defect, thrown)).toBe(true);
+      expect(outcome.kind === 'defect' && Object.is(outcome.error, thrown)).toBe(true);
       await flush();
       await flush();
       expect(reports).toEqual([]);
@@ -698,7 +698,7 @@ describe('core/op', () => {
       await use(sub);
       return throwValue('late');
     });
-    expect(await settle(main, NONE)).toEqual({ kind: 'defect', defect: 'late' });
+    expect(await settle(main, NONE)).toEqual({ kind: 'defect', error: 'late' });
   });
 
   const thrownValues: readonly (readonly [string, () => unknown])[] = [
@@ -975,7 +975,7 @@ describe('core/op', () => {
     const broken = { db: undefined } as unknown as { db: Db };
     const outcome = await settle(querying, broken);
     expect(outcome.kind).toBe('defect');
-    expect(outcome.kind === 'defect' && outcome.defect).toBeInstanceOf(TypeError);
+    expect(outcome.kind === 'defect' && outcome.error).toBeInstanceOf(TypeError);
     expect(await idle(broken)).toEqual(ok('idle'));
   });
 
