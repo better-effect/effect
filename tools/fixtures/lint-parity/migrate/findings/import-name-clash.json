@@ -1,0 +1,8 @@
+[
+  {
+    "rule": "@better-effect/migrate-run",
+    "file": "src/import-name-clash.ts",
+    "line": 5,
+    "col": 35
+  }
+]
