@@ -1392,7 +1392,9 @@ const invalid: InvalidCase[] = [
     name: '[migrate-services] curried Layer.succeed with an object literal wraps the value in parentheses',
     code: withHeader('const storeLayer = Layer.succeed(Store)({ load: (id) => fetchItem(id) });'),
     errors: [reportAt('autoLayerEntry', 2, 20)],
-    output: withHeader('const storeLayer = { store: (): Store => ({ load: (id) => fetchItem(id) }) };'),
+    output: withHeader(
+      'const storeLayer = { store: (): Store => ({ load: (id) => fetchItem(id) }) };',
+    ),
   },
   {
     name: '[migrate-services] ManagedRuntime over mergeAll of one call becomes wire over a spread',
