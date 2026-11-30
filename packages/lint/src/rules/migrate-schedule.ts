@@ -17,7 +17,7 @@ type Bindings = ReadonlyMap<string, EffectBinding>;
 /** Factor of Effect's exponential schedule when none is given. */
 export const EFFECT_DEFAULT_EXPONENTIAL_FACTOR = 2;
 
-type Part = { readonly slot: 'times' | 'delay' | 'policy'; readonly text: string };
+type Part = { readonly slot: 'times' | 'delay' | 'policy' | 'filter'; readonly text: string };
 type Problem = { readonly problem: 'schedule' | 'duration' };
 
 const SCHEDULE_PROBLEM: Problem = { problem: 'schedule' };
@@ -131,6 +131,8 @@ export const migrateScheduleRule: YagniRule = defineYagniRule({
           const part = partOf(value);
           if ('problem' in part) return part;
           parts.push(part);
+        } else if (name === 'while') {
+          parts.push({ slot: 'filter', text: context.sourceCode.getText(asNode(value)) });
         } else return SCHEDULE_PROBLEM;
       }
       return parts;
@@ -142,12 +144,12 @@ export const migrateScheduleRule: YagniRule = defineYagniRule({
       const entries = parts.map((part) =>
         part.slot === 'delay' && member === 'retry' && !bounded
           ? `policy: () => ${part.text}`
-          : `${part.slot}: ${part.text}`,
+          : `${part.slot === 'filter' ? 'retryOnError' : part.slot}: ${part.text}`,
       );
       if (member === 'retry') {
         const waits = parts.some((part) => part.slot === 'delay');
         if (!bounded && !waits) entries.push(UNBOUNDED_NO_WAIT_POLICY);
-        entries.push(RETRY_ALL_FAILURES);
+        if (!parts.some((part) => part.slot === 'filter')) entries.push(RETRY_ALL_FAILURES);
       }
       return entries;
     };
@@ -163,6 +165,11 @@ export const migrateScheduleRule: YagniRule = defineYagniRule({
           node: target,
           messageId: duration ? 'fallbackDuration' : 'fallbackSchedule',
         });
+        return;
+      }
+      const filtered = parts.some((part) => part.slot === 'filter');
+      if (filtered && (member !== 'retry' || !parts.some((part) => part.slot === 'times'))) {
+        context.report({ node: target, messageId: 'fallbackSchedule' });
         return;
       }
       const slots = parts.map((part) => part.slot);
