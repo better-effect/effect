@@ -83,3 +83,27 @@ export function formatFinding(finding: Finding): string {
   const head = `${finding.severity} ${finding.rule} ${finding.file}:${String(finding.line)}:${String(finding.col)}`;
   return `${head} ${finding.what} | fix: ${finding.fix}${finding.autofix ? AUTOFIX_SUFFIX : ''}`;
 }
+
+/** Id of the finding reported for a rule message without a usable "Fix:" part (D-H7-07: no short prefix). */
+export const FIX_MESSAGE_MISSING = 'better-effect/fix-message-missing';
+
+/** What `checkFixMessages` accepts: anything with rules that may carry `meta.messages`. */
+export interface FixMessagePlugin {
+  readonly rules: Readonly<
+    Record<string, { readonly meta?: { readonly messages?: Readonly<Record<string, unknown>> } }>
+  >;
+}
+
+/** One rule message that has no usable "Fix:" part. */
+export interface FixMessageFinding {
+  readonly id: typeof FIX_MESSAGE_MISSING;
+  readonly rule: string;
+  readonly messageId: string;
+  readonly message: string;
+}
+
+/** Reports every message of every rule whose text has no non-empty "Fix:" part. */
+export function checkFixMessages(plugin: FixMessagePlugin): readonly FixMessageFinding[] {
+  void plugin;
+  throw new Error('not implemented');
+}
