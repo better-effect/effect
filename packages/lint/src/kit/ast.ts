@@ -82,3 +82,12 @@ export function stringTextOf(node: unknown): string | undefined {
   const cooked = isRecord(value) ? value['cooked'] : undefined;
   return typeof cooked === 'string' ? cooked : undefined;
 }
+
+/** The string literal an expression stands for, looking through `as const` and `satisfies`. */
+export function literalOf(node: unknown): string | undefined {
+  if (!isRecord(node)) return undefined;
+  if (node['type'] === 'TSAsExpression' || node['type'] === 'TSSatisfiesExpression') {
+    return literalOf(node['expression']);
+  }
+  return stringTextOf(node);
+}
