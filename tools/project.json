@@ -6,6 +6,13 @@
   "tags": ["scope:tooling"],
   "targets": {
     "test": {
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/packages/**/*",
+        "{workspaceRoot}/docs/**/*",
+        "{workspaceRoot}/pnpm-lock.yaml"
+      ],
       "executor": "nx:run-commands",
       "options": {
         "command": "rstest run",
