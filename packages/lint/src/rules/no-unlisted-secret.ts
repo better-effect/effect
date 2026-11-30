@@ -13,17 +13,21 @@ import type { DiscoverContext, FoundSecret } from './no-unlisted-secret/discover
 import { editFor, isListed, readListing } from './no-unlisted-secret/listing.ts';
 import { messagesOf } from '../catalogue.ts';
 
+function constDeclarators(statement: unknown): readonly unknown[] {
+  if (!isRecord(statement)) return [];
+  const declaration =
+    statement['type'] === 'ExportNamedDeclaration' ? statement['declaration'] : statement;
+  if (!isRecord(declaration) || declaration['type'] !== 'VariableDeclaration') return [];
+  if (declaration['kind'] !== 'const' || !Array.isArray(declaration['declarations'])) return [];
+  return declaration['declarations'] as readonly unknown[];
+}
+
 function topLevelConstants(program: Node): ReadonlyMap<string, NodeRecord> {
   const constants = new Map<string, NodeRecord>();
   const body = asRecord(program)['body'];
   if (!Array.isArray(body)) return constants;
   for (const statement of body as readonly unknown[]) {
-    if (!isRecord(statement)) continue;
-    const declaration =
-      statement['type'] === 'ExportNamedDeclaration' ? statement['declaration'] : statement;
-    if (!isRecord(declaration) || declaration['type'] !== 'VariableDeclaration') continue;
-    if (declaration['kind'] !== 'const' || !Array.isArray(declaration['declarations'])) continue;
-    for (const declarator of declaration['declarations'] as readonly unknown[]) {
+    for (const declarator of constDeclarators(statement)) {
       if (!isRecord(declarator)) continue;
       const id = declarator['id'];
       const init = declarator['init'];

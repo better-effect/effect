@@ -107,21 +107,30 @@ export const noDurationStringRule: YagniRule = defineYagniRule({
       );
     };
 
-    const checkCall = (call: NodeRecord, callee: NodeRecord, args: readonly unknown[]): void => {
-      const entry = betterEffectImport(callee);
-      if (entry !== undefined) {
-        for (const argument of args) {
-          if (!isRecord(argument) || argument['type'] !== 'ObjectExpression') continue;
-          for (const property of argument['properties'] as readonly NodeRecord[]) {
-            const key = keyOf(property);
-            if (key !== undefined && timeKeys.includes(key)) reportString(property['value']);
-          }
-        }
-        if (callee['type'] === 'Identifier') {
-          if (entry.imported === 'sleep') reportString(args[0]);
-          if (entry.imported === 'timeout') reportString(args[1]);
+    const reportTimeKeys = (args: readonly unknown[]): void => {
+      for (const argument of args) {
+        if (!isRecord(argument) || argument['type'] !== 'ObjectExpression') continue;
+        for (const property of argument['properties'] as readonly NodeRecord[]) {
+          const key = keyOf(property);
+          if (key !== undefined && timeKeys.includes(key)) reportString(property['value']);
         }
       }
+    };
+
+    const reportImportedCall = (
+      entry: ImportedName,
+      callee: NodeRecord,
+      args: readonly unknown[],
+    ): void => {
+      reportTimeKeys(args);
+      if (callee['type'] !== 'Identifier') return;
+      if (entry.imported === 'sleep') reportString(args[0]);
+      if (entry.imported === 'timeout') reportString(args[1]);
+    };
+
+    const checkCall = (call: NodeRecord, callee: NodeRecord, args: readonly unknown[]): void => {
+      const entry = betterEffectImport(callee);
+      if (entry !== undefined) reportImportedCall(entry, callee, args);
       if (isContextSleep(call, callee)) reportString(args[0]);
       const resolved = resolveEffectMember(asNode(callee), bindings);
       if (

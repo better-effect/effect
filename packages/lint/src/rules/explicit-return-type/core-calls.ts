@@ -4,54 +4,70 @@ import type { NodeRecord } from '../../kit/ast.ts';
 
 const CORE_SOURCE = '@better-effect/core';
 
+function arrayOf(value: unknown): readonly unknown[] {
+  return Array.isArray(value) ? (value as readonly unknown[]) : [];
+}
+
+function valueSpecifierNames(statement: NodeRecord): readonly string[] {
+  const source = statement['source'];
+  if (statement['type'] !== 'ImportDeclaration') return [];
+  if (!isRecord(source) || source['value'] !== CORE_SOURCE) return [];
+  if (statement['importKind'] === 'type') return [];
+  const found: string[] = [];
+  for (const specifier of arrayOf(statement['specifiers'])) {
+    if (!isRecord(specifier) || specifier['importKind'] === 'type') continue;
+    const local = specifier['local'];
+    if (isRecord(local) && typeof local['name'] === 'string') found.push(local['name']);
+  }
+  return found;
+}
+
 /** Local names bound by value imports from `@better-effect/core`, plus same-file constants built by a core call. */
 export function coreImportNames(program: Node): ReadonlySet<string> {
   const names = new Set<string>();
   const body = asRecord(program)['body'];
   if (!Array.isArray(body)) return names;
   for (const statement of body as readonly unknown[]) {
-    if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') continue;
-    const source = statement['source'];
-    if (!isRecord(source) || source['value'] !== CORE_SOURCE) continue;
-    if (statement['importKind'] === 'type') continue;
-    const specifiers = Array.isArray(statement['specifiers'])
-      ? (statement['specifiers'] as readonly unknown[])
-      : [];
-    for (const specifier of specifiers) {
-      if (!isRecord(specifier) || specifier['importKind'] === 'type') continue;
-      const local = specifier['local'];
-      if (isRecord(local) && typeof local['name'] === 'string') names.add(local['name']);
-    }
+    if (!isRecord(statement)) continue;
+    for (const name of valueSpecifierNames(statement)) names.add(name);
   }
   addWrapperConstants(body, names);
   return names;
 }
 
-/** Top-level constants initialised by a core call (e.g. an airlock wrapper); calling them counts as a core call. */
-function addWrapperConstants(body: readonly unknown[], names: Set<string>): void {
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const statement of body) {
-      if (!isRecord(statement)) continue;
-      const declaration =
-        statement['type'] === 'ExportNamedDeclaration' ? statement['declaration'] : statement;
-      if (!isRecord(declaration) || declaration['type'] !== 'VariableDeclaration') continue;
-      const declarators = Array.isArray(declaration['declarations'])
-        ? (declaration['declarations'] as readonly unknown[])
-        : [];
-      for (const declarator of declarators) {
-        if (!isRecord(declarator)) continue;
-        const id = declarator['id'];
-        if (!isRecord(id) || id['type'] !== 'Identifier') continue;
-        const name = String(id['name']);
-        if (!names.has(name) && isCoreCall(declarator['init'], names)) {
-          names.add(name);
-          grew = true;
-        }
-      }
+function variableDeclarators(statement: unknown): readonly unknown[] {
+  if (!isRecord(statement)) return [];
+  const declaration =
+    statement['type'] === 'ExportNamedDeclaration' ? statement['declaration'] : statement;
+  if (!isRecord(declaration) || declaration['type'] !== 'VariableDeclaration') return [];
+  return arrayOf(declaration['declarations']);
+}
+
+/** Adds the declarator's name when it is a not-yet-known core-call constant; true when it grew the set. */
+function addIfWrapper(declarator: unknown, names: Set<string>): boolean {
+  if (!isRecord(declarator)) return false;
+  const id = declarator['id'];
+  if (!isRecord(id) || id['type'] !== 'Identifier') return false;
+  const name = String(id['name']);
+  if (names.has(name) || !isCoreCall(declarator['init'], names)) return false;
+  names.add(name);
+  return true;
+}
+
+/** One pass over the top-level constants; true when it added a name. */
+function wrapperPass(body: readonly unknown[], names: Set<string>): boolean {
+  let grew = false;
+  for (const statement of body) {
+    for (const declarator of variableDeclarators(statement)) {
+      if (addIfWrapper(declarator, names)) grew = true;
     }
   }
+  return grew;
+}
+
+/** Top-level constants initialised by a core call (e.g. an airlock wrapper); calling them counts as a core call. */
+function addWrapperConstants(body: readonly unknown[], names: Set<string>): void {
+  while (wrapperPass(body, names)) continue;
 }
 
 /** True for a call whose innermost callee is an identifier (or a member of one) imported from the core package. */

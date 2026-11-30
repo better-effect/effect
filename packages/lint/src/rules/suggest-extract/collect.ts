@@ -77,6 +77,20 @@ function isLibrarySource(source: string): boolean {
   );
 }
 
+/** A raw library call (`lib.fn(...)` from a non-local import) as an occurrence, or undefined. */
+function rawOccurrence(
+  node: NodeRecord,
+  imports: ReadonlyMap<string, string>,
+): Occurrence | undefined {
+  const callee = node['callee'];
+  const member = memberChain(callee);
+  const from = member === undefined ? undefined : imports.get(member.root);
+  if (member === undefined || !isRecord(callee) || from === undefined || !isLibrarySource(from)) {
+    return undefined;
+  }
+  return { kind: 'raw', text: member.text, node: callee, start: rangeOf(callee)[0] };
+}
+
 /** Policy-like chains and raw library calls of a program, in source order. */
 export function collectOccurrences(
   program: NodeRecord,
@@ -88,28 +102,21 @@ export function collectOccurrences(
 ): readonly Occurrence[] {
   const found: Occurrence[] = [];
   const innerLinks = new Set<NodeRecord>();
+  const occurrenceOf = (node: NodeRecord): Occurrence | undefined => {
+    const chain = wrapperChain(node, names, namespaces);
+    for (const link of chain.slice(1)) innerLinks.add(link.call);
+    if (chain.length > 0 && !innerLinks.has(node)) {
+      const text = policyText(chain, source);
+      return text === undefined
+        ? undefined
+        : { kind: 'policy', text, node, start: rangeOf(node)[0] };
+    }
+    return judgeRaw && chain.length === 0 ? rawOccurrence(node, imports) : undefined;
+  };
   const visit = (node: NodeRecord): void => {
     if (node['type'] === 'CallExpression') {
-      const chain = wrapperChain(node, names, namespaces);
-      for (const link of chain.slice(1)) innerLinks.add(link.call);
-      if (chain.length > 0 && !innerLinks.has(node)) {
-        const text = policyText(chain, source);
-        if (text !== undefined) {
-          found.push({ kind: 'policy', text, node, start: rangeOf(node)[0] });
-        }
-      } else if (judgeRaw && chain.length === 0) {
-        const callee = node['callee'];
-        const member = memberChain(callee);
-        const from = member === undefined ? undefined : imports.get(member.root);
-        if (
-          member !== undefined &&
-          isRecord(callee) &&
-          from !== undefined &&
-          isLibrarySource(from)
-        ) {
-          found.push({ kind: 'raw', text: member.text, node: callee, start: rangeOf(callee)[0] });
-        }
-      }
+      const occurrence = occurrenceOf(node);
+      if (occurrence !== undefined) found.push(occurrence);
     }
     for (const child of childNodes(node)) visit(child);
   };

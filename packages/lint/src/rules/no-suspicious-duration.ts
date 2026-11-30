@@ -132,6 +132,15 @@ export const noSuspiciousDurationRule: YagniRule = defineYagniRule({
                   ],
           });
         };
+        const checkMsKeys = (args: readonly unknown[]): void => {
+          for (const arg of args) {
+            if (!isRecord(arg) || arg['type'] !== 'ObjectExpression') continue;
+            for (const property of arg['properties'] as readonly NodeRecord[]) {
+              const key = propertyKeyName(property);
+              if (key !== undefined && MS_KEYS.includes(key)) check(property['value']);
+            }
+          }
+        };
         const visitCall = (call: NodeRecord): void => {
           const args = Array.isArray(call['arguments'])
             ? (call['arguments'] as readonly unknown[])
@@ -141,14 +150,7 @@ export const noSuspiciousDurationRule: YagniRule = defineYagniRule({
           if (exported === 'sleep' || (exported === undefined && isContextSleep(callee)))
             check(args[0]);
           if (exported === 'timeout') check(args[1]);
-          if (exported === undefined) return;
-          for (const arg of args) {
-            if (!isRecord(arg) || arg['type'] !== 'ObjectExpression') continue;
-            for (const property of arg['properties'] as readonly NodeRecord[]) {
-              const key = propertyKeyName(property);
-              if (key !== undefined && MS_KEYS.includes(key)) check(property['value']);
-            }
-          }
+          if (exported !== undefined) checkMsKeys(args);
         };
         const walk = (node: NodeRecord): void => {
           if (node['type'] === 'CallExpression') visitCall(node);
