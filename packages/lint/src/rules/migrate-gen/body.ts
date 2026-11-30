@@ -4,17 +4,17 @@ import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.t
 import type { NodeRecord } from '../../kit/ast.ts';
 import { durationToMs } from '../../kit/duration.ts';
 import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
-import type { EffectBinding, EffectMember } from '../../kit/effect-bindings.ts';
+import type { EffectMember } from '../../kit/effect-bindings.ts';
 import { coreCalleeOf } from '../../kit/core-callee.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
 import { depKey } from '../../kit/names.ts';
 import { callSpecOf, effectFormOf } from '../migrate-combinators/suggest.ts';
+import { failureStatementRange, isFailure } from './failure.ts';
+import type { FailureScope } from './failure.ts';
 import { newState } from './spec.ts';
 import type { SpecState } from './spec.ts';
 import type { ContextMember } from '../../kit/text.ts';
 import type { GenSite, SiteLookup } from './site.ts';
-
-type Bindings = ReadonlyMap<string, EffectBinding>;
 
 /** Result of analysing one generator site. */
 export type Analysis =
@@ -23,9 +23,7 @@ export type Analysis =
   | { readonly kind: 'ok'; readonly state: SpecState; readonly body: string };
 
 /** What the analysis needs from the rule. */
-export interface BodyEnv {
-  readonly sourceCode: SourceCode;
-  readonly bindings: Bindings;
+export interface BodyEnv extends FailureScope {
   /** Names whose `yield*` reads a memoised function: listed by `memoExports` or a same-file cache construction. */
   readonly memos: ReadonlySet<string>;
   lookup(call: NodeRecord): SiteLookup;
@@ -97,25 +95,17 @@ function isServiceMemberObject(node: NodeRecord, member: NodeRecord): boolean {
   );
 }
 
-/** True when the operand ends the body (`return fail(...)`), so its rewrite only fits a statement-like position. */
-function isFailure(operand: unknown, bindings: Bindings): boolean {
-  if (!isRecord(operand)) return false;
-  if (operand['type'] === 'NewExpression') return true;
-  return (
-    operand['type'] === 'CallExpression' &&
-    isMember(effectMemberOf(operand['callee'], bindings), 'Effect', 'fail')
-  );
-}
-
 /**
  * True when a `yield*` sits inside a larger expression (call argument, operand of an operator, object member, ...)
- * where its value is replaced in place (T-1313). A failure operand needs a statement-like position (`positionOk`),
- * and a yield inside another yield's operand is rewritten first (T-1330): the outer operand text is copied with
- * the inner yields already replaced.
+ * where its value is replaced in place (T-1313). A failure operand must end a statement, which then becomes
+ * `return fail(...)` (T-1378), and a yield inside another yield's operand is rewritten first (T-1330): the outer
+ * operand text is copied with the inner yields already replaced.
  */
-export function inlinePositionOk(node: NodeRecord, bindings: Bindings): boolean {
+export function inlinePositionOk(node: NodeRecord, scope: FailureScope): boolean {
+  if (isFailure(node['argument'], scope.bindings)) {
+    return failureStatementRange(node, scope) !== undefined;
+  }
   if (positionOk(node)) return true;
-  if (isFailure(node['argument'], bindings)) return false;
   for (let up = parentOf(node); up !== undefined; up = parentOf(up)) {
     if (FUNCTIONS.has(String(up['type']))) return true;
   }
@@ -138,11 +128,11 @@ function isBlockingShape(
   node: NodeRecord,
   type: string,
   thisOk: boolean,
-  bindings: Bindings,
+  scope: FailureScope,
 ): boolean {
   if (type === 'ThisExpression') return thisOk;
   return (
-    type === 'YieldExpression' && (node['delegate'] !== true || !inlinePositionOk(node, bindings))
+    type === 'YieldExpression' && (node['delegate'] !== true || !inlinePositionOk(node, scope))
   );
 }
 
@@ -170,7 +160,7 @@ function walkBody(walk: BodyWalk, node: NodeRecord, thisOk: boolean): void {
     return;
   }
   if (type === 'CallExpression' && stopsAtCall(walk, node)) return;
-  if (isBlockingShape(node, type, thisOk, walk.env.bindings)) walk.found.issues.push(node);
+  if (isBlockingShape(node, type, thisOk, walk.env)) walk.found.issues.push(node);
   for (const child of childNodes(node)) walkBody(walk, child, thisOk);
 }
 
@@ -336,15 +326,21 @@ class Renderer {
     return this.env.sourceCode.getText(asNode(node));
   }
 
+  /**
+   * `node` with every top yield replaced; a failure that ends a statement replaces the whole statement (up to its
+   * semicolon) with `return fail(...)` (T-1378).
+   */
   node(node: NodeRecord): string {
     const [start, end] = rangeOf(node);
     const source = this.env.sourceCode.text;
     let out = '';
     let position = start;
     for (const y of topYields(node)) {
-      const [yStart, yEnd] = rangeOf(y);
-      out += source.slice(position, yStart) + this.yielded(y);
-      position = yEnd;
+      const statement = failureStatementRange(y, this.env);
+      const [from, to] = statement ?? rangeOf(y);
+      out += source.slice(position, from) + (statement === undefined ? '' : 'return ');
+      out += this.yielded(y);
+      position = to;
     }
     return out + source.slice(position, end);
   }
@@ -442,31 +438,30 @@ class Renderer {
   /** A failure, a call, an Effect value used as an op, or a query of any other entity. */
   private plainOperand(operand: NodeRecord, parent: NodeRecord | undefined): string | undefined {
     const type = String(operand['type']);
-    if (type === 'NewExpression') return this.fail(operand, parent);
+    if (type === 'NewExpression') return this.failWith(operand);
     if (type === 'CallExpression') return this.call(operand, parent);
     return effectMemberOf(operand, this.env.bindings) === undefined
       ? this.query(operand, operand)
       : this.use(operand, '', undefined);
   }
 
-  /** `fail(<error>)` after `prefix`, recording the error class; undefined when the class has no plain path. */
-  private failWith(error: NodeRecord, prefix: string): string | undefined {
+  /**
+   * `fail(<error>)`, recording the error class; undefined when the class has no plain path. `node` writes the
+   * `return` in front, for the statement the failure ends.
+   */
+  private failWith(error: NodeRecord): string | undefined {
     const klass = entityPath(error['callee']);
     if (klass === undefined) return undefined;
     this.state.errorClasses.push(klass);
     this.state.context.add('fail');
-    return `${prefix}${this.m('fail')}(${this.node(error)})`;
-  }
-
-  private fail(error: NodeRecord, parent: NodeRecord | undefined): string | undefined {
-    return this.failWith(error, parent?.['type'] === 'ExpressionStatement' ? 'return ' : '');
+    return `${this.m('fail')}(${this.node(error)})`;
   }
 
   /** Rewrite of each single-argument Effect constructor that has a direct counterpart. */
   private readonly effectLeaves: ReadonlyMap<string, EffectLeaf> = new Map<string, EffectLeaf>([
     ['succeed', (value, parent) => this.succeed(value, parent)],
     ['sync', (value) => calledText(value, this.text(value))],
-    ['fail', (value) => (value['type'] === 'NewExpression' ? this.failWith(value, '') : undefined)],
+    ['fail', (value) => (value['type'] === 'NewExpression' ? this.failWith(value) : undefined)],
     ['sleep', (value) => this.sleep(value)],
   ]);
 
