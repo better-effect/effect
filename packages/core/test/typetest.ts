@@ -14,6 +14,7 @@ import {
   any,
   asResult,
   err,
+  idempotent,
   map,
   mapError,
   ok,
@@ -644,6 +645,7 @@ async function observing() {
   race([byHand, byHand]);
   timeout(byHand, 1);
   op('typetest-636')(async ({ use }) => use(byHand));
+  expectType<true>()(idempotent(byHand).idempotent);
 }
 
 void running;
