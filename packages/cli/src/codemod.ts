@@ -39,6 +39,8 @@ export type FileHintOptions = Readonly<Record<string, Readonly<Record<string, re
 const SERVICES_RULE = 'migrate-services';
 /** Rule that takes the memo hint; it fixes the module that reads the memo, by its local name. */
 const CACHE_RULE = 'migrate-cache';
+/** Rule that takes the same memo hint to build the op generic from the memo, not from the read (T-1261). */
+const GEN_RULE = 'migrate-gen';
 
 /** Per-file rule options derived from how the given sources (absolute posix path to text) import each other. */
 export function hintRuleOptions(
@@ -56,7 +58,10 @@ export function hintRuleOptions(
     }
   }
   for (const [file, names] of scanMemoReads(sources)) {
-    if (names.length > 0) entry(file)[CACHE_RULE] = { memoExports: names };
+    if (names.length > 0) {
+      entry(file)[CACHE_RULE] = { memoExports: names };
+      entry(file)[GEN_RULE] = { memoExports: names };
+    }
   }
   return new Map(
     [...options.keys()]

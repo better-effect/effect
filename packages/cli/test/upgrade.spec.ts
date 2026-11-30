@@ -149,7 +149,9 @@ Feature: better-effect upgrade
     Given lookup.ts exports makeItemCache = Cache.makeWith(...) and consumer.ts imports it as itemCache and reads yield* itemCache
     When upgrade runs the real pipeline
     Then consumer.ts reads const cache = itemCache and no longer uses itemCache as an op
+    And the op generic of consumer.ts names neither Deps<typeof itemCache> nor the body local cache (T-1261)
     And lookup.ts holds the memo construction
+    And the exit code is 0 (T-1261)
 
   Scenario: the multi-file sample without any importer that provides the factory keeps the thunk (T-1189)
     Given store.ts alone
@@ -1075,16 +1077,19 @@ describe('[upgrade cross-file hints] (T-1189)', () => {
   });
 
   it('[DL-T1000] a memo exported by one module and read in another is read as the memoised function', async () => {
-    const { dir } = await upgradeReal({
+    const { code, dir } = await upgradeReal({
       'src/lookup.ts': CROSS_LOOKUP,
       'src/consumer.ts': CROSS_READER,
     });
     const consumer = await readFileText(dir, 'src/consumer.ts');
     expect(consumer).toContain('const cache = itemCache;');
     expect(consumer).not.toContain('use(itemCache)');
+    expect(consumer).not.toContain('Deps<typeof itemCache>');
+    expect(consumer).not.toContain('typeof cache');
     expect(await readFileText(dir, 'src/lookup.ts')).toContain(
       'export const makeItemCache = memo(',
     );
+    expect(code).toBe(0);
   });
 
   it('[DL-T1000] without any importer that provides the factory the thunk stays', async () => {
