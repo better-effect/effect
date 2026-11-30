@@ -1,5 +1,6 @@
 import { childNodes, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { isTagKey } from '../../kit/failure-provenance.ts';
 
 const TAG_MATCHERS: ReadonlySet<string> = new Set(['toBe', 'toEqual', 'toStrictEqual']);
 
@@ -70,4 +71,34 @@ export function flippedFailureTag(declarator: NodeRecord): string | undefined {
     if (tag !== undefined) return tag;
   }
   return undefined;
+}
+
+/** Property node of a `_tag` read of `name` (`name._tag`, `name?._tag`, `name['_tag']`), or undefined. */
+function tagReadOf(node: NodeRecord, name: string): NodeRecord | undefined {
+  if (node['type'] !== 'MemberExpression' || nameOf(node['object']) !== name) return undefined;
+  const property = node['property'];
+  return isRecord(property) && isTagKey(property, node['computed']) ? node : undefined;
+}
+
+/**
+ * Every `_tag` read of the variable bound by `declarator` in the statements after it in the same block, at any
+ * nesting. The flipped value is a failure, which carries `name`, so each read is rewritten to `name`.
+ */
+export function flippedTagReads(declarator: NodeRecord): readonly NodeRecord[] {
+  const declaration = parentOf(declarator);
+  const block = declaration === undefined ? undefined : parentOf(declaration);
+  const name = nameOf(declarator['id']);
+  const body = block?.['body'];
+  if (name === undefined || declaration === undefined || !Array.isArray(body)) return [];
+  const statements = body as readonly NodeRecord[];
+  const reads: NodeRecord[] = [];
+  const stack: NodeRecord[] = statements.slice(statements.indexOf(declaration) + 1);
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current === undefined) break;
+    stack.push(...childNodes(current));
+    const read = tagReadOf(current, name);
+    if (read !== undefined) reads.push(read);
+  }
+  return reads;
 }
