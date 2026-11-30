@@ -12,7 +12,7 @@ import type { NodeRecord } from '../kit/ast.ts';
 import { enclosingFunction } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { createHandleMatcher } from './no-escaping-lease-value/handles.ts';
+import { createHandleMatcher } from '../kit/handles.ts';
 
 /** Reports `handle.value` that is stored or returned past the block holding the handle. */
 export const noEscapingLeaseValueRule: YagniRule = defineYagniRule({

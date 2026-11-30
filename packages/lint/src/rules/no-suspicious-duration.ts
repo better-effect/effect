@@ -5,7 +5,7 @@ import { beCallee, betterEffectNames, betterEffectNamespaces } from '../kit/be-i
 import { coreNames, isOpBody } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { resolvesToImport } from '../kit/imports.ts';
+import { isImportedCallee } from '../kit/imports.ts';
 import { propertyKeyName } from '../kit/options.ts';
 import { thousandfold } from './no-suspicious-duration/seconds.ts';
 
@@ -75,9 +75,7 @@ export const noSuspiciousDurationRule: YagniRule = defineYagniRule({
         const importedExport = (callee: unknown): string | undefined => {
           const found = beCallee(callee, names, namespaces);
           if (found === undefined || !isRecord(callee)) return undefined;
-          const root = callee['type'] === 'MemberExpression' ? callee['object'] : callee;
-          if (!isRecord(root) || root['type'] !== 'Identifier') return undefined;
-          return resolvesToImport(scopeOf(callee), String(root['name'])) ? found.name : undefined;
+          return isImportedCallee(context, callee) ? found.name : undefined;
         };
         /** `sleep` bound by destructuring the parameter of an op body. */
         const isContextSleep = (callee: unknown): boolean => {

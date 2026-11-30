@@ -5,6 +5,7 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { MCWA_GLOBALS } from './core-mcwa-only/mcwa-globals.ts';
 import { isNodeModule } from './core-mcwa-only/node-modules.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Node types in which an identifier is a type, not a value, reference. */
 const TYPE_POSITIONS: ReadonlySet<string> = new Set([
@@ -85,12 +86,7 @@ export const coreMcwaOnlyRule: YagniRule = defineYagniRule({
       },
     ],
     docs: { description: 'Report non-MCWA globals and Node imports in core.' },
-    messages: {
-      nonMcwaGlobal:
-        '`{{name}}` is a global that is not in the WinterTC Minimum Common Web API, so core would fail on runtimes that lack it. Fix: use the listed web API, or move the code out of core.',
-      nonMcwaImport:
-        '`{{source}}` is a Node module, which core must not import. Fix: use a web API, or move the code out of core.',
-    },
+    messages: messagesOf('core-mcwa-only'),
   },
   defaultOptions: [DEFAULT_CORE_MCWA_ONLY_OPTIONS],
   createOnce: (context) => {

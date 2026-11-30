@@ -1,9 +1,9 @@
-import type { Context, Node } from '@oxlint/plugins';
+import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { beCallee, betterEffectNames, betterEffectNamespaces } from '../kit/be-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
-import { resolvesToImport } from '../kit/imports.ts';
+import { isImportedCallee } from '../kit/imports.ts';
 import { hasSpread, objectProperty, optionsArgument } from '../kit/options.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 
@@ -32,17 +32,7 @@ export const noUnboundedRepeatRule: YagniRule = defineYagniRule({
         const callee = call['callee'];
         const found = beCallee(callee, names, namespaces);
         if (found?.name !== wanted || !isRecord(callee)) return false;
-        const root = callee['type'] === 'MemberExpression' ? callee['object'] : callee;
-        return (
-          isRecord(root) &&
-          root['type'] === 'Identifier' &&
-          resolvesToImport(
-            context.sourceCode.getScope(
-              asNode(callee) as Parameters<Context['sourceCode']['getScope']>[0],
-            ),
-            String(root['name']),
-          )
-        );
+        return isImportedCallee(context, callee);
       };
       const unbounded = (call: NodeRecord): boolean => {
         const options = optionsArgument(call, 1);

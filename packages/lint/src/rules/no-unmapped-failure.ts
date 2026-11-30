@@ -10,6 +10,7 @@ import {
   RECIPE_OPTION_PROPERTIES,
 } from './no-unmapped-failure/recipe.ts';
 import type { RecipeOptions } from './no-unmapped-failure/recipe.ts';
+import { messagesOf } from '../catalogue.ts';
 
 export { DEFAULT_RECIPE_DIRS, DEFAULT_ROUTE_FUNCTIONS } from './no-unmapped-failure/recipe.ts';
 
@@ -32,10 +33,7 @@ export const noUnmappedFailureRule: YagniRule = defineYagniRule({
       },
     ],
     docs: { description: 'Report a widened `failures` map in a route recipe.' },
-    messages: {
-      widenedFailures:
-        '`failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check. Fix: remove the cast and add the missing tag entry.',
-    },
+    messages: messagesOf('no-unmapped-failure'),
   },
   defaultOptions: [DEFAULT_NO_UNMAPPED_FAILURE_OPTIONS],
   createOnce: (context) => {

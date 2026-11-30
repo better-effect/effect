@@ -1,10 +1,10 @@
-import type { Context, Fixer, Node } from '@oxlint/plugins';
+import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { contextAccessOf, coreNames, opBodyAt } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { importedNames, resolvesToImport } from '../kit/imports.ts';
+import { importedNames, isImportedCallee } from '../kit/imports.ts';
 
 /** Exported names of a schema module that throw on bad input. */
 export const THROWING_PARSE_NAMES: readonly string[] = ['parse', 'parseAsync', 'parser'];
@@ -56,8 +56,6 @@ export const noThrowingParseRule: YagniRule = defineYagniRule({
         const decodeLocal = [...imports].find(
           ([, entry]) => entry.source === '@better-effect/schema' && entry.imported === 'decode',
         )?.[0];
-        const scopeOf = (node: NodeRecord): ReturnType<Context['sourceCode']['getScope']> =>
-          sourceCode.getScope(asNode(node) as Parameters<Context['sourceCode']['getScope']>[0]);
         /** Exported parse name the callee reaches in a listed module, or undefined. */
         const parseNameOf = (callee: unknown): string | undefined => {
           if (!isRecord(callee)) return undefined;
@@ -66,7 +64,7 @@ export const noThrowingParseRule: YagniRule = defineYagniRule({
             return entry !== undefined &&
               modules.includes(entry.source) &&
               THROWING_PARSE_NAMES.includes(entry.imported) &&
-              resolvesToImport(scopeOf(callee), String(callee['name']))
+              isImportedCallee(context, callee)
               ? entry.imported
               : undefined;
           }
@@ -86,7 +84,7 @@ export const noThrowingParseRule: YagniRule = defineYagniRule({
             entry.imported === '*' &&
             modules.includes(entry.source) &&
             THROWING_PARSE_NAMES.includes(String(property['name'])) &&
-            resolvesToImport(scopeOf(callee), String(object['name']))
+            isImportedCallee(context, callee)
             ? String(property['name'])
             : undefined;
         };

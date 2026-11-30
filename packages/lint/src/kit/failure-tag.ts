@@ -7,7 +7,7 @@ import type { BeName } from './be-imports.ts';
 /** Property keys that carry a failure's tag. One switch point for the core rename `_tag` to `name` (DL-58, LB-03). */
 export const FAILURE_TAG_KEYS: readonly string[] = ['_tag'];
 
-/** A class that extends core `Tagged('T')`. */
+/** A class that extends core `Tagged('T')` (with or without the trailing call). */
 export interface TaggedClass {
   readonly className: string;
   /** The tag string, or undefined when it is not a string literal. */
@@ -16,14 +16,19 @@ export interface TaggedClass {
   readonly tagNode: NodeRecord | undefined;
 }
 
-/** The `Tagged('T')` call of `class X extends Tagged('T')<...>()`, or undefined. */
-function taggedCall(
+/**
+ * The `Tagged('T')` call of a class heritage, or undefined. Both forms count: the canonical
+ * `class X extends Tagged('T')<F> {}` (the heritage is the call) and `class X extends Tagged('T')<F>() {}`
+ * (the heritage is a call on it).
+ */
+export function taggedHeritage(
   cls: NodeRecord,
   names: ReadonlyMap<string, BeName>,
   namespaces: ReadonlyMap<string, string>,
 ): NodeRecord | undefined {
   const superClass = cls['superClass'];
   if (!isRecord(superClass) || superClass['type'] !== 'CallExpression') return undefined;
+  if (isBeCall(superClass, names, namespaces, 'core', 'Tagged')) return superClass;
   const factory = superClass['callee'];
   return isBeCall(factory, names, namespaces, 'core', 'Tagged') && isRecord(factory)
     ? factory
@@ -36,7 +41,7 @@ function describeClass(
   names: ReadonlyMap<string, BeName>,
   namespaces: ReadonlyMap<string, string>,
 ): TaggedClass | undefined {
-  const call = taggedCall(cls, names, namespaces);
+  const call = taggedHeritage(cls, names, namespaces);
   if (call === undefined) return undefined;
   const args = call['arguments'];
   const first: unknown = Array.isArray(args) ? (args as readonly unknown[])[0] : undefined;

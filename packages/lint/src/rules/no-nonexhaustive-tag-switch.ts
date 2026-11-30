@@ -12,6 +12,7 @@ import {
   isSideEffectFree,
   newClauseText,
 } from './no-nonexhaustive-tag-switch/clauses.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Options of `no-nonexhaustive-tag-switch`. */
 export interface NoNonexhaustiveTagSwitchOptions {
@@ -41,10 +42,7 @@ export const noNonexhaustiveTagSwitchRule: YagniRule = defineYagniRule({
       },
     ],
     docs: { description: 'Require an exhaustive default in a switch on a failure tag or a kind.' },
-    messages: {
-      nonExhaustiveSwitch:
-        'A `switch` on `_tag` or `kind` has no exhaustive default, so a new failure falls through silently. Fix: add `default: return x satisfies never;`.',
-    },
+    messages: messagesOf('no-nonexhaustive-tag-switch'),
   },
   defaultOptions: [DEFAULT_NO_NONEXHAUSTIVE_TAG_SWITCH_OPTIONS],
   createOnce: (context) => {

@@ -1,5 +1,5 @@
 import type { Context, Node, Scope } from '@oxlint/plugins';
-import { asRecord, isRecord } from './ast.ts';
+import { asNode, asRecord, isRecord } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 
 /** One local name bound by an import declaration. */
@@ -58,10 +58,17 @@ export function resolvesToImport(scope: Scope | null, name: string): boolean {
   return false;
 }
 
+const BETTER_EFFECT_SCOPE = '@better-effect/';
+
+function scopeOf(context: Context, node: NodeRecord): Scope | null {
+  return context.sourceCode.getScope(
+    asNode(node) as Parameters<Context['sourceCode']['getScope']>[0],
+  );
+}
+
 /** Local import name to the module specifier it comes from (every specifier style). */
 export function importSources(program: Node): ReadonlyMap<string, string> {
-  void program;
-  throw new Error('not implemented');
+  return new Map([...importedNames(program)].map(([local, entry]) => [local, entry.source]));
 }
 
 /**
@@ -73,15 +80,18 @@ export function isImportedFromBetterEffect(
   imports: ReadonlyMap<string, ImportedName>,
   identifier: NodeRecord,
 ): boolean {
-  void context;
-  void imports;
-  void identifier;
-  throw new Error('not implemented');
+  const name = String(identifier['name']);
+  const entry = imports.get(name);
+  return (
+    entry !== undefined &&
+    entry.source.startsWith(BETTER_EFFECT_SCOPE) &&
+    resolvesToImport(scopeOf(context, identifier), name)
+  );
 }
 
 /** True when the root identifier of a callee (`f` or `ns.f`) resolves to an import and is not shadowed. */
 export function isImportedCallee(context: Context, callee: NodeRecord): boolean {
-  void context;
-  void callee;
-  throw new Error('not implemented');
+  const root = callee['type'] === 'MemberExpression' ? callee['object'] : callee;
+  if (!isRecord(root) || root['type'] !== 'Identifier') return false;
+  return resolvesToImport(scopeOf(context, callee), String(root['name']));
 }

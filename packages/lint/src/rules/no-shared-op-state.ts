@@ -6,6 +6,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { coreNames, opBodyAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { isCollectionInit, writtenIdentifiers } from './no-shared-op-state/targets.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Collection methods that count as a write to the binding they are called on. */
 export const DEFAULT_MUTATING_METHODS: readonly string[] = [
@@ -46,10 +47,7 @@ export const noSharedOpStateRule: YagniRule = defineYagniRule({
       },
     ],
     docs: { description: 'Report writes from an op body to module-level or captured state.' },
-    messages: {
-      sharedOpState:
-        'An op writes to state that outlives one run, so a retry or a memo re-run sees half-finished data. Fix: keep the state inside the op body, or put it in a handle created in a `wire` factory.',
-    },
+    messages: messagesOf('no-shared-op-state'),
   },
   defaultOptions: [DEFAULT_NO_SHARED_OP_STATE_OPTIONS],
   createOnce: (context) => {

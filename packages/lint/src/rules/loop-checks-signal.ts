@@ -5,7 +5,8 @@ import { coreNames, enclosingFunction, isOpBody, accessOfParam } from '../kit/co
 import type { CoreNames, OpContextAccess } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { someOutsideFunctions } from './loop-checks-signal/scan.ts';
+import { someOutsideFunctions } from '../kit/scan.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Options of `loop-checks-signal`. */
 export interface LoopChecksSignalOptions {
@@ -35,12 +36,7 @@ export const loopChecksSignalRule: YagniRule = defineYagniRule({
       },
     ],
     docs: { description: 'Report a loop in an op that cannot be interrupted by a cancel.' },
-    messages: {
-      loopIgnoresSignal:
-        'A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it. Fix: Add `signal.throwIfAborted()` in the loop body, or `await yieldNow()` in a long CPU loop.',
-      throwIfAborted:
-        'Check the run signal at the start of each pass. Fix: Add `<signal>.throwIfAborted();` as the first statement of the loop body.',
-    },
+    messages: messagesOf('loop-checks-signal'),
   },
   defaultOptions: [DEFAULT_LOOP_CHECKS_SIGNAL_OPTIONS],
   createOnce: (context) => {

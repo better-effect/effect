@@ -10,6 +10,7 @@ import {
   namedFromFunction,
   rewriteChangesMeaning,
 } from './name-your-ops/rewrite.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Options of `name-your-ops`. */
 export interface NameYourOpsOptions {
@@ -39,12 +40,7 @@ export const nameYourOpsRule: YagniRule = defineYagniRule({
       },
     ],
     docs: { description: 'Require every op to have a name for traces and stack frames.' },
-    messages: {
-      unnamedOp:
-        "An op has no name, so traces and stack frames show an anonymous function. Fix: pass a name (`op('chargeCard')(...)`) or use a named function as the body.",
-      nameFromBinding:
-        'The constant that holds the op already has a good name. Fix: use `{{name}}` as the name of the op.',
-    },
+    messages: messagesOf('name-your-ops'),
   },
   defaultOptions: [DEFAULT_NAME_YOUR_OPS_OPTIONS],
   createOnce: (context) => {

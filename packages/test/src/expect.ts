@@ -48,6 +48,8 @@ function describeOutcome(outcome: Outcome<unknown, unknown>): string {
       return `defect: ${describeValue(outcome.error)}`;
     case 'aborted':
       return `aborted: ${describeValue(outcome.reason)}`;
+    default:
+      return outcome satisfies never;
   }
 }
 

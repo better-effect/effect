@@ -41,7 +41,24 @@ export default defineConfig([
       '@better-effect/forward-signal': 'off',
       '@better-effect/no-effect-data-shape': 'off',
       '@better-effect/no-tag-class-mismatch': 'off',
+      // Tests build anonymous ops, count calls in shared variables, race promises and probe instanceof on purpose (T-990).
+      '@better-effect/name-your-ops': 'off',
+      '@better-effect/no-shared-op-state': 'off',
+      '@better-effect/no-orphan-promise': 'off',
+      '@better-effect/no-promise-all-in-op': 'off',
+      '@better-effect/no-ignored-outcome': 'off',
+      '@better-effect/no-instanceof-failure': 'off',
+      '@better-effect/no-nonexhaustive-tag-switch': 'off',
     },
+  },
+  // Best-effort cleanup in the CLI ignores a failure on purpose; each catch carries a comment saying why (T-990).
+  {
+    files: [
+      'packages/cli/src/bench/bundle.ts',
+      'packages/cli/src/upgrade.ts',
+      'packages/cli/src/worktree.ts',
+    ],
+    rules: { '@better-effect/no-empty-catch': 'off' },
   },
   // Tagged itself, the test assertion error, the CLI and repo scripts define plain Error subclasses.
   {

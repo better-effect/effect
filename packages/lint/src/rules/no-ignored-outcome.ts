@@ -8,6 +8,7 @@ import { coreExportOf, coreNames, opContextAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { isTestFile } from '../kit/test-file.ts';
 import { isCheckingReference, patternNamesKind } from './no-ignored-outcome/references.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Reports a dropped or never-checked result of `run` or `settle`. */
 export const noIgnoredOutcomeRule: YagniRule = defineYagniRule({
@@ -19,12 +20,7 @@ export const noIgnoredOutcomeRule: YagniRule = defineYagniRule({
     docs: {
       description: 'Report a run or settle result that is dropped or never checked on kind.',
     },
-    messages: {
-      ignoredOutcome:
-        'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost. Fix: handle every `kind`, pass the result on, or in a test wrap it in `expectOk`.',
-      expectOk:
-        'A test drops the result of `run` or `settle`. Fix: wrap the awaited call in `expectOk(...)`.',
-    },
+    messages: messagesOf('no-ignored-outcome'),
   },
   defaultOptions: [],
   createOnce: (context) => {

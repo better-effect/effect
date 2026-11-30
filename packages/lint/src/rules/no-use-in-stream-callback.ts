@@ -7,6 +7,7 @@ import { coreNames, contextAccessOf, isFunctionNode, isOpBody } from '../kit/cor
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { messagesOf } from '../catalogue.ts';
 
 const STREAM_HELPERS: readonly string[] = ['forEach', 'mapOp'];
 
@@ -32,10 +33,7 @@ export const noUseInStreamCallbackRule: YagniRule = defineYagniRule({
     fixable: 'code',
     schema: [],
     docs: { description: 'Report `use(...)` inside a stream element callback.' },
-    messages: {
-      useInStreamCallback:
-        '`use(...)` inside a stream element callback ties the element to the body and loses the per-element signal. Fix: return the op instead of calling `use`.',
-    },
+    messages: messagesOf('no-use-in-stream-callback'),
   },
   defaultOptions: [],
   createOnce: (context) => {

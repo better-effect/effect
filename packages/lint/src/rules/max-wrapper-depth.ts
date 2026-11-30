@@ -8,6 +8,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { freshName, hoistableStatement } from '../kit/hoist.ts';
 import { wrapperChain } from '../kit/wrappers.ts';
 import type { WrapperLink } from '../kit/wrappers.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Deepest allowed nesting of wrapper calls (the voice decision caps it at 2). */
 export const DEFAULT_MAX_WRAPPER_DEPTH = 2;
@@ -37,12 +38,7 @@ export const maxWrapperDepthRule: YagniRule = defineYagniRule({
       },
     ],
     docs: { description: 'Report wrappers nested deeper than the limit.' },
-    messages: {
-      wrapperTooDeep:
-        'Wrappers are nested {{depth}} deep, more than the limit of {{max}}. Fix: name the inner step as a constant, then wrap that constant.',
-      extractInner:
-        'The inner wrappers can be a constant of their own. Fix: move them into `const {{name}}` and wrap that constant.',
-    },
+    messages: messagesOf('max-wrapper-depth'),
   },
   defaultOptions: [DEFAULT_MAX_WRAPPER_DEPTH_OPTIONS],
   createOnce: (context) => {

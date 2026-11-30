@@ -1,7 +1,8 @@
 import type { Node } from '@oxlint/plugins';
 import { asRecord, childNodes, isRecord, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { betterEffectNames, betterEffectNamespaces, isBeCall } from '../../kit/be-imports.ts';
+import { betterEffectNames, betterEffectNamespaces } from '../../kit/be-imports.ts';
+import { taggedHeritage } from '../../kit/failure-tag.ts';
 
 /** Tag of the core `Timeout` failure. */
 export const TIMEOUT_TAG = 'Timeout';
@@ -19,17 +20,9 @@ function classId(node: NodeRecord): string | undefined {
   return isRecord(id) && typeof id['name'] === 'string' ? id['name'] : undefined;
 }
 
-/** The `Tagged('T')` call of a class heritage: the heritage itself, or the callee of a call on it. */
-function taggedHeritage(cls: NodeRecord, program: Node): NodeRecord | undefined {
-  const names = betterEffectNames(program);
-  const namespaces = betterEffectNamespaces(program);
-  const superClass = cls['superClass'];
-  if (!isRecord(superClass) || superClass['type'] !== 'CallExpression') return undefined;
-  if (isBeCall(superClass, names, namespaces, 'core', 'Tagged')) return superClass;
-  const inner = superClass['callee'];
-  return isRecord(inner) && isBeCall(inner, names, namespaces, 'core', 'Tagged')
-    ? inner
-    : undefined;
+/** The `Tagged('T')` call of a class heritage (either form), through the kit recogniser. */
+function heritageOf(cls: NodeRecord, program: Node): NodeRecord | undefined {
+  return taggedHeritage(cls, betterEffectNames(program), betterEffectNamespaces(program));
 }
 
 function declaredClasses(program: Node): readonly NodeRecord[] {
@@ -57,7 +50,7 @@ export function failureClassesOf(
   const classes = declaredClasses(program);
   for (const cls of classes) {
     const name = classId(cls);
-    const call = taggedHeritage(cls, program);
+    const call = heritageOf(cls, program);
     if (name === undefined || call === undefined) continue;
     const args = call['arguments'];
     const first: unknown = Array.isArray(args) ? (args as readonly unknown[])[0] : undefined;
@@ -71,7 +64,7 @@ export function failureClassesOf(
       const base = cls['superClass'];
       if (name === undefined || found.get(name)?.derived === true) continue;
       if (!isRecord(base) || base['type'] !== 'Identifier') continue;
-      if (!found.has(String(base['name'])) || taggedHeritage(cls, program) !== undefined) continue;
+      if (!found.has(String(base['name'])) || heritageOf(cls, program) !== undefined) continue;
       found.set(name, { tag: undefined, derived: true });
       changed = true;
     }

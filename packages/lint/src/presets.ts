@@ -234,11 +234,19 @@ export const repoConfigs: { readonly internal: readonly FlatConfigEntry[] } = {
   internal: flatConfigs('internal'),
 };
 
-/** Renders the oxlint JSON preset text of a preset: our plugin as a jsPlugin plus the rule levels. */
+/** Rule levels of a preset without the rows that need a type program (oxlint jsPlugins have none). */
+function oxlintRules(name: PresetName): PresetRules {
+  const typed = new Set(
+    CATALOGUE.filter((row) => row.needs === 'types').map((row) => `${PLUGIN_PREFIX}/${row.id}`),
+  );
+  return Object.fromEntries(Object.entries(presets[name]).filter(([id]) => !typed.has(id)));
+}
+
+/** Renders the oxlint JSON preset text of a preset: our plugin as a jsPlugin plus the rule levels (no `needs: types` rows). */
 export function renderOxlintPreset(name: PresetName): string {
   const json = {
     jsPlugins: [{ name: PLUGIN_PREFIX, specifier: '@better-effect/lint' }],
-    rules: presets[name],
+    rules: oxlintRules(name),
   };
   return `${JSON.stringify(json, null, 2)}\n`;
 }

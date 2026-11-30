@@ -8,6 +8,7 @@ import { FAILURE_TAG_KEYS } from '../kit/failure-tag.ts';
 import { failureClassesOf } from './no-instanceof-failure/classes.ts';
 import type { FailureClass } from './no-instanceof-failure/classes.ts';
 import { isTypedFailureOperand, needsParens } from './no-instanceof-failure/operand.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Options of `no-instanceof-failure`. */
 export interface NoInstanceofFailureOptions {
@@ -37,10 +38,7 @@ export const noInstanceofFailureRule: YagniRule = defineYagniRule({
       },
     ],
     docs: { description: 'Compare failures by tag instead of with instanceof.' },
-    messages: {
-      instanceofFailure:
-        "`instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy. Fix: compare `e._tag === 'Name'`.",
-    },
+    messages: messagesOf('no-instanceof-failure'),
   },
   defaultOptions: [DEFAULT_NO_INSTANCEOF_FAILURE_OPTIONS],
   createOnce: (context) => {

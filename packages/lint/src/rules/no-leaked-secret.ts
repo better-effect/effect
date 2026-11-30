@@ -6,6 +6,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { matchesAnyGlob } from './no-leaked-secret/glob.ts';
 import { isInSink, LOGGER_METHODS, taggedClassNames } from './no-leaked-secret/sinks.ts';
 import type { SinkContext } from './no-leaked-secret/sinks.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Path globs of the boundary modules allowed to call `reveal`; empty means no restriction. */
 export const DEFAULT_ALLOW_REVEAL_IN: readonly string[] = [];
@@ -48,12 +49,7 @@ export const noLeakedSecretRule: YagniRule = defineYagniRule({
       description:
         'Report a revealed secret that reaches a log, string, span attribute or failure.',
     },
-    messages: {
-      leakedSecret:
-        '`reveal(x)` is used in a log, template string, `JSON.stringify`, span attribute or failure, which would print the secret. Fix: call `reveal` only at the last step, at the boundary that needs the raw value.',
-      revealOutsideBoundary:
-        '`reveal(...)` is called in a file that is not listed in `allowRevealIn`. Fix: move the call into one of the boundary modules.',
-    },
+    messages: messagesOf('no-leaked-secret'),
   },
   defaultOptions: [DEFAULT_NO_LEAKED_SECRET_OPTIONS],
   createOnce: (context) => {

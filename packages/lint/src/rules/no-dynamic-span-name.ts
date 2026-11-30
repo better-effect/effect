@@ -5,6 +5,7 @@ import { beCallee, betterEffectNames, betterEffectNamespaces } from '../kit/be-i
 import type { BeName } from '../kit/be-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** True for a string literal, a substitution-free template literal, or a `+` of such constants. */
 function isConstantText(node: unknown): boolean {
@@ -47,10 +48,7 @@ export const noDynamicSpanNameRule: YagniRule = defineYagniRule({
     type: 'suggestion',
     schema: [],
     docs: { description: 'Report a span name that is built from a run-time value.' },
-    messages: {
-      dynamicSpanName:
-        'A span name is built at run time, so cardinality explodes in the tracing backend. Fix: use a literal name and put ids in `attributes`.',
-    },
+    messages: messagesOf('no-dynamic-span-name'),
   },
   defaultOptions: [],
   createOnce: (context) => {

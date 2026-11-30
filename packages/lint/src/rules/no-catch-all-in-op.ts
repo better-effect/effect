@@ -10,6 +10,7 @@ import {
   endsWithReturnedFail,
   narrowsCaught,
 } from './no-catch-all-in-op/handler.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Reports a catch inside an op body that turns every caught error into `return fail(...)` (report only). */
 export const noCatchAllInOpRule: YagniRule = defineYagniRule({
@@ -18,10 +19,7 @@ export const noCatchAllInOpRule: YagniRule = defineYagniRule({
     type: 'problem',
     schema: [],
     docs: { description: 'Report a catch-all that turns defects into typed failures in an op.' },
-    messages: {
-      catchAllToFailure:
-        'A bare `catch` turns every error, including defects, into a typed failure. Fix: use `recover` and list the tags you handle; let defects pass through.',
-    },
+    messages: messagesOf('no-catch-all-in-op'),
   },
   defaultOptions: [],
   createOnce: (context) => {

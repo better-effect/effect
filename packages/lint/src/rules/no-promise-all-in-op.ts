@@ -12,6 +12,7 @@ import {
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** `Promise` statics that have a core combinator of the same name. */
 export const PROMISE_COMBINATORS: ReadonlySet<string> = new Set([
@@ -31,12 +32,7 @@ export const noPromiseAllInOpRule: YagniRule = defineYagniRule({
     docs: {
       description: 'Report a `Promise` combinator inside an op body; use the core combinators.',
     },
-    messages: {
-      promiseCombinator:
-        '`Promise.all`, `allSettled`, `race` or `any` inside an op leaves losers running and loses typed failures. Fix: Use `await use(all([...]))` (or `allSettled`, `race`, `any`).',
-      useCombinator:
-        'Run the ops through the core combinator instead of the `Promise` one. Fix: Replace the call with `use(<combinator>([...]))` of the matching core combinator.',
-    },
+    messages: messagesOf('no-promise-all-in-op'),
   },
   defaultOptions: [],
   createOnce: (context) => {

@@ -44,7 +44,9 @@ export const INVALID_TIMES_MESSAGE = 'retry needs times of 0 or more, as a whole
 export const INVALID_DELAY_MESSAGE = 'retry needs a delay of 0 or more whole milliseconds';
 
 // Reads the run's own sleep, clock and random source through core's context.
-const environment = op()((c) => Promise.resolve(c));
+const environment = op()(function environment(c) {
+  return Promise.resolve(c);
+});
 
 function wholeNumber(n: number | undefined): boolean {
   return n === undefined || (Number.isInteger(n) && n >= 0);

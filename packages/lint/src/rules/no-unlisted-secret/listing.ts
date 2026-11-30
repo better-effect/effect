@@ -104,5 +104,7 @@ export function editFor(listing: SecretsListing, path: readonly string[]): TextE
       const end = rangeOf(last)[1];
       return { range: [end, end], text: `, ${literal}` };
     }
+    default:
+      return listing satisfies never;
   }
 }

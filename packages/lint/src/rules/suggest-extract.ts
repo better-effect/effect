@@ -5,7 +5,9 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { DEFAULT_EDGE_DIRS, isEdgeFile } from '../kit/edges.ts';
 import { registryFor } from '../kit/program-registry.ts';
-import { collectOccurrences, importSources } from './suggest-extract/collect.ts';
+import { importSources } from '../kit/imports.ts';
+import { collectOccurrences } from './suggest-extract/collect.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Number of copies from which a repeat is reported. */
 export const DEFAULT_MIN_REPEATS = 3;
@@ -49,12 +51,7 @@ export const suggestExtractRule: YagniRule = defineYagniRule({
       },
     ],
     docs: { description: 'Report a repeated wrapper combination or raw library call.' },
-    messages: {
-      repeatedPolicy:
-        'The wrapper combination `{{combination}}` appears {{count}} times. Fix: move it into a named policy in `policies.ts` and use that policy.',
-      repeatedRawCall:
-        'The library call `{{callee}}` appears {{count}} times outside an airlock. Fix: create an airlock for the library in `airlocks/` and call that.',
-    },
+    messages: messagesOf('suggest-extract'),
   },
   defaultOptions: [DEFAULT_SUGGEST_EXTRACT_OPTIONS],
   createOnce: (context) => {

@@ -6,6 +6,7 @@ import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { resolvesToImport } from '../kit/imports.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Globals whose callback runs after the scope body returned. */
 export const LATER_GLOBALS: ReadonlySet<string> = new Set([
@@ -87,10 +88,7 @@ export const noFloatingSpawnRule: YagniRule = defineYagniRule({
       description:
         'Report a scope handle used after the scope body returned, so spawned children have no owner.',
     },
-    messages: {
-      escapingScope:
-        '`s.spawn(...)` is used on a scope handle that outlives the scope body (stored, returned, used in a timer or callback), so the child has no owner to wait for it. Fix: Spawn only inside the `scope` callback and keep `s` local.',
-    },
+    messages: messagesOf('no-floating-spawn'),
   },
   defaultOptions: [],
   createOnce: (context) => {

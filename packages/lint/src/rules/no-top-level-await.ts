@@ -3,6 +3,7 @@ import { asRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { messagesOf } from '../catalogue.ts';
 
 const SCOPE_BOUNDARIES: ReadonlySet<string> = new Set([
   'FunctionDeclaration',
@@ -28,10 +29,7 @@ export const noTopLevelAwaitRule: YagniRule = defineYagniRule({
     type: 'problem',
     schema: [],
     docs: { description: 'Report top-level await in a package we publish.' },
-    messages: {
-      topLevelAwait:
-        '`await` or `for await` runs at module top level in a package we publish, which breaks `require()` of our ESM on Node 22.12 and later. Fix: move the work into a function that the caller awaits.',
-    },
+    messages: messagesOf('no-top-level-await'),
   },
   defaultOptions: [],
   createOnce: (context) => {

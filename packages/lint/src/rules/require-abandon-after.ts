@@ -7,6 +7,7 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { projectRelativePath } from '../kit/generated.ts';
 import { resolvesToImport } from '../kit/imports.ts';
+import { messagesOf } from '../catalogue.ts';
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
 
@@ -75,12 +76,7 @@ export const requireAbandonAfterRule: YagniRule = defineYagniRule({
       },
     ],
     docs: { description: 'Require a bounded wait on every scope opened at a hard-deadline edge.' },
-    messages: {
-      missingAbandonAfter:
-        'A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it. Fix: Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does.',
-      addAbandonAfter:
-        'Bound the wait of this scope. Fix: Add `abandonAfter` with the suggested milliseconds to the scope options.',
-    },
+    messages: messagesOf('require-abandon-after'),
   },
   defaultOptions: [DEFAULT_REQUIRE_ABANDON_AFTER_OPTIONS],
   createOnce: (context) => {

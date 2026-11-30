@@ -7,6 +7,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { discoverSecrets } from './no-unlisted-secret/discover.ts';
 import type { DiscoverContext, FoundSecret } from './no-unlisted-secret/discover.ts';
 import { editFor, isListed, readListing } from './no-unlisted-secret/listing.ts';
+import { messagesOf } from '../catalogue.ts';
 
 function topLevelConstants(program: Node): ReadonlyMap<string, NodeRecord> {
   const constants = new Map<string, NodeRecord>();
@@ -40,12 +41,7 @@ export const noUnlistedSecretRule: YagniRule = defineYagniRule({
     docs: {
       description: 'Report a wrapped config secret whose path is not listed in `secrets`.',
     },
-    messages: {
-      unlistedSecret:
-        'The secret at `{{path}}` is wrapped in the schema but its path is not in `secrets`, so validator messages may echo it. Fix: add the path to `config(..., { secrets })`.',
-      addSecretPath:
-        'The path `{{path}}` is missing from the `secrets` option. Fix: add it to `secrets`.',
-    },
+    messages: messagesOf('no-unlisted-secret'),
   },
   defaultOptions: [],
   createOnce: (context) => {
