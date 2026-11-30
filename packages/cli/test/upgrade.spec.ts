@@ -126,6 +126,13 @@ Feature: better-effect upgrade
     And byTarget counts the runPromise site as better-effect and the pipe site as native
     And the unmapped site is a fallback
 
+  Scenario: report counts the generated helpers of the rows that emit them (T-1191)
+    Given a codemod that rewrote an Effect.flip, a Logger.layer, an Effect.tryPromise and an Effect.runPromise site, and a Duration.millis site
+    When upgrade runs
+    Then byTarget counts the flip, Logger.layer and tryPromise sites as generated and the runPromise site as better-effect
+    And the Duration.millis site stays native, because its row target is platform
+    And the generated sites name the modules airlocks/unknown.ts, src/migrated/flip.ts and src/migrated/log.ts
+
   Scenario: a malformed draft does not stop the run (T-1002)
     Given a codemod result whose draft has an empty rule, message id and key
     When upgrade runs
@@ -791,13 +798,20 @@ interface ReportView {
   problems: string[];
   summary: { byGroup: Record<string, number>; byTarget: Record<string, number> };
   files: {
-    sites: { group: string; outcome: string; row: { id: string }; to: { kind: string } }[];
+    sites: {
+      group: string;
+      outcome: string;
+      row: { id: string };
+      to: { kind: string; module?: string };
+    }[];
   }[];
 }
 
 function reportOf(w: FakeWorld): ReportView {
   return JSON.parse(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}') as ReportView;
 }
+
+type AppliedDraft = NonNullable<CodemodResult['applied']>[number];
 
 describe('[upgrade report groups from mapping rows] (T-1002)', () => {
   it('[upgrade] sites take group and target from their mapping row, unknown keys are unmapped', async () => {
@@ -828,6 +842,43 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
     expect(report.summary.byTarget['native']).toBe(1);
     const sites = report.files.flatMap((file) => file.sites);
     expect(sites.find((site) => site.row.id === 'Nope.nothing')?.outcome).toBe('fallback');
+  });
+
+  it('[upgrade] sites of rows that emit a generated helper are counted as generated', async () => {
+    const draft = (line: number, rule: string, key: string): AppliedDraft => ({
+      ...DRAFT_BASE,
+      rule,
+      line,
+      key,
+      message: 'see the guide',
+    });
+    const codemod: CodemodResult = {
+      passes: 1,
+      changedFiles: ['src/index.ts'],
+      maxPassesReached: false,
+      errors: [],
+      applied: [
+        draft(2, 'migrate-combinators', 'Effect.flip'),
+        draft(3, 'migrate-logging', 'Logger.layer'),
+        draft(4, 'migrate-promise-interop', 'Effect.tryPromise'),
+        draft(5, 'migrate-run', 'Effect.runPromise'),
+        draft(6, 'migrate-time', 'Duration.millis'),
+      ],
+      residual: [],
+    };
+    const f = fakes({ codemod });
+    const w = world();
+    await upgrade({ ...BASE, stages: f.stages }, w.ports);
+    const report = reportOf(w);
+    expect(report.summary.byTarget['generated']).toBe(3);
+    expect(report.summary.byTarget['better-effect']).toBe(1);
+    expect(report.summary.byTarget['native']).toBe(1);
+    const sites = report.files.flatMap((file) => file.sites);
+    const moduleOf = (id: string): string | undefined =>
+      sites.find((site) => site.row.id === id)?.to.module;
+    expect(moduleOf('Effect.tryPromise')).toBe('airlocks/unknown.ts');
+    expect(moduleOf('Effect.flip')).toBe('src/migrated/flip.ts');
+    expect(moduleOf('Logger.layer')).toBe('src/migrated/log.ts');
   });
 
   it('[upgrade] a malformed draft is reported as unmapped and the run still completes', async () => {
