@@ -97,7 +97,7 @@ class TlsUnavailable extends Tagged('TlsUnavailable') {}
 
 /** An op that fails ConfigInvalid(URL) or yields a config, depending on the switch. */
 function parseConfig(shouldFail: () => boolean) {
-  return op<{ errors: ConfigInvalid }>()((ctx) => {
+  return op<{ errors: ConfigInvalid }>('parseConfig')((ctx) => {
     if (shouldFail()) return ctx.fail(new ConfigInvalid({ field: 'URL' }));
     return Promise.resolve({ url: 'https://x' });
   });
@@ -106,7 +106,7 @@ function parseConfig(shouldFail: () => boolean) {
 describe('wire/typed-failures', () => {
   it('[DL-32] a factory op failing typed ends the run of deps with that failure', async () => {
     const app = wire({ config: () => parseConfig(() => true) });
-    const reading = op<{ errors: ConfigInvalid }>()((ctx) => ctx.use(app.deps));
+    const reading = op<{ errors: ConfigInvalid }>('reading')((ctx) => ctx.use(app.deps));
     const outcome = await run(reading, {});
     expect(failureOf(outcome)).toBeInstanceOf(ConfigInvalid);
     expect(failureOf(outcome).field).toBe('URL');
@@ -119,7 +119,7 @@ describe('wire/typed-failures', () => {
     let runs = 0;
     const app = wire({
       config: () =>
-        op()(() => {
+        op('config')(() => {
           runs += 1;
           return Promise.resolve({ url: 'https://x' });
         }),
@@ -138,7 +138,7 @@ describe('wire/typed-failures', () => {
       a: () => acquire(log, 'a'),
       b: (_deps: { readonly a: unknown }) => acquire(log, 'b'),
       c: (_deps: { readonly b: unknown }) =>
-        op<{ errors: ConfigInvalid }>()((ctx) => {
+        op<{ errors: ConfigInvalid }>('c')((ctx) => {
           attempts += 1;
           if (attempts === 1) return ctx.fail(new ConfigInvalid({ field: 'URL' }));
           log.push('c ok');
@@ -170,7 +170,7 @@ describe('wire/typed-failures', () => {
     const app = wire({
       a: () => acquire(log, 'a'),
       waiting: (_deps: { readonly a: unknown }) =>
-        op()<never>(async (ctx) => {
+        op('waiting')<never>(async (ctx) => {
           try {
             return await untilAborted(ctx.signal);
           } catch (thrown) {
@@ -190,9 +190,9 @@ describe('wire/typed-failures', () => {
   });
 
   it('[DL-32] a factory op reads the deps built so far', async () => {
-    const needsConfig = op<{ errors: TlsUnavailable; deps: { config: { url: string } } }>()((
-      ctx,
-    ) => {
+    const needsConfig = op<{ errors: TlsUnavailable; deps: { config: { url: string } } }>(
+      'needsConfig',
+    )((ctx) => {
       if (!ctx.deps.config.url.startsWith('https')) return ctx.fail(new TlsUnavailable());
       return Promise.resolve('client');
     });
@@ -212,12 +212,12 @@ describe('wire/typed-failures', () => {
     const app = wire({
       z: () => acquire(log, 'z'),
       a: () =>
-        op<{ errors: ConfigInvalid }>()(async (ctx) => {
+        op<{ errors: ConfigInvalid }>('a')(async (ctx) => {
           await ctx.sleep(10);
           return ctx.fail(new ConfigInvalid({ field: 'A' }));
         }),
       b: () =>
-        op<{ errors: TlsUnavailable }>()(async (ctx) => {
+        op<{ errors: TlsUnavailable }>('b')(async (ctx) => {
           await clock.sleep(20);
           return ctx.fail(new TlsUnavailable());
         }),
@@ -243,7 +243,8 @@ describe('wire/typed-failures', () => {
   it('[DL-32] the union of errors across factories', async () => {
     const app = wire({
       config: () => parseConfig(() => true),
-      client: () => op<{ errors: TlsUnavailable }>()((ctx) => ctx.fail(new TlsUnavailable())),
+      client: () =>
+        op<{ errors: TlsUnavailable }>('client')((ctx) => ctx.fail(new TlsUnavailable())),
     });
     expectMutual<
       typeof app.deps,
@@ -265,7 +266,7 @@ describe('wire/typed-failures', () => {
     const app = wire({
       a: () => failingRelease(log, 'a', 'cleanup bad'),
       c: (_deps: { readonly a: unknown }) =>
-        op<{ errors: ConfigInvalid }>()((ctx) => ctx.fail(new ConfigInvalid({ field: 'URL' }))),
+        op<{ errors: ConfigInvalid }>('c')((ctx) => ctx.fail(new ConfigInvalid({ field: 'URL' }))),
     });
     const outcome = await run(app.deps);
     expect(defectOf(outcome)).toBe('cleanup bad');
@@ -278,7 +279,7 @@ describe('wire/typed-failures', () => {
     let configRuns = 0;
     const app = wire({
       config: () =>
-        op<{ errors: ConfigInvalid }>()((ctx) => {
+        op<{ errors: ConfigInvalid }>('config')((ctx) => {
           configRuns += 1;
           const secret = env['STRIPE_SECRET'];
           if (secret === undefined) return ctx.fail(new ConfigInvalid({ field: 'STRIPE_SECRET' }));
@@ -307,7 +308,9 @@ describe('wire/typed-failures', () => {
   });
 
   it('[DL-32] a factory op that needs deps not in the map does not compile', async () => {
-    const needsClock = op<{ deps: { clock: number } }>()((ctx) => Promise.resolve(ctx.deps.clock));
+    const needsClock = op<{ deps: { clock: number } }>('needsClock')((ctx) =>
+      Promise.resolve(ctx.deps.clock),
+    );
     // @ts-expect-error the map has no clock key
     const missing = wire({ client: () => needsClock });
     const complete = wire({ clock: () => 7, client: () => needsClock });

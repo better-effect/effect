@@ -7,7 +7,7 @@ interface Connection {
 /** Observable log of the release a resource on every exit example, one line per step. */
 export async function scenario(): Promise<readonly string[]> {
   const log: string[] = [];
-  const open = op()(async (): Promise<Connection> => {
+  const open = op('open')(async (): Promise<Connection> => {
     log.push('acquire');
     return { query: (sql) => sql };
   });

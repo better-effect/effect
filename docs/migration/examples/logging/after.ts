@@ -8,9 +8,9 @@ interface LogPort {
 
 class Boom extends Tagged('boom')<{ readonly message: string }> {}
 
-const risky = op<{ errors: Boom }>()(async (c) => c.fail(new Boom({ message: 'boom' })));
+const risky = op<{ errors: Boom }>('risky')(async (c) => c.fail(new Boom({ message: 'boom' })));
 
-const task = op<{ deps: { readonly log: LogPort } }>()(async (c) => {
+const task = op<{ deps: { readonly log: LogPort } }>('task')(async (c) => {
   c.deps.log.info('started');
   const outcome = await run(risky);
   if (outcome.kind === 'failure') c.deps.log.error('failed', outcome.error);

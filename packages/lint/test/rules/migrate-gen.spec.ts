@@ -17,6 +17,7 @@ Rewrite of a `yield*` operand `x`:
 - `Effect.succeed(v)` becomes `v`; `Effect.sync(f)` becomes `f()`; `Effect.fail(e)` and `new X(...)` of a class that extends a tagged base become `return fail(e)` / `return fail(new X(...))`; `Effect.sleep(d)` becomes `await sleep(<ms>)` (durations per D-YE-21).
 - An identifier that starts with an upper-case letter and is not called is a service tag: `yield* RouterConfig` becomes `deps.routerConfig` (key = lowerCamel of the class name, a leading acronym fully lower-cased: `SQSClient` gives `sqsClient`, D-YE-03). `yield* (yield* S).member` becomes `await use(deps.s.member)`.
 - Any other operand becomes `await use(x)`.
+- A `yield*` may sit anywhere inside an expression of the body (T-1313): a call argument, an operand of an operator, an object member value, the object of a member access. Only its own text is replaced, so `pick(yield* (yield* Discovery).activeItems, c)` becomes `pick(await use(deps.discovery.activeItems), c)`, `(yield* RouterConfig).port` becomes `(deps.routerConfig).port` and `a - (yield* Clock.currentTimeMillis)` becomes `a - (now())`. Two shapes still keep the fallback: a failure (`yield* new X()`, `yield* Effect.fail(...)`) outside a statement, a return, a declarator or an assignment (`return fail(...)` cannot be written there), and a `yield*` inside the operand of another `yield*` (other than the service-member shape).
 
 Spec is built from type queries so it stays syntax-only and type-correct (D-YE-04): `errors` is the union of `ErrorOf<typeof ref>` / `ErrorOf<ReturnType<typeof fn>>` for used operands and of the classes passed to `fail`; `deps` is the intersection of `Deps<...>` queries plus `{ key: Service }` entries for service tags. A spec key with no members is omitted; with no members at all the call is `op()`.
 
@@ -563,9 +564,9 @@ class S { run() { return Effect.gen(function* () { return this.v; }.bind(this));
 ```gherkin
 @rule:migrate-gen @fix:none @phase3 @DL-24 @map:Effect.gen @D-YE-05
 Scenario: yield without a star and yield in an unsupported position
-  Given a bare `yield x` and `foo(yield* a)` where the yield is an argument of an unknown call
+  Given a bare `yield x` and `foo(yield* a)` (a yield that is an argument of a call is rewritten in place since T-1313)
   When the rule runs with --fix
-  Then each reports `fallbackYield` and the generator is not rewritten
+  Then only the bare `yield x` reports `fallbackYield` and the generator is not rewritten
 ```
 ```ts
 Effect.gen(function* () { const v = yield x; return foo(yield* a); });
@@ -1017,6 +1018,170 @@ const program = (store: Store) => op()(async function program({ use }) {
   const first = await use(Cache.get(store, 'a'));
   return first;
 });
+```
+
+## Yield shapes inside expressions (T-1313)
+
+```gherkin
+@rule:migrate-gen @fix:auto @map:Effect.fn @T-1313 @D-YE-03 @router:src/handler.ts:60
+Scenario: a nested service read as a call argument
+  Given `selectTargets(yield* (yield* Discovery).activeItems, config)` inside an `Effect.fn` generator
+  When the rule runs with --fix
+  Then it reports `autoGen` once, no fallback, and the call keeps its other arguments
+  And the argument becomes `await use(deps.discovery.activeItems)` with the usual spec entries
+```
+```ts
+const pick = Effect.fn('pick')(function* (config: Config) {
+  const selection = selectTargets(yield* (yield* Discovery).activeItems, config);
+  return selection;
+});
+```
+```ts
+const pick = (config: Config) => op<{ errors: ErrorOf<Discovery['activeItems']>; deps: { discovery: Discovery } }>()(async function pick({ use, deps }) {
+  const selection = selectTargets(await use(deps.discovery.activeItems), config);
+  return selection;
+});
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @map:Effect.gen @T-1313 @D-YE-03
+Scenario: a service tag read as a member object or as an argument
+  Given `(yield* RouterConfig).port` and `emit(yield* RouterLog, port)`
+  When the rule runs with --fix
+  Then the tag reads become `deps.routerConfig` and `deps.routerLog` in place and both services enter the deps spec
+```
+```ts
+Effect.gen(function* () {
+  const port = (yield* RouterConfig).port;
+  emit(yield* RouterLog, port);
+  return port;
+});
+```
+```ts
+op<{ deps: { routerConfig: RouterConfig; routerLog: RouterLog } }>()(async function sample_L2({ deps }) {
+  const port = (deps.routerConfig).port;
+  emit(deps.routerLog, port);
+  return port;
+});
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @map:Effect.fn @T-1313 @router:src/delivery.ts:143
+Scenario: the clock read as an operand of an operator or inside an object member
+  Given `input.deadlineMs - (yield* Clock.currentTimeMillis)` and `{ ms: (yield* Clock.currentTimeMillis) - startedAt }`
+  When the rule runs with --fix
+  Then each read becomes `now()` in place and `now` is destructured once
+```
+```ts
+const run = Effect.fn('run')(function* (input: In, startedAt: number) {
+  const remaining = input.deadlineMs - (yield* Clock.currentTimeMillis);
+  const result = { ms: (yield* Clock.currentTimeMillis) - startedAt, remaining };
+  return result;
+});
+```
+```ts
+const run = (input: In, startedAt: number) => op()(async function run({ now }) {
+  const remaining = input.deadlineMs - (now());
+  const result = { ms: (now()) - startedAt, remaining };
+  return result;
+});
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @map:Effect.gen @T-1313 @router:src/cli/endpoint.ts:158
+Scenario: an op read as the object of a member access
+  Given a service local `stripe` and `(yield* stripe.list).filter(...)`
+  When the rule runs with --fix
+  Then it becomes `(await use(stripe.list)).filter(...)` with the parentheses kept, so `await` binds to the read
+```
+```ts
+Effect.gen(function* () {
+  const stripe = yield* StripeEndpoints;
+  const managed = (yield* stripe.list).filter((e) => e.managed);
+  return managed;
+});
+```
+```ts
+op<{ errors: ErrorOf<StripeEndpoints['list']>; deps: { stripeEndpoints: StripeEndpoints } }>()(async function sample_L2({ use, deps }) {
+  const stripe = deps.stripeEndpoints;
+  const managed = (await use(stripe.list)).filter((e) => e.managed);
+  return managed;
+});
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @map:Effect.fn @T-1313 @router:src/delivery.ts:136
+Scenario: a router-style body with every shape leaves no generator
+  Given one `Effect.fn` body with a tag read, a returned tagged failure, a nested service read, a call argument, a clock operand and an object member
+  When the rule runs with --fix
+  Then the whole body is rewritten in one pass with no fallback and no `yield*` remains
+  And the failure reads `return fail(new X(...))`
+```
+```ts
+const attempt = Effect.fn('attempt')(function* (event: AlbEvent, input: In) {
+  const config = yield* RouterConfig;
+  const delivery = yield* Delivery;
+  if (!event.body) return yield* new MissingBody();
+  const secret = yield* (yield* SigningSecret).get;
+  const rows = select(yield* (yield* Discovery).activeItems, config);
+  const left = input.deadlineMs - (yield* Clock.currentTimeMillis);
+  const out = yield* delivery.send(rows[0]);
+  if (left < 0) return yield* new RetryableOutcome({ outcome: out });
+  return { secret, ms: (yield* Clock.currentTimeMillis) - left };
+});
+```
+```ts
+const attempt = (event: AlbEvent, input: In) => op<{ errors: MissingBody | RetryableOutcome | ErrorOf<SigningSecret['get']> | ErrorOf<Discovery['activeItems']> | ErrorOf<ReturnType<Delivery['send']>>; deps: { routerConfig: RouterConfig; delivery: Delivery; signingSecret: SigningSecret; discovery: Discovery } }>()(async function attempt({ use, fail, deps, now }) {
+  const config = deps.routerConfig;
+  const delivery = deps.delivery;
+  if (!event.body) return fail(new MissingBody());
+  const secret = await use(deps.signingSecret.get);
+  const rows = select(await use(deps.discovery.activeItems), config);
+  const left = input.deadlineMs - (now());
+  const out = await use(delivery.send(rows[0]));
+  if (left < 0) return fail(new RetryableOutcome({ outcome: out }));
+  return { secret, ms: (now()) - left };
+});
+```
+
+```gherkin
+@rule:migrate-gen @fix:none @map:Effect.gen @T-1313 @DL-24
+Scenario Outline: a failure outside a statement-like position keeps the fallback
+  Given a failure yield that is a call argument, a conditional branch, or an `Effect.fail` argument
+  When the rule runs with --fix
+  Then it reports `fallbackYield` and the text does not change, because `fail(...)` cannot stand there without a `return`
+```
+```ts
+Effect.gen(function* () { const a = foo(yield* new Gone()); return a; });
+Effect.gen(function* () { const a = ok ? 1 : yield* new Gone(); return a; });
+Effect.gen(function* () { return foo(yield* Effect.fail(new Gone())); });
+```
+
+```gherkin
+@rule:migrate-gen @fix:none @map:Effect.gen @T-1313 @DL-24
+Scenario: a yield inside the operand of another yield keeps the fallback
+  Given `yield* foo(yield* a)`
+  When the rule runs with --fix
+  Then it reports `fallbackYield` for the inner yield, because the copied operand text would keep a raw `yield*`
+```
+```ts
+Effect.gen(function* () { return yield* foo(yield* a); });
+```
+
+```gherkin
+@rule:migrate-gen @fix:auto @map:Effect.fn @T-1313
+Scenario: a generator run by runSync with a yield inside a call becomes an op, not a plain function
+  Given a generator run by runSync whose only yield is `foo(yield* Effect.succeed(1))`
+  When the rule runs with --fix
+  Then the sync-function proof is not widened (it needs a statement-like position): the generator becomes an op and the leaf `Effect.succeed(1)` becomes `1`
+```
+```ts
+const f = Effect.fn('f')(function* () { return foo(yield* Effect.succeed(1)); });
+const v = Effect.runSync(f());
+```
+```ts
+const f = () => op()(async function f() { return foo(1); });
+const v = Effect.runSync(f());
 ```
 
 Unit tests are generated from this BDD description.
@@ -1471,7 +1636,7 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-gen] yield without a star and yield in an unsupported position',
     code: withHeader('Effect.gen(function* () { const v = yield x; return foo(yield* a); });'),
-    errors: [report('fallbackYield'), report('fallbackYield')],
+    errors: [report('fallbackYield')],
     output: null,
   },
   {
@@ -1849,10 +2014,165 @@ const cacheGetInvalid: InvalidCase[] = [
   },
 ];
 
+const yieldShapeCases: InvalidCase[] = [
+  {
+    name: '[migrate-gen] T-1313 a nested service read as a call argument',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      lines(
+        "const pick = Effect.fn('pick')(function* (config: Config) {",
+        '  const selection = selectTargets(yield* (yield* Discovery).activeItems, config);',
+        '  return selection;',
+        '});',
+      ),
+    ),
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        "const pick = (config: Config) => op<{ errors: ErrorOf<Discovery['activeItems']>; deps: { discovery: Discovery } }>()(async function pick({ use, deps }) {",
+        '  const selection = selectTargets(await use(deps.discovery.activeItems), config);',
+        '  return selection;',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] T-1313 a service tag read as a member object or as an argument',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      lines(
+        'Effect.gen(function* () {',
+        '  const port = (yield* RouterConfig).port;',
+        '  emit(yield* RouterLog, port);',
+        '  return port;',
+        '});',
+      ),
+    ),
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        'op<{ deps: { routerConfig: RouterConfig; routerLog: RouterLog } }>()(async function sample_L2({ deps }) {',
+        '  const port = (deps.routerConfig).port;',
+        '  emit(deps.routerLog, port);',
+        '  return port;',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] T-1313 the clock read as an operand of an operator or inside an object member',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      lines(
+        "const run = Effect.fn('run')(function* (input: In, startedAt: number) {",
+        '  const remaining = input.deadlineMs - (yield* Clock.currentTimeMillis);',
+        '  const result = { ms: (yield* Clock.currentTimeMillis) - startedAt, remaining };',
+        '  return result;',
+        '});',
+      ),
+    ),
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        'const run = (input: In, startedAt: number) => op()(async function run({ now }) {',
+        '  const remaining = input.deadlineMs - (now());',
+        '  const result = { ms: (now()) - startedAt, remaining };',
+        '  return result;',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] T-1313 an op read as the object of a member access keeps its parentheses',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      lines(
+        'Effect.gen(function* () {',
+        '  const stripe = yield* StripeEndpoints;',
+        '  const managed = (yield* stripe.list).filter((e) => e.managed);',
+        '  return managed;',
+        '});',
+      ),
+    ),
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        "op<{ errors: ErrorOf<StripeEndpoints['list']>; deps: { stripeEndpoints: StripeEndpoints } }>()(async function sample_L2({ use, deps }) {",
+        '  const stripe = deps.stripeEndpoints;',
+        '  const managed = (await use(stripe.list)).filter((e) => e.managed);',
+        '  return managed;',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-gen] T-1313 a router-style body with every shape leaves no generator',
+    filename: 'src/sample.ts',
+    code: withHeader(
+      lines(
+        "const attempt = Effect.fn('attempt')(function* (event: AlbEvent, input: In) {",
+        '  const config = yield* RouterConfig;',
+        '  const delivery = yield* Delivery;',
+        '  if (!event.body) return yield* new MissingBody();',
+        '  const secret = yield* (yield* SigningSecret).get;',
+        '  const rows = select(yield* (yield* Discovery).activeItems, config);',
+        '  const left = input.deadlineMs - (yield* Clock.currentTimeMillis);',
+        '  const out = yield* delivery.send(rows[0]);',
+        '  if (left < 0) return yield* new RetryableOutcome({ outcome: out });',
+        '  return { secret, ms: (yield* Clock.currentTimeMillis) - left };',
+        '});',
+      ),
+    ),
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        "const attempt = (event: AlbEvent, input: In) => op<{ errors: MissingBody | RetryableOutcome | ErrorOf<SigningSecret['get']> | ErrorOf<Discovery['activeItems']> | ErrorOf<ReturnType<Delivery['send']>>; deps: { routerConfig: RouterConfig; delivery: Delivery; signingSecret: SigningSecret; discovery: Discovery } }>()(async function attempt({ use, fail, deps, now }) {",
+        '  const config = deps.routerConfig;',
+        '  const delivery = deps.delivery;',
+        '  if (!event.body) return fail(new MissingBody());',
+        '  const secret = await use(deps.signingSecret.get);',
+        '  const rows = select(await use(deps.discovery.activeItems), config);',
+        '  const left = input.deadlineMs - (now());',
+        '  const out = await use(delivery.send(rows[0]));',
+        '  if (left < 0) return fail(new RetryableOutcome({ outcome: out }));',
+        '  return { secret, ms: (now()) - left };',
+        '});',
+      ),
+    ),
+  },
+  ...[
+    'Effect.gen(function* () { const a = foo(yield* new Gone()); return a; });',
+    'Effect.gen(function* () { const a = ok ? 1 : yield* new Gone(); return a; });',
+    'Effect.gen(function* () { return foo(yield* Effect.fail(new Gone())); });',
+    'Effect.gen(function* () { return yield* foo(yield* a); });',
+  ].map((code): InvalidCase => ({
+    name: `[migrate-gen] T-1313 a yield that cannot be written in place keeps the fallback: ${code}`,
+    code: withHeader(code),
+    errors: [report('fallbackYield')],
+    output: null,
+  })),
+  {
+    name: '[migrate-gen] T-1313 a generator run by runSync with a yield inside a call becomes an op, not a plain function',
+    code: withHeader(
+      lines(
+        "const f = Effect.fn('f')(function* () { return foo(yield* Effect.succeed(1)); });",
+        'const v = Effect.runSync(f());',
+      ),
+    ),
+    errors: [report('autoGen')],
+    output: withHeader(
+      lines(
+        'const f = () => op()(async function f() { return foo(1); });',
+        'const v = Effect.runSync(f());',
+      ),
+    ),
+  },
+];
+
 runRuleCases(
   'migrate-gen',
   migrateGenRule,
-  { valid: [], invalid: [...memoInvalid, ...cacheGetInvalid] },
+  { valid: [], invalid: [...memoInvalid, ...cacheGetInvalid, ...yieldShapeCases] },
   { hosts: ['eslint', 'oxlint'] },
 );
 

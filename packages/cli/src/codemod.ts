@@ -3,7 +3,12 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { writeAtomic } from './atomic-write.ts';
-import { scanImporters, scanMemoReads, scanPlainDepsImports } from './compose/importers.ts';
+import {
+  scanImporters,
+  scanMemoReads,
+  scanPlainDepsImports,
+  scanServiceImports,
+} from './compose/importers.ts';
 import { loadMappingTable, loadMessageKeys } from './mapping-table.ts';
 import type { Ports } from './ports.ts';
 import { detectFormatter, mergeImports } from './tidy.ts';
@@ -59,6 +64,15 @@ export function hintRuleOptions(
   }
   for (const [file, plainDepsImports] of scanPlainDepsImports(sources)) {
     entry(file)[SERVICES_RULE] = { ...entry(file)[SERVICES_RULE], plainDepsImports };
+  }
+  for (const [file, found] of scanServiceImports(sources)) {
+    entry(file)[SERVICES_RULE] = {
+      ...entry(file)[SERVICES_RULE],
+      ...(found.staticLayerImports.length > 0
+        ? { staticLayerImports: found.staticLayerImports }
+        : {}),
+      serviceImports: found.serviceImports,
+    };
   }
   for (const [file, names] of scanMemoReads(sources)) {
     if (names.length > 0) {
