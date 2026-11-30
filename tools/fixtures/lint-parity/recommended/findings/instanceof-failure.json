@@ -1,0 +1,8 @@
+[
+  {
+    "rule": "@better-effect/no-instanceof-failure",
+    "file": "src/instanceof-failure.ts",
+    "line": 7,
+    "col": 7
+  }
+]

@@ -18,35 +18,46 @@ interface Graph {
 
 const label = (node: GraphNode): string => `${node.name}@${node.version}`;
 
-/** Parent chains (`a@1 > b@2`) from a root to each Effect package; an unreachable package is its own chain. */
-function effectChains(graph: Graph): readonly string[] {
+/** Breadth-first walk from the roots: each reachable id maps to the id it was first reached from. */
+function parentMap(graph: Graph): ReadonlyMap<string, string | undefined> {
   const parent = new Map<string, string | undefined>();
   const queue: string[] = [];
-  for (const root of graph.roots) {
-    if (graph.nodes.has(root) && !parent.has(root)) {
-      parent.set(root, undefined);
-      queue.push(root);
-    }
-  }
+  const reach = (id: string, from: string | undefined): void => {
+    if (!graph.nodes.has(id) || parent.has(id)) return;
+    parent.set(id, from);
+    queue.push(id);
+  };
+  for (const root of graph.roots) reach(root, undefined);
   for (let index = 0; index < queue.length; index += 1) {
     const id = queue[index] ?? '';
-    for (const child of graph.nodes.get(id)?.children ?? []) {
-      if (graph.nodes.has(child) && !parent.has(child)) {
-        parent.set(child, id);
-        queue.push(child);
-      }
-    }
+    for (const child of graph.nodes.get(id)?.children ?? []) reach(child, id);
   }
+  return parent;
+}
+
+/** The labels from a root down to `id`, following the parent map. */
+function chainTo(
+  graph: Graph,
+  parent: ReadonlyMap<string, string | undefined>,
+  id: string,
+): readonly string[] {
+  const parts: string[] = [];
+  let current: string | undefined = id;
+  while (current !== undefined) {
+    const at = graph.nodes.get(current);
+    if (at !== undefined) parts.unshift(label(at));
+    current = parent.get(current);
+  }
+  return parts;
+}
+
+/** Parent chains (`a@1 > b@2`) from a root to each Effect package; an unreachable package is its own chain. */
+function effectChains(graph: Graph): readonly string[] {
+  const parent = parentMap(graph);
   const chains = new Set<string>();
   for (const [id, node] of graph.nodes) {
     if (!isEffectPackage(node.name)) continue;
-    const parts: string[] = [];
-    let current: string | undefined = id;
-    while (current !== undefined) {
-      const at = graph.nodes.get(current);
-      if (at !== undefined) parts.unshift(label(at));
-      current = parent.get(current);
-    }
+    const parts = chainTo(graph, parent, id);
     chains.add(parts.length > 0 ? parts.join(' > ') : label(node));
   }
   return [...chains].sort();
@@ -227,14 +238,21 @@ function yarnToken(text: string): { token: string; rest: string } {
   return { token, rest: text.slice(token.length) };
 }
 
-function yarnGraph(text: string): Graph {
-  interface Block {
-    readonly descriptors: string[];
-    version: string;
-    readonly deps: { name: string; range: string }[];
-  }
-  const blocks: Block[] = [];
-  let current: Block | undefined;
+interface YarnBlock {
+  readonly descriptors: string[];
+  version: string;
+  readonly deps: { name: string; range: string }[];
+}
+
+const yarnValue = (rest: string): string => unquote(rest.replace(/^:?\s*/, '').trim());
+
+const isDepsHeader = (token: string, rest: string): boolean =>
+  (token === 'dependencies' || token === 'optionalDependencies') && rest.trim() === ':';
+
+/** Reads the unindented `a@1, "b@2":` header lines into blocks and fills each from its indented lines. */
+function parseYarnBlocks(text: string): readonly YarnBlock[] {
+  const blocks: YarnBlock[] = [];
+  let current: YarnBlock | undefined;
   let inDeps = false;
   for (const raw of text.split(/\r?\n/)) {
     if (raw.trim() === '' || raw.trimStart().startsWith('#')) continue;
@@ -248,19 +266,26 @@ function yarnGraph(text: string): Graph {
       current = { descriptors, version: '', deps: [] };
       blocks.push(current);
       inDeps = false;
-    } else if (current !== undefined && indent === 2) {
-      const { token, rest } = yarnToken(body);
-      inDeps =
-        (token === 'dependencies' || token === 'optionalDependencies') && rest.trim() === ':';
-      if (token === 'version') current.version = unquote(rest.replace(/^:?\s*/, '').trim());
-    } else if (current !== undefined && inDeps && indent >= 4) {
-      const { token, rest } = yarnToken(body);
-      current.deps.push({ name: token, range: unquote(rest.replace(/^:?\s*/, '').trim()) });
+      continue;
+    }
+    if (current === undefined) continue;
+    const { token, rest } = yarnToken(body);
+    if (indent === 2) {
+      inDeps = isDepsHeader(token, rest);
+      if (token === 'version') current.version = yarnValue(rest);
+    } else if (inDeps && indent >= 4) {
+      current.deps.push({ name: token, range: yarnValue(rest) });
     }
   }
+  return blocks;
+}
+
+/** Links each block's dependency ranges to the blocks that satisfy them; blocks nobody uses are the roots. */
+function yarnGraph(text: string): Graph {
+  const blocks = parseYarnBlocks(text);
   const byDescriptor = new Map<string, string>();
   const nodes = new Map<string, GraphNode>();
-  const idOf = (block: Block): string => block.descriptors[0] ?? '';
+  const idOf = (block: YarnBlock): string => block.descriptors[0] ?? '';
   for (const block of blocks)
     for (const descriptor of block.descriptors) byDescriptor.set(descriptor, idOf(block));
   const referenced = new Set<string>();
@@ -272,10 +297,9 @@ function yarnGraph(text: string): Graph {
       const target =
         byDescriptor.get(`${dep.name}@${dep.range}`) ??
         byDescriptor.get(`${dep.name}@npm:${dep.range}`);
-      if (target !== undefined) {
-        children.push(target);
-        referenced.add(target);
-      }
+      if (target === undefined) continue;
+      children.push(target);
+      referenced.add(target);
     }
     nodes.set(first, {
       name: at > 0 ? first.slice(0, at) : first,

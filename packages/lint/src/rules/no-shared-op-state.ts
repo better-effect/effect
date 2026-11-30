@@ -6,6 +6,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { coreNames, opBodyAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { isCollectionInit, writtenIdentifiers } from './no-shared-op-state/targets.ts';
+import { isTestFile } from '../kit/test-file.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Collection methods that count as a write to the binding they are called on. */
@@ -32,7 +33,7 @@ export const DEFAULT_NO_SHARED_OP_STATE_OPTIONS: NoSharedOpStateOptions = {
   mutatingMethods: DEFAULT_MUTATING_METHODS,
 };
 
-/** Reports a write from an op body to state that outlives one run. */
+/** Reports a write from an op body to state that outlives one run; test files (fakes that record calls) are not judged. */
 export const noSharedOpStateRule: YagniRule = defineYagniRule({
   name: 'no-shared-op-state',
   meta: {
@@ -53,6 +54,7 @@ export const noSharedOpStateRule: YagniRule = defineYagniRule({
   createOnce: (context) => {
     let names: CoreNames = new Map();
     let mutating: ReadonlySet<string> = new Set(DEFAULT_MUTATING_METHODS);
+    let exempt = false;
 
     const variableNamed = (scope: Scope, name: string): Variable | undefined => {
       let current: Scope | null = scope;
@@ -93,6 +95,7 @@ export const noSharedOpStateRule: YagniRule = defineYagniRule({
     };
 
     const checkWrite = (node: Node, target: unknown): void => {
+      if (exempt) return;
       const body = opBodyAt(asRecord(node), names);
       if (body === undefined) return;
       const writes = writtenIdentifiers(target);
@@ -119,6 +122,7 @@ export const noSharedOpStateRule: YagniRule = defineYagniRule({
           DEFAULT_NO_SHARED_OP_STATE_OPTIONS,
         ]);
         mutating = new Set(options.mutatingMethods);
+        exempt = isTestFile(context.filename);
       },
       Program(program: Node): void {
         names = coreNames(program);
@@ -131,6 +135,7 @@ export const noSharedOpStateRule: YagniRule = defineYagniRule({
       },
       CallExpression(node: Node): void {
         const call = asRecord(node);
+        if (exempt) return;
         const object = mutatedObject(call);
         if (object === undefined) return;
         const body = opBodyAt(call, names);

@@ -1,0 +1,32 @@
+[
+  {
+    "rule": "@better-effect/migrate-services",
+    "file": "src/services-composition.ts",
+    "line": 1,
+    "col": 26
+  },
+  {
+    "rule": "@better-effect/migrate-services",
+    "file": "src/services-composition.ts",
+    "line": 1,
+    "col": 48
+  },
+  {
+    "rule": "@better-effect/migrate-services",
+    "file": "src/services-composition.ts",
+    "line": 1,
+    "col": 75
+  },
+  {
+    "rule": "@better-effect/migrate-services",
+    "file": "src/services-composition.ts",
+    "line": 1,
+    "col": 96
+  },
+  {
+    "rule": "@better-effect/migrate-pipe",
+    "file": "src/services-composition.ts",
+    "line": 1,
+    "col": 96
+  }
+]
