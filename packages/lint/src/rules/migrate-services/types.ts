@@ -133,6 +133,11 @@ export function serviceDepsFix(
   return spanned === undefined ? undefined : { node: requirement, ...spanned };
 }
 
+/** Number of type arguments of a type reference. */
+export function typeArgCount(ref: NodeRecord): number {
+  return typeArgsOf(ref).length;
+}
+
 /** Factory map type of `Layer.Layer<Store>` (`{ store: () => Store }`), or undefined for any other layer type. */
 export function layerTypeFix(
   ref: NodeRecord,

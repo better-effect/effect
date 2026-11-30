@@ -140,6 +140,12 @@ Feature: Rule catalogue
     And fallbackCause tells to switch on `kind` of the result and read `error`, `defect`, `reason` or `errors`
     And no what or fix text of any row contains the word Outcome (a text that does is the exceptional case the check must catch)
 
+  @T-1311
+  Scenario: migrate-services autoLayerReturnType says why the annotation goes
+    Given the migrate-services row autoLayerReturnType
+    Then the what part says a `Layer.Layer<X, E>` return type has no factory map counterpart because the error comes from the factory
+    And the fix says to drop the annotation and let the type be inferred
+
   @T-1316
   Scenario: the migrate-run fallbacks name the exact edit
     Given the migrate-run rows fallbackFlipTag and fallbackRunSync
@@ -1431,6 +1437,15 @@ describe('formatFinding', () => {
     );
     expect(fixOf('migrate-error-handling', 'fallbackCause')).toBe(
       'Switch on `kind` of the result and read `error`, `defect`, `reason` or `errors` yourself; see `#compensation-settle`',
+    );
+  });
+
+  it('[T-1311] migrate-services autoLayerReturnType says why the annotation goes', () => {
+    expect(whatOf('migrate-services', 'autoLayerReturnType')).toBe(
+      'A `Layer.Layer<X, E>` return type has no factory map counterpart, because the error comes from the factory',
+    );
+    expect(fixOf('migrate-services', 'autoLayerReturnType')).toBe(
+      'Drop the annotation and let the type be inferred; see `#services-wire`',
     );
   });
 
