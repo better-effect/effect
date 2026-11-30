@@ -162,6 +162,57 @@ export const main = Effect.scoped(job);
 export const main = job;
 ```
 
+```gherkin
+@rule:migrate-resources @fix:auto @phase3 @DV-21 @T-874 @map:Effect.acquireUseRelease @e2e:sample/src/resource.ts:13
+Scenario: a release that is an already migrated op call becomes an async release
+  Given a release `(f) => op()(async () => { f.close(); })` (the inner rule converted `Effect.sync` first)
+  When the rule runs with --fix
+  Then the `op()(...)` wrapper is removed and its async body becomes the body of an `async` release function
+```
+```ts
+Effect.acquireUseRelease(open, (f) => read(f), (f) => op()(async () => { f.close(); }));
+```
+```ts
+op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async ({ use }) => {
+  await using f = await use(resource(open, async (f) => { f.close(); }));
+  return await use(read(f.value));
+});
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @phase3 @DV-21 @T-874 @map:Effect.acquireUseRelease @e2e:sample/src/resource.ts:13
+Scenario: the use step is an identifier, the binding comes from the release parameter
+  Given `use` is a function reference (`consume`) and the release is a function literal with one parameter
+  When the rule runs with --fix
+  Then the binding takes the release parameter name and the use step is called with `<binding>.value`
+```
+```ts
+Effect.acquireUseRelease(open, consume, (f) => Effect.sync(() => f.close()));
+```
+```ts
+op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof consume>>; deps: Deps<typeof open> & Deps<ReturnType<typeof consume>> }>()(async ({ use }) => {
+  await using f = await use(resource(open, (f) => { f.close(); }));
+  return await use(consume(f.value));
+});
+```
+
+```gherkin
+@rule:migrate-resources @fix:auto @phase3 @DV-21 @T-874 @map:Effect.acquireUseRelease @e2e:sample/src/resource.ts:13
+Scenario: the use step is named `use`, the op context member is renamed
+  Given the identifier `use` of the user code would collide with the context member `use`
+  When the rule runs with --fix
+  Then the context member is destructured as `use: useOp` and every generated call uses `useOp`
+```
+```ts
+Effect.acquireUseRelease(open, use, (f) => Effect.sync(() => f.close()));
+```
+```ts
+op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof use>>; deps: Deps<typeof open> & Deps<ReturnType<typeof use>> }>()(async ({ use: useOp }) => {
+  await using f = await useOp(resource(open, (f) => { f.close(); }));
+  return await useOp(use(f.value));
+});
+```
+
 ## Fallback reports (code stays valid)
 
 ```gherkin
@@ -269,6 +320,47 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
+  {
+    name: '[migrate-resources] a release that is an already migrated op call becomes an async release',
+    code: withHeader(
+      'Effect.acquireUseRelease(open, (f) => read(f), (f) => op()(async () => { f.close(); }));',
+    ),
+    errors: [report('autoResource')],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>()(async ({ use }) => {',
+        '  await using f = await use(resource(open, async (f) => { f.close(); }));',
+        '  return await use(read(f.value));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] the use step is an identifier, the binding comes from the release parameter',
+    code: withHeader('Effect.acquireUseRelease(open, consume, (f) => Effect.sync(() => f.close()));'),
+    errors: [report('autoResource')],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof consume>>; deps: Deps<typeof open> & Deps<ReturnType<typeof consume>> }>()(async ({ use }) => {',
+        '  await using f = await use(resource(open, (f) => { f.close(); }));',
+        '  return await use(consume(f.value));',
+        '});',
+      ),
+    ),
+  },
+  {
+    name: '[migrate-resources] the use step is named use, the op context member is renamed',
+    code: withHeader('Effect.acquireUseRelease(open, use, (f) => Effect.sync(() => f.close()));'),
+    errors: [report('autoResource')],
+    output: withHeader(
+      lines(
+        'op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof use>>; deps: Deps<typeof open> & Deps<ReturnType<typeof use>> }>()(async ({ use: useOp }) => {',
+        '  await using f = await useOp(resource(open, (f) => { f.close(); }));',
+        '  return await useOp(use(f.value));',
+        '});',
+      ),
+    ),
+  },
   {
     name: '[migrate-resources] acquireUseRelease with an ignored release',
     code: withHeader(
