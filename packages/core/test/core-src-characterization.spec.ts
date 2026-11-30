@@ -130,10 +130,11 @@ describe('core/src characterization (T-1241)', () => {
   it('any stops starting ops once the caller is aborted', async () => {
     const controller = new AbortController();
     const startedB: string[] = [];
-    const b: Op<never> = op('characterization-b')<never>((ctx) => {
+    // A bare op function (no op() guard) so a start under an aborted signal is still recorded.
+    const b: Op<never> = (_deps, ctx) => {
       startedB.push('b');
-      return untilAborted(ctx.signal);
-    });
+      return untilAborted(ctx?.signal ?? new AbortController().signal);
+    };
     const input: Iterable<Op<never>> = {
       [Symbol.iterator]: () => {
         let step = 0;
