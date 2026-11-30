@@ -65,6 +65,9 @@ export const INVALID_INPUT_MESSAGE = 'wire: factories must be functions';
 
 // Protocol of @better-effect/core: a run installs a sink under this symbol to learn endings a thrown value cannot carry.
 const ENDING_SINK = Symbol.for('@better-effect/core/ending');
+/** Declared parameter count that marks a returned function as an op `(deps, ctx)`. */
+export const OP_ARITY = 2;
+
 // Thrown by the deps proxy to stop a factory that read a key still being built.
 const PARK = Symbol('park');
 // Precedence like the core runner: a defect beats a failure, which beats an abort; the rest is kept as suppressed.
@@ -91,6 +94,7 @@ type Factory = (deps: object, context: FactoryContext) => unknown;
 function startBuild(
   factories: Readonly<Record<string, Factory>>,
   outer: AbortSignal | undefined,
+  starter: RunContext | undefined,
 ): Build {
   const controller = new AbortController();
   const { signal } = controller;
@@ -143,6 +147,18 @@ function startBuild(
       let failed = false;
       try {
         value = await factory(deps, { signal });
+        // A returned function with the declared shape of an op `(deps, ctx)` is run; its typed failure ends the build.
+        if (typeof value === 'function' && value.length === OP_ARITY) {
+          const result = await (value as Op<unknown, unknown, object>)(deps, {
+            ...starter,
+            signal,
+          });
+          if (!result.ok) {
+            close({ kind: 'failure', value: result.error });
+            throw signal.reason;
+          }
+          value = result.value;
+        }
       } catch (caught) {
         thrown = caught;
         failed = true;
@@ -250,7 +266,7 @@ export function wire<F extends Record<string, AnyFactory>>(
       return conclude(ctx, { kind: 'aborted', value: new Error(DISPOSED_MESSAGE), suppressed: [] });
     }
     if (current === undefined) {
-      const fresh = startBuild(map, options?.signal);
+      const fresh = startBuild(map, options?.signal, ctx);
       current = fresh;
       lingering.push(fresh.settled);
       void fresh.result.then((final) => {
