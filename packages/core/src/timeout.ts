@@ -1,5 +1,5 @@
 // timeout: a deadline for an op; at the deadline the op is aborted and waited for, then the run ends with a typed Timeout failure or the fallback.
-import { linkAbort, resolveContext } from './internal/context.ts';
+import { isAborted, linkAbort, resolveContext } from './internal/context.ts';
 import { idempotent } from './idempotent.ts';
 import type { Idempotent } from './idempotent.ts';
 import { reportEnding, withSink } from './internal/ending.ts';
@@ -19,11 +19,6 @@ import type {
 
 export const INVALID_TIMEOUT_MESSAGE = 'timeout needs a limit of 0 or more milliseconds (not NaN)';
 
-// Read through a function so the flag is re-read after the awaits (it may have changed meanwhile).
-function isAborted(signal: AbortSignal | undefined): boolean {
-  return signal?.aborted === true;
-}
-
 type Ended = { readonly result: OpResult<unknown, unknown> } | { readonly thrown: unknown };
 
 async function runTimeout(
@@ -37,9 +32,7 @@ async function runTimeout(
     throw new RangeError(INVALID_TIMEOUT_MESSAGE);
   }
   const caller = resolveContext(ctx);
-  if (caller.signal.aborted) {
-    throw caller.signal.reason;
-  }
+  caller.signal.throwIfAborted();
   const sink = withSink(ctx);
   const child = new AbortController();
   const timer = new AbortController();

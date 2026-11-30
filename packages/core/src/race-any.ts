@@ -1,10 +1,9 @@
 // race / any: first to settle, first to succeed; losers are aborted and awaited.
-import { combineEndings } from './internal/combine.ts';
+import { endWith } from './internal/combine.ts';
 import type { ObservedEnding } from './internal/combine.ts';
-import { linkAbort } from './internal/context.ts';
-import { reportEnding } from './internal/ending.ts';
+import { isAborted, linkAbort } from './internal/context.ts';
 import { invoke } from './internal/invoke.ts';
-import { err, ok } from './result.ts';
+import { ok } from './result.ts';
 import type { OpResult } from './result.ts';
 import type { AnyOp, DepsOfAll, ErrorOf, Op, RunContext, ValueOf } from './types.ts';
 
@@ -16,11 +15,6 @@ export const START_SETTLE_TURNS = 8;
 
 type AnyRun = Op<unknown, unknown, unknown>;
 type Mode = 'race' | 'any';
-
-// Read through a function so the state is re-read after the awaits (it may have changed meanwhile).
-function isAborted(signal: AbortSignal | undefined): boolean {
-  return signal?.aborted === true;
-}
 
 async function settleTurns(): Promise<void> {
   for (let turn = 0; turn < START_SETTLE_TURNS; turn += 1) {
@@ -35,9 +29,7 @@ async function runRace(
   ctx: RunContext | undefined,
 ): Promise<OpResult<unknown, unknown>> {
   const caller = ctx?.signal;
-  if (isAborted(caller)) {
-    throw caller?.reason;
-  }
+  caller?.throwIfAborted();
   const live = new Set<AbortController>();
   const unlinks: (() => void)[] = [];
 
@@ -113,7 +105,7 @@ async function runRace(
       started += 1;
       const racer = new AbortController();
       live.add(racer);
-      unlinks.push(caller === undefined ? () => undefined : linkAbort(caller, racer));
+      unlinks.push(linkAbort(caller, racer));
       tracked.push(
         invoke(step.value, deps, { ...ctx, signal: racer.signal }).then(
           (result) => {
@@ -139,7 +131,7 @@ async function runRace(
     endings.push({ kind: 'aborted', value: caller?.reason });
   }
   if (endings.some((ending) => ending.kind === 'defect')) {
-    return finish(ctx, endings);
+    return endWith(ctx, endings);
   }
   if (state.winner !== undefined) {
     return ok(state.winner.value);
@@ -150,21 +142,7 @@ async function runRace(
     lastFailure === undefined
       ? endings
       : [lastFailure, ...endings.filter((ending) => ending !== lastFailure)];
-  return finish(ctx, ordered);
-}
-
-function finish(
-  ctx: RunContext | undefined,
-  endings: readonly ObservedEnding[],
-): OpResult<never, unknown> {
-  const combined = combineEndings(endings);
-  if (combined.errors.length > 0) {
-    reportEnding(ctx, combined);
-  }
-  if (combined.kind === 'failure') {
-    return err(combined.value);
-  }
-  throw combined.value;
+  return endWith(ctx, ordered);
 }
 
 export function race<const T extends readonly AnyOp[]>(

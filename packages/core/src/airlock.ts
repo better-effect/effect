@@ -1,5 +1,5 @@
 // airlock: classifies every failure of a call that throws untyped errors; the call gets the run's own signal and is waited for after an abort.
-import { NEVER_ABORTED_SIGNAL } from './internal/context.ts';
+import { NEVER_ABORTED_SIGNAL, isAborted } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { err, ok } from './result.ts';
 import type { OpResult } from './result.ts';
@@ -15,11 +15,6 @@ export interface AirlockOptions<E> extends AirlockBaseOptions<E> {
 }
 
 export type Airlock<E> = <A>(call: (signal: AbortSignal) => PromiseLike<A> | A) => Op<A, E>;
-
-// Read through a function so the flag is not narrowed across awaits.
-function isAborted(signal: AbortSignal): boolean {
-  return signal.aborted;
-}
 
 // A rejection that is the abort itself (the reason, or a library's own AbortError after the abort) is not a failure.
 function isAbortEcho(thrown: unknown, signal: AbortSignal): boolean {

@@ -1,10 +1,9 @@
 // all / allSettled: run several ops together, results in the input's shape and order.
-import { combineEndings } from './internal/combine.ts';
+import { endWith } from './internal/combine.ts';
 import type { ObservedEnding } from './internal/combine.ts';
-import { linkAbort } from './internal/context.ts';
-import { reportEnding } from './internal/ending.ts';
+import { isAborted, linkAbort } from './internal/context.ts';
 import { invoke } from './internal/invoke.ts';
-import { err, ok } from './result.ts';
+import { ok } from './result.ts';
 import type { OpResult, Result } from './result.ts';
 import type {
   AllOptions,
@@ -21,11 +20,6 @@ import type {
 export const UNBOUNDED_CONCURRENCY = 'unbounded';
 export const INVALID_CONCURRENCY_MESSAGE =
   "concurrency must be 'unbounded' or a positive safe integer";
-
-// Read through a function so the state is re-read after the awaits (it may have changed meanwhile).
-function isAborted(signal: AbortSignal | undefined): boolean {
-  return signal?.aborted === true;
-}
 
 type AnyRun = Op<unknown, unknown, unknown>;
 
@@ -134,11 +128,9 @@ async function runCollection(
   if (source.keys !== undefined && source.keys.length === 0) {
     return ok(shapeOf([], source.keys, settled));
   }
-  if (caller?.aborted === true) {
-    throw caller.reason;
-  }
+  caller?.throwIfAborted();
   const controller = new AbortController();
-  const unlink = caller === undefined ? () => undefined : linkAbort(caller, controller);
+  const unlink = linkAbort(caller, controller);
   const childCtx: RunContext = { ...ctx, signal: controller.signal };
 
   const slots: (OpResult<unknown, unknown> | undefined)[] = [];
@@ -258,14 +250,7 @@ async function runCollection(
   if (endings.length === 0) {
     return ok(shapeOf(slots, source.keys, settled));
   }
-  const combined = combineEndings(endings);
-  if (combined.errors.length > 0) {
-    reportEnding(ctx, combined);
-  }
-  if (combined.kind === 'failure') {
-    return err(combined.value);
-  }
-  throw combined.value;
+  return endWith(ctx, endings);
 }
 
 export function all<const T extends OpCollection>(
