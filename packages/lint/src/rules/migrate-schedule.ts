@@ -6,6 +6,12 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { durationToMs } from '../kit/duration.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding, EffectMember } from '../kit/effect-bindings.ts';
+import {
+  beCallee,
+  betterEffectNames,
+  betterEffectNamespaces,
+} from '../kit/better-effect-imports.ts';
+import type { BeName } from '../kit/better-effect-imports.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
@@ -34,6 +40,9 @@ export const UNBOUNDED_NO_WAIT_POLICY = 'policy: () => 0';
 const MS_UNIT_COMMENT = ' /* ms */';
 
 const MILLIS_STRING = /^\d+ millis$/;
+
+/** Core combinators that keep the error type of the op they wrap, so a deadline inside them still reaches `retry`. */
+const KEEPS_ERRORS: ReadonlySet<string> = new Set(['map', 'tap', 'provide', 'shield']);
 
 /** Default of the rule option that offers the retry-on-value modernisation as a suggestion. */
 export const DEFAULT_MODERNIZE = false;
@@ -78,6 +87,38 @@ export const migrateScheduleRule: YagniRule = defineYagniRule({
   createOnce: (context) => {
     let bindings: Bindings = new Map();
     let modernize = DEFAULT_MODERNIZE;
+    let beNames: ReadonlyMap<string, BeName> = new Map();
+    let beNamespaces: ReadonlyMap<string, string> = new Map();
+    /** Names used but bound nowhere in the file: another rule has just written them and `migrate-imports` still has to import them. */
+    let unbound: ReadonlySet<string> = new Set();
+
+    /** Core export a callee names: through the file's import, else an unbound name that is a core combinator of this rule's reading. */
+    const coreCallee = (callee: unknown): BeName | undefined => {
+      const found = beCallee(callee, beNames, beNamespaces);
+      if (found !== undefined) return found;
+      if (!isRecord(callee) || callee['type'] !== 'Identifier') return undefined;
+      const name = String(callee['name']);
+      return unbound.has(name) && (name === 'timeout' || KEEPS_ERRORS.has(name))
+        ? { pkg: 'core', name }
+        : undefined;
+    };
+
+    /**
+     * SP-17: true when the retried op can fail with `Timeout`: a core `timeout(op, ms)` without a fallback, possibly
+     * inside combinators that keep the error type. An op that is already `idempotent(...)` needs no mark.
+     */
+    const couldTimeOut = (node: NodeRecord | undefined): boolean => {
+      let current: unknown = node;
+      while (isRecord(current) && current['type'] === 'CallExpression') {
+        const callee = coreCallee(current['callee']);
+        if (callee === undefined || callee.pkg !== 'core') return false;
+        const args = current['arguments'] as readonly unknown[];
+        if (callee.name === 'timeout') return args.length === 2;
+        if (!KEEPS_ERRORS.has(callee.name)) return false;
+        current = args[0];
+      }
+      return false;
+    };
 
     /** True when the duration names milliseconds as its unit: `'<n> millis'` or `Duration.millis(<number>)`. */
     const isMillisUnit = (node: NodeRecord): boolean => {
@@ -207,12 +248,21 @@ export const migrateScheduleRule: YagniRule = defineYagniRule({
         context.report({ node: target, messageId: 'fallbackSchedule' });
         return;
       }
-      const text = `${member}(${context.sourceCode.getText(asNode(operand))}, { ${entriesOf(parts, member).join(', ')} })`;
-      const messageId = member === 'retry' ? 'autoRetry' : 'autoRepeat';
+      const marked = member === 'retry' && couldTimeOut(operand);
+      const operandText = context.sourceCode.getText(asNode(operand));
+      const text = `${member}(${marked ? `idempotent(${operandText})` : operandText}, { ${entriesOf(parts, member).join(', ')} })`;
       if (hasPendingInnerUse(asNode(operand), bindings, true)) {
-        context.report({ node: target, messageId });
+        context.report({
+          node: target,
+          messageId: member === 'retry' ? 'autoRetry' : 'autoRepeat',
+        });
         return;
       }
+      const messageId = !marked
+        ? member === 'retry'
+          ? 'autoRetry'
+          : 'autoRepeat'
+        : 'autoRetryIdempotent';
       const [start, end] = rangeOf(node);
       context.report({
         node: target,
@@ -265,6 +315,13 @@ export const migrateScheduleRule: YagniRule = defineYagniRule({
         bindings = collectBindingsWithGlobals(
           context.sourceCode,
           program as unknown as ESTree.Program,
+        );
+        beNames = betterEffectNames(program);
+        beNamespaces = betterEffectNamespaces(program);
+        unbound = new Set(
+          (context.sourceCode.scopeManager.globalScope?.through ?? []).map(
+            (reference) => reference.identifier.name,
+          ),
         );
       },
       CallExpression: checkCall,
