@@ -1,7 +1,11 @@
 import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { betterEffectNames, betterEffectNamespaces, isBeCall } from '../kit/be-imports.ts';
+import {
+  betterEffectNames,
+  betterEffectNamespaces,
+  isBeCall,
+} from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { discoverSecrets } from './no-unlisted-secret/discover.ts';

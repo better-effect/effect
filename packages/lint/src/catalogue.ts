@@ -37,7 +37,7 @@ export interface CatalogueRow {
   readonly docRow: string;
 }
 
-/** One finding of `be check`, as the one-line formatter receives it. */
+/** One finding of `better-effect check`, as the one-line formatter receives it. */
 export interface Finding {
   readonly severity: 'error' | 'warn';
   readonly rule: string;
@@ -52,8 +52,8 @@ export interface Finding {
 /** Every rule row (built and backlog). */
 export const CATALOGUE: readonly CatalogueRow[] = ALL_ROWS;
 
-/** Suffix of a finding whose fix `be check --fix` can apply. */
-export const AUTOFIX_SUFFIX = ' | autofix: be check --fix';
+/** Suffix of a finding whose fix `better-effect check --fix` can apply. */
+export const AUTOFIX_SUFFIX = ' | autofix: better-effect check --fix';
 
 /** The row of a rule id, or undefined when the catalogue has none. */
 export function rowOf(id: string): CatalogueRow | undefined {
@@ -78,7 +78,7 @@ export function presetMembers(preset: PresetName): readonly string[] {
   ).map((row) => row.id);
 }
 
-/** One-line agent-readable finding: `<severity> <rule> <file>:<line>:<col> <what> | fix: <fix>[ | autofix: be check --fix]`. */
+/** One-line agent-readable finding: `<severity> <rule> <file>:<line>:<col> <what> | fix: <fix>[ | autofix: better-effect check --fix]`. */
 export function formatFinding(finding: Finding): string {
   const head = `${finding.severity} ${finding.rule} ${finding.file}:${String(finding.line)}:${String(finding.col)}`;
   return `${head} ${finding.what} | fix: ${finding.fix}${finding.autofix ? AUTOFIX_SUFFIX : ''}`;

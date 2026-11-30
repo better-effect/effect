@@ -1,7 +1,7 @@
 import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { beCallee } from '../../kit/be-imports.ts';
-import type { BeName } from '../../kit/be-imports.ts';
+import { beCallee } from '../../kit/better-effect-imports.ts';
+import type { BeName } from '../../kit/better-effect-imports.ts';
 import { propertyKeyName } from '../../kit/options.ts';
 
 /** A wrapped secret found in a schema expression. */

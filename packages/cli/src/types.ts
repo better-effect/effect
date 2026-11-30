@@ -75,7 +75,7 @@ export interface TsDiagnostic {
   readonly message: string;
 }
 
-/** One problem found by `be check` (shape of migration-automatic section 5.1). */
+/** One problem found by `better-effect check` (shape of migration-automatic section 5.1). */
 export interface CheckFinding {
   /** Rule id such as `@better-effect/no-effect-import` or `CK-02`. */
   readonly rule: string;
@@ -86,7 +86,7 @@ export interface CheckFinding {
   readonly message: string;
 }
 
-/** Outcome of `be check`. */
+/** Outcome of `better-effect check`. */
 export interface CheckResult {
   readonly findings: readonly CheckFinding[];
   readonly warnings: readonly CheckFinding[];

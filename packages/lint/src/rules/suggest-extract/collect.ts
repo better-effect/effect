@@ -1,6 +1,6 @@
 import { childNodes, isRecord, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import type { BeName } from '../../kit/be-imports.ts';
+import type { BeName } from '../../kit/better-effect-imports.ts';
 import { isLiteralShape, wrapperChain } from '../../kit/wrappers.ts';
 import type { WrapperLink } from '../../kit/wrappers.ts';
 

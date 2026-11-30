@@ -5,8 +5,8 @@ This guide is for an agent or a person who has run the codemod and now has to fi
 ## workflow
 
 1. Start from a clean git tree with a lockfile and a Node that satisfies the project's engines; otherwise the run stops with exit code 6.
-2. Run `be upgrade`. It rewrites imports and call sites, repairs types from the compiler's own diagnostics, runs the project's tests before and after, and writes a report. It never asks a question.
-3. Run `be check`. It reports every place where Effect is still present or where migrated code breaks a rule (the rules of the preset migrate-from-effect, listed below). Each finding links to a section of this guide and ends with a line that starts with "Fix:".
+2. Run `better-effect upgrade`. It rewrites imports and call sites, repairs types from the compiler's own diagnostics, runs the project's tests before and after, and writes a report. It never asks a question.
+3. Run `better-effect check`. It reports every place where Effect is still present or where migrated code breaks a rule (the rules of the preset migrate-from-effect, listed below). Each finding links to a section of this guide and ends with a line that starts with "Fix:".
 4. Fix the findings, then repeat step 3 until it is clean. Run the tests again.
 
 Exit code of the commands:
@@ -387,7 +387,7 @@ The built rules of the preset migrate-from-effect.
 | `no-floating-op` | The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost<br>The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost<br>This op is built but never run | Put `await` (or `return`) in front of it<br>Put `await` (or `return`) in front of it<br>Wrap it as `await use(<expr>)` | error | recommended, strict, migrate-from-effect |
 | `no-floating-promises` | A promise is created and neither awaited nor handled | Await it, return it, or hand it to a scope | error | recommended, strict, migrate-from-effect, typed |
 | `no-floating-spawn` | `s.spawn(...)` is used on a scope handle that outlives the scope body (stored, returned, used in a timer or callback), so the child has no owner to wait for it | Spawn only inside the `scope` callback and keep `s` local | error | recommended, strict, migrate-from-effect |
-| `no-generator-ops` | An op body is a generator (`function*`, `yield*`), but op bodies are plain async functions<br>An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions | Rewrite it as `async` with `await use(...)`<br>Run `be upgrade` (the `migrate-gen` rule converts it), or write an `async` op body with `await use(...)` | error | recommended, strict, migrate-from-effect |
+| `no-generator-ops` | An op body is a generator (`function*`, `yield*`), but op bodies are plain async functions<br>An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions | Rewrite it as `async` with `await use(...)`<br>Run `better-effect upgrade` (the `migrate-gen` rule converts it), or write an `async` op body with `await use(...)` | error | recommended, strict, migrate-from-effect |
 | `no-handle-in-op-body` | `memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache | Create it once in a `wire` factory or at module level | warn | recommended, strict, migrate-from-effect |
 | `no-ignored-outcome` | The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost<br>A test drops the result of `run` or `settle` | handle every `kind`, pass the result on, or in a test wrap it in `expectOk`<br>wrap the awaited call in `expectOk(...)` | warn | recommended, strict, migrate-from-effect |
 | `no-instanceof-failure` | `instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy | compare `e.name === 'Name'` | error | recommended, strict, migrate-from-effect |
@@ -1331,7 +1331,7 @@ When the machine has no registry access, build the tarballs where there is acces
 
 1. On a connected machine run `pnpm nx run tools:pack`. It builds every publishable package and writes one tarball each into `artifacts/`, plus a `SHA256SUMS` file.
 2. Copy the folder to the target machine and verify the checksums.
-3. Install the tarballs, for example with `pnpm add ./artifacts/<package>.tgz`, then run `be upgrade` as usual.
+3. Install the tarballs, for example with `pnpm add ./artifacts/<package>.tgz`, then run `better-effect upgrade` as usual.
 
 ## pr55-worked-example
 

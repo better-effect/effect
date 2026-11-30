@@ -1418,7 +1418,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
       ],
       effectGen: [
         'An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions',
-        'Run `be upgrade` (the `migrate-gen` rule converts it), or write an `async` op body with `await use(...)`',
+        'Run `better-effect upgrade` (the `migrate-gen` rule converts it), or write an `async` op body with `await use(...)`',
       ],
     },
   }),

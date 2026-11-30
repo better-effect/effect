@@ -7,13 +7,13 @@ import type { Io } from './ports.ts';
 import { REPORT_DIR } from './report.ts';
 import { addBeforeWorktree, removeWorktree } from './worktree.ts';
 
-/** Options of `be bench`. */
+/** Options of `better-effect bench`. */
 export interface BenchOptions {
   readonly runs: number;
   readonly gate: boolean;
 }
 
-/** Result of reading the arguments of `be bench`. */
+/** Result of reading the arguments of `better-effect bench`. */
 export type ParsedBenchArgs =
   | { readonly ok: true; readonly options: BenchOptions }
   | { readonly ok: false; readonly message: string };
@@ -35,7 +35,7 @@ export function parseBenchArgs(args: readonly string[]): ParsedBenchArgs {
     } else {
       return {
         ok: false,
-        message: `Unknown option: ${String(arg)}. Usage: be bench [--runs <n>] [--gate]`,
+        message: `Unknown option: ${String(arg)}. Usage: better-effect bench [--runs <n>] [--gate]`,
       };
     }
   }
@@ -63,7 +63,7 @@ export async function runBenchCommand(args: readonly string[], io: Io): Promise<
     io.out(`harness written to ${path}; exit code ${String(result.exitCode)}\n`);
     return result.exitCode;
   } catch (cause) {
-    io.err(`be bench: ${cause instanceof Error ? cause.message : String(cause)}\n`);
+    io.err(`better-effect bench: ${cause instanceof Error ? cause.message : String(cause)}\n`);
     return cause instanceof BenchError ? cause.exitCode : ExitCode.INTERNAL;
   } finally {
     if (before !== undefined) await removeWorktree(io.cwd, before.path, io);

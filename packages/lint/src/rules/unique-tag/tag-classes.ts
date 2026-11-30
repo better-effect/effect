@@ -1,7 +1,7 @@
 import type { Node } from '@oxlint/plugins';
 import { asRecord, childNodes, isRecord, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import type { BeName } from '../../kit/be-imports.ts';
+import type { BeName } from '../../kit/better-effect-imports.ts';
 import { taggedHeritage } from '../../kit/failure-tag.ts';
 
 /** A class whose `extends` clause is a core `Tagged('T')` call. */
