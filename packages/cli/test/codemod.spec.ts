@@ -73,8 +73,20 @@ Feature: codemod stage (in-process ESLint fix loop with the migrate rules)
     When the codemod has run on a fixable file and on a file with residual diagnostics
     Then no file of the after-trees contains a TODO comment
 
+  Scenario: duplicate imports are merged and the formatter runs over the changed files (T-1004)
+    Given a file whose rewrite adds an import from a module it already imports
+    When the codemod runs
+    Then the module is imported once per kind and every import statement has its own line
+    And the result names the formatter used, `none` when the project has none
+    And an oxfmt in node_modules/.bin runs on the changed files only and wins over prettier
+    And prettier runs only when the project has a prettier config
+    And a formatter that fails leaves the merged text, adds no error and reports formatError
+    And a second run changes nothing and does not run the formatter
+
 Unit tests are generated from this BDD description.
 */
+import { chmod } from 'node:fs/promises';
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import type { ESLint, Rule } from 'eslint';
 import { MAPPING } from '@better-effect/lint';
@@ -86,6 +98,7 @@ import {
   loadRealPlugin,
   makeProject,
   readFileText,
+  writeTree,
   realPorts,
 } from './support/project.ts';
 
@@ -354,5 +367,126 @@ describe('codemod', () => {
     for (const file of ['src/a.ts', 'src/b.ts']) {
       expect(await readFileText(dir, file)).not.toMatch(/todo/i);
     }
+  });
+
+  describe('import hygiene (T-1004)', () => {
+    const DUP = [
+      "import { airlock } from '@better-effect/core';",
+      "import { Effect } from 'effect';",
+      'export const plain = () => Effect.runPromise(Effect.succeed(1));',
+      'export const a = airlock;',
+      '',
+    ].join('\n');
+
+    /** A formatter stand-in that appends a marker line to every file argument. */
+    const FAKE_FORMATTER =
+      '#!/bin/sh\nfor f in "$@"; do case "$f" in -*) ;; *) echo "// formatted" >> "$f";; esac; done\n';
+    const FAILING_FORMATTER = '#!/bin/sh\necho boom >&2\nexit 2\n';
+
+    async function withBin(dir: string, name: string, script: string): Promise<void> {
+      await writeTree(dir, { [`node_modules/.bin/${name}`]: script });
+      await chmod(join(dir, 'node_modules', '.bin', name), 0o755);
+    }
+
+    it('[codemod] merges the added import into the existing import of the module', async () => {
+      const dir = await makeProject({ 'src/d.ts': DUP });
+      const plugin = await loadRealPlugin();
+      const result = await runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts);
+      const text = await readFileText(dir, 'src/d.ts');
+      const coreLines = text.split('\n').filter((line) => line.includes("'@better-effect/core'"));
+      expect(coreLines).toHaveLength(1);
+      expect(coreLines[0]).toMatch(/airlock/);
+      expect(coreLines[0]).toMatch(/\bop\b/);
+      expect(coreLines[0]).toMatch(/\brun\b/);
+      expect(result.formatter).toBe('none');
+      expect(result.errors).toEqual([]);
+    });
+
+    it('[codemod] puts same-line imports on their own lines in a changed file', async () => {
+      const dir = await makeProject({
+        'src/s.ts': [
+          "import type { A } from './x.ts'; import type { B } from './y.ts';",
+          "import { Effect } from 'effect';",
+          'export const plain = () => Effect.runPromise(Effect.succeed(1));',
+          'export type T = [A, B];',
+          '',
+        ].join('\n'),
+      });
+      const plugin = await loadRealPlugin();
+      await runCodemod({ cwd: dir, files: ['src/s.ts'], plugin }, realPorts);
+      const lines = (await readFileText(dir, 'src/s.ts')).split('\n');
+      expect(
+        lines.filter((line) => line.startsWith('import ') && line.includes('; import ')),
+      ).toEqual([]);
+      expect(lines).toContain("import type { A } from './x.ts';");
+      expect(lines).toContain("import type { B } from './y.ts';");
+    });
+
+    it('[codemod] runs the project oxfmt over the changed files only', async () => {
+      const dir = await makeProject({ 'src/d.ts': DUP, 'src/keep.ts': 'export const k = 1;\n' });
+      await withBin(dir, 'oxfmt', FAKE_FORMATTER);
+      const plugin = await loadRealPlugin();
+      const result = await runCodemod(
+        { cwd: dir, files: ['src/d.ts', 'src/keep.ts'], plugin },
+        realPorts,
+      );
+      expect(result.formatter).toBe('oxfmt');
+      expect(await readFileText(dir, 'src/d.ts')).toMatch(/\/\/ formatted\n$/);
+      expect(await readFileText(dir, 'src/keep.ts')).toBe('export const k = 1;\n');
+    });
+
+    it('[codemod] prefers oxfmt over prettier', async () => {
+      const dir = await makeProject({ 'src/d.ts': DUP });
+      await withBin(dir, 'oxfmt', FAKE_FORMATTER);
+      await withBin(dir, 'prettier', FAKE_FORMATTER);
+      await writeTree(dir, { '.prettierrc': '{}' });
+      const plugin = await loadRealPlugin();
+      const result = await runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts);
+      expect(result.formatter).toBe('oxfmt');
+      expect((await readFileText(dir, 'src/d.ts')).match(/\/\/ formatted/g)).toHaveLength(1);
+    });
+
+    it('[codemod] runs prettier when the project has a prettier config', async () => {
+      const dir = await makeProject({ 'src/d.ts': DUP, '.prettierrc': '{}\n' });
+      await withBin(dir, 'prettier', FAKE_FORMATTER);
+      const plugin = await loadRealPlugin();
+      const result = await runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts);
+      expect(result.formatter).toBe('prettier');
+      expect(await readFileText(dir, 'src/d.ts')).toMatch(/\/\/ formatted\n$/);
+    });
+
+    it('[codemod] skips prettier when the project has no prettier config', async () => {
+      const dir = await makeProject({ 'src/d.ts': DUP });
+      await withBin(dir, 'prettier', FAKE_FORMATTER);
+      const plugin = await loadRealPlugin();
+      const result = await runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts);
+      expect(result.formatter).toBe('none');
+      expect(await readFileText(dir, 'src/d.ts')).not.toContain('// formatted');
+    });
+
+    it('[codemod] a failing formatter keeps the merged text, adds no error and is reported', async () => {
+      const dir = await makeProject({ 'src/d.ts': DUP });
+      await withBin(dir, 'oxfmt', FAILING_FORMATTER);
+      const plugin = await loadRealPlugin();
+      const result = await runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts);
+      expect(result.errors).toEqual([]);
+      expect(result.changedFiles).toEqual(['src/d.ts']);
+      expect(result.formatError).toContain('boom');
+      const text = await readFileText(dir, 'src/d.ts');
+      expect(
+        text.split('\n').filter((line) => line.includes("'@better-effect/core'")),
+      ).toHaveLength(1);
+    });
+
+    it('[codemod] a second run changes nothing and does not run the formatter again', async () => {
+      const dir = await makeProject({ 'src/d.ts': DUP });
+      await withBin(dir, 'oxfmt', FAKE_FORMATTER);
+      const plugin = await loadRealPlugin();
+      await runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts);
+      const first = await readFileText(dir, 'src/d.ts');
+      const second = await runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts);
+      expect(second.changedFiles).toEqual([]);
+      expect(await readFileText(dir, 'src/d.ts')).toBe(first);
+    });
   });
 });
