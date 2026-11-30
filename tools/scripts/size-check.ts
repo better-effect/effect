@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
+import { gzip } from 'pako';
 
 export interface SizeBudget {
   readonly entry: string;
@@ -21,6 +21,15 @@ export const DEFAULT_BUDGETS_FILE = 'tools/scripts/size-budgets.json';
 
 /** gzip level used for the budget (smallest output). */
 export const GZIP_LEVEL = 9;
+
+/**
+ * gzip byte count of `code` at {@link GZIP_LEVEL}, computed with pako (pure-JS port of classic zlib 1.2.x),
+ * so the number is the same on every Node build. `node:zlib` is not used: official Node builds bundle
+ * Chromium's zlib, Homebrew's links the system zlib, and their level-9 outputs differ by a few bytes (T-1262).
+ */
+export function gzipSize(code: string): number {
+  return gzip(code, { level: GZIP_LEVEL }).byteLength;
+}
 
 /** Imports that stay external so each package is measured alone. */
 export const EXTERNAL_IMPORTS: readonly string[] = ['@better-effect/*', 'node:*'];
@@ -78,7 +87,7 @@ export async function measure(entryPath: string): Promise<SizeMeasure> {
   return {
     raw: statSync(entryPath).size,
     minified: Buffer.byteLength(code),
-    gzip: gzipSync(code, { level: GZIP_LEVEL }).byteLength,
+    gzip: gzipSize(code),
     code,
   };
 }

@@ -4,7 +4,7 @@ import { reportEnding, withSink } from './internal/ending.ts';
 import { invoke } from './internal/invoke.ts';
 import { runReturned } from './internal/returned.ts';
 import { err } from './result.ts';
-import type { Result } from './result.ts';
+import type { OpResult } from './result.ts';
 import { Timeout } from './tagged.ts';
 import type {
   Op,
@@ -22,7 +22,7 @@ function isAborted(signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true;
 }
 
-type Ended = { readonly result: Result<unknown, unknown> } | { readonly thrown: unknown };
+type Ended = { readonly result: OpResult<unknown, unknown> } | { readonly thrown: unknown };
 
 async function runTimeout(
   target: Op<unknown, unknown, unknown>,
@@ -30,7 +30,7 @@ async function runTimeout(
   options: TimeoutOptions<unknown> | undefined,
   deps: unknown,
   ctx: RunContext | undefined,
-): Promise<Result<unknown, unknown>> {
+): Promise<OpResult<unknown, unknown>> {
   if (Number.isNaN(ms) || ms < 0) {
     throw new RangeError(INVALID_TIMEOUT_MESSAGE);
   }
@@ -71,17 +71,17 @@ async function runTimeout(
     return ended.result;
   }
   if ('thrown' in ended && !Object.is(ended.thrown, expiry)) {
-    // A defect that surfaces after the deadline wins; the deadline is kept as suppressed.
-    const inner = sink.find(ended.thrown)?.suppressed ?? [];
+    // A defect that surfaces after the deadline wins; the deadline is kept as errors.
+    const inner = sink.find(ended.thrown)?.errors ?? [];
     reportEnding(ctx, {
       kind: 'defect',
       value: ended.thrown,
-      suppressed: inner.includes(expiry) ? inner : [...inner, expiry],
+      errors: inner.includes(expiry) ? inner : [...inner, expiry],
     });
     throw ended.thrown;
   }
   if (isAborted(caller.signal)) {
-    reportEnding(ctx, { kind: 'aborted', value: caller.signal.reason, suppressed: [expiry] });
+    reportEnding(ctx, { kind: 'aborted', value: caller.signal.reason, errors: [expiry] });
     throw caller.signal.reason;
   }
   if (options === undefined) {

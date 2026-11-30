@@ -6,6 +6,9 @@ import {
   isAwaitExpression,
   isCallExpression,
   isExportDeclaration,
+  isArrowFunction,
+  isBlock,
+  isFunctionDeclaration,
   isIdentifier,
   isImportDeclaration,
   isNamedExports,
@@ -14,6 +17,7 @@ import {
   isObjectLiteralExpression,
   isParenthesizedExpression,
   isPropertyAccessExpression,
+  isReturnStatement,
   isSpreadAssignment,
   isStringLiteral,
   isVariableStatement,
@@ -21,7 +25,7 @@ import {
   SyntaxKind,
   transpileModule,
 } from 'typescript';
-import type { Expression, Node, SourceFile } from 'typescript';
+import type { Block, CallExpression, Expression, Node, SourceFile } from 'typescript';
 import type { RuleHints } from '@better-effect/lint';
 
 /** Longest chain of local constants followed when looking for the call that built a deps value. */
@@ -37,6 +41,18 @@ const USE_CALLEE = 'use';
 const CACHE_NAMESPACE = 'Cache';
 const CACHE_MAKE_PREFIX = 'make';
 const MEMO_FUNCTION = 'memo';
+
+/** Namespace and members whose arguments are layers merged into one (T-1270). */
+const LAYER_NAMESPACE = 'Layer';
+const LAYER_MERGE_MEMBERS: ReadonlySet<string> = new Set([
+  'mergeAll',
+  'merge',
+  'provide',
+  'provideMerge',
+]);
+const LAYER_SUCCEED = 'succeed';
+const RUNTIME_NAMESPACE = 'ManagedRuntime';
+const RUNTIME_MAKE = 'make';
 
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts'] as const;
 
@@ -278,15 +294,36 @@ const calleeName = (call: Expression): string | undefined => {
 
 type HintSets = { provided: Set<string>; memos: Set<string> };
 
+/** What one scan collects: hints keyed by the exporting module, memo reads keyed by the reading module. */
+interface Collected {
+  readonly sets: Map<string, HintSets>;
+  /** Reading module to the local identifiers bound to imported memo exports that it reads. */
+  readonly reads: Map<string, Set<string>>;
+}
+
 function scanImporter(
   modules: ReadonlyMap<string, ModuleInfo>,
   importer: ModuleInfo,
-  into: Map<string, HintSets>,
+  into: Collected,
 ): void {
   const add = (target: Target, kind: keyof HintSets): void => {
-    const sets = into.get(target.file) ?? { provided: new Set<string>(), memos: new Set<string>() };
+    const sets = into.sets.get(target.file) ?? {
+      provided: new Set<string>(),
+      memos: new Set<string>(),
+    };
     sets[kind].add(target.name);
-    into.set(target.file, sets);
+    into.sets.set(target.file, sets);
+  };
+  const addMemo = (read: Expression): void => {
+    const target = importedTarget(modules, importer, read);
+    if (target === undefined || modules.get(target.file)?.caches.has(target.name) !== true) return;
+    add(target, 'memos');
+    const local = unwrap(read);
+    if (isIdentifier(local)) {
+      const names = into.reads.get(importer.file) ?? new Set<string>();
+      names.add(local.text);
+      into.reads.set(importer.file, names);
+    }
   };
   const visit = (node: Node): void => {
     if (isCallExpression(node)) {
@@ -301,25 +338,13 @@ function scanImporter(
         for (const target of providedTargets(modules, importer, deps, 0)) add(target, 'provided');
       }
       const read = name === USE_CALLEE ? node.arguments[0] : undefined;
-      if (read !== undefined) addMemo(modules, importer, read, add);
+      if (read !== undefined) addMemo(read);
     } else if (isYieldExpression(node) && node.asteriskToken !== undefined && node.expression) {
-      addMemo(modules, importer, node.expression, add);
+      addMemo(node.expression);
     }
     forEachChild(node, visit);
   };
   visit(importer.source);
-}
-
-function addMemo(
-  modules: ReadonlyMap<string, ModuleInfo>,
-  importer: ModuleInfo,
-  read: Expression,
-  add: (target: Target, kind: 'memos') => void,
-): void {
-  const target = importedTarget(modules, importer, read);
-  if (target !== undefined && modules.get(target.file)?.caches.has(target.name) === true) {
-    add(target, 'memos');
-  }
 }
 
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -332,16 +357,7 @@ const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 export function scanImporters(
   sources: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, RuleHints> {
-  const files = [...sources.keys()].sort(byText);
-  const modules = new Map<string, ModuleInfo>();
-  for (const file of files) {
-    const text = sources.get(file);
-    if (text !== undefined && isParsable(file, text)) {
-      modules.set(file, readModule(file, text, sources));
-    }
-  }
-  const sets = new Map<string, HintSets>();
-  for (const module of modules.values()) scanImporter(modules, module, sets);
+  const { sets } = collect(sources);
   const result = new Map<string, RuleHints>();
   for (const file of [...sets.keys()].sort(byText)) {
     const found = sets.get(file);
@@ -352,4 +368,127 @@ export function scanImporters(
     });
   }
   return result;
+}
+
+/**
+ * Reads, per module, the local identifiers bound to imported cache constructions that the module
+ * reads with `yield*` or `use(...)` (an import alias gives the alias); keys are the reading modules,
+ * in path order, and each list is sorted. A read through a namespace member is not listed.
+ */
+export function scanMemoReads(
+  sources: ReadonlyMap<string, string>,
+): ReadonlyMap<string, readonly string[]> {
+  const { reads } = collect(sources);
+  const result = new Map<string, readonly string[]>();
+  for (const file of [...reads.keys()].sort(byText)) {
+    result.set(file, [...(reads.get(file) ?? [])].sort(byText));
+  }
+  return result;
+}
+
+function collect(
+  sources: ReadonlyMap<string, string>,
+): Collected & { readonly modules: ReadonlyMap<string, ModuleInfo> } {
+  const files = [...sources.keys()].sort(byText);
+  const modules = new Map<string, ModuleInfo>();
+  for (const file of files) {
+    const text = sources.get(file);
+    if (text !== undefined && isParsable(file, text)) {
+      modules.set(file, readModule(file, text, sources));
+    }
+  }
+  const collected: Collected = { sets: new Map(), reads: new Map() };
+  for (const module of modules.values()) scanImporter(modules, module, collected);
+  return { ...collected, modules };
+}
+
+/** True when `call` is `Layer.<merge>(...)` or `ManagedRuntime.make(...)`: its arguments are layers. */
+const isLayerSink = (call: Node): call is CallExpression => {
+  if (!isCallExpression(call) || !isPropertyAccessExpression(call.expression)) return false;
+  const { expression: owner, name } = call.expression;
+  if (!isIdentifier(owner)) return false;
+  return owner.text === LAYER_NAMESPACE
+    ? LAYER_MERGE_MEMBERS.has(name.text)
+    : owner.text === RUNTIME_NAMESPACE && name.text === RUNTIME_MAKE;
+};
+
+/** Service identifier of `Layer.succeed(Service)(value)` or `Layer.succeed(Service, value)`, if `node` is one. */
+function succeedService(node: Expression): string | undefined {
+  const value = unwrap(node);
+  if (!isCallExpression(value)) return undefined;
+  const callee = value.expression;
+  const head = isCallExpression(callee) && value.arguments.length === 1 ? callee : value;
+  const args = head === value ? value.arguments : head.arguments;
+  const expected = head === value ? 2 : 1;
+  const member = head.expression;
+  const service = args[0];
+  return isPropertyAccessExpression(member) &&
+    isIdentifier(member.expression) &&
+    member.expression.text === LAYER_NAMESPACE &&
+    member.name.text === LAYER_SUCCEED &&
+    args.length === expected &&
+    service !== undefined &&
+    isIdentifier(service)
+    ? service.text
+    : undefined;
+}
+
+/** Service of the `Layer.succeed` an export returns (function) or holds (constant), the only shape T-1187 makes plain. */
+function exportedSucceedService(module: ModuleInfo, name: string): string | undefined {
+  const init = module.variables.get(name);
+  if (init !== undefined) {
+    const value = unwrap(init);
+    if (!isArrowFunction(value)) return succeedService(value);
+    return isBlock(value.body) ? returnedService(value.body) : succeedService(value.body);
+  }
+  for (const statement of module.source.statements) {
+    if (isFunctionDeclaration(statement) && statement.name?.text === name && statement.body) {
+      return returnedService(statement.body);
+    }
+  }
+  return undefined;
+}
+
+function returnedService(body: Block): string | undefined {
+  for (const statement of body.statements) {
+    if (isReturnStatement(statement) && statement.expression !== undefined) {
+      return succeedService(statement.expression);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Reads, per module, the imported layer factories that the module merges into `Layer.merge*` or `ManagedRuntime.make`
+ * (a call of the local name or the bare name as a direct argument) while another module provides them as deps and they
+ * are built by `Layer.succeed`, so T-1187 turns them into plain deps. Entries are `"<local name>:<Service>"`, sorted;
+ * keys are the reading modules, in path order.
+ */
+export function scanPlainDepsImports(
+  sources: ReadonlyMap<string, string>,
+): ReadonlyMap<string, readonly string[]> {
+  const { sets, modules } = collect(sources);
+  const result = new Map<string, readonly string[]>();
+  for (const importer of modules.values()) {
+    const found = new Set<string>();
+    const visit = (node: Node): void => {
+      if (isLayerSink(node)) {
+        for (const arg of node.arguments) {
+          const item = unwrap(arg);
+          const named = isCallExpression(item) ? item.expression : item;
+          if (!isIdentifier(named) || !importer.imports.has(named.text)) continue;
+          const target = importedTarget(modules, importer, named);
+          const defining = target === undefined ? undefined : modules.get(target.file);
+          if (target === undefined || defining === undefined) continue;
+          if (sets.get(target.file)?.provided.has(target.name) !== true) continue;
+          const service = exportedSucceedService(defining, target.name);
+          if (service !== undefined) found.add(`${named.text}:${service}`);
+        }
+      }
+      forEachChild(node, visit);
+    };
+    visit(importer.source);
+    if (found.size > 0) result.set(importer.file, [...found].sort(byText));
+  }
+  return new Map([...result.entries()].sort(([a], [b]) => byText(a, b)));
 }

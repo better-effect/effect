@@ -22,6 +22,8 @@ export type Analysis =
 export interface BodyEnv {
   readonly sourceCode: SourceCode;
   readonly bindings: Bindings;
+  /** Names whose `yield*` reads a memoised function: listed by `memoExports` or a same-file cache construction. */
+  readonly memos: ReadonlySet<string>;
   lookup(call: NodeRecord): SiteLookup;
   analyze(call: NodeRecord): Analysis;
 }
@@ -239,6 +241,8 @@ class Renderer {
   readonly state = newState();
   readonly rejected: NodeRecord[] = [];
   private readonly env: BodyEnv;
+  /** Body locals bound by `const local = yield* memo`, to the memo name (T-1261). */
+  private readonly memoLocals = new Map<string, string>();
 
   constructor(env: BodyEnv, body: NodeRecord) {
     this.env = env;
@@ -291,8 +295,19 @@ class Renderer {
     return this.text(y);
   }
 
+  /** A memo read is the memoised function itself (not an op): the plain name, no spec ref (T-1261). */
+  private memoRead(operand: NodeRecord, parent: NodeRecord | undefined): string | undefined {
+    const name = operand['type'] === 'Identifier' ? nameOf(operand) : undefined;
+    if (name === undefined || !this.env.memos.has(name)) return undefined;
+    const local = parent?.['type'] === 'VariableDeclarator' ? nameOf(parent['id']) : undefined;
+    if (local !== undefined) this.memoLocals.set(local, name);
+    return name;
+  }
+
   private operand(operand: NodeRecord, parent: NodeRecord | undefined): string | undefined {
     const state = this.state;
+    const memo = this.memoRead(operand, parent);
+    if (memo !== undefined) return memo;
     const klass = serviceOperand(operand);
     if (klass !== undefined) {
       if (parent?.['type'] === 'VariableDeclarator') {
@@ -393,8 +408,22 @@ class Renderer {
         return `await ${this.m('sleep')}(${ms})`;
       }
     }
+    if (used?.module === 'Cache' && used.member === 'get' && args.length === 2) {
+      const bound = this.memoLocals.get(
+        first?.['type'] === 'Identifier' ? (nameOf(first) ?? '') : '',
+      );
+      if (bound !== undefined) return this.memoCall(bound, call);
+    }
     if (used !== undefined) return this.use(call, '', undefined);
+    const memo = this.memoLocals.get(nameOf(callee) ?? '');
+    if (memo !== undefined) return this.memoCall(memo, call);
     return this.query(call, callee, true);
+  }
+
+  /** A call of a memo-bound local (`cache(key)` or `Cache.get(cache, key)`) is typed from the memo (T-1261, T-1275). */
+  private memoCall(memo: string, call: NodeRecord): string {
+    const subject = `ReturnType<typeof ${memo}>`;
+    return this.use(call, `ErrorOf<${subject}>`, `Deps<${subject}>`);
   }
 
   private succeed(value: NodeRecord, parent: NodeRecord | undefined): string {

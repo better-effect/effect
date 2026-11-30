@@ -1,5 +1,5 @@
 import { Tagged, op, run, settle } from '@better-effect/core';
-import type { Op, Outcome } from '@better-effect/core';
+import type { Op, Result } from '@better-effect/core';
 
 class Bad extends Tagged('bad') {}
 
@@ -10,12 +10,12 @@ const broken = op()(async (): Promise<number> => {
 });
 
 // settle turns every ending of an op into a value; the settled op itself cannot fail.
-async function settled<A, E>(target: Op<A, E, object>): Promise<Outcome<A, E> | undefined> {
+async function settled<A, E>(target: Op<A, E, object>): Promise<Result<A, E> | undefined> {
   const outer = await run(settle(target));
   return outer.kind === 'ok' ? outer.value : undefined;
 }
 
-function show(outcome: Outcome<number, Bad> | undefined): string {
+function show(outcome: Result<number, Bad> | undefined): string {
   if (outcome?.kind === 'ok') return `ok:${String(outcome.value)}`;
   if (outcome?.kind === 'failure') return `err:${outcome.error.name}`;
   return outcome?.kind ?? 'none';

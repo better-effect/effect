@@ -12,6 +12,8 @@ export type EntryMap = Readonly<Record<string, string>>;
 export interface BundleSize {
   /** Output of the build as the project configures it. */
   readonly raw: number;
+  /** Output of the build as the project configures it, gzip level 9 (comparable with a gzip-9 baseline of the plain build). */
+  readonly rawGzip: number;
   /** Minified output (equal to `raw` when the project already minifies). */
   readonly min: number;
   /** Minified output, gzip level 9. */
@@ -208,6 +210,7 @@ export async function measureBundles(
       const minBytes = min[entry] ?? rawBytes;
       sizes[entry] = {
         raw: rawBytes.length,
+        rawGzip: gzipSize(rawBytes),
         min: minBytes.length,
         minGzip: gzipSize(minBytes),
         minBrotli: brotliSize(minBytes),

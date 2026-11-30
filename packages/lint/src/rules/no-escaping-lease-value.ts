@@ -94,6 +94,27 @@ export const noEscapingLeaseValueRule: YagniRule = defineYagniRule({
         return parent['type'] === 'ReturnStatement' && enclosingFunction(parent) === owner;
       };
 
+      /** Reports every escaping `handle.value` read in the statements after the declaration. */
+      const scanAfter = (
+        declaration: NodeRecord,
+        block: NodeRecord,
+        owner: NodeRecord | undefined,
+        handle: string,
+      ): void => {
+        const [blockStart, blockEnd] = rangeOf(block);
+        const visit = (node: NodeRecord): void => {
+          if (isValueRead(node, handle) && escapes(node, owner, block)) {
+            context.report({ node: asNode(node), messageId: 'escapingLeaseValue' });
+          }
+          for (const child of childNodes(node)) visit(child);
+        };
+        for (const statement of childNodes(block)) {
+          const [start] = rangeOf(statement);
+          if (start >= rangeOf(declaration)[1] && start < blockEnd && start >= blockStart)
+            visit(statement);
+        }
+      };
+
       const check = (declaration: NodeRecord): void => {
         const kind = declaration['kind'];
         if (kind !== 'using' && kind !== 'await using') return;
@@ -105,19 +126,7 @@ export const noEscapingLeaseValueRule: YagniRule = defineYagniRule({
           const id = declarator['id'];
           if (!isRecord(id) || id['type'] !== 'Identifier') continue;
           if (!matcher.isAcquisition(declarator['init'])) continue;
-          const handle = String(id['name']);
-          const [blockStart, blockEnd] = rangeOf(block);
-          const visit = (node: NodeRecord): void => {
-            if (isValueRead(node, handle) && escapes(node, owner, block)) {
-              context.report({ node: asNode(node), messageId: 'escapingLeaseValue' });
-            }
-            for (const child of childNodes(node)) visit(child);
-          };
-          for (const statement of childNodes(block)) {
-            const [start] = rangeOf(statement);
-            if (start >= rangeOf(declaration)[1] && start < blockEnd && start >= blockStart)
-              visit(statement);
-          }
+          scanAfter(declaration, block, owner, String(id['name']));
         }
       };
 

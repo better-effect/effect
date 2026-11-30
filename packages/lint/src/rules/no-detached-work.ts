@@ -62,28 +62,42 @@ export const noDetachedWorkRule: YagniRule = defineYagniRule({
       );
     };
 
+    /** True when the function is the first argument of a deferring global such as `setTimeout`. */
+    const isDeferredCallback = (fn: NodeRecord): boolean => {
+      const owner = parentOf(fn);
+      const callee = owner?.['callee'];
+      const args = owner?.['arguments'];
+      return (
+        owner?.['type'] === 'CallExpression' &&
+        isRecord(callee) &&
+        callee['type'] === 'Identifier' &&
+        DEFERRING_CALLS.has(String(callee['name'])) &&
+        Array.isArray(args) &&
+        args[0] === fn
+      );
+    };
+
     /** True when an ancestor function is the callback argument of a deferring global. */
     const inDeferredCallback = (call: NodeRecord): boolean => {
       let current = parentOf(call);
       while (current !== undefined) {
-        if (isFunctionNode(current)) {
-          const owner = parentOf(current);
-          const callee = owner?.['callee'];
-          const args = owner?.['arguments'];
-          if (
-            owner?.['type'] === 'CallExpression' &&
-            isRecord(callee) &&
-            callee['type'] === 'Identifier' &&
-            DEFERRING_CALLS.has(String(callee['name'])) &&
-            Array.isArray(args) &&
-            args[0] === current
-          ) {
-            return true;
-          }
-        }
+        if (isFunctionNode(current) && isDeferredCallback(current)) return true;
         current = parentOf(current);
       }
       return false;
+    };
+
+    const isRunOrContextUse = (call: NodeRecord): boolean => isCoreRun(call) || isContextUse(call);
+
+    /** The call starts an op that nobody waits for: voided or deferred, or an op build in a deferred callback. */
+    const isDetached = (call: NodeRecord): boolean => {
+      const parent = parentOf(call);
+      if (isRunOrContextUse(call)) {
+        const voided = parent?.['type'] === 'UnaryExpression' && parent['operator'] === 'void';
+        return voided || inDeferredCallback(call);
+      }
+      if (!isOpBuild(call, names) || !inDeferredCallback(call)) return false;
+      return !(parent?.['type'] === 'CallExpression' && isRunOrContextUse(parent));
     };
 
     return {
@@ -93,19 +107,7 @@ export const noDetachedWorkRule: YagniRule = defineYagniRule({
       },
       CallExpression(node: Node): void {
         const call = asRecord(node);
-        const startsOp = isCoreRun(call) || isContextUse(call);
-        const parent = parentOf(call);
-        if (startsOp) {
-          const voided = parent?.['type'] === 'UnaryExpression' && parent['operator'] === 'void';
-          if (voided || inDeferredCallback(call))
-            context.report({ node, messageId: 'detachedWork' });
-          return;
-        }
-        if (!isOpBuild(call, names) || !inDeferredCallback(call)) return;
-        if (parent?.['type'] === 'CallExpression' && (isCoreRun(parent) || isContextUse(parent))) {
-          return;
-        }
-        context.report({ node, messageId: 'detachedWork' });
+        if (isDetached(call)) context.report({ node, messageId: 'detachedWork' });
       },
     };
   },

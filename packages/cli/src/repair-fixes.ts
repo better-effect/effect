@@ -72,6 +72,15 @@ function useCallAt(
   return arg === undefined ? undefined : { call, arg };
 }
 
+/** The `op<Spec>()` builder call when `at` is a function passed directly as the body of `op<Spec>()(body)`. */
+function opBuilderOf(at: ts.Node): ts.CallExpression | undefined {
+  if (!ts.isArrowFunction(at) && !ts.isFunctionExpression(at)) return undefined;
+  const outer = at.parent;
+  if (!ts.isCallExpression(outer) || !isNamedCall(outer.expression, 'op')) return undefined;
+  if (!outer.arguments.includes(at)) return undefined;
+  return outer.expression;
+}
+
 /** `op<Spec>()(body)` that directly encloses `node`: the `op` identifier call and its optional spec literal. */
 function enclosingOp(
   node: ts.Node,
@@ -79,12 +88,8 @@ function enclosingOp(
   | { readonly builder: ts.CallExpression; readonly spec: ts.TypeLiteralNode | undefined }
   | undefined {
   for (let at: ts.Node = node.parent; !ts.isSourceFile(at); at = at.parent) {
-    if (!ts.isArrowFunction(at) && !ts.isFunctionExpression(at)) continue;
-    const outer = at.parent;
-    if (!ts.isCallExpression(outer) || !isNamedCall(outer.expression, 'op')) continue;
-    if (!outer.arguments.includes(at)) continue;
-    const builder = outer.expression;
-    if (!ts.isCallExpression(builder)) continue;
+    const builder = opBuilderOf(at);
+    if (builder === undefined) continue;
     const spec = builder.typeArguments?.[0];
     return { builder, spec: spec !== undefined && ts.isTypeLiteralNode(spec) ? spec : undefined };
   }
@@ -148,23 +153,31 @@ function rootIdentifier(expression: ts.Expression): ts.Identifier | undefined {
   return ts.isIdentifier(at) ? at : undefined;
 }
 
+/** True when a block declares `name` with a variable statement. */
+function blockDeclares(block: ts.Block, name: string): boolean {
+  return block.statements.some(
+    (statement) =>
+      ts.isVariableStatement(statement) &&
+      statement.declarationList.declarations.some((d) => bindsName(d.name, name)),
+  );
+}
+
+/** For one ancestor of the use: `true` bound here, `false` the op body ends here unbound, `undefined` keep walking. */
+function scopeVerdict(at: ts.Node, name: string): boolean | undefined {
+  if (ts.isArrowFunction(at) || ts.isFunctionExpression(at)) {
+    if (at.parameters.some((p) => bindsName(p.name, name))) return true;
+    const outer = at.parent;
+    if (ts.isCallExpression(outer) && isNamedCall(outer.expression, 'op')) return false;
+  }
+  return ts.isBlock(at) && blockDeclares(at, name) ? true : undefined;
+}
+
 /** True when `root` is bound inside the op body around `from` (a local or parameter), so it is out of scope at the op spec. */
 function isLocalToOp(root: ts.Identifier | undefined, from: ts.Node): boolean {
   if (root === undefined) return false;
-  const name = root.text;
   for (let at: ts.Node = from.parent; !ts.isSourceFile(at); at = at.parent) {
-    if (ts.isArrowFunction(at) || ts.isFunctionExpression(at)) {
-      if (at.parameters.some((p) => bindsName(p.name, name))) return true;
-      const outer = at.parent;
-      if (ts.isCallExpression(outer) && isNamedCall(outer.expression, 'op')) return false;
-    }
-    if (ts.isBlock(at)) {
-      for (const statement of at.statements) {
-        if (!ts.isVariableStatement(statement)) continue;
-        if (statement.declarationList.declarations.some((d) => bindsName(d.name, name)))
-          return true;
-      }
-    }
+    const verdict = scopeVerdict(at, root.text);
+    if (verdict !== undefined) return verdict;
   }
   return false;
 }
@@ -222,6 +235,72 @@ export function relativeSpecifier(
   return extensionOf(/^\.\.?\//.test(relative) ? relative : `./${relative}`, extension);
 }
 
+/** The `kind` member of the type literal in `spec`, when `spec` holds `type S = { ... }`. */
+function specMember(spec: ts.SourceFile, kind: Addition['kind']): ts.PropertySignature | undefined {
+  const literal = spec.statements[0];
+  const typeNode =
+    literal !== undefined && ts.isTypeAliasDeclaration(literal) ? literal.type : undefined;
+  return typeNode !== undefined && ts.isTypeLiteralNode(typeNode)
+    ? memberOf(typeNode, kind)
+    : undefined;
+}
+
+/** Spec text with the member `kind` set to `next`: replaced in place, or added to the literal, or a new literal. */
+function withMember(
+  text: string | undefined,
+  spec: ts.SourceFile | undefined,
+  type: ts.TypeNode | undefined,
+  kind: Addition['kind'],
+  next: string,
+): string {
+  if (type !== undefined && text !== undefined && spec !== undefined) {
+    const offset = 'type S = '.length;
+    return `${text.slice(0, type.getStart(spec) - offset)}${next}${text.slice(type.getEnd() - offset)}`;
+  }
+  if (text === undefined) return `{ ${kind}: ${next} }`;
+  return `${text.slice(0, text.lastIndexOf('}')).trimEnd()}; ${kind}: ${next} }`;
+}
+
+/** The existing member type (unless it is empty) followed by the fresh types, joined as a union or an intersection. */
+function joinTypes(
+  existing: string | undefined,
+  fresh: readonly string[],
+  kind: Addition['kind'],
+): string {
+  const empty = existing === undefined || existing === 'never' || existing === '{}';
+  return [...(empty ? [] : [existing]), ...fresh].join(kind === 'errors' ? ' | ' : ' & ');
+}
+
+/** Spec text widened by `types` for one member; `undefined` when every type is already named there. */
+function widenSpecText(
+  text: string | undefined,
+  kind: Addition['kind'],
+  types: readonly string[],
+): string | undefined {
+  const spec =
+    text === undefined
+      ? undefined
+      : ts.createSourceFile('spec.ts', `type S = ${text};`, ts.ScriptTarget.Latest, true);
+  const current = spec === undefined ? undefined : specMember(spec, kind);
+  const existing = current?.type?.getText(spec);
+  const fresh = types.filter((type) => existing === undefined || !existing.includes(type));
+  if (fresh.length === 0) return undefined;
+  return withMember(text, spec, current?.type, kind, joinTypes(existing, fresh, kind));
+}
+
+/** Edit that replaces the spec literal, or inserts `<text>` after the `op` identifier when there is none. */
+function specReplacement(
+  file: ts.SourceFile,
+  target: { readonly builder: ts.CallExpression; readonly spec: ts.TypeLiteralNode | undefined },
+  text: string,
+): TextEdit {
+  if (target.spec !== undefined) {
+    return { start: target.spec.getStart(file), end: target.spec.getEnd(), text };
+  }
+  const at = target.builder.expression.getEnd();
+  return { start: at, end: at, text: `<${text}>` };
+}
+
 /** Edit of one op spec: adds the failure and deps types named by the diagnostics. */
 function specEdit(
   file: ts.SourceFile,
@@ -230,50 +309,15 @@ function specEdit(
 ): TextEdit | undefined {
   let text = target.spec?.getText(file);
   let changed = false;
-  const byKind = (kind: Addition['kind']): readonly string[] => [
-    ...new Set(additions.filter((a) => a.kind === kind).map((a) => a.type)),
-  ];
   for (const kind of ['errors', 'deps'] as const) {
-    const types = byKind(kind);
+    const types = [...new Set(additions.filter((a) => a.kind === kind).map((a) => a.type))];
     if (types.length === 0) continue;
-    const spec =
-      text === undefined
-        ? undefined
-        : ts.createSourceFile('spec.ts', `type S = ${text};`, ts.ScriptTarget.Latest, true);
-    const literal = spec?.statements[0];
-    const typeNode =
-      literal !== undefined && ts.isTypeAliasDeclaration(literal) ? literal.type : undefined;
-    const current =
-      typeNode !== undefined && ts.isTypeLiteralNode(typeNode)
-        ? memberOf(typeNode, kind)
-        : undefined;
-    const existing = current?.type?.getText(spec);
-    const joiner = kind === 'errors' ? ' | ' : ' & ';
-    const fresh = types.filter((type) => existing === undefined || !existing.includes(type));
-    if (fresh.length === 0) continue;
-    const empty = existing === undefined || existing === 'never' || existing === '{}';
-    const next = [...(empty ? [] : [existing]), ...fresh].join(joiner);
-    if (
-      current !== undefined &&
-      typeNode !== undefined &&
-      text !== undefined &&
-      current.type !== undefined
-    ) {
-      const offset = 'type S = '.length;
-      text = `${text.slice(0, current.type.getStart(spec) - offset)}${next}${text.slice(current.type.getEnd() - offset)}`;
-    } else if (text === undefined) {
-      text = `{ ${kind}: ${next} }`;
-    } else {
-      text = `${text.slice(0, text.lastIndexOf('}')).trimEnd()}; ${kind}: ${next} }`;
-    }
+    const widened = widenSpecText(text, kind, types);
+    if (widened === undefined) continue;
+    text = widened;
     changed = true;
   }
-  if (!changed || text === undefined) return undefined;
-  if (target.spec !== undefined) {
-    return { start: target.spec.getStart(file), end: target.spec.getEnd(), text };
-  }
-  const at = target.builder.expression.getEnd();
-  return { start: at, end: at, text: `<${text}>` };
+  return !changed || text === undefined ? undefined : specReplacement(file, target, text);
 }
 
 function applyEdits(source: string, edits: readonly TextEdit[]): string {
@@ -291,6 +335,59 @@ export interface FixContext {
   readonly extension: ImportExtension;
 }
 
+type OpTarget = NonNullable<ReturnType<typeof enclosingOp>>;
+
+function diagnosticKind(message: string): Addition['kind'] | undefined {
+  if (MESSAGE_ERROR.test(message)) return 'errors';
+  return MESSAGE_DEP.test(message) ? 'deps' : undefined;
+}
+
+/** What to add for one diagnostic: the types named by `typeof` the argument, else the tags of the message (errors only). */
+function additionsFor(
+  kind: Addition['kind'],
+  arg: ts.Expression,
+  message: string,
+  file: ts.SourceFile,
+): readonly Addition[] {
+  const wrapper = kind === 'errors' ? 'ErrorOf' : 'Deps';
+  const type = typeOfArgument(arg, wrapper, file);
+  if (type !== undefined) return [{ kind, type, needs: wrapper }];
+  if (kind !== 'errors') return [];
+  return (tagsOfMessage(message, file) ?? []).map((tag) => ({ kind, type: tag }));
+}
+
+/** The op and the additions one diagnostic asks for; `undefined` when it names nothing we can widen. */
+function additionOf(
+  file: ts.SourceFile,
+  diagnostic: TsDiagnostic,
+): { readonly target: OpTarget; readonly found: readonly Addition[] } | undefined {
+  const kind = diagnosticKind(diagnostic.message);
+  if (kind === undefined) return undefined;
+  const position = file.getPositionOfLineAndCharacter(diagnostic.line - 1, diagnostic.column - 1);
+  const used = useCallAt(file, position);
+  const target = used === undefined ? undefined : enclosingOp(used.call);
+  if (target === undefined || used === undefined) return undefined;
+  const found = additionsFor(kind, used.arg, diagnostic.message, file);
+  return found.length === 0 ? undefined : { target, found };
+}
+
+/** Additions per op builder, in the order the diagnostics name them. */
+function collectAdditions(
+  file: ts.SourceFile,
+  diagnostics: readonly TsDiagnostic[],
+): Map<ts.CallExpression, { target: OpTarget; additions: Addition[] }> {
+  const bySpec = new Map<ts.CallExpression, { target: OpTarget; additions: Addition[] }>();
+  for (const diagnostic of diagnostics) {
+    const addition = additionOf(file, diagnostic);
+    if (addition === undefined) continue;
+    const { target, found } = addition;
+    const entry = bySpec.get(target.builder) ?? { target, additions: [] };
+    entry.additions.push(...found);
+    bySpec.set(target.builder, entry);
+  }
+  return bySpec;
+}
+
 /** Widens op specs named by `use: ... not declared` diagnostics; returns the new text or `undefined` when no fix applies. */
 export function fixSpecs(
   source: string,
@@ -298,37 +395,9 @@ export function fixSpecs(
   context: FixContext,
 ): string | undefined {
   const file = ts.createSourceFile(context.file, source, ts.ScriptTarget.Latest, true);
-  const bySpec = new Map<
-    ts.CallExpression,
-    { target: NonNullable<ReturnType<typeof enclosingOp>>; additions: Addition[] }
-  >();
-  for (const diagnostic of diagnostics) {
-    const kind = MESSAGE_ERROR.test(diagnostic.message)
-      ? 'errors'
-      : MESSAGE_DEP.test(diagnostic.message)
-        ? 'deps'
-        : undefined;
-    if (kind === undefined) continue;
-    const position = file.getPositionOfLineAndCharacter(diagnostic.line - 1, diagnostic.column - 1);
-    const used = useCallAt(file, position);
-    const target = used === undefined ? undefined : enclosingOp(used.call);
-    if (target === undefined || used === undefined) continue;
-    const wrapper = kind === 'errors' ? 'ErrorOf' : 'Deps';
-    const type = typeOfArgument(used.arg, wrapper, file);
-    const found: readonly Addition[] =
-      type !== undefined
-        ? [{ kind, type, needs: wrapper }]
-        : kind === 'errors'
-          ? (tagsOfMessage(diagnostic.message, file) ?? []).map((tag) => ({ kind, type: tag }))
-          : [];
-    if (found.length === 0) continue;
-    const entry = bySpec.get(target.builder) ?? { target, additions: [] };
-    entry.additions.push(...found);
-    bySpec.set(target.builder, entry);
-  }
   const edits: TextEdit[] = [];
   const wanted = new Set<string>();
-  for (const { target, additions } of bySpec.values()) {
+  for (const { target, additions } of collectAdditions(file, diagnostics).values()) {
     const edit = specEdit(file, target, additions);
     if (edit === undefined) continue;
     edits.push(edit);
@@ -359,13 +428,11 @@ function classifyArrowAt(file: ts.SourceFile, position: number): ts.ArrowFunctio
   return arrow !== undefined && ts.isArrowFunction(arrow) ? arrow : undefined;
 }
 
-/** Rewrites classify arrows whose result is `unknown` per the diagnostics to `new UnknownFailure({ cause })`. */
-export function fixUnknownFailure(
-  source: string,
+/** Classify arrows that a diagnostic at `unknown` points into, once each. */
+function unknownClassifyArrows(
+  file: ts.SourceFile,
   diagnostics: readonly TsDiagnostic[],
-  context: FixContext,
-): FileFix {
-  const file = ts.createSourceFile(context.file, source, ts.ScriptTarget.Latest, true);
+): ReadonlyMap<number, ts.ArrowFunction> {
   const arrows = new Map<number, ts.ArrowFunction>();
   for (const diagnostic of diagnostics) {
     if (!diagnostic.message.includes("'unknown'")) continue;
@@ -373,19 +440,35 @@ export function fixUnknownFailure(
     const arrow = classifyArrowAt(file, position);
     if (arrow !== undefined) arrows.set(arrow.getStart(file), arrow);
   }
+  return arrows;
+}
+
+/** Edit that replaces the arrow body with `new UnknownFailure(...)`; `undefined` when the parameter is not a plain name. */
+function unknownBodyEdit(arrow: ts.ArrowFunction, file: ts.SourceFile): TextEdit | undefined {
+  const parameter = arrow.parameters[0];
+  if (parameter === undefined || !ts.isIdentifier(parameter.name)) return undefined;
+  const name = parameter.name.text;
+  const fields = name === 'cause' ? 'cause' : `cause: ${name}`;
+  return {
+    start: arrow.body.getStart(file),
+    end: arrow.body.getEnd(),
+    text: `new UnknownFailure({ ${fields} })`,
+  };
+}
+
+/** Rewrites classify arrows whose result is `unknown` per the diagnostics to `new UnknownFailure({ cause })`. */
+export function fixUnknownFailure(
+  source: string,
+  diagnostics: readonly TsDiagnostic[],
+  context: FixContext,
+): FileFix {
+  const file = ts.createSourceFile(context.file, source, ts.ScriptTarget.Latest, true);
   const edits: TextEdit[] = [];
   const lines: number[] = [];
-  for (const arrow of arrows.values()) {
-    const parameter = arrow.parameters[0];
-    const name =
-      parameter !== undefined && ts.isIdentifier(parameter.name) ? parameter.name.text : undefined;
-    if (name === undefined) continue;
-    const fields = name === 'cause' ? 'cause' : `cause: ${name}`;
-    edits.push({
-      start: arrow.body.getStart(file),
-      end: arrow.body.getEnd(),
-      text: `new UnknownFailure({ ${fields} })`,
-    });
+  for (const arrow of unknownClassifyArrows(file, diagnostics).values()) {
+    const edit = unknownBodyEdit(arrow, file);
+    if (edit === undefined) continue;
+    edits.push(edit);
     lines.push(file.getLineAndCharacterOfPosition(arrow.getStart(file)).line + 1);
   }
   if (edits.length === 0) return { text: undefined, unknownLines: [] };
