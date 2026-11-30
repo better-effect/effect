@@ -1,0 +1,70 @@
+import { isRecord, rangeOf } from '../../kit/ast.ts';
+import type { NodeRecord } from '../../kit/ast.ts';
+
+/** The member name `kind` that a checked outcome is read through. */
+export const KIND_MEMBER = 'kind';
+
+function sameNode(left: unknown, right: NodeRecord): boolean {
+  if (left === right) return true;
+  if (!isRecord(left)) return false;
+  const [leftStart, leftEnd] = rangeOf(left);
+  const [rightStart, rightEnd] = rangeOf(right);
+  return leftStart === rightStart && leftEnd === rightEnd && left['type'] === right['type'];
+}
+
+function readsKind(member: NodeRecord): boolean {
+  const property = member['property'];
+  if (!isRecord(property)) return false;
+  if (member['computed'] === true) {
+    return property['type'] === 'Literal' && property['value'] === KIND_MEMBER;
+  }
+  return property['type'] === 'Identifier' && property['name'] === KIND_MEMBER;
+}
+
+/** True when one reference of the outcome binding counts as looking at it (reads `kind` or hands it on). */
+export function isCheckingReference(identifier: NodeRecord): boolean {
+  const parent = identifier['parent'];
+  if (!isRecord(parent)) return false;
+  switch (parent['type']) {
+    case 'MemberExpression':
+      return sameNode(parent['object'], identifier) && readsKind(parent);
+    case 'CallExpression':
+    case 'NewExpression':
+      return (
+        Array.isArray(parent['arguments']) &&
+        (parent['arguments'] as readonly unknown[]).some((argument) =>
+          sameNode(argument, identifier),
+        )
+      );
+    case 'ReturnStatement':
+    case 'ThrowStatement':
+    case 'AwaitExpression':
+    case 'YieldExpression':
+    case 'SpreadElement':
+    case 'ArrayExpression':
+      return true;
+    case 'Property':
+      return sameNode(parent['value'], identifier);
+    case 'AssignmentExpression':
+      return sameNode(parent['right'], identifier);
+    case 'VariableDeclarator':
+      return sameNode(parent['init'], identifier);
+    case 'ArrowFunctionExpression':
+      return sameNode(parent['body'], identifier);
+    default:
+      return false;
+  }
+}
+
+/** True when an object pattern names `kind` as a property key. */
+export function patternNamesKind(pattern: NodeRecord): boolean {
+  if (pattern['type'] !== 'ObjectPattern' || !Array.isArray(pattern['properties'])) return false;
+  return (pattern['properties'] as readonly unknown[]).some((property) => {
+    if (!isRecord(property) || property['type'] !== 'Property') return false;
+    const key = property['key'];
+    if (!isRecord(key)) return false;
+    if (property['computed'] === true)
+      return key['type'] === 'Literal' && key['value'] === KIND_MEMBER;
+    return key['name'] === KIND_MEMBER || key['value'] === KIND_MEMBER;
+  });
+}
