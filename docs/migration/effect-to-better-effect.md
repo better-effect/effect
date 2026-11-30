@@ -230,8 +230,8 @@ How each Effect name is rewritten, with the outcome and the confidence of the re
 | `Effect.provideServiceEffect` | @better-effect/core | fallback | low | IL |  |
 | `Effect.race` | @better-effect/core | defaulted | medium | MG-01 | DV-11 |
 | `Effect.raceAll` | @better-effect/core | defaulted | medium | MG-01 | DV-11 |
-| `Effect.raceAllFirst` | platform | fallback | low | IL |  |
-| `Effect.raceFirst` | platform | fallback | low | IL |  |
+| `Effect.raceAllFirst` | @better-effect/core | fallback | low | IL |  |
+| `Effect.raceFirst` | @better-effect/core | fallback | low | IL |  |
 | `Effect.reduce` | platform | fallback | low | IL |  |
 | `Effect.repeat` | @better-effect/schedule | inferred | medium | MG-13 | DV-15, DV-17 |
 | `Effect.repeatOrElse` | platform | fallback | low | IL |  |
