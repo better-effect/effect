@@ -1,12 +1,15 @@
+import { isRecord } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 
-function notImplemented(...context: readonly unknown[]): never {
-  throw new Error(`not implemented (${String(context.length)} arguments)`);
+function argumentsOf(call: NodeRecord): readonly unknown[] {
+  const args = call['arguments'];
+  return Array.isArray(args) ? (args as readonly unknown[]) : [];
 }
 
 /** The last argument of a call when it is an object literal. */
 export function lastObjectArgument(call: NodeRecord): NodeRecord | undefined {
-  return notImplemented(call);
+  const last = argumentsOf(call).at(-1);
+  return isRecord(last) && last['type'] === 'ObjectExpression' ? last : undefined;
 }
 
 /** The options argument at `index`: the object literal, `'missing'` when absent, `'opaque'` for an identifier, call or spread. */
@@ -14,30 +17,83 @@ export function optionsArgument(
   call: NodeRecord,
   index: number,
 ): NodeRecord | 'missing' | 'opaque' {
-  return notImplemented(call, index);
-}
-
-/** The property named `key` (non-computed identifier or string-literal key) of an object literal. */
-export function objectProperty(object: NodeRecord, key: string): NodeRecord | undefined {
-  return notImplemented(object, key);
-}
-
-/** True when the object literal contains a spread element. */
-export function hasSpread(object: NodeRecord): boolean {
-  return notImplemented(object);
+  const argument = argumentsOf(call)[index];
+  if (argument === undefined) return 'missing';
+  return isRecord(argument) && argument['type'] === 'ObjectExpression' ? argument : 'opaque';
 }
 
 /** Static key name of a property, or undefined when computed (non-string) or not a property. */
 export function propertyKeyName(property: NodeRecord): string | undefined {
-  return notImplemented(property);
+  if (property['type'] !== 'Property') return undefined;
+  const key = property['key'];
+  if (!isRecord(key)) return undefined;
+  if (key['type'] === 'Literal') return typeof key['value'] === 'string' ? key['value'] : undefined;
+  if (key['type'] === 'Identifier' && property['computed'] !== true) return String(key['name']);
+  return undefined;
 }
 
-/** Numeric value of a literal, numeric-separator literal, unary minus, `Infinity` or `Number.POSITIVE_INFINITY`. */
+/** The property named `key` (non-computed identifier or string-literal key) of an object literal. */
+export function objectProperty(object: NodeRecord, key: string): NodeRecord | undefined {
+  const properties = object['properties'];
+  if (!Array.isArray(properties)) return undefined;
+  for (const property of properties as readonly unknown[]) {
+    if (!isRecord(property) || property['computed'] === true) continue;
+    if (propertyKeyName(property) === key) return property;
+  }
+  return undefined;
+}
+
+/** True when the object literal contains a spread element. */
+export function hasSpread(object: NodeRecord): boolean {
+  const properties = object['properties'];
+  return (
+    Array.isArray(properties) &&
+    (properties as readonly unknown[]).some(
+      (property) => isRecord(property) && property['type'] === 'SpreadElement',
+    )
+  );
+}
+
+/**
+ * Numeric value of a literal, numeric-separator literal, unary minus/plus, `Infinity` or `Number.POSITIVE_INFINITY`.
+ * `Infinity` is read by syntax: a shadowing local binding is not considered.
+ */
 export function numericValue(node: NodeRecord): number | undefined {
-  return notImplemented(node);
+  switch (node['type']) {
+    case 'Literal': {
+      if (typeof node['value'] === 'number') return node['value'];
+      return undefined;
+    }
+    case 'Identifier':
+      return node['name'] === 'Infinity' ? Infinity : undefined;
+    case 'UnaryExpression': {
+      const argument = node['argument'];
+      const inner = isRecord(argument) ? numericValue(argument) : undefined;
+      if (inner === undefined) return undefined;
+      if (node['operator'] === '-') return -inner;
+      return node['operator'] === '+' ? inner : undefined;
+    }
+    case 'MemberExpression': {
+      const object = node['object'];
+      const property = node['property'];
+      if (node['computed'] === true || !isRecord(object) || !isRecord(property)) return undefined;
+      if (object['type'] !== 'Identifier' || object['name'] !== 'Number') return undefined;
+      if (property['name'] === 'POSITIVE_INFINITY') return Infinity;
+      return property['name'] === 'NEGATIVE_INFINITY' ? -Infinity : undefined;
+    }
+    default:
+      return undefined;
+  }
 }
 
 /** Callee name of a call: the identifier name or the member property name. */
 export function calleeName(call: NodeRecord): string | undefined {
-  return notImplemented(call);
+  const callee = call['callee'];
+  if (!isRecord(callee)) return undefined;
+  if (callee['type'] === 'Identifier') return String(callee['name']);
+  if (callee['type'] !== 'MemberExpression' || callee['computed'] === true) return undefined;
+  const property = callee['property'];
+  return isRecord(property) && property['type'] === 'Identifier'
+    ? String(property['name'])
+    : undefined;
 }
