@@ -12,7 +12,9 @@ import { factoryConstants, isStaticLayerMember } from './migrate-services/factor
 import {
   copiedParts,
   entryText,
+  isCurriedHead,
   isInsideLayerMerge,
+  isManagedRuntimeLayer,
   layerCallMember,
   LAYER_ENTRY_MEMBERS,
   LAYER_MERGE_MEMBERS,
@@ -111,7 +113,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
     };
 
     const checkLayerCall = (node: Node, record: NodeRecord, member: string): void => {
-      if (isInsideLayerMerge(record, bindings)) return;
+      if (isInsideLayerMerge(record, bindings) || isManagedRuntimeLayer(record, bindings)) return;
       if (LAYER_MERGE_MEMBERS.has(member)) {
         const items = mergeItems(context.sourceCode, record, bindings);
         if (items === undefined) context.report({ node, messageId: 'fallbackLayer' });
@@ -132,12 +134,20 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
     const checkCall = (node: Node): void => {
       const record = asRecord(node);
       const callee = record['callee'];
+      if (isRecord(callee) && callee['type'] === 'CallExpression') {
+        const curried = layerCallMember(record, bindings);
+        if (curried !== undefined) checkLayerCall(node, record, curried);
+        return;
+      }
       if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return;
       const use = resolveEffectMember(asNode(callee), bindings);
       if (use?.module === 'ManagedRuntime' && use.member === 'make') {
-        const fix = managedRuntimeFix(context.sourceCode, record);
+        const fix = managedRuntimeFix(context.sourceCode, record, bindings);
+        const layer = (record['arguments'] as readonly NodeRecord[])[0];
         if (fix === undefined) context.report({ node, messageId: 'fallbackLayer' });
-        else fixed(node, 'autoManagedRuntime', fix.range, fix.text);
+        else if (layer !== undefined && layerCallMember(layer, bindings) !== undefined) {
+          if (!pending(node, layer)) fixed(node, 'autoManagedRuntime', fix.range, fix.text);
+        } else fixed(node, 'autoManagedRuntime', fix.range, fix.text);
         return;
       }
       if (use?.module === 'Context' && use.member === 'GenericTag') {
@@ -149,7 +159,7 @@ export const migrateServicesRule: YagniRule = defineYagniRule({
       const member = layerCallMember(record, bindings);
       if (member === undefined) return;
       const args = record['arguments'] as readonly NodeRecord[];
-      if (args[0]?.['type'] === 'ThisExpression') return;
+      if (args[0]?.['type'] === 'ThisExpression' || isCurriedHead(record, bindings)) return;
       checkLayerCall(node, record, member);
     };
 

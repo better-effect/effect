@@ -31,6 +31,13 @@ export function layerCallMember(node: unknown, bindings: Bindings): string | und
     return undefined;
   }
   const callee = node['callee'];
+  if (callee['type'] === 'CallExpression') {
+    const head = layerCallMember(callee, bindings);
+    const headArgs = callee['arguments'] as readonly unknown[];
+    return head !== undefined && LAYER_ENTRY_MEMBERS.has(head) && headArgs.length === 1
+      ? head
+      : undefined;
+  }
   if (callee['type'] !== 'MemberExpression') return undefined;
   const use = resolveEffectMember(asNode(callee), bindings);
   return use?.module === 'Layer' ? use.member : undefined;
@@ -38,9 +45,10 @@ export function layerCallMember(node: unknown, bindings: Bindings): string | und
 
 /** Factory map entry (`key: factory`) for the layer constructor `member` and its value, or undefined for another member. */
 export function entryFor(member: string, key: string, valueText: string): string | undefined {
-  if (member === 'succeed') return `${key}: () => ${valueText}`;
+  const body = valueText.startsWith('{') ? `(${valueText})` : valueText;
+  if (member === 'succeed') return `${key}: () => ${body}`;
   if (member === 'sync') return `${key}: ${valueText}`;
-  if (member === 'effect') return `${key}: () => ${valueText}`;
+  if (member === 'effect') return `${key}: () => ${body}`;
   return undefined;
 }
 
@@ -50,12 +58,20 @@ function entryParts(
   bindings: Bindings,
 ): { readonly member: string; readonly key: string; readonly value: NodeRecord } | undefined {
   const member = layerCallMember(call, bindings);
-  const args = call['arguments'] as readonly NodeRecord[];
+  const callee = call['callee'];
+  const curried = isRecord(callee) && callee['type'] === 'CallExpression';
+  const args = curried
+    ? [
+        ...(callee['arguments'] as readonly NodeRecord[]),
+        ...(call['arguments'] as readonly NodeRecord[]),
+      ]
+    : (call['arguments'] as readonly NodeRecord[]);
   const [service, value] = args;
   const name = identifierName(service);
   if (member === undefined || !LAYER_ENTRY_MEMBERS.has(member) || args.length !== 2) {
     return undefined;
   }
+  if (curried && (call['arguments'] as readonly unknown[]).length !== 1) return undefined;
   if (name === undefined || value === undefined || value['type'] === 'SpreadElement') {
     return undefined;
   }
@@ -128,6 +144,46 @@ export function isInsideLayerMerge(call: NodeRecord, bindings: Bindings): boolea
   return member !== undefined && LAYER_MERGE_MEMBERS.has(member);
 }
 
+/** True when `call` is the head `Layer.succeed(Tag)` of a curried entry call. */
+export function isCurriedHead(call: NodeRecord, bindings: Bindings): boolean {
+  const parent = parentOf(call);
+  return (
+    parent !== undefined &&
+    parent['type'] === 'CallExpression' &&
+    parent['callee'] === call &&
+    layerCallMember(parent, bindings) !== undefined
+  );
+}
+
+/** True when `call` is the layer argument of `ManagedRuntime.make`, which then rewrites it as part of itself. */
+export function isManagedRuntimeLayer(call: NodeRecord, bindings: Bindings): boolean {
+  const parent = parentOf(call);
+  if (parent === undefined || parent['type'] !== 'CallExpression') return false;
+  const callee = parent['callee'];
+  if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return false;
+  const use = resolveEffectMember(asNode(callee), bindings);
+  return use?.module === 'ManagedRuntime' && use.member === 'make';
+}
+
+/** Expression text standing for a layer argument: merges and entries become factory maps, anything else is kept. */
+export function layerValueText(
+  sourceCode: SourceCode,
+  layer: NodeRecord,
+  bindings: Bindings,
+): string | undefined {
+  const member = layerCallMember(layer, bindings);
+  if (member === undefined) return sourceCode.getText(asNode(layer));
+  if (LAYER_MERGE_MEMBERS.has(member)) {
+    const items = mergeItems(sourceCode, layer, bindings);
+    return items === undefined ? undefined : `{ ${items.join(', ')} }`;
+  }
+  if (LAYER_ENTRY_MEMBERS.has(member)) {
+    const entry = entryText(sourceCode, layer, bindings);
+    return entry === undefined ? undefined : `{ ${entry} }`;
+  }
+  return undefined;
+}
+
 const RUNTIME_RUN_NAME = 'r';
 
 type ScopeArgument = Parameters<SourceCode['getScope']>[0];
@@ -159,12 +215,21 @@ function isNonReference(node: NodeRecord, parent: NodeRecord): boolean {
 export function managedRuntimeFix(
   sourceCode: SourceCode,
   make: NodeRecord,
+  bindings: Bindings,
 ): { readonly range: readonly [number, number]; readonly text: string } | undefined {
   const declarator = parentOf(make);
   const declaration = declarator === undefined ? undefined : parentOf(declarator);
   const name = identifierName(declarator?.['id']);
   const makeArgs = make['arguments'] as readonly NodeRecord[];
   const layer = makeArgs[0];
+  const layerText =
+    layer === undefined || layer['type'] === 'SpreadElement' || makeArgs.length !== 1
+      ? undefined
+      : layerValueText(sourceCode, layer, bindings);
+  if (layerText === undefined) return undefined;
+  if (declarator?.['type'] !== 'VariableDeclarator' || declarator['init'] !== make) {
+    return { range: rangeOf(make), text: `${WIRE_NAME}(${layerText})` };
+  }
   if (
     declarator?.['type'] !== 'VariableDeclarator' ||
     declarator['init'] !== make ||
@@ -180,9 +245,7 @@ export function managedRuntimeFix(
   let program: NodeRecord | undefined = declaration;
   while (program !== undefined && program['type'] !== 'Program') program = parentOf(program);
   if (program === undefined) return undefined;
-  const edits: Edit[] = [
-    { range: rangeOf(make), text: `${WIRE_NAME}(${sourceCode.getText(asNode(layer))})` },
-  ];
+  const edits: Edit[] = [{ range: rangeOf(make), text: `${WIRE_NAME}(${layerText})` }];
   const claimed = new Set<string>();
   const outcomeName = (at: NodeRecord): string => {
     const scope = sourceCode.getScope(asNode(at) as unknown as ScopeArgument);
