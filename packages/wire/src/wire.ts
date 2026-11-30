@@ -172,7 +172,10 @@ function startBuild(
         failed = true;
       }
       if (touched.length > 0) {
-        await park(key, touched.find((name) => !built.has(name)));
+        await park(
+          key,
+          touched.find((name) => !built.has(name)),
+        );
         if (state.closed) throw signal.reason;
         continue;
       }
