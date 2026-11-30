@@ -61,14 +61,35 @@ Feature: Behaviour coverage of in-scope ledger rows
   Scenario: [BC-12] id extraction
     Then scanSpecIds("it('[B-Effect-coreconc01-01] runs', …) // @B-x-01") returns ["B-Effect-coreconc01-01"]
 
+  # phase3 (T-601): the default ledger is the 2,152-row behaviour-ledger-all.jsonl
+
+  @phase3
+  Scenario: [BC-13] default ledger is the 2,152-row ledger
+    Then DEFAULT_LEDGER is "docs/architecture/phase2/behaviour-ledger-all.jsonl"
+    And that file at the repository root holds 2,152 rows
+
+  @phase3
+  Scenario: [BC-14] an id only in the new ledger (B-scope-misc02-01) is accepted
+    Given the working directory holds both ledger files and only the new one has B-scope-misc02-01
+    And a spec contains "[B-scope-misc02-01]"
+    When the report runs without a "--ledger" option
+    Then it exits 0 and prints no "unknown ledger id"
+
+  @phase3
+  Scenario: [BC-15] an unknown id still fails with the default ledger
+    Given the working directory holds the new ledger without B-does-not-exist
+    And a spec contains "[B-does-not-exist]"
+    When the report runs without a "--ledger" option
+    Then it exits 1 and prints "unknown ledger id B-does-not-exist"
+
 Unit tests are generated from this BDD description.
 */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { main, scanSpecIds } from '../behaviour-coverage.ts';
+import { DEFAULT_LEDGER, main, scanSpecIds } from '../behaviour-coverage.ts';
 
 interface Output {
   readonly code: number;
@@ -163,6 +184,15 @@ function flags(tree: Tree): readonly string[] {
 async function run(tree: Tree, extra: readonly string[] = []): Promise<Output> {
   logged = [];
   const code = await main([...flags(tree), ...extra], tree.tmp);
+  return { code, text: logged.join('\n') };
+}
+
+/** Like `run`, but without `--ledger`, so the default (relative to the tree) applies. */
+async function runWithDefaultLedger(tree: Tree): Promise<Output> {
+  logged = [];
+  const args = flags(tree);
+  const at = args.indexOf('--ledger');
+  const code = await main([...args.slice(0, at), ...args.slice(at + 2)], tree.tmp);
   return { code, text: logged.join('\n') };
 }
 
@@ -327,5 +357,46 @@ describe('behaviour-coverage', () => {
     expect(scanSpecIds("it('[B-Effect-coreconc01-01] runs', () => {}) // @B-x-01")).toEqual([
       'B-Effect-coreconc01-01',
     ]);
+  });
+
+  it('[BC-13] default ledger is the 2,152-row ledger', () => {
+    expect(DEFAULT_LEDGER).toBe('docs/architecture/phase2/behaviour-ledger-all.jsonl');
+    const repoRoot = path.resolve(import.meta.dirname, '../../..');
+    const lines = readFileSync(path.join(repoRoot, DEFAULT_LEDGER), 'utf8')
+      .split('\n')
+      .filter((line) => line.trim().length > 0);
+    expect(lines).toHaveLength(2152);
+  });
+
+  it('[BC-14] an id only in the new ledger (B-scope-misc02-01) is accepted', async () => {
+    const tree = makeTree({
+      rows: { core: specRows('B-a-01') },
+      specs: { 'core/test/a.spec.ts': "it('[B-scope-misc02-01] spawn', () => {});\n" },
+    });
+    write(tree.tmp, 'docs/architecture/phase2/behaviour-ledger.jsonl', jsonl(specRows('B-a-01')));
+    write(
+      tree.tmp,
+      'docs/architecture/phase2/behaviour-ledger-all.jsonl',
+      jsonl(specRows('B-a-01', 'B-scope-misc02-01')),
+    );
+    const result = await runWithDefaultLedger(tree);
+    expect(result.text).not.toContain('unknown ledger id');
+    expect(result.code).toBe(0);
+  });
+
+  it('[BC-15] an unknown id still fails with the default ledger', async () => {
+    const tree = makeTree({
+      rows: { core: specRows('B-a-01') },
+      specs: { 'core/test/a.spec.ts': "it('[B-does-not-exist] ghost', () => {});\n" },
+    });
+    write(tree.tmp, 'docs/architecture/phase2/behaviour-ledger.jsonl', jsonl(specRows('B-a-01')));
+    write(
+      tree.tmp,
+      'docs/architecture/phase2/behaviour-ledger-all.jsonl',
+      jsonl(specRows('B-a-01', 'B-scope-misc02-01')),
+    );
+    const result = await runWithDefaultLedger(tree);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain('unknown ledger id B-does-not-exist');
   });
 });
