@@ -408,13 +408,22 @@ class Renderer {
         return `await ${this.m('sleep')}(${ms})`;
       }
     }
+    if (used?.module === 'Cache' && used.member === 'get' && args.length === 2) {
+      const bound = this.memoLocals.get(
+        first?.['type'] === 'Identifier' ? (nameOf(first) ?? '') : '',
+      );
+      if (bound !== undefined) return this.memoCall(bound, call);
+    }
     if (used !== undefined) return this.use(call, '', undefined);
     const memo = this.memoLocals.get(nameOf(callee) ?? '');
-    if (memo !== undefined) {
-      const subject = `ReturnType<typeof ${memo}>`;
-      return this.use(call, `ErrorOf<${subject}>`, `Deps<${subject}>`);
-    }
+    if (memo !== undefined) return this.memoCall(memo, call);
     return this.query(call, callee, true);
+  }
+
+  /** A call of a memo-bound local (`cache(key)` or `Cache.get(cache, key)`) is typed from the memo (T-1261, T-1275). */
+  private memoCall(memo: string, call: NodeRecord): string {
+    const subject = `ReturnType<typeof ${memo}>`;
+    return this.use(call, `ErrorOf<${subject}>`, `Deps<${subject}>`);
   }
 
   private succeed(value: NodeRecord, parent: NodeRecord | undefined): string {
