@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
 import { checkConfigs } from './check/configs.ts';
 import { checkDepNames } from './check/dep-names.ts';
+import { fixMessageFindings } from './check/fix-messages.ts';
 import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { checkPackageJson } from './check/package-json.ts';
@@ -74,7 +75,6 @@ export async function check(
   ports: Ports,
   plugin?: FixMessagePlugin,
 ): Promise<CheckResult> {
-  await Promise.resolve(plugin); // RED stub: T-1291 green wires checkFixMessages
   const source = await lintSources(project.cwd);
   // a listed Effect package that a source still imports is kept on purpose (T-873); the residue is the finding
   const imported = new Set(
@@ -84,6 +84,7 @@ export async function check(
   const lockfile = await lockfileFindings(project, ports);
   const configs = await checkConfigs(project.cwd, ports);
   const airlocks = await checkAirlocks(project, ports);
+  const fixMessages = await fixMessageFindings(plugin);
   const depNames = await checkDepNames(project, ports);
   const findings = [
     ...source.findings,
@@ -92,6 +93,7 @@ export async function check(
     ...configs,
     ...airlocks,
     ...depNames,
+    ...fixMessages,
   ];
   const warnings = [...source.warnings, ...(options.strict ? [] : lockfile)];
   return {
