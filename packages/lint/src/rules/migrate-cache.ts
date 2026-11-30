@@ -13,7 +13,7 @@ import {
   hoistEdits,
   planHoist,
   programOf,
-  reachesUse,
+  reachesRunner,
   useWrapperOf,
 } from './migrate-cache/hoist.ts';
 import type { HoistPlan } from './migrate-cache/hoist.ts';
@@ -239,8 +239,8 @@ function migrateMake(
   }
   const wrapper = useWrapperOf(node);
   const replaced = wrapper ?? delegatedYield(node) ?? node;
-  // A memo is one function: it can be neither destructured nor handed to a `use` (T-1376, T-1381).
-  if (reachesUse(node) || isDestructured(replaced)) {
+  // A memo is one function: it can be neither destructured nor handed to `use` or `run` (T-1376, T-1381, T-1386).
+  if (reachesRunner(node) || isDestructured(replaced)) {
     reportMakeProblem(context, node, SHAPE_PROBLEM);
     return;
   }
