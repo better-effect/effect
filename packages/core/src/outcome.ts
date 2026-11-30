@@ -30,7 +30,7 @@ export function settle<A, E, R>(target: Op<A, E, R>): Op<Outcome<A, E>, never, R
       if ((signal?.aborted === true && thrown === signal.reason) || record?.kind === 'aborted') {
         return ok(withLost<Outcome<A, E>>({ kind: 'aborted', reason: thrown }, record?.suppressed));
       }
-      return ok(withLost<Outcome<A, E>>({ kind: 'defect', defect: thrown }, record?.suppressed));
+      return ok(withLost<Outcome<A, E>>({ kind: 'defect', error: thrown }, record?.suppressed));
     }
   };
 }

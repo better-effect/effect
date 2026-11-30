@@ -1,193 +1,310 @@
 /*
 Feature: core/run
   As an application author
-  I want run and runOrThrow as the documented entry points of an op
-  So that the edge of a program gets a Result, a value or a clear exception
+  I want one runner, run, that always resolves with what happened
+  So that the edge of a program switches on a plain outcome and never needs try/catch
 
-  Governing rules: S-core-02, S-core-05, S-core-11, S-core-33; D-36, D-01; core-A4 (OpFailure message format);
-  Q-B-coreother04-09 (OpFailure.error and .cause).
+  Phase 3 rewrite (T-606). Replaces the phase 2 pair run / runOrThrow. Governing rules: DL-27 (never throws; one runner), DV-01, DV-02, DV-03, DV-04, CC-01, G2 section 3.2 interface 1 and RT-01 (presented, not yet confirmed by the user), QS-19, QS-29, CF-01, CF-02, CF-04; D-36 / Q-U-P02-11 (run(op) without deps kept); V-31 (the name RunContext is kept).
+  Marked with a flag: the defect kind carries its object in the field `error` (CF-04: DV-03 and RT-01 spell it `error`, core.d.ts says `defect`), cheap to flip. A body that ignores an abort and then returns keeps its value (Q-RP-09).
+  Shapes: run resolves exactly one of
+    { kind: 'ok', value }
+    { kind: 'failure', error }
+    { kind: 'defect', error }
+    { kind: 'aborted', reason }
+  and a failure, defect or aborted outcome carries an optional `suppressed` array that is absent when nothing was lost.
+  The internal op call protocol (calling an op directly gives Promise<Result>, with defects and aborts as rejections) is not the public edge; it is described in the op feature.
   Fixtures: class NotFound extends Tagged('NotFound')<{ message: string; id: string }> {}.
-  The signal-abort scenarios use a plain AbortController and a gate helper that never opens.
+  Helpers (RED-SPEC): a gate (a promise plus open and reject handles), a manual clock, a counting AbortSignal listener probe, an unhandled-rejection probe collecting process-level "unhandledRejection" events. Every scenario that has a body ignoring its signal opens its gate before the end, so no spec can hang.
+  Ledger statements for B-Effect-coreconc01-06, B-Effect-coreconc01-58 and B-Result-coreother04-04 are pre-propagation (they name runOrThrow, OpFailure and "waits forever"): the scenarios below state the phase 3 behaviour with the same row ids.
 
-  @B-Effect-coreconc01-06 @upstream:Effect.test.ts:383
-  Scenario: runOrThrow resolves to the value
+  # ---------------------------------------------------------------- ok, failure, defect
+
+  @B-Effect-coreconc01-06 @DL-27 @phase3 @upstream:Effect.test.ts:383
+  Scenario: run resolves the value as an ok outcome
+    # ledger pre-propagation: the row says `await runOrThrow(op, deps)` resolves to 1
     Given an op whose body returns 1
-    When I await runOrThrow(op, {})
-    Then the result is 1
+    When I await run(op, {})
+    Then the result is { kind: 'ok', value: 1 }
+    And the result has no key named "error" and no key named "suppressed"
 
-  @B-Effect-coreconc01-06 @D-36
-  Scenario: run is the same call as calling the op
+  @B-Effect-coreconc01-06 @D-36 @DL-27 @phase3
+  Scenario: run drives the op call and reshapes its result
     Given an op needing deps { n: number } that returns deps.n * 2
-    When I call run(op, { n: 4 }, ctx) and op({ n: 4 }, ctx) with the same ctx
-    Then both resolve to { ok: true, value: 8 }
+    When I call run(op, { n: 4 }, ctx) and, separately, op({ n: 4 }, ctx) with the same ctx
+    Then run resolves { kind: 'ok', value: 8 }
+    And the direct call resolves the internal result { ok: true, value: 8 }
     And the context seen by the body is the same object in both calls
 
-  @B-Effect-coreconc01-06 @D-36 @Q-U-P02-11
+  @B-Effect-coreconc01-06 @D-36 @Q-U-P02-11 @DL-27 @phase3
   Scenario: run without deps when none are required
     Given an op built by op()(async () => "x")
     When I call run(op)
-    Then it resolves to { ok: true, value: "x" }
+    Then it resolves { kind: 'ok', value: "x" }
     And the body saw an empty deps object (no property keys)
 
-  @B-Effect-coreconc01-06
+  @B-Effect-coreconc01-06 @DL-27 @phase3
   Scenario: extra keys in deps are accepted
     Given an op typed with deps { a: number } that returns deps.a
     When I call run(op, { a: 1, b: "extra" })
-    Then it resolves to { ok: true, value: 1 }
+    Then it resolves { kind: 'ok', value: 1 }
     And the body can still read deps.b through a cast
 
-  @B-Effect-coreconc01-06 @D-36
+  @B-Effect-coreconc01-06 @D-36 @DL-27 @phase3
   Scenario: a hand-written function is run like any op
     Given the function (deps, ctx) => Promise.resolve(ok(deps.v + 1))
     When I call run(fn, { v: 1 })
-    Then it resolves to { ok: true, value: 2 }
+    Then it resolves { kind: 'ok', value: 2 }
 
-  @B-Effect-coreconc01-06 @D-36
-  Scenario: run of an op that returns a typed failure resolves with err
-    Given an op returning fail(new NotFound({ message: "nope", id: "1" }))
+  @B-Effect-coreconc01-06 @D-36 @DL-27 @DV-01 @phase3
+  Scenario: a typed failure resolves as a failure outcome with the very error object
+    Given an op returning fail(f) with f = new NotFound({ message: "nope", id: "1" })
     When I call run(op)
-    Then it resolves to { ok: false, error: theSameNotFound }
+    Then it resolves { kind: 'failure', error: f } and error is f (Object.is)
+    And the promise did not reject
 
-  @B-Result-coreother04-04 @S-core-11 @Q-B-coreother04-09 @upstream:Result.test.ts:178
-  Scenario: a typed failure under runOrThrow throws OpFailure
-    Given an op failing with failure f = new NotFound({ message: "no such user", id: "7" })
-    When I await runOrThrow(op) inside try/catch
-    Then the caught value is an instance of OpFailure and of Error
-    And its name is "OpFailure"
-    And its error is f and its cause is f (both Object.is)
-    And its error._tag is "NotFound"
-
-  @B-Result-coreother04-04 @core-A4
-  Scenario: the message names the tag and carries the failure message
-    Given the failure f = new NotFound({ message: "no such user", id: "7" })
-    When runOrThrow throws OpFailure for it
-    Then its message is "NotFound: no such user"
-    And a rejects-with-pattern check for /no such user/ passes
-
-  @B-Result-coreother04-04 @core-A4
-  Scenario Outline: the message for other failure values
-    Given an op that fails with <failure>
-    When runOrThrow rejects with OpFailure
-    Then the message is "<message>"
-    And error is the original failure value
+  @B-Effect-coreconc01-06 @DL-27 @phase3
+  Scenario Outline: any value can be the failure
+    Given an op returning fail(<failure>)
+    When I call run(op)
+    Then it resolves { kind: 'failure', error: <failure> } with exactly that value
 
     Examples:
-      | failure                                           | message                 |
-      | a Tagged failure with an empty message and tag T  | T                       |
-      | a Tagged failure whose message equals its tag T   | T                       |
-      | new Error("plain")                                | plain                   |
-      | the string "just text"                            | just text               |
-      | the object { code: 1 }                            | typed failure           |
-      | undefined                                         | typed failure           |
+      | failure              |
+      | "text"               |
+      | 0                    |
+      | undefined            |
+      | { code: 1 }          |
 
-  @B-Result-coreother04-04 @upstream:Result.test.ts:186
-  Scenario: a Result unwrapped by hand uses OpFailure too
-    Given r = err(f)
-    When a caller does "if (!r.ok) throw new OpFailure(r.error)"
-    Then the thrown value has error f and cause f and is an Error
+  @B-Result-coreother04-04 @DL-27 @CF-02 @phase3 @upstream:Result.test.ts:178
+  Scenario: a typed failure is never wrapped, there is no OpFailure
+    Given an op failing with f = new NotFound({ message: "no such user", id: "7" })
+    When I await run(op) and look at the outcome
+    Then the outcome is { kind: 'failure', error: f } and outcome.error is f (Object.is)
+    And outcome.error._tag is "NotFound" and its message is "no such user"
+    And nothing was thrown
+    # the message format "NotFound: no such user" (core-A4) moves to the expectOk assertion of the test package (T-715)
 
-  @B-Result-coreother04-04
-  Scenario: OpFailure carries a stack of its own
-    When I build new OpFailure("x")
-    Then its stack is a non-empty string whose first line starts with "OpFailure"
-    And its message is "x"
+  @B-Result-coreother04-04 @DL-27 @CF-02 @phase3 @upstream:Result.test.ts:186
+  Scenario: a Result unwrapped by hand throws whatever the caller throws
+    Given r = err(f) with f = new NotFound({ message: "x", id: "1" })
+    And a body that does "if (!r.ok) throw r.error"
+    When I await run(op)
+    Then it resolves { kind: 'defect', error: f } with the identical object
+    # the failing branch of a Result is turned into a typed failure with fail(r.error), not by throwing
 
-  @B-Result-coreother04-04 @D-01
-  Scenario: settle at the edge never throws OpFailure
-    Given an op ending in a typed failure
-    When I await runOrThrow(settle(op))
-    Then it resolves to { kind: "failure", error: f }
-    And no OpFailure was thrown
+  @B-Result-coreother04-04 @DL-27 @D-01 @phase3
+  Scenario: settle at the edge reports the same four kinds as run
+    Given an op ending in the typed failure f
+    When I await run(settle(op))
+    Then it resolves { kind: 'ok', value: { kind: 'failure', error: f } }
+    And no exception and no wrapper object was involved
 
-  @B-Effect-coreconc01-06 @S-core-05
-  Scenario: a defect rejects run and runOrThrow with the same value
-    Given an op whose body throws the object d = { message: "boom" }
-    When I call run(op) and runOrThrow(op) and catch both rejections
-    Then both caught values are d (Object.is)
-    And neither is an instance of OpFailure
+  @B-Result-coreother04-04 @DL-27 @phase3 @cross-check
+  Scenario: a validation failure of another unit surfaces as the error of the failure outcome
+    # owned by the outcome unit (B-SchemaParser-schema05-04), restated only to fix the contract of run
+    Given an op that fails with a parse-error-like Tagged failure p
+    When I await run(op)
+    Then it resolves { kind: 'failure', error: p } with p identical
 
-  @B-Effect-coreconc01-06 @S-core-05
-  Scenario: a hand-written op that throws synchronously still gives a rejected promise
+  @B-Effect-coreconc01-06 @DV-03 @DL-27 @CC-01 @phase3
+  Scenario: a thrown Error resolves as a defect with the same object and its original stack
+    Given an op whose body throws e = new Error("boom") from a function named explodeHere
+    When I await run(op)
+    Then it resolves { kind: 'defect', error: e } and error is e (Object.is)
+    And error.stack still contains "explodeHere"
+    And the outcome is not an OpFailure and not a wrapper of any kind
+
+  @B-Effect-coreconc01-06 @DV-03 @DL-27 @phase3
+  Scenario Outline: a thrown value that is not an Error is kept as it is
+    Given an op whose body throws <thrown>
+    When I await run(op)
+    Then it resolves { kind: 'defect', error: <thrown> } with exactly that value (Object.is)
+
+    Examples:
+      | thrown                     |
+      | the object { message: "boom" } |
+      | the string "late"          |
+      | undefined                  |
+      | null                       |
+      | 0                          |
+      | a frozen plain object      |
+
+  @B-Effect-coreconc01-06 @DL-27 @DV-01 @phase3
+  Scenario: a hand-written op that throws synchronously still resolves a defect
     Given the function () => { throw new Error("sync") } used as an op
     When I call run(fn) without awaiting
     Then the call returns a Promise and does not throw
-    And awaiting it rejects with that Error
+    And awaiting it resolves { kind: 'defect', error } with that very Error
 
-  @B-Effect-coreconc02-13 @S-core-33 @upstream:Fiber.test.ts:401
+  @B-Effect-coreconc01-06 @DL-27 @DV-01 @phase3
+  Scenario: a hand-written op that returns a rejected promise resolves a defect
+    Given the function () => Promise.reject(d) with d = { code: "rejected" }
+    When I await run(fn)
+    Then it resolves { kind: 'defect', error: d } with the identical object
+
+  @new @DL-27 @DV-01 @QS-29 @phase3
+  Scenario Outline: the promise of run never rejects, whatever the ending
+    Given an op that ends <ending>
+    When I call run(op) and attach both a fulfilment and a rejection handler
+    Then only the fulfilment handler is called
+    And its value has kind "<kind>"
+    And the unhandled-rejection probe collected nothing
+
+    Examples:
+      | ending                               | kind    |
+      | with the value 1                     | ok      |
+      | with fail("e")                       | failure |
+      | by throwing new Error("d")           | defect  |
+      | because the caller aborted with "a"  | aborted |
+
+  # ---------------------------------------------------------------- abort
+
+  @B-Effect-coreconc02-13 @DL-27 @phase3 @upstream:Fiber.test.ts:401
   Scenario: an already aborted signal never starts the body
     Given a controller aborted with reason R before the call and a body spy
     When I call run(op, {}, { signal })
-    Then the promise rejects with R (Object.is)
+    Then it resolves { kind: 'aborted', reason: R } with reason identical to R
     And the spy was never called
 
-  @B-Effect-coreconc02-13 @S-core-33
-  Scenario: an already aborted signal also rejects runOrThrow
-    Given the same aborted controller
-    When I call runOrThrow(op, {}, { signal })
-    Then it rejects with R and the body spy was never called
-
-  @B-Effect-coreconc02-13 @S-core-33
-  Scenario: an already aborted signal without an explicit reason uses the platform AbortError
+  @B-Effect-coreconc02-13 @DL-27 @phase3
+  Scenario: an already aborted signal without an explicit reason gives the platform AbortError
     Given controller.abort() with no argument
     When I call run(op, {}, { signal })
-    Then it rejects with signal.reason, a DOMException named "AbortError"
+    Then it resolves { kind: 'aborted', reason } and reason is signal.reason, a DOMException named "AbortError"
 
-  @B-Effect-coreconc02-13
+  @B-Effect-coreconc02-13 @DL-27 @phase3
   Scenario: settle sees the same early abort as aborted
     Given the aborted signal and settle(op)
     When I run settle(op) with that context
-    Then the outcome is { kind: "aborted", reason: R } and the body was never called
-    # the spawn half of this row (child aborted before its first turn, parent settles ok) lives in the scope unit
+    Then the value is { kind: 'aborted', reason: R } and the body was never called
+    # the spawn half of this row (a child aborted before its first turn, parent settles ok) lives in the scope unit
 
-  @B-Effect-coreconc01-58 @S-core-33 @upstream:Effect.test.ts:2670
-  Scenario: abort while waiting forever rejects with the same reason object
-    Given an op whose body awaits a promise that never resolves, built from a gate that stays closed, and the run's signal tied to a controller
+  @B-Effect-coreconc01-58 @DL-17 @DV-06 @CC-02 @phase3 @upstream:Effect.test.ts:2670
+  Scenario: aborting while the body waits in an abort-aware step resolves aborted with the same reason object
+    # ledger pre-propagation: the row says "waits forever"; the phase 3 reading is an abort-aware wait (use of a sub-op that waits on its signal)
+    Given an op whose body awaits use(waiter) where waiter waits until its own signal aborts, and the run's signal is tied to a controller
     When the run has started and I call controller.abort(reason) with reason = new Error("stop")
-    Then the run's promise rejects with reason (Object.is)
-    And settle of the same op gives { kind: "aborted", reason }
+    Then the run resolves { kind: 'aborted', reason } with reason identical to the given Error
+    And settle of the same op gives { kind: 'aborted', reason } as well
 
-  @B-Effect-coreconc01-58 @S-core-33
-  Scenario: abort while sleeping on the clock
+  @B-Effect-coreconc01-58 @DL-17 @DV-06 @CC-02 @phase3
+  Scenario: aborting while sleeping on the clock resolves aborted and leaves no timer
     Given a body that awaits sleep(60_000) on a manual clock and the run's controller
     When controller.abort("stop") is called and no clock time passes
-    Then the run rejects with "stop"
+    Then the run resolves { kind: 'aborted', reason: "stop" }
     And the manual clock has no pending timers afterwards
 
-  @B-Effect-coreconc01-58 @S-core-33
+  @B-Effect-coreconc01-58 @DL-17 @DV-06 @CC-02 @Q-RP-09 @phase3
+  Scenario: a body that ignores the abort keeps the run pending until the body settles
+    Given a gate and a body that awaits the gate without looking at its signal and then returns "late"
+    And a controller on the run
+    When the run has started and the controller aborts with "stop"
+    Then after ten event-loop turns the run's promise is still pending
+    When the test opens the gate
+    Then the run resolves { kind: 'ok', value: "late" }
+    # the body kept its value because it never noticed the abort (Q-RP-09); the bound on such a wait is scope abandonAfter, not run
+
+  @B-Effect-coreconc01-58 @DL-17 @DV-06 @CC-02 @phase3
+  Scenario: a body that ignores the abort and then fails ends as a defect, the abort reason is kept as lost
+    Given a gate and a body that awaits the gate without looking at its signal and then throws d = new Error("late failure")
+    And a controller on the run
+    When the controller aborts with "stop" and then the test rejects the gate with d
+    Then the run resolves { kind: 'defect', error: d }
+    And suppressed contains "stop"
+
+  @B-Effect-coreconc01-58 @DL-27 @phase3
   Scenario: the signal given to run is handed to the body unchanged
     Given a body returning its signal
     When I run it with ctx = { signal }
     Then the value is the same signal object (Object.is)
 
-  @B-Effect-coreconc01-58 @S-core-09
+  @B-Effect-coreconc01-58 @S-core-09 @phase3
   Scenario: finishing a run removes the listeners it added
     Given a long-lived signal with a listener counter and an op that sleeps briefly on a manual clock
-    When the run ends ok
+    When the run ends with an ok outcome
     Then the counter shows zero listeners
+    And the same holds after a run that ends failure, defect and aborted
 
-  @B-Result-coreother04-04 @cross-check
-  Scenario: a validation failure from another unit surfaces as OpFailure.error
-    # owned by the outcome unit (B-SchemaParser-schema05-04), restated only to fix the contract of OpFailure
-    Given an op that fails with a parse-error-like Tagged failure p
-    When runOrThrow throws OpFailure
-    Then its error is p
+  @B-scope-misc02-02 @DL-15 @DL-27 @phase3
+  Scenario: a cleanup that throws while the run is being aborted resolves a defect with that error
+    Given a body that holds "await using" a resource whose dispose throws c = new Error("cleanup-broke")
+    And the body waits on its signal inside that block
+    When the controller aborts with "halt"
+    Then the run resolves { kind: 'defect', error: c }
+    And suppressed contains "halt"
+    And a test that awaits the run sees the defect without any extra listener on the process
+
+  # ---------------------------------------------------------------- precedence and suppressed
+
+  @new @QS-19 @DL-15 @DV-04 @CC-01 @phase3
+  Scenario: defect beats failure beats abort, the others are kept in suppressed
+    Given all of three children on a manual clock: child A fails with "f" at 10 ms, child B throws d = new Error("bug") at 20 ms, child C waits on its signal
+    And a controller on the run that aborts with "halt" at 5 ms
+    When the clock advances by 20 ms
+    Then the run resolves { kind: 'defect', error: d }
+    And suppressed holds exactly the two values "f" and "halt" (compared as a set)
+    And the same op without the throwing child resolves { kind: 'failure', error: "f" } with suppressed holding "halt"
+    And the same op with only the abort resolves { kind: 'aborted', reason: "halt" } with no suppressed key
+
+  @new @DV-02 @DL-27 @phase3
+  Scenario: the outcome is flat, there is no cause tree
+    Given an op that fails with "e" while its cleanup also throws c = new Error("c")
+    When I await run(op)
+    Then the outcome keys are exactly "kind", "error" and "suppressed"
+    And outcome.error is c and outcome.suppressed is a plain array holding "e"
+    And the outcome has no key named "cause" and no nested outcome object
+
+  # ---------------------------------------------------------------- removed names
+
+  @B-Result-coreother04-04 @DL-27 @CF-02 @phase3
+  Scenario: the run module exports run only
+    When the module namespace of the run source file is read
+    Then Object.keys of it is ["run"]
+    And neither runOrThrow nor OpFailure nor TYPED_FAILURE_MESSAGE is a key
+
+  # ---------------------------------------------------------------- types
+
+  @new @DL-27 @QS-29 @phase3
+  Scenario: run without deps for an op that needs deps is a type error
+    Given an op typed with deps { db: Db }
+    Then run(op) is a compile error
+    And run(op, {}) is a compile error because "db" is missing
+    And run(op, { db }) compiles and has the type Promise of Outcome of the op's value and failures
+
+  @new @D-36 @Q-U-P02-11 @phase3
+  Scenario: run without deps compiles when the empty object satisfies the deps type
+    Given an op typed with deps {} and an op typed with the optional deps { log?: Logger }
+    Then run(op) compiles for both
+    And run(op, {}) compiles for both
+
+  @new @DL-27 @phase3
+  Scenario: a value that is not an op cannot be run
+    Then run(42) and run("x") and run(undefined) are compile errors
 
 Unit tests are generated from this BDD description.
 */
 
 /* eslint-disable @typescript-eslint/unbound-method -- OpContext members are written as methods and are meant to be destructured by bodies */
+/* eslint-disable @typescript-eslint/prefer-promise-reject-errors -- failures and defects may be any value */
 import { describe, expect, it } from '@rstest/core';
+import { all } from '../src/all.ts';
 import { op } from '../src/op.ts';
+import { settle } from '../src/outcome.ts';
 import { err, ok } from '../src/result.ts';
 import type { Result } from '../src/result.ts';
-import { OpFailure, run, runOrThrow } from '../src/run.ts';
+import { run } from '../src/run.ts';
 import { Tagged } from '../src/tagged.ts';
 import type { Op, Outcome, RunContext } from '../src/types.ts';
+import { expectType, typeOnly } from './support/expect-type.ts';
 import { abortListenerCount } from './support/listeners.ts';
 import { manualClock } from './support/manual-clock.ts';
+import { deferred } from './support/deferred.ts';
 
 class NotFound extends Tagged('NotFound')<{ message: string; id: string }> {}
-class Plain extends Tagged('T')<{ message?: string }> {}
+
+/** Cooperative scenarios must never hang: a spec-level limit in ms. */
+const COOPERATIVE_TIMEOUT = 3000;
+const TURNS = 10;
 
 /** An op that fails with the given value (typed as unknown so any failure shape can be used). */
 function failing(failure: unknown): Op<never, unknown, object> {
@@ -197,43 +314,41 @@ function failing(failure: unknown): Op<never, unknown, object> {
   });
 }
 
-/** A promise that never settles: the gate stays closed. */
-function closedGate(): Promise<never> {
-  return new Promise<never>(() => undefined);
-}
-
-/** Local stand-in for settle (a later unit owns the real one): wraps an op into one that never fails. */
-function settleOf<A, E, R extends object>(target: Op<A, E, R>): Op<Outcome<A, E>, never, R> {
-  return async (deps, ctx) => {
-    try {
-      const result = await target(deps, ctx);
-      return ok(
-        result.ok
-          ? { kind: 'ok' as const, value: result.value }
-          : { kind: 'failure' as const, error: result.error },
-      );
-    } catch (thrown) {
-      const signal = ctx?.signal;
-      if (signal?.aborted === true && Object.is(thrown, signal.reason)) {
-        return ok({ kind: 'aborted' as const, reason: thrown });
-      }
-      return ok({ kind: 'defect' as const, defect: thrown });
-    }
-  };
-}
-
 function lookup(failure: NotFound): Result<number, NotFound> {
   return err(failure);
 }
 
-/** Catches the rejection of a promise-returning call; the call itself is made inside the callback. */
-async function rejection(call: () => Promise<unknown>): Promise<{ readonly thrown: unknown }> {
-  try {
-    await call();
-  } catch (thrown) {
-    return { thrown };
+/** A resource whose disposal rejects with the given error; touch() marks it as used. */
+function brokenResource(error: unknown): AsyncDisposable & { touch(): void } {
+  return {
+    [Symbol.asyncDispose]: (): Promise<void> => Promise.reject(error),
+    touch: (): void => undefined,
+  };
+}
+
+/** An op that throws the given value after one turn. */
+function throwing(thrown: unknown): Op<never, never, object> {
+  return op()<never>(async () => {
+    await Promise.resolve();
+    throw thrown;
+  });
+}
+
+/** Rejects with the signal's reason once it aborts (an abort-aware wait). */
+function untilAborted(signal: AbortSignal): Promise<never> {
+  const waiting = deferred<never>();
+  if (signal.aborted) {
+    waiting.reject(signal.reason);
+  } else {
+    signal.addEventListener(
+      'abort',
+      () => {
+        waiting.reject(signal.reason);
+      },
+      { once: true },
+    );
   }
-  throw new Error('expected a rejection');
+  return waiting.promise;
 }
 
 function flush(): Promise<void> {
@@ -242,15 +357,63 @@ function flush(): Promise<void> {
   });
 }
 
-describe('core/run', () => {
-  // ---------------------------------------------------------------- valid paths
+async function turns(count = TURNS): Promise<void> {
+  for (let i = 0; i < count; i += 1) {
+    await flush();
+  }
+}
 
-  it('[B-Effect-coreconc01-06] runOrThrow resolves to the value', async () => {
+/** Tracks whether a promise has settled, without handling its rejection away. */
+function watch<T>(promise: Promise<T>): { readonly isSettled: () => boolean } {
+  let settled = false;
+  void promise.then(
+    () => {
+      settled = true;
+    },
+    () => {
+      settled = true;
+    },
+  );
+  return { isSettled: () => settled };
+}
+
+/** Runs the body while recording every unhandled rejection of the process. */
+async function watchUnhandled(body: () => Promise<void>): Promise<unknown[]> {
+  const seen: unknown[] = [];
+  const record = (reason: unknown): void => {
+    seen.push(reason);
+  };
+  process.on('unhandledRejection', record);
+  try {
+    await body();
+    await flush();
+  } finally {
+    process.off('unhandledRejection', record);
+  }
+  return seen;
+}
+
+function keysOf(value: unknown): string[] {
+  return typeof value === 'object' && value !== null ? Object.keys(value).sort() : [];
+}
+
+function expectDefect(outcome: Outcome<unknown, unknown>, error: unknown): void {
+  expect(outcome.kind).toBe('defect');
+  expect(outcome.kind === 'defect' && Object.is(outcome.error, error)).toBe(true);
+}
+
+describe('core/run', () => {
+  // ---------------------------------------------------------------- ok, failure, defect
+
+  it('[B-Effect-coreconc01-06] run resolves the value as an ok outcome', async () => {
     const one = op()(async () => Promise.resolve(1));
-    expect(await runOrThrow(one, {})).toBe(1);
+    const outcome = await run(one, {});
+    expect(outcome).toEqual({ kind: 'ok', value: 1 });
+    expect('error' in outcome).toBe(false);
+    expect('suppressed' in outcome).toBe(false);
   });
 
-  it('[B-Effect-coreconc01-06] run is the same call as calling the op', async () => {
+  it('[B-Effect-coreconc01-06] run drives the op call and reshapes its result', async () => {
     const seen: unknown[] = [];
     const doubled = op<{ deps: { n: number } }>()(async ({ deps }) => {
       await Promise.resolve();
@@ -263,7 +426,7 @@ describe('core/run', () => {
     const ctx: RunContext = {};
     const viaRun = await run(spy, { n: 4 }, ctx);
     const direct = await spy({ n: 4 }, ctx);
-    expect(viaRun).toEqual({ ok: true, value: 8 });
+    expect(viaRun).toEqual({ kind: 'ok', value: 8 });
     expect(direct).toEqual({ ok: true, value: 8 });
     expect(seen).toHaveLength(2);
     expect(seen[0]).toBe(ctx);
@@ -276,7 +439,7 @@ describe('core/run', () => {
       seenDeps = deps;
       return Promise.resolve('x');
     });
-    expect(await run(bare)).toEqual({ ok: true, value: 'x' });
+    expect(await run(bare)).toEqual({ kind: 'ok', value: 'x' });
     expect(seenDeps).toBeDefined();
     expect(Object.keys(seenDeps ?? { sentinel: true })).toEqual([]);
   });
@@ -288,136 +451,126 @@ describe('core/run', () => {
       return Promise.resolve(deps.a);
     });
     const given = { a: 1, b: 'extra' };
-    expect(await run(reader, given)).toEqual({ ok: true, value: 1 });
+    expect(await run(reader, given)).toEqual({ kind: 'ok', value: 1 });
     expect(extra).toBe('extra');
   });
 
   it('[B-Effect-coreconc01-06] a hand-written function is run like any op', async () => {
     const fn: Op<number, never, { v: number }> = (deps) => Promise.resolve(ok(deps.v + 1));
-    expect(await run(fn, { v: 1 })).toEqual({ ok: true, value: 2 });
+    expect(await run(fn, { v: 1 })).toEqual({ kind: 'ok', value: 2 });
   });
 
-  it('[B-Effect-coreconc01-06] run of an op that returns a typed failure resolves with err', async () => {
+  it('[B-Effect-coreconc01-06] a typed failure resolves as a failure outcome with the very error object', async () => {
     const failure = new NotFound({ message: 'nope', id: '1' });
     const failed = op<{ errors: NotFound }>()(async ({ fail }) => {
       await Promise.resolve();
       return fail(failure);
     });
-    const result = await run(failed);
-    expect(result.ok).toBe(false);
-    expect(Object.keys(result).sort()).toEqual(['error', 'ok']);
-    if (!result.ok) {
-      expect(result.error).toBe(failure);
-    }
+    const outcome = await run(failed);
+    expect(outcome.kind).toBe('failure');
+    expect(outcome.kind === 'failure' && Object.is(outcome.error, failure)).toBe(true);
+    expect(keysOf(outcome)).toEqual(['error', 'kind']);
   });
 
-  // ---------------------------------------------------------------- OpFailure
-
-  it('[B-Result-coreother04-04] a typed failure under runOrThrow throws OpFailure', async () => {
-    const failure = new NotFound({ message: 'no such user', id: '7' });
-    const failed = op<{ errors: NotFound }>()(async ({ fail }) => {
-      await Promise.resolve();
-      return fail(failure);
-    });
-    const { thrown } = await rejection(() => runOrThrow(failed));
-    expect(thrown).toBeInstanceOf(OpFailure);
-    expect(thrown).toBeInstanceOf(Error);
-    if (thrown instanceof OpFailure) {
-      expect(thrown.name).toBe('OpFailure');
-      expect(Object.is(thrown.error, failure)).toBe(true);
-      expect(Object.is(thrown.cause, failure)).toBe(true);
-      expect(Reflect.get(thrown.error as object, '_tag')).toBe('NotFound');
-    }
-  });
-
-  it('[B-Result-coreother04-04] the message names the tag and carries the failure message', async () => {
-    const failure = new NotFound({ message: 'no such user', id: '7' });
-    const failed = op<{ errors: NotFound }>()(async ({ fail }) => {
-      await Promise.resolve();
-      return fail(failure);
-    });
-    const { thrown } = await rejection(() => runOrThrow(failed));
-    expect(thrown).toBeInstanceOf(OpFailure);
-    expect(thrown instanceof Error ? thrown.message : undefined).toBe('NotFound: no such user');
-    await expect(runOrThrow(failed)).rejects.toThrow(/no such user/);
-  });
-
-  const messageRows: readonly (readonly [string, () => unknown, string])[] = [
-    ['a Tagged failure with an empty message and tag T', () => new Plain({ message: '' }), 'T'],
-    ['a Tagged failure whose message equals its tag T', () => new Plain({ message: 'T' }), 'T'],
-    ['new Error("plain")', () => new Error('plain'), 'plain'],
-    ['the string "just text"', () => 'just text', 'just text'],
-    ['the object { code: 1 }', () => ({ code: 1 }), 'typed failure'],
-    ['undefined', () => undefined, 'typed failure'],
+  const failureRows: readonly (readonly [string, unknown])[] = [
+    ['"text"', 'text'],
+    ['0', 0],
+    ['undefined', undefined],
+    ['{ code: 1 }', { code: 1 }],
   ];
 
-  it.each(messageRows)(
-    '[B-Result-coreother04-04] the message for other failure values: %s',
-    async (_label, make, message) => {
-      const failure = make();
-      const { thrown } = await rejection(() => runOrThrow(failing(failure)));
-      expect(thrown).toBeInstanceOf(OpFailure);
-      if (thrown instanceof OpFailure) {
-        expect(thrown.message).toBe(message);
-        expect(Object.is(thrown.error, failure)).toBe(true);
-      }
+  it.each(failureRows)(
+    '[B-Effect-coreconc01-06] any value can be the failure: %s',
+    async (_label, failure) => {
+      const outcome = await run(failing(failure));
+      expect(outcome.kind).toBe('failure');
+      expect(outcome.kind === 'failure' && Object.is(outcome.error, failure)).toBe(true);
     },
   );
 
-  it('[B-Result-coreother04-04] a Result unwrapped by hand uses OpFailure too', () => {
-    const failure = new NotFound({ message: 'gone', id: '2' });
+  it('[B-Result-coreother04-04] a typed failure is never wrapped, there is no OpFailure', async () => {
+    const failure = new NotFound({ message: 'no such user', id: '7' });
+    const failed = op<{ errors: NotFound }>()(async ({ fail }) => {
+      await Promise.resolve();
+      return fail(failure);
+    });
+    const outcome = await run(failed);
+    expect(outcome).toEqual({ kind: 'failure', error: failure });
+    if (outcome.kind === 'failure') {
+      expect(Object.is(outcome.error, failure)).toBe(true);
+      expect(outcome.error._tag).toBe('NotFound');
+      expect(outcome.error.message).toBe('no such user');
+    } else {
+      expect.unreachable('expected a failure outcome');
+    }
+  });
+
+  it('[B-Result-coreother04-04] a Result unwrapped by hand throws whatever the caller throws', async () => {
+    const failure = new NotFound({ message: 'x', id: '1' });
     const r = lookup(failure);
-    let thrown: unknown;
-    try {
-      if (!r.ok) throw new OpFailure(r.error);
-    } catch (caught) {
-      thrown = caught;
-    }
-    expect(thrown).toBeInstanceOf(Error);
-    expect(thrown).toBeInstanceOf(OpFailure);
-    if (thrown instanceof OpFailure) {
-      expect(thrown.error).toBe(failure);
-      expect(thrown.cause).toBe(failure);
-    }
+    const unwrapping = op()(async () => {
+      await Promise.resolve();
+      if (!r.ok) throw r.error;
+      return 1;
+    });
+    expectDefect(await run(unwrapping), failure);
   });
 
-  it('[B-Result-coreother04-04] OpFailure carries a stack of its own', () => {
-    const built = new OpFailure('x');
-    expect(typeof built.stack).toBe('string');
-    expect(built.stack?.length).toBeGreaterThan(0);
-    expect(built.stack?.split('\n')[0]?.startsWith('OpFailure')).toBe(true);
-    expect(built.message).toBe('x');
-  });
-
-  it('[B-Result-coreother04-04] settle at the edge never throws OpFailure', async () => {
+  it('[B-Result-coreother04-04] settle at the edge reports the same four kinds as run', async () => {
     const failure = new NotFound({ message: 'absent', id: '3' });
     const failed = op<{ errors: NotFound }>()(async ({ fail }) => {
       await Promise.resolve();
       return fail(failure);
     });
-    const outcome = await runOrThrow(settleOf(failed), {});
-    expect(outcome).toEqual({ kind: 'failure', error: failure });
-    expect(outcome.kind === 'failure' ? outcome.error : undefined).toBe(failure);
+    const outcome = await run(settle(failed), {});
+    expect(outcome).toEqual({ kind: 'ok', value: { kind: 'failure', error: failure } });
+    const inner = outcome.kind === 'ok' ? outcome.value : undefined;
+    expect(inner?.kind === 'failure' && Object.is(inner.error, failure)).toBe(true);
   });
 
-  // ---------------------------------------------------------------- defects
+  it('[B-Result-coreother04-04] a validation failure of another unit surfaces as the error of the failure outcome', async () => {
+    class ParseProblem extends Tagged('ParseProblem')<{ message: string; path: string }> {}
+    const problem = new ParseProblem({ message: 'bad field', path: 'a.b' });
+    const outcome = await run(failing(problem));
+    expect(outcome).toEqual({ kind: 'failure', error: problem });
+    expect(outcome.kind === 'failure' && Object.is(outcome.error, problem)).toBe(true);
+  });
 
-  it('[B-Effect-coreconc01-06] a defect rejects run and runOrThrow with the same value', async () => {
-    const defect = { message: 'boom' };
-    const crashing = op()(async () => {
+  it('[B-Effect-coreconc01-06] a thrown Error resolves as a defect with the same object and its original stack', async () => {
+    const boom = new Error('boom');
+    function explodeHere(): never {
+      throw boom;
+    }
+    const crashing = op()<never>(async () => {
       await Promise.resolve();
-      // eslint-disable-next-line @typescript-eslint/only-throw-error -- a defect may be any value
-      throw defect;
+      return explodeHere();
     });
-    const viaRun = await rejection(() => run(crashing));
-    const viaThrow = await rejection(() => runOrThrow(crashing));
-    expect(Object.is(viaRun.thrown, defect)).toBe(true);
-    expect(Object.is(viaThrow.thrown, defect)).toBe(true);
-    expect(viaRun.thrown instanceof OpFailure).toBe(false);
-    expect(viaThrow.thrown instanceof OpFailure).toBe(false);
+    const outcome = await run(crashing);
+    expectDefect(outcome, boom);
+    expect(
+      outcome.kind === 'defect' && outcome.error instanceof Error ? outcome.error.stack : '',
+    ).toContain('explodeHere');
+    expect(keysOf(outcome)).toEqual(['error', 'kind']);
   });
 
-  it('[B-Effect-coreconc01-06] a hand-written op that throws synchronously still gives a rejected promise', async () => {
+  const thrownRows: readonly (readonly [string, () => unknown])[] = [
+    ['the object { message: "boom" }', () => ({ message: 'boom' })],
+    ['the string "late"', () => 'late'],
+    ['undefined', () => undefined],
+    ['null', () => null],
+    ['0', () => 0],
+    ['a frozen plain object', () => Object.freeze({ frozen: true })],
+  ];
+
+  it.each(thrownRows)(
+    '[B-Effect-coreconc01-06] a thrown value that is not an Error is kept as it is: %s',
+    async (_label, make) => {
+      const thrown = make();
+      expectDefect(await run(throwing(thrown)), thrown);
+    },
+  );
+
+  it('[B-Effect-coreconc01-06] a hand-written op that throws synchronously still resolves a defect', async () => {
     const boom = new Error('sync');
     const fn: Op<never, never, object> = () => {
       throw boom;
@@ -431,10 +584,69 @@ describe('core/run', () => {
     }
     expect(threwSync).toBe(false);
     expect(returned).toBeInstanceOf(Promise);
-    await expect(returned).rejects.toBe(boom);
+    expectDefect(await run(fn), boom);
   });
 
-  // ---------------------------------------------------------------- early abort
+  it('[B-Effect-coreconc01-06] a hand-written op that returns a rejected promise resolves a defect', async () => {
+    const rejected = { code: 'rejected' };
+    const fn: Op<never, never, object> = () => Promise.reject(rejected);
+    expectDefect(await run(fn), rejected);
+  });
+
+  const endings: readonly (readonly [string, () => Op<unknown, unknown, object>, string])[] = [
+    ['with the value 1', () => op()(async () => Promise.resolve(1)), 'ok'],
+    ['with fail("e")', () => failing('e'), 'failure'],
+    ['by throwing new Error("d")', () => throwing(new Error('d')), 'defect'],
+  ];
+
+  it.each(endings)(
+    '[new] the promise of run never rejects, whatever the ending: %s',
+    async (_label, make, kind) => {
+      const seen: unknown[] = [];
+      const rejections: unknown[] = [];
+      const unhandled = await watchUnhandled(async () => {
+        await run(make()).then(
+          (value) => {
+            seen.push(value);
+          },
+          (reason: unknown) => {
+            rejections.push(reason);
+          },
+        );
+      });
+      expect(rejections).toEqual([]);
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatchObject({ kind });
+      expect(unhandled).toEqual([]);
+    },
+  );
+
+  it('[new] the promise of run never rejects, whatever the ending: because the caller aborted with "a"', async () => {
+    const controller = new AbortController();
+    controller.abort('a');
+    const seen: unknown[] = [];
+    const rejections: unknown[] = [];
+    const unhandled = await watchUnhandled(async () => {
+      await run(
+        op()(async () => Promise.resolve(1)),
+        {},
+        { signal: controller.signal },
+      ).then(
+        (value) => {
+          seen.push(value);
+        },
+        (reason: unknown) => {
+          rejections.push(reason);
+        },
+      );
+    });
+    expect(rejections).toEqual([]);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ kind: 'aborted' });
+    expect(unhandled).toEqual([]);
+  });
+
+  // ---------------------------------------------------------------- abort
 
   it('[B-Effect-coreconc02-13] an already aborted signal never starts the body', async () => {
     const reason = new Error('R');
@@ -445,33 +657,22 @@ describe('core/run', () => {
       calls += 1;
       return Promise.resolve(1);
     });
-    const { thrown } = await rejection(() => run(target, {}, { signal: controller.signal }));
-    expect(Object.is(thrown, reason)).toBe(true);
+    const outcome = await run(target, {}, { signal: controller.signal });
+    expect(outcome).toEqual({ kind: 'aborted', reason });
+    expect(outcome.kind === 'aborted' && Object.is(outcome.reason, reason)).toBe(true);
     expect(calls).toBe(0);
   });
 
-  it('[B-Effect-coreconc02-13] an already aborted signal also rejects runOrThrow', async () => {
-    const reason = new Error('R');
-    const controller = new AbortController();
-    controller.abort(reason);
-    let calls = 0;
-    const target = op()(async () => {
-      calls += 1;
-      return Promise.resolve(1);
-    });
-    const { thrown } = await rejection(() => runOrThrow(target, {}, { signal: controller.signal }));
-    expect(Object.is(thrown, reason)).toBe(true);
-    expect(calls).toBe(0);
-  });
-
-  it('[B-Effect-coreconc02-13] an already aborted signal without an explicit reason uses the platform AbortError', async () => {
+  it('[B-Effect-coreconc02-13] an already aborted signal without an explicit reason gives the platform AbortError', async () => {
     const controller = new AbortController();
     controller.abort();
     const target = op()(async () => Promise.resolve(1));
-    const { thrown } = await rejection(() => run(target, {}, { signal: controller.signal }));
-    expect(Object.is(thrown, controller.signal.reason)).toBe(true);
-    expect(thrown).toBeInstanceOf(DOMException);
-    expect(thrown instanceof DOMException ? thrown.name : undefined).toBe('AbortError');
+    const outcome = await run(target, {}, { signal: controller.signal });
+    expect(outcome.kind).toBe('aborted');
+    const reason = outcome.kind === 'aborted' ? outcome.reason : undefined;
+    expect(Object.is(reason, controller.signal.reason)).toBe(true);
+    expect(reason).toBeInstanceOf(DOMException);
+    expect(reason instanceof DOMException ? reason.name : undefined).toBe('AbortError');
   });
 
   it('[B-Effect-coreconc02-13] settle sees the same early abort as aborted', async () => {
@@ -483,75 +684,293 @@ describe('core/run', () => {
       calls += 1;
       return Promise.resolve(1);
     });
-    const outcome = await runOrThrow(settleOf(target), {}, { signal: controller.signal });
-    expect(outcome).toEqual({ kind: 'aborted', reason });
-    expect(outcome.kind === 'aborted' ? outcome.reason : undefined).toBe(reason);
+    const outcome = await run(settle(target), {}, { signal: controller.signal });
+    expect(outcome).toEqual({ kind: 'ok', value: { kind: 'aborted', reason } });
     expect(calls).toBe(0);
   });
 
-  // ---------------------------------------------------------------- abort while running
+  it(
+    '[B-Effect-coreconc01-58] aborting while the body waits in an abort-aware step resolves aborted with the same reason object',
+    async () => {
+      const waiter = op()<never>(async ({ signal }) => untilAborted(signal));
+      const waiting = op()(async ({ use }) => use(waiter));
+      const reason = new Error('stop');
+      const controller = new AbortController();
+      const running = run(waiting, {}, { signal: controller.signal });
+      const settled = run(settle(waiting), {}, { signal: controller.signal });
+      await flush();
+      controller.abort(reason);
+      const outcome = await running;
+      expect(outcome).toEqual({ kind: 'aborted', reason });
+      expect(outcome.kind === 'aborted' && Object.is(outcome.reason, reason)).toBe(true);
+      expect(await settled).toEqual({ kind: 'ok', value: { kind: 'aborted', reason } });
+    },
+    COOPERATIVE_TIMEOUT,
+  );
 
-  it('[B-Effect-coreconc01-58] abort while waiting forever rejects with the same reason object', async () => {
-    const waiting = op()(async () => closedGate());
-    const reason = new Error('stop');
-    const controller = new AbortController();
-    const running = run(waiting, {}, { signal: controller.signal });
-    const caught = rejection(() => running);
-    const settled = runOrThrow(settleOf(waiting), {}, { signal: controller.signal });
-    await flush();
-    controller.abort(reason);
-    const { thrown } = await caught;
-    expect(Object.is(thrown, reason)).toBe(true);
-    const outcome = await settled;
-    expect(outcome).toEqual({ kind: 'aborted', reason });
-  });
+  it(
+    '[B-Effect-coreconc01-58] aborting while sleeping on the clock resolves aborted and leaves no timer',
+    async () => {
+      const clock = manualClock();
+      const sleeper = op()(async ({ sleep }) => {
+        await sleep(60_000);
+        return 1;
+      });
+      const controller = new AbortController();
+      const running = run(sleeper, {}, { signal: controller.signal, clock });
+      await flush();
+      expect(clock.pending()).toBe(1);
+      controller.abort('stop');
+      expect(await running).toEqual({ kind: 'aborted', reason: 'stop' });
+      expect(clock.pending()).toBe(0);
+    },
+    COOPERATIVE_TIMEOUT,
+  );
 
-  it('[B-Effect-coreconc01-58] abort while sleeping on the clock', async () => {
-    const clock = manualClock();
-    const sleeper = op()(async ({ sleep }) => {
-      await sleep(60_000);
-      return 1;
-    });
-    const controller = new AbortController();
-    const caught = rejection(() => run(sleeper, {}, { signal: controller.signal, clock }));
-    await flush();
-    expect(clock.pending()).toBe(1);
-    controller.abort('stop');
-    const { thrown } = await caught;
-    expect(thrown).toBe('stop');
-    expect(clock.pending()).toBe(0);
-  });
+  it(
+    '[B-Effect-coreconc01-58] a body that ignores the abort keeps the run pending until the body settles',
+    async () => {
+      const gate = deferred<string>();
+      const ignoring = op()(async () => gate.promise.then(() => 'late'));
+      const controller = new AbortController();
+      const running = run(ignoring, {}, { signal: controller.signal });
+      const state = watch(running);
+      try {
+        await flush();
+        controller.abort('stop');
+        await turns();
+        expect(state.isSettled()).toBe(false);
+      } finally {
+        gate.resolve('open');
+      }
+      expect(await running).toEqual({ kind: 'ok', value: 'late' });
+    },
+    COOPERATIVE_TIMEOUT,
+  );
+
+  it(
+    '[B-Effect-coreconc01-58] a body that ignores the abort and then fails ends as a defect, the abort reason is kept as lost',
+    async () => {
+      const gate = deferred<string>();
+      const late = new Error('late failure');
+      const ignoring = op()<string>(async () => gate.promise);
+      const controller = new AbortController();
+      const running = run(ignoring, {}, { signal: controller.signal });
+      await flush();
+      controller.abort('stop');
+      gate.reject(late);
+      const outcome = await running;
+      expectDefect(outcome, late);
+      expect(outcome.kind === 'defect' ? outcome.suppressed : undefined).toContain('stop');
+    },
+    COOPERATIVE_TIMEOUT,
+  );
 
   it('[B-Effect-coreconc01-58] the signal given to run is handed to the body unchanged', async () => {
     const echo = op()(async ({ signal }) => Promise.resolve(signal));
     const controller = new AbortController();
-    const result = await run(echo, {}, { signal: controller.signal });
-    expect(result.ok).toBe(true);
-    expect(result.ok ? result.value : undefined).toBe(controller.signal);
+    const outcome = await run(echo, {}, { signal: controller.signal });
+    expect(outcome.kind).toBe('ok');
+    expect(outcome.kind === 'ok' ? outcome.value : undefined).toBe(controller.signal);
   });
 
-  it('[B-Effect-coreconc01-58] finishing a run removes the listeners it added', async () => {
-    const clock = manualClock();
-    const controller = new AbortController();
-    const brief = op()(async ({ sleep }) => {
-      await sleep(10);
-      return 'done';
+  it(
+    '[B-Effect-coreconc01-58] finishing a run removes the listeners it added',
+    async () => {
+      const clock = manualClock();
+      const brief = op()(async ({ sleep }) => {
+        await sleep(10);
+        return 'done';
+      });
+      const okController = new AbortController();
+      const running = run(brief, {}, { signal: okController.signal, clock });
+      await flush();
+      await clock.advance(10);
+      expect(await running).toEqual({ kind: 'ok', value: 'done' });
+      expect(abortListenerCount(okController.signal)).toBe(0);
+
+      const failController = new AbortController();
+      const failed = op<{ errors: string }>()(async ({ sleep, fail }) => {
+        await sleep(10);
+        return fail('e');
+      });
+      const failedRun = run(failed, {}, { signal: failController.signal, clock });
+      await flush();
+      await clock.advance(10);
+      expect((await failedRun).kind).toBe('failure');
+      expect(abortListenerCount(failController.signal)).toBe(0);
+
+      const defectController = new AbortController();
+      const crashing = op()<never>(async ({ sleep }) => {
+        await sleep(10);
+        throw new Error('d');
+      });
+      const defectRun = run(crashing, {}, { signal: defectController.signal, clock });
+      await flush();
+      await clock.advance(10);
+      expect((await defectRun).kind).toBe('defect');
+      expect(abortListenerCount(defectController.signal)).toBe(0);
+
+      const abortController = new AbortController();
+      const sleeper = op()(async ({ sleep }) => {
+        await sleep(60_000);
+        return 1;
+      });
+      const abortedRun = run(sleeper, {}, { signal: abortController.signal, clock });
+      await flush();
+      abortController.abort('a');
+      expect((await abortedRun).kind).toBe('aborted');
+      expect(abortListenerCount(abortController.signal)).toBe(0);
+    },
+    COOPERATIVE_TIMEOUT,
+  );
+
+  it(
+    '[B-scope-misc02-02] a cleanup that throws while the run is being aborted resolves a defect with that error',
+    async () => {
+      const cleanupError = new Error('cleanup-broke');
+      const holding = op()<never>(async ({ signal }) => {
+        await using guard = brokenResource(cleanupError);
+        guard.touch();
+        return await untilAborted(signal);
+      });
+      const controller = new AbortController();
+      const unhandled = await watchUnhandled(async () => {
+        const running = run(holding, {}, { signal: controller.signal });
+        await flush();
+        controller.abort('halt');
+        const outcome = await running;
+        expectDefect(outcome, cleanupError);
+        expect(outcome.kind === 'defect' ? outcome.suppressed : undefined).toContain('halt');
+      });
+      expect(unhandled).toEqual([]);
+    },
+    COOPERATIVE_TIMEOUT,
+  );
+
+  // ---------------------------------------------------------------- precedence and suppressed
+
+  it(
+    '[new] defect beats failure beats abort, the others are kept in suppressed',
+    async () => {
+      const bug = new Error('bug');
+      const clock = manualClock();
+      // A and B sleep without the run's signal so only their own endings decide; C waits on the signal.
+      const childA = op<{ errors: string }>()(async ({ sleep, fail }) => {
+        await sleep(10, { signal: null });
+        return fail('f');
+      });
+      const childB = op()<never>(async ({ sleep }) => {
+        await sleep(20, { signal: null });
+        throw bug;
+      });
+      const childC = op()<never>(async ({ signal }) => untilAborted(signal));
+
+      async function runWith(
+        children: readonly Op<unknown, unknown, object>[],
+        abortAt: number | undefined,
+      ) {
+        const controller = new AbortController();
+        const local = manualClock();
+        const running = run(all(children), {}, { signal: controller.signal, clock: local });
+        await flush();
+        if (abortAt !== undefined) {
+          await local.advance(abortAt);
+          controller.abort('halt');
+        }
+        await local.advance(20);
+        return running;
+      }
+
+      const full = await runWith([childA, childB, childC], 5);
+      expectDefect(full, bug);
+      const lost = full.kind === 'defect' ? (full.suppressed ?? []) : [];
+      expect(lost).toHaveLength(2);
+      expect(new Set(lost)).toEqual(new Set(['f', 'halt']));
+
+      const noThrow = await runWith([childA, childC], 5);
+      expect(noThrow.kind).toBe('failure');
+      expect(noThrow.kind === 'failure' ? noThrow.error : undefined).toBe('f');
+      expect(noThrow.kind === 'failure' ? noThrow.suppressed : undefined).toEqual(['halt']);
+
+      const onlyAbort = await runWith([childC], 5);
+      expect(onlyAbort).toEqual({ kind: 'aborted', reason: 'halt' });
+      expect('suppressed' in onlyAbort).toBe(false);
+      expect(clock.pending()).toBe(0);
+    },
+    COOPERATIVE_TIMEOUT,
+  );
+
+  it('[new] the outcome is flat, there is no cause tree', async () => {
+    const cleanupError = new Error('c');
+    const failingWithCleanup = op<{ errors: string }>()(async ({ fail }) => {
+      await using guard = brokenResource(cleanupError);
+      guard.touch();
+      return fail('e');
     });
-    const running = run(brief, {}, { signal: controller.signal, clock });
-    await flush();
-    await clock.advance(10);
-    const result = await running;
-    expect(result).toEqual({ ok: true, value: 'done' });
-    expect(abortListenerCount(controller.signal)).toBe(0);
+    const outcome = await run(failingWithCleanup);
+    expect(keysOf(outcome)).toEqual(['error', 'kind', 'suppressed']);
+    expectDefect(outcome, cleanupError);
+    const lost = outcome.kind === 'defect' ? outcome.suppressed : undefined;
+    expect(Array.isArray(lost)).toBe(true);
+    expect(lost).toEqual(['e']);
+    expect('cause' in outcome).toBe(false);
   });
 
-  // ---------------------------------------------------------------- cross-check
+  // ---------------------------------------------------------------- removed names
 
-  it('[B-Result-coreother04-04] a validation failure from another unit surfaces as OpFailure.error', async () => {
-    class ParseProblem extends Tagged('ParseProblem')<{ message: string; path: string }> {}
-    const problem = new ParseProblem({ message: 'bad field', path: 'a.b' });
-    const { thrown } = await rejection(() => runOrThrow(failing(problem)));
-    expect(thrown).toBeInstanceOf(OpFailure);
-    expect(thrown instanceof OpFailure ? thrown.error : undefined).toBe(problem);
+  it('[B-Result-coreother04-04] the run module exports run only', async () => {
+    const runModule = await import('../src/run.ts');
+    expect(Object.keys(runModule)).toEqual(['run']);
+    expect('runOrThrow' in runModule).toBe(false);
+    expect('OpFailure' in runModule).toBe(false);
+    expect('TYPED_FAILURE_MESSAGE' in runModule).toBe(false);
+  });
+
+  // ---------------------------------------------------------------- types
+
+  it('[new] run without deps for an op that needs deps is a type error', () => {
+    interface Db {
+      readonly query: () => string;
+    }
+    const needsDb = op<{ deps: { db: Db }; errors: NotFound }>()(async ({ deps }) =>
+      Promise.resolve(deps.db.query()),
+    );
+    const db: Db = { query: () => 'select 1' };
+    typeOnly(() => {
+      // @ts-expect-error the deps argument is required
+      void run(needsDb);
+      // @ts-expect-error "db" is missing
+      void run(needsDb, {});
+      expectType<Promise<Outcome<string, NotFound>>>()(run(needsDb, { db }));
+    });
+    expect(true).toBe(true);
+  });
+
+  it('[new] run without deps compiles when the empty object satisfies the deps type', () => {
+    interface Logger {
+      readonly log: () => void;
+    }
+    const noDeps = op()(async () => Promise.resolve(1));
+    const optional = op<{ deps: { log?: Logger } }>()(async () => Promise.resolve(1));
+    typeOnly(() => {
+      void run(noDeps);
+      void run(noDeps, {});
+      void run(optional);
+      void run(optional, {});
+    });
+    expect(true).toBe(true);
+  });
+
+  it('[new] a value that is not an op cannot be run', () => {
+    typeOnly(() => {
+      // @ts-expect-error a number is not an op
+      void run(42);
+      // @ts-expect-error a string is not an op
+      void run('x');
+      // @ts-expect-error undefined is not an op
+      void run(undefined);
+    });
+    expect(true).toBe(true);
   });
 });

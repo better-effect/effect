@@ -4,7 +4,7 @@ import type { Result } from './result.ts';
 export type Outcome<A, E> =
   | { readonly kind: 'ok'; readonly value: A }
   | { readonly kind: 'failure'; readonly error: E; readonly suppressed?: readonly unknown[] }
-  | { readonly kind: 'defect'; readonly defect: unknown; readonly suppressed?: readonly unknown[] }
+  | { readonly kind: 'defect'; readonly error: unknown; readonly suppressed?: readonly unknown[] }
   | {
       readonly kind: 'aborted';
       readonly reason: unknown;
