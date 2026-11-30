@@ -932,7 +932,7 @@ const invalid: InvalidCase[] = [
       'const clock = TestClock.layer();',
       'const r = await run(Effect.provide(program, clock), {});',
     ),
-    errors: [reportAt('autoFakeClock', 2, 15), reportAt('autoFakeClock', 3, 20)],
+    errors: [reportAt('autoFakeClock', 2, 15), reportAt('autoFakeClock', 3, 21)],
     output: lines(
       "import { TestClock } from 'effect/testing';",
       "const clock = fakeClock({ sleep: 'virtual' });",
