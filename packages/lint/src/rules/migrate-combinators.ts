@@ -22,6 +22,7 @@ import {
   sequenceBody,
 } from './migrate-combinators/bodies.ts';
 import { failureTypeOf, newClassOf, textOf } from './migrate-combinators/suggest.ts';
+import { bindingNameOf, siteNameOf, withOpName } from './migrate-combinators/naming.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -120,6 +121,18 @@ export const migrateCombinatorsRule: YagniRule = defineYagniRule({
       return member !== undefined && member.startsWith('run');
     };
 
+    /** The op text named at its definition (SP-15): binding, property or function name, else the site name. */
+    const namedOp = (messageId: string, text: string, call: NodeRecord): string => {
+      if (messageId !== 'autoOp' && messageId !== 'autoBody') return text;
+      const name =
+        bindingNameOf(call) ??
+        siteNameOf(
+          context.filename,
+          context.sourceCode.text.slice(0, rangeOf(call)[0]).split('\n').length,
+        );
+      return withOpName(text, name);
+    };
+
     const check = (node: Node): void => {
       const call = asRecord(node);
       const callee = call['callee'];
@@ -141,7 +154,8 @@ export const migrateCombinatorsRule: YagniRule = defineYagniRule({
       if (member === 'flip' && insideRunner(call)) return;
       const range = rangeOf(call);
       const [calleeStart, calleeEnd] = rangeOf(callee);
-      const report = (messageId: string, text: string, parts?: readonly NodeRecord[]): void => {
+      const report = (messageId: string, source: string, parts?: readonly NodeRecord[]): void => {
+        const text = namedOp(messageId, source, call);
         const pending =
           parts === undefined
             ? hasPendingInnerUse(node, bindings)
