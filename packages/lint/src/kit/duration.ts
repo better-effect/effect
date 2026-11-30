@@ -92,13 +92,16 @@ function constructorCallToMs(
   }
   const multiplier = DURATION_UNIT_MS[resolved.member];
   const operand: unknown = args[0];
-  if (multiplier === undefined || !isRecord(operand)) return undefined;
+  if (multiplier === undefined || !isRecord(operand) || operand['type'] === 'SpreadElement') {
+    return undefined;
+  }
   return scaled(operand, multiplier, sourceCode);
 }
 
 /**
  * Converts a duration expression to milliseconds source text, or undefined when the form is not supported.
  * Accepts `Duration.millis|seconds|minutes|hours|zero`, numeric literals and `'<int> millis|seconds|minutes'` strings.
+ * A constructor call converts only with exactly one non-spread argument; callers fall back on undefined.
  */
 export function durationToMs(
   node: Node,

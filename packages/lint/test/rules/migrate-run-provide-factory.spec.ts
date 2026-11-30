@@ -7,7 +7,7 @@ Feature: migrate-run builds a factory map that is handed to provide (T-1361)
   Scenario: a literal factory map given to provide is built with wire
     Given `export const r = provide(p, { store: () => impl });`
     When the rule runs with --fix
-    Then the call becomes `op('sample_L1')(async ({ use }) => use(provide(p, await use(wire({ store: () => impl }, { retryFailedBuild: false }).deps))))`
+    Then the call becomes `op<{ errors: ErrorOf<typeof p>; deps: Omit<Deps<typeof p>, 'store'> }>('sample_L1')(async ({ use }) => use(provide(p, await use(wire({ store: () => impl }, { retryFailedBuild: false }).deps))))`
 
   Scenario: spreads of a local factory function and of a hinted import are built with wire
     Given the option `{ factoryMapImports: ['secrets'] }`, a local `stripeLayer` whose result is a factory map and `provide(p, { ...stripeLayer(key), ...secrets })`
@@ -79,7 +79,7 @@ const invalid: InvalidCase[] = [
     filename: 'src/sample.ts',
     errors: [reportAt('autoRunFactoryDeps', 1, 18)],
     output:
-      "export const r = op('sample_L1')(async ({ use }) => use(provide(p, await use(wire({ store: () => impl }, { retryFailedBuild: false }).deps))));",
+      "export const r = op<{ errors: ErrorOf<typeof p>; deps: Omit<Deps<typeof p>, 'store'> }>('sample_L1')(async ({ use }) => use(provide(p, await use(wire({ store: () => impl }, { retryFailedBuild: false }).deps))));",
   },
   {
     name: '[migrate-run][T-1361] spreads of a local factory function and a hinted import are built with wire',
@@ -89,7 +89,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoRunFactoryDeps', 2, 18)],
     output: lines(
       STRIPE,
-      "export const r = op('sample_L2')(async ({ use }) => use(provide(p, await use(wire({ ...stripeLayer(key), ...secrets }, { retryFailedBuild: false }).deps))));",
+      "export const r = op<{ errors: ErrorOf<typeof p> | WireErrors<ReturnType<typeof stripeLayer>> | WireErrors<typeof secrets>; deps: Omit<Deps<typeof p>, keyof ReturnType<typeof stripeLayer> | keyof typeof secrets> }>('sample_L2')(async ({ use }) => use(provide(p, await use(wire({ ...stripeLayer(key), ...secrets }, { retryFailedBuild: false }).deps))));",
     ),
   },
   {
@@ -99,7 +99,7 @@ const invalid: InvalidCase[] = [
     filename: 'src/sample.ts',
     errors: [reportAt('autoRunFactoryDeps', 1, 18)],
     output:
-      "export const r = op('sample_L1')(async ({ use }) => use(provide(p, await use(wire(secrets, { retryFailedBuild: false }).deps))));",
+      "export const r = op<{ errors: ErrorOf<typeof p> | WireErrors<typeof secrets>; deps: Omit<Deps<typeof p>, keyof typeof secrets> }>('sample_L1')(async ({ use }) => use(provide(p, await use(wire(secrets, { retryFailedBuild: false }).deps))));",
   },
   {
     name: '[migrate-run][T-1361] a constant factory map given to provide is built with wire',
@@ -108,7 +108,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoRunFactoryDeps', 2, 18)],
     output: lines(
       'const flaky = { store: () => impl };',
-      "export const r = op('sample_L2')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }).deps))));",
+      "export const r = op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky>; deps: Omit<Deps<typeof p>, keyof typeof flaky> }>('sample_L2')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }).deps))));",
     ),
   },
   {
@@ -117,7 +117,7 @@ const invalid: InvalidCase[] = [
     filename: 'src/sample.ts',
     errors: [reportAt('autoRunFactoryDeps', 1, 24)],
     output:
-      "export const r = await run(op('sample_L1')(async ({ use }) => use(provide(p, await use(wire({ store: () => impl }, { retryFailedBuild: false }).deps)))), {});",
+      "export const r = await run(op<{ errors: ErrorOf<typeof p> }>('sample_L1')(async ({ use }) => use(provide(p, await use(wire({ store: () => impl }, { retryFailedBuild: false }).deps)))), {});",
   },
 ];
 
