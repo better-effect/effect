@@ -108,26 +108,10 @@ export function flippedFailureTag(declarator: NodeRecord): string | undefined {
   return undefined;
 }
 
-/** The text of a template literal without placeholders (`` `_tag` ``), or undefined. */
-function plainTemplateText(node: NodeRecord): string | undefined {
-  const quasis = node['quasis'];
-  if (node['type'] !== 'TemplateLiteral' || !Array.isArray(quasis) || quasis.length !== 1) {
-    return undefined;
-  }
-  const value: unknown = isRecord(quasis[0]) ? quasis[0]['value'] : undefined;
-  return isRecord(value) && typeof value['cooked'] === 'string' ? value['cooked'] : undefined;
-}
-
-/** True for a `_tag` key or member property: the plain, quoted or bracketed spelling, or a bracketed `` `_tag` `` template. */
-function isFlipTagKey(key: unknown, computed: unknown): boolean {
-  if (!isRecord(key)) return false;
-  return isTagKey(key, computed) || (computed === true && plainTemplateText(key) === '_tag');
-}
-
 /** Property node of a `_tag` read of `name` (`name._tag`, `name?._tag`, `name['_tag']`, ``name[`_tag`]``), or undefined. */
 function tagReadOf(node: NodeRecord, name: string): NodeRecord | undefined {
   if (node['type'] !== 'MemberExpression' || nameOf(node['object']) !== name) return undefined;
-  return isFlipTagKey(node['property'], node['computed']) ? node : undefined;
+  return isTagKey(node['property'], node['computed']) ? node : undefined;
 }
 
 /** Offsets and replacement text of one rewrite. */
@@ -169,7 +153,7 @@ function havePropertyEdits(argument: NodeRecord, sourceText: string): readonly T
 function tagKeyEdit(property: unknown, sourceText: string): TextEdit | undefined {
   if (!isRecord(property) || property['type'] !== 'Property') return undefined;
   const key = property['key'];
-  if (!isRecord(key) || !isFlipTagKey(key, property['computed'])) return undefined;
+  if (!isRecord(key) || !isTagKey(key, property['computed'])) return undefined;
   const [start, end] = rangeOf(key);
   if (property['shorthand'] === true) return [start, end, `name: ${sourceText.slice(start, end)}`];
   const quote = property['computed'] === true ? sourceText.charAt(start) : '';
