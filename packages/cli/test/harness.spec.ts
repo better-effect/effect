@@ -74,7 +74,7 @@ function testRun(status: 'passed' | 'failed'): TestRun {
 }
 
 function size(minGzip: number): BundleSize {
-  return { raw: minGzip * 3, min: minGzip * 2, minGzip, minBrotli: minGzip };
+  return { raw: minGzip * 3, rawGzip: minGzip * 2, min: minGzip * 2, minGzip, minBrotli: minGzip };
 }
 
 function typecheck(checkMs: number): TypecheckSeries {
