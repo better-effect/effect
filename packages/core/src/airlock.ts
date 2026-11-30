@@ -1,5 +1,5 @@
 // airlock: classifies every failure of a call that throws untyped errors; the call gets the run's own signal and is waited for after an abort.
-import { DEFAULT_RANDOM, NEVER_ABORTED_SIGNAL, REAL_CLOCK, isAborted } from './internal/context.ts';
+import { isAborted, resolveContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { err, ok } from './result.ts';
 import type { OpResult } from './result.ts';
@@ -75,22 +75,28 @@ export function airlock(options: {
   readonly transient?: readonly TransientClass[];
   readonly retry?: AirlockRetry | false;
 }): Airlock<unknown> {
-  const { classify, transient = [], retry } = options;
-  const policy = retry === false ? undefined : (retry ?? {});
-  const times = policy?.times ?? AIRLOCK_RETRY_TIMES;
+  const { classify, transient, retry } = options;
+  // `retry: false` keeps the defaults for validation, but nothing is retried (see below).
+  const policy = retry || {};
+  const times = policy.times ?? AIRLOCK_RETRY_TIMES;
   if (!Number.isSafeInteger(times) || times < 0) {
     throw new RangeError('airlock: times must be a count');
   }
-  const base = policy?.base ?? AIRLOCK_RETRY_BASE_MS;
-  const factor = policy?.factor ?? AIRLOCK_RETRY_FACTOR;
-  const maxDelay = policy?.maxDelay ?? AIRLOCK_RETRY_MAX_DELAY_MS;
+  const base = policy.base ?? AIRLOCK_RETRY_BASE_MS;
+  const factor = policy.factor ?? AIRLOCK_RETRY_FACTOR;
+  const maxDelay = policy.maxDelay ?? AIRLOCK_RETRY_MAX_DELAY_MS;
+  // The wait before the next try; past the last try the transient failure itself is thrown.
+  const backoff = (attempt: number, error: unknown): number => {
+    if (attempt >= times) {
+      throw error;
+    }
+    return Math.min(maxDelay, base * factor ** attempt);
+  };
   return <A>(call: (signal: AbortSignal) => PromiseLike<A> | A): Op<A, unknown> =>
     async (_deps: object, ctx?: RunContext): Promise<OpResult<A, unknown>> => {
-      const signal = ctx?.signal ?? NEVER_ABORTED_SIGNAL;
+      const { signal, clock, random } = resolveContext(ctx);
       for (let attempt = 0; ; attempt += 1) {
-        if (isAborted(signal)) {
-          throw signal.reason;
-        }
+        signal.throwIfAborted();
         let value: A;
         try {
           value = await call(signal);
@@ -99,16 +105,10 @@ export function airlock(options: {
             throw signal.reason;
           }
           const error = classify(thrown);
-          if (policy !== undefined && transient.some((each) => error instanceof each)) {
-            if (isAborted(signal)) {
-              throw signal.reason;
-            }
-            if (attempt >= times) {
-              throw error;
-            }
-            const wait =
-              (ctx?.random ?? DEFAULT_RANDOM)() * Math.min(maxDelay, base * factor ** attempt);
-            await (ctx?.clock ?? REAL_CLOCK).sleep(wait, { signal });
+          if (retry !== false && transient?.some((each) => error instanceof each) === true) {
+            signal.throwIfAborted();
+            const wait = backoff(attempt, error) * random();
+            await clock.sleep(wait, { signal });
             continue;
           }
           if (isAborted(signal)) {
@@ -116,9 +116,7 @@ export function airlock(options: {
           }
           return err(error);
         }
-        if (isAborted(signal)) {
-          throw signal.reason;
-        }
+        signal.throwIfAborted();
         return ok(value);
       }
     };

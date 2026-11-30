@@ -114,6 +114,26 @@ function shapeOf(
   return shaped;
 }
 
+// Folds producer errors in, keeps the first abort only, and adds the caller's abort when nothing else explains an unfinished run.
+function endingsOf(
+  observed: ObservedEnding[],
+  producerErrors: readonly unknown[],
+  caller: AbortSignal | undefined,
+  isComplete: () => boolean,
+): ObservedEnding[] {
+  const hasDefect = observed.some((ending) => ending.kind === 'defect');
+  for (const producerError of producerErrors) {
+    // A failing producer is the defect unless an aborted op's cleanup threw: then that defect wins.
+    observed.push({ kind: hasDefect ? 'failure' : 'defect', value: producerError });
+  }
+  const firstAborted = observed.find((ending) => ending.kind === 'aborted');
+  const endings = observed.filter((ending) => ending.kind !== 'aborted' || ending === firstAborted);
+  if (isAborted(caller) && firstAborted === undefined && !isComplete()) {
+    endings.push({ kind: 'aborted', value: caller?.reason });
+  }
+  return endings;
+}
+
 async function runCollection(
   mode: 'all' | 'settled',
   input: unknown,
@@ -232,21 +252,7 @@ async function runCollection(
     unlink();
   }
 
-  const callerReason: unknown = caller?.reason;
-  const callerAborted = isAborted(caller);
-  const hasDefect = observed.some((ending) => ending.kind === 'defect');
-  for (const producerError of producerErrors) {
-    // A failing producer is the defect unless an aborted op's cleanup threw: then that defect wins.
-    observed.push({ kind: hasDefect ? 'failure' : 'defect', value: producerError });
-  }
-  const complete = isComplete();
-  const firstAborted = observed.find((ending) => ending.kind === 'aborted');
-  const endings: ObservedEnding[] = observed.filter(
-    (ending) => ending.kind !== 'aborted' || ending === firstAborted,
-  );
-  if (callerAborted && firstAborted === undefined && !complete) {
-    endings.push({ kind: 'aborted', value: callerReason });
-  }
+  const endings = endingsOf(observed, producerErrors, caller, isComplete);
   if (endings.length === 0) {
     return ok(shapeOf(slots, source.keys, settled));
   }
