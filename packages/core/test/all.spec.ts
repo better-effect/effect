@@ -465,7 +465,7 @@ class Boom extends Tagged('Boom')<{ n: number }> {}
 
 /** Logs start, waits `ms` on the run clock, logs done and returns `index`. Logs 'abort i' when its signal fires. */
 function child(index: number, ms: number, log: string[]): Op<number> {
-  return op()(async (ctx) => {
+  return op('all-468')(async (ctx) => {
     log.push(`start ${String(index)}`);
     ctx.signal.addEventListener(
       'abort',
@@ -482,7 +482,7 @@ function child(index: number, ms: number, log: string[]): Op<number> {
 
 /** Like `child` for named values: logs '<name> start' and '<name> done'. */
 function named<A>(name: string, ms: number, value: A, log: string[]): Op<A> {
-  return op()(async (ctx) => {
+  return op('all-485')(async (ctx) => {
     log.push(`${name} start`);
     await ctx.sleep(ms);
     log.push(`${name} done`);
@@ -504,7 +504,7 @@ function lingering(
   reasons: unknown[],
   options: LingerOptions = {},
 ): Op<string> {
-  return op()(async (ctx) => {
+  return op('all-507')(async (ctx) => {
     try {
       await ctx.sleep(1_000_000);
       return label;
@@ -525,14 +525,16 @@ function lingering(
 
 /** Counts how often its body ran. */
 function counted(counter: { n: number }, value: number): Op<number> {
-  return op()(() => {
+  return op('all-528')(() => {
     counter.n += 1;
     return Promise.resolve(value);
   });
 }
 
 function numberOp(n: number): Op<number, number> {
-  return op<{ errors: number }>()((ctx) => (n % 2 === 0 ? ctx.fail(n) : Promise.resolve(n)));
+  return op<{ errors: number }>('all-535')((ctx) =>
+    n % 2 === 0 ? ctx.fail(n) : Promise.resolve(n),
+  );
 }
 
 function finishedOf(log: string[]): number[] {
@@ -636,7 +638,7 @@ describe('core/all', () => {
   it('[B-Effect-coreconc01-25] the filter recipe keeps input order', async () => {
     const check = (x: number): Op<boolean> => delayed(x === 1 ? 20 : 0, x % 2 === 1);
     const filterOdd = (xs: number[]): Op<number[]> =>
-      op()(async (ctx) => {
+      op('filterOdd')(async (ctx) => {
         const keep = await ctx.use(all(xs.map(check), { concurrency: 2 }));
         return xs.filter((_, i) => keep[i]);
       });
@@ -650,7 +652,7 @@ describe('core/all', () => {
 
   it("[B-Effect-coreconc01-15] ops share the caller's deps, signal and clock", async () => {
     const reader = (): Op<{ tag: string; at: number; aborted: boolean }, never, { tag: string }> =>
-      op<{ deps: { tag: string } }>()((ctx) =>
+      op<{ deps: { tag: string } }>('reader')((ctx) =>
         Promise.resolve({ tag: ctx.deps.tag, at: ctx.now(), aborted: ctx.signal.aborted }),
       );
     const controller = new AbortController();
@@ -714,7 +716,7 @@ describe('core/all', () => {
       const state = { running: 0, max: 0 };
       const starts: number[] = [];
       const slow = (i: number): Op<number> =>
-        op()(async (ctx) => {
+        op('slow')(async (ctx) => {
           state.running += 1;
           state.max = Math.max(state.max, state.running);
           starts.push(i);
@@ -789,7 +791,7 @@ describe('core/all', () => {
     const recorded: number[] = [];
     const aborted: number[] = [];
     const sleeper = (i: number): Op<number, string> =>
-      op<{ errors: string }>()(async (ctx) => {
+      op<{ errors: string }>('sleeper')(async (ctx) => {
         try {
           await ctx.sleep(i * 100);
         } catch (thrown) {
@@ -813,7 +815,7 @@ describe('core/all', () => {
   it('[B-Effect-coreconc01-24] bounded fail-fast aborts the running children in start order and never starts the rest', async () => {
     const log: string[] = [];
     const reasons: unknown[] = [];
-    const c4 = op()(() => {
+    const c4 = op('c4')(() => {
       log.push('start 4');
       return Promise.resolve('four');
     });
@@ -923,12 +925,12 @@ describe('core/all', () => {
     const x = new Error('defect-x');
     const go = deferred<undefined>();
     const afterGo = (end: () => never): Op<never> =>
-      op()<never>(async () => {
+      op('all-926')<never>(async () => {
         await go.promise;
         return end();
       });
     const failWith = (error: string): Op<never, string> =>
-      op<{ errors: string }>()(async (ctx) => {
+      op<{ errors: string }>('failWith')(async (ctx) => {
         await go.promise;
         return ctx.fail(error);
       });
@@ -1158,15 +1160,15 @@ describe('core/all', () => {
 
   it('[B-Effect-coreconc01-23] allSettled runs every op even after a failure', async () => {
     const log: string[] = [];
-    const a = op()(() => {
+    const a = op('a')(() => {
       log.push('one');
       return Promise.resolve(1);
     });
-    const b = op<{ errors: string }>()((ctx) => {
+    const b = op<{ errors: string }>('b')((ctx) => {
       log.push('two');
       return ctx.fail('boom');
     });
-    const c = op()(() => {
+    const c = op('c')(() => {
       log.push('three');
       return Promise.resolve(3);
     });
@@ -1366,7 +1368,7 @@ describe('core/all', () => {
 
 /** A defect thrown after 10 ms on the run clock. */
 function throwAfter10(thrown: unknown): Op<never> {
-  return op()<never>(async (ctx: OpContext<never, object>) => {
+  return op('all-1369')<never>(async (ctx: OpContext<never, object>) => {
     await ctx.sleep(10);
     return throwNow(thrown);
   });

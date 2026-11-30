@@ -63,21 +63,25 @@ class DbError extends Tagged('DbError')<{ cause: unknown }> {}
 class Forbidden extends Tagged('Forbidden') {}
 
 const loadUser = (id: string) =>
-  op<{ errors: NotFound | DbError; deps: { db: Db } }>()(async ({ deps, signal, fail }) => {
-    const rows = await deps.db
-      .query('select * from users where id=$1', [id], { signal })
-      .catch((cause: unknown) => fail(new DbError({ cause })));
-    const first = rows[0];
-    if (first === undefined) return fail(new NotFound({ id }));
-    return first;
-  });
+  op<{ errors: NotFound | DbError; deps: { db: Db } }>('loadUser')(
+    async ({ deps, signal, fail }) => {
+      const rows = await deps.db
+        .query('select * from users where id=$1', [id], { signal })
+        .catch((cause: unknown) => fail(new DbError({ cause })));
+      const first = rows[0];
+      if (first === undefined) return fail(new NotFound({ id }));
+      return first;
+    },
+  );
 
 const adminPage = (id: string) =>
-  op<{ errors: NotFound | DbError | Forbidden; deps: { db: Db } }>()(async ({ use, fail, now }) => {
-    const user = await use(loadUser(id));
-    if (!user.admin) return fail(new Forbidden());
-    return { user, at: now() };
-  });
+  op<{ errors: NotFound | DbError | Forbidden; deps: { db: Db } }>('adminPage')(
+    async ({ use, fail, now }) => {
+      const user = await use(loadUser(id));
+      if (!user.admin) return fail(new Forbidden());
+      return { user, at: now() };
+    },
+  );
 
 type Conn = { query(sql: string): Promise<unknown>; close(): Promise<void> };
 declare const dial: (url: string, o: { signal: AbortSignal }) => Promise<Conn>;
@@ -117,7 +121,7 @@ declare const cache: Cache;
   expectType<NotFound | DbError>()(null as unknown as E);
   expectType<{ db: Db }>()(null as unknown as R);
 
-  const plain = op()(async ({ now }) => now());
+  const plain = op('plain')(async ({ now }) => now());
   expectType<Op<number, never, {}>>()(plain);
 
   const byHand: Op<number, never, {}> = async () => ({ kind: 'ok', value: 1 });
@@ -133,46 +137,50 @@ declare const cache: Cache;
 
 // @scenario fail-use
 {
-  op<{ errors: NotFound }>()(async ({ fail }) => {
+  op<{ errors: NotFound }>('typetest-136')(async ({ fail }) => {
     // @ts-expect-error Forbidden is not in the declared errors
     return fail(new Forbidden());
   });
-  op()(async ({ fail }) => {
+  op('typetest-140')(async ({ fail }) => {
     // @ts-expect-error nothing is assignable to never
     return fail(new NotFound({ id: '1' }));
   });
-  op<{ errors: NotFound; deps: { db: Db } }>()(async ({ use }) => {
+  op<{ errors: NotFound; deps: { db: Db } }>('typetest-144')(async ({ use }) => {
     // @ts-expect-error loadUser can fail with DbError, which is not declared here
     return use(loadUser('1'));
   });
-  op<{ deps: { db: Db } }>()(async ({ use }) => {
+  op<{ deps: { db: Db } }>('typetest-148')(async ({ use }) => {
     // @ts-expect-error NotFound and DbError are not declared
     return use(loadUser('1'));
   });
-  op<{ errors: NotFound | DbError | Forbidden; deps: { db: Db } }>()(async ({ use }) => {
-    const u = await use(loadUser('1'));
-    expectType<User>()(u);
-    return u;
-  });
+  op<{ errors: NotFound | DbError | Forbidden; deps: { db: Db } }>('typetest-152')(
+    async ({ use }) => {
+      const u = await use(loadUser('1'));
+      expectType<User>()(u);
+      return u;
+    },
+  );
 }
 
 // @scenario deps
 {
-  const needsCache = op<{ deps: { cache: Cache } }>()(async ({ deps }) => deps.cache.get('k'));
-  op<{ errors: NotFound | DbError }>()(async ({ use }) => {
+  const needsCache = op<{ deps: { cache: Cache } }>('needsCache')(async ({ deps }) =>
+    deps.cache.get('k'),
+  );
+  op<{ errors: NotFound | DbError }>('typetest-162')(async ({ use }) => {
     // @ts-expect-error db is missing from the parent's deps
     return use(loadUser('1'));
   });
-  op<{ deps: { db: Db } }>()(async ({ use }) => {
+  op<{ deps: { db: Db } }>('typetest-166')(async ({ use }) => {
     // @ts-expect-error cache is missing from the parent's deps
     return use(needsCache);
   });
-  op<{ deps: { db: Db; cache: Cache } }>()(async ({ use }) => use(needsCache));
-  op<{ deps: { db: Db } }>()(async ({ deps }) => {
+  op<{ deps: { db: Db; cache: Cache } }>('typetest-170')(async ({ use }) => use(needsCache));
+  op<{ deps: { db: Db } }>('typetest-171')(async ({ deps }) => {
     // @ts-expect-error cache was not declared
     return deps.cache;
   });
-  op<{ deps: { db: string } }>()(async ({ use }) => {
+  op<{ deps: { db: string } }>('typetest-175')(async ({ use }) => {
     // @ts-expect-error db has the wrong type for the sub-op
     return use(loadUser('1'));
   });
@@ -209,10 +217,10 @@ async function running() {
   // @ts-expect-error unknown context field
   await run(adminPage('42'), { db }, { clok: { now: () => 0, sleep: () => Promise.resolve() } });
 
-  const n = await run(op()(async () => 1));
+  const n = await run(op('typetest-212')(async () => 1));
   expectType<Result<number, never>>()(n);
   await run(
-    op()(async () => 1),
+    op('typetest-215')(async () => 1),
     {},
     { random: () => 0.5 },
   );
@@ -334,7 +342,9 @@ async function earlyRead(target: Op<number, NotFound, {}>) {
 
   recover(adminPage('42'), { NotFound: (e) => expectType<NotFound>()(e) });
 
-  const fallback = op<{ errors: Forbidden; deps: { cache: Cache } }>()(async () => 'cached');
+  const fallback = op<{ errors: Forbidden; deps: { cache: Cache } }>('fallback')(
+    async () => 'cached',
+  );
   const viaOp = recover(loadUser('1'), { NotFound: () => fallback });
   expectType<Op<User | string, DbError | Forbidden, { db: Db } & { cache: Cache }>>()(viaOp);
 
@@ -351,7 +361,7 @@ async function earlyRead(target: Op<number, NotFound, {}>) {
   recover(adminPage('42'), { Missing: () => 0 });
   // @ts-expect-error Timeout cannot occur in adminPage
   recover(adminPage('42'), { Forbidden: () => 0, Timeout: () => 0 });
-  op<{ deps: { db: Db } }>()(async ({ use }) => {
+  op<{ deps: { db: Db } }>('typetest-354')(async ({ use }) => {
     // @ts-expect-error DbError is still possible after handling two tags
     return use(recover(adminPage('42'), { Forbidden: () => 1, NotFound: () => 2 }));
   });
@@ -359,7 +369,7 @@ async function earlyRead(target: Op<number, NotFound, {}>) {
 
 // @scenario provide
 async function providing() {
-  const needsBoth = op<{ deps: { db: Db; cache: Cache } }>()(async () => 1);
+  const needsBoth = op<{ deps: { db: Db; cache: Cache } }>('needsBoth')(async () => 1);
   const needsCacheOnly = provide(needsBoth, { db });
   expectType<Op<number, never, Omit<{ db: Db; cache: Cache }, 'db'>>>()(needsCacheOnly);
   await run(needsCacheOnly, { cache });
@@ -375,7 +385,7 @@ async function providing() {
 // @scenario settle
 async function observing() {
   expectType<Op<Result<User, NotFound | DbError>, never, { db: Db }>>()(settle(loadUser('1')));
-  const body = op<{ deps: { db: Db } }>()(async ({ use }) => {
+  const body = op<{ deps: { db: Db } }>('body')(async ({ use }) => {
     const o = await use(settle(loadUser('1')));
     switch (o.kind) {
       case 'ok':
@@ -400,7 +410,7 @@ async function observing() {
   void outcome.value;
   // @ts-expect-error settle returns an op, not a promise
   await settle(loadUser('1')).kind;
-  op<{ errors: Forbidden; deps: { db: Db } }>()(async ({ use, fail }) => {
+  op<{ errors: Forbidden; deps: { db: Db } }>('typetest-403')(async ({ use, fail }) => {
     const res = await use(asResult(loadUser('1')));
     if (res.kind !== 'ok') return fail(new Forbidden());
     // @ts-expect-error use takes an op, never a Result
@@ -411,9 +421,9 @@ async function observing() {
 
 // @scenario collections
 {
-  const one = op()(async () => 1);
-  const two = op<{ errors: NotFound }>()(async () => '2');
-  const three = op<{ deps: { cache: Cache } }>()(async () => true);
+  const one = op('one')(async () => 1);
+  const two = op<{ errors: NotFound }>('two')(async () => '2');
+  const three = op<{ deps: { cache: Cache } }>('three')(async () => true);
 
   expectType<Op<[number, string, boolean], NotFound, { cache: Cache }>>()(all([one, two, three]));
   expectType<Op<{ a: number; b: string; c: boolean }, NotFound, { cache: Cache }>>()(
@@ -437,15 +447,15 @@ async function observing() {
 
   // @ts-expect-error concurrency is a number or unbounded
   all([one], { concurrency: 'sequential' });
-  op()(async ({ use }) => {
+  op('typetest-440')(async ({ use }) => {
     // @ts-expect-error three needs cache
     return use(all([one, three]));
   });
-  op()(async ({ use }) => {
+  op('typetest-444')(async ({ use }) => {
     // @ts-expect-error two can fail with NotFound
     return use(all([one, two]));
   });
-  op()(async ({ use }) => use(allSettled([one, two])));
+  op('typetest-448')(async ({ use }) => use(allSettled([one, two])));
 }
 
 // @scenario timeout
@@ -462,7 +472,7 @@ async function observing() {
   });
   expectType<Op<User | undefined, NotFound | DbError, { db: Db }>>()(handled);
 
-  op<{ errors: NotFound | DbError; deps: { db: Db } }>()(async ({ use }) => {
+  op<{ errors: NotFound | DbError; deps: { db: Db } }>('typetest-465')(async ({ use }) => {
     // @ts-expect-error a bare timeout adds Timeout, which the parent does not declare
     return use(timeout(loadUser('1'), 5000));
   });
@@ -485,7 +495,7 @@ async function observing() {
   });
   expectType<Op<Resource<Conn>, ConnectFailed, {}>>()(conn);
 
-  op<{ errors: ConnectFailed }>()(async ({ use }) => {
+  op<{ errors: ConnectFailed }>('typetest-488')(async ({ use }) => {
     await using db2 = await use(conn);
     expectType<Conn>()(db2.value);
     return await db2.value.query('select 1');
@@ -498,7 +508,7 @@ async function observing() {
   airlock((signal: AbortSignal) => dial('db://', { signal }));
   // @ts-expect-error release receives the value only
   resource(connect, (c: Conn, outcome: Result<unknown, unknown>) => c.close());
-  op<{ errors: ConnectFailed }>()(async ({ use }) => {
+  op<{ errors: ConnectFailed }>('typetest-501')(async ({ use }) => {
     // @ts-expect-error an async disposable needs await using
     using db2 = await use(conn);
     return db2;
@@ -541,7 +551,7 @@ async function observing() {
 
 // @scenario nesting
 {
-  op<{ errors: NotFound | DbError; deps: { db: Db } }>()(async ({ use }) => {
+  op<{ errors: NotFound | DbError; deps: { db: Db } }>('typetest-544')(async ({ use }) => {
     const a = await use(recover(timeout(loadUser('1'), 2000), { Timeout: () => undefined }));
     expectType<User | undefined>()(a);
     const b = await use(timeout(loadUser('1'), 2000, { orElse: () => 1 }));
@@ -564,12 +574,12 @@ async function observing() {
       }),
     );
     expectType<User>()(h);
-    const cached = op<{ deps: { cache: Cache } }>()(async () => 'cached');
+    const cached = op<{ deps: { cache: Cache } }>('cached')(async () => 'cached');
     // @ts-expect-error the fallback op needs cache, which this parent does not declare
     await use(orElse(loadUser('1'), (e) => (e.name === 'NotFound' ? cached : 0)));
     return 1;
   });
-  op<{ deps: { db: Db } }>()(async ({ use }) => {
+  op<{ deps: { db: Db } }>('typetest-572')(async ({ use }) => {
     const e = await use(settle(timeout(loadUser('1'), 1)));
     expectType<Result<User, NotFound | DbError | Timeout>>()(e);
     return 1;
@@ -592,11 +602,11 @@ async function observing() {
 
 // @scenario timeout-failures
 {
-  op<{ errors: NotFound | DbError; deps: { db: Db } }>()(async ({ use }) => {
+  op<{ errors: NotFound | DbError; deps: { db: Db } }>('typetest-595')(async ({ use }) => {
     // @ts-expect-error Timeout is not declared by the parent
     return use(timeout(loadUser('1'), 5000));
   });
-  op<{ errors: NotFound | DbError; deps: { db: Db } }>()(async ({ use }) => {
+  op<{ errors: NotFound | DbError; deps: { db: Db } }>('typetest-599')(async ({ use }) => {
     const v = await use(timeout(loadUser('1'), 5000, { orElse: () => undefined }));
     expectType<User | undefined>()(v);
     return v;
@@ -617,7 +627,7 @@ async function observing() {
   const members: AnyOp[] = [
     loadUser('1'),
     adminPage('1'),
-    op()(async () => 1),
+    op('typetest-620')(async () => 1),
     timeout(loadUser('1'), 1),
     settle(loadUser('1')),
   ];
@@ -633,7 +643,7 @@ async function observing() {
   all([byHand, byHand]);
   race([byHand, byHand]);
   timeout(byHand, 1);
-  op()(async ({ use }) => use(byHand));
+  op('typetest-636')(async ({ use }) => use(byHand));
 }
 
 void running;

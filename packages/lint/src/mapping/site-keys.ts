@@ -19,6 +19,8 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = {
   'migrate-run/fallbackRunFork': 'Effect.runFork',
   'migrate-services/autoServiceInterface': 'Context.Service',
   'migrate-services/autoServiceDeps': 'Context.Service',
+  'migrate-services/autoServiceImport': 'Context.Service',
+  'migrate-services/autoStaticLayerUse': 'Layer.succeed',
   'migrate-services/autoServiceFactory': 'Layer.succeed',
   'migrate-services/autoLayerEntry': 'Layer.succeed',
   'migrate-services/autoLayerMerge': 'Layer.mergeAll',

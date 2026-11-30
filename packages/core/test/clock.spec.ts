@@ -280,7 +280,7 @@ describe('core/clock', () => {
   it("[B-Clock-coreconc01-01] a custom clock receives sleep(ms, { signal }) with the run's own signal", async () => {
     const clock = recordingClock();
     const controller = new AbortController();
-    const target = op()(async ({ sleep }) => {
+    const target = op('target')(async ({ sleep }) => {
       await sleep(250);
     });
     const outcome = await settledPlain(target, { clock, signal: controller.signal });
@@ -297,7 +297,7 @@ describe('core/clock', () => {
   it('[B-Clock-coreconc01-01] a run without a signal still hands the clock an options object', async () => {
     const clock = recordingClock();
     let bodySignal: AbortSignal | undefined;
-    const target = op()(async ({ sleep, signal }) => {
+    const target = op('target')(async ({ sleep, signal }) => {
       bodySignal = signal;
       await sleep(10);
     });
@@ -311,7 +311,7 @@ describe('core/clock', () => {
   it('[B-TestClock-coreconc05-06] sleep(ms, { signal: null }) reaches the clock as "no signal"', async () => {
     const clock = recordingClock();
     const controller = new AbortController();
-    const target = op()(async ({ sleep }) => {
+    const target = op('target')(async ({ sleep }) => {
       await sleep(40, { signal: null });
     });
     const outcome = await settledPlain(target, { clock, signal: controller.signal });
@@ -329,7 +329,7 @@ describe('core/clock', () => {
     const clock = recordingClock();
     const run = new AbortController();
     const other = new AbortController();
-    const target = op()(async ({ sleep }) => {
+    const target = op('target')(async ({ sleep }) => {
       await sleep(5, { signal: other.signal });
     });
     const outcome = await settledPlain(target, { clock, signal: run.signal });
@@ -342,7 +342,7 @@ describe('core/clock', () => {
 
   it('[B-Clock-coreconc01-01] now and random do not take part in the options change', async () => {
     const clock = recordingClock(1234);
-    const target = op()(async ({ now, random }) => [now(), random()]);
+    const target = op('target')(async ({ now, random }) => [now(), random()]);
     const outcome = await settledPlain(target, { clock, random: () => 0.5 });
     expect(outcome).toEqual({ kind: 'ok', value: [1234, 0.5] });
     expect(clock.calls.length).toBe(0);
@@ -354,7 +354,7 @@ describe('core/clock', () => {
     const clock = manualClock();
     const controller = new AbortController();
     const log: string[] = [];
-    const target = op()(async ({ signal, sleep }) => {
+    const target = op('target')(async ({ signal, sleep }) => {
       try {
         await untilAbort(signal);
       } finally {
@@ -381,7 +381,7 @@ describe('core/clock', () => {
     const controller = new AbortController();
     const log: string[] = [];
     let cleanupRejection: unknown;
-    const target = op()(async ({ signal, sleep }) => {
+    const target = op('target')(async ({ signal, sleep }) => {
       try {
         await untilAbort(signal);
       } finally {
@@ -407,7 +407,7 @@ describe('core/clock', () => {
   // ------------------------------------------------------------ the default clock
 
   it("[B-Clock-coreconc01-01] the default clock's now() follows wall time", async () => {
-    const target = op()(async ({ now }) => now());
+    const target = op('target')(async ({ now }) => now());
     const before = Date.now();
     const outcome = await settledPlain(target);
     const after = Date.now();
@@ -428,7 +428,7 @@ describe('core/clock', () => {
     readings.push(clock.now());
     expect(readings).toEqual([5000, 9000, 1000]);
     expect(BigInt(readings[2] ?? 0) * 1_000_000n).toBe(1_000_000_000n);
-    const target = op()(async ({ now }) => now());
+    const target = op('target')(async ({ now }) => now());
     expect(await settledPlain(target, { clock })).toEqual({ kind: 'ok', value: 1000 });
   });
 
@@ -578,7 +578,7 @@ describe('core/clock', () => {
       now: () => 0,
       sleep: (_ms, _options) => Promise.reject(broken),
     };
-    const target = op()(async ({ sleep }) => {
+    const target = op('target')(async ({ sleep }) => {
       await sleep(5);
     });
     const outcome = await settledPlain(target, { clock });
@@ -595,7 +595,7 @@ describe('core/clock', () => {
         throw thrown;
       },
     };
-    const target = op()(async ({ sleep }) => {
+    const target = op('target')(async ({ sleep }) => {
       await sleep(5);
     });
     const outcome = await settledPlain(target, { clock });

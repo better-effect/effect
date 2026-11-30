@@ -1,5 +1,7 @@
 // timeout: a deadline for an op; at the deadline the op is aborted and waited for, then the run ends with a typed Timeout failure or the fallback.
 import { linkAbort, resolveContext } from './internal/context.ts';
+import { idempotent } from './idempotent.ts';
+import type { Idempotent } from './idempotent.ts';
 import { reportEnding, withSink } from './internal/ending.ts';
 import { invoke } from './internal/invoke.ts';
 import { runReturned } from './internal/returned.ts';
@@ -91,6 +93,10 @@ async function runTimeout(
   return runReturned(orElse(), deps, ctx);
 }
 
+export function timeout<A, E, R>(
+  op: Op<A, E, R> & Idempotent,
+  ms: number,
+): NoInfer<Op<A, E | Timeout, R> & Idempotent>;
 export function timeout<A, E, R>(op: Op<A, E, R>, ms: number): NoInfer<Op<A, E | Timeout, R>>;
 export function timeout<A, E, R, X>(
   op: Op<A, E, R>,
@@ -102,5 +108,8 @@ export function timeout(
   ms: number,
   options?: TimeoutOptions<unknown>,
 ): Op<unknown, unknown, unknown> {
-  return (deps: unknown, ctx?: RunContext) => runTimeout(op, ms, options, deps, ctx);
+  const timed = (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> =>
+    runTimeout(op, ms, options, deps, ctx);
+  // The mark survives only a plain deadline: a fallback is another op nobody vouched for.
+  return options === undefined && 'idempotent' in op ? idempotent(timed) : timed;
 }

@@ -205,7 +205,7 @@ import { early, flush, flushAll, untilAborted, watch } from './support/async.ts'
 const HOUR = 3_600_000;
 
 function sleeping(ms: number, after: () => void = () => {}) {
-  return op()(async (ctx) => {
+  return op('sleeping')(async (ctx) => {
     await ctx.sleep(ms);
     after();
     return 'done';
@@ -227,7 +227,7 @@ describe('test/fake-clock', () => {
 
   it('[B-DateTime-coreother02-01] a chosen start instant', async () => {
     const clock = fakeClock({ now: new Date('2023-12-31T11:00:00Z') });
-    const reading = op()((ctx) => Promise.resolve(new Date(ctx.now()).toISOString()));
+    const reading = op('reading')((ctx) => Promise.resolve(new Date(ctx.now()).toISOString()));
     const first = await run(reading, {}, { clock });
     expect(first).toEqual({ kind: 'ok', value: '2023-12-31T11:00:00.000Z' });
     await flush();
@@ -363,7 +363,7 @@ describe('test/fake-clock', () => {
 
   it('[B-TestClock-coreconc05-14] sleeps registered during a move are honoured', async () => {
     const loop = (counter: { n: number }) =>
-      op()(async (ctx) => {
+      op('loop')(async (ctx) => {
         for (;;) {
           await ctx.sleep(1000);
           counter.n += 1;
@@ -385,11 +385,11 @@ describe('test/fake-clock', () => {
 
     const third = fakeClock();
     const nested = { n: 0 };
-    const child = op()(async (ctx) => {
+    const child = op('child')(async (ctx) => {
       await ctx.sleep(1000);
       nested.n += 1;
     });
-    const parent = op()(async (ctx) => {
+    const parent = op('parent')(async (ctx) => {
       for (;;) {
         await ctx.use(child);
       }
@@ -429,7 +429,7 @@ describe('test/fake-clock', () => {
 
   it('[B-TestClock-coreconc05-04] a finished timeout clears its timer', async () => {
     const clock = fakeClock();
-    const quick = op()(() => Promise.resolve(5));
+    const quick = op('quick')(() => Promise.resolve(5));
     expect(await run(timeout(quick, 60_000), {}, { clock })).toEqual({ kind: 'ok', value: 5 });
     expect(clock.pending).toEqual([]);
     const stops: number[] = [];
@@ -446,7 +446,7 @@ describe('test/fake-clock', () => {
   it('[B-TestClock-coreconc05-06] cleanup that sleeps after an abort', async () => {
     const clock = fakeClock();
     const log: string[] = [];
-    const target = op()<never>(async (ctx) => {
+    const target = op('target')<never>(async (ctx) => {
       try {
         return await untilAborted(ctx.signal);
       } finally {
@@ -585,7 +585,7 @@ describe('test/fake-clock', () => {
   it('[B-fakeClock-misc02-01] a sleeping dep stays pending until advance', async () => {
     const clock = fakeClock();
     const began = Date.now();
-    const target = op()(async (ctx) => {
+    const target = op('target')(async (ctx) => {
       await ctx.sleep(100_000);
       return 'woke';
     });
@@ -611,7 +611,7 @@ describe('test/fake-clock', () => {
 
   it('[B-fakeClock-misc02-02] without a clock run option ops use real timers', async () => {
     const untouched = fakeClock();
-    const target = op()(async (ctx) => {
+    const target = op('target')(async (ctx) => {
       await ctx.sleep(1);
       return 'real';
     });

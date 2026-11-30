@@ -240,7 +240,7 @@ describe('wire/build', () => {
       },
     });
     expect(probes).toBe(0);
-    const reading = op()(async (ctx) => {
+    const reading = op('reading')(async (ctx) => {
       const deps = await ctx.use(app.deps);
       return { name: deps.name, deps };
     });
@@ -854,8 +854,8 @@ describe('wire/build', () => {
     const log: string[] = [];
     const app = wire({ r: () => acquire(log, '1') });
     expect(log).toEqual([]);
-    const callerA = op()(async (ctx) => (await ctx.use(app.deps)).r.name);
-    const callerB = op()(async (ctx) => (await ctx.use(app.deps)).r.name);
+    const callerA = op('callerA')(async (ctx) => (await ctx.use(app.deps)).r.name);
+    const callerB = op('callerB')(async (ctx) => (await ctx.use(app.deps)).r.name);
     expect(valueOf(await run(callerA, {}))).toBe('1');
     expect(valueOf(await run(callerB, {}))).toBe('1');
     expect(log).toEqual(['acquire 1']);
@@ -893,7 +893,7 @@ describe('wire/build', () => {
     const original: string[] = [];
     const recorder: Log = { info: (message) => void recorded.push(message) };
     const originalLog: Log = { info: (message) => void original.push(message) };
-    const target = op<{ deps: { log: Log } }>()((ctx) => {
+    const target = op<{ deps: { log: Log } }>('target')((ctx) => {
       ctx.deps.log.info('x', { k: 1 });
       return Promise.resolve();
     });
@@ -908,7 +908,7 @@ describe('wire/build', () => {
 
   it('[B-DateTime-coreother02-03] a time zone dep gives the same answer wired or provided', async () => {
     const clock = virtualClock(0);
-    const format = op<{ deps: { timeZone: string } }>()((ctx) =>
+    const format = op<{ deps: { timeZone: string } }>('format')((ctx) =>
       Promise.resolve(
         new Intl.DateTimeFormat('en-US', {
           timeZone: ctx.deps.timeZone,
@@ -960,7 +960,7 @@ describe('wire/build', () => {
       };
     }
     const app = wire(routerFactories('real'));
-    const handler = op()(async (ctx) => (await ctx.use(app.deps)).targets);
+    const handler = op('handler')(async (ctx) => (await ctx.use(app.deps)).targets);
     const first = valueOf(await run(handler, {}));
     first.lookup('k');
     const second = valueOf(await run(handler, {}));

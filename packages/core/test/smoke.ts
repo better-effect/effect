@@ -21,24 +21,24 @@ class Slow extends Tagged('Slow')<{ readonly cause: unknown }> {}
 const broken = process.env['CORE_SMOKE_BREAK'] === '1';
 
 // one op through use
-const inner = op()(async () => 1);
-const outer = op()(async ({ use }) => (await use(inner)) + 1);
+const inner = op('inner')(async () => 1);
+const outer = op('outer')(async ({ use }) => (await use(inner)) + 1);
 check('use', await run(outer), { kind: 'ok', value: 2 });
 
 // one fail handled by recover
-const failing = op<{ errors: Bad }>()(async ({ fail }) => fail(new Bad()));
+const failing = op<{ errors: Bad }>('failing')(async ({ fail }) => fail(new Bad()));
 check('recover', await run(recover(failing, { Bad: () => 'fallback' })), {
   kind: 'ok',
   value: 'fallback',
 });
 
 // one all over three ops
-const three = [1, 2, 3].map((n) => op()(async () => n));
+const three = [1, 2, 3].map((n) => op('three')(async () => n));
 check('all', await run(all(three)), { kind: 'ok', value: broken ? [1, 2, 4] : [1, 2, 3] });
 
 // one timeout on a manual clock
 const clock = manualClock();
-const slow = op()(async ({ sleep }) => {
+const slow = op('slow')(async ({ sleep }) => {
   await sleep(100);
   return 'late';
 });
@@ -54,12 +54,12 @@ check('airlock', await run(guarded(() => Promise.resolve(5))), { kind: 'ok', val
 // one resource with await using
 let released = 0;
 const lease = resource(
-  op()(async () => 'conn'),
+  op('smoke-57')(async () => 'conn'),
   () => {
     released += 1;
   },
 );
-const using = op()(async ({ use }) => {
+const using = op('using')(async ({ use }) => {
   await using held = await use(lease);
   return held.value;
 });

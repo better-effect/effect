@@ -440,18 +440,20 @@ function userFixtures() {
   type ForbiddenError = InstanceType<typeof Forbidden>;
   const dbCall = airlock({ classify: (cause) => new DbError({ cause }) });
   const decodeUser = (row: unknown) =>
-    op()(async () => {
+    op('decodeUser')(async () => {
       if (!isUserRow(row)) throw new Error('users row has an unexpected shape');
       return row;
     });
   const loadUser = (id: string) =>
-    op<{ errors: NotFoundError | DbFailure; deps: { db: Db } }>()(async ({ deps, use, fail }) => {
-      const rows = await use(dbCall((signal) => deps.db.query('select', [id], { signal })));
-      if (rows.length === 0) return fail(new NotFound({ id }));
-      return use(decodeUser(rows[0]));
-    });
+    op<{ errors: NotFoundError | DbFailure; deps: { db: Db } }>('loadUser')(
+      async ({ deps, use, fail }) => {
+        const rows = await use(dbCall((signal) => deps.db.query('select', [id], { signal })));
+        if (rows.length === 0) return fail(new NotFound({ id }));
+        return use(decodeUser(rows[0]));
+      },
+    );
   const adminPage = (id: string) =>
-    op<{ errors: NotFoundError | DbFailure | ForbiddenError; deps: { db: Db } }>()(
+    op<{ errors: NotFoundError | DbFailure | ForbiddenError; deps: { db: Db } }>('adminPage')(
       async ({ use, fail, now }) => {
         const user = await use(loadUser(id));
         if (!user.admin) return fail(new Forbidden());
@@ -615,7 +617,7 @@ describe('core/index', () => {
     expect(ns.fromPromise).toBeUndefined();
     // @ts-expect-error runOrThrow is not exported any more
     expect(ns.runOrThrow).toBeUndefined();
-    const outcome = await run(op()(async () => 1));
+    const outcome = await run(op('index-618')(async () => 1));
     expect(outcome).toEqual({ kind: 'ok', value: 1 });
   });
 
@@ -703,12 +705,12 @@ describe('core/index', () => {
       string,
       () => Op<unknown, { readonly name: string }, {}>,
     ])[] = [
-      ['with a value', () => op()(async () => 'v')],
+      ['with a value', () => op('index-706')(async () => 'v')],
       [
         'with NotFound',
         () => {
           const { NotFound } = errors();
-          return op<{ errors: InstanceType<typeof NotFound> }>()(async ({ fail }) =>
+          return op<{ errors: InstanceType<typeof NotFound> }>('index-711')(async ({ fail }) =>
             fail(new NotFound({ id: 'x' })),
           );
         },
@@ -717,19 +719,19 @@ describe('core/index', () => {
         'with DbError',
         () => {
           const { DbError } = errors();
-          return op<{ errors: InstanceType<typeof DbError> }>()(async ({ fail }) =>
+          return op<{ errors: InstanceType<typeof DbError> }>('index-720')(async ({ fail }) =>
             fail(new DbError({ cause: 1 })),
           );
         },
       ],
       [
         'because the request signal is aborted',
-        () => op()(async ({ signal }) => untilAborted(signal)),
+        () => op('index-727')(async ({ signal }) => untilAborted(signal)),
       ],
       [
         'with a defect Error("bug")',
         () =>
-          op()(async () => {
+          op('index-732')(async () => {
             throw bug;
           }),
       ],
@@ -760,19 +762,19 @@ describe('core/index', () => {
       const controller = new AbortController();
       controller.abort('stop');
       const { NotFound } = errors();
-      const failing = op<{ errors: InstanceType<typeof NotFound> }>()(async ({ fail }) =>
+      const failing = op<{ errors: InstanceType<typeof NotFound> }>('failing')(async ({ fail }) =>
         fail(new NotFound({ id: 'x' })),
       );
       const outcomes = [
-        await run(op()(async () => 1)),
+        await run(op('index-767')(async () => 1)),
         await run(failing),
         await run(
-          op()(async () => {
+          op('index-770')(async () => {
             throw new Error('bug');
           }),
         ),
         await run(
-          op()(async () => 1),
+          op('index-775')(async () => 1),
           {},
           { signal: controller.signal },
         ),
@@ -794,7 +796,7 @@ describe('core/index', () => {
       const refunds: string[] = [];
       const chargeCall = airlock({ classify: (cause) => new ChargeFailed({ cause }) });
       const charge = (orderId: string) =>
-        op<{ errors: ChargeFailure; deps: { pay: Payments } }>()(async ({ deps, use }) =>
+        op<{ errors: ChargeFailure; deps: { pay: Payments } }>('charge')(async ({ deps, use }) =>
           use(chargeCall((signal) => deps.pay.charge(orderId, { signal }))),
         );
       const pay: Payments = {
@@ -805,7 +807,7 @@ describe('core/index', () => {
         },
       };
       const placeOrder = (orderId: string, reserve: (id: string) => Op<void, Stock, {}>) =>
-        op<{ errors: ChargeFailure | Stock; deps: { pay: Payments } }>()(
+        op<{ errors: ChargeFailure | Stock; deps: { pay: Payments } }>('index-808')(
           async ({ use, fail, deps }) => {
             const chargeId = await use(charge(orderId));
             const reserved = await use(settle(reserve(orderId)));
@@ -825,7 +827,7 @@ describe('core/index', () => {
           },
         );
       const tryCharge = (orderId: string) =>
-        op<{ deps: { pay: Payments } }>()(async ({ use }) => {
+        op<{ deps: { pay: Payments } }>('tryCharge')(async ({ use }) => {
           const r = await use(asResult(charge(orderId)));
           if (r.kind === 'failure') return { paid: false as const, why: r.error.name };
           if (r.kind !== 'ok') throw new Error(`unexpected ${r.kind}`);
@@ -838,7 +840,7 @@ describe('core/index', () => {
       const { OutOfStock, refunds, pay, placeOrder } = ex3();
       const outcome = await run(
         placeOrder('o1', () =>
-          op<{ errors: InstanceType<typeof OutOfStock> }>()(async ({ fail }) =>
+          op<{ errors: InstanceType<typeof OutOfStock> }>('index-841')(async ({ fail }) =>
             fail(new OutOfStock({ sku: 's1' })),
           ),
         ),
@@ -853,7 +855,7 @@ describe('core/index', () => {
       const crash = new Error('db-crash');
       const outcome = await run(
         placeOrder('o1', () =>
-          op()(async () => {
+          op('index-856')(async () => {
             throw crash;
           }),
         ),
@@ -868,7 +870,7 @@ describe('core/index', () => {
       const { refunds, pay, placeOrder } = ex3();
       const controller = new AbortController();
       const pending = run(
-        placeOrder('o1', () => op()(async ({ signal }) => untilAborted(signal))),
+        placeOrder('o1', () => op('index-871')(async ({ signal }) => untilAborted(signal))),
         { pay },
         { signal: controller.signal },
       );
@@ -881,7 +883,7 @@ describe('core/index', () => {
     it('[new] ex3 refund is not called when reserve succeeds', async () => {
       const { refunds, pay, placeOrder } = ex3();
       const outcome = await run(
-        placeOrder('o1', () => op()(async () => undefined)),
+        placeOrder('o1', () => op('index-884')(async () => undefined)),
         { pay },
       );
       expect(outcome).toEqual({ kind: 'ok', value: { orderId: 'o1', chargeId: 'ch-1' } });
@@ -911,7 +913,7 @@ describe('core/index', () => {
           throw m;
         },
       });
-      const target = op()(async ({ use }) => {
+      const target = op('target')(async ({ use }) => {
         return use(asResult(classifier(() => Promise.reject(new Error('x')))));
       });
       const outcome = await run(target);
@@ -927,7 +929,7 @@ describe('core/index', () => {
       type DbFailure = InstanceType<ReturnType<typeof errors>['DbError']>;
       const log = { inFlight: 0, peak: 0, stopped: [] as string[], aborted: [] as string[] };
       const loadUser = (id: string, ms: number | undefined = delays[id]) =>
-        op<{ errors: NotFoundError | DbFailure }>()(async ({ sleep, signal, fail }) => {
+        op<{ errors: NotFoundError | DbFailure }>('index-930')(async ({ sleep, signal, fail }) => {
           log.inFlight += 1;
           log.peak = Math.max(log.peak, log.inFlight);
           try {
@@ -941,7 +943,7 @@ describe('core/index', () => {
           }
         });
       const dashboard = (ids: readonly string[]) =>
-        op<{ errors: NotFoundError | DbFailure }>()(async ({ use }) => {
+        op<{ errors: NotFoundError | DbFailure }>('dashboard')(async ({ use }) => {
           const users = await use(
             all(
               ids.map((id) => loadUser(id)),
@@ -1010,7 +1012,7 @@ describe('core/index', () => {
     function ex5(dial: (signal: AbortSignal) => Promise<Conn>) {
       class ConnectFailed extends Tagged('ConnectFailed')<{ readonly cause: unknown }> {}
       const connect = airlock({ classify: (cause) => new ConnectFailed({ cause }) })(dial);
-      const countUsers = op<{ errors: InstanceType<typeof ConnectFailed> }>()(async ({
+      const countUsers = op<{ errors: InstanceType<typeof ConnectFailed> }>('countUsers')(async ({
         use,
         signal,
       }) => {
@@ -1081,7 +1083,7 @@ describe('core/index', () => {
       },
       monotonic: () => t,
     };
-    const poll = op()(async ({ now, sleep }) => {
+    const poll = op('poll')(async ({ now, sleep }) => {
       const started = now();
       await sleep(5 * 60000);
       return now() - started;
@@ -1092,7 +1094,7 @@ describe('core/index', () => {
   });
 
   it('[new] ex6 a run without a clock uses the real one and still works', async () => {
-    const measured = op()(async ({ now, sleep }) => {
+    const measured = op('measured')(async ({ now, sleep }) => {
       const started = now();
       await sleep(1);
       return now() - started;
