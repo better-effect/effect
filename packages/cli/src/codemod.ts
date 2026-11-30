@@ -14,8 +14,8 @@ import {
 import { idempotentCalls, retryCalls } from './idempotent-marks.ts';
 import { loadMappingTable, loadMessageKeys } from './mapping-table.ts';
 import type { Ports } from './ports.ts';
-import { detectFormatter, mergeImports } from './tidy.ts';
-import type { FormatterName } from './tidy.ts';
+import { formatFiles, mergeImports } from './tidy.ts';
+import type { FormatOutcome, FormatterName } from './tidy.ts';
 import type { IdempotentMark, SiteDraft } from './types.ts';
 
 /** Upper bound of fix passes when the caller gives none. */
@@ -341,7 +341,7 @@ async function tidyChanged(
   files: readonly string[],
   ports: Ports,
   fail: (file: string, cause: unknown) => void,
-): Promise<{ readonly formatter: FormatterName; readonly formatError?: string }> {
+): Promise<FormatOutcome> {
   const tidied: string[] = [];
   for (const file of files) {
     try {
@@ -353,19 +353,7 @@ async function tidyChanged(
       fail(file, cause);
     }
   }
-  const plan = await detectFormatter(cwd, ports);
-  if (plan.name === 'none' || tidied.length === 0) return { formatter: plan.name };
-  try {
-    const run = await ports.exec.run(
-      plan.bin,
-      [...plan.args, ...tidied.map((file) => resolve(cwd, file))],
-      cwd,
-    );
-    if (run.code === 0) return { formatter: plan.name };
-    return { formatter: plan.name, formatError: run.stderr.trim() || `exit ${String(run.code)}` };
-  } catch (cause) {
-    return { formatter: plan.name, formatError: errorMessage(cause) };
-  }
+  return formatFiles(cwd, tidied, ports);
 }
 
 /** The `idempotent(` calls the run wrote (SP-17): read from the final text of each changed file, since the schedule rule marks a retry inside one of the engine's own passes, after the operand has been rewritten. The old retry is the original text of the retry at the same position among the file's retry calls; empty when the retry calls no longer pair one to one. */
