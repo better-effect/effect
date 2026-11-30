@@ -25,6 +25,7 @@ import { noGeneratorOpsRule } from './no-generator-ops.ts';
 import { noNestedRunRule } from './no-nested-run.ts';
 import { noPipeChainsRule } from './no-pipe-chains.ts';
 import { noRawThrowingCallRule } from './no-raw-throwing-call.ts';
+import { requireUsingRule } from './require-using.ts';
 import { noThrowFailureRule } from './no-throw-failure.ts';
 import { noTagClassMismatchRule } from './no-tag-class-mismatch.ts';
 
@@ -56,6 +57,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-nested-run': noNestedRunRule,
   'no-pipe-chains': noPipeChainsRule,
   'no-raw-throwing-call': noRawThrowingCallRule,
+  'require-using': requireUsingRule,
   'no-throw-failure': noThrowFailureRule,
   'no-tag-class-mismatch': noTagClassMismatchRule,
 };

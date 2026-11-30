@@ -858,6 +858,13 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     renamedFrom: 'no-undisposed-handle',
     what: 'A resource, lease or permit is bound with `const`, so it is never released',
     how: 'Use `await using x = ...` (resource, lease) or `using x = ...` (permit)',
+    status: 'built',
+    messages: {
+      requireUsing: [
+        'A resource, lease or permit is bound with `const`, so it is never released',
+        'Use `await using x = ...` (resource, lease) or `using x = ...` (permit)',
+      ],
+    },
   }),
   plan({
     id: 'no-suspicious-duration',
