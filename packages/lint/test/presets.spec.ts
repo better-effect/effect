@@ -230,3 +230,9 @@ describe('[presets] generated presets', () => {
     }
   });
 });
+
+describe('[presets] plugin prefix (user decision 2026-11-30: @better-effect/lint)', () => {
+  it('[presets] rule ids use the @better-effect prefix', () => {
+    expect(PLUGIN_PREFIX).toBe('@better-effect');
+  });
+});

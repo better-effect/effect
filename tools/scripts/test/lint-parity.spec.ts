@@ -54,14 +54,14 @@ const SLOW_MS = 240_000;
 /** Findings that every host must report on the fixtures (file relative to the project, rule with plugin prefix). */
 const EXPECTED: Readonly<Record<FixtureName, readonly ParityFinding[]>> = {
   migrate: [
-    { rule: 'yagni-effect/no-effect-import', file: 'src/effect-import.ts', line: 1, col: 46 },
-    { rule: 'yagni-effect/migrate-gen', file: 'src/gen.ts', line: 1, col: 20 },
-    { rule: 'yagni-effect/migrate-time', file: 'src/time.ts', line: 2, col: 24 },
+    { rule: '@better-effect/no-effect-import', file: 'src/effect-import.ts', line: 1, col: 46 },
+    { rule: '@better-effect/migrate-gen', file: 'src/gen.ts', line: 1, col: 20 },
+    { rule: '@better-effect/migrate-time', file: 'src/time.ts', line: 2, col: 24 },
   ],
   recommended: [
-    { rule: 'yagni-effect/no-duration-string', file: 'src/duration-string.ts', line: 4, col: 15 },
-    { rule: 'yagni-effect/no-floating-op', file: 'src/floating-op.ts', line: 6, col: 3 },
-    { rule: 'yagni-effect/no-pipe-chains', file: 'src/pipe-chain.ts', line: 5, col: 31 },
+    { rule: '@better-effect/no-duration-string', file: 'src/duration-string.ts', line: 4, col: 15 },
+    { rule: '@better-effect/no-floating-op', file: 'src/floating-op.ts', line: 6, col: 3 },
+    { rule: '@better-effect/no-pipe-chains', file: 'src/pipe-chain.ts', line: 5, col: 31 },
   ],
 };
 
@@ -118,8 +118,8 @@ afterAll(() => {
 
 describe('[lint-host-parity] compareHosts', () => {
   it('[lint-host-parity] compareHosts reports a finding that one host lacks', () => {
-    const shared = [sample('yagni-effect/migrate-gen', 1)];
-    const extra = sample('yagni-effect/no-floating-op', 4);
+    const shared = [sample('@better-effect/migrate-gen', 1)];
+    const extra = sample('@better-effect/no-floating-op', 4);
     const report = compareHosts({
       rslint: [...shared, extra],
       eslint: [...shared, extra],
@@ -134,8 +134,8 @@ describe('[lint-host-parity] compareHosts', () => {
   });
 
   it('[lint-host-parity] compareHosts ignores the order of findings', () => {
-    const one = sample('yagni-effect/migrate-gen', 1);
-    const two = sample('yagni-effect/no-floating-op', 4);
+    const one = sample('@better-effect/migrate-gen', 1);
+    const two = sample('@better-effect/no-floating-op', 4);
     const report = compareHosts({ rslint: [one, two], eslint: [two, one], oxlint: [two, one] });
     expect(report).toEqual({ identical: true, differences: [] });
   });
@@ -155,7 +155,7 @@ describe('[lint-host-parity] compareHosts', () => {
     expect(typedOnly.note.length).toBeGreaterThan(0);
     expect(hostSpecificIds.map((entry) => entry.rule)).toContain('no-wildcard-export');
     for (const entry of hostSpecificIds) expect(entry.note.length).toBeGreaterThan(0);
-    const typedRule = 'yagni-effect/typed-demo';
+    const typedRule = '@better-effect/typed-demo';
     const typed = sample(typedRule, 2);
     const report = compareHosts({ rslint: [typed], eslint: [typed], oxlint: [] });
     expect(report.identical).toBe(false);
