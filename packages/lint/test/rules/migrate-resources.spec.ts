@@ -337,7 +337,9 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-resources] the use step is an identifier, the binding comes from the release parameter',
-    code: withHeader('Effect.acquireUseRelease(open, consume, (f) => Effect.sync(() => f.close()));'),
+    code: withHeader(
+      'Effect.acquireUseRelease(open, consume, (f) => Effect.sync(() => f.close()));',
+    ),
     errors: [report('autoResource')],
     output: withHeader(
       lines(
