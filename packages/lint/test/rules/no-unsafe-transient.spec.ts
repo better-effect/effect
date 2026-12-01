@@ -1,5 +1,5 @@
 /*
-# yagni-effect/airlock-transient-safe
+# yagni-effect/no-unsafe-transient
 
 Enforcer rule, phase 3 (catalogue #48; DL-54, DV-14, CC-17, Q-P3-09, Q-P3-19, recipes-plan RP-03/RP-04). An airlock lists the errors it may retry on its own in `transient: [...]`. A retry is only safe when the error says so itself and when it is not one statement of a lost transaction. Since H7 the rule no longer asks for a justification comment: it checks the class.
 
@@ -15,11 +15,11 @@ Rule contract (T-1131):
 - One report per entry at most.
 
 ```gherkin
-@rule:airlock-transient-safe @phase3 @catalogue:48 @DL-54 @DV-14 @enforcer
-Feature: yagni-effect/airlock-transient-safe
+@rule:no-unsafe-transient @phase3 @catalogue:48 @DL-54 @DV-14 @enforcer
+Feature: yagni-effect/no-unsafe-transient
 
   Background:
-    Given the rule "yagni-effect/airlock-transient-safe" is enabled at severity error
+    Given the rule "yagni-effect/no-unsafe-transient" is enabled at severity error
     And the file under lint is "src/airlocks/pg.ts"
     And "airlock" is imported from "@better-effect/core"
     And the host is any of oxlint, ESLint or rslint
@@ -325,7 +325,7 @@ import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
-import { airlockTransientSafeRule } from '../../src/rules/airlock-transient-safe.ts';
+import { noUnsafeTransientRule } from '../../src/rules/no-unsafe-transient.ts';
 
 // The rule is syntax-only with no fix and no suggestion (`output: null`). The feature shows each source without
 // its import line (Background): every case prepends it (`head`; imports that belong to a scenario are part of
@@ -335,7 +335,7 @@ const lines = (...rows: string[]): string => rows.join('\n');
 const HEAD = ["import { airlock } from '@better-effect/core';"];
 
 function valid1(name: string, body: readonly string[], head: readonly string[] = HEAD): ValidCase {
-  return { name: `[airlock-transient-safe] ${name}`, code: lines(...head, ...body) };
+  return { name: `[no-unsafe-transient] ${name}`, code: lines(...head, ...body) };
 }
 
 type Id = 'transientUnjustified' | 'transientNotLiteral';
@@ -348,7 +348,7 @@ function invalid1(
   head: readonly string[] = HEAD,
 ): InvalidCase {
   return {
-    name: `[airlock-transient-safe] ${name}`,
+    name: `[no-unsafe-transient] ${name}`,
     code: lines(...head, ...body),
     errors: errors.map(([id, line, column]) => reportAt(id, head.length + line, column)),
     output: null,
@@ -532,17 +532,17 @@ const invalid: InvalidCase[] = [
 ];
 
 runRuleCases(
-  'airlock-transient-safe',
-  airlockTransientSafeRule,
+  'no-unsafe-transient',
+  noUnsafeTransientRule,
   { valid, invalid },
   { hosts: ['eslint', 'oxlint'] },
 );
 
-describe('airlock-transient-safe options', () => {
-  it('[airlock-transient-safe] the rule takes no options', () => {
-    expect(acceptsOptions('airlock-transient-safe', airlockTransientSafeRule, [])).toBe(true);
+describe('no-unsafe-transient options', () => {
+  it('[no-unsafe-transient] the rule takes no options', () => {
+    expect(acceptsOptions('no-unsafe-transient', noUnsafeTransientRule, [])).toBe(true);
     expect(
-      acceptsOptions('airlock-transient-safe', airlockTransientSafeRule, [{ marker: 'safe:' }]),
+      acceptsOptions('no-unsafe-transient', noUnsafeTransientRule, [{ marker: 'safe:' }]),
     ).toBe(false);
   });
 });
