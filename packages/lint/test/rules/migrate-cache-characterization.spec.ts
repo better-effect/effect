@@ -144,13 +144,17 @@ const invalid: InvalidCase[] = [
     name: '[migrate-cache] const c = Cache.make({ lookup: fetchItem, capacity: 10 });',
     code: withHeader('const c = Cache.make({ lookup: fetchItem, capacity: 10 });'),
     errors: [report('autoMemo')],
-    output: withHeader('const c = memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 });'),
+    output: withHeader(
+      'const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 });',
+    ),
   },
   {
     name: '[migrate-cache] const c = Cache.make({ lookup: api.fetchItem, capacity: 10 });',
     code: withHeader('const c = Cache.make({ lookup: api.fetchItem, capacity: 10 });'),
     errors: [report('autoMemo')],
-    output: withHeader('const c = memo((k) => api.fetchItem(k), { key: (k) => k, capacity: 10 });'),
+    output: withHeader(
+      'const c = memo((k: Parameters<typeof api.fetchItem>[0]) => api.fetchItem(k), { key: (k) => k, capacity: 10 });',
+    ),
   },
   {
     name: '[migrate-cache] const c = Cache.make({ lookup: makeLookup(), capacity: 10 });',
@@ -198,7 +202,9 @@ const invalid: InvalidCase[] = [
       "const c = Cache.make({ lookup: fetchItem, capacity: 10, requireServicesAt: 'lookup' });",
     ),
     errors: [report('autoMemo')],
-    output: withHeader('const c = memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 });'),
+    output: withHeader(
+      'const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 });',
+    ),
   },
   {
     name: "[migrate-cache] const c = Cache.make({ lookup: fetchItem, ['capacity']: 10 });",
@@ -222,7 +228,9 @@ const invalid: InvalidCase[] = [
     name: '[migrate-cache] const c = Cache.make({ lookup: fetchItem, capacity });',
     code: withHeader('const c = Cache.make({ lookup: fetchItem, capacity });'),
     errors: [report('autoMemo')],
-    output: withHeader('const c = memo((k) => fetchItem(k), { key: (k) => k, capacity });'),
+    output: withHeader(
+      'const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity });',
+    ),
   },
   {
     name: "[migrate-cache] const c = Cache.make({ lookup: fetchItem, 'capacity': 10 });",
@@ -258,13 +266,17 @@ const invalid: InvalidCase[] = [
     name: "[migrate-cache] const c = Cache.make({ lookup: fetchItem, timeToLive: '5 minutes' });",
     code: withHeader("const c = Cache.make({ lookup: fetchItem, timeToLive: '5 minutes' });"),
     errors: [report('autoMemo')],
-    output: withHeader('const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: 300_000 });'),
+    output: withHeader(
+      'const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: 300_000 });',
+    ),
   },
   {
     name: '[migrate-cache] const c = Cache.make({ lookup: fetchItem, timeToLive: 5000 });',
     code: withHeader('const c = Cache.make({ lookup: fetchItem, timeToLive: 5000 });'),
     errors: [report('autoMemo')],
-    output: withHeader('const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: 5000 });'),
+    output: withHeader(
+      'const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: 5000 });',
+    ),
   },
   {
     name: '[migrate-cache] const c = Cache.make({ lookup: fetchItem, timeToLive: TTL });',
@@ -284,7 +296,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const TTL = 60 * 1000;',
-        'const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: TTL });',
+        'const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: TTL });',
       ),
     ),
   },
@@ -295,7 +307,10 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoMemo')],
     output: withHeader(
-      lines('const TTL = -5;', 'const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: TTL });'),
+      lines(
+        'const TTL = -5;',
+        'const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: TTL });',
+      ),
     ),
   },
   {
@@ -305,7 +320,10 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoMemo')],
     output: withHeader(
-      lines('let TTL = 5;', 'const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: TTL });'),
+      lines(
+        'let TTL = 5;',
+        'const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: TTL });',
+      ),
     ),
   },
   {
@@ -340,7 +358,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoMemo')],
     output: withHeader(
-      "const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: (result) => result.kind === 'ok' ? 60_000 : 0 });",
+      "const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: (result) => result.kind === 'ok' ? 60_000 : 0 });",
     ),
   },
   {
@@ -350,7 +368,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoMemo')],
     output: withHeader(
-      "const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: (result) => result.kind !== 'ok' ? 0 : 5_000 });",
+      "const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: (result) => result.kind !== 'ok' ? 0 : 5_000 });",
     ),
   },
   {
@@ -360,7 +378,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoMemo')],
     output: withHeader(
-      "const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: (result) => result.kind === 'ok' ? 60_000 : 5_000 });",
+      "const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: (result) => result.kind === 'ok' ? 60_000 : 5_000 });",
     ),
   },
   {
@@ -370,7 +388,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoMemo')],
     output: withHeader(
-      "const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: (result) => result.kind === 'ok' ? 1000 : 0 });",
+      "const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: (result) => result.kind === 'ok' ? 1000 : 0 });",
     ),
   },
   {
@@ -388,7 +406,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoMemo')],
     output: withHeader(
-      "const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: (result) => result.kind === 'failure' ? 0 : 1000 });",
+      "const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: (result) => result.kind === 'failure' ? 0 : 1000 });",
     ),
   },
   {
@@ -406,7 +424,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoMemo')],
     output: withHeader(
-      "const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: (result) => result.error.name === 'NotFound' ? 0 : 1000 });",
+      "const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: (result) => result.error.name === 'NotFound' ? 0 : 1000 });",
     ),
   },
   {
@@ -416,7 +434,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoMemo')],
     output: withHeader(
-      'const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: (result) => result.value.ttl });',
+      'const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: (result) => result.value.ttl });',
     ),
   },
   {
@@ -482,7 +500,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoMemo')],
     output: withHeader(
-      'const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: () => 120_000 });',
+      'const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: () => 120_000 });',
     ),
   },
   {
@@ -504,7 +522,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoMemo')],
     output: withHeader(
-      "const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: function (result) { return result.kind === 'ok' ? 1 : 2; } });",
+      "const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: function (result) { return result.kind === 'ok' ? 1 : 2; } });",
     ),
   },
   {
@@ -514,7 +532,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoMemo')],
     output: withHeader(
-      "const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: (result) => { if (result.kind === 'ok') return 3_600_000; return 0; } });",
+      "const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: (result) => { if (result.kind === 'ok') return 3_600_000; return 0; } });",
     ),
   },
   {
@@ -532,7 +550,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoMemo')],
     output: withHeader(
-      "const c = memo((k) => fetchItem(k), { key: (k) => k, capacity: 10, ttl: (result) => result.kind === 'ok' ? 60_000 : 0 });",
+      "const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10, ttl: (result) => result.kind === 'ok' ? 60_000 : 0 });",
     ),
   },
   {
@@ -603,7 +621,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'function f() {',
-        '  const c = memo((k) => fetchItem(k), {',
+        '  const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), {',
         '    key: (k) => k,',
         '    capacity: 10,',
         '  });',
@@ -625,7 +643,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const program = Effect.gen(function* () {',
-        '  const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 });',
+        '  const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 });',
         "  return yield* cache('a');",
         '});',
       ),
@@ -646,7 +664,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "import { op } from '@better-effect/core';",
-        'const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 });',
+        'const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 });',
         "const load = op('load')(async ({ use }) => {",
         "  return cache('a');",
         '});',
@@ -672,7 +690,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "import { op } from '@better-effect/core';",
-        'const cache = memo((k) => fetchItem(k), {',
+        'const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), {',
         '  key: (k) => k,',
         '  capacity: 10,',
         '});',
@@ -698,7 +716,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "import { op } from '@better-effect/core';",
-        'const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 });',
+        'const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 });',
         "const load = op('load')(async (ctx) => {",
         "  return cache('a');",
         '});',
@@ -759,7 +777,7 @@ const invalid: InvalidCase[] = [
       lines(
         "import { op } from '@better-effect/core';",
         "const load = op('load')(async ({ use }) => {",
-        '  let cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 });',
+        '  let cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 });',
         '});',
       ),
     ),
@@ -779,7 +797,7 @@ const invalid: InvalidCase[] = [
       lines(
         "import { op } from '@better-effect/core';",
         "const load = op('load')(async ({ use }) => {",
-        '  const a = 1, cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 });',
+        '  const a = 1, cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 });',
         '});',
       ),
     ),
@@ -799,7 +817,7 @@ const invalid: InvalidCase[] = [
       lines(
         "import { op } from '@better-effect/core';",
         "const load = op('load')(async ({ use }) => {",
-        '  memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 });',
+        '  memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 });',
         '});',
       ),
     ),
@@ -822,7 +840,7 @@ const invalid: InvalidCase[] = [
         "import { op } from '@better-effect/core';",
         "const load = op('load')(async ({ use }) => {",
         '  if (x) {',
-        '    const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 });',
+        '    const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 });',
         '  }',
         '});',
       ),
@@ -841,7 +859,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "const load = other('load')(async ({ use }) => {",
-        '  const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 });',
+        '  const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 });',
         '});',
       ),
     ),
@@ -858,7 +876,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoMemoHoist')],
     output: withHeader(
       lines(
-        'const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 });',
+        'const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 });',
         "const load = op('load')(async ({ use }) => {",
         '});',
       ),
@@ -878,7 +896,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "import { op as mk } from '@better-effect/core';",
-        'const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 });',
+        'const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 });',
         "const load = mk('load')(async ({ use }) => {",
         '});',
       ),
@@ -921,7 +939,7 @@ const invalid: InvalidCase[] = [
         "import { op } from '@better-effect/core';",
         "const load = op('load')(async ({ use }) => {",
         '  const limit = 5;',
-        '  const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: limit });',
+        '  const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: limit });',
         '});',
       ),
     ),
@@ -982,7 +1000,7 @@ const invalid: InvalidCase[] = [
       lines(
         "import { op } from '@better-effect/core';",
         "const load = op('load')(async ({ use }) => {",
-        '  const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: LIMIT });',
+        '  const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: LIMIT });',
         '});',
         'const LIMIT = 5;',
       ),
@@ -1005,7 +1023,7 @@ const invalid: InvalidCase[] = [
       lines(
         "import { op } from '@better-effect/core';",
         "const load = op('load')(async ({ use }) => {",
-        '  const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 });',
+        '  const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 });',
         '});',
         'export class Holder {}',
         'const cache = 1;',
@@ -1061,7 +1079,7 @@ const invalid: InvalidCase[] = [
       lines(
         "import { op } from '@better-effect/core';",
         "export const load = op('load')(async ({ use }) => {",
-        '  const cache = memo((k) => Helper.fetch(k), { key: (k) => k, capacity: 10 });',
+        '  const cache = memo((k: Parameters<typeof Helper.fetch>[0]) => Helper.fetch(k), { key: (k) => k, capacity: 10 });',
         '});',
         'export class Helper {}',
       ),
@@ -1081,7 +1099,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "import * as Core from '@better-effect/core';",
-        'const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 });',
+        'const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 });',
         "const load = op('load')(async ({ use }) => {",
         '});',
       ),
@@ -1101,7 +1119,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "import { op } from '@better-effect/core';",
-        'const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 });',
+        'const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 });',
         "const x = { load: op('load')(async ({ use }) => {",
         '}) };',
       ),
@@ -1387,7 +1405,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoMemo'), report('autoMemo')],
     output: withHeader(
       lines(
-        'const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 1 });',
+        'const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 1 });',
         'const g = Effect.gen(function* () { const c = cache; });',
       ),
     ),
@@ -1403,7 +1421,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoMemo'), report('autoMemo')],
     output: withHeader(
       lines(
-        'const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 1 });',
+        'const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 1 });',
         'const g = Effect.gen(function* () { const c = cache; });',
       ),
     ),
@@ -1419,7 +1437,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoMemo')],
     output: withHeader(
       lines(
-        'const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 1 });',
+        'const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 1 });',
         'const g = Effect.gen(function* () { const c = yield cache; });',
       ),
     ),
@@ -1435,7 +1453,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoMemo')],
     output: withHeader(
       lines(
-        'const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 1 });',
+        'const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 1 });',
         'const g = Effect.gen(function* () { const c = yield* other; });',
       ),
     ),

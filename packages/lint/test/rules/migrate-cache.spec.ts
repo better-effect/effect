@@ -1020,14 +1020,16 @@ const invalid: InvalidCase[] = [
     code: withHeader("const c = Cache.make({ lookup, capacity: 10, timeToLive: '1 minute' });"),
     errors: [report('autoMemo')],
     output: withHeader(
-      'const c = memo((k) => lookup(k), { key: (k) => k, capacity: 10, ttl: 60_000 });',
+      'const c = memo((k: Parameters<typeof lookup>[0]) => lookup(k), { key: (k) => k, capacity: 10, ttl: 60_000 });',
     ),
   },
   {
     name: '[migrate-cache] make with a Duration constructor TTL and without capacity',
     code: withHeader('const c = Cache.make({ lookup, timeToLive: Duration.seconds(30) });'),
     errors: [report('autoMemo')],
-    output: withHeader('const c = memo((k) => lookup(k), { key: (k) => k, ttl: 30_000 });'),
+    output: withHeader(
+      'const c = memo((k: Parameters<typeof lookup>[0]) => lookup(k), { key: (k) => k, ttl: 30_000 });',
+    ),
   },
   {
     name: '[migrate-cache] a lookup that is a function reference and a TTL function with a constant body',
@@ -1036,7 +1038,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoMemo')],
     output: withHeader(
-      'memo((k) => queryActive(k), { key: (k) => k, capacity: 1, ttl: () => 60_000 });',
+      'memo((k: Parameters<typeof queryActive>[0]) => queryActive(k), { key: (k) => k, capacity: 1, ttl: () => 60_000 });',
     ),
   },
   {
@@ -1264,7 +1266,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const byId = memo((id: string) => load(id), { key: (id) => id, capacity: 4 });',
-        'const byRef = memo((k) => load(k), { key: (k) => k, capacity: 4 });',
+        'const byRef = memo((k: Parameters<typeof load>[0]) => load(k), { key: (k) => k, capacity: 4 });',
         "byId('a');",
         "byRef('b');",
         "other('c');",
@@ -1395,7 +1397,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoMemoHoist', 5, 31)],
     output: withHeader(
       lines(
-        'const cache = memo((k) => load(k), {',
+        'const cache = memo((k: Parameters<typeof load>[0]) => load(k), {',
         '  key: (k) => k,',
         '  capacity: 8,',
         '});',
@@ -1470,11 +1472,11 @@ const invalid: InvalidCase[] = [
       lines(
         'const cache = new Map<string, string>();',
         'const first = op()(async ({ use }) => {',
-        '  const cache = memo((k) => load(k), { key: (k) => k, capacity: 2 });',
+        '  const cache = memo((k: Parameters<typeof load>[0]) => load(k), { key: (k) => k, capacity: 2 });',
         "  return await use(cache('a'));",
         '});',
         'const second = op()(async ({ use }) => {',
-        '  let table = memo((k) => load(k), { key: (k) => k, capacity: 2 });',
+        '  let table = memo((k: Parameters<typeof load>[0]) => load(k), { key: (k) => k, capacity: 2 });',
         "  return await use(table('a'));",
         '});',
       ),
@@ -1493,7 +1495,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const program = op()(async ({ use }) => {',
-        '  return memo((k) => load(k), { key: (k) => k });',
+        '  return memo((k: Parameters<typeof load>[0]) => load(k), { key: (k) => k });',
         '});',
       ),
     ),
