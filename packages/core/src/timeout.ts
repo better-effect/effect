@@ -1,4 +1,4 @@
-// timeout: a deadline for an op; at the deadline the op is aborted and waited for, then the run ends with a typed Timeout failure or the fallback.
+// timeout: a deadline for an op; at the deadline the op is aborted and waited for, then the run ends with a typed TimeoutLimitError failure or the fallback.
 import { checkMs, isAborted, linkAbort, resolveContext } from './internal/context.ts';
 import { idempotent } from './idempotent.ts';
 import type { Idempotent } from './idempotent.ts';
@@ -7,7 +7,7 @@ import { invoke } from './internal/invoke.ts';
 import { runReturned } from './internal/returned.ts';
 import { err } from './result.ts';
 import type { OpResult } from './result.ts';
-import { Timeout } from './named-error.ts';
+import { TimeoutLimitError } from './named-error.ts';
 import type {
   Op,
   ReturnedDeps,
@@ -35,7 +35,7 @@ async function runTimeout(
   const child = new AbortController();
   const timer = new AbortController();
   const unlink = linkAbort(caller.signal, child);
-  const expiry = new Timeout({ ms });
+  const expiry = new TimeoutLimitError({ ms });
   const state = { expired: false };
   if (ms !== Infinity) {
     caller.clock.sleep(ms, { signal: timer.signal }).then(
@@ -89,8 +89,11 @@ async function runTimeout(
 export function timeout<A, E, R>(
   op: Op<A, E, R> & Idempotent,
   ms: number,
-): NoInfer<Op<A, E | Timeout, R> & Idempotent>;
-export function timeout<A, E, R>(op: Op<A, E, R>, ms: number): NoInfer<Op<A, E | Timeout, R>>;
+): NoInfer<Op<A, E | TimeoutLimitError, R> & Idempotent>;
+export function timeout<A, E, R>(
+  op: Op<A, E, R>,
+  ms: number,
+): NoInfer<Op<A, E | TimeoutLimitError, R>>;
 export function timeout<A, E, R, X>(
   op: Op<A, E, R>,
   ms: number,

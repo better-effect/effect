@@ -91,8 +91,8 @@ Feature: @better-effect/no-unfiltered-retry
   Scenario: a tag, a list of tags or a predicate as retryOnError is valid
     Given the source
       """ts
-      retry(load, { times: 3, retryOnError: 'Timeout' })
-      retry(load, { times: 3, retryOnError: ['Timeout', 'Throttled'] })
+      retry(load, { times: 3, retryOnError: 'TimeoutLimitError' })
+      retry(load, { times: 3, retryOnError: ['TimeoutLimitError', 'Throttled'] })
       retry(load, { times: 3, retryOnError: (e) => e._tag !== 'NotFound' })
       """
     When the rule runs
@@ -158,7 +158,7 @@ Feature: @better-effect/no-unfiltered-retry
       """ts
       class NotFound extends NamedError('NotFound')<{}> {}
       retry(load, { times: 3, retryOnError: (e) => e.name !== 'NotFound' })
-      retry(load, { times: 3, retryOnError: ['Timeout', 'Throttled'] })
+      retry(load, { times: 3, retryOnError: ['TimeoutLimitError', 'Throttled'] })
       """
     When the rule runs
     Then it reports nothing
@@ -167,7 +167,7 @@ Feature: @better-effect/no-unfiltered-retry
   Scenario: a legacy predicate reading the old discriminant is still a filter
     Given the source
       """ts
-      retry(load, { times: 3, retryOnError: (e) => e._tag === 'Timeout' })
+      retry(load, { times: 3, retryOnError: (e) => e._tag === 'TimeoutLimitError' })
       """
     When the rule runs
     Then it reports nothing
@@ -213,7 +213,7 @@ Feature: @better-effect/no-unfiltered-retry
 
   @fix:none @rule:no-unfiltered-retry @phase3 @catalogue:22 @DL-33
   Scenario: the rule takes no options
-    Given the rule option { tags: ['Timeout'] }
+    Given the rule option { tags: ['TimeoutLimitError'] }
     When the rule is configured
     Then the host reports a configuration error for the rule schema
 
@@ -308,8 +308,8 @@ function valid1(name: string, body: readonly string[], head: readonly string[] =
 
 const valid: ValidCase[] = [
   valid1('a tag, a list of tags or a predicate as retryOnError is valid', [
-    "retry(load, { times: 3, retryOnError: 'Timeout' })",
-    "retry(load, { times: 3, retryOnError: ['Timeout', 'Throttled'] })",
+    "retry(load, { times: 3, retryOnError: 'TimeoutLimitError' })",
+    "retry(load, { times: 3, retryOnError: ['TimeoutLimitError', 'Throttled'] })",
     "retry(load, { times: 3, retryOnError: (e) => e._tag !== 'NotFound' })",
   ]),
   valid1('an explicit retry-everything predicate is a deliberate choice', [
@@ -334,12 +334,12 @@ const valid: ValidCase[] = [
     [
       "class NotFound extends NamedError('NotFound')<{}> {}",
       "retry(load, { times: 3, retryOnError: (e) => e.name !== 'NotFound' })",
-      "retry(load, { times: 3, retryOnError: ['Timeout', 'Throttled'] })",
+      "retry(load, { times: 3, retryOnError: ['TimeoutLimitError', 'Throttled'] })",
     ],
     TAGGED_HEAD,
   ),
   valid1('a legacy predicate reading the old discriminant is still a filter', [
-    "retry(load, { times: 3, retryOnError: (e) => e._tag === 'Timeout' })",
+    "retry(load, { times: 3, retryOnError: (e) => e._tag === 'TimeoutLimitError' })",
   ]),
   valid1('a bracketed string-literal key counts as the filter', [
     "retry(load, { times: 3, ['retryOnError']: isTransient })",
@@ -437,6 +437,8 @@ runRuleCases(NAME, noUnfilteredRetryRule, { valid, invalid }, { hosts: ['eslint'
 describe('no-unfiltered-retry options', () => {
   it('[no-unfiltered-retry] takes no options', () => {
     expect(acceptsOptions(NAME, noUnfilteredRetryRule, [])).toBe(true);
-    expect(acceptsOptions(NAME, noUnfilteredRetryRule, [{ tags: ['Timeout'] }])).toBe(false);
+    expect(acceptsOptions(NAME, noUnfilteredRetryRule, [{ tags: ['TimeoutLimitError'] }])).toBe(
+      false,
+    );
   });
 });

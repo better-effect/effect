@@ -13,7 +13,7 @@ import { superTypeArgs } from '../kit/text.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Default of the `allowedBases` option: base classes that are already tagged or deliberately plain. */
-export const DEFAULT_ALLOWED_BASES: readonly string[] = ['Timeout', 'OpFailure'];
+export const DEFAULT_ALLOWED_BASES: readonly string[] = ['TimeoutLimitError', 'OpFailure'];
 
 /** Native error constructors, judged like any identifier ending in `Error`. */
 const NATIVE_ERRORS: ReadonlySet<string> = new Set([

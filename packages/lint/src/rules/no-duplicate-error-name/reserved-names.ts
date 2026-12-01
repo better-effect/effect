@@ -20,6 +20,6 @@ export const RESERVED_FAILURE_NAMES: ReadonlyMap<string, string> = new Map<strin
   ['AggregateError', PLATFORM_OWNER],
   ['AbortError', PLATFORM_OWNER],
   ['TimeoutError', PLATFORM_OWNER],
-  ['Timeout', CORE_OWNER],
+  ['TimeoutLimitError', CORE_OWNER],
   ['AbandonedWork', CORE_OWNER],
 ]);

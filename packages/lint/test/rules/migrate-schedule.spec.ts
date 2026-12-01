@@ -496,10 +496,10 @@ export const out = recover(retry(a, { times: 1, delay: 5, retryOnError: () => tr
 
 ## Idempotent mark over a timeout (T-1177)
 
-SP-17 (DL-48, DV-38, Q-MIG-20). Our `retry` does not compile around an op that can fail with `Timeout` unless the op is marked `idempotent(op)`. To keep what the old code did, the rule writes the mark exactly where the old code retried an effect that could time out, and nowhere else: `retry(idempotent(timeout(x, ms)), { ... })`. The mark is a promise nobody made, so every mark is reported, with its own message id, for the upgrade report to list ("Marked idempotent, not proven").
+SP-17 (DL-48, DV-38, Q-MIG-20). Our `retry` does not compile around an op that can fail with `TimeoutLimitError` unless the op is marked `idempotent(op)`. To keep what the old code did, the rule writes the mark exactly where the old code retried an effect that could time out, and nowhere else: `retry(idempotent(timeout(x, ms)), { ... })`. The mark is a promise nobody made, so every mark is reported, with its own message id, for the upgrade report to list ("Marked idempotent, not proven").
 
 - An operand "could time out" when it is a core `timeout(op, ms)` call WITHOUT a fallback option, or such a call wrapped only by `map`, `tap`, `provide` or `shield` (they keep the error type). The call is found through the file's import from `@better-effect/core`, alias included; a function of another name or source is not a deadline. The old `Effect.timeout(x, d)` is rewritten by `migrate-concurrency` first (inner-first ownership), so the retry is rewritten in the next pass and the mark is decided then.
-- A `timeout` with a fallback (`{ orElse }`) cannot fail with `Timeout`; `recover` and `mapError` around a deadline may swallow or change it. None of them gets a mark.
+- A `timeout` with a fallback (`{ orElse }`) cannot fail with `TimeoutLimitError`; `recover` and `mapError` around a deadline may swallow or change it. None of them gets a mark.
 - Message id `autoRetryIdempotent` (fix: auto): "A retry around a deadline needs the `idempotent` mark. Fix: check that the call is safe to repeat, or remove the retry; see `#retry`". It replaces `autoRetry` on the marked site, at the same position, and carries the same fix plus the mark. The mark is written by the same edit; the `idempotent` import is added by `migrate-imports` (a known core name).
 - Nothing else changes: the old call is never removed, `repeat` gets no mark, an operand that is already `idempotent(...)` is not wrapped twice.
 

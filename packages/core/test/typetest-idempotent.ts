@@ -19,8 +19,8 @@ Feature: core/idempotent
   @DL-48 @DV-38
   Scenario: timeout keeps the marker only when the op carries it and no fallback is given
     Given a marked op and an unmarked op of the same type
-    Then timeout(marked, 10) is Op<A, E | Timeout, R> & Idempotent
-    And timeout(unmarked, 10) is Op<A, E | Timeout, R> and not Idempotent
+    Then timeout(marked, 10) is Op<A, E | TimeoutLimitError, R> & Idempotent
+    And timeout(unmarked, 10) is Op<A, E | TimeoutLimitError, R> and not Idempotent
     And timeout(marked, 10, { orElse }) is not Idempotent
 
   @DL-48 @invalid
@@ -39,7 +39,7 @@ Unit tests are generated from this BDD description.
 import { idempotent } from '../src/idempotent.ts';
 import type { Idempotent } from '../src/idempotent.ts';
 import { timeout } from '../src/timeout.ts';
-import type { Timeout } from '../src/named-error.ts';
+import type { TimeoutLimitError } from '../src/named-error.ts';
 import type { Op } from '../src/types.ts';
 import {
   expectAssignable,
@@ -55,10 +55,13 @@ typeOnly(() => {
   expectEqual<typeof marked, Op<number, string, { readonly id: number }> & Idempotent>();
 
   const kept = timeout(marked, 10);
-  expectEqual<typeof kept, Op<number, string | Timeout, { readonly id: number }> & Idempotent>();
+  expectEqual<
+    typeof kept,
+    Op<number, string | TimeoutLimitError, { readonly id: number }> & Idempotent
+  >();
 
   const unmarked = timeout(plain, 10);
-  expectEqual<typeof unmarked, Op<number, string | Timeout, { readonly id: number }>>();
+  expectEqual<typeof unmarked, Op<number, string | TimeoutLimitError, { readonly id: number }>>();
   expectNotAssignable<Idempotent, typeof unmarked>();
 
   const withFallback = timeout(marked, 10, { orElse: () => plain });

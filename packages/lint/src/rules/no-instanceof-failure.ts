@@ -89,7 +89,7 @@ export const noInstanceofFailureRule: YagniRule = defineYagniRule({
       Program(program: Node): void {
         const timeouts: string[] = [];
         for (const [local, imported] of coreNames(program)) {
-          if (imported === 'Timeout') timeouts.push(local);
+          if (imported === 'TimeoutLimitError') timeouts.push(local);
         }
         classes = failureClassesOf(program, timeouts, listed);
       },

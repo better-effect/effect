@@ -12,7 +12,7 @@ How to read this file: each scenario is a gherkin block, followed by fenced `ts`
 
 Phase 3 name resolution for an unbound name used as a callee, a type, a heritage or a value:
 - 1. `GENERATED_NAMES` first: `UnknownFailure` from `airlocks/unknown.ts`, `flip` from `src/migrated/flip.ts`, `parseDurationMs` from `src/migrated/duration.ts`, `consoleLogger` and the type `MigratedLogger` from `src/migrated/log.ts`. The specifier is relative to the linted file (kit `relativeModuleSpecifier`); its extension follows the MAJORITY style of the file's own relative imports (`.ts`, `.js` or none); a file with no relative import evidence gets `.ts` (the repository convention, kit `generatedImportStyle`).
-- 2. `KNOWN_NAMES`, routed to a package. Core: `op run airlock NamedError Timeout map mapError tap orElse recover provide settle asResult shield scope all allSettled race any timeout idempotent resource ok err DEFAULT_RELEASE_DEADLINE_MS`; core types: `Op AnyOp ValueOf ErrorOf Deps ReturnedDeps Result RunContext Clock`. Schedule: `retry repeat exponential`. Cache: `memo`. Wire: `wire`. Test: `fakeClock fakeDeps expectOk expectFailure`. Context members of an op body (`use`, `fail`, `deps`, `signal`, `now`, `sleep`) are bindings, never imports. Retired and never imported: `runOrThrow`, `fromPromise`, `OpFailure`, `Outcome` (DL-62: one `Result` type, read by `kind`), `lazy` (the router's `lazy(() => wire(...))` wrapper is gone, C-WIRE); an unbound use of one is reported `retiredName`.
+- 2. `KNOWN_NAMES`, routed to a package. Core: `op run airlock NamedError TimeoutLimitError map mapError tap orElse recover provide settle asResult shield scope all allSettled race any timeout idempotent resource ok err DEFAULT_RELEASE_DEADLINE_MS`; core types: `Op AnyOp ValueOf ErrorOf Deps ReturnedDeps Result RunContext Clock`. Schedule: `retry repeat exponential`. Cache: `memo`. Wire: `wire`. Test: `fakeClock fakeDeps expectOk expectFailure`. Context members of an op body (`use`, `fail`, `deps`, `signal`, `now`, `sleep`) are bindings, never imports. Retired and never imported: `runOrThrow`, `fromPromise`, `OpFailure`, `Outcome` (DL-62: one `Result` type, read by `kind`), `lazy` (the router's `lazy(() => wire(...))` wrapper is gone, C-WIRE); an unbound use of one is reported `retiredName`.
 - Import style (PT-19, DV-31, DL-30; the question is open, so the DEFAULT is separate packages until the umbrella package exists): rule option `importStyle: 'packages' | 'kit'`, default `packages`. `kit` imports the same names from `@better-effect/kit` (core) and `@better-effect/kit/<subpath>` (`schedule`, `cache`, `wire`, `test`). A file that already has a declaration for a package in either spelling gets the name merged into that declaration, so a file never mixes styles. Generated-module imports are not affected by the option.
 
 Message ids and texts (what is wrong, then Fix; guide anchors in parentheses):
@@ -322,20 +322,20 @@ Scenario Outline: a core type name is imported with a top-level import type
 
 ```gherkin
 @rule:migrate-imports @fix:auto @phase3 @MG-01 @D-YE-06
-Scenario: NamedError, Timeout and the release deadline constant are value imports from core
-  Given a heritage `NamedError('X')`, an `instanceof Timeout` test and the constant `DEFAULT_RELEASE_DEADLINE_MS`, none bound
+Scenario: NamedError, TimeoutLimitError and the release deadline constant are value imports from core
+  Given a heritage `NamedError('X')`, an `instanceof TimeoutLimitError` test and the constant `DEFAULT_RELEASE_DEADLINE_MS`, none bound
   When the rule runs with --fix
   Then one core declaration with the three names, sorted, is added
 ```
 ```ts
 export class X extends NamedError('X') {}
-export const isLate = (e: unknown) => e instanceof Timeout;
+export const isLate = (e: unknown) => e instanceof TimeoutLimitError;
 export const bound = DEFAULT_RELEASE_DEADLINE_MS;
 ```
 ```ts
-import { DEFAULT_RELEASE_DEADLINE_MS, NamedError, Timeout } from '@better-effect/core';
+import { DEFAULT_RELEASE_DEADLINE_MS, NamedError, TimeoutLimitError } from '@better-effect/core';
 export class X extends NamedError('X') {}
-export const isLate = (e: unknown) => e instanceof Timeout;
+export const isLate = (e: unknown) => e instanceof TimeoutLimitError;
 export const bound = DEFAULT_RELEASE_DEADLINE_MS;
 ```
 
@@ -1442,10 +1442,10 @@ const invalid: InvalidCase[] = [
     output: "import type { Clock } from '@better-effect/core';\nexport type T = Clock<X>;",
   },
   {
-    name: '[migrate-imports] NamedError, Timeout and the release deadline constant are value imports from core',
+    name: '[migrate-imports] NamedError, TimeoutLimitError and the release deadline constant are value imports from core',
     code: lines(
       "export class X extends NamedError('X') {}",
-      'export const isLate = (e: unknown) => e instanceof Timeout;',
+      'export const isLate = (e: unknown) => e instanceof TimeoutLimitError;',
       'export const bound = DEFAULT_RELEASE_DEADLINE_MS;',
     ),
     errors: [
@@ -1454,7 +1454,7 @@ const invalid: InvalidCase[] = [
         source: '@better-effect/core',
       }),
       report('autoAddImport', {
-        name: 'Timeout',
+        name: 'TimeoutLimitError',
         source: '@better-effect/core',
       }),
       report('autoAddImport', {
@@ -1463,9 +1463,9 @@ const invalid: InvalidCase[] = [
       }),
     ],
     output: lines(
-      "import { DEFAULT_RELEASE_DEADLINE_MS, NamedError, Timeout } from '@better-effect/core';",
+      "import { DEFAULT_RELEASE_DEADLINE_MS, NamedError, TimeoutLimitError } from '@better-effect/core';",
       "export class X extends NamedError('X') {}",
-      'export const isLate = (e: unknown) => e instanceof Timeout;',
+      'export const isLate = (e: unknown) => e instanceof TimeoutLimitError;',
       'export const bound = DEFAULT_RELEASE_DEADLINE_MS;',
     ),
   },

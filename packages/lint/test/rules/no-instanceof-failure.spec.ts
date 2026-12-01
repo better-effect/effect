@@ -9,7 +9,7 @@ Message id and text (catalogue, "what is wrong. Fix: how"):
 - `instanceofFailure`: "`instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy. Fix: compare `e.name === 'Name'`." Data `{ name }` is the class name (not part of the text). Reported on the `instanceof` binary expression: the position is the start of its left operand, also when it sits inside `!( ... )`. Autofix when all conditions below hold (`@fix:auto`), otherwise report only.
 
 Rule contract:
-- Failure classes, found by name resolution inside the file (the right operand must be a plain identifier): (a) a class declared in the file whose base is `NamedError(...)` imported from `@better-effect/core` (alias aware), its tag is the argument of `NamedError`, not the class name; (b) a class declared in the file that extends a class of kind (a) or (b) (a derived class, tag inherited); (c) `Timeout` imported from `@better-effect/core` (tag `'Timeout'`); (d) an identifier listed in the option `failureClasses`. An imported class of another module, `Error` and its subclasses, a member expression (`ns.Cls`) or anything else on the right is not judged (S-lint-04: no false positive without types).
+- Failure classes, found by name resolution inside the file (the right operand must be a plain identifier): (a) a class declared in the file whose base is `NamedError(...)` imported from `@better-effect/core` (alias aware), its tag is the argument of `NamedError`, not the class name; (b) a class declared in the file that extends a class of kind (a) or (b) (a derived class, tag inherited); (c) `TimeoutLimitError` imported from `@better-effect/core` (tag `'TimeoutLimitError'`); (d) an identifier listed in the option `failureClasses`. An imported class of another module, `Error` and its subclasses, a member expression (`ns.Cls`) or anything else on the right is not judged (S-lint-04: no false positive without types).
 - Option `failureClasses` (string array, default exported constant `DEFAULT_FAILURE_CLASSES = []`): extra identifiers treated as failure classes. An identifier listed there that is not a class of kind (a)-(c) has no known tag, so it is reported without fix.
 - Fix `x instanceof C` to `x.name === 'Tag'` and `!(x instanceof C)` to `x.name !== 'Tag'` (the whole `!( ... )` is replaced; the key is `FAILURE_TAG_KEYS[0]`, the H7 failure discriminant `name` (DL-58, DV-35, ⚑ LB-03), also in a file that still reads the legacy `_tag`; the rule never rewrites existing `_tag` reads, that is `no-underscore-tag`'s job; the tag is written with single quotes). The fix is offered only when all hold, otherwise the report stays without fix: (1) the class is of kind (a) or (c), not a derived class (b), because `name` of a base matches the subclass too and the rewrite would widen the test; (2) the tag is a string literal in `NamedError(...)`; (3) the left operand is a plain identifier bound in the file to a parameter or `const`/`let` declaration whose type annotation is a failure class of kind (a) or (c), or a union of them (so `e.name` compiles and narrows); a `catch` parameter, an annotation `unknown`, a missing annotation, a call, `new`, an assignment, `await` or any other expression on the left never gets a fix (the member access would not compile, or the expression would run twice or change meaning).
 - Syntax only (the origin of the class is found by name resolution inside the file); `@typed` does not apply. Identical in oxlint, ESLint 10 and rslint. Idempotent: the output has no `instanceof` on a failure class left.
@@ -105,21 +105,21 @@ export const isGone = (e: Gone | Other): boolean => e.name === 'NotFound';
 
 ```gherkin
 @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:auto @QG-10
-Scenario: core `Timeout` is a failure class with tag `Timeout`
+Scenario: core `TimeoutLimitError` is a failure class with tag `TimeoutLimitError`
   Given the source below
   When the rule runs
-  Then it reports `instanceofFailure` at 3:59 covering "e instanceof Timeout" with data `{ name: 'Timeout' }`
+  Then it reports `instanceofFailure` at 3:69 covering "e instanceof TimeoutLimitError" with data `{ name: 'TimeoutLimitError' }`
   And applying the fix gives the second block
 ```
 ```ts
-import { NamedError, Timeout } from '@better-effect/core';
+import { NamedError, TimeoutLimitError } from '@better-effect/core';
 class NotFound extends NamedError('NotFound')<{}> {}
-export const isLate = (e: Timeout | NotFound): boolean => e instanceof Timeout;
+export const isLate = (e: TimeoutLimitError | NotFound): boolean => e instanceof TimeoutLimitError;
 ```
 ```ts
-import { NamedError, Timeout } from '@better-effect/core';
+import { NamedError, TimeoutLimitError } from '@better-effect/core';
 class NotFound extends NamedError('NotFound')<{}> {}
-export const isLate = (e: Timeout | NotFound): boolean => e.name === 'Timeout';
+export const isLate = (e: TimeoutLimitError | NotFound): boolean => e.name === 'TimeoutLimitError';
 ```
 
 ```gherkin
@@ -528,17 +528,17 @@ const invalid: InvalidCase[] = [
   },
   // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:auto @QG-10
   {
-    name: '[no-instanceof-failure] core `Timeout` is a failure class with tag `Timeout`',
+    name: '[no-instanceof-failure] core `TimeoutLimitError` is a failure class with tag `TimeoutLimitError`',
     code: lines(
-      "import { NamedError, Timeout } from '@better-effect/core';",
+      "import { NamedError, TimeoutLimitError } from '@better-effect/core';",
       "class NotFound extends NamedError('NotFound')<{}> {}",
-      'export const isLate = (e: Timeout | NotFound): boolean => e instanceof Timeout;',
+      'export const isLate = (e: TimeoutLimitError | NotFound): boolean => e instanceof TimeoutLimitError;',
     ),
-    errors: [reportAt('instanceofFailure', 3, 59, { name: 'Timeout' })],
+    errors: [reportAt('instanceofFailure', 3, 69, { name: 'TimeoutLimitError' })],
     output: lines(
-      "import { NamedError, Timeout } from '@better-effect/core';",
+      "import { NamedError, TimeoutLimitError } from '@better-effect/core';",
       "class NotFound extends NamedError('NotFound')<{}> {}",
-      "export const isLate = (e: Timeout | NotFound): boolean => e.name === 'Timeout';",
+      "export const isLate = (e: TimeoutLimitError | NotFound): boolean => e.name === 'TimeoutLimitError';",
     ),
   },
   // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10

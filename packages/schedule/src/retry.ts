@@ -52,14 +52,14 @@ export type RetryOptions<A, E> = RetryBase<A, E> &
   );
 
 /**
- * Compile-time guard of `retry` (DL-48). An op whose failures include `Timeout` may still be
+ * Compile-time guard of `retry` (DL-48). An op whose failures include `TimeoutLimitError` may still be
  * running on the other side, so it is only safe to run again when marked `idempotent(op)`.
  * Otherwise the call needs one more argument, `markTheOpIdempotent`, that no value can fill.
  * A failure type of `any` is not checked.
  */
 export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
   ? []
-  : [Extract<ErrorOf<O>, { readonly name: 'Timeout' }>] extends [never]
+  : [Extract<ErrorOf<O>, { readonly name: 'TimeoutLimitError' }>] extends [never]
     ? []
     : O extends Idempotent
       ? []

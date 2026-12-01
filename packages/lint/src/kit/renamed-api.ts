@@ -33,4 +33,11 @@ export const RENAMED_API: readonly RenamedApi[] = [
     kind: 'type',
     decision: 'DL-123',
   },
+  {
+    module: '@better-effect/core',
+    from: 'Timeout',
+    to: 'TimeoutLimitError',
+    kind: 'value',
+    decision: 'DL-114',
+  },
 ];

@@ -9,7 +9,7 @@ Decisions and facts:
 - SP-01, DV-10 (re-check Q-P3-23): Effect runs `forEach` / `all` sequentially unless told otherwise, while better-effect's `all` is concurrent by default. A call without `concurrency` gets an explicit `{ concurrency: 1 }`; a given value (a number or `'unbounded'`) is copied (FIX-MIG-02). The default may flip later; that changes one mapping line.
 - `Effect.forEach(xs, f, o)` becomes `all(xs.map(f), o)` (an index parameter still works because `Array.prototype.map` passes it); `Effect.all(x, o)` keeps its first argument. The iterable is spread (`[...xs]`) only when it is syntactically a `new Set(...)`, `new Map(...)` or a call of `.values()`, `.keys()`, `.entries()`; a typed host also spreads when the checker says the argument is not an array (D-YE-01; untyped hosts leave `xs.map(f)`, which is the same code for arrays). `discard: true` becomes `map(all(...), () => undefined)`.
 - SP-02, DV-11 (D-04 a, FIX-MIG-01): Effect's `race` and `raceAll` return the first SUCCESS, which is our `any`, not our `race` (first to settle). Both become `any([...])`. Option (b) of DV-11 would switch the target back to `race` (one mapping line).
-- SP-04, D-03 a: core `timeout` waits for the aborted operation to stop before it ends (C-TIMEOUT, Effect parity), so no helper is generated. `Effect.timeoutOrElse(x, { duration, orElse })` becomes `timeout(x, ms, { orElse })` where an `orElse` returning `Effect.succeed(v)` becomes `() => v` (callback-return ownership belongs to this rule, D-YE-05). `Effect.timeout(x, d)` becomes `timeout(x, ms)`; its failure type gains `Timeout` (documented in the guide, no suggestion any more). Durations are folded to milliseconds (D-YE-21).
+- SP-04, D-03 a: core `timeout` waits for the aborted operation to stop before it ends (C-TIMEOUT, Effect parity), so no helper is generated. `Effect.timeoutOrElse(x, { duration, orElse })` becomes `timeout(x, ms, { orElse })` where an `orElse` returning `Effect.succeed(v)` becomes `() => v` (callback-return ownership belongs to this rule, D-YE-05). `Effect.timeout(x, d)` becomes `timeout(x, ms)`; its failure type gains `TimeoutLimitError` (documented in the guide, no suggestion any more). Durations are folded to milliseconds (D-YE-21).
 - SP-03, DV-05, T-04: a fork inside an op body whose fiber is only joined, awaited or interrupted in the same body wraps the remainder of the body in `scope`, always with an explicit `{ onExit: 'abort' }` (Effect's default, now written out). Fiber uses beyond that are reported.
 - Scenario sources for forks are post-generator text (migrate-gen ran first: `yield*` became `await use(...)`).
 - Imports are not edited here (D-YE-06). Guide anchor `#concurrency`.
@@ -197,10 +197,10 @@ timeout(send, 5_000, { orElse: () => null });
 
 ```gherkin
 @rule:migrate-concurrency @fix:auto @phase3 @SP-04 @D-03 @map:Effect.timeout
-Scenario: timeout becomes timeout with milliseconds (the failure type gains Timeout)
+Scenario: timeout becomes timeout with milliseconds (the failure type gains TimeoutLimitError)
   Given `Effect.timeout(x, '5 seconds')` and `Effect.timeout(y, Duration.seconds(2))`
   When the rule runs with --fix
-  Then each becomes `timeout(op, ms)` and reports `autoTimeout` (no suggestion: the typed failure union now contains `Timeout`, the guide says so)
+  Then each becomes `timeout(op, ms)` and reports `autoTimeout` (no suggestion: the typed failure union now contains `TimeoutLimitError`, the guide says so)
 ```
 ```ts
 Effect.timeout(x, '5 seconds');
@@ -601,7 +601,7 @@ const invalid: InvalidCase[] = [
     output: withHeader('timeout(send, 5_000, { orElse: () => null });'),
   },
   {
-    name: '[migrate-concurrency] timeout becomes timeout with milliseconds (the failure type gains Timeout)',
+    name: '[migrate-concurrency] timeout becomes timeout with milliseconds (the failure type gains TimeoutLimitError)',
     code: withHeader(
       lines("Effect.timeout(x, '5 seconds');", 'Effect.timeout(y, Duration.seconds(2));'),
     ),

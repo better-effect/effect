@@ -8,7 +8,7 @@ and the class lookup of no-unsafe-transient), pinned before the refactor.
   Scenario: the query of a core combinator call is built from its op arguments
     Given a fake core resolver that names the identifier callees map, tap, shield, settle, timeout, provide, all, race,
       any, mapError, orElse and recover
-    Then map/tap/shield keep the query of their op, settle drops the errors, timeout adds Timeout, provide omits the
+    Then map/tap/shield keep the query of their op, settle drops the errors, timeout adds TimeoutLimitError, provide omits the
       provided keys (literal keys, `never` for `{}`, `keyof typeof` for a path), all/race/any join their members (all
       also over an object) or read one member of `xs.map((x) => op(x))` or of `xs.map(f)` (T-1382)
     And a call of a non-core function is `ReturnType<typeof f>` and a path is `typeof path`
@@ -108,7 +108,9 @@ describe('queryOf (characterization)', () => {
     expect(query('tap(f(), g)')).toBe(R);
     expect(query('shield(f())')).toBe(R);
     expect(query('settle(f())')).toBe(`Op<unknown, never, Deps<${R}>>`);
-    expect(query('timeout(f(), 10)')).toBe(`Op<unknown, ErrorOf<${R}> | Timeout, Deps<${R}>>`);
+    expect(query('timeout(f(), 10)')).toBe(
+      `Op<unknown, ErrorOf<${R}> | TimeoutLimitError, Deps<${R}>>`,
+    );
     expect(query("provide(f(), { a: 1, 'b': 2 })")).toBe(
       `Op<unknown, ErrorOf<${R}>, Omit<Deps<${R}>, 'a' | 'b'>>`,
     );

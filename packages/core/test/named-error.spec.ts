@@ -5,8 +5,8 @@ Feature: core/named-error
   So that they can be thrown, logged, matched by tag and sent over the wire
 
   Governing rules: S-core-18, S-core-19, S-core-20, S-core-21; D-24 (wire form), D-29 (failures only),
-  D-35 (no metadata), D-61 (stack captured), D-03 (Timeout is typed), DL-123 (the factory is named NamedError;
-  Timeout keeps its name until T-1521).
+  D-35 (no metadata), D-61 (stack captured), D-03 (TimeoutLimitError is typed), DL-123 (the factory is named NamedError;
+  TimeoutLimitError keeps its name until T-1521).
   Fixtures used below:
     class NotFound extends NamedError('NotFound')<{ resource: string }> {}
     class Denied   extends NamedError('Denied')<{ resource: string }> {}
@@ -159,28 +159,28 @@ Feature: core/named-error
     Then JSON.stringify drops the symbol key and keeps name and resource
 
   @B-Effect-coreconc01-52 @D-03 @Q-C08-01 @upstream:Effect.test.ts:2419
-  Scenario: Timeout names its duration
-    When I build new Timeout({ ms: 1500 })
+  Scenario: TimeoutLimitError names its duration
+    When I build new TimeoutLimitError({ ms: 1500 })
     Then it is an instance of Error
-    And its name is "Timeout" and its ms is 1500
+    And its name is "TimeoutLimitError" and its ms is 1500
     And its message contains "1500 ms" (for example "timed out after 1500 ms")
 
   @B-Effect-coreconc01-52 @D-03 @D-24
-  Scenario: Timeout wire form
-    Given t = new Timeout({ ms: 1500 })
-    Then t.toJSON() deep-equals { name: "Timeout", ms: 1500 }
-    And JSON.stringify(t) is '{"name":"Timeout","ms":1500}'
+  Scenario: TimeoutLimitError wire form
+    Given t = new TimeoutLimitError({ ms: 1500 })
+    Then t.toJSON() deep-equals { name: "TimeoutLimitError", ms: 1500 }
+    And JSON.stringify(t) is '{"name":"TimeoutLimitError","ms":1500}'
 
   @B-Effect-coreconc01-52 @D-03
-  Scenario: Timeout is recognised by tag and by class
-    Given t = new Timeout({ ms: 10 })
-    Then t instanceof Timeout is true and t instanceof Error is true
-    And t has a non-empty stack that starts with "Timeout"
+  Scenario: TimeoutLimitError is recognised by tag and by class
+    Given t = new TimeoutLimitError({ ms: 10 })
+    Then t instanceof TimeoutLimitError is true and t instanceof Error is true
+    And t has a non-empty stack that starts with "TimeoutLimitError"
     And t.ms is read-only (assignment throws a TypeError in strict code)
 
   @B-Effect-coreconc01-52 @D-03
-  Scenario Outline: Timeout message follows the configured duration
-    When I build new Timeout({ ms: <ms> })
+  Scenario Outline: TimeoutLimitError message follows the configured duration
+    When I build new TimeoutLimitError({ ms: <ms> })
     Then its message contains "<text>"
 
     Examples:
@@ -242,7 +242,7 @@ Feature: core/named-error
 
   @DL-123
   Scenario: the duration failure keeps its current name in this change
-    Then Timeout is still exported from the core package with the name "Timeout"
+    Then TimeoutLimitError is still exported from the core package with the name "TimeoutLimitError"
     And no export called TimeoutError exists yet (the rename is T-1521)
 
 Unit tests are generated from this BDD description.
@@ -250,7 +250,7 @@ Unit tests are generated from this BDD description.
 
 import { describe, expect, it } from '@rstest/core';
 
-import { NamedError, Timeout } from '../src/named-error.ts';
+import { NamedError, TimeoutLimitError } from '../src/named-error.ts';
 
 type Resource = { readonly resource: string };
 type Loose = { x?: unknown };
@@ -520,25 +520,25 @@ describe('core/named-error', () => {
     });
   });
 
-  it('[B-Effect-coreconc01-52] Timeout names its duration', () => {
-    const timeout = new Timeout({ ms: 1500 });
+  it('[B-Effect-coreconc01-52] TimeoutLimitError names its duration', () => {
+    const timeout = new TimeoutLimitError({ ms: 1500 });
     expect(timeout).toBeInstanceOf(Error);
-    expect(timeout.name).toBe('Timeout');
+    expect(timeout.name).toBe('TimeoutLimitError');
     expect(timeout.ms).toBe(1500);
     expect(timeout.message).toContain('1500 ms');
   });
 
-  it('[B-Effect-coreconc01-52] Timeout wire form', () => {
-    const timeout = new Timeout({ ms: 1500 });
-    expect(timeout.toJSON()).toEqual({ name: 'Timeout', ms: 1500 });
-    expect(JSON.stringify(timeout)).toBe('{"name":"Timeout","ms":1500}');
+  it('[B-Effect-coreconc01-52] TimeoutLimitError wire form', () => {
+    const timeout = new TimeoutLimitError({ ms: 1500 });
+    expect(timeout.toJSON()).toEqual({ name: 'TimeoutLimitError', ms: 1500 });
+    expect(JSON.stringify(timeout)).toBe('{"name":"TimeoutLimitError","ms":1500}');
   });
 
-  it('[B-Effect-coreconc01-52] Timeout is recognised by tag and by class', () => {
-    const timeout = new Timeout({ ms: 10 });
-    expect(timeout instanceof Timeout).toBe(true);
+  it('[B-Effect-coreconc01-52] TimeoutLimitError is recognised by tag and by class', () => {
+    const timeout = new TimeoutLimitError({ ms: 10 });
+    expect(timeout instanceof TimeoutLimitError).toBe(true);
     expect(timeout instanceof Error).toBe(true);
-    expect(timeout.stack?.startsWith('Timeout')).toBe(true);
+    expect(timeout.stack?.startsWith('TimeoutLimitError')).toBe(true);
     expect(() => Object.assign(timeout, { ms: 11 })).toThrow(TypeError);
   });
 
@@ -547,8 +547,8 @@ describe('core/named-error', () => {
     [1, '1 ms'],
     [250, '250 ms'],
   ] as const) {
-    it(`[B-Effect-coreconc01-52] Timeout message follows the configured duration (${String(ms)})`, () => {
-      expect(new Timeout({ ms }).message).toContain(text);
+    it(`[B-Effect-coreconc01-52] TimeoutLimitError message follows the configured duration (${String(ms)})`, () => {
+      expect(new TimeoutLimitError({ ms }).message).toContain(text);
     });
   }
 
@@ -557,7 +557,7 @@ describe('core/named-error', () => {
     const error = new NotFound({ resource: 'r' });
     expect(Reflect.has(error, '_tag')).toBe(false);
     expect(Reflect.has(NotFound.prototype, '_tag')).toBe(false);
-    expect(Reflect.has(new Timeout({ ms: 1 }), '_tag')).toBe(false);
+    expect(Reflect.has(new TimeoutLimitError({ ms: 1 }), '_tag')).toBe(false);
     expect(error.name).toBe('NotFound');
   });
 
@@ -627,8 +627,8 @@ describe('core/named-error', () => {
 
   it('[DL-123] the duration failure keeps its current name in this change', async () => {
     const exported = Object.keys(await import('../src/index.ts'));
-    expect(exported).toContain('Timeout');
+    expect(exported).toContain('TimeoutLimitError');
     expect(exported).not.toContain('TimeoutError');
-    expect(new Timeout({ ms: 1 }).name).toBe('Timeout');
+    expect(new TimeoutLimitError({ ms: 1 }).name).toBe('TimeoutLimitError');
   });
 });

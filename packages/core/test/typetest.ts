@@ -41,7 +41,7 @@ import type {
   Resource,
   RunContext,
   SleepOptions,
-  Timeout,
+  TimeoutLimitError,
   ValueOf,
 } from '../src/index.ts';
 
@@ -364,8 +364,8 @@ async function earlyRead(target: Op<number, NotFound, {}>) {
 
   // @ts-expect-error Missing is not a tag this op can fail with
   recover(adminPage('42'), { Missing: () => 0 });
-  // @ts-expect-error Timeout cannot occur in adminPage
-  recover(adminPage('42'), { Forbidden: () => 0, Timeout: () => 0 });
+  // @ts-expect-error TimeoutLimitError cannot occur in adminPage
+  recover(adminPage('42'), { Forbidden: () => 0, TimeoutLimitError: () => 0 });
   op<{ deps: { db: Db } }>('typetest-354')(async ({ use }) => {
     // @ts-expect-error DbError is still possible after handling two tags
     return use(recover(adminPage('42'), { Forbidden: () => 1, NotFound: () => 2 }));
@@ -466,13 +466,13 @@ async function observing() {
 // @scenario timeout
 {
   const bare = timeout(loadUser('1'), 5000);
-  expectType<Op<User, NotFound | DbError | Timeout, { db: Db }>>()(bare);
+  expectType<Op<User, NotFound | DbError | TimeoutLimitError, { db: Db }>>()(bare);
   const withFallback = timeout(loadUser('1'), 5000, {
     orElse: () => undefined,
   });
   expectType<Op<User | undefined, NotFound | DbError, { db: Db }>>()(withFallback);
   const handled = recover(bare, {
-    Timeout: (e) => {
+    TimeoutLimitError: (e) => {
       expectType<number>()(e.ms);
       return undefined;
     },
@@ -480,7 +480,7 @@ async function observing() {
   expectType<Op<User | undefined, NotFound | DbError, { db: Db }>>()(handled);
 
   op<{ errors: NotFound | DbError; deps: { db: Db } }>('typetest-465')(async ({ use }) => {
-    // @ts-expect-error a bare timeout adds Timeout, which the parent does not declare
+    // @ts-expect-error a bare timeout adds TimeoutLimitError, which the parent does not declare
     return use(timeout(loadUser('1'), 5000));
   });
   // @ts-expect-error durations are millisecond numbers only
@@ -561,7 +561,9 @@ async function observing() {
 // @scenario nesting
 {
   op<{ errors: NotFound | DbError; deps: { db: Db } }>('typetest-544')(async ({ use }) => {
-    const a = await use(recover(timeout(loadUser('1'), 2000), { Timeout: () => undefined }));
+    const a = await use(
+      recover(timeout(loadUser('1'), 2000), { TimeoutLimitError: () => undefined }),
+    );
     expectType<User | undefined>()(a);
     const b = await use(timeout(loadUser('1'), 2000, { orElse: () => 1 }));
     expectType<User | number>()(b);
@@ -569,7 +571,7 @@ async function observing() {
     expectType<string>()(c);
     const d = await use(
       recover(race([loadUser('1'), timeout(loadUser('2'), 1)]), {
-        Timeout: (e) => e.ms,
+        TimeoutLimitError: (e) => e.ms,
       }),
     );
     expectType<User | number>()(d);
@@ -592,7 +594,7 @@ async function observing() {
   });
   op<{ deps: { db: Db } }>('typetest-572')(async ({ use }) => {
     const e = await use(settle(timeout(loadUser('1'), 1)));
-    expectType<Result<User, NotFound | DbError | Timeout>>()(e);
+    expectType<Result<User, NotFound | DbError | TimeoutLimitError>>()(e);
     return 1;
   });
 }
@@ -614,7 +616,7 @@ async function observing() {
 // @scenario timeout-failures
 {
   op<{ errors: NotFound | DbError; deps: { db: Db } }>('typetest-595')(async ({ use }) => {
-    // @ts-expect-error Timeout is not declared by the parent
+    // @ts-expect-error TimeoutLimitError is not declared by the parent
     return use(timeout(loadUser('1'), 5000));
   });
   op<{ errors: NotFound | DbError; deps: { db: Db } }>('typetest-599')(async ({ use }) => {
