@@ -16,6 +16,8 @@ interface Join {
   readonly signal: () => AbortSignal;
   /** Stops the grace timer, when one was started. */
   readonly stop: () => void;
+  /** How many runs use this join; the last one to finish stops the timer and removes it. */
+  users: number;
 }
 
 type JoinContext = RunContext & { readonly [JOIN_LIST]?: Join };
@@ -42,9 +44,17 @@ export function detachedSignalOf(ctx: RunContext): AbortSignal {
   return (ctx as JoinContext)[JOIN_LIST]?.signal() ?? NEVER_ABORTED_SIGNAL;
 }
 
-// Aborts `controller` once `owners` has been cancelled for `graceMs`; the returned function stops the timer.
-function startGrace(ctx: RunContext | undefined, controller: AbortController): () => void {
+function checkedGrace(ctx: RunContext | undefined): number {
   const grace = ctx?.detachGraceMs ?? DEFAULT_DETACH_GRACE_MS;
+  if (!(grace >= 0)) {
+    throw new RangeError('detachGraceMs must be 0 or more (Infinity waits)');
+  }
+  return grace;
+}
+
+// Aborts `controller` once the run's owners have been cancelled for the grace period; the result stops the timer.
+function startGrace(ctx: RunContext | undefined, controller: AbortController): () => void {
+  const grace = checkedGrace(ctx);
   const owners = [ctx?.signal, ctx?.shutdown].filter(
     (signal): signal is AbortSignal => signal !== undefined,
   );
@@ -80,9 +90,9 @@ export function joinable(ctx: RunContext | undefined): {
   const existing = (ctx as JoinContext | undefined)?.[JOIN_LIST];
   let target = ctx;
   let join: Join;
-  let release = (): void => undefined;
   if (existing !== undefined) {
     join = existing;
+    existing.users += 1;
   } else {
     // The abort controller and the grace timer are only built when detached work asks for its signal.
     let controller: AbortController | undefined;
@@ -91,29 +101,31 @@ export function joinable(ctx: RunContext | undefined): {
       work: new Set<Work>(),
       signal: () => {
         if (controller === undefined) {
-          controller = new AbortController();
-          stopGrace = startGrace(ctx, controller);
+          const fresh = new AbortController();
+          stopGrace = startGrace(ctx, fresh);
+          controller = fresh;
         }
         return controller.signal;
       },
       stop: () => {
         stopGrace();
       },
+      users: 1,
     };
-    const fresh = join;
     if (ctx !== undefined && Object.isExtensible(ctx)) {
-      Object.defineProperty(ctx, JOIN_LIST, { value: fresh, configurable: true, enumerable: true });
-      release = () => {
-        fresh.stop();
-        Reflect.deleteProperty(ctx, JOIN_LIST);
-      };
+      Object.defineProperty(ctx, JOIN_LIST, { value: join, configurable: true, enumerable: true });
     } else {
-      target = { ...ctx, [JOIN_LIST]: fresh } as JoinContext;
-      release = () => {
-        fresh.stop();
-      };
+      target = { ...ctx, [JOIN_LIST]: join } as JoinContext;
     }
   }
+  const mine = join;
+  const release = (): void => {
+    mine.users -= 1;
+    if (mine.users === 0) {
+      mine.stop();
+      if (ctx !== undefined) Reflect.deleteProperty(ctx, JOIN_LIST);
+    }
+  };
   const { work } = join;
   return {
     ctx: target,

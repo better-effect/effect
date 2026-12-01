@@ -99,6 +99,8 @@ export function op<Spec extends OpSpec = {}>(
           if (resolved.signal.aborted) {
             throw resolved.signal.reason;
           }
+          // The signal is read first (an invalid grace period throws here), so nothing is registered for work that cannot start.
+          const detachedSignal = detachedSignalOf(resolved);
           // The sink gets the promise before the op starts, so a refusing sink leaves the op unstarted.
           let start: (work: Settled | PromiseLike<Settled>) => void = () => undefined;
           sinkOf(resolved)(
@@ -109,7 +111,7 @@ export function op<Spec extends OpSpec = {}>(
           start(
             invoke(settle(detached), deps, {
               ...resolved,
-              signal: detachedSignalOf(resolved),
+              signal: detachedSignal,
               attempt: 1,
             }).then((r) => (r as { readonly value: Settled }).value),
           );
