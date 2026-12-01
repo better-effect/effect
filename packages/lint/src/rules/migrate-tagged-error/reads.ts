@@ -11,6 +11,8 @@ import { inGuardedBranch, isFailureValue } from '../../kit/failure-provenance.ts
 /** What the rule knows about one file: names of the failure classes it declares, and the bindings that tell Effect from core. */
 export interface FailureScope {
   readonly classes: ReadonlySet<string>;
+  /** The failure classes and the same-file type aliases whose every member is one of them (T-1596). */
+  readonly types: ReadonlySet<string>;
   readonly bindings: ReadonlyMap<string, EffectBinding>;
   readonly names: CoreNames;
 }
@@ -163,27 +165,80 @@ function paramNamed(fn: NodeRecord, name: string): NodeRecord | undefined {
   return undefined;
 }
 
-/** Name of the type a parameter is annotated with (`p: Type`), if it is a plain type reference. */
-function annotatedTypeName(param: NodeRecord): string | undefined {
-  const annotation = isRecord(param['typeAnnotation'])
-    ? param['typeAnnotation']['typeAnnotation']
-    : undefined;
+/** Name of a plain type reference (`Type`, with or without type arguments), if `type` is one. */
+function referenceName(type: unknown): string | undefined {
   const typeName =
-    isRecord(annotation) && annotation['type'] === 'TSTypeReference'
-      ? annotation['typeName']
-      : undefined;
+    isRecord(type) && type['type'] === 'TSTypeReference' ? type['typeName'] : undefined;
   return isRecord(typeName) && typeof typeName['name'] === 'string' ? typeName['name'] : undefined;
 }
 
-/** True when the first parameter named `name` that encloses `node` is annotated with a failure class of the file. */
+/** True when `type` is a failure type: a name in `known`, or a union whose members all are. */
+function isFailureType(type: unknown, known: ReadonlySet<string>): boolean {
+  if (isRecord(type) && type['type'] === 'TSUnionType') {
+    const members: readonly unknown[] = Array.isArray(type['types'])
+      ? (type['types'] as readonly unknown[])
+      : [];
+    return members.length > 0 && members.every((member) => isFailureType(member, known));
+  }
+  const name = referenceName(type);
+  return name !== undefined && known.has(name);
+}
+
+/** The `type X = ...` declarations at the top level of the file that have no type parameters. */
+function plainAliases(program: Node): readonly NodeRecord[] {
+  const body = asRecord(program)['body'];
+  const statements: readonly unknown[] = Array.isArray(body) ? (body as readonly unknown[]) : [];
+  const found: NodeRecord[] = [];
+  for (const statement of statements) {
+    const inner =
+      isRecord(statement) && statement['type'] === 'ExportNamedDeclaration'
+        ? statement['declaration']
+        : statement;
+    if (
+      isRecord(inner) &&
+      inner['type'] === 'TSTypeAliasDeclaration' &&
+      !isRecord(inner['typeParameters'])
+    ) {
+      found.push(inner);
+    }
+  }
+  return found;
+}
+
+/**
+ * Names of the failure classes plus the same-file type aliases that are unions of them (an alias of aliases counts,
+ * in any order). An imported or generic alias is not seen through, so its name never joins.
+ */
+export function failureTypeNames(program: Node, classes: ReadonlySet<string>): ReadonlySet<string> {
+  const types = new Set(classes);
+  const aliases = plainAliases(program);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const alias of aliases) {
+      const id = alias['id'];
+      const name = isRecord(id) && typeof id['name'] === 'string' ? id['name'] : undefined;
+      if (name === undefined || types.has(name) || !isFailureType(alias['typeAnnotation'], types)) {
+        continue;
+      }
+      types.add(name);
+      grew = true;
+    }
+  }
+  return types;
+}
+
+/** True when the type annotation of `param` is a failure type of the file. */
+function isAnnotatedFailure(param: NodeRecord, scope: FailureScope): boolean {
+  const annotation = param['typeAnnotation'];
+  return isRecord(annotation) && isFailureType(annotation['typeAnnotation'], scope.types);
+}
+
+/** True when the first parameter named `name` that encloses `node` is annotated with a failure class, a union of them or an alias of one (T-1596). */
 function isAnnotatedParam(node: NodeRecord, name: string, scope: FailureScope): boolean {
   let ancestor = parentOf(node);
   while (ancestor !== undefined) {
     const param = isFunctionNode(ancestor) ? paramNamed(ancestor, name) : undefined;
-    if (param !== undefined) {
-      const typeName = annotatedTypeName(param);
-      return typeName !== undefined && scope.classes.has(typeName);
-    }
+    if (param !== undefined) return isAnnotatedFailure(param, scope);
     ancestor = parentOf(ancestor);
   }
   return false;

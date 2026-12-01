@@ -1,0 +1,158 @@
+import type { SourceCode } from '@oxlint/plugins';
+import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import type { NodeRecord } from '../../kit/ast.ts';
+import { descendantsOf, identifierName } from '../migrate-services/edits.ts';
+import type { Rewrite } from './enclosing-spec.ts';
+import { enclosingFunction } from './run-sync.ts';
+
+/** What the rewrite needs from the rule: the run call text and the source text of a node. */
+export interface MatchEdgeEnv {
+  readonly sourceCode: SourceCode;
+  readonly runOf: (operand: NodeRecord, options: NodeRecord | undefined) => string;
+}
+
+/** One handler of `Effect.match`: an arrow with a plain parameter and an expression body, or a reference. */
+type Handler =
+  | { readonly kind: 'arrow'; readonly param: string; readonly body: string }
+  | { readonly kind: 'reference'; readonly callee: string };
+
+type Branch = 'ok' | 'failure';
+const HANDLER_KEYS: Readonly<Record<string, Branch>> = {
+  onSuccess: 'ok',
+  onFailure: 'failure',
+};
+const INDENT = '  ';
+
+function propertyKey(property: NodeRecord): string | undefined {
+  if (property['type'] !== 'Property' || property['computed'] === true) return undefined;
+  if (property['kind'] !== 'init' || property['method'] === true) return undefined;
+  const key = property['key'];
+  const literal = isRecord(key) && key['type'] === 'Literal' ? key['value'] : undefined;
+  return identifierName(key) ?? (typeof literal === 'string' ? literal : undefined);
+}
+
+function handlerOf(value: unknown, sourceCode: SourceCode): Handler | undefined {
+  if (!isRecord(value)) return undefined;
+  const text = (node: NodeRecord): string => sourceCode.getText(asNode(node));
+  if (value['type'] === 'Identifier') return { kind: 'reference', callee: text(value) };
+  const params = value['params'];
+  const body = value['body'];
+  if (value['type'] !== 'ArrowFunctionExpression' || value['async'] === true) return undefined;
+  if (!Array.isArray(params) || params.length !== 1 || !isRecord(body)) return undefined;
+  const [param] = params as readonly unknown[];
+  if (!isRecord(param) || param['type'] !== 'Identifier' || body['type'] === 'BlockStatement') {
+    return undefined;
+  }
+  return { kind: 'arrow', param: text(param), body: text(body) };
+}
+
+/** The `onSuccess` and `onFailure` handlers of an object with exactly those two plain properties. */
+function handlersOf(
+  options: unknown,
+  sourceCode: SourceCode,
+): Readonly<Record<Branch, Handler>> | undefined {
+  const properties = isRecord(options) ? options['properties'] : undefined;
+  if (!Array.isArray(properties) || properties.length !== 2) return undefined;
+  const found = new Map<Branch, Handler>();
+  for (const property of properties as readonly NodeRecord[]) {
+    const key = propertyKey(property);
+    const branch = key === undefined ? undefined : HANDLER_KEYS[key];
+    const handler = handlerOf(property['value'], sourceCode);
+    if (branch === undefined || handler === undefined) return undefined;
+    found.set(branch, handler);
+  }
+  const ok = found.get('ok');
+  const failure = found.get('failure');
+  return ok === undefined || failure === undefined ? undefined : { ok, failure };
+}
+
+/** `return [await] <runPromise call>;` directly inside a block of an async function: that return statement. */
+function edgeReturn(call: NodeRecord): NodeRecord | undefined {
+  const awaited = parentOf(call);
+  const outer = awaited?.['type'] === 'AwaitExpression' ? awaited : call;
+  const statement = parentOf(outer);
+  if (statement?.['type'] !== 'ReturnStatement' || statement['argument'] !== outer)
+    return undefined;
+  const fn = enclosingFunction(call);
+  return parentOf(statement)?.['type'] === 'BlockStatement' && fn?.['async'] === true
+    ? statement
+    : undefined;
+}
+
+/** `result`, or the first of `result2`, `result3`, ... that no identifier of the function uses. */
+function resultName(fn: NodeRecord): string {
+  const used = new Set(
+    descendantsOf(fn)
+      .map((node) => identifierName(node))
+      .filter((name): name is string => name !== undefined),
+  );
+  for (let n = 1; ; n++) {
+    const name = n === 1 ? 'result' : `result${n}`;
+    if (!used.has(name)) return name;
+  }
+}
+
+/** The lines of `case '<branch>'`: the handler applied to the value or the error. */
+function caseLines(branch: Branch, handler: Handler, result: string, indent: string): string[] {
+  const field = branch === 'ok' ? 'value' : 'error';
+  const label = `${indent}case '${branch}':`;
+  if (handler.kind === 'reference') {
+    return [label, `${indent}${INDENT}return ${handler.callee}(${result}.${field});`];
+  }
+  return [
+    `${label} {`,
+    `${indent}${INDENT}const ${handler.param} = ${result}.${field};`,
+    `${indent}${INDENT}return ${handler.body};`,
+    `${indent}}`,
+  ];
+}
+
+/** Leading whitespace of the line of `statement`, or undefined when other code starts that line. */
+function indentOf(sourceCode: SourceCode, statement: NodeRecord): string | undefined {
+  const start = rangeOf(statement)[0];
+  const lineStart = sourceCode.text.lastIndexOf('\n', start - 1) + 1;
+  const before = sourceCode.text.slice(lineStart, start);
+  return before.trim() === '' ? before : undefined;
+}
+
+/**
+ * Rewrite of `return [await] Effect.runPromise(Effect.match(program, { onSuccess, onFailure }))` at the edge of an
+ * async function (T-1596): a run and one `switch` on the result kind, where a defect and an abort propagate as
+ * `unwrap` does. Undefined for any other shape.
+ */
+export function matchEdgeRewrite(
+  call: NodeRecord,
+  match: NodeRecord,
+  env: MatchEdgeEnv,
+): Rewrite | undefined {
+  const args = match['arguments'];
+  const runArgs = call['arguments'] as readonly NodeRecord[];
+  const statement = edgeReturn(call);
+  const fn = enclosingFunction(call);
+  if (!Array.isArray(args) || args.length !== 2 || runArgs.length > 2 || statement === undefined) {
+    return undefined;
+  }
+  const [program, options] = args as readonly NodeRecord[];
+  const handlers = handlersOf(options, env.sourceCode);
+  const indent = indentOf(env.sourceCode, statement);
+  if (handlers === undefined || indent === undefined || fn === undefined || program === undefined) {
+    return undefined;
+  }
+  if ([program, ...runArgs].some((node) => node['type'] === 'SpreadElement')) return undefined;
+  const result = resultName(fn);
+  const inner = `${indent}${INDENT}`;
+  const text = [
+    `const ${result} = await ${env.runOf(program, runArgs[1])};`,
+    `${indent}switch (${result}.kind) {`,
+    ...caseLines('ok', handlers.ok, result, inner),
+    ...caseLines('failure', handlers.failure, result, inner),
+    `${inner}case 'defect':`,
+    `${inner}${INDENT}throw ${result}.defect;`,
+    `${inner}case 'aborted':`,
+    `${inner}${INDENT}throw ${result}.reason;`,
+    `${inner}default:`,
+    `${inner}${INDENT}return ${result} satisfies never;`,
+    `${indent}}`,
+  ].join('\n');
+  return { range: rangeOf(statement), text };
+}
