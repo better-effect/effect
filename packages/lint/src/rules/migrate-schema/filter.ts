@@ -44,6 +44,8 @@ export function filterParts(text: string, fn: unknown): FilterParts | undefined 
   if (!isRecord(body) || body['type'] === 'BlockStatement') return undefined;
   const parts = conditionAndMessage(text, body);
   if (parts === undefined) return undefined;
+  // A message with substitutions can read the filter's own parameters; it would move out of their scope.
+  if (parts.message.startsWith('`') && parts.message.includes('${')) return undefined;
   const [fnStart] = rangeOf(fn);
   const [bodyStart] = rangeOf(body);
   const [testStart, testEnd] = rangeOf(parts.test);
