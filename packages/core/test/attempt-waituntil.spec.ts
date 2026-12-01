@@ -180,20 +180,19 @@ Feature: core/attempt-waituntil
 Unit tests are generated from this BDD description.
 */
 
-/* eslint-disable @typescript-eslint/prefer-promise-reject-errors -- abort reasons and defects are arbitrary values by design */
 /* eslint-disable @typescript-eslint/unbound-method -- OpContext members are methods meant to be destructured by bodies */
-import { describe, expect, it } from "@rstest/core";
-import { op } from "../src/op.ts";
-import { run } from "../src/run.ts";
-import { Tagged } from "../src/tagged.ts";
-import type { Result } from "../src/result.ts";
-import type { Op, RunContext } from "../src/types.ts";
-import { deferred } from "./support/deferred.ts";
-import { manualClock } from "./support/manual-clock.ts";
-import { flushAll } from "./support/ops.ts";
-import { collectUnhandled, settledProbe } from "./support/unhandled.ts";
+import { describe, expect, it } from '@rstest/core';
+import { op } from '../src/op.ts';
+import { run } from '../src/run.ts';
+import { Tagged } from '../src/tagged.ts';
+import type { Result } from '../src/result.ts';
+import type { Op, RunContext } from '../src/types.ts';
+import { deferred } from './support/deferred.ts';
+import { manualClock } from './support/manual-clock.ts';
+import { flushAll } from './support/ops.ts';
+import { collectUnhandled, settledProbe } from './support/unhandled.ts';
 
-class NotFound extends Tagged("NotFound")<{ id: string }> {}
+class NotFound extends Tagged('NotFound')<{ id: string }> {}
 
 type Work = Promise<Result<unknown, unknown>>;
 type Sink = (work: Work) => void;
@@ -216,26 +215,24 @@ type Ctx = RunContext & {
   readonly waitUntil?: Sink;
 };
 
-const readAttempt = op("readAttempt")(({ attempt }) =>
-  Promise.resolve(attempt),
-);
+const readAttempt = op('readAttempt')(({ attempt }) => Promise.resolve(attempt));
 
-describe("core/attempt-waituntil", () => {
+describe('core/attempt-waituntil', () => {
   // ---------------------------------------------------------------- attempt
 
-  it("[DL-108] a first call sees attempt 1", async () => {
-    expect(await readAttempt({})).toEqual({ kind: "ok", value: 1 });
+  it('[DL-108] a first call sees attempt 1', async () => {
+    expect(await readAttempt({})).toEqual({ kind: 'ok', value: 1 });
   });
 
-  it("[DL-108] the run context can carry the attempt", async () => {
+  it('[DL-108] the run context can carry the attempt', async () => {
     const ctx: Ctx = { attempt: 3 };
-    expect(await readAttempt({}, ctx)).toEqual({ kind: "ok", value: 3 });
-    expect(await run(readAttempt, {}, ctx)).toEqual({ kind: "ok", value: 3 });
+    expect(await readAttempt({}, ctx)).toEqual({ kind: 'ok', value: 3 });
+    expect(await run(readAttempt, {}, ctx)).toEqual({ kind: 'ok', value: 3 });
   });
 
-  it("[DL-108] the attempt does not change during one run", async () => {
+  it('[DL-108] the attempt does not change during one run', async () => {
     const clock = manualClock();
-    const twice = op("twice")(async (ctx) => {
+    const twice = op('twice')(async (ctx) => {
       const before = ctx.attempt;
       const waiting = ctx.sleep(10);
       await clock.advance(10);
@@ -243,12 +240,12 @@ describe("core/attempt-waituntil", () => {
       return [before, ctx.attempt];
     });
     const ctx: Ctx = { attempt: 2, clock };
-    expect(await twice({}, ctx)).toEqual({ kind: "ok", value: [2, 2] });
+    expect(await twice({}, ctx)).toEqual({ kind: 'ok', value: [2, 2] });
   });
 
-  it("[DL-108] an attempt that is not an integer of 1 or more is refused", async () => {
+  it('[DL-108] an attempt that is not an integer of 1 or more is refused', async () => {
     let started = 0;
-    const probe = op("probe")(() => {
+    const probe = op('probe')(() => {
       started += 1;
       return Promise.resolve(1);
     });
@@ -259,193 +256,206 @@ describe("core/attempt-waituntil", () => {
         (thrown: unknown) => thrown,
       );
       expect(caught).toBeInstanceOf(RangeError);
-      expect((caught as RangeError).message).toContain("attempt");
+      expect((caught as RangeError).message).toContain('attempt');
     }
     expect(started).toBe(0);
   });
 
-  it("[DL-108] a sub-op started with use begins again at attempt 1", async () => {
-    const parent = op("parent")(async ({ use, attempt }) => {
+  it('[DL-108] a sub-op started with use begins again at attempt 1', async () => {
+    const parent = op('parent')(async ({ use, attempt }) => {
       const child = await use(readAttempt);
       return [child, attempt];
     });
     const ctx: Ctx = { attempt: 3 };
-    expect(await parent({}, ctx)).toEqual({ kind: "ok", value: [1, 3] });
+    expect(await parent({}, ctx)).toEqual({ kind: 'ok', value: [1, 3] });
   });
 
   // ---------------------------------------------------------------- waitUntil
 
-  it("[DL-102] the sink receives one promise per call, at once, and the body does not wait for it", async () => {
+  it('[DL-102] the sink receives one promise per call, at once, and the body does not wait for it', async () => {
     const { sink, seen } = recordingSink();
-    const gate = deferred<void>();
+    const gate = deferred<undefined>();
     let detachedStarted = false;
-    const detached = op("detached")(async () => {
+    const detached = op('detached')(async () => {
       detachedStarted = true;
       await gate.promise;
     });
     let seenDuringCall = -1;
     let startedDuringCall = false;
-    const parent = op("parent")(({ waitUntil }) => {
+    const parent = op('parent')(({ waitUntil }) => {
       waitUntil(detached);
       seenDuringCall = seen.length;
       startedDuringCall = detachedStarted;
       return Promise.resolve(7);
     });
     const ctx: Ctx = { waitUntil: sink };
-    expect(await parent({}, ctx)).toEqual({ kind: "ok", value: 7 });
+    expect(await parent({}, ctx)).toEqual({ kind: 'ok', value: 7 });
     expect(seenDuringCall).toBe(1);
     expect(seen[0]).toBeInstanceOf(Promise);
     expect(startedDuringCall).toBe(true);
     expect(settledProbe(seen[0] as Work).isDone()).toBe(false);
-    gate.resolve();
+    gate.resolve(undefined);
     await seen[0];
   });
 
-  it("[DL-102] the detached op gets the same deps and the same clock and random", async () => {
+  it('[DL-102] the detached op gets the same deps and the same clock and random', async () => {
     const { sink, seen } = recordingSink();
     const clock = manualClock(500);
     const random = (): number => 0.25;
-    const detached = op<{ deps: { tag: string } }>("detached")(
-      ({ deps, now, random: roll }) =>
-        Promise.resolve([deps.tag, now(), roll()]),
+    const detached = op<{ deps: { tag: string } }>('detached')(({ deps, now, random: roll }) =>
+      Promise.resolve([deps.tag, now(), roll()]),
     );
-    const parent = op<{ deps: { tag: string } }>("parent")(({ waitUntil }) => {
+    const parent = op<{ deps: { tag: string } }>('parent')(({ waitUntil }) => {
       waitUntil(detached);
       return Promise.resolve(null);
     });
     const ctx: Ctx = { waitUntil: sink, clock, random };
-    await parent({ tag: "d" }, ctx);
-    expect(await seen[0]).toEqual({ kind: "ok", value: ["d", 500, 0.25] });
+    await parent({ tag: 'd' }, ctx);
+    expect(await seen[0]).toEqual({ kind: 'ok', value: ['d', 500, 0.25] });
   });
 
-  it("[DL-102] the work promise resolves to the detached op’s Result", async () => {
+  it('[DL-102] the work promise resolves to the detached op’s Result', async () => {
     const { sink, seen } = recordingSink();
-    const detached = op("detached")(() => Promise.resolve(5));
-    const parent = op("parent")(({ waitUntil }) => {
+    const detached = op('detached')(() => Promise.resolve(5));
+    const parent = op('parent')(({ waitUntil }) => {
       waitUntil(detached);
       return Promise.resolve(null);
     });
-    await parent({}, { waitUntil: sink } as Ctx);
-    expect(await seen[0]).toEqual({ kind: "ok", value: 5 });
+    await parent({}, { waitUntil: sink });
+    expect(await seen[0]).toEqual({ kind: 'ok', value: 5 });
   });
 
-  it("[DL-102] a typed failure of detached work is seen in the promise and does not touch the caller", async () => {
+  it('[DL-102] a typed failure of detached work is seen in the promise and does not touch the caller', async () => {
     const { sink, seen } = recordingSink();
-    const error = new NotFound({ id: "x" });
-    const detached = op<{ errors: NotFound }>("detached")(({ fail }) =>
-      fail(error),
-    );
-    const parent = op("parent")(({ waitUntil }) => {
+    const error = new NotFound({ id: 'x' });
+    const detached = op<{ errors: NotFound }>('detached')(({ fail }) => fail(error));
+    const parent = op('parent')(({ waitUntil }) => {
       waitUntil(detached);
-      return Promise.resolve("done");
+      return Promise.resolve('done');
     });
     const unhandled = await collectUnhandled(async () => {
-      expect(await parent({}, { waitUntil: sink } as Ctx)).toEqual({
-        kind: "ok",
-        value: "done",
+      expect(await parent({}, { waitUntil: sink })).toEqual({
+        kind: 'ok',
+        value: 'done',
       });
-      expect(await seen[0]).toEqual({ kind: "failure", error });
+      expect(await seen[0]).toEqual({ kind: 'failure', error });
     });
     expect(unhandled).toEqual([]);
   });
 
-  it("[DL-102] a thrown value of detached work is a defect in the promise, never an unhandled rejection", async () => {
+  it('[DL-102] a thrown value of detached work is a defect in the promise, never an unhandled rejection', async () => {
     const { sink, seen } = recordingSink();
-    const boom = new Error("boom");
-    const detached = op("detached")<never>(() => Promise.reject(boom));
-    const parent = op("parent")(({ waitUntil }) => {
+    const boom = new Error('boom');
+    const detached = op('detached')<never>(() => Promise.reject(boom));
+    const parent = op('parent')(({ waitUntil }) => {
       waitUntil(detached);
-      return Promise.resolve("done");
+      return Promise.resolve('done');
     });
     const unhandled = await collectUnhandled(async () => {
-      expect(await parent({}, { waitUntil: sink } as Ctx)).toEqual({
-        kind: "ok",
-        value: "done",
+      expect(await parent({}, { waitUntil: sink })).toEqual({
+        kind: 'ok',
+        value: 'done',
       });
-      expect(await seen[0]).toEqual({ kind: "defect", defect: boom });
+      expect(await seen[0]).toEqual({ kind: 'defect', defect: boom });
     });
     expect(unhandled).toEqual([]);
   });
 
-  it("[DL-102] aborting the caller does not abort detached work", async () => {
+  it('[DL-102] aborting the caller does not abort detached work', async () => {
     const { sink, seen } = recordingSink();
-    const gate = deferred<void>();
-    const started = deferred<void>();
+    const gate = deferred<undefined>();
+    const started = deferred<undefined>();
     let detachedSignal: AbortSignal | undefined;
-    const detached = op("detached")(async ({ signal }) => {
+    const detached = op('detached')(async ({ signal }) => {
       detachedSignal = signal;
-      started.resolve();
+      started.resolve(undefined);
       await gate.promise;
-      return "finished";
+      return 'finished';
     });
-    const parent = op("parent")(async ({ waitUntil, signal }) => {
+    const parent = op('parent')(async ({ waitUntil, signal }) => {
       waitUntil(detached);
       await new Promise<void>((resolve) => {
-        signal.addEventListener("abort", () => resolve(), { once: true });
+        signal.addEventListener(
+          'abort',
+          () => {
+            resolve();
+          },
+          { once: true },
+        );
       });
-      return "parent";
+      return 'parent';
     });
     const controller = new AbortController();
-    const running = run(parent, {}, {
-      signal: controller.signal,
-      waitUntil: sink,
-    } as Ctx);
+    const running = run(
+      parent,
+      {},
+      {
+        signal: controller.signal,
+        waitUntil: sink,
+      },
+    );
     await started.promise;
-    controller.abort("stop");
+    controller.abort('stop');
     await running;
     expect(detachedSignal?.aborted).toBe(false);
-    gate.resolve();
-    expect(await seen[0]).toEqual({ kind: "ok", value: "finished" });
+    gate.resolve(undefined);
+    expect(await seen[0]).toEqual({ kind: 'ok', value: 'finished' });
   });
 
-  it("[DL-102] detached work can start more detached work through the same sink", async () => {
+  it('[DL-102] detached work can start more detached work through the same sink', async () => {
     const { sink, seen } = recordingSink();
-    const inner = op("inner")(() => Promise.resolve("in"));
-    const outer = op("outer")(({ waitUntil }) => {
+    const inner = op('inner')(() => Promise.resolve('in'));
+    const outer = op('outer')(({ waitUntil }) => {
       waitUntil(inner);
-      return Promise.resolve("out");
+      return Promise.resolve('out');
     });
-    const parent = op("parent")(({ waitUntil }) => {
+    const parent = op('parent')(({ waitUntil }) => {
       waitUntil(outer);
       return Promise.resolve(null);
     });
-    await parent({}, { waitUntil: sink } as Ctx);
+    await parent({}, { waitUntil: sink });
     await flushAll();
     expect(seen.length).toBe(2);
-    expect(await seen[0]).toEqual({ kind: "ok", value: "out" });
-    expect(await seen[1]).toEqual({ kind: "ok", value: "in" });
+    expect(await seen[0]).toEqual({ kind: 'ok', value: 'out' });
+    expect(await seen[1]).toEqual({ kind: 'ok', value: 'in' });
   });
 
-  it("[DL-102] a sink that refuses (capacity) makes waitUntil throw the same value, and the op does not start", async () => {
-    const full = new RangeError("background queue is full");
+  it('[DL-102] a sink that refuses (capacity) makes waitUntil throw the same value, and the op does not start', async () => {
+    const full = new RangeError('background queue is full');
     let started = false;
-    const detached = op("detached")(() => {
+    const detached = op('detached')(() => {
       started = true;
       return Promise.resolve(1);
     });
-    const parent = op("parent")(({ waitUntil }) => {
+    const parent = op('parent')(({ waitUntil }) => {
       waitUntil(detached);
       return Promise.resolve(1);
     });
     const refuse: Sink = () => {
       throw full;
     };
-    const outcome = await run(parent, {}, { waitUntil: refuse } as Ctx);
-    expect(outcome).toEqual({ kind: "defect", defect: full });
+    const outcome = await run(parent, {}, { waitUntil: refuse });
+    expect(outcome).toEqual({ kind: 'defect', defect: full });
     expect(started).toBe(false);
   });
 
-  it("[DL-102] waitUntil on a context that is already aborted throws the abort reason", async () => {
+  it('[DL-102] waitUntil on a context that is already aborted throws the abort reason', async () => {
     const { sink, seen } = recordingSink();
     let started = false;
-    const detached = op("detached")(() => {
+    const detached = op('detached')(() => {
       started = true;
       return Promise.resolve(1);
     });
     let thrown: unknown;
-    const parent = op("parent")(async ({ waitUntil, signal }) => {
+    const parent = op('parent')(async ({ waitUntil, signal }) => {
       await new Promise<void>((resolve) => {
-        signal.addEventListener("abort", () => resolve(), { once: true });
+        signal.addEventListener(
+          'abort',
+          () => {
+            resolve();
+          },
+          { once: true },
+        );
       });
       try {
         waitUntil(detached);
@@ -455,23 +465,26 @@ describe("core/attempt-waituntil", () => {
       return 1;
     });
     const controller = new AbortController();
-    const running = parent({}, {
-      signal: controller.signal,
-      waitUntil: sink,
-    } as Ctx);
-    controller.abort("stop");
+    const running = parent(
+      {},
+      {
+        signal: controller.signal,
+        waitUntil: sink,
+      },
+    );
+    controller.abort('stop');
     await running.catch(() => undefined);
-    expect(thrown).toBe("stop");
+    expect(thrown).toBe('stop');
     expect(seen.length).toBe(0);
     expect(started).toBe(false);
   });
 
-  it("[DL-102] without a sink, run resolves only after the detached work has settled", async () => {
-    const gate = deferred<void>();
-    const detached = op("detached")(async () => {
+  it('[DL-102] without a sink, run resolves only after the detached work has settled', async () => {
+    const gate = deferred<undefined>();
+    const detached = op('detached')(async () => {
       await gate.promise;
     });
-    const parent = op("parent")(({ waitUntil }) => {
+    const parent = op('parent')(({ waitUntil }) => {
       waitUntil(detached);
       return Promise.resolve(1);
     });
@@ -479,130 +492,128 @@ describe("core/attempt-waituntil", () => {
     const probe = settledProbe(running);
     await flushAll();
     expect(probe.isDone()).toBe(false);
-    gate.resolve();
-    expect(await running).toEqual({ kind: "ok", value: 1 });
+    gate.resolve(undefined);
+    expect(await running).toEqual({ kind: 'ok', value: 1 });
   });
 
-  it("[DL-102] without a sink, a failing or throwing detached op does not change the run’s result", async () => {
-    const detached = op("detached")<never>(() =>
-      Promise.reject(new Error("boom")),
-    );
-    const parent = op("parent")(({ waitUntil }) => {
+  it('[DL-102] without a sink, a failing or throwing detached op does not change the run’s result', async () => {
+    const detached = op('detached')<never>(() => Promise.reject(new Error('boom')));
+    const parent = op('parent')(({ waitUntil }) => {
       waitUntil(detached);
       return Promise.resolve(1);
     });
     const unhandled = await collectUnhandled(async () => {
-      expect(await run(parent, {})).toEqual({ kind: "ok", value: 1 });
+      expect(await run(parent, {})).toEqual({ kind: 'ok', value: 1 });
     });
     expect(unhandled).toEqual([]);
   });
 
-  it("[DL-102] with a sink of the caller’s, run does not wait for detached work", async () => {
+  it('[DL-102] with a sink of the caller’s, run does not wait for detached work', async () => {
     const { sink, seen } = recordingSink();
-    const gate = deferred<void>();
-    const detached = op("detached")(async () => {
+    const gate = deferred<undefined>();
+    const detached = op('detached')(async () => {
       await gate.promise;
     });
-    const parent = op("parent")(({ waitUntil }) => {
+    const parent = op('parent')(({ waitUntil }) => {
       waitUntil(detached);
       return Promise.resolve(1);
     });
-    expect(await run(parent, {}, { waitUntil: sink } as Ctx)).toEqual({
-      kind: "ok",
+    expect(await run(parent, {}, { waitUntil: sink })).toEqual({
+      kind: 'ok',
       value: 1,
     });
     expect(settledProbe(seen[0] as Work).isDone()).toBe(false);
-    gate.resolve();
+    gate.resolve(undefined);
     await seen[0];
   });
 
-  it("[DL-102] the detached op sees attempt 1", async () => {
+  it('[DL-102] the detached op sees attempt 1', async () => {
     const { sink, seen } = recordingSink();
-    const detached = op("detached")(({ attempt }) => Promise.resolve(attempt));
-    const parent = op("parent")(({ waitUntil, attempt }) => {
+    const detached = op('detached')(({ attempt }) => Promise.resolve(attempt));
+    const parent = op('parent')(({ waitUntil, attempt }) => {
       waitUntil(detached);
       return Promise.resolve(attempt);
     });
     const ctx: Ctx = { attempt: 3, waitUntil: sink };
-    expect(await parent({}, ctx)).toEqual({ kind: "ok", value: 3 });
-    expect(await seen[0]).toEqual({ kind: "ok", value: 1 });
+    expect(await parent({}, ctx)).toEqual({ kind: 'ok', value: 3 });
+    expect(await seen[0]).toEqual({ kind: 'ok', value: 1 });
   });
 
-  it("[DL-102] a sub-op started with use reaches the same sink", async () => {
+  it('[DL-102] a sub-op started with use reaches the same sink', async () => {
     const { sink, seen } = recordingSink();
-    const detached = op("detached")(() => Promise.resolve("later"));
-    const child = op("child")(({ waitUntil }) => {
+    const detached = op('detached')(() => Promise.resolve('later'));
+    const child = op('child')(({ waitUntil }) => {
       waitUntil(detached);
       return Promise.resolve(null);
     });
-    const parent = op("parent")(async ({ use }) => {
+    const parent = op('parent')(async ({ use }) => {
       await use(child);
-      return "parent";
+      return 'parent';
     });
-    expect(await parent({}, { waitUntil: sink } as Ctx)).toEqual({
-      kind: "ok",
-      value: "parent",
+    expect(await parent({}, { waitUntil: sink })).toEqual({
+      kind: 'ok',
+      value: 'parent',
     });
     expect(seen.length).toBe(1);
-    expect(await seen[0]).toEqual({ kind: "ok", value: "later" });
+    expect(await seen[0]).toEqual({ kind: 'ok', value: 'later' });
   });
 
-  it("[DL-102] without a sink, run also waits for detached work that a use child started", async () => {
-    const gate = deferred<void>();
-    const detached = op("detached")(async () => {
+  it('[DL-102] without a sink, run also waits for detached work that a use child started', async () => {
+    const gate = deferred<undefined>();
+    const detached = op('detached')(async () => {
       await gate.promise;
     });
-    const child = op("child")(({ waitUntil }) => {
+    const child = op('child')(({ waitUntil }) => {
       waitUntil(detached);
       return Promise.resolve(null);
     });
-    const parent = op("parent")(async ({ use }) => {
+    const parent = op('parent')(async ({ use }) => {
       await use(child);
-      return "parent";
+      return 'parent';
     });
     const running = run(parent, {});
     const probe = settledProbe(running);
     await flushAll();
     expect(probe.isDone()).toBe(false);
-    gate.resolve();
-    expect(await running).toEqual({ kind: "ok", value: "parent" });
+    gate.resolve(undefined);
+    expect(await running).toEqual({ kind: 'ok', value: 'parent' });
   });
 
-  it("[DL-102] without a sink, run also waits for detached work that was started during the join", async () => {
-    const first = deferred<void>();
-    const second = deferred<void>();
-    const inner = op("inner")(async () => {
+  it('[DL-102] without a sink, run also waits for detached work that was started during the join', async () => {
+    const first = deferred<undefined>();
+    const second = deferred<undefined>();
+    const inner = op('inner')(async () => {
       await second.promise;
     });
-    const outer = op("outer")(async ({ waitUntil }) => {
+    const outer = op('outer')(async ({ waitUntil }) => {
       await first.promise;
       waitUntil(inner);
     });
-    const parent = op("parent")(({ waitUntil }) => {
+    const parent = op('parent')(({ waitUntil }) => {
       waitUntil(outer);
-      return Promise.resolve("parent");
+      return Promise.resolve('parent');
     });
     const running = run(parent, {});
     const probe = settledProbe(running);
     await flushAll();
-    first.resolve();
+    first.resolve(undefined);
     await flushAll();
     expect(probe.isDone()).toBe(false);
-    second.resolve();
-    expect(await running).toEqual({ kind: "ok", value: "parent" });
+    second.resolve(undefined);
+    expect(await running).toEqual({ kind: 'ok', value: 'parent' });
   });
 
-  it("[B-Effect-coreconc01-06] the join keeps the caller’s context object", async () => {
-    const gate = deferred<void>();
-    const detached = op("detached")(async () => {
+  it('[B-Effect-coreconc01-06] the join keeps the caller’s context object', async () => {
+    const gate = deferred<undefined>();
+    const detached = op('detached')(async () => {
       await gate.promise;
     });
-    const inner = op("inner")(({ waitUntil }) => {
+    const inner = op('inner')(({ waitUntil }) => {
       waitUntil(detached);
       return Promise.resolve(1);
     });
     const seenContexts: unknown[] = [];
-    const spy: Op<number, never> = (deps, received) => {
+    const spy: Op<number> = (deps, received) => {
       seenContexts.push(received);
       return inner(deps, received);
     };
@@ -613,59 +624,55 @@ describe("core/attempt-waituntil", () => {
     expect(seenContexts).toHaveLength(1);
     expect(seenContexts[0]).toBe(ctx);
     expect(probe.isDone()).toBe(false);
-    gate.resolve();
-    expect(await running).toEqual({ kind: "ok", value: 1 });
+    gate.resolve(undefined);
+    expect(await running).toEqual({ kind: 'ok', value: 1 });
   });
 
-  it("[DL-102] only an op is accepted", async () => {
-    const fine = op("fine")(() => Promise.resolve(1));
-    const failing = op<{ errors: NotFound }>("failing")(({ fail }) =>
-      fail(new NotFound({ id: "x" })),
+  it('[DL-102] only an op is accepted', async () => {
+    const fine = op('fine')(() => Promise.resolve(1));
+    const failing = op<{ errors: NotFound }>('failing')(({ fail }) =>
+      fail(new NotFound({ id: 'x' })),
     );
-    const needsTag = op<{ deps: { tag: string } }>("needsTag")(({ deps }) =>
+    const needsTag = op<{ deps: { tag: string } }>('needsTag')(({ deps }) =>
       Promise.resolve(deps.tag),
     );
     const { sink, seen } = recordingSink();
-    const parent = op("parent")(({ waitUntil }) => {
+    const parent = op('parent')(({ waitUntil }) => {
       waitUntil(fine);
       return Promise.resolve(null);
     });
     // Never called: only the compiler looks at these bodies.
-    const refused = op("refused")(({ waitUntil }) => {
+    const refused = op('refused')(({ waitUntil }) => {
       // @ts-expect-error a promise is not an op
       waitUntil(Promise.resolve(1));
       // @ts-expect-error a plain function is not an op
       waitUntil(() => 1);
       return Promise.resolve(null);
     });
-    const typedError = op("typedError")(({ waitUntil }) => {
+    const typedError = op('typedError')(({ waitUntil }) => {
       waitUntil(failing);
       return Promise.resolve(null);
     });
-    const missingDeps = op("missingDeps")(({ waitUntil }) => {
+    const missingDeps = op('missingDeps')(({ waitUntil }) => {
       // @ts-expect-error the context declares no deps, the detached op needs { tag }
       waitUntil(needsTag);
       return Promise.resolve(null);
     });
-    const wrongDeps = op<{ deps: { other: number } }>("wrongDeps")(({
-      waitUntil,
-    }) => {
+    const wrongDeps = op<{ deps: { other: number } }>('wrongDeps')(({ waitUntil }) => {
       // @ts-expect-error the context declares { other }, the detached op needs { tag }
       waitUntil(needsTag);
       return Promise.resolve(null);
     });
-    const declaredDeps = op<{ deps: { tag: string } }>("declaredDeps")(({
-      waitUntil,
-    }) => {
+    const declaredDeps = op<{ deps: { tag: string } }>('declaredDeps')(({ waitUntil }) => {
       waitUntil(needsTag);
       return Promise.resolve(null);
     });
-    expect(typeof refused).toBe("function");
-    expect(typeof typedError).toBe("function");
-    expect(typeof missingDeps).toBe("function");
-    expect(typeof wrongDeps).toBe("function");
-    expect(typeof declaredDeps).toBe("function");
-    await parent({}, { waitUntil: sink } as Ctx);
+    expect(typeof refused).toBe('function');
+    expect(typeof typedError).toBe('function');
+    expect(typeof missingDeps).toBe('function');
+    expect(typeof wrongDeps).toBe('function');
+    expect(typeof declaredDeps).toBe('function');
+    await parent({}, { waitUntil: sink });
     expect(seen.length).toBe(1);
   });
 });
