@@ -11,7 +11,7 @@ Target: `z.check<T>(fn)` from `zod/mini` (DL-104). The filter function is kept a
 z.check<T>((ctx) => {
   const message = (F)(ctx.value);
   if (typeof message === 'string') {
-    ctx.issues.push({ code: 'custom', input: ctx.value, message });
+    ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true });
   }
 })
 ```
@@ -25,7 +25,7 @@ Why the behaviour is the same: an Effect filter passes when it returns `true` an
 Anything else (`return false`, `return describe(value)`, a result of unknown type, a parameter that cannot be typed) is not provable: `fallbackFilter`, code unchanged. A single expression `test || 'literal'` or `test ? true : 'literal'` keeps the T-1505 form `z.refine` (`autoFilter`); the new form is reported as `autoFilterCheck`.
 
 New message ids and texts (what is wrong, then Fix):
-- `autoFilterCheck`: "A filter that returns `true` or a message, written as a block or with a computed message, is a custom check. Fix: `z.check<T>((ctx) => { ... ctx.issues.push({ code: 'custom', input: ctx.value, message }) })`, with the function kept as it is."
+- `autoFilterCheck`: "A filter that returns `true` or a message, written as a block or with a computed message, is a custom check. Fix: `z.check<T>((ctx) => { ... ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true }) })`, with the function kept as it is."
 
 Changed behaviour of an existing id:
 - `autoMissingKey` when the missing-key text and the type text are the same string (compared by value; quote style does not matter): there is nothing to tell apart, so the output is `z.string({ error: 'text' })` with the type text exactly as written. The callback is written only when the two texts differ (⚑ S4-09, default a, unchanged). The `fallbackFilter` text stays as in T-1505.
@@ -67,7 +67,7 @@ const isHttpUrl = z.check<string>((ctx) => {
   return value.startsWith('http') || 'url must be a valid http/https URL';
 })(ctx.value);
   if (typeof message === 'string') {
-    ctx.issues.push({ code: 'custom', input: ctx.value, message });
+    ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true });
   }
 });
 ```
@@ -92,7 +92,7 @@ const isTimestamp = z.check<string>((ctx) => {
   return !Number.isNaN(timestamp.getTime()) || 'timestamp must be a valid timestamp';
 })(ctx.value);
   if (typeof message === 'string') {
-    ctx.issues.push({ code: 'custom', input: ctx.value, message });
+    ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true });
   }
 });
 ```
@@ -111,7 +111,7 @@ const shortEnough = Schema.makeFilter<string>((value) => value.length <= 10 || `
 const shortEnough = z.check<string>((ctx) => {
   const message = ((value: string) => value.length <= 10 || `Too long: ${value.length} characters`)(ctx.value);
   if (typeof message === 'string') {
-    ctx.issues.push({ code: 'custom', input: ctx.value, message });
+    ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true });
   }
 });
 ```
@@ -131,7 +131,7 @@ const notBlank = Schema.makeFilter<string>((value: string) => (value.trim() !== 
 const notBlank = z.check<string>((ctx) => {
   const message = ((value: string) => (value.trim() !== '' ? true : 'Field ' + 'is blank'))(ctx.value);
   if (typeof message === 'string') {
-    ctx.issues.push({ code: 'custom', input: ctx.value, message });
+    ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true });
   }
 });
 ```
@@ -155,7 +155,7 @@ const Email = z.string().check(z.check<string>((ctx) => {
   return value.includes('@') || 'Invalid email';
 })(ctx.value);
   if (typeof message === 'string') {
-    ctx.issues.push({ code: 'custom', input: ctx.value, message });
+    ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true });
   }
 }));
 ```
@@ -271,7 +271,7 @@ const isHttpUrl = z.check<string>((ctx) => {
   return value.startsWith('http') || 'url must be a valid http/https URL';
 })(ctx.value);
   if (typeof message === 'string') {
-    ctx.issues.push({ code: 'custom', input: ctx.value, message });
+    ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true });
   }
 });
 
@@ -303,7 +303,7 @@ const checkOf = (type: string, fn: string): string =>
     `z.check<${type}>((ctx) => {`,
     `  const message = (${fn})(ctx.value);`,
     "  if (typeof message === 'string') {",
-    "    ctx.issues.push({ code: 'custom', input: ctx.value, message });",
+    "    ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true });",
     '  }',
     '})',
   );
