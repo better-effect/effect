@@ -414,6 +414,14 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
         'This handler reads the cause structure, which is flat here',
         'Switch on `kind` of the result and read `error`, `defect`, `reason` or `errors` yourself; see `#compensation-settle`',
       ],
+      autoDefectText: [
+        'Rendering a thrown value as text needs no cause',
+        'Write `x instanceof Error ? x.stack ?? x.message : String(x)` (⚑ S4-08, default a); see `#error-handling`',
+      ],
+      fallbackCausePretty: [
+        'A cause has no counterpart here',
+        'Read the thrown value from the `defect` member of `settle(op)` and write the text by hand, or move the code that builds the value out of the call so it can be read twice; see `#error-handling`',
+      ],
       pendingInner: [
         'An argument still holds an Effect call that another migration rule rewrites first',
         'Keep this call as it is, because the inner rule converts it first, then run this rule again',
@@ -1861,5 +1869,102 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
 ];
 
+// ---- T-1505 migrate-schema rows (kept as one separate block; merge after T-1504 and #215) ----
+const SEE_RULE = 'see `#rule-migrate-schema`';
+const SCHEMA_MIGRATE_ROWS: readonly CatalogueRow[] = [
+  migrate(
+    'migrate-schema',
+    'Effect Schema values, decoding and issue reads become zod/mini and @better-effect/schema',
+    'fix',
+    {
+      autoStruct: [
+        'An Effect struct schema has a direct counterpart',
+        `Write \`z.object({ ... })\` from \`zod/mini\`; ${SEE_RULE}`,
+      ],
+      autoString: [
+        'An Effect string schema has a direct counterpart',
+        `Write \`z.string()\`; ${SEE_RULE}`,
+      ],
+      autoOptionalKey: [
+        'An optional key is an optional schema in the shape',
+        `Write \`z.optional(schema)\`; ${SEE_RULE}`,
+      ],
+      autoAnnotate: [
+        'A custom message is the `error` parameter of the schema',
+        `Write \`z.string({ error: 'message' })\`, or \`z.object(shape, { error: 'message' })\`; ${SEE_RULE}`,
+      ],
+      autoMissingKey: [
+        'A message for a missing key is an `error` callback that looks at the input',
+        `Write \`z.string({ error: (issue) => (issue.input === undefined ? 'missing key message' : 'type message') })\`, or \`z.string({ error: 'text' })\` when both messages are the same; ${SEE_RULE}`,
+      ],
+      fallbackAnnotate: [
+        'This annotation has no counterpart',
+        `Keep the text in a comment, or write the schema by hand; ${SEE_RULE}`,
+      ],
+      autoNonEmpty: [
+        'A non-empty check is a minimum length of one',
+        `Write \`z.minLength(1, { error: 'message' })\`; ${SEE_RULE}`,
+      ],
+      autoFilter: [
+        'A filter that returns `true` or a message is a refinement',
+        `Write \`z.refine<T>(test, { error: 'message' })\`; ${SEE_RULE}`,
+      ],
+      autoFilterCheck: [
+        'A filter that returns `true` or a message, written as a block or with a computed message, is a custom check',
+        `Write \`z.check<T>((ctx) => { ... ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true }) })\`, with the function kept as it is; ${SEE_RULE}`,
+      ],
+      fallbackFilter: [
+        'This filter builds its message at run time',
+        `Write a \`z.check\` that pushes the issue by hand; ${SEE_RULE}`,
+      ],
+      autoSchemaType: [
+        'The decoded and encoded types come from the zod types',
+        `Write \`z.infer<typeof S>\` and \`z.input<typeof S>\`; ${SEE_RULE}`,
+      ],
+      autoDecode: [
+        'Decoding unknown input is an op that fails with `ParseError`',
+        `Write \`decode(schema)(input)\` from \`@better-effect/schema\`; ${SEE_RULE}`,
+      ],
+      fallbackDecodeSync: [
+        'A parse that throws has no counterpart',
+        `Write \`decode(schema)(input)\` inside an op, then handle \`ParseError\`; ${SEE_RULE}`,
+      ],
+      autoSchemaError: [
+        'The schema error is `ParseError`',
+        `Write \`ParseError\` from \`@better-effect/schema\`; ${SEE_RULE}`,
+      ],
+      autoErrorIssues: [
+        'The parse error carries a flat list `issues`',
+        `Read \`error.issues\`; ${SEE_RULE}`,
+      ],
+      autoIssueFormatter: [
+        'The standard-schema formatter is not needed, the issues are already flat',
+        `Delete the formatter; ${SEE_RULE}`,
+      ],
+      autoIssueRead: [
+        'The first issue message is read from `issues` directly',
+        `Write \`error.issues[0]?.message\`; ${SEE_RULE}`,
+      ],
+      autoIssueFormat: [
+        'Formatting the whole issue list can expose the rejected input',
+        `Write \`formatIssues(error.issues, { includeInput: true })\` and check that the input is not secret; ${SEE_RULE}`,
+      ],
+      fallbackIssueFormatter: [
+        'This formatter is used as a value',
+        `Call \`formatIssues(issues)\` by hand; ${SEE_RULE}`,
+      ],
+      fallbackTransform: [
+        'A transformation, class, brand or tagged struct has no automatic rewrite',
+        `Write a \`z.codec\` or keep a stub, and read the report entry; ${SEE_RULE}`,
+      ],
+    },
+  ),
+];
+// ---- end of the T-1505 block ----
+
 /** All rows in catalogue order: migrate rows first, then enforcers and borrowed rules. */
-export const ALL_ROWS: readonly CatalogueRow[] = [...MIGRATE_ROWS, ...ENFORCE_ROWS];
+export const ALL_ROWS: readonly CatalogueRow[] = [
+  ...MIGRATE_ROWS,
+  ...SCHEMA_MIGRATE_ROWS,
+  ...ENFORCE_ROWS,
+];

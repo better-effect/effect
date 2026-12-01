@@ -152,6 +152,12 @@ const RULE_META: Readonly<Partial<Record<RuleId, Meta>>> = {
     deviations: ['DV-21'],
     decisions: ['DL-03'],
   },
+  'migrate-schema': {
+    group: 'MG-09',
+    outcome: 'inferred',
+    confidence: 'medium',
+    decisions: ['DL-104', 'DL-106', 'D-32'],
+  },
   'migrate-logging': {
     group: 'MG-16',
     outcome: 'defaulted',
@@ -287,6 +293,112 @@ function many(module: string, members: readonly string[], spec: Spec): readonly 
 }
 
 const E = 'Effect';
+
+// ---- T-1505 migrate-schema mapping rows (one separate block; merge after T-1504 and #215) ----
+const SCHEMA_SEED_ENTRIES: readonly MappingEntry[] = [
+  build('Schema', 'Struct', {
+    replacement: 'z.object({ ... })',
+    target: '@better-effect/schema',
+    introduces: [],
+    fix: 'auto',
+    rule: 'migrate-schema',
+    anchor: 'rule-migrate-schema',
+    source: 'docs/architecture/arc42/G2.md',
+  }),
+  build('Schema', 'String', {
+    replacement: 'z.string()',
+    target: '@better-effect/schema',
+    introduces: [],
+    fix: 'auto',
+    rule: 'migrate-schema',
+    anchor: 'rule-migrate-schema',
+    source: 'docs/architecture/arc42/G2.md',
+  }),
+  build('Schema', 'optionalKey', {
+    replacement: 'z.optional(schema)',
+    target: '@better-effect/schema',
+    introduces: [],
+    fix: 'auto',
+    rule: 'migrate-schema',
+    anchor: 'rule-migrate-schema',
+    source: 'docs/architecture/arc42/G2.md',
+  }),
+  build('Schema', 'annotate', {
+    replacement: 'the error parameter of the zod/mini schema',
+    target: '@better-effect/schema',
+    introduces: [],
+    fix: 'auto',
+    rule: 'migrate-schema',
+    anchor: 'rule-migrate-schema',
+    source: 'docs/architecture/arc42/G2.md',
+  }),
+  build('Schema', 'annotateKey', {
+    replacement: 'an error callback that checks issue.input === undefined',
+    target: '@better-effect/schema',
+    introduces: [],
+    fix: 'auto',
+    rule: 'migrate-schema',
+    anchor: 'rule-migrate-schema',
+    source: 'docs/architecture/arc42/G2.md',
+  }),
+  build('Schema', 'isNonEmpty', {
+    replacement: 'z.minLength(1, { error })',
+    target: '@better-effect/schema',
+    introduces: [],
+    fix: 'auto',
+    rule: 'migrate-schema',
+    anchor: 'rule-migrate-schema',
+    source: 'docs/architecture/arc42/G2.md',
+  }),
+  build('Schema', 'makeFilter', {
+    replacement: 'z.refine<T>(test, { error })',
+    target: '@better-effect/schema',
+    introduces: [],
+    fix: 'auto',
+    rule: 'migrate-schema',
+    anchor: 'rule-migrate-schema',
+    source: 'docs/architecture/arc42/G2.md',
+  }),
+  build('Schema', 'Type', {
+    replacement: 'z.infer<typeof S> and z.input<typeof S>',
+    target: '@better-effect/schema',
+    introduces: [],
+    fix: 'auto',
+    rule: 'migrate-schema',
+    anchor: 'rule-migrate-schema',
+    type: true,
+    source: 'docs/architecture/arc42/G2.md',
+  }),
+  build('Schema', 'decodeUnknownEffect', {
+    replacement: 'decode(schema)',
+    target: '@better-effect/schema',
+    introduces: [],
+    fix: 'auto',
+    rule: 'migrate-schema',
+    anchor: 'rule-migrate-schema',
+    source: 'docs/architecture/arc42/G2.md',
+  }),
+  build('Schema', 'SchemaError', {
+    replacement: 'ParseError',
+    target: '@better-effect/schema',
+    introduces: [],
+    fix: 'auto',
+    rule: 'migrate-schema',
+    anchor: 'rule-migrate-schema',
+    type: true,
+    source: 'docs/architecture/arc42/G2.md',
+  }),
+  build('SchemaIssue', 'makeFormatterStandardSchemaV1', {
+    replacement: 'error.issues, or formatIssues(error.issues, { includeInput: true })',
+    target: '@better-effect/schema',
+    introduces: [],
+    fix: 'auto',
+    rule: 'migrate-schema',
+    anchor: 'rule-migrate-schema',
+    source: 'docs/architecture/arc42/G2.md',
+  }),
+];
+// ---- end of the T-1505 block ----
 
 /** Hand-written seed of the mapping table (the rows with a dedicated migration rule). */
 export const SEED_ENTRIES: readonly MappingEntry[] = [
@@ -529,6 +641,14 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     rule: 'migrate-error-handling',
     anchor: 'compensation-settle',
     source: 'C08:2506-2539',
+  }),
+  ...many('Cause', ['pretty'], {
+    replacement: 'x instanceof Error ? x.stack ?? x.message : String(x) (S4-08, default a)',
+    introduces: [],
+    fix: 'auto',
+    rule: 'migrate-error-handling',
+    anchor: 'error-handling',
+    source: 'C08:943',
   }),
   ...many('Cause', ['squash', 'hasInterruptsOnly'], {
     replacement: 'settle(op) and check the outcome kind',
@@ -839,4 +959,5 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     anchor: 'pipe',
     source: 'C09:670,2192',
   }),
+  ...SCHEMA_SEED_ENTRIES,
 ];
