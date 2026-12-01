@@ -64,7 +64,7 @@
         "packages/cli/src/worktree.ts"
       ],
       "rules": {
-        "@better-effect/no-empty-catch": "off"
+        "no-empty": "off"
       }
     },
     {

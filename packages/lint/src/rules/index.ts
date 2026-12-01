@@ -30,7 +30,7 @@ import { noDurationStringRule } from './no-duration-string.ts';
 import { noDynamicSpanNameRule } from './no-dynamic-span-name.ts';
 import { noEffectDataShapeRule } from './no-effect-data-shape.ts';
 import { noEffectImportRule } from './no-effect-import.ts';
-import { noEmptyCatchRule } from './no-empty-catch.ts';
+import { noEmptyCatchAliasRule } from './no-empty-catch.ts';
 import { noEscapingLeaseValueRule } from './no-escaping-lease-value.ts';
 import { noFailWithoutReturnRule } from './no-fail-without-return.ts';
 import { noFloatingOpRule } from './no-floating-op.ts';
@@ -108,7 +108,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-dynamic-span-name': noDynamicSpanNameRule,
   'no-effect-data-shape': noEffectDataShapeRule,
   'no-effect-import': noEffectImportRule,
-  'no-empty-catch': noEmptyCatchRule,
+  'no-empty-catch': noEmptyCatchAliasRule,
   'no-escaping-lease-value': noEscapingLeaseValueRule,
   'no-fail-without-return': noFailWithoutReturnRule,
   'no-floating-op': noFloatingOpRule,

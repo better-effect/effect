@@ -83,7 +83,7 @@ export default defineConfig([
       'packages/cli/src/upgrade.ts',
       'packages/cli/src/worktree.ts',
     ],
-    rules: { '@better-effect/no-empty-catch': 'off' },
+    rules: { 'no-empty': 'off' },
   },
   // The switch over every Outcome kind is checked exhaustive by its return type; the file is frozen as a test path (T-990).
   {

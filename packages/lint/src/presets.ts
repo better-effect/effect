@@ -162,6 +162,12 @@ export const borrowed: Borrowed = {
   ],
   recommended: [
     {
+      id: 'no-empty',
+      level: 'error',
+      options: [{ allowEmptyCatch: false }],
+      note: 'A catch block is never empty: handle the error (convert it with `recover`, keyed by error name), rethrow it, or say why in a comment.',
+    },
+    {
       id: '@typescript-eslint/no-namespace',
       level: 'warn',
       options: [],
