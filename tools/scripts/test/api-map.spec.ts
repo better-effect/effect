@@ -1,0 +1,320 @@
+/*
+Feature: API map per package (T-1602, tools/scripts/api-map.ts)
+  As a maintainer
+  I want each spec .d.ts compared with the real export list of the package on main, with issues and Drive decisions
+  So that every export is tracked as built, missing or extra
+
+  These unit tests are generated from this BDD description; the tests run on small fixtures in a temp dir.
+
+  Scenario: [AM-01] exports are read from the TypeScript program, with kinds
+    Given a module with a function, const, class, interface and type
+    Then each export is listed with its kind and its 1-based declaration line
+
+  Scenario: [AM-02] barrel re-exports and type-only exports are resolved (edge)
+    Given an index that re-exports by name from other files, some with `export type`
+    Then the names and the kinds of the original declarations are listed, and no `*` is needed
+
+  Scenario: [AM-03] a spec export is built, missing or extra
+    Given a spec and a package entry that share some names
+    Then shared names are built, spec-only names missing, main-only names extra, sorted missing, extra, built
+
+  Scenario: [AM-04] a kind difference is noted
+    Given the spec has a type and main has a const of the same name
+    Then the row is built and its notes say "kind differs: spec type, main const"
+
+  Scenario: [AM-05] tracking fills Issues, Decisions and Notes
+    Given tracking.json with an issue, a decision with offset and line, and a note
+    Then the row links the issue and the Drive document with its offset and line text
+
+  Scenario: [AM-06] empty tracking is fine (valid)
+    Given tracking.json is "{}" or an empty file or absent
+    Then the map is generated with empty Issues and Decisions
+
+  Scenario: [AM-07] a tracking key without an export is listed (renames are noticed)
+    Given tracking names an export or a package key that does not exist
+    Then the README lists it under "tracking entries without an export"
+
+  Scenario: [AM-08] malformed tracking is rejected (invalid)
+    Given tracking.json is not JSON, not an object, or maps a package to a non-object
+    Then parsing throws "invalid tracking.json"
+
+  Scenario: [AM-09] a spec without a package, or a subpath missing from package.json "exports", is "no package yet" (valid)
+    Then every export of that spec is missing and the state says why
+
+  Scenario: [AM-10] a missing specs folder or an unmapped spec file is an error (exceptional)
+    Then generate throws, and main exits 2; an adapter-* file is accepted as a recipe draft
+
+  Scenario: [AM-11] the output is deterministic and main writes the files
+    When it runs twice Then the files are identical, and main writes README.md and one file per spec
+*/
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import type { ExportInfo } from '../api-map.ts';
+import {
+  buildReport,
+  discoverEntries,
+  generate,
+  listExports,
+  main,
+  parseTracking,
+  resolveMainEntry,
+} from '../api-map.ts';
+
+let root = '';
+const write = (file: string, content: string): string => {
+  const full = path.join(root, file);
+  mkdirSync(path.dirname(full), { recursive: true });
+  writeFileSync(full, content);
+  return full;
+};
+const SPECS = 'docs/architecture/specs/api-sources';
+
+/** A workspace with spec "alpha" (package @x/alpha) and spec "beta" (no package). */
+function workspace(tracking?: string): void {
+  write(
+    `${SPECS}/alpha.d.ts`,
+    'export declare function run(): void;\nexport type Mode = "a";\nexport declare const gone: number;\n',
+  );
+  write(`${SPECS}/beta.d.ts`, 'export interface Cfg {}\n');
+  write(
+    'packages/alpha/package.json',
+    JSON.stringify({ name: '@x/alpha', exports: { '.': './src/index.ts' } }),
+  );
+  write(
+    'packages/alpha/src/index.ts',
+    'export function run(): void {}\nexport const Mode = 1;\nexport const added = 2;\n',
+  );
+  write('packages/other/package.json', JSON.stringify({ name: '@x/other', exports: {} }));
+  if (tracking !== undefined) {
+    write('docs/api-map/tracking.json', tracking);
+  }
+}
+const beta = { key: 'beta', spec: 'beta.d.ts' };
+const map = [{ key: 'alpha', spec: 'alpha.d.ts', pkg: '@x/alpha', subpath: '.' }, beta];
+
+beforeEach(() => {
+  root = mkdtempSync(path.join(tmpdir(), 'api-map-'));
+});
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe('listExports', () => {
+  it('[AM-01] lists names, kinds and lines', () => {
+    const file = write(
+      'a.ts',
+      'export function f(): void {}\nexport const c = 1;\nexport class K {}\nexport interface I {}\nexport type T = string;\n',
+    );
+    const found = listExports([file], root).get(file) ?? [];
+    expect(found.map((e) => [e.name, e.kinds.join('+'), e.line])).toEqual([
+      ['f', 'function', 1],
+      ['c', 'const', 2],
+      ['K', 'class', 3],
+      ['I', 'interface', 4],
+      ['T', 'type', 5],
+    ]);
+  });
+
+  it('[AM-02] resolves named and type-only re-exports to the original declaration', () => {
+    write('impl.ts', 'export const value = 1;\nexport interface Shape {}\n');
+    const index = write(
+      'index.ts',
+      "export { value } from './impl.ts';\nexport type { Shape } from './impl.ts';\n",
+    );
+    const found = listExports([index], root).get(index) ?? [];
+    expect(found.map((e) => [e.name, e.kinds.join('+'), e.file])).toEqual([
+      ['value', 'const', 'impl.ts'],
+      ['Shape', 'interface', 'impl.ts'],
+    ]);
+  });
+
+  it('[AM-02] a file with no exports lists nothing', () => {
+    const file = write('empty.d.ts', 'export {};\n');
+    expect(listExports([file], root).get(file)).toEqual([]);
+  });
+
+  it('[AM-10] a file the program cannot read is an error', () => {
+    expect(() => listExports([path.join(root, 'nope.ts')], root)).toThrow('cannot read nope.ts');
+  });
+});
+
+describe('buildReport', () => {
+  const info = (name: string, kind: 'type' | 'const'): ExportInfo => ({
+    name,
+    kinds: [kind],
+    file: 'x.ts',
+    line: 1,
+  });
+  const spec = { key: 'k', spec: 'k.d.ts' };
+
+  it('[AM-03][AM-04] classifies rows and orders missing, extra, built', () => {
+    const report = buildReport(
+      spec,
+      [info('a', 'const'), info('b', 'type'), info('c', 'type')],
+      [info('c', 'const'), info('a', 'const'), info('z', 'const')],
+      {},
+    );
+    expect(report.rows.map((r) => `${r.status}:${r.name}`)).toEqual([
+      'missing:b',
+      'extra:z',
+      'built:a',
+      'built:c',
+    ]);
+  });
+
+  it('[AM-07] tracking names without an export are listed sorted', () => {
+    const report = buildReport(spec, [info('a', 'const')], [], { k: { a: {}, zz: {}, old: {} } });
+    expect(report.unknownTracking).toEqual(['old', 'zz']);
+  });
+});
+
+describe('parseTracking', () => {
+  it('[AM-06] empty text and {} are empty', () => {
+    expect(parseTracking('')).toEqual({});
+    expect(parseTracking('{}')).toEqual({});
+  });
+
+  it('[AM-08] rejects malformed input', () => {
+    expect(() => parseTracking('{')).toThrow('invalid tracking.json: not valid JSON');
+    expect(() => parseTracking('[]')).toThrow('expected an object');
+    expect(() => parseTracking('{"core":1}')).toThrow('"core" must map');
+    expect(() => parseTracking('{"core":{"a":1}}')).toThrow('"core" must map');
+  });
+});
+
+describe('resolveMainEntry', () => {
+  it('[AM-09] uses the source condition and reports a missing subpath', () => {
+    write(
+      'p/package.json',
+      JSON.stringify({ exports: { '.': { types: './d.ts', '@better-effect/source': './s.ts' } } }),
+    );
+    expect(resolveMainEntry(path.join(root, 'p'), '.')).toEqual({
+      file: path.join(root, 'p/s.ts'),
+    });
+    expect(resolveMainEntry(path.join(root, 'p'), './shim').absent).toContain('no "./shim" entry');
+  });
+});
+
+describe('generate', () => {
+  it('[AM-03][AM-06] compares the spec with main with no tracking file', () => {
+    workspace();
+    const out = generate(root, map);
+    const alpha = out.get('alpha.md') ?? '';
+    expect(alpha).toContain('Built 2, missing 1, extra 1.');
+    expect(alpha.indexOf('| gone |')).toBeLessThan(alpha.indexOf('| added |'));
+    expect(alpha.indexOf('| added |')).toBeLessThan(alpha.indexOf('| run |'));
+    expect(alpha).toContain('kind differs: spec type, main const');
+    expect(out.get('beta.md')).toContain('Built 0, missing 1, extra 0.');
+  });
+
+  it('[AM-09] a spec without a package is "no package yet"; adapters are recipe drafts', () => {
+    workspace();
+    write(`${SPECS}/adapter-x.d.ts`, 'export declare const x: number;\n');
+    const readme = generate(root, map).get('README.md') ?? '';
+    expect(readme).toContain('| [beta](beta.md) |  | no package yet | 0 | 1 | 0 |');
+    expect(readme).toContain('no package yet (recipe draft, DL-05)');
+    expect(readme).toContain('Packages on main without a spec file: `@x/other`.');
+  });
+
+  it('[AM-09] a subpath missing from "exports" makes every spec export missing', () => {
+    workspace();
+    const entry = { key: 'alpha', spec: 'alpha.d.ts', pkg: '@x/alpha', subpath: './shim' };
+    const out = generate(root, [entry, beta]);
+    expect(out.get('alpha.md')).toContain('Built 0, missing 3, extra 0.');
+    expect(out.get('README.md')).toContain('has no "./shim" entry');
+  });
+
+  it('[AM-05] tracking adds issue and decision links, [AM-07] unknown keys are listed', () => {
+    const tracking = JSON.stringify({
+      alpha: {
+        gone: {
+          issues: [239],
+          decisions: [
+            {
+              id: 'DL-110',
+              url: 'https://docs.google.com/document/d/abc/edit',
+              offset: 1234,
+              line: 56,
+            },
+          ],
+          notes: 'a | b',
+        },
+        renamed: { issues: [1] },
+      },
+      nokey: { x: {} },
+    });
+    workspace(tracking);
+    const out = generate(root, map);
+    const alpha = out.get('alpha.md') ?? '';
+    expect(alpha).toContain('[#239](https://github.com/better-effect/effect/issues/239)');
+    expect(alpha).toContain(
+      '[DL-110](https://docs.google.com/document/d/abc/edit) (offset 1234, line 56)',
+    );
+    expect(alpha).toContain('a \\| b');
+    const readme = out.get('README.md') ?? '';
+    expect(readme).toContain('- alpha: renamed');
+    expect(readme).toContain('- nokey: no such spec key');
+  });
+
+  it('[AM-08] invalid tracking stops the generation', () => {
+    workspace('not json');
+    expect(() => generate(root, map)).toThrow('invalid tracking.json');
+  });
+
+  it('[AM-10] missing specs folder, unmapped spec and mapped-but-absent spec are errors', () => {
+    expect(() => generate(root, map)).toThrow('docs/architecture/specs/api-sources not found');
+    workspace();
+    write(`${SPECS}/mystery.d.ts`, 'export {};\n');
+    expect(() => generate(root, map)).toThrow('unmapped spec file mystery.d.ts');
+    rmSync(path.join(root, SPECS, 'mystery.d.ts'));
+    expect(() => generate(root, [...map, { key: 'ghost', spec: 'ghost.d.ts' }])).toThrow(
+      'ghost.d.ts not found',
+    );
+    expect(discoverEntries(['adapter-q.d.ts', 'alpha.d.ts'], map).map((e) => e.key)).toEqual([
+      'adapter-q',
+      'alpha',
+      'beta',
+    ]);
+  });
+});
+
+describe('main', () => {
+  it('[AM-10][AM-11] exits 2 on an error and generates identical output twice', () => {
+    workspace('{}');
+    // the real SPEC_MAP does not know the fixture spec "alpha", so main reports it with exit code 2
+    const errors = rs.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(main(['--root', root], '/')).toBe(2);
+    expect(errors).toHaveBeenCalled();
+    const first = [...generate(root, map)];
+    expect(first).toEqual([...generate(root, map)]);
+  });
+});
+
+it('[AM-11] main writes README.md and a file per spec on a complete workspace', () => {
+  for (const name of [
+    'core',
+    'core-shim',
+    'core-types',
+    'schedule',
+    'cache',
+    'wire',
+    'test',
+    'schema',
+    'lint',
+    'codemod',
+    'config',
+    'stream',
+    'sync',
+    'otel',
+  ]) {
+    write(`${SPECS}/${name}.d.ts`, 'export {};\n');
+  }
+  rs.spyOn(console, 'log').mockImplementation(() => undefined);
+  expect(main(['--root', root], '/')).toBe(0);
+  expect(readFileSync(path.join(root, 'docs/api-map/README.md'), 'utf8')).toContain('# API map');
+  expect(readFileSync(path.join(root, 'docs/api-map/core.md'), 'utf8')).toContain(
+    'Built 0, missing 0, extra 0.',
+  );
+});
