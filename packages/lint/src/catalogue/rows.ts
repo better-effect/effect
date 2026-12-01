@@ -554,6 +554,10 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       'An inner generator or pipeline is not converted yet',
       'Keep this call as it is, because the inner one is rewritten first, then run this rule again',
     ],
+    pendingCalleeSpec: [
+      'The spec of this op depends on a callee that is not an op yet',
+      'Convert the callee first (or add its error type), then run this rule again; see `#generators`',
+    ],
     autoOpContext: [
       'The op context destructures a member the body never reads, or a member that hides a name of an enclosing scope',
       'Drop the members the body never reads, and give a member that hides an outer name (a nested op inside an op) a fresh name such as `use2`; see `#generators`',
