@@ -1,5 +1,5 @@
 import type { YagniRule } from '../kit/create-rule.ts';
-import { airlockTransientSafeRule } from './airlock-transient-safe.ts';
+import { noUnsafeTransientRule } from './no-unsafe-transient.ts';
 import { coreMcwaOnlyRule } from './core-mcwa-only.ts';
 import { explicitReturnTypeRule } from './explicit-return-type.ts';
 import { explicitScopeExitRule } from './explicit-scope-exit.ts';
@@ -44,7 +44,7 @@ import { noLeakedSecretRule } from './no-leaked-secret.ts';
 import { noLeakyFailureBodyRule } from './no-leaky-failure-body.ts';
 import { noManualReleaseRule } from './no-manual-release.ts';
 import { noNestedRunRule } from './no-nested-run.ts';
-import { noNonexhaustiveTagSwitchRule } from './no-nonexhaustive-tag-switch.ts';
+import { noNonexhaustiveSwitchRule } from './no-nonexhaustive-switch.ts';
 import { noOrphanPromiseRule } from './no-orphan-promise.ts';
 import { noPipeChainsRule } from './no-pipe-chains.ts';
 import { noPlatformDuplicateRule } from './no-platform-duplicate.ts';
@@ -54,9 +54,9 @@ import { noResultInFactoryRule } from './no-result-in-factory.ts';
 import { noSharedOpStateRule } from './no-shared-op-state.ts';
 import { noSignalSwallowRule } from './no-signal-swallow.ts';
 import { noSuspiciousDurationRule } from './no-suspicious-duration.ts';
-import { noTagClassMismatchRule } from './no-tag-class-mismatch.ts';
+import { noNameClassMismatchRule } from './no-name-class-mismatch.ts';
 import { noTagOnDataRule } from './no-tag-on-data.ts';
-import { noThrowFailureAliasRule, noThrowInOpRule } from './no-throw-in-op.ts';
+import { noThrowInOpRule } from './no-throw-in-op.ts';
 import { noThrowingParseRule } from './no-throwing-parse.ts';
 import { noTopLevelAwaitRule } from './no-top-level-await.ts';
 import { noUnannotatedFactoryRule } from './no-unannotated-factory.ts';
@@ -72,19 +72,12 @@ import { raceSemanticsRule } from './race-semantics.ts';
 import { requireAbandonAfterRule } from './require-abandon-after.ts';
 import { requireUsingRule } from './require-using.ts';
 import { suggestExtractRule } from './suggest-extract.ts';
-import { uniqueTagRule } from './unique-tag.ts';
+import { noDuplicateErrorNameRule } from './no-duplicate-error-name.ts';
 import { unwrapAtEdgesRule } from './unwrap-at-edges.ts';
 
-/** Deprecated old rule names, kept for one release; each judges like its successor and reports `renamedRule`. */
-export const deprecatedRules: Readonly<Record<string, YagniRule>> = {
-  'no-throw-failure': noThrowFailureAliasRule,
-};
-
-/** The deprecated alias is reachable by name on `rules` but not enumerable: the row list stays one rule per row. */
-type KnownRules = { readonly 'no-throw-failure': YagniRule };
-
-const registry: Record<string, YagniRule> = {
-  'airlock-transient-safe': airlockTransientSafeRule,
+/** All rules of the plugin by name, alphabetical; each rule RED-SPEC adds one entry. */
+export const rules: Readonly<Record<string, YagniRule>> = {
+  'no-unsafe-transient': noUnsafeTransientRule,
   'core-mcwa-only': coreMcwaOnlyRule,
   'explicit-return-type': explicitReturnTypeRule,
   'explicit-scope-exit': explicitScopeExitRule,
@@ -129,7 +122,7 @@ const registry: Record<string, YagniRule> = {
   'no-leaky-failure-body': noLeakyFailureBodyRule,
   'no-manual-release': noManualReleaseRule,
   'no-nested-run': noNestedRunRule,
-  'no-nonexhaustive-tag-switch': noNonexhaustiveTagSwitchRule,
+  'no-nonexhaustive-switch': noNonexhaustiveSwitchRule,
   'no-orphan-promise': noOrphanPromiseRule,
   'no-pipe-chains': noPipeChainsRule,
   'no-platform-duplicate': noPlatformDuplicateRule,
@@ -139,7 +132,7 @@ const registry: Record<string, YagniRule> = {
   'no-shared-op-state': noSharedOpStateRule,
   'no-signal-swallow': noSignalSwallowRule,
   'no-suspicious-duration': noSuspiciousDurationRule,
-  'no-tag-class-mismatch': noTagClassMismatchRule,
+  'no-name-class-mismatch': noNameClassMismatchRule,
   'no-tag-on-data': noTagOnDataRule,
   'no-throw-in-op': noThrowInOpRule,
   'no-throwing-parse': noThrowingParseRule,
@@ -157,13 +150,6 @@ const registry: Record<string, YagniRule> = {
   'require-abandon-after': requireAbandonAfterRule,
   'require-using': requireUsingRule,
   'suggest-extract': suggestExtractRule,
-  'unique-tag': uniqueTagRule,
+  'no-duplicate-error-name': noDuplicateErrorNameRule,
   'unwrap-at-edges': unwrapAtEdgesRule,
 };
-
-/** All rules of the plugin by name, alphabetical; each rule RED-SPEC adds one entry. */
-export const rules: Readonly<Record<string, YagniRule>> & KnownRules = Object.defineProperty(
-  registry,
-  'no-throw-failure',
-  { value: noThrowFailureAliasRule, enumerable: false },
-) as Readonly<Record<string, YagniRule>> & KnownRules;

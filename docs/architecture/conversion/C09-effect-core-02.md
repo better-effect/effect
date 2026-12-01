@@ -8,7 +8,7 @@
 
 Upstream purpose: A pluggable sink that receives failure causes the runtime considers unhandled and forwards them to an error tracker, plus property keys an error object can set to tune how it is reported (skip it, severity, extra attributes).
 
-Module disposition: not-needed → no reporter registry; defects reach the platform's own handlers, failures are recorded on spans by `@better-effect/otel`
+Module disposition: not-needed → no reporter registry; defects reach the platform's own handlers, failures are recorded on spans by `@better-effect/opentelemetry`
 
 Package fate: see package summary
 
@@ -22,17 +22,17 @@ Package fate: see package summary
 | `make` | const | `not-needed` | `const report: Report = (error) => tracker.capture(error)` | Nothing to construct |
 | `CurrentErrorReporters` | const | `not-needed` | `deps.report` (declare `report: Report` in the op's deps) | No ambient service references (CC-03) |
 | `layer` | const | `not-needed` | `wire({ report: () => (error) => tracker.capture(error) })` | No layers (CC-08) |
-| `report` | const | `package` | `traced('charge', charge)` from `@better-effect/otel` records the failure tag or defect on the span; by hand: `if (r.kind !== 'ok') deps.report(r.error)` | Manual reporting is a call to your tracker with `result.error` |
-| `Reportable` | interface | `open` | Today: `class CardDeclined extends Tagged('CardDeclined')<{ code: string }> {}` and pass extra fields to your tracker by hand. Q-C09-02 | Should `Tagged` errors carry telemetry metadata read by `@better-effect/otel`? |
+| `report` | const | `package` | `traced('charge', charge)` from `@better-effect/opentelemetry` records the failure tag or defect on the span; by hand: `if (r.kind !== 'ok') deps.report(r.error)` | Manual reporting is a call to your tracker with `result.error` |
+| `Reportable` | interface | `open` | Today: `class CardDeclined extends NamedError('CardDeclined')<{ code: string }> {}` and pass extra fields to your tracker by hand. Q-C09-02 | Should `NamedError` errors carry telemetry metadata read by `@better-effect/opentelemetry`? |
 | `ignore` | type | `open` | Today: `if (r.error.name !== 'NotFound') deps.report(r.error)`. Q-C09-02 | Part of the same question ("do not record this error") |
 | `ignore` | const | `open` | Today: `if (r.error.name !== 'NotFound') deps.report(r.error)`. Q-C09-02 | Same |
-| `isIgnored` | const | `open` | Today: `const skip = new Set(['NotFound']); skip.has(r.error.name)`. Q-C09-02 | Same; would be internal to `@better-effect/otel` |
+| `isIgnored` | const | `open` | Today: `const skip = new Set(['NotFound']); skip.has(r.error.name)`. Q-C09-02 | Same; would be internal to `@better-effect/opentelemetry` |
 | `severity` | type | `open` | Today: `deps.report(r.error, { level: 'warning' })`. Q-C09-02 | Part of the same question (severity override) |
 | `severity` | const | `open` | Today: `deps.report(r.error, { level: 'warning' })`. Q-C09-02 | Same |
-| `getSeverity` | const | `open` | Today: `const level = r.error.name === 'RateLimited' ? 'warning' : 'error'`. Q-C09-02 | Same; would be internal to `@better-effect/otel` |
+| `getSeverity` | const | `open` | Today: `const level = r.error.name === 'RateLimited' ? 'warning' : 'error'`. Q-C09-02 | Same; would be internal to `@better-effect/opentelemetry` |
 | `attributes` | type | `open` | Today: `deps.report(r.error, { orderId })`; on a span `span.setAttributes({ orderId })`. Q-C09-02 | Part of the same question (extra span attributes) |
 | `attributes` | const | `open` | Today: `deps.report(r.error, { orderId })`. Q-C09-02 | Same |
-| `getAttributes` | const | `open` | Today: `const { name, ...fields } = r.error` gives the fields of a `Tagged` error. Q-C09-02 | Same; would be internal to `@better-effect/otel` |
+| `getAttributes` | const | `open` | Today: `const { name, ...fields } = r.error` gives the fields of a `NamedError` error. Q-C09-02 | Same; would be internal to `@better-effect/opentelemetry` |
 
 ## You already have this
 
@@ -51,13 +51,13 @@ A registry of reporters for errors nobody caught. Easier: do not lose the errors
 A reporter abstraction, so that your error tracker can be wrapped before it is called. The trackers have SDKs.
 
 - Nothing to install: `process.on("unhandledRejection", …)` / `addEventListener("unhandledrejection", …)` for defects that escape; `Error.cause` for chaining
-- [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api): record exceptions and status on spans. Fits because: the API `@better-effect/otel` already speaks; no wrapper in between (CC-07).
-- [@sentry/node](https://www.npmjs.com/package/@sentry/node): error tracking SDK. Fits because: sees native throws and plain `Tagged` classes as they are, which is the point of DL-27.
+- [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api): record exceptions and status on spans. Fits because: the API `@better-effect/opentelemetry` already speaks; no wrapper in between (CC-07).
+- [@sentry/node](https://www.npmjs.com/package/@sentry/node): error tracking SDK. Fits because: sees native throws and plain `NamedError` classes as they are, which is the point of DL-27.
 
 ## Notes and gaps
 
 - Why the registry disappears: with no fiber runtime (DL-01) there are no failures that end unobserved inside a runtime. A scope returns its children's failure to the parent, `run` hands the caller a `Result`, and a defect is a `defect` result that keeps the original error object, so Sentry-style trackers, Lambda logs and `unhandledrejection` already see (DL-27).
-- Open question Q-C09-02 (5 rows + `Reportable`): should a `Tagged` error be able to declare telemetry metadata (severity, extra attributes, "do not record") that `@better-effect/otel` reads when `traced` records a failure on a span? Today G3 CC-07 only says the error tag is recorded. If yes, the smallest form is optional well-known fields on the error class, read by `@better-effect/otel` only.
+- Open question Q-C09-02 (5 rows + `Reportable`): should a `NamedError` error be able to declare telemetry metadata (severity, extra attributes, "do not record") that `@better-effect/opentelemetry` reads when `traced` records a failure on a span? Today G3 CC-07 only says the error tag is recorded. If yes, the smallest form is optional well-known fields on the error class, read by `@better-effect/opentelemetry` only.
 - Sketch of the decided part (example only): `const r = await run(traced('charge', charge), deps); if (r.kind !== 'ok') tracker.capture(r.error);`
 
 ---
@@ -111,7 +111,7 @@ The plan object is an array. It was always going to be an array.
 - Gap: G2 `@better-effect/schedule` has `retry`/`repeat` on one op with one set of deps. Upstream's plan also swaps the dependencies between steps (primary provider, then a cheaper or secondary one). `retry` + core `orElse` can express two steps by hand, but not a declared list with per-step policy and attempt telemetry.
 - Proposal N-C09-01: `fallback(op, [{ deps: partialDeps, times, policy, retryIf, retryOnError }, …])` in `@better-effect/schedule`. Each step is `provide(op, step.deps)` under `retry` with the step's options; the next step starts when the previous one is exhausted. Returns `Op<A, E, R minus swapped deps>`. Bounded by construction (CC-06).
 - Sketch (example only): `const answer = fallback(ask(prompt), [{ deps: { model: primary }, times: 2 }, { deps: { model: backup }, times: 1, policy: exponential({ base: 200 }) }]);`
-- Attempt metadata is passed to the op as an argument of an optional `onAttempt` callback and set as span attributes by `@better-effect/otel` (RT-03); there is no ambient reference to read it from.
+- Attempt metadata is passed to the op as an argument of an optional `onAttempt` callback and set as span attributes by `@better-effect/opentelemetry` (RT-03); there is no ambient reference to read it from.
 
 ---
 <!-- file: api/packages/effect/Exit.md -->
@@ -147,7 +147,7 @@ Package fate: see package summary
 | `filterSuccess` | const | `not-needed` | `if (r.kind === 'ok')` narrowing | Filter-style extractors disappear with the Filter module |
 | `filterValue` | const | `not-needed` | `r.kind === 'ok' ? r.value : …` | Same |
 | `filterFailure` | const | `not-needed` | `if (r.kind !== 'ok')` narrowing | Same |
-| `filterCause` | const | `not-needed` | `const o = await settle(op); if (o.kind !== 'ok') handle(o)` | No Cause; the outcome kind says what happened |
+| `filterCause` | const | `not-needed` | `const o = await use(settle(op)); if (o.kind !== 'ok') handle(o)` | No Cause; the outcome kind says what happened |
 | `findError` | const | `not-needed` | `r.error` after `r.kind !== 'ok'` | Exactly one error, nothing to search |
 | `findDefect` | const | `core` | `settle` outcome `defect` field when `kind === 'defect'` | B-04 |
 | `match` | const | `platform` | `if (r.kind === 'ok') … else …` or `switch (outcome.kind)` | Plain control flow; exhaustive via `satisfies never` |
@@ -172,7 +172,7 @@ One type to describe three kinds of ending, then thirty functions to take it apa
 - `Exit.filterSuccess` → `if (r.kind === 'ok')` narrowing
 - `Exit.filterValue` → `r.kind === 'ok' ? r.value : …`
 - `Exit.filterFailure` → `if (r.kind !== 'ok')` narrowing
-- `Exit.filterCause` → `const o = await settle(op); if (o.kind !== 'ok') handle(o)`
+- `Exit.filterCause` → `const o = await use(settle(op)); if (o.kind !== 'ok') handle(o)`
 - `Exit.findError` → `r.error` after `r.kind !== 'ok'`
 - `Exit.map` → `r.kind === 'ok' ? ok(f(r.value)) : r`; on ops use core `map`
 - `Exit.mapError` → `r.kind === 'ok' ? r : err(f(r.error))`; on ops use core `mapError(op, f)`
@@ -201,7 +201,7 @@ A dedicated outcome type with a cause tree inside. A two-branch union turned out
 - `Exit` is banned vocabulary (CC-08). Two plain unions replace it: `Result<A, E>` (`{ ok: true, value } | { ok: false, error }`) for the normal path, and the `settle(op)` outcome (`ok`, `failure`, `defect`, `aborted`) when compensation logic must tell the cases apart (B-04, CC-01).
 - There is no cause tree (DL-27), so "first error", "has dies", "has interrupts" become a single `kind` check on the `settle` outcome. Several concurrent failures surface as `AggregateError`.
 - Mappers over the outcome value are not provided: both unions are plain data, so `if (r.kind === 'ok')` and ordinary expressions do the work. Mapping an op's value or error is `map` / `mapError` on the op.
-- Sketch (example only): `const o = await settle(writeSecret(id)); if (o.kind !== 'ok' && o.kind !== 'aborted') await deleteEndpoint(id);`
+- Sketch (example only): `const o = await use(settle(writeSecret(id))); if (o.kind !== 'ok' && o.kind !== 'aborted') await deleteEndpoint(id);`
 
 ---
 <!-- file: api/packages/effect/Fiber.md -->
@@ -218,19 +218,19 @@ Package fate: see package summary
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `Fiber` | interface | `core` | The handle returned by `s.spawn(op)` (awaitable for the child's `Result`) | Exact shape is Q-C09-01 |
-| `Fiber` | namespace | `not-needed` | `Awaited<ReturnType<typeof s.spawn>>` if a helper type is ever needed | Helper types for fibers (DL-01) |
-| `await` | re-export | `core` | `await settle(…)` on the spawned child, or `await handle` | Waiting never throws for typed failures |
+| `Fiber` | interface | `core` | The handle returned by `group.spawn(op)` (awaitable for the child's `Result`) | Exact shape is Q-C09-01 |
+| `Fiber` | namespace | `not-needed` | `Awaited<ReturnType<typeof group.spawn>>` if a helper type is ever needed | Helper types for fibers (DL-01) |
+| `await` | re-export | `core` | `await use(settle(…))` on the spawned child, or `await handle` | Waiting never throws for typed failures |
 | `awaitAll` | const | `core` | `all(ops, { concurrency })` or leaving a `scope` that states `{ onExit: 'join' }` (waits for all children) | Also `Promise.all` over handles |
 | `join` | const | `core` | `await use(handle)` / `await handle` inside the scope | Failure propagates to the scope |
 | `joinAll` | const | `core` | `all(ops)` | Values in input order |
-| `interrupt` | const | `open` | Today: `const c = new AbortController(); s.spawn(provideSignal(op, c.signal)); c.abort(reason)` (pattern not yet in G2). Q-C09-01 | Does a spawn handle have `abort(reason)`, or is a caller-owned `AbortController` passed to `spawn` the pattern? |
+| `interrupt` | const | `open` | Today: `const c = new AbortController(); group.spawn(provideSignal(op, c.signal)); c.abort(reason)` (pattern not yet in G2). Q-C09-01 | Does a spawn handle have `abort(reason)`, or is a caller-owned `AbortController` passed to `spawn` the pattern? |
 | `interruptAs` | const | `not-needed` | `controller.abort(new Error('cancelled by deploy 42'))` | No fiber ids |
-| `interruptAll` | const | `open` | Today: abort the signal passed to `run(op, deps, { signal })`, or fail the scope. Q-C09-01 | Does the scope expose `s.abort(reason)`? Otherwise abort the parent signal |
+| `interruptAll` | const | `open` | Today: abort the signal passed to `run(op, deps, { signal })`, or fail the scope. Q-C09-01 | Does the scope expose `group.abort(reason)`? Otherwise abort the parent signal |
 | `interruptAllAs` | const | `not-needed` | `controller.abort(new Error('cancelled by deploy 42'))` | No fiber ids |
-| `isFiber` | const | `not-needed` | No check needed: `const child = s.spawn(op)` is typed at the call | No brand |
+| `isFiber` | const | `not-needed` | No check needed: `const child = group.spawn(op)` is typed at the call | No brand |
 | `getCurrent` | const | `not-needed` | `ctx.signal` for cancellation identity; `trace.getActiveSpan()` for telemetry identity | No current-fiber concept; OTel span context identifies the run |
-| `runIn` | const | `core` | `s.spawn(op)` ties the child to scope `s` at creation | A child cannot be created outside a scope and attached later (structured concurrency) |
+| `runIn` | const | `core` | `group.spawn(op)` ties the child to scope `s` at creation | A child cannot be created outside a scope and attached later (structured concurrency) |
 
 ## You already have this
 
@@ -238,10 +238,10 @@ A lightweight thread that needs a heavyweight vocabulary. Children of a scope do
 
 **The concept is gone; write this instead** (`not-needed`, 5)
 
-- `Fiber.Fiber` → `Awaited<ReturnType<typeof s.spawn>>` if a helper type is ever needed
+- `Fiber.Fiber` → `Awaited<ReturnType<typeof group.spawn>>` if a helper type is ever needed
 - `Fiber.interruptAs` → `controller.abort(new Error('cancelled by deploy 42'))`
 - `Fiber.interruptAllAs` → `controller.abort(new Error('cancelled by deploy 42'))`
-- `Fiber.isFiber` → No check needed: `const child = s.spawn(op)` is typed at the call
+- `Fiber.isFiber` → No check needed: `const child = group.spawn(op)` is typed at the call
 - `Fiber.getCurrent` → `ctx.signal` for cancellation identity; `trace.getActiveSpan()` for telemetry identity
 
 ## Use these instead
@@ -253,8 +253,8 @@ Green threads, reimplemented on a single-threaded event loop.
 
 ## Notes and gaps
 
-- There is no fiber (DL-01, CC-08). Concurrent work is a child spawned inside `scope(async (s) => …, { onExit: 'abort' })`. The child gets a signal linked to the scope with `AbortSignal.any`, and the scope joins or aborts every child before it returns (RT-02).
-- Open question Q-C09-01 (shared with FiberHandle, FiberMap, FiberSet): what does `s.spawn(op)` return? The docs only say the scope aborts (default) or joins (`onExit: 'join'`) all children (DL-28). Upstream's per-fiber interrupt needs either a handle with `abort(reason)` or a documented pattern (`s.spawn(op, { signal })` with a caller-owned `AbortController`). Also: does the scope object expose `s.abort(reason)`?
+- There is no fiber (DL-01, CC-08). Concurrent work is a child spawned inside `scope(async (group) => …, { onExit: 'abort' })`. The child gets a signal linked to the scope with `AbortSignal.any`, and the scope joins or aborts every child before it returns (RT-02).
+- Open question Q-C09-01 (shared with FiberHandle, FiberMap, FiberSet): what does `group.spawn(op)` return? The docs only say the scope aborts (default) or joins (`onExit: 'join'`) all children (DL-28). Upstream's per-fiber interrupt needs either a handle with `abort(reason)` or a documented pattern (`group.spawn(op, { signal })` with a caller-owned `AbortController`). Also: does the scope object expose `group.abort(reason)`?
 - Interrupting "as" another fiber id has no meaning: an abort carries a `reason` value instead.
 
 ---
@@ -264,7 +264,7 @@ Green threads, reimplemented on a single-threaded event loop.
 
 Upstream purpose: A scoped slot holding at most one running fiber: starting a new one interrupts the previous one (or is skipped if one is running), and closing the scope interrupts whatever is in the slot.
 
-Module disposition: new-in-be → `@better-effect/sync` `taskSlot(s)` (proposal N-C09-02)
+Module disposition: new-in-be → `@better-effect/sync` `taskSlot(group)` (proposal N-C09-02)
 
 Package fate: see package summary
 
@@ -273,8 +273,8 @@ Package fate: see package summary
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `FiberHandle` | interface | `new-in-be` | `@better-effect/sync` `TaskSlot` | N-C09-02 |
-| `isFiberHandle` | const | `not-needed` | No check needed: `const slot = taskSlot(s)` is typed at the call | No brand |
-| `make` | const | `new-in-be` | `taskSlot(s)` | N-C09-02; lifetime = scope `s` |
+| `isFiberHandle` | const | `not-needed` | No check needed: `const slot = taskSlot(group)` is typed at the call | No brand |
+| `make` | const | `new-in-be` | `taskSlot(group)` | N-C09-02; lifetime = scope `s` |
 | `makeRuntime` | const | `not-needed` | `(op) => slot.run(op)` closure | No runtime to capture (DL-01) |
 | `makeRuntimePromise` | const | `not-needed` | `(op) => slot.run(op)` and `await` the returned handle | Same |
 | `setUnsafe` | const | `not-needed` | `slot.run(op)` | Children are born in the slot; nothing detached to adopt |
@@ -294,7 +294,7 @@ A box for exactly one fiber. The useful part is "starting a new one cancels the 
 
 **The concept is gone; write this instead** (`not-needed`, 7)
 
-- `FiberHandle.isFiberHandle` → No check needed: `const slot = taskSlot(s)` is typed at the call
+- `FiberHandle.isFiberHandle` → No check needed: `const slot = taskSlot(group)` is typed at the call
 - `FiberHandle.makeRuntime` → `(op) => slot.run(op)` closure
 - `FiberHandle.makeRuntimePromise` → `(op) => slot.run(op)` and `await` the returned handle
 - `FiberHandle.setUnsafe` → `slot.run(op)`
@@ -305,8 +305,8 @@ A box for exactly one fiber. The useful part is "starting a new one cancels the 
 ## Notes and gaps
 
 - Gap: "only the latest run matters" (search-as-you-type, config reload, leader loop restart) has no home in G2. `scope` runs many children; nothing replaces a running child.
-- Proposal N-C09-02: `taskSlot(s)` in `@better-effect/sync`, built on a scope: `slot.run(op, { ifBusy: 'replace' | 'skip' })` aborts or keeps the current child, `slot.abort()`, `slot.current`, `slot.idle(signal)`. It is the single-key case of `taskMap` (see FiberMap).
-- Sketch (example only): `await scope(async (s) => { const latest = taskSlot(s); input.on('change', (q) => latest.run(search(q))); await untilClosed; }, { onExit: 'abort' });`
+- Proposal N-C09-02: `taskSlot(group)` in `@better-effect/sync`, built on a scope: `slot.run(op, { ifBusy: 'replace' | 'skip' })` aborts or keeps the current child, `slot.abort()`, `slot.current`, `slot.idle(signal)`. It is the single-key case of `taskMap` (see FiberMap).
+- Sketch (example only): `await scope(async (group) => { const latest = taskSlot(group); input.on('change', (q) => latest.run(search(q))); await untilClosed; }, { onExit: 'abort' });`
 - Needs the answer to Q-C09-01 (per-child abort) for its implementation, not for its API.
 
 ---
@@ -316,7 +316,7 @@ A box for exactly one fiber. The useful part is "starting a new one cancels the 
 
 Upstream purpose: A scoped map from keys to running fibers: starting a fiber under a key that is already taken interrupts the old one (or is skipped), entries remove themselves on completion, and closing the scope interrupts all of them.
 
-Module disposition: new-in-be → `@better-effect/sync` `taskMap(s)` (proposal N-C09-02)
+Module disposition: new-in-be → `@better-effect/sync` `taskMap(group)` (proposal N-C09-02)
 
 Package fate: see package summary
 
@@ -326,7 +326,7 @@ Package fate: see package summary
 |---|---|---|---|---|
 | `FiberMap` | interface | `new-in-be` | `@better-effect/sync` `TaskMap<K>` | N-C09-02 |
 | `isFiberMap` | const | `not-needed` | No check needed: `const tasks = taskMap<string>(s)` is typed at the call | No brand |
-| `make` | const | `new-in-be` | `taskMap(s)` | N-C09-02; lifetime = scope `s` |
+| `make` | const | `new-in-be` | `taskMap(group)` | N-C09-02; lifetime = scope `s` |
 | `makeRuntime` | const | `not-needed` | `(key, op) => tasks.run(key, op)` closure | No runtime to capture (DL-01) |
 | `makeRuntimePromise` | const | `not-needed` | `(key, op) => tasks.run(key, op)` and `await` the returned handle | Same |
 | `setUnsafe` | const | `not-needed` | `tasks.run(key, op)` | Children are born in the map; nothing detached to adopt |
@@ -372,7 +372,7 @@ A `Map` of fibers with a fork attached. Proposed as `taskMap`, minus the six way
 
 Upstream purpose: A scoped bag of running fibers: fork effects into it, and when the owning scope closes all of them are interrupted. Also offers run functions for calling from callback-style code and ways to wait until the bag fails or empties.
 
-Module disposition: core → `scope(async (s) => { s.spawn(op) }, { onExit: 'join' })` in `@better-effect/core`
+Module disposition: core → `scope(async (group) => { group.spawn(op) }, { onExit: 'join' })` in `@better-effect/core`
 
 Package fate: see package summary
 
@@ -380,18 +380,18 @@ Package fate: see package summary
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `FiberSet` | interface | `core` | The scope object `s` passed to `scope(async (s) => …, { onExit: 'abort' })` | No separate type |
+| `FiberSet` | interface | `core` | The scope object `s` passed to `scope(async (group) => …, { onExit: 'abort' })` | No separate type |
 | `isFiberSet` | const | `not-needed` | Nothing to write; `s` is typed by `scope` | No brand |
-| `make` | const | `core` | `scope(async (s) => …, { onExit: 'abort' })` | Lifetime is the callback, with LIFO disposal (CC-05) |
-| `makeRuntime` | const | `not-needed` | `(op) => s.spawn(op)` closure | No runtime to capture (DL-01) |
+| `make` | const | `core` | `scope(async (group) => …, { onExit: 'abort' })` | Lifetime is the callback, with LIFO disposal (CC-05) |
+| `makeRuntime` | const | `not-needed` | `(op) => group.spawn(op)` closure | No runtime to capture (DL-01) |
 | `makeRuntimePromise` | const | `not-needed` | `(op) => run(op, deps, { signal })` closure | Same |
-| `addUnsafe` | const | `not-needed` | `s.spawn(op)` | Children are created by `spawn`; there is nothing detached to adopt |
-| `add` | const | `not-needed` | `s.spawn(op)` | Same |
-| `clear` | const | `open` | Today: `await scope(async (batch) => { for (const j of jobs) batch.spawn(j); }, { onExit: 'join' })` per batch, and abort its signal. Q-C09-01 | Does the scope expose `s.abort(reason)` without ending the scope? Workaround: one nested `scope` per batch |
-| `run` | const | `core` | `s.spawn(op)` | Child signal = any(parent, scope) |
-| `runtime` | const | `not-needed` | `(op) => s.spawn(op)` closure | No runtime to capture |
+| `addUnsafe` | const | `not-needed` | `group.spawn(op)` | Children are created by `spawn`; there is nothing detached to adopt |
+| `add` | const | `not-needed` | `group.spawn(op)` | Same |
+| `clear` | const | `open` | Today: `await scope(async (batch) => { for (const j of jobs) batch.spawn(j); }, { onExit: 'join' })` per batch, and abort its signal. Q-C09-01 | Does the scope expose `group.abort(reason)` without ending the scope? Workaround: one nested `scope` per batch |
+| `run` | const | `core` | `group.spawn(op)` | Child signal = any(parent, scope) |
+| `runtime` | const | `not-needed` | `(op) => group.spawn(op)` closure | No runtime to capture |
 | `runtimePromise` | const | `not-needed` | `(op) => run(op, deps, { signal })` closure | Same |
-| `size` | const | `core` | `s.size`: the running-children count of the scope handle (S-core-47) | The scope handle exposes `s.size` (CONVENTIONS: scope handle `scope(async s => …, { onExit: 'abort' })`, `s.spawn`, `s.size`; core.md S-core-47), so no counter recipe is needed |
+| `size` | const | `core` | `s.size`: the running-children count of the scope handle (S-core-47) | The scope handle exposes `s.size` (CONVENTIONS: scope handle `scope(async s => …, { onExit: 'abort' })`, `group.spawn`, `s.size`; core.md S-core-47), so no counter recipe is needed |
 | `join` | const | `core` | Returning from a `scope(fn, { onExit: 'join' })` callback: the scope waits for its children and returns the first failure | RT-02 |
 | `awaitEmpty` | const | `core` | Leaving the `scope` waits for every child | RT-02 |
 
@@ -402,11 +402,11 @@ A set of fibers tied to a scope. Also known as a scope.
 **The concept is gone; write this instead** (`not-needed`, 7)
 
 - `FiberSet.isFiberSet` → Nothing to write; `s` is typed by `scope`
-- `FiberSet.makeRuntime` → `(op) => s.spawn(op)` closure
+- `FiberSet.makeRuntime` → `(op) => group.spawn(op)` closure
 - `FiberSet.makeRuntimePromise` → `(op) => run(op, deps, { signal })` closure
-- `FiberSet.addUnsafe` → `s.spawn(op)`
-- `FiberSet.add` → `s.spawn(op)`
-- `FiberSet.runtime` → `(op) => s.spawn(op)` closure
+- `FiberSet.addUnsafe` → `group.spawn(op)`
+- `FiberSet.add` → `group.spawn(op)`
+- `FiberSet.runtime` → `(op) => group.spawn(op)` closure
 - `FiberSet.runtimePromise` → `(op) => run(op, deps, { signal })` closure
 
 **Provided by `@better-effect/core`** (`core`, 1)
@@ -416,7 +416,7 @@ A set of fibers tied to a scope. Also known as a scope.
 ## Notes and gaps
 
 - A FiberSet is what a `scope` already is: a set of children that are joined or aborted together (RT-02, CC-02).
-- Callback entry points (`runtime`, `runtimePromise`, `makeRuntime*`) exist upstream because an effect needs a runtime to start. An `Op` is a function, so a callback simply calls `s.spawn(op)` or `run(op, deps, { signal })`.
+- Callback entry points (`runtime`, `runtimePromise`, `makeRuntime*`) exist upstream because an effect needs a runtime to start. An `Op` is a function, so a callback simply calls `group.spawn(op)` or `run(op, deps, { signal })`.
 - Aborting all children while keeping the container open depends on Q-C09-01 (does the scope expose `abort`?); a nested `scope` per batch works today.
 
 ---
@@ -527,8 +527,8 @@ Package fate: see package summary
 | `bigint` | const | `platform` | `typeof x === 'bigint'` | Same |
 | `symbol` | const | `platform` | `typeof x === 'symbol'` | Same |
 | `date` | const | `platform` | `x instanceof Date` | Same |
-| `tagged` | const | `core` | `recover(op, { Tag: handler })`; elsewhere `x.name === 'Tag'` | `Tagged` gives every error a literal `name` |
-| `reason` | const | `not-needed` | `recover(op, { AiError: (e) => (e.reason.name === 'RateLimit' ? retryLater() : giveUp(e)) })` | Nested "reason" errors are just a field on a `Tagged` class |
+| `tagged` | const | `core` | `recover(op, { Tag: handler })`; elsewhere `x.name === 'Tag'` | `NamedError` gives every error a literal `name` |
+| `reason` | const | `not-needed` | `recover(op, { AiError: (e) => (e.reason.name === 'RateLimit' ? retryLater() : giveUp(e)) })` | Nested "reason" errors are just a field on a `NamedError` class |
 | `equals` | const | `not-needed` | `a.id === b.id`, or `isDeepStrictEqual(a, b)` from `node:util` | No structural-equality protocol in better-effect |
 | `or` | const | `platform` | `a(x) \|\| b(x)` | Language operators |
 | `zipWith` | const | `platform` | `a(x) && b(x)` then combine | Same |
@@ -795,7 +795,7 @@ Package fate: see package summary
 | `UndirectedGraph` | type | `out-of-scope` | The graph library's own types; for the small case `type G = Map<Id, Set<Id>>` | Data model of an area better-effect does not provide |
 | `MutableDirectedGraph` | type | `out-of-scope` | The graph library's own types; for the small case `type G = Map<Id, Set<Id>>` | Data model of an area better-effect does not provide |
 | `MutableUndirectedGraph` | type | `out-of-scope` | The graph library's own types; for the small case `type G = Map<Id, Set<Id>>` | Data model of an area better-effect does not provide |
-| `GraphError` | class | `out-of-scope` | `throw new Error('unknown node ' + id)`; `mapError` to a `Tagged` error only if a caller must handle it | Misuse of a graph is a defect (DL-27) |
+| `GraphError` | class | `out-of-scope` | `throw new Error('unknown node ' + id)`; `mapError` to a `NamedError` error only if a caller must handle it | Misuse of a graph is a defect (DL-27) |
 | `isGraph` | const | `out-of-scope` | `g instanceof Map`, or `instanceof` the library's class | No runtime type-id brands |
 | `fromSnapshot` | const | `out-of-scope` | `new Map(json.nodes.map((n) => [n.id, new Set(n.out)]))`, or the library's `import(json)` | Snapshot = plain JSON |
 | `toSnapshot` | const | `out-of-scope` | `{ nodes: [...g].map(([id, out]) => ({ id, out: [...out] })) }`, or the library's `export()` | Same |
@@ -936,7 +936,7 @@ Package fate: see package summary
 - `Graph.UndirectedGraph` → The graph library's own types; for the small case `type G = Map<Id, Set<Id>>`
 - `Graph.MutableDirectedGraph` → The graph library's own types; for the small case `type G = Map<Id, Set<Id>>`
 - `Graph.MutableUndirectedGraph` → The graph library's own types; for the small case `type G = Map<Id, Set<Id>>`
-- `Graph.GraphError` → `throw new Error('unknown node ' + id)`; `mapError` to a `Tagged` error only if a caller must handle it
+- `Graph.GraphError` → `throw new Error('unknown node ' + id)`; `mapError` to a `NamedError` error only if a caller must handle it
 - `Graph.isGraph` → `g instanceof Map`, or `instanceof` the library's class
 - `Graph.fromSnapshot` → `new Map(json.nodes.map((n) => [n.id, new Set(n.out)]))`, or the library's `import(json)`
 - `Graph.toSnapshot` → `{ nodes: [...g].map(([id, out]) => ({ id, out: [...out] })) }`, or the library's `export()`
@@ -1441,7 +1441,7 @@ Package fate: see package summary
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `ParseError` | class | `out-of-scope` | App-defined `Tagged('InvalidIgnorePattern')<{ line: number; pattern: string }>` if it must be handled | Not a library error; `@better-effect/schema` `ParseError` is unrelated |
+| `ParseError` | class | `out-of-scope` | App-defined `NamedError('InvalidIgnorePattern')<{ line: number; pattern: string }>` if it must be handled | Not a library error; `@better-effect/schema` `ParseError` is unrelated |
 | `gitignore` | const | `out-of-scope` | `const isIgnored = lib.gitignore(text); isIgnored('dist/app.js')` from an ignore-rules library | Returns a predicate `(path) => boolean` |
 | `dockerignore` | const | `out-of-scope` | `const isIgnored = lib.dockerignore(text); isIgnored('node_modules/x')` from an ignore-rules library | The two dialects differ; pick a library that states which it implements |
 
@@ -1451,7 +1451,7 @@ A `.dockerignore` parser in the standard library. Of an effect system.
 
 **Not ours to ship; use this instead** (`out-of-scope`, 3)
 
-- `IgnoreFile.ParseError` → App-defined `Tagged('InvalidIgnorePattern')<{ line: number; pattern: string }>` if it must be handled
+- `IgnoreFile.ParseError` → App-defined `NamedError('InvalidIgnorePattern')<{ line: number; pattern: string }>` if it must be handled
 - `IgnoreFile.gitignore` → `const isIgnored = lib.gitignore(text); isIgnored('dist/app.js')` from an ignore-rules library
 - `IgnoreFile.dockerignore` → `const isIgnored = lib.dockerignore(text); isIgnored('node_modules/x')` from an ignore-rules library
 
@@ -1465,7 +1465,7 @@ Ignore-file dialects are subtle enough to deserve a dedicated package. They have
 ## Notes and gaps
 
 - Tooling-specific parsing with no link to typed errors, deps or cancellation; not in G2 and not proposed. Tools built on better-effect that need it take a small ignore-rules library (gitignore semantics) and call it from plain code.
-- If a caller must handle an invalid pattern, wrap the library's throw once: `mapError` to an app-defined `Tagged('InvalidIgnorePattern')`.
+- If a caller must handle an invalid pattern, wrap the library's throw once: `mapError` to an app-defined `NamedError('InvalidIgnorePattern')`.
 
 ---
 <!-- file: api/packages/effect/Inspectable.md -->
@@ -1515,7 +1515,7 @@ Nothing to install.
 
 ## Notes and gaps
 
-- better-effect values are plain objects and classes; they print well without a protocol. `Tagged` errors are ordinary classes with fields, so `JSON.stringify`, `console.log` and error trackers show them as-is (DL-27).
+- better-effect values are plain objects and classes; they print well without a protocol. `NamedError` errors are ordinary classes with fields, so `JSON.stringify`, `console.log` and error trackers show them as-is (DL-27).
 - Redaction of secrets in output is handled where the value is logged (application logger or OTel attribute processors), not by a library-wide print protocol. A `Redacted`-style wrapper is discussed with that module (other batch).
 
 ---
@@ -1696,7 +1696,7 @@ An RFC from 2013, reimplemented once more.
 ## Notes and gaps
 
 - JSON Patch is an IETF standard with several small ecosystem implementations; better-effect adds nothing to it (DL-03). Upstream ships its own because its schema and differ modules use it internally; better-effect has neither.
-- Applying an untrusted patch can fail; if a caller must handle that, wrap the library call once and map its throw to an app-defined `Tagged('PatchRejected')`.
+- Applying an untrusted patch can fail; if a caller must handle that, wrap the library call once and map its throw to an app-defined `NamedError('PatchRejected')`.
 
 ---
 <!-- file: api/packages/effect/JsonPointer.md -->
@@ -1940,7 +1940,7 @@ Package fate: see package summary
 | `satisfiesErrorType` | const | `platform` | TypeScript `satisfies` | Language feature |
 | `satisfiesServicesType` | const | `platform` | TypeScript `satisfies` | Language feature |
 | `SpanOptions` | interface | `standard` | OpenTelemetry `SpanOptions` | CC-07 |
-| `span` | const | `open` | Today: `tracer.startActiveSpan('wire', async (span) => { try { return await wire({ … }); } finally { span.end(); } })` (OTel API). Q-C09-05 | Should `wire` emit a span per factory build when `@better-effect/otel` is registered? |
+| `span` | const | `open` | Today: `tracer.startActiveSpan('wire', async (span) => { try { return await wire({ … }); } finally { span.end(); } })` (OTel API). Q-C09-05 | Should `wire` emit a span per factory build when `@better-effect/opentelemetry` is registered? |
 | `parentSpan` | const | `standard` | OpenTelemetry `context.with(trace.setSpan(context.active(), span), fn)` around the `wire` call | OTel context propagation (ST-17) |
 | `withSpan` | const | `open` | Today: `wire({ db: () => tracer.startActiveSpan('build db', async (s) => { try { return await openDb(); } finally { s.end(); } }) })`. Q-C09-05 | Same question |
 | `withParentSpan` | const | `standard` | OpenTelemetry `context.with(…)` around the `wire` call | Same as `parentSpan` |
@@ -1995,7 +1995,7 @@ An algebra for calling constructors in the right order. `wire` takes an object o
 - No layer algebra (G1 parity table, CC-08). A "layer" becomes one entry of the factory map passed to `wire`: the key is the dep's name (ST-09 addressing by name), the function receives the already-built deps it destructures, and it may be async and may return a disposable. `wire` orders the factories, builds each once, and returns the deps object with async dispose in reverse order (CC-05). Merging layers is object spread; "providing" one layer to another is just the parameter list.
 - Build-once sharing (upstream's memo map) is a property of one `wire` call; sharing across invocations in a warm container is `lazy(() => wire({…}))` (B-05, RT-04). A "fresh" copy is a second entry or a second `wire` call.
 - Open question Q-C09-04: can a `wire` factory fail with typed errors? Upstream layers carry an error type and have `catch`, `catchTag`, `orDie`, `tapError`. G2 only says `lazy()` retries if building failed. Options: (a) factories throw and a build failure is a defect of the composition root; (b) a factory may be an `Op`, and `wire` returns `Op<Deps, E>` so the handler can `recover` (for example answer 503 when a secret store is down). Rows marked Q-C09-04 follow whichever is chosen; under (a) they are `try`/`catch` inside the factory.
-- Open question Q-C09-05: should `wire` emit a span per factory build when `@better-effect/otel` is registered (cold-start cost per dependency is a common question), given that `traced(name, op)` takes an op and factories are plain functions?
+- Open question Q-C09-05: should `wire` emit a span per factory build when `@better-effect/opentelemetry` is registered (cold-start cost per dependency is a common question), given that `traced(name, op)` takes an op and factories are plain functions?
 - Sketch (example only): `const getDeps = lazy(() => wire({ config: () => config(AppConfig, envSource(process.env)), db: async ({ config }: { config: Config }) => openDb(config.dbUrl), users: ({ db }: { db: Db }) => makeUserRepo(db) }));`
 - Test overrides: `wire({ ...production, db: () => fakeDb })`, or skip `wire` and pass a plain object of fakes to `run` (`fakeDeps` from `@better-effect/test` fills the rest with throwing stubs).
 
@@ -2093,7 +2093,7 @@ Package fate: see package summary
 | `Logger` | interface | `standard` | `interface Log { info(msg: string, fields?: object): void; error(msg: string, fields?: object): void }` in deps, or OTel `logs.getLogger(name)` | No library logger (CC-07) |
 | `Options` | interface | `standard` | OTel `LogRecord` (body, severity, attributes, timestamp) or the app logger's record | Fiber id and cause fields have no counterpart |
 | `isLogger` | const | `not-needed` | Nothing to write; `deps.log` is typed by your port | No brand |
-| `CurrentLoggers` | const | `open` | Today: `op<{ deps: { log: Log } }>('name')(async ({ deps }) => deps.log.info('started'))`. Q-C09-06 | R3 mentions an ambient logger next to the ambient clock; G2/G3 do not. Confirm: no ambient `ctx.log`? R6: becomes `standard` once ⚑ D-41 (recommended, not decided) is confirmed. |
+| `CurrentLoggers` | const | `open` | Today: `op<{ deps: { log: Log } }>('logDelivery')(async ({ deps }) => deps.log.info('started'))`. Q-C09-06 | R3 mentions an ambient logger next to the ambient clock; G2/G3 do not. Confirm: no ambient `ctx.log`? R6: becomes `standard` once ⚑ D-41 (recommended, not decided) is confirmed. |
 | `LogToStderr` | const | `platform` | `console.error`, or the app logger's stream setting | Configuration of the chosen logger |
 | `map` | const | `not-needed` | `const child = { info: (m: string, f?: object) => log.info(m, { ...f, service: 'billing' }) }` | No logger values to transform |
 | `withConsoleLog` | const | `platform` | `console.log` | Built-in |
@@ -2161,16 +2161,16 @@ A logger with seven output formats, so it can agree with nobody in particular.
 
 - Nothing to install: `console` (JSON lines to stdout are enough on Lambda and in containers)
 - [pino](https://www.npmjs.com/package/pino): fast structured JSON logger with transports. Fits because: a plain object you put in deps; child loggers, redaction and pretty-printing included.
-- [@opentelemetry/api-logs](https://www.npmjs.com/package/@opentelemetry/api-logs): OpenTelemetry Logs API. Fits because: logs correlated with the spans `@better-effect/otel` creates (CC-07).
+- [@opentelemetry/api-logs](https://www.npmjs.com/package/@opentelemetry/api-logs): OpenTelemetry Logs API. Fits because: logs correlated with the spans `@better-effect/opentelemetry` creates (CC-07).
 - [consola](https://www.npmjs.com/package/consola): console logger for CLIs and development. Fits because: friendly output for tools; still just an object in deps.
 
 ## Notes and gaps
 
 - G3 CC-07: observability is OpenTelemetry only, and there is no bespoke logger. Two supported shapes: (1) the app's logging library behind a small port in deps (`{ log: { info(msg, fields), error(msg, fields) } }`), which keeps platform formats such as CloudWatch EMF under the app's control (R3 section 2, Logging row); (2) OTel Logs API with the SDK's processors and exporters.
 - Formatting, batching, console and file output are features of the chosen logger or of the OTel SDK; none is reimplemented.
-- Correlation with traces: `@better-effect/otel` makes the active span available through OTel context, and logging libraries with OTel instrumentation add `trace_id` / `span_id` themselves.
+- Correlation with traces: `@better-effect/opentelemetry` makes the active span available through OTel context, and logging libraries with OTel instrumentation add `trace_id` / `span_id` themselves.
 - Open question Q-C09-06: R3 section 3 (Clock row) says gap B-03 is an "ambient clock (and logger) with explicit override", but B-03's resolution in R3 section 4, G2 5.2 (context block) and G3 CC-04 list only `signal`, `now` and `sleep`. Confirm that there is no ambient `ctx.log` and that logging is always a declared dep or OTel. If an ambient logger is wanted, it needs a row in G2 5.2 and counts against the 60-export budget.
-- Sketch (example only): `op<{ deps: { log: Log } }>('name')(async ({ deps }) => { deps.log.info('delivered', { target }); })`
+- Sketch (example only): `op<{ deps: { log: Log } }>('logDelivery')(async ({ deps }) => { deps.log.info('delivered', { target }); })`
 
 ---
 <!-- file: api/packages/effect/index.md -->
@@ -2214,7 +2214,7 @@ Package fate: merged into `@better-effect/core` plus the `@better-effect/*` pack
 | `Console` | namespace-re-export | `platform` | `console` | Provisional (other batch). No console service; inject a port only if tests need it |
 | `Context` | namespace-re-export | `not-needed` | `op<{ deps: { db: Db; log: Log } }>()`; `provide(op, { db })` narrows what is still required | Aligned with Context.md (batch C08); CC-03. No service tags |
 | `Cron` | namespace-re-export | `out-of-scope` | `lib.parse('0 9 * * 1').next()` from a cron-expression library; the platform scheduler triggers the run | Aligned with Cron.md (batch C08) |
-| `Data` | namespace-re-export | `core` | `Tagged('X')<{…}>` for errors; plain classes and object literals for data | G1 parity table. No structural-equality data classes |
+| `Data` | namespace-re-export | `core` | `NamedError('X')<{…}>` for errors; plain classes and object literals for data | G1 parity table. No structural-equality data classes |
 | `DateTime` | namespace-re-export | `platform` | `Temporal` (`Instant`, `ZonedDateTime`, `PlainDate`) and `Intl.DateTimeFormat` | Provisional (other batch) |
 | `Deferred` | namespace-re-export | `platform` | `Promise.withResolvers()` (DL-34) | G1 parity table |
 | `Differ` | namespace-re-export | `not-needed` | `const patch = lib.compare(before, after)` (see JsonPatch) when a diff is really needed | Provisional (other batch). Patch/diff type class used by upstream internals |
@@ -2223,12 +2223,12 @@ Package fate: merged into `@better-effect/core` plus the `@better-effect/*` pack
 | `Effectable` | namespace-re-export | `not-needed` | `const myOp = op<{ errors: E; deps: R }>('myOp')(async (ctx) => …)` (an op is a function, not a protocol) | Provisional (other batch). No "make your class an effect" protocol; an op is a function |
 | `Equal` | namespace-re-export | `not-needed` | `===`, `Object.is`, explicit ids | Provisional (other batch). No structural-equality protocol (see Hash) |
 | `Equivalence` | namespace-re-export | `not-needed` | A plain function `(a, b) => boolean` | Provisional (other batch) |
-| `ErrorReporter` | namespace-re-export | `not-needed` | Defects reach platform handlers; failures recorded by `@better-effect/otel` | This batch |
+| `ErrorReporter` | namespace-re-export | `not-needed` | Defects reach platform handlers; failures recorded by `@better-effect/opentelemetry` | This batch |
 | `ExecutionPlan` | namespace-re-export | `new-in-be` | `@better-effect/schedule` `fallback(op, steps)` | This batch (N-C09-01) |
 | `Exit` | namespace-re-export | `not-needed` | `Result` and the `settle` outcome | This batch |
 | `Fiber` | namespace-re-export | `not-needed` | `scope` / `spawn` | This batch (DL-01) |
-| `FiberHandle` | namespace-re-export | `new-in-be` | `@better-effect/sync` `taskSlot(s)` | This batch (N-C09-02) |
-| `FiberMap` | namespace-re-export | `new-in-be` | `@better-effect/sync` `taskMap(s)` | This batch (N-C09-02) |
+| `FiberHandle` | namespace-re-export | `new-in-be` | `@better-effect/sync` `taskSlot(group)` | This batch (N-C09-02) |
+| `FiberMap` | namespace-re-export | `new-in-be` | `@better-effect/sync` `taskMap(group)` | This batch (N-C09-02) |
 | `FiberSet` | namespace-re-export | `core` | `scope` | This batch |
 | `FileSystem` | namespace-re-export | `platform` | `node:fs/promises` via `airlock` | This batch (Q-C09-03) |
 | `Filter` | namespace-re-export | `not-needed` | Type guards and `recover` | This batch |
@@ -2271,7 +2271,7 @@ Package fate: merged into `@better-effect/core` plus the `@better-effect/*` pack
 | `Path` | namespace-re-export | `platform` | `node:path` (`path.posix` for portable strings), `URL` | Provisional (other batch) |
 | `PathFilter` | namespace-re-export | `out-of-scope` | `lib.gitignore(text)` / `path.matchesGlob(p, pattern)` (see IgnoreFile, Glob) | Provisional (other batch); see Glob and IgnoreFile |
 | `Pipeable` | namespace-re-export | `not-needed` | `recover(timeout(op, 500), handlers)` (call the function; there is no `v.pipe()`) | No `v.pipe()` method (CC-08) |
-| `PlatformError` | namespace-re-export | `core` | App-defined `Tagged` errors created in `airlock({ classify: mapError })(…)` | Provisional (other batch); linked to Q-C09-03 |
+| `PlatformError` | namespace-re-export | `core` | App-defined `NamedError` errors created in `airlock({ classify: mapError })(…)` | Provisional (other batch); linked to Q-C09-03 |
 | `Pool` | namespace-re-export | `open` | `@better-effect/sync` pool vs the driver's own pool | Provisional (other batch). Question for that module: does better-effect ship a resource pool or rely on client libraries' pools? |
 | `Predicate` | namespace-re-export | `platform` | `(x: unknown): x is string => typeof x === 'string'` | Provisional (other batch) |
 | `PrimaryKey` | namespace-re-export | `not-needed` | An explicit `key` function option | Provisional (other batch) |
@@ -2316,13 +2316,13 @@ Package fate: merged into `@better-effect/core` plus the `@better-effect/*` pack
 | `String` | namespace-re-export | `platform` | `String.prototype` methods, `Intl.Segmenter` | Provisional (other batch) |
 | `Struct` | namespace-re-export | `platform` | Object spread, destructuring, `Object.entries` | Provisional (other batch) |
 | `SubscriptionRef` | namespace-re-export | `open` | `@better-effect/sync` observable value? | Provisional (other batch). Question for that module: a "current value + change stream" primitive, or `EventTarget` / signals from the UI framework? |
-| `Supervisor` | namespace-re-export | `not-needed` | `await scope(async (s) => { s.spawn(a); s.spawn(b); }, { onExit: 'join' })` (the scope is the supervisor) | No fibers to supervise (DL-01) |
+| `Supervisor` | namespace-re-export | `not-needed` | `await scope(async (group) => { group.spawn(a); group.spawn(b); }, { onExit: 'join' })` (the scope is the supervisor) | No fibers to supervise (DL-01) |
 | `Symbol` | namespace-re-export | `platform` | `typeof x === 'symbol'` | Provisional (other batch) |
 | `SynchronizedRef` | namespace-re-export | `package` | A variable guarded by `@better-effect/sync` `semaphore(1)` | Provisional (other batch) |
 | `Take` | namespace-re-export | `not-needed` | `IteratorResult` | Provisional (other batch). Stream internals |
 | `Terminal` | namespace-re-export | `platform` | `node:readline/promises` | Provisional (other batch); CLI is a recipe area (DL-05) |
 | `TextDiff` | namespace-re-export | `out-of-scope` | `lib.diffLines(before, after)` from a text-diff library | Provisional (other batch) |
-| `Tracer` | namespace-re-export | `standard` | OpenTelemetry Trace API via `@better-effect/otel` `traced(name, op)` | G1 parity table (CC-07) |
+| `Tracer` | namespace-re-export | `standard` | OpenTelemetry Trace API via `@better-effect/opentelemetry` `traced(name, op)` | G1 parity table (CC-07) |
 | `Trie` | namespace-re-export | `out-of-scope` | `keys.toSorted().filter((k) => k.startsWith(prefix))` for small sets; a trie library for large ones | Provisional (other batch) |
 | `Tuple` | namespace-re-export | `platform` | Tuple types, destructuring, `as const` | Provisional (other batch) |
 | `TxChunk` | namespace-re-export | `not-needed` | `items.push(x)` (code between two `await`s is already atomic) | Provisional (other batch). No transactional memory: code between two `await`s is already atomic |
@@ -2339,7 +2339,7 @@ Package fate: merged into `@better-effect/core` plus the `@better-effect/*` pack
 | `Types` | namespace-re-export | `platform` | `Pick`, `Omit`, `Awaited`, `ReturnType`, `NoInfer` and friends, used directly | Provisional (other batch). Core keeps a few named aliases (CC-09) |
 | `UndefinedOr` | namespace-re-export | `platform` | `??`, `?.`, `if (x === undefined)` | Provisional (other batch) |
 | `Unify` | namespace-re-export | `not-needed` | `op<{ errors: NotFound \\| DbError }>()` (the union is declared, nothing to unify) | Provisional (other batch). Declared specs need no union-unification tricks (DL-02) |
-| `Utils` | namespace-re-export | `not-needed` | `await use(sub)` (no generator adapters; native `await`) | Provisional (other batch). Generator adapters and internal call helpers; no generators (native `await`) |
+| `Utils` | namespace-re-export | `not-needed` | `await use(sub)` (no generator `adapter` argument; native `await`) | Provisional (other batch). Generator `adapter` argument and internal call helpers; no generators (native `await`) |
 | `Version` | namespace-re-export | `package` | `traced` spans carry the version as the instrumentation scope version (S-otel-03, ⚑ D-42), not as a span attribute; `api-manifest.json` per release | Provisional (other batch). No runtime version registry |
 
 ## You already have this
@@ -2405,7 +2405,7 @@ Package fate: merged into `@better-effect/core` plus the `@better-effect/*` pack
 - `Effectable` → `const myOp = op<{ errors: E; deps: R }>('myOp')(async (ctx) => …)` (an op is a function, not a protocol)
 - `Equal` → `===`, `Object.is`, explicit ids
 - `Equivalence` → A plain function `(a, b) => boolean`
-- `ErrorReporter` → Defects reach platform handlers; failures recorded by `@better-effect/otel`
+- `ErrorReporter` → Defects reach platform handlers; failures recorded by `@better-effect/opentelemetry`
 - `Exit` → `Result` and the `settle` outcome
 - `Fiber` → `scope` / `spawn`
 - `Filter` → Type guards and `recover`
@@ -2425,7 +2425,7 @@ Package fate: merged into `@better-effect/core` plus the `@better-effect/*` pack
 - `SchemaGetter` → `validatorLib.pipe(validatorLib.string(), validatorLib.transform(Number))` (the validator's transforms)
 - `SchemaRepresentation` → `validatorLib.toJSONSchema(schema)` (JSON Schema is the portable representation)
 - `SchemaTransformation` → `validatorLib.transform(fn)` (the validator's transforms)
-- `Supervisor` → `await scope(async (s) => { s.spawn(a); s.spawn(b); }, { onExit: 'join' })` (the scope is the supervisor)
+- `Supervisor` → `await scope(async (group) => { group.spawn(a); group.spawn(b); }, { onExit: 'join' })` (the scope is the supervisor)
 - `Take` → `IteratorResult`
 - `TxChunk` → `items.push(x)` (code between two `await`s is already atomic)
 - `TxDeferred` → `Promise.withResolvers()` (DL-34)
@@ -2439,7 +2439,7 @@ Package fate: merged into `@better-effect/core` plus the `@better-effect/*` pack
 - `TxSemaphore` → `@better-effect/sync` `semaphore`
 - `TxSubscriptionRef` → `const changes = new EventTarget(); changes.dispatchEvent(new Event('change'))` (see SubscriptionRef)
 - `Unify` → `op<{ errors: NotFound \| DbError }>()` (the union is declared, nothing to unify)
-- `Utils` → `await use(sub)` (no generator adapters; native `await`)
+- `Utils` → `await use(sub)` (no generator `adapter` argument; native `await`)
 
 **Not ours to ship; use this instead** (`out-of-scope`, 12)
 
@@ -2468,7 +2468,7 @@ Package fate: merged into `@better-effect/core` plus the `@better-effect/*` pack
 - `Schema` → Standard Schema v1 validator of your choice, through `@better-effect/schema` `decode`
 - `SchemaIssue` → Standard Schema `issues` carried by `@better-effect/schema` `ParseError`
 - `StandardSchema` → Standard Schema v1, consumed directly by `@better-effect/schema`
-- `Tracer` → OpenTelemetry Trace API via `@better-effect/otel` `traced(name, op)`
+- `Tracer` → OpenTelemetry Trace API via `@better-effect/opentelemetry` `traced(name, op)`
 
 **Tooling** (`tooling`, 1)
 
@@ -2480,11 +2480,13 @@ One import to bring in a hundred and forty-eight namespaces. better-effect has p
 
 - Nothing to install: ESM named imports from `@better-effect/core` and friends; the JS standard library for everything in the "platform" group above
 - [@standard-schema/spec](https://www.npmjs.com/package/@standard-schema/spec): the validator contract `@better-effect/schema` consumes. Fits because: types only, any compliant validator plugs in (DL-03).
-- [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api): tracing, metrics and context API. Fits because: called directly by `@better-effect/otel` and by your code (CC-07).
+- [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api): tracing, metrics and context API. Fits because: called directly by `@better-effect/opentelemetry` and by your code (CC-07).
 
 ## Notes and gaps
 
 - better-effect has no single barrel and no `Namespace.member` style: ESM only, `sideEffects: false`, per-function entry points (C-06), and names are plain verbs imported directly (`import { op, recover } from '@better-effect/core'`). So each re-export row below records the fate of the namespace it points to, not a new re-export.
 - Rows for modules outside this batch are provisional one-line fates taken from the G1 parity table and the design stance; the authoritative row-by-row mapping is that module's own file under `conversion/api/packages/effect/` (batches C08, C10–C12). Rows for batch C08 modules were aligned with the files already written. If a fate here disagrees with the module file, the module file wins.
-- Where the 148 namespaces go, in one picture: the effect type, errors, deps, concurrency, resources and time fold into `@better-effect/core`; composition into `@better-effect/wire`; retry into `@better-effect/schedule`; caching and batching into `@better-effect/cache`; queues and locks into `@better-effect/sync`; streams into `@better-effect/stream`; schema modules into `@better-effect/schema` over Standard Schema; logging, metrics and tracing into OpenTelemetry via `@better-effect/otel`; data-structure and utility namespaces into platform built-ins; transactional memory, optics, type classes and runtime internals disappear; graph, decimal, rational, semver, diff and ignore-file toolkits are out of scope.
+- Where the 148 namespaces go, in one picture: the effect type, errors, deps, concurrency, resources and time fold into `@better-effect/core`; composition into `@better-effect/wire`; retry into `@better-effect/schedule`; caching and batching into `@better-effect/cache`; queues and locks into `@better-effect/sync`; streams into `@better-effect/stream`; schema modules into `@better-effect/schema` over Standard Schema; logging, metrics and tracing into OpenTelemetry via `@better-effect/opentelemetry`; data-structure and utility namespaces into platform built-ins; transactional memory, optics, type classes and runtime internals disappear; graph, decimal, rational, semver, diff and ignore-file toolkits are out of scope.
 - Three provisional rows are `open` because the target design does not settle them and their modules are in other batches: `Pool` (own resource pool or the client library pool), `Redacted` (secret wrapper in `@better-effect/config`), `SubscriptionRef` (observable value primitive). The questions are stated in the rows. Open questions of this batch itself are Q-C09-01 to Q-C09-06 in the module files.
+
+> Synced from Google Drive (master) at H12, 2026-12-01; do not edit here — edit on Drive. (Placed at the end, not the top: lint mapping provenance tests refer to line numbers of these files.)

@@ -149,7 +149,7 @@ export declare function fakeDeps<D extends object>(scripted?: FakeDepsInput<D>):
 /**
  * The defect thrown when code touches a dep member that the test did not script.
  * `path` names it (`"svc.two"`); the message says it was called but not scripted.
- * A defect class, not a `Tagged` failure: it never appears in an op's `E`.
+ * A defect class, not a `NamedError` failure: it never appears in an op's `E`.
  * ⚑ Q-API-test-04 (name from B-Layer-coreconc02-10; runtime export; new).
  */
 export declare class Unimplemented extends Error {
@@ -179,7 +179,7 @@ export interface TestAssertionError extends Error {
  * This is the test spelling of "run and unwrap" since `run` never rejects (DL-27).
  *
  * Accepts a `Result` (the one result type, DL-62): what `run` resolves to, and the value of
- * `asResult` or `settle`. Throws a `TestAssertionError` when the argument is:
+ * `settle` (`settle` was dropped, DL-91). Throws a `TestAssertionError` when the argument is:
  * - a typed failure: the message names its `name` and message; `actual` is the argument;
  * - a defect: the message names the thrown value, and `cause` is that original object, so the
  *   test runner prints the real stack;

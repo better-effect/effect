@@ -39,8 +39,8 @@ function quoteOf(tag: NodeRecord): string {
 }
 
 /** Requires failure classes to extend `Tagged(name)` with a string equal to the class name (H7: that string is `name`); the rename is only ever a suggestion (decision #63), it can break `recover(op, { OldName })` elsewhere. */
-export const noTagClassMismatchRule: YagniRule = defineYagniRule({
-  name: 'no-tag-class-mismatch',
+export const noNameClassMismatchRule: YagniRule = defineYagniRule({
+  name: 'no-name-class-mismatch',
   meta: {
     type: 'problem',
     hasSuggestions: true,
@@ -54,7 +54,7 @@ export const noTagClassMismatchRule: YagniRule = defineYagniRule({
     docs: {
       description: 'Require failure classes to extend Tagged with a tag equal to the class name.',
     },
-    messages: messagesOf('no-tag-class-mismatch'),
+    messages: messagesOf('no-name-class-mismatch'),
   },
   defaultOptions: [{ allowedBases: DEFAULT_ALLOWED_BASES }],
   createOnce: (context) => {

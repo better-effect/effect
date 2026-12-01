@@ -2,7 +2,10 @@ import { eslintCompatPlugin } from '@oxlint/plugins';
 import { CATALOGUE, presetMembers } from './catalogue.ts';
 import type { CatalogueRow, PresetName } from './catalogue.ts';
 import type { YagniRule } from './kit/create-rule.ts';
-import { deprecatedRules, rules } from './rules/index.ts';
+import { aliasRule } from './kit/alias-rule.ts';
+import { RULE_ALIASES } from './kit/rule-aliases.ts';
+import { duplicateErrorNameRuleOver } from './rules/no-duplicate-error-name.ts';
+import { rules } from './rules/index.ts';
 
 /** Severity of one rule inside a preset. */
 export type RuleLevel = 'error' | 'warn' | 'off';
@@ -184,9 +187,20 @@ export const borrowed: Borrowed = {
   ],
 };
 
+const aliases: Record<string, YagniRule> = {};
+for (const [oldName, newName] of Object.entries(RULE_ALIASES)) {
+  const target: YagniRule | undefined =
+    oldName === 'unique-tag'
+      ? duplicateErrorNameRuleOver(oldName)
+      : Object.entries(rules).find(([name]) => name === newName)?.[1];
+  if (target === undefined) throw new Error(`RULE_ALIASES: no rule named ${newName}`);
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- aliases are compat pieces (DL-66)
+  aliases[oldName] = aliasRule(oldName, newName, PLUGIN_PREFIX, target);
+}
+
 const base = eslintCompatPlugin({
   meta: { name: PLUGIN_PREFIX },
-  rules: { ...rules, ...deprecatedRules },
+  rules: { ...rules, ...aliases },
 });
 
 /**
@@ -197,7 +211,10 @@ const base = eslintCompatPlugin({
 function hostSafe(rule: YagniRule): YagniRule {
   const { create } = rule;
   if (create === undefined) return rule;
-  return { ...rule, create: (context) => create(Object.create(context) as typeof context) };
+  return {
+    ...rule,
+    create: (context) => create(Object.create(context) as typeof context),
+  };
 }
 
 const hostRules: Readonly<Record<string, YagniRule>> = Object.fromEntries(

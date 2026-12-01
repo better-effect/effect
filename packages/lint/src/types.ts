@@ -7,7 +7,7 @@ export type { RuleNeeds };
 
 /** Every rule name registered by the plugin, without the plugin namespace; kept equal to the keys of `rules`. */
 export type RuleName =
-  | 'airlock-transient-safe'
+  | 'no-unsafe-transient'
   | 'core-mcwa-only'
   | 'explicit-return-type'
   | 'explicit-scope-exit'
@@ -52,7 +52,7 @@ export type RuleName =
   | 'no-leaky-failure-body'
   | 'no-manual-release'
   | 'no-nested-run'
-  | 'no-nonexhaustive-tag-switch'
+  | 'no-nonexhaustive-switch'
   | 'no-orphan-promise'
   | 'no-pipe-chains'
   | 'no-platform-duplicate'
@@ -62,9 +62,8 @@ export type RuleName =
   | 'no-shared-op-state'
   | 'no-signal-swallow'
   | 'no-suspicious-duration'
-  | 'no-tag-class-mismatch'
+  | 'no-name-class-mismatch'
   | 'no-tag-on-data'
-  | 'no-throw-failure'
   | 'no-throw-in-op'
   | 'no-throwing-parse'
   | 'no-top-level-await'
@@ -81,7 +80,7 @@ export type RuleName =
   | 'require-abandon-after'
   | 'require-using'
   | 'suggest-extract'
-  | 'unique-tag'
+  | 'no-duplicate-error-name'
   | 'unwrap-at-edges';
 
 /** Namespaced rule id as written in a flat config: `@better-effect/<name>`. */
@@ -109,7 +108,7 @@ export interface RuleMeta {
 
 /**
  * Per-rule options; rules not listed take no options. Only rules the plugin registers appear: the contract's
- * entries for `no-dropped-signal`, `no-undisposed-handle` and `consistent-dep-names` wait for those rules.
+ * entries for `no-dropped-signal`, `no-undisposed-handle` and `no-conflicting-dep-names` wait for those rules.
  */
 export interface RuleOptions {
   'no-suspicious-duration': {
@@ -146,7 +145,7 @@ export interface RuleOptions {
     /** Extra callee names treated as network calls. */
     readonly networkCallees?: readonly string[];
   };
-  'unique-tag': {
+  'no-duplicate-error-name': {
     /** Treat a tag as unique per package (default) or per whole workspace. */
     readonly scope?: 'package' | 'workspace';
   };

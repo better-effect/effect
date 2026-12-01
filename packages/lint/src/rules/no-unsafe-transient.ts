@@ -114,8 +114,8 @@ function containsTransactionCall(root: NodeRecord): boolean {
 }
 
 /** Requires every `transient` list entry to be a class flagged `transient: true`, and deadlocks only on transaction airlocks. */
-export const airlockTransientSafeRule: YagniRule = defineYagniRule({
-  name: 'airlock-transient-safe',
+export const noUnsafeTransientRule: YagniRule = defineYagniRule({
+  name: 'no-unsafe-transient',
   meta: {
     type: 'problem',
     schema: [],
@@ -123,7 +123,7 @@ export const airlockTransientSafeRule: YagniRule = defineYagniRule({
       description:
         'Require every airlock `transient` entry to be a class carrying the `transient` flag, and deadlock errors only on transaction-level airlocks.',
     },
-    messages: messagesOf('airlock-transient-safe'),
+    messages: messagesOf('no-unsafe-transient'),
   },
   defaultOptions: [],
   createOnce: (context) => {

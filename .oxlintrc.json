@@ -35,14 +35,14 @@
         "@better-effect/no-floating-op": "off",
         "@better-effect/forward-signal": "off",
         "@better-effect/no-effect-data-shape": "off",
-        "@better-effect/no-tag-class-mismatch": "off",
+        "@better-effect/no-name-class-mismatch": "off",
         "@better-effect/name-your-ops": "off",
         "@better-effect/no-shared-op-state": "off",
         "@better-effect/no-orphan-promise": "off",
         "@better-effect/no-promise-all-in-op": "off",
         "@better-effect/no-ignored-outcome": "off",
         "@better-effect/no-instanceof-failure": "off",
-        "@better-effect/no-nonexhaustive-tag-switch": "off",
+        "@better-effect/no-nonexhaustive-switch": "off",
         "@better-effect/no-underscore-tag": "off"
       }
     },
@@ -54,7 +54,7 @@
         "tools/scripts/**"
       ],
       "rules": {
-        "@better-effect/no-tag-class-mismatch": "off"
+        "@better-effect/no-name-class-mismatch": "off"
       }
     },
     {
@@ -76,7 +76,7 @@
     {
       "files": ["packages/test/src/expect.ts"],
       "rules": {
-        "@better-effect/no-nonexhaustive-tag-switch": "off"
+        "@better-effect/no-nonexhaustive-switch": "off"
       }
     }
   ],

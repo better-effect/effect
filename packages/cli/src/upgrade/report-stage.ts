@@ -93,6 +93,7 @@ function dependenciesOf(
       .filter((change) => change.action === 'removed')
       .map((change) => ({ name: change.name, version: change.spec })),
     ...(plan.kept === undefined ? {} : { kept: plan.kept }),
+    ...((outcome.tooling ?? []).length === 0 ? {} : { tooling: outcome.tooling }),
   };
 }
 
@@ -104,9 +105,13 @@ async function buildRunReport(
   const finishedAt = new Date(run.ports.clock.nowMs()).toISOString();
   const table = await loadMappingTable();
   const generatedNames = await loadGeneratedNames();
-  const { sites, rows } = sitesOf(inputs.codemod, table, generatedNames);
+  const emittedNames = generatedNames.filter((entry) =>
+    inputs.generated.some((file) => file.module === entry.module),
+  );
+  const { sites, rows } = sitesOf(inputs.codemod, table, emittedNames);
   const added = addedDependencies(inputs.outcome, inputs.used, finishedAt);
   const { polished, harness } = run;
+  const repairNote = run.notes.find((note) => note.startsWith('repair:'));
   const portable = await portableFor(run);
   return buildReport({
     tool: { version: CLI_VERSION, mappingsHash: table.hash },
@@ -130,6 +135,7 @@ async function buildRunReport(
     dependencies: dependenciesOf(inputs.outcome, inputs.plan, added),
     generated: generatedPaths(inputs.generated),
     repairRounds: inputs.repaired.rounds,
+    ...(repairNote === undefined ? {} : { repairNote }),
     idempotentMarks: inputs.codemod.idempotentMarks ?? [],
     check: inputs.checked,
     ...(polished === undefined

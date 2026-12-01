@@ -1,8 +1,8 @@
 // @better-effect/adapter-node — compile-time fixtures. Each `@ts-expect-error` pins a rejected use.
-import { op, Tagged, type Op } from "./core.js";
+import { op, NamedError, type Op } from "./core.js";
 import { runMain, RUN_MAIN_DEFAULTS, type ExitInfo } from "./adapter-node.js";
 
-class Boom extends Tagged("Boom")<{ n: number }> {}
+class Boom extends NamedError("Boom")<{ n: number }> {}
 declare const noDeps: Op<number, Boom, {}>;
 declare const needsDb: Op<string, never, { db: { url: string } }>;
 
