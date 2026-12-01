@@ -129,35 +129,61 @@ function pluginName(element: Node): string | undefined {
   return stringOf(propertyNamed(element, 'name')?.initializer);
 }
 
+interface PluginList {
+  readonly source: SourceFile;
+  readonly options: ObjectLiteralExpression;
+  readonly property: PropertyAssignment;
+  readonly elements: NodeArray<Node>;
+}
+
+/** Object literal held by property `name` of `object`, when it is one. */
+function objectOf(
+  object: ObjectLiteralExpression,
+  name: string,
+): ObjectLiteralExpression | undefined {
+  const value = propertyNamed(object, name)?.initializer;
+  return value !== undefined && isObjectLiteralExpression(value) ? value : undefined;
+}
+
+/** The `compilerOptions.plugins` array of a tsconfig text, when it has one. */
+function pluginList(file: string, text: string): PluginList | undefined {
+  const source = parseJsonText(file, text);
+  const root = source.statements[0]?.expression;
+  const options =
+    root !== undefined && isObjectLiteralExpression(root)
+      ? objectOf(root, 'compilerOptions')
+      : undefined;
+  const property = options === undefined ? undefined : propertyNamed(options, 'plugins');
+  const list = property?.initializer;
+  if (options === undefined || property === undefined) return undefined;
+  if (list === undefined || !isArrayLiteralExpression(list)) return undefined;
+  return { source, options, property, elements: list.elements };
+}
+
 /** The next span to delete for a plugin whose name is in `names`, with those names; `undefined` when none is left. */
 function nextRemoval(
   file: string,
   text: string,
   names: ReadonlySet<string>,
 ): { readonly span: Span; readonly names: readonly string[] } | undefined {
-  const source = parseJsonText(file, text);
-  const root = source.statements[0]?.expression;
-  if (root === undefined || !isObjectLiteralExpression(root)) return undefined;
-  const options = propertyNamed(root, 'compilerOptions')?.initializer;
-  if (options === undefined || !isObjectLiteralExpression(options)) return undefined;
-  const plugins = propertyNamed(options, 'plugins');
-  const list = plugins?.initializer;
-  if (plugins === undefined || list === undefined || !isArrayLiteralExpression(list))
-    return undefined;
-  const elements = list.elements;
+  const found = pluginList(file, text);
+  if (found === undefined) return undefined;
+  const { source, options, property, elements } = found;
   const hits = elements.flatMap((element, index) => {
     const name = pluginName(element);
     return name !== undefined && names.has(name) ? [{ index, name }] : [];
   });
   const first = hits[0];
   if (first === undefined) return undefined;
-  if (hits.length === elements.length) {
-    const span = spanOfItem(source, options.properties, options.properties.indexOf(plugins));
-    return span === undefined ? undefined : { span, names: hits.map((hit) => hit.name) };
-  }
-  const span = spanOfItem(source, elements, first.index);
-  return span === undefined ? undefined : { span, names: [first.name] };
+  const whole = hits.length === elements.length;
+  const span = whole
+    ? spanOfItem(source, options.properties, options.properties.indexOf(property))
+    : spanOfItem(source, elements, first.index);
+  return span === undefined
+    ? undefined
+    : { span, names: whole ? hits.map((hit) => hit.name) : [first.name] };
 }
+
 /** Removes `compilerOptions.plugins` entries named in `names` from tsconfig text (comments and layout stay); returns the new text and the removed names. */
 export function removeTsconfigPlugins(
   file: string,

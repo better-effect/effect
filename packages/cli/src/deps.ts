@@ -415,6 +415,20 @@ async function cleanTsconfigs(
   return changes;
 }
 
+/** Writes the manifest when the plan changes it, keeping indentation and the final newline. */
+async function writeManifest(
+  path: string,
+  text: string,
+  parsed: Readonly<Record<string, unknown>>,
+  plan: DependencyPlan,
+  ports: Ports,
+): Promise<void> {
+  const edits = plan.scriptEdits ?? [];
+  if (plan.changes.length === 0 && edits.length === 0) return;
+  const next = JSON.stringify(applyToManifest(parsed, plan.changes, edits), null, indentOf(text));
+  await writeAtomic(ports, path, text.endsWith('\n') ? `${next}\n` : next);
+}
+
 /** Writes `package.json` (formatting and key order kept) and runs the install step through `ports.exec`. */
 export async function applyDependencies(
   project: ProjectInfo,
@@ -425,11 +439,7 @@ export async function applyDependencies(
   const text = await ports.fs.readText(path);
   const parsed: unknown = JSON.parse(text);
   if (!isRecord(parsed)) throw new Error(`${plan.packageJsonPath} is not a JSON object`);
-  const edits = plan.scriptEdits ?? [];
-  if (plan.changes.length > 0 || edits.length > 0) {
-    const next = JSON.stringify(applyToManifest(parsed, plan.changes, edits), null, indentOf(text));
-    await writeAtomic(ports, path, text.endsWith('\n') ? `${next}\n` : next);
-  }
+  await writeManifest(path, text, parsed, plan, ports);
   const tooling = [
     ...(plan.tooling ?? []),
     ...(await cleanTsconfigs(project, plan.removedTooling ?? [], ports)),
