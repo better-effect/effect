@@ -33,13 +33,7 @@
     "zod": "4.6.7"
   },
   "peerDependencies": {
-    "@better-effect/core": "workspace:^",
-    "zod": "^4.6.0"
-  },
-  "peerDependenciesMeta": {
-    "zod": {
-      "optional": true
-    }
+    "@better-effect/core": "workspace:^"
   },
   "engines": {
     "node": ">=24"
