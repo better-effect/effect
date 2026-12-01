@@ -17,6 +17,7 @@ import {
   SYNC_DECODE_MEMBERS,
   TRANSFORM_MEMBERS,
   containsTransform,
+  isCheckArgument,
   isSchemaErrorParam,
   nameOf,
   schemaConsts,
@@ -109,14 +110,7 @@ export const migrateSchemaRule: YagniRule = defineYagniRule({
       fixRange(call, messageId, rangeOf(call['callee'] as NodeRecord), name);
     };
     const visitNonEmpty = (call: NodeRecord): void => {
-      const parent = parentOf(call);
-      const owner = parent === undefined ? undefined : parent['callee'];
-      const isCheckArg =
-        parent !== undefined &&
-        parent['type'] === 'CallExpression' &&
-        isRecord(owner) &&
-        nameOf(owner['property']) === 'check';
-      if (!isCheckArg) return;
+      if (!isCheckArgument(call)) return;
       const args = call['arguments'] as readonly unknown[];
       const message =
         args.length === 1 ? singleStringProperty(source(), args[0], 'message') : undefined;

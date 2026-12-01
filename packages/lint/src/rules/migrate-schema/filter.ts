@@ -8,17 +8,19 @@ export interface FilterParts {
   readonly message: string;
 }
 
-function conditionAndMessage(
-  text: string,
-  body: NodeRecord,
-): { readonly test: NodeRecord; readonly message: string } | undefined {
-  if (body['type'] === 'LogicalExpression' && body['operator'] === '||') {
-    const message = literalText(text, body['right']);
-    return isRecord(body['left']) && message !== undefined
-      ? { test: body['left'], message }
-      : undefined;
-  }
-  if (body['type'] !== 'ConditionalExpression') return undefined;
+interface Condition {
+  readonly test: NodeRecord;
+  readonly message: string;
+}
+
+function orCondition(text: string, body: NodeRecord): Condition | undefined {
+  const message = literalText(text, body['right']);
+  return isRecord(body['left']) && message !== undefined
+    ? { test: body['left'], message }
+    : undefined;
+}
+
+function ternaryCondition(text: string, body: NodeRecord): Condition | undefined {
   const consequent = body['consequent'];
   const isTrue =
     isRecord(consequent) && consequent['type'] === 'Literal' && consequent['value'] === true;
@@ -26,6 +28,13 @@ function conditionAndMessage(
   return isTrue && message !== undefined && isRecord(body['test'])
     ? { test: body['test'], message }
     : undefined;
+}
+
+function conditionAndMessage(text: string, body: NodeRecord): Condition | undefined {
+  if (body['type'] === 'LogicalExpression' && body['operator'] === '||') {
+    return orCondition(text, body);
+  }
+  return body['type'] === 'ConditionalExpression' ? ternaryCondition(text, body) : undefined;
 }
 
 /** Reads `(params) => test || 'message'` or `(params) => (test ? true : 'message')`; undefined for any other function. */

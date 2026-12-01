@@ -164,3 +164,15 @@ export function singleStringProperty(text: string, node: unknown, key: string): 
   if (only['computed'] === true || nameOf(only['key']) !== key) return undefined;
   return literalText(text, only['value']);
 }
+
+/** True when `call` is an argument of a `.check(...)` call. */
+export function isCheckArgument(call: NodeRecord): boolean {
+  const parent = parentOf(call);
+  const owner = parent === undefined ? undefined : parent['callee'];
+  return (
+    parent !== undefined &&
+    parent['type'] === 'CallExpression' &&
+    isRecord(owner) &&
+    nameOf(owner['property']) === 'check'
+  );
+}
