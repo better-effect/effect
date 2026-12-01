@@ -6,6 +6,7 @@ import { writeAtomic } from './atomic-write.ts';
 import {
   scanClockRuntimeFactories,
   scanFactoryMapImports,
+  scanGenOpImports,
   scanImporters,
   scanMemoReads,
   scanOpImports,
@@ -68,11 +69,16 @@ export function hintRuleOptions(
   };
   for (const [file, hints] of scanImporters(sources)) {
     if (hints.providedDepsExports.length > 0) {
-      entry(file)[SERVICES_RULE] = { providedDepsExports: hints.providedDepsExports };
+      entry(file)[SERVICES_RULE] = {
+        providedDepsExports: hints.providedDepsExports,
+      };
     }
   }
   for (const [file, plainDepsImports] of scanPlainDepsImports(sources)) {
-    entry(file)[SERVICES_RULE] = { ...entry(file)[SERVICES_RULE], plainDepsImports };
+    entry(file)[SERVICES_RULE] = {
+      ...entry(file)[SERVICES_RULE],
+      plainDepsImports,
+    };
   }
   for (const [file, found] of scanServiceImports(sources)) {
     entry(file)[SERVICES_RULE] = {
@@ -85,7 +91,10 @@ export function hintRuleOptions(
   }
   const clockRuntime = scanClockRuntimeFactories(sources);
   for (const [file, names] of clockRuntime.exports) {
-    entry(file)[SERVICES_RULE] = { ...entry(file)[SERVICES_RULE], clockRuntimeExports: names };
+    entry(file)[SERVICES_RULE] = {
+      ...entry(file)[SERVICES_RULE],
+      clockRuntimeExports: names,
+    };
   }
   for (const [file, names] of clockRuntime.imports) {
     entry(file)[TIME_RULE] = { runtimeFactoryImports: names };
@@ -104,6 +113,33 @@ export function hintRuleOptions(
 }
 
 /**
+ * The hints of the pass per listed file: the run rule keeps what the scans found, and migrate-gen is told the relative
+ * imports of each file that it may read as ops (also none) over the start hints. An import that is left out was seen to be
+ * a plain Effect-returning function, so its site waits; every import the scan cannot see stays listed (T-1580).
+ */
+function withGenOpImports(
+  cwd: string,
+  listed: readonly string[],
+  found: ReadonlyMap<string, Record<string, readonly string[]>>,
+  readable: ReadonlyMap<string, readonly string[]>,
+  base: ReadonlyMap<string, FileHintOptions>,
+): ReadonlyMap<string, FileHintOptions> {
+  const entries = new Map<string, FileHintOptions>();
+  for (const absolute of listed) {
+    const file = toRelative(cwd, absolute);
+    const run = found.get(file);
+    entries.set(file, {
+      ...(run === undefined ? {} : { [RUN_RULE]: run }),
+      [GEN_RULE]: {
+        ...base.get(file)?.[GEN_RULE],
+        opImports: readable.get(absolute) ?? [],
+      },
+    });
+  }
+  return entries;
+}
+
+/**
  * The hints that are read again before every pass, of every listed file as its current text reads, keyed by relative
  * path: the factory map hint (T-1361) and the op hint (T-1410). Both depend on what earlier passes made of the exporting
  * module: a layer becomes a factory map, a generator becomes `op(...)`.
@@ -112,6 +148,7 @@ async function readFactoryHints(
   cwd: string,
   files: readonly string[],
   ports: Ports,
+  base: ReadonlyMap<string, FileHintOptions> = new Map(),
 ): Promise<ReadonlyMap<string, FileHintOptions>> {
   const texts = new Map<string, string>();
   for (const file of files) {
@@ -126,8 +163,10 @@ async function readFactoryHints(
   };
   for (const [absolute, names] of scanFactoryMapImports(texts))
     add(absolute, 'factoryMapImports', names);
-  for (const [absolute, names] of scanOpImports(texts)) add(absolute, 'opImports', names);
-  return new Map([...found].map(([file, options]) => [file, { [RUN_RULE]: options }]));
+  const ops = scanOpImports(texts);
+  const genOps = scanGenOpImports(texts);
+  for (const [absolute, names] of ops) add(absolute, 'opImports', names);
+  return withGenOpImports(cwd, [...texts.keys()], found, genOps, base);
 }
 
 /** A file the codemod could not read, parse or write. */
@@ -419,6 +458,8 @@ interface CodemodRun {
   readonly plugin: ESLint.Plugin;
   readonly rules: Linter.RulesRecord;
   readonly perFile: readonly Linter.Config[];
+  /** The hints read at the start; the late hints of a pass keep the options of a rule they extend. */
+  readonly hints: ReadonlyMap<string, FileHintOptions>;
   /** Every listed file, also those that --only leaves unrewritten (the factory map hint reads them all). */
   readonly files: readonly string[];
   readonly ruleOptions: Readonly<Record<string, unknown>>;
@@ -432,7 +473,7 @@ interface CodemodRun {
 /** The per-file configs of one pass: the hints of the start plus the factory map hint of the files as they read now. */
 async function passConfigs(run: CodemodRun): Promise<readonly Linter.Config[]> {
   const late = hintEntries(
-    await readFactoryHints(run.cwd, run.files, run.ports),
+    await readFactoryHints(run.cwd, run.files, run.ports, run.hints),
     run.ruleOptions,
     run.rules,
   );
@@ -627,11 +668,8 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
   const plugin = options.plugin ?? (await loadDefaultPlugin());
   const rules = buildRules(plugin, options.ruleOptions ?? {});
   // Hints come from every listed file, also those that --only leaves unrewritten.
-  const perFile = hintEntries(
-    await readHints(cwd, options.files, ports),
-    options.ruleOptions ?? {},
-    rules,
-  );
+  const hints = await readHints(cwd, options.files, ports);
+  const perFile = hintEntries(hints, options.ruleOptions ?? {}, rules);
   const channel: KeyChannel = {
     rows: (await loadMappingTable()).rows,
     messageKeys: await loadMessageKeys(),
@@ -643,6 +681,7 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
     plugin,
     rules,
     perFile,
+    hints,
     files: options.files,
     ruleOptions: options.ruleOptions ?? {},
     channel,

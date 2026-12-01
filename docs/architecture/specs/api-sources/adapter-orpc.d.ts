@@ -19,13 +19,13 @@
 import type { Client, ORPCError } from "@orpc/client";
 import type { ErrorMap, InferSchemaInput, Meta, Schema } from "@orpc/contract";
 import type { Context, ORPCErrorConstructorMap, ProcedureHandler, ProcedureHandlerOptions } from "@orpc/server";
-import type { Err, Op, Result, TagOf, TaggedError } from "./core.js";
+import type { Err, Op, Result, TagOf, NamedError } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Server: opHandler
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Fields of a Tagged failure as they go on the wire: everything but `Error` members and `name`. */
+/** Fields of a NamedError failure as they go on the wire: everything but `Error` members and `name`. */
 export type WireFields<F> = Omit<F, keyof Error | "name" | "toJSON">;
 
 /** Input type of the `data` schema of one error-map item; `undefined` when it declares none. */
@@ -76,7 +76,7 @@ export interface OpHandlerOptions<E, R, C, M extends ErrorMap> {
  * Streaming results (⚑ D-56 option a, D-06): an op whose value is an async iterable answers
  * with an oRPC event iterator. Items are plain values. To end the stream with an expected
  * failure after items were sent, the generator *returns* `err(failure)` (core `err`); the
- * adapter maps it through the same `failures` record and the client receives one terminal
+ * integration maps it through the same `failures` record and the client receives one terminal
  * defined error. A throw from the iterable is a defect (generic error event, no detail, DL-27).
  * ⚑ Q-API-adapter-orpc-02 (return-value convention; new, not decided).
  */
@@ -119,7 +119,7 @@ export declare function opHandler<
  * `procedure` is the dotted procedure path. `cause` is kept on the instance, never on the wire
  * (⚑ D-24 / Q-C11-09). `message` is `<procedure> unavailable: <cause message>`.
  */
-export declare class RpcUnavailable extends Error implements TaggedError<"RpcUnavailable"> {
+export declare class RpcUnavailable extends Error implements NamedError<"RpcUnavailable"> {
   constructor(fields: { readonly procedure: string; readonly cause: unknown });
   readonly name: "RpcUnavailable";
   readonly procedure: string;
@@ -147,7 +147,7 @@ export type ClientData<C, K extends string> = C extends Client<any, any, any, in
     ? { [P in keyof C]: ClientData<C[P], K> }[keyof C]
     : never;
 
-/** One mapper per defined code: turns the error's `data` into a typed failure (usually a `Tagged`). */
+/** One mapper per defined code: turns the error's `data` into a typed failure (usually a `NamedError`). */
 export type ClientFailures<C> = {
   readonly [K in ClientCodes<C>]: (data: ClientData<C, K>, error: ORPCError<K, ClientData<C, K>>) => unknown;
 };

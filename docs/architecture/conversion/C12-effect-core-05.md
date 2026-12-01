@@ -83,7 +83,7 @@ Package fate: see package summary
 | `mapEffect` | const | `package` | `mapOp(src, (x) => enrich(x), { concurrency: 4 })` | `@better-effect/stream` (N-C08-05); runs an op per element |
 | `flattenEffect` | const | `package` | `mapOp(ops, (sub) => sub, { concurrency: 4 })` | A stream of ops, run |
 | `mapArrayEffect` | const | `not-needed` | `mapOp(batch(src, { size: 100 }), (xs) => saveAll(xs))` | Array-chunk variant; elements travel one at a time, group explicitly with `batch` |
-| `result` | const | `open` | Today: `const r = await settle(consume); if (r.kind === "failure") …` around the consuming op. Q-C08-10 | Per-element `Result` values are option (a) of the question |
+| `result` | const | `open` | Today: `const r = await use(settle(consume)); if (r.kind === "failure") …` around the consuming op. Q-C08-10 | Per-element `Result` values are option (a) of the question |
 | `tap` | const | `package` | `tap(src, (x) => metrics.seen(x))` | `@better-effect/stream` (N-C08-05) |
 | `tapBoth` | const | `open` | Today: `tap(src, onElement)` for values; failures are observed on the consuming op. Q-C08-10 | Typed stream failures are undecided |
 | `tapSink` | const | `package` | `tap(src, (x) => audit.write(x))` | A side consumer is a function called per element |
@@ -92,7 +92,7 @@ Package fate: see package summary
 | `flatten` | const | `platform` | `async function* () { for await (const inner of src) yield* inner; }` |  |
 | `flattenArray` | const | `platform` | `async function* () { for await (const xs of src) yield* xs; }` |  |
 | `drain` | const | `package` | `await use(drain(src))` | `@better-effect/stream` terminal (N-C08-05); or `for await (const _ of src) {}` |
-| `drainFork` | const | `core` | `await scope(async (s) => { s.spawn(drain(background)); for await (const x of src) handle(x); }, { onExit: 'abort' })` | The side stream is aborted when the scope ends |
+| `drainFork` | const | `core` | `await scope(async (group) => { group.spawn(drain(background)); for await (const x of src) handle(x); }, { onExit: 'abort' })` | The side stream is aborted when the scope ends |
 | `repeat` | const | `package` | `async function* () { for (let i = 0; ; i++) { yield* open(); const d = policy(i); if (d === undefined) return; await sleep(d); } }` | `policy` from `@better-effect/schedule`; `open` re-creates the source Attempt numbering: ⚑ D-12 (user-owned, open); this recipe passes a 0-based index, the specs assume 1-based `attempt`. |
 | `schedule` | const | `core` | `async function* () { for await (const x of src) { await sleep(100); yield x; } }` | Fixed spacing; a policy function for variable delays; `throttle` to drop instead of delay (sleep before each element, as a fixed schedule waits before each; B-Stream-coreconc04-61) |
 | `timeout` | const | `open` | Q-P03-02 (idle-timeout operator in `@better-effect/stream`?). Upstream ends the stream when no element arrives within the duration (idle limit). Today: race `it.next()` against `sleep(ms)` per element in a manual loop. `takeUntil(src, AbortSignal.timeout(ms))` is an overall deadline, a different thing Recommended (⚑ D-45 / Q-P03-02, not decided): `idleTimeout(src, ms, { orElse })`. | R-B: was `package` with an overall-deadline snippet; upstream semantics are per-element idle, which is exactly Q-P03-02 |
@@ -104,10 +104,10 @@ Package fate: see package summary
 | `concat` | const | `platform` | `async function* () { yield* a; yield* b; }` |  |
 | `prepend` | const | `platform` | `async function* () { yield* head; yield* src; }` |  |
 | `merge` | const | `package` | `merge([a, b])` | `@better-effect/stream` (N-C08-05) |
-| `mergeEffect` | const | `core` | `await scope(async (s) => { s.spawn(heartbeat); for await (const x of src) handle(x); }, { onExit: 'abort' })` | The side op lives in the consumer's scope |
+| `mergeEffect` | const | `core` | `await scope(async (group) => { group.spawn(heartbeat); for await (const x of src) handle(x); }, { onExit: 'abort' })` | The side op lives in the consumer's scope |
 | `mergeResult` | const | `package` | `merge([map(a, (x) => ({ from: "a" as const, x })), map(b, (x) => ({ from: "b" as const, x }))])` | Tag with a discriminant instead of a Result |
-| `mergeLeft` | const | `core` | `await scope(async (s) => { s.spawn(drain(b)); for await (const x of a) handle(x); }, { onExit: 'abort' })` | Right side runs for its effects only |
-| `mergeRight` | const | `core` | `await scope(async (s) => { s.spawn(drain(a)); for await (const y of b) handle(y); }, { onExit: 'abort' })` |  |
+| `mergeLeft` | const | `core` | `await scope(async (group) => { group.spawn(drain(b)); for await (const x of a) handle(x); }, { onExit: 'abort' })` | Right side runs for its effects only |
+| `mergeRight` | const | `core` | `await scope(async (group) => { group.spawn(drain(a)); for await (const y of b) handle(y); }, { onExit: 'abort' })` |  |
 | `mergeAll` | const | `package` | `merge(streams, { concurrency: 4 })` |  |
 | `cross` | const | `platform` | `async function* () { const ys = await Array.fromAsync(b); for await (const x of a) for (const y of ys) yield [x, y] as const; }` | The right side is collected once |
 | `crossWith` | const | `platform` | `async function* () { const ys = await Array.fromAsync(b); for await (const x of a) for (const y of ys) yield f(x, y); }` |  |
@@ -130,7 +130,7 @@ Package fate: see package summary
 | `filterMap` | const | `package` | `filter(map(src, parse), (x) => x !== undefined)` | `undefined` means "drop"; no Filter type |
 | `filterEffect` | const | `package` | `map(filter(mapOp(src, async (x) => [x, await use(isAllowed(x))] as const), ([, ok]) => ok), ([x]) => x)` | Run the check per element, keep the passes |
 | `filterMapEffect` | const | `package` | `filter(mapOp(src, (x) => tryEnrich(x)), (x) => x !== undefined)` |  |
-| `partitionQueue` | const | `package` | `const pass = channel<T>({ capacity: 16 }), rest = channel<T>({ capacity: 16 }); s.spawn(forEach(src, (x) => (pred(x) ? pass : rest).send(x, signal)));` | Two `@better-effect/sync` channels; close both when the source ends |
+| `partitionQueue` | const | `package` | `const pass = channel<T>({ capacity: 16 }), rest = channel<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => (pred(x) ? pass : rest).send(x, signal)));` | Two `@better-effect/sync` channels; close both when the source ends |
 | `partitionEffect` | const | `package` | The `partitionQueue` code with `(await use(check(x))) ? pass : rest` | Same, with an op as the test Early-stop rule: a side whose consumer stops closes its channel; the pump's `send` then resolves `false` and the item is dropped (⚑ D-48 close rule); a source failure fails the shared scope (⚑ D-06, open; S-stream-31). |
 | `partition` | const | `package` | The `partitionQueue` code; each channel is the `AsyncIterable` for its side | For a finite source: `Object.groupBy(await Array.fromAsync(src), (x) => (pred(x) ? "pass" : "rest"))` Early-stop rule: a group or side whose consumer stops closes its channel; the pump's `send` then resolves `false` and the item is dropped (⚑ D-48 close rule); a source failure fails the shared scope, which aborts every consumer (⚑ D-06, open; S-stream-31). |
 | `when` | const | `platform` | `cond ? src : []` |  |
@@ -141,7 +141,7 @@ Package fate: see package summary
 | `catchDefect` | const | `platform` | `async function* () { try { yield* src; } catch (e) { yield* fallback(e); } }` | Defects are throws; no Cause (DL-27) |
 | `tapCause` | const | `platform` | `async function* () { try { yield* src; } catch (e) { report(e); throw e; } }` | Defects are throws; no Cause (DL-27) |
 | `catch` | re-export | `open` | Today: `recover(consume, { SourceDown: () => fallbackValue })` on the op that consumes the stream. Q-C08-10 | Typed stream failures are undecided |
-| `tapError` | const | `open` | Today: `const r = await settle(consume); if (r.kind === "failure") log(r.error);` around the consuming op. Q-C08-10 | Typed stream failures are undecided |
+| `tapError` | const | `open` | Today: `const r = await use(settle(consume)); if (r.kind === "failure") log(r.error);` around the consuming op. Q-C08-10 | Typed stream failures are undecided |
 | `tapErrorTag` | const | `open` | Today: `if (r.kind === "failure" && r.error.name === "SourceDown") log(r.error)` after `settle(consume)`. Q-C08-10 | Typed stream failures are undecided |
 | `tapDefect` | const | `platform` | `async function* () { try { yield* src; } catch (e) { report(e); throw e; } }` | Defects are throws; no Cause (DL-27) |
 | `catchIf` | const | `open` | Today: `recover(consume, { SourceDown: (e) => (e.transient ? fallbackValue : fail(e)) })`. Q-C08-10 | Typed stream failures are undecided |
@@ -194,15 +194,15 @@ Package fate: see package summary
 | `throttle` | const | `package` | `throttle(src, { limit: 10, per: 1000 })` | `@better-effect/stream` (N-C08-05) |
 | `grouped` | const | `package` | `batch(src, { size: 100 })` | `@better-effect/stream` (N-C08-05) |
 | `groupedWithin` | const | `package` | `batch(src, { size: 100, maxWait: 50 })` | Emits on size or after 50 ms, whichever comes first |
-| `groupBy` | const | `package` | `const groups = new Map<string, Channel<T>>(); for await (const x of src) { const k = await use(classify(x)); let ch = groups.get(k); if (!ch) { groups.set(k, ch = channel<T>({ capacity: 16 })); s.spawn(handleGroup(k, ch)); } await ch.send(x, signal); } for (const ch of groups.values()) ch.close();` | One `@better-effect/sync` channel and one scoped child per key Early-stop rule: a group or side whose consumer stops closes its channel; the pump's `send` then resolves `false` and the item is dropped (⚑ D-48 close rule); a source failure fails the shared scope, which aborts every consumer (⚑ D-06, open; S-stream-31). |
+| `groupBy` | const | `package` | `const groups = new Map<string, Channel<T>>(); for await (const x of src) { const k = await use(classify(x)); let ch = groups.get(k); if (!ch) { groups.set(k, ch = channel<T>({ capacity: 16 })); group.spawn(handleGroup(k, ch)); } await ch.send(x, signal); } for (const ch of groups.values()) ch.close();` | One `@better-effect/sync` channel and one scoped child per key Early-stop rule: a group or side whose consumer stops closes its channel; the pump's `send` then resolves `false` and the item is dropped (⚑ D-48 close rule); a source failure fails the shared scope, which aborts every consumer (⚑ D-06, open; S-stream-31). |
 | `groupByKey` | const | `package` | The `groupBy` code with `const k = keyOf(x)` | For a finite source: `Map.groupBy(await Array.fromAsync(src), keyOf)` Early-stop rule: a group or side whose consumer stops closes its channel; the pump's `send` then resolves `false` and the item is dropped (⚑ D-48 close rule); a source failure fails the shared scope, which aborts every consumer (⚑ D-06, open; S-stream-31). |
 | `groupAdjacentBy` | const | `platform` | `async function* () { let key: K \| undefined, group: T[] = []; for await (const x of src) { const k = keyOf(x); if (group.length && k !== key) { yield [key as K, group] as const; group = []; } key = k; group.push(x); } if (group.length) yield [key as K, group] as const; }` |  |
 | `transduce` | const | `platform` | `async function* () { let acc = initial; for await (const x of src) { acc = step(acc, x); if (isComplete(acc)) { yield acc; acc = initial; } } yield acc; }` | A fold that emits and restarts; no Sink type (batch C11) |
 | `aggregate` | const | `platform` | The `transduce` generator | Same loop; upstream runs it in the background |
 | `aggregateWithin` | const | `package` | `map(batch(src, { size: 100, maxWait: 1000 }), summarize)` | Size-or-time grouping, then fold each group |
-| `broadcastN` | const | `new-in-be` | `const t = topic<T>({ capacity: 16 }); s.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | `topic` (N-C10-02) inside a scope |
-| `broadcast` | const | `new-in-be` | `const t = topic<T>({ capacity: 16 }); s.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | N-C10-02 |
-| `share` | const | `new-in-be` | `const t = topic<T>({ capacity: 16 }); s.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | N-C10-02; `replay: 1` for late subscribers; start the pump on first subscribe with a `lazy()` handle |
+| `broadcastN` | const | `new-in-be` | `const t = topic<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | `topic` (N-C10-02) inside a scope |
+| `broadcast` | const | `new-in-be` | `const t = topic<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | N-C10-02 |
+| `share` | const | `new-in-be` | `const t = topic<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | N-C10-02; `replay: 1` for late subscribers; start the pump on first subscribe with a `lazy()` handle |
 | `pipeThroughChannel` | const | `standard` | `transform(src)` for a generator transform; `readable.pipeThrough(transformStream)` for Web Streams | A transform is a function over an iterable, or a `TransformStream` |
 | `pipeThroughChannelOrFail` | const | `standard` | `readable.pipeThrough(transformStream)` | Same |
 | `pipeThrough` | const | `not-needed` | `const it = src[Symbol.asyncIterator]();` consume what you need from `it`, pass `it` on | Sink leftovers do not exist; the iterator keeps its position |
@@ -218,7 +218,7 @@ Package fate: see package summary
 | `intersperseAffixes` | const | `platform` | `async function* () { yield start; let first = true; for await (const x of src) { if (!first) yield middle; first = false; yield x; } yield end; }` |  |
 | `interleave` | const | `platform` | `async function* () { const its = [a, b].map((st) => st[Symbol.asyncIterator]()); while (its.length) for (const it of [...its]) { const r = await it.next(); if (r.done) its.splice(its.indexOf(it), 1); else yield r.value; } }` | Alternates; continues with whichever side is left |
 | `interleaveWith` | const | `platform` | `async function* () { const ia = a[Symbol.asyncIterator](), ib = b[Symbol.asyncIterator](); for await (const left of chooser) { const r = await (left ? ia : ib).next(); if (!r.done) yield r.value; } }` | A boolean stream picks the side |
-| `interruptWhen` | const | `package` | `const stop = new AbortController(); s.spawn(op<{}>('name')(async ({ use }) => { await use(trigger); stop.abort(); })); for await (const x of takeUntil(src, stop.signal)) …` | `takeUntil` (N-C08-05); when you already have a signal, pass it directly takeUntil(src, signal) aborts the in-flight pull; finishing the current element first is the loop recipe (B-Stream-coreconc04-51/52). |
+| `interruptWhen` | const | `package` | `const stop = new AbortController(); group.spawn(op<{}>('stopOnTrigger')(async ({ use }) => { await use(trigger); stop.abort(); })); for await (const x of takeUntil(src, stop.signal)) …` | `takeUntil` (N-C08-05); when you already have a signal, pass it directly takeUntil(src, signal) aborts the in-flight pull; finishing the current element first is the loop recipe (B-Stream-coreconc04-51/52). |
 | `haltWhen` | const | `package` | `takeUntil(src, stop.signal)`; finish the current element first: `for await (const x of src) { yield x; if (stop.signal.aborted) return }` | `takeUntil(src, signal)` aborts the in-flight pull; the loop above is the variant that lets the current element finish (two upstream meanings; B-Stream-coreconc04-51/52) |
 | `onExit` | const | `platform` | `async function* () { let ok = false; try { yield* src; ok = true; } finally { await cleanup(ok); } }` |  |
 | `onError` | const | `platform` | `async function* () { try { yield* src; } catch (e) { await cleanup(e); throw e; } }` |  |
@@ -232,7 +232,7 @@ Package fate: see package summary
 | `provideServiceEffect` | const | `not-needed` | Nothing to write; the generator closes over `deps` of the enclosing op body | No requirements channel on streams (CC-03) |
 | `updateContext` | const | `not-needed` | Nothing to write; the generator closes over `deps` of the enclosing op body | No requirements channel on streams (CC-03) |
 | `updateService` | const | `not-needed` | Nothing to write; the generator closes over `deps` of the enclosing op body | No requirements channel on streams (CC-03) |
-| `withSpan` | const | `package` | `traced("import.users", consume)` | `@better-effect/otel`, around the op that consumes the stream: one span per consumption |
+| `withSpan` | const | `package` | `traced("import.users", consume)` | `@better-effect/opentelemetry`, around the op that consumes the stream: one span per consumption |
 | `Do` | const | `not-needed` | `const a = await use(loadA); const b = f(a);` inside the generator | Do-notation; local `const` in a generator |
 | `let` | re-export | `not-needed` | `const a = await use(loadA); const b = f(a);` inside the generator | Do-notation; local `const` in a generator |
 | `bind` | const | `not-needed` | `const a = await use(loadA); const b = f(a);` inside the generator | Do-notation; local `const` in a generator |
@@ -261,9 +261,9 @@ Package fate: see package summary
 | `toAsyncIterableEffect` | const | `platform` | The stream is the async iterable; nothing to convert |  |
 | `toAsyncIterable` | const | `platform` | `for await (const x of stream) …` (a `ReadableStream` or async generator already is one) | R-B: concrete replacement added (thin target). |
 | `runIntoPubSub` | const | `new-in-be` | `await use(forEach(src, (x) => t.publish(x, signal)))` | `topic` is N-C10-02 |
-| `toPubSub` | const | `new-in-be` | `const t = topic<T>({ capacity: 16 }); s.spawn(forEach(src, (x) => t.publish(x, signal)));` | N-C10-02; close the topic when the pump ends |
+| `toPubSub` | const | `new-in-be` | `const t = topic<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => t.publish(x, signal)));` | N-C10-02; close the topic when the pump ends |
 | `toPubSubTake` | const | `not-needed` | The `toPubSub` code; `t.close()` marks the end | No `Take` envelope |
-| `toQueue` | const | `package` | `const ch = channel<T>({ capacity: 16 }); s.spawn(op<{}>('name')(async ({ use }) => { try { await use(forEach(src, (x) => ch.send(x, signal))); } finally { ch.close(); } }));` | Bounded channel gives backpressure |
+| `toQueue` | const | `package` | `const ch = channel<T>({ capacity: 16 }); group.spawn(op<{}>('pumpToChannel')(async ({ use }) => { try { await use(forEach(src, (x) => ch.send(x, signal))); } finally { ch.close(); } }));` | Bounded channel gives backpressure |
 | `runIntoQueue` | const | `package` | `try { await use(forEach(src, (x) => ch.send(x, signal))); } finally { ch.close(); }` |  |
 
 ## You already have this
@@ -437,14 +437,14 @@ Until `@better-effect/stream` ships, and for the long tail it will never carry, 
 ## Notes and gaps
 
 - G1 parity row: "Stream, Sink → async iterables + Web Streams + a small operator set with backpressure and `signal`", smaller by design (DL-03). A stream is an `AsyncIterable<T>`; there is no `Stream<A, E, R>` type. Backpressure is the consumer not asking for the next element; cancellation is `break` / `return` in the consumer (which calls the iterator's `return()` and runs the generator's `finally` and `await using`), plus the op's `signal` for sources that wait on I/O (CC-02, CC-05).
-- How to read the table: about 50 rows name an API of `@better-effect/stream`, `@better-effect/sync`, `@better-effect/schedule` or `@better-effect/otel`; about 110 are an async generator or a `for await` loop of one to four lines, written out in the row; 12 are Web standards; the rest are plumbing for a type that no longer exists. Snippets live inside an op body, so `use`, `fail`, `deps`, `signal`, `sleep` and `now` are in scope; `src`, `a`, `b` are `AsyncIterable`s; `s` is a scope handle from `scope(async (s) => …, { onExit: 'abort' })`.
+- How to read the table: about 50 rows name an API of `@better-effect/stream`, `@better-effect/sync`, `@better-effect/schedule` or `@better-effect/opentelemetry`; about 110 are an async generator or a `for await` loop of one to four lines, written out in the row; 12 are Web standards; the rest are plumbing for a type that no longer exists. Snippets live inside an op body, so `use`, `fail`, `deps`, `signal`, `sleep` and `now` are in scope; `src`, `a`, `b` are `AsyncIterable`s; `s` is a scope handle from `scope(async (group) => …, { onExit: 'abort' })`.
 - Operator set: N-C08-05 (batch C08) pinned `map`, `filter`, `tap`, `mapOp(stream, f, { concurrency })`, `scan`, `merge`, `switchMap`, `buffer`, `batch`, `throttle`, `takeUntil(stream, signal)`, `splitLines`, and terminals `collect`, `forEach`, `drain` (each returns an `Op`). Option shapes assumed in the rows, to confirm in the `@better-effect/stream` design: `merge(streams, { concurrency, until: "all" | "first" })`, `buffer(src, { capacity, overflow })` (same words as `channel`), `batch(src, { size, maxWait })`, `throttle(src, { limit, per })`, `scan(src, f, initial)`.
 - Proposal N-C12-01 (new-in-be, extends N-C08-05; answers the observation left in the Sink module, batch C11): add `take(src, n)`, `takeWhile(src, pred)` and `debounce(src, ms)` to `@better-effect/stream`. Rationale: `take` and `takeWhile` are the two most used operators of any stream library and their absence makes `takeUntil(signal)` look like an oversight; `debounce` needs a timer raced against the next pull with correct cleanup on abort, which is the kind of code a library exists to get right once. Each is under ten lines; the set stays at 18 names.
 - Q-C08-10 (open, from batch C08; this module is where it bites hardest): how are expected failures typed in `@better-effect/stream`? Async iterables can only throw, and a throw is a defect (CC-01). Options recorded there: (a) elements are `Result<T, E>`; (b) a thin `Stream<T, E>` whose terminal ops return `Op<…, E>`; (c) streams carry no `E`, and typed errors exist only on the op that consumes the stream. All 17 `open` rows in this table are that one question. Each shows what works today under (c): the consuming op declares the error and calls `fail`, and `recover` / `mapError` / `retry` wrap that op.
 - Observation for the same decision: under (c) a generator cannot call `fail` (it is not the op body), so a source that hits an expected failure mid-stream has to hand it to the consumer as a value. That pushes real code toward (a) for sources that fail per element (a bad row) and toward (b) for sources that fail as a whole (connection lost).
 - Name clash to settle with N-C12-01: upstream `takeUntil(pred)` stops after the first element that matches a predicate, while N-C08-05 `takeUntil(stream, signal)` stops when a signal aborts. The rows keep the N-C08-05 meaning and write the predicate form as a loop.
 - Time: every delay in a generator uses the ambient `sleep` (CC-04), so `fakeClock` from `@better-effect/test` drives stream timing in tests. Schedules are policy functions `(attempt) => delayMs | undefined` (policy-as-function, P02), consumed with a plain loop.
-- Concurrency inside a stream is always scoped: side work is `s.spawn(…)` in the `scope` that also runs the consumer, so it is aborted and joined with it (RT-02). Fan-out to several consumers is `topic` (N-C10-02); hand-off between a producer and one consumer is `channel`.
+- Concurrency inside a stream is always scoped: side work is `group.spawn(…)` in the `scope` that also runs the consumer, so it is aborted and joined with it (RT-02). Fan-out to several consumers is `topic` (N-C10-02); hand-off between a producer and one consumer is `channel`.
 - No implicit chunking (see Chunk, batch C08): every `…Array` variant collapses into its element-wise sibling, and explicit grouping is `batch`.
 - `flatMap` is not a better-effect name (CC-08). Sequential flattening is a nested `for await` with `yield*`; concurrent flattening is `merge`; latest-wins is `switchMap`.
 - Sketch (example only): `const importUsers = (file: string) => op<{ errors: ImportFailed; deps: { db: Db } }>('importUsers')(async ({ use, signal }) => { await using fh = await open(file); const rows = map(splitLines(fh.readableWebStream().pipeThrough(new TextDecoderStream())), parseRow); await use(forEach(batch(rows, { size: 500 }), (chunk) => use(insertUsers(chunk)))); });`
@@ -808,7 +808,7 @@ Package fate: see package summary
 | `Supervisor` | interface | `not-needed` | `class Live implements SpanProcessor { onStart(span) { live.add(span) } onEnd(span) { live.delete(span) } … }` | Start and end events of traced ops, in the OTel SDK |
 | `Supervisor` | const | `not-needed` | Nothing to write; register the span processor on the tracer provider at start-up | No context reference; SDK configuration |
 | `combine` | const | `not-needed` | `new NodeSDK({ spanProcessors: [first, second] })` | Processors are a list |
-| `layer` | const | `not-needed` | `await scope(async (s) => { s.spawn(a); s.spawn(b); }, { onExit: 'join' })` | The scope owns its children; `{ onExit: 'join' }` waits for them (the default aborts them, DL-28) |
+| `layer` | const | `not-needed` | `await scope(async (group) => { group.spawn(a); group.spawn(b); }, { onExit: 'join' })` | The scope owns its children; `{ onExit: 'join' }` waits for them (the default aborts them, DL-28) |
 
 ## You already have this
 
@@ -819,13 +819,13 @@ A babysitter for fibers. The children were replaced by promises, who mostly look
 - `Supervisor.Supervisor` (interface) → `class Live implements SpanProcessor { onStart(span) { live.add(span) } onEnd(span) { live.delete(span) } … }`
 - `Supervisor.Supervisor` (const) → Nothing to write; register the span processor on the tracer provider at start-up
 - `Supervisor.combine` → `new NodeSDK({ spanProcessors: [first, second] })`
-- `Supervisor.layer` → `await scope(async (s) => { s.spawn(a); s.spawn(b); }, { onExit: 'join' })`
+- `Supervisor.layer` → `await scope(async (group) => { group.spawn(a); group.spawn(b); }, { onExit: 'join' })`
 
 ## Use these instead
 
 What people use supervisors for is "what is running and for how long". That is a tracing question.
 
-- Nothing to install: `scope(async (s) => { s.spawn(a); s.spawn(b); }, { onExit: 'join' })`; Node `async_hooks` / `diagnostics_channel` for engine-level task tracking
+- Nothing to install: `scope(async (group) => { group.spawn(a); group.spawn(b); }, { onExit: 'join' })`; Node `async_hooks` / `diagnostics_channel` for engine-level task tracking
 - [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api): spans around ops (start, end, status) through `traced("name", op)`. Fits because: the one observability contract better-effect uses (CC-07); Apache-2.0.
 - [@opentelemetry/sdk-trace](https://www.npmjs.com/package/@opentelemetry/sdk-trace): a `SpanProcessor` with `onStart` / `onEnd` callbacks. Fits because: the standard place to hook "something started / ended" without a library-specific supervisor; Apache-2.0.
 
@@ -834,7 +834,7 @@ What people use supervisors for is "what is running and for how long". That is a
 - Consistent with `Effect.withSupervisor` in batch C08 and the provisional index row in C09: not needed.
 - Lifecycle observation without fibers: start and end of an op are the start and end of its span (`traced`, RT-03). A custom `SpanProcessor` receives both events for every traced op, which is the supervisor use case (counting live work, detecting stuck work) expressed in the standard.
 - Suspend and resume events have no counterpart: an awaiting async function is not observable from the library, and better-effect has no scheduler to report it (G2 3.1).
-- Tracking children of one region is the scope itself: with the `{ key }` option on `s.spawn` (P02 proposal) and `taskMap` (N-C09-02) the application can list and abort named children.
+- Tracking children of one region is the scope itself: with the `{ key }` option on `group.spawn` (P02 proposal) and `taskMap` (N-C09-02) the application can list and abort named children.
 
 ---
 <!-- file: api/packages/effect/Symbol.md -->
@@ -993,7 +993,7 @@ Package fate: see package summary
 | `Size` | interface | `platform` | `{ columns: process.stdout.columns, rows: process.stdout.rows }`; changes: `process.stdout.on("resize", …)` | Undefined when not a TTY |
 | `Key` | interface | `platform` | The `key` argument of Node's `"keypress"` event: `{ name, ctrl, meta, shift, sequence }` | After `readline.emitKeypressEvents(process.stdin)` |
 | `UserInput` | interface | `platform` | `for await (const [str, key] of on(process.stdin, "keypress", { signal })) …` | `on` from `node:events`; `str` is `undefined` for non-printing keys |
-| `QuitError` | class | `core` | `class Quit extends Tagged("Quit") {}` | Your own tagged error, raised in `mapError` of `airlock` |
+| `QuitError` | class | `core` | `class Quit extends NamedError("Quit") {}` | Your own tagged error, raised in `mapError` of `airlock` |
 | `isQuitError` | const | `core` | `recover(ask, { Quit: () => undefined })` | Or `error.name === "Quit"` |
 | `Terminal` | const | `not-needed` | Nothing to write; the dep is a named key: `deps: { term: Term }` | No service tags (CC-03) |
 | `make` | const | `platform` | `const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); const line = await rl.question("name? ", { signal })` | As a `wire()` factory, with `rl.close()` on disposal |
@@ -1026,7 +1026,7 @@ For anything beyond one question, a prompt library draws the cursor so you do no
 
 - Same answer as the page `platform/terminal.mdx` (P03): terminal I/O is a runtime built-in, and CLI frameworks are out of core (G1 parity row "CLI", DL-05).
 - Port shape when a fake is wanted (example only): `interface Term { readLine(prompt: string, signal: AbortSignal): Promise<string>; write(text: string): void; size(): { columns: number; rows: number } }`, declared as `deps: { term: Term }`. Production builds it from `readline.createInterface({ input: process.stdin, output: process.stdout })` in `wire()` and closes it on disposal.
-- Quit: `rl.question(text, { signal })` rejects with an `AbortError` when the signal fires, and the interface emits `"SIGINT"` on Ctrl+C and `"close"` on Ctrl+D. Map those to one tagged error in the `mapError` argument of `airlock`: `class Quit extends Tagged("Quit") {}`. At the entry point `runMain` (proposal from the page batches, the process-main recipe (`airlocks/main.ts`)) turns an abort into the conventional exit code.
+- Quit: `rl.question(text, { signal })` rejects with an `AbortError` when the signal fires, and the interface emits `"SIGINT"` on Ctrl+C and `"close"` on Ctrl+D. Map those to one tagged error in the `mapError` argument of `airlock`: `class Quit extends NamedError("Quit") {}`. At the entry point `runMain` (proposal from the page batches, the process-main recipe (`airlocks/main.ts`)) turns an abort into the conventional exit code.
 - Key events and resizes are event emitters. To consume them with `for await`, use `events.on(process.stdin, "keypress", { signal })` from `node:events`, which returns an async iterator and stops on abort.
 
 ---
@@ -1050,7 +1050,7 @@ Package fate: see package summary
 | `EditDelete` | interface | `out-of-scope` | A change with `removed: true` |  |
 | `Hunk` | interface | `out-of-scope` | An element of `structuredPatch(…).hunks`: `{ oldStart, oldLines, newStart, newLines, lines }` |  |
 | `HunkLine` | interface | `out-of-scope` | A string of `hunk.lines`, prefixed with `" "`, `"+"` or `"-"` | Unified-diff convention |
-| `TextDiffError` | class | `core` | `class PatchRejected extends Tagged("PatchRejected")<{ file: string }> {}` | Your own tagged error; raised when `applyPatch` returns `false` |
+| `TextDiffError` | class | `core` | `class PatchRejected extends NamedError("PatchRejected")<{ file: string }> {}` | Your own tagged error; raised when `applyPatch` returns `false` |
 | `isTextDiffError` | const | `core` | `recover(applyChanges, { PatchRejected: () => … })` | Or `error.name === "PatchRejected"` |
 | `diffWith` | const | `out-of-scope` | `diffArrays(before, after, { comparator: (a, b) => a.id === b.id })` from the `diff` package |  |
 | `diff` | const | `out-of-scope` | `diffArrays(before, after)` from the `diff` package |  |
@@ -1095,7 +1095,7 @@ Diffing is a solved, standalone problem; pick by output format.
 ## Notes and gaps
 
 - Out of scope by DL-03 and QG-08: a diff algorithm is neither composition nor resilience, and a maintained library exists. Rows name the `diff` package call; any of the listed libraries works.
-- Typed failure when a patch does not fit: `applyPatch` returns `false`. Inside an op: `const out = applyPatch(text, patch); if (out === false) return fail(new PatchRejected({ file }));` with `class PatchRejected extends Tagged("PatchRejected")<{ file: string }> {}`.
+- Typed failure when a patch does not fit: `applyPatch` returns `false`. Inside an op: `const out = applyPatch(text, patch); if (out === false) return fail(new PatchRejected({ file }));` with `class PatchRejected extends NamedError("PatchRejected")<{ file: string }> {}`.
 - Diffing large inputs is CPU-bound and synchronous; it blocks the event loop and cannot be aborted by `signal` (R1 RISK-02, cooperative cancellation). For large files run it in a worker thread.
 - Test runners print diffs for failed assertions already; this module is for application features (showing changes to users, generating patches).
 
@@ -1106,7 +1106,7 @@ Diffing is a solved, standalone problem; pick by output format.
 
 Upstream purpose: The tracing abstraction of the runtime: the tracer and span interfaces (identity, parent, attributes, events, links, status, kind), span options, references that hold the active tracer, the parent span, propagation and trace-level settings, and a built-in in-memory tracer used when no exporter is installed.
 
-Module disposition: standard → the OpenTelemetry Trace API (`@opentelemetry/api`) used directly, with `traced("name", op)` from `@better-effect/otel` for spans around ops (CC-07, ST-16, ST-17)
+Module disposition: standard → the OpenTelemetry Trace API (`@opentelemetry/api`) used directly, with `traced("name", op)` from `@better-effect/opentelemetry` for spans around ops (CC-07, ST-16, ST-17)
 
 Package fate: see package summary
 
@@ -1177,7 +1177,7 @@ The upstream types mirror these one for one; skip the mirror.
 
 ## Notes and gaps
 
-- G1 parity row "Logging, metrics, tracing → OpenTelemetry API directly; `traced(name, op)`; no own logger" and DL-03. There is no better-effect tracer interface: application code and `@better-effect/otel` both talk to `@opentelemetry/api`.
+- G1 parity row "Logging, metrics, tracing → OpenTelemetry API directly; `traced(name, op)`; no own logger" and DL-03. There is no better-effect tracer interface: application code and `@better-effect/opentelemetry` both talk to `@opentelemetry/api`.
 - `traced("charge", op)` opens a span named `charge` around one run of the op, records a typed failure as status ERROR with the error tag as an attribute, records a defect with `recordException`, marks an abort, and ends the span (RT-03). Everything finer (attributes, events, links) is the OTel API on `trace.getActiveSpan()`.
 - Q-C12-02 (open): does `traced` take span options as a third argument, `traced("charge", op, { kind: SpanKind.CLIENT, attributes, links, root })`, or is `traced` name-only and anything else done with `tracer.startActiveSpan` by hand? G2 lists only `traced(name, op)`. Outgoing calls want `kind: CLIENT` and consumers want links, so name-only pushes common cases to the long form. Related: the P03 tracing page asks how `traced` makes its span active for nested ops (OTel context manager versus carrying the context on the op `ctx`).
 - Without a registered SDK the OTel API returns non-recording spans, which is the counterpart of upstream's built-in tracer: code runs, nothing is exported. Tests register a provider with `InMemorySpanExporter` and assert on finished spans.
@@ -2219,7 +2219,7 @@ Types cost nothing at run time, so a type library is the one dependency nobody h
 ## Notes and gaps
 
 - G1 keeps a short list of named aliases in `@better-effect/core` (`Op`, `Result`, `Deps<op>`, plus `ValueOf` / `ErrorOf` from N-C08-03). CC-09 limits public conditional-type depth to 2, so the heavier helpers here are deliberately not re-exported; an application that wants them takes them from a type library.
-- Tagged unions: `Extract<E, { name: "NotFound" }>` and `Exclude<E, { name: "NotFound" }>` are the whole of `ExtractTag` / `ExcludeTag`; `E["name"]` is `Tags<E>`. `recover` uses exactly these internally to remove handled tags.
+- NamedError unions: `Extract<E, { name: "NotFound" }>` and `Exclude<E, { name: "NotFound" }>` are the whole of `ExtractTag` / `ExcludeTag`; `E["name"]` is `Tags<E>`. `recover` uses exactly these internally to remove handled tags.
 - Variance markers exist upstream to make phantom type parameters behave. An `Op<A, E, R>` is a function type, so TypeScript derives variance structurally; where a marker is wanted, `in` / `out` annotations on the type parameter are the language feature.
 - The `Reason*` helpers support upstream errors that wrap a nested `reason` union. In better-effect a nested union is narrowed with `switch (error.reason.name)` inside a `recover` handler, and the types fall out of control-flow narrowing.
 - `Concurrency` maps to the option type of `all`: `{ concurrency: number | "unbounded" }` (R3 uses `"unbounded"`). Upstream also has `"inherit"`, which reads an ambient setting; there is no ambient setting to inherit.
@@ -2293,7 +2293,7 @@ Package fate: see package summary
 | `typeSymbol` | type | `not-needed` | Nothing to write; delete the import | Protocol key type |
 | `ignoreSymbol` | const | `not-needed` | Nothing to write; delete the import | Protocol key |
 | `ignoreSymbol` | type | `not-needed` | Nothing to write; delete the import | Protocol key type |
-| `Unify` | type | `not-needed` | `op<{ errors: NotFound \| DbError }>('name')(async ({ use }) => (cond ? await use(a) : await use(b)))` | The declared spec is the unified type |
+| `Unify` | type | `not-needed` | `op<{ errors: NotFound \| DbError }>('loadUser')(async ({ use }) => (cond ? await use(a) : await use(b)))` | The declared spec is the unified type |
 | `unify` | const | `not-needed` | Nothing to write; give the function a declared return type | Identity at run time |
 
 ## You already have this
@@ -2308,7 +2308,7 @@ A protocol for teaching the compiler what you meant to return. Writing it down t
 - `Unify.typeSymbol` (type) → Nothing to write; delete the import
 - `Unify.ignoreSymbol` (const) → Nothing to write; delete the import
 - `Unify.ignoreSymbol` (type) → Nothing to write; delete the import
-- `Unify.Unify` → `op<{ errors: NotFound | DbError }>('name')(async ({ use }) => (cond ? await use(a) : await use(b)))`
+- `Unify.Unify` → `op<{ errors: NotFound | DbError }>('loadUser')(async ({ use }) => (cond ? await use(a) : await use(b)))`
 - `Unify.unify` → Nothing to write; give the function a declared return type
 
 ## Use these instead
@@ -2342,7 +2342,7 @@ Package fate: see package summary
 |---|---|---|---|---|
 | `SingleShotGen` | class | `not-needed` | `const user = await use(loadUser(id))` | No generator protocol to adapt |
 | `Variance` | interface | `not-needed` | Nothing to write; delete the import | HKT variance marker (see HKT, batch C09) |
-| `Gen` | type | `not-needed` | `op<{ errors: E; deps: R }>('name')(async ({ use }) => …)` | The body is an async function; its type is ordinary |
+| `Gen` | type | `not-needed` | `op<{ errors: E; deps: R }>('loadUser')(async ({ use }) => …)` | The body is an async function; its type is ordinary |
 | `internalCall` | const | `not-needed` | Nothing to write; call the function | Frame-marking trick for the upstream tracer |
 
 ## You already have this
@@ -2353,7 +2353,7 @@ The scaffolding behind `yield*`. With `await` the building stands up by itself.
 
 - `Utils.SingleShotGen` → `const user = await use(loadUser(id))`
 - `Utils.Variance` → Nothing to write; delete the import
-- `Utils.Gen` → `op<{ errors: E; deps: R }>('name')(async ({ use }) => …)`
+- `Utils.Gen` → `op<{ errors: E; deps: R }>('loadUser')(async ({ use }) => …)`
 - `Utils.internalCall` → Nothing to write; call the function
 
 ## Use these instead
@@ -2364,7 +2364,7 @@ Nothing to install. The replacement is a keyword.
 
 ## Notes and gaps
 
-- better-effect bodies are native async functions (DL-01, DL-02): no generator adapters, no single-shot iterators, no typed `Gen` signature.
+- better-effect bodies are native async functions (DL-01, DL-02): no generator `adapter` argument, no single-shot iterators, no typed `Gen` signature.
 - Hiding library frames is not done by wrapping calls. QG-02 sets the budget instead: at most 2 library frames between user frames, and debuggers can ignore-list `node_modules/@better-effect/*`.
 
 ---
@@ -2374,7 +2374,7 @@ Nothing to install. The replacement is a keyword.
 
 Upstream purpose: Reads (and lets tests override) the version string of the installed `effect` package, which the runtime uses to detect mismatched copies of itself.
 
-Module disposition: not-needed → no runtime version registry; the version is a build-time constant that `@better-effect/otel` attaches as the ST-42 version attribute
+Module disposition: not-needed → no runtime version registry; the version is a build-time constant that `@better-effect/opentelemetry` attaches as the ST-42 version attribute
 
 Package fate: see package summary
 
@@ -2382,7 +2382,7 @@ Package fate: see package summary
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `getCurrentVersion` | const | `not-needed` | `import pkg from "@better-effect/core/package.json" with { type: "json" }; pkg.version` | Read the manifest; `@better-effect/otel` already reports it (ST-42) |
+| `getCurrentVersion` | const | `not-needed` | `import pkg from "@better-effect/core/package.json" with { type: "json" }; pkg.version` | Read the manifest; `@better-effect/opentelemetry` already reports it (ST-42) |
 | `setCurrentVersion` | const | `not-needed` | Nothing to write; there is no version check to defeat in tests | Test hook for a check that does not exist |
 
 ## You already have this
@@ -2405,4 +2405,6 @@ For the version of your own service, the package manifest was there all along.
 ## Notes and gaps
 
 - Upstream needs a mutable current-version cell because two different versions of the runtime in one process break fiber interop. An `Op` is an async function returning a plain `Result`, so two copies of `@better-effect/core` interoperate by construction (QG-03) and nothing needs to be checked.
-- The library version is exposed for telemetry only: `@better-effect/otel` sets the instrumentation scope version from a constant inlined at publish time (ST-42 Version attribute). Whether `@better-effect/core` also exports that constant is a one-line decision for the package design, not a registry.
+- The library version is exposed for telemetry only: `@better-effect/opentelemetry` sets the instrumentation scope version from a constant inlined at publish time (ST-42 Version attribute). Whether `@better-effect/core` also exports that constant is a one-line decision for the package design, not a registry.
+
+> Synced from Google Drive (master) at H12, 2026-12-01; do not edit here — edit on Drive. (Placed at the end, not the top: lint mapping provenance tests refer to line numbers of these files.)

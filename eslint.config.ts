@@ -63,7 +63,7 @@ export default defineConfig([
       '@better-effect/no-floating-op': 'off',
       '@better-effect/forward-signal': 'off',
       '@better-effect/no-effect-data-shape': 'off',
-      '@better-effect/no-tag-class-mismatch': 'off',
+      '@better-effect/no-name-class-mismatch': 'off',
       // Tests build anonymous ops, count calls in shared variables, race promises and probe instanceof on purpose (T-990).
       '@better-effect/name-your-ops': 'off',
       '@better-effect/no-shared-op-state': 'off',
@@ -71,7 +71,7 @@ export default defineConfig([
       '@better-effect/no-promise-all-in-op': 'off',
       '@better-effect/no-ignored-outcome': 'off',
       '@better-effect/no-instanceof-failure': 'off',
-      '@better-effect/no-nonexhaustive-tag-switch': 'off',
+      '@better-effect/no-nonexhaustive-switch': 'off',
       // Failure specs feed the old `_tag` discriminant on purpose to prove it no longer matches (T-1139).
       '@better-effect/no-underscore-tag': 'off',
     },
@@ -88,7 +88,7 @@ export default defineConfig([
   // The switch over every Outcome kind is checked exhaustive by its return type; the file is frozen as a test path (T-990).
   {
     files: ['packages/test/src/expect.ts'],
-    rules: { '@better-effect/no-nonexhaustive-tag-switch': 'off' },
+    rules: { '@better-effect/no-nonexhaustive-switch': 'off' },
   },
   // Tagged itself, the test assertion error, the CLI and repo scripts define plain Error subclasses.
   {
@@ -98,6 +98,6 @@ export default defineConfig([
       'packages/cli/src/**',
       'tools/scripts/**',
     ],
-    rules: { '@better-effect/no-tag-class-mismatch': 'off' },
+    rules: { '@better-effect/no-name-class-mismatch': 'off' },
   },
 ]);

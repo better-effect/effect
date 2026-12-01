@@ -3,19 +3,19 @@
 // Every `@ts-expect-error` is a compile-time guarantee: if the line stops being an error, tsc fails.
 // Erasable syntax only (C-09). Nothing here runs.
 
-import { Tagged, op, run, unwrap, airlock, scope, settle, provide } from "./core.js";
+import { NamedError, op, run, unwrap, airlock, scope, settle, provide } from "./core.js";
 import type { Op, Result, Task, Resource } from "./core.js";
 import { channel, topic, semaphore, gate, taskSlot, taskMap } from "./sync.js";
 import type { Channel, Sender, Receiver, Topic, Subscription, Permit, Gate, TaskSlot, TaskMap } from "./sync.js";
 import { wire, lazy, keyed, KeyedAtCapacity, WIRE_DEFAULTS } from "./wire.js";
-import type { Factories, FactoryContext, Lazy, Keyed, Lease, Background, WiredDeps, Wiring } from "./wire.js";
+import type { Factories, FactoryContext, Lazy, Keyed, Lease, WiredDeps, Wiring } from "./wire.js";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
 declare function expectType<Expected>(): <Actual>(value: Actual & (Equal<Actual, Expected> extends true ? unknown : never)) => void;
 
 type Job = { id: string };
-class Boom extends Tagged("Boom")<{ at: number }> {}
+class Boom extends NamedError("Boom")<{ at: number }> {}
 interface Db { query(sql: string, signal: AbortSignal): Promise<number> }
 interface Cfg { url: string }
 interface Mailer { send(to: string, signal: AbortSignal): Promise<void> }
@@ -116,11 +116,11 @@ const tick = op<{ errors: Boom; deps: { db: Db } }>("tick")(async () => 1);
 const needsMailer = op<{ deps: { mailer: Mailer } }>("needsMailer")(async () => "sent");
 const slots = op<{ errors: Boom; deps: { db: Db } }>("slots")(async ({ use }) =>
   use(
-    scope(async (s) => {
-      using slot = taskSlot(s);
+    scope(async (group) => {
+      using slot = taskSlot(group);
       const h = slot.run(tick, { ifBusy: "skip" });
       expectType<Task<number, Boom>>()(h);
-      using tasks = taskMap(s);
+      using tasks = taskMap(group);
       tasks.run("a", tick);
       expectType<Task<unknown, Boom> | undefined>()(tasks.get("a"));
       // @ts-expect-error the child's deps must be satisfied by the scope's deps
@@ -160,8 +160,8 @@ async function wiring() {
   deps[Symbol.asyncDispose];
 
   // typed build failures (DL-32, Q-C09-04 closed: yes): a factory declares them on its context
-  class DbUnavailable extends Tagged("DbUnavailable")<{ cause: unknown }> {}
-  class BadConfig extends Tagged("BadConfig") {}
+  class DbUnavailable extends NamedError("DbUnavailable")<{ cause: unknown }> {}
+  class BadConfig extends NamedError("BadConfig") {}
   const loadCfg = op<{ errors: BadConfig }>("loadCfg")(async () => ({ url: "x" }) as Cfg);
   const fallible = wire({
     config: (_: {}, { use }: FactoryContext<BadConfig>) => use(loadCfg),
@@ -191,15 +191,15 @@ async function wiring() {
   const d2 = await run(a2);
   if (d2.kind === "ok") expectType<Cfg>()(d2.value.config);
 
-  // background: ops may require any wired dep
+  // detached work (DL-102): `waitUntil(op)` on the op context; the op may require any dep the caller has
   const notify = op<{ deps: { mailer: Mailer } }>("notify")(async ({ deps, signal }) => deps.mailer.send("a@b", signal));
-  const handler = op<{ deps: { background: Background<{ mailer: Mailer }> } }>("handler")(async ({ deps }) => {
-    deps.background.spawn(notify);
+  const handler = op<{ deps: { mailer: Mailer } }>("handler")(async ({ waitUntil }) => {
+    waitUntil(notify);
+    // @ts-expect-error detached work takes an op, not a promise: wrap it in an op (DL-102)
+    waitUntil(Promise.resolve(1));
     return "accepted";
   });
   await run(handler, deps);
-  const t = deps.background.spawn(notify);
-  expectType<Task<void, never>>()(t);
 
   // @ts-expect-error a factory reads a key that no factory builds
   await using e1 = wire({ users: usersRepo });
@@ -226,19 +226,21 @@ async function lazies() {
   expectType<Lazy<{ accessToken: string }, never>>()(token);
   expectType<Result<{ accessToken: string }, never>>()(await run(token, {}, { signal }));
   {
-    await using lease = unwrap(await run(token.lease, {}, { signal }));
-    expectType<Lease<{ accessToken: string }>>()(lease);
-    expectType<string>()(lease.value.accessToken);
+    // leases hand back the resource itself (DL-110): adopt the acquisition into a lease
+    await using lease = scope();
+    const tok = unwrap(await run(lease.adopt(token.lease), {}, { signal }));
+    expectType<{ accessToken: string }>()(tok);
+    expectType<string>()(tok.accessToken);
   }
   expectType<Op<void, never, {}>>()(token.refresh);
   token.invalidate();
-  // @ts-expect-error the payload is `value`, not `deps` (D-16)
+  // @ts-expect-error an acquisition is opaque: adopt it into a lease to get the value (DL-110)
   unwrap(await run(token.lease)).deps;
   // @ts-expect-error the handle is an op: its result is a Result, not the value (DL-61)
   (await token({})).accessToken;
 
   // typed build failures for lazy (DL-61, Q-P3-35): declared on the context, raised with fail
-  class TokenDenied extends Tagged("TokenDenied")<{ status: number }> {}
+  class TokenDenied extends NamedError("TokenDenied")<{ status: number }> {}
   const guarded = lazy(async ({ fail }: FactoryContext<TokenDenied>) => (Math.random() > 0.5 ? { accessToken: "t" } : fail(new TokenDenied({ status: 403 }))));
   expectType<Lazy<{ accessToken: string }, TokenDenied>>()(guarded);
   expectType<Op<Lease<{ accessToken: string }>, TokenDenied, {}>>()(guarded.lease);
@@ -266,9 +268,10 @@ const pools = keyed((tenant: string, { signal }) => openDb(`postgres://${tenant}
 });
 const perTenant = (tenant: string) =>
   op<{ errors: KeyedAtCapacity }>("perTenant")(async ({ use, signal }) => {
-    await using lease = await use(pools.get(tenant));
-    expectType<Db & AsyncDisposable>()(lease.value);
-    return lease.value.query("select 1", signal);
+    await using lease = scope();
+    const db = await use(lease.adopt(pools.get(tenant)));
+    expectType<Db & AsyncDisposable>()(db);
+    return db.query("select 1", signal);
   });
 function keyedHandles() {
   expectType<Keyed<string, Db & AsyncDisposable>>()(pools);
@@ -284,11 +287,18 @@ function keyedHandles() {
   op<{}>("lease")(async ({ use }) => use(pools.get("a")));
   // @ts-expect-error no per-call deps (D-40 / Q-B-coreconc03-12)
   pools.get("a", { deps: {} });
-  // @ts-expect-error no preload option (D-40 / Q-B-coreconc02-08)
+  // @ts-expect-error no preload option (D-40 / Q-B-coreconc02-08); keys built at startup go in `eager` (DL-67)
   keyed((k: string) => k, { preload: ["a"] });
+  // eager: a list of keys built at startup (DL-67, Q-P3-40)
+  const regions = keyed((region: "eu" | "us", { signal }) => openDb(`postgres://${region}?${signal.aborted}`), { eager: ["eu", "us"] });
+  expectType<Keyed<"eu" | "us", Db & AsyncDisposable>>()(regions);
+  // @ts-expect-error an eager key must have the key type of the factory
+  keyed((region: "eu" | "us", { signal }) => openDb(`postgres://${region}?${signal.aborted}`), { eager: ["eu", "asia"] });
+  // @ts-expect-error eager is a list of keys, not a boolean (that is wire's eager)
+  keyed((k: string) => k, { eager: true });
 
   // typed build failures for keyed (DL-61, Q-P3-35): they join KeyedAtCapacity in the failures of get and refresh
-  class TenantUnknown extends Tagged("TenantUnknown")<{ tenant: string }> {}
+  class TenantUnknown extends NamedError("TenantUnknown")<{ tenant: string }> {}
   const strict = keyed((tenant: string, { fail }: FactoryContext<TenantUnknown>) => (tenant === "" ? fail(new TenantUnknown({ tenant })) : openDb(tenant)));
   expectType<Keyed<string, Db & AsyncDisposable, TenantUnknown>>()(strict);
   expectType<Op<Lease<Db & AsyncDisposable>, KeyedAtCapacity | TenantUnknown, {}>>()(strict.get("a"));

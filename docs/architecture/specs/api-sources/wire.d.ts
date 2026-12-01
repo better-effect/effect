@@ -25,7 +25,7 @@
  * - Core scopes register no cleanup (Q-P3-29 closed): resources use `await using`.
  */
 
-import type { Clock, Op, Resource, Task, TaggedError } from "./core.js";
+import type { Clock, Op, Resource, Task, NamedError } from "./core.js";
 // Pass 4: `lazy` and `keyed` take `FactoryContext<E>` (declared below) instead of a bare signal.
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -145,7 +145,7 @@ export interface WireOptions {
   readonly retryFailedBuild?: boolean;
   /**
    * One span per factory build: the build runs as `traced('wire.build <key>', …)` from
-   * `@better-effect/otel` (optional peer, loaded only when this is true) (⚑ D-40 / Q-C09-05: opt-in;
+   * `@better-effect/opentelemetry` (optional peer, loaded only when this is true) (⚑ D-40 / Q-C09-05: opt-in;
    * ⚑ D-42). Default `false`.
    */
   readonly trace?: boolean;
@@ -165,7 +165,9 @@ export interface BackgroundOptions {
 
 /**
  * Application-lifetime scope owned by the composition root: work that must outlive the op that
- * starts it ("respond now, finish later") (⚑ D-05 / Q-C08-04).
+ * starts it ("respond now, finish later"). Internal since 1 Dec (DL-102): user code reaches it
+ * only through `waitUntil(op)` on the op context; its capacity and shutdown deadline are the
+ * named defaults below.
  *
  * - `spawn` runs the op with the wired deps and the background scope's own signal; aborting
  *   the op that called `spawn` does not abort the task.
@@ -181,14 +183,10 @@ export interface Background<R = {}> {
   readonly size: number;
 }
 
-/** What `wire` adds to every built map. */
-export interface WireExtras<F> {
-  /** The background scope; its ops may require any wired dep (⚑ D-05). */
-  readonly background: Background<WiredDeps<F>>;
-}
-
-/** The deps object a wiring builds: the built values and `background`. Disposal is on the `Wiring` handle. */
-export type WiredDeps<F> = Wired<F> & WireExtras<F>;
+/** The deps object a wiring builds: the built values. Disposal is on the `Wiring` handle.
+ * D-05 decided 1 Dec (DL-102): detached work goes through `waitUntil(op)` on the op context, not
+ * through a `background` dep; the key `background` stays reserved for the wiring's own scope. */
+export type WiredDeps<F> = Wired<F>;
 
 /**
  * What `wire` returns: a lazy, shared build of the deps, and their disposal.
@@ -255,15 +253,21 @@ export declare function wire<const F extends FactoryRecord>(factories: F, option
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * A counted reference to a shared value: `await using lease = await h.lease(); lease.value`.
- * The same shape as core's `Resource` (⚑ D-16 / Q-U-RB-01: `lease.value`). Ending it more than
- * once releases once; ending the last lease of a value may dispose it (per `idleTtl`), and the
- * returned promise waits for that disposal.
+ * A counted reference to a shared value, handed out as an acquisition: adopt it into a lease
+ * and you get the value itself, `await using lease = scope(); const db = await use(lease.adopt(h.lease))`.
+ * D-16 decided 1 Dec, revised (DL-110): no `.value`. Disposing the lease ends the reference once;
+ * ending the last reference to a value may dispose it (per `idleTtl`), and disposal waits for that.
  */
 export type Lease<T> = Resource<T>;
 
 /** Options shared by `lazy` and `keyed`. */
 export interface HandleOptions {
+  /**
+   * After a failed build: `true` (default) builds again on the next use; `false` keeps the
+   * failure. Decided 1 Dec on `lazy` and `keyed` too (DL-93, Q-P3-43, Q-API-wire-13); code
+   * migrated from Effect is written with `false`, marked `@deprecated` (DL-121).
+   */
+  readonly retryFailedBuild?: boolean;
   /** Clock for idle and TTL timers (a `fakeClock` in tests). Default: the real clock (⚑ Q-P03-05). */
   readonly clock?: Clock;
   /** Reporter for errors of background disposal (⚑ D-40 / Q-B-coreconc03-06). */
@@ -341,7 +345,7 @@ export interface KeyedAtCapacityFields {
  * Typed failure of `get` and `refresh` when a new key needs a slot and every entry is leased
  * (N-C10-03; ⚑ D-40 / Q-B-coreconc03-08).
  */
-export declare class KeyedAtCapacity extends Error implements TaggedError<"KeyedAtCapacity"> {
+export declare class KeyedAtCapacity extends Error implements NamedError<"KeyedAtCapacity"> {
   constructor(fields: KeyedAtCapacityFields);
   readonly name: "KeyedAtCapacity";
   readonly capacity: number;
@@ -360,6 +364,13 @@ export interface KeyedOptions<K, V> extends HandleOptions {
    * A throwing `ttl` function counts as 0 and is reported through `onError`.
    */
   readonly ttl?: number | ((value: V, key: K) => number);
+  /**
+   * Keys built at startup, for example `{ eager: ['eu', 'us'] }` (DL-67, Q-P3-40 closed 30 Nov):
+   * the same word as `wire`'s `eager: true`; there is no `preload`. The builds start when the
+   * handle is created; a failed eager build is not kept and is retried on the first `get`.
+   * Default: none (every key is built on first use).
+   */
+  readonly eager?: readonly NoInfer<K>[];
 }
 
 /**

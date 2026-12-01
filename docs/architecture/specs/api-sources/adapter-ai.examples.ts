@@ -1,8 +1,8 @@
 /**
  * Examples for adapter-ai.md §6. Compiled with the real `ai` 7.0.184, `@ai-sdk/otel` 1.0.184,
  * `@modelcontextprotocol/server` / `-client` 2.4.0, `valibot` 1.5.0 and `@valibot/to-json-schema` 1.8.0
- * (phase2/scripts/api-ai/tc). Conventions: valibot `v.`, curried `decode(schema)(input)`,
- * `settle(op)` → `{ kind }`, `traced('name', op)`, `lease.value`, no public `flatMap`.
+ * (phase2/scripts/api-ai/tc). Conventions: `zod/mini` (`z.`, DL-104), curried `decode(schema)(input)`,
+ * `settle(op)` → `{ kind }`, `traced('name', op)`, `lease.adopt(…)` (DL-110), no public `flatMap`.
  * In published docs the relative imports read `@better-effect/<pkg>`.
  */
 import { Output, isStepCount, registerTelemetry, type EmbeddingModel, type LanguageModel, type ModelMessage } from "ai";
@@ -15,9 +15,8 @@ import {
   type CallToolResult,
 } from "@modelcontextprotocol/server";
 import type { Client } from "@modelcontextprotocol/client";
-import { toStandardJsonSchema } from "@valibot/to-json-schema";
-import * as v from "valibot";
-import { Tagged, airlock, ok, op, recover, run, unwrap } from "./core.js";
+import * as z from 'zod/mini';
+import { NamedError, airlock, ok, op, recover, run, scope, unwrap } from "./core.js";
 import { retry } from "./schedule.js";
 import { batch } from "./cache.js";
 import { decode } from "./schema.js";
@@ -30,10 +29,10 @@ import { McpToolError, mcpTool, toMcpFailure, type McpFailure } from "./adapter-
 // Composition root, once: `registerTelemetry(new OpenTelemetry())` (GenAI spans, ⚑ D-58 / Q-C07-05).
 registerTelemetry(new OpenTelemetry());
 
-const Verdict = toStandardJsonSchema(
-  v.object({ verdict: v.picklist(["refund", "reject", "escalate"]), reason: v.pipe(v.string(), v.maxLength(500)) }),
+const Verdict = z.toJSONSchema(
+  z.object({ verdict: z.enum(["refund", "reject", "escalate"]), reason: z.string().check(z.maxLength(500)) }),
 );
-const History = v.array(v.custom<ModelMessage>((m) => typeof m === "object" && m !== null && "role" in m));
+const History = z.array(z.custom<ModelMessage>((m) => typeof m === "object" && m !== null && "role" in m));
 
 const judgeOnce = (stored: unknown) =>
   op<{ errors: AiFailure | import("./schema.js").ParseError; deps: ModelDeps }>("judgeOnce")(async ({ use }) => {
@@ -55,7 +54,7 @@ const judge = (stored: unknown) => {
 };
 
 // ── Example 2: a typed op as a tool; declared failures are text for the model ──
-class InvoiceNotFound extends Tagged("InvoiceNotFound")<{ id: string }> {}
+class InvoiceNotFound extends NamedError("InvoiceNotFound")<{ id: string }> {}
 type Billing = { invoice(id: string, signal: AbortSignal): Promise<{ id: string; total: number } | undefined> };
 
 const getInvoice = (id: string) =>
@@ -68,7 +67,7 @@ const supportAnswer = (question: string, billing: Billing) =>
   op<{ errors: AiFailure; deps: ModelDeps }>("supportAnswer")(async ({ use }) => {
     const tools = {
       getInvoice: opTool(
-        { description: "Look up one invoice by id", inputSchema: toStandardJsonSchema(v.object({ id: v.string() })), op: ({ id }) => getInvoice(id) },
+        { description: "Look up one invoice by id", inputSchema: z.toJSONSchema(z.object({ id: z.string() })), op: ({ id }) => getInvoice(id) },
         { deps: { billing }, failures: { InvoiceNotFound: (e) => "There is no invoice " + e.id + "." } },
       ),
     };
@@ -119,7 +118,7 @@ const buildServer = (billing: Billing) => {
   const server = new McpServer({ name: "billing", version: "1.0.0" });
   server.registerTool(
     "get_invoice",
-    { description: "Look up one invoice by id", inputSchema: toStandardJsonSchema(v.object({ id: v.string() })) },
+    { description: "Look up one invoice by id", inputSchema: z.toJSONSchema(z.object({ id: z.string() })) },
     mcpTool((input: { id: string }) => getInvoice(input.id), {
       deps: { billing },
       failures: { InvoiceNotFound: (e) => "No invoice " + e.id },
@@ -132,8 +131,9 @@ const buildServer = (billing: Billing) => {
 
 const billingClient = lazy(async () => ({ invoice: async (_id: string, _signal: AbortSignal) => undefined }) satisfies Billing);
 const handler = createMcpHandler(async () => {
-  await using lease = unwrap(await run(billingClient.lease)); // an edge: value or throw (DL-62)
-  return buildServer(lease.value); // per-request server; the client itself is shared per container
+  await using lease = scope();
+  const client = unwrap(await run(lease.adopt(billingClient.lease))); // an edge: value or throw (DL-62); the resource itself (DL-110)
+  return buildServer(client); // per-request server; the client itself is shared per container
 });
 export const fetchMcp = (request: Request): Promise<Response> =>
   Promise.resolve(originValidationResponse(request, localhostAllowedOrigins()) ?? handler.fetch(request));

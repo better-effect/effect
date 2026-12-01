@@ -3,7 +3,7 @@
 
 Characterization of the helpers that gap PRs grew past complexity 10 (`queryOf`/`callSpecOf` of
 migrate-combinators/suggest.ts, `depReadsOf` of no-unused-deps/reads.ts, `typedEntry` of migrate-services/layers.ts,
-and the class lookup of airlock-transient-safe), pinned before the refactor.
+and the class lookup of no-unsafe-transient), pinned before the refactor.
 
   Scenario: the query of a core combinator call is built from its op arguments
     Given a fake core resolver that names the identifier callees map, tap, shield, settle, timeout, provide, all, race,
@@ -61,7 +61,7 @@ import { callSpecOf, queryOf } from '../../src/rules/migrate-combinators/suggest
 import { depReadsOf } from '../../src/rules/no-unused-deps/reads.ts';
 import type { DepReads } from '../../src/rules/no-unused-deps/reads.ts';
 import { typedEntry } from '../../src/rules/migrate-services/layers.ts';
-import { airlockTransientSafeRule } from '../../src/rules/airlock-transient-safe.ts';
+import { noUnsafeTransientRule } from '../../src/rules/no-unsafe-transient.ts';
 import { lintWith, nodeOf, parse } from '../support/parse.ts';
 
 const CORE: ReadonlySet<string> = new Set([
@@ -266,12 +266,12 @@ describe('typedEntry (characterization)', () => {
 const AIRLOCK = "import { airlock } from '@better-effect/core';";
 
 function airlockReports(...lines: readonly string[]): readonly string[] {
-  return lintWith(airlockTransientSafeRule, [AIRLOCK, ...lines].join('\n')).map(
+  return lintWith(noUnsafeTransientRule, [AIRLOCK, ...lines].join('\n')).map(
     (message) => `${String(message.line)}:${message.messageId ?? message.message}`,
   );
 }
 
-describe('airlock-transient-safe class lookup (characterization)', () => {
+describe('no-unsafe-transient class lookup (characterization)', () => {
   it('[T-1365] reports unflagged exported, default-exported and declarator classes', () => {
     expect(
       airlockReports(
@@ -318,6 +318,6 @@ describe('airlock-transient-safe class lookup (characterization)', () => {
         'airlock({ transient: [P] });',
       ),
     ).toEqual(['4:transientUnjustified']);
-    expect(lintWith(airlockTransientSafeRule, '')).toEqual([]);
+    expect(lintWith(noUnsafeTransientRule, '')).toEqual([]);
   });
 });

@@ -116,7 +116,7 @@ export type LambdaHandler<Event, Out> = (event: Event, context: LambdaContext) =
  * Per invocation (S-lambda-01 … S-lambda-09):
  * 1. `inv.signal` is created from `context.getRemainingTimeInMillis() - deadlineMarginMs`.
  * 2. Deps: the environment's deps (built on first use), seen through a per-invocation view whose
- *    `background.spawn` records each task (⚑ D-05 / Q-C08-04).
+ *    `waitUntil` records each task (⚑ D-05 / Q-C08-04).
  * 3. The op runs once: `handle(event, inv)(depsView, { signal: inv.signal })`.
  * 4. Background tasks recorded in step 2 are awaited; when `inv.signal` aborts, those still
  *    running are aborted and awaited (⚑ Q-API-adapter-lambda-04).

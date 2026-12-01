@@ -1,9 +1,9 @@
-// Type-level fixtures for @better-effect/otel and @better-effect/test (API spec, phase 2 step 2).
+// Type-level fixtures for @better-effect/opentelemetry and @better-effect/test (API spec, phase 2 step 2).
 // Checked with: tsc --noEmit --strict --erasableSyntaxOnly --target es2024 --lib es2024,esnext.disposable,dom
 // Every `@ts-expect-error` is a compile-time guarantee: if the line stops being an error, tsc fails.
 // Erasable syntax only (C-09). Nothing here runs.
 
-import { Tagged, op, run, settle, all, scope } from "./core.js";
+import { NamedError, op, run, settle, all, scope } from "./core.js";
 import type { Op, Result, Clock, RunContext } from "./core.js";
 import { traced } from "./otel.js";
 import type { TracedOptions } from "./otel.js";
@@ -21,14 +21,14 @@ type User = { id: string };
 type Db = { query(sql: string, args: unknown[], o: { signal: AbortSignal }): Promise<User[]> };
 type Log = { info(message: string, ...rest: unknown[]): void; warn(message: string, ...rest: unknown[]): void };
 
-class NotFound extends Tagged("NotFound")<{ id: string }> {}
-class DbError extends Tagged("DbError")<{ cause: unknown }> {}
+class NotFound extends NamedError("NotFound")<{ id: string }> {}
+class DbError extends NamedError("DbError")<{ cause: unknown }> {}
 
 declare const loadUser: (id: string) => Op<User, NotFound | DbError, { db: Db }>;
 declare const remote: SpanContext;
 
 // ═════════════════════════════════════════════════════════════════════════════
-// @better-effect/otel
+// @better-effect/opentelemetry
 // ═════════════════════════════════════════════════════════════════════════════
 
 // 1. traced keeps the op type exactly (value, failures, deps).
@@ -44,8 +44,8 @@ traced("users.get", loadUser("1"), {
 
 // 3. `expected` takes only tags of the op's own failure union.
 traced("users.get", loadUser("1"), { expected: ["NotFound"] });
-// @ts-expect-error: "Timeout" is not a failure of this op
-traced("users.get", loadUser("1"), { expected: ["Timeout"] });
+// @ts-expect-error: "TimeoutError" is not a failure of this op
+traced("users.get", loadUser("1"), { expected: ["TimeoutError"] });
 const noFailures = op("noFailures")(async () => 1);
 // @ts-expect-error: an op without failures has no tag to expect
 traced("n", noFailures, { expected: ["NotFound"] });
@@ -145,8 +145,8 @@ expectType<User>()(expectOk(r));
 expectType<NotFound | DbError>()(expectFailure(r));
 expectType<NotFound>()(expectFailure(r, "NotFound"));
 expectType<string>()(expectFailure(r, "NotFound").id);
-// @ts-expect-error: "Timeout" is not a failure tag of this result
-expectFailure(r, "Timeout");
+// @ts-expect-error: "TimeoutError" is not a failure tag of this result
+expectFailure(r, "TimeoutError");
 declare const pending: Promise<Result<User, NotFound>>;
 // @ts-expect-error: forgot `await`
 expectOk(pending);
@@ -161,7 +161,7 @@ void outcomeCheck;
 
 // ── inline generic op (consistency pass, 29 Nov) ─────────────────────────────
 declare function lookupFor<T>(input: T): Op<T, NotFoundInline, { db: unknown }>;
-class NotFoundInline extends Tagged("NotFoundInline") {}
+class NotFoundInline extends NamedError("NotFoundInline") {}
 const inlineTraced: Op<number, NotFoundInline, { db: unknown }> = traced("lookup", lookupFor(1), { expected: ["NotFoundInline"] });
 void inlineTraced;
 // @ts-expect-error an expected tag the op cannot produce
