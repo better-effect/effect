@@ -76,7 +76,7 @@ const converted: InvalidCase[] = [
     code: ttlCase("(exit) => { if (Exit.isSuccess(exit)) return '1 minute'; return 0; }"),
     errors: [report('autoMemo')],
     output: withHeader(
-      "const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: (result) => { if (result.kind === 'ok') return 60_000; return 0; } });",
+      "const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: (result) => { if (result.kind === 'ok') return 60_000; return 0; } });",
     ),
   },
   {
@@ -84,7 +84,7 @@ const converted: InvalidCase[] = [
     code: ttlCase("(exit) => exit.cause.error._tag === 'NotFound' ? 0 : '5 seconds'"),
     errors: [report('autoMemo')],
     output: withHeader(
-      "const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: (result) => result.error.name === 'NotFound' ? 0 : 5_000 });",
+      "const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: (result) => result.error.name === 'NotFound' ? 0 : 5_000 });",
     ),
   },
   {
@@ -92,7 +92,7 @@ const converted: InvalidCase[] = [
     code: ttlCase("(exit) => { const label = () => 'soon'; return Duration.seconds(5); }"),
     errors: [report('autoMemo')],
     output: withHeader(
-      "const c = memo((k) => fetchItem(k), { key: (k) => k, ttl: (result) => { const label = () => 'soon'; return 5_000; } });",
+      "const c = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, ttl: (result) => { const label = () => 'soon'; return 5_000; } });",
     ),
   },
   {
@@ -110,7 +110,7 @@ const converted: InvalidCase[] = [
     output: withHeader(
       lines(
         OP_IMPORT,
-        'const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 });',
+        'const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 });',
         "const load = op('load')(async (ctx) => {",
         "  return cache('a');",
         '});',
@@ -124,7 +124,7 @@ const converted: InvalidCase[] = [
     ),
     errors: [report('autoMemo')],
     output: withHeader(
-      'const g = async (ctx) => { const cache = memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 }); };',
+      'const g = async (ctx) => { const cache = memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 }); };',
     ),
   },
 ];

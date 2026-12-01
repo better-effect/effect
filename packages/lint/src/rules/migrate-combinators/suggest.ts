@@ -35,6 +35,13 @@ const EFFECT_CATCH_TAG = 'Effect.catchTag';
 const EFFECT_RECOVERING: ReadonlySet<string> = new Set(['Effect.catchTags', EFFECT_CATCH_TAG]);
 /** Classifier key of any other member of an `effect` module: a call of it has no query (never `typeof Effect.x`). */
 const EFFECT_OPAQUE = 'effect:*';
+/**
+ * Effect forms that keep the errors and deps of their first (op) argument (T-1417): `Effect.map(op, f)` and
+ * `Effect.as(op, value)` become core `map`, whose callback is plain (a throw is a defect, never an error). Both are
+ * read only in their data-first form with two arguments. `Effect.tap` is not here: its callback may return an effect
+ * that adds its own errors and deps.
+ */
+const EFFECT_PRESERVING: ReadonlySet<string> = new Set(['Effect.map', 'Effect.as']);
 
 /** Combinators that keep the deps of their first (op) argument and take their errors from handlers. */
 const RECOVERING: ReadonlySet<string> = new Set(['recover', ...EFFECT_RECOVERING]);
@@ -55,6 +62,7 @@ const SPEC_UNKNOWN: ReadonlySet<string> = new Set([
 /** Callees `queryOf` reads through their operands instead of `ReturnType<typeof callee>`. */
 const COMBINATORS: ReadonlySet<string> = new Set([
   ...SPEC_PRESERVING,
+  ...EFFECT_PRESERVING,
   ...SPEC_UNKNOWN,
   'settle',
   'timeout',
@@ -72,7 +80,9 @@ const COMBINATORS: ReadonlySet<string> = new Set([
 export function effectFormOf(used: EffectMember | undefined): string | undefined {
   if (used === undefined) return undefined;
   const key = `${used.module}.${used.member}`;
-  return key === EFFECT_FOR_EACH || EFFECT_RECOVERING.has(key) ? key : EFFECT_OPAQUE;
+  const readable =
+    key === EFFECT_FOR_EACH || EFFECT_RECOVERING.has(key) || EFFECT_PRESERVING.has(key);
+  return readable ? key : EFFECT_OPAQUE;
 }
 
 type Args = readonly NodeRecord[];
@@ -256,6 +266,18 @@ function collectionQuery(
       );
 }
 
+/** `map(op, f)`, `tap`, `shield`: the query of `op`. The Effect forms (T-1417) are read data-first only, with two arguments. */
+function preservingQuery(
+  name: string,
+  args: Args,
+  coreOf: CoreCallee,
+  text?: TextOf,
+): string | undefined {
+  return EFFECT_PRESERVING.has(name) && args.length !== 2
+    ? undefined
+    : innerQuery(args, coreOf, text);
+}
+
 /** Query of a call of core combinator `name`: an op type built from the queries of its op arguments. */
 function combinatorQuery(
   name: string,
@@ -263,7 +285,9 @@ function combinatorQuery(
   coreOf: CoreCallee,
   text?: TextOf,
 ): string | undefined {
-  if (SPEC_PRESERVING.has(name)) return innerQuery(args, coreOf, text);
+  if (SPEC_PRESERVING.has(name) || EFFECT_PRESERVING.has(name)) {
+    return preservingQuery(name, args, coreOf, text);
+  }
   switch (name) {
     case 'settle':
       return settleQuery(args, coreOf, text);

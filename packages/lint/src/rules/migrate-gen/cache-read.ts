@@ -19,12 +19,11 @@ function enclosingGenerator(node: NodeRecord): NodeRecord | undefined {
 }
 
 /**
- * True when the op spec of the generator around `call` may name every root of `query`: the spec stands where the
- * generator does, so a name the generator declares (a parameter, a local) is out of scope there (T-1395).
+ * True when the op spec written at `site` may name every root of `query`: the spec stands where the generator (or the
+ * wrapper) does, so a name `site` declares (a parameter, a local) is out of scope there (T-1395). No site: nothing to check.
  */
-function readableAtSpec(call: NodeRecord, query: string): boolean {
-  const generator = enclosingGenerator(call);
-  return generator === undefined || inScopeAt(query, generator) !== undefined;
+function readableAtSpec(site: NodeRecord | undefined, query: string): boolean {
+  return site === undefined || inScopeAt(query, site) !== undefined;
 }
 
 /**
@@ -34,7 +33,9 @@ function readableAtSpec(call: NodeRecord, query: string): boolean {
  */
 export function generatorMemoRead(call: NodeRecord, bindings: Bindings): string | undefined {
   const name = cacheGetMemoOf(call, bindings);
-  return name !== undefined && readableAtSpec(call, `typeof ${name}`) ? name : undefined;
+  return name !== undefined && readableAtSpec(enclosingGenerator(call), `typeof ${name}`)
+    ? name
+    : undefined;
 }
 
 /** The `lookup` of the options of `Cache.make(options)`, or the first argument of `Cache.makeWith(lookup, options)`. */
@@ -89,24 +90,41 @@ function readsGivenCache(callback: NodeRecord, bindings: Bindings): boolean {
   return isGet && args.length === 2 && args[0]?.['name'] === given;
 }
 
+/** The construction of `Effect.flatMap(Cache.make(...), (cache) => Cache.get(cache, key))`, or undefined for any other call. */
+function flatMapConstruction(call: NodeRecord, bindings: Bindings): NodeRecord | undefined {
+  const args = call['arguments'] as readonly NodeRecord[];
+  const [construction, callback] = args;
+  if (!isMember(effectMemberOf(call['callee'], bindings), 'Effect', 'flatMap')) return undefined;
+  if (args.length !== 2 || construction?.['type'] !== 'CallExpression') return undefined;
+  return callback !== undefined && readsGivenCache(callback, bindings) ? construction : undefined;
+}
+
 /**
  * Query of the op `Effect.flatMap(Cache.make(...), (cache) => Cache.get(cache, key))` stands for (T-1399): building the
  * cache cannot fail, so it fails with what its lookup fails with, and needs what its lookup needs. Undefined for any
  * other shape, for a lookup whose op type cannot be named (a block body, a combinator) and for one that names a local
- * of the generator.
+ * of `site`: the node whose declarations are out of scope where the spec is written (migrate-services writes the spec
+ * of its wrapper around the read, T-1414).
  */
+export function cacheFlatMapQueryAt(
+  call: NodeRecord,
+  bindings: Bindings,
+  coreOf: CoreCallee,
+  text: TextOf,
+  site: NodeRecord | undefined,
+): string | undefined {
+  const construction = flatMapConstruction(call, bindings);
+  const lookup = construction === undefined ? undefined : lookupOf(construction, bindings);
+  const query = lookup === undefined ? undefined : lookupQuery(lookup, coreOf, text);
+  return query !== undefined && readableAtSpec(site, query) ? query : undefined;
+}
+
+/** `cacheFlatMapQueryAt` for the read of a generator: the spec stands where the generator does. */
 export function cacheFlatMapQuery(
   call: NodeRecord,
   bindings: Bindings,
   coreOf: CoreCallee,
   text: TextOf,
 ): string | undefined {
-  const args = call['arguments'] as readonly NodeRecord[];
-  const [construction, callback] = args;
-  if (!isMember(effectMemberOf(call['callee'], bindings), 'Effect', 'flatMap')) return undefined;
-  if (args.length !== 2 || construction?.['type'] !== 'CallExpression') return undefined;
-  if (callback === undefined || !readsGivenCache(callback, bindings)) return undefined;
-  const lookup = lookupOf(construction, bindings);
-  const query = lookup === undefined ? undefined : lookupQuery(lookup, coreOf, text);
-  return query !== undefined && readableAtSpec(call, query) ? query : undefined;
+  return cacheFlatMapQueryAt(call, bindings, coreOf, text, enclosingGenerator(call));
 }

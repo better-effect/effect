@@ -18,8 +18,8 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = {
   'migrate-pipe/manualPipeShape': 'Function.pipe',
   'migrate-run/autoRun': 'Effect.runPromise',
   'migrate-run/autoRunExit': 'Effect.runPromiseExit',
-  'migrate-run/autoRunProvide': 'Effect.provide',
-  'migrate-run/autoRunFactoryDeps': 'Effect.provide',
+  'migrate-run/autoRunProvide': 'Run.provide',
+  'migrate-run/autoRunFactoryDeps': 'Run.provide',
   'migrate-run/fallbackExitUsage': 'Effect.runPromiseExit',
   'migrate-run/autoRunSyncUnwrap': 'Effect.runSync',
   'migrate-run/fallbackRunSync': 'Effect.runSync',
@@ -44,3 +44,14 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = {
   'migrate-cache/autoCacheGet': 'Cache.get',
   'migrate-cache/autoCacheMember': 'Cache.invalidate',
 };
+
+/**
+ * Message ids whose key is read from MESSAGE_KEYS even where the report sits on `Module.member` text that names another
+ * mapped row. A data-first `Effect.provide(op, deps)` rewritten by `migrate-run` reports on text that names the manual
+ * `Effect.provide` row of the import rule, which would file the applied rewrite as a fallback (T-1415). Keyed by
+ * `<rule>/<messageId>`; every entry is also a key of {@link MESSAGE_KEYS}.
+ */
+export const MESSAGE_KEY_WINS: ReadonlySet<string> = new Set([
+  'migrate-run/autoRunProvide',
+  'migrate-run/autoRunFactoryDeps',
+]);
