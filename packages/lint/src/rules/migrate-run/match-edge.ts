@@ -97,7 +97,7 @@ function resultName(fn: NodeRecord): string {
       .filter((name): name is string => name !== undefined),
   );
   for (let n = 1; ; n++) {
-    const name = n === 1 ? 'result' : `result${n}`;
+    const name = n === 1 ? 'result' : `result${String(n)}`;
     if (!used.has(name)) return name;
   }
 }
