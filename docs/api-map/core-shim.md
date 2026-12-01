@@ -13,6 +13,6 @@ Built 0, missing 1, extra 0.
 
 1 exports: built 0, missing 1, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| ShimmedFeature | type | [core-shim.d.ts:29](../architecture/specs/api-sources/core-shim.d.ts#L29) | no | [#468](https://github.com/better-effect/effect/issues/468) |  | subpath planned |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| ShimmedFeature | type | [core-shim.d.ts:29](../architecture/specs/api-sources/core-shim.d.ts#L29) | no |  | [#468](https://github.com/better-effect/effect/issues/468) |  | subpath planned |

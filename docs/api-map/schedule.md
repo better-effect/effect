@@ -13,71 +13,86 @@ Built 5, missing 26, extra 3.
 | [Interfaces](#interfaces) | 9 | 0 | 7 | 2 |
 | [Types](#types) | 13 | 4 | 8 | 1 |
 
+Upgrade from Effect: 6 APIs, see [Upgrade from Effect](#upgrade-from-effect).
+
 ## Functions
 
 8 exports: built 1, missing 7, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| breaker | function | [schedule.d.ts:362](../architecture/specs/api-sources/schedule.d.ts#L362) | no | [#267](https://github.com/better-effect/effect/issues/267) | [DL-95](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 6458, line 39) |  |
-| exponential | function | [schedule.d.ts:78](../architecture/specs/api-sources/schedule.d.ts#L78) | no | [#473](https://github.com/better-effect/effect/issues/473) | [DL-27](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 1230, line 16) |  |
-| fallback | function | [schedule.d.ts:302](../architecture/specs/api-sources/schedule.d.ts#L302) | no | [#475](https://github.com/better-effect/effect/issues/475) | [D-52](https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit) (offset 1872, line 19), [DL-48](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 10280, line 47) |  |
-| jitter | function | [schedule.d.ts:85](../architecture/specs/api-sources/schedule.d.ts#L85) | no | [#473](https://github.com/better-effect/effect/issues/473) | [D-52](https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit) (offset 1872, line 19) |  |
-| limiter | function | [schedule.d.ts:403](../architecture/specs/api-sources/schedule.d.ts#L403) | no | [#268](https://github.com/better-effect/effect/issues/268) | [DL-81](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 543, line 15), [DL-86](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 4032, line 30), [DL-88](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 4886, line 32) |  |
-| maxElapsed | function | [schedule.d.ts:91](../architecture/specs/api-sources/schedule.d.ts#L91) | no | [#473](https://github.com/better-effect/effect/issues/473) |  |  |
-| repeat | function | [schedule.d.ts:236](../architecture/specs/api-sources/schedule.d.ts#L236) | no | [#474](https://github.com/better-effect/effect/issues/474) |  |  |
-| retry | function | [schedule.d.ts:207](../architecture/specs/api-sources/schedule.d.ts#L207) | function [retry.ts:131](../../packages/schedule/src/retry.ts#L131) | [#267](https://github.com/better-effect/effect/issues/267), [#474](https://github.com/better-effect/effect/issues/474) | [DL-33](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 4821, line 22), [DL-48](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 10280, line 47), [D-11](https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit) (offset 10241, line 56), [DL-92](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 5750, line 36) |  |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| breaker | function | [schedule.d.ts:362](../architecture/specs/api-sources/schedule.d.ts#L362) | no |  | [#267](https://github.com/better-effect/effect/issues/267) | [DL-95](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 6458, line 39) |  |
+| exponential | function | [schedule.d.ts:78](../architecture/specs/api-sources/schedule.d.ts#L78) | no | `Schedule.exponential` | [#473](https://github.com/better-effect/effect/issues/473) | [DL-27](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 1230, line 16) |  |
+| fallback | function | [schedule.d.ts:302](../architecture/specs/api-sources/schedule.d.ts#L302) | no |  | [#475](https://github.com/better-effect/effect/issues/475) | [D-52](https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit) (offset 1872, line 19), [DL-48](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 10280, line 47) |  |
+| jitter | function | [schedule.d.ts:85](../architecture/specs/api-sources/schedule.d.ts#L85) | no |  | [#473](https://github.com/better-effect/effect/issues/473) | [D-52](https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit) (offset 1872, line 19) |  |
+| limiter | function | [schedule.d.ts:403](../architecture/specs/api-sources/schedule.d.ts#L403) | no |  | [#268](https://github.com/better-effect/effect/issues/268) | [DL-81](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 543, line 15), [DL-86](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 4032, line 30), [DL-88](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 4886, line 32) |  |
+| maxElapsed | function | [schedule.d.ts:91](../architecture/specs/api-sources/schedule.d.ts#L91) | no |  | [#473](https://github.com/better-effect/effect/issues/473) |  |  |
+| repeat | function | [schedule.d.ts:236](../architecture/specs/api-sources/schedule.d.ts#L236) | no | `Effect.repeat`, `Schedule.fixed` | [#474](https://github.com/better-effect/effect/issues/474) |  |  |
+| retry | function | [schedule.d.ts:207](../architecture/specs/api-sources/schedule.d.ts#L207) | function [retry.ts:131](../../packages/schedule/src/retry.ts#L131) | `Effect.retry`, `Schedule.spaced`, `Schedule.recurs`, `Schedule.exponential` | [#267](https://github.com/better-effect/effect/issues/267), [#474](https://github.com/better-effect/effect/issues/474) | [DL-33](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 4821, line 22), [DL-48](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 10280, line 47), [D-11](https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit) (offset 10241, line 56), [DL-92](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 5750, line 36) |  |
 
 ## Classes
 
 3 exports: built 0, missing 3, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| CircuitOpen | class | [schedule.d.ts:348](../architecture/specs/api-sources/schedule.d.ts#L348) | no | [#267](https://github.com/better-effect/effect/issues/267) | [DL-101](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 9201, line 45) |  |
-| RateLimitExceeded | class | [schedule.d.ts:387](../architecture/specs/api-sources/schedule.d.ts#L387) | no | [#268](https://github.com/better-effect/effect/issues/268) | [DL-86](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 4032, line 30) |  |
-| StepUnavailable | class | [schedule.d.ts:247](../architecture/specs/api-sources/schedule.d.ts#L247) | no | [#475](https://github.com/better-effect/effect/issues/475) | [D-52](https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit) (offset 1872, line 19) |  |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| CircuitOpen | class | [schedule.d.ts:348](../architecture/specs/api-sources/schedule.d.ts#L348) | no |  | [#267](https://github.com/better-effect/effect/issues/267) | [DL-101](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 9201, line 45) |  |
+| RateLimitExceeded | class | [schedule.d.ts:387](../architecture/specs/api-sources/schedule.d.ts#L387) | no |  | [#268](https://github.com/better-effect/effect/issues/268) | [DL-86](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 4032, line 30) |  |
+| StepUnavailable | class | [schedule.d.ts:247](../architecture/specs/api-sources/schedule.d.ts#L247) | no |  | [#475](https://github.com/better-effect/effect/issues/475) | [D-52](https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit) (offset 1872, line 19) |  |
 
 ## Constants
 
 1 exports: built 0, missing 1, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| BREAKER_DEFAULTS | const | [schedule.d.ts:327](../architecture/specs/api-sources/schedule.d.ts#L327) | no | [#267](https://github.com/better-effect/effect/issues/267) | [DL-89](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 5045, line 33) | default constants of the breaker issue |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| BREAKER_DEFAULTS | const | [schedule.d.ts:327](../architecture/specs/api-sources/schedule.d.ts#L327) | no |  | [#267](https://github.com/better-effect/effect/issues/267) | [DL-89](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 5045, line 33) | default constants of the breaker issue |
 
 ## Interfaces
 
 9 exports: built 0, missing 7, extra 2.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| AttemptPosition | interface | [schedule.d.ts:98](../architecture/specs/api-sources/schedule.d.ts#L98) | no | [#472](https://github.com/better-effect/effect/issues/472) | [D-52](https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit) (offset 1872, line 19) |  |
-| BreakerOptions | interface | [schedule.d.ts:337](../architecture/specs/api-sources/schedule.d.ts#L337) | no | [#267](https://github.com/better-effect/effect/issues/267) | [DL-101](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 9201, line 45), [DL-111](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 11632, line 55) | issue via breaker |
-| ExponentialOptions | interface | [schedule.d.ts:64](../architecture/specs/api-sources/schedule.d.ts#L64) | no | [#473](https://github.com/better-effect/effect/issues/473) |  | issue via exponential |
-| FallbackOptions | interface | [schedule.d.ts:268](../architecture/specs/api-sources/schedule.d.ts#L268) | no | [#475](https://github.com/better-effect/effect/issues/475) |  | issue via fallback |
-| LimiterOptions | interface | [schedule.d.ts:365](../architecture/specs/api-sources/schedule.d.ts#L365) | no | [#268](https://github.com/better-effect/effect/issues/268) | [DL-101](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 9201, line 45), [DL-81](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 543, line 15) | issue via limiter |
-| PolicyInfo | interface | [schedule.d.ts:45](../architecture/specs/api-sources/schedule.d.ts#L45) | no | [#472](https://github.com/better-effect/effect/issues/472) | [D-12](https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit) (offset 10624, line 57), [D-52](https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit) (offset 1872, line 19), [D-09](https://docs.google.com/document/d/1k4RWIUF-sEsekBgTpIuvoEAipgPjszxatFBF10eoVG4/edit) (offset 1564, line 19) |  |
-| StateStore | interface | [schedule.d.ts:321](../architecture/specs/api-sources/schedule.d.ts#L321) | no | [#267](https://github.com/better-effect/effect/issues/267), [#268](https://github.com/better-effect/effect/issues/268), [#442](https://github.com/better-effect/effect/issues/442) | [DL-112](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 11784, line 56), [DL-86](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 4032, line 30), [DL-82](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 1868, line 16) | shared state store: breaker, limiter, Redis recipe |
-| RetryFailureInfo | interface |  | interface [retry.ts:17](../../packages/schedule/src/retry.ts#L17) |  |  |  |
-| RetryValueInfo | interface |  | interface [retry.ts:25](../../packages/schedule/src/retry.ts#L25) |  |  |  |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| AttemptPosition | interface | [schedule.d.ts:98](../architecture/specs/api-sources/schedule.d.ts#L98) | no |  | [#472](https://github.com/better-effect/effect/issues/472) | [D-52](https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit) (offset 1872, line 19) |  |
+| BreakerOptions | interface | [schedule.d.ts:337](../architecture/specs/api-sources/schedule.d.ts#L337) | no |  | [#267](https://github.com/better-effect/effect/issues/267) | [DL-101](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 9201, line 45), [DL-111](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 11632, line 55) | issue via breaker |
+| ExponentialOptions | interface | [schedule.d.ts:64](../architecture/specs/api-sources/schedule.d.ts#L64) | no |  | [#473](https://github.com/better-effect/effect/issues/473) |  | issue via exponential |
+| FallbackOptions | interface | [schedule.d.ts:268](../architecture/specs/api-sources/schedule.d.ts#L268) | no |  | [#475](https://github.com/better-effect/effect/issues/475) |  | issue via fallback |
+| LimiterOptions | interface | [schedule.d.ts:365](../architecture/specs/api-sources/schedule.d.ts#L365) | no |  | [#268](https://github.com/better-effect/effect/issues/268) | [DL-101](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 9201, line 45), [DL-81](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 543, line 15) | issue via limiter |
+| PolicyInfo | interface | [schedule.d.ts:45](../architecture/specs/api-sources/schedule.d.ts#L45) | no |  | [#472](https://github.com/better-effect/effect/issues/472) | [D-12](https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit) (offset 10624, line 57), [D-52](https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit) (offset 1872, line 19), [D-09](https://docs.google.com/document/d/1k4RWIUF-sEsekBgTpIuvoEAipgPjszxatFBF10eoVG4/edit) (offset 1564, line 19) |  |
+| StateStore | interface | [schedule.d.ts:321](../architecture/specs/api-sources/schedule.d.ts#L321) | no |  | [#267](https://github.com/better-effect/effect/issues/267), [#268](https://github.com/better-effect/effect/issues/268), [#442](https://github.com/better-effect/effect/issues/442) | [DL-112](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 11784, line 56), [DL-86](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 4032, line 30), [DL-82](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 1868, line 16) | shared state store: breaker, limiter, Redis recipe |
+| RetryFailureInfo | interface |  | interface [retry.ts:17](../../packages/schedule/src/retry.ts#L17) |  |  |  |  |
+| RetryValueInfo | interface |  | interface [retry.ts:25](../../packages/schedule/src/retry.ts#L25) |  |  |  |  |
 
 ## Types
 
 13 exports: built 4, missing 8, extra 1.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| AttemptEvent | type | [schedule.d.ts:113](../architecture/specs/api-sources/schedule.d.ts#L113) | no | [#472](https://github.com/better-effect/effect/issues/472) | [D-29](https://docs.google.com/document/d/1RlWigM97SjYph3cfPMggpZnRiwIizi7cy5eXC7VBxaI/edit) (offset 224, line 4), [D-01](https://docs.google.com/document/d/1cMiy1WOFy2gKKB7T3YbRAtUgURQ0gccyDADF4lUz3ug/edit) (offset 3170, line 27), [D-52](https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit) (offset 1872, line 19) |  |
-| FactoryFailure | type | [schedule.d.ts:283](../architecture/specs/api-sources/schedule.d.ts#L283) | no | [#475](https://github.com/better-effect/effect/issues/475) |  |  |
-| FallbackStep | type | [schedule.d.ts:259](../architecture/specs/api-sources/schedule.d.ts#L259) | no | [#475](https://github.com/better-effect/effect/issues/475) |  |  |
-| ProvidedBy | type | [schedule.d.ts:273](../architecture/specs/api-sources/schedule.d.ts#L273) | no | [#475](https://github.com/better-effect/effect/issues/475) |  |  |
-| ProvidedByAll | type | [schedule.d.ts:278](../architecture/specs/api-sources/schedule.d.ts#L278) | no | [#475](https://github.com/better-effect/effect/issues/475) |  | issue via fallback |
-| RepeatOptions | type | [schedule.d.ts:218](../architecture/specs/api-sources/schedule.d.ts#L218) | no | [#267](https://github.com/better-effect/effect/issues/267), [#474](https://github.com/better-effect/effect/issues/474) |  | issue via retry |
-| Spacing | type | [schedule.d.ts:151](../architecture/specs/api-sources/schedule.d.ts#L151) | no | [#474](https://github.com/better-effect/effect/issues/474) |  |  |
-| StepDeps | type | [schedule.d.ts:256](../architecture/specs/api-sources/schedule.d.ts#L256) | no | [#475](https://github.com/better-effect/effect/issues/475) |  |  |
-| RetryInfo | type |  | type [retry.ts:32](../../packages/schedule/src/retry.ts#L32) |  |  |  |
-| Policy | type | [schedule.d.ts:61](../architecture/specs/api-sources/schedule.d.ts#L61) | type [retry.ts:35](../../packages/schedule/src/retry.ts#L35) | [#472](https://github.com/better-effect/effect/issues/472), [#473](https://github.com/better-effect/effect/issues/473) | [DL-33](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 4821, line 22), [DL-27](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 1230, line 16) |  |
-| RetryOnError | type | [schedule.d.ts:145](../architecture/specs/api-sources/schedule.d.ts#L145) | type [retry.ts:37](../../packages/schedule/src/retry.ts#L37) | [#475](https://github.com/better-effect/effect/issues/475) |  | issue via FallbackStep |
-| RetryOptions | type | [schedule.d.ts:156](../architecture/specs/api-sources/schedule.d.ts#L156) | type [retry.ts:48](../../packages/schedule/src/retry.ts#L48) | [#267](https://github.com/better-effect/effect/issues/267), [#474](https://github.com/better-effect/effect/issues/474) |  | issue via Spacing, retry |
-| RetrySafe | type | [schedule.d.ts:136](../architecture/specs/api-sources/schedule.d.ts#L136) | type [retry.ts:60](../../packages/schedule/src/retry.ts#L60) | [#267](https://github.com/better-effect/effect/issues/267), [#474](https://github.com/better-effect/effect/issues/474), [#475](https://github.com/better-effect/effect/issues/475) | [DL-48](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 10280, line 47) | issue via FactoryFailure, retry |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| AttemptEvent | type | [schedule.d.ts:113](../architecture/specs/api-sources/schedule.d.ts#L113) | no |  | [#472](https://github.com/better-effect/effect/issues/472) | [D-29](https://docs.google.com/document/d/1RlWigM97SjYph3cfPMggpZnRiwIizi7cy5eXC7VBxaI/edit) (offset 224, line 4), [D-01](https://docs.google.com/document/d/1cMiy1WOFy2gKKB7T3YbRAtUgURQ0gccyDADF4lUz3ug/edit) (offset 3170, line 27), [D-52](https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit) (offset 1872, line 19) |  |
+| FactoryFailure | type | [schedule.d.ts:283](../architecture/specs/api-sources/schedule.d.ts#L283) | no |  | [#475](https://github.com/better-effect/effect/issues/475) |  |  |
+| FallbackStep | type | [schedule.d.ts:259](../architecture/specs/api-sources/schedule.d.ts#L259) | no |  | [#475](https://github.com/better-effect/effect/issues/475) |  |  |
+| ProvidedBy | type | [schedule.d.ts:273](../architecture/specs/api-sources/schedule.d.ts#L273) | no |  | [#475](https://github.com/better-effect/effect/issues/475) |  |  |
+| ProvidedByAll | type | [schedule.d.ts:278](../architecture/specs/api-sources/schedule.d.ts#L278) | no |  | [#475](https://github.com/better-effect/effect/issues/475) |  | issue via fallback |
+| RepeatOptions | type | [schedule.d.ts:218](../architecture/specs/api-sources/schedule.d.ts#L218) | no |  | [#267](https://github.com/better-effect/effect/issues/267), [#474](https://github.com/better-effect/effect/issues/474) |  | issue via retry |
+| Spacing | type | [schedule.d.ts:151](../architecture/specs/api-sources/schedule.d.ts#L151) | no |  | [#474](https://github.com/better-effect/effect/issues/474) |  |  |
+| StepDeps | type | [schedule.d.ts:256](../architecture/specs/api-sources/schedule.d.ts#L256) | no |  | [#475](https://github.com/better-effect/effect/issues/475) |  |  |
+| RetryInfo | type |  | type [retry.ts:32](../../packages/schedule/src/retry.ts#L32) |  |  |  |  |
+| Policy | type | [schedule.d.ts:61](../architecture/specs/api-sources/schedule.d.ts#L61) | type [retry.ts:35](../../packages/schedule/src/retry.ts#L35) |  | [#472](https://github.com/better-effect/effect/issues/472), [#473](https://github.com/better-effect/effect/issues/473) | [DL-33](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 4821, line 22), [DL-27](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 1230, line 16) |  |
+| RetryOnError | type | [schedule.d.ts:145](../architecture/specs/api-sources/schedule.d.ts#L145) | type [retry.ts:37](../../packages/schedule/src/retry.ts#L37) |  | [#475](https://github.com/better-effect/effect/issues/475) |  | issue via FallbackStep |
+| RetryOptions | type | [schedule.d.ts:156](../architecture/specs/api-sources/schedule.d.ts#L156) | type [retry.ts:48](../../packages/schedule/src/retry.ts#L48) |  | [#267](https://github.com/better-effect/effect/issues/267), [#474](https://github.com/better-effect/effect/issues/474) |  | issue via Spacing, retry |
+| RetrySafe | type | [schedule.d.ts:136](../architecture/specs/api-sources/schedule.d.ts#L136) | type [retry.ts:60](../../packages/schedule/src/retry.ts#L60) |  | [#267](https://github.com/better-effect/effect/issues/267), [#474](https://github.com/better-effect/effect/issues/474), [#475](https://github.com/better-effect/effect/issues/475) | [DL-48](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 10280, line 47) | issue via FactoryFailure, retry |
+
+## Upgrade from Effect
+
+6 Effect APIs are rewritten into this package by `better-effect upgrade` (exact 0, inferred 2, defaulted 4, fallback 0). Source: `packages/lint/src/mapping.ts`. Full list across packages: [upgrade.md](upgrade.md).
+
+| Effect API | Becomes | Introduces | Outcome | Confidence | Fix | Group | Guide | Deviations | Decisions |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `Effect.repeat` | repeat(op, options) | `repeat` | inferred | medium | auto | MG-13 | [retry](../migration/effect-to-better-effect.md#retry) | DV-15, DV-17 | D-12, D-52 |
+| `Effect.retry` | retry(op, { times, delay \| policy, retryOnError }) | `retry` | defaulted | high | auto | MG-13 | [retry](../migration/effect-to-better-effect.md#retry) | DV-15, DV-17 | D-12, D-52 |
+| `Schedule.exponential` | exponential({ base }) as the policy option of retry | `retry`, `exponential` | defaulted | high | auto | MG-13 | [retry](../migration/effect-to-better-effect.md#retry) | DV-15, DV-17 | D-12, D-52 |
+| `Schedule.fixed` | repeat(op, { every }) | `repeat` | inferred | medium | auto | MG-13 | [retry](../migration/effect-to-better-effect.md#retry) | DV-15, DV-17 | D-12, D-52 |
+| `Schedule.recurs` | the delay or times option of retry | `retry` | defaulted | high | auto | MG-13 | [retry](../migration/effect-to-better-effect.md#retry) | DV-15, DV-17 | D-12, D-52 |
+| `Schedule.spaced` | the delay or times option of retry | `retry` | defaulted | high | auto | MG-13 | [retry](../migration/effect-to-better-effect.md#retry) | DV-15, DV-17 | D-12, D-52 |

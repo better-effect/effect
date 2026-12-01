@@ -15,26 +15,26 @@ Built 0, missing 7, extra 0.
 
 1 exports: built 0, missing 1, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| traced | function | [otel.d.ts:155](../architecture/specs/api-sources/otel.d.ts#L155) | no | [#262](https://github.com/better-effect/effect/issues/262), [#280](https://github.com/better-effect/effect/issues/280) | [D-42](https://docs.google.com/document/d/1haXIuOLaiM8imRPJ0Ng8g1SN41-HXjH8JSdtIUXZvNE/edit) (offset 1731, line 19) |  |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| traced | function | [otel.d.ts:155](../architecture/specs/api-sources/otel.d.ts#L155) | no |  | [#262](https://github.com/better-effect/effect/issues/262), [#280](https://github.com/better-effect/effect/issues/280) | [D-42](https://docs.google.com/document/d/1haXIuOLaiM8imRPJ0Ng8g1SN41-HXjH8JSdtIUXZvNE/edit) (offset 1731, line 19) |  |
 
 ## Interfaces
 
 3 exports: built 0, missing 3, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| TracedBaseOptions | interface | [otel.d.ts:64](../architecture/specs/api-sources/otel.d.ts#L64) | no | [#262](https://github.com/better-effect/effect/issues/262), [#263](https://github.com/better-effect/effect/issues/263), [#264](https://github.com/better-effect/effect/issues/264), [#278](https://github.com/better-effect/effect/issues/278), [#280](https://github.com/better-effect/effect/issues/280), [#458](https://github.com/better-effect/effect/issues/458) |  | package-level issues, no per-export issue |
-| TracedChildOptions | interface | [otel.d.ts:101](../architecture/specs/api-sources/otel.d.ts#L101) | no | [#262](https://github.com/better-effect/effect/issues/262), [#263](https://github.com/better-effect/effect/issues/263), [#264](https://github.com/better-effect/effect/issues/264), [#278](https://github.com/better-effect/effect/issues/278), [#280](https://github.com/better-effect/effect/issues/280), [#458](https://github.com/better-effect/effect/issues/458) | [D-42](https://docs.google.com/document/d/1haXIuOLaiM8imRPJ0Ng8g1SN41-HXjH8JSdtIUXZvNE/edit) (offset 1731, line 19) | package-level issues, no per-export issue |
-| TracedRootOptions | interface | [otel.d.ts:87](../architecture/specs/api-sources/otel.d.ts#L87) | no | [#262](https://github.com/better-effect/effect/issues/262), [#263](https://github.com/better-effect/effect/issues/263), [#264](https://github.com/better-effect/effect/issues/264), [#278](https://github.com/better-effect/effect/issues/278), [#280](https://github.com/better-effect/effect/issues/280), [#458](https://github.com/better-effect/effect/issues/458) |  | package-level issues, no per-export issue |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TracedBaseOptions | interface | [otel.d.ts:64](../architecture/specs/api-sources/otel.d.ts#L64) | no |  | [#262](https://github.com/better-effect/effect/issues/262), [#263](https://github.com/better-effect/effect/issues/263), [#264](https://github.com/better-effect/effect/issues/264), [#278](https://github.com/better-effect/effect/issues/278), [#280](https://github.com/better-effect/effect/issues/280), [#458](https://github.com/better-effect/effect/issues/458) |  | package-level issues, no per-export issue |
+| TracedChildOptions | interface | [otel.d.ts:101](../architecture/specs/api-sources/otel.d.ts#L101) | no |  | [#262](https://github.com/better-effect/effect/issues/262), [#263](https://github.com/better-effect/effect/issues/263), [#264](https://github.com/better-effect/effect/issues/264), [#278](https://github.com/better-effect/effect/issues/278), [#280](https://github.com/better-effect/effect/issues/280), [#458](https://github.com/better-effect/effect/issues/458) | [D-42](https://docs.google.com/document/d/1haXIuOLaiM8imRPJ0Ng8g1SN41-HXjH8JSdtIUXZvNE/edit) (offset 1731, line 19) | package-level issues, no per-export issue |
+| TracedRootOptions | interface | [otel.d.ts:87](../architecture/specs/api-sources/otel.d.ts#L87) | no |  | [#262](https://github.com/better-effect/effect/issues/262), [#263](https://github.com/better-effect/effect/issues/263), [#264](https://github.com/better-effect/effect/issues/264), [#278](https://github.com/better-effect/effect/issues/278), [#280](https://github.com/better-effect/effect/issues/280), [#458](https://github.com/better-effect/effect/issues/458) |  | package-level issues, no per-export issue |
 
 ## Types
 
 3 exports: built 0, missing 3, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| TracedAttributes | type | [otel.d.ts:58](../architecture/specs/api-sources/otel.d.ts#L58) | no | [#262](https://github.com/better-effect/effect/issues/262), [#263](https://github.com/better-effect/effect/issues/263), [#264](https://github.com/better-effect/effect/issues/264), [#278](https://github.com/better-effect/effect/issues/278), [#280](https://github.com/better-effect/effect/issues/280), [#458](https://github.com/better-effect/effect/issues/458) |  | package-level issues, no per-export issue |
-| TracedLink | type | [otel.d.ts:61](../architecture/specs/api-sources/otel.d.ts#L61) | no | [#262](https://github.com/better-effect/effect/issues/262), [#263](https://github.com/better-effect/effect/issues/263), [#264](https://github.com/better-effect/effect/issues/264), [#278](https://github.com/better-effect/effect/issues/278), [#280](https://github.com/better-effect/effect/issues/280), [#458](https://github.com/better-effect/effect/issues/458) |  | package-level issues, no per-export issue |
-| TracedOptions | type | [otel.d.ts:110](../architecture/specs/api-sources/otel.d.ts#L110) | no | [#262](https://github.com/better-effect/effect/issues/262), [#280](https://github.com/better-effect/effect/issues/280) | [D-42](https://docs.google.com/document/d/1haXIuOLaiM8imRPJ0Ng8g1SN41-HXjH8JSdtIUXZvNE/edit) (offset 1731, line 19) | issue via traced |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TracedAttributes | type | [otel.d.ts:58](../architecture/specs/api-sources/otel.d.ts#L58) | no |  | [#262](https://github.com/better-effect/effect/issues/262), [#263](https://github.com/better-effect/effect/issues/263), [#264](https://github.com/better-effect/effect/issues/264), [#278](https://github.com/better-effect/effect/issues/278), [#280](https://github.com/better-effect/effect/issues/280), [#458](https://github.com/better-effect/effect/issues/458) |  | package-level issues, no per-export issue |
+| TracedLink | type | [otel.d.ts:61](../architecture/specs/api-sources/otel.d.ts#L61) | no |  | [#262](https://github.com/better-effect/effect/issues/262), [#263](https://github.com/better-effect/effect/issues/263), [#264](https://github.com/better-effect/effect/issues/264), [#278](https://github.com/better-effect/effect/issues/278), [#280](https://github.com/better-effect/effect/issues/280), [#458](https://github.com/better-effect/effect/issues/458) |  | package-level issues, no per-export issue |
+| TracedOptions | type | [otel.d.ts:110](../architecture/specs/api-sources/otel.d.ts#L110) | no |  | [#262](https://github.com/better-effect/effect/issues/262), [#280](https://github.com/better-effect/effect/issues/280) | [D-42](https://docs.google.com/document/d/1haXIuOLaiM8imRPJ0Ng8g1SN41-HXjH8JSdtIUXZvNE/edit) (offset 1731, line 19) | issue via traced |

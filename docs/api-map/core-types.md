@@ -14,38 +14,38 @@ Built 0, missing 26, extra 0.
 
 4 exports: built 0, missing 4, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| Airlock | interface | [core-types.d.ts:425](../architecture/specs/api-sources/core-types.d.ts#L425) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| NamedErrorConstructor | interface | [core-types.d.ts:484](../architecture/specs/api-sources/core-types.d.ts#L484) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| NoRetryAirlockOptions | interface | [core-types.d.ts:414](../architecture/specs/api-sources/core-types.d.ts#L414) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| TransientAirlockOptions | interface | [core-types.d.ts:390](../architecture/specs/api-sources/core-types.d.ts#L390) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Airlock | interface | [core-types.d.ts:425](../architecture/specs/api-sources/core-types.d.ts#L425) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| NamedErrorConstructor | interface | [core-types.d.ts:484](../architecture/specs/api-sources/core-types.d.ts#L484) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| NoRetryAirlockOptions | interface | [core-types.d.ts:414](../architecture/specs/api-sources/core-types.d.ts#L414) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| TransientAirlockOptions | interface | [core-types.d.ts:390](../architecture/specs/api-sources/core-types.d.ts#L390) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
 
 ## Types
 
 22 exports: built 0, missing 22, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| AnyOp | type | [core-types.d.ts:188](../architecture/specs/api-sources/core-types.d.ts#L188) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| Deps | type | [core-types.d.ts:197](../architecture/specs/api-sources/core-types.d.ts#L197) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| DepsOfAll | type | [core-types.d.ts:768](../architecture/specs/api-sources/core-types.d.ts#L768) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| ErrorOf | type | [core-types.d.ts:194](../architecture/specs/api-sources/core-types.d.ts#L194) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| FailureClass | type | [core-types.d.ts:337](../architecture/specs/api-sources/core-types.d.ts#L337) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| HandlerReturn | type | [core-types.d.ts:591](../architecture/specs/api-sources/core-types.d.ts#L591) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| Intersect | type | [core-types.d.ts:765](../architecture/specs/api-sources/core-types.d.ts#L765) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| MemberOf | type | [core-types.d.ts:762](../architecture/specs/api-sources/core-types.d.ts#L762) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| OpCollection | type | [core-types.d.ts:759](../architecture/specs/api-sources/core-types.d.ts#L759) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| Recovered | type | [core-types.d.ts:614](../architecture/specs/api-sources/core-types.d.ts#L614) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| ResultsOf | type | [core-types.d.ts:774](../architecture/specs/api-sources/core-types.d.ts#L774) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| ReturnedDeps | type | [core-types.d.ts:540](../architecture/specs/api-sources/core-types.d.ts#L540) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| ReturnedError | type | [core-types.d.ts:538](../architecture/specs/api-sources/core-types.d.ts#L538) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| ReturnedValue | type | [core-types.d.ts:536](../architecture/specs/api-sources/core-types.d.ts#L536) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| RunArgs | type | [core-types.d.ts:311](../architecture/specs/api-sources/core-types.d.ts#L311) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| SpecDeps | type | [core-types.d.ts:209](../architecture/specs/api-sources/core-types.d.ts#L209) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| SpecErrors | type | [core-types.d.ts:206](../architecture/specs/api-sources/core-types.d.ts#L206) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| TagOf | type | [core-types.d.ts:577](../architecture/specs/api-sources/core-types.d.ts#L577) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| TransientClass | type | [core-types.d.ts:349](../architecture/specs/api-sources/core-types.d.ts#L349) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| UnknownTags | type | [core-types.d.ts:586](../architecture/specs/api-sources/core-types.d.ts#L586) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| ValueOf | type | [core-types.d.ts:191](../architecture/specs/api-sources/core-types.d.ts#L191) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
-| ValuesOf | type | [core-types.d.ts:771](../architecture/specs/api-sources/core-types.d.ts#L771) | no | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| AnyOp | type | [core-types.d.ts:188](../architecture/specs/api-sources/core-types.d.ts#L188) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| Deps | type | [core-types.d.ts:197](../architecture/specs/api-sources/core-types.d.ts#L197) | no | `Effect.Services` | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| DepsOfAll | type | [core-types.d.ts:768](../architecture/specs/api-sources/core-types.d.ts#L768) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| ErrorOf | type | [core-types.d.ts:194](../architecture/specs/api-sources/core-types.d.ts#L194) | no | `Effect.Error` | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| FailureClass | type | [core-types.d.ts:337](../architecture/specs/api-sources/core-types.d.ts#L337) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| HandlerReturn | type | [core-types.d.ts:591](../architecture/specs/api-sources/core-types.d.ts#L591) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| Intersect | type | [core-types.d.ts:765](../architecture/specs/api-sources/core-types.d.ts#L765) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| MemberOf | type | [core-types.d.ts:762](../architecture/specs/api-sources/core-types.d.ts#L762) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| OpCollection | type | [core-types.d.ts:759](../architecture/specs/api-sources/core-types.d.ts#L759) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| Recovered | type | [core-types.d.ts:614](../architecture/specs/api-sources/core-types.d.ts#L614) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| ResultsOf | type | [core-types.d.ts:774](../architecture/specs/api-sources/core-types.d.ts#L774) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| ReturnedDeps | type | [core-types.d.ts:540](../architecture/specs/api-sources/core-types.d.ts#L540) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| ReturnedError | type | [core-types.d.ts:538](../architecture/specs/api-sources/core-types.d.ts#L538) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| ReturnedValue | type | [core-types.d.ts:536](../architecture/specs/api-sources/core-types.d.ts#L536) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| RunArgs | type | [core-types.d.ts:311](../architecture/specs/api-sources/core-types.d.ts#L311) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| SpecDeps | type | [core-types.d.ts:209](../architecture/specs/api-sources/core-types.d.ts#L209) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| SpecErrors | type | [core-types.d.ts:206](../architecture/specs/api-sources/core-types.d.ts#L206) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| TagOf | type | [core-types.d.ts:577](../architecture/specs/api-sources/core-types.d.ts#L577) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| TransientClass | type | [core-types.d.ts:349](../architecture/specs/api-sources/core-types.d.ts#L349) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| UnknownTags | type | [core-types.d.ts:586](../architecture/specs/api-sources/core-types.d.ts#L586) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| ValueOf | type | [core-types.d.ts:191](../architecture/specs/api-sources/core-types.d.ts#L191) | no | `Effect.Success` | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |
+| ValuesOf | type | [core-types.d.ts:771](../architecture/specs/api-sources/core-types.d.ts#L771) | no |  | [#469](https://github.com/better-effect/effect/issues/469) |  | subpath planned |

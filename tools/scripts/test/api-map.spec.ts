@@ -48,6 +48,17 @@ Feature: API map per package (T-1602, tools/scripts/api-map.ts)
     Given exports of several kinds, or none at all
     Then the page has a count per kind and a table per non-empty kind (functions, classes, constants, enums, namespaces, interfaces, types), each sorted missing, extra, built; no empty tables
 
+  Scenario: [AM-13] the upgrade from Effect is part of the map (valid, edge)
+    Given mapping rows of Effect APIs, with targets, introduced names, outcomes and guide anchors
+    Then each export table has a "From Effect" column naming the Effect APIs whose rewrite introduces the export
+    And the page of the package has a section "Upgrade from Effect" with one row per API that targets it
+    And upgrade.md lists every API, one table per target, with counts by outcome
+    And a name the upgrade introduces that no page lists is reported in the README; with no mapping data nothing is added
+
+  Scenario: [AM-14] the mapping table and the adopt preset are read from the lint package (valid, invalid)
+    Given a workspace with packages/lint mapping and catalogue modules, or without them, or with a module that exports no array
+    Then the rows and the built adopt rules are loaded, absent files give no data, and a module without the array is an error
+
   Scenario: [AM-11] the output is deterministic and main writes the files
     When it runs twice Then the files are identical, and main writes README.md and one file per spec
 */
@@ -61,8 +72,11 @@ import {
   discoverEntries,
   generate,
   listExports,
+  loadMigration,
   main,
   parseTracking,
+  renderPackage,
+  renderUpgrade,
   resolveMainEntry,
 } from '../api-map.ts';
 
@@ -305,18 +319,18 @@ describe('generate', () => {
 });
 
 describe('main', () => {
-  it('[AM-10][AM-11] exits 2 on an error and generates identical output twice', () => {
+  it('[AM-10][AM-11] exits 2 on an error and generates identical output twice', async () => {
     workspace('{}');
     // the real SPEC_MAP does not know the fixture spec "alpha", so main reports it with exit code 2
     const errors = rs.spyOn(console, 'error').mockImplementation(() => undefined);
-    expect(main(['--root', root], '/')).toBe(2);
+    expect(await main(['--root', root], '/')).toBe(2);
     expect(errors).toHaveBeenCalled();
     const first = [...generate(root, map)];
     expect(first).toEqual([...generate(root, map)]);
   });
 });
 
-it('[AM-11] main writes README.md and a file per spec on a complete workspace', () => {
+it('[AM-11] main writes README.md and a file per spec on a complete workspace', async () => {
   for (const name of [
     'core',
     'core-shim',
@@ -336,9 +350,119 @@ it('[AM-11] main writes README.md and a file per spec on a complete workspace', 
     write(`${SPECS}/${name}.d.ts`, 'export {};\n');
   }
   rs.spyOn(console, 'log').mockImplementation(() => undefined);
-  expect(main(['--root', root], '/')).toBe(0);
+  expect(await main(['--root', root], '/')).toBe(0);
   expect(readFileSync(path.join(root, 'docs/api-map/README.md'), 'utf8')).toContain('# API map');
   expect(readFileSync(path.join(root, 'docs/api-map/core.md'), 'utf8')).toContain(
     'Built 0, missing 0, extra 0.',
   );
+});
+
+const row = (key: string, target: string, introduces: string[], outcome = 'inferred') => ({
+  key,
+  target,
+  replacement: `uses ${introduces.join(' ')}`,
+  introduces,
+  outcome,
+  confidence: 'high',
+  fix: 'auto',
+  group: 'MG-01',
+  anchor: 'retry',
+  deviations: ['DV-01'],
+  decisions: ['D-01'],
+});
+const migration = {
+  upgrade: [
+    row('Effect.run', '@x/alpha', ['run']),
+    row('Effect.ghost', '@x/alpha', ['ghost'], 'defaulted'),
+    row('Duration.millis', 'platform', [], 'exact'),
+  ],
+  adopt: { rules: [] },
+};
+
+describe('upgrade from Effect', () => {
+  it('[AM-13] export tables get a From Effect column and the package page an upgrade section', () => {
+    workspace();
+    const alpha = generate(root, map, migration).get('alpha.md') ?? '';
+    expect(alpha).toContain('| Export | Kind | Spec | On main | From Effect | Issues |');
+    expect(alpha).toMatch(/\| run \| function \|.*`Effect\.run`/);
+    expect(alpha).toContain('## Upgrade from Effect');
+    expect(alpha).toContain('2 Effect APIs are rewritten into this package');
+    expect(alpha).toContain('[retry](../migration/effect-to-better-effect.md#retry)');
+    expect(alpha).not.toContain('Duration.millis');
+  });
+
+  it('[AM-13] more than four Effect APIs for one export are cut with a count', () => {
+    const many = Array.from({ length: 6 }, (_, i) =>
+      row(`Effect.f${String(i)}`, '@x/alpha', ['run']),
+    );
+    workspace();
+    const alpha =
+      generate(root, map, { upgrade: many, adopt: { rules: [] } }).get('alpha.md') ?? '';
+    expect(alpha).toContain('and 2 more (see Upgrade)');
+  });
+
+  it('[AM-13] upgrade.md has one table per target; the README reports unlisted names and adopt', () => {
+    workspace();
+    const out = generate(root, map, migration);
+    const upgrade = out.get('upgrade.md') ?? '';
+    expect(upgrade).toContain('3 Effect APIs: exact 1, inferred 1, defaulted 1, fallback 0.');
+    expect(upgrade).toContain('## @x/alpha');
+    expect(upgrade).toContain('## platform');
+    expect(upgrade).toBe(renderUpgrade(migration.upgrade));
+    const readme = out.get('README.md') ?? '';
+    expect(readme).toContain('`@x/alpha: ghost`');
+    expect(readme).not.toContain('`@x/alpha: run`');
+    expect(readme).toContain('The preset has 0 built rules');
+    expect(readme).toContain('/issues/369');
+  });
+
+  it('[AM-13] without mapping data the pages have no From Effect column and no upgrade.md', () => {
+    workspace();
+    const out = generate(root, map);
+    expect(out.has('upgrade.md')).toBe(false);
+    expect(out.get('alpha.md')).not.toContain('From Effect');
+    expect(out.get('README.md')).toContain('No mapping data was loaded.');
+  });
+
+  it('[AM-13] a package entry at a subpath does not repeat the upgrade section (edge)', () => {
+    workspace();
+    const report = buildReport(
+      { key: 'alpha-sub', spec: 'a.d.ts', pkg: '@x/alpha', subpath: './sub' },
+      [],
+      [],
+      {},
+    );
+    expect(renderPackage(report, root, migration)).not.toContain('## Upgrade from Effect');
+  });
+});
+
+describe('loadMigration', () => {
+  it('[AM-14] reads the mapping rows and the built adopt rules', async () => {
+    write(
+      'packages/lint/src/mapping.ts',
+      `export const MAPPING = ${JSON.stringify([row('Effect.run', '@x/alpha', ['run']), 'junk'])};\n`,
+    );
+    write(
+      'packages/lint/src/catalogue.ts',
+      `export const CATALOGUE = ${JSON.stringify([
+        { id: 'b-rule', status: 'built', presets: ['adopt'] },
+        { id: 'a-rule', status: 'built', presets: ['adopt', 'strict'] },
+        { id: 'backlog-rule', status: 'backlog', presets: ['adopt'] },
+        { id: 'other', status: 'built', presets: ['strict'] },
+      ])};\n`,
+    );
+    const loaded = await loadMigration(root);
+    expect(loaded.upgrade.map((u) => u.key)).toEqual(['Effect.run']);
+    expect(loaded.upgrade[0]?.introduces).toEqual(['run']);
+    expect(loaded.adopt.rules).toEqual(['a-rule', 'b-rule']);
+  });
+
+  it('[AM-14] absent files give no data', async () => {
+    expect(await loadMigration(root)).toEqual({ upgrade: [], adopt: { rules: [] } });
+  });
+
+  it('[AM-14] a mapping module that exports no array is an error (invalid)', async () => {
+    write('packages/lint/src/mapping.ts', 'export const MAPPING = 1;\n');
+    await expect(loadMigration(root)).rejects.toThrow('does not export an array "MAPPING"');
+  });
 });

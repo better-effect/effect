@@ -16,32 +16,32 @@ Built 0, missing 6, extra 0.
 
 1 exports: built 0, missing 1, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| lambdaHandler | function | [adapter-lambda.d.ts:128](../architecture/specs/api-sources/adapter-lambda.d.ts#L128) | no |  | [D-05](https://docs.google.com/document/d/1beQL5KzFoqDePGV-nDtXFWIq6SdVLV8mbB4e8hafx60/edit) (offset 2811, line 27), [DL-62](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13880, line 61) | recipe draft (DL-05), epic #248 |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| lambdaHandler | function | [adapter-lambda.d.ts:128](../architecture/specs/api-sources/adapter-lambda.d.ts#L128) | no |  |  | [D-05](https://docs.google.com/document/d/1beQL5KzFoqDePGV-nDtXFWIq6SdVLV8mbB4e8hafx60/edit) (offset 2811, line 27), [DL-62](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13880, line 61) | recipe draft (DL-05), epic #248 |
 
 ## Constants
 
 1 exports: built 0, missing 1, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| LAMBDA_DEFAULTS | const | [adapter-lambda.d.ts:40](../architecture/specs/api-sources/adapter-lambda.d.ts#L40) | no |  |  | recipe draft (DL-05), epic #248 |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| LAMBDA_DEFAULTS | const | [adapter-lambda.d.ts:40](../architecture/specs/api-sources/adapter-lambda.d.ts#L40) | no |  |  |  | recipe draft (DL-05), epic #248 |
 
 ## Interfaces
 
 3 exports: built 0, missing 3, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| LambdaContext | interface | [adapter-lambda.d.ts:49](../architecture/specs/api-sources/adapter-lambda.d.ts#L49) | no |  |  | recipe draft (DL-05), epic #248 |
-| LambdaInvocation | interface | [adapter-lambda.d.ts:60](../architecture/specs/api-sources/adapter-lambda.d.ts#L60) | no |  |  | recipe draft (DL-05), epic #248 |
-| LambdaOptions | interface | [adapter-lambda.d.ts:71](../architecture/specs/api-sources/adapter-lambda.d.ts#L71) | no |  |  | recipe draft (DL-05), epic #248 |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| LambdaContext | interface | [adapter-lambda.d.ts:49](../architecture/specs/api-sources/adapter-lambda.d.ts#L49) | no |  |  |  | recipe draft (DL-05), epic #248 |
+| LambdaInvocation | interface | [adapter-lambda.d.ts:60](../architecture/specs/api-sources/adapter-lambda.d.ts#L60) | no |  |  |  | recipe draft (DL-05), epic #248 |
+| LambdaOptions | interface | [adapter-lambda.d.ts:71](../architecture/specs/api-sources/adapter-lambda.d.ts#L71) | no |  |  |  | recipe draft (DL-05), epic #248 |
 
 ## Types
 
 1 exports: built 0, missing 1, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| LambdaHandler | type | [adapter-lambda.d.ts:100](../architecture/specs/api-sources/adapter-lambda.d.ts#L100) | no |  |  | recipe draft (DL-05), epic #248 |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| LambdaHandler | type | [adapter-lambda.d.ts:100](../architecture/specs/api-sources/adapter-lambda.d.ts#L100) | no |  |  |  | recipe draft (DL-05), epic #248 |

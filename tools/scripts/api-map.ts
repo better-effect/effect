@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
+import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
 export type ExportKind =
@@ -58,9 +59,42 @@ export interface PackageReport {
   readonly unknownTracking: readonly string[];
 }
 
+/** One Effect API and what the upgrade writes for it (structurally the lint plugin's `MappingEntry`). */
+export interface UpgradeRow {
+  readonly key: string;
+  readonly target: string;
+  readonly replacement: string;
+  readonly introduces: readonly string[];
+  readonly outcome: string;
+  readonly confidence: string;
+  readonly fix: string;
+  readonly group: string;
+  readonly anchor: string;
+  readonly deviations: readonly string[];
+  readonly decisions: readonly string[];
+}
+
+/** What the adopt path (plain TypeScript to better-effect) has today: rules of the adopt preset in the lint catalogue. */
+export interface AdoptInfo {
+  readonly rules: readonly string[];
+}
+
+/** Migration data: upgrade rows (Effect to better-effect) and the adopt preset. */
+export interface Migration {
+  readonly upgrade: readonly UpgradeRow[];
+  readonly adopt: AdoptInfo;
+}
+
+export const NO_MIGRATION: Migration = { upgrade: [], adopt: { rules: [] } };
+
 export const SPECS_DIR = 'docs/architecture/specs/api-sources';
 export const OUT_DIR = 'docs/api-map';
 export const ISSUES_URL = 'https://github.com/better-effect/effect/issues';
+export const MAPPING_SOURCE = 'packages/lint/src/mapping.ts';
+export const CATALOGUE_SOURCE = 'packages/lint/src/catalogue.ts';
+export const GUIDE_PATH = '../migration/effect-to-better-effect.md';
+/** Adopt issues: the preset, the command, the release eval. */
+export const ADOPT_ISSUES: readonly number[] = [320, 321, 369, 397];
 
 const entry = (key: string, pkg: string, subpath = '.'): SpecEntry => ({
   key,
@@ -269,7 +303,25 @@ function kindNote(r: Row): string {
     : '';
 }
 
-function renderRow(r: Row, report: PackageReport, root: string): string {
+const REPLACES_SHOWN = 4;
+
+/** Effect APIs that introduce this export, by name, within the package the page describes. */
+function replacesOf(name: string, pkg: string | undefined, upgrade: readonly UpgradeRow[]): string {
+  const keys = upgrade
+    .filter((u) => u.target === pkg && u.introduces.includes(name))
+    .map((u) => `\`${u.key}\``);
+  return keys.length <= REPLACES_SHOWN
+    ? keys.join(', ')
+    : `${keys.slice(0, REPLACES_SHOWN).join(', ')} and ${String(keys.length - REPLACES_SHOWN)} more (see Upgrade)`;
+}
+
+function renderRow(
+  r: Row,
+  report: PackageReport,
+  root: string,
+  upgrade: readonly UpgradeRow[],
+  withReplaces: boolean,
+): string {
   const fromDir = path.join(root, OUT_DIR);
   const specCell =
     r.spec === undefined
@@ -286,6 +338,7 @@ function renderRow(r: Row, report: PackageReport, root: string): string {
     shown === undefined ? '' : kindText(shown),
     specCell,
     mainCell,
+    ...(withReplaces ? [replacesOf(r.name, report.entry.pkg, upgrade)] : []),
     issueLinks(r.tracking.issues),
     decisionLinks(r.tracking.decisions),
     notes,
@@ -318,8 +371,48 @@ const statusCounts = (rows: readonly Row[]): string => {
   return `built ${String(c.built)}, missing ${String(c.missing)}, extra ${String(c.extra)}`;
 };
 
-export function renderPackage(report: PackageReport, root: string): string {
+const outcomeCounts = (rows: readonly UpgradeRow[]): string =>
+  ['exact', 'inferred', 'defaulted', 'fallback']
+    .map((o) => `${o} ${String(rows.filter((u) => u.outcome === o).length)}`)
+    .join(', ');
+
+/** The upgrade table: one row per Effect API, with what it becomes and how sure the rewrite is. */
+function upgradeTable(rows: readonly UpgradeRow[]): string[] {
+  return [
+    '| Effect API | Becomes | Introduces | Outcome | Confidence | Fix | Group | Guide | Deviations | Decisions |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    ...rows.map((u) =>
+      [
+        `\`${u.key}\``,
+        u.replacement,
+        u.introduces.map((n) => `\`${n}\``).join(', '),
+        u.outcome,
+        u.confidence,
+        u.fix,
+        u.group,
+        link(u.anchor, `${GUIDE_PATH}#${u.anchor}`),
+        u.deviations.join(', '),
+        u.decisions.join(', '),
+      ]
+        .map(cell)
+        .reduce((line, text) => `${line} ${text} |`, '|'),
+    ),
+  ];
+}
+
+const byKey = (a: UpgradeRow, b: UpgradeRow): number => byName(a.key, b.key);
+
+export function renderPackage(
+  report: PackageReport,
+  root: string,
+  migration: Migration = NO_MIGRATION,
+): string {
   const c = counts(report);
+  const withReplaces = migration.upgrade.length > 0;
+  const upgrade =
+    report.entry.pkg === undefined || (report.entry.subpath ?? '.') !== '.'
+      ? []
+      : migration.upgrade.filter((u) => u.target === report.entry.pkg).sort(byKey);
   const groups = KIND_GROUPS.map(([kind, title]) => ({
     title,
     rows: report.rows.filter((r) => groupOf(r) === kind),
@@ -345,6 +438,12 @@ export function renderPackage(report: PackageReport, root: string): string {
       }),
     );
   }
+  if (upgrade.length > 0) {
+    lines.push(
+      '',
+      `Upgrade from Effect: ${String(upgrade.length)} APIs, see ${link('Upgrade from Effect', '#upgrade-from-effect')}.`,
+    );
+  }
   for (const g of groups) {
     lines.push(
       '',
@@ -352,9 +451,19 @@ export function renderPackage(report: PackageReport, root: string): string {
       '',
       `${String(g.rows.length)} exports: ${statusCounts(g.rows)}.`,
       '',
-      '| Export | Kind | Spec | On main | Issues | Decisions | Notes |',
-      '| --- | --- | --- | --- | --- | --- | --- |',
-      ...g.rows.map((r) => renderRow(r, report, root)),
+      `| Export | Kind | Spec | On main |${withReplaces ? ' From Effect |' : ''} Issues | Decisions | Notes |`,
+      `| --- | --- | --- | --- |${withReplaces ? ' --- |' : ''} --- | --- | --- |`,
+      ...g.rows.map((r) => renderRow(r, report, root, migration.upgrade, withReplaces)),
+    );
+  }
+  if (upgrade.length > 0) {
+    lines.push(
+      '',
+      '## Upgrade from Effect',
+      '',
+      `${String(upgrade.length)} Effect APIs are rewritten into this package by \`better-effect upgrade\` (${outcomeCounts(upgrade)}). Source: \`${MAPPING_SOURCE}\`. Full list across packages: ${link('upgrade.md', 'upgrade.md')}.`,
+      '',
+      ...upgradeTable(upgrade),
     );
   }
   if (report.unknownTracking.length > 0) {
@@ -366,10 +475,82 @@ export function renderPackage(report: PackageReport, root: string): string {
   return `${lines.join('\n')}\n`;
 }
 
+/** Names a mapping row says the upgrade introduces into a package, that no page of that package lists. */
+export function unlistedIntroduces(
+  reports: readonly PackageReport[],
+  upgrade: readonly UpgradeRow[],
+): readonly string[] {
+  const listed = new Set(
+    reports.flatMap((r) => r.rows.map((row) => `${r.entry.pkg ?? ''}\u0000${row.name}`)),
+  );
+  return [
+    ...new Set(
+      upgrade
+        .filter((u) => u.target.startsWith('@'))
+        .flatMap((u) => u.introduces.map((n) => ({ target: u.target, name: n })))
+        .filter((x) => !listed.has(`${x.target}\u0000${x.name}`))
+        .map((x) => `${x.target}: ${x.name}`),
+    ),
+  ].sort(byName);
+}
+
+function migrationSection(migration: Migration, unlisted: readonly string[]): string[] {
+  const upgrade = migration.upgrade;
+  const adopt = migration.adopt.rules;
+  const issues = ADOPT_ISSUES.map((n) => link(`#${String(n)}`, `${ISSUES_URL}/${String(n)}`)).join(
+    ', ',
+  );
+  const rules = adopt.length === 0 ? '' : `: ${adopt.map((r) => `\`${r}\``).join(', ')}`;
+  return [
+    '## Migration paths',
+    '',
+    '- Upgrade (Effect 3 or 4 to better-effect): `better-effect upgrade`, then `better-effect check`. Each package page lists the Effect APIs whose rewrite introduces an export (column "From Effect") and every Effect API that targets the package (section "Upgrade from Effect"); the whole table is in [upgrade.md](upgrade.md). Guide: [effect-to-better-effect.md](../migration/effect-to-better-effect.md).',
+    upgrade.length === 0
+      ? '  No mapping data was loaded.'
+      : `  ${String(upgrade.length)} Effect APIs: ${outcomeCounts(upgrade)}.`,
+    `- Adopt (plain JavaScript or TypeScript to better-effect): the \`adopt\` lint preset and the \`better-effect adopt\` command, tracked in ${issues} (DL-120). The preset has ${String(adopt.length)} built rules${rules}. The ledger column "plain-TS pattern this replaces" does not exist yet, so no export is linked to a plain-TS pattern; when the column lands, add an "Adopts" column to the kind tables.`,
+    ...(unlisted.length === 0
+      ? []
+      : [
+          `- Names the upgrade writes into a better-effect package that no page lists (the mapping and the spec disagree, or the name is a member of the op context, not an import): ${unlisted.map((n) => `\`${n}\``).join(', ')}.`,
+        ]),
+    '',
+  ];
+}
+
+/** `upgrade.md`: every Effect API of the mapping table, one table per target (a package, or platform for native code). */
+export function renderUpgrade(upgrade: readonly UpgradeRow[]): string {
+  const targets = [...new Set(upgrade.map((u) => u.target))].sort(byName);
+  return [
+    '# Upgrade from Effect 3 and 4',
+    '',
+    'Generated by `tools/scripts/api-map.ts`; do not edit. What `better-effect upgrade` writes for each Effect API, from the mapping table of `@better-effect/lint` (`packages/lint/src/mapping.ts`).',
+    `Guide: ${link('effect-to-better-effect.md', GUIDE_PATH)}. The mapping table does not tell Effect 3 from Effect 4: one row covers the API in both; where they differ the deviations column points at the rule (DV-02, the flat cause of v4).`,
+    '',
+    `${String(upgrade.length)} Effect APIs: ${outcomeCounts(upgrade)}. A target that is a package is a better-effect package; "platform" is native JavaScript (no package added).`,
+    '',
+    '| Target | APIs | Exact | Inferred | Defaulted | Fallback |',
+    '| --- | --- | --- | --- | --- | --- |',
+    ...targets.map((t) => {
+      const rows = upgrade.filter((u) => u.target === t);
+      const n = (o: string): string => String(rows.filter((u) => u.outcome === o).length);
+      return `| ${link(t, `#${t.replaceAll(/[^a-z0-9 -]/g, '').replaceAll(' ', '-')}`)} | ${String(rows.length)} | ${n('exact')} | ${n('inferred')} | ${n('defaulted')} | ${n('fallback')} |`;
+    }),
+    ...targets.flatMap((t) => [
+      '',
+      `## ${t}`,
+      '',
+      ...upgradeTable(upgrade.filter((u) => u.target === t).sort(byKey)),
+    ]),
+    '',
+  ].join('\n');
+}
+
 export function renderIndex(
   reports: readonly PackageReport[],
   packagesWithoutSpec: readonly string[],
   unknownTracking: readonly string[],
+  migration: Migration = NO_MIGRATION,
 ): string {
   const total = { built: 0, missing: 0, extra: 0 };
   const rows = reports.map((report) => {
@@ -404,6 +585,7 @@ export function renderIndex(
     '',
     `Packages on main without a spec file: ${packagesWithoutSpec.length === 0 ? 'none' : packagesWithoutSpec.map((n) => `\`${n}\``).join(', ')}.`,
     '',
+    ...migrationSection(migration, unlistedIntroduces(reports, migration.upgrade)),
     '## tracking entries without an export',
     '',
     ...(orphans.length === 0 ? ['none'] : orphans.map((o) => `- ${o}`)),
@@ -447,6 +629,7 @@ function readPackages(root: string): ReadonlyMap<string, string> {
 export function generate(
   root: string,
   map: readonly SpecEntry[] = SPEC_MAP,
+  migration: Migration = NO_MIGRATION,
 ): ReadonlyMap<string, string> {
   const specsDir = path.join(root, SPECS_DIR);
   if (!existsSync(specsDir)) {
@@ -491,7 +674,7 @@ export function generate(
   const keys = new Set(entries.map((e) => e.key));
   const specced = new Set(entries.flatMap((e) => (e.pkg === undefined ? [] : [e.pkg])));
   const out = new Map<string, string>(
-    reports.map((report) => [`${report.entry.key}.md`, renderPackage(report, root)]),
+    reports.map((report) => [`${report.entry.key}.md`, renderPackage(report, root, migration)]),
   );
   out.set(
     'README.md',
@@ -502,16 +685,73 @@ export function generate(
         .filter((key) => !keys.has(key))
         .sort(byName)
         .map((key) => `${key}: no such spec key`),
+      migration,
     ),
   );
+  if (migration.upgrade.length > 0) {
+    out.set('upgrade.md', renderUpgrade(migration.upgrade));
+  }
   return out;
 }
 
-export function main(args: readonly string[], cwd: string): number {
+const strings = (value: unknown): readonly string[] =>
+  Array.isArray(value)
+    ? (value as readonly unknown[]).filter((v): v is string => typeof v === 'string')
+    : [];
+const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+async function loadArray(file: string, name: string): Promise<readonly unknown[]> {
+  const loaded: unknown = await import(pathToFileURL(file).href);
+  const value = isRecord(loaded) ? loaded[name] : undefined;
+  if (!Array.isArray(value)) {
+    throw new Error(`${file} does not export an array "${name}"`);
+  }
+  return value as readonly unknown[];
+}
+
+/** Reads the mapping table and the catalogue of the lint package; nothing is read when the files are absent (a fixture workspace). */
+export async function loadMigration(root: string): Promise<Migration> {
+  const mapping = path.join(root, MAPPING_SOURCE);
+  const catalogue = path.join(root, CATALOGUE_SOURCE);
+  const upgrade = existsSync(mapping)
+    ? (await loadArray(mapping, 'MAPPING')).flatMap((entry): UpgradeRow[] =>
+        isRecord(entry)
+          ? [
+              {
+                key: text(entry['key']),
+                target: text(entry['target']),
+                replacement: text(entry['replacement']),
+                introduces: strings(entry['introduces']),
+                outcome: text(entry['outcome']),
+                confidence: text(entry['confidence']),
+                fix: text(entry['fix']),
+                group: text(entry['group']),
+                anchor: text(entry['anchor']),
+                deviations: strings(entry['deviations']),
+                decisions: strings(entry['decisions']),
+              },
+            ]
+          : [],
+      )
+    : [];
+  const rules = existsSync(catalogue)
+    ? (await loadArray(catalogue, 'CATALOGUE')).flatMap((row) =>
+        isRecord(row) &&
+        row['status'] === 'built' &&
+        strings(row['presets']).includes('adopt') &&
+        typeof row['id'] === 'string'
+          ? [row['id']]
+          : [],
+      )
+    : [];
+  return { upgrade, adopt: { rules: rules.sort(byName) } };
+}
+
+export async function main(args: readonly string[], cwd: string): Promise<number> {
   const rootArg = args.indexOf('--root');
   const root = rootArg === -1 ? cwd : path.resolve(cwd, args[rootArg + 1] ?? '');
   try {
-    const out = generate(root);
+    const out = generate(root, SPEC_MAP, await loadMigration(root));
     mkdirSync(path.join(root, OUT_DIR), { recursive: true });
     for (const [name, content] of out) {
       writeFileSync(path.join(root, OUT_DIR, name), content);
@@ -525,5 +765,5 @@ export function main(args: readonly string[], cwd: string): number {
 }
 
 if (argv[1] === import.meta.filename) {
-  process.exitCode = main(argv.slice(2), process.cwd());
+  process.exitCode = await main(argv.slice(2), process.cwd());
 }

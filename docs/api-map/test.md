@@ -13,48 +13,58 @@ Built 5, missing 5, extra 1.
 | [Interfaces](#interfaces) | 3 | 2 | 1 | 0 |
 | [Types](#types) | 1 | 0 | 1 | 0 |
 
+Upgrade from Effect: 1 APIs, see [Upgrade from Effect](#upgrade-from-effect).
+
 ## Functions
 
 5 exports: built 3, missing 2, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| fakeDeps | function | [test.d.ts:147](../architecture/specs/api-sources/test.d.ts#L147) | no | [#485](https://github.com/better-effect/effect/issues/485) | [DL-27](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 1230, line 16) |  |
-| seeded | function | [test.d.ts:113](../architecture/specs/api-sources/test.d.ts#L113) | no | [#484](https://github.com/better-effect/effect/issues/484) | [D-09](https://docs.google.com/document/d/1k4RWIUF-sEsekBgTpIuvoEAipgPjszxatFBF10eoVG4/edit) (offset 1564, line 19) |  |
-| expectFailure | function | [test.d.ts:201](../architecture/specs/api-sources/test.d.ts#L201) | function [expect.ts:67](../../packages/test/src/expect.ts#L67) | [#486](https://github.com/better-effect/effect/issues/486) |  |  |
-| expectOk | function | [test.d.ts:190](../architecture/specs/api-sources/test.d.ts#L190) | function [expect.ts:61](../../packages/test/src/expect.ts#L61) | [#486](https://github.com/better-effect/effect/issues/486) | [DL-27](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 1230, line 16), [DL-62](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13880, line 61), [DL-91](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 5541, line 35), [D-53](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 23718, line 561) |  |
-| fakeClock | function | [test.d.ts:93](../architecture/specs/api-sources/test.d.ts#L93) | function [fake-clock.ts:44](../../packages/test/src/fake-clock.ts#L44) |  |  |  |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| fakeDeps | function | [test.d.ts:147](../architecture/specs/api-sources/test.d.ts#L147) | no |  | [#485](https://github.com/better-effect/effect/issues/485) | [DL-27](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 1230, line 16) |  |
+| seeded | function | [test.d.ts:113](../architecture/specs/api-sources/test.d.ts#L113) | no |  | [#484](https://github.com/better-effect/effect/issues/484) | [D-09](https://docs.google.com/document/d/1k4RWIUF-sEsekBgTpIuvoEAipgPjszxatFBF10eoVG4/edit) (offset 1564, line 19) |  |
+| expectFailure | function | [test.d.ts:201](../architecture/specs/api-sources/test.d.ts#L201) | function [expect.ts:67](../../packages/test/src/expect.ts#L67) |  | [#486](https://github.com/better-effect/effect/issues/486) |  |  |
+| expectOk | function | [test.d.ts:190](../architecture/specs/api-sources/test.d.ts#L190) | function [expect.ts:61](../../packages/test/src/expect.ts#L61) |  | [#486](https://github.com/better-effect/effect/issues/486) | [DL-27](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 1230, line 16), [DL-62](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13880, line 61), [DL-91](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 5541, line 35), [D-53](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 23718, line 561) |  |
+| fakeClock | function | [test.d.ts:93](../architecture/specs/api-sources/test.d.ts#L93) | function [fake-clock.ts:44](../../packages/test/src/fake-clock.ts#L44) |  |  |  |  |
 
 ## Classes
 
 1 exports: built 0, missing 1, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| Unimplemented | class | [test.d.ts:155](../architecture/specs/api-sources/test.d.ts#L155) | no | [#485](https://github.com/better-effect/effect/issues/485) |  |  |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Unimplemented | class | [test.d.ts:155](../architecture/specs/api-sources/test.d.ts#L155) | no |  | [#485](https://github.com/better-effect/effect/issues/485) |  |  |
 
 ## Constants
 
 1 exports: built 0, missing 0, extra 1.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| DEFAULT_FAKE_CLOCK_START | const |  | const [fake-clock.ts:6](../../packages/test/src/fake-clock.ts#L6) |  |  |  |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| DEFAULT_FAKE_CLOCK_START | const |  | const [fake-clock.ts:6](../../packages/test/src/fake-clock.ts#L6) |  |  |  |  |
 
 ## Interfaces
 
 3 exports: built 2, missing 1, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| TestAssertionError | interface | [test.d.ts:170](../architecture/specs/api-sources/test.d.ts#L170) | no | [#486](https://github.com/better-effect/effect/issues/486) |  |  |
-| FakeClock | interface | [test.d.ts:50](../architecture/specs/api-sources/test.d.ts#L50) | interface [fake-clock.ts:13](../../packages/test/src/fake-clock.ts#L13) | [#274](https://github.com/better-effect/effect/issues/274) | [D-11](https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit) (offset 10241, line 56), [D-53](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 23718, line 561) |  |
-| FakeClockOptions | interface | [test.d.ts:29](../architecture/specs/api-sources/test.d.ts#L29) | interface [fake-clock.ts:8](../../packages/test/src/fake-clock.ts#L8) |  |  |  |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TestAssertionError | interface | [test.d.ts:170](../architecture/specs/api-sources/test.d.ts#L170) | no |  | [#486](https://github.com/better-effect/effect/issues/486) |  |  |
+| FakeClock | interface | [test.d.ts:50](../architecture/specs/api-sources/test.d.ts#L50) | interface [fake-clock.ts:13](../../packages/test/src/fake-clock.ts#L13) |  | [#274](https://github.com/better-effect/effect/issues/274) | [D-11](https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit) (offset 10241, line 56), [D-53](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 23718, line 561) |  |
+| FakeClockOptions | interface | [test.d.ts:29](../architecture/specs/api-sources/test.d.ts#L29) | interface [fake-clock.ts:8](../../packages/test/src/fake-clock.ts#L8) |  |  |  |  |
 
 ## Types
 
 1 exports: built 0, missing 1, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| FakeDepsInput | type | [test.d.ts:123](../architecture/specs/api-sources/test.d.ts#L123) | no | [#485](https://github.com/better-effect/effect/issues/485) |  | issue via fakeDeps |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| FakeDepsInput | type | [test.d.ts:123](../architecture/specs/api-sources/test.d.ts#L123) | no |  | [#485](https://github.com/better-effect/effect/issues/485) |  | issue via fakeDeps |
+
+## Upgrade from Effect
+
+1 Effect APIs are rewritten into this package by `better-effect upgrade` (exact 1, inferred 0, defaulted 0, fallback 0). Source: `packages/lint/src/mapping.ts`. Full list across packages: [upgrade.md](upgrade.md).
+
+| Effect API | Becomes | Introduces | Outcome | Confidence | Fix | Group | Guide | Deviations | Decisions |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `TestClock` | fakeClock passed to run(op, deps, { clock }) |  | exact | high | auto | MG-19 | [time](../migration/effect-to-better-effect.md#time) | DV-20, DV-32 | D-53 |

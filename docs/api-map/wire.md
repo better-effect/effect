@@ -13,69 +13,86 @@ Built 7, missing 21, extra 4.
 | [Interfaces](#interfaces) | 12 | 2 | 10 | 0 |
 | [Types](#types) | 15 | 3 | 8 | 4 |
 
+Upgrade from Effect: 8 APIs, see [Upgrade from Effect](#upgrade-from-effect).
+
 ## Functions
 
 3 exports: built 1, missing 2, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| keyed | function | [wire.d.ts:419](../architecture/specs/api-sources/wire.d.ts#L419) | no | [#483](https://github.com/better-effect/effect/issues/483) | [DL-61](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13519, line 60), [D-40](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 17316, line 409) |  |
-| lazy | function | [wire.d.ts:329](../architecture/specs/api-sources/wire.d.ts#L329) | no | [#482](https://github.com/better-effect/effect/issues/482) | [DL-61](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13519, line 60), [D-40](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 17316, line 409) |  |
-| wire | function | [wire.d.ts:249](../architecture/specs/api-sources/wire.d.ts#L249) | function [wire.ts:259](../../packages/wire/src/wire.ts#L259) | [#479](https://github.com/better-effect/effect/issues/479), [#480](https://github.com/better-effect/effect/issues/480), [#481](https://github.com/better-effect/effect/issues/481), [#482](https://github.com/better-effect/effect/issues/482), [#483](https://github.com/better-effect/effect/issues/483), [#487](https://github.com/better-effect/effect/issues/487) | [DL-32](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 4246, line 21), [D-40](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 17316, line 409), [DL-61](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13519, line 60) |  |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| keyed | function | [wire.d.ts:419](../architecture/specs/api-sources/wire.d.ts#L419) | no |  | [#483](https://github.com/better-effect/effect/issues/483) | [DL-61](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13519, line 60), [D-40](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 17316, line 409) |  |
+| lazy | function | [wire.d.ts:329](../architecture/specs/api-sources/wire.d.ts#L329) | no |  | [#482](https://github.com/better-effect/effect/issues/482) | [DL-61](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13519, line 60), [D-40](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 17316, line 409) |  |
+| wire | function | [wire.d.ts:249](../architecture/specs/api-sources/wire.d.ts#L249) | function [wire.ts:259](../../packages/wire/src/wire.ts#L259) | `Layer.succeed`, `Layer.sync`, `Layer.effect`, `Layer.mergeAll` and 4 more (see Upgrade) | [#479](https://github.com/better-effect/effect/issues/479), [#480](https://github.com/better-effect/effect/issues/480), [#481](https://github.com/better-effect/effect/issues/481), [#482](https://github.com/better-effect/effect/issues/482), [#483](https://github.com/better-effect/effect/issues/483), [#487](https://github.com/better-effect/effect/issues/487) | [DL-32](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 4246, line 21), [D-40](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 17316, line 409), [DL-61](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13519, line 60) |  |
 
 ## Classes
 
 1 exports: built 0, missing 1, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| KeyedAtCapacity | class | [wire.d.ts:348](../architecture/specs/api-sources/wire.d.ts#L348) | no | [#483](https://github.com/better-effect/effect/issues/483) | [D-40](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 17316, line 409) |  |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| KeyedAtCapacity | class | [wire.d.ts:348](../architecture/specs/api-sources/wire.d.ts#L348) | no |  | [#483](https://github.com/better-effect/effect/issues/483) | [D-40](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 17316, line 409) |  |
 
 ## Constants
 
 1 exports: built 1, missing 0, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| WIRE_DEFAULTS | const | [wire.d.ts:46](../architecture/specs/api-sources/wire.d.ts#L46) | const [wire.ts:65](../../packages/wire/src/wire.ts#L65) | [#480](https://github.com/better-effect/effect/issues/480) | [D-05](https://docs.google.com/document/d/1beQL5KzFoqDePGV-nDtXFWIq6SdVLV8mbB4e8hafx60/edit) (offset 2811, line 27), [D-40](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 17316, line 409), [DL-32](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 4246, line 21), [DL-61](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13519, line 60) |  |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| WIRE_DEFAULTS | const | [wire.d.ts:46](../architecture/specs/api-sources/wire.d.ts#L46) | const [wire.ts:65](../../packages/wire/src/wire.ts#L65) |  | [#480](https://github.com/better-effect/effect/issues/480) | [D-05](https://docs.google.com/document/d/1beQL5KzFoqDePGV-nDtXFWIq6SdVLV8mbB4e8hafx60/edit) (offset 2811, line 27), [D-40](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 17316, line 409), [DL-32](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 4246, line 21), [DL-61](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13519, line 60) |  |
 
 ## Interfaces
 
 12 exports: built 2, missing 10, extra 0.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| Background | interface | [wire.d.ts:180](../architecture/specs/api-sources/wire.d.ts#L180) | no | [#481](https://github.com/better-effect/effect/issues/481) | [DL-102](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 9483, line 46) |  |
-| BackgroundOptions | interface | [wire.d.ts:159](../architecture/specs/api-sources/wire.d.ts#L159) | no | [#481](https://github.com/better-effect/effect/issues/481) | [D-05](https://docs.google.com/document/d/1beQL5KzFoqDePGV-nDtXFWIq6SdVLV8mbB4e8hafx60/edit) (offset 2811, line 27) |  |
-| HandleOptions | interface | [wire.d.ts:264](../architecture/specs/api-sources/wire.d.ts#L264) | no | [#482](https://github.com/better-effect/effect/issues/482) |  |  |
-| Keyed | interface | [wire.d.ts:380](../architecture/specs/api-sources/wire.d.ts#L380) | no | [#483](https://github.com/better-effect/effect/issues/483) | [DL-61](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13519, line 60) |  |
-| KeyedAtCapacityFields | interface | [wire.d.ts:339](../architecture/specs/api-sources/wire.d.ts#L339) | no | [#483](https://github.com/better-effect/effect/issues/483) |  | issue via KeyedAtCapacity |
-| KeyedOptions | interface | [wire.d.ts:356](../architecture/specs/api-sources/wire.d.ts#L356) | no | [#483](https://github.com/better-effect/effect/issues/483) |  | issue via keyed |
-| Lazy | interface | [wire.d.ts:303](../architecture/specs/api-sources/wire.d.ts#L303) | no | [#482](https://github.com/better-effect/effect/issues/482) | [DL-61](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13519, line 60) |  |
-| LazyOptions | interface | [wire.d.ts:284](../architecture/specs/api-sources/wire.d.ts#L284) | no | [#482](https://github.com/better-effect/effect/issues/482) |  | issue via lazy |
-| WireInputError | interface | [wire.d.ts:210](../architecture/specs/api-sources/wire.d.ts#L210) | no | [#479](https://github.com/better-effect/effect/issues/479) |  |  |
-| Wiring | interface | [wire.d.ts:204](../architecture/specs/api-sources/wire.d.ts#L204) | no | [#480](https://github.com/better-effect/effect/issues/480) | [DL-61](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13519, line 60), [DL-32](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 4246, line 21) |  |
-| FactoryContext | interface | [wire.d.ts:70](../architecture/specs/api-sources/wire.d.ts#L70) | interface [wire.ts:17](../../packages/wire/src/wire.ts#L17) | [#479](https://github.com/better-effect/effect/issues/479), [#480](https://github.com/better-effect/effect/issues/480), [#482](https://github.com/better-effect/effect/issues/482), [#483](https://github.com/better-effect/effect/issues/483) | [DL-61](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13519, line 60) | issue via ErrorReporter, FactoryRecord, Keyed |
-| WireOptions | interface | [wire.d.ts:128](../architecture/specs/api-sources/wire.d.ts#L128) | interface [wire.ts:53](../../packages/wire/src/wire.ts#L53) | [#479](https://github.com/better-effect/effect/issues/479), [#480](https://github.com/better-effect/effect/issues/480), [#481](https://github.com/better-effect/effect/issues/481), [#482](https://github.com/better-effect/effect/issues/482) |  | issue via wire |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Background | interface | [wire.d.ts:180](../architecture/specs/api-sources/wire.d.ts#L180) | no |  | [#481](https://github.com/better-effect/effect/issues/481) | [DL-102](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 9483, line 46) |  |
+| BackgroundOptions | interface | [wire.d.ts:159](../architecture/specs/api-sources/wire.d.ts#L159) | no |  | [#481](https://github.com/better-effect/effect/issues/481) | [D-05](https://docs.google.com/document/d/1beQL5KzFoqDePGV-nDtXFWIq6SdVLV8mbB4e8hafx60/edit) (offset 2811, line 27) |  |
+| HandleOptions | interface | [wire.d.ts:264](../architecture/specs/api-sources/wire.d.ts#L264) | no |  | [#482](https://github.com/better-effect/effect/issues/482) |  |  |
+| Keyed | interface | [wire.d.ts:380](../architecture/specs/api-sources/wire.d.ts#L380) | no |  | [#483](https://github.com/better-effect/effect/issues/483) | [DL-61](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13519, line 60) |  |
+| KeyedAtCapacityFields | interface | [wire.d.ts:339](../architecture/specs/api-sources/wire.d.ts#L339) | no |  | [#483](https://github.com/better-effect/effect/issues/483) |  | issue via KeyedAtCapacity |
+| KeyedOptions | interface | [wire.d.ts:356](../architecture/specs/api-sources/wire.d.ts#L356) | no |  | [#483](https://github.com/better-effect/effect/issues/483) |  | issue via keyed |
+| Lazy | interface | [wire.d.ts:303](../architecture/specs/api-sources/wire.d.ts#L303) | no |  | [#482](https://github.com/better-effect/effect/issues/482) | [DL-61](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13519, line 60) |  |
+| LazyOptions | interface | [wire.d.ts:284](../architecture/specs/api-sources/wire.d.ts#L284) | no |  | [#482](https://github.com/better-effect/effect/issues/482) |  | issue via lazy |
+| WireInputError | interface | [wire.d.ts:210](../architecture/specs/api-sources/wire.d.ts#L210) | no |  | [#479](https://github.com/better-effect/effect/issues/479) |  |  |
+| Wiring | interface | [wire.d.ts:204](../architecture/specs/api-sources/wire.d.ts#L204) | no |  | [#480](https://github.com/better-effect/effect/issues/480) | [DL-61](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13519, line 60), [DL-32](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 4246, line 21) |  |
+| FactoryContext | interface | [wire.d.ts:70](../architecture/specs/api-sources/wire.d.ts#L70) | interface [wire.ts:17](../../packages/wire/src/wire.ts#L17) |  | [#479](https://github.com/better-effect/effect/issues/479), [#480](https://github.com/better-effect/effect/issues/480), [#482](https://github.com/better-effect/effect/issues/482), [#483](https://github.com/better-effect/effect/issues/483) | [DL-61](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13519, line 60) | issue via ErrorReporter, FactoryRecord, Keyed |
+| WireOptions | interface | [wire.d.ts:128](../architecture/specs/api-sources/wire.d.ts#L128) | interface [wire.ts:53](../../packages/wire/src/wire.ts#L53) |  | [#479](https://github.com/better-effect/effect/issues/479), [#480](https://github.com/better-effect/effect/issues/480), [#481](https://github.com/better-effect/effect/issues/481), [#482](https://github.com/better-effect/effect/issues/482) |  | issue via wire |
 
 ## Types
 
 15 exports: built 3, missing 8, extra 4.
 
-| Export | Kind | Spec | On main | Issues | Decisions | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| BadInputs | type | [wire.d.ts:102](../architecture/specs/api-sources/wire.d.ts#L102) | no | [#479](https://github.com/better-effect/effect/issues/479) |  |  |
-| BuildError | type | [wire.d.ts:116](../architecture/specs/api-sources/wire.d.ts#L116) | no | [#480](https://github.com/better-effect/effect/issues/480), [#481](https://github.com/better-effect/effect/issues/481) |  | issue via WiredDeps, Wiring |
-| ErrorReporter | type | [wire.d.ts:58](../architecture/specs/api-sources/wire.d.ts#L58) | no | [#480](https://github.com/better-effect/effect/issues/480) |  |  |
-| FactoryError | type | [wire.d.ts:105](../architecture/specs/api-sources/wire.d.ts#L105) | no | [#479](https://github.com/better-effect/effect/issues/479) |  | compile-time helper type |
-| FactoryRecord | type | [wire.d.ts:93](../architecture/specs/api-sources/wire.d.ts#L93) | no | [#479](https://github.com/better-effect/effect/issues/479) |  |  |
-| InputOf | type | [wire.d.ts:99](../architecture/specs/api-sources/wire.d.ts#L99) | no | [#479](https://github.com/better-effect/effect/issues/479) |  |  |
-| Lease | type | [wire.d.ts:261](../architecture/specs/api-sources/wire.d.ts#L261) | no | [#482](https://github.com/better-effect/effect/issues/482) | [D-16](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 7698, line 151), [DL-110](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 11350, line 54) |  |
-| WireResult | type | [wire.d.ts:215](../architecture/specs/api-sources/wire.d.ts#L215) | no | [#479](https://github.com/better-effect/effect/issues/479) |  |  |
-| AnyFactory | type |  | type [wire.ts:30](../../packages/wire/src/wire.ts#L30) |  |  |  |
-| CheckedFactories | type |  | type [wire.ts:43](../../packages/wire/src/wire.ts#L43) |  |  |  |
-| FactoryResult | type |  | type [wire.ts:22](../../packages/wire/src/wire.ts#L22) |  |  |  |
-| WireErrors | type |  | type [wire.ts:38](../../packages/wire/src/wire.ts#L38) |  |  |  |
-| Factories | type | [wire.d.ts:123](../architecture/specs/api-sources/wire.d.ts#L123) | type [wire.ts:25](../../packages/wire/src/wire.ts#L25) | [#479](https://github.com/better-effect/effect/issues/479), [#480](https://github.com/better-effect/effect/issues/480), [#481](https://github.com/better-effect/effect/issues/481), [#482](https://github.com/better-effect/effect/issues/482) |  | issue via BuildError, FactoryContext |
-| Wired | type | [wire.d.ts:96](../architecture/specs/api-sources/wire.d.ts#L96) | interface [wire.ts:67](../../packages/wire/src/wire.ts#L67) | [#479](https://github.com/better-effect/effect/issues/479), [#481](https://github.com/better-effect/effect/issues/481) |  | kind differs: spec type, main interface; issue via BadInputs, WiredDeps |
-| WiredDeps | type | [wire.d.ts:189](../architecture/specs/api-sources/wire.d.ts#L189) | type [wire.ts:33](../../packages/wire/src/wire.ts#L33) | [#481](https://github.com/better-effect/effect/issues/481) | [D-05](https://docs.google.com/document/d/1beQL5KzFoqDePGV-nDtXFWIq6SdVLV8mbB4e8hafx60/edit) (offset 2811, line 27), [DL-102](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 9483, line 46) |  |
+| Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| BadInputs | type | [wire.d.ts:102](../architecture/specs/api-sources/wire.d.ts#L102) | no |  | [#479](https://github.com/better-effect/effect/issues/479) |  |  |
+| BuildError | type | [wire.d.ts:116](../architecture/specs/api-sources/wire.d.ts#L116) | no |  | [#480](https://github.com/better-effect/effect/issues/480), [#481](https://github.com/better-effect/effect/issues/481) |  | issue via WiredDeps, Wiring |
+| ErrorReporter | type | [wire.d.ts:58](../architecture/specs/api-sources/wire.d.ts#L58) | no |  | [#480](https://github.com/better-effect/effect/issues/480) |  |  |
+| FactoryError | type | [wire.d.ts:105](../architecture/specs/api-sources/wire.d.ts#L105) | no |  | [#479](https://github.com/better-effect/effect/issues/479) |  | compile-time helper type |
+| FactoryRecord | type | [wire.d.ts:93](../architecture/specs/api-sources/wire.d.ts#L93) | no |  | [#479](https://github.com/better-effect/effect/issues/479) |  |  |
+| InputOf | type | [wire.d.ts:99](../architecture/specs/api-sources/wire.d.ts#L99) | no |  | [#479](https://github.com/better-effect/effect/issues/479) |  |  |
+| Lease | type | [wire.d.ts:261](../architecture/specs/api-sources/wire.d.ts#L261) | no |  | [#482](https://github.com/better-effect/effect/issues/482) | [D-16](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 7698, line 151), [DL-110](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 11350, line 54) |  |
+| WireResult | type | [wire.d.ts:215](../architecture/specs/api-sources/wire.d.ts#L215) | no |  | [#479](https://github.com/better-effect/effect/issues/479) |  |  |
+| AnyFactory | type |  | type [wire.ts:30](../../packages/wire/src/wire.ts#L30) |  |  |  |  |
+| CheckedFactories | type |  | type [wire.ts:43](../../packages/wire/src/wire.ts#L43) |  |  |  |  |
+| FactoryResult | type |  | type [wire.ts:22](../../packages/wire/src/wire.ts#L22) |  |  |  |  |
+| WireErrors | type |  | type [wire.ts:38](../../packages/wire/src/wire.ts#L38) |  |  |  |  |
+| Factories | type | [wire.d.ts:123](../architecture/specs/api-sources/wire.d.ts#L123) | type [wire.ts:25](../../packages/wire/src/wire.ts#L25) |  | [#479](https://github.com/better-effect/effect/issues/479), [#480](https://github.com/better-effect/effect/issues/480), [#481](https://github.com/better-effect/effect/issues/481), [#482](https://github.com/better-effect/effect/issues/482) |  | issue via BuildError, FactoryContext |
+| Wired | type | [wire.d.ts:96](../architecture/specs/api-sources/wire.d.ts#L96) | interface [wire.ts:67](../../packages/wire/src/wire.ts#L67) |  | [#479](https://github.com/better-effect/effect/issues/479), [#481](https://github.com/better-effect/effect/issues/481) |  | kind differs: spec type, main interface; issue via BadInputs, WiredDeps |
+| WiredDeps | type | [wire.d.ts:189](../architecture/specs/api-sources/wire.d.ts#L189) | type [wire.ts:33](../../packages/wire/src/wire.ts#L33) |  | [#481](https://github.com/better-effect/effect/issues/481) | [D-05](https://docs.google.com/document/d/1beQL5KzFoqDePGV-nDtXFWIq6SdVLV8mbB4e8hafx60/edit) (offset 2811, line 27), [DL-102](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 9483, line 46) |  |
+
+## Upgrade from Effect
+
+8 Effect APIs are rewritten into this package by `better-effect upgrade` (exact 0, inferred 8, defaulted 0, fallback 0). Source: `packages/lint/src/mapping.ts`. Full list across packages: [upgrade.md](upgrade.md).
+
+| Effect API | Becomes | Introduces | Outcome | Confidence | Fix | Group | Guide | Deviations | Decisions |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `Layer.effect` | an entry in the wire factory map | `wire` | inferred | medium | auto | MG-07 | [services-wire](../migration/effect-to-better-effect.md#services-wire) | DV-18, DV-19 | D-40, DL-32 |
+| `Layer.merge` | an entry in the wire factory map | `wire` | inferred | medium | auto | MG-07 | [services-wire](../migration/effect-to-better-effect.md#services-wire) | DV-18, DV-19 | D-40, DL-32 |
+| `Layer.mergeAll` | an entry in the wire factory map | `wire` | inferred | medium | auto | MG-07 | [services-wire](../migration/effect-to-better-effect.md#services-wire) | DV-18, DV-19 | D-40, DL-32 |
+| `Layer.provide` | an entry in the wire factory map | `wire` | inferred | medium | auto | MG-07 | [services-wire](../migration/effect-to-better-effect.md#services-wire) | DV-18, DV-19 | D-40, DL-32 |
+| `Layer.provideMerge` | an entry in the wire factory map | `wire` | inferred | medium | auto | MG-07 | [services-wire](../migration/effect-to-better-effect.md#services-wire) | DV-18, DV-19 | D-40, DL-32 |
+| `Layer.succeed` | an entry in the wire factory map | `wire` | inferred | medium | auto | MG-07 | [services-wire](../migration/effect-to-better-effect.md#services-wire) | DV-18, DV-19 | D-40, DL-32 |
+| `Layer.sync` | an entry in the wire factory map | `wire` | inferred | medium | auto | MG-07 | [services-wire](../migration/effect-to-better-effect.md#services-wire) | DV-18, DV-19 | D-40, DL-32 |
+| `ManagedRuntime.make` | wire(factories) built once; ops run with run(op, deps) over its deps | `wire`, `run` | inferred | medium | auto | MG-07 | [runtime-lazy](../migration/effect-to-better-effect.md#runtime-lazy) | DV-18, DV-19 | D-40, D-08, DL-32 |
