@@ -7,7 +7,12 @@ import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { depKey } from '../../kit/names.ts';
 import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
 import { WIRE_OPTIONS } from '../../kit/wire-options.ts';
+import { effectMemberOf } from '../../kit/call-shapes.ts';
+import { coreCalleeOf } from '../../kit/core-callee.ts';
+import type { CoreCallee } from '../../kit/core-callee.ts';
+import { cacheFlatMapQueryAt } from '../migrate-gen/cache-read.ts';
 import { cacheGetMemoOf, memoCallOf } from '../migrate-cache/memo-names.ts';
+import { effectFormOf } from '../migrate-combinators/suggest.ts';
 import { clockRuntimePlan } from './clock-runtime.ts';
 import { isClockFixture } from '../migrate-time/clock-fixture.ts';
 import { descendantsOf, enclosingFunction, identifierName, spanningReplacement } from './edits.ts';
@@ -692,16 +697,35 @@ function isSoleReturn(fn: NodeRecord, make: NodeRecord): boolean {
   return returns.length === 1 && returns[0]?.['argument'] === make;
 }
 
+/** The query of what `operand` (`Effect.flatMap(Cache.make(...), (cache) => Cache.get(cache, key))`) fails with, from its lookup. */
+function flatMapReadQuery(
+  sourceCode: SourceCode,
+  operand: NodeRecord,
+  bindings: Bindings,
+): string | undefined {
+  const coreOf = coreCalleeOf(sourceCode);
+  const combinatorOf: CoreCallee = (callee) =>
+    coreOf(callee) ?? effectFormOf(effectMemberOf(callee, bindings));
+  const text = (node: NodeRecord): string => sourceCode.getText(asNode(node));
+  return cacheFlatMapQueryAt(operand, bindings, combinatorOf, text, operand);
+}
+
 /**
- * The spec of the wrapper of `rt.runPromise(Cache.get(<memo>, key))` or `rt.runPromise(<memo>(key))`: it fails with what the memo's lookup fails with
- * (T-1398, T-1400), which only the read states. Empty for any other operand, whose failures tsc reports.
+ * The spec of the wrapper of `rt.runPromise(operand)`: it fails with what the cache lookup fails with (T-1398, T-1400,
+ * T-1414), which only the read states. For `Cache.get(<memo>, key)` or `<memo>(key)` that is the memo's; for
+ * `Effect.flatMap(Cache.make(...), (cache) => Cache.get(cache, key))` it is the lookup's. Empty for any other operand,
+ * whose failures tsc reports.
  */
-function cacheReadSpec(operand: NodeRecord): string {
+function cacheReadSpec(sourceCode: SourceCode, operand: NodeRecord): string {
   const program = programOf(operand);
   if (program === undefined || operand['type'] !== 'CallExpression') return '';
   const bindings = collectEffectBindings(program as unknown as ESTree.Program);
   const memo = cacheGetMemoOf(operand, bindings) ?? memoCallOf(operand, bindings);
-  return memo === undefined ? '' : `<{ errors: ErrorOf<ReturnType<typeof ${memo}>> }>`;
+  const query =
+    memo === undefined
+      ? flatMapReadQuery(sourceCode, operand, bindings)
+      : `ReturnType<typeof ${memo}>`;
+  return query === undefined ? '' : `<{ errors: ErrorOf<${query}> }>`;
 }
 
 /** Edit for `rt.runPromise(operand)`: the run of an op that provides the built deps. */
@@ -715,7 +739,7 @@ function runPromiseEdit(
 ): Edit {
   const site = siteNameOf(filename, sourceCode.getLocFromIndex(rangeOf(call)[0]).line);
   const wrapper = withOpName(
-    `${emittedName(sourceCode, 'op')}${cacheReadSpec(operand)}()(async ({ use }) => use(${emittedName(sourceCode, 'provide')}(${sourceCode.getText(asNode(operand))}, await use(${name}.deps))))`,
+    `${emittedName(sourceCode, 'op')}${cacheReadSpec(sourceCode, operand)}()(async ({ use }) => use(${emittedName(sourceCode, 'provide')}(${sourceCode.getText(asNode(operand))}, await use(${name}.deps))))`,
     site,
   );
   const runName = emittedName(sourceCode, 'run');
