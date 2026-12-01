@@ -117,9 +117,16 @@ function thrown(line: number, column: number, name: string, output: string): Exp
   };
 }
 
+/** The plugin rule of `name`; a missing one fails loudly at load. */
+function pluginRule(name: string): NonNullable<(typeof plugin.rules)[string]> {
+  const found = plugin.rules[name];
+  if (found === undefined) throw new Error(`rule ${name} is not registered`);
+  return found;
+}
+
 const registered = rules['no-throw-in-op'];
-const rule = registered ?? plugin.rules['no-throw-failure'];
-const alias = plugin.rules['no-throw-failure'];
+const rule = pluginRule('no-throw-in-op');
+const alias = pluginRule('no-throw-failure');
 
 /** Expected `throwInOp` report with no suggestion offered. */
 function plain(line: number, column: number, name: string): ExpectedReport {

@@ -655,10 +655,6 @@ const MESSAGE_CONTRACTS: MessageTable = {
       'A thrown `Error` marks a branch that cannot happen',
       'Call `return unreachable(...)` to end it as a defect on purpose',
     ],
-    renamedRule: [
-      '`no-throw-failure` is the old name of `no-throw-in-op` and stays only for one release',
-      'Use `@better-effect/no-throw-in-op` in the config',
-    ],
   },
   'no-throwing-parse': {
     throwingParse: [
