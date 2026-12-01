@@ -31,10 +31,8 @@ function propertyKey(property: NodeRecord): string | undefined {
   return identifierName(key) ?? (typeof literal === 'string' ? literal : undefined);
 }
 
-function handlerOf(value: unknown, sourceCode: SourceCode): Handler | undefined {
-  if (!isRecord(value)) return undefined;
-  const text = (node: NodeRecord): string => sourceCode.getText(asNode(node));
-  if (value['type'] === 'Identifier') return { kind: 'reference', callee: text(value) };
+/** An arrow with one plain parameter, no `async` and an expression body. */
+function arrowHandler(value: NodeRecord, sourceCode: SourceCode): Handler | undefined {
   const params = value['params'];
   const body = value['body'];
   if (value['type'] !== 'ArrowFunctionExpression' || value['async'] === true) return undefined;
@@ -43,7 +41,19 @@ function handlerOf(value: unknown, sourceCode: SourceCode): Handler | undefined 
   if (!isRecord(param) || param['type'] !== 'Identifier' || body['type'] === 'BlockStatement') {
     return undefined;
   }
-  return { kind: 'arrow', param: text(param), body: text(body) };
+  return {
+    kind: 'arrow',
+    param: sourceCode.getText(asNode(param)),
+    body: sourceCode.getText(asNode(body)),
+  };
+}
+
+function handlerOf(value: unknown, sourceCode: SourceCode): Handler | undefined {
+  if (!isRecord(value)) return undefined;
+  if (value['type'] === 'Identifier') {
+    return { kind: 'reference', callee: sourceCode.getText(asNode(value)) };
+  }
+  return arrowHandler(value, sourceCode);
 }
 
 /** The `onSuccess` and `onFailure` handlers of an object with exactly those two plain properties. */
