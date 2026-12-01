@@ -5,8 +5,11 @@ import type { ResolvedContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { FailSignal, isFailSignal } from './internal/fail-signal.ts';
 import { invoke } from './internal/invoke.ts';
+import { detachedSignalOf, sinkOf } from './internal/join.ts';
+import { settle } from './outcome.ts';
 import { err, ok } from './result.ts';
-import type { OpResult } from './result.ts';
+import type { OpResult, Result } from './result.ts';
+
 import type {
   Op,
   OpContext,
@@ -17,6 +20,8 @@ import type {
   SpecDeps,
   SpecErrors,
 } from './types.ts';
+
+type Settled = Result<unknown, unknown>;
 
 // A defect that ends an aborted run keeps the abort reason: among the lost endings, and as its cause when it has none.
 function noteAbort(defect: unknown, reason: unknown, lost: unknown[]): void {
@@ -80,15 +85,45 @@ export function op<Spec extends OpSpec = {}>(
       if (resolved.signal.aborted) {
         throw resolved.signal.reason;
       }
+      const { attempt } = resolved;
       let failed: FailSignal | undefined;
+      let settled = false;
       const bodyCtx: OpContext<E, R> = {
         deps,
         signal: resolved.signal,
+        attempt,
+        waitUntil(detached: Op<unknown, unknown, R>): void {
+          if (settled) {
+            throw new TypeError('waitUntil was called after the op had settled');
+          }
+          if (resolved.signal.aborted) {
+            throw resolved.signal.reason;
+          }
+          // The signal is read first (an invalid grace period throws here), so nothing is registered for work that cannot start.
+          const detachedSignal = detachedSignalOf(resolved);
+          // The sink gets the promise before the op starts, so a refusing sink leaves the op unstarted.
+          let start: (work: Settled | PromiseLike<Settled>) => void = () => undefined;
+          sinkOf(resolved)(
+            new Promise<Settled>((resolve) => {
+              start = resolve;
+            }),
+          );
+          start(
+            invoke(settle(detached), deps, {
+              ...resolved,
+              signal: detachedSignal,
+              attempt: 1,
+            }).then((r) => (r as { readonly value: Settled }).value),
+          );
+        },
         async use<B, E2, R2>(sub: UseArg<B, E2, R2, E, R>): Promise<B> {
           if (resolved.signal.aborted) {
             throw resolved.signal.reason;
           }
-          const result = await invoke(sub as unknown as Op<B, E, R>, deps, resolved);
+          const result = await invoke(sub as unknown as Op<B, E, R>, deps, {
+            ...resolved,
+            attempt: 1,
+          });
           if (result.kind === 'ok') {
             return result.value;
           }
@@ -128,7 +163,9 @@ export function op<Spec extends OpSpec = {}>(
       let value: A;
       try {
         value = await pending;
+        settled = true;
       } catch (thrown) {
+        settled = true;
         if (isFailSignal(thrown)) {
           return failure(thrown.error as E);
         }

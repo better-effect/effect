@@ -11,6 +11,14 @@ export interface RunContext {
   readonly signal?: AbortSignal;
   readonly clock?: Clock;
   readonly random?: () => number;
+  /** Which try of a retried op this is, counting from 1 (a whole number, 1 or more). */
+  readonly attempt?: number;
+  /** The host's sink for detached work: it gets one promise per `waitUntil` call; the promise never rejects. */
+  readonly waitUntil?: (work: Promise<Result<unknown, unknown>>) => void;
+  /** The owner's shutdown signal. With a host sink, detached work runs on this very signal (the host's own limits apply). */
+  readonly shutdown?: AbortSignal;
+  /** Without a host sink: how long detached work may keep running after the run is cancelled, in ms. Default 30_000; `Infinity` waits. */
+  readonly detachGraceMs?: number;
 }
 
 export interface Op<A, E = never, R = {}> {
@@ -41,6 +49,9 @@ export interface OpContext<E, R> {
   now(): number;
   sleep(ms: number, options?: SleepOptions): Promise<void>;
   random(): number;
+  readonly attempt: number;
+  /** Starts an op at once, detached from this one: not aborted with it, its Result goes to the host's sink. */
+  waitUntil(sub: Op<unknown, unknown, R>): void;
 }
 
 // Parameter of `use`. When the sub-op does not fit, the parameter type becomes a message literal,
