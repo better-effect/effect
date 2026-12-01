@@ -51,12 +51,38 @@ function programOf(from: NodeRecord): NodeRecord | undefined {
   return at;
 }
 
-/** True when a function around the generator (the generator included) takes `name` as a parameter. */
-function isEnclosingParameter(body: NodeRecord, name: string): boolean {
-  for (let at = parentOf(body); at !== undefined; at = parentOf(at)) {
-    if (FUNCTIONS.has(String(at['type'])) && declaredBy(at).has(name)) return true;
+/** What the nearest enclosing scope that binds `name` makes of it. */
+type Binding = 'untyped-parameter' | 'typed-parameter' | 'local' | 'none';
+
+/** The parameter of `fn` that binds `name` as a plain identifier (also with a default or as a rest), if any. */
+function plainParameter(fn: NodeRecord, name: string): NodeRecord | undefined {
+  for (const param of fn['params'] as readonly NodeRecord[]) {
+    const target =
+      param['type'] === 'AssignmentPattern' && isRecord(param['left'])
+        ? param['left']
+        : param['type'] === 'RestElement' && isRecord(param['argument'])
+          ? param['argument']
+          : param;
+    if (nameOf(target) === name) return target;
   }
-  return false;
+  return undefined;
+}
+
+/**
+ * Looks `name` up from the generator body outwards, as far as the program: the first scope that declares it decides
+ * (a parameter of a function around the generator, the generator itself included, or a block-level local). A
+ * parameter with a type annotation is typed; a destructured one has no type to read here.
+ */
+function bindingOf(body: NodeRecord, name: string): Binding {
+  for (let at = parentOf(body); at !== undefined && at['type'] !== 'Program'; at = parentOf(at)) {
+    if (!declaredBy(at).has(name)) continue;
+    if (!FUNCTIONS.has(String(at['type']))) return 'local';
+    const param = plainParameter(at, name);
+    return param !== undefined && isRecord(param['typeAnnotation'])
+      ? 'typed-parameter'
+      : 'untyped-parameter';
+  }
+  return 'none';
 }
 
 /** The top-level declaration of `name`: a `const` declarator or a function declaration. */
@@ -107,13 +133,14 @@ function returnTypeOf(fn: NodeRecord): NodeRecord | undefined {
   return isRecord(inner) ? inner : undefined;
 }
 
-/** The right-hand name of a reference to the Effect type: `Effect.Effect<...>`, or an `Op<...>` already written. */
+/** True for the Effect type reference `Effect.Effect<...>`. */
 function isEffectTypeName(typeName: unknown, scope: CalleeScope): boolean {
-  if (!isRecord(typeName)) return false;
-  if (typeName['type'] === 'TSQualifiedName') {
-    return nameOf(typeName['right']) === 'Effect' && scope.isEffectModule(qualifierOf(typeName));
-  }
-  return scope.isOpName(nameOf(typeName)) || nameOf(typeName) === 'Op';
+  return (
+    isRecord(typeName) &&
+    typeName['type'] === 'TSQualifiedName' &&
+    nameOf(typeName['right']) === 'Effect' &&
+    scope.isEffectModule(qualifierOf(typeName))
+  );
 }
 
 function qualifierOf(typeName: NodeRecord): string {
@@ -139,6 +166,15 @@ function effectTypeArguments(
   return params as readonly (NodeRecord | undefined)[];
 }
 
+/**
+ * True when the function declares type parameters. Its declared error types may then name one of them (`E`), which does
+ * not exist where the op is written, so the usual entries stay.
+ */
+function hasTypeParameters(fn: NodeRecord): boolean {
+  const holder = fn['typeParameters'];
+  return isRecord(holder) && Array.isArray(holder['params']) && holder['params'].length > 0;
+}
+
 /** The error members of declared type arguments when `R` is `never` or absent; undefined when it declares dependencies. */
 function errorsOf(
   params: readonly (NodeRecord | undefined)[],
@@ -148,9 +184,10 @@ function errorsOf(
   if (params.length === 0 || params.length > 3) return undefined;
   if (deps !== undefined && deps['type'] !== 'TSNeverKeyword') return undefined;
   if (error === undefined || error['type'] === 'TSNeverKeyword') return [];
-  return unionMembers(error)
+  const members = unionMembers(error)
     .filter((member) => member['type'] !== 'TSNeverKeyword')
     .map(text);
+  return [...new Set(members)];
 }
 
 /** The expressions a function returns: its expression body, or the `return` arguments outside nested functions. */
@@ -187,18 +224,25 @@ function declared(
   if (!isRecord(init) || !FUNCTIONS.has(String(init['type'])) || init['generator'] === true) {
     return QUERY;
   }
-  const params = effectTypeArguments(init, scope);
-  if (params !== undefined) {
-    const errors = errorsOf(params, text);
-    return errors === undefined ? PENDING : { kind: 'errors', errors };
-  }
-  if (returnTypeOf(init) !== undefined) return QUERY;
+  if (returnTypeOf(init) !== undefined) return annotated(init, scope, text);
   return returnedExpressions(init).some((value) => scope.isEffectCall(value)) ? PENDING : QUERY;
+}
+
+/** What a declared return type says: an `Op<...>` is sound to query, `Effect.Effect<...>` states its errors or waits. */
+function annotated(
+  fn: NodeRecord,
+  scope: CalleeScope,
+  text: (node: NodeRecord) => string,
+): CalleeSpec {
+  const params = effectTypeArguments(fn, scope);
+  if (params === undefined || hasTypeParameters(fn)) return QUERY;
+  const errors = errorsOf(params, text);
+  return errors === undefined ? PENDING : { kind: 'errors', errors };
 }
 
 /**
  * Classifies the callee `name` of a `yield* name(...)` inside the generator `scope.body`. A name the body declares keeps
- * the usual entries (T-1395 drops what is out of scope); a parameter of an enclosing function waits; a same-file
+ * the usual entries (T-1395 drops what is out of scope); an untyped parameter of an enclosing function waits (a typed one, or a block-level local, keeps them); a same-file
  * function is read from its definition; an import is an op when `opImports` lists it, and waits when `opImports` is
  * given and a relative import is missing from it.
  */
@@ -208,7 +252,9 @@ export function classifyCallee(
   text: (node: NodeRecord) => string,
 ): CalleeSpec {
   if (declaresWithin(scope.body, name)) return QUERY;
-  if (isEnclosingParameter(scope.body, name)) return PENDING;
+  const binding = bindingOf(scope.body, name);
+  if (binding === 'untyped-parameter') return PENDING;
+  if (binding !== 'none') return QUERY;
   const program = programOf(scope.body);
   if (program === undefined) return QUERY;
   const declaration = topLevelDeclaration(program, name);

@@ -6,6 +6,7 @@ import { writeAtomic } from './atomic-write.ts';
 import {
   scanClockRuntimeFactories,
   scanFactoryMapImports,
+  scanGenOpImports,
   scanImporters,
   scanMemoReads,
   scanOpImports,
@@ -68,11 +69,16 @@ export function hintRuleOptions(
   };
   for (const [file, hints] of scanImporters(sources)) {
     if (hints.providedDepsExports.length > 0) {
-      entry(file)[SERVICES_RULE] = { providedDepsExports: hints.providedDepsExports };
+      entry(file)[SERVICES_RULE] = {
+        providedDepsExports: hints.providedDepsExports,
+      };
     }
   }
   for (const [file, plainDepsImports] of scanPlainDepsImports(sources)) {
-    entry(file)[SERVICES_RULE] = { ...entry(file)[SERVICES_RULE], plainDepsImports };
+    entry(file)[SERVICES_RULE] = {
+      ...entry(file)[SERVICES_RULE],
+      plainDepsImports,
+    };
   }
   for (const [file, found] of scanServiceImports(sources)) {
     entry(file)[SERVICES_RULE] = {
@@ -85,7 +91,10 @@ export function hintRuleOptions(
   }
   const clockRuntime = scanClockRuntimeFactories(sources);
   for (const [file, names] of clockRuntime.exports) {
-    entry(file)[SERVICES_RULE] = { ...entry(file)[SERVICES_RULE], clockRuntimeExports: names };
+    entry(file)[SERVICES_RULE] = {
+      ...entry(file)[SERVICES_RULE],
+      clockRuntimeExports: names,
+    };
   }
   for (const [file, names] of clockRuntime.imports) {
     entry(file)[TIME_RULE] = { runtimeFactoryImports: names };
@@ -104,15 +113,15 @@ export function hintRuleOptions(
 }
 
 /**
- * The hints of the pass per listed file: the run rule keeps what the scans found, and migrate-gen is told the ops each
- * file imports (also none) over the start hints, so an imported callee that is not among them is not an op yet and its
- * site waits (T-1580).
+ * The hints of the pass per listed file: the run rule keeps what the scans found, and migrate-gen is told the relative
+ * imports of each file that it may read as ops (also none) over the start hints. An import that is left out was seen to be
+ * a plain Effect-returning function, so its site waits; every import the scan cannot see stays listed (T-1580).
  */
 function withGenOpImports(
   cwd: string,
   listed: readonly string[],
   found: ReadonlyMap<string, Record<string, readonly string[]>>,
-  ops: ReadonlyMap<string, readonly string[]>,
+  readable: ReadonlyMap<string, readonly string[]>,
   base: ReadonlyMap<string, FileHintOptions>,
 ): ReadonlyMap<string, FileHintOptions> {
   const entries = new Map<string, FileHintOptions>();
@@ -121,7 +130,10 @@ function withGenOpImports(
     const run = found.get(file);
     entries.set(file, {
       ...(run === undefined ? {} : { [RUN_RULE]: run }),
-      [GEN_RULE]: { ...base.get(file)?.[GEN_RULE], opImports: ops.get(absolute) ?? [] },
+      [GEN_RULE]: {
+        ...base.get(file)?.[GEN_RULE],
+        opImports: readable.get(absolute) ?? [],
+      },
     });
   }
   return entries;
@@ -152,8 +164,9 @@ async function readFactoryHints(
   for (const [absolute, names] of scanFactoryMapImports(texts))
     add(absolute, 'factoryMapImports', names);
   const ops = scanOpImports(texts);
+  const genOps = scanGenOpImports(texts);
   for (const [absolute, names] of ops) add(absolute, 'opImports', names);
-  return withGenOpImports(cwd, [...texts.keys()], found, ops, base);
+  return withGenOpImports(cwd, [...texts.keys()], found, genOps, base);
 }
 
 /** A file the codemod could not read, parse or write. */
