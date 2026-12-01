@@ -21,11 +21,11 @@ Upgrade from Effect: 1 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| fakeDeps | function | [test.d.ts:147](../architecture/specs/api-sources/test.d.ts#L147) | no |  | [#485](https://github.com/better-effect/effect/issues/485) | [DL-27](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 1230, line 16) |  |
+| fakeDeps | function | [test.d.ts:147](../architecture/specs/api-sources/test.d.ts#L147) | no | used in 8 more | [#485](https://github.com/better-effect/effect/issues/485) | [DL-27](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 1230, line 16) |  |
 | seeded | function | [test.d.ts:113](../architecture/specs/api-sources/test.d.ts#L113) | no |  | [#484](https://github.com/better-effect/effect/issues/484) | [D-09](https://docs.google.com/document/d/1k4RWIUF-sEsekBgTpIuvoEAipgPjszxatFBF10eoVG4/edit) (offset 1564, line 19) |  |
-| expectFailure | function | [test.d.ts:201](../architecture/specs/api-sources/test.d.ts#L201) | function [expect.ts:67](../../packages/test/src/expect.ts#L67) |  | [#486](https://github.com/better-effect/effect/issues/486) |  |  |
-| expectOk | function | [test.d.ts:190](../architecture/specs/api-sources/test.d.ts#L190) | function [expect.ts:61](../../packages/test/src/expect.ts#L61) |  | [#486](https://github.com/better-effect/effect/issues/486) | [DL-27](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 1230, line 16), [DL-62](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13880, line 61), [DL-91](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 5541, line 35), [D-53](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 23718, line 561) |  |
-| fakeClock | function | [test.d.ts:93](../architecture/specs/api-sources/test.d.ts#L93) | function [fake-clock.ts:44](../../packages/test/src/fake-clock.ts#L44) |  |  |  |  |
+| expectFailure | function | [test.d.ts:201](../architecture/specs/api-sources/test.d.ts#L201) | function [expect.ts:67](../../packages/test/src/expect.ts#L67) | [`vitest/utils.assertFailure`](../migration/exports/vitest/utils.md#assertFailure) | [#486](https://github.com/better-effect/effect/issues/486) |  |  |
+| expectOk | function | [test.d.ts:190](../architecture/specs/api-sources/test.d.ts#L190) | function [expect.ts:61](../../packages/test/src/expect.ts#L61) | [`vitest/utils.assertSuccess`](../migration/exports/vitest/utils.md#assertSuccess), used in 1 more | [#486](https://github.com/better-effect/effect/issues/486) | [DL-27](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 1230, line 16), [DL-62](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13880, line 61), [DL-91](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 5541, line 35), [D-53](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 23718, line 561) |  |
+| fakeClock | function | [test.d.ts:93](../architecture/specs/api-sources/test.d.ts#L93) | function [fake-clock.ts:44](../../packages/test/src/fake-clock.ts#L44) | used in 2 more |  |  |  |
 
 ## Classes
 
@@ -60,6 +60,17 @@ Upgrade from Effect: 1 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | FakeDepsInput | type | [test.d.ts:123](../architecture/specs/api-sources/test.d.ts#L123) | no |  | [#485](https://github.com/better-effect/effect/issues/485) |  | issue via fakeDeps |
+
+## From Effect
+
+4 exports of this page are written in the replacement of an Effect export. "Becomes" lists the Effect exports whose replacement is this export (first name of the replacement text); "Used in" lists those that only use it. Source: the conversion bundles, see [migration pages](../migration/exports/README.md).
+
+| Export | Becomes (Effect exports) | Used in the replacement of |
+| --- | --- | --- |
+| fakeDeps |  | [`FileSystem.makeNoop`](../migration/exports/effect/FileSystem.md#makeNoop), [`FileSystem.layerNoop`](../migration/exports/effect/FileSystem.md#layerNoop), [`Layer.PartialEffectful`](../migration/exports/effect/Layer.md#PartialEffectful), [`Layer.mock`](../migration/exports/effect/Layer.md#mock), [`index.TestRunner`](../migration/exports/effect/cluster/index.md#TestRunner), [`GraphQLClient.makeTest`](../migration/exports/effect/graphql/GraphQLClient.md#makeTest), [`PersistedQueue.layerStoreMemory`](../migration/exports/effect/persistence/PersistedQueue.md#layerStoreMemory), [`index.RpcTest`](../migration/exports/effect/rpc/index.md#RpcTest) |
+| expectFailure | [`vitest/utils.assertFailure`](../migration/exports/vitest/utils.md#assertFailure) |  |
+| expectOk | [`vitest/utils.assertSuccess`](../migration/exports/vitest/utils.md#assertSuccess) | [`vitest/index.effect`](../migration/exports/vitest/index.md#effect) |
+| fakeClock |  | [`Scheduler.Scheduler`](../migration/exports/effect/Scheduler.md#Scheduler), [`vitest/index.effect`](../migration/exports/vitest/index.md#effect) |
 
 ## Upgrade from Effect
 

@@ -20,8 +20,8 @@ Upgrade from Effect: 5 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| batch | function | [cache.d.ts:199](../architecture/specs/api-sources/cache.d.ts#L199) | no |  | [#478](https://github.com/better-effect/effect/issues/478) |  |  |
-| memo | function | [cache.d.ts:142](../architecture/specs/api-sources/cache.d.ts#L142) | function [memo.ts:71](../../packages/cache/src/memo.ts#L71) | `Cache.make`, `Cache.makeWith`, `Cache.get`, `Cache.invalidate` and 1 more (see Upgrade) | [#252](https://github.com/better-effect/effect/issues/252), [#470](https://github.com/better-effect/effect/issues/470), [#471](https://github.com/better-effect/effect/issues/471), [#476](https://github.com/better-effect/effect/issues/476), [#477](https://github.com/better-effect/effect/issues/477) |  |  |
+| batch | function | [cache.d.ts:199](../architecture/specs/api-sources/cache.d.ts#L199) | no | [`EmbeddingModel.EmbeddingRequest`](../migration/exports/effect/ai/EmbeddingModel.md#EmbeddingRequest), [`Effect.request`](../migration/exports/effect/Effect.md#request), [`Effect.requestUnsafe`](../migration/exports/effect/Effect.md#requestUnsafe), [`index.GraphQLResolver`](../migration/exports/effect/graphql/index.md#GraphQLResolver), 1 more, used in 2 more | [#478](https://github.com/better-effect/effect/issues/478) |  |  |
+| memo | function | [cache.d.ts:142](../architecture/specs/api-sources/cache.d.ts#L142) | function [memo.ts:71](../../packages/cache/src/memo.ts#L71) | [`Effect.cached`](../migration/exports/effect/Effect.md#cached), [`Cache.make`](upgrade.md#), [`Cache.makeWith`](upgrade.md#), [`Cache.get`](upgrade.md#), 2 more, used in 6 more | [#252](https://github.com/better-effect/effect/issues/252), [#470](https://github.com/better-effect/effect/issues/470), [#471](https://github.com/better-effect/effect/issues/471), [#476](https://github.com/better-effect/effect/issues/476), [#477](https://github.com/better-effect/effect/issues/477) |  |  |
 
 ## Constants
 
@@ -61,6 +61,15 @@ Upgrade from Effect: 5 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 | StoredEntry | type | [cache.d.ts:63](../architecture/specs/api-sources/cache.d.ts#L63) | no |  | [#477](https://github.com/better-effect/effect/issues/477) | [DL-62](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13880, line 61) |  |
 | MemoRest | type |  | type [memo.ts:26](../../packages/cache/src/memo.ts#L26) |  |  |  |  |
 | Memoized | type |  | type [memo.ts:35](../../packages/cache/src/memo.ts#L35) |  |  |  |  |
+
+## From Effect
+
+2 exports of this page are written in the replacement of an Effect export. "Becomes" lists the Effect exports whose replacement is this export (first name of the replacement text); "Used in" lists those that only use it. Source: the conversion bundles, see [migration pages](../migration/exports/README.md).
+
+| Export | Becomes (Effect exports) | Used in the replacement of |
+| --- | --- | --- |
+| batch | [`EmbeddingModel.EmbeddingRequest`](../migration/exports/effect/ai/EmbeddingModel.md#EmbeddingRequest), [`Effect.request`](../migration/exports/effect/Effect.md#request), [`Effect.requestUnsafe`](../migration/exports/effect/Effect.md#requestUnsafe), [`index.GraphQLResolver`](../migration/exports/effect/graphql/index.md#GraphQLResolver), [`index.SqlResolver`](../migration/exports/effect/sql/index.md#SqlResolver) | [`index.Request`](../migration/exports/effect/index.md#Request), [`index.RequestResolver`](../migration/exports/effect/index.md#RequestResolver) |
+| memo | [`Effect.cached`](../migration/exports/effect/Effect.md#cached), [`Cache.make`](upgrade.md#), [`Cache.makeWith`](upgrade.md#), [`Cache.get`](upgrade.md#), [`Cache.invalidate`](upgrade.md#), [`Cache.invalidateAll`](upgrade.md#) | [`WorkloadIdentity.make`](../migration/exports/effect/ai/WorkloadIdentity.md#make), [`index.WorkloadIdentity`](../migration/exports/effect/ai/index.md#WorkloadIdentity), [`Cache.Cache`](../migration/exports/effect/Cache.md#Cache), [`Function.memoize`](../migration/exports/effect/Function.md#memoize), [`index.Cache`](../migration/exports/effect/index.md#Cache), [`Persistable.TimeToLiveFn`](../migration/exports/effect/persistence/Persistable.md#TimeToLiveFn) |
 
 ## Upgrade from Effect
 

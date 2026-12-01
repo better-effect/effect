@@ -3,6 +3,10 @@ import path from 'node:path';
 import { argv } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
+import type { EffectRef, Links } from './api-map-links.ts';
+import { buildLinks } from './api-map-links.ts';
+import type { ModuleDoc } from './render-export-migration.ts';
+import { parseBundle, readBundles } from './render-export-migration.ts';
 
 export type ExportKind =
   | 'class'
@@ -83,15 +87,28 @@ export interface AdoptInfo {
 export interface Migration {
   readonly upgrade: readonly UpgradeRow[];
   readonly adopt: AdoptInfo;
+  /** Modules of the conversion bundles: every Effect export and its replacement text. */
+  readonly docs: readonly ModuleDoc[];
+  /** Effect exports per better-effect export; built by `generate` from `docs` and the export lists. */
+  readonly links: Links;
 }
 
-export const NO_MIGRATION: Migration = { upgrade: [], adopt: { rules: [] } };
+export const NO_MIGRATION: Migration = {
+  upgrade: [],
+  adopt: { rules: [] },
+  docs: [],
+  links: new Map(),
+};
+
+const hasFromEffect = (m: Migration): boolean => m.upgrade.length > 0 || m.docs.length > 0;
 
 export const SPECS_DIR = 'docs/architecture/specs/api-sources';
 export const OUT_DIR = 'docs/api-map';
 export const ISSUES_URL = 'https://github.com/better-effect/effect/issues';
 export const MAPPING_SOURCE = 'packages/lint/src/mapping.ts';
 export const CATALOGUE_SOURCE = 'packages/lint/src/catalogue.ts';
+/** Conversion bundles (mirror of the Drive folder), relative to the repository root. */
+const BUNDLES_DIR = 'docs/architecture/conversion';
 export const GUIDE_PATH = '../migration/effect-to-better-effect.md';
 /** Adopt issues: the preset, the command, the release eval. */
 export const ADOPT_ISSUES: readonly number[] = [320, 321, 369, 397];
@@ -304,24 +321,44 @@ function kindNote(r: Row): string {
 }
 
 const REPLACES_SHOWN = 4;
+const USES_SHOWN = 12;
 
-/** Effect APIs that introduce this export, by name, within the package the page describes. */
-function replacesOf(name: string, pkg: string | undefined, upgrade: readonly UpgradeRow[]): string {
-  const keys = upgrade
-    .filter((u) => u.target === pkg && u.introduces.includes(name))
-    .map((u) => `\`${u.key}\``);
-  return keys.length <= REPLACES_SHOWN
-    ? keys.join(', ')
-    : `${keys.slice(0, REPLACES_SHOWN).join(', ')} and ${String(keys.length - REPLACES_SHOWN)} more (see Upgrade)`;
+const refLink = (ref: EffectRef, fromDir: string, root: string): string => {
+  const target = path.relative(fromDir, path.join(root, ref.page.split('#')[0] ?? ''));
+  return link(`\`${ref.label}\``, `${target}#${ref.page.split('#')[1] ?? ''}`);
+};
+
+/** Effect exports that become this export: from the conversion bundles, plus the names a mapping row introduces. */
+export function refsOf(
+  name: string,
+  pkg: string | undefined,
+  migration: Migration,
+): readonly EffectRef[] {
+  const found = (pkg === undefined ? undefined : migration.links.get(pkg)?.get(name)) ?? [];
+  const labels = new Set(found.map((r) => r.label));
+  const mapped = migration.upgrade
+    .filter((u) => u.target === pkg && u.introduces.includes(name) && !labels.has(u.key))
+    .map((u): EffectRef => ({
+      label: u.key,
+      page: `${OUT_DIR}/upgrade.md`,
+      disposition: u.outcome,
+      primary: true,
+    }));
+  return [...found, ...mapped];
 }
 
-function renderRow(
-  r: Row,
-  report: PackageReport,
-  root: string,
-  upgrade: readonly UpgradeRow[],
-  withReplaces: boolean,
-): string {
+/** The column "From Effect": the Effect exports that become this export, then a count of those that only use it. */
+function replacesOf(refs: readonly EffectRef[], fromDir: string, root: string): string {
+  const primary = refs.filter((r) => r.primary);
+  const uses = refs.length - primary.length;
+  const shown = primary.slice(0, REPLACES_SHOWN).map((r) => refLink(r, fromDir, root));
+  const more =
+    primary.length > REPLACES_SHOWN ? [`${String(primary.length - REPLACES_SHOWN)} more`] : [];
+  const used = uses === 0 ? [] : [`used in ${String(uses)} more`];
+  return [...shown, ...more, ...used].join(', ');
+}
+
+function renderRow(r: Row, report: PackageReport, root: string, migration: Migration): string {
   const fromDir = path.join(root, OUT_DIR);
   const specCell =
     r.spec === undefined
@@ -338,7 +375,9 @@ function renderRow(
     shown === undefined ? '' : kindText(shown),
     specCell,
     mainCell,
-    ...(withReplaces ? [replacesOf(r.name, report.entry.pkg, upgrade)] : []),
+    ...(hasFromEffect(migration)
+      ? [replacesOf(refsOf(r.name, report.entry.pkg, migration), fromDir, root)]
+      : []),
     issueLinks(r.tracking.issues),
     decisionLinks(r.tracking.decisions),
     notes,
@@ -434,7 +473,7 @@ function kindTable(
   root: string,
   migration: Migration,
 ): string[] {
-  const withReplaces = migration.upgrade.length > 0;
+  const withReplaces = hasFromEffect(migration);
   return [
     '',
     `## ${g.title}`,
@@ -443,7 +482,48 @@ function kindTable(
     '',
     `| Export | Kind | Spec | On main |${withReplaces ? ' From Effect |' : ''} Issues | Decisions | Notes |`,
     `| --- | --- | --- | --- |${withReplaces ? ' --- |' : ''} --- | --- | --- |`,
-    ...g.rows.map((r) => renderRow(r, report, root, migration.upgrade, withReplaces)),
+    ...g.rows.map((r) => renderRow(r, report, root, migration)),
+  ];
+}
+
+/** Every Effect export that leads to an export of this page, in full (the column shows the first few). */
+function fromEffectSection(report: PackageReport, root: string, migration: Migration): string[] {
+  const fromDir = path.join(root, OUT_DIR);
+  const rows = report.rows
+    .map((r) => ({ name: r.name, refs: refsOf(r.name, report.entry.pkg, migration) }))
+    .filter((r) => r.refs.length > 0);
+  if (rows.length === 0) {
+    return [];
+  }
+  const join = (refs: readonly EffectRef[], limit: number): string => {
+    const shown = refs.slice(0, limit).map((r) => refLink(r, fromDir, root));
+    return refs.length > limit
+      ? [...shown, `and ${String(refs.length - limit)} more`].join(', ')
+      : shown.join(', ');
+  };
+  return [
+    '',
+    '## From Effect',
+    '',
+    `${String(rows.length)} exports of this page are written in the replacement of an Effect export. "Becomes" lists the Effect exports whose replacement is this export (first name of the replacement text); "Used in" lists those that only use it. Source: the conversion bundles, see [migration pages](../migration/exports/README.md).`,
+    '',
+    '| Export | Becomes (Effect exports) | Used in the replacement of |',
+    '| --- | --- | --- |',
+    ...rows.map((r) =>
+      [
+        r.name,
+        join(
+          r.refs.filter((x) => x.primary),
+          100,
+        ),
+        join(
+          r.refs.filter((x) => !x.primary),
+          USES_SHOWN,
+        ),
+      ]
+        .map(cell)
+        .reduce((line, text) => `${line} ${text} |`, '|'),
+    ),
   ];
 }
 
@@ -493,6 +573,7 @@ export function renderPackage(
           `Upgrade from Effect: ${String(upgrade.length)} APIs, see ${link('Upgrade from Effect', '#upgrade-from-effect')}.`,
         ]),
     ...groups.flatMap((g) => kindTable(g, report, root, migration)),
+    ...fromEffectSection(report, root, migration),
     ...upgradeSection(upgrade),
     ...(report.unknownTracking.length === 0
       ? []
@@ -533,7 +614,7 @@ function migrationSection(migration: Migration, unlisted: readonly string[]): st
   return [
     '## Migration paths',
     '',
-    '- Upgrade (Effect 3 or 4 to better-effect): `better-effect upgrade`, then `better-effect check`. Each package page lists the Effect APIs whose rewrite introduces an export (column "From Effect") and every Effect API that targets the package (section "Upgrade from Effect"); the whole table is in [upgrade.md](upgrade.md). Guide: [effect-to-better-effect.md](../migration/effect-to-better-effect.md).',
+    '- Upgrade (Effect 3 or 4 to better-effect): `better-effect upgrade`, then `better-effect check`. Each package page has a column "From Effect" (the Effect exports whose replacement text starts with the export, read from the conversion bundles, plus the names a mapping row introduces), a section "From Effect" with every such export and those that only use it, and a section "Upgrade from Effect" with every Effect API that targets the package. The links go to the pages of [docs/migration/exports](../migration/exports/README.md); the links come from reading the replacement texts, so check a few rows; the whole table is in [upgrade.md](upgrade.md). Guide: [effect-to-better-effect.md](../migration/effect-to-better-effect.md).',
     upgrade.length === 0
       ? '  No mapping data was loaded.'
       : `  ${String(upgrade.length)} Effect APIs: ${outcomeCounts(upgrade)}.`,
@@ -654,6 +735,19 @@ function readPackages(root: string): ReadonlyMap<string, string> {
   return result;
 }
 
+/** Export names of each better-effect package: spec and main of every page of the package. */
+function exportListsOf(
+  reports: readonly PackageReport[],
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const lists = new Map<string, Set<string>>();
+  for (const report of reports) {
+    const names = lists.get(report.entry.pkg ?? '') ?? new Set<string>();
+    report.rows.forEach((r) => names.add(r.name));
+    lists.set(report.entry.pkg ?? '', names);
+  }
+  return lists;
+}
+
 /** All generated files, name to content: README.md plus one file per spec. */
 export function generate(
   root: string,
@@ -700,10 +794,14 @@ export function generate(
       absent,
     );
   });
+  const linked: Migration = {
+    ...migration,
+    links: buildLinks(migration.docs, exportListsOf(reports)),
+  };
   const keys = new Set(entries.map((e) => e.key));
   const specced = new Set(entries.flatMap((e) => (e.pkg === undefined ? [] : [e.pkg])));
   const out = new Map<string, string>(
-    reports.map((report) => [`${report.entry.key}.md`, renderPackage(report, root, migration)]),
+    reports.map((report) => [`${report.entry.key}.md`, renderPackage(report, root, linked)]),
   );
   out.set(
     'README.md',
@@ -714,7 +812,7 @@ export function generate(
         .filter((key) => !keys.has(key))
         .sort(byName)
         .map((key) => `${key}: no such spec key`),
-      migration,
+      linked,
     ),
   );
   if (migration.upgrade.length > 0) {
@@ -773,7 +871,11 @@ export async function loadMigration(root: string): Promise<Migration> {
           : [],
       )
     : [];
-  return { upgrade, adopt: { rules: rules.sort(byName) } };
+  const bundlesDir = path.join(root, BUNDLES_DIR);
+  const docs = existsSync(bundlesDir)
+    ? [...readBundles(root)].flatMap(([name, text]) => parseBundle(name, text))
+    : [];
+  return { upgrade, adopt: { rules: rules.sort(byName) }, docs, links: new Map() };
 }
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {

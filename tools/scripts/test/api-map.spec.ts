@@ -59,6 +59,12 @@ Feature: API map per package (T-1602, tools/scripts/api-map.ts)
     Given a workspace with packages/lint mapping and catalogue modules, or without them, or with a module that exports no array
     Then the rows and the built adopt rules are loaded, absent files give no data, and a module without the array is an error
 
+  Scenario: [AM-15] the From Effect column is read from the conversion bundles (valid, edge, exceptional)
+    Given Effect modules with the replacement text of each export, and a better-effect package that exports run and ok
+    Then an export is linked to the Effect exports whose replacement text starts with it, with a link to the page of the module at the export's anchor
+    And Effect exports that only use it are counted as "used in N more"
+    And the section "From Effect" lists them in full, a name the package does not export is never linked, and no bundle means no column from the bundles
+
   Scenario: [AM-11] the output is deterministic and main writes the files
     When it runs twice Then the files are identical, and main writes README.md and one file per spec
 */
@@ -67,6 +73,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import type { ExportInfo } from '../api-map.ts';
+import { parseBundle } from '../render-export-migration.ts';
+import { buildLinks } from '../api-map-links.ts';
 import {
   buildReport,
   discoverEntries,
@@ -74,6 +82,7 @@ import {
   listExports,
   loadMigration,
   main,
+  refsOf,
   parseTracking,
   renderPackage,
   renderUpgrade,
@@ -377,6 +386,8 @@ const migration = {
     row('Duration.millis', 'platform', [], 'exact'),
   ],
   adopt: { rules: [] },
+  docs: [],
+  links: new Map(),
 };
 
 describe('upgrade from Effect', () => {
@@ -396,9 +407,8 @@ describe('upgrade from Effect', () => {
       row(`Effect.f${String(i)}`, '@x/alpha', ['run']),
     );
     workspace();
-    const alpha =
-      generate(root, map, { upgrade: many, adopt: { rules: [] } }).get('alpha.md') ?? '';
-    expect(alpha).toContain('and 2 more (see Upgrade)');
+    const alpha = generate(root, map, { ...migration, upgrade: many }).get('alpha.md') ?? '';
+    expect(alpha).toContain('2 more');
   });
 
   it('[AM-13] upgrade.md has one table per target; the README reports unlisted names and adopt', () => {
@@ -458,11 +468,101 @@ describe('loadMigration', () => {
   });
 
   it('[AM-14] absent files give no data', async () => {
-    expect(await loadMigration(root)).toEqual({ upgrade: [], adopt: { rules: [] } });
+    expect(await loadMigration(root)).toEqual({
+      upgrade: [],
+      adopt: { rules: [] },
+      docs: [],
+      links: new Map(),
+    });
   });
 
   it('[AM-14] a mapping module that exports no array is an error (invalid)', async () => {
     write('packages/lint/src/mapping.ts', 'export const MAPPING = 1;\n');
     await expect(loadMigration(root)).rejects.toThrow('does not export an array "MAPPING"');
+  });
+});
+
+describe('From Effect from the conversion bundles', () => {
+  const BUNDLE = [
+    '<!-- file: api/packages/effect/Effect.md -->',
+    '# packages/effect/Effect → better-effect',
+    'Upstream purpose: Runs things.',
+    'Module disposition: core → `@better-effect/core`',
+    '',
+    '## Exports (4)',
+    '| Export | Kind | Disposition | better-effect equivalent | Note |',
+    '|---|---|---|---|---|',
+    '| `runSync` | const | `not-needed` | `await run(op, deps)` | DL-01 |',
+    '| `succeed` | const | `core` | `ok(value)` | |',
+    '| `log` | const | `platform` | `const o = await use(run(sub)); console.info(o)` | |',
+    '| `timeout` | const | `core` | `{ timeout: 5, other }` | |',
+    '',
+    '## Notes and gaps',
+    '- none',
+    '',
+  ].join('\n');
+  const docs = parseBundle('C01-x.md', BUNDLE);
+
+  const coreWorkspace = (): void => {
+    write(
+      `${SPECS}/alpha.d.ts`,
+      'export declare function run(): void;\nexport declare function ok(): void;\n',
+    );
+    write(
+      'packages/core/package.json',
+      JSON.stringify({ name: '@better-effect/core', exports: { '.': './src/index.ts' } }),
+    );
+    write(
+      'packages/core/src/index.ts',
+      'export function run(): void {}\nexport function ok(): void {}\nexport function other(): void {}\n',
+    );
+  };
+  const coreMap = [{ key: 'alpha', spec: 'alpha.d.ts', pkg: '@better-effect/core', subpath: '.' }];
+  const withDocs = { ...migration, upgrade: [], docs };
+
+  it('[AM-15] links an export to the Effect exports whose replacement starts with it', () => {
+    coreWorkspace();
+    const alpha = generate(root, coreMap, withDocs).get('alpha.md') ?? '';
+    expect(alpha).toContain('| Export | Kind | Spec | On main | From Effect |');
+    expect(alpha).toMatch(
+      /\| run \| function \|.*\[`Effect\.runSync`\]\(\.\.\/migration\/exports\/effect\/Effect\.md#runSync\), used in 1 more/,
+    );
+    expect(alpha).toMatch(/\| ok \| function \|.*\[`Effect\.succeed`\]/);
+    expect(alpha).toContain('## From Effect');
+    expect(alpha).toContain('3 exports of this page are written in the replacement');
+    expect(alpha).not.toMatch(/\| other \| function \|[^\n]*Effect\./);
+  });
+
+  it('[AM-15] a name that is only an object key is not linked (edge)', () => {
+    coreWorkspace();
+    write(
+      'packages/core/src/index.ts',
+      'export function run(): void {}\nexport function ok(): void {}\nexport function timeout(): void {}\nexport function use(): void {}\n',
+    );
+    write(
+      `${SPECS}/alpha.d.ts`,
+      'export declare function timeout(): void;\nexport declare function use(): void;\nexport declare function run(): void;\n',
+    );
+    const alpha = generate(root, coreMap, withDocs).get('alpha.md') ?? '';
+    expect(alpha).not.toMatch(/\| timeout \| function \|[^\n]*Effect\.timeout/);
+  });
+
+  it('[AM-15] without bundles and without mapping rows there is no From Effect column', () => {
+    coreWorkspace();
+    const alpha = generate(root, coreMap).get('alpha.md') ?? '';
+    expect(alpha).not.toContain('From Effect');
+  });
+
+  it('[AM-15] a mapping row still adds an export when no bundle names it (Effect 3 name)', () => {
+    const links = buildLinks(docs, new Map([['@better-effect/core', new Set(['run', 'ok'])]]));
+    const refs = refsOf('ok', '@better-effect/core', {
+      ...migration,
+      docs,
+      links,
+      upgrade: [row('Effect.succeedLegacy', '@better-effect/core', ['ok'])],
+    });
+    expect(refs.map((r) => r.label)).toEqual(['Effect.succeed', 'Effect.succeedLegacy']);
+    expect(refsOf('nothing', '@better-effect/core', { ...migration, docs, links })).toEqual([]);
+    expect(refsOf('ok', undefined, { ...migration, docs, links })).toEqual([]);
   });
 });
