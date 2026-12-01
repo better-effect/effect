@@ -27,7 +27,11 @@ export function isZodSpecifier(specifier: string): boolean {
 /** Where the better-effect packages come from; `files` are the `.tgz` names found in `dir` (the caller lists the directory). */
 export type DepSource =
   | { readonly kind: 'registry' }
-  | { readonly kind: 'tarballs'; readonly dir: string; readonly files: readonly string[] };
+  | {
+      readonly kind: 'tarballs';
+      readonly dir: string;
+      readonly files: readonly string[];
+    };
 
 /** One import of a tracked package (a `@better-effect/*` package or `zod`) in migrated code; `production` is false when only test files import it. */
 export interface UsedImport {
@@ -168,6 +172,19 @@ function neededPackages(
   return production;
 }
 
+/** Like `neededPackages` for the changed files, but a package that a production file anywhere in the project imports counts as production. */
+function productionFlags(
+  project: ProjectInfo,
+  changed: readonly UsedImport[],
+  everywhere: readonly UsedImport[],
+): Map<string, boolean> {
+  const flags = neededPackages(project, changed);
+  for (const [name, isProduction] of neededPackages(project, everywhere)) {
+    if (isProduction && flags.has(name)) flags.set(name, true);
+  }
+  return flags;
+}
+
 /** Spec to write for a package: the release version, or a tarball file reference. */
 function specFor(project: ProjectInfo, source: DepSource, name: string): string {
   const version = RELEASE_VERSIONS[name];
@@ -187,17 +204,18 @@ function additionChanges(
   const have = current.dependencies.get(name) ?? current.devDependencies.get(name);
   const haveField = current.dependencies.has(name) ? 'dependencies' : 'devDependencies';
   if (have === undefined) return [{ name, field, action: 'added', spec }];
-  if (haveField === field || field === 'devDependencies') {
-    // Already declared where it belongs (a dependency also satisfies a test-only need).
+  if (haveField === field) {
+    // Already declared where it belongs; a test-only package declared in dependencies moves below.
     if (have === spec) return [];
     return [
       { name, field: haveField, action: 'removed', spec: have },
       { name, field: haveField, action: 'added', spec },
     ];
   }
+  // A move between the two fields keeps the spec the user wrote (`workspace:*`, a range, a `file:` path).
   return [
     { name, field: haveField, action: 'removed', spec: have },
-    { name, field, action: 'added', spec },
+    { name, field, action: 'added', spec: have },
   ];
 }
 
@@ -239,24 +257,37 @@ function planZod(
   return { changes: [{ name: 'zod', field, action: 'added', spec: ZOD_RANGE }], notes: [] };
 }
 
-/** Decides which `@better-effect/*` packages to add (from the imports of migrated code) and which Effect entries to remove; throws when a needed tarball is missing. */
-export function planDependencies(
+/** Additions (or field moves) for every needed better-effect package, in name order. */
+function packageAdditions(
   project: ProjectInfo,
-  usedImports: readonly UsedImport[],
   source: DepSource,
-  options?: { readonly install?: boolean; readonly stillImported?: readonly string[] },
-): DependencyPlan {
-  const { kept, changes } = planRemovals(project, new Set(options?.stillImported ?? []));
-  const production = neededPackages(project, usedImports);
+  production: ReadonlyMap<string, boolean>,
+): DependencyChange[] {
   const current = {
     dependencies: new Map(entriesOf(project.packageJson, 'dependencies')),
     devDependencies: new Map(entriesOf(project.packageJson, 'devDependencies')),
   };
-  for (const name of [...production.keys()].sort()) {
-    const spec = specFor(project, source, name);
+  return [...production.keys()].sort().flatMap((name) => {
     const field = production.get(name) === true ? 'dependencies' : 'devDependencies';
-    changes.push(...additionChanges(name, field, spec, current));
-  }
+    return additionChanges(name, field, specFor(project, source, name), current);
+  });
+}
+
+/** Decides which `@better-effect/*` packages to add (from the imports of migrated code; `usedImports` sees only the files passed in, `options.projectImports` covers the whole project for the production check) and which Effect entries to remove; throws when a needed tarball is missing. */
+export function planDependencies(
+  project: ProjectInfo,
+  usedImports: readonly UsedImport[],
+  source: DepSource,
+  options?: {
+    readonly install?: boolean;
+    readonly stillImported?: readonly string[];
+    /** Imports of every source file of the project: a package any production file imports never moves to devDependencies. */
+    readonly projectImports?: readonly UsedImport[];
+  },
+): DependencyPlan {
+  const { kept, changes } = planRemovals(project, new Set(options?.stillImported ?? []));
+  const production = productionFlags(project, usedImports, options?.projectImports ?? []);
+  changes.push(...packageAdditions(project, source, production));
   const zod = planZod(project, usedImports);
   changes.push(...zod.changes);
   const cleanup = planToolingCleanup(project, changes);
@@ -367,7 +398,10 @@ function withRemovals(
     else top = dropEntry(top, change.field, change.name);
   }
   const touched = new Set<string>(removed.map((change) => change.field.split('.')[0] ?? ''));
-  const withPnpm = { ...top, ...(isRecord(manifest['pnpm']) ? { pnpm: pnpmWithout(pnpm) } : {}) };
+  const withPnpm = {
+    ...top,
+    ...(isRecord(manifest['pnpm']) ? { pnpm: pnpmWithout(pnpm) } : {}),
+  };
   return Object.fromEntries(
     Object.entries(withPnpm).filter(([key, value]) => !(touched.has(key) && isEmptyRecord(value))),
   );

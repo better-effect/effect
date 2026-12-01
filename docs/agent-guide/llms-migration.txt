@@ -44,7 +44,7 @@ Rules of the migrate-from-effect preset:
 - no-duration-string
 - no-effect-data-shape
 - no-effect-import
-- no-empty-catch
+- no-empty
 - no-escaping-lease-value
 - no-fail-without-return
 - no-floating-op
@@ -72,7 +72,7 @@ Rules of the migrate-from-effect preset:
 - no-shared-op-state
 - no-signal-swallow
 - no-suspicious-duration
-- no-throw-failure
+- no-throw-in-op
 - no-throwing-parse
 - no-unannotated-factory
 - no-unbounded-repeat

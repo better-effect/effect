@@ -791,22 +791,27 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     },
   }),
   plan({
-    id: 'no-throw-failure',
-    goal: 'NamedError failures are returned, not thrown (G1)',
+    id: 'no-throw-in-op',
+    goal: 'A throw in an op body is returned with fail, or ended with unreachable (G1, DL-122)',
     severity: 'error',
     needs: 'syntax-subset',
     fix: 'suggestion',
     letter: 'R',
-    renamedFrom: 'no-throw-in-op',
+    renamedFrom: 'no-throw-failure',
     status: 'built',
+    docRow: 'lint-and-tooling-plan §3.1 #6',
     messages: {
-      throwFailure: [
-        'A tagged failure is thrown, so it becomes a defect and `recover` and `retryOnError` never see it',
-        'Return it with `return fail(new X(...))`',
+      throwInOp: [
+        'A `throw` inside an op body turns an expected failure into a defect, so `recover` and `retryOnError` never see it',
+        'Return it with `return fail(new X(...))` for an expected failure; for a branch that cannot happen call `unreachable()`',
       ],
       returnFail: [
         'The failure is thrown, not returned',
         'Return the failure with `return fail(...)`',
+      ],
+      callUnreachable: [
+        'A thrown `Error` marks a branch that cannot happen',
+        'Call `return unreachable(...)` to end it as a defect on purpose',
       ],
     },
   }),
@@ -1382,23 +1387,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
-    id: 'no-empty-catch',
-    docRow: 'lint-and-tooling-plan §3.2 #39',
-    goal: 'Errors are handled, not dropped (G6)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'suggestion',
-    letter: 'R',
-    messages: {
-      emptyCatch: [
-        'A `catch` block is empty or swallows the error, so the outcome is lost',
-        'handle the error (convert it with `recover`, keyed by error `name`), or rethrow it',
-      ],
-      rethrow: ['The caught error is dropped', 'rethrow it with `throw` and the caught name'],
-    },
-    status: 'built',
-  }),
-  plan({
     id: 'no-catch-all-in-op',
     docRow: 'lint-and-tooling-plan §3.2 #40',
     goal: 'Defects stay defects (G6)',
@@ -1852,6 +1840,20 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     docRow: 'lint-and-tooling-plan §4.1',
     what: 'A namespace is declared, but only erasable syntax is allowed',
     how: 'Replace it with a module or a plain object',
+  }),
+  plan({
+    id: 'no-empty',
+    goal: 'Borrowed: errors are handled, not dropped (G6)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'R',
+    kind: 'borrowed',
+    status: 'built',
+    docRow: 'lint-and-tooling-plan §4.1',
+    renamedFrom: 'no-empty-catch',
+    what: 'A block is empty; an empty `catch` swallows the error and the outcome is lost',
+    how: 'Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled',
   }),
 ];
 

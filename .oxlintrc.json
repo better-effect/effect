@@ -19,6 +19,7 @@
     "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
     "import/no-namespace": "error",
     "local/no-export-all": "error",
+    "no-empty": ["error", { "allowEmptyCatch": false }],
     "complexity": ["error", { "max": 10 }],
     "max-depth": ["error", { "max": 3 }]
   },
@@ -58,13 +59,9 @@
       }
     },
     {
-      "files": [
-        "packages/cli/src/bench/bundle.ts",
-        "packages/cli/src/upgrade.ts",
-        "packages/cli/src/worktree.ts"
-      ],
+      "files": ["packages/core/test/unreachable.spec.ts"],
       "rules": {
-        "@better-effect/no-empty-catch": "off"
+        "import/no-namespace": "off"
       }
     },
     {

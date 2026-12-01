@@ -386,7 +386,7 @@ The built rules of the preset migrate-from-effect.
 | `no-duration-string` | A duration is written as a string such as `"5 seconds"`, but durations are plain milliseconds | Write the number of milliseconds, for example `5_000` | error | recommended, strict, migrate-from-effect |
 | `no-effect-data-shape` | An object or comparison uses an Effect data shape (`_tag` of `'Some'`, `'None'`, `'Left'`, `'Right'`, `'Success'` or `'Failure'`), but better-effect uses plain data | Use `T \| undefined` for a missing value, a `Result` (`ok` / `err`) for success or failure, or `{ kind }` for your own variants | error | recommended, strict, migrate-from-effect |
 | `no-effect-import` | This file still imports Effect (`effect`, `@effect/*`) | Run the migration codemod, or rewrite it with the Effect to better-effect table in the agent guide | error | migrate-from-effect |
-| `no-empty-catch` | A `catch` block is empty or swallows the error, so the outcome is lost<br>The caught error is dropped | handle the error (convert it with `recover`, keyed by error `name`), or rethrow it<br>rethrow it with `throw` and the caught name | error | recommended, strict, migrate-from-effect |
+| `no-empty` | A block is empty; an empty `catch` swallows the error and the outcome is lost | Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled | error | recommended, strict, migrate-from-effect |
 | `no-escaping-lease-value` | `lease.value` is stored or returned past the lease block, so it may be disposed when used | Keep every use inside the lease block | warn | recommended, strict, migrate-from-effect |
 | `no-fail-without-return` | `fail(...)` is not returned, so the code below it still runs and the op may end ok | Write `return fail(...)` | error | recommended, strict, migrate-from-effect |
 | `no-floating-op` | The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost<br>The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost<br>This op is built but never run | Put `await` (or `return`) in front of it<br>Put `await` (or `return`) in front of it<br>Wrap it as `await use(<expr>)` | error | recommended, strict, migrate-from-effect |
@@ -414,7 +414,7 @@ The built rules of the preset migrate-from-effect.
 | `no-shared-op-state` | An op writes to state that outlives one run, so a retry or a memo re-run sees half-finished data | keep the state inside the op body, or put it in a handle created in a `wire` factory | warn | recommended, strict, migrate-from-effect |
 | `no-signal-swallow` | This catch or ignored result eats an abort, so a cancelled run carries on as if nothing happened<br>Rethrow the abort before the catch block handles the error | Rethrow the abort, or move the recovery into `recover` or `orElse`<br>Add a check of the run signal that rethrows the error as the first statement of the catch block | warn | recommended, strict, migrate-from-effect |
 | `no-suspicious-duration` | A number under 50 is passed as milliseconds, which is almost always seconds<br>The number reads as seconds<br>The number is meant in milliseconds | Write the value in ms, for example `30_000`<br>Replace it with the value in milliseconds, for example `30_000`<br>Add the unit comment `/* ms */` right after the number | warn | recommended, strict, migrate-from-effect |
-| `no-throw-failure` | A tagged failure is thrown, so it becomes a defect and `recover` and `retryOnError` never see it<br>The failure is thrown, not returned | Return it with `return fail(new X(...))`<br>Return the failure with `return fail(...)` | error | recommended, strict, migrate-from-effect |
+| `no-throw-in-op` | A `throw` inside an op body turns an expected failure into a defect, so `recover` and `retryOnError` never see it<br>The failure is thrown, not returned<br>A thrown `Error` marks a branch that cannot happen | Return it with `return fail(new X(...))` for an expected failure; for a branch that cannot happen call `unreachable()`<br>Return the failure with `return fail(...)`<br>Call `return unreachable(...)` to end it as a defect on purpose | error | recommended, strict, migrate-from-effect |
 | `no-throwing-parse` | `v.parse` throws, so bad input becomes a defect<br>A typed `ParseError` replaces the thrown library error | Use `await use(decode(schema)(input))` to get a typed `ParseError`<br>Use `await use(decode(schema)(input))` | warn | recommended, strict, migrate-from-effect |
 | `no-unannotated-factory` | A `wire` factory reads its deps without a type annotation, so the compiler cannot infer the chain<br>The map has no type that anchors inference of its factories | Add `satisfies Factories<AppDeps>` to the map<br>Add `satisfies Factories<AppDeps>` after the map | error | recommended, strict, migrate-from-effect |
 | `no-unbounded-repeat` | `repeat` has no `times` and no `until`, so only the signal can end it | Add a bound, or run it with a signal | warn | recommended, strict, migrate-from-effect |
@@ -1187,9 +1187,11 @@ Plain data replaces Effect data shapes (CK-05, MR-04). Severity: error. Fix: Use
 
 Migration is done when no Effect import remains (QG-03). Severity: error. Fix: Run the migration codemod, or rewrite it with the Effect to better-effect table in the agent guide.
 
-### rule-no-empty-catch
+### rule-no-empty
 
-Errors are handled, not dropped (G6). Severity: error. Fix: handle the error (convert it with `recover`, keyed by error `name`), or rethrow it.
+Borrowed: errors are handled, not dropped (G6). Severity: error. Fix: Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled.
+
+The old rule `no-empty-catch` stays registered as a deprecated alias that only reports its removal.
 
 ### rule-no-escaping-lease-value
 
@@ -1299,9 +1301,9 @@ Durations are written in milliseconds (QG-14). Severity: warn. Fix: Write the va
 
 A failure class and its tag agree (G1, QG-02). Severity: error. Fix: make the two equal.
 
-### rule-no-throw-failure
+### rule-no-throw-in-op
 
-Tagged failures are returned, not thrown (G1). Severity: error. Fix: Return it with `return fail(new X(...))`.
+A throw in an op body is returned with `fail`, or ended with `unreachable()` (G1, DL-122). Severity: error. Fix: Return it with `return fail(new X(...))` for an expected failure; for a branch that cannot happen call `unreachable()`.
 
 ### rule-no-throwing-parse
 

@@ -30,7 +30,6 @@ import { noDurationStringRule } from './no-duration-string.ts';
 import { noDynamicSpanNameRule } from './no-dynamic-span-name.ts';
 import { noEffectDataShapeRule } from './no-effect-data-shape.ts';
 import { noEffectImportRule } from './no-effect-import.ts';
-import { noEmptyCatchRule } from './no-empty-catch.ts';
 import { noEscapingLeaseValueRule } from './no-escaping-lease-value.ts';
 import { noFailWithoutReturnRule } from './no-fail-without-return.ts';
 import { noFloatingOpRule } from './no-floating-op.ts';
@@ -57,7 +56,7 @@ import { noSignalSwallowRule } from './no-signal-swallow.ts';
 import { noSuspiciousDurationRule } from './no-suspicious-duration.ts';
 import { noNameClassMismatchRule } from './no-name-class-mismatch.ts';
 import { noTagOnDataRule } from './no-tag-on-data.ts';
-import { noThrowFailureRule } from './no-throw-failure.ts';
+import { noThrowInOpRule } from './no-throw-in-op.ts';
 import { noThrowingParseRule } from './no-throwing-parse.ts';
 import { noTopLevelAwaitRule } from './no-top-level-await.ts';
 import { noUnannotatedFactoryRule } from './no-unannotated-factory.ts';
@@ -109,7 +108,6 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-dynamic-span-name': noDynamicSpanNameRule,
   'no-effect-data-shape': noEffectDataShapeRule,
   'no-effect-import': noEffectImportRule,
-  'no-empty-catch': noEmptyCatchRule,
   'no-escaping-lease-value': noEscapingLeaseValueRule,
   'no-fail-without-return': noFailWithoutReturnRule,
   'no-floating-op': noFloatingOpRule,
@@ -136,7 +134,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-suspicious-duration': noSuspiciousDurationRule,
   'no-name-class-mismatch': noNameClassMismatchRule,
   'no-tag-on-data': noTagOnDataRule,
-  'no-throw-failure': noThrowFailureRule,
+  'no-throw-in-op': noThrowInOpRule,
   'no-throwing-parse': noThrowingParseRule,
   'no-top-level-await': noTopLevelAwaitRule,
   'no-unannotated-factory': noUnannotatedFactoryRule,

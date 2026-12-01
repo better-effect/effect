@@ -21,7 +21,7 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Added scenarios (same feature, our words):
   Scenario: the plugin object carries meta, rules, flat configs and the borrowed lists
     Given the exported plugin
-    Then meta has a name and a version, rules equal the registered rules plus the deprecated aliases of RULE_ALIASES
+    Then meta has a name and a version, rules equal the registered rules plus the deprecated aliases of RULE_ALIASES and RULE_REMOVALS
     And configs has the four presets, each a non-empty array of flat-config objects for the non-typed presets, registering the plugin under its prefix
   Scenario: presets are generated from the rows given to buildPresets
     Given a catalogue of two built rows and one backlog row
@@ -37,12 +37,12 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: every borrowed rule of every list has a non-empty agent note
 
   T-990 (integration, RED step): the 43 backlog rules are registered, so the members are pinned LITERALLY (a count alone hides a swap):
-  Scenario: recommended holds exactly the 50 listed rules, with the listed 19 at warn and the rest at error (T-1139: plus unwrap-at-edges and no-underscore-tag at error and no-unused-deps at warn; T-1503: plus no-renamed-api at error)
-  Scenario: strict holds recommended plus no-dynamic-span-name, no-leaky-failure-body, no-tag-on-data, no-unbounded-capacity, no-unlisted-secret, suggest-extract (56), all at error
-  Scenario: migrate-from-effect holds recommended plus race-semantics (T-1139), no-effect-import and the 15 migrate-* rules (67), all at error
+  Scenario: recommended holds exactly the 49 listed rules, with the listed 19 at warn and the rest at error (T-1139: plus unwrap-at-edges and no-underscore-tag at error and no-unused-deps at warn; T-1503: plus no-renamed-api at error)
+  Scenario: strict holds recommended plus no-dynamic-span-name, no-leaky-failure-body, no-tag-on-data, no-unbounded-capacity, no-unlisted-secret, suggest-extract (55), all at error
+  Scenario: migrate-from-effect holds recommended plus race-semantics (T-1139), no-effect-import and the 15 migrate-* rules (66), all at error
   Scenario: typed holds exactly the four needs-types rows
-  Scenario: internal holds strict plus core-mcwa-only and no-top-level-await (58), all at error
-  Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (48 and 65) with the preset levels, and nothing else
+  Scenario: internal holds strict plus core-mcwa-only and no-top-level-await (57), all at error
+  Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (47 and 64 plugin rows) plus the core borrowed entry no-empty (48 and 65) with the preset levels, and nothing else
   Scenario: the dropped explicit-concurrency is not registered, has no row and is in no preset
 
   Scenario: the three backlog rows (no-conflicting-dep-names, no-retry-if, no-effect-construct) are not registered and in no preset
@@ -66,7 +66,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import type { CatalogueRow } from '../src/catalogue.ts';
-import { RULE_ALIASES } from '../src/kit/rule-aliases.ts';
+import { RULE_ALIASES, RULE_REMOVALS } from '../src/kit/rule-aliases.ts';
 import { rules } from '../src/rules/index.ts';
 import { PLUGIN_PREFIX, borrowed, buildPresets, configs, plugin, presets } from '../src/presets.ts';
 import type { BorrowedRule, PluginPresetName, PresetRules } from '../src/presets.ts';
@@ -87,6 +87,11 @@ function fullId(id: string): string {
 function borrowedIds(): ReadonlySet<string> {
   return new Set(borrowed.repo.map((rule) => rule.id));
 }
+
+/** Core rules the presets configure without a plugin (borrowed.recommended ids with no namespace). */
+const CORE_BORROWED: ReadonlySet<string> = new Set(
+  borrowed.recommended.filter((rule) => !rule.id.includes('/')).map((rule) => rule.id),
+);
 
 function row(id: string): CatalogueRow {
   const found = CATALOGUE.find((candidate) => candidate.id === id);
@@ -249,7 +254,7 @@ describe('[presets] generated presets', () => {
     const built = row('no-pipe-chains');
     const migrate = row('migrate-gen');
     const backlog: CatalogueRow = {
-      ...row('no-throw-failure'),
+      ...row('no-throw-in-op'),
       id: 'future-rule',
       status: 'backlog',
     };
@@ -264,7 +269,7 @@ describe('[presets] generated presets', () => {
     expect(plugin.meta.name.length).toBeGreaterThan(0);
     expect(plugin.meta.version).toMatch(/^\d+\.\d+\.\d+/);
     expect(Object.keys(plugin.rules).sort()).toEqual(
-      [...Object.keys(rules), ...Object.keys(RULE_ALIASES)].sort(),
+      [...Object.keys(rules), ...Object.keys(RULE_ALIASES), ...Object.keys(RULE_REMOVALS)].sort(),
     );
     expect(plugin.borrowed).toBe(borrowed);
     for (const name of PRESET_NAMES) {
@@ -275,7 +280,11 @@ describe('[presets] generated presets', () => {
       for (const entry of entries) {
         expect(entry.plugins[PLUGIN_PREFIX], name).toBe(plugin);
         for (const id of Object.keys(entry.rules)) {
-          expect(id.startsWith(`${PLUGIN_PREFIX}/`) || borrowedIds().has(id), id).toBe(true);
+          // Plugin rows carry the prefix; core borrowed entries (no-empty, DL-85) are config-only and have none.
+          expect(
+            id.startsWith(`${PLUGIN_PREFIX}/`) || borrowedIds().has(id) || CORE_BORROWED.has(id),
+            id,
+          ).toBe(true);
         }
       }
     }
@@ -381,7 +390,6 @@ const RECOMMENDED_IDS: readonly string[] = [
   'no-detached-work',
   'no-duration-string',
   'no-effect-data-shape',
-  'no-empty-catch',
   'no-escaping-lease-value',
   'no-fail-without-return',
   'no-floating-op',
@@ -406,7 +414,7 @@ const RECOMMENDED_IDS: readonly string[] = [
   'no-signal-swallow',
   'no-suspicious-duration',
   'no-name-class-mismatch',
-  'no-throw-failure',
+  'no-throw-in-op',
   'no-throwing-parse',
   'no-unannotated-factory',
   'no-unbounded-repeat',
@@ -496,8 +504,8 @@ function plainIds(rulesOfPreset: PresetRules): string[] {
 }
 
 describe('[presets] literal member lists (T-990 drift test)', () => {
-  it('[presets] recommended holds exactly the listed rules (50) with the listed warnings', () => {
-    expect(RECOMMENDED_IDS).toHaveLength(50);
+  it('[presets] recommended holds exactly the listed rules (49) with the listed warnings', () => {
+    expect(RECOMMENDED_IDS).toHaveLength(49);
     expect(plainIds(presets.recommended)).toEqual(sorted(RECOMMENDED_IDS));
     for (const id of RECOMMENDED_IDS) {
       expect(presets.recommended[fullId(id)], id).toBe(
@@ -508,7 +516,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
 
   it('[presets] strict holds recommended plus the six strict rows, all at error', () => {
     expect(plainIds(presets.strict)).toEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(56);
+    expect(Object.keys(presets.strict)).toHaveLength(55);
     expect(new Set(Object.values(presets.strict))).toEqual(new Set(['error']));
   });
 
@@ -517,7 +525,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(plainIds(presets['migrate-from-effect'])).toEqual(
       sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
     );
-    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(67);
+    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(66);
     expect(new Set(Object.values(presets['migrate-from-effect']))).toEqual(new Set(['error']));
   });
 
@@ -529,7 +537,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(plainIds(presets.internal)).toEqual(
       sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA, ...INTERNAL_EXTRA]),
     );
-    expect(Object.keys(presets.internal)).toHaveLength(58);
+    expect(Object.keys(presets.internal)).toHaveLength(57);
     expect(new Set(Object.values(presets.internal))).toEqual(new Set(['error']));
   });
 
@@ -542,12 +550,19 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       const expected = sorted(ids.filter((id) => !TYPES_ROWS.includes(id)));
       const json = oxlintJson(name).rules;
       expect(
-        sorted(Object.keys(json).map((id) => id.slice(`${PLUGIN_PREFIX}/`.length))),
+        sorted(
+          Object.keys(json)
+            .filter((id) => id.startsWith(`${PLUGIN_PREFIX}/`))
+            .map((id) => id.slice(`${PLUGIN_PREFIX}/`.length)),
+        ),
         name,
       ).toEqual(expected);
+      // The core borrowed entry is written next to the plugin rows, with its options (DL-85).
+      expect(json['no-empty'], name).toEqual(['error', { allowEmptyCatch: false }]);
       for (const id of expected)
         expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
     }
+    // 47 and 64 plugin rows, plus the core borrowed entry no-empty (48 and 65).
     expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(48);
     expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(65);
   });
@@ -618,6 +633,8 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     const built = CATALOGUE.filter((r) => r.status === 'built' && r.kind !== 'borrowed').map(
       (r) => r.id,
     );
+    // The removed rule `no-empty-catch` is a deprecated stand-in from RULE_REMOVALS (DL-85), not in `rules`.
+    expect(Object.keys(rules)).not.toContain('no-empty-catch');
     expect(sorted(Object.keys(rules))).toEqual(sorted(built));
     expect(built).toHaveLength(Object.keys(rules).length);
   });

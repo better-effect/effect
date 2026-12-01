@@ -17,6 +17,7 @@ export { shield } from './shield.ts';
 export { NamedError, Timeout } from './named-error.ts';
 export type { NamedErrorConstructor } from './named-error.ts';
 export { timeout } from './timeout.ts';
+export { unreachable } from './unreachable.ts';
 export { map, mapError, tap, orElse } from './transform.ts';
 export type {
   AllOptions,

@@ -26,7 +26,7 @@
     "@better-effect/no-nonexhaustive-switch": "error",
     "@better-effect/no-duplicate-error-name": "error",
     "@better-effect/no-fail-without-return": "error",
-    "@better-effect/no-throw-failure": "error",
+    "@better-effect/no-throw-in-op": "error",
     "@better-effect/no-nested-run": "error",
     "@better-effect/no-instanceof-failure": "error",
     "@better-effect/no-name-class-mismatch": "error",
@@ -51,7 +51,6 @@
     "@better-effect/no-floating-spawn": "error",
     "@better-effect/no-detached-work": "error",
     "@better-effect/loop-checks-signal": "error",
-    "@better-effect/no-empty-catch": "error",
     "@better-effect/no-catch-all-in-op": "error",
     "@better-effect/no-shared-op-state": "error",
     "@better-effect/name-your-ops": "error",
@@ -70,6 +69,12 @@
     "@better-effect/unwrap-at-edges": "error",
     "@better-effect/no-renamed-api": "error",
     "@better-effect/no-underscore-tag": "error",
-    "@better-effect/no-unused-deps": "error"
+    "@better-effect/no-unused-deps": "error",
+    "no-empty": [
+      "error",
+      {
+        "allowEmptyCatch": false
+      }
+    ]
   }
 }
