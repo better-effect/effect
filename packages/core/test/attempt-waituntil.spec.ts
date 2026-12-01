@@ -8,8 +8,10 @@ Feature: core/attempt-waituntil
   Governing rules: DL-108 (`attempt` counts from 1 on the context), DL-102 (`waitUntil(op)` on the op context; op only; owned by the host through a sink on the run context; errors seen, never lost), DL-27 (`run` never rejects), CC-02 (cancellation), CC-15 (named defaults).
   Reading notes:
   - Calling an op directly, `op(deps, ctx)`, is the call protocol (it resolves a Result and rejects with a defect or the abort reason). `run` is the edge.
-  - The sink is the field `waitUntil` of the run context: `waitUntil?: (work: Promise<unknown>) => void`. The Workers recipe passes the platform's own `ctx.waitUntil`. The `work` promise starts at once and NEVER rejects: it resolves to the Result of the detached op (ok, failure, defect or aborted).
+  - The sink is the field `waitUntil` of the run context: `waitUntil?: (work: Promise<Result<unknown, unknown>>) => void`. The Workers recipe passes the platform's own `ctx.waitUntil`. The `work` promise starts at once and NEVER rejects: it resolves to the Result of the detached op (ok, failure, defect or aborted).
   - Without a sink, `run` installs a joining sink: the run resolves with the parent's result only after all detached work has settled. Nothing is left unowned.
+  - The join list belongs to the caller's own context object (the object is kept, as the frozen run spec [B-Effect-coreconc01-06] requires); `run` does not hand the op a copy.
+  - Pending user points, NOT pinned here (see ⚑ S4-15-1, S4-15-2 and the Opus review): the signal that detached work gets (fresh or the owner's shutdown signal; only "not aborted by the parent" is pinned), whether the abort of a `run` that has no sink stops detached work, a direct call without any sink (TypeError or not), and `waitUntil` after the op has settled (throw or not).
   - Capacity and the shutdown deadline are named defaults of the sink owner (the wire background scope, a later task), not of core. Core only passes a refusal from the sink through.
   - Spans: core has no span mechanism; "attempt in spans" belongs to the otel/schedule tasks (T-1516). Not covered here.
   - Fixtures: class Boom extends NamedError-like Error; deferred, gate helpers from test/support.
@@ -31,7 +33,7 @@ Feature: core/attempt-waituntil
 
   @DL-108
   Scenario: the attempt does not change during one run
-    Given a body that reads ctx.attempt, awaits a sleep, and reads it again
+    Given a body that reads `ctx.attempt` from the context object, awaits a sleep, and reads `ctx.attempt` from the same object again
     When it runs with { attempt: 2 }
     Then both readings are 2
 
@@ -136,11 +138,45 @@ Feature: core/attempt-waituntil
     When I run it with { waitUntil: sink }
     Then the run resolves ok(1) while the deferred is still open
 
+  @DL-102 @DL-108
+  Scenario: the detached op sees attempt 1
+    Given a parent running with { attempt: 3, waitUntil: sink } and a detached op that returns ctx.attempt
+    When the parent calls ctx.waitUntil(detached)
+    Then the work promise resolves { kind: 'ok', value: 1 }
+
+  @DL-102
+  Scenario: a sub-op started with `use` reaches the same sink
+    Given a parent that awaits use(child), and a child that calls ctx.waitUntil(detached)
+    When the parent runs with a recording sink
+    Then the sink received exactly one promise, and it resolves to the detached Result
+
+  @DL-102
+  Scenario: without a sink, run also waits for detached work that a `use` child started
+    Given the same parent and child, and a detached op that waits on a deferred
+    When I run the parent with no waitUntil in the context
+    Then the run promise stays pending after the parent returned
+    And after the deferred is resolved it resolves with the parent's result
+
+  @DL-102
+  Scenario: without a sink, run also waits for detached work that was started during the join
+    Given a detached op that waits on a first deferred, then calls ctx.waitUntil(inner), where inner waits on a second deferred
+    When I run a parent that detached it, with no waitUntil in the context, and resolve the first deferred
+    Then the run promise is still pending
+    And after the second deferred is resolved it resolves with the parent's result
+
+  @DL-102 @B-Effect-coreconc01-06
+  Scenario: the join keeps the caller's context object
+    Given a plain op function that records the context it receives and then runs an op that detaches work
+    When I run it with my own context object and no waitUntil
+    Then the recorded context is that very object
+    And the run still waits for the detached work
+
   @DL-102 @compile-time
   Scenario: only an op is accepted
     When I pass a Promise or a plain function to ctx.waitUntil
     Then the compiler reports an error on each call
     And passing an op compiles, whatever its error type, when its deps are declared by the context
+    And passing an op whose deps the context does not declare is a compile error
 Unit tests are generated from this BDD description.
 */
 
@@ -150,6 +186,7 @@ import { describe, expect, it } from "@rstest/core";
 import { op } from "../src/op.ts";
 import { run } from "../src/run.ts";
 import { Tagged } from "../src/tagged.ts";
+import type { Result } from "../src/result.ts";
 import type { Op, RunContext } from "../src/types.ts";
 import { deferred } from "./support/deferred.ts";
 import { manualClock } from "./support/manual-clock.ts";
@@ -158,12 +195,13 @@ import { collectUnhandled, settledProbe } from "./support/unhandled.ts";
 
 class NotFound extends Tagged("NotFound")<{ id: string }> {}
 
-type Sink = (work: Promise<unknown>) => void;
+type Work = Promise<Result<unknown, unknown>>;
+type Sink = (work: Work) => void;
 function recordingSink(): {
   readonly sink: Sink;
-  readonly seen: Promise<unknown>[];
+  readonly seen: Work[];
 } {
-  const seen: Promise<unknown>[] = [];
+  const seen: Work[] = [];
   return {
     sink: (work) => {
       seen.push(work);
@@ -197,12 +235,12 @@ describe("core/attempt-waituntil", () => {
 
   it("[DL-108] the attempt does not change during one run", async () => {
     const clock = manualClock();
-    const twice = op("twice")(async ({ attempt, sleep }) => {
-      const before = attempt;
-      const waiting = sleep(10);
+    const twice = op("twice")(async (ctx) => {
+      const before = ctx.attempt;
+      const waiting = ctx.sleep(10);
       await clock.advance(10);
       await waiting;
-      return [before, attempt];
+      return [before, ctx.attempt];
     });
     const ctx: Ctx = { attempt: 2, clock };
     expect(await twice({}, ctx)).toEqual({ kind: "ok", value: [2, 2] });
@@ -258,7 +296,7 @@ describe("core/attempt-waituntil", () => {
     expect(seenDuringCall).toBe(1);
     expect(seen[0]).toBeInstanceOf(Promise);
     expect(startedDuringCall).toBe(true);
-    expect(settledProbe(seen[0] as Promise<unknown>).isDone()).toBe(false);
+    expect(settledProbe(seen[0] as Work).isDone()).toBe(false);
     gate.resolve();
     await seen[0];
   });
@@ -473,19 +511,126 @@ describe("core/attempt-waituntil", () => {
       kind: "ok",
       value: 1,
     });
-    expect(settledProbe(seen[0] as Promise<unknown>).isDone()).toBe(false);
+    expect(settledProbe(seen[0] as Work).isDone()).toBe(false);
     gate.resolve();
     await seen[0];
   });
 
+  it("[DL-102] the detached op sees attempt 1", async () => {
+    const { sink, seen } = recordingSink();
+    const detached = op("detached")(({ attempt }) => Promise.resolve(attempt));
+    const parent = op("parent")(({ waitUntil, attempt }) => {
+      waitUntil(detached);
+      return Promise.resolve(attempt);
+    });
+    const ctx: Ctx = { attempt: 3, waitUntil: sink };
+    expect(await parent({}, ctx)).toEqual({ kind: "ok", value: 3 });
+    expect(await seen[0]).toEqual({ kind: "ok", value: 1 });
+  });
+
+  it("[DL-102] a sub-op started with use reaches the same sink", async () => {
+    const { sink, seen } = recordingSink();
+    const detached = op("detached")(() => Promise.resolve("later"));
+    const child = op("child")(({ waitUntil }) => {
+      waitUntil(detached);
+      return Promise.resolve(null);
+    });
+    const parent = op("parent")(async ({ use }) => {
+      await use(child);
+      return "parent";
+    });
+    expect(await parent({}, { waitUntil: sink } as Ctx)).toEqual({
+      kind: "ok",
+      value: "parent",
+    });
+    expect(seen.length).toBe(1);
+    expect(await seen[0]).toEqual({ kind: "ok", value: "later" });
+  });
+
+  it("[DL-102] without a sink, run also waits for detached work that a use child started", async () => {
+    const gate = deferred<void>();
+    const detached = op("detached")(async () => {
+      await gate.promise;
+    });
+    const child = op("child")(({ waitUntil }) => {
+      waitUntil(detached);
+      return Promise.resolve(null);
+    });
+    const parent = op("parent")(async ({ use }) => {
+      await use(child);
+      return "parent";
+    });
+    const running = run(parent, {});
+    const probe = settledProbe(running);
+    await flushAll();
+    expect(probe.isDone()).toBe(false);
+    gate.resolve();
+    expect(await running).toEqual({ kind: "ok", value: "parent" });
+  });
+
+  it("[DL-102] without a sink, run also waits for detached work that was started during the join", async () => {
+    const first = deferred<void>();
+    const second = deferred<void>();
+    const inner = op("inner")(async () => {
+      await second.promise;
+    });
+    const outer = op("outer")(async ({ waitUntil }) => {
+      await first.promise;
+      waitUntil(inner);
+    });
+    const parent = op("parent")(({ waitUntil }) => {
+      waitUntil(outer);
+      return Promise.resolve("parent");
+    });
+    const running = run(parent, {});
+    const probe = settledProbe(running);
+    await flushAll();
+    first.resolve();
+    await flushAll();
+    expect(probe.isDone()).toBe(false);
+    second.resolve();
+    expect(await running).toEqual({ kind: "ok", value: "parent" });
+  });
+
+  it("[B-Effect-coreconc01-06] the join keeps the caller’s context object", async () => {
+    const gate = deferred<void>();
+    const detached = op("detached")(async () => {
+      await gate.promise;
+    });
+    const inner = op("inner")(({ waitUntil }) => {
+      waitUntil(detached);
+      return Promise.resolve(1);
+    });
+    const seenContexts: unknown[] = [];
+    const spy: Op<number, never> = (deps, received) => {
+      seenContexts.push(received);
+      return inner(deps, received);
+    };
+    const ctx: Ctx = {};
+    const running = run(spy, {}, ctx);
+    const probe = settledProbe(running);
+    await flushAll();
+    expect(seenContexts).toHaveLength(1);
+    expect(seenContexts[0]).toBe(ctx);
+    expect(probe.isDone()).toBe(false);
+    gate.resolve();
+    expect(await running).toEqual({ kind: "ok", value: 1 });
+  });
+
   it("[DL-102] only an op is accepted", async () => {
     const fine = op("fine")(() => Promise.resolve(1));
+    const failing = op<{ errors: NotFound }>("failing")(({ fail }) =>
+      fail(new NotFound({ id: "x" })),
+    );
+    const needsTag = op<{ deps: { tag: string } }>("needsTag")(({ deps }) =>
+      Promise.resolve(deps.tag),
+    );
     const { sink, seen } = recordingSink();
     const parent = op("parent")(({ waitUntil }) => {
       waitUntil(fine);
       return Promise.resolve(null);
     });
-    // Never called: only the compiler looks at these two bodies.
+    // Never called: only the compiler looks at these bodies.
     const refused = op("refused")(({ waitUntil }) => {
       // @ts-expect-error a promise is not an op
       waitUntil(Promise.resolve(1));
@@ -493,7 +638,33 @@ describe("core/attempt-waituntil", () => {
       waitUntil(() => 1);
       return Promise.resolve(null);
     });
+    const typedError = op("typedError")(({ waitUntil }) => {
+      waitUntil(failing);
+      return Promise.resolve(null);
+    });
+    const missingDeps = op("missingDeps")(({ waitUntil }) => {
+      // @ts-expect-error the context declares no deps, the detached op needs { tag }
+      waitUntil(needsTag);
+      return Promise.resolve(null);
+    });
+    const wrongDeps = op<{ deps: { other: number } }>("wrongDeps")(({
+      waitUntil,
+    }) => {
+      // @ts-expect-error the context declares { other }, the detached op needs { tag }
+      waitUntil(needsTag);
+      return Promise.resolve(null);
+    });
+    const declaredDeps = op<{ deps: { tag: string } }>("declaredDeps")(({
+      waitUntil,
+    }) => {
+      waitUntil(needsTag);
+      return Promise.resolve(null);
+    });
     expect(typeof refused).toBe("function");
+    expect(typeof typedError).toBe("function");
+    expect(typeof missingDeps).toBe("function");
+    expect(typeof wrongDeps).toBe("function");
+    expect(typeof declaredDeps).toBe("function");
     await parent({}, { waitUntil: sink } as Ctx);
     expect(seen.length).toBe(1);
   });
