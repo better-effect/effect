@@ -48,7 +48,7 @@
     },
     {
       "files": [
-        "packages/core/src/tagged.ts",
+        "packages/core/src/named-error.ts",
         "packages/test/src/expect.ts",
         "packages/cli/src/**",
         "tools/scripts/**"
@@ -65,6 +65,12 @@
       ],
       "rules": {
         "@better-effect/no-empty-catch": "off"
+      }
+    },
+    {
+      "files": ["packages/core/test/unreachable.spec.ts"],
+      "rules": {
+        "import/no-namespace": "off"
       }
     },
     {

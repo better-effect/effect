@@ -346,20 +346,20 @@ export function safe(text: string): number {
 
 ## T-1128 (H7, REPLAN-h7 wave 7): the `name` discriminant
 
-Task T-1128 (DL-58, PC-118, DV-35; catalogue text from T-1120, kit keys from T-1121). Detection does not read any tag key: it judges the `catch` block only, so failure classes written for H7 (`class NotFound extends Tagged('NotFound')<{ id: string }> {}`, reads of `e.name`) and old code (reads of `e._tag`) are judged the same. What changes is the text of `emptyCatch`: its fix names `recover` keyed by the error `name`, not by tag. The suggestion output does not change.
+Task T-1128 (DL-58, PC-118, DV-35; catalogue text from T-1120, kit keys from T-1121). Detection does not read any tag key: it judges the `catch` block only, so failure classes written for H7 (`class NotFound extends NamedError('NotFound')<{ id: string }> {}`, reads of `e.name`) and old code (reads of `e._tag`) are judged the same. What changes is the text of `emptyCatch`: its fix names `recover` keyed by the error `name`, not by tag. The suggestion output does not change.
 
 ```gherkin
 @rule:no-empty-catch @h7 @DL-58 @fix:suggest @QG-10
 Scenario: an empty catch next to an H7 failure class is reported and the suggestion rethrows
-  Given a file that declares `class NotFound extends Tagged('NotFound')<{ id: string }> {}`
+  Given a file that declares `class NotFound extends NamedError('NotFound')<{ id: string }> {}`
   And a `try` whose `catch (e) {}` is empty
   When the rule runs
   Then it reports `emptyCatch` at 7:5 covering "catch"
   And applying suggestion `rethrow` gives `catch (e) { throw e; }`
 ```
 ```ts
-import { Tagged } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+import { NamedError } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 declare function load(): NotFound;
 export function run(): void {
   try {
@@ -900,8 +900,8 @@ const invalid: InvalidCase[] = [
   {
     name: '[no-empty-catch] an empty catch next to an H7 failure class is reported and the suggestion rethrows',
     code: lines(
-      "import { Tagged } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "import { NamedError } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
       'declare function load(): NotFound;',
       'export function run(): void {',
       '  try {',
@@ -914,8 +914,8 @@ const invalid: InvalidCase[] = [
         {
           messageId: 'rethrow',
           output: lines(
-            "import { Tagged } from '@better-effect/core';",
-            "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+            "import { NamedError } from '@better-effect/core';",
+            "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
             'declare function load(): NotFound;',
             'export function run(): void {',
             '  try {',

@@ -1,9 +1,9 @@
 // ParseError and formatIssues.
-import { Tagged } from '@better-effect/core';
-import type { TaggedConstructor } from '@better-effect/core';
+import { NamedError } from '@better-effect/core';
+import type { NamedErrorConstructor } from '@better-effect/core';
 import type { FormatIssuesOptions, Issue } from './types.ts';
 
-const ParseErrorBase: TaggedConstructor<'ParseError'> = Tagged('ParseError');
+const ParseErrorBase: NamedErrorConstructor<'ParseError'> = NamedError('ParseError');
 
 export class ParseError extends ParseErrorBase<{
   readonly issues: readonly Issue[];

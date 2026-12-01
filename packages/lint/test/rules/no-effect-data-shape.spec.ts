@@ -12,7 +12,7 @@ Rule contract:
   - the other side of `===`, `!==`, `==` or `!=` when one side is a member access `<expr>._tag` (either order);
   - the test of a `case` clause of `switch (<expr>._tag)`;
   - the literal type of a property named `_tag` in a type literal or interface (`type Opt = { _tag: 'Some' }`), because the declaration keeps the shape alive.
-- Option `allowTags` (string array, exported default `DEFAULT_ALLOW_TAGS = []`): tag values to leave alone, for a project that names its own failures `Failure` or `Success` (for example a `Tagged('Failure')` class). A custom array replaces the default.
+- Option `allowTags` (string array, exported default `DEFAULT_ALLOW_TAGS = []`): tag values to leave alone, for a project that names its own failures `Failure` or `Success` (for example a `NamedError('Failure')` class). A custom array replaces the default.
 - Not reported: other tag values (`'NotFound'`, a project's own failure tags), the key `kind` or any other key, a non-literal tag value (`{ _tag: tag }`), calls of Effect's `Option.some(...)` and similar (`no-effect-import` and the `migrate-*` rules own those), strings equal to a tag outside the positions above, comments.
 
 ```gherkin
@@ -170,7 +170,7 @@ Feature: yagni-effect/no-effect-data-shape
     Given the rule option { allowTags: ['Failure'] }
     And the source
       """ts
-      class Failure extends Tagged('Failure')<{}> {}
+      class Failure extends NamedError('Failure')<{}> {}
       const a = { _tag: 'Failure' }
       const b = { _tag: 'Some' }
       """
@@ -219,7 +219,10 @@ const lines = (...rows: string[]): string => rows.join('\n');
 type Pos = readonly [line: number, column: number];
 
 function valid1(name: string, body: readonly string[], head: readonly string[] = []): ValidCase {
-  return { name: `[no-effect-data-shape] ${name}`, code: lines(...head, ...body) };
+  return {
+    name: `[no-effect-data-shape] ${name}`,
+    code: lines(...head, ...body),
+  };
 }
 
 function invalid1(
@@ -333,7 +336,7 @@ const invalid: InvalidCase[] = [
   invalid1(
     "allowTags exempts the project's own tag with the same name",
     [
-      "class Failure extends Tagged('Failure')<{}> {}",
+      "class Failure extends NamedError('Failure')<{}> {}",
       "const a = { _tag: 'Failure' }",
       "const b = { _tag: 'Some' }",
     ],

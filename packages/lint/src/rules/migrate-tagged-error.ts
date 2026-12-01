@@ -89,7 +89,7 @@ function isSchemaTaggedError(callee: unknown, bindings: Bindings): boolean {
   return inner?.module === 'Schema' && inner.member === 'TaggedError';
 }
 
-/** Rewrites Effect tagged errors and data classes into `Tagged(tag)` classes and plain classes. */
+/** Rewrites Effect tagged errors and data classes into `NamedError(tag)` classes and plain classes. */
 export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
   name: 'migrate-tagged-error',
   meta: {
@@ -103,7 +103,8 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
       },
     ],
     docs: {
-      description: 'Replace Effect tagged error and data classes with Tagged and plain classes.',
+      description:
+        'Replace Effect tagged error and data classes with NamedError and plain classes.',
       url: guideUrl('tagged-errors'),
     },
     messages: messagesOf('migrate-tagged-error'),
@@ -163,7 +164,7 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
           'autoTaggedError',
           start,
           end,
-          emittedName(context.sourceCode, 'Tagged'),
+          emittedName(context.sourceCode, 'NamedError'),
         );
       } else if (isDataMember(used, 'TaggedClass')) {
         visitTaggedClass(klass, superClass);
@@ -189,7 +190,7 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
         'autoDataError',
         start,
         end,
-        `${emittedName(context.sourceCode, 'Tagged')}('${name}')`,
+        `${emittedName(context.sourceCode, 'NamedError')}('${name}')`,
       );
     };
     const visitClass = (node: Node): void => {

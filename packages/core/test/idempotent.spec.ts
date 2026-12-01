@@ -116,7 +116,7 @@ import type { Idempotent } from '../src/idempotent.ts';
 import { op } from '../src/op.ts';
 import { run } from '../src/run.ts';
 import { settle } from '../src/outcome.ts';
-import { Timeout } from '../src/tagged.ts';
+import { Timeout } from '../src/named-error.ts';
 import { timeout } from '../src/timeout.ts';
 import { map, mapError, tap } from '../src/transform.ts';
 import type { Op, RunContext } from '../src/types.ts';
@@ -242,7 +242,9 @@ describe('core/idempotent', () => {
   });
 
   it('[DL-48 D-H7-10] timeout with a fallback does not keep the mark', () => {
-    const wrapped = timeout(idempotent(fetchRow), 100, { orElse: () => fetchRow });
+    const wrapped = timeout(idempotent(fetchRow), 100, {
+      orElse: () => fetchRow,
+    });
     expect('idempotent' in wrapped).toBe(false);
     expectNotAssignable<Idempotent, typeof wrapped>();
   });

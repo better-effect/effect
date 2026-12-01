@@ -32,7 +32,7 @@ Feature: core/airlock-retry (types)
     And TransientAirlockOptions is not assignable to AirlockOptions (its retry is a policy)
 
   Scenario: FailureClass and TransientClass are exported types
-    Then a Tagged class is a FailureClass, and a Tagged class with the flag is a TransientClass
+    Then a NamedError class is a FailureClass, and a NamedError class with the flag is a TransientClass
 ```
 
 Unit tests are generated from this BDD description.
@@ -47,7 +47,7 @@ import type {
   TransientAirlockOptions,
   TransientClass,
 } from '../src/airlock.ts';
-import { Tagged } from '../src/tagged.ts';
+import { NamedError } from '../src/named-error.ts';
 import type { Op } from '../src/types.ts';
 import {
   expectAssignable,
@@ -56,11 +56,11 @@ import {
   typeOnly,
 } from './support/expect-type.ts';
 
-class ConnectionLost extends Tagged('ConnectionLost')<{ cause: unknown }> {
+class ConnectionLost extends NamedError('ConnectionLost')<{ cause: unknown }> {
   readonly transient = true as const;
 }
-class QueryFailed extends Tagged('QueryFailed')<{ cause: unknown }> {}
-class NotSafe extends Tagged('NotSafe')<{ cause: unknown }> {
+class QueryFailed extends NamedError('QueryFailed')<{ cause: unknown }> {}
+class NotSafe extends NamedError('NotSafe')<{ cause: unknown }> {
   readonly transient = false as const;
 }
 
@@ -77,9 +77,17 @@ typeOnly(() => {
 
   const retried = airlock({ classify, transient: [ConnectionLost] });
   expectType<Op<number, QueryFailed>>()(retried(call));
-  const withPolicy = airlock({ classify, transient: [ConnectionLost], retry: policy });
+  const withPolicy = airlock({
+    classify,
+    transient: [ConnectionLost],
+    retry: policy,
+  });
   expectType<Op<number, QueryFailed>>()(withPolicy(call));
-  const withEmpty = airlock({ classify, transient: [ConnectionLost], retry: {} });
+  const withEmpty = airlock({
+    classify,
+    transient: [ConnectionLost],
+    retry: {},
+  });
   expectType<Op<number, QueryFailed>>()(withEmpty(call));
 
   const kept = airlock({ classify, transient: [ConnectionLost], retry: false });

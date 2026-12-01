@@ -67,11 +67,12 @@ Rules of the migrate-from-effect preset:
 - no-platform-duplicate
 - no-promise-all-in-op
 - no-raw-throwing-call
+- no-renamed-api
 - no-result-in-factory
 - no-shared-op-state
 - no-signal-swallow
 - no-suspicious-duration
-- no-throw-failure
+- no-throw-in-op
 - no-throwing-parse
 - no-unannotated-factory
 - no-unbounded-repeat

@@ -17,7 +17,9 @@ export interface FailureScope {
   readonly names: CoreNames;
 }
 
-const TAGGED = 'Tagged';
+const NAMED_ERROR = 'NamedError';
+/** The old name of the factory; recognised for one release (DL-123). */
+const OLD_NAME = 'Tagged';
 
 function isEffectData(node: unknown, member: string, bindings: FailureScope['bindings']): boolean {
   if (!isRecord(node)) return false;
@@ -26,14 +28,19 @@ function isEffectData(node: unknown, member: string, bindings: FailureScope['bin
   return used?.module === 'Data' && used.member === member;
 }
 
-/** True for a call of core `Tagged`, imported or written bare (a file that is not migrated yet has no import). */
+/** True for a call of core `NamedError` (or `Tagged`), imported or written bare (a file that is not migrated yet has no import). */
 function isTaggedCall(callee: unknown, names: CoreNames): boolean {
   if (!isRecord(callee)) return false;
-  if (callee['type'] === 'Identifier' && isEmitted(callee['name'], TAGGED)) return true;
-  return coreExportOf(callee, names) === TAGGED;
+  if (
+    callee['type'] === 'Identifier' &&
+    (isEmitted(callee['name'], NAMED_ERROR) || isEmitted(callee['name'], OLD_NAME))
+  )
+    return true;
+  const exported = coreExportOf(callee, names);
+  return exported === NAMED_ERROR || exported === OLD_NAME;
 }
 
-/** True when the class extends `Data.TaggedError(..)`, `Data.Error` or core `Tagged(..)` (with or without the trailing call). */
+/** True when the class extends `Data.TaggedError(..)`, `Data.Error` or core `NamedError(..)` (with or without the trailing call). */
 export function isFailureClass(
   cls: NodeRecord,
   bindings: FailureScope['bindings'],

@@ -1,6 +1,6 @@
-import { Tagged, airlock, run } from '@better-effect/core';
+import { NamedError, airlock, run } from '@better-effect/core';
 
-class StoreError extends Tagged('store-error')<{ readonly cause: unknown }> {}
+class StoreError extends NamedError('store-error')<{ readonly cause: unknown }> {}
 
 // One airlock per boundary: it maps whatever the promise API throws to a typed error.
 const fromStore = airlock({ classify: (thrown) => new StoreError({ cause: thrown }) });

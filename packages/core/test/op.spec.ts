@@ -15,7 +15,7 @@ Feature: core/op
   its body has settled; an abort is a request (DL-15 guarantee 3, CC-02 rules 2 to 4, DV-06, DL-17).
   Every body in a @phase3 abort scenario that ignores its signal is released by a gate the scenario opens (or
   rejects) itself, so no spec can hang.
-  Fixtures: class NotFound extends Tagged('NotFound')<{ id: string }> {}; class ConfigError extends Tagged('ConfigError')<{ path: string; message: string }> {}.
+  Fixtures: class NotFound extends NamedError('NotFound')<{ id: string }> {}; class ConfigError extends NamedError('ConfigError')<{ path: string; message: string }> {}.
 
   # ---------------------------------------------------------------- laziness and repeatability
 
@@ -140,7 +140,7 @@ Feature: core/op
       | undefined                  |
       | null                       |
       | 0                          |
-      | a Tagged failure instance  |
+      | a NamedError failure instance  |
       | a frozen plain object      |
 
   @B-Effect-coreconc01-75 @S-core-04 @upstream:Effect.test.ts:2166
@@ -213,7 +213,7 @@ Feature: core/op
 
   @B-TextDiff-coreother04-01 @D-57 @upstream:TextDiff.test.ts:118
   Scenario: a patch that does not match ends as a typed failure
-    Given class PatchRejected extends Tagged('PatchRejected')<{ file: string }> {}
+    Given class PatchRejected extends NamedError('PatchRejected')<{ file: string }> {}
     And a patch op for file "a.txt" that compares the expected context line "x" with the actual line "y" and returns fail(new PatchRejected({ file: "a.txt" }))
     When I settle the op
     Then the outcome is kind "failure", error.name is "PatchRejected" and error.file is "a.txt"
@@ -233,12 +233,12 @@ Feature: core/op
 
   @B-Migrator-coreother03-01 @D-57 @Q-B-coreother03-01 @upstream:Migrator.test.ts:115
   Scenario: a failing migration file import is a typed failure, not a defect
-    Given class MigrationFailed extends Tagged('MigrationFailed')<{ file?: string; cause: unknown }> {}
+    Given class MigrationFailed extends NamedError('MigrationFailed')<{ file?: string; cause: unknown }> {}
     And a migrate op whose file importer throws new Error("cannot import") for the file "001-init"
     And the op catches that throw inside a try/catch and returns fail(new MigrationFailed({ file: "001-init", cause }))
     When I settle the op
     Then the outcome is kind "failure", error.name is "MigrationFailed", error.file is "001-init" and error.cause is the importer's Error
-    # the ledger row calls the field "name"; a Tagged field named name would shadow the Error name, so the recipe uses "file" (see Findings)
+    # the ledger row calls the field "name"; a NamedError field named name would shadow the Error name, so the recipe uses "file" (see Findings)
 
   @B-Migrator-coreother03-01 @Q-B-coreother03-01
   Scenario: a path that cannot become a module URL fails without a name
@@ -494,7 +494,7 @@ Feature: core/op
   Scenario: a stack is captured only when a failure is created
     Given the same counting Error subclass and a body that returns fail(new NotFound({ id: "1" }))
     When the op runs
-    Then exactly one Error was constructed (the Tagged failure)
+    Then exactly one Error was constructed (the NamedError failure)
     And a body that throws new Error("x") adds exactly the one that user code created
 
   @B-Effect-coreconc02-01 @S-core-07
@@ -511,16 +511,22 @@ import { err, ok } from '../src/result.ts';
 import type { Result } from '../src/result.ts';
 import type { Clock, Op, RunContext } from '../src/types.ts';
 import { op } from '../src/op.ts';
-import { Tagged } from '../src/tagged.ts';
+import { NamedError } from '../src/named-error.ts';
 import { deferred } from './support/deferred.ts';
 import { abortListenerCount } from './support/listeners.ts';
 import { manualClock } from './support/manual-clock.ts';
 import { settledPlain, untilAborted } from './support/ops.ts';
 
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
-class ConfigError extends Tagged('ConfigError')<{ path: string; message: string }> {}
-class PatchRejected extends Tagged('PatchRejected')<{ file: string }> {}
-class MigrationFailed extends Tagged('MigrationFailed')<{ file?: string; cause: unknown }> {}
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
+class ConfigError extends NamedError('ConfigError')<{
+  path: string;
+  message: string;
+}> {}
+class PatchRejected extends NamedError('PatchRejected')<{ file: string }> {}
+class MigrationFailed extends NamedError('MigrationFailed')<{
+  file?: string;
+  cause: unknown;
+}> {}
 
 /** Throws any value untouched (an Error is not required for the defect path). */
 function throwValue(value: unknown): never {
@@ -780,14 +786,17 @@ describe('core/op', () => {
       await use(sub);
       return throwValue('late');
     });
-    expect(await settle(main, NONE)).toEqual({ kind: 'defect', defect: 'late' });
+    expect(await settle(main, NONE)).toEqual({
+      kind: 'defect',
+      defect: 'late',
+    });
   });
 
   const thrownValues: readonly (readonly [string, () => unknown])[] = [
     ['undefined', () => undefined],
     ['null', () => null],
     ['0', () => 0],
-    ['a Tagged failure instance', () => new NotFound({ id: 't' })],
+    ['a NamedError failure instance', () => new NotFound({ id: 't' })],
     ['a frozen plain object', () => Object.freeze({ frozen: true })],
   ];
   for (const [label, make] of thrownValues) {
@@ -1350,7 +1359,10 @@ describe('core/op', () => {
       log.push('after sleep');
       return 1;
     });
-    const outcome = await settle(main, NONE, { signal: controller.signal, clock });
+    const outcome = await settle(main, NONE, {
+      signal: controller.signal,
+      clock,
+    });
     expect(outcome).toEqual({ kind: 'aborted', reason: 'stop' });
     expect(log).toEqual([]);
   });
@@ -1408,13 +1420,19 @@ describe('core/op', () => {
       });
       const calling = rejecting(NONE, { signal: callController.signal });
       calling.catch(() => undefined);
-      const settling = settledPlain(rejecting, { signal: settleController.signal });
+      const settling = settledPlain(rejecting, {
+        signal: settleController.signal,
+      });
       await flush();
       callController.abort('stop');
       settleController.abort('stop');
       gate.reject(d);
       await expect(calling).rejects.toBe(d);
-      expect(await settling).toEqual({ kind: 'defect', defect: d, errors: ['stop'] });
+      expect(await settling).toEqual({
+        kind: 'defect',
+        defect: d,
+        errors: ['stop'],
+      });
     });
   }, 5000);
 
@@ -1600,7 +1618,10 @@ describe('core/op', () => {
     }
   }, 60_000);
 
-  const defineCounting = (): { readonly count: () => number; readonly restore: () => void } => {
+  const defineCounting = (): {
+    readonly count: () => number;
+    readonly restore: () => void;
+  } => {
     const RealError = globalThis.Error;
     let constructed = 0;
     class CountingError extends RealError {
@@ -1652,7 +1673,7 @@ describe('core/op', () => {
   it('[B-StackCapture-coreother04-01] a stack is captured only when a failure is created', async () => {
     const counting = defineCounting();
     try {
-      class Missing extends Tagged('Missing')<{ id: string }> {}
+      class Missing extends NamedError('Missing')<{ id: string }> {}
       const failing = op<{ errors: Missing }>('failing')(async ({ fail }) =>
         Promise.resolve(fail(new Missing({ id: '1' }))),
       );

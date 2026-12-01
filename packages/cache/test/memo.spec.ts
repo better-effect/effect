@@ -206,7 +206,7 @@ Scenario: a failure stored under the default ttl is a Result replay, not a rerun
 Unit tests are generated from this BDD description.
 */
 /* eslint-disable @typescript-eslint/no-unused-vars -- factories under test ignore their key argument on purpose */
-import { op, race, run, Tagged } from '@better-effect/core';
+import { op, race, run, NamedError } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
@@ -245,8 +245,8 @@ interface Failure {
 function failure(n: number): Failure {
   return { _tag: 'Failure', n };
 }
-class SecretUnavailable extends Tagged('SecretUnavailable') {}
-class DiscoveryFailed extends Tagged('DiscoveryFailed') {}
+class SecretUnavailable extends NamedError('SecretUnavailable') {}
+class DiscoveryFailed extends NamedError('DiscoveryFailed') {}
 
 function id<K extends string | number>(key: K): K {
   return key;
@@ -278,7 +278,9 @@ describe('cache/memo', () => {
     const l = loader<Args, { readonly label: string }, never>((args) =>
       succeed({ label: `${String(args.id)}:${args.name}` }),
     );
-    const m = memo(l.factory, { key: ({ id: ident, name }: Args) => `${String(ident)}:${name}` });
+    const m = memo(l.factory, {
+      key: ({ id: ident, name }: Args) => `${String(ident)}:${name}`,
+    });
     const first = await call(m({ id: 1, name: 'x' }));
     const second = await call(m({ id: 1, name: 'x' }));
     expect(l.loads).toHaveLength(1);
@@ -322,7 +324,9 @@ describe('cache/memo', () => {
         fetches += 1;
         return gate.promise;
       });
-    const getSecret = memo((arn: string) => fetchSecret(arn), { key: (arn: string) => arn });
+    const getSecret = memo((arn: string) => fetchSecret(arn), {
+      key: (arn: string) => arn,
+    });
     const calls = Array.from({ length: 10 }, () => call(getSecret('arn:one')));
     await flush();
     gate.resolve('s3cret');
@@ -460,7 +464,10 @@ describe('cache/memo', () => {
     expect(good.loads).toHaveLength(2);
 
     const forever = loader<string, number, never>(always(succeed(1)));
-    const mi = memo(forever.factory, { key: id, ttl: Number.POSITIVE_INFINITY });
+    const mi = memo(forever.factory, {
+      key: id,
+      ttl: Number.POSITIVE_INFINITY,
+    });
     await call(mi('k'), { clock });
     await clock.advance(10000 * HOUR);
     await call(mi('k'), { clock });
@@ -468,7 +475,10 @@ describe('cache/memo', () => {
   });
 
   it('[B-Cache-coreconc01-05] ttl is called once per completed load with the result and key', async () => {
-    const calls: { readonly result: Result<string, Failure>; readonly key: string | number }[] = [];
+    const calls: {
+      readonly result: Result<string, Failure>;
+      readonly key: string | number;
+    }[] = [];
     const ttl = (result: Result<string, Failure>, key: string | number): number => {
       calls.push({ result, key });
       if (result.kind !== 'ok') return SECOND;
@@ -674,7 +684,10 @@ describe('cache/memo', () => {
       (_k: string) =>
         op('mr')(async (ctx) => {
           raced += 1;
-          const winner = await call(race([fast, slow]), { clock, signal: ctx.signal });
+          const winner = await call(race([fast, slow]), {
+            clock,
+            signal: ctx.signal,
+          });
           return winner.kind === 'ok' ? winner.value : throwNow(new Error('race failed'));
         }),
       { key: id },
@@ -683,7 +696,10 @@ describe('cache/memo', () => {
     await flush();
     await clock.advance(10);
     expect(await pending).toEqual({ kind: 'ok', value: 'fast' });
-    expect(await call(mr('k'), { clock })).toEqual({ kind: 'ok', value: 'fast' });
+    expect(await call(mr('k'), { clock })).toEqual({
+      kind: 'ok',
+      value: 'fast',
+    });
     expect(raced).toBe(1);
   });
 
@@ -782,7 +798,10 @@ describe('cache/memo', () => {
     await clock.advance(100);
     await finished;
     late.abort('late');
-    expect(await call(after('k'), { clock })).toEqual({ kind: 'ok', value: 'done' });
+    expect(await call(after('k'), { clock })).toEqual({
+      kind: 'ok',
+      value: 'done',
+    });
   });
 
   it('[B-Effect-coreconc01-91] memoising a single op as a zero argument factory', async () => {
@@ -929,7 +948,10 @@ describe('cache/memo', () => {
     await clock.advance(10);
     await Promise.all(both);
     expect(l.loads).toHaveLength(1);
-    expect(await call(outer('a'), { clock })).toEqual({ kind: 'ok', value: 'inner' });
+    expect(await call(outer('a'), { clock })).toEqual({
+      kind: 'ok',
+      value: 'inner',
+    });
     expect(l.loads).toHaveLength(1);
   });
 
