@@ -49,10 +49,10 @@ import { KNOWN_NAMES } from '../../src/mapping.ts';
 import { noInstanceofFailureRule } from '../../src/rules/no-instanceof-failure.ts';
 import {
   DEFAULT_ALLOWED_BASES,
-  noTagClassMismatchRule,
-} from '../../src/rules/no-tag-class-mismatch.ts';
-import { uniqueTagRule } from '../../src/rules/unique-tag.ts';
-import { RESERVED_FAILURE_NAMES } from '../../src/rules/unique-tag/reserved-names.ts';
+  noNameClassMismatchRule,
+} from '../../src/rules/no-name-class-mismatch.ts';
+import { noDuplicateErrorNameRule } from '../../src/rules/no-duplicate-error-name.ts';
+import { RESERVED_FAILURE_NAMES } from '../../src/rules/no-duplicate-error-name/reserved-names.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
@@ -138,8 +138,8 @@ const mismatchValid: ValidCase[] = [
 ];
 
 runRuleCases(
-  'no-tag-class-mismatch',
-  noTagClassMismatchRule,
+  'no-name-class-mismatch',
+  noNameClassMismatchRule,
   { valid: mismatchValid, invalid: [] },
   { hosts: ['eslint', 'oxlint'] },
 );
@@ -179,8 +179,8 @@ const uniqueInvalid: InvalidCase[] = [
 ];
 
 runRuleCases(
-  'unique-tag',
-  uniqueTagRule,
+  'no-duplicate-error-name',
+  noDuplicateErrorNameRule,
   { valid: uniqueValid, invalid: uniqueInvalid },
   { hosts: ['eslint', 'oxlint'] },
 );
