@@ -7,7 +7,7 @@ import { invoke } from './internal/invoke.ts';
 import { runReturned } from './internal/returned.ts';
 import { err } from './result.ts';
 import type { OpResult } from './result.ts';
-import { Timeout } from './tagged.ts';
+import { Timeout } from './named-error.ts';
 import type {
   Op,
   ReturnedDeps,

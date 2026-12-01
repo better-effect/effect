@@ -1,6 +1,6 @@
-import { Tagged, any, op, race, run } from '@better-effect/core';
+import { NamedError, any, op, race, run } from '@better-effect/core';
 
-class MirrorDown extends Tagged('mirror-down') {}
+class MirrorDown extends NamedError('mirror-down') {}
 
 // An op that never finishes on its own: it only ends when the run aborts it.
 function hang(name: string, aborted: string[]) {

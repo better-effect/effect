@@ -1,7 +1,7 @@
-import { Tagged, op, run, settle } from '@better-effect/core';
+import { NamedError, op, run, settle } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
 
-class Bad extends Tagged('bad') {}
+class Bad extends NamedError('bad') {}
 
 const failing = op<{ errors: Bad }>('failing')(async (c) => c.fail(new Bad()));
 const fine = op('fine')(async () => 1);

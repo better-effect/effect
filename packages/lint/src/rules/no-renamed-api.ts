@@ -1,10 +1,40 @@
+import type { Fixer, Node, Scope } from '@oxlint/plugins';
+import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { declaredNames } from '../kit/emitted-names.ts';
+import { RENAMED_API } from '../kit/renamed-api.ts';
+import type { RenamedApi } from '../kit/renamed-api.ts';
 import { messagesOf } from '../catalogue.ts';
 
-// RED stub (T-1503): registered so the catalogue and the presets compile, and reports nothing.
-// T-1504 implements it over the table in `kit/renamed-api.ts`.
-/** Rewrites a renamed public name of a better-effect package to its new name. */
+type Edit = ReturnType<Fixer['replaceTextRange']>;
+
+function nameOf(value: unknown): string | undefined {
+  if (!isRecord(value)) return undefined;
+  return typeof value['name'] === 'string' ? value['name'] : undefined;
+}
+
+function sourceOf(declaration: NodeRecord): string | undefined {
+  const source = declaration['source'];
+  return isRecord(source) && typeof source['value'] === 'string' ? source['value'] : undefined;
+}
+
+function rowFor(source: string | undefined, name: string | undefined): RenamedApi | undefined {
+  return RENAMED_API.find((row) => row.module === source && row.from === name);
+}
+
+function statementsOf(program: Node): readonly NodeRecord[] {
+  const body = asRecord(program)['body'];
+  return Array.isArray(body) ? (body as readonly unknown[]).filter(isRecord) : [];
+}
+
+function specifiersOf(declaration: NodeRecord): readonly NodeRecord[] {
+  const specifiers = declaration['specifiers'];
+  return Array.isArray(specifiers) ? (specifiers as readonly unknown[]).filter(isRecord) : [];
+}
+
+/** Rewrites a renamed public name of a better-effect package to its new name (the table is `RENAMED_API`). */
 export const noRenamedApiRule: YagniRule = defineYagniRule({
   name: 'no-renamed-api',
   meta: {
@@ -17,5 +47,94 @@ export const noRenamedApiRule: YagniRule = defineYagniRule({
     messages: messagesOf('no-renamed-api'),
   },
   defaultOptions: [],
-  createOnce: () => ({}),
+  createOnce: (context) => {
+    const report = (identifier: NodeRecord, row: RenamedApi, fixable: boolean): void => {
+      const [start, end] = rangeOf(identifier);
+      const fix = (fixer: Fixer): Edit => fixer.replaceTextRange([start, end], row.to);
+      context.report({
+        node: asNode(identifier),
+        messageId: 'renamedApi',
+        data: { from: row.from, to: row.to },
+        ...(fixable ? { fix } : {}),
+      });
+    };
+
+    /** Identifiers that resolve to the import binding `local` of the module scope, in source order. */
+    const referencesTo = (moduleScope: Scope | undefined, local: string): readonly NodeRecord[] => {
+      const variable = moduleScope?.set.get(local);
+      if (variable === undefined) return [];
+      return variable.references
+        .map((reference) => reference.identifier as unknown as NodeRecord)
+        .filter((identifier) => nameOf(identifier) === local);
+    };
+
+    const checkNamedImport = (
+      specifier: NodeRecord,
+      row: RenamedApi,
+      fixable: boolean,
+      moduleScope: Scope | undefined,
+    ): void => {
+      const imported = specifier['imported'];
+      const local = specifier['local'];
+      if (!isRecord(imported)) return;
+      report(imported, row, fixable);
+      const aliased = nameOf(local) !== row.from;
+      if (aliased || !isRecord(local)) return;
+      for (const identifier of referencesTo(moduleScope, row.from)) {
+        if (rangeOf(identifier)[0] === rangeOf(imported)[0]) continue;
+        report(identifier, row, fixable);
+      }
+    };
+
+    const checkNamespace = (
+      namespace: string,
+      moduleScope: Scope | undefined,
+      module: string,
+      fixableFor: (row: RenamedApi) => boolean,
+    ): void => {
+      for (const identifier of referencesTo(moduleScope, namespace)) {
+        const member = parentOf(identifier);
+        if (!isRecord(member) || member['type'] !== 'MemberExpression') continue;
+        if (member['object'] !== identifier || member['computed'] === true) continue;
+        const property = member['property'];
+        const row = rowFor(module, nameOf(property));
+        if (row !== undefined && isRecord(property)) report(property, row, fixableFor(row));
+      }
+    };
+
+    return {
+      Program(program: Node): void {
+        const declared = declaredNames(context.sourceCode);
+        const moduleScope = context.sourceCode.scopeManager.scopes.find(
+          (scope) => scope.type === 'module',
+        );
+        const fixableFor = (row: RenamedApi): boolean => !declared.has(row.to);
+        for (const statement of statementsOf(program)) {
+          const source = sourceOf(statement);
+          if (source === undefined || !RENAMED_API.some((row) => row.module === source)) continue;
+          if (statement['type'] === 'ExportNamedDeclaration') {
+            for (const specifier of specifiersOf(statement)) {
+              const local = specifier['local'];
+              const row = rowFor(source, nameOf(local));
+              if (row !== undefined && isRecord(local)) report(local, row, true);
+            }
+            continue;
+          }
+          if (statement['type'] !== 'ImportDeclaration') continue;
+          for (const specifier of specifiersOf(statement)) {
+            if (specifier['type'] === 'ImportNamespaceSpecifier') {
+              const namespace = nameOf(specifier['local']);
+              if (namespace !== undefined) {
+                checkNamespace(namespace, moduleScope, source, fixableFor);
+              }
+              continue;
+            }
+            if (specifier['type'] !== 'ImportSpecifier') continue;
+            const row = rowFor(source, nameOf(specifier['imported']));
+            if (row !== undefined) checkNamedImport(specifier, row, fixableFor(row), moduleScope);
+          }
+        }
+      },
+    };
+  },
 });

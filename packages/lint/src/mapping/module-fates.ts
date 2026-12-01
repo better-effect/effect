@@ -170,7 +170,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'Data',
     disposition: 'core',
     target:
-      "`Tagged('X')<{…}>` for errors; everything else is plain TypeScript (classes, `readonly` object types, discriminated unions)",
+      "`NamedError('X')<{…}>` for errors; everything else is plain TypeScript (classes, `readonly` object types, discriminated unions)",
     anchor: 'tagged-errors',
     source: 'C08:1988',
   },
@@ -613,7 +613,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'PlatformError',
     disposition: 'core',
     target:
-      "application-defined `Tagged` errors created in the `classify` option of `airlock`, from the native error's `code` (linked to Q-C09-03)",
+      "application-defined `NamedError` errors created in the `classify` option of `airlock`, from the native error's `code` (linked to Q-C09-03)",
     anchor: 'not-yet-covered',
     source: 'C10:1482',
   },
