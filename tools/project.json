@@ -79,6 +79,13 @@
         "command": "jscpd --config .jscpd.json"
       }
     },
+    "export-migration": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/render-export-migration.ts --write"
+      }
+    },
     "banned-words": {
       "cache": false,
       "executor": "nx:run-commands",
