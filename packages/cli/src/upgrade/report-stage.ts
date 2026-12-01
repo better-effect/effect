@@ -115,6 +115,7 @@ function generatedPaths(generated: Generated): ReportOf['generated'] {
 }
 
 function dependenciesOf(
+  outcome: Applied,
   split: ReturnType<typeof splitMoves>,
   plan: Plan,
   added: DependencyRecord[],
@@ -166,7 +167,7 @@ async function buildRunReport(
     })),
     sites,
     mapping: rows,
-    dependencies: dependenciesOf(split, inputs.plan, added),
+    dependencies: dependenciesOf(inputs.outcome, split, inputs.plan, added),
     generated: generatedPaths(inputs.generated),
     repairRounds: inputs.repaired.rounds,
     ...(repairNote === undefined ? {} : { repairNote }),

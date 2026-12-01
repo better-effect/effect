@@ -257,6 +257,22 @@ function planZod(
   return { changes: [{ name: 'zod', field, action: 'added', spec: ZOD_RANGE }], notes: [] };
 }
 
+/** Additions (or field moves) for every needed better-effect package, in name order. */
+function packageAdditions(
+  project: ProjectInfo,
+  source: DepSource,
+  production: ReadonlyMap<string, boolean>,
+): DependencyChange[] {
+  const current = {
+    dependencies: new Map(entriesOf(project.packageJson, 'dependencies')),
+    devDependencies: new Map(entriesOf(project.packageJson, 'devDependencies')),
+  };
+  return [...production.keys()].sort().flatMap((name) => {
+    const field = production.get(name) === true ? 'dependencies' : 'devDependencies';
+    return additionChanges(name, field, specFor(project, source, name), current);
+  });
+}
+
 /** Decides which `@better-effect/*` packages to add (from the imports of migrated code; `usedImports` sees only the files passed in, `options.projectImports` covers the whole project for the production check) and which Effect entries to remove; throws when a needed tarball is missing. */
 export function planDependencies(
   project: ProjectInfo,
@@ -271,15 +287,7 @@ export function planDependencies(
 ): DependencyPlan {
   const { kept, changes } = planRemovals(project, new Set(options?.stillImported ?? []));
   const production = productionFlags(project, usedImports, options?.projectImports ?? []);
-  const current = {
-    dependencies: new Map(entriesOf(project.packageJson, 'dependencies')),
-    devDependencies: new Map(entriesOf(project.packageJson, 'devDependencies')),
-  };
-  for (const name of [...production.keys()].sort()) {
-    const spec = specFor(project, source, name);
-    const field = production.get(name) === true ? 'dependencies' : 'devDependencies';
-    changes.push(...additionChanges(name, field, spec, current));
-  }
+  changes.push(...packageAdditions(project, source, production));
   const zod = planZod(project, usedImports);
   changes.push(...zod.changes);
   const cleanup = planToolingCleanup(project, changes);
