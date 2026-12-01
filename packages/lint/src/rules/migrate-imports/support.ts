@@ -10,6 +10,7 @@ import {
   GENERATED_NAMES,
   KNOWN_NAMES,
   MAPPING,
+  SCHEMA_NAMES,
   RETIRED_NAMES,
 } from '../../mapping.ts';
 import type { GeneratedName, KnownName } from '../../mapping.ts';
@@ -21,7 +22,11 @@ export const PACKAGE_ORDER: readonly string[] = [
   '@better-effect/cache',
   '@better-effect/wire',
   '@better-effect/test',
+  '@better-effect/schema',
 ];
+
+/** Module of the zod namespace import that a fixer-written `z` gets (DL-104). */
+export const ZOD_NAMESPACE = { local: 'z', source: 'zod/mini' } as const;
 
 /** How added imports of better-effect names are spelled: one package per module, or the umbrella package's subpaths. */
 export type ImportStyle = 'packages' | 'kit';
@@ -46,7 +51,7 @@ export const GENERATED_BY_NAME: ReadonlyMap<string, GeneratedName> = new Map(
 export const RETIRED: ReadonlySet<string> = new Set(RETIRED_NAMES);
 
 export const KNOWN_BY_NAME: ReadonlyMap<string, KnownName> = new Map(
-  KNOWN_NAMES.map((entry) => [entry.name, entry]),
+  [...KNOWN_NAMES, ...SCHEMA_NAMES].map((entry) => [entry.name, entry]),
 );
 /** The value name an alias written by a fixer (`runOp`, `runOp2`) stands for; the alias is imported as `<name> as <alias>`. */
 export function knownFromAlias(alias: string): KnownName | undefined {
@@ -88,6 +93,8 @@ export interface ImportGroup {
   readonly generated: boolean;
   readonly kind: 'type' | 'value';
   readonly names: string[];
+  /** Local name of a namespace import (`import * as z from 'zod/mini'`); the group then has no named specifiers. */
+  readonly namespace?: string;
 }
 
 export function stringValue(node: unknown): string {
@@ -142,6 +149,8 @@ export function firstInsertPosition(text: string, firstStatementStart: number): 
 }
 
 export function groupText(group: ImportGroup): string {
+  if (group.namespace !== undefined)
+    return `import * as ${group.namespace} from '${group.source}';`;
   const names = [...group.names].sort();
   const keyword = group.kind === 'type' ? 'import type' : 'import';
   return `${keyword} { ${names.join(', ')} } from '${group.source}';`;
@@ -201,4 +210,15 @@ export function reexportFindings(program: NodeRecord, into: Finding[]): void {
       messageId: 'fallbackReExport',
     });
   }
+}
+
+/** An unbound `z` that is the object of a member access (`z.object`, or `z.infer` in a type) stands for the zod namespace. */
+export function isZodNamespaceUse(identifier: NodeRecord, name: string): boolean {
+  if (name !== ZOD_NAMESPACE.local) return false;
+  const parent = parentOf(identifier);
+  return (
+    parent !== undefined &&
+    ((parent['type'] === 'MemberExpression' && parent['object'] === identifier) ||
+      (parent['type'] === 'TSQualifiedName' && parent['left'] === identifier))
+  );
 }

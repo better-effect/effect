@@ -39,10 +39,10 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   T-990 (integration, RED step): the 43 backlog rules are registered, so the members are pinned LITERALLY (a count alone hides a swap):
   Scenario: recommended holds exactly the 49 listed rules, with the listed 19 at warn and the rest at error (T-1139: plus unwrap-at-edges and no-underscore-tag at error and no-unused-deps at warn; T-1503: plus no-renamed-api at error)
   Scenario: strict holds recommended plus no-dynamic-span-name, no-leaky-failure-body, no-tag-on-data, no-unbounded-capacity, no-unlisted-secret, suggest-extract (55), all at error
-  Scenario: migrate-from-effect holds recommended plus race-semantics (T-1139), no-effect-import and the 15 migrate-* rules (66), all at error
+  Scenario: migrate-from-effect holds recommended plus race-semantics (T-1139), no-effect-import and the 16 migrate-* rules (67), all at error
   Scenario: typed holds exactly the four needs-types rows
   Scenario: internal holds strict plus core-mcwa-only and no-top-level-await (57), all at error
-  Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (47 and 64 plugin rows) plus the core borrowed entry no-empty (48 and 65) with the preset levels, and nothing else
+  Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (47 and 65 plugin rows) plus the core borrowed entry no-empty (48 and 66) with the preset levels, and nothing else
   Scenario: the dropped explicit-concurrency is not registered, has no row and is in no preset
 
   Scenario: the three backlog rows (no-conflicting-dep-names, no-retry-if, no-effect-construct) are not registered and in no preset
@@ -473,6 +473,7 @@ const MIGRATE_EXTRA: readonly string[] = [
   'migrate-resources',
   'migrate-run',
   'migrate-schedule',
+  'migrate-schema',
   'migrate-services',
   'migrate-tagged-error',
   'migrate-time',
@@ -520,12 +521,12 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(new Set(Object.values(presets.strict))).toEqual(new Set(['error']));
   });
 
-  it('[presets] migrate-from-effect holds recommended plus race-semantics, no-effect-import and the 15 migrate rules', () => {
-    expect(MIGRATE_EXTRA).toHaveLength(17);
+  it('[presets] migrate-from-effect holds recommended plus race-semantics, no-effect-import and the 16 migrate rules', () => {
+    expect(MIGRATE_EXTRA).toHaveLength(18);
     expect(plainIds(presets['migrate-from-effect'])).toEqual(
       sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
     );
-    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(66);
+    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(67);
     expect(new Set(Object.values(presets['migrate-from-effect']))).toEqual(new Set(['error']));
   });
 
@@ -562,9 +563,9 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       for (const id of expected)
         expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
     }
-    // 47 and 64 plugin rows, plus the core borrowed entry no-empty (48 and 65).
+    // 47 and 65 plugin rows, plus the core borrowed entry no-empty (48 and 66).
     expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(48);
-    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(65);
+    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(66);
   });
 
   it('[presets] race-semantics is in migrate-from-effect only', () => {

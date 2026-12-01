@@ -12,6 +12,7 @@ import {
   importedName,
   isEffectSource,
   isNamespaceUse,
+  isZodNamespaceUse,
   moduleFate,
   specifiersOf,
   stringValue,
@@ -129,8 +130,9 @@ function isUnboundEffectModule(name: string, bindings: Bindings): boolean {
 
 function isImportableName(identifier: NodeRecord, name: string): boolean {
   return (
-    (knownFor(name) !== undefined || GENERATED_BY_NAME.has(name)) &&
-    !isNamespaceUse(identifier, name)
+    isZodNamespaceUse(identifier, name) ||
+    ((knownFor(name) !== undefined || GENERATED_BY_NAME.has(name)) &&
+      !isNamespaceUse(identifier, name))
   );
 }
 

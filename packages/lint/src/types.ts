@@ -26,6 +26,7 @@ export type RuleName =
   | 'migrate-resources'
   | 'migrate-run'
   | 'migrate-schedule'
+  | 'migrate-schema'
   | 'migrate-services'
   | 'migrate-tagged-error'
   | 'migrate-time'
