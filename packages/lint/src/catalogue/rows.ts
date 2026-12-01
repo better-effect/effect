@@ -1907,7 +1907,7 @@ const SCHEMA_MIGRATE_ROWS: readonly CatalogueRow[] = [
       ],
       autoFilterCheck: [
         'A filter that returns `true` or a message, written as a block or with a computed message, is a custom check',
-        `Write \`z.check<T>((ctx) => { ... ctx.issues.push({ code: 'custom', input: ctx.value, message }) })\`, with the function kept as it is; ${SEE_RULE}`,
+        `Write \`z.check<T>((ctx) => { ... ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true }) })\`, with the function kept as it is; ${SEE_RULE}`,
       ],
       fallbackFilter: [
         'This filter builds its message at run time',

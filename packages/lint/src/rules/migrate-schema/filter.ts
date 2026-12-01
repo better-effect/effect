@@ -173,7 +173,7 @@ function wrapper(typed: string, fnText: string, type: string | undefined, indent
     `z.check${type === undefined ? '' : `<${type}>`}((${ctx}) => {`,
     `${indent}  const ${message} = (${typed})(${ctx}.value);`,
     `${indent}  if (typeof ${message} === 'string') {`,
-    `${indent}    ${ctx}.issues.push({ code: 'custom', input: ${ctx}.value, ${field} });`,
+    `${indent}    ${ctx}.issues.push({ code: 'custom', input: ${ctx}.value, ${field}, continue: true });`,
     `${indent}  }`,
     `${indent}})`,
   ].join('\n');
