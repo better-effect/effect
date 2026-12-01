@@ -15,6 +15,10 @@ export interface RunContext {
   readonly attempt?: number;
   /** The host's sink for detached work: it gets one promise per `waitUntil` call; the promise never rejects. */
   readonly waitUntil?: (work: Promise<Result<unknown, unknown>>) => void;
+  /** The owner's shutdown signal. With a host sink, detached work runs on this very signal (the host's own limits apply). */
+  readonly shutdown?: AbortSignal;
+  /** Without a host sink: how long detached work may keep running after the run is cancelled, in ms. Default 30_000; `Infinity` waits. */
+  readonly detachGraceMs?: number;
 }
 
 export interface Op<A, E = never, R = {}> {

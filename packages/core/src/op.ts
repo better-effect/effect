@@ -1,16 +1,15 @@
 // op: builder for typed ops. The body is a native async function; typed failures travel as Result values.
 /* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/only-throw-error, @typescript-eslint/prefer-promise-reject-errors -- {} is the empty deps default; abort reasons and failure sentinels are thrown as-is by design */
-import { NEVER_ABORTED_SIGNAL, resolveContext } from './internal/context.ts';
+import { resolveContext } from './internal/context.ts';
 import type { ResolvedContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { FailSignal, isFailSignal } from './internal/fail-signal.ts';
 import { invoke } from './internal/invoke.ts';
-import { sinkOf } from './internal/join.ts';
+import { detachedSignalOf, sinkOf } from './internal/join.ts';
 import { settle } from './outcome.ts';
 import { err, ok } from './result.ts';
 import type { OpResult, Result } from './result.ts';
 
-type Settled = Result<unknown, unknown>;
 import type {
   Op,
   OpContext,
@@ -21,6 +20,8 @@ import type {
   SpecDeps,
   SpecErrors,
 } from './types.ts';
+
+type Settled = Result<unknown, unknown>;
 
 // A defect that ends an aborted run keeps the abort reason: among the lost endings, and as its cause when it has none.
 function noteAbort(defect: unknown, reason: unknown, lost: unknown[]): void {
@@ -86,11 +87,15 @@ export function op<Spec extends OpSpec = {}>(
       }
       const { attempt } = resolved;
       let failed: FailSignal | undefined;
+      let settled = false;
       const bodyCtx: OpContext<E, R> = {
         deps,
         signal: resolved.signal,
         attempt,
         waitUntil(detached: Op<unknown, unknown, R>): void {
+          if (settled) {
+            throw new TypeError('waitUntil was called after the op had settled');
+          }
           if (resolved.signal.aborted) {
             throw resolved.signal.reason;
           }
@@ -104,7 +109,7 @@ export function op<Spec extends OpSpec = {}>(
           start(
             invoke(settle(detached), deps, {
               ...resolved,
-              signal: NEVER_ABORTED_SIGNAL,
+              signal: detachedSignalOf(resolved),
               attempt: 1,
             }).then((r) => (r as { readonly value: Settled }).value),
           );
@@ -156,7 +161,9 @@ export function op<Spec extends OpSpec = {}>(
       let value: A;
       try {
         value = await pending;
+        settled = true;
       } catch (thrown) {
+        settled = true;
         if (isFailSignal(thrown)) {
           return failure(thrown.error as E);
         }
