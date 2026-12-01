@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` is the intended "no fields" default of the constructor type; `{} extends Fields` detects it */
 // NamedError: factory of named failure base classes (DL-123), and Timeout.
 
 export interface NamedError<Tag extends string> extends Error {
