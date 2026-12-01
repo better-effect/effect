@@ -7,17 +7,17 @@ Built 0, missing 14, extra 0.
 
 | Export | Kind | Spec | On main | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| ElicitationDeclined | class | [adapter-ai.mcp.d.ts:176](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L176) | no |  |  |  |
-| McpError | class | [adapter-ai.mcp.d.ts:92](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L92) | no |  |  |  |
-| McpFailure | type | [adapter-ai.mcp.d.ts:100](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L100) | no |  |  |  |
-| McpFailureBase | interface | [adapter-ai.mcp.d.ts:33](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L33) | no |  |  |  |
-| McpProtocolError | class | [adapter-ai.mcp.d.ts:68](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L68) | no |  |  |  |
-| McpTimeout | class | [adapter-ai.mcp.d.ts:52](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L52) | no |  |  |  |
-| McpToolError | class | [adapter-ai.mcp.d.ts:83](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L83) | no |  |  |  |
-| McpToolExtras | interface | [adapter-ai.mcp.d.ts:121](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L121) | no |  |  |  |
-| McpToolOptions | type | [adapter-ai.mcp.d.ts:142](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L142) | no |  |  |  |
-| McpUnauthorized | class | [adapter-ai.mcp.d.ts:60](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L60) | no |  |  |  |
-| McpUnavailable | class | [adapter-ai.mcp.d.ts:43](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L43) | no |  |  |  |
-| elicit | function | [adapter-ai.mcp.d.ts:194](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L194) | no |  |  |  |
-| mcpTool | function | [adapter-ai.mcp.d.ts:162](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L162) | no |  |  |  |
-| toMcpFailure | function | [adapter-ai.mcp.d.ts:114](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L114) | no |  |  |  |
+| ElicitationDeclined | class | [adapter-ai.mcp.d.ts:176](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L176) | no |  |  | recipe draft (DL-05), epic #248 |
+| McpError | class | [adapter-ai.mcp.d.ts:92](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L92) | no |  |  | recipe draft (DL-05), epic #248 |
+| McpFailure | type | [adapter-ai.mcp.d.ts:100](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L100) | no |  |  | recipe draft (DL-05), epic #248 |
+| McpFailureBase | interface | [adapter-ai.mcp.d.ts:33](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L33) | no |  | [D-24](https://docs.google.com/document/d/1L73Plo2ZgXvMGXcM-VKIITto0ekUM3za_r97oODvlCs/edit) (offset 274, line 4) | recipe draft (DL-05), epic #248 |
+| McpProtocolError | class | [adapter-ai.mcp.d.ts:68](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L68) | no |  |  | recipe draft (DL-05), epic #248 |
+| McpTimeout | class | [adapter-ai.mcp.d.ts:52](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L52) | no |  |  | recipe draft (DL-05), epic #248 |
+| McpToolError | class | [adapter-ai.mcp.d.ts:83](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L83) | no |  |  | recipe draft (DL-05), epic #248 |
+| McpToolExtras | interface | [adapter-ai.mcp.d.ts:121](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L121) | no |  |  | recipe draft (DL-05), epic #248 |
+| McpToolOptions | type | [adapter-ai.mcp.d.ts:142](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L142) | no |  |  | recipe draft (DL-05), epic #248 |
+| McpUnauthorized | class | [adapter-ai.mcp.d.ts:60](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L60) | no |  |  | recipe draft (DL-05), epic #248 |
+| McpUnavailable | class | [adapter-ai.mcp.d.ts:43](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L43) | no |  |  | recipe draft (DL-05), epic #248 |
+| elicit | function | [adapter-ai.mcp.d.ts:194](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L194) | no |  |  | recipe draft (DL-05), epic #248 |
+| mcpTool | function | [adapter-ai.mcp.d.ts:162](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L162) | no |  |  | recipe draft (DL-05), epic #248 |
+| toMcpFailure | function | [adapter-ai.mcp.d.ts:114](../architecture/specs/api-sources/adapter-ai.mcp.d.ts#L114) | no |  |  | recipe draft (DL-05), epic #248 |

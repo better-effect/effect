@@ -7,21 +7,21 @@ Built 0, missing 18, extra 0.
 
 | Export | Kind | Spec | On main | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| AnyKyselyDeps | type | [adapter-kysely.d.ts:61](../architecture/specs/api-sources/adapter-kysely.d.ts#L61) | no |  |  |  |
-| ConnectionFailed | class | [adapter-kysely.d.ts:74](../architecture/specs/api-sources/adapter-kysely.d.ts#L74) | no |  |  |  |
-| ConstraintFields | interface | [adapter-kysely.d.ts:49](../architecture/specs/api-sources/adapter-kysely.d.ts#L49) | no |  |  |  |
-| ConstraintViolation | class | [adapter-kysely.d.ts:132](../architecture/specs/api-sources/adapter-kysely.d.ts#L132) | no |  |  |  |
-| DbError | class | [adapter-kysely.d.ts:146](../architecture/specs/api-sources/adapter-kysely.d.ts#L146) | no |  |  |  |
-| DbFailure | type | [adapter-kysely.d.ts:155](../architecture/specs/api-sources/adapter-kysely.d.ts#L155) | no |  |  |  |
-| DbFailureFields | interface | [adapter-kysely.d.ts:30](../architecture/specs/api-sources/adapter-kysely.d.ts#L30) | no |  |  |  |
-| DbFailureJson | type | [adapter-kysely.d.ts:62](../architecture/specs/api-sources/adapter-kysely.d.ts#L62) | no |  |  |  |
-| DbTimeout | class | [adapter-kysely.d.ts:111](../architecture/specs/api-sources/adapter-kysely.d.ts#L111) | no |  |  |  |
-| Deadlock | class | [adapter-kysely.d.ts:85](../architecture/specs/api-sources/adapter-kysely.d.ts#L85) | no |  |  |  |
-| KyselyDeps | type | [adapter-kysely.d.ts:58](../architecture/specs/api-sources/adapter-kysely.d.ts#L58) | no |  |  |  |
-| KyselyTransactionOptions | interface | [adapter-kysely.d.ts:72](../architecture/specs/api-sources/adapter-kysely.d.ts#L72) | no |  |  |  |
-| SerializationFailure | class | [adapter-kysely.d.ts:96](../architecture/specs/api-sources/adapter-kysely.d.ts#L96) | no |  |  |  |
-| TransientDbFailure | type | [adapter-kysely.d.ts:165](../architecture/specs/api-sources/adapter-kysely.d.ts#L165) | no |  |  |  |
-| UniqueViolation | class | [adapter-kysely.d.ts:122](../architecture/specs/api-sources/adapter-kysely.d.ts#L122) | no |  |  |  |
-| query | function | [adapter-kysely.d.ts:124](../architecture/specs/api-sources/adapter-kysely.d.ts#L124) | no |  |  |  |
-| toDbFailure | function | [adapter-kysely.d.ts:183](../architecture/specs/api-sources/adapter-kysely.d.ts#L183) | no |  |  |  |
-| transaction | function | [adapter-kysely.d.ts:98](../architecture/specs/api-sources/adapter-kysely.d.ts#L98) | no |  |  |  |
+| AnyKyselyDeps | type | [adapter-kysely.d.ts:61](../architecture/specs/api-sources/adapter-kysely.d.ts#L61) | no | [#290](https://github.com/better-effect/effect/issues/290), [#327](https://github.com/better-effect/effect/issues/327), [#420](https://github.com/better-effect/effect/issues/420), [#421](https://github.com/better-effect/effect/issues/421) |  | issue via transaction |
+| ConnectionFailed | class | [adapter-kysely.d.ts:74](../architecture/specs/api-sources/adapter-kysely.d.ts#L74) | no |  |  | recipe draft (DL-05), epic #248 |
+| ConstraintFields | interface | [adapter-kysely.d.ts:49](../architecture/specs/api-sources/adapter-kysely.d.ts#L49) | no |  |  | recipe draft (DL-05), epic #248 |
+| ConstraintViolation | class | [adapter-kysely.d.ts:132](../architecture/specs/api-sources/adapter-kysely.d.ts#L132) | no |  |  | recipe draft (DL-05), epic #248 |
+| DbError | class | [adapter-kysely.d.ts:146](../architecture/specs/api-sources/adapter-kysely.d.ts#L146) | no |  |  | recipe draft (DL-05), epic #248 |
+| DbFailure | type | [adapter-kysely.d.ts:155](../architecture/specs/api-sources/adapter-kysely.d.ts#L155) | no | [#290](https://github.com/better-effect/effect/issues/290), [#327](https://github.com/better-effect/effect/issues/327), [#350](https://github.com/better-effect/effect/issues/350), [#352](https://github.com/better-effect/effect/issues/352) |  | issue via KyselyTransactionOptions, query |
+| DbFailureFields | interface | [adapter-kysely.d.ts:30](../architecture/specs/api-sources/adapter-kysely.d.ts#L30) | no |  |  | recipe draft (DL-05), epic #248 |
+| DbFailureJson | type | [adapter-kysely.d.ts:62](../architecture/specs/api-sources/adapter-kysely.d.ts#L62) | no |  |  | recipe draft (DL-05), epic #248 |
+| DbTimeout | class | [adapter-kysely.d.ts:111](../architecture/specs/api-sources/adapter-kysely.d.ts#L111) | no |  |  | recipe draft (DL-05), epic #248 |
+| Deadlock | class | [adapter-kysely.d.ts:85](../architecture/specs/api-sources/adapter-kysely.d.ts#L85) | no | [#290](https://github.com/better-effect/effect/issues/290), [#327](https://github.com/better-effect/effect/issues/327), [#420](https://github.com/better-effect/effect/issues/420), [#421](https://github.com/better-effect/effect/issues/421) |  | issue via KyselyTransactionOptions |
+| KyselyDeps | type | [adapter-kysely.d.ts:58](../architecture/specs/api-sources/adapter-kysely.d.ts#L58) | no | [#350](https://github.com/better-effect/effect/issues/350), [#352](https://github.com/better-effect/effect/issues/352), [#459](https://github.com/better-effect/effect/issues/459), [#530](https://github.com/better-effect/effect/issues/530) |  | issue via query |
+| KyselyTransactionOptions | interface | [adapter-kysely.d.ts:72](../architecture/specs/api-sources/adapter-kysely.d.ts#L72) | no | [#290](https://github.com/better-effect/effect/issues/290), [#327](https://github.com/better-effect/effect/issues/327), [#420](https://github.com/better-effect/effect/issues/420), [#421](https://github.com/better-effect/effect/issues/421) |  | issue via transaction |
+| SerializationFailure | class | [adapter-kysely.d.ts:96](../architecture/specs/api-sources/adapter-kysely.d.ts#L96) | no | [#290](https://github.com/better-effect/effect/issues/290), [#327](https://github.com/better-effect/effect/issues/327), [#420](https://github.com/better-effect/effect/issues/420), [#421](https://github.com/better-effect/effect/issues/421) |  | issue via KyselyTransactionOptions |
+| TransientDbFailure | type | [adapter-kysely.d.ts:165](../architecture/specs/api-sources/adapter-kysely.d.ts#L165) | no |  |  | recipe draft (DL-05), epic #248 |
+| UniqueViolation | class | [adapter-kysely.d.ts:122](../architecture/specs/api-sources/adapter-kysely.d.ts#L122) | no |  |  | recipe draft (DL-05), epic #248 |
+| query | function | [adapter-kysely.d.ts:124](../architecture/specs/api-sources/adapter-kysely.d.ts#L124) | no | [#350](https://github.com/better-effect/effect/issues/350), [#352](https://github.com/better-effect/effect/issues/352), [#459](https://github.com/better-effect/effect/issues/459), [#530](https://github.com/better-effect/effect/issues/530) | [D-61](https://docs.google.com/document/d/1X-fBYy-u_YsGSls24_KM_eab-oPZS7KAKvrVmtOPhLY/edit) (offset 63, line 4) |  |
+| toDbFailure | function | [adapter-kysely.d.ts:183](../architecture/specs/api-sources/adapter-kysely.d.ts#L183) | no | [#290](https://github.com/better-effect/effect/issues/290), [#327](https://github.com/better-effect/effect/issues/327), [#420](https://github.com/better-effect/effect/issues/420), [#421](https://github.com/better-effect/effect/issues/421) |  | issue via KyselyTransactionOptions |
+| transaction | function | [adapter-kysely.d.ts:98](../architecture/specs/api-sources/adapter-kysely.d.ts#L98) | no | [#290](https://github.com/better-effect/effect/issues/290), [#327](https://github.com/better-effect/effect/issues/327), [#420](https://github.com/better-effect/effect/issues/420), [#421](https://github.com/better-effect/effect/issues/421) |  |  |

@@ -7,13 +7,13 @@ Built 0, missing 10, extra 0.
 
 | Export | Kind | Spec | On main | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| DecodedInput | type | [adapter-fastify.d.ts:66](../architecture/specs/api-sources/adapter-fastify.d.ts#L66) | no |  |  |  |
-| DepsSource | type | [adapter-fastify.d.ts:52](../architecture/specs/api-sources/adapter-fastify.d.ts#L52) | no |  |  |  |
-| FailureEntry | type | [adapter-fastify.d.ts:42](../architecture/specs/api-sources/adapter-fastify.d.ts#L42) | no |  |  |  |
-| Failures | type | [adapter-fastify.d.ts:45](../architecture/specs/api-sources/adapter-fastify.d.ts#L45) | no |  |  |  |
-| InputSchemas | interface | [adapter-fastify.d.ts:59](../architecture/specs/api-sources/adapter-fastify.d.ts#L59) | no |  |  |  |
-| OpRouteHandler | type | [adapter-fastify.d.ts:81](../architecture/specs/api-sources/adapter-fastify.d.ts#L81) | no |  |  |  |
-| Reply | interface | [adapter-fastify.d.ts:35](../architecture/specs/api-sources/adapter-fastify.d.ts#L35) | no |  |  |  |
-| RouteOptions | interface | [adapter-fastify.d.ts:74](../architecture/specs/api-sources/adapter-fastify.d.ts#L74) | no |  |  |  |
-| WithInputFailure | type | [adapter-fastify.d.ts:71](../architecture/specs/api-sources/adapter-fastify.d.ts#L71) | no |  |  |  |
-| opRoute | function | [adapter-fastify.d.ts:98](../architecture/specs/api-sources/adapter-fastify.d.ts#L98) | no |  |  |  |
+| DecodedInput | type | [adapter-fastify.d.ts:66](../architecture/specs/api-sources/adapter-fastify.d.ts#L66) | no | [#418](https://github.com/better-effect/effect/issues/418), [#447](https://github.com/better-effect/effect/issues/447) |  | issue via opRoute |
+| DepsSource | type | [adapter-fastify.d.ts:52](../architecture/specs/api-sources/adapter-fastify.d.ts#L52) | no |  |  | recipe draft (DL-05), epic #248 |
+| FailureEntry | type | [adapter-fastify.d.ts:42](../architecture/specs/api-sources/adapter-fastify.d.ts#L42) | no |  |  | recipe draft (DL-05), epic #248 |
+| Failures | type | [adapter-fastify.d.ts:45](../architecture/specs/api-sources/adapter-fastify.d.ts#L45) | no |  | [D-54](https://docs.google.com/document/d/11nuoGUxLzdw3ABaWngQDDnpQm1-e_ZVfhNbtEsFPBdw/edit) (offset 532, line 11) | recipe draft (DL-05), epic #248 |
+| InputSchemas | interface | [adapter-fastify.d.ts:59](../architecture/specs/api-sources/adapter-fastify.d.ts#L59) | no | [#418](https://github.com/better-effect/effect/issues/418), [#447](https://github.com/better-effect/effect/issues/447) |  | issue via opRoute |
+| OpRouteHandler | type | [adapter-fastify.d.ts:81](../architecture/specs/api-sources/adapter-fastify.d.ts#L81) | no | [#418](https://github.com/better-effect/effect/issues/418), [#447](https://github.com/better-effect/effect/issues/447) |  | issue via opRoute |
+| Reply | interface | [adapter-fastify.d.ts:35](../architecture/specs/api-sources/adapter-fastify.d.ts#L35) | no |  |  | recipe draft (DL-05), epic #248 |
+| RouteOptions | interface | [adapter-fastify.d.ts:74](../architecture/specs/api-sources/adapter-fastify.d.ts#L74) | no | [#418](https://github.com/better-effect/effect/issues/418), [#447](https://github.com/better-effect/effect/issues/447) |  | issue via opRoute |
+| WithInputFailure | type | [adapter-fastify.d.ts:71](../architecture/specs/api-sources/adapter-fastify.d.ts#L71) | no |  |  | recipe draft (DL-05), epic #248 |
+| opRoute | function | [adapter-fastify.d.ts:98](../architecture/specs/api-sources/adapter-fastify.d.ts#L98) | no | [#418](https://github.com/better-effect/effect/issues/418), [#447](https://github.com/better-effect/effect/issues/447) | [D-54](https://docs.google.com/document/d/11nuoGUxLzdw3ABaWngQDDnpQm1-e_ZVfhNbtEsFPBdw/edit) (offset 532, line 11) |  |

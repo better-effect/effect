@@ -7,7 +7,7 @@ Built 12, missing 1, extra 44.
 
 | Export | Kind | Spec | On main | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| catalogue | const | [lint.d.ts:211](../architecture/specs/api-sources/lint.d.ts#L211) | no |  |  |  |
+| catalogue | const | [lint.d.ts:211](../architecture/specs/api-sources/lint.d.ts#L211) | no | [#318](https://github.com/better-effect/effect/issues/318), [#320](https://github.com/better-effect/effect/issues/320), [#323](https://github.com/better-effect/effect/issues/323), [#325](https://github.com/better-effect/effect/issues/325), [#329](https://github.com/better-effect/effect/issues/329), [#414](https://github.com/better-effect/effect/issues/414), [#488](https://github.com/better-effect/effect/issues/488), [#489](https://github.com/better-effect/effect/issues/489) |  |  |
 | Borrowed | interface |  | interface [presets.ts:32](../../packages/lint/src/presets.ts#L32) |  |  |  |
 | BorrowedRule | interface |  | interface [presets.ts:24](../../packages/lint/src/presets.ts#L24) |  |  |  |
 | CallSpec | interface |  | interface [suggest.ts:91](../../packages/lint/src/rules/migrate-combinators/suggest.ts#L91) |  |  |  |
@@ -53,11 +53,11 @@ Built 12, missing 1, extra 44.
 | renderOxlintPreset | function |  | function [presets.ts:302](../../packages/lint/src/presets.ts#L302) |  |  |  |
 | repoConfigs | const |  | const [presets.ts:289](../../packages/lint/src/presets.ts#L289) |  |  |  |
 | BetterEffectLintPlugin | interface | [lint.d.ts:189](../architecture/specs/api-sources/lint.d.ts#L189) | interface [types.ts:189](../../packages/lint/src/types.ts#L189) |  |  |  |
-| CHECK_DEFAULTS | const | [lint.d.ts:99](../architecture/specs/api-sources/lint.d.ts#L99) | const [check-defaults.ts:11](../../packages/lint/src/check-defaults.ts#L11) |  |  |  |
+| CHECK_DEFAULTS | const | [lint.d.ts:99](../architecture/specs/api-sources/lint.d.ts#L99) | const [check-defaults.ts:11](../../packages/lint/src/check-defaults.ts#L11) | [#321](https://github.com/better-effect/effect/issues/321) | [DL-49](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 10514, line 48) |  |
 | FixKind | type | [lint.d.ts:66](../architecture/specs/api-sources/lint.d.ts#L66) | type [mapping.ts:7](../../packages/lint/src/mapping.ts#L7) |  |  |  |
 | FlatConfigEntry | interface | [lint.d.ts:181](../architecture/specs/api-sources/lint.d.ts#L181) | interface [presets.ts:44](../../packages/lint/src/presets.ts#L44) |  |  |  |
 | QualifiedRuleName | type | [lint.d.ts:58](../architecture/specs/api-sources/lint.d.ts#L58) | type [types.ts:88](../../packages/lint/src/types.ts#L88) |  |  |  |
-| RuleMeta | interface | [lint.d.ts:69](../architecture/specs/api-sources/lint.d.ts#L69) | interface [types.ts:94](../../packages/lint/src/types.ts#L94) |  |  |  |
+| RuleMeta | interface | [lint.d.ts:69](../architecture/specs/api-sources/lint.d.ts#L69) | interface [types.ts:94](../../packages/lint/src/types.ts#L94) | [#318](https://github.com/better-effect/effect/issues/318), [#320](https://github.com/better-effect/effect/issues/320), [#323](https://github.com/better-effect/effect/issues/323), [#325](https://github.com/better-effect/effect/issues/325) |  | issue via catalogue |
 | RuleModule | interface | [lint.d.ts:168](../architecture/specs/api-sources/lint.d.ts#L168) | interface [types.ts:164](../../packages/lint/src/types.ts#L164) |  |  |  |
 | RuleName | type | [lint.d.ts:15](../architecture/specs/api-sources/lint.d.ts#L15) | type [types.ts:9](../../packages/lint/src/types.ts#L9) |  |  |  |
 | RuleNeeds | type | [lint.d.ts:63](../architecture/specs/api-sources/lint.d.ts#L63) | type [catalogue.ts:10](../../packages/lint/src/catalogue.ts#L10) |  |  |  |

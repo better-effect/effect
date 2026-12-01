@@ -7,12 +7,12 @@ Built 0, missing 9, extra 0.
 
 | Export | Kind | Spec | On main | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| DecodedInput | type | [adapter-hono.d.ts:92](../architecture/specs/api-sources/adapter-hono.d.ts#L92) | no |  |  |  |
-| DepsSource | type | [adapter-hono.d.ts:69](../architecture/specs/api-sources/adapter-hono.d.ts#L69) | no |  |  |  |
-| FailureEntry | type | [adapter-hono.d.ts:48](../architecture/specs/api-sources/adapter-hono.d.ts#L48) | no |  |  |  |
-| Failures | type | [adapter-hono.d.ts:56](../architecture/specs/api-sources/adapter-hono.d.ts#L56) | no |  |  |  |
-| InputSchemas | interface | [adapter-hono.d.ts:77](../architecture/specs/api-sources/adapter-hono.d.ts#L77) | no |  |  |  |
-| Reply | interface | [adapter-hono.d.ts:34](../architecture/specs/api-sources/adapter-hono.d.ts#L34) | no |  |  |  |
-| RouteOptions | interface | [adapter-hono.d.ts:107](../architecture/specs/api-sources/adapter-hono.d.ts#L107) | no |  |  |  |
-| WithInputFailure | type | [adapter-hono.d.ts:97](../architecture/specs/api-sources/adapter-hono.d.ts#L97) | no |  |  |  |
-| opRoute | function | [adapter-hono.d.ts:134](../architecture/specs/api-sources/adapter-hono.d.ts#L134) | no |  |  |  |
+| DecodedInput | type | [adapter-hono.d.ts:92](../architecture/specs/api-sources/adapter-hono.d.ts#L92) | no | [#418](https://github.com/better-effect/effect/issues/418), [#447](https://github.com/better-effect/effect/issues/447) |  | issue via opRoute |
+| DepsSource | type | [adapter-hono.d.ts:69](../architecture/specs/api-sources/adapter-hono.d.ts#L69) | no |  | [DL-32](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 4246, line 21) | recipe draft (DL-05), epic #248 |
+| FailureEntry | type | [adapter-hono.d.ts:48](../architecture/specs/api-sources/adapter-hono.d.ts#L48) | no |  |  | recipe draft (DL-05), epic #248 |
+| Failures | type | [adapter-hono.d.ts:56](../architecture/specs/api-sources/adapter-hono.d.ts#L56) | no |  | [D-54](https://docs.google.com/document/d/11nuoGUxLzdw3ABaWngQDDnpQm1-e_ZVfhNbtEsFPBdw/edit) (offset 532, line 11) | recipe draft (DL-05), epic #248 |
+| InputSchemas | interface | [adapter-hono.d.ts:77](../architecture/specs/api-sources/adapter-hono.d.ts#L77) | no | [#418](https://github.com/better-effect/effect/issues/418), [#447](https://github.com/better-effect/effect/issues/447) |  | issue via opRoute |
+| Reply | interface | [adapter-hono.d.ts:34](../architecture/specs/api-sources/adapter-hono.d.ts#L34) | no |  |  | recipe draft (DL-05), epic #248 |
+| RouteOptions | interface | [adapter-hono.d.ts:107](../architecture/specs/api-sources/adapter-hono.d.ts#L107) | no | [#418](https://github.com/better-effect/effect/issues/418), [#447](https://github.com/better-effect/effect/issues/447) | [D-54](https://docs.google.com/document/d/11nuoGUxLzdw3ABaWngQDDnpQm1-e_ZVfhNbtEsFPBdw/edit) (offset 532, line 11) | issue via opRoute |
+| WithInputFailure | type | [adapter-hono.d.ts:97](../architecture/specs/api-sources/adapter-hono.d.ts#L97) | no |  |  | recipe draft (DL-05), epic #248 |
+| opRoute | function | [adapter-hono.d.ts:134](../architecture/specs/api-sources/adapter-hono.d.ts#L134) | no | [#418](https://github.com/better-effect/effect/issues/418), [#447](https://github.com/better-effect/effect/issues/447) | [D-54](https://docs.google.com/document/d/11nuoGUxLzdw3ABaWngQDDnpQm1-e_ZVfhNbtEsFPBdw/edit) (offset 532, line 11), [DL-27](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 1230, line 16) |  |

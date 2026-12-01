@@ -7,10 +7,10 @@ Built 0, missing 7, extra 0.
 
 | Export | Kind | Spec | On main | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| ExitContext | interface | [adapter-node.d.ts:78](../architecture/specs/api-sources/adapter-node.d.ts#L78) | no |  |  |  |
-| ExitInfo | interface | [adapter-node.d.ts:66](../architecture/specs/api-sources/adapter-node.d.ts#L66) | no |  |  |  |
-| RUN_MAIN_DEFAULTS | const | [adapter-node.d.ts:47](../architecture/specs/api-sources/adapter-node.d.ts#L47) | no |  |  |  |
-| RunMainArgs | type | [adapter-node.d.ts:129](../architecture/specs/api-sources/adapter-node.d.ts#L129) | no |  |  |  |
-| RunMainOptions | interface | [adapter-node.d.ts:95](../architecture/specs/api-sources/adapter-node.d.ts#L95) | no |  |  |  |
-| ShutdownSignal | type | [adapter-node.d.ts:63](../architecture/specs/api-sources/adapter-node.d.ts#L63) | no |  |  |  |
-| runMain | function | [adapter-node.d.ts:168](../architecture/specs/api-sources/adapter-node.d.ts#L168) | no |  |  |  |
+| ExitContext | interface | [adapter-node.d.ts:78](../architecture/specs/api-sources/adapter-node.d.ts#L78) | no |  | [DL-55](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 11899, line 54) | recipe draft (DL-05), epic #248 |
+| ExitInfo | interface | [adapter-node.d.ts:66](../architecture/specs/api-sources/adapter-node.d.ts#L66) | no |  |  | recipe draft (DL-05), epic #248 |
+| RUN_MAIN_DEFAULTS | const | [adapter-node.d.ts:47](../architecture/specs/api-sources/adapter-node.d.ts#L47) | no |  | [D-25](https://docs.google.com/document/d/1hBVIDTP_qWGmlGKgppmLriSg-j318UXxHPnMqyfPSqY/edit) (offset 262, line 4) | recipe draft (DL-05), epic #248 |
+| RunMainArgs | type | [adapter-node.d.ts:129](../architecture/specs/api-sources/adapter-node.d.ts#L129) | no | [#291](https://github.com/better-effect/effect/issues/291) |  | issue via runMain |
+| RunMainOptions | interface | [adapter-node.d.ts:95](../architecture/specs/api-sources/adapter-node.d.ts#L95) | no |  | [D-25](https://docs.google.com/document/d/1hBVIDTP_qWGmlGKgppmLriSg-j318UXxHPnMqyfPSqY/edit) (offset 262, line 4), [DL-55](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 11899, line 54) | recipe draft (DL-05), epic #248 |
+| ShutdownSignal | type | [adapter-node.d.ts:63](../architecture/specs/api-sources/adapter-node.d.ts#L63) | no |  |  | recipe draft (DL-05), epic #248 |
+| runMain | function | [adapter-node.d.ts:168](../architecture/specs/api-sources/adapter-node.d.ts#L168) | no | [#291](https://github.com/better-effect/effect/issues/291) | [D-25](https://docs.google.com/document/d/1hBVIDTP_qWGmlGKgppmLriSg-j318UXxHPnMqyfPSqY/edit) (offset 262, line 4) |  |

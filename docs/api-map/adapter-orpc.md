@@ -7,24 +7,24 @@ Built 0, missing 21, extra 0.
 
 | Export | Kind | Spec | On main | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| ClientCodes | type | [adapter-orpc.d.ts:137](../architecture/specs/api-sources/adapter-orpc.d.ts#L137) | no |  |  |  |
-| ClientData | type | [adapter-orpc.d.ts:144](../architecture/specs/api-sources/adapter-orpc.d.ts#L144) | no |  |  |  |
-| ClientFailures | type | [adapter-orpc.d.ts:151](../architecture/specs/api-sources/adapter-orpc.d.ts#L151) | no |  |  |  |
-| ClientOps | type | [adapter-orpc.d.ts:169](../architecture/specs/api-sources/adapter-orpc.d.ts#L169) | no |  |  |  |
-| ClientOpsOptions | interface | [adapter-orpc.d.ts:173](../architecture/specs/api-sources/adapter-orpc.d.ts#L173) | no |  |  |  |
-| CodeFor | type | [adapter-orpc.d.ts:42](../architecture/specs/api-sources/adapter-orpc.d.ts#L42) | no |  |  |  |
-| CodeOfError | type | [adapter-orpc.d.ts:131](../architecture/specs/api-sources/adapter-orpc.d.ts#L131) | no |  |  |  |
-| DataOfError | type | [adapter-orpc.d.ts:134](../architecture/specs/api-sources/adapter-orpc.d.ts#L134) | no |  |  |  |
-| ErrorDataInput | type | [adapter-orpc.d.ts:32](../architecture/specs/api-sources/adapter-orpc.d.ts#L32) | no |  |  |  |
-| LiftedArgs | type | [adapter-orpc.d.ts:166](../architecture/specs/api-sources/adapter-orpc.d.ts#L166) | no |  |  |  |
-| LiftedValue | type | [adapter-orpc.d.ts:163](../architecture/specs/api-sources/adapter-orpc.d.ts#L163) | no |  |  |  |
-| MappedFailure | type | [adapter-orpc.d.ts:156](../architecture/specs/api-sources/adapter-orpc.d.ts#L156) | no |  |  |  |
-| OpHandlerOptions | interface | [adapter-orpc.d.ts:70](../architecture/specs/api-sources/adapter-orpc.d.ts#L70) | no |  |  |  |
-| ProcedureDeps | type | [adapter-orpc.d.ts:68](../architecture/specs/api-sources/adapter-orpc.d.ts#L68) | no |  |  |  |
-| ProcedureFailureEntry | type | [adapter-orpc.d.ts:58](../architecture/specs/api-sources/adapter-orpc.d.ts#L58) | no |  |  |  |
-| ProcedureFailures | type | [adapter-orpc.d.ts:63](../architecture/specs/api-sources/adapter-orpc.d.ts#L63) | no |  |  |  |
-| RpcUnavailable | class | [adapter-orpc.d.ts:122](../architecture/specs/api-sources/adapter-orpc.d.ts#L122) | no |  |  |  |
-| StreamEnd | type | [adapter-orpc.d.ts:83](../architecture/specs/api-sources/adapter-orpc.d.ts#L83) | no |  |  |  |
-| WireFields | type | [adapter-orpc.d.ts:29](../architecture/specs/api-sources/adapter-orpc.d.ts#L29) | no |  |  |  |
-| clientOps | function | [adapter-orpc.d.ts:195](../architecture/specs/api-sources/adapter-orpc.d.ts#L195) | no |  |  |  |
-| opHandler | function | [adapter-orpc.d.ts:99](../architecture/specs/api-sources/adapter-orpc.d.ts#L99) | no |  |  |  |
+| ClientCodes | type | [adapter-orpc.d.ts:137](../architecture/specs/api-sources/adapter-orpc.d.ts#L137) | no |  |  | recipe draft (DL-05), epic #248 |
+| ClientData | type | [adapter-orpc.d.ts:144](../architecture/specs/api-sources/adapter-orpc.d.ts#L144) | no |  |  | recipe draft (DL-05), epic #248 |
+| ClientFailures | type | [adapter-orpc.d.ts:151](../architecture/specs/api-sources/adapter-orpc.d.ts#L151) | no |  |  | recipe draft (DL-05), epic #248 |
+| ClientOps | type | [adapter-orpc.d.ts:169](../architecture/specs/api-sources/adapter-orpc.d.ts#L169) | no |  |  | recipe draft (DL-05), epic #248 |
+| ClientOpsOptions | interface | [adapter-orpc.d.ts:173](../architecture/specs/api-sources/adapter-orpc.d.ts#L173) | no |  |  | recipe draft (DL-05), epic #248 |
+| CodeFor | type | [adapter-orpc.d.ts:42](../architecture/specs/api-sources/adapter-orpc.d.ts#L42) | no |  |  | recipe draft (DL-05), epic #248 |
+| CodeOfError | type | [adapter-orpc.d.ts:131](../architecture/specs/api-sources/adapter-orpc.d.ts#L131) | no |  |  | recipe draft (DL-05), epic #248 |
+| DataOfError | type | [adapter-orpc.d.ts:134](../architecture/specs/api-sources/adapter-orpc.d.ts#L134) | no |  |  | recipe draft (DL-05), epic #248 |
+| ErrorDataInput | type | [adapter-orpc.d.ts:32](../architecture/specs/api-sources/adapter-orpc.d.ts#L32) | no |  |  | recipe draft (DL-05), epic #248 |
+| LiftedArgs | type | [adapter-orpc.d.ts:166](../architecture/specs/api-sources/adapter-orpc.d.ts#L166) | no |  |  | recipe draft (DL-05), epic #248 |
+| LiftedValue | type | [adapter-orpc.d.ts:163](../architecture/specs/api-sources/adapter-orpc.d.ts#L163) | no |  | [D-56](https://docs.google.com/document/d/1Mc3dnUgfahDxzFO2fR11FCBkspMkKYU2VzW2Qqc5P98/edit) (offset 2089, line 29), [D-06](https://docs.google.com/document/d/1VYdRf-Rn9_r8dX02A2dnXzyS8yHY-IDigJYXlNkExjk/edit) (offset 2772, line 27) | recipe draft (DL-05), epic #248 |
+| MappedFailure | type | [adapter-orpc.d.ts:156](../architecture/specs/api-sources/adapter-orpc.d.ts#L156) | no |  |  | recipe draft (DL-05), epic #248 |
+| OpHandlerOptions | interface | [adapter-orpc.d.ts:70](../architecture/specs/api-sources/adapter-orpc.d.ts#L70) | no | [#418](https://github.com/better-effect/effect/issues/418) |  | issue via opHandler |
+| ProcedureDeps | type | [adapter-orpc.d.ts:68](../architecture/specs/api-sources/adapter-orpc.d.ts#L68) | no |  |  | recipe draft (DL-05), epic #248 |
+| ProcedureFailureEntry | type | [adapter-orpc.d.ts:58](../architecture/specs/api-sources/adapter-orpc.d.ts#L58) | no |  |  | recipe draft (DL-05), epic #248 |
+| ProcedureFailures | type | [adapter-orpc.d.ts:63](../architecture/specs/api-sources/adapter-orpc.d.ts#L63) | no |  | [D-54](https://docs.google.com/document/d/11nuoGUxLzdw3ABaWngQDDnpQm1-e_ZVfhNbtEsFPBdw/edit) (offset 532, line 11) | recipe draft (DL-05), epic #248 |
+| RpcUnavailable | class | [adapter-orpc.d.ts:122](../architecture/specs/api-sources/adapter-orpc.d.ts#L122) | no |  | [D-24](https://docs.google.com/document/d/1L73Plo2ZgXvMGXcM-VKIITto0ekUM3za_r97oODvlCs/edit) (offset 274, line 4) | recipe draft (DL-05), epic #248 |
+| StreamEnd | type | [adapter-orpc.d.ts:83](../architecture/specs/api-sources/adapter-orpc.d.ts#L83) | no |  | [D-56](https://docs.google.com/document/d/1Mc3dnUgfahDxzFO2fR11FCBkspMkKYU2VzW2Qqc5P98/edit) (offset 2089, line 29), [D-06](https://docs.google.com/document/d/1VYdRf-Rn9_r8dX02A2dnXzyS8yHY-IDigJYXlNkExjk/edit) (offset 2772, line 27), [DL-27](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 1230, line 16) | recipe draft (DL-05), epic #248 |
+| WireFields | type | [adapter-orpc.d.ts:29](../architecture/specs/api-sources/adapter-orpc.d.ts#L29) | no |  |  | recipe draft (DL-05), epic #248 |
+| clientOps | function | [adapter-orpc.d.ts:195](../architecture/specs/api-sources/adapter-orpc.d.ts#L195) | no | [#418](https://github.com/better-effect/effect/issues/418) |  | issue via opHandler |
+| opHandler | function | [adapter-orpc.d.ts:99](../architecture/specs/api-sources/adapter-orpc.d.ts#L99) | no | [#418](https://github.com/better-effect/effect/issues/418) | [D-54](https://docs.google.com/document/d/11nuoGUxLzdw3ABaWngQDDnpQm1-e_ZVfhNbtEsFPBdw/edit) (offset 532, line 11), [DL-27](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 1230, line 16) |  |

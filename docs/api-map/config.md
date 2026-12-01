@@ -7,22 +7,22 @@ Built 0, missing 19, extra 0.
 
 | Export | Kind | Spec | On main | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| ConfigError | class | [config.d.ts:138](../architecture/specs/api-sources/config.d.ts#L138) | no |  |  |  |
-| ConfigIssue | interface | [config.d.ts:121](../architecture/specs/api-sources/config.d.ts#L121) | no |  |  |  |
-| ConfigOptions | interface | [config.d.ts:166](../architecture/specs/api-sources/config.d.ts#L166) | no |  |  |  |
-| ConfigRecord | type | [config.d.ts:28](../architecture/specs/api-sources/config.d.ts#L28) | no |  |  |  |
-| ConfigSource | type | [config.d.ts:50](../architecture/specs/api-sources/config.d.ts#L50) | no |  |  |  |
-| DirSourceOptions | interface | [config.d.ts:90](../architecture/specs/api-sources/config.d.ts#L90) | no |  |  |  |
-| EnvRecord | type | [config.d.ts:53](../architecture/specs/api-sources/config.d.ts#L53) | no |  |  |  |
-| EnvSourceOptions | interface | [config.d.ts:59](../architecture/specs/api-sources/config.d.ts#L59) | no |  |  |  |
-| Redacted | interface | [config.d.ts:191](../architecture/specs/api-sources/config.d.ts#L191) | no |  |  |  |
-| SourceFunction | interface | [config.d.ts:40](../architecture/specs/api-sources/config.d.ts#L40) | no |  |  |  |
-| config | function | [config.d.ts:163](../architecture/specs/api-sources/config.d.ts#L163) | no |  |  |  |
-| dirSource | function | [config.d.ts:103](../architecture/specs/api-sources/config.d.ts#L103) | no |  |  |  |
-| envSource | function | [config.d.ts:87](../architecture/specs/api-sources/config.d.ts#L87) | no |  |  |  |
-| isRedacted | function | [config.d.ts:207](../architecture/specs/api-sources/config.d.ts#L207) | no |  |  |  |
-| jsonSource | function | [config.d.ts:110](../architecture/specs/api-sources/config.d.ts#L110) | no |  |  |  |
-| redacted | function | [config.d.ts:201](../architecture/specs/api-sources/config.d.ts#L201) | no |  |  |  |
-| reveal | function | [config.d.ts:204](../architecture/specs/api-sources/config.d.ts#L204) | no |  |  |  |
-| secret | function | [config.d.ts:219](../architecture/specs/api-sources/config.d.ts#L219) | no |  |  |  |
+| ConfigError | class | [config.d.ts:138](../architecture/specs/api-sources/config.d.ts#L138) | no | [#279](https://github.com/better-effect/effect/issues/279), [#452](https://github.com/better-effect/effect/issues/452) | [D-32](https://docs.google.com/document/d/1QbBN3HGu-JCs1NvER71l8UuWXFJAwjbearhry3UCYv0/edit) (offset 378, line 4), [D-24](https://docs.google.com/document/d/1L73Plo2ZgXvMGXcM-VKIITto0ekUM3za_r97oODvlCs/edit) (offset 274, line 4) |  |
+| ConfigIssue | interface | [config.d.ts:121](../architecture/specs/api-sources/config.d.ts#L121) | no | [#279](https://github.com/better-effect/effect/issues/279), [#452](https://github.com/better-effect/effect/issues/452) | [D-32](https://docs.google.com/document/d/1QbBN3HGu-JCs1NvER71l8UuWXFJAwjbearhry3UCYv0/edit) (offset 378, line 4) | issue via ConfigError |
+| ConfigOptions | interface | [config.d.ts:166](../architecture/specs/api-sources/config.d.ts#L166) | no | [#279](https://github.com/better-effect/effect/issues/279), [#452](https://github.com/better-effect/effect/issues/452) |  | issue via config |
+| ConfigRecord | type | [config.d.ts:28](../architecture/specs/api-sources/config.d.ts#L28) | no | [#279](https://github.com/better-effect/effect/issues/279), [#452](https://github.com/better-effect/effect/issues/452) |  | package-level issues, no per-export issue |
+| ConfigSource | type | [config.d.ts:50](../architecture/specs/api-sources/config.d.ts#L50) | no | [#279](https://github.com/better-effect/effect/issues/279), [#452](https://github.com/better-effect/effect/issues/452) |  | issue via config |
+| DirSourceOptions | interface | [config.d.ts:90](../architecture/specs/api-sources/config.d.ts#L90) | no | [#279](https://github.com/better-effect/effect/issues/279) |  | issue via dirSource |
+| EnvRecord | type | [config.d.ts:53](../architecture/specs/api-sources/config.d.ts#L53) | no | [#279](https://github.com/better-effect/effect/issues/279) |  | issue via envSource |
+| EnvSourceOptions | interface | [config.d.ts:59](../architecture/specs/api-sources/config.d.ts#L59) | no | [#279](https://github.com/better-effect/effect/issues/279) | [D-51](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 23541, line 559) | issue via envSource |
+| Redacted | interface | [config.d.ts:191](../architecture/specs/api-sources/config.d.ts#L191) | no | [#452](https://github.com/better-effect/effect/issues/452) | [D-50](https://docs.google.com/document/d/1vq7cwPVv3iu3bVVIDAcQCecTZZAK_eMbZQw7P9cFUsI/edit) (offset 1362, line 19) | issue via redacted |
+| SourceFunction | interface | [config.d.ts:40](../architecture/specs/api-sources/config.d.ts#L40) | no | [#279](https://github.com/better-effect/effect/issues/279) | [D-51](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 23541, line 559) | issue via envSource |
+| config | function | [config.d.ts:163](../architecture/specs/api-sources/config.d.ts#L163) | no | [#279](https://github.com/better-effect/effect/issues/279), [#452](https://github.com/better-effect/effect/issues/452) | [D-51](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 23541, line 559), [D-32](https://docs.google.com/document/d/1QbBN3HGu-JCs1NvER71l8UuWXFJAwjbearhry3UCYv0/edit) (offset 378, line 4), [DL-32](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 4246, line 21) |  |
+| dirSource | function | [config.d.ts:103](../architecture/specs/api-sources/config.d.ts#L103) | no | [#279](https://github.com/better-effect/effect/issues/279) | [D-26](https://docs.google.com/document/d/1nUA0Lx9JzUsOqUmRZL-DJ6tzdAlK3UqnyZ_yDih100g/edit) (offset 2574, line 32) |  |
+| envSource | function | [config.d.ts:87](../architecture/specs/api-sources/config.d.ts#L87) | no | [#279](https://github.com/better-effect/effect/issues/279) | [D-51](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 23541, line 559) |  |
+| isRedacted | function | [config.d.ts:207](../architecture/specs/api-sources/config.d.ts#L207) | no | [#279](https://github.com/better-effect/effect/issues/279), [#452](https://github.com/better-effect/effect/issues/452) |  | package-level issues, no per-export issue |
+| jsonSource | function | [config.d.ts:110](../architecture/specs/api-sources/config.d.ts#L110) | no | [#279](https://github.com/better-effect/effect/issues/279), [#452](https://github.com/better-effect/effect/issues/452) | [D-26](https://docs.google.com/document/d/1nUA0Lx9JzUsOqUmRZL-DJ6tzdAlK3UqnyZ_yDih100g/edit) (offset 2574, line 32), [D-51](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 23541, line 559) | package-level issues, no per-export issue |
+| redacted | function | [config.d.ts:201](../architecture/specs/api-sources/config.d.ts#L201) | no | [#452](https://github.com/better-effect/effect/issues/452) |  |  |
+| reveal | function | [config.d.ts:204](../architecture/specs/api-sources/config.d.ts#L204) | no | [#279](https://github.com/better-effect/effect/issues/279), [#452](https://github.com/better-effect/effect/issues/452) |  | package-level issues, no per-export issue |
+| secret | function | [config.d.ts:219](../architecture/specs/api-sources/config.d.ts#L219) | no | [#452](https://github.com/better-effect/effect/issues/452) | [D-50](https://docs.google.com/document/d/1vq7cwPVv3iu3bVVIDAcQCecTZZAK_eMbZQw7P9cFUsI/edit) (offset 1362, line 19) |  |
 | secretType | const | [config.d.ts:181](../architecture/specs/api-sources/config.d.ts#L181) | no |  |  |  |
