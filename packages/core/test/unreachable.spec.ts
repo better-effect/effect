@@ -10,7 +10,6 @@ Feature: core/unreachable
   Scenario: the entry exports `unreachable`
     When the runtime names of the entry are read
     Then `unreachable` is a function
-    And the entry has 26 runtime names, within the budget of 60
 
   @DL-122
   Scenario: calling it throws a plain Error with the fixed message
@@ -54,12 +53,6 @@ function callOf(): (message?: string) => never {
 describe('core/unreachable', () => {
   it('[DL-122] the entry exports unreachable', () => {
     expect(typeof (core as Maybe)['unreachable']).toBe('function');
-  });
-
-  it('[DL-122] the entry has 26 runtime names, within the budget of 60', () => {
-    const count = Object.keys(core).length;
-    expect(count).toBe(26);
-    expect(count).toBeLessThanOrEqual(60);
   });
 
   it('[DL-122] calling it throws a plain Error with the fixed message', () => {

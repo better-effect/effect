@@ -1,17 +1,17 @@
 /*
-Feature: Size budget of a package entry
+Feature: Size report of a package entry (T-1601: report only, no hard cap)
   The built entry is bundled with its relative imports, minified and gzipped (level 9);
-  the gzip byte count must not exceed the project's budget.
+  the gzip byte count is reported and never fails the check.
 
-  Scenario: [SZ-01] entry within budget
-    Given a built entry of a few small exported functions and a budget of 3072 bytes
+  Scenario: [SZ-01] the size is reported
+    Given a built entry of a few small exported functions and a budgets file with only an entry
     When the check runs for that project
-    Then it exits 0 and prints "<project>: <n> B min+gz (budget 3072 B) ok"
+    Then it exits 0 and prints "<project>: <n> B min+gz" without any budget or limit text
 
-  Scenario: [SZ-02] entry over budget
-    Given a budget of 10 bytes
+  Scenario: [SZ-02] a large entry never fails the check
+    Given an entry whose gzip size is in the thousands of bytes and a legacy limitBytes of 10 in the budgets file
     When the check runs
-    Then it exits 1 and prints "over budget"
+    Then it exits 0 and prints no "over budget" text
 
   Scenario: [SZ-03] relative imports are included, sibling packages are not
     Given the entry imports "./helper.js" and "@better-effect/core"
@@ -37,7 +37,12 @@ Feature: Size budget of a package entry
 
   Scenario: [SZ-08] JSON output
     When the check runs with "--json"
-    Then stdout is one JSON object { project, entry, raw, minified, gzip, limitBytes, ok }
+    Then stdout is one JSON object { project, entry, raw, minified, gzip } with no limitBytes and no ok
+
+  Scenario: [SZ-12] budgets file parsing needs only an entry
+    Given a budgets file whose project has an entry and no limitBytes
+    Then it parses and the project has the entry
+    But a project with no string entry, a non-object project, invalid JSON or a non-object file is rejected
 
   Scenario: [SZ-09] the gzip size does not depend on the zlib build of the Node runtime (T-1262)
     Given an entry exporting a 2.2 KB generated token string (seeded LCG, 400 tokens)
@@ -61,7 +66,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { main, measure } from '../size-check.ts';
+import { main, measure, parseBudgets } from '../size-check.ts';
 
 interface Output {
   readonly code: number;
@@ -121,7 +126,7 @@ function write(dir: string, relative: string, content: string): void {
   writeFileSync(target, content);
 }
 
-function makeWorkspace(limitBytes: number, withEntry = true): Workspace {
+function makeWorkspace(legacyLimit?: number, withEntry = true): Workspace {
   const tmp = mkdtempSync(path.join(tmpdir(), 'size-'));
   tempDirs.push(tmp);
   if (withEntry) {
@@ -138,7 +143,16 @@ function makeWorkspace(limitBytes: number, withEntry = true): Workspace {
     );
     write(tmp, 'dist/helper.js', `export const helper = () => '${HELPER_MARKER}';\n`);
   }
-  write(tmp, 'budgets.json', JSON.stringify({ demo: { entry: 'dist/index.js', limitBytes } }));
+  write(
+    tmp,
+    'budgets.json',
+    JSON.stringify({
+      demo:
+        legacyLimit === undefined
+          ? { entry: 'dist/index.js' }
+          : { entry: 'dist/index.js', limitBytes: legacyLimit },
+    }),
+  );
   return {
     tmp,
     budgets: path.join(tmp, 'budgets.json'),
@@ -190,22 +204,29 @@ afterEach(() => {
 });
 
 describe('size-check', () => {
-  it('[SZ-01] entry within budget', async () => {
-    const workspace = makeWorkspace(3072);
+  it('[SZ-01] the size is reported', async () => {
+    const workspace = makeWorkspace();
     const result = await run(workspace);
     expect(result.code).toBe(0);
-    expect(result.text).toMatch(/demo: \d+ B min\+gz \(budget 3072 B\) ok/);
+    expect(result.text).toMatch(/^demo: \d+ B min\+gz$/);
+    expect(result.text).not.toMatch(/budget|limit/);
   });
 
-  it('[SZ-02] entry over budget', async () => {
+  it('[SZ-02] a large entry never fails the check', async () => {
     const workspace = makeWorkspace(10);
+    write(
+      workspace.tmp,
+      'dist/index.js',
+      `export const text = ${JSON.stringify(tokenFixture(400))};\n`,
+    );
     const result = await run(workspace);
-    expect(result.code).toBe(1);
-    expect(result.text).toContain('over budget');
+    expect(result.code).toBe(0);
+    expect(result.text).toMatch(/^demo: \d{3,} B min\+gz$/);
+    expect(result.text).not.toContain('over budget');
   });
 
   it('[SZ-03] relative imports are included, sibling packages are not', async () => {
-    const workspace = makeWorkspace(3072);
+    const workspace = makeWorkspace();
     const measured = await measure(workspace.entry);
     expect(measured.code).toContain(HELPER_MARKER);
     expect(measured.code).not.toContain("from './helper.js'");
@@ -213,7 +234,7 @@ describe('size-check', () => {
   });
 
   it('[SZ-04] measurement reports raw, minified and gzip sizes', async () => {
-    const workspace = makeWorkspace(3072);
+    const workspace = makeWorkspace();
     const repeated = Array.from(
       { length: 40 },
       (_, index) =>
@@ -228,50 +249,51 @@ describe('size-check', () => {
   });
 
   it('[SZ-05] missing build output is an environment error', async () => {
-    const workspace = makeWorkspace(3072, false);
+    const workspace = makeWorkspace(undefined, false);
     const result = await run(workspace);
     expect(result.code).toBe(2);
     expect(result.text).toContain('run the build first');
   });
 
   it('[SZ-06] unknown project is a usage error', async () => {
-    const workspace = makeWorkspace(3072);
+    const workspace = makeWorkspace();
     const result = await run(workspace, ['unknown']);
     expect(result.code).toBe(2);
     expect(result.text).toContain('no size budget');
   });
 
   it('[SZ-07] missing project argument is a usage error', async () => {
-    const workspace = makeWorkspace(3072);
+    const workspace = makeWorkspace();
     const result = await run(workspace, []);
     expect(result.code).toBe(2);
   });
 
   it('[SZ-08] JSON output', async () => {
-    const workspace = makeWorkspace(3072);
+    const workspace = makeWorkspace();
     const result = await run(workspace, ['demo', '--json']);
     expect(result.code).toBe(0);
     const parsed = parseObject(result.text);
-    expect(Object.keys(parsed).sort()).toEqual([
-      'entry',
-      'gzip',
-      'limitBytes',
-      'minified',
-      'ok',
-      'project',
-      'raw',
-    ]);
-    expect(parsed).toMatchObject({
-      project: 'demo',
-      entry: 'dist/index.js',
-      limitBytes: 3072,
-      ok: true,
-    });
+    expect(Object.keys(parsed).sort()).toEqual(['entry', 'gzip', 'minified', 'project', 'raw']);
+    expect(parsed).toMatchObject({ project: 'demo', entry: 'dist/index.js' });
     expect(typeof parsed['gzip']).toBe('number');
   });
 
+  it('[SZ-12] budgets file parsing needs only an entry', () => {
+    const parsed = parseBudgets(JSON.stringify({ demo: { entry: 'dist/index.js' } }));
+    expect(parsed.get('demo')).toEqual({ entry: 'dist/index.js' });
+    expect(() => parseBudgets(JSON.stringify({ demo: {} }))).toThrow('invalid size budgets');
+    expect(() => parseBudgets(JSON.stringify({ demo: { entry: 3 } }))).toThrow(
+      'invalid size budgets',
+    );
+    expect(() => parseBudgets(JSON.stringify({ demo: 'dist/index.js' }))).toThrow(
+      'invalid size budgets',
+    );
+    expect(() => parseBudgets('{')).toThrow('not valid JSON');
+    expect(() => parseBudgets('[]')).toThrow('expected an object');
+  });
+
   it('[SZ-09] the gzip size does not depend on the zlib build of the Node runtime', async () => {
-    const workspace = makeWorkspace(3072);
+    const workspace = makeWorkspace();
     write(
       workspace.tmp,
       'dist/tokens.js',
@@ -283,7 +305,7 @@ describe('size-check', () => {
   });
 
   it('[SZ-10] the reported gzip is the gzip of the reported minified code', async () => {
-    const workspace = makeWorkspace(3072);
+    const workspace = makeWorkspace();
     const first = await measure(workspace.entry);
     const second = await measure(workspace.entry);
     expect(second.code).toBe(first.code);
