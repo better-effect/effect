@@ -71,11 +71,8 @@ function needsParens(call: NodeRecord): boolean {
   );
 }
 
-/** The message of a site that waits for another rewrite, or undefined when the site can be rewritten now. */
-function waitingMessage(result: Analysis): 'pendingInner' | 'pendingCalleeSpec' | undefined {
-  if (result.kind === 'pending') return 'pendingInner';
-  return result.kind === 'pendingSpec' ? 'pendingCalleeSpec' : undefined;
-}
+/** The message of a site that waits for another rewrite. */
+const WAITING_MESSAGES = { pending: 'pendingInner', pendingSpec: 'pendingCalleeSpec' } as const;
 
 /** Rewrites `Effect.gen` / `Effect.fn` generators into `op('name')(async (...) => ...)`. */
 export const migrateGenRule: YagniRule = defineYagniRule({
@@ -177,9 +174,8 @@ export const migrateGenRule: YagniRule = defineYagniRule({
           context.report({ node: asNode(issue), messageId: 'fallbackYield' });
         return;
       }
-      const waiting = waitingMessage(result);
-      if (waiting !== undefined) {
-        context.report({ node, messageId: waiting });
+      if (result.kind !== 'ok') {
+        context.report({ node, messageId: WAITING_MESSAGES[result.kind] });
         return;
       }
       const source = context.sourceCode.text;
