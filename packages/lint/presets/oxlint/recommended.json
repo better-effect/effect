@@ -51,6 +51,7 @@
     "@better-effect/no-duration-string": "error",
     "@better-effect/no-effect-data-shape": "error",
     "@better-effect/unwrap-at-edges": "error",
+    "@better-effect/no-renamed-api": "error",
     "@better-effect/no-underscore-tag": "error",
     "@better-effect/no-unused-deps": "warn"
   }

@@ -83,7 +83,7 @@ Unit tests are generated from this BDD description.
 */
 /* eslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
 import { describe, expect, it } from '@rstest/core';
-import { op, recover, run, Tagged } from '@better-effect/core';
+import { op, recover, run, NamedError } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import { early, flushAll, untilAborted } from './support/async.ts';
@@ -92,8 +92,10 @@ import { defectOf, failureOf, reasonOf, suppressedOf, valueOf } from './support/
 import { acquire, failingRelease } from './support/resources.ts';
 import { expectMutual } from './support/types.ts';
 
-class ConfigInvalid extends Tagged('ConfigInvalid')<{ readonly field: string }> {}
-class TlsUnavailable extends Tagged('TlsUnavailable') {}
+class ConfigInvalid extends NamedError('ConfigInvalid')<{
+  readonly field: string;
+}> {}
+class TlsUnavailable extends NamedError('TlsUnavailable') {}
 
 /** An op that fails ConfigInvalid(URL) or yields a config, depending on the switch. */
 function parseConfig(shouldFail: () => boolean) {
@@ -190,9 +192,10 @@ describe('wire/typed-failures', () => {
   });
 
   it('[DL-32] a factory op reads the deps built so far', async () => {
-    const needsConfig = op<{ errors: TlsUnavailable; deps: { config: { url: string } } }>(
-      'needsConfig',
-    )((ctx) => {
+    const needsConfig = op<{
+      errors: TlsUnavailable;
+      deps: { config: { url: string } };
+    }>('needsConfig')((ctx) => {
       if (!ctx.deps.config.url.startsWith('https')) return ctx.fail(new TlsUnavailable());
       return Promise.resolve('client');
     });

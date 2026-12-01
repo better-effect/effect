@@ -38,7 +38,7 @@ function quoteOf(tag: NodeRecord): string {
   return tag['type'] === 'TemplateLiteral' ? '`' : String(tag['raw']).charAt(0);
 }
 
-/** Requires failure classes to extend `Tagged(name)` with a string equal to the class name (H7: that string is `name`); the rename is only ever a suggestion (decision #63), it can break `recover(op, { OldName })` elsewhere. */
+/** Requires failure classes to extend `NamedError(name)` with a string equal to the class name (H7: that string is `name`); the rename is only ever a suggestion (decision #63), it can break `recover(op, { OldName })` elsewhere. */
 export const noNameClassMismatchRule: YagniRule = defineYagniRule({
   name: 'no-name-class-mismatch',
   meta: {
@@ -52,7 +52,8 @@ export const noNameClassMismatchRule: YagniRule = defineYagniRule({
       },
     ],
     docs: {
-      description: 'Require failure classes to extend Tagged with a tag equal to the class name.',
+      description:
+        'Require failure classes to extend NamedError with a tag equal to the class name.',
     },
     messages: messagesOf('no-name-class-mismatch'),
   },
@@ -63,7 +64,7 @@ export const noNameClassMismatchRule: YagniRule = defineYagniRule({
     let beNames: ReadonlyMap<string, BeName> = new Map();
     let beNamespaces: ReadonlyMap<string, string> = new Map();
 
-    /** `Tagged('X')<...>` reads as an instantiation expression in some parsers; the call inside is what matters. */
+    /** `NamedError('X')<...>` reads as an instantiation expression in some parsers; the call inside is what matters. */
     const baseExpression = (base: NodeRecord): NodeRecord => {
       const inner = base['expression'];
       return base['type'] === 'TSInstantiationExpression' && isRecord(inner) ? inner : base;
@@ -123,7 +124,7 @@ export const noNameClassMismatchRule: YagniRule = defineYagniRule({
                 {
                   messageId: 'extendTagged',
                   fix: (fixer: Fixer) =>
-                    fixer.replaceTextRange([start, end], `Tagged('${name}')<{}>`),
+                    fixer.replaceTextRange([start, end], `NamedError('${name}')<{}>`),
                 },
               ],
             }

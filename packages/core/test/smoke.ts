@@ -2,7 +2,7 @@
 // Native type-stripping smoke: `node packages/core/test/smoke.ts` runs the package straight from .ts.
 // Prints "core smoke ok" and exits 0 when every check holds; any mismatch exits 1 (CORE_SMOKE_BREAK=1
 // makes one expectation wrong on purpose, which proves the smoke can fail).
-import { Tagged, airlock, all, op, recover, resource, run, timeout } from '../src/index.ts';
+import { NamedError, airlock, all, op, recover, resource, run, timeout } from '../src/index.ts';
 import { manualClock } from './support/manual-clock.ts';
 
 const mismatches: string[] = [];
@@ -15,8 +15,8 @@ function check(label: string, actual: unknown, expected: unknown): void {
   }
 }
 
-class Bad extends Tagged('Bad') {}
-class Slow extends Tagged('Slow')<{ readonly cause: unknown }> {}
+class Bad extends NamedError('Bad') {}
+class Slow extends NamedError('Slow')<{ readonly cause: unknown }> {}
 
 const broken = process.env['CORE_SMOKE_BREAK'] === '1';
 
@@ -34,7 +34,10 @@ check('recover', await run(recover(failing, { Bad: () => 'fallback' })), {
 
 // one all over three ops
 const three = [1, 2, 3].map((n) => op('three')(async () => n));
-check('all', await run(all(three)), { kind: 'ok', value: broken ? [1, 2, 4] : [1, 2, 3] });
+check('all', await run(all(three)), {
+  kind: 'ok',
+  value: broken ? [1, 2, 4] : [1, 2, 3],
+});
 
 // one timeout on a manual clock
 const clock = manualClock();
@@ -49,7 +52,10 @@ check('timeout', limitedOutcome.kind, 'failure');
 
 // one airlock call
 const guarded = airlock({ classify: (cause) => new Slow({ cause }) });
-check('airlock', await run(guarded(() => Promise.resolve(5))), { kind: 'ok', value: 5 });
+check('airlock', await run(guarded(() => Promise.resolve(5))), {
+  kind: 'ok',
+  value: 5,
+});
 
 // one resource with await using
 let released = 0;

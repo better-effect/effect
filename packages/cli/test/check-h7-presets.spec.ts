@@ -58,8 +58,8 @@ const CLEAN_PACKAGE = JSON.stringify({
 });
 
 const TAG_SOURCE = [
-  "import type { TaggedError } from '@better-effect/core';",
-  "type Failure = TaggedError<'NotFound'> | TaggedError<'Gone'>;",
+  "import type { NamedError } from '@better-effect/core';",
+  "type Failure = NamedError<'NotFound'> | NamedError<'Gone'>;",
   'export function label(e: Failure): string {',
   "  return e._tag === 'NotFound' ? 'missing' : 'gone';",
   '}',
@@ -95,7 +95,7 @@ const RACE_SOURCE = [
 
 const COMPLIANT_SOURCE = [
   "import { any, op, run, unwrap } from '@better-effect/core';",
-  "import type { TaggedError } from '@better-effect/core';",
+  "import type { NamedError } from '@better-effect/core';",
   'interface Db { read(): Promise<string> }',
   'interface Clock { now(): number }',
   "const a = op('a')(async () => 1);",
@@ -104,7 +104,7 @@ const COMPLIANT_SOURCE = [
   '  return deps.clock.now() + (await deps.db.read()).length;',
   '});',
   'export const first = any([a, b]);',
-  "type Failure = TaggedError<'NotFound'> | TaggedError<'Gone'>;",
+  "type Failure = NamedError<'NotFound'> | NamedError<'Gone'>;",
   "export const isMissing = (e: Failure): boolean => e.name === 'NotFound';",
   'export async function handler(): Promise<number> {',
   '  return unwrap(await run(a, {}));',
@@ -163,7 +163,10 @@ describe('check H7 presets', () => {
   });
 
   it('[T-1139] exceptional: the new findings sit next to a leftover Effect import and do not replace it', async () => {
-    const result = await run({ 'src/late.ts': LATE_SOURCE, 'src/tag.ts': TAG_SOURCE });
+    const result = await run({
+      'src/late.ts': LATE_SOURCE,
+      'src/tag.ts': TAG_SOURCE,
+    });
     expect(rulesOf(result, 'src/late.ts')).toEqual(['@better-effect/no-effect-import']);
     expect(rulesOf(result, 'src/tag.ts')).toEqual(['@better-effect/no-underscore-tag']);
   });

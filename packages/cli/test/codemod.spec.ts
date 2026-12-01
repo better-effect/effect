@@ -62,7 +62,7 @@ Feature: codemod stage (in-process ESLint fix loop with the migrate rules)
   Scenario: a failure's tag read becomes `name` and its site keeps the Data.TaggedError key (T-1172)
     Given a file with a `Data.TaggedError` class and a function that compares `e._tag` on a parameter typed with it
     When the codemod runs with the real migrate rules
-    Then the comparison reads `e.name === 'NotFound'` and the class extends `Tagged('NotFound')`
+    Then the comparison reads `e.name === 'NotFound'` and the class extends `NamedError('NotFound')`
     And the migrate-tagged-error autoErrorTagRead draft of the comparison line has the key Data.TaggedError
     And a read of `_tag` on a value that is not provably a failure is left as written
 
@@ -183,7 +183,12 @@ const AFTER_B = [
 
 /** A rule that rewrites its own output forever: the marker alternates between `a` and `b`. */
 const flipRule: Rule.RuleModule = {
-  meta: { type: 'problem', fixable: 'code', schema: [], messages: { flip: 'marker flips' } },
+  meta: {
+    type: 'problem',
+    fixable: 'code',
+    schema: [],
+    messages: { flip: 'marker flips' },
+  },
   create(context) {
     return {
       Program(node) {
@@ -277,7 +282,9 @@ const quotingRule: Rule.RuleModule = {
     };
   },
 };
-const QUOTING_PLUGIN: ESLint.Plugin = { rules: { 'migrate-quote': quotingRule } };
+const QUOTING_PLUGIN: ESLint.Plugin = {
+  rules: { 'migrate-quote': quotingRule },
+};
 
 /** A rule whose message has no back-quoted token and which reports at a location outside the text. */
 const malformedRule: Rule.RuleModule = {
@@ -293,7 +300,9 @@ const malformedRule: Rule.RuleModule = {
     };
   },
 };
-const MALFORMED_PLUGIN: ESLint.Plugin = { rules: { 'migrate-malformed': malformedRule } };
+const MALFORMED_PLUGIN: ESLint.Plugin = {
+  rules: { 'migrate-malformed': malformedRule },
+};
 
 const RETRY_TIMEOUT = [
   "import { Effect } from 'effect';",
@@ -349,7 +358,10 @@ describe('codemod', () => {
   });
 
   it('[codemod] a write failure on the second file keeps the first rewritten and the second untouched', async () => {
-    const dir = await makeProject({ 'src/a.ts': EFFECT_A, 'src/b.ts': EFFECT_B });
+    const dir = await makeProject({
+      'src/a.ts': EFFECT_A,
+      'src/b.ts': EFFECT_B,
+    });
     const plugin = await loadRealPlugin();
     const ports = failingWritePorts((path) => path.includes('src/b.ts'));
     const result = await runCodemod({ cwd: dir, files: ['src/a.ts', 'src/b.ts'], plugin }, ports);
@@ -362,7 +374,10 @@ describe('codemod', () => {
   });
 
   it('[codemod] --only limits rewriting to the files that match the glob', async () => {
-    const dir = await makeProject({ 'src/a.ts': EFFECT_A, 'src/b.ts': EFFECT_B });
+    const dir = await makeProject({
+      'src/a.ts': EFFECT_A,
+      'src/b.ts': EFFECT_B,
+    });
     const plugin = await loadRealPlugin();
     const result = await runCodemod(
       { cwd: dir, files: ['src/a.ts', 'src/b.ts'], only: 'src/a*.ts', plugin },
@@ -374,7 +389,9 @@ describe('codemod', () => {
   });
 
   it('[codemod] a rule that never settles stops at maxPasses and says so', async () => {
-    const dir = await makeProject({ 'src/m.ts': "export const mark = 'flip-a';\n" });
+    const dir = await makeProject({
+      'src/m.ts': "export const mark = 'flip-a';\n",
+    });
     const result = await runCodemod(
       { cwd: dir, files: ['src/m.ts'], maxPasses: 3, plugin: FLIP_PLUGIN },
       realPorts,
@@ -495,7 +512,7 @@ describe('codemod', () => {
     const plugin = await loadRealPlugin();
     const result = await runCodemod({ cwd: dir, files: ['src/t.ts'], plugin }, realPorts);
     const text = await readFileText(dir, 'src/t.ts');
-    expect(text).toContain("class NotFound extends Tagged('NotFound')");
+    expect(text).toContain("class NotFound extends NamedError('NotFound')");
     expect(text).toContain("e.name === 'NotFound'");
     expect(text).toContain("x._tag === 'NotFound'");
     const read = (result.applied ?? []).find(
@@ -530,7 +547,9 @@ describe('codemod', () => {
   });
 
   it('[codemod] a diagnostic that names no mapping row keeps no invented mapping key (T-1002)', async () => {
-    const dir = await makeProject({ 'src/q.ts': "export const x = 'todo-rewrite';\n" });
+    const dir = await makeProject({
+      'src/q.ts': "export const x = 'todo-rewrite';\n",
+    });
     const result = await runCodemod(
       { cwd: dir, files: ['src/q.ts'], plugin: QUOTING_PLUGIN },
       realPorts,
@@ -551,7 +570,11 @@ describe('codemod', () => {
     );
     expect(result.errors).toEqual([]);
     expect(result.residual).toEqual([
-      expect.objectContaining({ rule: 'migrate-malformed', messageId: '', key: undefined }),
+      expect.objectContaining({
+        rule: 'migrate-malformed',
+        messageId: '',
+        key: undefined,
+      }),
     ]);
   });
 
@@ -568,7 +591,10 @@ describe('codemod', () => {
   });
 
   it('[codemod] no TODO comment is ever written to a rewritten tree', async () => {
-    const dir = await makeProject({ 'src/a.ts': EFFECT_A, 'src/b.ts': EFFECT_B });
+    const dir = await makeProject({
+      'src/a.ts': EFFECT_A,
+      'src/b.ts': EFFECT_B,
+    });
     const plugin = await loadRealPlugin();
     await runCodemod({ cwd: dir, files: ['src/a.ts', 'src/b.ts'], plugin }, realPorts);
     for (const file of ['src/a.ts', 'src/b.ts']) {
@@ -630,7 +656,10 @@ describe('codemod', () => {
     });
 
     it('[codemod] runs the project oxfmt over the changed files only', async () => {
-      const dir = await makeProject({ 'src/d.ts': DUP, 'src/keep.ts': 'export const k = 1;\n' });
+      const dir = await makeProject({
+        'src/d.ts': DUP,
+        'src/keep.ts': 'export const k = 1;\n',
+      });
       await withBin(dir, 'oxfmt', FAKE_FORMATTER);
       const plugin = await loadRealPlugin();
       const result = await runCodemod(

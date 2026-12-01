@@ -5,7 +5,7 @@ Feature: core/unwrap
   So that the edge does not hand-write a switch over the four kinds
 
   Governing rules: DL-62 (one result type; `unwrap` for edges only, lint `unwrap-at-edges`), Q-P3-36 closed, DL-46 (`errors` list).
-  Imports under test: unwrap, ok, err, run, op, Tagged, Result from the core package.
+  Imports under test: unwrap, ok, err, run, op, NamedError, Result from the core package.
   Inside an op body `use` is the way to take a value; this unit only checks the helper itself.
 
   @DL-62
@@ -21,7 +21,7 @@ Feature: core/unwrap
 
   @DL-62 @Q-P3-36
   Scenario: a failure that is an Error is thrown as it is
-    Given a Tagged failure f = new NotFound({ id: '1' })
+    Given a NamedError failure f = new NotFound({ id: '1' })
     When I call unwrap(err(f))
     Then it throws f itself (Object.is), not a copy and not a wrapper
 
@@ -65,7 +65,7 @@ Feature: core/unwrap
 
   @DL-62
   Scenario: unwrap at the edge of run
-    Given an op that resolves 7 and an op that fails with a Tagged NotFound n
+    Given an op that resolves 7 and an op that fails with a NamedError NotFound n
     When the edge awaits unwrap(await run(op))
     Then the first gives 7 and the second throws n itself
 
@@ -77,10 +77,10 @@ Feature: core/unwrap
 Unit tests are generated from this BDD description.
 */
 import { describe, expect, it } from '@rstest/core';
-import { err, ok, op, run, Tagged, unwrap } from '../src/index.ts';
+import { err, ok, op, run, NamedError, unwrap } from '../src/index.ts';
 import type { Result } from '../src/index.ts';
 
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 
 /** Runs a thunk that must throw and returns what it threw. */
 function thrownBy(thunk: () => unknown): unknown {

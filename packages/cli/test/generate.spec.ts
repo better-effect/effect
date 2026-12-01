@@ -111,7 +111,7 @@ const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 const PROBE = String.raw`
 import { op, run } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { Tagged } from '@better-effect/core';
+import { NamedError } from '@better-effect/core';
 import { wire } from '@better-effect/wire';
 import { UnknownFailure } from './airlocks/unknown.ts';
 import { lambdaHandler } from './airlocks/lambda.ts';
@@ -147,7 +147,7 @@ log.child({ request: 'r1' }).warn('careful');
 log.error('bad');
 log.debug('trace', { n: 2 });
 
-class Busy extends Tagged('Busy')<{ retryAfter: number }> {}
+class Busy extends NamedError('Busy')<{ retryAfter: number }> {}
 const app = wire({ greeting: () => 'hello' });
 const context = (ms: number) => ({ getRemainingTimeInMillis: (): number => ms });
 const event = { body: 'world' };
@@ -187,8 +187,12 @@ interface Probe {
   readonly durationThrows: boolean;
   readonly calls: readonly unknown[][];
   readonly lambda: {
-    readonly ok: { readonly resolved: { readonly statusCode: number; readonly body: string } };
-    readonly failure: { readonly resolved: { readonly statusCode: number; readonly body: string } };
+    readonly ok: {
+      readonly resolved: { readonly statusCode: number; readonly body: string };
+    };
+    readonly failure: {
+      readonly resolved: { readonly statusCode: number; readonly body: string };
+    };
     readonly defect: { readonly rejected: string };
     readonly hang: Readonly<Record<string, unknown>>;
   };
@@ -245,7 +249,11 @@ describe('generate', () => {
     const project = await projectInfo(dir);
     const result = await generateModules(project, ['src/a.ts'], realPorts);
     expect(result).toEqual([
-      { module: 'src/migrated/flip.ts', path: 'src/migrated/flip.ts', status: 'written' },
+      {
+        module: 'src/migrated/flip.ts',
+        path: 'src/migrated/flip.ts',
+        status: 'written',
+      },
     ]);
     expect(await readFileText(dir, 'src/migrated/flip.ts')).toBe(
       TEMPLATES['src/migrated/flip.ts'].text(PACKAGES_STYLE),
@@ -279,7 +287,11 @@ describe('generate', () => {
     const project = await projectInfo(dir);
     const result = await generateModules(project, ['src/a.ts'], realPorts);
     expect(result).toEqual([
-      { module: 'src/migrated/flip.ts', path: 'src/migrated/flip.ts', status: 'present' },
+      {
+        module: 'src/migrated/flip.ts',
+        path: 'src/migrated/flip.ts',
+        status: 'present',
+      },
     ]);
     expect(await readFileText(dir, 'src/migrated/flip.ts')).toBe(
       '// my own flip\nexport const flip = 1;\n',
@@ -302,7 +314,11 @@ describe('generate', () => {
 
   it('[generate] UnknownFailure keeps cause and the module exports an explicit union (CK-06)', async () => {
     const { unknown } = await (await fixture()).probe();
-    expect(unknown).toEqual({ tag: 'UnknownFailure', isError: true, sameCause: true });
+    expect(unknown).toEqual({
+      tag: 'UnknownFailure',
+      isError: true,
+      sameCause: true,
+    });
     expect(TEMPLATES['airlocks/unknown.ts'].text(PACKAGES_STYLE)).toMatch(
       /export type \w+ = UnknownFailure\b/,
     );
@@ -332,7 +348,9 @@ describe('generate', () => {
 
   it('[generate] lambda recipe: ok gives 200 with the body of the handle', async () => {
     const { lambda } = await (await fixture()).probe();
-    expect(lambda.ok).toEqual({ resolved: { statusCode: 200, body: 'hello world' } });
+    expect(lambda.ok).toEqual({
+      resolved: { statusCode: 200, body: 'hello world' },
+    });
   }, 60_000);
 
   it('[generate] lambda recipe: a typed failure becomes an error response naming the tag', async () => {

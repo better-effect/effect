@@ -10,27 +10,32 @@ Feature: Failure tag recogniser
     Then FAILURE_TAG_KEYS is ['name', '_tag'], the H7 key first
 
   Scenario: class declaration
-    Given class NotFound extends Tagged('NotFound')<{ id: string }>() {}
+    Given class NotFound extends NamedError('NotFound')<{ id: string }>() {}
     Then taggedClasses returns one class with className NotFound, tag NotFound, the class node and the tag literal node
 
   Scenario: class expression bound to a const
-    Given const Gone = class extends Tagged('Gone')() {}
+    Given const Gone = class extends NamedError('Gone')() {}
     Then the class is found with className Gone and tag Gone
 
   Scenario: aliased import
-    Given import { Tagged as T } from '@better-effect/core' and class A extends T('A')() {}
+    Given import { NamedError as T } from '@better-effect/core' and class A extends T('A')() {}
     Then the class is found
 
   Scenario: kit subpath and namespace member
-    Given import { Tagged } from '@better-effect/kit/core' or be.Tagged('X') through a namespace import
+    Given import { NamedError } from '@better-effect/kit/core' or be.NamedError('X') through a namespace import
     Then the class is found
 
   Scenario: tag is not a string literal
-    Given class A extends Tagged(name)() {} and class B extends Tagged(`x${y}`)() {}
+    Given class A extends NamedError(name)() {} and class B extends NamedError(`x${y}`)() {}
     Then both classes are found with tag undefined and a tagNode
 
-  Scenario: another library's Tagged
-    Given Tagged imported from 'other-lib'
+  @DL-123
+  Scenario: the old export name is still read for one release
+    Given import { Tagged } from '@better-effect/core' and class A extends Tagged('A')() {}
+    Then the class is found with tag A, exactly as with NamedError (readers accept both names until the rename has shipped)
+
+  Scenario: another library's NamedError
+    Given NamedError imported from 'other-lib'
     Then no class is returned
 
   Scenario: not a tagged class
@@ -42,11 +47,11 @@ Feature: Failure tag recogniser
     Then both are returned in source order
 
   Scenario: no-call form
-    Given class X extends Tagged('T')<F> {} with no call after the type arguments, as in the canonical core form
+    Given class X extends NamedError('T')<F> {} with no call after the type arguments, as in the canonical core form
     Then the class is found with tag T and the tag literal node, in the declaration, const class expression, aliased and namespace forms
 
   Scenario: no-call form with a dynamic tag
-    Given class X extends Tagged(name)<F> {}
+    Given class X extends NamedError(name)<F> {}
     Then the class is found with tag undefined
 
   Scenario: both forms side by side
@@ -70,8 +75,8 @@ Feature: Failure tag recogniser
 
   @DL-58 @D-H7-04
   Scenario: name on a value without failure evidence
-    Given a plain object read such as config.name with no Tagged class or failure type behind it
-    Then the kit only answers whether the member spells a tag key; deciding that the receiver is a failure stays with the rule (type or Tagged evidence), so the kit makes no claim about the receiver
+    Given a plain object read such as config.name with no NamedError class or failure type behind it
+    Then the kit only answers whether the member spells a tag key; deciding that the receiver is a failure stays with the rule (type or NamedError evidence), so the kit makes no claim about the receiver
 
 Unit tests are generated from this BDD description.
 */
@@ -87,7 +92,7 @@ function classesOf(code: string): readonly TaggedClass[] {
   return taggedClasses(program, betterEffectNames(program), betterEffectNamespaces(program));
 }
 
-const IMPORT = `import { Tagged } from '@better-effect/core';\n`;
+const IMPORT = `import { NamedError } from '@better-effect/core';\n`;
 
 function memberOf(code: string): NodeRecord {
   const { program } = parse(code);
@@ -108,7 +113,7 @@ describe('FAILURE_TAG_KEYS', () => {
 describe('taggedClasses', () => {
   it('finds a class declaration', () => {
     const [found, ...rest] = classesOf(
-      `${IMPORT}class NotFound extends Tagged('NotFound')<{ id: string }>() {}`,
+      `${IMPORT}class NotFound extends NamedError('NotFound')<{ id: string }>() {}`,
     );
     expect(rest).toEqual([]);
     expect(found?.className).toBe('NotFound');
@@ -118,51 +123,61 @@ describe('taggedClasses', () => {
   });
 
   it('finds a class expression bound to a const', () => {
-    const [found] = classesOf(`${IMPORT}const Gone = class extends Tagged('Gone')() {};`);
+    const [found] = classesOf(`${IMPORT}const Gone = class extends NamedError('Gone')() {};`);
     expect(found?.className).toBe('Gone');
     expect(found?.tag).toBe('Gone');
   });
 
   it('follows an aliased import', () => {
     const [found] = classesOf(
-      `import { Tagged as T } from '@better-effect/core';\nclass A extends T('A')() {}`,
+      `import { NamedError as T } from '@better-effect/core';\nclass A extends T('A')() {}`,
     );
     expect(found?.tag).toBe('A');
   });
 
   it('follows the kit subpath and a namespace member', () => {
     const [viaKit] = classesOf(
-      `import { Tagged } from '@better-effect/kit/core';\nclass A extends Tagged('A')() {}`,
+      `import { NamedError } from '@better-effect/kit/core';\nclass A extends NamedError('A')() {}`,
     );
     expect(viaKit?.tag).toBe('A');
     const [viaNamespace] = classesOf(
-      `import * as be from '@better-effect/core';\nclass B extends be.Tagged('B')() {}`,
+      `import * as be from '@better-effect/core';\nclass B extends be.NamedError('B')() {}`,
     );
     expect(viaNamespace?.tag).toBe('B');
   });
 
+  it('[DL-123] still reads the old export name Tagged for one release', () => {
+    const [found] = classesOf(
+      `import { Tagged } from '@better-effect/core';\nclass A extends Tagged('A')() {}`,
+    );
+    expect(found?.className).toBe('A');
+    expect(found?.tag).toBe('A');
+  });
+
   it('reports an undefined tag when it is not a string literal', () => {
     const found = classesOf(
-      `${IMPORT}class A extends Tagged(name)() {}\nclass B extends Tagged(\`x\${y}\`)() {}`,
+      `${IMPORT}class A extends NamedError(name)() {}\nclass B extends NamedError(\`x\${y}\`)() {}`,
     );
     expect(found.map((entry) => entry.className)).toEqual(['A', 'B']);
     expect(found.map((entry) => entry.tag)).toEqual([undefined, undefined]);
     expect(found[0]?.tagNode).toBeDefined();
   });
 
-  it('ignores a Tagged from another library', () => {
+  it('ignores a NamedError from another library', () => {
     expect(
-      classesOf(`import { Tagged } from 'other-lib';\nclass A extends Tagged('A')() {}`),
+      classesOf(`import { NamedError } from 'other-lib';\nclass A extends NamedError('A')() {}`),
     ).toEqual([]);
   });
 
   it('ignores classes that are not tagged', () => {
     expect(classesOf(`${IMPORT}class A {}\nclass B extends Base {}`)).toEqual([]);
-    expect(classesOf(`class A extends Tagged('A')() {}`)).toEqual([]);
+    expect(classesOf(`class A extends NamedError('A')() {}`)).toEqual([]);
   });
 
-  it("finds the no-call form `extends Tagged('T')<F> {}`", () => {
-    const [found, ...rest] = classesOf(`${IMPORT}class X extends Tagged('T')<{ id: string }> {}`);
+  it("finds the no-call form `extends NamedError('T')<F> {}`", () => {
+    const [found, ...rest] = classesOf(
+      `${IMPORT}class X extends NamedError('T')<{ id: string }> {}`,
+    );
     expect(rest).toEqual([]);
     expect(found?.className).toBe('X');
     expect(found?.tag).toBe('T');
@@ -170,43 +185,43 @@ describe('taggedClasses', () => {
   });
 
   it('finds the no-call form in the const class expression, aliased and namespace forms', () => {
-    const [expression] = classesOf(`${IMPORT}const G = class extends Tagged('G')<{}> {};`);
+    const [expression] = classesOf(`${IMPORT}const G = class extends NamedError('G')<{}> {};`);
     expect(expression?.className).toBe('G');
     expect(expression?.tag).toBe('G');
     const [aliased] = classesOf(
-      `import { Tagged as T } from '@better-effect/core';\nclass A extends T('A')<{}> {}`,
+      `import { NamedError as T } from '@better-effect/core';\nclass A extends T('A')<{}> {}`,
     );
     expect(aliased?.tag).toBe('A');
     const [viaNamespace] = classesOf(
-      `import * as be from '@better-effect/core';\nclass B extends be.Tagged('B')<{}> {}`,
+      `import * as be from '@better-effect/core';\nclass B extends be.NamedError('B')<{}> {}`,
     );
     expect(viaNamespace?.tag).toBe('B');
   });
 
   it('reports an undefined tag for the no-call form with a dynamic tag', () => {
-    const [found] = classesOf(`${IMPORT}class A extends Tagged(name)<{}> {}`);
+    const [found] = classesOf(`${IMPORT}class A extends NamedError(name)<{}> {}`);
     expect(found?.className).toBe('A');
     expect(found?.tag).toBeUndefined();
     expect(found?.tagNode).toBeDefined();
   });
 
-  it('ignores the no-call form of another library and a bare Tagged reference', () => {
+  it('ignores the no-call form of another library and a bare NamedError reference', () => {
     expect(
-      classesOf(`import { Tagged } from 'other-lib';\nclass A extends Tagged('A')<{}> {}`),
+      classesOf(`import { NamedError } from 'other-lib';\nclass A extends NamedError('A')<{}> {}`),
     ).toEqual([]);
-    expect(classesOf(`${IMPORT}class A extends Tagged {}`)).toEqual([]);
+    expect(classesOf(`${IMPORT}class A extends NamedError {}`)).toEqual([]);
   });
 
   it('returns both forms in source order', () => {
     const found = classesOf(
-      `${IMPORT}class A extends Tagged('A')<{}>() {}\nclass B extends Tagged('B')<{}> {}`,
+      `${IMPORT}class A extends NamedError('A')<{}>() {}\nclass B extends NamedError('B')<{}> {}`,
     );
     expect(found.map((entry) => entry.className)).toEqual(['A', 'B']);
   });
 
   it('returns several classes in source order', () => {
     const found = classesOf(
-      `${IMPORT}class A extends Tagged('A')() {}\nclass B extends Tagged('B')() {}`,
+      `${IMPORT}class A extends NamedError('A')() {}\nclass B extends NamedError('B')() {}`,
     );
     expect(found.map((entry) => entry.className)).toEqual(['A', 'B']);
   });
