@@ -37,8 +37,8 @@ const RUNNER_PREFIXES: readonly (readonly string[])[] = [
   ['yarn'],
 ];
 
-/** Operators other than `&&` that make a command line too risky to edit. */
-const OTHER_OPERATORS = /\|\||[;|`\n]|\$\(|(?<!&)&(?!&)/;
+/** Operators and quotes other than `&&` that make a command line too risky to edit. */
+const OTHER_OPERATORS = /\|\||[;|`"'\n]|\$\(|(?<!&)&(?!&)/;
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -113,15 +113,70 @@ function propertyNamed(
     .find((property) => stringOf(property.name) === name);
 }
 
-/** Span to delete so that item `index` of a comma list disappears together with one comma. */
-function spanOfItem(source: SourceFile, items: NodeArray<Node>, index: number): Span | undefined {
+/** Position of the first comma at or after `from`, skipping whitespace and comments; `undefined` when something else comes first. */
+function commaFrom(text: string, from: number): number | undefined {
+  let at = from;
+  while (at < text.length) {
+    const rest = text.slice(at);
+    const skip = /^(?:\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)/.exec(rest);
+    if (skip === null) return rest.startsWith(',') ? at : undefined;
+    at += skip[0].length;
+  }
+  return undefined;
+}
+
+/** Index of the line start that holds `at`. */
+function lineStart(text: string, at: number): number {
+  return text.lastIndexOf('\n', at - 1) + 1;
+}
+
+/** End of the entry's own text: its comma when one follows on the same line, and a `//` comment after it. */
+function entryEnd(text: string, itemEnd: number, hasComma: boolean): number {
+  let end = itemEnd;
+  const comma = /^[ \t]*,/.exec(text.slice(end));
+  if (hasComma && comma !== null) end += comma[0].length;
+  const comment = /^[ \t]*\/\/[^\n]*/.exec(text.slice(end));
+  return comment === null ? end : end + comment[0].length;
+}
+
+/** Spans to delete so that item `index` of a comma list disappears; the text around it, comments included, stays. */
+function spansOfItem(
+  source: SourceFile,
+  items: NodeArray<Node>,
+  index: number,
+): readonly Span[] | undefined {
   const item = items[index];
+  if (item === undefined) return undefined;
+  const text = source.text;
   const previous = items[index - 1];
   const next = items[index + 1];
-  if (item === undefined) return undefined;
-  if (previous !== undefined) return { start: previous.end, end: item.end };
-  if (next !== undefined) return { start: item.getStart(source), end: next.getStart(source) };
-  return { start: item.getStart(source), end: item.end };
+  const start = item.getStart(source);
+  const hasComma = next !== undefined || items.hasTrailingComma;
+  const end = entryEnd(text, item.end, hasComma);
+  const before = text.slice(lineStart(text, start), start);
+  const after = /^[ \t]*(?:\r?\n|$)/.exec(text.slice(end));
+  const ownLine = /^[ \t]*$/.test(before) && after !== null;
+  const own: Span =
+    ownLine && after !== null
+      ? { start: lineStart(text, start), end: end + after[0].length }
+      : sameLineSpan(text, start, end, next?.getStart(source));
+  const lastWithoutComma = next === undefined && !items.hasTrailingComma && previous !== undefined;
+  const comma = lastWithoutComma ? commaFrom(text, previous.end) : undefined;
+  return comma === undefined ? [own] : [{ start: comma, end: comma + 1 }, own];
+}
+
+/** Span of an entry that shares its line: up to the next entry, or back over the blanks before it when it is last. */
+function sameLineSpan(
+  text: string,
+  start: number,
+  end: number,
+  nextStart: number | undefined,
+): Span {
+  if (nextStart !== undefined) {
+    const blanks = /^[ \t]*/.exec(text.slice(end))?.[0].length ?? 0;
+    return { start, end: Math.min(end + blanks, nextStart) };
+  }
+  return { start: start - (/[ \t]*$/.exec(text.slice(0, start))?.[0].length ?? 0), end };
 }
 
 function pluginName(element: Node): string | undefined {
@@ -165,7 +220,7 @@ function nextRemoval(
   file: string,
   text: string,
   names: ReadonlySet<string>,
-): { readonly span: Span; readonly names: readonly string[] } | undefined {
+): { readonly spans: readonly Span[]; readonly names: readonly string[] } | undefined {
   const found = pluginList(file, text);
   if (found === undefined) return undefined;
   const { source, options, property, elements } = found;
@@ -176,12 +231,19 @@ function nextRemoval(
   const first = hits[0];
   if (first === undefined) return undefined;
   const whole = hits.length === elements.length;
-  const span = whole
-    ? spanOfItem(source, options.properties, options.properties.indexOf(property))
-    : spanOfItem(source, elements, first.index);
-  return span === undefined
+  const spans = whole
+    ? spansOfItem(source, options.properties, options.properties.indexOf(property))
+    : spansOfItem(source, elements, first.index);
+  return spans === undefined
     ? undefined
-    : { span, names: whole ? hits.map((hit) => hit.name) : [first.name] };
+    : { spans, names: whole ? hits.map((hit) => hit.name) : [first.name] };
+}
+
+/** The text without the spans (they do not overlap), cut from the end so earlier offsets stay valid. */
+function cut(text: string, spans: readonly Span[]): string {
+  return spans
+    .toSorted((a, b) => b.start - a.start)
+    .reduce((result, span) => `${result.slice(0, span.start)}${result.slice(span.end)}`, text);
 }
 
 /** Removes `compilerOptions.plugins` entries named in `names` from tsconfig text (comments and layout stay); returns the new text and the removed names. */
@@ -195,7 +257,7 @@ export function removeTsconfigPlugins(
   for (let guard = 0; guard < 100; guard += 1) {
     const found = nextRemoval(file, current, names);
     if (found === undefined) break;
-    current = `${current.slice(0, found.span.start)}${current.slice(found.span.end)}`;
+    current = cut(current, found.spans);
     removed.push(...found.names);
   }
   return { text: current, removed };

@@ -112,9 +112,11 @@ async function depsStage(run: Run, project: ProjectInfo): Promise<DepsResult> {
   if (outcome.exitCode !== ExitCode.OK) {
     throw new StageFailure(ExitCode.INTERNAL, `install failed: ${outcome.installOutput}`);
   }
-  if (outcome.changes.length > 0 || (outcome.tooling ?? []).length > 0)
-    run.changed.add('package.json');
+  if (outcome.changes.length > 0) run.changed.add('package.json');
   for (const change of outcome.tooling ?? []) {
+    if (change.kind.startsWith('script-') && change.kind !== 'script-left') {
+      run.changed.add('package.json');
+    }
     if (change.file !== 'package.json') run.changed.add(change.file);
     if (change.kind === 'script-left') {
       run.notes.push(`deps: left script ${change.name}: ${change.reason}`);
