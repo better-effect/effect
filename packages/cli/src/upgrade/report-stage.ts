@@ -55,12 +55,44 @@ function sitesOf(
   return { sites: [...rewritten, ...leftover], rows };
 }
 
+const DEPENDENCY_FIELDS: readonly string[] = ['dependencies', 'devDependencies'];
+
+/** A package that left one of dependencies / devDependencies and entered the other is one move, not an add plus a remove. */
+function splitMoves(changes: Applied['changes']): {
+  readonly moved: readonly {
+    readonly name: string;
+    readonly from: string;
+    readonly to: string;
+  }[];
+  readonly rest: Applied['changes'];
+} {
+  const moved: { name: string; from: string; to: string }[] = [];
+  const movedKeys = new Set<string>();
+  for (const out of changes) {
+    if (out.action !== 'removed' || !DEPENDENCY_FIELDS.includes(out.field)) continue;
+    const into = changes.find(
+      (change) =>
+        change.action === 'added' &&
+        change.name === out.name &&
+        change.field !== out.field &&
+        DEPENDENCY_FIELDS.includes(change.field),
+    );
+    if (into === undefined) continue;
+    moved.push({ name: out.name, from: out.field, to: into.field });
+    movedKeys.add(out.name);
+  }
+  return {
+    moved,
+    rest: changes.filter((change) => !movedKeys.has(change.name)),
+  };
+}
+
 function addedDependencies(
-  outcome: Applied,
+  changes: Applied['changes'],
   used: readonly UsedImport[],
   verifiedAt: string,
 ): DependencyRecord[] {
-  return outcome.changes
+  return changes
     .filter((change) => change.action === 'added')
     .map((change) => ({
       name: change.name,
@@ -84,14 +116,16 @@ function generatedPaths(generated: Generated): ReportOf['generated'] {
 
 function dependenciesOf(
   outcome: Applied,
+  split: ReturnType<typeof splitMoves>,
   plan: Plan,
   added: DependencyRecord[],
 ): ReportOf['dependencies'] {
   return {
     added,
-    removed: outcome.changes
+    removed: split.rest
       .filter((change) => change.action === 'removed')
       .map((change) => ({ name: change.name, version: change.spec })),
+    ...(split.moved.length === 0 ? {} : { moved: split.moved }),
     ...(plan.kept === undefined ? {} : { kept: plan.kept }),
     ...((outcome.tooling ?? []).length === 0 ? {} : { tooling: outcome.tooling }),
   };
@@ -109,7 +143,8 @@ async function buildRunReport(
     inputs.generated.some((file) => file.module === entry.module),
   );
   const { sites, rows } = sitesOf(inputs.codemod, table, emittedNames);
-  const added = addedDependencies(inputs.outcome, inputs.used, finishedAt);
+  const split = splitMoves(inputs.outcome.changes);
+  const added = addedDependencies(split.rest, inputs.used, finishedAt);
   const { polished, harness } = run;
   const repairNote = run.notes.find((note) => note.startsWith('repair:'));
   const portable = await portableFor(run);
@@ -132,7 +167,7 @@ async function buildRunReport(
     })),
     sites,
     mapping: rows,
-    dependencies: dependenciesOf(inputs.outcome, inputs.plan, added),
+    dependencies: dependenciesOf(inputs.outcome, split, inputs.plan, added),
     generated: generatedPaths(inputs.generated),
     repairRounds: inputs.repaired.rounds,
     ...(repairNote === undefined ? {} : { repairNote }),
