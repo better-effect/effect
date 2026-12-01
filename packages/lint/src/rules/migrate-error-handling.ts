@@ -13,6 +13,7 @@ import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { planCatchCause, queryOf, returnQueryOf } from './migrate-error-handling/catch-cause.ts';
+import { isCausePretty, planDefectText } from './migrate-error-handling/defect-text.ts';
 import { exitUsage } from './migrate-run/exit-usage.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -358,10 +359,28 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
       ['catchTags', checkCatchTags],
     ]);
 
+    const checkCausePretty = (node: Node, call: NodeRecord): void => {
+      const plan = planDefectText(context.sourceCode.text, call, bindings);
+      if (plan.kind === 'fallback') {
+        context.report({ node, messageId: 'fallbackCausePretty' });
+        return;
+      }
+      const [start, end] = rangeOf(call);
+      context.report({
+        node,
+        messageId: 'autoDefectText',
+        fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], plan.text),
+      });
+    };
+
     const check = (node: Node): void => {
       const call = asRecord(node);
       const callee = call['callee'];
       if (!isMemberCallee(callee)) return;
+      if (isCausePretty(call, bindings)) {
+        checkCausePretty(node, call);
+        return;
+      }
       const used = resolveEffectMember(asNode(callee), bindings);
       if (used?.module !== 'Effect') return;
       if (isInsideEffectGenerator(node, bindings) && !insideYieldOperand(call)) return;

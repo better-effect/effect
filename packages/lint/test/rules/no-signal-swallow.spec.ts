@@ -16,7 +16,7 @@ Rule contract:
 - A call "carries the abort" when it is a call of `use` of the op context, or a call that receives the run signal: an argument that is the signal reference, or an object-literal argument with a `signal` property (`{ signal }`, `{ signal: s }`, `{ signal: ctx.signal }`).
 - Shape (a): a `try` statement whose `try` block contains (outside nested functions) an `await` of a call that carries the abort, with a `catch` clause whose block is NOT empty and (outside nested functions) holds no `throw` statement, no read of `<signal>.aborted`, no call of `<signal>.throwIfAborted()` and no comparison of a `.name` member with the string `'AbortError'`. Reported on the `catch` clause (position of the keyword `catch`).
 - Shape (b): a call `x.catch(handler)` whose receiver `x` is a call that carries the abort (with or without `await` in front), where `handler` is a function expression or arrow function that (outside its own nested functions) has no `throw` statement and does not read or call the signal as in (a). Reported on the property `catch` of the member expression. `.then(a, b)` with a rejection handler is not judged.
-- Not judged here: an empty catch block (owned by `no-empty-catch`), a dropped `aborted` outcome of `settle` (owned by `no-ignored-outcome`), a catch around calls that carry no abort. One construct, one owner.
+- Not judged here: an empty catch block (owned by core `no-empty`), a dropped `aborted` outcome of `settle` (owned by `no-ignored-outcome`), a catch around calls that carry no abort. One construct, one owner.
 - Suggestion `rethrowAbort`, offered for shape (a) only and only when the signal is reachable (destructured `signal`, `<ctx>.signal`, or the airlock callback parameter): insert `if (<signal>.aborted) throw <param>;` as the first statement of the catch block, on its own line with the indentation of the first existing statement (for a one-line block directly after `{ `). When the catch has no parameter, the parameter `error` is added (`catch {` becomes `catch (error) {`). When the signal is not reachable, the report has no suggestion. Shape (b) never has a suggestion.
 - Applying the suggestion leaves nothing to report (idempotent).
 
@@ -377,7 +377,7 @@ export async function plain(signal: AbortSignal): Promise<void> {
 
 ```gherkin
 @rule:no-signal-swallow @phase3 @catalogue:12 @fix:none @QG-10 @DV-06
-Scenario: valid: an empty catch is left to `no-empty-catch`
+Scenario: valid: an empty catch is left to core `no-empty`
   Given the source below
   When the rule runs
   Then it reports nothing
@@ -570,7 +570,7 @@ const valid: ValidCase[] = [
   },
   // @rule:no-signal-swallow @phase3 @catalogue:12 @fix:none @QG-10 @DV-06
   {
-    name: '[no-signal-swallow] valid: an empty catch is left to `no-empty-catch`',
+    name: '[no-signal-swallow] valid: an empty catch is left to core `no-empty`',
     code: lines(
       "import { op } from '@better-effect/core';",
       'const load = op()(async () => 1);',

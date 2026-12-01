@@ -1,14 +1,14 @@
-// Examples of the @better-effect/otel and @better-effect/test API specs (§6 of otel.md and test.md).
+// Examples of the @better-effect/opentelemetry and @better-effect/test API specs (§6 of otel.md and test.md).
 // Type-checked with the same tsc command as otel.d.ts and test.d.ts.
-// In the spec the imports read "@better-effect/core", "@better-effect/otel", "@better-effect/test",
+// In the spec the imports read "@better-effect/core", "@better-effect/opentelemetry", "@better-effect/test",
 // "@better-effect/schema" and "valibot". Erasable syntax only. Nothing here runs.
-import { Tagged, op, run, settle, timeout } from "./core.js";
+import { NamedError, op, run, settle, timeout } from "./core.js";
 import type { Op, Result } from "./core.js";
 import { traced } from "./otel.js";
 import { runMain } from "./adapter-node.js";
 import { fakeClock, seeded, fakeDeps, Unimplemented, expectOk, expectFailure } from "./test.js";
 import { decode } from "./schema.js";
-import * as v from "valibot";
+import * as z from 'zod/mini';
 import { SpanKind, ROOT_CONTEXT, propagation, trace, metrics } from "@opentelemetry/api";
 import type { Histogram } from "@opentelemetry/api";
 
@@ -16,9 +16,9 @@ import type { Histogram } from "@opentelemetry/api";
 type User = { id: string; email: string };
 type Db = { findUser(id: string, signal: AbortSignal): Promise<User | undefined> };
 type Mail = { send(to: string, body: string, signal: AbortSignal): Promise<void> };
-class NotFound extends Tagged("NotFound")<{ id: string }> {}
-class DbError extends Tagged("DbError")<{ cause: unknown }> {}
-class MailError extends Tagged("MailError")<{ cause: unknown }> {}
+class NotFound extends NamedError("NotFound")<{ id: string }> {}
+class DbError extends NamedError("DbError")<{ cause: unknown }> {}
+class MailError extends NamedError("MailError")<{ cause: unknown }> {}
 
 const loadUser = (id: string) =>
   op<{ errors: NotFound | DbError; deps: { db: Db } }>("loadUser")(async ({ deps, signal, fail }) => {
@@ -49,7 +49,7 @@ const sendWelcome = (id: string) =>
 
 // #region otel2
 // O2. At the edge: continue the caller's trace; record the route template, never the raw path.
-const Hook = v.object({ event: v.string() });
+const Hook = z.object({ event: z.string() });
 const handleHook = (body: unknown) =>
   op<{ errors: import("./schema.js").ParseError }>("handleHook")(async ({ use }) => {
     const hook = await use(decode(Hook)(body));
@@ -88,14 +88,14 @@ const latency: Histogram = metrics.getMeter("billing").createHistogram("op.durat
 
 const measured =
   <A, E, R>(name: string, inner: Op<A, E, R>): Op<A, E, R> =>
-  async (deps, ctx) => {
-    const read = ctx?.clock?.monotonic ?? (() => performance.now());
+  (async (options?: { readonly clock?: { monotonic?: () => number } }) => {
+    const read = options?.clock?.monotonic ?? (() => performance.now());
     const t0 = read();
-    const r = await settle(inner)(deps, ctx);
+    const r = await settle(inner)(options as never);
     const o = r.kind === "ok" ? r.value : undefined;
     if (o) latency.record(read() - t0, { op: name, outcome: o.kind });
     return replay(o!);
-  };
+  }) as unknown as Op<A, E, R>;
 // Re-raise the same ending (value, failure, defect or abort reason).
 const replay = <A, E>(o: Result<A, E>) => {
   switch (o.kind) {
@@ -120,7 +120,7 @@ test("gives up after 30 s", async () => {
   await clock.advance(29_999);
   expect(clock.pending).toEqual([30_000]);
   await clock.advance(1);
-  expect(expectFailure(await p, "Timeout").ms).toBe(30_000);
+  expect(expectFailure(await p, "TimeoutError").ms).toBe(30_000);
 });
 // #endregion test1
 

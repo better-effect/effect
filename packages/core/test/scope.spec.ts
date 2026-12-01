@@ -415,7 +415,7 @@ import { run } from '../src/run.ts';
 import { ok } from '../src/result.ts';
 import { AbandonedWork, scope } from '../src/scope.ts';
 import { shield } from '../src/shield.ts';
-import { Tagged } from '../src/tagged.ts';
+import { NamedError } from '../src/named-error.ts';
 import type { Result } from '../src/result.ts';
 import type { Op, RunContext, Scope, Task } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
@@ -437,8 +437,8 @@ import {
 
 const thrownByChild = new Error('child-broke');
 
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
-class Unrelated extends Tagged('Unrelated')<{ why: string }> {}
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
+class Unrelated extends NamedError('Unrelated')<{ why: string }> {}
 interface Db {
   readonly query: (sql: string) => string;
 }
@@ -587,7 +587,10 @@ describe('core/scope', () => {
   it("[DL-28] a scope with no children ends at once with the body's value", async () => {
     const clock = manualClock();
     const target = scope(() => Promise.resolve('done'), { onExit: 'join' });
-    expect(await settledPlain(target, { clock })).toEqual({ kind: 'ok', value: 'done' });
+    expect(await settledPlain(target, { clock })).toEqual({
+      kind: 'ok',
+      value: 'done',
+    });
     expect(clock.pending()).toBe(0);
   });
 
@@ -890,7 +893,9 @@ describe('core/scope', () => {
       s.spawn(starter);
       return Promise.resolve(1);
     });
-    const { pending, watcher: state } = await started(target, { signal: controller.signal });
+    const { pending, watcher: state } = await started(target, {
+      signal: controller.signal,
+    });
     expect(state.isDone()).toBe(false);
     gate.resolve(undefined);
     expect(await pending).toEqual({ kind: 'aborted', reason: 'halt' });
@@ -1033,7 +1038,11 @@ describe('core/scope', () => {
     const { pending, watcher: state } = await started(target);
     expect(state.isDone()).toBe(false);
     gate.resolve(undefined);
-    expect(await pending).toEqual({ kind: 'failure', error: 'first', errors: ['second'] });
+    expect(await pending).toEqual({
+      kind: 'failure',
+      error: 'first',
+      errors: ['second'],
+    });
   });
 
   it('[DL-28][DL-46] a child defect aborts the siblings and the scope ends with that defect', async () => {
@@ -1117,13 +1126,19 @@ describe('core/scope', () => {
       },
       { onExit: 'join' },
     );
-    const { pending, watcher: state } = await started(target, { signal: controller.signal });
+    const { pending, watcher: state } = await started(target, {
+      signal: controller.signal,
+    });
     expect(log).toEqual(['slow:aborted']);
     controller.abort('halt');
     await flushAll();
     expect(state.isDone()).toBe(false);
     cleanup.resolve(undefined);
-    expect(await pending).toEqual({ kind: 'failure', error: 'boom', errors: ['halt'] });
+    expect(await pending).toEqual({
+      kind: 'failure',
+      error: 'boom',
+      errors: ['halt'],
+    });
   });
 
   const signalTriggers: ReadonlyArray<readonly [string, unknown]> = [
@@ -1170,7 +1185,9 @@ describe('core/scope', () => {
       },
       { onExit: 'join' },
     );
-    const { pending, watcher: state } = await started(target, { signal: controller.signal });
+    const { pending, watcher: state } = await started(target, {
+      signal: controller.signal,
+    });
     expect(state.isDone()).toBe(false);
     controller.abort('halt');
     expect(await pending).toEqual({ kind: 'aborted', reason: 'halt' });
@@ -1465,7 +1482,10 @@ describe('core/scope', () => {
       },
       { onExit: 'join', abandonAfter: 100 },
     );
-    const { pending } = await started(target, { clock, signal: controller.signal });
+    const { pending } = await started(target, {
+      clock,
+      signal: controller.signal,
+    });
     controller.abort('halt');
     await clock.advance(100);
     const outcome = await pending;
@@ -1552,6 +1572,9 @@ describe('core/scope', () => {
         }),
       ),
     );
-    expect(await settledPlain(host)).toEqual({ kind: 'failure', error: missing });
+    expect(await settledPlain(host)).toEqual({
+      kind: 'failure',
+      error: missing,
+    });
   });
 });

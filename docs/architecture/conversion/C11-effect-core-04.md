@@ -366,7 +366,7 @@ Package fate: see package summary
 | `MaxOpsBeforeYield` | re-export | `not-needed` | Nothing to configure; in a long sync loop: `if (i % 1000 === 0) await new Promise((r) => setImmediate(r))` | No scheduler (DL-01) |
 | `MinimumTraceLevel` | re-export | `standard` | OTel sampler configuration (`OTEL_TRACES_SAMPLER=parentbased_traceidratio`, `OTEL_TRACES_SAMPLER_ARG=0.1`) | Same as CurrentTraceLevel |
 | `PreventSchedulerYield` | re-export | `not-needed` | Nothing to write; code between two `await`s already runs without interruption | No scheduler (DL-01) |
-| `Tracer` | re-export | `standard` | `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `traced("name", op)` from `@better-effect/otel` uses it | CC-07 |
+| `Tracer` | re-export | `standard` | `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `traced("name", op)` from `@better-effect/opentelemetry` uses it | CC-07 |
 | `CurrentLogAnnotations` | const | `not-needed` | `const log = deps.log.child({ requestId, tenant })` and pass `log` on | Bound fields are a logger feature |
 | `CurrentLogLevel` | const | `not-needed` | `deps.log.info(…)` / `deps.log.warn(…)`: the level is the method you call | No ambient "current level" |
 | `CurrentLogSpans` | const | `not-needed` | `const t0 = performance.now(); …; log.info({ ms: performance.now() - t0 }, "loaded")`, or a real span via `traced("load", op)` | Log spans are just elapsed time |
@@ -410,7 +410,7 @@ Twenty dials on a runtime better-effect does not have. The ones that mattered we
 - `References.CurrentTraceLevel` → OTel sampling: `new NodeSDK({ sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(0.1) }) })`; per span: `span.setAttribute("level", "debug")`
 - `References.DisablePropagation` → `context.with(suppressTracing(context.active()), () => fetch(url, { signal }))` (`@opentelemetry/core`)
 - `References.MinimumTraceLevel` → OTel sampler configuration (`OTEL_TRACES_SAMPLER=parentbased_traceidratio`, `OTEL_TRACES_SAMPLER_ARG=0.1`)
-- `References.Tracer` → `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `traced("name", op)` from `@better-effect/otel` uses it
+- `References.Tracer` → `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `traced("name", op)` from `@better-effect/opentelemetry` uses it
 - `References.TracerEnabled` → Do not register an SDK (the OTel API is a no-op), or set `OTEL_SDK_DISABLED=true`
 - `References.TracerSpanAnnotations` → Resource attributes on the SDK for global ones; `trace.getActiveSpan()?.setAttributes({ tenant })` for local ones
 - `References.TracerSpanLinks` → `tracer.startActiveSpan("job", { links: [{ context: origin.spanContext() }] }, fn)`
@@ -568,7 +568,7 @@ Package fate: see package summary
 | `batchN` | const | `package` | `batch(loader, { maxBatch: 50 })` |  |
 | `grouped` | const | `package` | `Object.groupBy(keys, (k) => k.region)` inside the loader, one call per group |  |
 | `race` | const | `core` | `batch((ids, signal) => run(race([fromPrimary(ids), fromReplica(ids)]), deps, { signal }))` | Core `race`; the loser is aborted through its signal |
-| `withSpan` | const | `package` | `batch((ids, signal) => run(traced("users.batch", loadUsers(ids)), deps, { signal }))` | `@better-effect/otel`; set `span.setAttribute("batch.size", ids.length)` in the loader |
+| `withSpan` | const | `package` | `batch((ids, signal) => run(traced("users.batch", loadUsers(ids)), deps, { signal }))` | `@better-effect/opentelemetry`; set `span.setAttribute("batch.size", ids.length)` in the loader |
 | `asCache` | const | `package` | `const getUser = memo(batch(loadUsers), { key: (id: string) => id, ttl: () => 60_000, capacity: 1_000 })` | `@better-effect/cache` `memo` around the batched function |
 | `withCache` | const | `package` | `memo(batch(loadUsers), { key: (id: string) => id, ttl: () => Infinity, capacity: 1_000 })` |  |
 | `persisted` | const | `open` | Q-C11-03: does `memo` take a `store` port for a persistent backing? Today: read-through by hand in the loader: `const hit = await deps.kv.get(id); if (hit) return ok(JSON.parse(hit))` | Persistence layer undecided |
@@ -589,7 +589,7 @@ Twenty-one ways to build the function DataLoader takes as its one constructor ar
 
 ## Notes and gaps
 
-- A resolver is the loader function passed to `batch`. Wrappers that upstream expresses as resolver combinators are ordinary code around or inside that function: `Object.groupBy` for grouping, `race` from `@better-effect/core` for hedging, `traced` from `@better-effect/otel` for spans, `memo` from `@better-effect/cache` for caching.
+- A resolver is the loader function passed to `batch`. Wrappers that upstream expresses as resolver combinators are ordinary code around or inside that function: `Object.groupBy` for grouping, `race` from `@better-effect/core` for hedging, `traced` from `@better-effect/opentelemetry` for spans, `memo` from `@better-effect/cache` for caching.
 - Q-C11-02 (open): pin the `batch` options and contract. Proposed: `batch(loader, { key?: (k) => string, maxBatch?: number, windowMs?: number })`. `windowMs` defaults to 0 (collect within the current tick, as DataLoader does); the loader returns one `Result` per key in key order. Open sub-question: is a custom scheduling function (upstream `setDelayEffect`, DataLoader `batchScheduleFn`) needed, or is `windowMs` enough?
 - Q-C11-03 (open): persistent backing store for `memo` (upstream `persisted`): does `memo` accept a `store` port (`get` / `set` / `delete` with TTL, in the style of a KV binding or Keyv), or is persistence always written by hand in the loader? Related to Q-C08-09 (memo introspection).
 - Batching and caching compose in a fixed order: `memo(batch(loader))` caches per key and batches the misses.
@@ -612,7 +612,7 @@ Package fate: see package summary
 | `Resource` | interface | `new-in-be` | The handle returned by `lazy(factory)` from `@better-effect/wire` (N-C09-05) |  |
 | `isResource` | const | `not-needed` | Nothing to check; the handle is a function you created: `typeof flags === "function"` |  |
 | `manual` | const | `new-in-be` | `const flags = lazy(() => fetchFlags())` | N-C09-05; built on first call |
-| `auto` | const | `new-in-be` | `const flags = lazy(() => fetchFlags()); s.spawn(repeat(airlock({ classify })(() => flags.refresh()), { delay: 60_000 }))` | N-C09-05 plus `repeat` from `@better-effect/schedule` in the application scope |
+| `auto` | const | `new-in-be` | `const flags = lazy(() => fetchFlags()); group.spawn(repeat(airlock({ classify })(() => flags.refresh()), { delay: 60_000 }))` | N-C09-05 plus `repeat` from `@better-effect/schedule` in the application scope |
 | `get` | const | `new-in-be` | `const current = await flags()` | N-C09-05; keeps last good value |
 | `refresh` | const | `new-in-be` | `await flags.refresh()` | N-C09-05 |
 
@@ -630,7 +630,7 @@ Six exports for "load it once, reload it sometimes". The lazy handle already had
 - Behaviour difference to note for the codemod: upstream stores the failed acquisition and serves that failure to readers until the next refresh. The lazy handle keeps the last good value (B-05: a failed build is never cached). This is deliberate.
 - Not to be confused with `resource(acquire, release)` in `@better-effect/core`, which turns an acquire/release pair into an `AsyncDisposable`.
 - Automatic refresh needs somewhere to run. In a server, spawn it in the application scope; in Lambda or Workers there is no background time, so refresh on demand (`ttl`-style check on read) instead.
-- Sketch (example only): `const flags = lazy(() => fetchFlags()); await scope(async (s) => { s.spawn(repeat(airlock({ classify })(() => flags.refresh()), { delay: 60_000 })); await serve(); }, { onExit: 'abort' });`
+- Sketch (example only): `const flags = lazy(() => fetchFlags()); await scope(async (group) => { group.spawn(repeat(airlock({ classify })(() => flags.refresh()), { delay: 60_000 })); await serve(); }, { onExit: 'abort' });`
 
 ---
 <!-- file: api/packages/effect/Result.md -->
@@ -777,8 +777,8 @@ Package fate: see package summary
 | `Teardown` | interface | `new-in-be` | The `exitCode` option of `runMain`: `(outcome) => number \| undefined` | Existing `runMain` proposal; `outcome` is the `settle` shape |
 | `InterruptExitCode` | class | `new-in-be` | `runMain(main, deps, { exitCode: (o) => (o.kind === "aborted" ? 130 : undefined) })` | An option, not a service |
 | `defaultTeardown` | const | `new-in-be` | Default of `runMain`: 0 ok, 1 failure/defect, 128 + signal number when aborted by a signal | Existing `runMain` proposal |
-| `makeRunMain` | const | `not-needed` | Without the recipe: `const c = new AbortController(); process.once("SIGTERM", () => c.abort()); process.exitCode = (await run(main, deps, { signal: c.signal })).kind === 'ok' ? 0 : 1;` | One `runMain` per platform adapter; no factory of runMains |
-| `errorExitCode` | type | `open` | Q-C11-04: can a `Tagged` error carry an exit code? Today: `exitCode: (o) => (o.kind === "failure" ? codes[o.error.name] : undefined)` | Same family as Q-C09-02 |
+| `makeRunMain` | const | `not-needed` | Without the recipe: `const c = new AbortController(); process.once("SIGTERM", () => c.abort()); process.exitCode = (await run(main, deps, { signal: c.signal })).kind === 'ok' ? 0 : 1;` | One `runMain` per platform integration; no factory of runMains |
+| `errorExitCode` | type | `open` | Q-C11-04: can a `NamedError` error carry an exit code? Today: `exitCode: (o) => (o.kind === "failure" ? codes[o.error.name] : undefined)` | Same family as Q-C09-02 |
 | `errorExitCode` | const | `open` | Q-C11-04. Today: `const codes = { ConfigInvalid: 78, NotFound: 2 } as const` | Same |
 | `getErrorExitCode` | const | `open` | Q-C11-04. Today: `codes[o.error.name] ?? 1` | Would be internal to `runMain` |
 | `errorReported` | type | `open` | Q-C11-04: "already printed" marker on errors? Today: print in one place only, the `runMain` default reporter, or pass `{ report: false }` and print yourself | Avoids double printing |
@@ -798,7 +798,7 @@ Half of every `main()` is signal handling and exit codes, and everyone writes it
 - Reuses the existing proposal: `runMain(op, deps, { exitCode? })` in the process-main recipe (`airlocks/main.ts`). It links SIGINT/SIGTERM to an `AbortController`, awaits disposal, sets `process.exitCode` from the outcome and prints a defect once.
 - There is no runtime object (DL-01); what upstream calls a runtime is `run(op, deps, { signal, clock })`. This module only covers the process-entry part.
 - Proposed default exit codes (to confirm with the open item already recorded for `runMain` options): 0 for ok, 1 for failure or defect, 130 for SIGINT and 143 for SIGTERM (128 + signal number), overridable with `exitCode: (outcome) => number` where `outcome` is the `settle` shape (`kind`: ok, failure, defect, aborted).
-- Q-C11-04 (open): should a `Tagged` error be able to carry process-level metadata that `runMain` reads (an exit code; an "already printed" flag), or is the `exitCode` callback mapping `name` to a code the only way? Same family as Q-C09-02 (errors carrying telemetry metadata); decide both together.
+- Q-C11-04 (open): should a `NamedError` error be able to carry process-level metadata that `runMain` reads (an exit code; an "already printed" flag), or is the `exitCode` callback mapping `name` to a code the only way? Same family as Q-C09-02 (errors carrying telemetry metadata); decide both together.
 - Other runtimes: Bun and Deno expose the same `process` API, so the same recipe works. Workers and Lambda have no `main`; their recipes own the entry point.
 - Sketch (example only): `await runMain(main, await getDeps(), { exitCode: (o) => (o.kind === "failure" && o.error.name === "ConfigInvalid" ? 78 : undefined) });`
 
@@ -959,6 +959,8 @@ A user-land scheduler, for when the engine's own one felt too built-in.
 
 # packages/effect/Schema → better-effect
 
+`jsonText` on this page is the shared JSON-text codec: `z.codec(z.string(), z.json(), { decode: (s, ctx) => { try { return JSON.parse(s) } catch { ctx.issues.push({ code: "invalid_format", format: "json", input: s }); return z.NEVER } }, encode: (v) => JSON.stringify(v) })`, kept in `domain/schemas.ts`. Bad JSON becomes a `ParseError` issue, never a throw (S-schema-09, DL-104).
+
 Upstream purpose: The upstream data-modelling library: schema constructors for every TypeScript shape, a large catalogue of ready-made schemas (strings, numbers, dates, binary, network addresses, DNS records, crypto keys, HTTP pieces, upstream data types), refinements and checks, transformations and codecs, class-based models, decoding and encoding in several result styles, and derivation of JSON Schema, formatters, equivalences, optics and Standard Schema recipes.
 
 Module disposition: standard → any Standard Schema v1 validator, used through `@better-effect/schema` `decode(schema)` → `(input) => Op<A, ParseError>` (DL-03)
@@ -969,9 +971,9 @@ Package fate: see package summary (the Schema family inside `effect`: Schema, Sc
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `Optionality` | type | `not-needed` | `nick?: string` in the inferred type; `v.optional(S)` in the schema | Type-level flag |
+| `Optionality` | type | `not-needed` | `nick?: string` in the inferred type; `z.optional(S)` in the schema | Type-level flag |
 | `Mutability` | type | `not-needed` | `readonly` in your own type alias if you want it | Type-level flag |
-| `ConstructorDefault` | type | `not-needed` | `v.optional(S, value)` on the field | Type-level flag |
+| `ConstructorDefault` | type | `not-needed` | `z.prefault(S, value)` on the field | Type-level flag |
 | `MakeOptions` | interface | `standard` | Validator parse options, e.g. `User.parse(input, { reportInput: false })` | Options belong to the validator |
 | `BottomWithoutNew` | interface | `standard` | `StandardSchemaV1<Input, Output>` from `@standard-schema/spec` | The whole type hierarchy collapses into the one spec interface |
 | `Bottom` | interface | `standard` | `StandardSchemaV1<Input, Output>` | Same |
@@ -979,32 +981,32 @@ Package fate: see package summary (the Schema family inside `effect`: Schema, Sc
 | `BottomLazy` | interface | `standard` | `StandardSchemaV1<Input, Output>` | Same |
 | `declareConstructor` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `const boxOf = <T>(item: StandardSchemaV1<unknown, T>) => v.custom<Box<T>>((x) => x instanceof Box)` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `declareConstructor` | function | `standard` | `const boxOf = <T>(item: StandardSchemaV1<unknown, T>) => v.custom<Box<T>>((x) => x instanceof Box)` | A generic schema is a function that returns a schema |
-| `declare` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.custom<Money>((x) => x instanceof Money)` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `declare` | function | `standard` | `v.custom<Money>((x) => x instanceof Money)` |  |
-| `revealBottom` | function | `not-needed` | `type User = v.InferOutput<typeof UserSchema>` | Hover helpers for a deep type hierarchy that does not exist here (CC-09) |
-| `annotate` | function | `standard` | `v.pipe(v.string(), v.metadata({ title: "Email", description: "Login address" }))` |  |
-| `annotateEncoded` | function | `standard` | `v.pipe(v.string(), v.metadata({ description: "ISO date on the wire" }), v.transform((s) => new Date(s)))` | Put the metadata on the input side before the transform |
-| `annotateKey` | function | `standard` | `v.object({ email: v.pipe(v.string(), v.description("Login address")) })` |  |
+| `declare` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.custom<Money>((x) => x instanceof Money)` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `declare` | function | `standard` | `z.custom<Money>((x) => x instanceof Money)` |  |
+| `revealBottom` | function | `not-needed` | `type User = z.output<typeof UserSchema>` | Hover helpers for a deep type hierarchy that does not exist here (CC-09) |
+| `annotate` | function | `standard` | `z.string().check(z.meta({ title: "Email", description: "Login address" }))` |  |
+| `annotateEncoded` | function | `standard` | `z.pipe(z.string().check(z.meta({ description: "ISO date on the wire" })), z.transform((s) => new Date(s)))` | Put the metadata on the input side before the transform |
+| `annotateKey` | function | `standard` | `z.object({ email: z.string().check(z.describe("Login address")) })` |  |
 | `Top` | interface | `standard` | `StandardSchemaV1` (any schema) | Use as a constraint: `<S extends StandardSchemaV1>` |
 | `Constraint` | interface | `standard` | `<S extends StandardSchemaV1>(schema: S) => …` | Generic constraint |
 | `ConstraintCodec` | interface | `standard` | `<S extends StandardSchemaV1<Wire, Value>>(schema: S) => …` | Generic constraint |
 | `ConstraintDecoder` | interface | `standard` | `<S extends StandardSchemaV1<unknown, Value>>(schema: S) => …` | Generic constraint |
 | `ConstraintEncoder` | interface | `open` | Q-C08-11: no encoder side in Standard Schema v1. Today: `(value: User) => UserWire` as a plain function type | Encode direction undecided |
 | `ConstraintRebuildable` | interface | `not-needed` | Nothing to write; schemas are not rebuilt from an AST | Internal capability marker |
-| `Schema` | namespace | `standard` | `v.InferOutput<typeof User>` (output), `v.InferInput<typeof User>` (input); validator-neutral: `StandardSchemaV1.InferOutput<typeof User>` | Type helpers |
+| `Schema` | namespace | `standard` | `z.output<typeof User>` (output), `z.input<typeof User>` (input); validator-neutral: `StandardSchemaV1.InferOutput<typeof User>` | Type helpers |
 | `Schema` | interface | `standard` | `StandardSchemaV1<unknown, User>` | A schema that yields `User` |
 | `Codec` | namespace | `standard` | `StandardSchemaV1.InferInput<typeof User>` / `StandardSchemaV1.InferOutput<typeof User>` | Type helpers |
 | `Codec` | interface | `standard` | `StandardSchemaV1<UserWire, User>` for the decode side; encode side: Q-C08-11 | Two type parameters: input and output |
 | `Decoder` | interface | `standard` | `StandardSchemaV1<unknown, User>`, or after `decode`: `(input: unknown) => Op<User, ParseError>` |  |
 | `Encoder` | interface | `open` | Q-C08-11. Today: `type Encode<A, W> = (value: A) => W` | Encode direction undecided |
-| `revealCodec` | function | `not-needed` | `type User = v.InferOutput<typeof UserSchema>` | Hover helpers for a deep type hierarchy that does not exist here (CC-09) |
+| `revealCodec` | function | `not-needed` | `type User = z.output<typeof UserSchema>` | Hover helpers for a deep type hierarchy that does not exist here (CC-09) |
 | `Optic` | interface | `not-needed` | `{ ...user, name }` (spread update); no optics (see Optic) | No optics in better-effect |
-| `SchemaError` | class | `package` | `recover(decode(User)(input), { ParseError: (e) => badRequest(e.issues) })` | `ParseError` from `@better-effect/schema`: a `Tagged` error carrying the Standard Schema issues |
+| `SchemaError` | class | `package` | `recover(decode(User)(input), { ParseError: (e) => badRequest(e.issues) })` | `ParseError` from `@better-effect/schema`: a `NamedError` error carrying the Standard Schema issues |
 | `isSchemaError` | function | `package` | `r.error.name === "ParseError"` (after `if (r.kind !== 'ok')`) | A tag check, like every other error (CC-01) |
 | `toStandardSchemaV1` | function | `not-needed` | `User` (nothing to convert) | Already a Standard Schema: pass the validator schema itself to `decode` |
 | `toStandardJSONSchemaV1` | function | `open` | Q-C11-08: should `@better-effect/schema` export a `jsonSchema(schema, { target })` helper over the Standard JSON Schema interface? Today: `User["~standard"].jsonSchema.input({ target: "draft-2020-12" })` | Recipes (OpenAPI, tool definitions) need JSON Schema |
 | `is` | const | `standard` | `!("issues" in (await User["~standard"].validate(x)))` | Or the validator's `safeParse(x).success` |
-| `asserts` | const | `standard` | `const user = v.parse(User, x)` | The validator's throwing parse narrows by returning the typed value |
+| `asserts` | const | `standard` | `const user = z.parse(User, x)` | The validator's throwing parse narrows by returning the typed value |
 | `decodeUnknownEffect` | function | `package` | `await use(decode(User)(input))` | `@better-effect/schema` `decode(schema)` gives `(input) => Op<A, ParseError>`; one function, the input is `unknown` |
 | `decodeEffect` | const | `package` | `await use(decode(User)(input))` | `@better-effect/schema` `decode(schema)` gives `(input) => Op<A, ParseError>`; one function, the input is `unknown` |
 | `decodeUnknownExit` | function | `package` | `const r = await run(decode(User)(input), {})` (then `if (r.kind !== 'ok') …`) | A `Result<User, ParseError>`; no Exit |
@@ -1015,8 +1017,8 @@ Package fate: see package summary (the Schema family inside `effect`: Schema, Sc
 | `decodeResult` | const | `standard` | `const r = await User["~standard"].validate(input)` | The raw Standard Schema result (`{ value }` or `{ issues }`); `await` covers validators that are async |
 | `decodeUnknownPromise` | function | `package` | `const user = unwrap(await run(decode(User)(input), {}))` | Rejects with `ParseError` |
 | `decodePromise` | const | `package` | `const user = unwrap(await run(decode(User)(input), {}))` | Rejects with `ParseError` |
-| `decodeUnknownSync` | function | `standard` | `const user = v.parse(User, input)` | The validator's own throwing parse, for module top level and scripts; inside ops prefer `decode` |
-| `decodeSync` | const | `standard` | `const user = v.parse(User, input)` | The validator's own throwing parse, for module top level and scripts; inside ops prefer `decode` |
+| `decodeUnknownSync` | function | `standard` | `const user = z.parse(User, input)` | The validator's own throwing parse, for module top level and scripts; inside ops prefer `decode` |
+| `decodeSync` | const | `standard` | `const user = z.parse(User, input)` | The validator's own throwing parse, for module top level and scripts; inside ops prefer `decode` |
 | `encodeUnknownEffect` | function | `open` | Q-C08-11: does `@better-effect/schema` define an encode direction? Today, a plain mapper or the validator's codec: `const wire = toWire(user)` | Encode direction undecided (Q-C08-11) |
 | `encodeEffect` | const | `open` | Q-C08-11: does `@better-effect/schema` define an encode direction? Today, a plain mapper or the validator's codec: `const wire = toWire(user)` | Encode direction undecided (Q-C08-11) |
 | `encodeUnknownExit` | function | `open` | Q-C08-11: does `@better-effect/schema` define an encode direction? Today, a plain mapper or the validator's codec: `const wire = UserCodec.encode(user)` | Encode direction undecided (Q-C08-11) |
@@ -1029,616 +1031,616 @@ Package fate: see package summary (the Schema family inside `effect`: Schema, Sc
 | `encodePromise` | const | `open` | Q-C08-11: does `@better-effect/schema` define an encode direction? Today, a plain mapper or the validator's codec: `const wire = await UserCodec.encode(user)` | Encode direction undecided (Q-C08-11) |
 | `encodeUnknownSync` | function | `open` | Q-C08-11: does `@better-effect/schema` define an encode direction? Today, a plain mapper or the validator's codec: `const wire = UserCodec.encode(user)` | Encode direction undecided (Q-C08-11) |
 | `encodeSync` | const | `open` | Q-C08-11: does `@better-effect/schema` define an encode direction? Today, a plain mapper or the validator's codec: `const wire = UserCodec.encode(user)` | Encode direction undecided (Q-C08-11) |
-| `make` | const | `not-needed` | `v.string()` (use the validator constructors) | Schemas come from the validator; there is no AST to wrap |
+| `make` | const | `not-needed` | `z.string()` (use the validator constructors) | Schemas come from the validator; there is no AST to wrap |
 | `isSchema` | function | `standard` | `typeof (x as any)?.["~standard"]?.validate === "function"` | The Standard Schema marker property |
-| `optionalKey` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.object({ nick: v.optional(v.string()) })` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `optionalKey` | const | `standard` | `v.object({ nick: v.optional(v.string()) })` |  |
-| `requiredKey` | const | `standard` | `v.required(v.object({ nick: v.optional(v.string()) }))` |  |
-| `optional` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.object({ nick: v.optional(v.string()) })` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `optional` | const | `standard` | `v.object({ nick: v.optional(v.string()) })` |  |
-| `required` | const | `standard` | `v.required(v.object({ nick: v.optional(v.string()) }))` |  |
+| `optionalKey` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.object({ nick: z.optional(z.string()) })` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `optionalKey` | const | `standard` | `z.object({ nick: z.optional(z.string()) })` |  |
+| `requiredKey` | const | `standard` | `z.required(z.object({ nick: z.optional(z.string()) }))` |  |
+| `optional` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.object({ nick: z.optional(z.string()) })` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `optional` | const | `standard` | `z.object({ nick: z.optional(z.string()) })` |  |
+| `required` | const | `standard` | `z.required(z.object({ nick: z.optional(z.string()) }))` |  |
 | `mutableKey` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `type Draft = { -readonly [K in keyof User]: User[K] }` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `mutableKey` | const | `not-needed` | `type Draft = { -readonly [K in keyof User]: User[K] }` (or just declare the field without `readonly`) | Mutability is type-level only; validators return fresh objects |
 | `readonlyKey` | const | `not-needed` | `type Draft = { -readonly [K in keyof User]: User[K] }` (or just declare the field without `readonly`) | Mutability is type-level only; validators return fresh objects |
-| `toType` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `type User = v.InferOutput<typeof UserSchema>` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `toType` | const | `standard` | `type User = v.InferOutput<typeof UserSchema>` | The decoded side is a type, not a second schema |
-| `toEncoded` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `type UserWire = v.InferInput<typeof UserSchema>` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `toEncoded` | const | `standard` | `type UserWire = v.InferInput<typeof UserSchema>` | The wire side is a type, not a second schema |
-| `flip` | interface | `open` | Follows the constructor row (same open question). Nothing to declare: the type is inferred from what you write, `{ schema: v.pipe(v.date(), v.transform((d) => d.toISOString())), encode: (s) => new Date(s) }` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `flip` | function | `open` | Q-C08-11: does `@better-effect/schema` define an encode direction? Today, a plain mapper or the validator's codec: `{ schema: v.pipe(v.date(), v.transform((d) => d.toISOString())), encode: (s) => new Date(s) }` | Encode direction undecided (Q-C08-11) |
-| `Literal` | interface | `not-needed` | Nothing to declare: write `typeof Literal` after `const Literal = v.literal("active")`; the value type is `v.InferOutput<typeof Literal>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Literal` | function | `standard` | `v.literal("active")` |  |
-| `TemplateLiteral` | namespace | `not-needed` | `v.InferOutput<typeof schema>` for the value type of a `TemplateLiteral` schema; field and element types come from indexing it (`User["address"]`) | Namespace of type-level helpers |
-| `TemplateLiteral` | interface | `not-needed` | Nothing to declare: write `typeof TemplateLiteral` after `const TemplateLiteral = v.pipe(v.string(), v.regex(/^user_-?\d+(?:\.\d+)?$/))`; the value type is `v.InferOutput<typeof TemplateLiteral>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `TemplateLiteral` | function | `standard` | `v.pipe(v.string(), v.regex(/^user_-?\d+(?:\.\d+)?$/))` | Where the validator lacks it: `v.pipe(v.string(), v.regex(/^user_\d+$/))` plus a template-literal TS type |
-| `TemplateLiteralParser` | namespace | `not-needed` | `v.InferOutput<typeof schema>` for the value type of a `TemplateLiteralParser` schema; field and element types come from indexing it (`User["address"]`) | Namespace of type-level helpers |
-| `TemplateLiteralParser` | interface | `not-needed` | Nothing to declare: write `typeof TemplateLiteralParser` after `const TemplateLiteralParser = v.pipe(v.string(), v.regex(/^user_(\d+)$/), v.transform((s) => ["user_", Number(s.slice(5))] as const))`; the value type is `v.InferOutput<typeof TemplateLiteralParser>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `TemplateLiteralParser` | function | `standard` | `v.pipe(v.string(), v.regex(/^user_(\d+)$/), v.transform((s) => ["user_", Number(s.slice(5))] as const))` |  |
-| `Enum` | interface | `not-needed` | Nothing to declare: write `typeof Enum` after `const Enum = v.enum(Direction)`; the value type is `v.InferOutput<typeof Enum>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Enum` | function | `standard` | `v.enum(Direction)` | C-09 bans TS `enum` in `@better-effect/*` sources; applications usually prefer `v.picklist(["up", "down"])` |
-| `Never` | interface | `not-needed` | Nothing to declare: write `typeof Never` after `const Never = v.never()`; the value type is `v.InferOutput<typeof Never>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Never` | const | `standard` | `v.never()` |  |
-| `Any` | interface | `not-needed` | Nothing to declare: write `typeof Any` after `const Any = v.any()`; the value type is `v.InferOutput<typeof Any>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Any` | const | `standard` | `v.any()` |  |
-| `Unknown` | interface | `not-needed` | Nothing to declare: write `typeof Unknown` after `const Unknown = v.unknown()`; the value type is `v.InferOutput<typeof Unknown>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Unknown` | const | `standard` | `v.unknown()` |  |
-| `Null` | interface | `not-needed` | Nothing to declare: write `typeof Null` after `const Null = v.null()`; the value type is `v.InferOutput<typeof Null>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Null` | const | `standard` | `v.null()` |  |
-| `Undefined` | interface | `not-needed` | Nothing to declare: write `typeof Undefined` after `const Undefined = v.undefined()`; the value type is `v.InferOutput<typeof Undefined>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Undefined` | const | `standard` | `v.undefined()` |  |
-| `String` | interface | `not-needed` | Nothing to declare: write `typeof String` after `const String = v.string()`; the value type is `v.InferOutput<typeof String>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `String` | const | `standard` | `v.string()` |  |
-| `StringForLiteralAutocomplete` | interface | `not-needed` | Nothing to declare: write `typeof StringForLiteralAutocomplete` after `const StringForLiteralAutocomplete = v.string() as unknown as StandardSchemaV1<unknown, "asc" \| "desc" \| (string & {})>`; the value type is `v.InferOutput<typeof StringForLiteralAutocomplete>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `StringForLiteralAutocomplete` | const | `standard` | `v.string() as unknown as StandardSchemaV1<unknown, "asc" \| "desc" \| (string & {})>` | The `(string & {})` trick is a plain TS type; no schema support needed |
-| `Number` | interface | `not-needed` | Nothing to declare: write `typeof Number` after `const Number = v.number()`; the value type is `v.InferOutput<typeof Number>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Number` | const | `standard` | `v.number()` |  |
-| `Boolean` | interface | `not-needed` | Nothing to declare: write `typeof Boolean` after `const Boolean = v.boolean()`; the value type is `v.InferOutput<typeof Boolean>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Boolean` | const | `standard` | `v.boolean()` |  |
-| `Symbol` | interface | `not-needed` | Nothing to declare: write `typeof Symbol` after `const Symbol = v.symbol()`; the value type is `v.InferOutput<typeof Symbol>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Symbol` | const | `standard` | `v.symbol()` |  |
-| `BigInt` | interface | `not-needed` | Nothing to declare: write `typeof BigInt` after `const BigInt = v.bigint()`; the value type is `v.InferOutput<typeof BigInt>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `BigInt` | const | `standard` | `v.bigint()` |  |
-| `Void` | interface | `not-needed` | Nothing to declare: write `typeof Void` after `const Void = v.void()`; the value type is `v.InferOutput<typeof Void>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Void` | const | `standard` | `v.void()` |  |
-| `ObjectKeyword` | interface | `not-needed` | Nothing to declare: write `typeof ObjectKeyword` after `const ObjectKeyword = v.custom<object>((x) => (typeof x === "object" && x !== null) \|\| typeof x === "function")`; the value type is `v.InferOutput<typeof ObjectKeyword>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `ObjectKeyword` | const | `standard` | `v.custom<object>((x) => (typeof x === "object" && x !== null) \|\| typeof x === "function")` |  |
-| `UniqueSymbol` | interface | `not-needed` | Nothing to declare: write `typeof UniqueSymbol` after `const UniqueSymbol = v.custom<typeof marker>((x) => x === marker)`; the value type is `v.InferOutput<typeof UniqueSymbol>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `UniqueSymbol` | function | `standard` | `v.custom<typeof marker>((x) => x === marker)` |  |
-| `Struct` | namespace | `not-needed` | `v.InferOutput<typeof schema>` for the value type of a `Struct` schema; field and element types come from indexing it (`User["address"]`) | Namespace of type-level helpers |
-| `Struct` | interface | `not-needed` | Nothing to declare: write `typeof Struct` after `const Struct = v.object({ id: v.string(), age: v.number() })`; the value type is `v.InferOutput<typeof Struct>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Struct` | function | `standard` | `v.object({ id: v.string(), age: v.number() })` |  |
-| `fieldsAssign` | function | `standard` | `Base.extend({ createdAt: v.date() })` |  |
-| `encodeKeys` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.pipe(v.object({ user_id: v.string() }), v.transform(({ user_id }) => ({ userId: user_id })))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `encodeKeys` | function | `standard` | `v.pipe(v.object({ user_id: v.string() }), v.transform(({ user_id }) => ({ userId: user_id })))` | The reverse direction is part of Q-C08-11 |
+| `toType` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `type User = z.output<typeof UserSchema>` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `toType` | const | `standard` | `type User = z.output<typeof UserSchema>` | The decoded side is a type, not a second schema |
+| `toEncoded` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `type UserWire = z.input<typeof UserSchema>` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `toEncoded` | const | `standard` | `type UserWire = z.input<typeof UserSchema>` | The wire side is a type, not a second schema |
+| `flip` | interface | `open` | Follows the constructor row (same open question). Nothing to declare: the type is inferred from what you write, `{ schema: z.pipe(z.date(), z.transform((d) => d.toISOString())), encode: (s) => new Date(s) }` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `flip` | function | `open` | Q-C08-11: does `@better-effect/schema` define an encode direction? Today, a plain mapper or the validator's codec: `{ schema: z.pipe(z.date(), z.transform((d) => d.toISOString())), encode: (s) => new Date(s) }` | Encode direction undecided (Q-C08-11) |
+| `Literal` | interface | `not-needed` | Nothing to declare: write `typeof Literal` after `const Literal = z.literal("active")`; the value type is `z.output<typeof Literal>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Literal` | function | `standard` | `z.literal("active")` |  |
+| `TemplateLiteral` | namespace | `not-needed` | `z.output<typeof schema>` for the value type of a `TemplateLiteral` schema; field and element types come from indexing it (`User["address"]`) | Namespace of type-level helpers |
+| `TemplateLiteral` | interface | `not-needed` | Nothing to declare: write `typeof TemplateLiteral` after `const TemplateLiteral = z.string().check(z.regex(/^user_-?\d+(?:\.\d+)?$/))`; the value type is `z.output<typeof TemplateLiteral>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `TemplateLiteral` | function | `standard` | `z.string().check(z.regex(/^user_-?\d+(?:\.\d+)?$/))` | Where the validator lacks it: `z.string().check(z.regex(/^user_\d+$/))` plus a template-literal TS type |
+| `TemplateLiteralParser` | namespace | `not-needed` | `z.output<typeof schema>` for the value type of a `TemplateLiteralParser` schema; field and element types come from indexing it (`User["address"]`) | Namespace of type-level helpers |
+| `TemplateLiteralParser` | interface | `not-needed` | Nothing to declare: write `typeof TemplateLiteralParser` after `const TemplateLiteralParser = z.pipe(z.string().check(z.regex(/^user_(\d+)$/)), z.transform((s) => ["user_", Number(s.slice(5))] as const))`; the value type is `z.output<typeof TemplateLiteralParser>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `TemplateLiteralParser` | function | `standard` | `z.pipe(z.string().check(z.regex(/^user_(\d+)$/)), z.transform((s) => ["user_", Number(s.slice(5))] as const))` |  |
+| `Enum` | interface | `not-needed` | Nothing to declare: write `typeof Enum` after `const Enum = z.enum(Direction)`; the value type is `z.output<typeof Enum>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Enum` | function | `standard` | `z.enum(Direction)` | C-09 bans TS `enum` in `@better-effect/*` sources; applications usually prefer `z.enum(["up", "down"])` |
+| `Never` | interface | `not-needed` | Nothing to declare: write `typeof Never` after `const Never = z.never()`; the value type is `z.output<typeof Never>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Never` | const | `standard` | `z.never()` |  |
+| `Any` | interface | `not-needed` | Nothing to declare: write `typeof Any` after `const Any = z.any()`; the value type is `z.output<typeof Any>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Any` | const | `standard` | `z.any()` |  |
+| `Unknown` | interface | `not-needed` | Nothing to declare: write `typeof Unknown` after `const Unknown = z.unknown()`; the value type is `z.output<typeof Unknown>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Unknown` | const | `standard` | `z.unknown()` |  |
+| `Null` | interface | `not-needed` | Nothing to declare: write `typeof Null` after `const Null = z.null()`; the value type is `z.output<typeof Null>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Null` | const | `standard` | `z.null()` |  |
+| `Undefined` | interface | `not-needed` | Nothing to declare: write `typeof Undefined` after `const Undefined = z.undefined()`; the value type is `z.output<typeof Undefined>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Undefined` | const | `standard` | `z.undefined()` |  |
+| `String` | interface | `not-needed` | Nothing to declare: write `typeof String` after `const String = z.string()`; the value type is `z.output<typeof String>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `String` | const | `standard` | `z.string()` |  |
+| `StringForLiteralAutocomplete` | interface | `not-needed` | Nothing to declare: write `typeof StringForLiteralAutocomplete` after `const StringForLiteralAutocomplete = z.string() as unknown as StandardSchemaV1<unknown, "asc" \| "desc" \| (string & {})>`; the value type is `z.output<typeof StringForLiteralAutocomplete>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `StringForLiteralAutocomplete` | const | `standard` | `z.string() as unknown as StandardSchemaV1<unknown, "asc" \| "desc" \| (string & {})>` | The `(string & {})` trick is a plain TS type; no schema support needed |
+| `Number` | interface | `not-needed` | Nothing to declare: write `typeof Number` after `const Number = z.number()`; the value type is `z.output<typeof Number>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Number` | const | `standard` | `z.number()` |  |
+| `Boolean` | interface | `not-needed` | Nothing to declare: write `typeof Boolean` after `const Boolean = z.boolean()`; the value type is `z.output<typeof Boolean>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Boolean` | const | `standard` | `z.boolean()` |  |
+| `Symbol` | interface | `not-needed` | Nothing to declare: write `typeof Symbol` after `const Symbol = z.symbol()`; the value type is `z.output<typeof Symbol>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Symbol` | const | `standard` | `z.symbol()` |  |
+| `BigInt` | interface | `not-needed` | Nothing to declare: write `typeof BigInt` after `const BigInt = z.bigint()`; the value type is `z.output<typeof BigInt>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `BigInt` | const | `standard` | `z.bigint()` |  |
+| `Void` | interface | `not-needed` | Nothing to declare: write `typeof Void` after `const Void = z.void()`; the value type is `z.output<typeof Void>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Void` | const | `standard` | `z.void()` |  |
+| `ObjectKeyword` | interface | `not-needed` | Nothing to declare: write `typeof ObjectKeyword` after `const ObjectKeyword = z.custom<object>((x) => (typeof x === "object" && x !== null), |, | typeof x === "function")`; the value type is `z.output<typeof ObjectKeyword>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `ObjectKeyword` | const | `standard` | `z.custom<object>((x) => (typeof x === "object" && x !== null), |, | typeof x === "function")` |  |
+| `UniqueSymbol` | interface | `not-needed` | Nothing to declare: write `typeof UniqueSymbol` after `const UniqueSymbol = z.custom<typeof marker>((x) => x === marker)`; the value type is `z.output<typeof UniqueSymbol>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `UniqueSymbol` | function | `standard` | `z.custom<typeof marker>((x) => x === marker)` |  |
+| `Struct` | namespace | `not-needed` | `z.output<typeof schema>` for the value type of a `Struct` schema; field and element types come from indexing it (`User["address"]`) | Namespace of type-level helpers |
+| `Struct` | interface | `not-needed` | Nothing to declare: write `typeof Struct` after `const Struct = z.object({ id: z.string(), age: z.number() })`; the value type is `z.output<typeof Struct>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Struct` | function | `standard` | `z.object({ id: z.string(), age: z.number() })` |  |
+| `fieldsAssign` | function | `standard` | `Base.extend({ createdAt: z.date() })` |  |
+| `encodeKeys` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.pipe(z.object({ user_id: z.string() }), z.transform(({ user_id }) => ({ userId: user_id })))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `encodeKeys` | function | `standard` | `z.pipe(z.object({ user_id: z.string() }), z.transform(({ user_id }) => ({ userId: user_id })))` | The reverse direction is part of Q-C08-11 |
 | `extendTo` | function | `standard` | `Base.transform((u) => ({ ...u, displayName: u.first + " " + u.last }))` |  |
-| `Record` | namespace | `not-needed` | `v.InferOutput<typeof schema>` for the value type of a `Record` schema; field and element types come from indexing it (`User["address"]`) | Namespace of type-level helpers |
-| `$Record` | interface | `not-needed` | Nothing to declare: write `typeof Record` after `const Record = v.record(v.string(), v.number())`; the value type is `v.InferOutput<typeof Record>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Record` | function | `standard` | `v.record(v.string(), v.number())` |  |
-| `StructWithRest` | namespace | `not-needed` | `v.InferOutput<typeof schema>` for the value type of a `StructWithRest` schema; field and element types come from indexing it (`User["address"]`) | Namespace of type-level helpers |
-| `StructWithRest` | interface | `not-needed` | Nothing to declare: write `typeof StructWithRest` after `const StructWithRest = v.objectWithRest({ id: v.string() }, v.number())`; the value type is `v.InferOutput<typeof StructWithRest>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `StructWithRest` | function | `standard` | `v.objectWithRest({ id: v.string() }, v.number())` |  |
-| `Tuple` | namespace | `not-needed` | `v.InferOutput<typeof schema>` for the value type of a `Tuple` schema; field and element types come from indexing it (`User["address"]`) | Namespace of type-level helpers |
-| `Tuple` | interface | `not-needed` | Nothing to declare: write `typeof Tuple` after `const Tuple = v.tuple([v.string(), v.number()])`; the value type is `v.InferOutput<typeof Tuple>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Tuple` | function | `standard` | `v.tuple([v.string(), v.number()])` |  |
-| `TupleWithRest` | namespace | `not-needed` | `v.InferOutput<typeof schema>` for the value type of a `TupleWithRest` schema; field and element types come from indexing it (`User["address"]`) | Namespace of type-level helpers |
-| `TupleWithRest` | interface | `not-needed` | Nothing to declare: write `typeof TupleWithRest` after `const TupleWithRest = v.tupleWithRest([v.string()], v.number())`; the value type is `v.InferOutput<typeof TupleWithRest>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `TupleWithRest` | function | `standard` | `v.tupleWithRest([v.string()], v.number())` |  |
-| `$Array` | interface | `not-needed` | Nothing to declare: write `typeof Array` after `const Array = v.array(v.string())`; the value type is `v.InferOutput<typeof Array>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Array` | re-export | `standard` | `v.array(v.string())` |  |
-| `withArrayLengthConstraints` | function | `standard` | `v.pipe(v.array(v.string()), v.minLength(1), v.maxLength(10))` |  |
-| `NonEmptyArray` | interface | `not-needed` | Nothing to declare: write `typeof NonEmptyArray` after `const NonEmptyArray = v.pipe(v.array(v.string()), v.minLength(1))`; the value type is `v.InferOutput<typeof NonEmptyArray>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `NonEmptyArray` | const | `standard` | `v.pipe(v.array(v.string()), v.minLength(1))` |  |
-| `ArrayEnsure` | interface | `not-needed` | Nothing to declare: write `typeof ArrayEnsure` after `const ArrayEnsure = v.pipe(v.unknown(), v.transform((x) => (Array.isArray(x) ? x : [x])), v.array(v.string()))`; the value type is `v.InferOutput<typeof ArrayEnsure>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `ArrayEnsure` | function | `standard` | `v.pipe(v.unknown(), v.transform((x) => (Array.isArray(x) ? x : [x])), v.array(v.string()))` |  |
-| `UniqueArray` | interface | `not-needed` | Nothing to declare: write `typeof UniqueArray` after `const UniqueArray = v.pipe(v.array(v.string()), v.check((xs) => new Set(xs).size === xs.length, "duplicates"))`; the value type is `v.InferOutput<typeof UniqueArray>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `UniqueArray` | function | `standard` | `v.pipe(v.array(v.string()), v.check((xs) => new Set(xs).size === xs.length, "duplicates"))` |  |
+| `Record` | namespace | `not-needed` | `z.output<typeof schema>` for the value type of a `Record` schema; field and element types come from indexing it (`User["address"]`) | Namespace of type-level helpers |
+| `$Record` | interface | `not-needed` | Nothing to declare: write `typeof Record` after `const Record = z.record(z.string(), z.number())`; the value type is `z.output<typeof Record>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Record` | function | `standard` | `z.record(z.string(), z.number())` |  |
+| `StructWithRest` | namespace | `not-needed` | `z.output<typeof schema>` for the value type of a `StructWithRest` schema; field and element types come from indexing it (`User["address"]`) | Namespace of type-level helpers |
+| `StructWithRest` | interface | `not-needed` | Nothing to declare: write `typeof StructWithRest` after `const StructWithRest = z.catchall(z.object({ id: z.string() }), z.number())`; the value type is `z.output<typeof StructWithRest>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `StructWithRest` | function | `standard` | `z.catchall(z.object({ id: z.string() }), z.number())` |  |
+| `Tuple` | namespace | `not-needed` | `z.output<typeof schema>` for the value type of a `Tuple` schema; field and element types come from indexing it (`User["address"]`) | Namespace of type-level helpers |
+| `Tuple` | interface | `not-needed` | Nothing to declare: write `typeof Tuple` after `const Tuple = z.tuple([z.string(), z.number()])`; the value type is `z.output<typeof Tuple>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Tuple` | function | `standard` | `z.tuple([z.string(), z.number()])` |  |
+| `TupleWithRest` | namespace | `not-needed` | `z.output<typeof schema>` for the value type of a `TupleWithRest` schema; field and element types come from indexing it (`User["address"]`) | Namespace of type-level helpers |
+| `TupleWithRest` | interface | `not-needed` | Nothing to declare: write `typeof TupleWithRest` after `const TupleWithRest = z.tuple([z.string()], z.number())`; the value type is `z.output<typeof TupleWithRest>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `TupleWithRest` | function | `standard` | `z.tuple([z.string()], z.number())` |  |
+| `$Array` | interface | `not-needed` | Nothing to declare: write `typeof Array` after `const Array = z.array(z.string())`; the value type is `z.output<typeof Array>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Array` | re-export | `standard` | `z.array(z.string())` |  |
+| `withArrayLengthConstraints` | function | `standard` | `z.array(z.string()).check(z.minLength(1), z.maxLength(10))` |  |
+| `NonEmptyArray` | interface | `not-needed` | Nothing to declare: write `typeof NonEmptyArray` after `const NonEmptyArray = z.array(z.string()).check(z.minLength(1))`; the value type is `z.output<typeof NonEmptyArray>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `NonEmptyArray` | const | `standard` | `z.array(z.string()).check(z.minLength(1))` |  |
+| `ArrayEnsure` | interface | `not-needed` | Nothing to declare: write `typeof ArrayEnsure` after `const ArrayEnsure = z.pipe(z.pipe(z.unknown(), z.transform((x) => (Array.isArray(x) ? x : [x]))), z.array(z.string()))`; the value type is `z.output<typeof ArrayEnsure>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `ArrayEnsure` | function | `standard` | `z.pipe(z.pipe(z.unknown(), z.transform((x) => (Array.isArray(x) ? x : [x]))), z.array(z.string()))` |  |
+| `UniqueArray` | interface | `not-needed` | Nothing to declare: write `typeof UniqueArray` after `const UniqueArray = z.array(z.string()).check(z.refine((xs) => new Set(xs).size === xs.length, "duplicates"))`; the value type is `z.output<typeof UniqueArray>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `UniqueArray` | function | `standard` | `z.array(z.string()).check(z.refine((xs) => new Set(xs).size === xs.length, "duplicates"))` |  |
 | `mutable` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `type Draft = { -readonly [K in keyof User]: User[K] }` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `mutable` | const | `not-needed` | `type Draft = { -readonly [K in keyof User]: User[K] }` (or just declare the field without `readonly`) | Mutability is type-level only; validators return fresh objects |
-| `Union` | interface | `not-needed` | Nothing to declare: write `typeof Union` after `const Union = v.union([v.string(), v.number()])`; the value type is `v.InferOutput<typeof Union>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Union` | function | `standard` | `v.union([v.string(), v.number()])` |  |
-| `Literals` | interface | `not-needed` | Nothing to declare: write `typeof Literals` after `const Literals = v.picklist(["draft", "active", "closed"])`; the value type is `v.InferOutput<typeof Literals>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Literals` | function | `standard` | `v.picklist(["draft", "active", "closed"])` |  |
-| `NullOr` | interface | `not-needed` | Nothing to declare: write `typeof NullOr` after `const NullOr = v.nullable(v.string())`; the value type is `v.InferOutput<typeof NullOr>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `NullOr` | const | `standard` | `v.nullable(v.string())` |  |
-| `UndefinedOr` | interface | `not-needed` | Nothing to declare: write `typeof UndefinedOr` after `const UndefinedOr = v.optional(v.string())`; the value type is `v.InferOutput<typeof UndefinedOr>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `UndefinedOr` | const | `standard` | `v.optional(v.string())` |  |
-| `NullishOr` | interface | `not-needed` | Nothing to declare: write `typeof NullishOr` after `const NullishOr = v.nullish(v.string())`; the value type is `v.InferOutput<typeof NullishOr>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `NullishOr` | const | `standard` | `v.nullish(v.string())` |  |
-| `suspend` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `const Node: v.GenericSchema<unknown, Node> = v.lazy(() => v.object({ value: v.number(), children: v.array(Node) }))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `suspend` | function | `standard` | `const Node: v.GenericSchema<unknown, Node> = v.lazy(() => v.object({ value: v.number(), children: v.array(Node) }))` | Recursive schemas: the validator has a lazy combinator |
-| `check` | function | `standard` | `v.pipe(v.number(), v.check((n) => n % 2 === 0, "must be even"))` |  |
-| `refine` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.pipe(v.string(), v.check((s): s is `${number}px` => /^\d+px$/.test(s)))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `refine` | function | `standard` | `v.pipe(v.string(), v.check((s): s is `${number}px` => /^\d+px$/.test(s)))` |  |
-| `brand` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.pipe(v.string(), v.uuid(), v.brand("UserId"))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `brand` | function | `standard` | `v.pipe(v.string(), v.uuid(), v.brand("UserId"))` | See the Brand module: the validator owns branding |
-| `fromBrand` | function | `standard` | `v.pipe(v.string(), v.uuid(), v.brand("UserId"))` | See the Brand module: the validator owns branding |
+| `Union` | interface | `not-needed` | Nothing to declare: write `typeof Union` after `const Union = z.union([z.string(), z.number()])`; the value type is `z.output<typeof Union>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Union` | function | `standard` | `z.union([z.string(), z.number()])` |  |
+| `Literals` | interface | `not-needed` | Nothing to declare: write `typeof Literals` after `const Literals = z.enum(["draft", "active", "closed"])`; the value type is `z.output<typeof Literals>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Literals` | function | `standard` | `z.enum(["draft", "active", "closed"])` |  |
+| `NullOr` | interface | `not-needed` | Nothing to declare: write `typeof NullOr` after `const NullOr = z.nullable(z.string())`; the value type is `z.output<typeof NullOr>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `NullOr` | const | `standard` | `z.nullable(z.string())` |  |
+| `UndefinedOr` | interface | `not-needed` | Nothing to declare: write `typeof UndefinedOr` after `const UndefinedOr = z.optional(z.string())`; the value type is `z.output<typeof UndefinedOr>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `UndefinedOr` | const | `standard` | `z.optional(z.string())` |  |
+| `NullishOr` | interface | `not-needed` | Nothing to declare: write `typeof NullishOr` after `const NullishOr = z.nullish(z.string())`; the value type is `z.output<typeof NullishOr>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `NullishOr` | const | `standard` | `z.nullish(z.string())` |  |
+| `suspend` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `const Node: z.ZodMiniType<unknown, Node> = z.lazy(() => z.object({ value: z.number(), children: z.array(Node) }))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `suspend` | function | `standard` | `const Node: z.ZodMiniType<unknown, Node> = z.lazy(() => z.object({ value: z.number(), children: z.array(Node) }))` | Recursive schemas: the validator has a lazy combinator |
+| `check` | function | `standard` | `z.number().check(z.refine((n) => n % 2 === 0, "must be even"))` |  |
+| `refine` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.string().check(z.refine((s), s, is)) `${number}px` => /^\d+px$/.test(s)))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `refine` | function | `standard` | `z.string().check(z.refine((s), s, is)) `${number}px` => /^\d+px$/.test(s)))` |  |
+| `brand` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.uuid().brand<"UserId">()` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `brand` | function | `standard` | `z.uuid().brand<"UserId">()` | See the Brand module: the validator owns branding |
+| `fromBrand` | function | `standard` | `z.uuid().brand<"UserId">()` | See the Brand module: the validator owns branding |
 | `middlewareDecoding` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `recover(decode(User)(input), { ParseError: () => guestUser })` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `middlewareDecoding` | function | `core` | `recover(decode(User)(input), { ParseError: () => guestUser })` | Wrap the decode op like any other op: `recover`, `mapError`, `timeout`, `traced` |
 | `middlewareEncoding` | interface | `open` | Follows the constructor row (same open question). Nothing to declare: the type is inferred from what you write, `const wire = toWire(await use(loadUser(id)))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `middlewareEncoding` | function | `open` | Q-C08-11: does `@better-effect/schema` define an encode direction? Today, a plain mapper or the validator's codec: `const wire = toWire(await use(loadUser(id)))` | Encode direction undecided (Q-C08-11) |
-| `catchDecoding` | function | `standard` | `v.fallback(v.number(), 0)` | Fallback value on invalid input, where the validator has it; otherwise `recover(decode(S)(x), { ParseError: … })` |
-| `catchDecodingWithContext` | function | `standard` | `v.fallback(v.number(), 0)` | Fallback value on invalid input, where the validator has it; otherwise `recover(decode(S)(x), { ParseError: … })` |
+| `catchDecoding` | function | `standard` | `z.catch(z.number(), 0)` | Fallback value on invalid input, where the validator has it; otherwise `recover(decode(S)(x), { ParseError: … })` |
+| `catchDecodingWithContext` | function | `standard` | `z.catch(z.number(), 0)` | Fallback value on invalid input, where the validator has it; otherwise `recover(decode(S)(x), { ParseError: … })` |
 | `catchEncoding` | function | `open` | Q-C08-11: does `@better-effect/schema` define an encode direction? Today, a plain mapper or the validator's codec: `const wire = UserCodec.encode(user); const wire = r.success ? r.data : fallbackWire;` | Encode direction undecided (Q-C08-11) |
 | `catchEncodingWithContext` | function | `open` | Q-C08-11: does `@better-effect/schema` define an encode direction? Today, a plain mapper or the validator's codec: `const wire = UserCodec.encode(user); const wire = r.success ? r.data : fallbackWire;` | Encode direction undecided (Q-C08-11) |
-| `decodeTo` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.pipe(v.string(), v.pipe(v.unknown(), v.transform(Number), v.number()), v.pipe(v.number(), v.integer()))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `compose` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.pipe(v.string(), v.pipe(v.unknown(), v.transform(Number), v.number()), v.pipe(v.number(), v.integer()))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `decodeTo` | function | `standard` | `v.pipe(v.string(), v.pipe(v.unknown(), v.transform(Number), v.number()), v.pipe(v.number(), v.integer()))` | Chain schemas with the validator's pipe |
-| `linkDecoding` | function | `standard` | `v.pipe(v.string(), v.transform((s) => s.split(",")))` | A one-way transform; the reverse direction is Q-C08-11 |
-| `TrueLiterals` | const | `standard` | `v.pipe(v.picklist(['true', 'false', '1', '0', 'yes', 'no', 'on', 'off']), v.transform((s) => ['true', '1', 'yes', 'on'].includes(s)))` | Accepts "true"/"1"/"yes"/"on" and their opposites; or `v.pipe(v.picklist(["true", "false"]), v.transform((s) => s === "true"))` |
-| `FalseLiterals` | const | `standard` | `v.pipe(v.picklist(['true', 'false', '1', '0', 'yes', 'no', 'on', 'off']), v.transform((s) => ['true', '1', 'yes', 'on'].includes(s)))` | Accepts "true"/"1"/"yes"/"on" and their opposites; or `v.pipe(v.picklist(["true", "false"]), v.transform((s) => s === "true"))` |
-| `BooleanLiterals` | const | `standard` | `v.pipe(v.picklist(['true', 'false', '1', '0', 'yes', 'no', 'on', 'off']), v.transform((s) => ['true', '1', 'yes', 'on'].includes(s)))` | Accepts "true"/"1"/"yes"/"on" and their opposites; or `v.pipe(v.picklist(["true", "false"]), v.transform((s) => s === "true"))` |
-| `decode` | function | `standard` | `v.pipe(v.string(), v.transform((s) => s.split(",")))` | A one-way transform; the reverse direction is Q-C08-11 |
-| `encodeTo` | function | `open` | Q-C08-11: does `@better-effect/schema` define an encode direction? Today, a plain mapper or the validator's codec: `{ schema: v.pipe(v.pipe(v.string(), v.isoTimestamp()), v.transform((s) => new Date(s))), encode: (d) => d.toISOString() }` | Encode direction undecided (Q-C08-11) |
-| `encode` | function | `open` | Q-C08-11: does `@better-effect/schema` define an encode direction? Today, a plain mapper or the validator's codec: `{ schema: v.pipe(v.string(), v.transform(Number)), encode: String }` | Encode direction undecided (Q-C08-11) |
-| `WithoutConstructorDefault` | interface | `not-needed` | Nothing to write; a schema without `v.optional(S, default)` simply has none |  |
-| `withConstructorDefault` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.object({ role: v.optional(v.string(), "member") })` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `withConstructorDefault` | function | `standard` | `v.object({ role: v.optional(v.string(), "member") })` |  |
-| `withDecodingDefaultKey` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.object({ role: v.optional(v.string(), "member") })` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DecodingDefaultOptions` | type | `standard` | `v.optional(S, value)` vs `.prefault(value)` (default applied before or after parsing) | Validator feature |
-| `withDecodingDefaultKey` | function | `standard` | `v.object({ role: v.optional(v.string(), "member") })` | Defaults are a validator feature |
-| `withDecodingDefaultTypeKey` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.object({ role: v.optional(v.string(), "member") })` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `withDecodingDefaultTypeKey` | function | `standard` | `v.object({ role: v.optional(v.string(), "member") })` | Defaults are a validator feature |
-| `withDecodingDefault` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.object({ role: v.optional(v.string(), "member") })` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `withDecodingDefault` | function | `standard` | `v.object({ role: v.optional(v.string(), "member") })` | Defaults are a validator feature |
-| `withDecodingDefaultType` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.object({ role: v.optional(v.string(), "member") })` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `withDecodingDefaultType` | function | `standard` | `v.object({ role: v.optional(v.string(), "member") })` | Defaults are a validator feature |
-| `tag` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.literal("Circle")` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `tag` | function | `standard` | `v.literal("Circle")` |  |
-| `tagDefaultOmit` | function | `standard` | `v.optional(v.literal("Circle"), "Circle")` |  |
-| `TaggedStruct` | type | `not-needed` | Nothing to declare: write `typeof TaggedStruct` after `const TaggedStruct = v.object({ kind: v.literal("Circle"), radius: v.number() })`; the value type is `v.InferOutput<typeof TaggedStruct>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `TaggedStruct` | function | `standard` | `v.object({ kind: v.literal("Circle"), radius: v.number() })` |  |
-| `toTaggedUnion` | type | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.variant("kind", [Circle, Square])` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `toTaggedUnion` | function | `standard` | `v.variant("kind", [Circle, Square])` | Match with `switch (shape.kind)` |
-| `TaggedUnion` | interface | `not-needed` | Nothing to declare: write `typeof TaggedUnion` after `const TaggedUnion = v.variant("kind", [Circle, Square])`; the value type is `v.InferOutput<typeof TaggedUnion>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `TaggedUnion` | function | `standard` | `v.variant("kind", [Circle, Square])` | Match with `switch (shape.kind)` |
-| `Opaque` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `const UserSchema = v.object({ id: v.string() }); interface User extends v.InferOutput<typeof UserSchema> {}` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Opaque` | function | `standard` | `const UserSchema = v.object({ id: v.string() }); interface User extends v.InferOutput<typeof UserSchema> {}` | A named interface keeps hovers short (CC-09) |
-| `instanceOf` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.instance(Date)` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `instanceOf` | function | `standard` | `v.instance(Date)` |  |
-| `link` | function | `standard` | `v.pipe(v.string(), v.transform((s) => s.split(",")))` | A one-way transform; the reverse direction is Q-C08-11 |
-| `makeFilter` | const | `standard` | `v.pipe(v.string(), v.check((s) => s.length % 2 === 0, "even length expected"))` |  |
-| `FilterIssue` | type | `standard` | The issue you report from a refinement: `ctx.addIssue({ message, path })`, or the message string of `v.check(pred, message)` |  |
-| `FilterOutput` | type | `standard` | `boolean` returned from `v.check((x) => …)` |  |
-| `makeFilterGroup` | function | `standard` | `v.pipe(v.string(), v.minLength(8), v.regex(/[A-Z]/), v.regex(/\d/))` | Chain several checks; each reports its own issue |
-| `isTrimmed` | function | `standard` | `v.pipe(v.string(), v.check((s) => s === s.trim(), "untrimmed"))` |  |
-| `isPattern` | function | `standard` | `v.pipe(v.string(), v.regex(/^[a-z0-9-]+$/))` |  |
-| `isStringFinite` | function | `standard` | `v.pipe(v.string(), v.check((s) => s.trim() !== "" && Number.isFinite(Number(s))))` |  |
-| `isStringBigInt` | function | `standard` | `v.pipe(v.string(), v.regex(/^-?\d+$/))` |  |
-| `isStringSymbol` | function | `standard` | `v.pipe(v.string(), v.regex(/^Symbol\((.*)\)$/))` |  |
-| `isUUID` | function | `standard` | `v.uuid()` |  |
-| `isGUID` | function | `standard` | `v.pipe(v.string(), v.uuid())` |  |
-| `isULID` | function | `standard` | `v.ulid()` |  |
-| `isAscii` | function | `standard` | `v.pipe(v.string(), v.regex(/^[\x00-\x7F]*$/))` |  |
-| `isBase64` | function | `standard` | `v.base64()` |  |
-| `isBase64Url` | function | `standard` | `v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]*={0,2}$/))` |  |
-| `isStartingWith` | function | `standard` | `v.pipe(v.string(), v.startsWith("sk_"))` |  |
-| `isEndingWith` | function | `standard` | `v.pipe(v.string(), v.endsWith(".json"))` |  |
-| `isIncluding` | function | `standard` | `v.pipe(v.string(), v.includes("@"))` |  |
-| `isUppercased` | function | `standard` | `v.pipe(v.string(), v.check((s) => s === s.toUpperCase(), 'must be upper case'))` |  |
-| `isLowercased` | function | `standard` | `v.pipe(v.string(), v.check((s) => s === s.toLowerCase(), 'must be lower case'))` |  |
-| `isCapitalized` | function | `standard` | `v.pipe(v.string(), v.check((s) => s[0] === s[0]?.toUpperCase()))` |  |
-| `isUncapitalized` | function | `standard` | `v.pipe(v.string(), v.check((s) => s[0] === s[0]?.toLowerCase()))` |  |
-| `Finite` | interface | `not-needed` | Nothing to declare: write `typeof Finite` after `const Finite = v.pipe(v.number(), v.finite())`; the value type is `v.InferOutput<typeof Finite>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Finite` | const | `standard` | `v.pipe(v.number(), v.finite())` |  |
-| `isFinite` | const | `standard` | `v.pipe(v.number(), v.finite())` |  |
+| `decodeTo` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.pipe(z.pipe(z.string(), z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())), z.int())` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `compose` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.pipe(z.pipe(z.string(), z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())), z.int())` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `decodeTo` | function | `standard` | `z.pipe(z.pipe(z.string(), z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())), z.int())` | Chain schemas with the validator's pipe |
+| `linkDecoding` | function | `standard` | `z.pipe(z.string(), z.transform((s) => s.split(",")))` | A one-way transform; the reverse direction is Q-C08-11 |
+| `TrueLiterals` | const | `standard` | `z.pipe(z.enum(['true', 'false', '1', '0', 'yes', 'no', 'on', 'off']), z.transform((s) => ['true', '1', 'yes', 'on'].includes(s)))` | Accepts "true"/"1"/"yes"/"on" and their opposites; or `z.pipe(z.enum(["true", "false"]), z.transform((s) => s === "true"))` |
+| `FalseLiterals` | const | `standard` | `z.pipe(z.enum(['true', 'false', '1', '0', 'yes', 'no', 'on', 'off']), z.transform((s) => ['true', '1', 'yes', 'on'].includes(s)))` | Accepts "true"/"1"/"yes"/"on" and their opposites; or `z.pipe(z.enum(["true", "false"]), z.transform((s) => s === "true"))` |
+| `BooleanLiterals` | const | `standard` | `z.pipe(z.enum(['true', 'false', '1', '0', 'yes', 'no', 'on', 'off']), z.transform((s) => ['true', '1', 'yes', 'on'].includes(s)))` | Accepts "true"/"1"/"yes"/"on" and their opposites; or `z.pipe(z.enum(["true", "false"]), z.transform((s) => s === "true"))` |
+| `decode` | function | `standard` | `z.pipe(z.string(), z.transform((s) => s.split(",")))` | A one-way transform; the reverse direction is Q-C08-11 |
+| `encodeTo` | function | `open` | Q-C08-11: does `@better-effect/schema` define an encode direction? Today, a plain mapper or the validator's codec: `{ schema: z.pipe(z.iso.datetime(), z.transform((s) => new Date(s))), encode: (d) => d.toISOString() }` | Encode direction undecided (Q-C08-11) |
+| `encode` | function | `open` | Q-C08-11: does `@better-effect/schema` define an encode direction? Today, a plain mapper or the validator's codec: `{ schema: z.pipe(z.string(), z.transform(Number)), encode: String }` | Encode direction undecided (Q-C08-11) |
+| `WithoutConstructorDefault` | interface | `not-needed` | Nothing to write; a schema without `z.optional(S)` simply has none |  |
+| `withConstructorDefault` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.object({ role: z.prefault(z.string(), "member") })` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `withConstructorDefault` | function | `standard` | `z.object({ role: z.prefault(z.string(), "member") })` |  |
+| `withDecodingDefaultKey` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.object({ role: z.prefault(z.string(), "member") })` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DecodingDefaultOptions` | type | `standard` | `z.prefault(S, value)` vs `.prefault(value)` (default applied before or after parsing) | Validator feature |
+| `withDecodingDefaultKey` | function | `standard` | `z.object({ role: z.prefault(z.string(), "member") })` | Defaults are a validator feature |
+| `withDecodingDefaultTypeKey` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.object({ role: z.prefault(z.string(), "member") })` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `withDecodingDefaultTypeKey` | function | `standard` | `z.object({ role: z.prefault(z.string(), "member") })` | Defaults are a validator feature |
+| `withDecodingDefault` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.object({ role: z.prefault(z.string(), "member") })` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `withDecodingDefault` | function | `standard` | `z.object({ role: z.prefault(z.string(), "member") })` | Defaults are a validator feature |
+| `withDecodingDefaultType` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.object({ role: z.prefault(z.string(), "member") })` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `withDecodingDefaultType` | function | `standard` | `z.object({ role: z.prefault(z.string(), "member") })` | Defaults are a validator feature |
+| `tag` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.literal("Circle")` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `tag` | function | `standard` | `z.literal("Circle")` |  |
+| `tagDefaultOmit` | function | `standard` | `z.prefault(z.literal("Circle"), "Circle")` |  |
+| `TaggedStruct` | type | `not-needed` | Nothing to declare: write `typeof TaggedStruct` after `const TaggedStruct = z.object({ kind: z.literal("Circle"), radius: z.number() })`; the value type is `z.output<typeof TaggedStruct>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `TaggedStruct` | function | `standard` | `z.object({ kind: z.literal("Circle"), radius: z.number() })` |  |
+| `toTaggedUnion` | type | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.discriminatedUnion("kind", [Circle, Square])` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `toTaggedUnion` | function | `standard` | `z.discriminatedUnion("kind", [Circle, Square])` | Match with `switch (shape.kind)` |
+| `TaggedUnion` | interface | `not-needed` | Nothing to declare: write `typeof TaggedUnion` after `const TaggedUnion = z.discriminatedUnion("kind", [Circle, Square])`; the value type is `z.output<typeof TaggedUnion>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `TaggedUnion` | function | `standard` | `z.discriminatedUnion("kind", [Circle, Square])` | Match with `switch (shape.kind)` |
+| `Opaque` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `const UserSchema = z.object({ id: z.string() }); interface User extends z.output<typeof UserSchema> {}` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Opaque` | function | `standard` | `const UserSchema = z.object({ id: z.string() }); interface User extends z.output<typeof UserSchema> {}` | A named interface keeps hovers short (CC-09) |
+| `instanceOf` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.instanceof(Date)` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `instanceOf` | function | `standard` | `z.instanceof(Date)` |  |
+| `link` | function | `standard` | `z.pipe(z.string(), z.transform((s) => s.split(",")))` | A one-way transform; the reverse direction is Q-C08-11 |
+| `makeFilter` | const | `standard` | `z.string().check(z.refine((s) => s.length % 2 === 0, "even length expected"))` |  |
+| `FilterIssue` | type | `standard` | The issue you report from a refinement: `ctx.addIssue({ message, path })`, or the message string of `z.refine(pred, message)` |  |
+| `FilterOutput` | type | `standard` | `boolean` returned from `z.refine((x) =>)` |  |
+| `makeFilterGroup` | function | `standard` | `z.string().check(z.minLength(8), z.regex(/[A-Z]/), z.regex(/\d/))` | Chain several checks; each reports its own issue |
+| `isTrimmed` | function | `standard` | `z.string().check(z.refine((s) => s === s.trim(), "untrimmed"))` |  |
+| `isPattern` | function | `standard` | `z.string().check(z.regex(/^[a-z0-9-]+$/))` |  |
+| `isStringFinite` | function | `standard` | `z.string().check(z.refine((s) => s.trim() !== "" && Number.isFinite(Number(s))))` |  |
+| `isStringBigInt` | function | `standard` | `z.string().check(z.regex(/^-?\d+$/))` |  |
+| `isStringSymbol` | function | `standard` | `z.string().check(z.regex(/^Symbol\((.*)\)$/))` |  |
+| `isUUID` | function | `standard` | `z.uuid()` |  |
+| `isGUID` | function | `standard` | `z.uuid()` |  |
+| `isULID` | function | `standard` | `z.ulid()` |  |
+| `isAscii` | function | `standard` | `z.string().check(z.regex(/^[\x00-\x7F]*$/))` |  |
+| `isBase64` | function | `standard` | `z.base64()` |  |
+| `isBase64Url` | function | `standard` | `z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/))` |  |
+| `isStartingWith` | function | `standard` | `z.string().check(z.startsWith("sk_"))` |  |
+| `isEndingWith` | function | `standard` | `z.string().check(z.endsWith(".json"))` |  |
+| `isIncluding` | function | `standard` | `z.string().check(z.includes("@"))` |  |
+| `isUppercased` | function | `standard` | `z.string().check(z.refine((s) => s === s.toUpperCase(), 'must be upper case'))` |  |
+| `isLowercased` | function | `standard` | `z.string().check(z.refine((s) => s === s.toLowerCase(), 'must be lower case'))` |  |
+| `isCapitalized` | function | `standard` | `z.string().check(z.refine((s) => s[0] === s[0]?.toUpperCase()))` |  |
+| `isUncapitalized` | function | `standard` | `z.string().check(z.refine((s) => s[0] === s[0]?.toLowerCase()))` |  |
+| `Finite` | interface | `not-needed` | Nothing to declare: write `typeof Finite` after `const Finite = z.number()`; the value type is `z.output<typeof Finite>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Finite` | const | `standard` | `z.number()` |  |
+| `isFinite` | const | `standard` | `z.number()` |  |
 | `makeIsGreaterThan` | function | `not-needed` | `schema.refine((x) => compare(x, min) > 0)` | No Order type class: a comparator in a refinement |
 | `makeIsGreaterThanOrEqualTo` | function | `not-needed` | `schema.refine((x) => compare(x, min) >= 0)` | Same |
 | `makeIsLessThan` | function | `not-needed` | `schema.refine((x) => compare(x, max) < 0)` | Same |
 | `makeIsLessThanOrEqualTo` | function | `not-needed` | `schema.refine((x) => compare(x, max) <= 0)` | Same |
 | `makeIsBetween` | function | `not-needed` | `schema.refine((x) => compare(x, min) >= 0 && compare(x, max) <= 0)` | Same |
 | `makeIsMultipleOf` | function | `not-needed` | `schema.refine((x) => remainder(x, step) === zero)` | Same |
-| `isGreaterThan` | const | `standard` | `v.pipe(v.number(), v.gtValue(0))` |  |
-| `isGreaterThanOrEqualTo` | const | `standard` | `v.pipe(v.number(), v.minValue(0))` |  |
-| `isLessThan` | const | `standard` | `v.pipe(v.number(), v.ltValue(100))` |  |
-| `isLessThanOrEqualTo` | const | `standard` | `v.pipe(v.number(), v.maxValue(100))` |  |
-| `isBetween` | const | `standard` | `v.pipe(v.number(), v.minValue(1), v.maxValue(100))` |  |
-| `isMultipleOf` | function | `standard` | `v.pipe(v.number(), v.multipleOf(5))` |  |
-| `isInt` | function | `standard` | `v.pipe(v.number(), v.integer())` |  |
-| `Int` | interface | `not-needed` | Nothing to declare: write `typeof Int` after `const Int = v.pipe(v.number(), v.integer())`; the value type is `v.InferOutput<typeof Int>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Int` | const | `standard` | `v.pipe(v.number(), v.integer())` |  |
-| `Natural` | interface | `not-needed` | Nothing to declare: write `typeof Natural` after `const Natural = v.pipe(v.number(), v.integer(), v.minValue(0))`; the value type is `v.InferOutput<typeof Natural>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Natural` | const | `standard` | `v.pipe(v.number(), v.integer(), v.minValue(0))` |  |
-| `isInt32` | function | `standard` | `v.pipe(v.number(), v.integer(), v.minValue(-(2 ** 31)), v.maxValue(2 ** 31 - 1))` |  |
-| `isUint32` | function | `standard` | `v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(2 ** 32 - 1))` |  |
-| `isGreaterThanDate` | const | `standard` | `v.pipe(v.date(), v.check((d) => d > after))` |  |
-| `isGreaterThanOrEqualToDate` | const | `standard` | `v.pipe(v.date(), v.minValue(from))` |  |
-| `isLessThanDate` | const | `standard` | `v.pipe(v.date(), v.check((d) => d < before))` |  |
-| `isLessThanOrEqualToDate` | const | `standard` | `v.pipe(v.date(), v.maxValue(to))` |  |
-| `isBetweenDate` | const | `standard` | `v.pipe(v.date(), v.minValue(from), v.maxValue(to))` |  |
-| `isGreaterThanBigInt` | const | `standard` | `v.pipe(v.bigint(), v.gtValue(0n))` |  |
-| `isGreaterThanOrEqualToBigInt` | const | `standard` | `v.pipe(v.bigint(), v.minValue(0n))` |  |
-| `isLessThanBigInt` | const | `standard` | `v.pipe(v.bigint(), v.ltValue(100n))` |  |
-| `isLessThanOrEqualToBigInt` | const | `standard` | `v.pipe(v.bigint(), v.maxValue(100n))` |  |
-| `isBetweenBigInt` | const | `standard` | `v.pipe(v.bigint(), v.minValue(1n), v.maxValue(100n))` |  |
-| `isMinLength` | function | `standard` | `v.pipe(v.string(), v.minLength(3))` |  |
-| `isNonEmpty` | function | `standard` | `v.pipe(v.array(v.string()), v.minLength(1))` |  |
-| `isMaxLength` | function | `standard` | `v.pipe(v.string(), v.maxLength(64))` |  |
-| `isBetweenLength` | function | `standard` | `v.pipe(v.string(), v.minLength(3), v.maxLength(64))` |  |
-| `isMinCodePoints` | function | `standard` | `v.pipe(v.string(), v.check((s) => [...s].length >= 3))` | Spread counts code points, `.length` counts UTF-16 units |
-| `isMaxCodePoints` | function | `standard` | `v.pipe(v.string(), v.check((s) => [...s].length <= 64))` |  |
-| `isBetweenCodePoints` | function | `standard` | `v.pipe(v.string(), v.check((s) => { const n = [...s].length; return n >= 3 && n <= 64; }))` |  |
-| `isMinSize` | function | `standard` | `v.pipe(v.set(v.string()), v.minSize(1))` |  |
-| `isMaxSize` | function | `standard` | `v.pipe(v.set(v.string()), v.maxSize(10))` |  |
-| `isBetweenSize` | function | `standard` | `v.pipe(v.set(v.string()), v.minSize(1), v.maxSize(10))` |  |
-| `isMinProperties` | function | `standard` | `v.pipe(v.record(v.string(), v.unknown()), v.check((o) => Object.keys(o).length >= 1))` |  |
-| `isMaxProperties` | function | `standard` | `v.pipe(v.record(v.string(), v.unknown()), v.check((o) => Object.keys(o).length <= 20))` |  |
-| `isBetweenProperties` | function | `standard` | `v.pipe(v.record(v.string(), v.unknown()), v.check((o) => { const n = Object.keys(o).length; return n >= 1 && n <= 20; }))` |  |
-| `isPropertyNames` | function | `standard` | `v.record(v.pipe(v.string(), v.regex(/^[a-z_]+$/)), v.unknown())` | The key schema of a record constrains property names |
-| `isUnique` | function | `standard` | `v.pipe(v.array(v.string()), v.check((xs) => new Set(xs).size === xs.length, "duplicates"))` |  |
-| `isUniqueKey` | function | `standard` | `v.pipe(v.array(Item), v.check((xs) => new Set(xs.map((x) => x.id)).size === xs.length, "duplicate id"))` |  |
-| `NonEmptyString` | interface | `not-needed` | Nothing to declare: write `typeof NonEmptyString` after `const NonEmptyString = v.pipe(v.string(), v.minLength(1))`; the value type is `v.InferOutput<typeof NonEmptyString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `NonEmptyString` | const | `standard` | `v.pipe(v.string(), v.minLength(1))` |  |
-| `Char` | interface | `not-needed` | Nothing to declare: write `typeof Char` after `const Char = v.pipe(v.string(), v.length(1))`; the value type is `v.InferOutput<typeof Char>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Char` | const | `standard` | `v.pipe(v.string(), v.length(1))` |  |
-| `ErrorInstance` | interface | `not-needed` | Nothing to declare: write `typeof ErrorInstance` after `const ErrorInstance = v.instance(Error)`; the value type is `v.InferOutput<typeof ErrorInstance>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `isGreaterThan` | const | `standard` | `z.number().check(z.gt(0))` |  |
+| `isGreaterThanOrEqualTo` | const | `standard` | `z.number().check(z.gte(0))` |  |
+| `isLessThan` | const | `standard` | `z.number().check(z.lt(100))` |  |
+| `isLessThanOrEqualTo` | const | `standard` | `z.number().check(z.lte(100))` |  |
+| `isBetween` | const | `standard` | `z.number().check(z.gte(1), z.lte(100))` |  |
+| `isMultipleOf` | function | `standard` | `z.number().check(z.multipleOf(5))` |  |
+| `isInt` | function | `standard` | `z.int()` |  |
+| `Int` | interface | `not-needed` | Nothing to declare: write `typeof Int` after `const Int = z.int()`; the value type is `z.output<typeof Int>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Int` | const | `standard` | `z.int()` |  |
+| `Natural` | interface | `not-needed` | Nothing to declare: write `typeof Natural` after `const Natural = z.int().check(z.gte(0))`; the value type is `z.output<typeof Natural>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Natural` | const | `standard` | `z.int().check(z.gte(0))` |  |
+| `isInt32` | function | `standard` | `z.int().check(z.gte(-(2 ** 31)), z.lte(2 ** 31 - 1))` |  |
+| `isUint32` | function | `standard` | `z.int().check(z.gte(0), z.lte(2 ** 32 - 1))` |  |
+| `isGreaterThanDate` | const | `standard` | `z.date().check(z.refine((d) => d > after))` |  |
+| `isGreaterThanOrEqualToDate` | const | `standard` | `z.date().check(z.gte(from))` |  |
+| `isLessThanDate` | const | `standard` | `z.date().check(z.refine((d) => d < before))` |  |
+| `isLessThanOrEqualToDate` | const | `standard` | `z.date().check(z.lte(to))` |  |
+| `isBetweenDate` | const | `standard` | `z.date().check(z.gte(from), z.lte(to))` |  |
+| `isGreaterThanBigInt` | const | `standard` | `z.bigint().check(z.gt(0n))` |  |
+| `isGreaterThanOrEqualToBigInt` | const | `standard` | `z.bigint().check(z.gte(0n))` |  |
+| `isLessThanBigInt` | const | `standard` | `z.bigint().check(z.lt(100n))` |  |
+| `isLessThanOrEqualToBigInt` | const | `standard` | `z.bigint().check(z.lte(100n))` |  |
+| `isBetweenBigInt` | const | `standard` | `z.bigint().check(z.gte(1n), z.lte(100n))` |  |
+| `isMinLength` | function | `standard` | `z.string().check(z.minLength(3))` |  |
+| `isNonEmpty` | function | `standard` | `z.array(z.string()).check(z.minLength(1))` |  |
+| `isMaxLength` | function | `standard` | `z.string().check(z.maxLength(64))` |  |
+| `isBetweenLength` | function | `standard` | `z.string().check(z.minLength(3), z.maxLength(64))` |  |
+| `isMinCodePoints` | function | `standard` | `z.string().check(z.refine((s) => [...s].length >= 3))` | Spread counts code points, `.length` counts UTF-16 units |
+| `isMaxCodePoints` | function | `standard` | `z.string().check(z.refine((s) => [...s].length <= 64))` |  |
+| `isBetweenCodePoints` | function | `standard` | `z.string().check(z.refine((s) => { const n = [...s].length; return n >= 3 && n <= 64; }))` |  |
+| `isMinSize` | function | `standard` | `z.set(z.string()).check(z.minSize(1))` |  |
+| `isMaxSize` | function | `standard` | `z.set(z.string()).check(z.maxSize(10))` |  |
+| `isBetweenSize` | function | `standard` | `z.set(z.string()).check(z.minSize(1), z.maxSize(10))` |  |
+| `isMinProperties` | function | `standard` | `z.record(z.string(), z.unknown()).check(z.refine((o) => Object.keys(o).length >= 1))` |  |
+| `isMaxProperties` | function | `standard` | `z.record(z.string(), z.unknown()).check(z.refine((o) => Object.keys(o).length <= 20))` |  |
+| `isBetweenProperties` | function | `standard` | `z.record(z.string(), z.unknown()).check(z.refine((o) => { const n = Object.keys(o).length; return n >= 1 && n <= 20; }))` |  |
+| `isPropertyNames` | function | `standard` | `z.record(z.string().check(z.regex(/^[a-z_]+$/)), z.unknown())` | The key schema of a record constrains property names |
+| `isUnique` | function | `standard` | `z.array(z.string()).check(z.refine((xs) => new Set(xs).size === xs.length, "duplicates"))` |  |
+| `isUniqueKey` | function | `standard` | `z.array(Item).check(z.refine((xs) => new Set(xs.map((x) => x.id)).size === xs.length, "duplicate id"))` |  |
+| `NonEmptyString` | interface | `not-needed` | Nothing to declare: write `typeof NonEmptyString` after `const NonEmptyString = z.string().check(z.minLength(1))`; the value type is `z.output<typeof NonEmptyString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `NonEmptyString` | const | `standard` | `z.string().check(z.minLength(1))` |  |
+| `Char` | interface | `not-needed` | Nothing to declare: write `typeof Char` after `const Char = z.string().check(z.length(1))`; the value type is `z.output<typeof Char>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Char` | const | `standard` | `z.string().check(z.length(1))` |  |
+| `ErrorInstance` | interface | `not-needed` | Nothing to declare: write `typeof ErrorInstance` after `const ErrorInstance = z.instanceof(Error)`; the value type is `z.output<typeof ErrorInstance>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `ErrorOptions` | interface | `package` | `new ParseError({ issues })` is built by `decode`; format with `issues.map((i) => i.path?.join(".") + ": " + i.message)` | `@better-effect/schema` |
-| `ErrorInstance` | function | `standard` | `v.instance(Error)` |  |
-| `Defect` | interface | `not-needed` | Nothing to declare: write `typeof Defect` after `const Defect = v.pipe(v.unknown(), v.transform((e) => (e instanceof Error ? { name: e.name, message: e.message } : { message: String(e) })))`; the value type is `v.InferOutput<typeof Defect>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Defect` | function | `standard` | `v.pipe(v.unknown(), v.transform((e) => (e instanceof Error ? { name: e.name, message: e.message } : { message: String(e) })))` | A defect is any thrown value (DL-27); on the wire reduce it to name and message |
-| `$ReadonlyMap` | interface | `not-needed` | Nothing to declare: write `typeof ReadonlyMap` after `const ReadonlyMap = v.map(v.string(), v.number())`; the value type is `v.InferOutput<typeof ReadonlyMap>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `ErrorInstance` | function | `standard` | `z.instanceof(Error)` |  |
+| `Defect` | interface | `not-needed` | Nothing to declare: write `typeof Defect` after `const Defect = z.pipe(z.unknown(), z.transform((e) => (e instanceof Error ? { name: e.name, message: e.message } : { message: String(e) })))`; the value type is `z.output<typeof Defect>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Defect` | function | `standard` | `z.pipe(z.unknown(), z.transform((e) => (e instanceof Error ? { name: e.name, message: e.message } : { message: String(e) })))` | A defect is any thrown value (DL-27); on the wire reduce it to name and message |
+| `$ReadonlyMap` | interface | `not-needed` | Nothing to declare: write `typeof ReadonlyMap` after `const ReadonlyMap = z.map(z.string(), z.number())`; the value type is `z.output<typeof ReadonlyMap>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `ReadonlyMapIso` | type | `not-needed` | `[...map]` (entries array) is the plain view of a `Map` | No Iso types |
-| `ReadonlyMap` | function | `standard` | `v.map(v.string(), v.number())` |  |
-| `$ReadonlySet` | interface | `not-needed` | Nothing to declare: write `typeof ReadonlySet` after `const ReadonlySet = v.set(v.string())`; the value type is `v.InferOutput<typeof ReadonlySet>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `ReadonlyMap` | function | `standard` | `z.map(z.string(), z.number())` |  |
+| `$ReadonlySet` | interface | `not-needed` | Nothing to declare: write `typeof ReadonlySet` after `const ReadonlySet = z.set(z.string())`; the value type is `z.output<typeof ReadonlySet>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `ReadonlySetIso` | type | `not-needed` | `[...set]` is the plain view of a `Set` | No Iso types |
-| `ReadonlySet` | function | `standard` | `v.set(v.string())` |  |
-| `RegExp` | interface | `not-needed` | Nothing to declare: write `typeof RegExp` after `const RegExp = v.instance(RegExp)`; the value type is `v.InferOutput<typeof RegExp>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `RegExp` | const | `standard` | `v.instance(RegExp)` |  |
-| `URL` | interface | `not-needed` | Nothing to declare: write `typeof URL` after `const URL = v.instance(URL)`; the value type is `v.InferOutput<typeof URL>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `URL` | const | `standard` | `v.instance(URL)` |  |
-| `URLFromString` | interface | `not-needed` | Nothing to declare: write `typeof URLFromString` after `const URLFromString = v.pipe(v.string(), v.url(), v.transform((s) => new URL(s)))`; the value type is `v.InferOutput<typeof URLFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `URLFromString` | const | `standard` | `v.pipe(v.string(), v.url(), v.transform((s) => new URL(s)))` |  |
-| `Date` | interface | `not-needed` | Nothing to declare: write `typeof Date` after `const Date = v.date()`; the value type is `v.InferOutput<typeof Date>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Date` | const | `standard` | `v.date()` |  |
-| `DateFromString` | interface | `not-needed` | Nothing to declare: write `typeof DateFromString` after `const DateFromString = v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => new Date(s)))`; the value type is `v.InferOutput<typeof DateFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DateFromString` | const | `standard` | `v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => new Date(s)))` |  |
-| `DateFromMillis` | interface | `not-needed` | Nothing to declare: write `typeof DateFromMillis` after `const DateFromMillis = v.pipe(v.number(), v.transform((ms) => new Date(ms)))`; the value type is `v.InferOutput<typeof DateFromMillis>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DateFromMillis` | const | `standard` | `v.pipe(v.number(), v.transform((ms) => new Date(ms)))` |  |
-| `fromJsonString` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.pipe(v.string(), v.transform((s) => JSON.parse(s)), Payload)` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `fromJsonString` | function | `standard` | `v.pipe(v.string(), v.transform((s) => JSON.parse(s)), Payload)` | A `JSON.parse` throw should become an issue: use the validator's JSON codec where it has one |
-| `UnknownFromJsonString` | const | `standard` | `v.pipe(v.string(), v.transform((s): unknown => JSON.parse(s)))` |  |
-| `File` | interface | `not-needed` | Nothing to declare: write `typeof File` after `const File = v.file()`; the value type is `v.InferOutput<typeof File>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `File` | const | `standard` | `v.file()` |  |
-| `FormData` | interface | `not-needed` | Nothing to declare: write `typeof FormData` after `const FormData = v.instance(FormData)`; the value type is `v.InferOutput<typeof FormData>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `FormData` | const | `standard` | `v.instance(FormData)` |  |
+| `ReadonlySet` | function | `standard` | `z.set(z.string())` |  |
+| `RegExp` | interface | `not-needed` | Nothing to declare: write `typeof RegExp` after `const RegExp = z.instanceof(RegExp)`; the value type is `z.output<typeof RegExp>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `RegExp` | const | `standard` | `z.instanceof(RegExp)` |  |
+| `URL` | interface | `not-needed` | Nothing to declare: write `typeof URL` after `const URL = z.instanceof(URL)`; the value type is `z.output<typeof URL>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `URL` | const | `standard` | `z.instanceof(URL)` |  |
+| `URLFromString` | interface | `not-needed` | Nothing to declare: write `typeof URLFromString` after `const URLFromString = z.pipe(z.url(), z.transform((s) => new URL(s)))`; the value type is `z.output<typeof URLFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `URLFromString` | const | `standard` | `z.pipe(z.url(), z.transform((s) => new URL(s)))` |  |
+| `Date` | interface | `not-needed` | Nothing to declare: write `typeof Date` after `const Date = z.date()`; the value type is `z.output<typeof Date>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Date` | const | `standard` | `z.date()` |  |
+| `DateFromString` | interface | `not-needed` | Nothing to declare: write `typeof DateFromString` after `const DateFromString = z.pipe(z.iso.datetime(), z.transform((s) => new Date(s)))`; the value type is `z.output<typeof DateFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DateFromString` | const | `standard` | `z.pipe(z.iso.datetime(), z.transform((s) => new Date(s)))` |  |
+| `DateFromMillis` | interface | `not-needed` | Nothing to declare: write `typeof DateFromMillis` after `const DateFromMillis = z.pipe(z.number(), z.transform((ms) => new Date(ms)))`; the value type is `z.output<typeof DateFromMillis>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DateFromMillis` | const | `standard` | `z.pipe(z.number(), z.transform((ms) => new Date(ms)))` |  |
+| `fromJsonString` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.pipe(jsonText, Payload)` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `fromJsonString` | function | `standard` | `z.pipe(jsonText, Payload)` | A `JSON.parse` throw should become an issue: use the validator's JSON codec where it has one |
+| `UnknownFromJsonString` | const | `standard` | `jsonText` |  |
+| `File` | interface | `not-needed` | Nothing to declare: write `typeof File` after `const File = z.file()`; the value type is `z.output<typeof File>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `File` | const | `standard` | `z.file()` |  |
+| `FormData` | interface | `not-needed` | Nothing to declare: write `typeof FormData` after `const FormData = z.instanceof(FormData)`; the value type is `z.output<typeof FormData>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `FormData` | const | `standard` | `z.instanceof(FormData)` |  |
 | `fromFormData` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `decode(SignupForm)(Object.fromEntries(formData))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `fromFormData` | function | `standard` | `decode(SignupForm)(Object.fromEntries(formData))` | Repeated fields: `formData.getAll("tag")`; nested bracket paths are a framework concern |
-| `URLSearchParams` | interface | `not-needed` | Nothing to declare: write `typeof URLSearchParams` after `const URLSearchParams = v.instance(URLSearchParams)`; the value type is `v.InferOutput<typeof URLSearchParams>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `URLSearchParams` | const | `standard` | `v.instance(URLSearchParams)` |  |
+| `URLSearchParams` | interface | `not-needed` | Nothing to declare: write `typeof URLSearchParams` after `const URLSearchParams = z.instanceof(URLSearchParams)`; the value type is `z.output<typeof URLSearchParams>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `URLSearchParams` | const | `standard` | `z.instanceof(URLSearchParams)` |  |
 | `fromURLSearchParams` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `decode(Query)(Object.fromEntries(url.searchParams))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `fromURLSearchParams` | function | `standard` | `decode(Query)(Object.fromEntries(url.searchParams))` | Use `v.pipe(v.unknown(), v.transform(Number), v.number())` for numeric params |
-| `NumberFromString` | interface | `not-needed` | Nothing to declare: write `typeof NumberFromString` after `const NumberFromString = v.pipe(v.unknown(), v.transform(Number), v.number())`; the value type is `v.InferOutput<typeof NumberFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `NumberFromString` | const | `standard` | `v.pipe(v.unknown(), v.transform(Number), v.number())` |  |
-| `FiniteFromString` | interface | `not-needed` | Nothing to declare: write `typeof FiniteFromString` after `const FiniteFromString = v.pipe(v.unknown(), v.transform(Number), v.number(), v.finite())`; the value type is `v.InferOutput<typeof FiniteFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `FiniteFromString` | const | `standard` | `v.pipe(v.unknown(), v.transform(Number), v.number(), v.finite())` |  |
-| `BigIntFromString` | interface | `not-needed` | Nothing to declare: write `typeof BigIntFromString` after `const BigIntFromString = v.pipe(v.unknown(), v.transform((x) => BigInt(x as string)), v.bigint())`; the value type is `v.InferOutput<typeof BigIntFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `BigIntFromString` | const | `standard` | `v.pipe(v.unknown(), v.transform((x) => BigInt(x as string)), v.bigint())` |  |
-| `Trimmed` | interface | `not-needed` | Nothing to declare: write `typeof Trimmed` after `const Trimmed = v.pipe(v.string(), v.check((s) => s === s.trim(), "untrimmed"))`; the value type is `v.InferOutput<typeof Trimmed>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Trimmed` | const | `standard` | `v.pipe(v.string(), v.check((s) => s === s.trim(), "untrimmed"))` |  |
-| `Trim` | interface | `not-needed` | Nothing to declare: write `typeof Trim` after `const Trim = v.pipe(v.string(), v.trim())`; the value type is `v.InferOutput<typeof Trim>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Trim` | const | `standard` | `v.pipe(v.string(), v.trim())` |  |
-| `StringFromBase64` | interface | `not-needed` | Nothing to declare: write `typeof StringFromBase64` after `const StringFromBase64 = v.pipe(v.string(), v.base64(), v.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s))))`; the value type is `v.InferOutput<typeof StringFromBase64>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`. |
-| `StringFromBase64` | const | `standard` | `v.pipe(v.string(), v.base64(), v.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s))))` | `Uint8Array.fromBase64` is ES2026; older runtimes: `atob` |
-| `StringFromBase64Url` | interface | `not-needed` | Nothing to declare: write `typeof StringFromBase64Url` after `const StringFromBase64Url = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]*={0,2}$/), v.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s, { alphabet: "base64url" }))))`; the value type is `v.InferOutput<typeof StringFromBase64Url>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64url'))`. |
-| `StringFromBase64Url` | const | `standard` | `v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]*={0,2}$/), v.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s, { alphabet: "base64url" }))))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64url'))`. |
-| `StringFromHex` | interface | `not-needed` | Nothing to declare: write `typeof StringFromHex` after `const StringFromHex = v.pipe(v.string(), v.hexadecimal(), v.transform((s) => new TextDecoder().decode(Uint8Array.fromHex(s))))`; the value type is `v.InferOutput<typeof StringFromHex>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'hex'))`. |
-| `StringFromHex` | const | `standard` | `v.pipe(v.string(), v.hexadecimal(), v.transform((s) => new TextDecoder().decode(Uint8Array.fromHex(s))))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'hex'))`. |
-| `StringFromUriComponent` | interface | `not-needed` | Nothing to declare: write `typeof StringFromUriComponent` after `const StringFromUriComponent = v.pipe(v.string(), v.transform((s) => decodeURIComponent(s)))`; the value type is `v.InferOutput<typeof StringFromUriComponent>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `StringFromUriComponent` | const | `standard` | `v.pipe(v.string(), v.transform((s) => decodeURIComponent(s)))` |  |
-| `PropertyKey` | const | `standard` | `v.union([v.string(), v.number(), v.symbol()])` |  |
-| `StandardSchemaV1FailureResult` | const | `standard` | `v.object({ issues: v.array(v.object({ message: v.string(), path: v.optional(v.array(v.unknown())) })) })` | Type: `StandardSchemaV1.FailureResult` from `@standard-schema/spec` |
-| `BooleanFromBit` | interface | `not-needed` | Nothing to declare: write `typeof BooleanFromBit` after `const BooleanFromBit = v.pipe(v.union([v.literal(0), v.literal(1)]), v.transform((bit) => bit === 1))`; the value type is `v.InferOutput<typeof BooleanFromBit>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `BooleanFromBit` | const | `standard` | `v.pipe(v.union([v.literal(0), v.literal(1)]), v.transform((bit) => bit === 1))` |  |
-| `Uint8Array` | interface | `not-needed` | Nothing to declare: write `typeof Uint8Array` after `const Uint8Array = v.instance(Uint8Array)`; the value type is `v.InferOutput<typeof Uint8Array>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Uint8Array` | const | `standard` | `v.instance(Uint8Array)` |  |
-| `Uint8ArrayFromBase64` | interface | `not-needed` | Nothing to declare: write `typeof Uint8ArrayFromBase64` after `const Uint8ArrayFromBase64 = v.pipe(v.string(), v.base64(), v.transform((s) => Uint8Array.fromBase64(s)))`; the value type is `v.InferOutput<typeof Uint8ArrayFromBase64>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`. |
-| `Uint8ArrayFromBase64` | const | `standard` | `v.pipe(v.string(), v.base64(), v.transform((s) => Uint8Array.fromBase64(s)))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`. |
-| `Uint8ArrayFromBase64Url` | interface | `not-needed` | Nothing to declare: write `typeof Uint8ArrayFromBase64Url` after `const Uint8ArrayFromBase64Url = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]*={0,2}$/), v.transform((s) => Uint8Array.fromBase64(s, { alphabet: "base64url" })))`; the value type is `v.InferOutput<typeof Uint8ArrayFromBase64Url>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64url'))`. |
-| `Uint8ArrayFromBase64Url` | const | `standard` | `v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]*={0,2}$/), v.transform((s) => Uint8Array.fromBase64(s, { alphabet: "base64url" })))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64url'))`. |
-| `Uint8ArrayFromHex` | interface | `not-needed` | Nothing to declare: write `typeof Uint8ArrayFromHex` after `const Uint8ArrayFromHex = v.pipe(v.string(), v.hexadecimal(), v.transform((s) => Uint8Array.fromHex(s)))`; the value type is `v.InferOutput<typeof Uint8ArrayFromHex>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'hex'))`. |
-| `Uint8ArrayFromHex` | const | `standard` | `v.pipe(v.string(), v.hexadecimal(), v.transform((s) => Uint8Array.fromHex(s)))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'hex'))`. |
-| `isGreaterThanBigDecimal` | const | `out-of-scope` | `v.pipe(v.string(), v.check((s) => new Decimal(s).gt(min)))` | Decimal library comparison (see BigDecimal) |
-| `isGreaterThanOrEqualToBigDecimal` | const | `out-of-scope` | `v.pipe(v.string(), v.check((s) => new Decimal(s).gte(min)))` | Same |
-| `isLessThanBigDecimal` | const | `out-of-scope` | `v.pipe(v.string(), v.check((s) => new Decimal(s).lt(max)))` | Same |
-| `isLessThanOrEqualToBigDecimal` | const | `out-of-scope` | `v.pipe(v.string(), v.check((s) => new Decimal(s).lte(max)))` | Same |
-| `isBetweenBigDecimal` | const | `out-of-scope` | `v.pipe(v.string(), v.check((s) => { const d = new Decimal(s); return d.gte(min) && d.lte(max); }))` | Same |
-| `BigDecimal` | interface | `out-of-scope` | Nothing to declare: write `typeof BigDecimal` after `const BigDecimal = v.custom<Decimal>((x) => x instanceof Decimal)`; the value type is `v.InferOutput<typeof BigDecimal>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `BigDecimal` | const | `out-of-scope` | `v.custom<Decimal>((x) => x instanceof Decimal)` | No decimal type in better-effect (see BigDecimal); `Decimal` from a decimal library |
-| `BigDecimalFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof BigDecimalFromString` after `const BigDecimalFromString = v.pipe(v.string(), v.regex(/^-?\d+(\.\d+)?$/), v.transform((s) => new Decimal(s)))`; the value type is `v.InferOutput<typeof BigDecimalFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `BigDecimalFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.regex(/^-?\d+(\.\d+)?$/), v.transform((s) => new Decimal(s)))` | Decimal library of your choice |
-| `Rational` | interface | `out-of-scope` | Nothing to declare: write `typeof Rational` after `const Rational = v.object({ numerator: v.bigint(), denominator: v.pipe(v.bigint(), v.check((d) => d !== 0n)) })`; the value type is `v.InferOutput<typeof Rational>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Rational` | const | `out-of-scope` | `v.object({ numerator: v.bigint(), denominator: v.pipe(v.bigint(), v.check((d) => d !== 0n)) })` | No rational type in better-effect |
-| `RationalFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof RationalFromString` after `const RationalFromString = v.pipe(v.string(), v.regex(/^-?\d+\/\d+$/), v.transform((s) => { const [n, d] = s.split("/"); return { numerator: BigInt(n), denominator: BigInt(d) }; }))`; the value type is `v.InferOutput<typeof RationalFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `RationalFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.regex(/^-?\d+\/\d+$/), v.transform((s) => { const [n, d] = s.split("/"); return { numerator: BigInt(n), denominator: BigInt(d) }; }))` |  |
-| `ByteSize` | interface | `not-needed` | Nothing to declare: write `typeof ByteSize` after `const ByteSize = v.pipe(v.number(), v.integer(), v.minValue(0))`; the value type is `v.InferOutput<typeof ByteSize>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `ByteSize` | const | `not-needed` | `v.pipe(v.number(), v.integer(), v.minValue(0))` | A byte size is a number of bytes (see ByteSize) |
-| `ByteSizeFromString` | interface | `not-needed` | Nothing to declare: write `typeof ByteSizeFromString` after `const ByteSizeFromString = v.pipe(v.string(), v.regex(/^\d+(\.\d+)?\s?(B\|kB\|MB\|GB\|KiB\|MiB\|GiB)$/), v.transform(parseBytes))`; the value type is `v.InferOutput<typeof ByteSizeFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `ByteSizeFromString` | const | `not-needed` | `v.pipe(v.string(), v.regex(/^\d+(\.\d+)?\s?(B\|kB\|MB\|GB\|KiB\|MiB\|GiB)$/), v.transform(parseBytes))` | `parseBytes` is ten lines or a small library |
-| `ByteSizeFromBigInt` | interface | `not-needed` | Nothing to declare: write `typeof ByteSizeFromBigInt` after `const ByteSizeFromBigInt = v.pipe(v.bigint(), v.minValue(0n))`; the value type is `v.InferOutput<typeof ByteSizeFromBigInt>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `ByteSizeFromBigInt` | const | `not-needed` | `v.pipe(v.bigint(), v.minValue(0n))` |  |
-| `ByteSizeFromNumber` | interface | `not-needed` | Nothing to declare: write `typeof ByteSizeFromNumber` after `const ByteSizeFromNumber = v.pipe(v.number(), v.integer(), v.minValue(0))`; the value type is `v.InferOutput<typeof ByteSizeFromNumber>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `ByteSizeFromNumber` | const | `not-needed` | `v.pipe(v.number(), v.integer(), v.minValue(0))` | A byte size is a number of bytes (see ByteSize) |
-| `CauseReason` | interface | `not-needed` | Nothing to declare: write `typeof CauseReason` after `const CauseReason = v.variant("name", [NotFoundWire, ForbiddenWire])`; the value type is `v.InferOutput<typeof CauseReason>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `CauseReasonIso` | type | `not-needed` | `{ name: "NotFound", id }`: a `Tagged` failure is already plain data | No Cause, no Iso types |
-| `CauseReason` | function | `not-needed` | `v.variant("name", [NotFoundWire, ForbiddenWire])` | No Cause (DL-27): what crosses a wire is the tagged failure |
-| `Cause` | interface | `not-needed` | Nothing to declare: write `typeof Cause` after `const Cause = v.variant("name", [NotFoundWire, ForbiddenWire])`; the value type is `v.InferOutput<typeof Cause>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `fromURLSearchParams` | function | `standard` | `decode(Query)(Object.fromEntries(url.searchParams))` | Use `z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())` for numeric params |
+| `NumberFromString` | interface | `not-needed` | Nothing to declare: write `typeof NumberFromString` after `const NumberFromString = z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())`; the value type is `z.output<typeof NumberFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `NumberFromString` | const | `standard` | `z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())` |  |
+| `FiniteFromString` | interface | `not-needed` | Nothing to declare: write `typeof FiniteFromString` after `const FiniteFromString = z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())`; the value type is `z.output<typeof FiniteFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `FiniteFromString` | const | `standard` | `z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())` |  |
+| `BigIntFromString` | interface | `not-needed` | Nothing to declare: write `typeof BigIntFromString` after `const BigIntFromString = z.pipe(z.pipe(z.unknown(), z.transform((x) => BigInt(x as string))), z.bigint())`; the value type is `z.output<typeof BigIntFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `BigIntFromString` | const | `standard` | `z.pipe(z.pipe(z.unknown(), z.transform((x) => BigInt(x as string))), z.bigint())` |  |
+| `Trimmed` | interface | `not-needed` | Nothing to declare: write `typeof Trimmed` after `const Trimmed = z.string().check(z.refine((s) => s === s.trim(), "untrimmed"))`; the value type is `z.output<typeof Trimmed>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Trimmed` | const | `standard` | `z.string().check(z.refine((s) => s === s.trim(), "untrimmed"))` |  |
+| `Trim` | interface | `not-needed` | Nothing to declare: write `typeof Trim` after `const Trim = z.string().check(z.trim())`; the value type is `z.output<typeof Trim>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Trim` | const | `standard` | `z.string().check(z.trim())` |  |
+| `StringFromBase64` | interface | `not-needed` | Nothing to declare: write `typeof StringFromBase64` after `const StringFromBase64 = z.pipe(z.base64(), z.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s))))`; the value type is `z.output<typeof StringFromBase64>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`. |
+| `StringFromBase64` | const | `standard` | `z.pipe(z.base64(), z.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s))))` | `Uint8Array.fromBase64` is ES2026; older runtimes: `atob` |
+| `StringFromBase64Url` | interface | `not-needed` | Nothing to declare: write `typeof StringFromBase64Url` after `const StringFromBase64Url = z.pipe(z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/)), z.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s, { alphabet: "base64url" }))))`; the value type is `z.output<typeof StringFromBase64Url>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64url'))`. |
+| `StringFromBase64Url` | const | `standard` | `z.pipe(z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/)), z.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s, { alphabet: "base64url" }))))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64url'))`. |
+| `StringFromHex` | interface | `not-needed` | Nothing to declare: write `typeof StringFromHex` after `const StringFromHex = z.pipe(z.hex(), z.transform((s) => new TextDecoder().decode(Uint8Array.fromHex(s))))`; the value type is `z.output<typeof StringFromHex>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'hex'))`. |
+| `StringFromHex` | const | `standard` | `z.pipe(z.hex(), z.transform((s) => new TextDecoder().decode(Uint8Array.fromHex(s))))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'hex'))`. |
+| `StringFromUriComponent` | interface | `not-needed` | Nothing to declare: write `typeof StringFromUriComponent` after `const StringFromUriComponent = z.pipe(z.string(), z.transform((s) => decodeURIComponent(s)))`; the value type is `z.output<typeof StringFromUriComponent>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `StringFromUriComponent` | const | `standard` | `z.pipe(z.string(), z.transform((s) => decodeURIComponent(s)))` |  |
+| `PropertyKey` | const | `standard` | `z.union([z.string(), z.number(), z.symbol()])` |  |
+| `StandardSchemaV1FailureResult` | const | `standard` | `z.object({ issues: z.array(z.object({ message: z.string(), path: z.optional(z.array(z.unknown())) })) })` | Type: `StandardSchemaV1.FailureResult` from `@standard-schema/spec` |
+| `BooleanFromBit` | interface | `not-needed` | Nothing to declare: write `typeof BooleanFromBit` after `const BooleanFromBit = z.pipe(z.union([z.literal(0), z.literal(1)]), z.transform((bit) => bit === 1))`; the value type is `z.output<typeof BooleanFromBit>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `BooleanFromBit` | const | `standard` | `z.pipe(z.union([z.literal(0), z.literal(1)]), z.transform((bit) => bit === 1))` |  |
+| `Uint8Array` | interface | `not-needed` | Nothing to declare: write `typeof Uint8Array` after `const Uint8Array = z.instanceof(Uint8Array)`; the value type is `z.output<typeof Uint8Array>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Uint8Array` | const | `standard` | `z.instanceof(Uint8Array)` |  |
+| `Uint8ArrayFromBase64` | interface | `not-needed` | Nothing to declare: write `typeof Uint8ArrayFromBase64` after `const Uint8ArrayFromBase64 = z.pipe(z.base64(), z.transform((s) => Uint8Array.fromBase64(s)))`; the value type is `z.output<typeof Uint8ArrayFromBase64>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`. |
+| `Uint8ArrayFromBase64` | const | `standard` | `z.pipe(z.base64(), z.transform((s) => Uint8Array.fromBase64(s)))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`. |
+| `Uint8ArrayFromBase64Url` | interface | `not-needed` | Nothing to declare: write `typeof Uint8ArrayFromBase64Url` after `const Uint8ArrayFromBase64Url = z.pipe(z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/)), z.transform((s) => Uint8Array.fromBase64(s, { alphabet: "base64url" })))`; the value type is `z.output<typeof Uint8ArrayFromBase64Url>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64url'))`. |
+| `Uint8ArrayFromBase64Url` | const | `standard` | `z.pipe(z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/)), z.transform((s) => Uint8Array.fromBase64(s, { alphabet: "base64url" })))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64url'))`. |
+| `Uint8ArrayFromHex` | interface | `not-needed` | Nothing to declare: write `typeof Uint8ArrayFromHex` after `const Uint8ArrayFromHex = z.pipe(z.hex(), z.transform((s) => Uint8Array.fromHex(s)))`; the value type is `z.output<typeof Uint8ArrayFromHex>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'hex'))`. |
+| `Uint8ArrayFromHex` | const | `standard` | `z.pipe(z.hex(), z.transform((s) => Uint8Array.fromHex(s)))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'hex'))`. |
+| `isGreaterThanBigDecimal` | const | `out-of-scope` | `z.string().check(z.refine((s) => new Decimal(s).gt(min)))` | Decimal library comparison (see BigDecimal) |
+| `isGreaterThanOrEqualToBigDecimal` | const | `out-of-scope` | `z.string().check(z.refine((s) => new Decimal(s).gte(min)))` | Same |
+| `isLessThanBigDecimal` | const | `out-of-scope` | `z.string().check(z.refine((s) => new Decimal(s).lt(max)))` | Same |
+| `isLessThanOrEqualToBigDecimal` | const | `out-of-scope` | `z.string().check(z.refine((s) => new Decimal(s).lte(max)))` | Same |
+| `isBetweenBigDecimal` | const | `out-of-scope` | `z.string().check(z.refine((s) => { const d = new Decimal(s); return d.gte(min) && d.lte(max); }))` | Same |
+| `BigDecimal` | interface | `out-of-scope` | Nothing to declare: write `typeof BigDecimal` after `const BigDecimal = z.custom<Decimal>((x) => x instanceof Decimal)`; the value type is `z.output<typeof BigDecimal>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `BigDecimal` | const | `out-of-scope` | `z.custom<Decimal>((x) => x instanceof Decimal)` | No decimal type in better-effect (see BigDecimal); `Decimal` from a decimal library |
+| `BigDecimalFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof BigDecimalFromString` after `const BigDecimalFromString = z.pipe(z.string().check(z.regex(/^-?\d+(\.\d+)?$/)), z.transform((s) => new Decimal(s)))`; the value type is `z.output<typeof BigDecimalFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `BigDecimalFromString` | const | `out-of-scope` | `z.pipe(z.string().check(z.regex(/^-?\d+(\.\d+)?$/)), z.transform((s) => new Decimal(s)))` | Decimal library of your choice |
+| `Rational` | interface | `out-of-scope` | Nothing to declare: write `typeof Rational` after `const Rational = z.object({ numerator: z.bigint(), denominator: z.bigint().check(z.refine((d) => d !== 0n)) })`; the value type is `z.output<typeof Rational>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Rational` | const | `out-of-scope` | `z.object({ numerator: z.bigint(), denominator: z.bigint().check(z.refine((d) => d !== 0n)) })` | No rational type in better-effect |
+| `RationalFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof RationalFromString` after `const RationalFromString = z.pipe(z.string().check(z.regex(/^-?\d+\/\d+$/)), z.transform((s) => { const [n, d] = s.split("/"); return { numerator: BigInt(n), denominator: BigInt(d) }; }))`; the value type is `z.output<typeof RationalFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `RationalFromString` | const | `out-of-scope` | `z.pipe(z.string().check(z.regex(/^-?\d+\/\d+$/)), z.transform((s) => { const [n, d] = s.split("/"); return { numerator: BigInt(n), denominator: BigInt(d) }; }))` |  |
+| `ByteSize` | interface | `not-needed` | Nothing to declare: write `typeof ByteSize` after `const ByteSize = z.int().check(z.gte(0))`; the value type is `z.output<typeof ByteSize>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `ByteSize` | const | `not-needed` | `z.int().check(z.gte(0))` | A byte size is a number of bytes (see ByteSize) |
+| `ByteSizeFromString` | interface | `not-needed` | Nothing to declare: write `typeof ByteSizeFromString` after `const ByteSizeFromString = z.pipe(z.string().check(z.regex(/^\d+(\.\d+)?\s?(B\|kB\|MB\|GB\|KiB\|MiB\|GiB)$/)), z.transform(parseBytes))`; the value type is `z.output<typeof ByteSizeFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `ByteSizeFromString` | const | `not-needed` | `z.pipe(z.string().check(z.regex(/^\d+(\.\d+)?\s?(B\|kB\|MB\|GB\|KiB\|MiB\|GiB)$/)), z.transform(parseBytes))` | `parseBytes` is ten lines or a small library |
+| `ByteSizeFromBigInt` | interface | `not-needed` | Nothing to declare: write `typeof ByteSizeFromBigInt` after `const ByteSizeFromBigInt = z.bigint().check(z.gte(0n))`; the value type is `z.output<typeof ByteSizeFromBigInt>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `ByteSizeFromBigInt` | const | `not-needed` | `z.bigint().check(z.gte(0n))` |  |
+| `ByteSizeFromNumber` | interface | `not-needed` | Nothing to declare: write `typeof ByteSizeFromNumber` after `const ByteSizeFromNumber = z.int().check(z.gte(0))`; the value type is `z.output<typeof ByteSizeFromNumber>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `ByteSizeFromNumber` | const | `not-needed` | `z.int().check(z.gte(0))` | A byte size is a number of bytes (see ByteSize) |
+| `CauseReason` | interface | `not-needed` | Nothing to declare: write `typeof CauseReason` after `const CauseReason = z.discriminatedUnion("name", [NotFoundWire, ForbiddenWire])`; the value type is `z.output<typeof CauseReason>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `CauseReasonIso` | type | `not-needed` | `{ name: "NotFound", id }`: a `NamedError` failure is already plain data | No Cause, no Iso types |
+| `CauseReason` | function | `not-needed` | `z.discriminatedUnion("name", [NotFoundWire, ForbiddenWire])` | No Cause (DL-27): what crosses a wire is the tagged failure |
+| `Cause` | interface | `not-needed` | Nothing to declare: write `typeof Cause` after `const Cause = z.discriminatedUnion("name", [NotFoundWire, ForbiddenWire])`; the value type is `z.output<typeof Cause>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `CauseIso` | type | `not-needed` | `{ name: "NotFound", id }` | Same |
-| `Cause` | function | `not-needed` | `v.variant("name", [NotFoundWire, ForbiddenWire])` | No Cause (DL-27): what crosses a wire is the tagged failure |
-| `Chunk` | interface | `not-needed` | Nothing to declare: write `typeof Chunk` after `const Chunk = v.array(v.string())`; the value type is `v.InferOutput<typeof Chunk>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Cause` | function | `not-needed` | `z.discriminatedUnion("name", [NotFoundWire, ForbiddenWire])` | No Cause (DL-27): what crosses a wire is the tagged failure |
+| `Chunk` | interface | `not-needed` | Nothing to declare: write `typeof Chunk` after `const Chunk = z.array(z.string())`; the value type is `z.output<typeof Chunk>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `ChunkIso` | type | `not-needed` | `readonly T[]` | No Chunk |
-| `Chunk` | function | `not-needed` | `v.array(v.string())` | No Chunk; arrays |
-| `DateTimeUtc` | interface | `not-needed` | Nothing to declare: write `typeof DateTimeUtc` after `const DateTimeUtc = v.instance(Temporal.Instant)`; the value type is `v.InferOutput<typeof DateTimeUtc>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
-| `DateTimeUtc` | const | `standard` | `v.instance(Temporal.Instant)` | Application code; `@better-effect/*` packages do not depend on Temporal. Without it: `v.date()` Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
-| `DateTimeUtcFromDate` | interface | `not-needed` | Nothing to declare: write `typeof DateTimeUtcFromDate` after `const DateTimeUtcFromDate = v.pipe(v.date(), v.transform((d) => Temporal.Instant.fromEpochMilliseconds(d.getTime())))`; the value type is `v.InferOutput<typeof DateTimeUtcFromDate>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DateTimeUtcFromDate` | const | `standard` | `v.pipe(v.date(), v.transform((d) => Temporal.Instant.fromEpochMilliseconds(d.getTime())))` |  |
-| `DateTimeUtcFromString` | interface | `not-needed` | Nothing to declare: write `typeof DateTimeUtcFromString` after `const DateTimeUtcFromString = v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => Temporal.Instant.from(s)))`; the value type is `v.InferOutput<typeof DateTimeUtcFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
-| `DateTimeUtcFromString` | const | `standard` | `v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => Temporal.Instant.from(s)))` | Without Temporal: `v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => new Date(s)))` |
-| `DateTimeUtcFromHttpDate` | interface | `not-needed` | Nothing to declare: write `typeof DateTimeUtcFromHttpDate` after `const DateTimeUtcFromHttpDate = v.pipe(v.string(), v.transform((s) => new Date(s)), v.check((d) => !Number.isNaN(d.getTime())))`; the value type is `v.InferOutput<typeof DateTimeUtcFromHttpDate>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DateTimeUtcFromHttpDate` | const | `standard` | `v.pipe(v.string(), v.transform((s) => new Date(s)), v.check((d) => !Number.isNaN(d.getTime())))` | `Date` parses the HTTP date format natively |
-| `DateTimeUtcFromMillis` | interface | `not-needed` | Nothing to declare: write `typeof DateTimeUtcFromMillis` after `const DateTimeUtcFromMillis = v.pipe(v.number(), v.transform((ms) => Temporal.Instant.fromEpochMilliseconds(ms)))`; the value type is `v.InferOutput<typeof DateTimeUtcFromMillis>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DateTimeUtcFromMillis` | const | `standard` | `v.pipe(v.number(), v.transform((ms) => Temporal.Instant.fromEpochMilliseconds(ms)))` |  |
-| `TimeZoneOffset` | interface | `not-needed` | Nothing to declare: write `typeof TimeZoneOffset` after `const TimeZoneOffset = v.pipe(v.number(), v.integer(), v.minValue(-64_800_000), v.maxValue(64_800_000))`; the value type is `v.InferOutput<typeof TimeZoneOffset>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `TimeZoneOffset` | const | `standard` | `v.pipe(v.number(), v.integer(), v.minValue(-64_800_000), v.maxValue(64_800_000))` | Offset in milliseconds |
-| `TimeZoneNamed` | interface | `not-needed` | Nothing to declare: write `typeof TimeZoneNamed` after `const TimeZoneNamed = v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z), "unknown time zone"))`; the value type is `v.InferOutput<typeof TimeZoneNamed>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `TimeZoneNamed` | const | `standard` | `v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z), "unknown time zone"))` |  |
-| `TimeZoneNamedFromString` | interface | `not-needed` | Nothing to declare: write `typeof TimeZoneNamedFromString` after `const TimeZoneNamedFromString = v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z), "unknown time zone"))`; the value type is `v.InferOutput<typeof TimeZoneNamedFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `TimeZoneNamedFromString` | const | `standard` | `v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z), "unknown time zone"))` |  |
-| `TimeZone` | interface | `not-needed` | Nothing to declare: write `typeof TimeZone` after `const TimeZone = v.union([v.pipe(v.string(), v.regex(/^[+-]\d{2}:\d{2}$/)), v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z)))])`; the value type is `v.InferOutput<typeof TimeZone>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `TimeZone` | const | `standard` | `v.union([v.pipe(v.string(), v.regex(/^[+-]\d{2}:\d{2}$/)), v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z)))])` |  |
-| `TimeZoneFromString` | interface | `not-needed` | Nothing to declare: write `typeof TimeZoneFromString` after `const TimeZoneFromString = v.union([v.pipe(v.string(), v.regex(/^[+-]\d{2}:\d{2}$/)), v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z)))])`; the value type is `v.InferOutput<typeof TimeZoneFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `TimeZoneFromString` | const | `standard` | `v.union([v.pipe(v.string(), v.regex(/^[+-]\d{2}:\d{2}$/)), v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z)))])` |  |
-| `DateTimeZoned` | interface | `not-needed` | Nothing to declare: write `typeof DateTimeZoned` after `const DateTimeZoned = v.instance(Temporal.ZonedDateTime)`; the value type is `v.InferOutput<typeof DateTimeZoned>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
-| `DateTimeZoned` | const | `standard` | `v.instance(Temporal.ZonedDateTime)` | Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
-| `DateTimeZonedFromString` | interface | `not-needed` | Nothing to declare: write `typeof DateTimeZonedFromString` after `const DateTimeZonedFromString = v.pipe(v.string(), v.transform((s) => Temporal.ZonedDateTime.from(s)))`; the value type is `v.InferOutput<typeof DateTimeZonedFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
-| `DateTimeZonedFromString` | const | `standard` | `v.pipe(v.string(), v.transform((s) => Temporal.ZonedDateTime.from(s)))` | Wrap in the validator's try/issue mechanism: `from` throws on bad input Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
-| `MacAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof MacAddress` after `const MacAddress = v.mac()`; the value type is `v.InferOutput<typeof MacAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `MacAddress` | const | `out-of-scope` | `v.mac()` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `MacAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof MacAddressFromString` after `const MacAddressFromString = v.mac()`; the value type is `v.InferOutput<typeof MacAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `MacAddressFromString` | const | `out-of-scope` | `v.mac()` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `Ipv4Address` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4Address` after `const Ipv4Address = v.ipv4()`; the value type is `v.InferOutput<typeof Ipv4Address>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv4Address` | const | `out-of-scope` | `v.ipv4()` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `Ipv4AddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4AddressFromString` after `const Ipv4AddressFromString = v.ipv4()`; the value type is `v.InferOutput<typeof Ipv4AddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv4AddressFromString` | const | `out-of-scope` | `v.ipv4()` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `Ipv6Address` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv6Address` after `const Ipv6Address = v.ipv6()`; the value type is `v.InferOutput<typeof Ipv6Address>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv6Address` | const | `out-of-scope` | `v.ipv6()` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `Ipv6AddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv6AddressFromString` after `const Ipv6AddressFromString = v.ipv6()`; the value type is `v.InferOutput<typeof Ipv6AddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv6AddressFromString` | const | `out-of-scope` | `v.ipv6()` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `IpAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof IpAddress` after `const IpAddress = v.union([v.ipv4(), v.ipv6()])`; the value type is `v.InferOutput<typeof IpAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `IpAddress` | const | `out-of-scope` | `v.union([v.ipv4(), v.ipv6()])` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `IpAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof IpAddressFromString` after `const IpAddressFromString = v.union([v.ipv4(), v.ipv6()])`; the value type is `v.InferOutput<typeof IpAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `IpAddressFromString` | const | `out-of-scope` | `v.union([v.ipv4(), v.ipv6()])` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `IpMulticastAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof IpMulticastAddress` after `const IpMulticastAddress = v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "multicast"))`; the value type is `v.InferOutput<typeof IpMulticastAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `IpMulticastAddress` | const | `out-of-scope` | `v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "multicast"))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
-| `IpMulticastAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof IpMulticastAddressFromString` after `const IpMulticastAddressFromString = v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "multicast"))`; the value type is `v.InferOutput<typeof IpMulticastAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `IpMulticastAddressFromString` | const | `out-of-scope` | `v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "multicast"))` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `MacMulticastAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof MacMulticastAddress` after `const MacMulticastAddress = v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 1)`; the value type is `v.InferOutput<typeof MacMulticastAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `MacMulticastAddress` | const | `out-of-scope` | `v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 1)` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `MacMulticastAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof MacMulticastAddressFromString` after `const MacMulticastAddressFromString = v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 1)`; the value type is `v.InferOutput<typeof MacMulticastAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `MacMulticastAddressFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 1)` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `IpUnicastAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof IpUnicastAddress` after `const IpUnicastAddress = v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "unicast"))`; the value type is `v.InferOutput<typeof IpUnicastAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `IpUnicastAddress` | const | `out-of-scope` | `v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "unicast"))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
-| `IpUnicastAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof IpUnicastAddressFromString` after `const IpUnicastAddressFromString = v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "unicast"))`; the value type is `v.InferOutput<typeof IpUnicastAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `IpUnicastAddressFromString` | const | `out-of-scope` | `v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "unicast"))` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `MacUnicastAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof MacUnicastAddress` after `const MacUnicastAddress = v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 0)`; the value type is `v.InferOutput<typeof MacUnicastAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `MacUnicastAddress` | const | `out-of-scope` | `v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 0)` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `MacUnicastAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof MacUnicastAddressFromString` after `const MacUnicastAddressFromString = v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 0)`; the value type is `v.InferOutput<typeof MacUnicastAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `MacUnicastAddressFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 0)` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `Ipv4BroadcastAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4BroadcastAddress` after `const Ipv4BroadcastAddress = v.literal("255.255.255.255")`; the value type is `v.InferOutput<typeof Ipv4BroadcastAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv4BroadcastAddress` | const | `out-of-scope` | `v.literal("255.255.255.255")` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `Ipv4BroadcastAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4BroadcastAddressFromString` after `const Ipv4BroadcastAddressFromString = v.literal("255.255.255.255")`; the value type is `v.InferOutput<typeof Ipv4BroadcastAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv4BroadcastAddressFromString` | const | `out-of-scope` | `v.literal("255.255.255.255")` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `MacBroadcastAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof MacBroadcastAddress` after `const MacBroadcastAddress = v.pipe(v.string(), v.mac48(), v.check((m) => m.toLowerCase()) === "ff:ff:ff:ff:ff:ff")`; the value type is `v.InferOutput<typeof MacBroadcastAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `MacBroadcastAddress` | const | `out-of-scope` | `v.pipe(v.string(), v.mac48(), v.check((m) => m.toLowerCase()) === "ff:ff:ff:ff:ff:ff")` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `MacBroadcastAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof MacBroadcastAddressFromString` after `const MacBroadcastAddressFromString = v.pipe(v.string(), v.mac48(), v.check((m) => m.toLowerCase()) === "ff:ff:ff:ff:ff:ff")`; the value type is `v.InferOutput<typeof MacBroadcastAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `MacBroadcastAddressFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.mac48(), v.check((m) => m.toLowerCase()) === "ff:ff:ff:ff:ff:ff")` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `IpLoopbackAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof IpLoopbackAddress` after `const IpLoopbackAddress = v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "loopback"))`; the value type is `v.InferOutput<typeof IpLoopbackAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `IpLoopbackAddress` | const | `out-of-scope` | `v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "loopback"))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
-| `IpLoopbackAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof IpLoopbackAddressFromString` after `const IpLoopbackAddressFromString = v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "loopback"))`; the value type is `v.InferOutput<typeof IpLoopbackAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `IpLoopbackAddressFromString` | const | `out-of-scope` | `v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "loopback"))` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `IpLinkLocalAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof IpLinkLocalAddress` after `const IpLinkLocalAddress = v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "linkLocal"))`; the value type is `v.InferOutput<typeof IpLinkLocalAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `IpLinkLocalAddress` | const | `out-of-scope` | `v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "linkLocal"))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
-| `IpLinkLocalAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof IpLinkLocalAddressFromString` after `const IpLinkLocalAddressFromString = v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "linkLocal"))`; the value type is `v.InferOutput<typeof IpLinkLocalAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `IpLinkLocalAddressFromString` | const | `out-of-scope` | `v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "linkLocal"))` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `IpUnspecifiedAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof IpUnspecifiedAddress` after `const IpUnspecifiedAddress = v.picklist(["0.0.0.0", "::"])`; the value type is `v.InferOutput<typeof IpUnspecifiedAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `IpUnspecifiedAddress` | const | `out-of-scope` | `v.picklist(["0.0.0.0", "::"])` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `IpUnspecifiedAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof IpUnspecifiedAddressFromString` after `const IpUnspecifiedAddressFromString = v.picklist(["0.0.0.0", "::"])`; the value type is `v.InferOutput<typeof IpUnspecifiedAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `IpUnspecifiedAddressFromString` | const | `out-of-scope` | `v.picklist(["0.0.0.0", "::"])` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `Ipv4PrivateAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4PrivateAddress` after `const Ipv4PrivateAddress = v.pipe(v.string(), v.ipv4(), v.check((s) => ipaddr.parse(s).range() === "private"))`; the value type is `v.InferOutput<typeof Ipv4PrivateAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv4PrivateAddress` | const | `out-of-scope` | `v.pipe(v.string(), v.ipv4(), v.check((s) => ipaddr.parse(s).range() === "private"))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
-| `Ipv4PrivateAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4PrivateAddressFromString` after `const Ipv4PrivateAddressFromString = v.pipe(v.string(), v.ipv4(), v.check((s) => ipaddr.parse(s).range() === "private"))`; the value type is `v.InferOutput<typeof Ipv4PrivateAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv4PrivateAddressFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.ipv4(), v.check((s) => ipaddr.parse(s).range() === "private"))` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `Ipv6UniqueLocalAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv6UniqueLocalAddress` after `const Ipv6UniqueLocalAddress = v.pipe(v.string(), v.ipv6(), v.check((s) => ipaddr.parse(s).range() === "uniqueLocal"))`; the value type is `v.InferOutput<typeof Ipv6UniqueLocalAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv6UniqueLocalAddress` | const | `out-of-scope` | `v.pipe(v.string(), v.ipv6(), v.check((s) => ipaddr.parse(s).range() === "uniqueLocal"))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
-| `Ipv6UniqueLocalAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv6UniqueLocalAddressFromString` after `const Ipv6UniqueLocalAddressFromString = v.pipe(v.string(), v.ipv6(), v.check((s) => ipaddr.parse(s).range() === "uniqueLocal"))`; the value type is `v.InferOutput<typeof Ipv6UniqueLocalAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv6UniqueLocalAddressFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.ipv6(), v.check((s) => ipaddr.parse(s).range() === "uniqueLocal"))` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `MacLocallyAdministeredAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof MacLocallyAdministeredAddress` after `const MacLocallyAdministeredAddress = v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 2)`; the value type is `v.InferOutput<typeof MacLocallyAdministeredAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `MacLocallyAdministeredAddress` | const | `out-of-scope` | `v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 2)` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `MacLocallyAdministeredAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof MacLocallyAdministeredAddressFromString` after `const MacLocallyAdministeredAddressFromString = v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 2)`; the value type is `v.InferOutput<typeof MacLocallyAdministeredAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `MacLocallyAdministeredAddressFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 2)` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `MacUniversallyAdministeredAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof MacUniversallyAdministeredAddress` after `const MacUniversallyAdministeredAddress = v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 0)`; the value type is `v.InferOutput<typeof MacUniversallyAdministeredAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `MacUniversallyAdministeredAddress` | const | `out-of-scope` | `v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 0)` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `MacUniversallyAdministeredAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof MacUniversallyAdministeredAddressFromString` after `const MacUniversallyAdministeredAddressFromString = v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 0)`; the value type is `v.InferOutput<typeof MacUniversallyAdministeredAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `MacUniversallyAdministeredAddressFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 0)` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `Ipv4Interface` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4Interface` after `const Ipv4Interface = v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/))`; the value type is `v.InferOutput<typeof Ipv4Interface>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv4Interface` | const | `out-of-scope` | `v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `Ipv4InterfaceFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4InterfaceFromString` after `const Ipv4InterfaceFromString = v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/))`; the value type is `v.InferOutput<typeof Ipv4InterfaceFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv4InterfaceFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/))` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `Ipv6Interface` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv6Interface` after `const Ipv6Interface = v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))`; the value type is `v.InferOutput<typeof Ipv6Interface>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv6Interface` | const | `out-of-scope` | `v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `Ipv6InterfaceFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv6InterfaceFromString` after `const Ipv6InterfaceFromString = v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))`; the value type is `v.InferOutput<typeof Ipv6InterfaceFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv6InterfaceFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `IpInterface` | interface | `out-of-scope` | Nothing to declare: write `typeof IpInterface` after `const IpInterface = v.union([v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))])`; the value type is `v.InferOutput<typeof IpInterface>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `IpInterface` | const | `out-of-scope` | `v.union([v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))])` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `IpInterfaceFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof IpInterfaceFromString` after `const IpInterfaceFromString = v.union([v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))])`; the value type is `v.InferOutput<typeof IpInterfaceFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `IpInterfaceFromString` | const | `out-of-scope` | `v.union([v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))])` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `Ipv4Network` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4Network` after `const Ipv4Network = v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)).refine((c) => ipaddr.IPv4.networkAddressFromCIDR(c).toString() === c.split("/")[0], "host bits set")`; the value type is `v.InferOutput<typeof Ipv4Network>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv4Network` | const | `out-of-scope` | `v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)).refine((c) => ipaddr.IPv4.networkAddressFromCIDR(c).toString() === c.split("/")[0], "host bits set")` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
-| `Ipv4NetworkFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4NetworkFromString` after `const Ipv4NetworkFromString = v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)).refine((c) => ipaddr.IPv4.networkAddressFromCIDR(c).toString() === c.split("/")[0], "host bits set")`; the value type is `v.InferOutput<typeof Ipv4NetworkFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv4NetworkFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)).refine((c) => ipaddr.IPv4.networkAddressFromCIDR(c).toString() === c.split("/")[0], "host bits set")` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `Ipv6Network` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv6Network` after `const Ipv6Network = v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); })).refine((c) => ipaddr.IPv6.networkAddressFromCIDR(c).toString() === ipaddr.parse(c.split("/")[0]).toString(), "host bits set")`; the value type is `v.InferOutput<typeof Ipv6Network>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv6Network` | const | `out-of-scope` | `v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); })).refine((c) => ipaddr.IPv6.networkAddressFromCIDR(c).toString() === ipaddr.parse(c.split("/")[0]).toString(), "host bits set")` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
-| `Ipv6NetworkFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv6NetworkFromString` after `const Ipv6NetworkFromString = v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); })).refine((c) => ipaddr.IPv6.networkAddressFromCIDR(c).toString() === ipaddr.parse(c.split("/")[0]).toString(), "host bits set")`; the value type is `v.InferOutput<typeof Ipv6NetworkFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Ipv6NetworkFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); })).refine((c) => ipaddr.IPv6.networkAddressFromCIDR(c).toString() === ipaddr.parse(c.split("/")[0]).toString(), "host bits set")` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `IpNetwork` | interface | `out-of-scope` | Nothing to declare: write `typeof IpNetwork` after `const IpNetwork = v.pipe(v.union([v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))]), v.check((c) => { const [addr, len] = ipaddr.parseCIDR(c); return addr.toString() === (addr.kind() === "ipv4" ? ipaddr.IPv4 : ipaddr.IPv6).networkAddressFromCIDR(addr + "/" + len).toString(); }))`; the value type is `v.InferOutput<typeof IpNetwork>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `IpNetwork` | const | `out-of-scope` | `v.pipe(v.union([v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))]), v.check((c) => { const [addr, len] = ipaddr.parseCIDR(c); return addr.toString() === (addr.kind() === "ipv4" ? ipaddr.IPv4 : ipaddr.IPv6).networkAddressFromCIDR(addr + "/" + len).toString(); }))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
-| `IpNetworkFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof IpNetworkFromString` after `const IpNetworkFromString = v.pipe(v.union([v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))]), v.check((c) => { const [addr, len] = ipaddr.parseCIDR(c); return addr.toString() === (addr.kind() === "ipv4" ? ipaddr.IPv4 : ipaddr.IPv6).networkAddressFromCIDR(addr + "/" + len).toString(); }))`; the value type is `v.InferOutput<typeof IpNetworkFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `IpNetworkFromString` | const | `out-of-scope` | `v.pipe(v.union([v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))]), v.check((c) => { const [addr, len] = ipaddr.parseCIDR(c); return addr.toString() === (addr.kind() === "ipv4" ? ipaddr.IPv4 : ipaddr.IPv6).networkAddressFromCIDR(addr + "/" + len).toString(); }))` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `InetAddressV4` | interface | `out-of-scope` | Nothing to declare: write `typeof InetAddressV4` after `const InetAddressV4 = v.object({ address: v.ipv4(), port: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535)) })`; the value type is `v.InferOutput<typeof InetAddressV4>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `InetAddressV4` | const | `out-of-scope` | `v.object({ address: v.ipv4(), port: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535)) })` | Network address modelling is not a better-effect area |
-| `InetAddressV6` | interface | `out-of-scope` | Nothing to declare: write `typeof InetAddressV6` after `const InetAddressV6 = v.object({ address: v.ipv6(), port: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535)) })`; the value type is `v.InferOutput<typeof InetAddressV6>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `InetAddressV6` | const | `out-of-scope` | `v.object({ address: v.ipv6(), port: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535)) })` | Same |
-| `InetAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof InetAddress` after `const InetAddress = v.object({ address: v.union([v.ipv4(), v.ipv6()]), port: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535)) })`; the value type is `v.InferOutput<typeof InetAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `InetAddress` | const | `out-of-scope` | `v.object({ address: v.union([v.ipv4(), v.ipv6()]), port: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535)) })` | Same |
-| `InetAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof InetAddressFromString` after `const InetAddressFromString = v.pipe(v.string(), v.transform((s) => { const u = new URL("tcp://" + s); return { host: u.hostname, port: Number(u.port) }; }))`; the value type is `v.InferOutput<typeof InetAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `InetAddressFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.transform((s) => { const u = new URL("tcp://" + s); return { host: u.hostname, port: Number(u.port) }; }))` | `URL` already knows how to split `host:port`, including bracketed IPv6 |
-| `UnixPathAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof UnixPathAddress` after `const UnixPathAddress = v.pipe(v.string(), v.startsWith("/"))`; the value type is `v.InferOutput<typeof UnixPathAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `UnixPathAddress` | const | `out-of-scope` | `v.pipe(v.string(), v.startsWith("/"))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `UnixPathAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof UnixPathAddressFromString` after `const UnixPathAddressFromString = v.pipe(v.string(), v.startsWith("/"))`; the value type is `v.InferOutput<typeof UnixPathAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `UnixPathAddressFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.startsWith("/"))` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `SocketAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof SocketAddress` after `const SocketAddress = v.union([v.object({ address: v.string(), port: v.pipe(v.number(), v.integer()) }), v.object({ path: v.pipe(v.string(), v.startsWith("/")) })])`; the value type is `v.InferOutput<typeof SocketAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `SocketAddress` | const | `out-of-scope` | `v.union([v.object({ address: v.string(), port: v.pipe(v.number(), v.integer()) }), v.object({ path: v.pipe(v.string(), v.startsWith("/")) })])` | Mirrors what `net.connect` accepts |
-| `DomainName` | interface | `out-of-scope` | Nothing to declare: write `typeof DomainName` after `const DomainName = v.pipe(v.string(), v.domain())`; the value type is `v.InferOutput<typeof DomainName>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DomainName` | const | `out-of-scope` | `v.pipe(v.string(), v.domain())` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `DomainNameFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof DomainNameFromString` after `const DomainNameFromString = v.pipe(v.string(), v.domain())`; the value type is `v.InferOutput<typeof DomainNameFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DomainNameFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.domain())` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `ScopedIpv6Literal` | interface | `out-of-scope` | Nothing to declare: write `typeof ScopedIpv6Literal` after `const ScopedIpv6Literal = v.pipe(v.string(), v.regex(/^[0-9a-f:]+%[\w.-]+$/i))`; the value type is `v.InferOutput<typeof ScopedIpv6Literal>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `ScopedIpv6Literal` | const | `out-of-scope` | `v.pipe(v.string(), v.regex(/^[0-9a-f:]+%[\w.-]+$/i))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `ScopedIpv6LiteralFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof ScopedIpv6LiteralFromString` after `const ScopedIpv6LiteralFromString = v.pipe(v.string(), v.regex(/^[0-9a-f:]+%[\w.-]+$/i))`; the value type is `v.InferOutput<typeof ScopedIpv6LiteralFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `ScopedIpv6LiteralFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.regex(/^[0-9a-f:]+%[\w.-]+$/i))` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `Host` | interface | `out-of-scope` | Nothing to declare: write `typeof Host` after `const Host = v.union([v.pipe(v.string(), v.domain()), v.ipv4(), v.ipv6()])`; the value type is `v.InferOutput<typeof Host>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Host` | const | `out-of-scope` | `v.union([v.pipe(v.string(), v.domain()), v.ipv4(), v.ipv6()])` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
-| `HostFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof HostFromString` after `const HostFromString = v.union([v.pipe(v.string(), v.domain()), v.ipv4(), v.ipv6()])`; the value type is `v.InferOutput<typeof HostFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `HostFromString` | const | `out-of-scope` | `v.union([v.pipe(v.string(), v.domain()), v.ipv4(), v.ipv6()])` | Same line as the plain schema: there is no separate parsed form to convert to |
-| `HostPort` | interface | `out-of-scope` | Nothing to declare: write `typeof HostPort` after `const HostPort = v.object({ host: v.union([v.pipe(v.string(), v.domain()), v.ipv4(), v.ipv6()]), port: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535)) })`; the value type is `v.InferOutput<typeof HostPort>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `HostPort` | const | `out-of-scope` | `v.object({ host: v.union([v.pipe(v.string(), v.domain()), v.ipv4(), v.ipv6()]), port: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535)) })` | Network address modelling is not a better-effect area |
-| `HostPortFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof HostPortFromString` after `const HostPortFromString = v.pipe(v.string(), v.transform((s) => { const u = new URL("tcp://" + s); return { host: u.hostname, port: Number(u.port) }; }))`; the value type is `v.InferOutput<typeof HostPortFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `HostPortFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.transform((s) => { const u = new URL("tcp://" + s); return { host: u.hostname, port: Number(u.port) }; }))` | `URL` already knows how to split `host:port`, including bracketed IPv6 |
-| `Port` | interface | `not-needed` | Nothing to declare: write `typeof Port` after `const Port = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535))`; the value type is `v.InferOutput<typeof Port>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Port` | const | `standard` | `v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535))` |  |
-| `Duration` | interface | `not-needed` | Nothing to declare: write `typeof Duration` after `const Duration = v.pipe(v.number(), v.minValue(0))`; the value type is `v.InferOutput<typeof Duration>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Duration` | const | `standard` | `v.pipe(v.number(), v.minValue(0))` | Durations are milliseconds as `number` (Q-C08-06) |
-| `DurationFromString` | interface | `not-needed` | Nothing to declare: write `typeof DurationFromString` after `const DurationFromString = v.pipe(v.string(), v.transform((s) => ms(s)))`; the value type is `v.InferOutput<typeof DurationFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DurationFromString` | const | `standard` | `v.pipe(v.string(), v.transform((s) => ms(s)))` | `ms("5s")` from a tiny parser library, or your own regex |
-| `DurationFromNanos` | interface | `not-needed` | Nothing to declare: write `typeof DurationFromNanos` after `const DurationFromNanos = v.pipe(v.bigint(), v.transform((ns) => Number(ns / 1_000_000n)))`; the value type is `v.InferOutput<typeof DurationFromNanos>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DurationFromNanos` | const | `standard` | `v.pipe(v.bigint(), v.transform((ns) => Number(ns / 1_000_000n)))` |  |
-| `DurationFromMillis` | interface | `not-needed` | Nothing to declare: write `typeof DurationFromMillis` after `const DurationFromMillis = v.pipe(v.number(), v.minValue(0))`; the value type is `v.InferOutput<typeof DurationFromMillis>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DurationFromMillis` | const | `standard` | `v.pipe(v.number(), v.minValue(0))` | Durations are milliseconds as `number` (Q-C08-06) |
-| `DurationFromIsoString` | interface | `not-needed` | Nothing to declare: write `typeof DurationFromIsoString` after `const DurationFromIsoString = v.pipe(v.string(), v.regex(/^-?P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?!$)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/))`; the value type is `v.InferOutput<typeof DurationFromIsoString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DurationFromIsoString` | const | `standard` | `v.pipe(v.string(), v.regex(/^-?P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?!$)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/))` | Then `Temporal.Duration.from(s)` in application code if you need arithmetic Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
-| `DnsRecordType` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsRecordType` after `const DnsRecordType = v.picklist(["A", "AAAA", "CAA", "CNAME", "MX", "NAPTR", "NS", "PTR", "SOA", "SRV", "TLSA", "TXT"])`; the value type is `v.InferOutput<typeof DnsRecordType>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DnsRecordType` | const | `out-of-scope` | `v.picklist(["A", "AAAA", "CAA", "CNAME", "MX", "NAPTR", "NS", "PTR", "SOA", "SRV", "TLSA", "TXT"])` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
-| `DnsARecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsARecord` after `const DnsARecord = v.object({ type: v.literal("A"), address: v.ipv4(), ttl: v.number() })`; the value type is `v.InferOutput<typeof DnsARecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DnsARecord` | const | `out-of-scope` | `v.object({ type: v.literal("A"), address: v.ipv4(), ttl: v.number() })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
-| `DnsAaaaRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsAaaaRecord` after `const DnsAaaaRecord = v.object({ type: v.literal("AAAA"), address: v.ipv6(), ttl: v.number() })`; the value type is `v.InferOutput<typeof DnsAaaaRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DnsAaaaRecord` | const | `out-of-scope` | `v.object({ type: v.literal("AAAA"), address: v.ipv6(), ttl: v.number() })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
-| `DnsCaaRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsCaaRecord` after `const DnsCaaRecord = v.object({ type: v.literal("CAA"), critical: v.number(), issue: v.optional(v.string()), issuewild: v.optional(v.string()) })`; the value type is `v.InferOutput<typeof DnsCaaRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DnsCaaRecord` | const | `out-of-scope` | `v.object({ type: v.literal("CAA"), critical: v.number(), issue: v.optional(v.string()), issuewild: v.optional(v.string()) })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
-| `DnsCnameRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsCnameRecord` after `const DnsCnameRecord = v.object({ type: v.literal("CNAME"), value: v.pipe(v.string(), v.domain()) })`; the value type is `v.InferOutput<typeof DnsCnameRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DnsCnameRecord` | const | `out-of-scope` | `v.object({ type: v.literal("CNAME"), value: v.pipe(v.string(), v.domain()) })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
-| `DnsMxRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsMxRecord` after `const DnsMxRecord = v.object({ type: v.literal("MX"), exchange: v.pipe(v.string(), v.domain()), priority: v.pipe(v.number(), v.integer()) })`; the value type is `v.InferOutput<typeof DnsMxRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DnsMxRecord` | const | `out-of-scope` | `v.object({ type: v.literal("MX"), exchange: v.pipe(v.string(), v.domain()), priority: v.pipe(v.number(), v.integer()) })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
-| `DnsNaptrRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsNaptrRecord` after `const DnsNaptrRecord = v.object({ type: v.literal("NAPTR"), flags: v.string(), service: v.string(), regexp: v.string(), replacement: v.string(), order: v.number(), preference: v.number() })`; the value type is `v.InferOutput<typeof DnsNaptrRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DnsNaptrRecord` | const | `out-of-scope` | `v.object({ type: v.literal("NAPTR"), flags: v.string(), service: v.string(), regexp: v.string(), replacement: v.string(), order: v.number(), preference: v.number() })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
-| `DnsNsRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsNsRecord` after `const DnsNsRecord = v.object({ type: v.literal("NS"), value: v.pipe(v.string(), v.domain()) })`; the value type is `v.InferOutput<typeof DnsNsRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DnsNsRecord` | const | `out-of-scope` | `v.object({ type: v.literal("NS"), value: v.pipe(v.string(), v.domain()) })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
-| `DnsPtrRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsPtrRecord` after `const DnsPtrRecord = v.object({ type: v.literal("PTR"), value: v.pipe(v.string(), v.domain()) })`; the value type is `v.InferOutput<typeof DnsPtrRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DnsPtrRecord` | const | `out-of-scope` | `v.object({ type: v.literal("PTR"), value: v.pipe(v.string(), v.domain()) })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
-| `DnsSoaRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsSoaRecord` after `const DnsSoaRecord = v.object({ type: v.literal("SOA"), nsname: v.string(), hostmaster: v.string(), serial: v.number(), refresh: v.number(), retry: v.number(), expire: v.number(), minttl: v.number() })`; the value type is `v.InferOutput<typeof DnsSoaRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DnsSoaRecord` | const | `out-of-scope` | `v.object({ type: v.literal("SOA"), nsname: v.string(), hostmaster: v.string(), serial: v.number(), refresh: v.number(), retry: v.number(), expire: v.number(), minttl: v.number() })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
-| `DnsSrvRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsSrvRecord` after `const DnsSrvRecord = v.object({ type: v.literal("SRV"), name: v.pipe(v.string(), v.domain()), port: v.pipe(v.number(), v.integer()), priority: v.number(), weight: v.number() })`; the value type is `v.InferOutput<typeof DnsSrvRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DnsSrvRecord` | const | `out-of-scope` | `v.object({ type: v.literal("SRV"), name: v.pipe(v.string(), v.domain()), port: v.pipe(v.number(), v.integer()), priority: v.number(), weight: v.number() })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
-| `DnsTlsaRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsTlsaRecord` after `const DnsTlsaRecord = v.object({ type: v.literal("TLSA"), certUsage: v.number(), selector: v.number(), match: v.number(), data: v.instance(ArrayBuffer) })`; the value type is `v.InferOutput<typeof DnsTlsaRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DnsTlsaRecord` | const | `out-of-scope` | `v.object({ type: v.literal("TLSA"), certUsage: v.number(), selector: v.number(), match: v.number(), data: v.instance(ArrayBuffer) })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
-| `DnsTxtRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsTxtRecord` after `const DnsTxtRecord = v.object({ type: v.literal("TXT"), entries: v.array(v.string()) })`; the value type is `v.InferOutput<typeof DnsTxtRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DnsTxtRecord` | const | `out-of-scope` | `v.object({ type: v.literal("TXT"), entries: v.array(v.string()) })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
-| `DnsRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsRecord` after `const DnsRecord = v.variant("type", [DnsARecord, DnsAaaaRecord, DnsMxRecord, DnsTxtRecord /* … */])`; the value type is `v.InferOutput<typeof DnsRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `DnsRecord` | const | `out-of-scope` | `v.variant("type", [DnsARecord, DnsAaaaRecord, DnsMxRecord, DnsTxtRecord /* … */])` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
-| `MacKey` | interface | `out-of-scope` | Nothing to declare: write `typeof MacKey` after `const MacKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "HMAC")`; the value type is `v.InferOutput<typeof MacKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `MacKey` | const | `out-of-scope` | `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "HMAC")` | Key handling is Web Crypto, not a better-effect area |
+| `Chunk` | function | `not-needed` | `z.array(z.string())` | No Chunk; arrays |
+| `DateTimeUtc` | interface | `not-needed` | Nothing to declare: write `typeof DateTimeUtc` after `const DateTimeUtc = z.instanceof(Temporal.Instant)`; the value type is `z.output<typeof DateTimeUtc>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
+| `DateTimeUtc` | const | `standard` | `z.instanceof(Temporal.Instant)` | Application code; `@better-effect/*` packages do not depend on Temporal. Without it: `z.date()` Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
+| `DateTimeUtcFromDate` | interface | `not-needed` | Nothing to declare: write `typeof DateTimeUtcFromDate` after `const DateTimeUtcFromDate = z.pipe(z.date(), z.transform((d) => Temporal.Instant.fromEpochMilliseconds(d.getTime())))`; the value type is `z.output<typeof DateTimeUtcFromDate>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DateTimeUtcFromDate` | const | `standard` | `z.pipe(z.date(), z.transform((d) => Temporal.Instant.fromEpochMilliseconds(d.getTime())))` |  |
+| `DateTimeUtcFromString` | interface | `not-needed` | Nothing to declare: write `typeof DateTimeUtcFromString` after `const DateTimeUtcFromString = z.pipe(z.iso.datetime(), z.transform((s) => Temporal.Instant.from(s)))`; the value type is `z.output<typeof DateTimeUtcFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
+| `DateTimeUtcFromString` | const | `standard` | `z.pipe(z.iso.datetime(), z.transform((s) => Temporal.Instant.from(s)))` | Without Temporal: `z.pipe(z.iso.datetime(), z.transform((s) => new Date(s)))` |
+| `DateTimeUtcFromHttpDate` | interface | `not-needed` | Nothing to declare: write `typeof DateTimeUtcFromHttpDate` after `const DateTimeUtcFromHttpDate = z.pipe(z.string(), z.transform((s) => new Date(s))).check(z.refine((d) => !Number.isNaN(d.getTime())))`; the value type is `z.output<typeof DateTimeUtcFromHttpDate>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DateTimeUtcFromHttpDate` | const | `standard` | `z.pipe(z.string(), z.transform((s) => new Date(s))).check(z.refine((d) => !Number.isNaN(d.getTime())))` | `Date` parses the HTTP date format natively |
+| `DateTimeUtcFromMillis` | interface | `not-needed` | Nothing to declare: write `typeof DateTimeUtcFromMillis` after `const DateTimeUtcFromMillis = z.pipe(z.number(), z.transform((ms) => Temporal.Instant.fromEpochMilliseconds(ms)))`; the value type is `z.output<typeof DateTimeUtcFromMillis>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DateTimeUtcFromMillis` | const | `standard` | `z.pipe(z.number(), z.transform((ms) => Temporal.Instant.fromEpochMilliseconds(ms)))` |  |
+| `TimeZoneOffset` | interface | `not-needed` | Nothing to declare: write `typeof TimeZoneOffset` after `const TimeZoneOffset = z.int().check(z.gte(-64_800_000), z.lte(64_800_000))`; the value type is `z.output<typeof TimeZoneOffset>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `TimeZoneOffset` | const | `standard` | `z.int().check(z.gte(-64_800_000), z.lte(64_800_000))` | Offset in milliseconds |
+| `TimeZoneNamed` | interface | `not-needed` | Nothing to declare: write `typeof TimeZoneNamed` after `const TimeZoneNamed = z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z), "unknown time zone"))`; the value type is `z.output<typeof TimeZoneNamed>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `TimeZoneNamed` | const | `standard` | `z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z), "unknown time zone"))` |  |
+| `TimeZoneNamedFromString` | interface | `not-needed` | Nothing to declare: write `typeof TimeZoneNamedFromString` after `const TimeZoneNamedFromString = z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z), "unknown time zone"))`; the value type is `z.output<typeof TimeZoneNamedFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `TimeZoneNamedFromString` | const | `standard` | `z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z), "unknown time zone"))` |  |
+| `TimeZone` | interface | `not-needed` | Nothing to declare: write `typeof TimeZone` after `const TimeZone = z.union([z.string().check(z.regex(/^[+-]\d{2}:\d{2}$/)), z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z)))])`; the value type is `z.output<typeof TimeZone>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `TimeZone` | const | `standard` | `z.union([z.string().check(z.regex(/^[+-]\d{2}:\d{2}$/)), z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z)))])` |  |
+| `TimeZoneFromString` | interface | `not-needed` | Nothing to declare: write `typeof TimeZoneFromString` after `const TimeZoneFromString = z.union([z.string().check(z.regex(/^[+-]\d{2}:\d{2}$/)), z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z)))])`; the value type is `z.output<typeof TimeZoneFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `TimeZoneFromString` | const | `standard` | `z.union([z.string().check(z.regex(/^[+-]\d{2}:\d{2}$/)), z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z)))])` |  |
+| `DateTimeZoned` | interface | `not-needed` | Nothing to declare: write `typeof DateTimeZoned` after `const DateTimeZoned = z.instanceof(Temporal.ZonedDateTime)`; the value type is `z.output<typeof DateTimeZoned>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
+| `DateTimeZoned` | const | `standard` | `z.instanceof(Temporal.ZonedDateTime)` | Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
+| `DateTimeZonedFromString` | interface | `not-needed` | Nothing to declare: write `typeof DateTimeZonedFromString` after `const DateTimeZonedFromString = z.pipe(z.string(), z.transform((s) => Temporal.ZonedDateTime.from(s)))`; the value type is `z.output<typeof DateTimeZonedFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
+| `DateTimeZonedFromString` | const | `standard` | `z.pipe(z.string(), z.transform((s) => Temporal.ZonedDateTime.from(s)))` | Wrap in the validator's try/issue mechanism: `from` throws on bad input Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
+| `MacAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof MacAddress` after `const MacAddress = z.mac()`; the value type is `z.output<typeof MacAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `MacAddress` | const | `out-of-scope` | `z.mac()` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `MacAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof MacAddressFromString` after `const MacAddressFromString = z.mac()`; the value type is `z.output<typeof MacAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `MacAddressFromString` | const | `out-of-scope` | `z.mac()` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `Ipv4Address` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4Address` after `const Ipv4Address = z.ipv4()`; the value type is `z.output<typeof Ipv4Address>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv4Address` | const | `out-of-scope` | `z.ipv4()` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `Ipv4AddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4AddressFromString` after `const Ipv4AddressFromString = z.ipv4()`; the value type is `z.output<typeof Ipv4AddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv4AddressFromString` | const | `out-of-scope` | `z.ipv4()` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `Ipv6Address` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv6Address` after `const Ipv6Address = z.ipv6()`; the value type is `z.output<typeof Ipv6Address>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv6Address` | const | `out-of-scope` | `z.ipv6()` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `Ipv6AddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv6AddressFromString` after `const Ipv6AddressFromString = z.ipv6()`; the value type is `z.output<typeof Ipv6AddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv6AddressFromString` | const | `out-of-scope` | `z.ipv6()` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `IpAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof IpAddress` after `const IpAddress = z.union([z.ipv4(), z.ipv6()])`; the value type is `z.output<typeof IpAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `IpAddress` | const | `out-of-scope` | `z.union([z.ipv4(), z.ipv6()])` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `IpAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof IpAddressFromString` after `const IpAddressFromString = z.union([z.ipv4(), z.ipv6()])`; the value type is `z.output<typeof IpAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `IpAddressFromString` | const | `out-of-scope` | `z.union([z.ipv4(), z.ipv6()])` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `IpMulticastAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof IpMulticastAddress` after `const IpMulticastAddress = z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "multicast"))`; the value type is `z.output<typeof IpMulticastAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `IpMulticastAddress` | const | `out-of-scope` | `z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "multicast"))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
+| `IpMulticastAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof IpMulticastAddressFromString` after `const IpMulticastAddressFromString = z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "multicast"))`; the value type is `z.output<typeof IpMulticastAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `IpMulticastAddressFromString` | const | `out-of-scope` | `z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "multicast"))` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `MacMulticastAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof MacMulticastAddress` after `const MacMulticastAddress = z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 1)`; the value type is `z.output<typeof MacMulticastAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `MacMulticastAddress` | const | `out-of-scope` | `z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 1)` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `MacMulticastAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof MacMulticastAddressFromString` after `const MacMulticastAddressFromString = z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 1)`; the value type is `z.output<typeof MacMulticastAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `MacMulticastAddressFromString` | const | `out-of-scope` | `z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 1)` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `IpUnicastAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof IpUnicastAddress` after `const IpUnicastAddress = z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "unicast"))`; the value type is `z.output<typeof IpUnicastAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `IpUnicastAddress` | const | `out-of-scope` | `z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "unicast"))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
+| `IpUnicastAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof IpUnicastAddressFromString` after `const IpUnicastAddressFromString = z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "unicast"))`; the value type is `z.output<typeof IpUnicastAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `IpUnicastAddressFromString` | const | `out-of-scope` | `z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "unicast"))` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `MacUnicastAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof MacUnicastAddress` after `const MacUnicastAddress = z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 0)`; the value type is `z.output<typeof MacUnicastAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `MacUnicastAddress` | const | `out-of-scope` | `z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 0)` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `MacUnicastAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof MacUnicastAddressFromString` after `const MacUnicastAddressFromString = z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 0)`; the value type is `z.output<typeof MacUnicastAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `MacUnicastAddressFromString` | const | `out-of-scope` | `z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 0)` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `Ipv4BroadcastAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4BroadcastAddress` after `const Ipv4BroadcastAddress = z.literal("255.255.255.255")`; the value type is `z.output<typeof Ipv4BroadcastAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv4BroadcastAddress` | const | `out-of-scope` | `z.literal("255.255.255.255")` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `Ipv4BroadcastAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4BroadcastAddressFromString` after `const Ipv4BroadcastAddressFromString = z.literal("255.255.255.255")`; the value type is `z.output<typeof Ipv4BroadcastAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv4BroadcastAddressFromString` | const | `out-of-scope` | `z.literal("255.255.255.255")` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `MacBroadcastAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof MacBroadcastAddress` after `const MacBroadcastAddress = z.pipe(z.mac(), z.refine((m) => m.toLowerCase()) === "ff:ff:ff:ff:ff:ff")`; the value type is `z.output<typeof MacBroadcastAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `MacBroadcastAddress` | const | `out-of-scope` | `z.pipe(z.mac(), z.refine((m) => m.toLowerCase()) === "ff:ff:ff:ff:ff:ff")` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `MacBroadcastAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof MacBroadcastAddressFromString` after `const MacBroadcastAddressFromString = z.pipe(z.mac(), z.refine((m) => m.toLowerCase()) === "ff:ff:ff:ff:ff:ff")`; the value type is `z.output<typeof MacBroadcastAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `MacBroadcastAddressFromString` | const | `out-of-scope` | `z.pipe(z.mac(), z.refine((m) => m.toLowerCase()) === "ff:ff:ff:ff:ff:ff")` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `IpLoopbackAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof IpLoopbackAddress` after `const IpLoopbackAddress = z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "loopback"))`; the value type is `z.output<typeof IpLoopbackAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `IpLoopbackAddress` | const | `out-of-scope` | `z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "loopback"))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
+| `IpLoopbackAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof IpLoopbackAddressFromString` after `const IpLoopbackAddressFromString = z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "loopback"))`; the value type is `z.output<typeof IpLoopbackAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `IpLoopbackAddressFromString` | const | `out-of-scope` | `z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "loopback"))` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `IpLinkLocalAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof IpLinkLocalAddress` after `const IpLinkLocalAddress = z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "linkLocal"))`; the value type is `z.output<typeof IpLinkLocalAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `IpLinkLocalAddress` | const | `out-of-scope` | `z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "linkLocal"))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
+| `IpLinkLocalAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof IpLinkLocalAddressFromString` after `const IpLinkLocalAddressFromString = z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "linkLocal"))`; the value type is `z.output<typeof IpLinkLocalAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `IpLinkLocalAddressFromString` | const | `out-of-scope` | `z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "linkLocal"))` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `IpUnspecifiedAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof IpUnspecifiedAddress` after `const IpUnspecifiedAddress = z.enum(["0.0.0.0", "::"])`; the value type is `z.output<typeof IpUnspecifiedAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `IpUnspecifiedAddress` | const | `out-of-scope` | `z.enum(["0.0.0.0", "::"])` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `IpUnspecifiedAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof IpUnspecifiedAddressFromString` after `const IpUnspecifiedAddressFromString = z.enum(["0.0.0.0", "::"])`; the value type is `z.output<typeof IpUnspecifiedAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `IpUnspecifiedAddressFromString` | const | `out-of-scope` | `z.enum(["0.0.0.0", "::"])` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `Ipv4PrivateAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4PrivateAddress` after `const Ipv4PrivateAddress = z.ipv4().check(z.refine((s) => ipaddr.parse(s).range() === "private"))`; the value type is `z.output<typeof Ipv4PrivateAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv4PrivateAddress` | const | `out-of-scope` | `z.ipv4().check(z.refine((s) => ipaddr.parse(s).range() === "private"))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
+| `Ipv4PrivateAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4PrivateAddressFromString` after `const Ipv4PrivateAddressFromString = z.ipv4().check(z.refine((s) => ipaddr.parse(s).range() === "private"))`; the value type is `z.output<typeof Ipv4PrivateAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv4PrivateAddressFromString` | const | `out-of-scope` | `z.ipv4().check(z.refine((s) => ipaddr.parse(s).range() === "private"))` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `Ipv6UniqueLocalAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv6UniqueLocalAddress` after `const Ipv6UniqueLocalAddress = z.ipv6().check(z.refine((s) => ipaddr.parse(s).range() === "uniqueLocal"))`; the value type is `z.output<typeof Ipv6UniqueLocalAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv6UniqueLocalAddress` | const | `out-of-scope` | `z.ipv6().check(z.refine((s) => ipaddr.parse(s).range() === "uniqueLocal"))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
+| `Ipv6UniqueLocalAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv6UniqueLocalAddressFromString` after `const Ipv6UniqueLocalAddressFromString = z.ipv6().check(z.refine((s) => ipaddr.parse(s).range() === "uniqueLocal"))`; the value type is `z.output<typeof Ipv6UniqueLocalAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv6UniqueLocalAddressFromString` | const | `out-of-scope` | `z.ipv6().check(z.refine((s) => ipaddr.parse(s).range() === "uniqueLocal"))` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `MacLocallyAdministeredAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof MacLocallyAdministeredAddress` after `const MacLocallyAdministeredAddress = z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 2)`; the value type is `z.output<typeof MacLocallyAdministeredAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `MacLocallyAdministeredAddress` | const | `out-of-scope` | `z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 2)` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `MacLocallyAdministeredAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof MacLocallyAdministeredAddressFromString` after `const MacLocallyAdministeredAddressFromString = z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 2)`; the value type is `z.output<typeof MacLocallyAdministeredAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `MacLocallyAdministeredAddressFromString` | const | `out-of-scope` | `z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 2)` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `MacUniversallyAdministeredAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof MacUniversallyAdministeredAddress` after `const MacUniversallyAdministeredAddress = z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 0)`; the value type is `z.output<typeof MacUniversallyAdministeredAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `MacUniversallyAdministeredAddress` | const | `out-of-scope` | `z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 0)` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `MacUniversallyAdministeredAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof MacUniversallyAdministeredAddressFromString` after `const MacUniversallyAdministeredAddressFromString = z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 0)`; the value type is `z.output<typeof MacUniversallyAdministeredAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `MacUniversallyAdministeredAddressFromString` | const | `out-of-scope` | `z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 0)` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `Ipv4Interface` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4Interface` after `const Ipv4Interface = z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/))`; the value type is `z.output<typeof Ipv4Interface>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv4Interface` | const | `out-of-scope` | `z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `Ipv4InterfaceFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4InterfaceFromString` after `const Ipv4InterfaceFromString = z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/))`; the value type is `z.output<typeof Ipv4InterfaceFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv4InterfaceFromString` | const | `out-of-scope` | `z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/))` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `Ipv6Interface` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv6Interface` after `const Ipv6Interface = z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))`; the value type is `z.output<typeof Ipv6Interface>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv6Interface` | const | `out-of-scope` | `z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `Ipv6InterfaceFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv6InterfaceFromString` after `const Ipv6InterfaceFromString = z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))`; the value type is `z.output<typeof Ipv6InterfaceFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv6InterfaceFromString` | const | `out-of-scope` | `z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `IpInterface` | interface | `out-of-scope` | Nothing to declare: write `typeof IpInterface` after `const IpInterface = z.union([z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))])`; the value type is `z.output<typeof IpInterface>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `IpInterface` | const | `out-of-scope` | `z.union([z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))])` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `IpInterfaceFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof IpInterfaceFromString` after `const IpInterfaceFromString = z.union([z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))])`; the value type is `z.output<typeof IpInterfaceFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `IpInterfaceFromString` | const | `out-of-scope` | `z.union([z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))])` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `Ipv4Network` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4Network` after `const Ipv4Network = z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)).refine((c) => ipaddr.IPv4.networkAddressFromCIDR(c).toString() === c.split("/")[0], "host bits set")`; the value type is `z.output<typeof Ipv4Network>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv4Network` | const | `out-of-scope` | `z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)).refine((c) => ipaddr.IPv4.networkAddressFromCIDR(c).toString() === c.split("/")[0], "host bits set")` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
+| `Ipv4NetworkFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv4NetworkFromString` after `const Ipv4NetworkFromString = z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)).refine((c) => ipaddr.IPv4.networkAddressFromCIDR(c).toString() === c.split("/")[0], "host bits set")`; the value type is `z.output<typeof Ipv4NetworkFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv4NetworkFromString` | const | `out-of-scope` | `z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)).refine((c) => ipaddr.IPv4.networkAddressFromCIDR(c).toString() === c.split("/")[0], "host bits set")` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `Ipv6Network` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv6Network` after `const Ipv6Network = z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); })).refine((c) => ipaddr.IPv6.networkAddressFromCIDR(c).toString() === ipaddr.parse(c.split("/")[0]).toString(), "host bits set")`; the value type is `z.output<typeof Ipv6Network>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv6Network` | const | `out-of-scope` | `z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); })).refine((c) => ipaddr.IPv6.networkAddressFromCIDR(c).toString() === ipaddr.parse(c.split("/")[0]).toString(), "host bits set")` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
+| `Ipv6NetworkFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof Ipv6NetworkFromString` after `const Ipv6NetworkFromString = z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); })).refine((c) => ipaddr.IPv6.networkAddressFromCIDR(c).toString() === ipaddr.parse(c.split("/")[0]).toString(), "host bits set")`; the value type is `z.output<typeof Ipv6NetworkFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Ipv6NetworkFromString` | const | `out-of-scope` | `z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); })).refine((c) => ipaddr.IPv6.networkAddressFromCIDR(c).toString() === ipaddr.parse(c.split("/")[0]).toString(), "host bits set")` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `IpNetwork` | interface | `out-of-scope` | Nothing to declare: write `typeof IpNetwork` after `const IpNetwork = z.union([z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))]).check(z.refine((c) => { const [addr, len] = ipaddr.parseCIDR(c); return addr.toString() === (addr.kind() === "ipv4" ? ipaddr.IPv4 : ipaddr.IPv6).networkAddressFromCIDR(addr + "/" + len).toString(); }))`; the value type is `z.output<typeof IpNetwork>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `IpNetwork` | const | `out-of-scope` | `z.union([z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))]).check(z.refine((c) => { const [addr, len] = ipaddr.parseCIDR(c); return addr.toString() === (addr.kind() === "ipv4" ? ipaddr.IPv4 : ipaddr.IPv6).networkAddressFromCIDR(addr + "/" + len).toString(); }))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator plus an IP library |
+| `IpNetworkFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof IpNetworkFromString` after `const IpNetworkFromString = z.union([z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))]).check(z.refine((c) => { const [addr, len] = ipaddr.parseCIDR(c); return addr.toString() === (addr.kind() === "ipv4" ? ipaddr.IPv4 : ipaddr.IPv6).networkAddressFromCIDR(addr + "/" + len).toString(); }))`; the value type is `z.output<typeof IpNetworkFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `IpNetworkFromString` | const | `out-of-scope` | `z.union([z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))]).check(z.refine((c) => { const [addr, len] = ipaddr.parseCIDR(c); return addr.toString() === (addr.kind() === "ipv4" ? ipaddr.IPv4 : ipaddr.IPv6).networkAddressFromCIDR(addr + "/" + len).toString(); }))` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `InetAddressV4` | interface | `out-of-scope` | Nothing to declare: write `typeof InetAddressV4` after `const InetAddressV4 = z.object({ address: z.ipv4(), port: z.int().check(z.gte(0), z.lte(65_535)) })`; the value type is `z.output<typeof InetAddressV4>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `InetAddressV4` | const | `out-of-scope` | `z.object({ address: z.ipv4(), port: z.int().check(z.gte(0), z.lte(65_535)) })` | Network address modelling is not a better-effect area |
+| `InetAddressV6` | interface | `out-of-scope` | Nothing to declare: write `typeof InetAddressV6` after `const InetAddressV6 = z.object({ address: z.ipv6(), port: z.int().check(z.gte(0), z.lte(65_535)) })`; the value type is `z.output<typeof InetAddressV6>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `InetAddressV6` | const | `out-of-scope` | `z.object({ address: z.ipv6(), port: z.int().check(z.gte(0), z.lte(65_535)) })` | Same |
+| `InetAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof InetAddress` after `const InetAddress = z.object({ address: z.union([z.ipv4(), z.ipv6()]), port: z.int().check(z.gte(0), z.lte(65_535)) })`; the value type is `z.output<typeof InetAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `InetAddress` | const | `out-of-scope` | `z.object({ address: z.union([z.ipv4(), z.ipv6()]), port: z.int().check(z.gte(0), z.lte(65_535)) })` | Same |
+| `InetAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof InetAddressFromString` after `const InetAddressFromString = z.pipe(z.string(), z.transform((s) => { const u = new URL("tcp://" + s); return { host: u.hostname, port: Number(u.port) }; }))`; the value type is `z.output<typeof InetAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `InetAddressFromString` | const | `out-of-scope` | `z.pipe(z.string(), z.transform((s) => { const u = new URL("tcp://" + s); return { host: u.hostname, port: Number(u.port) }; }))` | `URL` already knows how to split `host:port`, including bracketed IPv6 |
+| `UnixPathAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof UnixPathAddress` after `const UnixPathAddress = z.string().check(z.startsWith("/"))`; the value type is `z.output<typeof UnixPathAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `UnixPathAddress` | const | `out-of-scope` | `z.string().check(z.startsWith("/"))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `UnixPathAddressFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof UnixPathAddressFromString` after `const UnixPathAddressFromString = z.string().check(z.startsWith("/"))`; the value type is `z.output<typeof UnixPathAddressFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `UnixPathAddressFromString` | const | `out-of-scope` | `z.string().check(z.startsWith("/"))` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `SocketAddress` | interface | `out-of-scope` | Nothing to declare: write `typeof SocketAddress` after `const SocketAddress = z.union([z.object({ address: z.string(), port: z.int() }), z.object({ path: z.string().check(z.startsWith("/")) })])`; the value type is `z.output<typeof SocketAddress>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `SocketAddress` | const | `out-of-scope` | `z.union([z.object({ address: z.string(), port: z.int() }), z.object({ path: z.string().check(z.startsWith("/")) })])` | Mirrors what `net.connect` accepts |
+| `DomainName` | interface | `out-of-scope` | Nothing to declare: write `typeof DomainName` after `const DomainName = z.hostname()`; the value type is `z.output<typeof DomainName>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DomainName` | const | `out-of-scope` | `z.hostname()` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `DomainNameFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof DomainNameFromString` after `const DomainNameFromString = z.hostname()`; the value type is `z.output<typeof DomainNameFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DomainNameFromString` | const | `out-of-scope` | `z.hostname()` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `ScopedIpv6Literal` | interface | `out-of-scope` | Nothing to declare: write `typeof ScopedIpv6Literal` after `const ScopedIpv6Literal = z.string().check(z.regex(/^[0-9a-f:]+%[\w.-]+$/i))`; the value type is `z.output<typeof ScopedIpv6Literal>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `ScopedIpv6Literal` | const | `out-of-scope` | `z.string().check(z.regex(/^[0-9a-f:]+%[\w.-]+$/i))` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `ScopedIpv6LiteralFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof ScopedIpv6LiteralFromString` after `const ScopedIpv6LiteralFromString = z.string().check(z.regex(/^[0-9a-f:]+%[\w.-]+$/i))`; the value type is `z.output<typeof ScopedIpv6LiteralFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `ScopedIpv6LiteralFromString` | const | `out-of-scope` | `z.string().check(z.regex(/^[0-9a-f:]+%[\w.-]+$/i))` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `Host` | interface | `out-of-scope` | Nothing to declare: write `typeof Host` after `const Host = z.union([z.hostname(), z.ipv4(), z.ipv6()])`; the value type is `z.output<typeof Host>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Host` | const | `out-of-scope` | `z.union([z.hostname(), z.ipv4(), z.ipv6()])` | Network address modelling is not a better-effect area; the string is the value, checked by the validator |
+| `HostFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof HostFromString` after `const HostFromString = z.union([z.hostname(), z.ipv4(), z.ipv6()])`; the value type is `z.output<typeof HostFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `HostFromString` | const | `out-of-scope` | `z.union([z.hostname(), z.ipv4(), z.ipv6()])` | Same line as the plain schema: there is no separate parsed form to convert to |
+| `HostPort` | interface | `out-of-scope` | Nothing to declare: write `typeof HostPort` after `const HostPort = z.object({ host: z.union([z.hostname(), z.ipv4(), z.ipv6()]), port: z.int().check(z.gte(0), z.lte(65_535)) })`; the value type is `z.output<typeof HostPort>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `HostPort` | const | `out-of-scope` | `z.object({ host: z.union([z.hostname(), z.ipv4(), z.ipv6()]), port: z.int().check(z.gte(0), z.lte(65_535)) })` | Network address modelling is not a better-effect area |
+| `HostPortFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof HostPortFromString` after `const HostPortFromString = z.pipe(z.string(), z.transform((s) => { const u = new URL("tcp://" + s); return { host: u.hostname, port: Number(u.port) }; }))`; the value type is `z.output<typeof HostPortFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `HostPortFromString` | const | `out-of-scope` | `z.pipe(z.string(), z.transform((s) => { const u = new URL("tcp://" + s); return { host: u.hostname, port: Number(u.port) }; }))` | `URL` already knows how to split `host:port`, including bracketed IPv6 |
+| `Port` | interface | `not-needed` | Nothing to declare: write `typeof Port` after `const Port = z.int().check(z.gte(0), z.lte(65_535))`; the value type is `z.output<typeof Port>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Port` | const | `standard` | `z.int().check(z.gte(0), z.lte(65_535))` |  |
+| `Duration` | interface | `not-needed` | Nothing to declare: write `typeof Duration` after `const Duration = z.number().check(z.gte(0))`; the value type is `z.output<typeof Duration>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Duration` | const | `standard` | `z.number().check(z.gte(0))` | Durations are milliseconds as `number` (Q-C08-06) |
+| `DurationFromString` | interface | `not-needed` | Nothing to declare: write `typeof DurationFromString` after `const DurationFromString = z.pipe(z.string(), z.transform((s) => ms(s)))`; the value type is `z.output<typeof DurationFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DurationFromString` | const | `standard` | `z.pipe(z.string(), z.transform((s) => ms(s)))` | `ms("5s")` from a tiny parser library, or your own regex |
+| `DurationFromNanos` | interface | `not-needed` | Nothing to declare: write `typeof DurationFromNanos` after `const DurationFromNanos = z.pipe(z.bigint(), z.transform((ns) => Number(ns / 1_000_000n)))`; the value type is `z.output<typeof DurationFromNanos>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DurationFromNanos` | const | `standard` | `z.pipe(z.bigint(), z.transform((ns) => Number(ns / 1_000_000n)))` |  |
+| `DurationFromMillis` | interface | `not-needed` | Nothing to declare: write `typeof DurationFromMillis` after `const DurationFromMillis = z.number().check(z.gte(0))`; the value type is `z.output<typeof DurationFromMillis>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DurationFromMillis` | const | `standard` | `z.number().check(z.gte(0))` | Durations are milliseconds as `number` (Q-C08-06) |
+| `DurationFromIsoString` | interface | `not-needed` | Nothing to declare: write `typeof DurationFromIsoString` after `const DurationFromIsoString = z.string().check(z.regex(/^-?P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?!$)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/))`; the value type is `z.output<typeof DurationFromIsoString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DurationFromIsoString` | const | `standard` | `z.string().check(z.regex(/^-?P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?!$)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/))` | Then `Temporal.Duration.from(s)` in application code if you need arithmetic Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
+| `DnsRecordType` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsRecordType` after `const DnsRecordType = z.enum(["A", "AAAA", "CAA", "CNAME", "MX", "NAPTR", "NS", "PTR", "SOA", "SRV", "TLSA", "TXT"])`; the value type is `z.output<typeof DnsRecordType>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DnsRecordType` | const | `out-of-scope` | `z.enum(["A", "AAAA", "CAA", "CNAME", "MX", "NAPTR", "NS", "PTR", "SOA", "SRV", "TLSA", "TXT"])` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
+| `DnsARecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsARecord` after `const DnsARecord = z.object({ type: z.literal("A"), address: z.ipv4(), ttl: z.number() })`; the value type is `z.output<typeof DnsARecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DnsARecord` | const | `out-of-scope` | `z.object({ type: z.literal("A"), address: z.ipv4(), ttl: z.number() })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
+| `DnsAaaaRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsAaaaRecord` after `const DnsAaaaRecord = z.object({ type: z.literal("AAAA"), address: z.ipv6(), ttl: z.number() })`; the value type is `z.output<typeof DnsAaaaRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DnsAaaaRecord` | const | `out-of-scope` | `z.object({ type: z.literal("AAAA"), address: z.ipv6(), ttl: z.number() })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
+| `DnsCaaRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsCaaRecord` after `const DnsCaaRecord = z.object({ type: z.literal("CAA"), critical: z.number(), issue: z.optional(z.string()), issuewild: z.optional(z.string()) })`; the value type is `z.output<typeof DnsCaaRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DnsCaaRecord` | const | `out-of-scope` | `z.object({ type: z.literal("CAA"), critical: z.number(), issue: z.optional(z.string()), issuewild: z.optional(z.string()) })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
+| `DnsCnameRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsCnameRecord` after `const DnsCnameRecord = z.object({ type: z.literal("CNAME"), value: z.hostname() })`; the value type is `z.output<typeof DnsCnameRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DnsCnameRecord` | const | `out-of-scope` | `z.object({ type: z.literal("CNAME"), value: z.hostname() })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
+| `DnsMxRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsMxRecord` after `const DnsMxRecord = z.object({ type: z.literal("MX"), exchange: z.hostname(), priority: z.int() })`; the value type is `z.output<typeof DnsMxRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DnsMxRecord` | const | `out-of-scope` | `z.object({ type: z.literal("MX"), exchange: z.hostname(), priority: z.int() })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
+| `DnsNaptrRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsNaptrRecord` after `const DnsNaptrRecord = z.object({ type: z.literal("NAPTR"), flags: z.string(), service: z.string(), regexp: z.string(), replacement: z.string(), order: z.number(), preference: z.number() })`; the value type is `z.output<typeof DnsNaptrRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DnsNaptrRecord` | const | `out-of-scope` | `z.object({ type: z.literal("NAPTR"), flags: z.string(), service: z.string(), regexp: z.string(), replacement: z.string(), order: z.number(), preference: z.number() })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
+| `DnsNsRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsNsRecord` after `const DnsNsRecord = z.object({ type: z.literal("NS"), value: z.hostname() })`; the value type is `z.output<typeof DnsNsRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DnsNsRecord` | const | `out-of-scope` | `z.object({ type: z.literal("NS"), value: z.hostname() })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
+| `DnsPtrRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsPtrRecord` after `const DnsPtrRecord = z.object({ type: z.literal("PTR"), value: z.hostname() })`; the value type is `z.output<typeof DnsPtrRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DnsPtrRecord` | const | `out-of-scope` | `z.object({ type: z.literal("PTR"), value: z.hostname() })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
+| `DnsSoaRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsSoaRecord` after `const DnsSoaRecord = z.object({ type: z.literal("SOA"), nsname: z.string(), hostmaster: z.string(), serial: z.number(), refresh: z.number(), retry: z.number(), expire: z.number(), minttl: z.number() })`; the value type is `z.output<typeof DnsSoaRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DnsSoaRecord` | const | `out-of-scope` | `z.object({ type: z.literal("SOA"), nsname: z.string(), hostmaster: z.string(), serial: z.number(), refresh: z.number(), retry: z.number(), expire: z.number(), minttl: z.number() })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
+| `DnsSrvRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsSrvRecord` after `const DnsSrvRecord = z.object({ type: z.literal("SRV"), name: z.hostname(), port: z.int(), priority: z.number(), weight: z.number() })`; the value type is `z.output<typeof DnsSrvRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DnsSrvRecord` | const | `out-of-scope` | `z.object({ type: z.literal("SRV"), name: z.hostname(), port: z.int(), priority: z.number(), weight: z.number() })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
+| `DnsTlsaRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsTlsaRecord` after `const DnsTlsaRecord = z.object({ type: z.literal("TLSA"), certUsage: z.number(), selector: z.number(), match: z.number(), data: z.instanceof(ArrayBuffer) })`; the value type is `z.output<typeof DnsTlsaRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DnsTlsaRecord` | const | `out-of-scope` | `z.object({ type: z.literal("TLSA"), certUsage: z.number(), selector: z.number(), match: z.number(), data: z.instanceof(ArrayBuffer) })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
+| `DnsTxtRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsTxtRecord` after `const DnsTxtRecord = z.object({ type: z.literal("TXT"), entries: z.array(z.string()) })`; the value type is `z.output<typeof DnsTxtRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DnsTxtRecord` | const | `out-of-scope` | `z.object({ type: z.literal("TXT"), entries: z.array(z.string()) })` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
+| `DnsRecord` | interface | `out-of-scope` | Nothing to declare: write `typeof DnsRecord` after `const DnsRecord = z.discriminatedUnion("type", [DnsARecord, DnsAaaaRecord, DnsMxRecord, DnsTxtRecord /* … */])`; the value type is `z.output<typeof DnsRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `DnsRecord` | const | `out-of-scope` | `z.discriminatedUnion("type", [DnsARecord, DnsAaaaRecord, DnsMxRecord, DnsTxtRecord /* … */])` | DNS is not a better-effect area; field names follow `node:dns/promises` `resolveAny()` so the schema matches what the platform returns |
+| `MacKey` | interface | `out-of-scope` | Nothing to declare: write `typeof MacKey` after `const MacKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "HMAC")`; the value type is `z.output<typeof MacKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `MacKey` | const | `out-of-scope` | `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "HMAC")` | Key handling is Web Crypto, not a better-effect area |
 | `MacKeyFromBytes` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("raw", bytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"])` | Import is async and can reject: lift with `airlock({ classify: (cause) => new BadKey({ cause }) })(() => crypto.subtle.importKey(…))` |
 | `MacKeyFromFormat` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("jwk", material, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"])` | Formats are the Web Crypto ones: `"raw"`, `"jwk"`, `"spki"`, `"pkcs8"` |
-| `AeadKey` | interface | `out-of-scope` | Nothing to declare: write `typeof AeadKey` after `const AeadKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-GCM")`; the value type is `v.InferOutput<typeof AeadKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `AeadKey` | const | `out-of-scope` | `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-GCM")` | Key handling is Web Crypto, not a better-effect area |
+| `AeadKey` | interface | `out-of-scope` | Nothing to declare: write `typeof AeadKey` after `const AeadKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-GCM")`; the value type is `z.output<typeof AeadKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `AeadKey` | const | `out-of-scope` | `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-GCM")` | Key handling is Web Crypto, not a better-effect area |
 | `AeadKeyFromBytes` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"])` | Import is async and can reject: lift with `airlock({ classify: (cause) => new BadKey({ cause }) })(() => crypto.subtle.importKey(…))` |
 | `AeadKeyFromFormat` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("jwk", material, "AES-GCM", false, ["encrypt", "decrypt"])` | Formats are the Web Crypto ones: `"raw"`, `"jwk"`, `"spki"`, `"pkcs8"` |
-| `CipherKey` | interface | `out-of-scope` | Nothing to declare: write `typeof CipherKey` after `const CipherKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-CBC")`; the value type is `v.InferOutput<typeof CipherKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `CipherKey` | const | `out-of-scope` | `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-CBC")` | Key handling is Web Crypto, not a better-effect area |
+| `CipherKey` | interface | `out-of-scope` | Nothing to declare: write `typeof CipherKey` after `const CipherKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-CBC")`; the value type is `z.output<typeof CipherKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `CipherKey` | const | `out-of-scope` | `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-CBC")` | Key handling is Web Crypto, not a better-effect area |
 | `CipherKeyFromBytes` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("raw", bytes, "AES-CBC", false, ["encrypt", "decrypt"])` | Import is async and can reject: lift with `airlock({ classify: (cause) => new BadKey({ cause }) })(() => crypto.subtle.importKey(…))` |
 | `CipherKeyFromFormat` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("jwk", material, "AES-CBC", false, ["encrypt", "decrypt"])` | Formats are the Web Crypto ones: `"raw"`, `"jwk"`, `"spki"`, `"pkcs8"` |
-| `SignaturePublicKey` | interface | `out-of-scope` | Nothing to declare: write `typeof SignaturePublicKey` after `const SignaturePublicKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "Ed25519")`; the value type is `v.InferOutput<typeof SignaturePublicKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `SignaturePublicKey` | const | `out-of-scope` | `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "Ed25519")` | Key handling is Web Crypto, not a better-effect area |
+| `SignaturePublicKey` | interface | `out-of-scope` | Nothing to declare: write `typeof SignaturePublicKey` after `const SignaturePublicKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "Ed25519")`; the value type is `z.output<typeof SignaturePublicKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `SignaturePublicKey` | const | `out-of-scope` | `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "Ed25519")` | Key handling is Web Crypto, not a better-effect area |
 | `SignaturePublicKeyFromBytes` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("raw", bytes, "Ed25519", true, ["verify"])` | Import is async and can reject: lift with `airlock({ classify: (cause) => new BadKey({ cause }) })(() => crypto.subtle.importKey(…))` |
 | `SignaturePublicKeyFromFormat` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("spki", material, "Ed25519", true, ["verify"])` | Formats are the Web Crypto ones: `"raw"`, `"jwk"`, `"spki"`, `"pkcs8"` |
-| `SignaturePrivateKey` | interface | `out-of-scope` | Nothing to declare: write `typeof SignaturePrivateKey` after `const SignaturePrivateKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "Ed25519")`; the value type is `v.InferOutput<typeof SignaturePrivateKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `SignaturePrivateKey` | const | `out-of-scope` | `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "Ed25519")` | Key handling is Web Crypto, not a better-effect area |
+| `SignaturePrivateKey` | interface | `out-of-scope` | Nothing to declare: write `typeof SignaturePrivateKey` after `const SignaturePrivateKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "Ed25519")`; the value type is `z.output<typeof SignaturePrivateKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `SignaturePrivateKey` | const | `out-of-scope` | `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "Ed25519")` | Key handling is Web Crypto, not a better-effect area |
 | `SignaturePrivateKeyFromBytes` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("pkcs8", bytes, "Ed25519", false, ["sign"])` | Import is async and can reject: lift with `airlock({ classify: (cause) => new BadKey({ cause }) })(() => crypto.subtle.importKey(…))` |
 | `SignaturePrivateKeyFromFormat` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("pkcs8", material, "Ed25519", false, ["sign"])` | Formats are the Web Crypto ones: `"raw"`, `"jwk"`, `"spki"`, `"pkcs8"` |
-| `KeyAgreementPublicKey` | interface | `out-of-scope` | Nothing to declare: write `typeof KeyAgreementPublicKey` after `const KeyAgreementPublicKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "X25519")`; the value type is `v.InferOutput<typeof KeyAgreementPublicKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `KeyAgreementPublicKey` | const | `out-of-scope` | `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "X25519")` | Key handling is Web Crypto, not a better-effect area |
+| `KeyAgreementPublicKey` | interface | `out-of-scope` | Nothing to declare: write `typeof KeyAgreementPublicKey` after `const KeyAgreementPublicKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "X25519")`; the value type is `z.output<typeof KeyAgreementPublicKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `KeyAgreementPublicKey` | const | `out-of-scope` | `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "X25519")` | Key handling is Web Crypto, not a better-effect area |
 | `KeyAgreementPublicKeyFromBytes` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("raw", bytes, "X25519", true, [])` | Import is async and can reject: lift with `airlock({ classify: (cause) => new BadKey({ cause }) })(() => crypto.subtle.importKey(…))` |
 | `KeyAgreementPublicKeyFromFormat` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("spki", material, "X25519", true, [])` | Formats are the Web Crypto ones: `"raw"`, `"jwk"`, `"spki"`, `"pkcs8"` |
-| `KeyAgreementPrivateKey` | interface | `out-of-scope` | Nothing to declare: write `typeof KeyAgreementPrivateKey` after `const KeyAgreementPrivateKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "X25519")`; the value type is `v.InferOutput<typeof KeyAgreementPrivateKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `KeyAgreementPrivateKey` | const | `out-of-scope` | `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "X25519")` | Key handling is Web Crypto, not a better-effect area |
+| `KeyAgreementPrivateKey` | interface | `out-of-scope` | Nothing to declare: write `typeof KeyAgreementPrivateKey` after `const KeyAgreementPrivateKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "X25519")`; the value type is `z.output<typeof KeyAgreementPrivateKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `KeyAgreementPrivateKey` | const | `out-of-scope` | `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "X25519")` | Key handling is Web Crypto, not a better-effect area |
 | `KeyAgreementPrivateKeyFromBytes` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("pkcs8", bytes, "X25519", false, ["deriveBits"])` | Import is async and can reject: lift with `airlock({ classify: (cause) => new BadKey({ cause }) })(() => crypto.subtle.importKey(…))` |
 | `KeyAgreementPrivateKeyFromFormat` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("pkcs8", material, "X25519", false, ["deriveBits"])` | Formats are the Web Crypto ones: `"raw"`, `"jwk"`, `"spki"`, `"pkcs8"` |
-| `KeyWrapKey` | interface | `out-of-scope` | Nothing to declare: write `typeof KeyWrapKey` after `const KeyWrapKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-KW")`; the value type is `v.InferOutput<typeof KeyWrapKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `KeyWrapKey` | const | `out-of-scope` | `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-KW")` | Key handling is Web Crypto, not a better-effect area |
+| `KeyWrapKey` | interface | `out-of-scope` | Nothing to declare: write `typeof KeyWrapKey` after `const KeyWrapKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-KW")`; the value type is `z.output<typeof KeyWrapKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `KeyWrapKey` | const | `out-of-scope` | `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-KW")` | Key handling is Web Crypto, not a better-effect area |
 | `KeyWrapKeyFromBytes` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("raw", bytes, "AES-KW", false, ["wrapKey", "unwrapKey"])` | Import is async and can reject: lift with `airlock({ classify: (cause) => new BadKey({ cause }) })(() => crypto.subtle.importKey(…))` |
 | `KeyWrapKeyFromFormat` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("jwk", material, "AES-KW", false, ["wrapKey", "unwrapKey"])` | Formats are the Web Crypto ones: `"raw"`, `"jwk"`, `"spki"`, `"pkcs8"` |
-| `KeyWrapPublicKey` | interface | `out-of-scope` | Nothing to declare: write `typeof KeyWrapPublicKey` after `const KeyWrapPublicKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "RSA-OAEP")`; the value type is `v.InferOutput<typeof KeyWrapPublicKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `KeyWrapPublicKey` | const | `out-of-scope` | `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "RSA-OAEP")` | Key handling is Web Crypto, not a better-effect area |
+| `KeyWrapPublicKey` | interface | `out-of-scope` | Nothing to declare: write `typeof KeyWrapPublicKey` after `const KeyWrapPublicKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "RSA-OAEP")`; the value type is `z.output<typeof KeyWrapPublicKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `KeyWrapPublicKey` | const | `out-of-scope` | `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "RSA-OAEP")` | Key handling is Web Crypto, not a better-effect area |
 | `KeyWrapPublicKeyFromFormat` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("spki", material, { name: "RSA-OAEP", hash: "SHA-256" }, true, ["wrapKey"])` | Formats are the Web Crypto ones: `"raw"`, `"jwk"`, `"spki"`, `"pkcs8"` |
-| `KeyWrapPrivateKey` | interface | `out-of-scope` | Nothing to declare: write `typeof KeyWrapPrivateKey` after `const KeyWrapPrivateKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "RSA-OAEP")`; the value type is `v.InferOutput<typeof KeyWrapPrivateKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `KeyWrapPrivateKey` | const | `out-of-scope` | `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "RSA-OAEP")` | Key handling is Web Crypto, not a better-effect area |
+| `KeyWrapPrivateKey` | interface | `out-of-scope` | Nothing to declare: write `typeof KeyWrapPrivateKey` after `const KeyWrapPrivateKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "RSA-OAEP")`; the value type is `z.output<typeof KeyWrapPrivateKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `KeyWrapPrivateKey` | const | `out-of-scope` | `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "RSA-OAEP")` | Key handling is Web Crypto, not a better-effect area |
 | `KeyWrapPrivateKeyFromFormat` | const | `out-of-scope` | `const key = await crypto.subtle.importKey("pkcs8", material, { name: "RSA-OAEP", hash: "SHA-256" }, false, ["unwrapKey"])` | Formats are the Web Crypto ones: `"raw"`, `"jwk"`, `"spki"`, `"pkcs8"` |
-| `Exit` | interface | `not-needed` | Nothing to declare: write `typeof Exit` after `const Exit = v.variant("ok", [v.object({ ok: v.literal(true), value: Value }), v.object({ ok: v.literal(false), error: Failure })])`; the value type is `v.InferOutput<typeof Exit>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Exit` | interface | `not-needed` | Nothing to declare: write `typeof Exit` after `const Exit = z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), value: Value }), z.object({ ok: z.literal(false), error: Failure })])`; the value type is `z.output<typeof Exit>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `ExitIso` | type | `not-needed` | `Result<A, E>` is already plain data: `{ ok: true, value } \| { ok: false, error }` | No Exit |
-| `Exit` | function | `not-needed` | `v.variant("ok", [v.object({ ok: v.literal(true), value: Value }), v.object({ ok: v.literal(false), error: Failure })])` | The wire shape of `Result<A, E>`; candidate helper `resultSchema(value, error)` in `@better-effect/schema` if recipes need it often |
+| `Exit` | function | `not-needed` | `z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), value: Value }), z.object({ ok: z.literal(false), error: Failure })])` | The wire shape of `Result<A, E>`; candidate helper `resultSchema(value, error)` in `@better-effect/schema` if recipes need it often |
 | `EncodedGraph` | type | `out-of-scope` | `type GraphWire = { nodes: NodeData[]; edges: [number, number][] }` | No graph type (see Graph) |
 | `GraphIso` | type | `out-of-scope` | `{ nodes: NodeData[]; edges: [number, number][] }` | No graph type |
-| `Graph` | interface | `out-of-scope` | Nothing to declare: write `typeof Graph` after `const Graph = v.object({ nodes: v.array(NodeData), edges: v.array(v.tuple([v.number(), v.number()])) })`; the value type is `v.InferOutput<typeof Graph>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Graph` | function | `out-of-scope` | `v.object({ nodes: v.array(NodeData), edges: v.array(v.tuple([v.number(), v.number()])) })` | No graph type in better-effect (see Graph) |
-| `HashMap` | interface | `not-needed` | Nothing to declare: write `typeof HashMap` after `const HashMap = v.map(v.string(), v.number())`; the value type is `v.InferOutput<typeof HashMap>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Graph` | interface | `out-of-scope` | Nothing to declare: write `typeof Graph` after `const Graph = z.object({ nodes: z.array(NodeData), edges: z.array(z.tuple([z.number(), z.number()])) })`; the value type is `z.output<typeof Graph>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Graph` | function | `out-of-scope` | `z.object({ nodes: z.array(NodeData), edges: z.array(z.tuple([z.number(), z.number()])) })` | No graph type in better-effect (see Graph) |
+| `HashMap` | interface | `not-needed` | Nothing to declare: write `typeof HashMap` after `const HashMap = z.map(z.string(), z.number())`; the value type is `z.output<typeof HashMap>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `HashMapIso` | type | `not-needed` | `[...map]` | No HashMap |
-| `HashMap` | function | `not-needed` | `v.map(v.string(), v.number())` | No HashMap; platform `Map` |
-| `HashSet` | interface | `not-needed` | Nothing to declare: write `typeof HashSet` after `const HashSet = v.set(v.string())`; the value type is `v.InferOutput<typeof HashSet>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `HashMap` | function | `not-needed` | `z.map(z.string(), z.number())` | No HashMap; platform `Map` |
+| `HashSet` | interface | `not-needed` | Nothing to declare: write `typeof HashSet` after `const HashSet = z.set(z.string())`; the value type is `z.output<typeof HashSet>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `HashSetIso` | type | `not-needed` | `[...set]` | No HashSet |
-| `HashSet` | function | `not-needed` | `v.set(v.string())` | No HashSet; platform `Set` |
-| `Option` | interface | `not-needed` | Nothing to declare: write `typeof Option` after `const Option = v.optional(v.string())`; the value type is `v.InferOutput<typeof Option>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `HashSet` | function | `not-needed` | `z.set(z.string())` | No HashSet; platform `Set` |
+| `Option` | interface | `not-needed` | Nothing to declare: write `typeof Option` after `const Option = z.optional(z.string())`; the value type is `z.output<typeof Option>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `OptionIso` | type | `not-needed` | `T \| undefined` | No Option |
-| `Option` | function | `not-needed` | `v.optional(v.string())` | No Option: absent is `undefined` |
-| `OptionFromNullOr` | interface | `not-needed` | Nothing to declare: write `typeof OptionFromNullOr` after `const OptionFromNullOr = v.pipe(v.nullable(v.string()), v.transform((x) => x ?? undefined))`; the value type is `v.InferOutput<typeof OptionFromNullOr>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `OptionFromNullOr` | function | `not-needed` | `v.pipe(v.nullable(v.string()), v.transform((x) => x ?? undefined))` | No Option: `null` on the wire becomes `undefined` |
-| `OptionFromUndefinedOr` | interface | `not-needed` | Nothing to declare: write `typeof OptionFromUndefinedOr` after `const OptionFromUndefinedOr = v.optional(v.string())`; the value type is `v.InferOutput<typeof OptionFromUndefinedOr>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `OptionFromUndefinedOr` | function | `not-needed` | `v.optional(v.string())` | No Option: absent is `undefined` |
-| `OptionFromNullishOr` | interface | `not-needed` | Nothing to declare: write `typeof OptionFromNullishOr` after `const OptionFromNullishOr = v.pipe(v.nullish(v.string()), v.transform((x) => x ?? undefined))`; the value type is `v.InferOutput<typeof OptionFromNullishOr>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `OptionFromNullishOr` | function | `not-needed` | `v.pipe(v.nullish(v.string()), v.transform((x) => x ?? undefined))` | No Option |
-| `Cookie` | interface | `out-of-scope` | Nothing to declare: write `typeof Cookie` after `const Cookie = v.object({ name: v.string(), value: v.string(), options: v.partial(v.object({ path: v.string(), maxAge: v.number(), httpOnly: v.boolean(), secure: v.boolean() })) })`; the value type is `v.InferOutput<typeof Cookie>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Cookie` | const | `out-of-scope` | `v.object({ name: v.string(), value: v.string(), options: v.partial(v.object({ path: v.string(), maxAge: v.number(), httpOnly: v.boolean(), secure: v.boolean() })) })` | HTTP modelling belongs to the HTTP framework behind the `airlocks/` recipes (DL-05) (DL-05) |
-| `Cookies` | interface | `out-of-scope` | Nothing to declare: write `typeof Cookies` after `const Cookies = decode(v.object({ session: v.string() }))(cookie.parse(request.headers.get("cookie") ?? ""))`; the value type is `v.InferOutput<typeof Cookies>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Cookies` | const | `out-of-scope` | `decode(v.object({ session: v.string() }))(cookie.parse(request.headers.get("cookie") ?? ""))` | Cookie parsing: the framework helper or a cookie library |
-| `RecordFromCookies` | interface | `out-of-scope` | Nothing to declare: write `typeof RecordFromCookies` after `const RecordFromCookies = decode(v.object({ session: v.string() }))(cookie.parse(request.headers.get("cookie") ?? ""))`; the value type is `v.InferOutput<typeof RecordFromCookies>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `RecordFromCookies` | const | `out-of-scope` | `decode(v.object({ session: v.string() }))(cookie.parse(request.headers.get("cookie") ?? ""))` | Cookie parsing: the framework helper or a cookie library |
-| `Headers` | interface | `out-of-scope` | Nothing to declare: write `typeof Headers` after `const Headers = v.instance(Headers)`; the value type is `v.InferOutput<typeof Headers>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Headers` | const | `out-of-scope` | `v.instance(Headers)` | The platform `Headers` class; validate specific headers with `decode(schema)(Object.fromEntries(headers))` |
-| `RetryAfter` | interface | `out-of-scope` | Nothing to declare: write `typeof RetryAfter` after `const RetryAfter = v.pipe(v.string(), v.transform((s) => (/^\d+$/.test(s) ? Number(s) * 1000 : Math.max(0, Date.parse(s) - Date.now()))))`; the value type is `v.InferOutput<typeof RetryAfter>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `RetryAfter` | const | `out-of-scope` | `v.pipe(v.string(), v.transform((s) => (/^\d+$/.test(s) ? Number(s) * 1000 : Math.max(0, Date.parse(s) - Date.now()))))` | Milliseconds to wait; feeds `retry(op, { delay })` |
-| `RetryAfterFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof RetryAfterFromString` after `const RetryAfterFromString = v.pipe(v.string(), v.transform((s) => (/^\d+$/.test(s) ? Number(s) * 1000 : Math.max(0, Date.parse(s) - Date.now()))))`; the value type is `v.InferOutput<typeof RetryAfterFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `RetryAfterFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.transform((s) => (/^\d+$/.test(s) ? Number(s) * 1000 : Math.max(0, Date.parse(s) - Date.now()))))` | Milliseconds to wait; feeds `retry(op, { delay })` |
-| `LinkHeaderFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof LinkHeaderFromString` after `const LinkHeaderFromString = v.pipe(v.string(), v.transform((s) => Object.fromEntries([...s.matchAll(/<([^>]+)>;\s*rel="([^"]+)"/g)].map((m) => [m[2], m[1]]))))`; the value type is `v.InferOutput<typeof LinkHeaderFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `LinkHeaderFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.transform((s) => Object.fromEntries([...s.matchAll(/<([^>]+)>;\s*rel="([^"]+)"/g)].map((m) => [m[2], m[1]]))))` | Pagination links: `{ next, prev, last }` |
-| `UrlParams` | interface | `out-of-scope` | Nothing to declare: write `typeof UrlParams` after `const UrlParams = v.instance(URLSearchParams)`; the value type is `v.InferOutput<typeof UrlParams>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `UrlParams` | const | `out-of-scope` | `v.instance(URLSearchParams)` | The platform `URLSearchParams` class |
-| `JsonFromUrlParamsField` | interface | `out-of-scope` | Nothing to declare: write `typeof JsonFromUrlParamsField` after `const JsonFromUrlParamsField = v.pipe(v.string(), v.transform((s) => JSON.parse(s)), Filter)`; the value type is `v.InferOutput<typeof JsonFromUrlParamsField>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `JsonFromUrlParamsField` | const | `out-of-scope` | `v.pipe(v.string(), v.transform((s) => JSON.parse(s)), Filter)` | A JSON-encoded query parameter |
-| `RecordFromUrlParams` | interface | `out-of-scope` | Nothing to declare: write `typeof RecordFromUrlParams` after `const RecordFromUrlParams = decode(Query)(Object.fromEntries(url.searchParams))`; the value type is `v.InferOutput<typeof RecordFromUrlParams>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Option` | function | `not-needed` | `z.optional(z.string())` | No Option: absent is `undefined` |
+| `OptionFromNullOr` | interface | `not-needed` | Nothing to declare: write `typeof OptionFromNullOr` after `const OptionFromNullOr = z.pipe(z.nullable(z.string()), z.transform((x) => x ?? undefined))`; the value type is `z.output<typeof OptionFromNullOr>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `OptionFromNullOr` | function | `not-needed` | `z.pipe(z.nullable(z.string()), z.transform((x) => x ?? undefined))` | No Option: `null` on the wire becomes `undefined` |
+| `OptionFromUndefinedOr` | interface | `not-needed` | Nothing to declare: write `typeof OptionFromUndefinedOr` after `const OptionFromUndefinedOr = z.optional(z.string())`; the value type is `z.output<typeof OptionFromUndefinedOr>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `OptionFromUndefinedOr` | function | `not-needed` | `z.optional(z.string())` | No Option: absent is `undefined` |
+| `OptionFromNullishOr` | interface | `not-needed` | Nothing to declare: write `typeof OptionFromNullishOr` after `const OptionFromNullishOr = z.pipe(z.nullish(z.string()), z.transform((x) => x ?? undefined))`; the value type is `z.output<typeof OptionFromNullishOr>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `OptionFromNullishOr` | function | `not-needed` | `z.pipe(z.nullish(z.string()), z.transform((x) => x ?? undefined))` | No Option |
+| `Cookie` | interface | `out-of-scope` | Nothing to declare: write `typeof Cookie` after `const Cookie = z.object({ name: z.string(), value: z.string(), options: z.partial(z.object({ path: z.string(), maxAge: z.number(), httpOnly: z.boolean(), secure: z.boolean() })) })`; the value type is `z.output<typeof Cookie>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Cookie` | const | `out-of-scope` | `z.object({ name: z.string(), value: z.string(), options: z.partial(z.object({ path: z.string(), maxAge: z.number(), httpOnly: z.boolean(), secure: z.boolean() })) })` | HTTP modelling belongs to the HTTP framework behind the `airlocks/` recipes (DL-05) (DL-05) |
+| `Cookies` | interface | `out-of-scope` | Nothing to declare: write `typeof Cookies` after `const Cookies = decode(z.object({ session: z.string() }))(cookie.parse(request.headers.get("cookie") ?? ""))`; the value type is `z.output<typeof Cookies>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Cookies` | const | `out-of-scope` | `decode(z.object({ session: z.string() }))(cookie.parse(request.headers.get("cookie") ?? ""))` | Cookie parsing: the framework helper or a cookie library |
+| `RecordFromCookies` | interface | `out-of-scope` | Nothing to declare: write `typeof RecordFromCookies` after `const RecordFromCookies = decode(z.object({ session: z.string() }))(cookie.parse(request.headers.get("cookie") ?? ""))`; the value type is `z.output<typeof RecordFromCookies>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `RecordFromCookies` | const | `out-of-scope` | `decode(z.object({ session: z.string() }))(cookie.parse(request.headers.get("cookie") ?? ""))` | Cookie parsing: the framework helper or a cookie library |
+| `Headers` | interface | `out-of-scope` | Nothing to declare: write `typeof Headers` after `const Headers = z.instanceof(Headers)`; the value type is `z.output<typeof Headers>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Headers` | const | `out-of-scope` | `z.instanceof(Headers)` | The platform `Headers` class; validate specific headers with `decode(schema)(Object.fromEntries(headers))` |
+| `RetryAfter` | interface | `out-of-scope` | Nothing to declare: write `typeof RetryAfter` after `const RetryAfter = z.pipe(z.string(), z.transform((s) => (/^\d+$/.test(s) ? Number(s) * 1000 : Math.max(0, Date.parse(s) - Date.now()))))`; the value type is `z.output<typeof RetryAfter>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `RetryAfter` | const | `out-of-scope` | `z.pipe(z.string(), z.transform((s) => (/^\d+$/.test(s) ? Number(s) * 1000 : Math.max(0, Date.parse(s) - Date.now()))))` | Milliseconds to wait; feeds `retry(op, { delay })` |
+| `RetryAfterFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof RetryAfterFromString` after `const RetryAfterFromString = z.pipe(z.string(), z.transform((s) => (/^\d+$/.test(s) ? Number(s) * 1000 : Math.max(0, Date.parse(s) - Date.now()))))`; the value type is `z.output<typeof RetryAfterFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `RetryAfterFromString` | const | `out-of-scope` | `z.pipe(z.string(), z.transform((s) => (/^\d+$/.test(s) ? Number(s) * 1000 : Math.max(0, Date.parse(s) - Date.now()))))` | Milliseconds to wait; feeds `retry(op, { delay })` |
+| `LinkHeaderFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof LinkHeaderFromString` after `const LinkHeaderFromString = z.pipe(z.string(), z.transform((s) => Object.fromEntries([...s.matchAll(/<([^>]+)>;\s*rel="([^"]+)"/g)].map((m) => [m[2], m[1]]))))`; the value type is `z.output<typeof LinkHeaderFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `LinkHeaderFromString` | const | `out-of-scope` | `z.pipe(z.string(), z.transform((s) => Object.fromEntries([...s.matchAll(/<([^>]+)>;\s*rel="([^"]+)"/g)].map((m) => [m[2], m[1]]))))` | Pagination links: `{ next, prev, last }` |
+| `UrlParams` | interface | `out-of-scope` | Nothing to declare: write `typeof UrlParams` after `const UrlParams = z.instanceof(URLSearchParams)`; the value type is `z.output<typeof UrlParams>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `UrlParams` | const | `out-of-scope` | `z.instanceof(URLSearchParams)` | The platform `URLSearchParams` class |
+| `JsonFromUrlParamsField` | interface | `out-of-scope` | Nothing to declare: write `typeof JsonFromUrlParamsField` after `const JsonFromUrlParamsField = z.pipe(jsonText, Filter)`; the value type is `z.output<typeof JsonFromUrlParamsField>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `JsonFromUrlParamsField` | const | `out-of-scope` | `z.pipe(jsonText, Filter)` | A JSON-encoded query parameter |
+| `RecordFromUrlParams` | interface | `out-of-scope` | Nothing to declare: write `typeof RecordFromUrlParams` after `const RecordFromUrlParams = decode(Query)(Object.fromEntries(url.searchParams))`; the value type is `z.output<typeof RecordFromUrlParams>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `RecordFromUrlParams` | const | `out-of-scope` | `decode(Query)(Object.fromEntries(url.searchParams))` | Platform `URLSearchParams` plus one object schema |
-| `OptionFromOptionalKey` | interface | `not-needed` | Nothing to declare: write `typeof OptionFromOptionalKey` after `const OptionFromOptionalKey = v.optional(v.string())`; the value type is `v.InferOutput<typeof OptionFromOptionalKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `OptionFromOptionalKey` | function | `not-needed` | `v.optional(v.string())` | No Option: absent is `undefined` |
-| `OptionFromOptional` | interface | `not-needed` | Nothing to declare: write `typeof OptionFromOptional` after `const OptionFromOptional = v.optional(v.string())`; the value type is `v.InferOutput<typeof OptionFromOptional>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `OptionFromOptional` | function | `not-needed` | `v.optional(v.string())` | No Option: absent is `undefined` |
-| `OptionFromOptionalNullOr` | interface | `not-needed` | Nothing to declare: write `typeof OptionFromOptionalNullOr` after `const OptionFromOptionalNullOr = v.pipe(v.nullish(v.string()), v.transform((x) => x ?? undefined))`; the value type is `v.InferOutput<typeof OptionFromOptionalNullOr>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `OptionFromOptionalNullOr` | function | `not-needed` | `v.pipe(v.nullish(v.string()), v.transform((x) => x ?? undefined))` | No Option |
-| `Redacted` | interface | `not-needed` | Nothing to declare: write `typeof Redacted` after `const Redacted = v.pipe(v.string(), v.transform((s) => redacted(s)))`; the value type is `v.InferOutput<typeof Redacted>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Redacted` | function | `package` | `v.pipe(v.string(), v.transform((s) => redacted(s)))` | `redacted` is the existing `@better-effect/config` proposal; issues must never echo the input for such fields R-B: consumer of the accepted `@better-effect/config` `redacted`/`reveal` proposal → `package` (same rule as `http/Headers#redact`, `http/UrlParams#redact`); the defining rows in `effect/Redacted` stay `new-in-be` until G2 lists them. |
-| `RedactedFromValue` | interface | `not-needed` | Nothing to declare: write `typeof RedactedFromValue` after `const RedactedFromValue = v.pipe(v.string(), v.transform((s) => redacted(s)))`; the value type is `v.InferOutput<typeof RedactedFromValue>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `RedactedFromValue` | function | `package` | `v.pipe(v.string(), v.transform((s) => redacted(s)))` | `redacted` is the existing `@better-effect/config` proposal; issues must never echo the input for such fields R-B: consumer of the accepted `@better-effect/config` `redacted`/`reveal` proposal → `package` (same rule as `http/Headers#redact`, `http/UrlParams#redact`); the defining rows in `effect/Redacted` stay `new-in-be` until G2 lists them. |
-| `Result` | interface | `not-needed` | Nothing to declare: write `typeof Result` after `const Result = v.variant("ok", [v.object({ ok: v.literal(true), value: Value }), v.object({ ok: v.literal(false), error: Failure })])`; the value type is `v.InferOutput<typeof Result>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `OptionFromOptionalKey` | interface | `not-needed` | Nothing to declare: write `typeof OptionFromOptionalKey` after `const OptionFromOptionalKey = z.optional(z.string())`; the value type is `z.output<typeof OptionFromOptionalKey>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `OptionFromOptionalKey` | function | `not-needed` | `z.optional(z.string())` | No Option: absent is `undefined` |
+| `OptionFromOptional` | interface | `not-needed` | Nothing to declare: write `typeof OptionFromOptional` after `const OptionFromOptional = z.optional(z.string())`; the value type is `z.output<typeof OptionFromOptional>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `OptionFromOptional` | function | `not-needed` | `z.optional(z.string())` | No Option: absent is `undefined` |
+| `OptionFromOptionalNullOr` | interface | `not-needed` | Nothing to declare: write `typeof OptionFromOptionalNullOr` after `const OptionFromOptionalNullOr = z.pipe(z.nullish(z.string()), z.transform((x) => x ?? undefined))`; the value type is `z.output<typeof OptionFromOptionalNullOr>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `OptionFromOptionalNullOr` | function | `not-needed` | `z.pipe(z.nullish(z.string()), z.transform((x) => x ?? undefined))` | No Option |
+| `Redacted` | interface | `not-needed` | Nothing to declare: write `typeof Redacted` after `const Redacted = z.pipe(z.string(), z.transform((s) => redacted(s)))`; the value type is `z.output<typeof Redacted>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Redacted` | function | `package` | `z.pipe(z.string(), z.transform((s) => redacted(s)))` | `redacted` is the existing `@better-effect/config` proposal; issues must never echo the input for such fields R-B: consumer of the accepted `@better-effect/config` `redacted`/`reveal` proposal → `package` (same rule as `http/Headers#redact`, `http/UrlParams#redact`); the defining rows in `effect/Redacted` stay `new-in-be` until G2 lists them. |
+| `RedactedFromValue` | interface | `not-needed` | Nothing to declare: write `typeof RedactedFromValue` after `const RedactedFromValue = z.pipe(z.string(), z.transform((s) => redacted(s)))`; the value type is `z.output<typeof RedactedFromValue>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `RedactedFromValue` | function | `package` | `z.pipe(z.string(), z.transform((s) => redacted(s)))` | `redacted` is the existing `@better-effect/config` proposal; issues must never echo the input for such fields R-B: consumer of the accepted `@better-effect/config` `redacted`/`reveal` proposal → `package` (same rule as `http/Headers#redact`, `http/UrlParams#redact`); the defining rows in `effect/Redacted` stay `new-in-be` until G2 lists them. |
+| `Result` | interface | `not-needed` | Nothing to declare: write `typeof Result` after `const Result = z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), value: Value }), z.object({ ok: z.literal(false), error: Failure })])`; the value type is `z.output<typeof Result>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `ResultIso` | type | `not-needed` | `Result<A, E>` is already plain data | Nothing to convert |
-| `Result` | function | `not-needed` | `v.variant("ok", [v.object({ ok: v.literal(true), value: Value }), v.object({ ok: v.literal(false), error: Failure })])` | The wire shape of `Result<A, E>`; candidate helper `resultSchema(value, error)` in `@better-effect/schema` if recipes need it often |
-| `SemVer` | interface | `out-of-scope` | Nothing to declare: write `typeof SemVer` after `const SemVer = v.pipe(v.string(), v.check((s) => semver.valid(s) !== null, "not a semantic version"))`; the value type is `v.InferOutput<typeof SemVer>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `SemVer` | const | `out-of-scope` | `v.pipe(v.string(), v.check((s) => semver.valid(s) !== null, "not a semantic version"))` | See SemVer: a semver library |
-| `SemVerFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof SemVerFromString` after `const SemVerFromString = v.pipe(v.string(), v.check((s) => semver.valid(s) !== null, "not a semantic version"))`; the value type is `v.InferOutput<typeof SemVerFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `SemVerFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.check((s) => semver.valid(s) !== null, "not a semantic version"))` | See SemVer: a semver library |
-| `SemVerRange` | interface | `out-of-scope` | Nothing to declare: write `typeof SemVerRange` after `const SemVerRange = v.pipe(v.string(), v.check((s) => semver.validRange(s) !== null, "not a version range"))`; the value type is `v.InferOutput<typeof SemVerRange>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `SemVerRange` | const | `out-of-scope` | `v.pipe(v.string(), v.check((s) => semver.validRange(s) !== null, "not a version range"))` | See SemVerRange |
-| `SemVerRangeFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof SemVerRangeFromString` after `const SemVerRangeFromString = v.pipe(v.string(), v.check((s) => semver.validRange(s) !== null, "not a version range"))`; the value type is `v.InferOutput<typeof SemVerRangeFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `SemVerRangeFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.check((s) => semver.validRange(s) !== null, "not a version range"))` | See SemVerRange |
-| `Class` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `const User = v.object({ id: v.string(), name: v.string() }); type User = v.InferOutput<typeof User>;` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Result` | function | `not-needed` | `z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), value: Value }), z.object({ ok: z.literal(false), error: Failure })])` | The wire shape of `Result<A, E>`; candidate helper `resultSchema(value, error)` in `@better-effect/schema` if recipes need it often |
+| `SemVer` | interface | `out-of-scope` | Nothing to declare: write `typeof SemVer` after `const SemVer = z.string().check(z.refine((s) => semver.valid(s) !== null, "not a semantic version"))`; the value type is `z.output<typeof SemVer>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `SemVer` | const | `out-of-scope` | `z.string().check(z.refine((s) => semver.valid(s) !== null, "not a semantic version"))` | See SemVer: a semver library |
+| `SemVerFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof SemVerFromString` after `const SemVerFromString = z.string().check(z.refine((s) => semver.valid(s) !== null, "not a semantic version"))`; the value type is `z.output<typeof SemVerFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `SemVerFromString` | const | `out-of-scope` | `z.string().check(z.refine((s) => semver.valid(s) !== null, "not a semantic version"))` | See SemVer: a semver library |
+| `SemVerRange` | interface | `out-of-scope` | Nothing to declare: write `typeof SemVerRange` after `const SemVerRange = z.string().check(z.refine((s) => semver.validRange(s) !== null, "not a version range"))`; the value type is `z.output<typeof SemVerRange>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `SemVerRange` | const | `out-of-scope` | `z.string().check(z.refine((s) => semver.validRange(s) !== null, "not a version range"))` | See SemVerRange |
+| `SemVerRangeFromString` | interface | `out-of-scope` | Nothing to declare: write `typeof SemVerRangeFromString` after `const SemVerRangeFromString = z.string().check(z.refine((s) => semver.validRange(s) !== null, "not a version range"))`; the value type is `z.output<typeof SemVerRangeFromString>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `SemVerRangeFromString` | const | `out-of-scope` | `z.string().check(z.refine((s) => semver.validRange(s) !== null, "not a version range"))` | See SemVerRange |
+| `Class` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `const User = z.object({ id: z.string(), name: z.string() }); type User = z.output<typeof User>;` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `makeClassTrusted` | function | `not-needed` | `const user: User = { id, name }` (a typed object literal skips validation by definition) | No class construction step to bypass |
-| `Class` | const | `standard` | `const User = v.object({ id: v.string(), name: v.string() }); type User = v.InferOutput<typeof User>;` | Data is a plain object type (C-07: no class-expression patterns); add functions next to it, not methods on it |
-| `TaggedClass` | const | `standard` | `const Circle = v.object({ kind: v.literal("Circle"), radius: v.number() }); type Circle = v.InferOutput<typeof Circle>;` |  |
-| `Error` | const | `open` | Q-C11-09: does `Tagged` get a schema-backed variant? Today, class plus wire schema side by side: `class NotFound extends Tagged("NotFound")<{ id: string }> {}  const NotFoundWire = v.object({ name: v.literal("NotFound"), id: v.string() })` | Schema-backed errors that cross a process boundary |
-| `TaggedError` | const | `open` | Q-C11-09: does `Tagged` get a schema-backed variant? Today, class plus wire schema side by side: `class NotFound extends Tagged("NotFound")<{ id: string }> {}  const NotFoundWire = v.object({ name: v.literal("NotFound"), id: v.string() })` | Schema-backed errors that cross a process boundary |
+| `Class` | const | `standard` | `const User = z.object({ id: z.string(), name: z.string() }); type User = z.output<typeof User>;` | Data is a plain object type (C-07: no class-expression patterns); add functions next to it, not methods on it |
+| `TaggedClass` | const | `standard` | `const Circle = z.object({ kind: z.literal("Circle"), radius: z.number() }); type Circle = z.output<typeof Circle>;` |  |
+| `Error` | const | `open` | Q-C11-09: does `NamedError` get a schema-backed variant? Today, class plus wire schema side by side: `class NotFound extends NamedError("NotFound")<{ id: string }> {}  const NotFoundWire = z.object({ name: z.literal("NotFound"), id: z.string() })` | Schema-backed errors that cross a process boundary |
+| `TaggedError` | const | `open` | Q-C11-09: does `NamedError` get a schema-backed variant? Today, class plus wire schema side by side: `class NotFound extends NamedError("NotFound")<{ id: string }> {}  const NotFoundWire = z.object({ name: z.literal("NotFound"), id: z.string() })` | Schema-backed errors that cross a process boundary |
 | `overrideToFormatter` | function | `platform` | `JSON.stringify(value, null, 2)` | No derived formatter; `util.inspect(value, { depth: 4 })` for diagnostics |
 | `toFormatter` | function | `platform` | `JSON.stringify(value, null, 2)`; for values that may hold bigint or cycles (`JSON.stringify` throws on both): `util.inspect(value, { depth: 4 })` or a safe replacer | No derived formatter; `util.inspect(value, { depth: 4 })` for diagnostics |
 | `overrideToEquivalence` | function | `platform` | `util.isDeepStrictEqual(a, b)` | No derived equivalence; outside Node use a deep-equal function from a utility library |
@@ -1651,11 +1653,11 @@ Package fate: see package summary (the Schema family inside `effect`: Schema, Sc
 | `toCodecIso` | const | `not-needed` | `{ ...user, address: { ...user.address, city } }` (or `structuredClone` plus assignment) | No optics and no Iso derivation (see Optic); update by spread |
 | `StringTree` | type | `not-needed` | Nothing to declare: the type is inferred from what you write, `type StringTree = string \| undefined \| StringTree[] \| { [k: string]: StringTree }` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `toCodecStringTree` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `await use(decode(Form)(Object.fromEntries(formData)))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `toCodecStringTree` | const | `standard` | `await use(decode(Form)(Object.fromEntries(formData)))` | String-only inputs (forms, query strings, env): convert in the schema (`v.pipe(v.string(), v.toNumber())`, `v.toDate()`, …) |
-| `toCodecArrayFromSingle` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.pipe(v.unknown(), v.transform((x) => (Array.isArray(x) ? x : [x])), v.array(Item))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `toCodecArrayFromSingle` | const | `standard` | `v.pipe(v.unknown(), v.transform((x) => (Array.isArray(x) ? x : [x])), v.array(Item))` |  |
-| `toCodecGoJson` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `v.pipe(v.nullable(v.array(Item)), v.transform((xs) => xs ?? []))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `toCodecGoJson` | const | `standard` | `v.pipe(v.nullable(v.array(Item)), v.transform((xs) => xs ?? []))` | Go encodes empty slices as `null`; normalise at the edge |
+| `toCodecStringTree` | const | `standard` | `await use(decode(Form)(Object.fromEntries(formData)))` | String-only inputs (forms, query strings, env): convert in the schema (`z.pipe(z.string(), z.transform(Number))`, `z.transform((x: string | number) => new Date(x))`, …) |
+| `toCodecArrayFromSingle` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.pipe(z.pipe(z.unknown(), z.transform((x) => (Array.isArray(x) ? x : [x]))), z.array(Item))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `toCodecArrayFromSingle` | const | `standard` | `z.pipe(z.pipe(z.unknown(), z.transform((x) => (Array.isArray(x) ? x : [x]))), z.array(Item))` |  |
+| `toCodecGoJson` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.pipe(z.nullable(z.array(Item)), z.transform((xs) => xs ?? []))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `toCodecGoJson` | const | `standard` | `z.pipe(z.nullable(z.array(Item)), z.transform((xs) => xs ?? []))` | Go encodes empty slices as `null`; normalise at the edge |
 | `toEncoderXml` | function | `out-of-scope` | `new XMLBuilder({ format: true }).build(toWire(user))` | XML serialisation: an XML library |
 | `toIso` | function | `not-needed` | `{ ...user, address: { ...user.address, city } }` (or `structuredClone` plus assignment) | No optics and no Iso derivation (see Optic); update by spread |
 | `toIsoSource` | function | `not-needed` | `{ ...user, address: { ...user.address, city } }` (or `structuredClone` plus assignment) | No optics and no Iso derivation (see Optic); update by spread |
@@ -1664,20 +1666,20 @@ Package fate: see package summary (the Schema family inside `effect`: Schema, Sc
 | `overrideToCodecIso` | function | `not-needed` | `{ ...user, address: { ...user.address, city } }` (or `structuredClone` plus assignment) | No optics and no Iso derivation (see Optic); update by spread |
 | `toDifferJsonPatch` | function | `out-of-scope` | `const patch = jsonpatch.compare(before, after)` | JSON Patch: a JSON Patch library (see JsonPatch) |
 | `Tree` | type | `not-needed` | Nothing to declare: the type is inferred from what you write, `const tree = <T>(leaf: v.GenericSchema<unknown, T>): v.GenericSchema<unknown, Tree<T>> => v.lazy(() => v.union([leaf, v.array(tree(leaf)), v.record(v.string(), tree(leaf))]))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `TreeRecord` | interface | `not-needed` | Nothing to declare: write `typeof TreeRecord` after `const TreeRecord = v.record(v.string(), tree(leaf))`; the value type is `v.InferOutput<typeof TreeRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `TreeRecord` | interface | `not-needed` | Nothing to declare: write `typeof TreeRecord` after `const TreeRecord = z.record(z.string(), tree(leaf))`; the value type is `z.output<typeof TreeRecord>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `Tree` | function | `standard` | `const tree = <T>(leaf: v.GenericSchema<unknown, T>): v.GenericSchema<unknown, Tree<T>> => v.lazy(() => v.union([leaf, v.array(tree(leaf)), v.record(v.string(), tree(leaf))]))` |  |
-| `Json` | type | `not-needed` | Nothing to declare: write `typeof Json` after `const Json = v.pipe(v.string(), v.parseJson())`; the value type is `v.InferOutput<typeof Json>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `JsonArray` | interface | `not-needed` | Nothing to declare: write `typeof JsonArray` after `const JsonArray = v.array(v.pipe(v.string(), v.parseJson()))`; the value type is `v.InferOutput<typeof JsonArray>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `JsonObject` | interface | `not-needed` | Nothing to declare: write `typeof JsonObject` after `const JsonObject = v.record(v.string(), v.pipe(v.string(), v.parseJson()))`; the value type is `v.InferOutput<typeof JsonObject>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `Json` | const | `standard` | `v.pipe(v.string(), v.parseJson())` | Type: `type Json = string \| number \| boolean \| null \| Json[] \| { [k: string]: Json }` |
-| `JsonObject` | const | `standard` | `v.record(v.string(), v.pipe(v.string(), v.parseJson()))` |  |
-| `MutableJson` | type | `not-needed` | Nothing to declare: write `typeof MutableJson` after `const MutableJson = v.pipe(v.string(), v.parseJson())`; the value type is `v.InferOutput<typeof MutableJson>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `MutableJsonArray` | interface | `not-needed` | Nothing to declare: write `typeof MutableJsonArray` after `const MutableJsonArray = v.array(v.pipe(v.string(), v.parseJson()))`; the value type is `v.InferOutput<typeof MutableJsonArray>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `MutableJsonObject` | interface | `not-needed` | Nothing to declare: write `typeof MutableJsonObject` after `const MutableJsonObject = v.record(v.string(), v.pipe(v.string(), v.parseJson()))`; the value type is `v.InferOutput<typeof MutableJsonObject>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `MutableJson` | const | `standard` | `v.pipe(v.string(), v.parseJson())` | Type: `type Json = string \| number \| boolean \| null \| Json[] \| { [k: string]: Json }` |
-| `resolveAnnotations` | function | `standard` | `v.getMetadata(schema)` | Metadata lookup is validator-specific; JSON Schema output is the portable view |
-| `resolveAnnotationsKey` | function | `standard` | `v.getMetadata(schema)` | Metadata lookup is validator-specific; JSON Schema output is the portable view |
-| `Annotations` | namespace | `standard` | `v.metadata({ title, description, examples })` on the schema; the metadata type is the validator's | Annotation vocabulary is the validator's and JSON Schema's |
+| `Json` | type | `not-needed` | Nothing to declare: write `typeof Json` after `const Json = jsonText`; the value type is `z.output<typeof Json>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `JsonArray` | interface | `not-needed` | Nothing to declare: write `typeof JsonArray` after `const JsonArray = z.array(jsonText)`; the value type is `z.output<typeof JsonArray>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `JsonObject` | interface | `not-needed` | Nothing to declare: write `typeof JsonObject` after `const JsonObject = z.record(z.string(), jsonText)`; the value type is `z.output<typeof JsonObject>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `Json` | const | `standard` | `jsonText` | Type: `type Json = string \| number \| boolean \| null \| Json[] \| { [k: string]: Json }` |
+| `JsonObject` | const | `standard` | `z.record(z.string(), jsonText)` |  |
+| `MutableJson` | type | `not-needed` | Nothing to declare: write `typeof MutableJson` after `const MutableJson = jsonText`; the value type is `z.output<typeof MutableJson>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `MutableJsonArray` | interface | `not-needed` | Nothing to declare: write `typeof MutableJsonArray` after `const MutableJsonArray = z.array(jsonText)`; the value type is `z.output<typeof MutableJsonArray>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `MutableJsonObject` | interface | `not-needed` | Nothing to declare: write `typeof MutableJsonObject` after `const MutableJsonObject = z.record(z.string(), jsonText)`; the value type is `z.output<typeof MutableJsonObject>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `MutableJson` | const | `standard` | `jsonText` | Type: `type Json = string \| number \| boolean \| null \| Json[] \| { [k: string]: Json }` |
+| `resolveAnnotations` | function | `standard` | `z.globalRegistry.get(schema)` | Metadata lookup is validator-specific; JSON Schema output is the portable view |
+| `resolveAnnotationsKey` | function | `standard` | `z.globalRegistry.get(schema)` | Metadata lookup is validator-specific; JSON Schema output is the portable view |
+| `Annotations` | namespace | `standard` | `z.meta({ title, description, examples })` on the schema; the metadata type is the validator's | Annotation vocabulary is the validator's and JSON Schema's |
 
 ## You already have this
 
@@ -1685,213 +1687,213 @@ Seven hundred and nine exports, including a schema for IPv6 unique-local address
 
 **The concept is gone; write this instead** (`not-needed`, 207)
 
-- `Schema.Optionality` → `nick?: string` in the inferred type; `v.optional(S)` in the schema
+- `Schema.Optionality` → `nick?: string` in the inferred type; `z.optional(S)` in the schema
 - `Schema.Mutability` → `readonly` in your own type alias if you want it
-- `Schema.ConstructorDefault` → `v.optional(S, value)` on the field
+- `Schema.ConstructorDefault` → `z.prefault(S, value)` on the field
 - `Schema.declareConstructor` (interface) → Nothing to declare: the type is inferred from what you write, `const boxOf = <T>(item: StandardSchemaV1<unknown, T>) => v.custom<Box<T>>((x) => x instanceof Box)`
-- `Schema.declare` (interface) → Nothing to declare: the type is inferred from what you write, `v.custom<Money>((x) => x instanceof Money)`
-- `Schema.revealBottom` → `type User = v.InferOutput<typeof UserSchema>`
+- `Schema.declare` (interface) → Nothing to declare: the type is inferred from what you write, `z.custom<Money>((x) => x instanceof Money)`
+- `Schema.revealBottom` → `type User = z.output<typeof UserSchema>`
 - `Schema.ConstraintRebuildable` → Nothing to write; schemas are not rebuilt from an AST
-- `Schema.revealCodec` → `type User = v.InferOutput<typeof UserSchema>`
+- `Schema.revealCodec` → `type User = z.output<typeof UserSchema>`
 - `Schema.Optic` → `{ ...user, name }` (spread update); no optics (see Optic)
 - `Schema.toStandardSchemaV1` → `User` (nothing to convert)
-- `Schema.make` → `v.string()` (use the validator constructors)
-- `Schema.optionalKey` (interface) → Nothing to declare: the type is inferred from what you write, `v.object({ nick: v.optional(v.string()) })`
-- `Schema.optional` (interface) → Nothing to declare: the type is inferred from what you write, `v.object({ nick: v.optional(v.string()) })`
+- `Schema.make` → `z.string()` (use the validator constructors)
+- `Schema.optionalKey` (interface) → Nothing to declare: the type is inferred from what you write, `z.object({ nick: z.optional(z.string()) })`
+- `Schema.optional` (interface) → Nothing to declare: the type is inferred from what you write, `z.object({ nick: z.optional(z.string()) })`
 - `Schema.mutableKey` (interface) → Nothing to declare: the type is inferred from what you write, `type Draft = { -readonly [K in keyof User]: User[K] }`
 - `Schema.mutableKey` (const) → `type Draft = { -readonly [K in keyof User]: User[K] }` (or just declare the field without `readonly`)
 - `Schema.readonlyKey` → `type Draft = { -readonly [K in keyof User]: User[K] }` (or just declare the field without `readonly`)
-- `Schema.toType` (interface) → Nothing to declare: the type is inferred from what you write, `type User = v.InferOutput<typeof UserSchema>`
-- `Schema.toEncoded` (interface) → Nothing to declare: the type is inferred from what you write, `type UserWire = v.InferInput<typeof UserSchema>`
-- `Schema.Literal` (interface) → Nothing to declare: write `typeof Literal` after `const Literal = v.literal("active")`; the value type is `v.InferOutput<typeof Literal>`
-- `Schema.TemplateLiteral` (namespace) → `v.InferOutput<typeof schema>` for the value type of a `TemplateLiteral` schema; field and element types come from indexing it (`User["address"]`)
-- `Schema.TemplateLiteral` (interface) → Nothing to declare: write `typeof TemplateLiteral` after `const TemplateLiteral = v.pipe(v.string(), v.regex(/^user_-?\d+(?:\.\d+)?$/))`; the value type is `v.InferOutput<typeof TemplateLiteral>`
-- `Schema.TemplateLiteralParser` (namespace) → `v.InferOutput<typeof schema>` for the value type of a `TemplateLiteralParser` schema; field and element types come from indexing it (`User["address"]`)
-- `Schema.TemplateLiteralParser` (interface) → Nothing to declare: write `typeof TemplateLiteralParser` after `const TemplateLiteralParser = v.pipe(v.string(), v.regex(/^user_(\d+)$/), v.transform((s) => ["user_", Number(s.slice(5))] as const))`; the value type is `v.InferOutput<typeof TemplateLiteralParser>`
-- `Schema.Enum` (interface) → Nothing to declare: write `typeof Enum` after `const Enum = v.enum(Direction)`; the value type is `v.InferOutput<typeof Enum>`
-- `Schema.Never` (interface) → Nothing to declare: write `typeof Never` after `const Never = v.never()`; the value type is `v.InferOutput<typeof Never>`
-- `Schema.Any` (interface) → Nothing to declare: write `typeof Any` after `const Any = v.any()`; the value type is `v.InferOutput<typeof Any>`
-- `Schema.Unknown` (interface) → Nothing to declare: write `typeof Unknown` after `const Unknown = v.unknown()`; the value type is `v.InferOutput<typeof Unknown>`
-- `Schema.Null` (interface) → Nothing to declare: write `typeof Null` after `const Null = v.null()`; the value type is `v.InferOutput<typeof Null>`
-- `Schema.Undefined` (interface) → Nothing to declare: write `typeof Undefined` after `const Undefined = v.undefined()`; the value type is `v.InferOutput<typeof Undefined>`
-- `Schema.String` (interface) → Nothing to declare: write `typeof String` after `const String = v.string()`; the value type is `v.InferOutput<typeof String>`
-- `Schema.StringForLiteralAutocomplete` (interface) → Nothing to declare: write `typeof StringForLiteralAutocomplete` after `const StringForLiteralAutocomplete = v.string() as unknown as StandardSchemaV1<unknown, "asc" | "desc" | (string & {})>`; the value type is `v.InferOutput<typeof StringForLiteralAutocomplete>`
-- `Schema.Number` (interface) → Nothing to declare: write `typeof Number` after `const Number = v.number()`; the value type is `v.InferOutput<typeof Number>`
-- `Schema.Boolean` (interface) → Nothing to declare: write `typeof Boolean` after `const Boolean = v.boolean()`; the value type is `v.InferOutput<typeof Boolean>`
-- `Schema.Symbol` (interface) → Nothing to declare: write `typeof Symbol` after `const Symbol = v.symbol()`; the value type is `v.InferOutput<typeof Symbol>`
-- `Schema.BigInt` (interface) → Nothing to declare: write `typeof BigInt` after `const BigInt = v.bigint()`; the value type is `v.InferOutput<typeof BigInt>`
-- `Schema.Void` (interface) → Nothing to declare: write `typeof Void` after `const Void = v.void()`; the value type is `v.InferOutput<typeof Void>`
-- `Schema.ObjectKeyword` (interface) → Nothing to declare: write `typeof ObjectKeyword` after `const ObjectKeyword = v.custom<object>((x) => (typeof x === "object" && x !== null) || typeof x === "function")`; the value type is `v.InferOutput<typeof ObjectKeyword>`
-- `Schema.UniqueSymbol` (interface) → Nothing to declare: write `typeof UniqueSymbol` after `const UniqueSymbol = v.custom<typeof marker>((x) => x === marker)`; the value type is `v.InferOutput<typeof UniqueSymbol>`
-- `Schema.Struct` (namespace) → `v.InferOutput<typeof schema>` for the value type of a `Struct` schema; field and element types come from indexing it (`User["address"]`)
-- `Schema.Struct` (interface) → Nothing to declare: write `typeof Struct` after `const Struct = v.object({ id: v.string(), age: v.number() })`; the value type is `v.InferOutput<typeof Struct>`
-- `Schema.encodeKeys` (interface) → Nothing to declare: the type is inferred from what you write, `v.pipe(v.object({ user_id: v.string() }), v.transform(({ user_id }) => ({ userId: user_id })))`
-- `Schema.Record` (namespace) → `v.InferOutput<typeof schema>` for the value type of a `Record` schema; field and element types come from indexing it (`User["address"]`)
-- `Schema.$Record` → Nothing to declare: write `typeof Record` after `const Record = v.record(v.string(), v.number())`; the value type is `v.InferOutput<typeof Record>`
-- `Schema.StructWithRest` (namespace) → `v.InferOutput<typeof schema>` for the value type of a `StructWithRest` schema; field and element types come from indexing it (`User["address"]`)
-- `Schema.StructWithRest` (interface) → Nothing to declare: write `typeof StructWithRest` after `const StructWithRest = v.objectWithRest({ id: v.string() }, v.number())`; the value type is `v.InferOutput<typeof StructWithRest>`
-- `Schema.Tuple` (namespace) → `v.InferOutput<typeof schema>` for the value type of a `Tuple` schema; field and element types come from indexing it (`User["address"]`)
-- `Schema.Tuple` (interface) → Nothing to declare: write `typeof Tuple` after `const Tuple = v.tuple([v.string(), v.number()])`; the value type is `v.InferOutput<typeof Tuple>`
-- `Schema.TupleWithRest` (namespace) → `v.InferOutput<typeof schema>` for the value type of a `TupleWithRest` schema; field and element types come from indexing it (`User["address"]`)
-- `Schema.TupleWithRest` (interface) → Nothing to declare: write `typeof TupleWithRest` after `const TupleWithRest = v.tupleWithRest([v.string()], v.number())`; the value type is `v.InferOutput<typeof TupleWithRest>`
-- `Schema.$Array` → Nothing to declare: write `typeof Array` after `const Array = v.array(v.string())`; the value type is `v.InferOutput<typeof Array>`
-- `Schema.NonEmptyArray` (interface) → Nothing to declare: write `typeof NonEmptyArray` after `const NonEmptyArray = v.pipe(v.array(v.string()), v.minLength(1))`; the value type is `v.InferOutput<typeof NonEmptyArray>`
-- `Schema.ArrayEnsure` (interface) → Nothing to declare: write `typeof ArrayEnsure` after `const ArrayEnsure = v.pipe(v.unknown(), v.transform((x) => (Array.isArray(x) ? x : [x])), v.array(v.string()))`; the value type is `v.InferOutput<typeof ArrayEnsure>`
-- `Schema.UniqueArray` (interface) → Nothing to declare: write `typeof UniqueArray` after `const UniqueArray = v.pipe(v.array(v.string()), v.check((xs) => new Set(xs).size === xs.length, "duplicates"))`; the value type is `v.InferOutput<typeof UniqueArray>`
+- `Schema.toType` (interface) → Nothing to declare: the type is inferred from what you write, `type User = z.output<typeof UserSchema>`
+- `Schema.toEncoded` (interface) → Nothing to declare: the type is inferred from what you write, `type UserWire = z.input<typeof UserSchema>`
+- `Schema.Literal` (interface) → Nothing to declare: write `typeof Literal` after `const Literal = z.literal("active")`; the value type is `z.output<typeof Literal>`
+- `Schema.TemplateLiteral` (namespace) → `z.output<typeof schema>` for the value type of a `TemplateLiteral` schema; field and element types come from indexing it (`User["address"]`)
+- `Schema.TemplateLiteral` (interface) → Nothing to declare: write `typeof TemplateLiteral` after `const TemplateLiteral = z.string().check(z.regex(/^user_-?\d+(?:\.\d+)?$/))`; the value type is `z.output<typeof TemplateLiteral>`
+- `Schema.TemplateLiteralParser` (namespace) → `z.output<typeof schema>` for the value type of a `TemplateLiteralParser` schema; field and element types come from indexing it (`User["address"]`)
+- `Schema.TemplateLiteralParser` (interface) → Nothing to declare: write `typeof TemplateLiteralParser` after `const TemplateLiteralParser = z.pipe(z.string().check(z.regex(/^user_(\d+)$/)), z.transform((s) => ["user_", Number(s.slice(5))] as const))`; the value type is `z.output<typeof TemplateLiteralParser>`
+- `Schema.Enum` (interface) → Nothing to declare: write `typeof Enum` after `const Enum = z.enum(Direction)`; the value type is `z.output<typeof Enum>`
+- `Schema.Never` (interface) → Nothing to declare: write `typeof Never` after `const Never = z.never()`; the value type is `z.output<typeof Never>`
+- `Schema.Any` (interface) → Nothing to declare: write `typeof Any` after `const Any = z.any()`; the value type is `z.output<typeof Any>`
+- `Schema.Unknown` (interface) → Nothing to declare: write `typeof Unknown` after `const Unknown = z.unknown()`; the value type is `z.output<typeof Unknown>`
+- `Schema.Null` (interface) → Nothing to declare: write `typeof Null` after `const Null = z.null()`; the value type is `z.output<typeof Null>`
+- `Schema.Undefined` (interface) → Nothing to declare: write `typeof Undefined` after `const Undefined = z.undefined()`; the value type is `z.output<typeof Undefined>`
+- `Schema.String` (interface) → Nothing to declare: write `typeof String` after `const String = z.string()`; the value type is `z.output<typeof String>`
+- `Schema.StringForLiteralAutocomplete` (interface) → Nothing to declare: write `typeof StringForLiteralAutocomplete` after `const StringForLiteralAutocomplete = z.string() as unknown as StandardSchemaV1<unknown, "asc" | "desc" | (string & {})>`; the value type is `z.output<typeof StringForLiteralAutocomplete>`
+- `Schema.Number` (interface) → Nothing to declare: write `typeof Number` after `const Number = z.number()`; the value type is `z.output<typeof Number>`
+- `Schema.Boolean` (interface) → Nothing to declare: write `typeof Boolean` after `const Boolean = z.boolean()`; the value type is `z.output<typeof Boolean>`
+- `Schema.Symbol` (interface) → Nothing to declare: write `typeof Symbol` after `const Symbol = z.symbol()`; the value type is `z.output<typeof Symbol>`
+- `Schema.BigInt` (interface) → Nothing to declare: write `typeof BigInt` after `const BigInt = z.bigint()`; the value type is `z.output<typeof BigInt>`
+- `Schema.Void` (interface) → Nothing to declare: write `typeof Void` after `const Void = z.void()`; the value type is `z.output<typeof Void>`
+- `Schema.ObjectKeyword` (interface) → Nothing to declare: write `typeof ObjectKeyword` after `const ObjectKeyword = z.custom<object>((x) => (typeof x === "object" && x !== null) || typeof x === "function")`; the value type is `z.output<typeof ObjectKeyword>`
+- `Schema.UniqueSymbol` (interface) → Nothing to declare: write `typeof UniqueSymbol` after `const UniqueSymbol = z.custom<typeof marker>((x) => x === marker)`; the value type is `z.output<typeof UniqueSymbol>`
+- `Schema.Struct` (namespace) → `z.output<typeof schema>` for the value type of a `Struct` schema; field and element types come from indexing it (`User["address"]`)
+- `Schema.Struct` (interface) → Nothing to declare: write `typeof Struct` after `const Struct = z.object({ id: z.string(), age: z.number() })`; the value type is `z.output<typeof Struct>`
+- `Schema.encodeKeys` (interface) → Nothing to declare: the type is inferred from what you write, `z.pipe(z.object({ user_id: z.string() }), z.transform(({ user_id }) => ({ userId: user_id })))`
+- `Schema.Record` (namespace) → `z.output<typeof schema>` for the value type of a `Record` schema; field and element types come from indexing it (`User["address"]`)
+- `Schema.$Record` → Nothing to declare: write `typeof Record` after `const Record = z.record(z.string(), z.number())`; the value type is `z.output<typeof Record>`
+- `Schema.StructWithRest` (namespace) → `z.output<typeof schema>` for the value type of a `StructWithRest` schema; field and element types come from indexing it (`User["address"]`)
+- `Schema.StructWithRest` (interface) → Nothing to declare: write `typeof StructWithRest` after `const StructWithRest = z.catchall(z.object({ id: z.string() }), z.number())`; the value type is `z.output<typeof StructWithRest>`
+- `Schema.Tuple` (namespace) → `z.output<typeof schema>` for the value type of a `Tuple` schema; field and element types come from indexing it (`User["address"]`)
+- `Schema.Tuple` (interface) → Nothing to declare: write `typeof Tuple` after `const Tuple = z.tuple([z.string(), z.number()])`; the value type is `z.output<typeof Tuple>`
+- `Schema.TupleWithRest` (namespace) → `z.output<typeof schema>` for the value type of a `TupleWithRest` schema; field and element types come from indexing it (`User["address"]`)
+- `Schema.TupleWithRest` (interface) → Nothing to declare: write `typeof TupleWithRest` after `const TupleWithRest = z.tuple([z.string()], z.number())`; the value type is `z.output<typeof TupleWithRest>`
+- `Schema.$Array` → Nothing to declare: write `typeof Array` after `const Array = z.array(z.string())`; the value type is `z.output<typeof Array>`
+- `Schema.NonEmptyArray` (interface) → Nothing to declare: write `typeof NonEmptyArray` after `const NonEmptyArray = z.array(z.string()).check(z.minLength(1))`; the value type is `z.output<typeof NonEmptyArray>`
+- `Schema.ArrayEnsure` (interface) → Nothing to declare: write `typeof ArrayEnsure` after `const ArrayEnsure = z.pipe(z.pipe(z.unknown(), z.transform((x) => (Array.isArray(x) ? x : [x]))), z.array(z.string()))`; the value type is `z.output<typeof ArrayEnsure>`
+- `Schema.UniqueArray` (interface) → Nothing to declare: write `typeof UniqueArray` after `const UniqueArray = z.array(z.string()).check(z.refine((xs) => new Set(xs).size === xs.length, "duplicates"))`; the value type is `z.output<typeof UniqueArray>`
 - `Schema.mutable` (interface) → Nothing to declare: the type is inferred from what you write, `type Draft = { -readonly [K in keyof User]: User[K] }`
 - `Schema.mutable` (const) → `type Draft = { -readonly [K in keyof User]: User[K] }` (or just declare the field without `readonly`)
-- `Schema.Union` (interface) → Nothing to declare: write `typeof Union` after `const Union = v.union([v.string(), v.number()])`; the value type is `v.InferOutput<typeof Union>`
-- `Schema.Literals` (interface) → Nothing to declare: write `typeof Literals` after `const Literals = v.picklist(["draft", "active", "closed"])`; the value type is `v.InferOutput<typeof Literals>`
-- `Schema.NullOr` (interface) → Nothing to declare: write `typeof NullOr` after `const NullOr = v.nullable(v.string())`; the value type is `v.InferOutput<typeof NullOr>`
-- `Schema.UndefinedOr` (interface) → Nothing to declare: write `typeof UndefinedOr` after `const UndefinedOr = v.optional(v.string())`; the value type is `v.InferOutput<typeof UndefinedOr>`
-- `Schema.NullishOr` (interface) → Nothing to declare: write `typeof NullishOr` after `const NullishOr = v.nullish(v.string())`; the value type is `v.InferOutput<typeof NullishOr>`
-- `Schema.suspend` (interface) → Nothing to declare: the type is inferred from what you write, `const Node: v.GenericSchema<unknown, Node> = v.lazy(() => v.object({ value: v.number(), children: v.array(Node) }))`
-- `Schema.refine` (interface) → Nothing to declare: the type is inferred from what you write, `v.pipe(v.string(), v.check((s): s is `${number}px` => /^\d+px$/.test(s)))`
-- `Schema.brand` (interface) → Nothing to declare: the type is inferred from what you write, `v.pipe(v.string(), v.uuid(), v.brand("UserId"))`
+- `Schema.Union` (interface) → Nothing to declare: write `typeof Union` after `const Union = z.union([z.string(), z.number()])`; the value type is `z.output<typeof Union>`
+- `Schema.Literals` (interface) → Nothing to declare: write `typeof Literals` after `const Literals = z.enum(["draft", "active", "closed"])`; the value type is `z.output<typeof Literals>`
+- `Schema.NullOr` (interface) → Nothing to declare: write `typeof NullOr` after `const NullOr = z.nullable(z.string())`; the value type is `z.output<typeof NullOr>`
+- `Schema.UndefinedOr` (interface) → Nothing to declare: write `typeof UndefinedOr` after `const UndefinedOr = z.optional(z.string())`; the value type is `z.output<typeof UndefinedOr>`
+- `Schema.NullishOr` (interface) → Nothing to declare: write `typeof NullishOr` after `const NullishOr = z.nullish(z.string())`; the value type is `z.output<typeof NullishOr>`
+- `Schema.suspend` (interface) → Nothing to declare: the type is inferred from what you write, `const Node: z.ZodMiniType<unknown, Node> = z.lazy(() => z.object({ value: z.number(), children: z.array(Node) }))`
+- `Schema.refine` (interface) → Nothing to declare: the type is inferred from what you write, `z.string().check(z.refine((s), s, is)) `${number}px` => /^\d+px$/.test(s)))`
+- `Schema.brand` (interface) → Nothing to declare: the type is inferred from what you write, `z.uuid().brand<"UserId">()`
 - `Schema.middlewareDecoding` (interface) → Nothing to declare: the type is inferred from what you write, `recover(decode(User)(input), { ParseError: () => guestUser })`
-- `Schema.decodeTo` (interface) → Nothing to declare: the type is inferred from what you write, `v.pipe(v.string(), v.pipe(v.unknown(), v.transform(Number), v.number()), v.pipe(v.number(), v.integer()))`
-- `Schema.compose` → Nothing to declare: the type is inferred from what you write, `v.pipe(v.string(), v.pipe(v.unknown(), v.transform(Number), v.number()), v.pipe(v.number(), v.integer()))`
-- `Schema.WithoutConstructorDefault` → Nothing to write; a schema without `v.optional(S, default)` simply has none
-- `Schema.withConstructorDefault` (interface) → Nothing to declare: the type is inferred from what you write, `v.object({ role: v.optional(v.string(), "member") })`
-- `Schema.withDecodingDefaultKey` (interface) → Nothing to declare: the type is inferred from what you write, `v.object({ role: v.optional(v.string(), "member") })`
-- `Schema.withDecodingDefaultTypeKey` (interface) → Nothing to declare: the type is inferred from what you write, `v.object({ role: v.optional(v.string(), "member") })`
-- `Schema.withDecodingDefault` (interface) → Nothing to declare: the type is inferred from what you write, `v.object({ role: v.optional(v.string(), "member") })`
-- `Schema.withDecodingDefaultType` (interface) → Nothing to declare: the type is inferred from what you write, `v.object({ role: v.optional(v.string(), "member") })`
-- `Schema.tag` (interface) → Nothing to declare: the type is inferred from what you write, `v.literal("Circle")`
-- `Schema.TaggedStruct` (type) → Nothing to declare: write `typeof TaggedStruct` after `const TaggedStruct = v.object({ kind: v.literal("Circle"), radius: v.number() })`; the value type is `v.InferOutput<typeof TaggedStruct>`
-- `Schema.toTaggedUnion` (type) → Nothing to declare: the type is inferred from what you write, `v.variant("kind", [Circle, Square])`
-- `Schema.TaggedUnion` (interface) → Nothing to declare: write `typeof TaggedUnion` after `const TaggedUnion = v.variant("kind", [Circle, Square])`; the value type is `v.InferOutput<typeof TaggedUnion>`
-- `Schema.Opaque` (interface) → Nothing to declare: the type is inferred from what you write, `const UserSchema = v.object({ id: v.string() }); interface User extends v.InferOutput<typeof UserSchema> {}`
-- `Schema.instanceOf` (interface) → Nothing to declare: the type is inferred from what you write, `v.instance(Date)`
-- `Schema.Finite` (interface) → Nothing to declare: write `typeof Finite` after `const Finite = v.pipe(v.number(), v.finite())`; the value type is `v.InferOutput<typeof Finite>`
+- `Schema.decodeTo` (interface) → Nothing to declare: the type is inferred from what you write, `z.pipe(z.pipe(z.string(), z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())), z.int())`
+- `Schema.compose` → Nothing to declare: the type is inferred from what you write, `z.pipe(z.pipe(z.string(), z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())), z.int())`
+- `Schema.WithoutConstructorDefault` → Nothing to write; a schema without `z.optional(S)` simply has none
+- `Schema.withConstructorDefault` (interface) → Nothing to declare: the type is inferred from what you write, `z.object({ role: z.prefault(z.string(), "member") })`
+- `Schema.withDecodingDefaultKey` (interface) → Nothing to declare: the type is inferred from what you write, `z.object({ role: z.prefault(z.string(), "member") })`
+- `Schema.withDecodingDefaultTypeKey` (interface) → Nothing to declare: the type is inferred from what you write, `z.object({ role: z.prefault(z.string(), "member") })`
+- `Schema.withDecodingDefault` (interface) → Nothing to declare: the type is inferred from what you write, `z.object({ role: z.prefault(z.string(), "member") })`
+- `Schema.withDecodingDefaultType` (interface) → Nothing to declare: the type is inferred from what you write, `z.object({ role: z.prefault(z.string(), "member") })`
+- `Schema.tag` (interface) → Nothing to declare: the type is inferred from what you write, `z.literal("Circle")`
+- `Schema.TaggedStruct` (type) → Nothing to declare: write `typeof TaggedStruct` after `const TaggedStruct = z.object({ kind: z.literal("Circle"), radius: z.number() })`; the value type is `z.output<typeof TaggedStruct>`
+- `Schema.toTaggedUnion` (type) → Nothing to declare: the type is inferred from what you write, `z.discriminatedUnion("kind", [Circle, Square])`
+- `Schema.TaggedUnion` (interface) → Nothing to declare: write `typeof TaggedUnion` after `const TaggedUnion = z.discriminatedUnion("kind", [Circle, Square])`; the value type is `z.output<typeof TaggedUnion>`
+- `Schema.Opaque` (interface) → Nothing to declare: the type is inferred from what you write, `const UserSchema = z.object({ id: z.string() }); interface User extends z.output<typeof UserSchema> {}`
+- `Schema.instanceOf` (interface) → Nothing to declare: the type is inferred from what you write, `z.instanceof(Date)`
+- `Schema.Finite` (interface) → Nothing to declare: write `typeof Finite` after `const Finite = z.number()`; the value type is `z.output<typeof Finite>`
 - `Schema.makeIsGreaterThan` → `schema.refine((x) => compare(x, min) > 0)`
 - `Schema.makeIsGreaterThanOrEqualTo` → `schema.refine((x) => compare(x, min) >= 0)`
 - `Schema.makeIsLessThan` → `schema.refine((x) => compare(x, max) < 0)`
 - `Schema.makeIsLessThanOrEqualTo` → `schema.refine((x) => compare(x, max) <= 0)`
 - `Schema.makeIsBetween` → `schema.refine((x) => compare(x, min) >= 0 && compare(x, max) <= 0)`
 - `Schema.makeIsMultipleOf` → `schema.refine((x) => remainder(x, step) === zero)`
-- `Schema.Int` (interface) → Nothing to declare: write `typeof Int` after `const Int = v.pipe(v.number(), v.integer())`; the value type is `v.InferOutput<typeof Int>`
-- `Schema.Natural` (interface) → Nothing to declare: write `typeof Natural` after `const Natural = v.pipe(v.number(), v.integer(), v.minValue(0))`; the value type is `v.InferOutput<typeof Natural>`
-- `Schema.NonEmptyString` (interface) → Nothing to declare: write `typeof NonEmptyString` after `const NonEmptyString = v.pipe(v.string(), v.minLength(1))`; the value type is `v.InferOutput<typeof NonEmptyString>`
-- `Schema.Char` (interface) → Nothing to declare: write `typeof Char` after `const Char = v.pipe(v.string(), v.length(1))`; the value type is `v.InferOutput<typeof Char>`
-- `Schema.ErrorInstance` (interface) → Nothing to declare: write `typeof ErrorInstance` after `const ErrorInstance = v.instance(Error)`; the value type is `v.InferOutput<typeof ErrorInstance>`
-- `Schema.Defect` (interface) → Nothing to declare: write `typeof Defect` after `const Defect = v.pipe(v.unknown(), v.transform((e) => (e instanceof Error ? { name: e.name, message: e.message } : { message: String(e) })))`; the value type is `v.InferOutput<typeof Defect>`
-- `Schema.$ReadonlyMap` → Nothing to declare: write `typeof ReadonlyMap` after `const ReadonlyMap = v.map(v.string(), v.number())`; the value type is `v.InferOutput<typeof ReadonlyMap>`
+- `Schema.Int` (interface) → Nothing to declare: write `typeof Int` after `const Int = z.int()`; the value type is `z.output<typeof Int>`
+- `Schema.Natural` (interface) → Nothing to declare: write `typeof Natural` after `const Natural = z.int().check(z.gte(0))`; the value type is `z.output<typeof Natural>`
+- `Schema.NonEmptyString` (interface) → Nothing to declare: write `typeof NonEmptyString` after `const NonEmptyString = z.string().check(z.minLength(1))`; the value type is `z.output<typeof NonEmptyString>`
+- `Schema.Char` (interface) → Nothing to declare: write `typeof Char` after `const Char = z.string().check(z.length(1))`; the value type is `z.output<typeof Char>`
+- `Schema.ErrorInstance` (interface) → Nothing to declare: write `typeof ErrorInstance` after `const ErrorInstance = z.instanceof(Error)`; the value type is `z.output<typeof ErrorInstance>`
+- `Schema.Defect` (interface) → Nothing to declare: write `typeof Defect` after `const Defect = z.pipe(z.unknown(), z.transform((e) => (e instanceof Error ? { name: e.name, message: e.message } : { message: String(e) })))`; the value type is `z.output<typeof Defect>`
+- `Schema.$ReadonlyMap` → Nothing to declare: write `typeof ReadonlyMap` after `const ReadonlyMap = z.map(z.string(), z.number())`; the value type is `z.output<typeof ReadonlyMap>`
 - `Schema.ReadonlyMapIso` → `[...map]` (entries array) is the plain view of a `Map`
-- `Schema.$ReadonlySet` → Nothing to declare: write `typeof ReadonlySet` after `const ReadonlySet = v.set(v.string())`; the value type is `v.InferOutput<typeof ReadonlySet>`
+- `Schema.$ReadonlySet` → Nothing to declare: write `typeof ReadonlySet` after `const ReadonlySet = z.set(z.string())`; the value type is `z.output<typeof ReadonlySet>`
 - `Schema.ReadonlySetIso` → `[...set]` is the plain view of a `Set`
-- `Schema.RegExp` (interface) → Nothing to declare: write `typeof RegExp` after `const RegExp = v.instance(RegExp)`; the value type is `v.InferOutput<typeof RegExp>`
-- `Schema.URL` (interface) → Nothing to declare: write `typeof URL` after `const URL = v.instance(URL)`; the value type is `v.InferOutput<typeof URL>`
-- `Schema.URLFromString` (interface) → Nothing to declare: write `typeof URLFromString` after `const URLFromString = v.pipe(v.string(), v.url(), v.transform((s) => new URL(s)))`; the value type is `v.InferOutput<typeof URLFromString>`
-- `Schema.Date` (interface) → Nothing to declare: write `typeof Date` after `const Date = v.date()`; the value type is `v.InferOutput<typeof Date>`
-- `Schema.DateFromString` (interface) → Nothing to declare: write `typeof DateFromString` after `const DateFromString = v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => new Date(s)))`; the value type is `v.InferOutput<typeof DateFromString>`
-- `Schema.DateFromMillis` (interface) → Nothing to declare: write `typeof DateFromMillis` after `const DateFromMillis = v.pipe(v.number(), v.transform((ms) => new Date(ms)))`; the value type is `v.InferOutput<typeof DateFromMillis>`
-- `Schema.fromJsonString` (interface) → Nothing to declare: the type is inferred from what you write, `v.pipe(v.string(), v.transform((s) => JSON.parse(s)), Payload)`
-- `Schema.File` (interface) → Nothing to declare: write `typeof File` after `const File = v.file()`; the value type is `v.InferOutput<typeof File>`
-- `Schema.FormData` (interface) → Nothing to declare: write `typeof FormData` after `const FormData = v.instance(FormData)`; the value type is `v.InferOutput<typeof FormData>`
+- `Schema.RegExp` (interface) → Nothing to declare: write `typeof RegExp` after `const RegExp = z.instanceof(RegExp)`; the value type is `z.output<typeof RegExp>`
+- `Schema.URL` (interface) → Nothing to declare: write `typeof URL` after `const URL = z.instanceof(URL)`; the value type is `z.output<typeof URL>`
+- `Schema.URLFromString` (interface) → Nothing to declare: write `typeof URLFromString` after `const URLFromString = z.pipe(z.url(), z.transform((s) => new URL(s)))`; the value type is `z.output<typeof URLFromString>`
+- `Schema.Date` (interface) → Nothing to declare: write `typeof Date` after `const Date = z.date()`; the value type is `z.output<typeof Date>`
+- `Schema.DateFromString` (interface) → Nothing to declare: write `typeof DateFromString` after `const DateFromString = z.pipe(z.iso.datetime(), z.transform((s) => new Date(s)))`; the value type is `z.output<typeof DateFromString>`
+- `Schema.DateFromMillis` (interface) → Nothing to declare: write `typeof DateFromMillis` after `const DateFromMillis = z.pipe(z.number(), z.transform((ms) => new Date(ms)))`; the value type is `z.output<typeof DateFromMillis>`
+- `Schema.fromJsonString` (interface) → Nothing to declare: the type is inferred from what you write, `z.pipe(jsonText, Payload)`
+- `Schema.File` (interface) → Nothing to declare: write `typeof File` after `const File = z.file()`; the value type is `z.output<typeof File>`
+- `Schema.FormData` (interface) → Nothing to declare: write `typeof FormData` after `const FormData = z.instanceof(FormData)`; the value type is `z.output<typeof FormData>`
 - `Schema.fromFormData` (interface) → Nothing to declare: the type is inferred from what you write, `decode(SignupForm)(Object.fromEntries(formData))`
-- `Schema.URLSearchParams` (interface) → Nothing to declare: write `typeof URLSearchParams` after `const URLSearchParams = v.instance(URLSearchParams)`; the value type is `v.InferOutput<typeof URLSearchParams>`
+- `Schema.URLSearchParams` (interface) → Nothing to declare: write `typeof URLSearchParams` after `const URLSearchParams = z.instanceof(URLSearchParams)`; the value type is `z.output<typeof URLSearchParams>`
 - `Schema.fromURLSearchParams` (interface) → Nothing to declare: the type is inferred from what you write, `decode(Query)(Object.fromEntries(url.searchParams))`
-- `Schema.NumberFromString` (interface) → Nothing to declare: write `typeof NumberFromString` after `const NumberFromString = v.pipe(v.unknown(), v.transform(Number), v.number())`; the value type is `v.InferOutput<typeof NumberFromString>`
-- `Schema.FiniteFromString` (interface) → Nothing to declare: write `typeof FiniteFromString` after `const FiniteFromString = v.pipe(v.unknown(), v.transform(Number), v.number(), v.finite())`; the value type is `v.InferOutput<typeof FiniteFromString>`
-- `Schema.BigIntFromString` (interface) → Nothing to declare: write `typeof BigIntFromString` after `const BigIntFromString = v.pipe(v.unknown(), v.transform((x) => BigInt(x as string)), v.bigint())`; the value type is `v.InferOutput<typeof BigIntFromString>`
-- `Schema.Trimmed` (interface) → Nothing to declare: write `typeof Trimmed` after `const Trimmed = v.pipe(v.string(), v.check((s) => s === s.trim(), "untrimmed"))`; the value type is `v.InferOutput<typeof Trimmed>`
-- `Schema.Trim` (interface) → Nothing to declare: write `typeof Trim` after `const Trim = v.pipe(v.string(), v.trim())`; the value type is `v.InferOutput<typeof Trim>`
-- `Schema.StringFromBase64` (interface) → Nothing to declare: write `typeof StringFromBase64` after `const StringFromBase64 = v.pipe(v.string(), v.base64(), v.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s))))`; the value type is `v.InferOutput<typeof StringFromBase64>`
-- `Schema.StringFromBase64Url` (interface) → Nothing to declare: write `typeof StringFromBase64Url` after `const StringFromBase64Url = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]*={0,2}$/), v.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s, { alphabet: "base64url" }))))`; the value type is `v.InferOutput<typeof StringFromBase64Url>`
-- `Schema.StringFromHex` (interface) → Nothing to declare: write `typeof StringFromHex` after `const StringFromHex = v.pipe(v.string(), v.hexadecimal(), v.transform((s) => new TextDecoder().decode(Uint8Array.fromHex(s))))`; the value type is `v.InferOutput<typeof StringFromHex>`
-- `Schema.StringFromUriComponent` (interface) → Nothing to declare: write `typeof StringFromUriComponent` after `const StringFromUriComponent = v.pipe(v.string(), v.transform((s) => decodeURIComponent(s)))`; the value type is `v.InferOutput<typeof StringFromUriComponent>`
-- `Schema.BooleanFromBit` (interface) → Nothing to declare: write `typeof BooleanFromBit` after `const BooleanFromBit = v.pipe(v.union([v.literal(0), v.literal(1)]), v.transform((bit) => bit === 1))`; the value type is `v.InferOutput<typeof BooleanFromBit>`
-- `Schema.Uint8Array` (interface) → Nothing to declare: write `typeof Uint8Array` after `const Uint8Array = v.instance(Uint8Array)`; the value type is `v.InferOutput<typeof Uint8Array>`
-- `Schema.Uint8ArrayFromBase64` (interface) → Nothing to declare: write `typeof Uint8ArrayFromBase64` after `const Uint8ArrayFromBase64 = v.pipe(v.string(), v.base64(), v.transform((s) => Uint8Array.fromBase64(s)))`; the value type is `v.InferOutput<typeof Uint8ArrayFromBase64>`
-- `Schema.Uint8ArrayFromBase64Url` (interface) → Nothing to declare: write `typeof Uint8ArrayFromBase64Url` after `const Uint8ArrayFromBase64Url = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]*={0,2}$/), v.transform((s) => Uint8Array.fromBase64(s, { alphabet: "base64url" })))`; the value type is `v.InferOutput<typeof Uint8ArrayFromBase64Url>`
-- `Schema.Uint8ArrayFromHex` (interface) → Nothing to declare: write `typeof Uint8ArrayFromHex` after `const Uint8ArrayFromHex = v.pipe(v.string(), v.hexadecimal(), v.transform((s) => Uint8Array.fromHex(s)))`; the value type is `v.InferOutput<typeof Uint8ArrayFromHex>`
-- `Schema.ByteSize` (interface) → Nothing to declare: write `typeof ByteSize` after `const ByteSize = v.pipe(v.number(), v.integer(), v.minValue(0))`; the value type is `v.InferOutput<typeof ByteSize>`
-- `Schema.ByteSize` (const) → `v.pipe(v.number(), v.integer(), v.minValue(0))`
-- `Schema.ByteSizeFromString` (interface) → Nothing to declare: write `typeof ByteSizeFromString` after `const ByteSizeFromString = v.pipe(v.string(), v.regex(/^\d+(\.\d+)?\s?(B|kB|MB|GB|KiB|MiB|GiB)$/), v.transform(parseBytes))`; the value type is `v.InferOutput<typeof ByteSizeFromString>`
-- `Schema.ByteSizeFromString` (const) → `v.pipe(v.string(), v.regex(/^\d+(\.\d+)?\s?(B|kB|MB|GB|KiB|MiB|GiB)$/), v.transform(parseBytes))`
-- `Schema.ByteSizeFromBigInt` (interface) → Nothing to declare: write `typeof ByteSizeFromBigInt` after `const ByteSizeFromBigInt = v.pipe(v.bigint(), v.minValue(0n))`; the value type is `v.InferOutput<typeof ByteSizeFromBigInt>`
-- `Schema.ByteSizeFromBigInt` (const) → `v.pipe(v.bigint(), v.minValue(0n))`
-- `Schema.ByteSizeFromNumber` (interface) → Nothing to declare: write `typeof ByteSizeFromNumber` after `const ByteSizeFromNumber = v.pipe(v.number(), v.integer(), v.minValue(0))`; the value type is `v.InferOutput<typeof ByteSizeFromNumber>`
-- `Schema.ByteSizeFromNumber` (const) → `v.pipe(v.number(), v.integer(), v.minValue(0))`
-- `Schema.CauseReason` (interface) → Nothing to declare: write `typeof CauseReason` after `const CauseReason = v.variant("name", [NotFoundWire, ForbiddenWire])`; the value type is `v.InferOutput<typeof CauseReason>`
-- `Schema.CauseReasonIso` → `{ name: "NotFound", id }`: a `Tagged` failure is already plain data
-- `Schema.CauseReason` (function) → `v.variant("name", [NotFoundWire, ForbiddenWire])`
-- `Schema.Cause` (interface) → Nothing to declare: write `typeof Cause` after `const Cause = v.variant("name", [NotFoundWire, ForbiddenWire])`; the value type is `v.InferOutput<typeof Cause>`
+- `Schema.NumberFromString` (interface) → Nothing to declare: write `typeof NumberFromString` after `const NumberFromString = z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())`; the value type is `z.output<typeof NumberFromString>`
+- `Schema.FiniteFromString` (interface) → Nothing to declare: write `typeof FiniteFromString` after `const FiniteFromString = z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())`; the value type is `z.output<typeof FiniteFromString>`
+- `Schema.BigIntFromString` (interface) → Nothing to declare: write `typeof BigIntFromString` after `const BigIntFromString = z.pipe(z.pipe(z.unknown(), z.transform((x) => BigInt(x as string))), z.bigint())`; the value type is `z.output<typeof BigIntFromString>`
+- `Schema.Trimmed` (interface) → Nothing to declare: write `typeof Trimmed` after `const Trimmed = z.string().check(z.refine((s) => s === s.trim(), "untrimmed"))`; the value type is `z.output<typeof Trimmed>`
+- `Schema.Trim` (interface) → Nothing to declare: write `typeof Trim` after `const Trim = z.string().check(z.trim())`; the value type is `z.output<typeof Trim>`
+- `Schema.StringFromBase64` (interface) → Nothing to declare: write `typeof StringFromBase64` after `const StringFromBase64 = z.pipe(z.base64(), z.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s))))`; the value type is `z.output<typeof StringFromBase64>`
+- `Schema.StringFromBase64Url` (interface) → Nothing to declare: write `typeof StringFromBase64Url` after `const StringFromBase64Url = z.pipe(z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/)), z.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s, { alphabet: "base64url" }))))`; the value type is `z.output<typeof StringFromBase64Url>`
+- `Schema.StringFromHex` (interface) → Nothing to declare: write `typeof StringFromHex` after `const StringFromHex = z.pipe(z.hex(), z.transform((s) => new TextDecoder().decode(Uint8Array.fromHex(s))))`; the value type is `z.output<typeof StringFromHex>`
+- `Schema.StringFromUriComponent` (interface) → Nothing to declare: write `typeof StringFromUriComponent` after `const StringFromUriComponent = z.pipe(z.string(), z.transform((s) => decodeURIComponent(s)))`; the value type is `z.output<typeof StringFromUriComponent>`
+- `Schema.BooleanFromBit` (interface) → Nothing to declare: write `typeof BooleanFromBit` after `const BooleanFromBit = z.pipe(z.union([z.literal(0), z.literal(1)]), z.transform((bit) => bit === 1))`; the value type is `z.output<typeof BooleanFromBit>`
+- `Schema.Uint8Array` (interface) → Nothing to declare: write `typeof Uint8Array` after `const Uint8Array = z.instanceof(Uint8Array)`; the value type is `z.output<typeof Uint8Array>`
+- `Schema.Uint8ArrayFromBase64` (interface) → Nothing to declare: write `typeof Uint8ArrayFromBase64` after `const Uint8ArrayFromBase64 = z.pipe(z.base64(), z.transform((s) => Uint8Array.fromBase64(s)))`; the value type is `z.output<typeof Uint8ArrayFromBase64>`
+- `Schema.Uint8ArrayFromBase64Url` (interface) → Nothing to declare: write `typeof Uint8ArrayFromBase64Url` after `const Uint8ArrayFromBase64Url = z.pipe(z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/)), z.transform((s) => Uint8Array.fromBase64(s, { alphabet: "base64url" })))`; the value type is `z.output<typeof Uint8ArrayFromBase64Url>`
+- `Schema.Uint8ArrayFromHex` (interface) → Nothing to declare: write `typeof Uint8ArrayFromHex` after `const Uint8ArrayFromHex = z.pipe(z.hex(), z.transform((s) => Uint8Array.fromHex(s)))`; the value type is `z.output<typeof Uint8ArrayFromHex>`
+- `Schema.ByteSize` (interface) → Nothing to declare: write `typeof ByteSize` after `const ByteSize = z.int().check(z.gte(0))`; the value type is `z.output<typeof ByteSize>`
+- `Schema.ByteSize` (const) → `z.int().check(z.gte(0))`
+- `Schema.ByteSizeFromString` (interface) → Nothing to declare: write `typeof ByteSizeFromString` after `const ByteSizeFromString = z.pipe(z.string().check(z.regex(/^\d+(\.\d+)?\s?(B|kB|MB|GB|KiB|MiB|GiB)$/)), z.transform(parseBytes))`; the value type is `z.output<typeof ByteSizeFromString>`
+- `Schema.ByteSizeFromString` (const) → `z.pipe(z.string().check(z.regex(/^\d+(\.\d+)?\s?(B|kB|MB|GB|KiB|MiB|GiB)$/)), z.transform(parseBytes))`
+- `Schema.ByteSizeFromBigInt` (interface) → Nothing to declare: write `typeof ByteSizeFromBigInt` after `const ByteSizeFromBigInt = z.bigint().check(z.gte(0n))`; the value type is `z.output<typeof ByteSizeFromBigInt>`
+- `Schema.ByteSizeFromBigInt` (const) → `z.bigint().check(z.gte(0n))`
+- `Schema.ByteSizeFromNumber` (interface) → Nothing to declare: write `typeof ByteSizeFromNumber` after `const ByteSizeFromNumber = z.int().check(z.gte(0))`; the value type is `z.output<typeof ByteSizeFromNumber>`
+- `Schema.ByteSizeFromNumber` (const) → `z.int().check(z.gte(0))`
+- `Schema.CauseReason` (interface) → Nothing to declare: write `typeof CauseReason` after `const CauseReason = z.discriminatedUnion("name", [NotFoundWire, ForbiddenWire])`; the value type is `z.output<typeof CauseReason>`
+- `Schema.CauseReasonIso` → `{ name: "NotFound", id }`: a `NamedError` failure is already plain data
+- `Schema.CauseReason` (function) → `z.discriminatedUnion("name", [NotFoundWire, ForbiddenWire])`
+- `Schema.Cause` (interface) → Nothing to declare: write `typeof Cause` after `const Cause = z.discriminatedUnion("name", [NotFoundWire, ForbiddenWire])`; the value type is `z.output<typeof Cause>`
 - `Schema.CauseIso` → `{ name: "NotFound", id }`
-- `Schema.Cause` (function) → `v.variant("name", [NotFoundWire, ForbiddenWire])`
-- `Schema.Chunk` (interface) → Nothing to declare: write `typeof Chunk` after `const Chunk = v.array(v.string())`; the value type is `v.InferOutput<typeof Chunk>`
+- `Schema.Cause` (function) → `z.discriminatedUnion("name", [NotFoundWire, ForbiddenWire])`
+- `Schema.Chunk` (interface) → Nothing to declare: write `typeof Chunk` after `const Chunk = z.array(z.string())`; the value type is `z.output<typeof Chunk>`
 - `Schema.ChunkIso` → `readonly T[]`
-- `Schema.Chunk` (function) → `v.array(v.string())`
-- `Schema.DateTimeUtc` (interface) → Nothing to declare: write `typeof DateTimeUtc` after `const DateTimeUtc = v.instance(Temporal.Instant)`; the value type is `v.InferOutput<typeof DateTimeUtc>`
-- `Schema.DateTimeUtcFromDate` (interface) → Nothing to declare: write `typeof DateTimeUtcFromDate` after `const DateTimeUtcFromDate = v.pipe(v.date(), v.transform((d) => Temporal.Instant.fromEpochMilliseconds(d.getTime())))`; the value type is `v.InferOutput<typeof DateTimeUtcFromDate>`
-- `Schema.DateTimeUtcFromString` (interface) → Nothing to declare: write `typeof DateTimeUtcFromString` after `const DateTimeUtcFromString = v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => Temporal.Instant.from(s)))`; the value type is `v.InferOutput<typeof DateTimeUtcFromString>`
-- `Schema.DateTimeUtcFromHttpDate` (interface) → Nothing to declare: write `typeof DateTimeUtcFromHttpDate` after `const DateTimeUtcFromHttpDate = v.pipe(v.string(), v.transform((s) => new Date(s)), v.check((d) => !Number.isNaN(d.getTime())))`; the value type is `v.InferOutput<typeof DateTimeUtcFromHttpDate>`
-- `Schema.DateTimeUtcFromMillis` (interface) → Nothing to declare: write `typeof DateTimeUtcFromMillis` after `const DateTimeUtcFromMillis = v.pipe(v.number(), v.transform((ms) => Temporal.Instant.fromEpochMilliseconds(ms)))`; the value type is `v.InferOutput<typeof DateTimeUtcFromMillis>`
-- `Schema.TimeZoneOffset` (interface) → Nothing to declare: write `typeof TimeZoneOffset` after `const TimeZoneOffset = v.pipe(v.number(), v.integer(), v.minValue(-64_800_000), v.maxValue(64_800_000))`; the value type is `v.InferOutput<typeof TimeZoneOffset>`
-- `Schema.TimeZoneNamed` (interface) → Nothing to declare: write `typeof TimeZoneNamed` after `const TimeZoneNamed = v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z), "unknown time zone"))`; the value type is `v.InferOutput<typeof TimeZoneNamed>`
-- `Schema.TimeZoneNamedFromString` (interface) → Nothing to declare: write `typeof TimeZoneNamedFromString` after `const TimeZoneNamedFromString = v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z), "unknown time zone"))`; the value type is `v.InferOutput<typeof TimeZoneNamedFromString>`
-- `Schema.TimeZone` (interface) → Nothing to declare: write `typeof TimeZone` after `const TimeZone = v.union([v.pipe(v.string(), v.regex(/^[+-]\d{2}:\d{2}$/)), v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z)))])`; the value type is `v.InferOutput<typeof TimeZone>`
-- `Schema.TimeZoneFromString` (interface) → Nothing to declare: write `typeof TimeZoneFromString` after `const TimeZoneFromString = v.union([v.pipe(v.string(), v.regex(/^[+-]\d{2}:\d{2}$/)), v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z)))])`; the value type is `v.InferOutput<typeof TimeZoneFromString>`
-- `Schema.DateTimeZoned` (interface) → Nothing to declare: write `typeof DateTimeZoned` after `const DateTimeZoned = v.instance(Temporal.ZonedDateTime)`; the value type is `v.InferOutput<typeof DateTimeZoned>`
-- `Schema.DateTimeZonedFromString` (interface) → Nothing to declare: write `typeof DateTimeZonedFromString` after `const DateTimeZonedFromString = v.pipe(v.string(), v.transform((s) => Temporal.ZonedDateTime.from(s)))`; the value type is `v.InferOutput<typeof DateTimeZonedFromString>`
-- `Schema.Port` (interface) → Nothing to declare: write `typeof Port` after `const Port = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535))`; the value type is `v.InferOutput<typeof Port>`
-- `Schema.Duration` (interface) → Nothing to declare: write `typeof Duration` after `const Duration = v.pipe(v.number(), v.minValue(0))`; the value type is `v.InferOutput<typeof Duration>`
-- `Schema.DurationFromString` (interface) → Nothing to declare: write `typeof DurationFromString` after `const DurationFromString = v.pipe(v.string(), v.transform((s) => ms(s)))`; the value type is `v.InferOutput<typeof DurationFromString>`
-- `Schema.DurationFromNanos` (interface) → Nothing to declare: write `typeof DurationFromNanos` after `const DurationFromNanos = v.pipe(v.bigint(), v.transform((ns) => Number(ns / 1_000_000n)))`; the value type is `v.InferOutput<typeof DurationFromNanos>`
-- `Schema.DurationFromMillis` (interface) → Nothing to declare: write `typeof DurationFromMillis` after `const DurationFromMillis = v.pipe(v.number(), v.minValue(0))`; the value type is `v.InferOutput<typeof DurationFromMillis>`
-- `Schema.DurationFromIsoString` (interface) → Nothing to declare: write `typeof DurationFromIsoString` after `const DurationFromIsoString = v.pipe(v.string(), v.regex(/^-?P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?!$)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/))`; the value type is `v.InferOutput<typeof DurationFromIsoString>`
-- `Schema.Exit` (interface) → Nothing to declare: write `typeof Exit` after `const Exit = v.variant("ok", [v.object({ ok: v.literal(true), value: Value }), v.object({ ok: v.literal(false), error: Failure })])`; the value type is `v.InferOutput<typeof Exit>`
+- `Schema.Chunk` (function) → `z.array(z.string())`
+- `Schema.DateTimeUtc` (interface) → Nothing to declare: write `typeof DateTimeUtc` after `const DateTimeUtc = z.instanceof(Temporal.Instant)`; the value type is `z.output<typeof DateTimeUtc>`
+- `Schema.DateTimeUtcFromDate` (interface) → Nothing to declare: write `typeof DateTimeUtcFromDate` after `const DateTimeUtcFromDate = z.pipe(z.date(), z.transform((d) => Temporal.Instant.fromEpochMilliseconds(d.getTime())))`; the value type is `z.output<typeof DateTimeUtcFromDate>`
+- `Schema.DateTimeUtcFromString` (interface) → Nothing to declare: write `typeof DateTimeUtcFromString` after `const DateTimeUtcFromString = z.pipe(z.iso.datetime(), z.transform((s) => Temporal.Instant.from(s)))`; the value type is `z.output<typeof DateTimeUtcFromString>`
+- `Schema.DateTimeUtcFromHttpDate` (interface) → Nothing to declare: write `typeof DateTimeUtcFromHttpDate` after `const DateTimeUtcFromHttpDate = z.pipe(z.string(), z.transform((s) => new Date(s))).check(z.refine((d) => !Number.isNaN(d.getTime())))`; the value type is `z.output<typeof DateTimeUtcFromHttpDate>`
+- `Schema.DateTimeUtcFromMillis` (interface) → Nothing to declare: write `typeof DateTimeUtcFromMillis` after `const DateTimeUtcFromMillis = z.pipe(z.number(), z.transform((ms) => Temporal.Instant.fromEpochMilliseconds(ms)))`; the value type is `z.output<typeof DateTimeUtcFromMillis>`
+- `Schema.TimeZoneOffset` (interface) → Nothing to declare: write `typeof TimeZoneOffset` after `const TimeZoneOffset = z.int().check(z.gte(-64_800_000), z.lte(64_800_000))`; the value type is `z.output<typeof TimeZoneOffset>`
+- `Schema.TimeZoneNamed` (interface) → Nothing to declare: write `typeof TimeZoneNamed` after `const TimeZoneNamed = z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z), "unknown time zone"))`; the value type is `z.output<typeof TimeZoneNamed>`
+- `Schema.TimeZoneNamedFromString` (interface) → Nothing to declare: write `typeof TimeZoneNamedFromString` after `const TimeZoneNamedFromString = z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z), "unknown time zone"))`; the value type is `z.output<typeof TimeZoneNamedFromString>`
+- `Schema.TimeZone` (interface) → Nothing to declare: write `typeof TimeZone` after `const TimeZone = z.union([z.string().check(z.regex(/^[+-]\d{2}:\d{2}$/)), z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z)))])`; the value type is `z.output<typeof TimeZone>`
+- `Schema.TimeZoneFromString` (interface) → Nothing to declare: write `typeof TimeZoneFromString` after `const TimeZoneFromString = z.union([z.string().check(z.regex(/^[+-]\d{2}:\d{2}$/)), z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z)))])`; the value type is `z.output<typeof TimeZoneFromString>`
+- `Schema.DateTimeZoned` (interface) → Nothing to declare: write `typeof DateTimeZoned` after `const DateTimeZoned = z.instanceof(Temporal.ZonedDateTime)`; the value type is `z.output<typeof DateTimeZoned>`
+- `Schema.DateTimeZonedFromString` (interface) → Nothing to declare: write `typeof DateTimeZonedFromString` after `const DateTimeZonedFromString = z.pipe(z.string(), z.transform((s) => Temporal.ZonedDateTime.from(s)))`; the value type is `z.output<typeof DateTimeZonedFromString>`
+- `Schema.Port` (interface) → Nothing to declare: write `typeof Port` after `const Port = z.int().check(z.gte(0), z.lte(65_535))`; the value type is `z.output<typeof Port>`
+- `Schema.Duration` (interface) → Nothing to declare: write `typeof Duration` after `const Duration = z.number().check(z.gte(0))`; the value type is `z.output<typeof Duration>`
+- `Schema.DurationFromString` (interface) → Nothing to declare: write `typeof DurationFromString` after `const DurationFromString = z.pipe(z.string(), z.transform((s) => ms(s)))`; the value type is `z.output<typeof DurationFromString>`
+- `Schema.DurationFromNanos` (interface) → Nothing to declare: write `typeof DurationFromNanos` after `const DurationFromNanos = z.pipe(z.bigint(), z.transform((ns) => Number(ns / 1_000_000n)))`; the value type is `z.output<typeof DurationFromNanos>`
+- `Schema.DurationFromMillis` (interface) → Nothing to declare: write `typeof DurationFromMillis` after `const DurationFromMillis = z.number().check(z.gte(0))`; the value type is `z.output<typeof DurationFromMillis>`
+- `Schema.DurationFromIsoString` (interface) → Nothing to declare: write `typeof DurationFromIsoString` after `const DurationFromIsoString = z.string().check(z.regex(/^-?P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?!$)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/))`; the value type is `z.output<typeof DurationFromIsoString>`
+- `Schema.Exit` (interface) → Nothing to declare: write `typeof Exit` after `const Exit = z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), value: Value }), z.object({ ok: z.literal(false), error: Failure })])`; the value type is `z.output<typeof Exit>`
 - `Schema.ExitIso` → `Result<A, E>` is already plain data: `{ ok: true, value } | { ok: false, error }`
-- `Schema.Exit` (function) → `v.variant("ok", [v.object({ ok: v.literal(true), value: Value }), v.object({ ok: v.literal(false), error: Failure })])`
-- `Schema.HashMap` (interface) → Nothing to declare: write `typeof HashMap` after `const HashMap = v.map(v.string(), v.number())`; the value type is `v.InferOutput<typeof HashMap>`
+- `Schema.Exit` (function) → `z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), value: Value }), z.object({ ok: z.literal(false), error: Failure })])`
+- `Schema.HashMap` (interface) → Nothing to declare: write `typeof HashMap` after `const HashMap = z.map(z.string(), z.number())`; the value type is `z.output<typeof HashMap>`
 - `Schema.HashMapIso` → `[...map]`
-- `Schema.HashMap` (function) → `v.map(v.string(), v.number())`
-- `Schema.HashSet` (interface) → Nothing to declare: write `typeof HashSet` after `const HashSet = v.set(v.string())`; the value type is `v.InferOutput<typeof HashSet>`
+- `Schema.HashMap` (function) → `z.map(z.string(), z.number())`
+- `Schema.HashSet` (interface) → Nothing to declare: write `typeof HashSet` after `const HashSet = z.set(z.string())`; the value type is `z.output<typeof HashSet>`
 - `Schema.HashSetIso` → `[...set]`
-- `Schema.HashSet` (function) → `v.set(v.string())`
-- `Schema.Option` (interface) → Nothing to declare: write `typeof Option` after `const Option = v.optional(v.string())`; the value type is `v.InferOutput<typeof Option>`
+- `Schema.HashSet` (function) → `z.set(z.string())`
+- `Schema.Option` (interface) → Nothing to declare: write `typeof Option` after `const Option = z.optional(z.string())`; the value type is `z.output<typeof Option>`
 - `Schema.OptionIso` → `T | undefined`
-- `Schema.Option` (function) → `v.optional(v.string())`
-- `Schema.OptionFromNullOr` (interface) → Nothing to declare: write `typeof OptionFromNullOr` after `const OptionFromNullOr = v.pipe(v.nullable(v.string()), v.transform((x) => x ?? undefined))`; the value type is `v.InferOutput<typeof OptionFromNullOr>`
-- `Schema.OptionFromNullOr` (function) → `v.pipe(v.nullable(v.string()), v.transform((x) => x ?? undefined))`
-- `Schema.OptionFromUndefinedOr` (interface) → Nothing to declare: write `typeof OptionFromUndefinedOr` after `const OptionFromUndefinedOr = v.optional(v.string())`; the value type is `v.InferOutput<typeof OptionFromUndefinedOr>`
-- `Schema.OptionFromUndefinedOr` (function) → `v.optional(v.string())`
-- `Schema.OptionFromNullishOr` (interface) → Nothing to declare: write `typeof OptionFromNullishOr` after `const OptionFromNullishOr = v.pipe(v.nullish(v.string()), v.transform((x) => x ?? undefined))`; the value type is `v.InferOutput<typeof OptionFromNullishOr>`
-- `Schema.OptionFromNullishOr` (function) → `v.pipe(v.nullish(v.string()), v.transform((x) => x ?? undefined))`
-- `Schema.OptionFromOptionalKey` (interface) → Nothing to declare: write `typeof OptionFromOptionalKey` after `const OptionFromOptionalKey = v.optional(v.string())`; the value type is `v.InferOutput<typeof OptionFromOptionalKey>`
-- `Schema.OptionFromOptionalKey` (function) → `v.optional(v.string())`
-- `Schema.OptionFromOptional` (interface) → Nothing to declare: write `typeof OptionFromOptional` after `const OptionFromOptional = v.optional(v.string())`; the value type is `v.InferOutput<typeof OptionFromOptional>`
-- `Schema.OptionFromOptional` (function) → `v.optional(v.string())`
-- `Schema.OptionFromOptionalNullOr` (interface) → Nothing to declare: write `typeof OptionFromOptionalNullOr` after `const OptionFromOptionalNullOr = v.pipe(v.nullish(v.string()), v.transform((x) => x ?? undefined))`; the value type is `v.InferOutput<typeof OptionFromOptionalNullOr>`
-- `Schema.OptionFromOptionalNullOr` (function) → `v.pipe(v.nullish(v.string()), v.transform((x) => x ?? undefined))`
-- `Schema.Redacted` (interface) → Nothing to declare: write `typeof Redacted` after `const Redacted = v.pipe(v.string(), v.transform((s) => redacted(s)))`; the value type is `v.InferOutput<typeof Redacted>`
-- `Schema.RedactedFromValue` (interface) → Nothing to declare: write `typeof RedactedFromValue` after `const RedactedFromValue = v.pipe(v.string(), v.transform((s) => redacted(s)))`; the value type is `v.InferOutput<typeof RedactedFromValue>`
-- `Schema.Result` (interface) → Nothing to declare: write `typeof Result` after `const Result = v.variant("ok", [v.object({ ok: v.literal(true), value: Value }), v.object({ ok: v.literal(false), error: Failure })])`; the value type is `v.InferOutput<typeof Result>`
+- `Schema.Option` (function) → `z.optional(z.string())`
+- `Schema.OptionFromNullOr` (interface) → Nothing to declare: write `typeof OptionFromNullOr` after `const OptionFromNullOr = z.pipe(z.nullable(z.string()), z.transform((x) => x ?? undefined))`; the value type is `z.output<typeof OptionFromNullOr>`
+- `Schema.OptionFromNullOr` (function) → `z.pipe(z.nullable(z.string()), z.transform((x) => x ?? undefined))`
+- `Schema.OptionFromUndefinedOr` (interface) → Nothing to declare: write `typeof OptionFromUndefinedOr` after `const OptionFromUndefinedOr = z.optional(z.string())`; the value type is `z.output<typeof OptionFromUndefinedOr>`
+- `Schema.OptionFromUndefinedOr` (function) → `z.optional(z.string())`
+- `Schema.OptionFromNullishOr` (interface) → Nothing to declare: write `typeof OptionFromNullishOr` after `const OptionFromNullishOr = z.pipe(z.nullish(z.string()), z.transform((x) => x ?? undefined))`; the value type is `z.output<typeof OptionFromNullishOr>`
+- `Schema.OptionFromNullishOr` (function) → `z.pipe(z.nullish(z.string()), z.transform((x) => x ?? undefined))`
+- `Schema.OptionFromOptionalKey` (interface) → Nothing to declare: write `typeof OptionFromOptionalKey` after `const OptionFromOptionalKey = z.optional(z.string())`; the value type is `z.output<typeof OptionFromOptionalKey>`
+- `Schema.OptionFromOptionalKey` (function) → `z.optional(z.string())`
+- `Schema.OptionFromOptional` (interface) → Nothing to declare: write `typeof OptionFromOptional` after `const OptionFromOptional = z.optional(z.string())`; the value type is `z.output<typeof OptionFromOptional>`
+- `Schema.OptionFromOptional` (function) → `z.optional(z.string())`
+- `Schema.OptionFromOptionalNullOr` (interface) → Nothing to declare: write `typeof OptionFromOptionalNullOr` after `const OptionFromOptionalNullOr = z.pipe(z.nullish(z.string()), z.transform((x) => x ?? undefined))`; the value type is `z.output<typeof OptionFromOptionalNullOr>`
+- `Schema.OptionFromOptionalNullOr` (function) → `z.pipe(z.nullish(z.string()), z.transform((x) => x ?? undefined))`
+- `Schema.Redacted` (interface) → Nothing to declare: write `typeof Redacted` after `const Redacted = z.pipe(z.string(), z.transform((s) => redacted(s)))`; the value type is `z.output<typeof Redacted>`
+- `Schema.RedactedFromValue` (interface) → Nothing to declare: write `typeof RedactedFromValue` after `const RedactedFromValue = z.pipe(z.string(), z.transform((s) => redacted(s)))`; the value type is `z.output<typeof RedactedFromValue>`
+- `Schema.Result` (interface) → Nothing to declare: write `typeof Result` after `const Result = z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), value: Value }), z.object({ ok: z.literal(false), error: Failure })])`; the value type is `z.output<typeof Result>`
 - `Schema.ResultIso` → `Result<A, E>` is already plain data
-- `Schema.Result` (function) → `v.variant("ok", [v.object({ ok: v.literal(true), value: Value }), v.object({ ok: v.literal(false), error: Failure })])`
-- `Schema.Class` (interface) → Nothing to declare: the type is inferred from what you write, `const User = v.object({ id: v.string(), name: v.string() }); type User = v.InferOutput<typeof User>;`
+- `Schema.Result` (function) → `z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), value: Value }), z.object({ ok: z.literal(false), error: Failure })])`
+- `Schema.Class` (interface) → Nothing to declare: the type is inferred from what you write, `const User = z.object({ id: z.string(), name: z.string() }); type User = z.output<typeof User>;`
 - `Schema.makeClassTrusted` → `const user: User = { id, name }` (a typed object literal skips validation by definition)
 - `Schema.toRepresentation` → `toJsonSchema(User)`
 - `Schema.toCodecJson` (interface) → Nothing to declare: the type is inferred from what you write, `const user = await use(decode(User)(JSON.parse(text)))`
 - `Schema.toCodecIso` → `{ ...user, address: { ...user.address, city } }` (or `structuredClone` plus assignment)
 - `Schema.StringTree` → Nothing to declare: the type is inferred from what you write, `type StringTree = string | undefined | StringTree[] | { [k: string]: StringTree }`
 - `Schema.toCodecStringTree` (interface) → Nothing to declare: the type is inferred from what you write, `await use(decode(Form)(Object.fromEntries(formData)))`
-- `Schema.toCodecArrayFromSingle` (interface) → Nothing to declare: the type is inferred from what you write, `v.pipe(v.unknown(), v.transform((x) => (Array.isArray(x) ? x : [x])), v.array(Item))`
-- `Schema.toCodecGoJson` (interface) → Nothing to declare: the type is inferred from what you write, `v.pipe(v.nullable(v.array(Item)), v.transform((xs) => xs ?? []))`
+- `Schema.toCodecArrayFromSingle` (interface) → Nothing to declare: the type is inferred from what you write, `z.pipe(z.pipe(z.unknown(), z.transform((x) => (Array.isArray(x) ? x : [x]))), z.array(Item))`
+- `Schema.toCodecGoJson` (interface) → Nothing to declare: the type is inferred from what you write, `z.pipe(z.nullable(z.array(Item)), z.transform((xs) => xs ?? []))`
 - `Schema.toIso` → `{ ...user, address: { ...user.address, city } }` (or `structuredClone` plus assignment)
 - `Schema.toIsoSource` → `{ ...user, address: { ...user.address, city } }` (or `structuredClone` plus assignment)
 - `Schema.toIsoFocus` → `{ ...user, address: { ...user.address, city } }` (or `structuredClone` plus assignment)
 - `Schema.overrideToCodecIso` (interface) → Nothing to declare: the type is inferred from what you write, `{ ...user, address: { ...user.address, city } }`
 - `Schema.overrideToCodecIso` (function) → `{ ...user, address: { ...user.address, city } }` (or `structuredClone` plus assignment)
 - `Schema.Tree` (type) → Nothing to declare: the type is inferred from what you write, `const tree = <T>(leaf: v.GenericSchema<unknown, T>): v.GenericSchema<unknown, Tree<T>> => v.lazy(() => v.union([leaf, v.array(tree(leaf)), v.record(v.string(), tree(leaf))]))`
-- `Schema.TreeRecord` → Nothing to declare: write `typeof TreeRecord` after `const TreeRecord = v.record(v.string(), tree(leaf))`; the value type is `v.InferOutput<typeof TreeRecord>`
-- `Schema.Json` (type) → Nothing to declare: write `typeof Json` after `const Json = v.pipe(v.string(), v.parseJson())`; the value type is `v.InferOutput<typeof Json>`
-- `Schema.JsonArray` → Nothing to declare: write `typeof JsonArray` after `const JsonArray = v.array(v.pipe(v.string(), v.parseJson()))`; the value type is `v.InferOutput<typeof JsonArray>`
-- `Schema.JsonObject` (interface) → Nothing to declare: write `typeof JsonObject` after `const JsonObject = v.record(v.string(), v.pipe(v.string(), v.parseJson()))`; the value type is `v.InferOutput<typeof JsonObject>`
-- `Schema.MutableJson` (type) → Nothing to declare: write `typeof MutableJson` after `const MutableJson = v.pipe(v.string(), v.parseJson())`; the value type is `v.InferOutput<typeof MutableJson>`
-- `Schema.MutableJsonArray` → Nothing to declare: write `typeof MutableJsonArray` after `const MutableJsonArray = v.array(v.pipe(v.string(), v.parseJson()))`; the value type is `v.InferOutput<typeof MutableJsonArray>`
-- `Schema.MutableJsonObject` → Nothing to declare: write `typeof MutableJsonObject` after `const MutableJsonObject = v.record(v.string(), v.pipe(v.string(), v.parseJson()))`; the value type is `v.InferOutput<typeof MutableJsonObject>`
+- `Schema.TreeRecord` → Nothing to declare: write `typeof TreeRecord` after `const TreeRecord = z.record(z.string(), tree(leaf))`; the value type is `z.output<typeof TreeRecord>`
+- `Schema.Json` (type) → Nothing to declare: write `typeof Json` after `const Json = jsonText`; the value type is `z.output<typeof Json>`
+- `Schema.JsonArray` → Nothing to declare: write `typeof JsonArray` after `const JsonArray = z.array(jsonText)`; the value type is `z.output<typeof JsonArray>`
+- `Schema.JsonObject` (interface) → Nothing to declare: write `typeof JsonObject` after `const JsonObject = z.record(z.string(), jsonText)`; the value type is `z.output<typeof JsonObject>`
+- `Schema.MutableJson` (type) → Nothing to declare: write `typeof MutableJson` after `const MutableJson = jsonText`; the value type is `z.output<typeof MutableJson>`
+- `Schema.MutableJsonArray` → Nothing to declare: write `typeof MutableJsonArray` after `const MutableJsonArray = z.array(jsonText)`; the value type is `z.output<typeof MutableJsonArray>`
+- `Schema.MutableJsonObject` → Nothing to declare: write `typeof MutableJsonObject` after `const MutableJsonObject = z.record(z.string(), jsonText)`; the value type is `z.output<typeof MutableJsonObject>`
 
 **The platform already does it** (`platform`, 4)
 
@@ -1908,460 +1910,460 @@ Seven hundred and nine exports, including a schema for IPv6 unique-local address
 - `Schema.BottomLazyWithoutNew` → `StandardSchemaV1<Input, Output>`
 - `Schema.BottomLazy` → `StandardSchemaV1<Input, Output>`
 - `Schema.declareConstructor` (function) → `const boxOf = <T>(item: StandardSchemaV1<unknown, T>) => v.custom<Box<T>>((x) => x instanceof Box)`
-- `Schema.declare` (function) → `v.custom<Money>((x) => x instanceof Money)`
-- `Schema.annotate` → `v.pipe(v.string(), v.metadata({ title: "Email", description: "Login address" }))`
-- `Schema.annotateEncoded` → `v.pipe(v.string(), v.metadata({ description: "ISO date on the wire" }), v.transform((s) => new Date(s)))`
-- `Schema.annotateKey` → `v.object({ email: v.pipe(v.string(), v.description("Login address")) })`
+- `Schema.declare` (function) → `z.custom<Money>((x) => x instanceof Money)`
+- `Schema.annotate` → `z.string().check(z.meta({ title: "Email", description: "Login address" }))`
+- `Schema.annotateEncoded` → `z.pipe(z.string().check(z.meta({ description: "ISO date on the wire" })), z.transform((s) => new Date(s)))`
+- `Schema.annotateKey` → `z.object({ email: z.string().check(z.describe("Login address")) })`
 - `Schema.Top` → `StandardSchemaV1` (any schema)
 - `Schema.Constraint` → `<S extends StandardSchemaV1>(schema: S) => …`
 - `Schema.ConstraintCodec` → `<S extends StandardSchemaV1<Wire, Value>>(schema: S) => …`
 - `Schema.ConstraintDecoder` → `<S extends StandardSchemaV1<unknown, Value>>(schema: S) => …`
-- `Schema.Schema` (namespace) → `v.InferOutput<typeof User>` (output), `v.InferInput<typeof User>` (input); validator-neutral: `StandardSchemaV1.InferOutput<typeof User>`
+- `Schema.Schema` (namespace) → `z.output<typeof User>` (output), `z.input<typeof User>` (input); validator-neutral: `StandardSchemaV1.InferOutput<typeof User>`
 - `Schema.Schema` (interface) → `StandardSchemaV1<unknown, User>`
 - `Schema.Codec` (namespace) → `StandardSchemaV1.InferInput<typeof User>` / `StandardSchemaV1.InferOutput<typeof User>`
 - `Schema.Codec` (interface) → `StandardSchemaV1<UserWire, User>` for the decode side; encode side: Q-C08-11
 - `Schema.Decoder` → `StandardSchemaV1<unknown, User>`, or after `decode`: `(input: unknown) => Op<User, ParseError>`
 - `Schema.is` → `!("issues" in (await User["~standard"].validate(x)))`
-- `Schema.asserts` → `const user = v.parse(User, x)`
+- `Schema.asserts` → `const user = z.parse(User, x)`
 - `Schema.decodeUnknownResult` → `const r = await User["~standard"].validate(input)`
 - `Schema.decodeResult` → `const r = await User["~standard"].validate(input)`
-- `Schema.decodeUnknownSync` → `const user = v.parse(User, input)`
-- `Schema.decodeSync` → `const user = v.parse(User, input)`
+- `Schema.decodeUnknownSync` → `const user = z.parse(User, input)`
+- `Schema.decodeSync` → `const user = z.parse(User, input)`
 - `Schema.isSchema` → `typeof (x as any)?.["~standard"]?.validate === "function"`
-- `Schema.optionalKey` (const) → `v.object({ nick: v.optional(v.string()) })`
-- `Schema.requiredKey` → `v.required(v.object({ nick: v.optional(v.string()) }))`
-- `Schema.optional` (const) → `v.object({ nick: v.optional(v.string()) })`
-- `Schema.required` → `v.required(v.object({ nick: v.optional(v.string()) }))`
-- `Schema.toType` (const) → `type User = v.InferOutput<typeof UserSchema>`
-- `Schema.toEncoded` (const) → `type UserWire = v.InferInput<typeof UserSchema>`
-- `Schema.Literal` (function) → `v.literal("active")`
-- `Schema.TemplateLiteral` (function) → `v.pipe(v.string(), v.regex(/^user_-?\d+(?:\.\d+)?$/))`
-- `Schema.TemplateLiteralParser` (function) → `v.pipe(v.string(), v.regex(/^user_(\d+)$/), v.transform((s) => ["user_", Number(s.slice(5))] as const))`
-- `Schema.Enum` (function) → `v.enum(Direction)`
-- `Schema.Never` (const) → `v.never()`
-- `Schema.Any` (const) → `v.any()`
-- `Schema.Unknown` (const) → `v.unknown()`
-- `Schema.Null` (const) → `v.null()`
-- `Schema.Undefined` (const) → `v.undefined()`
-- `Schema.String` (const) → `v.string()`
-- `Schema.StringForLiteralAutocomplete` (const) → `v.string() as unknown as StandardSchemaV1<unknown, "asc" | "desc" | (string & {})>`
-- `Schema.Number` (const) → `v.number()`
-- `Schema.Boolean` (const) → `v.boolean()`
-- `Schema.Symbol` (const) → `v.symbol()`
-- `Schema.BigInt` (const) → `v.bigint()`
-- `Schema.Void` (const) → `v.void()`
-- `Schema.ObjectKeyword` (const) → `v.custom<object>((x) => (typeof x === "object" && x !== null) || typeof x === "function")`
-- `Schema.UniqueSymbol` (function) → `v.custom<typeof marker>((x) => x === marker)`
-- `Schema.Struct` (function) → `v.object({ id: v.string(), age: v.number() })`
-- `Schema.fieldsAssign` → `Base.extend({ createdAt: v.date() })`
-- `Schema.encodeKeys` (function) → `v.pipe(v.object({ user_id: v.string() }), v.transform(({ user_id }) => ({ userId: user_id })))`
+- `Schema.optionalKey` (const) → `z.object({ nick: z.optional(z.string()) })`
+- `Schema.requiredKey` → `z.required(z.object({ nick: z.optional(z.string()) }))`
+- `Schema.optional` (const) → `z.object({ nick: z.optional(z.string()) })`
+- `Schema.required` → `z.required(z.object({ nick: z.optional(z.string()) }))`
+- `Schema.toType` (const) → `type User = z.output<typeof UserSchema>`
+- `Schema.toEncoded` (const) → `type UserWire = z.input<typeof UserSchema>`
+- `Schema.Literal` (function) → `z.literal("active")`
+- `Schema.TemplateLiteral` (function) → `z.string().check(z.regex(/^user_-?\d+(?:\.\d+)?$/))`
+- `Schema.TemplateLiteralParser` (function) → `z.pipe(z.string().check(z.regex(/^user_(\d+)$/)), z.transform((s) => ["user_", Number(s.slice(5))] as const))`
+- `Schema.Enum` (function) → `z.enum(Direction)`
+- `Schema.Never` (const) → `z.never()`
+- `Schema.Any` (const) → `z.any()`
+- `Schema.Unknown` (const) → `z.unknown()`
+- `Schema.Null` (const) → `z.null()`
+- `Schema.Undefined` (const) → `z.undefined()`
+- `Schema.String` (const) → `z.string()`
+- `Schema.StringForLiteralAutocomplete` (const) → `z.string() as unknown as StandardSchemaV1<unknown, "asc" | "desc" | (string & {})>`
+- `Schema.Number` (const) → `z.number()`
+- `Schema.Boolean` (const) → `z.boolean()`
+- `Schema.Symbol` (const) → `z.symbol()`
+- `Schema.BigInt` (const) → `z.bigint()`
+- `Schema.Void` (const) → `z.void()`
+- `Schema.ObjectKeyword` (const) → `z.custom<object>((x) => (typeof x === "object" && x !== null) || typeof x === "function")`
+- `Schema.UniqueSymbol` (function) → `z.custom<typeof marker>((x) => x === marker)`
+- `Schema.Struct` (function) → `z.object({ id: z.string(), age: z.number() })`
+- `Schema.fieldsAssign` → `Base.extend({ createdAt: z.date() })`
+- `Schema.encodeKeys` (function) → `z.pipe(z.object({ user_id: z.string() }), z.transform(({ user_id }) => ({ userId: user_id })))`
 - `Schema.extendTo` → `Base.transform((u) => ({ ...u, displayName: u.first + " " + u.last }))`
-- `Schema.Record` (function) → `v.record(v.string(), v.number())`
-- `Schema.StructWithRest` (function) → `v.objectWithRest({ id: v.string() }, v.number())`
-- `Schema.Tuple` (function) → `v.tuple([v.string(), v.number()])`
-- `Schema.TupleWithRest` (function) → `v.tupleWithRest([v.string()], v.number())`
-- `Schema.Array` → `v.array(v.string())`
-- `Schema.withArrayLengthConstraints` → `v.pipe(v.array(v.string()), v.minLength(1), v.maxLength(10))`
-- `Schema.NonEmptyArray` (const) → `v.pipe(v.array(v.string()), v.minLength(1))`
-- `Schema.ArrayEnsure` (function) → `v.pipe(v.unknown(), v.transform((x) => (Array.isArray(x) ? x : [x])), v.array(v.string()))`
-- `Schema.UniqueArray` (function) → `v.pipe(v.array(v.string()), v.check((xs) => new Set(xs).size === xs.length, "duplicates"))`
-- `Schema.Union` (function) → `v.union([v.string(), v.number()])`
-- `Schema.Literals` (function) → `v.picklist(["draft", "active", "closed"])`
-- `Schema.NullOr` (const) → `v.nullable(v.string())`
-- `Schema.UndefinedOr` (const) → `v.optional(v.string())`
-- `Schema.NullishOr` (const) → `v.nullish(v.string())`
-- `Schema.suspend` (function) → `const Node: v.GenericSchema<unknown, Node> = v.lazy(() => v.object({ value: v.number(), children: v.array(Node) }))`
-- `Schema.check` → `v.pipe(v.number(), v.check((n) => n % 2 === 0, "must be even"))`
-- `Schema.refine` (function) → `v.pipe(v.string(), v.check((s): s is `${number}px` => /^\d+px$/.test(s)))`
-- `Schema.brand` (function) → `v.pipe(v.string(), v.uuid(), v.brand("UserId"))`
-- `Schema.fromBrand` → `v.pipe(v.string(), v.uuid(), v.brand("UserId"))`
-- `Schema.catchDecoding` → `v.fallback(v.number(), 0)`
-- `Schema.catchDecodingWithContext` → `v.fallback(v.number(), 0)`
-- `Schema.decodeTo` (function) → `v.pipe(v.string(), v.pipe(v.unknown(), v.transform(Number), v.number()), v.pipe(v.number(), v.integer()))`
-- `Schema.linkDecoding` → `v.pipe(v.string(), v.transform((s) => s.split(",")))`
-- `Schema.TrueLiterals` → `v.pipe(v.picklist(['true', 'false', '1', '0', 'yes', 'no', 'on', 'off']), v.transform((s) => ['true', '1', 'yes', 'on'].includes(s)))`
-- `Schema.FalseLiterals` → `v.pipe(v.picklist(['true', 'false', '1', '0', 'yes', 'no', 'on', 'off']), v.transform((s) => ['true', '1', 'yes', 'on'].includes(s)))`
-- `Schema.BooleanLiterals` → `v.pipe(v.picklist(['true', 'false', '1', '0', 'yes', 'no', 'on', 'off']), v.transform((s) => ['true', '1', 'yes', 'on'].includes(s)))`
-- `Schema.decode` → `v.pipe(v.string(), v.transform((s) => s.split(",")))`
-- `Schema.withConstructorDefault` (function) → `v.object({ role: v.optional(v.string(), "member") })`
-- `Schema.DecodingDefaultOptions` → `v.optional(S, value)` vs `.prefault(value)` (default applied before or after parsing)
-- `Schema.withDecodingDefaultKey` (function) → `v.object({ role: v.optional(v.string(), "member") })`
-- `Schema.withDecodingDefaultTypeKey` (function) → `v.object({ role: v.optional(v.string(), "member") })`
-- `Schema.withDecodingDefault` (function) → `v.object({ role: v.optional(v.string(), "member") })`
-- `Schema.withDecodingDefaultType` (function) → `v.object({ role: v.optional(v.string(), "member") })`
-- `Schema.tag` (function) → `v.literal("Circle")`
-- `Schema.tagDefaultOmit` → `v.optional(v.literal("Circle"), "Circle")`
-- `Schema.TaggedStruct` (function) → `v.object({ kind: v.literal("Circle"), radius: v.number() })`
-- `Schema.toTaggedUnion` (function) → `v.variant("kind", [Circle, Square])`
-- `Schema.TaggedUnion` (function) → `v.variant("kind", [Circle, Square])`
-- `Schema.Opaque` (function) → `const UserSchema = v.object({ id: v.string() }); interface User extends v.InferOutput<typeof UserSchema> {}`
-- `Schema.instanceOf` (function) → `v.instance(Date)`
-- `Schema.link` → `v.pipe(v.string(), v.transform((s) => s.split(",")))`
-- `Schema.makeFilter` → `v.pipe(v.string(), v.check((s) => s.length % 2 === 0, "even length expected"))`
-- `Schema.FilterIssue` → The issue you report from a refinement: `ctx.addIssue({ message, path })`, or the message string of `v.check(pred, message)`
-- `Schema.FilterOutput` → `boolean` returned from `v.check((x) => …)`
-- `Schema.makeFilterGroup` → `v.pipe(v.string(), v.minLength(8), v.regex(/[A-Z]/), v.regex(/\d/))`
-- `Schema.isTrimmed` → `v.pipe(v.string(), v.check((s) => s === s.trim(), "untrimmed"))`
-- `Schema.isPattern` → `v.pipe(v.string(), v.regex(/^[a-z0-9-]+$/))`
-- `Schema.isStringFinite` → `v.pipe(v.string(), v.check((s) => s.trim() !== "" && Number.isFinite(Number(s))))`
-- `Schema.isStringBigInt` → `v.pipe(v.string(), v.regex(/^-?\d+$/))`
-- `Schema.isStringSymbol` → `v.pipe(v.string(), v.regex(/^Symbol\((.*)\)$/))`
-- `Schema.isUUID` → `v.uuid()`
-- `Schema.isGUID` → `v.pipe(v.string(), v.uuid())`
-- `Schema.isULID` → `v.ulid()`
-- `Schema.isAscii` → `v.pipe(v.string(), v.regex(/^[\x00-\x7F]*$/))`
-- `Schema.isBase64` → `v.base64()`
-- `Schema.isBase64Url` → `v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]*={0,2}$/))`
-- `Schema.isStartingWith` → `v.pipe(v.string(), v.startsWith("sk_"))`
-- `Schema.isEndingWith` → `v.pipe(v.string(), v.endsWith(".json"))`
-- `Schema.isIncluding` → `v.pipe(v.string(), v.includes("@"))`
-- `Schema.isUppercased` → `v.pipe(v.string(), v.check((s) => s === s.toUpperCase(), 'must be upper case'))`
-- `Schema.isLowercased` → `v.pipe(v.string(), v.check((s) => s === s.toLowerCase(), 'must be lower case'))`
-- `Schema.isCapitalized` → `v.pipe(v.string(), v.check((s) => s[0] === s[0]?.toUpperCase()))`
-- `Schema.isUncapitalized` → `v.pipe(v.string(), v.check((s) => s[0] === s[0]?.toLowerCase()))`
-- `Schema.Finite` (const) → `v.pipe(v.number(), v.finite())`
-- `Schema.isFinite` → `v.pipe(v.number(), v.finite())`
-- `Schema.isGreaterThan` → `v.pipe(v.number(), v.gtValue(0))`
-- `Schema.isGreaterThanOrEqualTo` → `v.pipe(v.number(), v.minValue(0))`
-- `Schema.isLessThan` → `v.pipe(v.number(), v.ltValue(100))`
-- `Schema.isLessThanOrEqualTo` → `v.pipe(v.number(), v.maxValue(100))`
-- `Schema.isBetween` → `v.pipe(v.number(), v.minValue(1), v.maxValue(100))`
-- `Schema.isMultipleOf` → `v.pipe(v.number(), v.multipleOf(5))`
-- `Schema.isInt` → `v.pipe(v.number(), v.integer())`
-- `Schema.Int` (const) → `v.pipe(v.number(), v.integer())`
-- `Schema.Natural` (const) → `v.pipe(v.number(), v.integer(), v.minValue(0))`
-- `Schema.isInt32` → `v.pipe(v.number(), v.integer(), v.minValue(-(2 ** 31)), v.maxValue(2 ** 31 - 1))`
-- `Schema.isUint32` → `v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(2 ** 32 - 1))`
-- `Schema.isGreaterThanDate` → `v.pipe(v.date(), v.check((d) => d > after))`
-- `Schema.isGreaterThanOrEqualToDate` → `v.pipe(v.date(), v.minValue(from))`
-- `Schema.isLessThanDate` → `v.pipe(v.date(), v.check((d) => d < before))`
-- `Schema.isLessThanOrEqualToDate` → `v.pipe(v.date(), v.maxValue(to))`
-- `Schema.isBetweenDate` → `v.pipe(v.date(), v.minValue(from), v.maxValue(to))`
-- `Schema.isGreaterThanBigInt` → `v.pipe(v.bigint(), v.gtValue(0n))`
-- `Schema.isGreaterThanOrEqualToBigInt` → `v.pipe(v.bigint(), v.minValue(0n))`
-- `Schema.isLessThanBigInt` → `v.pipe(v.bigint(), v.ltValue(100n))`
-- `Schema.isLessThanOrEqualToBigInt` → `v.pipe(v.bigint(), v.maxValue(100n))`
-- `Schema.isBetweenBigInt` → `v.pipe(v.bigint(), v.minValue(1n), v.maxValue(100n))`
-- `Schema.isMinLength` → `v.pipe(v.string(), v.minLength(3))`
-- `Schema.isNonEmpty` → `v.pipe(v.array(v.string()), v.minLength(1))`
-- `Schema.isMaxLength` → `v.pipe(v.string(), v.maxLength(64))`
-- `Schema.isBetweenLength` → `v.pipe(v.string(), v.minLength(3), v.maxLength(64))`
-- `Schema.isMinCodePoints` → `v.pipe(v.string(), v.check((s) => [...s].length >= 3))`
-- `Schema.isMaxCodePoints` → `v.pipe(v.string(), v.check((s) => [...s].length <= 64))`
-- `Schema.isBetweenCodePoints` → `v.pipe(v.string(), v.check((s) => { const n = [...s].length; return n >= 3 && n <= 64; }))`
-- `Schema.isMinSize` → `v.pipe(v.set(v.string()), v.minSize(1))`
-- `Schema.isMaxSize` → `v.pipe(v.set(v.string()), v.maxSize(10))`
-- `Schema.isBetweenSize` → `v.pipe(v.set(v.string()), v.minSize(1), v.maxSize(10))`
-- `Schema.isMinProperties` → `v.pipe(v.record(v.string(), v.unknown()), v.check((o) => Object.keys(o).length >= 1))`
-- `Schema.isMaxProperties` → `v.pipe(v.record(v.string(), v.unknown()), v.check((o) => Object.keys(o).length <= 20))`
-- `Schema.isBetweenProperties` → `v.pipe(v.record(v.string(), v.unknown()), v.check((o) => { const n = Object.keys(o).length; return n >= 1 && n <= 20; }))`
-- `Schema.isPropertyNames` → `v.record(v.pipe(v.string(), v.regex(/^[a-z_]+$/)), v.unknown())`
-- `Schema.isUnique` → `v.pipe(v.array(v.string()), v.check((xs) => new Set(xs).size === xs.length, "duplicates"))`
-- `Schema.isUniqueKey` → `v.pipe(v.array(Item), v.check((xs) => new Set(xs.map((x) => x.id)).size === xs.length, "duplicate id"))`
-- `Schema.NonEmptyString` (const) → `v.pipe(v.string(), v.minLength(1))`
-- `Schema.Char` (const) → `v.pipe(v.string(), v.length(1))`
-- `Schema.ErrorInstance` (function) → `v.instance(Error)`
-- `Schema.Defect` (function) → `v.pipe(v.unknown(), v.transform((e) => (e instanceof Error ? { name: e.name, message: e.message } : { message: String(e) })))`
-- `Schema.ReadonlyMap` → `v.map(v.string(), v.number())`
-- `Schema.ReadonlySet` → `v.set(v.string())`
-- `Schema.RegExp` (const) → `v.instance(RegExp)`
-- `Schema.URL` (const) → `v.instance(URL)`
-- `Schema.URLFromString` (const) → `v.pipe(v.string(), v.url(), v.transform((s) => new URL(s)))`
-- `Schema.Date` (const) → `v.date()`
-- `Schema.DateFromString` (const) → `v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => new Date(s)))`
-- `Schema.DateFromMillis` (const) → `v.pipe(v.number(), v.transform((ms) => new Date(ms)))`
-- `Schema.fromJsonString` (function) → `v.pipe(v.string(), v.transform((s) => JSON.parse(s)), Payload)`
-- `Schema.UnknownFromJsonString` → `v.pipe(v.string(), v.transform((s): unknown => JSON.parse(s)))`
-- `Schema.File` (const) → `v.file()`
-- `Schema.FormData` (const) → `v.instance(FormData)`
+- `Schema.Record` (function) → `z.record(z.string(), z.number())`
+- `Schema.StructWithRest` (function) → `z.catchall(z.object({ id: z.string() }), z.number())`
+- `Schema.Tuple` (function) → `z.tuple([z.string(), z.number()])`
+- `Schema.TupleWithRest` (function) → `z.tuple([z.string()], z.number())`
+- `Schema.Array` → `z.array(z.string())`
+- `Schema.withArrayLengthConstraints` → `z.array(z.string()).check(z.minLength(1), z.maxLength(10))`
+- `Schema.NonEmptyArray` (const) → `z.array(z.string()).check(z.minLength(1))`
+- `Schema.ArrayEnsure` (function) → `z.pipe(z.pipe(z.unknown(), z.transform((x) => (Array.isArray(x) ? x : [x]))), z.array(z.string()))`
+- `Schema.UniqueArray` (function) → `z.array(z.string()).check(z.refine((xs) => new Set(xs).size === xs.length, "duplicates"))`
+- `Schema.Union` (function) → `z.union([z.string(), z.number()])`
+- `Schema.Literals` (function) → `z.enum(["draft", "active", "closed"])`
+- `Schema.NullOr` (const) → `z.nullable(z.string())`
+- `Schema.UndefinedOr` (const) → `z.optional(z.string())`
+- `Schema.NullishOr` (const) → `z.nullish(z.string())`
+- `Schema.suspend` (function) → `const Node: z.ZodMiniType<unknown, Node> = z.lazy(() => z.object({ value: z.number(), children: z.array(Node) }))`
+- `Schema.check` → `z.number().check(z.refine((n) => n % 2 === 0, "must be even"))`
+- `Schema.refine` (function) → `z.string().check(z.refine((s), s, is)) `${number}px` => /^\d+px$/.test(s)))`
+- `Schema.brand` (function) → `z.uuid().brand<"UserId">()`
+- `Schema.fromBrand` → `z.uuid().brand<"UserId">()`
+- `Schema.catchDecoding` → `z.catch(z.number(), 0)`
+- `Schema.catchDecodingWithContext` → `z.catch(z.number(), 0)`
+- `Schema.decodeTo` (function) → `z.pipe(z.pipe(z.string(), z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())), z.int())`
+- `Schema.linkDecoding` → `z.pipe(z.string(), z.transform((s) => s.split(",")))`
+- `Schema.TrueLiterals` → `z.pipe(z.enum(['true', 'false', '1', '0', 'yes', 'no', 'on', 'off']), z.transform((s) => ['true', '1', 'yes', 'on'].includes(s)))`
+- `Schema.FalseLiterals` → `z.pipe(z.enum(['true', 'false', '1', '0', 'yes', 'no', 'on', 'off']), z.transform((s) => ['true', '1', 'yes', 'on'].includes(s)))`
+- `Schema.BooleanLiterals` → `z.pipe(z.enum(['true', 'false', '1', '0', 'yes', 'no', 'on', 'off']), z.transform((s) => ['true', '1', 'yes', 'on'].includes(s)))`
+- `Schema.decode` → `z.pipe(z.string(), z.transform((s) => s.split(",")))`
+- `Schema.withConstructorDefault` (function) → `z.object({ role: z.prefault(z.string(), "member") })`
+- `Schema.DecodingDefaultOptions` → `z.prefault(S, value)` vs `.prefault(value)` (default applied before or after parsing)
+- `Schema.withDecodingDefaultKey` (function) → `z.object({ role: z.prefault(z.string(), "member") })`
+- `Schema.withDecodingDefaultTypeKey` (function) → `z.object({ role: z.prefault(z.string(), "member") })`
+- `Schema.withDecodingDefault` (function) → `z.object({ role: z.prefault(z.string(), "member") })`
+- `Schema.withDecodingDefaultType` (function) → `z.object({ role: z.prefault(z.string(), "member") })`
+- `Schema.tag` (function) → `z.literal("Circle")`
+- `Schema.tagDefaultOmit` → `z.prefault(z.literal("Circle"), "Circle")`
+- `Schema.TaggedStruct` (function) → `z.object({ kind: z.literal("Circle"), radius: z.number() })`
+- `Schema.toTaggedUnion` (function) → `z.discriminatedUnion("kind", [Circle, Square])`
+- `Schema.TaggedUnion` (function) → `z.discriminatedUnion("kind", [Circle, Square])`
+- `Schema.Opaque` (function) → `const UserSchema = z.object({ id: z.string() }); interface User extends z.output<typeof UserSchema> {}`
+- `Schema.instanceOf` (function) → `z.instanceof(Date)`
+- `Schema.link` → `z.pipe(z.string(), z.transform((s) => s.split(",")))`
+- `Schema.makeFilter` → `z.string().check(z.refine((s) => s.length % 2 === 0, "even length expected"))`
+- `Schema.FilterIssue` → The issue you report from a refinement: `ctx.addIssue({ message, path })`, or the message string of `z.refine(pred, message)`
+- `Schema.FilterOutput` → `boolean` returned from `z.refine((x) =>)`
+- `Schema.makeFilterGroup` → `z.string().check(z.minLength(8), z.regex(/[A-Z]/), z.regex(/\d/))`
+- `Schema.isTrimmed` → `z.string().check(z.refine((s) => s === s.trim(), "untrimmed"))`
+- `Schema.isPattern` → `z.string().check(z.regex(/^[a-z0-9-]+$/))`
+- `Schema.isStringFinite` → `z.string().check(z.refine((s) => s.trim() !== "" && Number.isFinite(Number(s))))`
+- `Schema.isStringBigInt` → `z.string().check(z.regex(/^-?\d+$/))`
+- `Schema.isStringSymbol` → `z.string().check(z.regex(/^Symbol\((.*)\)$/))`
+- `Schema.isUUID` → `z.uuid()`
+- `Schema.isGUID` → `z.uuid()`
+- `Schema.isULID` → `z.ulid()`
+- `Schema.isAscii` → `z.string().check(z.regex(/^[\x00-\x7F]*$/))`
+- `Schema.isBase64` → `z.base64()`
+- `Schema.isBase64Url` → `z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/))`
+- `Schema.isStartingWith` → `z.string().check(z.startsWith("sk_"))`
+- `Schema.isEndingWith` → `z.string().check(z.endsWith(".json"))`
+- `Schema.isIncluding` → `z.string().check(z.includes("@"))`
+- `Schema.isUppercased` → `z.string().check(z.refine((s) => s === s.toUpperCase(), 'must be upper case'))`
+- `Schema.isLowercased` → `z.string().check(z.refine((s) => s === s.toLowerCase(), 'must be lower case'))`
+- `Schema.isCapitalized` → `z.string().check(z.refine((s) => s[0] === s[0]?.toUpperCase()))`
+- `Schema.isUncapitalized` → `z.string().check(z.refine((s) => s[0] === s[0]?.toLowerCase()))`
+- `Schema.Finite` (const) → `z.number()`
+- `Schema.isFinite` → `z.number()`
+- `Schema.isGreaterThan` → `z.number().check(z.gt(0))`
+- `Schema.isGreaterThanOrEqualTo` → `z.number().check(z.gte(0))`
+- `Schema.isLessThan` → `z.number().check(z.lt(100))`
+- `Schema.isLessThanOrEqualTo` → `z.number().check(z.lte(100))`
+- `Schema.isBetween` → `z.number().check(z.gte(1), z.lte(100))`
+- `Schema.isMultipleOf` → `z.number().check(z.multipleOf(5))`
+- `Schema.isInt` → `z.int()`
+- `Schema.Int` (const) → `z.int()`
+- `Schema.Natural` (const) → `z.int().check(z.gte(0))`
+- `Schema.isInt32` → `z.int().check(z.gte(-(2 ** 31)), z.lte(2 ** 31 - 1))`
+- `Schema.isUint32` → `z.int().check(z.gte(0), z.lte(2 ** 32 - 1))`
+- `Schema.isGreaterThanDate` → `z.date().check(z.refine((d) => d > after))`
+- `Schema.isGreaterThanOrEqualToDate` → `z.date().check(z.gte(from))`
+- `Schema.isLessThanDate` → `z.date().check(z.refine((d) => d < before))`
+- `Schema.isLessThanOrEqualToDate` → `z.date().check(z.lte(to))`
+- `Schema.isBetweenDate` → `z.date().check(z.gte(from), z.lte(to))`
+- `Schema.isGreaterThanBigInt` → `z.bigint().check(z.gt(0n))`
+- `Schema.isGreaterThanOrEqualToBigInt` → `z.bigint().check(z.gte(0n))`
+- `Schema.isLessThanBigInt` → `z.bigint().check(z.lt(100n))`
+- `Schema.isLessThanOrEqualToBigInt` → `z.bigint().check(z.lte(100n))`
+- `Schema.isBetweenBigInt` → `z.bigint().check(z.gte(1n), z.lte(100n))`
+- `Schema.isMinLength` → `z.string().check(z.minLength(3))`
+- `Schema.isNonEmpty` → `z.array(z.string()).check(z.minLength(1))`
+- `Schema.isMaxLength` → `z.string().check(z.maxLength(64))`
+- `Schema.isBetweenLength` → `z.string().check(z.minLength(3), z.maxLength(64))`
+- `Schema.isMinCodePoints` → `z.string().check(z.refine((s) => [...s].length >= 3))`
+- `Schema.isMaxCodePoints` → `z.string().check(z.refine((s) => [...s].length <= 64))`
+- `Schema.isBetweenCodePoints` → `z.string().check(z.refine((s) => { const n = [...s].length; return n >= 3 && n <= 64; }))`
+- `Schema.isMinSize` → `z.set(z.string()).check(z.minSize(1))`
+- `Schema.isMaxSize` → `z.set(z.string()).check(z.maxSize(10))`
+- `Schema.isBetweenSize` → `z.set(z.string()).check(z.minSize(1), z.maxSize(10))`
+- `Schema.isMinProperties` → `z.record(z.string(), z.unknown()).check(z.refine((o) => Object.keys(o).length >= 1))`
+- `Schema.isMaxProperties` → `z.record(z.string(), z.unknown()).check(z.refine((o) => Object.keys(o).length <= 20))`
+- `Schema.isBetweenProperties` → `z.record(z.string(), z.unknown()).check(z.refine((o) => { const n = Object.keys(o).length; return n >= 1 && n <= 20; }))`
+- `Schema.isPropertyNames` → `z.record(z.string().check(z.regex(/^[a-z_]+$/)), z.unknown())`
+- `Schema.isUnique` → `z.array(z.string()).check(z.refine((xs) => new Set(xs).size === xs.length, "duplicates"))`
+- `Schema.isUniqueKey` → `z.array(Item).check(z.refine((xs) => new Set(xs.map((x) => x.id)).size === xs.length, "duplicate id"))`
+- `Schema.NonEmptyString` (const) → `z.string().check(z.minLength(1))`
+- `Schema.Char` (const) → `z.string().check(z.length(1))`
+- `Schema.ErrorInstance` (function) → `z.instanceof(Error)`
+- `Schema.Defect` (function) → `z.pipe(z.unknown(), z.transform((e) => (e instanceof Error ? { name: e.name, message: e.message } : { message: String(e) })))`
+- `Schema.ReadonlyMap` → `z.map(z.string(), z.number())`
+- `Schema.ReadonlySet` → `z.set(z.string())`
+- `Schema.RegExp` (const) → `z.instanceof(RegExp)`
+- `Schema.URL` (const) → `z.instanceof(URL)`
+- `Schema.URLFromString` (const) → `z.pipe(z.url(), z.transform((s) => new URL(s)))`
+- `Schema.Date` (const) → `z.date()`
+- `Schema.DateFromString` (const) → `z.pipe(z.iso.datetime(), z.transform((s) => new Date(s)))`
+- `Schema.DateFromMillis` (const) → `z.pipe(z.number(), z.transform((ms) => new Date(ms)))`
+- `Schema.fromJsonString` (function) → `z.pipe(jsonText, Payload)`
+- `Schema.UnknownFromJsonString` → `jsonText`
+- `Schema.File` (const) → `z.file()`
+- `Schema.FormData` (const) → `z.instanceof(FormData)`
 - `Schema.fromFormData` (function) → `decode(SignupForm)(Object.fromEntries(formData))`
-- `Schema.URLSearchParams` (const) → `v.instance(URLSearchParams)`
+- `Schema.URLSearchParams` (const) → `z.instanceof(URLSearchParams)`
 - `Schema.fromURLSearchParams` (function) → `decode(Query)(Object.fromEntries(url.searchParams))`
-- `Schema.NumberFromString` (const) → `v.pipe(v.unknown(), v.transform(Number), v.number())`
-- `Schema.FiniteFromString` (const) → `v.pipe(v.unknown(), v.transform(Number), v.number(), v.finite())`
-- `Schema.BigIntFromString` (const) → `v.pipe(v.unknown(), v.transform((x) => BigInt(x as string)), v.bigint())`
-- `Schema.Trimmed` (const) → `v.pipe(v.string(), v.check((s) => s === s.trim(), "untrimmed"))`
-- `Schema.Trim` (const) → `v.pipe(v.string(), v.trim())`
-- `Schema.StringFromBase64` (const) → `v.pipe(v.string(), v.base64(), v.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s))))`
-- `Schema.StringFromBase64Url` (const) → `v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]*={0,2}$/), v.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s, { alphabet: "base64url" }))))`
-- `Schema.StringFromHex` (const) → `v.pipe(v.string(), v.hexadecimal(), v.transform((s) => new TextDecoder().decode(Uint8Array.fromHex(s))))`
-- `Schema.StringFromUriComponent` (const) → `v.pipe(v.string(), v.transform((s) => decodeURIComponent(s)))`
-- `Schema.PropertyKey` → `v.union([v.string(), v.number(), v.symbol()])`
-- `Schema.StandardSchemaV1FailureResult` → `v.object({ issues: v.array(v.object({ message: v.string(), path: v.optional(v.array(v.unknown())) })) })`
-- `Schema.BooleanFromBit` (const) → `v.pipe(v.union([v.literal(0), v.literal(1)]), v.transform((bit) => bit === 1))`
-- `Schema.Uint8Array` (const) → `v.instance(Uint8Array)`
-- `Schema.Uint8ArrayFromBase64` (const) → `v.pipe(v.string(), v.base64(), v.transform((s) => Uint8Array.fromBase64(s)))`
-- `Schema.Uint8ArrayFromBase64Url` (const) → `v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]*={0,2}$/), v.transform((s) => Uint8Array.fromBase64(s, { alphabet: "base64url" })))`
-- `Schema.Uint8ArrayFromHex` (const) → `v.pipe(v.string(), v.hexadecimal(), v.transform((s) => Uint8Array.fromHex(s)))`
-- `Schema.DateTimeUtc` (const) → `v.instance(Temporal.Instant)`
-- `Schema.DateTimeUtcFromDate` (const) → `v.pipe(v.date(), v.transform((d) => Temporal.Instant.fromEpochMilliseconds(d.getTime())))`
-- `Schema.DateTimeUtcFromString` (const) → `v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => Temporal.Instant.from(s)))`
-- `Schema.DateTimeUtcFromHttpDate` (const) → `v.pipe(v.string(), v.transform((s) => new Date(s)), v.check((d) => !Number.isNaN(d.getTime())))`
-- `Schema.DateTimeUtcFromMillis` (const) → `v.pipe(v.number(), v.transform((ms) => Temporal.Instant.fromEpochMilliseconds(ms)))`
-- `Schema.TimeZoneOffset` (const) → `v.pipe(v.number(), v.integer(), v.minValue(-64_800_000), v.maxValue(64_800_000))`
-- `Schema.TimeZoneNamed` (const) → `v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z), "unknown time zone"))`
-- `Schema.TimeZoneNamedFromString` (const) → `v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z), "unknown time zone"))`
-- `Schema.TimeZone` (const) → `v.union([v.pipe(v.string(), v.regex(/^[+-]\d{2}:\d{2}$/)), v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z)))])`
-- `Schema.TimeZoneFromString` (const) → `v.union([v.pipe(v.string(), v.regex(/^[+-]\d{2}:\d{2}$/)), v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z)))])`
-- `Schema.DateTimeZoned` (const) → `v.instance(Temporal.ZonedDateTime)`
-- `Schema.DateTimeZonedFromString` (const) → `v.pipe(v.string(), v.transform((s) => Temporal.ZonedDateTime.from(s)))`
-- `Schema.Port` (const) → `v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535))`
-- `Schema.Duration` (const) → `v.pipe(v.number(), v.minValue(0))`
-- `Schema.DurationFromString` (const) → `v.pipe(v.string(), v.transform((s) => ms(s)))`
-- `Schema.DurationFromNanos` (const) → `v.pipe(v.bigint(), v.transform((ns) => Number(ns / 1_000_000n)))`
-- `Schema.DurationFromMillis` (const) → `v.pipe(v.number(), v.minValue(0))`
-- `Schema.DurationFromIsoString` (const) → `v.pipe(v.string(), v.regex(/^-?P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?!$)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/))`
-- `Schema.Class` (const) → `const User = v.object({ id: v.string(), name: v.string() }); type User = v.InferOutput<typeof User>;`
-- `Schema.TaggedClass` → `const Circle = v.object({ kind: v.literal("Circle"), radius: v.number() }); type Circle = v.InferOutput<typeof Circle>;`
+- `Schema.NumberFromString` (const) → `z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())`
+- `Schema.FiniteFromString` (const) → `z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())`
+- `Schema.BigIntFromString` (const) → `z.pipe(z.pipe(z.unknown(), z.transform((x) => BigInt(x as string))), z.bigint())`
+- `Schema.Trimmed` (const) → `z.string().check(z.refine((s) => s === s.trim(), "untrimmed"))`
+- `Schema.Trim` (const) → `z.string().check(z.trim())`
+- `Schema.StringFromBase64` (const) → `z.pipe(z.base64(), z.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s))))`
+- `Schema.StringFromBase64Url` (const) → `z.pipe(z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/)), z.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s, { alphabet: "base64url" }))))`
+- `Schema.StringFromHex` (const) → `z.pipe(z.hex(), z.transform((s) => new TextDecoder().decode(Uint8Array.fromHex(s))))`
+- `Schema.StringFromUriComponent` (const) → `z.pipe(z.string(), z.transform((s) => decodeURIComponent(s)))`
+- `Schema.PropertyKey` → `z.union([z.string(), z.number(), z.symbol()])`
+- `Schema.StandardSchemaV1FailureResult` → `z.object({ issues: z.array(z.object({ message: z.string(), path: z.optional(z.array(z.unknown())) })) })`
+- `Schema.BooleanFromBit` (const) → `z.pipe(z.union([z.literal(0), z.literal(1)]), z.transform((bit) => bit === 1))`
+- `Schema.Uint8Array` (const) → `z.instanceof(Uint8Array)`
+- `Schema.Uint8ArrayFromBase64` (const) → `z.pipe(z.base64(), z.transform((s) => Uint8Array.fromBase64(s)))`
+- `Schema.Uint8ArrayFromBase64Url` (const) → `z.pipe(z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/)), z.transform((s) => Uint8Array.fromBase64(s, { alphabet: "base64url" })))`
+- `Schema.Uint8ArrayFromHex` (const) → `z.pipe(z.hex(), z.transform((s) => Uint8Array.fromHex(s)))`
+- `Schema.DateTimeUtc` (const) → `z.instanceof(Temporal.Instant)`
+- `Schema.DateTimeUtcFromDate` (const) → `z.pipe(z.date(), z.transform((d) => Temporal.Instant.fromEpochMilliseconds(d.getTime())))`
+- `Schema.DateTimeUtcFromString` (const) → `z.pipe(z.iso.datetime(), z.transform((s) => Temporal.Instant.from(s)))`
+- `Schema.DateTimeUtcFromHttpDate` (const) → `z.pipe(z.string(), z.transform((s) => new Date(s))).check(z.refine((d) => !Number.isNaN(d.getTime())))`
+- `Schema.DateTimeUtcFromMillis` (const) → `z.pipe(z.number(), z.transform((ms) => Temporal.Instant.fromEpochMilliseconds(ms)))`
+- `Schema.TimeZoneOffset` (const) → `z.int().check(z.gte(-64_800_000), z.lte(64_800_000))`
+- `Schema.TimeZoneNamed` (const) → `z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z), "unknown time zone"))`
+- `Schema.TimeZoneNamedFromString` (const) → `z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z), "unknown time zone"))`
+- `Schema.TimeZone` (const) → `z.union([z.string().check(z.regex(/^[+-]\d{2}:\d{2}$/)), z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z)))])`
+- `Schema.TimeZoneFromString` (const) → `z.union([z.string().check(z.regex(/^[+-]\d{2}:\d{2}$/)), z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z)))])`
+- `Schema.DateTimeZoned` (const) → `z.instanceof(Temporal.ZonedDateTime)`
+- `Schema.DateTimeZonedFromString` (const) → `z.pipe(z.string(), z.transform((s) => Temporal.ZonedDateTime.from(s)))`
+- `Schema.Port` (const) → `z.int().check(z.gte(0), z.lte(65_535))`
+- `Schema.Duration` (const) → `z.number().check(z.gte(0))`
+- `Schema.DurationFromString` (const) → `z.pipe(z.string(), z.transform((s) => ms(s)))`
+- `Schema.DurationFromNanos` (const) → `z.pipe(z.bigint(), z.transform((ns) => Number(ns / 1_000_000n)))`
+- `Schema.DurationFromMillis` (const) → `z.number().check(z.gte(0))`
+- `Schema.DurationFromIsoString` (const) → `z.string().check(z.regex(/^-?P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?!$)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/))`
+- `Schema.Class` (const) → `const User = z.object({ id: z.string(), name: z.string() }); type User = z.output<typeof User>;`
+- `Schema.TaggedClass` → `const Circle = z.object({ kind: z.literal("Circle"), radius: z.number() }); type Circle = z.output<typeof Circle>;`
 - `Schema.ToJsonSchemaOptions` → `{ target: "draft-2020-12" }` passed to the JSON Schema emitter
 - `Schema.toJsonSchemaDocument` → `toJsonSchema(User, { target: "draft-2020-12" })`
 - `Schema.toCodecJson` (const) → `const user = await use(decode(User)(JSON.parse(text)))`
 - `Schema.toCodecStringTree` (const) → `await use(decode(Form)(Object.fromEntries(formData)))`
-- `Schema.toCodecArrayFromSingle` (const) → `v.pipe(v.unknown(), v.transform((x) => (Array.isArray(x) ? x : [x])), v.array(Item))`
-- `Schema.toCodecGoJson` (const) → `v.pipe(v.nullable(v.array(Item)), v.transform((xs) => xs ?? []))`
+- `Schema.toCodecArrayFromSingle` (const) → `z.pipe(z.pipe(z.unknown(), z.transform((x) => (Array.isArray(x) ? x : [x]))), z.array(Item))`
+- `Schema.toCodecGoJson` (const) → `z.pipe(z.nullable(z.array(Item)), z.transform((xs) => xs ?? []))`
 - `Schema.Tree` (function) → `const tree = <T>(leaf: v.GenericSchema<unknown, T>): v.GenericSchema<unknown, Tree<T>> => v.lazy(() => v.union([leaf, v.array(tree(leaf)), v.record(v.string(), tree(leaf))]))`
-- `Schema.Json` (const) → `v.pipe(v.string(), v.parseJson())`
-- `Schema.JsonObject` (const) → `v.record(v.string(), v.pipe(v.string(), v.parseJson()))`
-- `Schema.MutableJson` (const) → `v.pipe(v.string(), v.parseJson())`
-- `Schema.resolveAnnotations` → `v.getMetadata(schema)`
-- `Schema.resolveAnnotationsKey` → `v.getMetadata(schema)`
-- `Schema.Annotations` → `v.metadata({ title, description, examples })` on the schema; the metadata type is the validator's
+- `Schema.Json` (const) → `jsonText`
+- `Schema.JsonObject` (const) → `z.record(z.string(), jsonText)`
+- `Schema.MutableJson` (const) → `jsonText`
+- `Schema.resolveAnnotations` → `z.globalRegistry.get(schema)`
+- `Schema.resolveAnnotationsKey` → `z.globalRegistry.get(schema)`
+- `Schema.Annotations` → `z.meta({ title, description, examples })` on the schema; the metadata type is the validator's
 
 **Not a better-effect job; use this** (`out-of-scope`, 235)
 
-- `Schema.isGreaterThanBigDecimal` → `v.pipe(v.string(), v.check((s) => new Decimal(s).gt(min)))`
-- `Schema.isGreaterThanOrEqualToBigDecimal` → `v.pipe(v.string(), v.check((s) => new Decimal(s).gte(min)))`
-- `Schema.isLessThanBigDecimal` → `v.pipe(v.string(), v.check((s) => new Decimal(s).lt(max)))`
-- `Schema.isLessThanOrEqualToBigDecimal` → `v.pipe(v.string(), v.check((s) => new Decimal(s).lte(max)))`
-- `Schema.isBetweenBigDecimal` → `v.pipe(v.string(), v.check((s) => { const d = new Decimal(s); return d.gte(min) && d.lte(max); }))`
-- `Schema.BigDecimal` (interface) → Nothing to declare: write `typeof BigDecimal` after `const BigDecimal = v.custom<Decimal>((x) => x instanceof Decimal)`; the value type is `v.InferOutput<typeof BigDecimal>`
-- `Schema.BigDecimal` (const) → `v.custom<Decimal>((x) => x instanceof Decimal)`
-- `Schema.BigDecimalFromString` (interface) → Nothing to declare: write `typeof BigDecimalFromString` after `const BigDecimalFromString = v.pipe(v.string(), v.regex(/^-?\d+(\.\d+)?$/), v.transform((s) => new Decimal(s)))`; the value type is `v.InferOutput<typeof BigDecimalFromString>`
-- `Schema.BigDecimalFromString` (const) → `v.pipe(v.string(), v.regex(/^-?\d+(\.\d+)?$/), v.transform((s) => new Decimal(s)))`
-- `Schema.Rational` (interface) → Nothing to declare: write `typeof Rational` after `const Rational = v.object({ numerator: v.bigint(), denominator: v.pipe(v.bigint(), v.check((d) => d !== 0n)) })`; the value type is `v.InferOutput<typeof Rational>`
-- `Schema.Rational` (const) → `v.object({ numerator: v.bigint(), denominator: v.pipe(v.bigint(), v.check((d) => d !== 0n)) })`
-- `Schema.RationalFromString` (interface) → Nothing to declare: write `typeof RationalFromString` after `const RationalFromString = v.pipe(v.string(), v.regex(/^-?\d+\/\d+$/), v.transform((s) => { const [n, d] = s.split("/"); return { numerator: BigInt(n), denominator: BigInt(d) }; }))`; the value type is `v.InferOutput<typeof RationalFromString>`
-- `Schema.RationalFromString` (const) → `v.pipe(v.string(), v.regex(/^-?\d+\/\d+$/), v.transform((s) => { const [n, d] = s.split("/"); return { numerator: BigInt(n), denominator: BigInt(d) }; }))`
-- `Schema.MacAddress` (interface) → Nothing to declare: write `typeof MacAddress` after `const MacAddress = v.mac()`; the value type is `v.InferOutput<typeof MacAddress>`
-- `Schema.MacAddress` (const) → `v.mac()`
-- `Schema.MacAddressFromString` (interface) → Nothing to declare: write `typeof MacAddressFromString` after `const MacAddressFromString = v.mac()`; the value type is `v.InferOutput<typeof MacAddressFromString>`
-- `Schema.MacAddressFromString` (const) → `v.mac()`
-- `Schema.Ipv4Address` (interface) → Nothing to declare: write `typeof Ipv4Address` after `const Ipv4Address = v.ipv4()`; the value type is `v.InferOutput<typeof Ipv4Address>`
-- `Schema.Ipv4Address` (const) → `v.ipv4()`
-- `Schema.Ipv4AddressFromString` (interface) → Nothing to declare: write `typeof Ipv4AddressFromString` after `const Ipv4AddressFromString = v.ipv4()`; the value type is `v.InferOutput<typeof Ipv4AddressFromString>`
-- `Schema.Ipv4AddressFromString` (const) → `v.ipv4()`
-- `Schema.Ipv6Address` (interface) → Nothing to declare: write `typeof Ipv6Address` after `const Ipv6Address = v.ipv6()`; the value type is `v.InferOutput<typeof Ipv6Address>`
-- `Schema.Ipv6Address` (const) → `v.ipv6()`
-- `Schema.Ipv6AddressFromString` (interface) → Nothing to declare: write `typeof Ipv6AddressFromString` after `const Ipv6AddressFromString = v.ipv6()`; the value type is `v.InferOutput<typeof Ipv6AddressFromString>`
-- `Schema.Ipv6AddressFromString` (const) → `v.ipv6()`
-- `Schema.IpAddress` (interface) → Nothing to declare: write `typeof IpAddress` after `const IpAddress = v.union([v.ipv4(), v.ipv6()])`; the value type is `v.InferOutput<typeof IpAddress>`
-- `Schema.IpAddress` (const) → `v.union([v.ipv4(), v.ipv6()])`
-- `Schema.IpAddressFromString` (interface) → Nothing to declare: write `typeof IpAddressFromString` after `const IpAddressFromString = v.union([v.ipv4(), v.ipv6()])`; the value type is `v.InferOutput<typeof IpAddressFromString>`
-- `Schema.IpAddressFromString` (const) → `v.union([v.ipv4(), v.ipv6()])`
-- `Schema.IpMulticastAddress` (interface) → Nothing to declare: write `typeof IpMulticastAddress` after `const IpMulticastAddress = v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "multicast"))`; the value type is `v.InferOutput<typeof IpMulticastAddress>`
-- `Schema.IpMulticastAddress` (const) → `v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "multicast"))`
-- `Schema.IpMulticastAddressFromString` (interface) → Nothing to declare: write `typeof IpMulticastAddressFromString` after `const IpMulticastAddressFromString = v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "multicast"))`; the value type is `v.InferOutput<typeof IpMulticastAddressFromString>`
-- `Schema.IpMulticastAddressFromString` (const) → `v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "multicast"))`
-- `Schema.MacMulticastAddress` (interface) → Nothing to declare: write `typeof MacMulticastAddress` after `const MacMulticastAddress = v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 1)`; the value type is `v.InferOutput<typeof MacMulticastAddress>`
-- `Schema.MacMulticastAddress` (const) → `v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 1)`
-- `Schema.MacMulticastAddressFromString` (interface) → Nothing to declare: write `typeof MacMulticastAddressFromString` after `const MacMulticastAddressFromString = v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 1)`; the value type is `v.InferOutput<typeof MacMulticastAddressFromString>`
-- `Schema.MacMulticastAddressFromString` (const) → `v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 1)`
-- `Schema.IpUnicastAddress` (interface) → Nothing to declare: write `typeof IpUnicastAddress` after `const IpUnicastAddress = v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "unicast"))`; the value type is `v.InferOutput<typeof IpUnicastAddress>`
-- `Schema.IpUnicastAddress` (const) → `v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "unicast"))`
-- `Schema.IpUnicastAddressFromString` (interface) → Nothing to declare: write `typeof IpUnicastAddressFromString` after `const IpUnicastAddressFromString = v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "unicast"))`; the value type is `v.InferOutput<typeof IpUnicastAddressFromString>`
-- `Schema.IpUnicastAddressFromString` (const) → `v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "unicast"))`
-- `Schema.MacUnicastAddress` (interface) → Nothing to declare: write `typeof MacUnicastAddress` after `const MacUnicastAddress = v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 0)`; the value type is `v.InferOutput<typeof MacUnicastAddress>`
-- `Schema.MacUnicastAddress` (const) → `v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 0)`
-- `Schema.MacUnicastAddressFromString` (interface) → Nothing to declare: write `typeof MacUnicastAddressFromString` after `const MacUnicastAddressFromString = v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 0)`; the value type is `v.InferOutput<typeof MacUnicastAddressFromString>`
-- `Schema.MacUnicastAddressFromString` (const) → `v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 0)`
-- `Schema.Ipv4BroadcastAddress` (interface) → Nothing to declare: write `typeof Ipv4BroadcastAddress` after `const Ipv4BroadcastAddress = v.literal("255.255.255.255")`; the value type is `v.InferOutput<typeof Ipv4BroadcastAddress>`
-- `Schema.Ipv4BroadcastAddress` (const) → `v.literal("255.255.255.255")`
-- `Schema.Ipv4BroadcastAddressFromString` (interface) → Nothing to declare: write `typeof Ipv4BroadcastAddressFromString` after `const Ipv4BroadcastAddressFromString = v.literal("255.255.255.255")`; the value type is `v.InferOutput<typeof Ipv4BroadcastAddressFromString>`
-- `Schema.Ipv4BroadcastAddressFromString` (const) → `v.literal("255.255.255.255")`
-- `Schema.MacBroadcastAddress` (interface) → Nothing to declare: write `typeof MacBroadcastAddress` after `const MacBroadcastAddress = v.pipe(v.string(), v.mac48(), v.check((m) => m.toLowerCase()) === "ff:ff:ff:ff:ff:ff")`; the value type is `v.InferOutput<typeof MacBroadcastAddress>`
-- `Schema.MacBroadcastAddress` (const) → `v.pipe(v.string(), v.mac48(), v.check((m) => m.toLowerCase()) === "ff:ff:ff:ff:ff:ff")`
-- `Schema.MacBroadcastAddressFromString` (interface) → Nothing to declare: write `typeof MacBroadcastAddressFromString` after `const MacBroadcastAddressFromString = v.pipe(v.string(), v.mac48(), v.check((m) => m.toLowerCase()) === "ff:ff:ff:ff:ff:ff")`; the value type is `v.InferOutput<typeof MacBroadcastAddressFromString>`
-- `Schema.MacBroadcastAddressFromString` (const) → `v.pipe(v.string(), v.mac48(), v.check((m) => m.toLowerCase()) === "ff:ff:ff:ff:ff:ff")`
-- `Schema.IpLoopbackAddress` (interface) → Nothing to declare: write `typeof IpLoopbackAddress` after `const IpLoopbackAddress = v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "loopback"))`; the value type is `v.InferOutput<typeof IpLoopbackAddress>`
-- `Schema.IpLoopbackAddress` (const) → `v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "loopback"))`
-- `Schema.IpLoopbackAddressFromString` (interface) → Nothing to declare: write `typeof IpLoopbackAddressFromString` after `const IpLoopbackAddressFromString = v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "loopback"))`; the value type is `v.InferOutput<typeof IpLoopbackAddressFromString>`
-- `Schema.IpLoopbackAddressFromString` (const) → `v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "loopback"))`
-- `Schema.IpLinkLocalAddress` (interface) → Nothing to declare: write `typeof IpLinkLocalAddress` after `const IpLinkLocalAddress = v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "linkLocal"))`; the value type is `v.InferOutput<typeof IpLinkLocalAddress>`
-- `Schema.IpLinkLocalAddress` (const) → `v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "linkLocal"))`
-- `Schema.IpLinkLocalAddressFromString` (interface) → Nothing to declare: write `typeof IpLinkLocalAddressFromString` after `const IpLinkLocalAddressFromString = v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "linkLocal"))`; the value type is `v.InferOutput<typeof IpLinkLocalAddressFromString>`
-- `Schema.IpLinkLocalAddressFromString` (const) → `v.pipe(v.union([v.ipv4(), v.ipv6()]), v.check((s) => ipaddr.parse(s).range() === "linkLocal"))`
-- `Schema.IpUnspecifiedAddress` (interface) → Nothing to declare: write `typeof IpUnspecifiedAddress` after `const IpUnspecifiedAddress = v.picklist(["0.0.0.0", "::"])`; the value type is `v.InferOutput<typeof IpUnspecifiedAddress>`
-- `Schema.IpUnspecifiedAddress` (const) → `v.picklist(["0.0.0.0", "::"])`
-- `Schema.IpUnspecifiedAddressFromString` (interface) → Nothing to declare: write `typeof IpUnspecifiedAddressFromString` after `const IpUnspecifiedAddressFromString = v.picklist(["0.0.0.0", "::"])`; the value type is `v.InferOutput<typeof IpUnspecifiedAddressFromString>`
-- `Schema.IpUnspecifiedAddressFromString` (const) → `v.picklist(["0.0.0.0", "::"])`
-- `Schema.Ipv4PrivateAddress` (interface) → Nothing to declare: write `typeof Ipv4PrivateAddress` after `const Ipv4PrivateAddress = v.pipe(v.string(), v.ipv4(), v.check((s) => ipaddr.parse(s).range() === "private"))`; the value type is `v.InferOutput<typeof Ipv4PrivateAddress>`
-- `Schema.Ipv4PrivateAddress` (const) → `v.pipe(v.string(), v.ipv4(), v.check((s) => ipaddr.parse(s).range() === "private"))`
-- `Schema.Ipv4PrivateAddressFromString` (interface) → Nothing to declare: write `typeof Ipv4PrivateAddressFromString` after `const Ipv4PrivateAddressFromString = v.pipe(v.string(), v.ipv4(), v.check((s) => ipaddr.parse(s).range() === "private"))`; the value type is `v.InferOutput<typeof Ipv4PrivateAddressFromString>`
-- `Schema.Ipv4PrivateAddressFromString` (const) → `v.pipe(v.string(), v.ipv4(), v.check((s) => ipaddr.parse(s).range() === "private"))`
-- `Schema.Ipv6UniqueLocalAddress` (interface) → Nothing to declare: write `typeof Ipv6UniqueLocalAddress` after `const Ipv6UniqueLocalAddress = v.pipe(v.string(), v.ipv6(), v.check((s) => ipaddr.parse(s).range() === "uniqueLocal"))`; the value type is `v.InferOutput<typeof Ipv6UniqueLocalAddress>`
-- `Schema.Ipv6UniqueLocalAddress` (const) → `v.pipe(v.string(), v.ipv6(), v.check((s) => ipaddr.parse(s).range() === "uniqueLocal"))`
-- `Schema.Ipv6UniqueLocalAddressFromString` (interface) → Nothing to declare: write `typeof Ipv6UniqueLocalAddressFromString` after `const Ipv6UniqueLocalAddressFromString = v.pipe(v.string(), v.ipv6(), v.check((s) => ipaddr.parse(s).range() === "uniqueLocal"))`; the value type is `v.InferOutput<typeof Ipv6UniqueLocalAddressFromString>`
-- `Schema.Ipv6UniqueLocalAddressFromString` (const) → `v.pipe(v.string(), v.ipv6(), v.check((s) => ipaddr.parse(s).range() === "uniqueLocal"))`
-- `Schema.MacLocallyAdministeredAddress` (interface) → Nothing to declare: write `typeof MacLocallyAdministeredAddress` after `const MacLocallyAdministeredAddress = v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 2)`; the value type is `v.InferOutput<typeof MacLocallyAdministeredAddress>`
-- `Schema.MacLocallyAdministeredAddress` (const) → `v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 2)`
-- `Schema.MacLocallyAdministeredAddressFromString` (interface) → Nothing to declare: write `typeof MacLocallyAdministeredAddressFromString` after `const MacLocallyAdministeredAddressFromString = v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 2)`; the value type is `v.InferOutput<typeof MacLocallyAdministeredAddressFromString>`
-- `Schema.MacLocallyAdministeredAddressFromString` (const) → `v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 2)`
-- `Schema.MacUniversallyAdministeredAddress` (interface) → Nothing to declare: write `typeof MacUniversallyAdministeredAddress` after `const MacUniversallyAdministeredAddress = v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 0)`; the value type is `v.InferOutput<typeof MacUniversallyAdministeredAddress>`
-- `Schema.MacUniversallyAdministeredAddress` (const) → `v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 0)`
-- `Schema.MacUniversallyAdministeredAddressFromString` (interface) → Nothing to declare: write `typeof MacUniversallyAdministeredAddressFromString` after `const MacUniversallyAdministeredAddressFromString = v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 0)`; the value type is `v.InferOutput<typeof MacUniversallyAdministeredAddressFromString>`
-- `Schema.MacUniversallyAdministeredAddressFromString` (const) → `v.pipe(v.string(), v.mac48(), v.check((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 0)`
-- `Schema.Ipv4Interface` (interface) → Nothing to declare: write `typeof Ipv4Interface` after `const Ipv4Interface = v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/))`; the value type is `v.InferOutput<typeof Ipv4Interface>`
-- `Schema.Ipv4Interface` (const) → `v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/))`
-- `Schema.Ipv4InterfaceFromString` (interface) → Nothing to declare: write `typeof Ipv4InterfaceFromString` after `const Ipv4InterfaceFromString = v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/))`; the value type is `v.InferOutput<typeof Ipv4InterfaceFromString>`
-- `Schema.Ipv4InterfaceFromString` (const) → `v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/))`
-- `Schema.Ipv6Interface` (interface) → Nothing to declare: write `typeof Ipv6Interface` after `const Ipv6Interface = v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))`; the value type is `v.InferOutput<typeof Ipv6Interface>`
-- `Schema.Ipv6Interface` (const) → `v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))`
-- `Schema.Ipv6InterfaceFromString` (interface) → Nothing to declare: write `typeof Ipv6InterfaceFromString` after `const Ipv6InterfaceFromString = v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))`; the value type is `v.InferOutput<typeof Ipv6InterfaceFromString>`
-- `Schema.Ipv6InterfaceFromString` (const) → `v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))`
-- `Schema.IpInterface` (interface) → Nothing to declare: write `typeof IpInterface` after `const IpInterface = v.union([v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))])`; the value type is `v.InferOutput<typeof IpInterface>`
-- `Schema.IpInterface` (const) → `v.union([v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))])`
-- `Schema.IpInterfaceFromString` (interface) → Nothing to declare: write `typeof IpInterfaceFromString` after `const IpInterfaceFromString = v.union([v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))])`; the value type is `v.InferOutput<typeof IpInterfaceFromString>`
-- `Schema.IpInterfaceFromString` (const) → `v.union([v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))])`
-- `Schema.Ipv4Network` (interface) → Nothing to declare: write `typeof Ipv4Network` after `const Ipv4Network = v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)).refine((c) => ipaddr.IPv4.networkAddressFromCIDR(c).toString() === c.split("/")[0], "host bits set")`; the value type is `v.InferOutput<typeof Ipv4Network>`
-- `Schema.Ipv4Network` (const) → `v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)).refine((c) => ipaddr.IPv4.networkAddressFromCIDR(c).toString() === c.split("/")[0], "host bits set")`
-- `Schema.Ipv4NetworkFromString` (interface) → Nothing to declare: write `typeof Ipv4NetworkFromString` after `const Ipv4NetworkFromString = v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)).refine((c) => ipaddr.IPv4.networkAddressFromCIDR(c).toString() === c.split("/")[0], "host bits set")`; the value type is `v.InferOutput<typeof Ipv4NetworkFromString>`
-- `Schema.Ipv4NetworkFromString` (const) → `v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)).refine((c) => ipaddr.IPv4.networkAddressFromCIDR(c).toString() === c.split("/")[0], "host bits set")`
-- `Schema.Ipv6Network` (interface) → Nothing to declare: write `typeof Ipv6Network` after `const Ipv6Network = v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); })).refine((c) => ipaddr.IPv6.networkAddressFromCIDR(c).toString() === ipaddr.parse(c.split("/")[0]).toString(), "host bits set")`; the value type is `v.InferOutput<typeof Ipv6Network>`
-- `Schema.Ipv6Network` (const) → `v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); })).refine((c) => ipaddr.IPv6.networkAddressFromCIDR(c).toString() === ipaddr.parse(c.split("/")[0]).toString(), "host bits set")`
-- `Schema.Ipv6NetworkFromString` (interface) → Nothing to declare: write `typeof Ipv6NetworkFromString` after `const Ipv6NetworkFromString = v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); })).refine((c) => ipaddr.IPv6.networkAddressFromCIDR(c).toString() === ipaddr.parse(c.split("/")[0]).toString(), "host bits set")`; the value type is `v.InferOutput<typeof Ipv6NetworkFromString>`
-- `Schema.Ipv6NetworkFromString` (const) → `v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); })).refine((c) => ipaddr.IPv6.networkAddressFromCIDR(c).toString() === ipaddr.parse(c.split("/")[0]).toString(), "host bits set")`
-- `Schema.IpNetwork` (interface) → Nothing to declare: write `typeof IpNetwork` after `const IpNetwork = v.pipe(v.union([v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))]), v.check((c) => { const [addr, len] = ipaddr.parseCIDR(c); return addr.toString() === (addr.kind() === "ipv4" ? ipaddr.IPv4 : ipaddr.IPv6).networkAddressFromCIDR(addr + "/" + len).toString(); }))`; the value type is `v.InferOutput<typeof IpNetwork>`
-- `Schema.IpNetwork` (const) → `v.pipe(v.union([v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))]), v.check((c) => { const [addr, len] = ipaddr.parseCIDR(c); return addr.toString() === (addr.kind() === "ipv4" ? ipaddr.IPv4 : ipaddr.IPv6).networkAddressFromCIDR(addr + "/" + len).toString(); }))`
-- `Schema.IpNetworkFromString` (interface) → Nothing to declare: write `typeof IpNetworkFromString` after `const IpNetworkFromString = v.pipe(v.union([v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))]), v.check((c) => { const [addr, len] = ipaddr.parseCIDR(c); return addr.toString() === (addr.kind() === "ipv4" ? ipaddr.IPv4 : ipaddr.IPv6).networkAddressFromCIDR(addr + "/" + len).toString(); }))`; the value type is `v.InferOutput<typeof IpNetworkFromString>`
-- `Schema.IpNetworkFromString` (const) → `v.pipe(v.union([v.pipe(v.string(), v.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), v.pipe(v.string(), v.check((s) => { const [ip, bits = ''] = s.split('/'); return v.is(v.pipe(v.string(), v.ipv6()), ip) && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))]), v.check((c) => { const [addr, len] = ipaddr.parseCIDR(c); return addr.toString() === (addr.kind() === "ipv4" ? ipaddr.IPv4 : ipaddr.IPv6).networkAddressFromCIDR(addr + "/" + len).toString(); }))`
-- `Schema.InetAddressV4` (interface) → Nothing to declare: write `typeof InetAddressV4` after `const InetAddressV4 = v.object({ address: v.ipv4(), port: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535)) })`; the value type is `v.InferOutput<typeof InetAddressV4>`
-- `Schema.InetAddressV4` (const) → `v.object({ address: v.ipv4(), port: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535)) })`
-- `Schema.InetAddressV6` (interface) → Nothing to declare: write `typeof InetAddressV6` after `const InetAddressV6 = v.object({ address: v.ipv6(), port: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535)) })`; the value type is `v.InferOutput<typeof InetAddressV6>`
-- `Schema.InetAddressV6` (const) → `v.object({ address: v.ipv6(), port: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535)) })`
-- `Schema.InetAddress` (interface) → Nothing to declare: write `typeof InetAddress` after `const InetAddress = v.object({ address: v.union([v.ipv4(), v.ipv6()]), port: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535)) })`; the value type is `v.InferOutput<typeof InetAddress>`
-- `Schema.InetAddress` (const) → `v.object({ address: v.union([v.ipv4(), v.ipv6()]), port: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535)) })`
-- `Schema.InetAddressFromString` (interface) → Nothing to declare: write `typeof InetAddressFromString` after `const InetAddressFromString = v.pipe(v.string(), v.transform((s) => { const u = new URL("tcp://" + s); return { host: u.hostname, port: Number(u.port) }; }))`; the value type is `v.InferOutput<typeof InetAddressFromString>`
-- `Schema.InetAddressFromString` (const) → `v.pipe(v.string(), v.transform((s) => { const u = new URL("tcp://" + s); return { host: u.hostname, port: Number(u.port) }; }))`
-- `Schema.UnixPathAddress` (interface) → Nothing to declare: write `typeof UnixPathAddress` after `const UnixPathAddress = v.pipe(v.string(), v.startsWith("/"))`; the value type is `v.InferOutput<typeof UnixPathAddress>`
-- `Schema.UnixPathAddress` (const) → `v.pipe(v.string(), v.startsWith("/"))`
-- `Schema.UnixPathAddressFromString` (interface) → Nothing to declare: write `typeof UnixPathAddressFromString` after `const UnixPathAddressFromString = v.pipe(v.string(), v.startsWith("/"))`; the value type is `v.InferOutput<typeof UnixPathAddressFromString>`
-- `Schema.UnixPathAddressFromString` (const) → `v.pipe(v.string(), v.startsWith("/"))`
-- `Schema.SocketAddress` (interface) → Nothing to declare: write `typeof SocketAddress` after `const SocketAddress = v.union([v.object({ address: v.string(), port: v.pipe(v.number(), v.integer()) }), v.object({ path: v.pipe(v.string(), v.startsWith("/")) })])`; the value type is `v.InferOutput<typeof SocketAddress>`
-- `Schema.SocketAddress` (const) → `v.union([v.object({ address: v.string(), port: v.pipe(v.number(), v.integer()) }), v.object({ path: v.pipe(v.string(), v.startsWith("/")) })])`
-- `Schema.DomainName` (interface) → Nothing to declare: write `typeof DomainName` after `const DomainName = v.pipe(v.string(), v.domain())`; the value type is `v.InferOutput<typeof DomainName>`
-- `Schema.DomainName` (const) → `v.pipe(v.string(), v.domain())`
-- `Schema.DomainNameFromString` (interface) → Nothing to declare: write `typeof DomainNameFromString` after `const DomainNameFromString = v.pipe(v.string(), v.domain())`; the value type is `v.InferOutput<typeof DomainNameFromString>`
-- `Schema.DomainNameFromString` (const) → `v.pipe(v.string(), v.domain())`
-- `Schema.ScopedIpv6Literal` (interface) → Nothing to declare: write `typeof ScopedIpv6Literal` after `const ScopedIpv6Literal = v.pipe(v.string(), v.regex(/^[0-9a-f:]+%[\w.-]+$/i))`; the value type is `v.InferOutput<typeof ScopedIpv6Literal>`
-- `Schema.ScopedIpv6Literal` (const) → `v.pipe(v.string(), v.regex(/^[0-9a-f:]+%[\w.-]+$/i))`
-- `Schema.ScopedIpv6LiteralFromString` (interface) → Nothing to declare: write `typeof ScopedIpv6LiteralFromString` after `const ScopedIpv6LiteralFromString = v.pipe(v.string(), v.regex(/^[0-9a-f:]+%[\w.-]+$/i))`; the value type is `v.InferOutput<typeof ScopedIpv6LiteralFromString>`
-- `Schema.ScopedIpv6LiteralFromString` (const) → `v.pipe(v.string(), v.regex(/^[0-9a-f:]+%[\w.-]+$/i))`
-- `Schema.Host` (interface) → Nothing to declare: write `typeof Host` after `const Host = v.union([v.pipe(v.string(), v.domain()), v.ipv4(), v.ipv6()])`; the value type is `v.InferOutput<typeof Host>`
-- `Schema.Host` (const) → `v.union([v.pipe(v.string(), v.domain()), v.ipv4(), v.ipv6()])`
-- `Schema.HostFromString` (interface) → Nothing to declare: write `typeof HostFromString` after `const HostFromString = v.union([v.pipe(v.string(), v.domain()), v.ipv4(), v.ipv6()])`; the value type is `v.InferOutput<typeof HostFromString>`
-- `Schema.HostFromString` (const) → `v.union([v.pipe(v.string(), v.domain()), v.ipv4(), v.ipv6()])`
-- `Schema.HostPort` (interface) → Nothing to declare: write `typeof HostPort` after `const HostPort = v.object({ host: v.union([v.pipe(v.string(), v.domain()), v.ipv4(), v.ipv6()]), port: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535)) })`; the value type is `v.InferOutput<typeof HostPort>`
-- `Schema.HostPort` (const) → `v.object({ host: v.union([v.pipe(v.string(), v.domain()), v.ipv4(), v.ipv6()]), port: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535)) })`
-- `Schema.HostPortFromString` (interface) → Nothing to declare: write `typeof HostPortFromString` after `const HostPortFromString = v.pipe(v.string(), v.transform((s) => { const u = new URL("tcp://" + s); return { host: u.hostname, port: Number(u.port) }; }))`; the value type is `v.InferOutput<typeof HostPortFromString>`
-- `Schema.HostPortFromString` (const) → `v.pipe(v.string(), v.transform((s) => { const u = new URL("tcp://" + s); return { host: u.hostname, port: Number(u.port) }; }))`
-- `Schema.DnsRecordType` (interface) → Nothing to declare: write `typeof DnsRecordType` after `const DnsRecordType = v.picklist(["A", "AAAA", "CAA", "CNAME", "MX", "NAPTR", "NS", "PTR", "SOA", "SRV", "TLSA", "TXT"])`; the value type is `v.InferOutput<typeof DnsRecordType>`
-- `Schema.DnsRecordType` (const) → `v.picklist(["A", "AAAA", "CAA", "CNAME", "MX", "NAPTR", "NS", "PTR", "SOA", "SRV", "TLSA", "TXT"])`
-- `Schema.DnsARecord` (interface) → Nothing to declare: write `typeof DnsARecord` after `const DnsARecord = v.object({ type: v.literal("A"), address: v.ipv4(), ttl: v.number() })`; the value type is `v.InferOutput<typeof DnsARecord>`
-- `Schema.DnsARecord` (const) → `v.object({ type: v.literal("A"), address: v.ipv4(), ttl: v.number() })`
-- `Schema.DnsAaaaRecord` (interface) → Nothing to declare: write `typeof DnsAaaaRecord` after `const DnsAaaaRecord = v.object({ type: v.literal("AAAA"), address: v.ipv6(), ttl: v.number() })`; the value type is `v.InferOutput<typeof DnsAaaaRecord>`
-- `Schema.DnsAaaaRecord` (const) → `v.object({ type: v.literal("AAAA"), address: v.ipv6(), ttl: v.number() })`
-- `Schema.DnsCaaRecord` (interface) → Nothing to declare: write `typeof DnsCaaRecord` after `const DnsCaaRecord = v.object({ type: v.literal("CAA"), critical: v.number(), issue: v.optional(v.string()), issuewild: v.optional(v.string()) })`; the value type is `v.InferOutput<typeof DnsCaaRecord>`
-- `Schema.DnsCaaRecord` (const) → `v.object({ type: v.literal("CAA"), critical: v.number(), issue: v.optional(v.string()), issuewild: v.optional(v.string()) })`
-- `Schema.DnsCnameRecord` (interface) → Nothing to declare: write `typeof DnsCnameRecord` after `const DnsCnameRecord = v.object({ type: v.literal("CNAME"), value: v.pipe(v.string(), v.domain()) })`; the value type is `v.InferOutput<typeof DnsCnameRecord>`
-- `Schema.DnsCnameRecord` (const) → `v.object({ type: v.literal("CNAME"), value: v.pipe(v.string(), v.domain()) })`
-- `Schema.DnsMxRecord` (interface) → Nothing to declare: write `typeof DnsMxRecord` after `const DnsMxRecord = v.object({ type: v.literal("MX"), exchange: v.pipe(v.string(), v.domain()), priority: v.pipe(v.number(), v.integer()) })`; the value type is `v.InferOutput<typeof DnsMxRecord>`
-- `Schema.DnsMxRecord` (const) → `v.object({ type: v.literal("MX"), exchange: v.pipe(v.string(), v.domain()), priority: v.pipe(v.number(), v.integer()) })`
-- `Schema.DnsNaptrRecord` (interface) → Nothing to declare: write `typeof DnsNaptrRecord` after `const DnsNaptrRecord = v.object({ type: v.literal("NAPTR"), flags: v.string(), service: v.string(), regexp: v.string(), replacement: v.string(), order: v.number(), preference: v.number() })`; the value type is `v.InferOutput<typeof DnsNaptrRecord>`
-- `Schema.DnsNaptrRecord` (const) → `v.object({ type: v.literal("NAPTR"), flags: v.string(), service: v.string(), regexp: v.string(), replacement: v.string(), order: v.number(), preference: v.number() })`
-- `Schema.DnsNsRecord` (interface) → Nothing to declare: write `typeof DnsNsRecord` after `const DnsNsRecord = v.object({ type: v.literal("NS"), value: v.pipe(v.string(), v.domain()) })`; the value type is `v.InferOutput<typeof DnsNsRecord>`
-- `Schema.DnsNsRecord` (const) → `v.object({ type: v.literal("NS"), value: v.pipe(v.string(), v.domain()) })`
-- `Schema.DnsPtrRecord` (interface) → Nothing to declare: write `typeof DnsPtrRecord` after `const DnsPtrRecord = v.object({ type: v.literal("PTR"), value: v.pipe(v.string(), v.domain()) })`; the value type is `v.InferOutput<typeof DnsPtrRecord>`
-- `Schema.DnsPtrRecord` (const) → `v.object({ type: v.literal("PTR"), value: v.pipe(v.string(), v.domain()) })`
-- `Schema.DnsSoaRecord` (interface) → Nothing to declare: write `typeof DnsSoaRecord` after `const DnsSoaRecord = v.object({ type: v.literal("SOA"), nsname: v.string(), hostmaster: v.string(), serial: v.number(), refresh: v.number(), retry: v.number(), expire: v.number(), minttl: v.number() })`; the value type is `v.InferOutput<typeof DnsSoaRecord>`
-- `Schema.DnsSoaRecord` (const) → `v.object({ type: v.literal("SOA"), nsname: v.string(), hostmaster: v.string(), serial: v.number(), refresh: v.number(), retry: v.number(), expire: v.number(), minttl: v.number() })`
-- `Schema.DnsSrvRecord` (interface) → Nothing to declare: write `typeof DnsSrvRecord` after `const DnsSrvRecord = v.object({ type: v.literal("SRV"), name: v.pipe(v.string(), v.domain()), port: v.pipe(v.number(), v.integer()), priority: v.number(), weight: v.number() })`; the value type is `v.InferOutput<typeof DnsSrvRecord>`
-- `Schema.DnsSrvRecord` (const) → `v.object({ type: v.literal("SRV"), name: v.pipe(v.string(), v.domain()), port: v.pipe(v.number(), v.integer()), priority: v.number(), weight: v.number() })`
-- `Schema.DnsTlsaRecord` (interface) → Nothing to declare: write `typeof DnsTlsaRecord` after `const DnsTlsaRecord = v.object({ type: v.literal("TLSA"), certUsage: v.number(), selector: v.number(), match: v.number(), data: v.instance(ArrayBuffer) })`; the value type is `v.InferOutput<typeof DnsTlsaRecord>`
-- `Schema.DnsTlsaRecord` (const) → `v.object({ type: v.literal("TLSA"), certUsage: v.number(), selector: v.number(), match: v.number(), data: v.instance(ArrayBuffer) })`
-- `Schema.DnsTxtRecord` (interface) → Nothing to declare: write `typeof DnsTxtRecord` after `const DnsTxtRecord = v.object({ type: v.literal("TXT"), entries: v.array(v.string()) })`; the value type is `v.InferOutput<typeof DnsTxtRecord>`
-- `Schema.DnsTxtRecord` (const) → `v.object({ type: v.literal("TXT"), entries: v.array(v.string()) })`
-- `Schema.DnsRecord` (interface) → Nothing to declare: write `typeof DnsRecord` after `const DnsRecord = v.variant("type", [DnsARecord, DnsAaaaRecord, DnsMxRecord, DnsTxtRecord /* … */])`; the value type is `v.InferOutput<typeof DnsRecord>`
-- `Schema.DnsRecord` (const) → `v.variant("type", [DnsARecord, DnsAaaaRecord, DnsMxRecord, DnsTxtRecord /* … */])`
-- `Schema.MacKey` (interface) → Nothing to declare: write `typeof MacKey` after `const MacKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "HMAC")`; the value type is `v.InferOutput<typeof MacKey>`
-- `Schema.MacKey` (const) → `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "HMAC")`
+- `Schema.isGreaterThanBigDecimal` → `z.string().check(z.refine((s) => new Decimal(s).gt(min)))`
+- `Schema.isGreaterThanOrEqualToBigDecimal` → `z.string().check(z.refine((s) => new Decimal(s).gte(min)))`
+- `Schema.isLessThanBigDecimal` → `z.string().check(z.refine((s) => new Decimal(s).lt(max)))`
+- `Schema.isLessThanOrEqualToBigDecimal` → `z.string().check(z.refine((s) => new Decimal(s).lte(max)))`
+- `Schema.isBetweenBigDecimal` → `z.string().check(z.refine((s) => { const d = new Decimal(s); return d.gte(min) && d.lte(max); }))`
+- `Schema.BigDecimal` (interface) → Nothing to declare: write `typeof BigDecimal` after `const BigDecimal = z.custom<Decimal>((x) => x instanceof Decimal)`; the value type is `z.output<typeof BigDecimal>`
+- `Schema.BigDecimal` (const) → `z.custom<Decimal>((x) => x instanceof Decimal)`
+- `Schema.BigDecimalFromString` (interface) → Nothing to declare: write `typeof BigDecimalFromString` after `const BigDecimalFromString = z.pipe(z.string().check(z.regex(/^-?\d+(\.\d+)?$/)), z.transform((s) => new Decimal(s)))`; the value type is `z.output<typeof BigDecimalFromString>`
+- `Schema.BigDecimalFromString` (const) → `z.pipe(z.string().check(z.regex(/^-?\d+(\.\d+)?$/)), z.transform((s) => new Decimal(s)))`
+- `Schema.Rational` (interface) → Nothing to declare: write `typeof Rational` after `const Rational = z.object({ numerator: z.bigint(), denominator: z.bigint().check(z.refine((d) => d !== 0n)) })`; the value type is `z.output<typeof Rational>`
+- `Schema.Rational` (const) → `z.object({ numerator: z.bigint(), denominator: z.bigint().check(z.refine((d) => d !== 0n)) })`
+- `Schema.RationalFromString` (interface) → Nothing to declare: write `typeof RationalFromString` after `const RationalFromString = z.pipe(z.string().check(z.regex(/^-?\d+\/\d+$/)), z.transform((s) => { const [n, d] = s.split("/"); return { numerator: BigInt(n), denominator: BigInt(d) }; }))`; the value type is `z.output<typeof RationalFromString>`
+- `Schema.RationalFromString` (const) → `z.pipe(z.string().check(z.regex(/^-?\d+\/\d+$/)), z.transform((s) => { const [n, d] = s.split("/"); return { numerator: BigInt(n), denominator: BigInt(d) }; }))`
+- `Schema.MacAddress` (interface) → Nothing to declare: write `typeof MacAddress` after `const MacAddress = z.mac()`; the value type is `z.output<typeof MacAddress>`
+- `Schema.MacAddress` (const) → `z.mac()`
+- `Schema.MacAddressFromString` (interface) → Nothing to declare: write `typeof MacAddressFromString` after `const MacAddressFromString = z.mac()`; the value type is `z.output<typeof MacAddressFromString>`
+- `Schema.MacAddressFromString` (const) → `z.mac()`
+- `Schema.Ipv4Address` (interface) → Nothing to declare: write `typeof Ipv4Address` after `const Ipv4Address = z.ipv4()`; the value type is `z.output<typeof Ipv4Address>`
+- `Schema.Ipv4Address` (const) → `z.ipv4()`
+- `Schema.Ipv4AddressFromString` (interface) → Nothing to declare: write `typeof Ipv4AddressFromString` after `const Ipv4AddressFromString = z.ipv4()`; the value type is `z.output<typeof Ipv4AddressFromString>`
+- `Schema.Ipv4AddressFromString` (const) → `z.ipv4()`
+- `Schema.Ipv6Address` (interface) → Nothing to declare: write `typeof Ipv6Address` after `const Ipv6Address = z.ipv6()`; the value type is `z.output<typeof Ipv6Address>`
+- `Schema.Ipv6Address` (const) → `z.ipv6()`
+- `Schema.Ipv6AddressFromString` (interface) → Nothing to declare: write `typeof Ipv6AddressFromString` after `const Ipv6AddressFromString = z.ipv6()`; the value type is `z.output<typeof Ipv6AddressFromString>`
+- `Schema.Ipv6AddressFromString` (const) → `z.ipv6()`
+- `Schema.IpAddress` (interface) → Nothing to declare: write `typeof IpAddress` after `const IpAddress = z.union([z.ipv4(), z.ipv6()])`; the value type is `z.output<typeof IpAddress>`
+- `Schema.IpAddress` (const) → `z.union([z.ipv4(), z.ipv6()])`
+- `Schema.IpAddressFromString` (interface) → Nothing to declare: write `typeof IpAddressFromString` after `const IpAddressFromString = z.union([z.ipv4(), z.ipv6()])`; the value type is `z.output<typeof IpAddressFromString>`
+- `Schema.IpAddressFromString` (const) → `z.union([z.ipv4(), z.ipv6()])`
+- `Schema.IpMulticastAddress` (interface) → Nothing to declare: write `typeof IpMulticastAddress` after `const IpMulticastAddress = z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "multicast"))`; the value type is `z.output<typeof IpMulticastAddress>`
+- `Schema.IpMulticastAddress` (const) → `z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "multicast"))`
+- `Schema.IpMulticastAddressFromString` (interface) → Nothing to declare: write `typeof IpMulticastAddressFromString` after `const IpMulticastAddressFromString = z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "multicast"))`; the value type is `z.output<typeof IpMulticastAddressFromString>`
+- `Schema.IpMulticastAddressFromString` (const) → `z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "multicast"))`
+- `Schema.MacMulticastAddress` (interface) → Nothing to declare: write `typeof MacMulticastAddress` after `const MacMulticastAddress = z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 1)`; the value type is `z.output<typeof MacMulticastAddress>`
+- `Schema.MacMulticastAddress` (const) → `z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 1)`
+- `Schema.MacMulticastAddressFromString` (interface) → Nothing to declare: write `typeof MacMulticastAddressFromString` after `const MacMulticastAddressFromString = z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 1)`; the value type is `z.output<typeof MacMulticastAddressFromString>`
+- `Schema.MacMulticastAddressFromString` (const) → `z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 1)`
+- `Schema.IpUnicastAddress` (interface) → Nothing to declare: write `typeof IpUnicastAddress` after `const IpUnicastAddress = z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "unicast"))`; the value type is `z.output<typeof IpUnicastAddress>`
+- `Schema.IpUnicastAddress` (const) → `z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "unicast"))`
+- `Schema.IpUnicastAddressFromString` (interface) → Nothing to declare: write `typeof IpUnicastAddressFromString` after `const IpUnicastAddressFromString = z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "unicast"))`; the value type is `z.output<typeof IpUnicastAddressFromString>`
+- `Schema.IpUnicastAddressFromString` (const) → `z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "unicast"))`
+- `Schema.MacUnicastAddress` (interface) → Nothing to declare: write `typeof MacUnicastAddress` after `const MacUnicastAddress = z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 0)`; the value type is `z.output<typeof MacUnicastAddress>`
+- `Schema.MacUnicastAddress` (const) → `z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 0)`
+- `Schema.MacUnicastAddressFromString` (interface) → Nothing to declare: write `typeof MacUnicastAddressFromString` after `const MacUnicastAddressFromString = z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 0)`; the value type is `z.output<typeof MacUnicastAddressFromString>`
+- `Schema.MacUnicastAddressFromString` (const) → `z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 1) === 0)`
+- `Schema.Ipv4BroadcastAddress` (interface) → Nothing to declare: write `typeof Ipv4BroadcastAddress` after `const Ipv4BroadcastAddress = z.literal("255.255.255.255")`; the value type is `z.output<typeof Ipv4BroadcastAddress>`
+- `Schema.Ipv4BroadcastAddress` (const) → `z.literal("255.255.255.255")`
+- `Schema.Ipv4BroadcastAddressFromString` (interface) → Nothing to declare: write `typeof Ipv4BroadcastAddressFromString` after `const Ipv4BroadcastAddressFromString = z.literal("255.255.255.255")`; the value type is `z.output<typeof Ipv4BroadcastAddressFromString>`
+- `Schema.Ipv4BroadcastAddressFromString` (const) → `z.literal("255.255.255.255")`
+- `Schema.MacBroadcastAddress` (interface) → Nothing to declare: write `typeof MacBroadcastAddress` after `const MacBroadcastAddress = z.pipe(z.mac(), z.refine((m) => m.toLowerCase()) === "ff:ff:ff:ff:ff:ff")`; the value type is `z.output<typeof MacBroadcastAddress>`
+- `Schema.MacBroadcastAddress` (const) → `z.pipe(z.mac(), z.refine((m) => m.toLowerCase()) === "ff:ff:ff:ff:ff:ff")`
+- `Schema.MacBroadcastAddressFromString` (interface) → Nothing to declare: write `typeof MacBroadcastAddressFromString` after `const MacBroadcastAddressFromString = z.pipe(z.mac(), z.refine((m) => m.toLowerCase()) === "ff:ff:ff:ff:ff:ff")`; the value type is `z.output<typeof MacBroadcastAddressFromString>`
+- `Schema.MacBroadcastAddressFromString` (const) → `z.pipe(z.mac(), z.refine((m) => m.toLowerCase()) === "ff:ff:ff:ff:ff:ff")`
+- `Schema.IpLoopbackAddress` (interface) → Nothing to declare: write `typeof IpLoopbackAddress` after `const IpLoopbackAddress = z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "loopback"))`; the value type is `z.output<typeof IpLoopbackAddress>`
+- `Schema.IpLoopbackAddress` (const) → `z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "loopback"))`
+- `Schema.IpLoopbackAddressFromString` (interface) → Nothing to declare: write `typeof IpLoopbackAddressFromString` after `const IpLoopbackAddressFromString = z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "loopback"))`; the value type is `z.output<typeof IpLoopbackAddressFromString>`
+- `Schema.IpLoopbackAddressFromString` (const) → `z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "loopback"))`
+- `Schema.IpLinkLocalAddress` (interface) → Nothing to declare: write `typeof IpLinkLocalAddress` after `const IpLinkLocalAddress = z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "linkLocal"))`; the value type is `z.output<typeof IpLinkLocalAddress>`
+- `Schema.IpLinkLocalAddress` (const) → `z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "linkLocal"))`
+- `Schema.IpLinkLocalAddressFromString` (interface) → Nothing to declare: write `typeof IpLinkLocalAddressFromString` after `const IpLinkLocalAddressFromString = z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "linkLocal"))`; the value type is `z.output<typeof IpLinkLocalAddressFromString>`
+- `Schema.IpLinkLocalAddressFromString` (const) → `z.union([z.ipv4(), z.ipv6()]).check(z.refine((s) => ipaddr.parse(s).range() === "linkLocal"))`
+- `Schema.IpUnspecifiedAddress` (interface) → Nothing to declare: write `typeof IpUnspecifiedAddress` after `const IpUnspecifiedAddress = z.enum(["0.0.0.0", "::"])`; the value type is `z.output<typeof IpUnspecifiedAddress>`
+- `Schema.IpUnspecifiedAddress` (const) → `z.enum(["0.0.0.0", "::"])`
+- `Schema.IpUnspecifiedAddressFromString` (interface) → Nothing to declare: write `typeof IpUnspecifiedAddressFromString` after `const IpUnspecifiedAddressFromString = z.enum(["0.0.0.0", "::"])`; the value type is `z.output<typeof IpUnspecifiedAddressFromString>`
+- `Schema.IpUnspecifiedAddressFromString` (const) → `z.enum(["0.0.0.0", "::"])`
+- `Schema.Ipv4PrivateAddress` (interface) → Nothing to declare: write `typeof Ipv4PrivateAddress` after `const Ipv4PrivateAddress = z.ipv4().check(z.refine((s) => ipaddr.parse(s).range() === "private"))`; the value type is `z.output<typeof Ipv4PrivateAddress>`
+- `Schema.Ipv4PrivateAddress` (const) → `z.ipv4().check(z.refine((s) => ipaddr.parse(s).range() === "private"))`
+- `Schema.Ipv4PrivateAddressFromString` (interface) → Nothing to declare: write `typeof Ipv4PrivateAddressFromString` after `const Ipv4PrivateAddressFromString = z.ipv4().check(z.refine((s) => ipaddr.parse(s).range() === "private"))`; the value type is `z.output<typeof Ipv4PrivateAddressFromString>`
+- `Schema.Ipv4PrivateAddressFromString` (const) → `z.ipv4().check(z.refine((s) => ipaddr.parse(s).range() === "private"))`
+- `Schema.Ipv6UniqueLocalAddress` (interface) → Nothing to declare: write `typeof Ipv6UniqueLocalAddress` after `const Ipv6UniqueLocalAddress = z.ipv6().check(z.refine((s) => ipaddr.parse(s).range() === "uniqueLocal"))`; the value type is `z.output<typeof Ipv6UniqueLocalAddress>`
+- `Schema.Ipv6UniqueLocalAddress` (const) → `z.ipv6().check(z.refine((s) => ipaddr.parse(s).range() === "uniqueLocal"))`
+- `Schema.Ipv6UniqueLocalAddressFromString` (interface) → Nothing to declare: write `typeof Ipv6UniqueLocalAddressFromString` after `const Ipv6UniqueLocalAddressFromString = z.ipv6().check(z.refine((s) => ipaddr.parse(s).range() === "uniqueLocal"))`; the value type is `z.output<typeof Ipv6UniqueLocalAddressFromString>`
+- `Schema.Ipv6UniqueLocalAddressFromString` (const) → `z.ipv6().check(z.refine((s) => ipaddr.parse(s).range() === "uniqueLocal"))`
+- `Schema.MacLocallyAdministeredAddress` (interface) → Nothing to declare: write `typeof MacLocallyAdministeredAddress` after `const MacLocallyAdministeredAddress = z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 2)`; the value type is `z.output<typeof MacLocallyAdministeredAddress>`
+- `Schema.MacLocallyAdministeredAddress` (const) → `z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 2)`
+- `Schema.MacLocallyAdministeredAddressFromString` (interface) → Nothing to declare: write `typeof MacLocallyAdministeredAddressFromString` after `const MacLocallyAdministeredAddressFromString = z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 2)`; the value type is `z.output<typeof MacLocallyAdministeredAddressFromString>`
+- `Schema.MacLocallyAdministeredAddressFromString` (const) → `z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 2)`
+- `Schema.MacUniversallyAdministeredAddress` (interface) → Nothing to declare: write `typeof MacUniversallyAdministeredAddress` after `const MacUniversallyAdministeredAddress = z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 0)`; the value type is `z.output<typeof MacUniversallyAdministeredAddress>`
+- `Schema.MacUniversallyAdministeredAddress` (const) → `z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 0)`
+- `Schema.MacUniversallyAdministeredAddressFromString` (interface) → Nothing to declare: write `typeof MacUniversallyAdministeredAddressFromString` after `const MacUniversallyAdministeredAddressFromString = z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 0)`; the value type is `z.output<typeof MacUniversallyAdministeredAddressFromString>`
+- `Schema.MacUniversallyAdministeredAddressFromString` (const) → `z.pipe(z.mac(), z.refine((m) => (Number.parseInt(m.slice(0, 2), 16)) & 2) === 0)`
+- `Schema.Ipv4Interface` (interface) → Nothing to declare: write `typeof Ipv4Interface` after `const Ipv4Interface = z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/))`; the value type is `z.output<typeof Ipv4Interface>`
+- `Schema.Ipv4Interface` (const) → `z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/))`
+- `Schema.Ipv4InterfaceFromString` (interface) → Nothing to declare: write `typeof Ipv4InterfaceFromString` after `const Ipv4InterfaceFromString = z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/))`; the value type is `z.output<typeof Ipv4InterfaceFromString>`
+- `Schema.Ipv4InterfaceFromString` (const) → `z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/))`
+- `Schema.Ipv6Interface` (interface) → Nothing to declare: write `typeof Ipv6Interface` after `const Ipv6Interface = z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))`; the value type is `z.output<typeof Ipv6Interface>`
+- `Schema.Ipv6Interface` (const) → `z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))`
+- `Schema.Ipv6InterfaceFromString` (interface) → Nothing to declare: write `typeof Ipv6InterfaceFromString` after `const Ipv6InterfaceFromString = z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))`; the value type is `z.output<typeof Ipv6InterfaceFromString>`
+- `Schema.Ipv6InterfaceFromString` (const) → `z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))`
+- `Schema.IpInterface` (interface) → Nothing to declare: write `typeof IpInterface` after `const IpInterface = z.union([z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))])`; the value type is `z.output<typeof IpInterface>`
+- `Schema.IpInterface` (const) → `z.union([z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))])`
+- `Schema.IpInterfaceFromString` (interface) → Nothing to declare: write `typeof IpInterfaceFromString` after `const IpInterfaceFromString = z.union([z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))])`; the value type is `z.output<typeof IpInterfaceFromString>`
+- `Schema.IpInterfaceFromString` (const) → `z.union([z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))])`
+- `Schema.Ipv4Network` (interface) → Nothing to declare: write `typeof Ipv4Network` after `const Ipv4Network = z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)).refine((c) => ipaddr.IPv4.networkAddressFromCIDR(c).toString() === c.split("/")[0], "host bits set")`; the value type is `z.output<typeof Ipv4Network>`
+- `Schema.Ipv4Network` (const) → `z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)).refine((c) => ipaddr.IPv4.networkAddressFromCIDR(c).toString() === c.split("/")[0], "host bits set")`
+- `Schema.Ipv4NetworkFromString` (interface) → Nothing to declare: write `typeof Ipv4NetworkFromString` after `const Ipv4NetworkFromString = z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)).refine((c) => ipaddr.IPv4.networkAddressFromCIDR(c).toString() === c.split("/")[0], "host bits set")`; the value type is `z.output<typeof Ipv4NetworkFromString>`
+- `Schema.Ipv4NetworkFromString` (const) → `z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)).refine((c) => ipaddr.IPv4.networkAddressFromCIDR(c).toString() === c.split("/")[0], "host bits set")`
+- `Schema.Ipv6Network` (interface) → Nothing to declare: write `typeof Ipv6Network` after `const Ipv6Network = z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); })).refine((c) => ipaddr.IPv6.networkAddressFromCIDR(c).toString() === ipaddr.parse(c.split("/")[0]).toString(), "host bits set")`; the value type is `z.output<typeof Ipv6Network>`
+- `Schema.Ipv6Network` (const) → `z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); })).refine((c) => ipaddr.IPv6.networkAddressFromCIDR(c).toString() === ipaddr.parse(c.split("/")[0]).toString(), "host bits set")`
+- `Schema.Ipv6NetworkFromString` (interface) → Nothing to declare: write `typeof Ipv6NetworkFromString` after `const Ipv6NetworkFromString = z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); })).refine((c) => ipaddr.IPv6.networkAddressFromCIDR(c).toString() === ipaddr.parse(c.split("/")[0]).toString(), "host bits set")`; the value type is `z.output<typeof Ipv6NetworkFromString>`
+- `Schema.Ipv6NetworkFromString` (const) → `z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); })).refine((c) => ipaddr.IPv6.networkAddressFromCIDR(c).toString() === ipaddr.parse(c.split("/")[0]).toString(), "host bits set")`
+- `Schema.IpNetwork` (interface) → Nothing to declare: write `typeof IpNetwork` after `const IpNetwork = z.union([z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))]).check(z.refine((c) => { const [addr, len] = ipaddr.parseCIDR(c); return addr.toString() === (addr.kind() === "ipv4" ? ipaddr.IPv4 : ipaddr.IPv6).networkAddressFromCIDR(addr + "/" + len).toString(); }))`; the value type is `z.output<typeof IpNetwork>`
+- `Schema.IpNetwork` (const) → `z.union([z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))]).check(z.refine((c) => { const [addr, len] = ipaddr.parseCIDR(c); return addr.toString() === (addr.kind() === "ipv4" ? ipaddr.IPv4 : ipaddr.IPv6).networkAddressFromCIDR(addr + "/" + len).toString(); }))`
+- `Schema.IpNetworkFromString` (interface) → Nothing to declare: write `typeof IpNetworkFromString` after `const IpNetworkFromString = z.union([z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))]).check(z.refine((c) => { const [addr, len] = ipaddr.parseCIDR(c); return addr.toString() === (addr.kind() === "ipv4" ? ipaddr.IPv4 : ipaddr.IPv6).networkAddressFromCIDR(addr + "/" + len).toString(); }))`; the value type is `z.output<typeof IpNetworkFromString>`
+- `Schema.IpNetworkFromString` (const) → `z.union([z.string().check(z.regex(/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/)), z.string().check(z.refine((s) => { const [ip, bits = ''] = s.split('/'); return z.safeParse(z.ipv6(), ip).success && /^(?:12[0-8]|1[01]\d|\d?\d)$/.test(bits); }))]).check(z.refine((c) => { const [addr, len] = ipaddr.parseCIDR(c); return addr.toString() === (addr.kind() === "ipv4" ? ipaddr.IPv4 : ipaddr.IPv6).networkAddressFromCIDR(addr + "/" + len).toString(); }))`
+- `Schema.InetAddressV4` (interface) → Nothing to declare: write `typeof InetAddressV4` after `const InetAddressV4 = z.object({ address: z.ipv4(), port: z.int().check(z.gte(0), z.lte(65_535)) })`; the value type is `z.output<typeof InetAddressV4>`
+- `Schema.InetAddressV4` (const) → `z.object({ address: z.ipv4(), port: z.int().check(z.gte(0), z.lte(65_535)) })`
+- `Schema.InetAddressV6` (interface) → Nothing to declare: write `typeof InetAddressV6` after `const InetAddressV6 = z.object({ address: z.ipv6(), port: z.int().check(z.gte(0), z.lte(65_535)) })`; the value type is `z.output<typeof InetAddressV6>`
+- `Schema.InetAddressV6` (const) → `z.object({ address: z.ipv6(), port: z.int().check(z.gte(0), z.lte(65_535)) })`
+- `Schema.InetAddress` (interface) → Nothing to declare: write `typeof InetAddress` after `const InetAddress = z.object({ address: z.union([z.ipv4(), z.ipv6()]), port: z.int().check(z.gte(0), z.lte(65_535)) })`; the value type is `z.output<typeof InetAddress>`
+- `Schema.InetAddress` (const) → `z.object({ address: z.union([z.ipv4(), z.ipv6()]), port: z.int().check(z.gte(0), z.lte(65_535)) })`
+- `Schema.InetAddressFromString` (interface) → Nothing to declare: write `typeof InetAddressFromString` after `const InetAddressFromString = z.pipe(z.string(), z.transform((s) => { const u = new URL("tcp://" + s); return { host: u.hostname, port: Number(u.port) }; }))`; the value type is `z.output<typeof InetAddressFromString>`
+- `Schema.InetAddressFromString` (const) → `z.pipe(z.string(), z.transform((s) => { const u = new URL("tcp://" + s); return { host: u.hostname, port: Number(u.port) }; }))`
+- `Schema.UnixPathAddress` (interface) → Nothing to declare: write `typeof UnixPathAddress` after `const UnixPathAddress = z.string().check(z.startsWith("/"))`; the value type is `z.output<typeof UnixPathAddress>`
+- `Schema.UnixPathAddress` (const) → `z.string().check(z.startsWith("/"))`
+- `Schema.UnixPathAddressFromString` (interface) → Nothing to declare: write `typeof UnixPathAddressFromString` after `const UnixPathAddressFromString = z.string().check(z.startsWith("/"))`; the value type is `z.output<typeof UnixPathAddressFromString>`
+- `Schema.UnixPathAddressFromString` (const) → `z.string().check(z.startsWith("/"))`
+- `Schema.SocketAddress` (interface) → Nothing to declare: write `typeof SocketAddress` after `const SocketAddress = z.union([z.object({ address: z.string(), port: z.int() }), z.object({ path: z.string().check(z.startsWith("/")) })])`; the value type is `z.output<typeof SocketAddress>`
+- `Schema.SocketAddress` (const) → `z.union([z.object({ address: z.string(), port: z.int() }), z.object({ path: z.string().check(z.startsWith("/")) })])`
+- `Schema.DomainName` (interface) → Nothing to declare: write `typeof DomainName` after `const DomainName = z.hostname()`; the value type is `z.output<typeof DomainName>`
+- `Schema.DomainName` (const) → `z.hostname()`
+- `Schema.DomainNameFromString` (interface) → Nothing to declare: write `typeof DomainNameFromString` after `const DomainNameFromString = z.hostname()`; the value type is `z.output<typeof DomainNameFromString>`
+- `Schema.DomainNameFromString` (const) → `z.hostname()`
+- `Schema.ScopedIpv6Literal` (interface) → Nothing to declare: write `typeof ScopedIpv6Literal` after `const ScopedIpv6Literal = z.string().check(z.regex(/^[0-9a-f:]+%[\w.-]+$/i))`; the value type is `z.output<typeof ScopedIpv6Literal>`
+- `Schema.ScopedIpv6Literal` (const) → `z.string().check(z.regex(/^[0-9a-f:]+%[\w.-]+$/i))`
+- `Schema.ScopedIpv6LiteralFromString` (interface) → Nothing to declare: write `typeof ScopedIpv6LiteralFromString` after `const ScopedIpv6LiteralFromString = z.string().check(z.regex(/^[0-9a-f:]+%[\w.-]+$/i))`; the value type is `z.output<typeof ScopedIpv6LiteralFromString>`
+- `Schema.ScopedIpv6LiteralFromString` (const) → `z.string().check(z.regex(/^[0-9a-f:]+%[\w.-]+$/i))`
+- `Schema.Host` (interface) → Nothing to declare: write `typeof Host` after `const Host = z.union([z.hostname(), z.ipv4(), z.ipv6()])`; the value type is `z.output<typeof Host>`
+- `Schema.Host` (const) → `z.union([z.hostname(), z.ipv4(), z.ipv6()])`
+- `Schema.HostFromString` (interface) → Nothing to declare: write `typeof HostFromString` after `const HostFromString = z.union([z.hostname(), z.ipv4(), z.ipv6()])`; the value type is `z.output<typeof HostFromString>`
+- `Schema.HostFromString` (const) → `z.union([z.hostname(), z.ipv4(), z.ipv6()])`
+- `Schema.HostPort` (interface) → Nothing to declare: write `typeof HostPort` after `const HostPort = z.object({ host: z.union([z.hostname(), z.ipv4(), z.ipv6()]), port: z.int().check(z.gte(0), z.lte(65_535)) })`; the value type is `z.output<typeof HostPort>`
+- `Schema.HostPort` (const) → `z.object({ host: z.union([z.hostname(), z.ipv4(), z.ipv6()]), port: z.int().check(z.gte(0), z.lte(65_535)) })`
+- `Schema.HostPortFromString` (interface) → Nothing to declare: write `typeof HostPortFromString` after `const HostPortFromString = z.pipe(z.string(), z.transform((s) => { const u = new URL("tcp://" + s); return { host: u.hostname, port: Number(u.port) }; }))`; the value type is `z.output<typeof HostPortFromString>`
+- `Schema.HostPortFromString` (const) → `z.pipe(z.string(), z.transform((s) => { const u = new URL("tcp://" + s); return { host: u.hostname, port: Number(u.port) }; }))`
+- `Schema.DnsRecordType` (interface) → Nothing to declare: write `typeof DnsRecordType` after `const DnsRecordType = z.enum(["A", "AAAA", "CAA", "CNAME", "MX", "NAPTR", "NS", "PTR", "SOA", "SRV", "TLSA", "TXT"])`; the value type is `z.output<typeof DnsRecordType>`
+- `Schema.DnsRecordType` (const) → `z.enum(["A", "AAAA", "CAA", "CNAME", "MX", "NAPTR", "NS", "PTR", "SOA", "SRV", "TLSA", "TXT"])`
+- `Schema.DnsARecord` (interface) → Nothing to declare: write `typeof DnsARecord` after `const DnsARecord = z.object({ type: z.literal("A"), address: z.ipv4(), ttl: z.number() })`; the value type is `z.output<typeof DnsARecord>`
+- `Schema.DnsARecord` (const) → `z.object({ type: z.literal("A"), address: z.ipv4(), ttl: z.number() })`
+- `Schema.DnsAaaaRecord` (interface) → Nothing to declare: write `typeof DnsAaaaRecord` after `const DnsAaaaRecord = z.object({ type: z.literal("AAAA"), address: z.ipv6(), ttl: z.number() })`; the value type is `z.output<typeof DnsAaaaRecord>`
+- `Schema.DnsAaaaRecord` (const) → `z.object({ type: z.literal("AAAA"), address: z.ipv6(), ttl: z.number() })`
+- `Schema.DnsCaaRecord` (interface) → Nothing to declare: write `typeof DnsCaaRecord` after `const DnsCaaRecord = z.object({ type: z.literal("CAA"), critical: z.number(), issue: z.optional(z.string()), issuewild: z.optional(z.string()) })`; the value type is `z.output<typeof DnsCaaRecord>`
+- `Schema.DnsCaaRecord` (const) → `z.object({ type: z.literal("CAA"), critical: z.number(), issue: z.optional(z.string()), issuewild: z.optional(z.string()) })`
+- `Schema.DnsCnameRecord` (interface) → Nothing to declare: write `typeof DnsCnameRecord` after `const DnsCnameRecord = z.object({ type: z.literal("CNAME"), value: z.hostname() })`; the value type is `z.output<typeof DnsCnameRecord>`
+- `Schema.DnsCnameRecord` (const) → `z.object({ type: z.literal("CNAME"), value: z.hostname() })`
+- `Schema.DnsMxRecord` (interface) → Nothing to declare: write `typeof DnsMxRecord` after `const DnsMxRecord = z.object({ type: z.literal("MX"), exchange: z.hostname(), priority: z.int() })`; the value type is `z.output<typeof DnsMxRecord>`
+- `Schema.DnsMxRecord` (const) → `z.object({ type: z.literal("MX"), exchange: z.hostname(), priority: z.int() })`
+- `Schema.DnsNaptrRecord` (interface) → Nothing to declare: write `typeof DnsNaptrRecord` after `const DnsNaptrRecord = z.object({ type: z.literal("NAPTR"), flags: z.string(), service: z.string(), regexp: z.string(), replacement: z.string(), order: z.number(), preference: z.number() })`; the value type is `z.output<typeof DnsNaptrRecord>`
+- `Schema.DnsNaptrRecord` (const) → `z.object({ type: z.literal("NAPTR"), flags: z.string(), service: z.string(), regexp: z.string(), replacement: z.string(), order: z.number(), preference: z.number() })`
+- `Schema.DnsNsRecord` (interface) → Nothing to declare: write `typeof DnsNsRecord` after `const DnsNsRecord = z.object({ type: z.literal("NS"), value: z.hostname() })`; the value type is `z.output<typeof DnsNsRecord>`
+- `Schema.DnsNsRecord` (const) → `z.object({ type: z.literal("NS"), value: z.hostname() })`
+- `Schema.DnsPtrRecord` (interface) → Nothing to declare: write `typeof DnsPtrRecord` after `const DnsPtrRecord = z.object({ type: z.literal("PTR"), value: z.hostname() })`; the value type is `z.output<typeof DnsPtrRecord>`
+- `Schema.DnsPtrRecord` (const) → `z.object({ type: z.literal("PTR"), value: z.hostname() })`
+- `Schema.DnsSoaRecord` (interface) → Nothing to declare: write `typeof DnsSoaRecord` after `const DnsSoaRecord = z.object({ type: z.literal("SOA"), nsname: z.string(), hostmaster: z.string(), serial: z.number(), refresh: z.number(), retry: z.number(), expire: z.number(), minttl: z.number() })`; the value type is `z.output<typeof DnsSoaRecord>`
+- `Schema.DnsSoaRecord` (const) → `z.object({ type: z.literal("SOA"), nsname: z.string(), hostmaster: z.string(), serial: z.number(), refresh: z.number(), retry: z.number(), expire: z.number(), minttl: z.number() })`
+- `Schema.DnsSrvRecord` (interface) → Nothing to declare: write `typeof DnsSrvRecord` after `const DnsSrvRecord = z.object({ type: z.literal("SRV"), name: z.hostname(), port: z.int(), priority: z.number(), weight: z.number() })`; the value type is `z.output<typeof DnsSrvRecord>`
+- `Schema.DnsSrvRecord` (const) → `z.object({ type: z.literal("SRV"), name: z.hostname(), port: z.int(), priority: z.number(), weight: z.number() })`
+- `Schema.DnsTlsaRecord` (interface) → Nothing to declare: write `typeof DnsTlsaRecord` after `const DnsTlsaRecord = z.object({ type: z.literal("TLSA"), certUsage: z.number(), selector: z.number(), match: z.number(), data: z.instanceof(ArrayBuffer) })`; the value type is `z.output<typeof DnsTlsaRecord>`
+- `Schema.DnsTlsaRecord` (const) → `z.object({ type: z.literal("TLSA"), certUsage: z.number(), selector: z.number(), match: z.number(), data: z.instanceof(ArrayBuffer) })`
+- `Schema.DnsTxtRecord` (interface) → Nothing to declare: write `typeof DnsTxtRecord` after `const DnsTxtRecord = z.object({ type: z.literal("TXT"), entries: z.array(z.string()) })`; the value type is `z.output<typeof DnsTxtRecord>`
+- `Schema.DnsTxtRecord` (const) → `z.object({ type: z.literal("TXT"), entries: z.array(z.string()) })`
+- `Schema.DnsRecord` (interface) → Nothing to declare: write `typeof DnsRecord` after `const DnsRecord = z.discriminatedUnion("type", [DnsARecord, DnsAaaaRecord, DnsMxRecord, DnsTxtRecord /* … */])`; the value type is `z.output<typeof DnsRecord>`
+- `Schema.DnsRecord` (const) → `z.discriminatedUnion("type", [DnsARecord, DnsAaaaRecord, DnsMxRecord, DnsTxtRecord /* … */])`
+- `Schema.MacKey` (interface) → Nothing to declare: write `typeof MacKey` after `const MacKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "HMAC")`; the value type is `z.output<typeof MacKey>`
+- `Schema.MacKey` (const) → `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "HMAC")`
 - `Schema.MacKeyFromBytes` → `const key = await crypto.subtle.importKey("raw", bytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"])`
 - `Schema.MacKeyFromFormat` → `const key = await crypto.subtle.importKey("jwk", material, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"])`
-- `Schema.AeadKey` (interface) → Nothing to declare: write `typeof AeadKey` after `const AeadKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-GCM")`; the value type is `v.InferOutput<typeof AeadKey>`
-- `Schema.AeadKey` (const) → `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-GCM")`
+- `Schema.AeadKey` (interface) → Nothing to declare: write `typeof AeadKey` after `const AeadKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-GCM")`; the value type is `z.output<typeof AeadKey>`
+- `Schema.AeadKey` (const) → `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-GCM")`
 - `Schema.AeadKeyFromBytes` → `const key = await crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"])`
 - `Schema.AeadKeyFromFormat` → `const key = await crypto.subtle.importKey("jwk", material, "AES-GCM", false, ["encrypt", "decrypt"])`
-- `Schema.CipherKey` (interface) → Nothing to declare: write `typeof CipherKey` after `const CipherKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-CBC")`; the value type is `v.InferOutput<typeof CipherKey>`
-- `Schema.CipherKey` (const) → `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-CBC")`
+- `Schema.CipherKey` (interface) → Nothing to declare: write `typeof CipherKey` after `const CipherKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-CBC")`; the value type is `z.output<typeof CipherKey>`
+- `Schema.CipherKey` (const) → `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-CBC")`
 - `Schema.CipherKeyFromBytes` → `const key = await crypto.subtle.importKey("raw", bytes, "AES-CBC", false, ["encrypt", "decrypt"])`
 - `Schema.CipherKeyFromFormat` → `const key = await crypto.subtle.importKey("jwk", material, "AES-CBC", false, ["encrypt", "decrypt"])`
-- `Schema.SignaturePublicKey` (interface) → Nothing to declare: write `typeof SignaturePublicKey` after `const SignaturePublicKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "Ed25519")`; the value type is `v.InferOutput<typeof SignaturePublicKey>`
-- `Schema.SignaturePublicKey` (const) → `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "Ed25519")`
+- `Schema.SignaturePublicKey` (interface) → Nothing to declare: write `typeof SignaturePublicKey` after `const SignaturePublicKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "Ed25519")`; the value type is `z.output<typeof SignaturePublicKey>`
+- `Schema.SignaturePublicKey` (const) → `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "Ed25519")`
 - `Schema.SignaturePublicKeyFromBytes` → `const key = await crypto.subtle.importKey("raw", bytes, "Ed25519", true, ["verify"])`
 - `Schema.SignaturePublicKeyFromFormat` → `const key = await crypto.subtle.importKey("spki", material, "Ed25519", true, ["verify"])`
-- `Schema.SignaturePrivateKey` (interface) → Nothing to declare: write `typeof SignaturePrivateKey` after `const SignaturePrivateKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "Ed25519")`; the value type is `v.InferOutput<typeof SignaturePrivateKey>`
-- `Schema.SignaturePrivateKey` (const) → `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "Ed25519")`
+- `Schema.SignaturePrivateKey` (interface) → Nothing to declare: write `typeof SignaturePrivateKey` after `const SignaturePrivateKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "Ed25519")`; the value type is `z.output<typeof SignaturePrivateKey>`
+- `Schema.SignaturePrivateKey` (const) → `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "Ed25519")`
 - `Schema.SignaturePrivateKeyFromBytes` → `const key = await crypto.subtle.importKey("pkcs8", bytes, "Ed25519", false, ["sign"])`
 - `Schema.SignaturePrivateKeyFromFormat` → `const key = await crypto.subtle.importKey("pkcs8", material, "Ed25519", false, ["sign"])`
-- `Schema.KeyAgreementPublicKey` (interface) → Nothing to declare: write `typeof KeyAgreementPublicKey` after `const KeyAgreementPublicKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "X25519")`; the value type is `v.InferOutput<typeof KeyAgreementPublicKey>`
-- `Schema.KeyAgreementPublicKey` (const) → `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "X25519")`
+- `Schema.KeyAgreementPublicKey` (interface) → Nothing to declare: write `typeof KeyAgreementPublicKey` after `const KeyAgreementPublicKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "X25519")`; the value type is `z.output<typeof KeyAgreementPublicKey>`
+- `Schema.KeyAgreementPublicKey` (const) → `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "X25519")`
 - `Schema.KeyAgreementPublicKeyFromBytes` → `const key = await crypto.subtle.importKey("raw", bytes, "X25519", true, [])`
 - `Schema.KeyAgreementPublicKeyFromFormat` → `const key = await crypto.subtle.importKey("spki", material, "X25519", true, [])`
-- `Schema.KeyAgreementPrivateKey` (interface) → Nothing to declare: write `typeof KeyAgreementPrivateKey` after `const KeyAgreementPrivateKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "X25519")`; the value type is `v.InferOutput<typeof KeyAgreementPrivateKey>`
-- `Schema.KeyAgreementPrivateKey` (const) → `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "X25519")`
+- `Schema.KeyAgreementPrivateKey` (interface) → Nothing to declare: write `typeof KeyAgreementPrivateKey` after `const KeyAgreementPrivateKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "X25519")`; the value type is `z.output<typeof KeyAgreementPrivateKey>`
+- `Schema.KeyAgreementPrivateKey` (const) → `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "X25519")`
 - `Schema.KeyAgreementPrivateKeyFromBytes` → `const key = await crypto.subtle.importKey("pkcs8", bytes, "X25519", false, ["deriveBits"])`
 - `Schema.KeyAgreementPrivateKeyFromFormat` → `const key = await crypto.subtle.importKey("pkcs8", material, "X25519", false, ["deriveBits"])`
-- `Schema.KeyWrapKey` (interface) → Nothing to declare: write `typeof KeyWrapKey` after `const KeyWrapKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-KW")`; the value type is `v.InferOutput<typeof KeyWrapKey>`
-- `Schema.KeyWrapKey` (const) → `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-KW")`
+- `Schema.KeyWrapKey` (interface) → Nothing to declare: write `typeof KeyWrapKey` after `const KeyWrapKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-KW")`; the value type is `z.output<typeof KeyWrapKey>`
+- `Schema.KeyWrapKey` (const) → `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "AES-KW")`
 - `Schema.KeyWrapKeyFromBytes` → `const key = await crypto.subtle.importKey("raw", bytes, "AES-KW", false, ["wrapKey", "unwrapKey"])`
 - `Schema.KeyWrapKeyFromFormat` → `const key = await crypto.subtle.importKey("jwk", material, "AES-KW", false, ["wrapKey", "unwrapKey"])`
-- `Schema.KeyWrapPublicKey` (interface) → Nothing to declare: write `typeof KeyWrapPublicKey` after `const KeyWrapPublicKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "RSA-OAEP")`; the value type is `v.InferOutput<typeof KeyWrapPublicKey>`
-- `Schema.KeyWrapPublicKey` (const) → `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "RSA-OAEP")`
+- `Schema.KeyWrapPublicKey` (interface) → Nothing to declare: write `typeof KeyWrapPublicKey` after `const KeyWrapPublicKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "RSA-OAEP")`; the value type is `z.output<typeof KeyWrapPublicKey>`
+- `Schema.KeyWrapPublicKey` (const) → `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "RSA-OAEP")`
 - `Schema.KeyWrapPublicKeyFromFormat` → `const key = await crypto.subtle.importKey("spki", material, { name: "RSA-OAEP", hash: "SHA-256" }, true, ["wrapKey"])`
-- `Schema.KeyWrapPrivateKey` (interface) → Nothing to declare: write `typeof KeyWrapPrivateKey` after `const KeyWrapPrivateKey = v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "RSA-OAEP")`; the value type is `v.InferOutput<typeof KeyWrapPrivateKey>`
-- `Schema.KeyWrapPrivateKey` (const) → `v.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "RSA-OAEP")`
+- `Schema.KeyWrapPrivateKey` (interface) → Nothing to declare: write `typeof KeyWrapPrivateKey` after `const KeyWrapPrivateKey = z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "RSA-OAEP")`; the value type is `z.output<typeof KeyWrapPrivateKey>`
+- `Schema.KeyWrapPrivateKey` (const) → `z.custom<CryptoKey>((k) => k instanceof CryptoKey && k.algorithm.name === "RSA-OAEP")`
 - `Schema.KeyWrapPrivateKeyFromFormat` → `const key = await crypto.subtle.importKey("pkcs8", material, { name: "RSA-OAEP", hash: "SHA-256" }, false, ["unwrapKey"])`
 - `Schema.EncodedGraph` → `type GraphWire = { nodes: NodeData[]; edges: [number, number][] }`
 - `Schema.GraphIso` → `{ nodes: NodeData[]; edges: [number, number][] }`
-- `Schema.Graph` (interface) → Nothing to declare: write `typeof Graph` after `const Graph = v.object({ nodes: v.array(NodeData), edges: v.array(v.tuple([v.number(), v.number()])) })`; the value type is `v.InferOutput<typeof Graph>`
-- `Schema.Graph` (function) → `v.object({ nodes: v.array(NodeData), edges: v.array(v.tuple([v.number(), v.number()])) })`
-- `Schema.Cookie` (interface) → Nothing to declare: write `typeof Cookie` after `const Cookie = v.object({ name: v.string(), value: v.string(), options: v.partial(v.object({ path: v.string(), maxAge: v.number(), httpOnly: v.boolean(), secure: v.boolean() })) })`; the value type is `v.InferOutput<typeof Cookie>`
-- `Schema.Cookie` (const) → `v.object({ name: v.string(), value: v.string(), options: v.partial(v.object({ path: v.string(), maxAge: v.number(), httpOnly: v.boolean(), secure: v.boolean() })) })`
-- `Schema.Cookies` (interface) → Nothing to declare: write `typeof Cookies` after `const Cookies = decode(v.object({ session: v.string() }))(cookie.parse(request.headers.get("cookie") ?? ""))`; the value type is `v.InferOutput<typeof Cookies>`
-- `Schema.Cookies` (const) → `decode(v.object({ session: v.string() }))(cookie.parse(request.headers.get("cookie") ?? ""))`
-- `Schema.RecordFromCookies` (interface) → Nothing to declare: write `typeof RecordFromCookies` after `const RecordFromCookies = decode(v.object({ session: v.string() }))(cookie.parse(request.headers.get("cookie") ?? ""))`; the value type is `v.InferOutput<typeof RecordFromCookies>`
-- `Schema.RecordFromCookies` (const) → `decode(v.object({ session: v.string() }))(cookie.parse(request.headers.get("cookie") ?? ""))`
-- `Schema.Headers` (interface) → Nothing to declare: write `typeof Headers` after `const Headers = v.instance(Headers)`; the value type is `v.InferOutput<typeof Headers>`
-- `Schema.Headers` (const) → `v.instance(Headers)`
-- `Schema.RetryAfter` (interface) → Nothing to declare: write `typeof RetryAfter` after `const RetryAfter = v.pipe(v.string(), v.transform((s) => (/^\d+$/.test(s) ? Number(s) * 1000 : Math.max(0, Date.parse(s) - Date.now()))))`; the value type is `v.InferOutput<typeof RetryAfter>`
-- `Schema.RetryAfter` (const) → `v.pipe(v.string(), v.transform((s) => (/^\d+$/.test(s) ? Number(s) * 1000 : Math.max(0, Date.parse(s) - Date.now()))))`
-- `Schema.RetryAfterFromString` (interface) → Nothing to declare: write `typeof RetryAfterFromString` after `const RetryAfterFromString = v.pipe(v.string(), v.transform((s) => (/^\d+$/.test(s) ? Number(s) * 1000 : Math.max(0, Date.parse(s) - Date.now()))))`; the value type is `v.InferOutput<typeof RetryAfterFromString>`
-- `Schema.RetryAfterFromString` (const) → `v.pipe(v.string(), v.transform((s) => (/^\d+$/.test(s) ? Number(s) * 1000 : Math.max(0, Date.parse(s) - Date.now()))))`
-- `Schema.LinkHeaderFromString` (interface) → Nothing to declare: write `typeof LinkHeaderFromString` after `const LinkHeaderFromString = v.pipe(v.string(), v.transform((s) => Object.fromEntries([...s.matchAll(/<([^>]+)>;\s*rel="([^"]+)"/g)].map((m) => [m[2], m[1]]))))`; the value type is `v.InferOutput<typeof LinkHeaderFromString>`
-- `Schema.LinkHeaderFromString` (const) → `v.pipe(v.string(), v.transform((s) => Object.fromEntries([...s.matchAll(/<([^>]+)>;\s*rel="([^"]+)"/g)].map((m) => [m[2], m[1]]))))`
-- `Schema.UrlParams` (interface) → Nothing to declare: write `typeof UrlParams` after `const UrlParams = v.instance(URLSearchParams)`; the value type is `v.InferOutput<typeof UrlParams>`
-- `Schema.UrlParams` (const) → `v.instance(URLSearchParams)`
-- `Schema.JsonFromUrlParamsField` (interface) → Nothing to declare: write `typeof JsonFromUrlParamsField` after `const JsonFromUrlParamsField = v.pipe(v.string(), v.transform((s) => JSON.parse(s)), Filter)`; the value type is `v.InferOutput<typeof JsonFromUrlParamsField>`
-- `Schema.JsonFromUrlParamsField` (const) → `v.pipe(v.string(), v.transform((s) => JSON.parse(s)), Filter)`
-- `Schema.RecordFromUrlParams` (interface) → Nothing to declare: write `typeof RecordFromUrlParams` after `const RecordFromUrlParams = decode(Query)(Object.fromEntries(url.searchParams))`; the value type is `v.InferOutput<typeof RecordFromUrlParams>`
+- `Schema.Graph` (interface) → Nothing to declare: write `typeof Graph` after `const Graph = z.object({ nodes: z.array(NodeData), edges: z.array(z.tuple([z.number(), z.number()])) })`; the value type is `z.output<typeof Graph>`
+- `Schema.Graph` (function) → `z.object({ nodes: z.array(NodeData), edges: z.array(z.tuple([z.number(), z.number()])) })`
+- `Schema.Cookie` (interface) → Nothing to declare: write `typeof Cookie` after `const Cookie = z.object({ name: z.string(), value: z.string(), options: z.partial(z.object({ path: z.string(), maxAge: z.number(), httpOnly: z.boolean(), secure: z.boolean() })) })`; the value type is `z.output<typeof Cookie>`
+- `Schema.Cookie` (const) → `z.object({ name: z.string(), value: z.string(), options: z.partial(z.object({ path: z.string(), maxAge: z.number(), httpOnly: z.boolean(), secure: z.boolean() })) })`
+- `Schema.Cookies` (interface) → Nothing to declare: write `typeof Cookies` after `const Cookies = decode(z.object({ session: z.string() }))(cookie.parse(request.headers.get("cookie") ?? ""))`; the value type is `z.output<typeof Cookies>`
+- `Schema.Cookies` (const) → `decode(z.object({ session: z.string() }))(cookie.parse(request.headers.get("cookie") ?? ""))`
+- `Schema.RecordFromCookies` (interface) → Nothing to declare: write `typeof RecordFromCookies` after `const RecordFromCookies = decode(z.object({ session: z.string() }))(cookie.parse(request.headers.get("cookie") ?? ""))`; the value type is `z.output<typeof RecordFromCookies>`
+- `Schema.RecordFromCookies` (const) → `decode(z.object({ session: z.string() }))(cookie.parse(request.headers.get("cookie") ?? ""))`
+- `Schema.Headers` (interface) → Nothing to declare: write `typeof Headers` after `const Headers = z.instanceof(Headers)`; the value type is `z.output<typeof Headers>`
+- `Schema.Headers` (const) → `z.instanceof(Headers)`
+- `Schema.RetryAfter` (interface) → Nothing to declare: write `typeof RetryAfter` after `const RetryAfter = z.pipe(z.string(), z.transform((s) => (/^\d+$/.test(s) ? Number(s) * 1000 : Math.max(0, Date.parse(s) - Date.now()))))`; the value type is `z.output<typeof RetryAfter>`
+- `Schema.RetryAfter` (const) → `z.pipe(z.string(), z.transform((s) => (/^\d+$/.test(s) ? Number(s) * 1000 : Math.max(0, Date.parse(s) - Date.now()))))`
+- `Schema.RetryAfterFromString` (interface) → Nothing to declare: write `typeof RetryAfterFromString` after `const RetryAfterFromString = z.pipe(z.string(), z.transform((s) => (/^\d+$/.test(s) ? Number(s) * 1000 : Math.max(0, Date.parse(s) - Date.now()))))`; the value type is `z.output<typeof RetryAfterFromString>`
+- `Schema.RetryAfterFromString` (const) → `z.pipe(z.string(), z.transform((s) => (/^\d+$/.test(s) ? Number(s) * 1000 : Math.max(0, Date.parse(s) - Date.now()))))`
+- `Schema.LinkHeaderFromString` (interface) → Nothing to declare: write `typeof LinkHeaderFromString` after `const LinkHeaderFromString = z.pipe(z.string(), z.transform((s) => Object.fromEntries([...s.matchAll(/<([^>]+)>;\s*rel="([^"]+)"/g)].map((m) => [m[2], m[1]]))))`; the value type is `z.output<typeof LinkHeaderFromString>`
+- `Schema.LinkHeaderFromString` (const) → `z.pipe(z.string(), z.transform((s) => Object.fromEntries([...s.matchAll(/<([^>]+)>;\s*rel="([^"]+)"/g)].map((m) => [m[2], m[1]]))))`
+- `Schema.UrlParams` (interface) → Nothing to declare: write `typeof UrlParams` after `const UrlParams = z.instanceof(URLSearchParams)`; the value type is `z.output<typeof UrlParams>`
+- `Schema.UrlParams` (const) → `z.instanceof(URLSearchParams)`
+- `Schema.JsonFromUrlParamsField` (interface) → Nothing to declare: write `typeof JsonFromUrlParamsField` after `const JsonFromUrlParamsField = z.pipe(jsonText, Filter)`; the value type is `z.output<typeof JsonFromUrlParamsField>`
+- `Schema.JsonFromUrlParamsField` (const) → `z.pipe(jsonText, Filter)`
+- `Schema.RecordFromUrlParams` (interface) → Nothing to declare: write `typeof RecordFromUrlParams` after `const RecordFromUrlParams = decode(Query)(Object.fromEntries(url.searchParams))`; the value type is `z.output<typeof RecordFromUrlParams>`
 - `Schema.RecordFromUrlParams` (const) → `decode(Query)(Object.fromEntries(url.searchParams))`
-- `Schema.SemVer` (interface) → Nothing to declare: write `typeof SemVer` after `const SemVer = v.pipe(v.string(), v.check((s) => semver.valid(s) !== null, "not a semantic version"))`; the value type is `v.InferOutput<typeof SemVer>`
-- `Schema.SemVer` (const) → `v.pipe(v.string(), v.check((s) => semver.valid(s) !== null, "not a semantic version"))`
-- `Schema.SemVerFromString` (interface) → Nothing to declare: write `typeof SemVerFromString` after `const SemVerFromString = v.pipe(v.string(), v.check((s) => semver.valid(s) !== null, "not a semantic version"))`; the value type is `v.InferOutput<typeof SemVerFromString>`
-- `Schema.SemVerFromString` (const) → `v.pipe(v.string(), v.check((s) => semver.valid(s) !== null, "not a semantic version"))`
-- `Schema.SemVerRange` (interface) → Nothing to declare: write `typeof SemVerRange` after `const SemVerRange = v.pipe(v.string(), v.check((s) => semver.validRange(s) !== null, "not a version range"))`; the value type is `v.InferOutput<typeof SemVerRange>`
-- `Schema.SemVerRange` (const) → `v.pipe(v.string(), v.check((s) => semver.validRange(s) !== null, "not a version range"))`
-- `Schema.SemVerRangeFromString` (interface) → Nothing to declare: write `typeof SemVerRangeFromString` after `const SemVerRangeFromString = v.pipe(v.string(), v.check((s) => semver.validRange(s) !== null, "not a version range"))`; the value type is `v.InferOutput<typeof SemVerRangeFromString>`
-- `Schema.SemVerRangeFromString` (const) → `v.pipe(v.string(), v.check((s) => semver.validRange(s) !== null, "not a version range"))`
+- `Schema.SemVer` (interface) → Nothing to declare: write `typeof SemVer` after `const SemVer = z.string().check(z.refine((s) => semver.valid(s) !== null, "not a semantic version"))`; the value type is `z.output<typeof SemVer>`
+- `Schema.SemVer` (const) → `z.string().check(z.refine((s) => semver.valid(s) !== null, "not a semantic version"))`
+- `Schema.SemVerFromString` (interface) → Nothing to declare: write `typeof SemVerFromString` after `const SemVerFromString = z.string().check(z.refine((s) => semver.valid(s) !== null, "not a semantic version"))`; the value type is `z.output<typeof SemVerFromString>`
+- `Schema.SemVerFromString` (const) → `z.string().check(z.refine((s) => semver.valid(s) !== null, "not a semantic version"))`
+- `Schema.SemVerRange` (interface) → Nothing to declare: write `typeof SemVerRange` after `const SemVerRange = z.string().check(z.refine((s) => semver.validRange(s) !== null, "not a version range"))`; the value type is `z.output<typeof SemVerRange>`
+- `Schema.SemVerRange` (const) → `z.string().check(z.refine((s) => semver.validRange(s) !== null, "not a version range"))`
+- `Schema.SemVerRangeFromString` (interface) → Nothing to declare: write `typeof SemVerRangeFromString` after `const SemVerRangeFromString = z.string().check(z.refine((s) => semver.validRange(s) !== null, "not a version range"))`; the value type is `z.output<typeof SemVerRangeFromString>`
+- `Schema.SemVerRangeFromString` (const) → `z.string().check(z.refine((s) => semver.validRange(s) !== null, "not a version range"))`
 - `Schema.toEncoderXml` → `new XMLBuilder({ format: true }).build(toWire(user))`
 - `Schema.toDifferJsonPatch` → `const patch = jsonpatch.compare(before, after)`
 
@@ -2375,22 +2377,24 @@ A validation library, a codec framework, a network-address catalogue and a class
 
 ## Notes and gaps
 
-- G1 parity row "Schema → Standard Schema v1 recipe (any compliant validator); `decode(schema)` returns `Op<A, ParseError>`". better-effect ships no schema language. `@better-effect/schema` is the bridge: `decode(schema)` gives `(input: unknown) => Op<A, ParseError>`, where `ParseError` is a `Tagged` error carrying the Standard Schema issues.
+- G1 parity row "Schema → Standard Schema v1 recipe (any compliant validator); `decode(schema)` returns `Op<A, ParseError>`". better-effect ships no schema language. `@better-effect/schema` is the bridge: `decode(schema)` gives `(input: unknown) => Op<A, ParseError>`, where `ParseError` is a `NamedError` error carrying the Standard Schema issues.
 - Snippets use `v` as a stand-in for the project's validator, written in a Zod-like dialect because a concrete replacement needs a concrete syntax. Valibot and ArkType have the same features under other names; nothing in `@better-effect/schema` depends on which one is used.
-- Reading the table: constructor and schema rows show the line you write. Each upstream schema also exports an interface of the same name; those rows say "nothing to declare", because the type is inferred (`typeof X`, `v.InferOutput<typeof X>`) and every schema is a `StandardSchemaV1<In, Out>`.
+- Reading the table: constructor and schema rows show the line you write. Each upstream schema also exports an interface of the same name; those rows say "nothing to declare", because the type is inferred (`typeof X`, `z.output<typeof X>`) and every schema is a `StandardSchemaV1<In, Out>`.
 - The typed-input and unknown-input variants (`decodeEffect` vs `decodeUnknownEffect` and friends) collapse: boundaries receive `unknown`, and there is one `decode`.
 - Q-C08-11 (open, existing): the encode direction. Standard Schema v1 validates one way. Every `encode*` row is recorded as `open` under that question, with what works today: a plain mapper function (`toWire(user)`) or the validator's own codec. The same decision covers `flip`, `encodeTo` and the encoder types.
 - Q-C11-08 (open): JSON Schema. The Standard JSON Schema interface (`~standard.jsonSchema.input/output`) is now part of the spec family. Should `@better-effect/schema` export a thin `jsonSchema(schema, { target })` over it so recipes (OpenAPI, tool definitions) have one call, or do recipes read the interface themselves?
-- Q-C11-09 (open): schema-backed errors. Upstream `Schema.TaggedError` gives an error class that also knows its wire format, which RPC and workflow recipes rely on to send failures across processes. `Tagged("X")<{…}>` has no schema. Options: (a) keep them separate (class plus a wire schema, shown in the row); (b) `@better-effect/schema` `taggedSchema("NotFound", fields)` returning both the class and its schema; (c) leave it to each recipe. Decide before the RPC recipe work.
+- Q-C11-09 (open): schema-backed errors. Upstream `Schema.TaggedError` gives an error class that also knows its wire format, which RPC and workflow recipes rely on to send failures across processes. `NamedError("X")<{…}>` has no schema. Options: (a) keep them separate (class plus a wire schema, shown in the row); (b) `@better-effect/schema` `taggedSchema("NotFound", fields)` returning both the class and its schema; (c) leave it to each recipe. Decide before the RPC recipe work.
 - Scope leak worth seeing: about 250 exports are network addresses, DNS records, crypto key formats, cookies and HTTP headers. They are marked `out-of-scope` with the platform or library line that does the job (`URL`, `Headers`, `crypto.subtle.importKey`, an IP library). This is RC-3 ("standard library for everything") in one file.
-- Upstream data types (Option, Chunk, HashMap, Cause, Exit, Redacted, Duration, DateTime, BigDecimal) follow their own modules: absent values are `undefined`, collections are platform collections, failures are `Tagged` values, secrets use the `redacted` proposal, time is milliseconds or (in application code) Temporal.
+- Upstream data types (Option, Chunk, HashMap, Cause, Exit, Redacted, Duration, DateTime, BigDecimal) follow their own modules: absent values are `undefined`, collections are platform collections, failures are `NamedError` values, secrets use the `redacted` proposal, time is milliseconds or (in application code) Temporal.
 - Class-based models (`Schema.Class`, `TaggedClass`) become an object schema plus an inferred type. Behaviour lives in functions beside the data, not in methods on a validated class (C-07).
-- Sketch (example only): `const User = v.object({ id: v.uuid(), email: v.email(), role: v.optional(v.picklist(["admin", "member"]), "member") }); const createUser = (body: unknown) => op<{ errors: ParseError | DbError; deps: { db: Db } }>('createUser')(async ({ use, deps, signal }) => { const user = await use(decode(User)(body)); return deps.db.insert(user, { signal }); });`
+- Sketch (example only): `const User = z.object({ id: z.uuid(), email: z.email(), role: z.prefault(z.enum(["admin", "member"]), "member") }); const createUser = (body: unknown) => op<{ errors: ParseError | DbError; deps: { db: Db } }>('createUser')(async ({ use, deps, signal }) => { const user = await use(decode(User)(body)); return deps.db.insert(user, { signal }); });`
 
 ---
 <!-- file: api/packages/effect/SchemaAST.md -->
 
 # packages/effect/SchemaAST → better-effect
+
+`jsonText` on this page is the shared JSON-text codec: `z.codec(z.string(), z.json(), { decode: (s, ctx) => { try { return JSON.parse(s) } catch { ctx.issues.push({ code: "invalid_format", format: "json", input: s }); return z.NEVER } }, encode: (v) => JSON.stringify(v) })`, kept in `domain/schemas.ts`. Bad JSON becomes a `ParseError` issue, never a throw (S-schema-09, DL-104).
 
 Upstream purpose: The abstract syntax tree behind upstream schemas: node classes for every type shape, guards, builders, the encoding chain and checks attached to nodes, the parser that walks the tree, union-discrimination helpers, annotation resolution and JSON/string-tree conversions.
 
@@ -2425,82 +2429,82 @@ Package fate: see package summary
 | `isObjects` | const | `standard` | JSON Schema: `node.type === "object"`; validator: `schema.def.type === "object"` | Introspection is validator-specific; JSON Schema is the portable view |
 | `isUnion` | const | `standard` | JSON Schema: `Array.isArray(node.anyOf) \|\| Array.isArray(node.oneOf)`; validator: `schema.def.type === "union"` | Introspection is validator-specific; JSON Schema is the portable view |
 | `isSuspend` | const | `standard` | JSON Schema: `typeof node.$ref === "string"`; validator: `schema.def.type === "lazy"` | Introspection is validator-specific; JSON Schema is the portable view |
-| `Link` | interface | `not-needed` | Nothing to write; a transform step is the function you pass to `v.transform(fn)` | Encoding-chain link, internal |
-| `Link` | const | `not-needed` | `v.pipe(v.string(), v.transform((s) => Number(s)))` | No link objects to build |
-| `Encoding` | type | `not-needed` | Nothing to write; a chain of transforms is `v.pipe(S, a, b)` in the validator |  |
-| `ParseOptions` | interface | `standard` | Validator parse options: `User.parse(input, { reportInput: false })`; for unknown keys pick `v.strictObject` / `v.looseObject` in the schema | Options belong to the validator |
-| `defaultParseOptions` | const | `standard` | `v.parse(User, input)` (the validator's defaults) |  |
-| `Context` | interface | `not-needed` | Nothing to write; optional / default / description are `v.optional(S)`, `v.optional(S, x)`, `v.description("…")` on the field |  |
-| `Context` | const | `not-needed` | `v.pipe(v.optional(v.string()), v.description("Nickname"))` |  |
-| `Checks` | type | `standard` | A chain of validator checks: `v.pipe(v.string(), v.minLength(3), v.maxLength(64), v.regex(/^[a-z]+$/))` |  |
-| `Declaration` | interface | `not-needed` | No portable node; the schema value itself: `v.instance(Date)` | No AST node classes |
-| `Declaration` | const | `standard` | `v.instance(Date)` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `Link` | interface | `not-needed` | Nothing to write; a transform step is the function you pass to `z.transform(fn)` | Encoding-chain link, internal |
+| `Link` | const | `not-needed` | `z.pipe(z.string(), z.transform((s) => Number(s)))` | No link objects to build |
+| `Encoding` | type | `not-needed` | Nothing to write; a chain of transforms is `z.pipe(z.pipe(S, a), b)` in the validator |  |
+| `ParseOptions` | interface | `standard` | Validator parse options: `User.parse(input, { reportInput: false })`; for unknown keys pick `z.strictObject` / `z.looseObject` in the schema | Options belong to the validator |
+| `defaultParseOptions` | const | `standard` | `z.parse(User, input)` (the validator's defaults) |  |
+| `Context` | interface | `not-needed` | Nothing to write; optional / default / description are `z.optional(S)`, `z.prefault(S, x)`, `z.describe("…")` on the field |  |
+| `Context` | const | `not-needed` | `z.optional(z.string()).check(z.describe("Nickname"))` |  |
+| `Checks` | type | `standard` | A chain of validator checks: `z.string().check(z.minLength(3), z.maxLength(64), z.regex(/^[a-z]+$/))` |  |
+| `Declaration` | interface | `not-needed` | No portable node; the schema value itself: `z.instanceof(Date)` | No AST node classes |
+| `Declaration` | const | `standard` | `z.instanceof(Date)` | Build schemas with the validator; there are no AST nodes to instantiate |
 | `Null` | interface | `not-needed` | The JSON Schema node where `node.type === "null"` | No AST node classes |
-| `Null` | const | `standard` | `v.null()` | Build schemas with the validator; there are no AST nodes to instantiate |
-| `null` | re-export | `standard` | `v.null()` | Singleton node → the validator constructor |
-| `Undefined` | interface | `not-needed` | No portable node; the schema value itself: `v.undefined()` | No AST node classes |
-| `Undefined` | const | `standard` | `v.undefined()` | Build schemas with the validator; there are no AST nodes to instantiate |
-| `undefined` | re-export | `standard` | `v.undefined()` | Singleton node → the validator constructor |
-| `Void` | interface | `not-needed` | No portable node; the schema value itself: `v.void()` | No AST node classes |
-| `Void` | const | `standard` | `v.void()` | Build schemas with the validator; there are no AST nodes to instantiate |
-| `void` | re-export | `standard` | `v.void()` | Singleton node → the validator constructor |
+| `Null` | const | `standard` | `z.null()` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `null` | re-export | `standard` | `z.null()` | Singleton node → the validator constructor |
+| `Undefined` | interface | `not-needed` | No portable node; the schema value itself: `z.undefined()` | No AST node classes |
+| `Undefined` | const | `standard` | `z.undefined()` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `undefined` | re-export | `standard` | `z.undefined()` | Singleton node → the validator constructor |
+| `Void` | interface | `not-needed` | No portable node; the schema value itself: `z.void()` | No AST node classes |
+| `Void` | const | `standard` | `z.void()` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `void` | re-export | `standard` | `z.void()` | Singleton node → the validator constructor |
 | `Never` | interface | `not-needed` | The JSON Schema node where `"not" in node && Object.keys(node.not).length === 0` | No AST node classes |
-| `Never` | const | `standard` | `v.never()` | Build schemas with the validator; there are no AST nodes to instantiate |
-| `never` | const | `standard` | `v.never()` | Singleton node → the validator constructor |
+| `Never` | const | `standard` | `z.never()` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `never` | const | `standard` | `z.never()` | Singleton node → the validator constructor |
 | `Any` | interface | `not-needed` | The JSON Schema node where `Object.keys(node).length === 0` | No AST node classes |
-| `Any` | const | `standard` | `v.any()` | Build schemas with the validator; there are no AST nodes to instantiate |
-| `any` | const | `standard` | `v.any()` | Singleton node → the validator constructor |
+| `Any` | const | `standard` | `z.any()` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `any` | const | `standard` | `z.any()` | Singleton node → the validator constructor |
 | `Unknown` | interface | `not-needed` | The JSON Schema node where `Object.keys(node).length === 0` | No AST node classes |
-| `Unknown` | const | `standard` | `v.unknown()` | Build schemas with the validator; there are no AST nodes to instantiate |
-| `unknown` | const | `standard` | `v.unknown()` | Singleton node → the validator constructor |
-| `ObjectKeyword` | interface | `not-needed` | No portable node; the schema value itself: `v.custom<object>((x) => typeof x === "object" && x !== null)` | No AST node classes |
-| `ObjectKeyword` | const | `standard` | `v.custom<object>((x) => typeof x === "object" && x !== null)` | Build schemas with the validator; there are no AST nodes to instantiate |
-| `objectKeyword` | const | `standard` | `v.custom<object>((x) => typeof x === "object" && x !== null)` | Singleton node → the validator constructor |
+| `Unknown` | const | `standard` | `z.unknown()` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `unknown` | const | `standard` | `z.unknown()` | Singleton node → the validator constructor |
+| `ObjectKeyword` | interface | `not-needed` | No portable node; the schema value itself: `z.custom<object>((x) => typeof x === "object" && x !== null)` | No AST node classes |
+| `ObjectKeyword` | const | `standard` | `z.custom<object>((x) => typeof x === "object" && x !== null)` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `objectKeyword` | const | `standard` | `z.custom<object>((x) => typeof x === "object" && x !== null)` | Singleton node → the validator constructor |
 | `Enum` | interface | `not-needed` | The JSON Schema node where `Array.isArray(node.enum)` | No AST node classes |
-| `Enum` | const | `standard` | `v.picklist(["a", "b"])` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `Enum` | const | `standard` | `z.enum(["a", "b"])` | Build schemas with the validator; there are no AST nodes to instantiate |
 | `TemplateLiteral` | interface | `not-needed` | The JSON Schema node where `node.type === "string" && "pattern" in node` | No AST node classes |
-| `TemplateLiteral` | const | `standard` | `v.pipe(v.string(), v.regex(/^id_-?\d+(?:\.\d+)?$/))` | Build schemas with the validator; there are no AST nodes to instantiate |
-| `templateLiteralParser` | function | `standard` | `v.pipe(v.string(), v.regex(/^id_(\d+)$/), v.transform((s) => Number(s.slice(3))))` |  |
-| `UniqueSymbol` | interface | `not-needed` | No portable node; the schema value itself: `v.custom<typeof marker>((x) => x === marker)` | No AST node classes |
-| `UniqueSymbol` | const | `standard` | `v.custom<typeof marker>((x) => x === marker)` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `TemplateLiteral` | const | `standard` | `z.string().check(z.regex(/^id_-?\d+(?:\.\d+)?$/))` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `templateLiteralParser` | function | `standard` | `z.pipe(z.string().check(z.regex(/^id_(\d+)$/)), z.transform((s) => Number(s.slice(3))))` |  |
+| `UniqueSymbol` | interface | `not-needed` | No portable node; the schema value itself: `z.custom<typeof marker>((x) => x === marker)` | No AST node classes |
+| `UniqueSymbol` | const | `standard` | `z.custom<typeof marker>((x) => x === marker)` | Build schemas with the validator; there are no AST nodes to instantiate |
 | `LiteralValue` | type | `platform` | `type LiteralValue = string \| number \| boolean \| bigint` |  |
 | `Literal` | interface | `not-needed` | The JSON Schema node where `"const" in node` | No AST node classes |
-| `Literal` | const | `standard` | `v.literal("on")` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `Literal` | const | `standard` | `z.literal("on")` | Build schemas with the validator; there are no AST nodes to instantiate |
 | `String` | interface | `not-needed` | The JSON Schema node where `node.type === "string"` | No AST node classes |
-| `String` | const | `standard` | `v.string()` | Build schemas with the validator; there are no AST nodes to instantiate |
-| `string` | const | `standard` | `v.string()` | Singleton node → the validator constructor |
+| `String` | const | `standard` | `z.string()` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `string` | const | `standard` | `z.string()` | Singleton node → the validator constructor |
 | `Number` | interface | `not-needed` | The JSON Schema node where `node.type === "number" \|\| node.type === "integer"` | No AST node classes |
-| `Number` | const | `standard` | `v.number()` | Build schemas with the validator; there are no AST nodes to instantiate |
-| `number` | const | `standard` | `v.number()` | Singleton node → the validator constructor |
+| `Number` | const | `standard` | `z.number()` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `number` | const | `standard` | `z.number()` | Singleton node → the validator constructor |
 | `Boolean` | interface | `not-needed` | The JSON Schema node where `node.type === "boolean"` | No AST node classes |
-| `Boolean` | const | `standard` | `v.boolean()` | Build schemas with the validator; there are no AST nodes to instantiate |
-| `boolean` | const | `standard` | `v.boolean()` | Singleton node → the validator constructor |
-| `Symbol` | interface | `not-needed` | No portable node; the schema value itself: `v.symbol()` | No AST node classes |
-| `Symbol` | const | `standard` | `v.symbol()` | Build schemas with the validator; there are no AST nodes to instantiate |
-| `symbol` | const | `standard` | `v.symbol()` | Singleton node → the validator constructor |
-| `BigInt` | interface | `not-needed` | No portable node; the schema value itself: `v.bigint()` | No AST node classes |
-| `BigInt` | const | `standard` | `v.bigint()` | Build schemas with the validator; there are no AST nodes to instantiate |
-| `bigInt` | const | `standard` | `v.bigint()` | Singleton node → the validator constructor |
+| `Boolean` | const | `standard` | `z.boolean()` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `boolean` | const | `standard` | `z.boolean()` | Singleton node → the validator constructor |
+| `Symbol` | interface | `not-needed` | No portable node; the schema value itself: `z.symbol()` | No AST node classes |
+| `Symbol` | const | `standard` | `z.symbol()` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `symbol` | const | `standard` | `z.symbol()` | Singleton node → the validator constructor |
+| `BigInt` | interface | `not-needed` | No portable node; the schema value itself: `z.bigint()` | No AST node classes |
+| `BigInt` | const | `standard` | `z.bigint()` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `bigInt` | const | `standard` | `z.bigint()` | Singleton node → the validator constructor |
 | `Arrays` | interface | `not-needed` | The JSON Schema node where `node.type === "array"` | No AST node classes |
-| `Arrays` | const | `standard` | `v.array(v.string())` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `Arrays` | const | `standard` | `z.array(z.string())` | Build schemas with the validator; there are no AST nodes to instantiate |
 | `stepArray` | function | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | Array parsing step |
 | `parseArray` | const | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | Array parser |
 | `FINITE_PATTERN` | const | `platform` | `/^[+-]?\d*\.?\d+(?:[Ee][+-]?\d+)?$/` | A regex literal |
 | `getIndexSignatureKeys` | function | `platform` | `Object.keys(input).filter((k) => keyPattern.test(k))` | Keys matching a record's key schema |
 | `PropertySignature` | interface | `standard` | JSON Schema: an entry of `node.properties` plus membership in `node.required` |  |
-| `PropertySignature` | const | `standard` | `v.object({ name: v.string(), nick: v.optional(v.string()) })` (one field per property) |  |
+| `PropertySignature` | const | `standard` | `z.object({ name: z.string(), nick: z.optional(z.string()) })` (one field per property) |  |
 | `IndexSignature` | interface | `standard` | JSON Schema: `node.additionalProperties` / `node.patternProperties` |  |
-| `IndexSignature` | const | `standard` | `v.record(v.string(), v.number())` |  |
+| `IndexSignature` | const | `standard` | `z.record(z.string(), z.number())` |  |
 | `Objects` | interface | `not-needed` | The JSON Schema node where `node.type === "object"` | No AST node classes |
-| `Objects` | const | `standard` | `v.object({ id: v.string() })` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `Objects` | const | `standard` | `z.object({ id: z.string() })` | Build schemas with the validator; there are no AST nodes to instantiate |
 | `stepProperty` | function | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | Property parsing step |
 | `parseProperties` | const | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | Object parser |
-| `struct` | function | `standard` | `v.object({ id: v.string(), age: v.number() })` |  |
+| `struct` | function | `standard` | `z.object({ id: z.string(), age: z.number() })` |  |
 | `getAST` | function | `standard` | `toJsonSchema(User)` for a portable tree; `User.def` for the validator's own | Or the Standard JSON Schema interface (Q-C11-08) |
-| `tuple` | function | `standard` | `v.tuple([v.string(), v.number()])` |  |
-| `union` | function | `standard` | `v.union([v.string(), v.number()])` |  |
-| `structWithRest` | function | `standard` | `v.objectWithRest({ id: v.string() }, v.number())` |  |
-| `tupleWithRest` | function | `standard` | `v.tupleWithRest([v.string()], v.number())` |  |
+| `tuple` | function | `standard` | `z.tuple([z.string(), z.number()])` |  |
+| `union` | function | `standard` | `z.union([z.string(), z.number()])` |  |
+| `structWithRest` | function | `standard` | `z.catchall(z.object({ id: z.string() }), z.number())` |  |
+| `tupleWithRest` | function | `standard` | `z.tuple([z.string()], z.number())` |  |
 | `mutable` | function | `not-needed` | `type Draft = { -readonly [K in keyof User]: User[K] }` | Mutability is type-level |
 | `Sentinel` | type | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | Union discrimination data |
 | `toCandidate` | const | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | Union discrimination |
@@ -2509,25 +2513,25 @@ Package fate: see package summary
 | `requiresOwnProperty` | const | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | Union discrimination |
 | `getCandidateIndex` | function | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | Union discrimination index |
 | `Union` | interface | `not-needed` | The JSON Schema node where `Array.isArray(node.anyOf) \|\| Array.isArray(node.oneOf)` | No AST node classes |
-| `UnionOptions` | interface | `standard` | `v.union([...])` (first match) vs `v.variant("type", [...])` (by tag) vs `v.union([...])` (exactly one), where the validator offers them |  |
-| `Union` | const | `standard` | `v.union([v.string(), v.number()])` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `UnionOptions` | interface | `standard` | `z.union([...])` (first match) vs `z.discriminatedUnion("type", [...])` (by tag) vs `z.union([...])` (exactly one), where the validator offers them |  |
+| `Union` | const | `standard` | `z.union([z.string(), z.number()])` | Build schemas with the validator; there are no AST nodes to instantiate |
 | `Suspend` | interface | `not-needed` | The JSON Schema node where `typeof node.$ref === "string"` | No AST node classes |
-| `Suspend` | const | `standard` | `v.lazy(() => Node)` | Build schemas with the validator; there are no AST nodes to instantiate |
-| `Filter` | interface | `standard` | A refinement: the function passed to `v.check(pred, message)` |  |
-| `Filter` | const | `standard` | `v.pipe(v.number(), v.check((n) => n % 2 === 0, "must be even"))` |  |
-| `FilterGroup` | interface | `standard` | A chain of checks: `v.pipe(v.string(), v.minLength(8), v.regex(/\d/))` |  |
-| `FilterGroup` | const | `standard` | `v.pipe(v.string(), v.minLength(8), v.regex(/[A-Z]/), v.regex(/\d/))` |  |
-| `Check` | type | `standard` | Any validator check: `.min(1)`, `.regex(re)`, `v.check(fn)` |  |
-| `makeFilter` | function | `standard` | `v.pipe(v.string(), v.check((s) => s.length % 2 === 0, "even length expected"))` |  |
-| `makeFilterByGuard` | function | `standard` | `v.pipe(v.unknown(), v.check((x): x is Money => x instanceof Money))` |  |
-| `isFinite` | function | `standard` | `v.pipe(v.number(), v.finite())` |  |
-| `finite` | const | `standard` | `v.pipe(v.number(), v.finite())` |  |
-| `isPattern` | function | `standard` | `v.pipe(v.string(), v.regex(/^[a-z0-9-]+$/))` |  |
+| `Suspend` | const | `standard` | `z.lazy(() => Node)` | Build schemas with the validator; there are no AST nodes to instantiate |
+| `Filter` | interface | `standard` | A refinement: the function passed to `z.refine(pred, message)` |  |
+| `Filter` | const | `standard` | `z.number().check(z.refine((n) => n % 2 === 0, "must be even"))` |  |
+| `FilterGroup` | interface | `standard` | A chain of checks: `z.string().check(z.minLength(8), z.regex(/\d/))` |  |
+| `FilterGroup` | const | `standard` | `z.string().check(z.minLength(8), z.regex(/[A-Z]/), z.regex(/\d/))` |  |
+| `Check` | type | `standard` | Any validator check: `.min(1)`, `.regex(re)`, `z.refine(fn)` |  |
+| `makeFilter` | function | `standard` | `z.string().check(z.refine((s) => s.length % 2 === 0, "even length expected"))` |  |
+| `makeFilterByGuard` | function | `standard` | `z.unknown().check(z.refine((x): x is Money => x instanceof Money))` |  |
+| `isFinite` | function | `standard` | `z.number()` |  |
+| `finite` | const | `standard` | `z.number()` |  |
+| `isPattern` | function | `standard` | `z.string().check(z.regex(/^[a-z0-9-]+$/))` |  |
 | `getContextOwner` | function | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | AST traversal helper |
 | `replaceEncoding` | function | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | AST rewrite |
 | `replaceContext` | function | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | AST rewrite |
 | `getLastEncoding` | function | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | AST traversal helper |
-| `annotate` | function | `standard` | `v.pipe(v.string(), v.metadata({ title: "Email" }))` |  |
+| `annotate` | function | `standard` | `z.string().check(z.meta({ title: "Email" }))` |  |
 | `replaceChecks` | function | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | AST rewrite |
 | `appendChecks` | function | `standard` | `Base.min(3)` (checks chain on the schema value) | Schemas are immutable; chaining returns a new one |
 | `mapLink` | function | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | AST rewrite |
@@ -2538,38 +2542,38 @@ Package fate: see package summary
 | `middlewareDecoding` | function | `core` | `recover(decode(User)(input), { ParseError: () => fallback })` | Wrap the decode op |
 | `middlewareEncoding` | function | `open` | Q-C08-11 (encode direction). Today: `const wire = toWire(user)` and wrap that call | Encode direction undecided |
 | `mapOrSame` | function | `platform` | `const next = xs.map(f); const out = next.every((x, i) => x === xs[i]) ? xs : next` | Keep the reference when nothing changed |
-| `annotateKey` | function | `standard` | `v.object({ email: v.pipe(v.string(), v.description("Login address")) })` |  |
-| `optionalKey` | const | `standard` | `v.optional(v.string())` |  |
-| `optional` | const | `standard` | `v.optional(v.string())` |  |
+| `annotateKey` | function | `standard` | `z.object({ email: z.string().check(z.describe("Login address")) })` |  |
+| `optionalKey` | const | `standard` | `z.optional(z.string())` |  |
+| `optional` | const | `standard` | `z.optional(z.string())` |  |
 | `mutableKey` | const | `not-needed` | Nothing to write; drop `readonly` in your own type alias | Type-level only |
-| `withConstructorDefault` | function | `standard` | `v.optional(v.string(), "member")` |  |
-| `decodeTo` | function | `standard` | `v.pipe(v.string(), v.pipe(v.unknown(), v.transform(Number), v.number()))` |  |
-| `record` | function | `standard` | `v.record(v.string(), v.number())` |  |
+| `withConstructorDefault` | function | `standard` | `z.prefault(z.string(), "member")` |  |
+| `decodeTo` | function | `standard` | `z.pipe(z.string(), z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number()))` |  |
+| `record` | function | `standard` | `z.record(z.string(), z.number())` |  |
 | `isOptional` | function | `standard` | JSON Schema: `!(node.required ?? []).includes(key)` |  |
 | `isMutable` | function | `not-needed` | Nothing to check; mutability is not part of a runtime schema |  |
-| `toType` | const | `standard` | `type User = v.InferOutput<typeof UserSchema>` |  |
-| `toEncoded` | const | `standard` | `type UserWire = v.InferInput<typeof UserSchema>` |  |
-| `flip` | const | `open` | Q-C08-11 (encode direction). Today: a validator codec `{ schema: v.pipe(a, v.transform(decode)), encode }` and `codec.encode(value)` | Encode direction undecided |
+| `toType` | const | `standard` | `type User = z.output<typeof UserSchema>` |  |
+| `toEncoded` | const | `standard` | `type UserWire = z.input<typeof UserSchema>` |  |
+| `flip` | const | `open` | Q-C08-11 (encode direction). Today: a validator codec `{ schema: z.pipe(a, z.transform(decode)), encode }` and `codec.encode(value)` | Encode direction undecided |
 | `parameterFromPropertyKey` | const | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | Record key handling |
 | `parameterFromString` | const | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | Record key handling |
 | `STRING_PATTERN` | const | `platform` | `/^[\s\S]*$/` | A regex literal |
-| `isStringFinite` | function | `standard` | `v.pipe(v.string(), v.check((s) => s.trim() !== "" && Number.isFinite(Number(s))))` |  |
-| `isStringBigInt` | function | `standard` | `v.pipe(v.string(), v.regex(/^-?\d+$/))` |  |
-| `bigIntString` | const | `standard` | `v.pipe(v.string(), v.regex(/^-?\d+$/))` |  |
-| `symbolString` | const | `standard` | `v.pipe(v.string(), v.regex(/^Symbol\((.*)\)$/))` |  |
-| `isStringSymbol` | function | `standard` | `v.pipe(v.string(), v.regex(/^Symbol\((.*)\)$/))` |  |
+| `isStringFinite` | function | `standard` | `z.string().check(z.refine((s) => s.trim() !== "" && Number.isFinite(Number(s))))` |  |
+| `isStringBigInt` | function | `standard` | `z.string().check(z.regex(/^-?\d+$/))` |  |
+| `bigIntString` | const | `standard` | `z.string().check(z.regex(/^-?\d+$/))` |  |
+| `symbolString` | const | `standard` | `z.string().check(z.regex(/^Symbol\((.*)\)$/))` |  |
+| `isStringSymbol` | function | `standard` | `z.string().check(z.regex(/^Symbol\((.*)\)$/))` |  |
 | `collectIssues` | function | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | Issue collection |
 | `runChecks` | function | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | Check runner |
 | `ConstructorDescriptor` | interface | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | Class-schema construction |
 | `getConstructorDescriptor` | function | `not-needed` | Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)` | Class-schema construction |
-| `resolve` | const | `standard` | `v.getMetadata(User)` (all metadata of a schema) | Validator metadata registry; JSON Schema carries `title` / `description` |
-| `resolveAt` | const | `standard` | `v.getMetadata(User)?.examples` |  |
-| `resolveIdentifier` | const | `standard` | `v.getMetadata(User)?.id` |  |
-| `resolveTitle` | const | `standard` | `v.getMetadata(User)?.title` |  |
+| `resolve` | const | `standard` | `z.globalRegistry.get(User)` (all metadata of a schema) | Validator metadata registry; JSON Schema carries `title` / `description` |
+| `resolveAt` | const | `standard` | `z.globalRegistry.get(User)?.examples` |  |
+| `resolveIdentifier` | const | `standard` | `z.globalRegistry.get(User)?.id` |  |
+| `resolveTitle` | const | `standard` | `z.globalRegistry.get(User)?.title` |  |
 | `resolveDescription` | const | `standard` | `User.description` |  |
-| `isJson` | function | `standard` | `v.safeParse(v.pipe(v.string(), v.parseJson()), x).success` |  |
-| `Json` | const | `standard` | `v.pipe(v.string(), v.parseJson())` |  |
-| `MutableJson` | const | `standard` | `v.pipe(v.string(), v.parseJson())` |  |
+| `isJson` | function | `standard` | `z.safeParse(jsonText, x).success` |  |
+| `Json` | const | `standard` | `jsonText` |  |
+| `MutableJson` | const | `standard` | `jsonText` |  |
 | `unknownToJson` | const | `platform` | `JSON.parse(JSON.stringify(value))` | Drops what JSON cannot carry |
 | `objectKeywordToJson` | const | `platform` | `JSON.parse(JSON.stringify(obj))` |  |
 | `isStringTree` | function | `platform` | `const isTree = (root: unknown): boolean => { const seen = new Set<object>(); const stack: unknown[] = [root]; while (stack.length) { const x = stack.pop(); if (typeof x === "string" \|\| x === undefined) continue; if (typeof x !== "object" \|\| x === null) return false; if (seen.has(x)) continue; seen.add(x); for (const k of Object.keys(x)) stack.push((x as Record<string, unknown>)[k]); } return true }` | Iterative and cycle-safe (visited set), so a 25 000-deep input, cycles and DAGs do not overflow the stack (B-SchemaAST-schema04-05, Q-B-schema04-07) |
@@ -2583,28 +2587,28 @@ A compiler front end for data validation. Useful if you are writing a validator;
 
 - `SchemaAST.AST` → The portable tree is JSON Schema: `const node = toJsonSchema(User)` (type `JSONSchema7` / the emitter's own type)
 - `SchemaAST.isAST` → `typeof node === "object" && node !== null` on a JSON Schema node; for schemas: `"~standard" in x`
-- `SchemaAST.Link` (interface) → Nothing to write; a transform step is the function you pass to `v.transform(fn)`
-- `SchemaAST.Link` (const) → `v.pipe(v.string(), v.transform((s) => Number(s)))`
-- `SchemaAST.Encoding` → Nothing to write; a chain of transforms is `v.pipe(S, a, b)` in the validator
-- `SchemaAST.Context` (interface) → Nothing to write; optional / default / description are `v.optional(S)`, `v.optional(S, x)`, `v.description("…")` on the field
-- `SchemaAST.Context` (const) → `v.pipe(v.optional(v.string()), v.description("Nickname"))`
-- `SchemaAST.Declaration` (interface) → No portable node; the schema value itself: `v.instance(Date)`
+- `SchemaAST.Link` (interface) → Nothing to write; a transform step is the function you pass to `z.transform(fn)`
+- `SchemaAST.Link` (const) → `z.pipe(z.string(), z.transform((s) => Number(s)))`
+- `SchemaAST.Encoding` → Nothing to write; a chain of transforms is `z.pipe(z.pipe(S, a), b)` in the validator
+- `SchemaAST.Context` (interface) → Nothing to write; optional / default / description are `z.optional(S)`, `z.prefault(S, x)`, `z.describe("…")` on the field
+- `SchemaAST.Context` (const) → `z.optional(z.string()).check(z.describe("Nickname"))`
+- `SchemaAST.Declaration` (interface) → No portable node; the schema value itself: `z.instanceof(Date)`
 - `SchemaAST.Null` (interface) → The JSON Schema node where `node.type === "null"`
-- `SchemaAST.Undefined` (interface) → No portable node; the schema value itself: `v.undefined()`
-- `SchemaAST.Void` (interface) → No portable node; the schema value itself: `v.void()`
+- `SchemaAST.Undefined` (interface) → No portable node; the schema value itself: `z.undefined()`
+- `SchemaAST.Void` (interface) → No portable node; the schema value itself: `z.void()`
 - `SchemaAST.Never` (interface) → The JSON Schema node where `"not" in node && Object.keys(node.not).length === 0`
 - `SchemaAST.Any` (interface) → The JSON Schema node where `Object.keys(node).length === 0`
 - `SchemaAST.Unknown` (interface) → The JSON Schema node where `Object.keys(node).length === 0`
-- `SchemaAST.ObjectKeyword` (interface) → No portable node; the schema value itself: `v.custom<object>((x) => typeof x === "object" && x !== null)`
+- `SchemaAST.ObjectKeyword` (interface) → No portable node; the schema value itself: `z.custom<object>((x) => typeof x === "object" && x !== null)`
 - `SchemaAST.Enum` (interface) → The JSON Schema node where `Array.isArray(node.enum)`
 - `SchemaAST.TemplateLiteral` (interface) → The JSON Schema node where `node.type === "string" && "pattern" in node`
-- `SchemaAST.UniqueSymbol` (interface) → No portable node; the schema value itself: `v.custom<typeof marker>((x) => x === marker)`
+- `SchemaAST.UniqueSymbol` (interface) → No portable node; the schema value itself: `z.custom<typeof marker>((x) => x === marker)`
 - `SchemaAST.Literal` (interface) → The JSON Schema node where `"const" in node`
 - `SchemaAST.String` (interface) → The JSON Schema node where `node.type === "string"`
 - `SchemaAST.Number` (interface) → The JSON Schema node where `node.type === "number" || node.type === "integer"`
 - `SchemaAST.Boolean` (interface) → The JSON Schema node where `node.type === "boolean"`
-- `SchemaAST.Symbol` (interface) → No portable node; the schema value itself: `v.symbol()`
-- `SchemaAST.BigInt` (interface) → No portable node; the schema value itself: `v.bigint()`
+- `SchemaAST.Symbol` (interface) → No portable node; the schema value itself: `z.symbol()`
+- `SchemaAST.BigInt` (interface) → No portable node; the schema value itself: `z.bigint()`
 - `SchemaAST.Arrays` (interface) → The JSON Schema node where `node.type === "array"`
 - `SchemaAST.stepArray` → Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)`
 - `SchemaAST.parseArray` → Nothing to write; this is validator-internal work behind `await schema["~standard"].validate(input)`
@@ -2674,88 +2678,88 @@ A compiler front end for data validation. Useful if you are writing a validator;
 - `SchemaAST.isObjects` → JSON Schema: `node.type === "object"`; validator: `schema.def.type === "object"`
 - `SchemaAST.isUnion` → JSON Schema: `Array.isArray(node.anyOf) || Array.isArray(node.oneOf)`; validator: `schema.def.type === "union"`
 - `SchemaAST.isSuspend` → JSON Schema: `typeof node.$ref === "string"`; validator: `schema.def.type === "lazy"`
-- `SchemaAST.ParseOptions` → Validator parse options: `User.parse(input, { reportInput: false })`; for unknown keys pick `v.strictObject` / `v.looseObject` in the schema
-- `SchemaAST.defaultParseOptions` → `v.parse(User, input)` (the validator's defaults)
-- `SchemaAST.Checks` → A chain of validator checks: `v.pipe(v.string(), v.minLength(3), v.maxLength(64), v.regex(/^[a-z]+$/))`
-- `SchemaAST.Declaration` (const) → `v.instance(Date)`
-- `SchemaAST.Null` (const) → `v.null()`
-- `SchemaAST.null` → `v.null()`
-- `SchemaAST.Undefined` (const) → `v.undefined()`
-- `SchemaAST.undefined` → `v.undefined()`
-- `SchemaAST.Void` (const) → `v.void()`
-- `SchemaAST.void` → `v.void()`
-- `SchemaAST.Never` (const) → `v.never()`
-- `SchemaAST.never` → `v.never()`
-- `SchemaAST.Any` (const) → `v.any()`
-- `SchemaAST.any` → `v.any()`
-- `SchemaAST.Unknown` (const) → `v.unknown()`
-- `SchemaAST.unknown` → `v.unknown()`
-- `SchemaAST.ObjectKeyword` (const) → `v.custom<object>((x) => typeof x === "object" && x !== null)`
-- `SchemaAST.objectKeyword` → `v.custom<object>((x) => typeof x === "object" && x !== null)`
-- `SchemaAST.Enum` (const) → `v.picklist(["a", "b"])`
-- `SchemaAST.TemplateLiteral` (const) → `v.pipe(v.string(), v.regex(/^id_-?\d+(?:\.\d+)?$/))`
-- `SchemaAST.templateLiteralParser` → `v.pipe(v.string(), v.regex(/^id_(\d+)$/), v.transform((s) => Number(s.slice(3))))`
-- `SchemaAST.UniqueSymbol` (const) → `v.custom<typeof marker>((x) => x === marker)`
-- `SchemaAST.Literal` (const) → `v.literal("on")`
-- `SchemaAST.String` (const) → `v.string()`
-- `SchemaAST.string` → `v.string()`
-- `SchemaAST.Number` (const) → `v.number()`
-- `SchemaAST.number` → `v.number()`
-- `SchemaAST.Boolean` (const) → `v.boolean()`
-- `SchemaAST.boolean` → `v.boolean()`
-- `SchemaAST.Symbol` (const) → `v.symbol()`
-- `SchemaAST.symbol` → `v.symbol()`
-- `SchemaAST.BigInt` (const) → `v.bigint()`
-- `SchemaAST.bigInt` → `v.bigint()`
-- `SchemaAST.Arrays` (const) → `v.array(v.string())`
+- `SchemaAST.ParseOptions` → Validator parse options: `User.parse(input, { reportInput: false })`; for unknown keys pick `z.strictObject` / `z.looseObject` in the schema
+- `SchemaAST.defaultParseOptions` → `z.parse(User, input)` (the validator's defaults)
+- `SchemaAST.Checks` → A chain of validator checks: `z.string().check(z.minLength(3), z.maxLength(64), z.regex(/^[a-z]+$/))`
+- `SchemaAST.Declaration` (const) → `z.instanceof(Date)`
+- `SchemaAST.Null` (const) → `z.null()`
+- `SchemaAST.null` → `z.null()`
+- `SchemaAST.Undefined` (const) → `z.undefined()`
+- `SchemaAST.undefined` → `z.undefined()`
+- `SchemaAST.Void` (const) → `z.void()`
+- `SchemaAST.void` → `z.void()`
+- `SchemaAST.Never` (const) → `z.never()`
+- `SchemaAST.never` → `z.never()`
+- `SchemaAST.Any` (const) → `z.any()`
+- `SchemaAST.any` → `z.any()`
+- `SchemaAST.Unknown` (const) → `z.unknown()`
+- `SchemaAST.unknown` → `z.unknown()`
+- `SchemaAST.ObjectKeyword` (const) → `z.custom<object>((x) => typeof x === "object" && x !== null)`
+- `SchemaAST.objectKeyword` → `z.custom<object>((x) => typeof x === "object" && x !== null)`
+- `SchemaAST.Enum` (const) → `z.enum(["a", "b"])`
+- `SchemaAST.TemplateLiteral` (const) → `z.string().check(z.regex(/^id_-?\d+(?:\.\d+)?$/))`
+- `SchemaAST.templateLiteralParser` → `z.pipe(z.string().check(z.regex(/^id_(\d+)$/)), z.transform((s) => Number(s.slice(3))))`
+- `SchemaAST.UniqueSymbol` (const) → `z.custom<typeof marker>((x) => x === marker)`
+- `SchemaAST.Literal` (const) → `z.literal("on")`
+- `SchemaAST.String` (const) → `z.string()`
+- `SchemaAST.string` → `z.string()`
+- `SchemaAST.Number` (const) → `z.number()`
+- `SchemaAST.number` → `z.number()`
+- `SchemaAST.Boolean` (const) → `z.boolean()`
+- `SchemaAST.boolean` → `z.boolean()`
+- `SchemaAST.Symbol` (const) → `z.symbol()`
+- `SchemaAST.symbol` → `z.symbol()`
+- `SchemaAST.BigInt` (const) → `z.bigint()`
+- `SchemaAST.bigInt` → `z.bigint()`
+- `SchemaAST.Arrays` (const) → `z.array(z.string())`
 - `SchemaAST.PropertySignature` (interface) → JSON Schema: an entry of `node.properties` plus membership in `node.required`
-- `SchemaAST.PropertySignature` (const) → `v.object({ name: v.string(), nick: v.optional(v.string()) })` (one field per property)
+- `SchemaAST.PropertySignature` (const) → `z.object({ name: z.string(), nick: z.optional(z.string()) })` (one field per property)
 - `SchemaAST.IndexSignature` (interface) → JSON Schema: `node.additionalProperties` / `node.patternProperties`
-- `SchemaAST.IndexSignature` (const) → `v.record(v.string(), v.number())`
-- `SchemaAST.Objects` (const) → `v.object({ id: v.string() })`
-- `SchemaAST.struct` → `v.object({ id: v.string(), age: v.number() })`
+- `SchemaAST.IndexSignature` (const) → `z.record(z.string(), z.number())`
+- `SchemaAST.Objects` (const) → `z.object({ id: z.string() })`
+- `SchemaAST.struct` → `z.object({ id: z.string(), age: z.number() })`
 - `SchemaAST.getAST` → `toJsonSchema(User)` for a portable tree; `User.def` for the validator's own
-- `SchemaAST.tuple` → `v.tuple([v.string(), v.number()])`
-- `SchemaAST.union` → `v.union([v.string(), v.number()])`
-- `SchemaAST.structWithRest` → `v.objectWithRest({ id: v.string() }, v.number())`
-- `SchemaAST.tupleWithRest` → `v.tupleWithRest([v.string()], v.number())`
-- `SchemaAST.UnionOptions` → `v.union([...])` (first match) vs `v.variant("type", [...])` (by tag) vs `v.union([...])` (exactly one), where the validator offers them
-- `SchemaAST.Union` (const) → `v.union([v.string(), v.number()])`
-- `SchemaAST.Suspend` (const) → `v.lazy(() => Node)`
-- `SchemaAST.Filter` (interface) → A refinement: the function passed to `v.check(pred, message)`
-- `SchemaAST.Filter` (const) → `v.pipe(v.number(), v.check((n) => n % 2 === 0, "must be even"))`
-- `SchemaAST.FilterGroup` (interface) → A chain of checks: `v.pipe(v.string(), v.minLength(8), v.regex(/\d/))`
-- `SchemaAST.FilterGroup` (const) → `v.pipe(v.string(), v.minLength(8), v.regex(/[A-Z]/), v.regex(/\d/))`
-- `SchemaAST.Check` → Any validator check: `.min(1)`, `.regex(re)`, `v.check(fn)`
-- `SchemaAST.makeFilter` → `v.pipe(v.string(), v.check((s) => s.length % 2 === 0, "even length expected"))`
-- `SchemaAST.makeFilterByGuard` → `v.pipe(v.unknown(), v.check((x): x is Money => x instanceof Money))`
-- `SchemaAST.isFinite` → `v.pipe(v.number(), v.finite())`
-- `SchemaAST.finite` → `v.pipe(v.number(), v.finite())`
-- `SchemaAST.isPattern` → `v.pipe(v.string(), v.regex(/^[a-z0-9-]+$/))`
-- `SchemaAST.annotate` → `v.pipe(v.string(), v.metadata({ title: "Email" }))`
+- `SchemaAST.tuple` → `z.tuple([z.string(), z.number()])`
+- `SchemaAST.union` → `z.union([z.string(), z.number()])`
+- `SchemaAST.structWithRest` → `z.catchall(z.object({ id: z.string() }), z.number())`
+- `SchemaAST.tupleWithRest` → `z.tuple([z.string()], z.number())`
+- `SchemaAST.UnionOptions` → `z.union([...])` (first match) vs `z.discriminatedUnion("type", [...])` (by tag) vs `z.union([...])` (exactly one), where the validator offers them
+- `SchemaAST.Union` (const) → `z.union([z.string(), z.number()])`
+- `SchemaAST.Suspend` (const) → `z.lazy(() => Node)`
+- `SchemaAST.Filter` (interface) → A refinement: the function passed to `z.refine(pred, message)`
+- `SchemaAST.Filter` (const) → `z.number().check(z.refine((n) => n % 2 === 0, "must be even"))`
+- `SchemaAST.FilterGroup` (interface) → A chain of checks: `z.string().check(z.minLength(8), z.regex(/\d/))`
+- `SchemaAST.FilterGroup` (const) → `z.string().check(z.minLength(8), z.regex(/[A-Z]/), z.regex(/\d/))`
+- `SchemaAST.Check` → Any validator check: `.min(1)`, `.regex(re)`, `z.refine(fn)`
+- `SchemaAST.makeFilter` → `z.string().check(z.refine((s) => s.length % 2 === 0, "even length expected"))`
+- `SchemaAST.makeFilterByGuard` → `z.unknown().check(z.refine((x): x is Money => x instanceof Money))`
+- `SchemaAST.isFinite` → `z.number()`
+- `SchemaAST.finite` → `z.number()`
+- `SchemaAST.isPattern` → `z.string().check(z.regex(/^[a-z0-9-]+$/))`
+- `SchemaAST.annotate` → `z.string().check(z.meta({ title: "Email" }))`
 - `SchemaAST.appendChecks` → `Base.min(3)` (checks chain on the schema value)
-- `SchemaAST.annotateKey` → `v.object({ email: v.pipe(v.string(), v.description("Login address")) })`
-- `SchemaAST.optionalKey` → `v.optional(v.string())`
-- `SchemaAST.optional` → `v.optional(v.string())`
-- `SchemaAST.withConstructorDefault` → `v.optional(v.string(), "member")`
-- `SchemaAST.decodeTo` → `v.pipe(v.string(), v.pipe(v.unknown(), v.transform(Number), v.number()))`
-- `SchemaAST.record` → `v.record(v.string(), v.number())`
+- `SchemaAST.annotateKey` → `z.object({ email: z.string().check(z.describe("Login address")) })`
+- `SchemaAST.optionalKey` → `z.optional(z.string())`
+- `SchemaAST.optional` → `z.optional(z.string())`
+- `SchemaAST.withConstructorDefault` → `z.prefault(z.string(), "member")`
+- `SchemaAST.decodeTo` → `z.pipe(z.string(), z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number()))`
+- `SchemaAST.record` → `z.record(z.string(), z.number())`
 - `SchemaAST.isOptional` → JSON Schema: `!(node.required ?? []).includes(key)`
-- `SchemaAST.toType` → `type User = v.InferOutput<typeof UserSchema>`
-- `SchemaAST.toEncoded` → `type UserWire = v.InferInput<typeof UserSchema>`
-- `SchemaAST.isStringFinite` → `v.pipe(v.string(), v.check((s) => s.trim() !== "" && Number.isFinite(Number(s))))`
-- `SchemaAST.isStringBigInt` → `v.pipe(v.string(), v.regex(/^-?\d+$/))`
-- `SchemaAST.bigIntString` → `v.pipe(v.string(), v.regex(/^-?\d+$/))`
-- `SchemaAST.symbolString` → `v.pipe(v.string(), v.regex(/^Symbol\((.*)\)$/))`
-- `SchemaAST.isStringSymbol` → `v.pipe(v.string(), v.regex(/^Symbol\((.*)\)$/))`
-- `SchemaAST.resolve` → `v.getMetadata(User)` (all metadata of a schema)
-- `SchemaAST.resolveAt` → `v.getMetadata(User)?.examples`
-- `SchemaAST.resolveIdentifier` → `v.getMetadata(User)?.id`
-- `SchemaAST.resolveTitle` → `v.getMetadata(User)?.title`
+- `SchemaAST.toType` → `type User = z.output<typeof UserSchema>`
+- `SchemaAST.toEncoded` → `type UserWire = z.input<typeof UserSchema>`
+- `SchemaAST.isStringFinite` → `z.string().check(z.refine((s) => s.trim() !== "" && Number.isFinite(Number(s))))`
+- `SchemaAST.isStringBigInt` → `z.string().check(z.regex(/^-?\d+$/))`
+- `SchemaAST.bigIntString` → `z.string().check(z.regex(/^-?\d+$/))`
+- `SchemaAST.symbolString` → `z.string().check(z.regex(/^Symbol\((.*)\)$/))`
+- `SchemaAST.isStringSymbol` → `z.string().check(z.regex(/^Symbol\((.*)\)$/))`
+- `SchemaAST.resolve` → `z.globalRegistry.get(User)` (all metadata of a schema)
+- `SchemaAST.resolveAt` → `z.globalRegistry.get(User)?.examples`
+- `SchemaAST.resolveIdentifier` → `z.globalRegistry.get(User)?.id`
+- `SchemaAST.resolveTitle` → `z.globalRegistry.get(User)?.title`
 - `SchemaAST.resolveDescription` → `User.description`
-- `SchemaAST.isJson` → `v.safeParse(v.pipe(v.string(), v.parseJson()), x).success`
-- `SchemaAST.Json` → `v.pipe(v.string(), v.parseJson())`
-- `SchemaAST.MutableJson` → `v.pipe(v.string(), v.parseJson())`
+- `SchemaAST.isJson` → `z.safeParse(jsonText, x).success`
+- `SchemaAST.Json` → `jsonText`
+- `SchemaAST.MutableJson` → `jsonText`
 
 ## Use these instead
 
@@ -2780,7 +2784,7 @@ An AST so that tools can walk schemas. JSON Schema has been the lingua franca fo
 
 Upstream purpose: The building block of upstream transformations: a "getter" is one direction of a conversion (possibly failing, possibly effectful, aware of missing keys), with a catalogue of ready-made getters for coercion, string case, JSON, base64/hex, URI components, key-value splitting, form data and URL params.
 
-Module disposition: not-needed → a plain function passed to the validator's `v.transform(fn)` / `v.pipe(S, schema)`; most catalogue entries are one platform call
+Module disposition: not-needed → a plain function passed to the validator's `z.transform(fn)` / `z.pipe(S, schema)`; most catalogue entries are one platform call
 
 Package fate: see package summary
 
@@ -2798,20 +2802,20 @@ Package fate: see package summary
 | `compose` | const | `platform` | `(x) => g(f(x))` |  |
 | `map` | const | `platform` | `(x) => f(convert(x))` |  |
 | `succeed` | function | `platform` | `() => value` |  |
-| `fail` | function | `standard` | `v.pipe(v.string(), v.rawTransform(({ addIssue, NEVER }) => { addIssue({ message: "not allowed" }); return NEVER; }))` | Report an issue from a transform |
-| `forbidden` | function | `standard` | `v.never()` | A direction that must not be used; for encode see Q-C08-11 |
+| `fail` | function | `standard` | `z.pipe(z.string(), z.transform((input, ctx) => { ctx.issues.push({ code: "custom", message: "not allowed", input }); return z.NEVER; }))` | Report an issue from a transform |
+| `forbidden` | function | `standard` | `z.never()` | A direction that must not be used; for encode see Q-C08-11 |
 | `forbiddenEncoding` | const | `open` | Q-C08-11 (encode direction). Today: simply do not write a `toWire` for that type | Encode direction undecided |
 | `passthrough` | function | `platform` | `(x) => x` |  |
 | `passthroughSupertype` | function | `platform` | `(x: Dog): Animal => x` | Subtyping needs no function |
 | `passthroughSubtype` | function | `platform` | `(x) => x as Dog` | An assertion; prefer a refinement |
-| `required` | function | `standard` | `v.object({ id: v.string() })` | Keys are required unless marked `v.optional(S)` |
+| `required` | function | `standard` | `z.object({ id: z.string() })` | Keys are required unless marked `z.optional(S)` |
 | `checkEffect` | function | `not-needed` | After decoding: `if (!(await use(isAllowed(dto.email)))) return fail(new Rejected())` | Effectful checks are ops, not schema parts |
-| `transform` | function | `standard` | `v.pipe(v.string(), v.transform((s) => s.length))` |  |
+| `transform` | function | `standard` | `z.pipe(z.string(), z.transform((s) => s.length))` |  |
 | `transformEffect` | function | `not-needed` | `const n = await use(decode(Id)(input)); const row = await use(load(n));` | No effects inside schemas |
-| `transformOptional` | function | `standard` | `v.pipe(v.optional(v.string()), v.transform((s) => s ?? "n/a"))` |  |
+| `transformOptional` | function | `standard` | `z.pipe(z.optional(z.string()), z.transform((s) => s ?? "n/a"))` |  |
 | `transformOptionalEffect` | function | `not-needed` | `const dto = await use(decode(Dto)(input)); const ref = dto.ref === undefined ? undefined : await use(resolve(dto.ref));` | No effects inside schemas |
 | `omit` | function | `standard` | `Dto.omit({ internal: true })` | Or `({ internal, ...rest }) => rest` in a transform |
-| `withDefault` | function | `standard` | `v.optional(v.string(), "member")` |  |
+| `withDefault` | function | `standard` | `z.prefault(z.string(), "member")` |  |
 | `String` | function | `platform` | `String(x)` |  |
 | `Number` | function | `platform` | `Number(x)` |  |
 | `Boolean` | function | `platform` | `Boolean(x)` |  |
@@ -2913,13 +2917,13 @@ A named type for "a function from A to B that might fail". The catalogue is most
 
 **An open standard covers it** (`standard`, 7)
 
-- `SchemaGetter.fail` → `v.pipe(v.string(), v.rawTransform(({ addIssue, NEVER }) => { addIssue({ message: "not allowed" }); return NEVER; }))`
-- `SchemaGetter.forbidden` → `v.never()`
-- `SchemaGetter.required` → `v.object({ id: v.string() })`
-- `SchemaGetter.transform` → `v.pipe(v.string(), v.transform((s) => s.length))`
-- `SchemaGetter.transformOptional` → `v.pipe(v.optional(v.string()), v.transform((s) => s ?? "n/a"))`
+- `SchemaGetter.fail` → `z.pipe(z.string(), z.transform((input, ctx) => { ctx.issues.push({ code: "custom", message: "not allowed", input }); return z.NEVER; }))`
+- `SchemaGetter.forbidden` → `z.never()`
+- `SchemaGetter.required` → `z.object({ id: z.string() })`
+- `SchemaGetter.transform` → `z.pipe(z.string(), z.transform((s) => s.length))`
+- `SchemaGetter.transformOptional` → `z.pipe(z.optional(z.string()), z.transform((s) => s ?? "n/a"))`
 - `SchemaGetter.omit` → `Dto.omit({ internal: true })`
-- `SchemaGetter.withDefault` → `v.optional(v.string(), "member")`
+- `SchemaGetter.withDefault` → `z.prefault(z.string(), "member")`
 
 ## Use these instead
 
@@ -2931,7 +2935,7 @@ Sixty pre-wrapped conversions. The unwrapped originals are on `String.prototype`
 
 ## Notes and gaps
 
-- A getter is a function. In a validator it goes into `v.transform(fn)`; outside validation it is just called. No wrapper type, no composition operator: `(x) => g(f(x))`.
+- A getter is a function. In a validator it goes into `z.transform(fn)`; outside validation it is just called. No wrapper type, no composition operator: `(x) => g(f(x))`.
 - Failing conversions report through the validator's issue mechanism (in Zod-like APIs `ctx.addIssue(…)` inside `.transform((x, ctx) => …)`), which `decode` surfaces as `ParseError`.
 - Effectful getters (a conversion that needs I/O, such as a lookup) do not belong inside a schema in better-effect: decode first, then run an op on the decoded value. That keeps schemas synchronous and deps visible on the op (CC-03).
 - The encode-side helpers (`encodeBase64`, `stringifyJson`, `encodeFormData`, …) are plain calls today; whether `@better-effect/schema` models an encode direction is Q-C08-11.
@@ -2955,16 +2959,16 @@ Package fate: see package summary
 | `hasInput` | function | `not-needed` | Nothing to check; Standard Schema issues do not carry the input (a good default for secrets). Keep the input yourself: `{ input, issues }` |  |
 | `Leaf` | type | `standard` | `StandardSchemaV1.Issue` | Every issue is a leaf: the array is flat |
 | `Issue` | type | `standard` | `StandardSchemaV1.Issue` from `@standard-schema/spec` |  |
-| `Filter` | interface | `standard` | A Standard Schema issue: `{ message, path }`; `v.check((x) => ok(x), "message")` | A failed check |
-| `Filter` | const | `not-needed` | Nothing to construct; the validator produces issues. In a custom check: `v.check((x) => ok(x), "message")` | A failed check |
-| `Encoding` | interface | `open` | Q-C08-11 (encode direction): would encode failures use the same `ParseError`? Today: a mapper that can fail returns `Result` or is an op with its own `Tagged` error | Encode direction undecided |
+| `Filter` | interface | `standard` | A Standard Schema issue: `{ message, path }`; `z.refine((x) => ok(x), "message")` | A failed check |
+| `Filter` | const | `not-needed` | Nothing to construct; the validator produces issues. In a custom check: `z.refine((x) => ok(x), "message")` | A failed check |
+| `Encoding` | interface | `open` | Q-C08-11 (encode direction): would encode failures use the same `ParseError`? Today: a mapper that can fail returns `Result` or is an op with its own `NamedError` error | Encode direction undecided |
 | `Encoding` | const | `open` | Q-C08-11. Today: `return fail(new EncodeFailed({ field }))` in the op that maps to the wire format | Encode direction undecided |
 | `Pointer` | interface | `standard` | A Standard Schema issue: `{ message, path }`; the location is `issue.path`, e.g. `["address", "city"]` | Path wrapper → the `path` array |
 | `Pointer` | const | `not-needed` | Nothing to construct; the validator produces issues. In a custom check: the location is `issue.path`, e.g. `["address", "city"]` | Path wrapper → the `path` array |
 | `MissingKey` | interface | `standard` | A Standard Schema issue: `{ message, path }`; `{ message: "Required", path: ["email"] }` | Missing key → an issue at that key's path |
 | `MissingKey` | const | `not-needed` | Nothing to construct; the validator produces issues. In a custom check: `{ message: "Required", path: ["email"] }` | Missing key → an issue at that key's path |
-| `UnexpectedKey` | interface | `standard` | A Standard Schema issue: `{ message, path }`; `v.strictObject({ … })` reports unknown keys | Unknown key → strict object schemas |
-| `UnexpectedKey` | const | `not-needed` | Nothing to construct; the validator produces issues. In a custom check: `v.strictObject({ … })` reports unknown keys | Unknown key → strict object schemas |
+| `UnexpectedKey` | interface | `standard` | A Standard Schema issue: `{ message, path }`; `z.strictObject({ … })` reports unknown keys | Unknown key → strict object schemas |
+| `UnexpectedKey` | const | `not-needed` | Nothing to construct; the validator produces issues. In a custom check: `z.strictObject({ … })` reports unknown keys | Unknown key → strict object schemas |
 | `Composite` | interface | `standard` | A Standard Schema issue: `{ message, path }`; several entries in the flat `issues` array | No nesting: one array |
 | `Composite` | const | `not-needed` | Nothing to construct; the validator produces issues. In a custom check: several entries in the flat `issues` array | No nesting: one array |
 | `InvalidType` | interface | `standard` | A Standard Schema issue: `{ message, path }`; `{ message: "Expected string, received number", path }` | Wrong type |
@@ -2972,19 +2976,19 @@ Package fate: see package summary
 | `InvalidValue` | interface | `standard` | A Standard Schema issue: `{ message, path }`; `{ message: "Too small: expected >= 1", path }` | Right type, wrong value |
 | `InvalidValue` | const | `not-needed` | Nothing to construct; the validator produces issues. In a custom check: `{ message: "Too small: expected >= 1", path }` | Right type, wrong value |
 | `makeCompositeAtKey` | function | `not-needed` | Nothing to construct; nested failures already carry their full `path` |  |
-| `Forbidden` | interface | `standard` | A Standard Schema issue: `{ message, path }`; `v.never()` for a field that must not appear | Forbidden operation |
-| `Forbidden` | const | `not-needed` | Nothing to construct; the validator produces issues. In a custom check: `v.never()` for a field that must not appear | Forbidden operation |
+| `Forbidden` | interface | `standard` | A Standard Schema issue: `{ message, path }`; `z.never()` for a field that must not appear | Forbidden operation |
+| `Forbidden` | const | `not-needed` | Nothing to construct; the validator produces issues. In a custom check: `z.never()` for a field that must not appear | Forbidden operation |
 | `AnyOf` | interface | `standard` | A Standard Schema issue: `{ message, path }`; a union reports the issues of its branches (flattened, or under the validator's own `errors` field) | No branch matched |
 | `AnyOf` | const | `not-needed` | Nothing to construct; the validator produces issues. In a custom check: a union reports the issues of its branches (flattened, or under the validator's own `errors` field) | No branch matched |
-| `OneOf` | interface | `standard` | A Standard Schema issue: `{ message, path }`; `v.union([...])` or a refinement counting matches | More than one branch matched |
-| `OneOf` | const | `not-needed` | Nothing to construct; the validator produces issues. In a custom check: `v.union([...])` or a refinement counting matches | More than one branch matched |
+| `OneOf` | interface | `standard` | A Standard Schema issue: `{ message, path }`; `z.union([...])` or a refinement counting matches | More than one branch matched |
+| `OneOf` | const | `not-needed` | Nothing to construct; the validator produces issues. In a custom check: `z.union([...])` or a refinement counting matches | More than one branch matched |
 | `makeSingle` | function | `standard` | `ctx.addIssue({ code: "custom", message: "must be even", path: ["count"] })` inside a validator check |  |
 | `normalizeFilterOutput` | function | `not-needed` | Nothing to write; a check returns `boolean` (or adds issues through `ctx`) | Internal |
 | `Formatter` | interface | `platform` | `type Format = (issues: ReadonlyArray<StandardSchemaV1.Issue>) => string` | A function type |
-| `LeafHook` | type | `standard` | Per-check messages: `v.pipe(v.string(), v.minLength(3, "at least 3 characters"))`, or the validator's error map / locale |  |
+| `LeafHook` | type | `standard` | Per-check messages: `z.string().check(z.minLength(3, "at least 3 characters"))`, or the validator's error map / locale |  |
 | `defaultLeafHook` | const | `standard` | The validator's default messages |  |
 | `CheckHook` | type | `standard` | Per-check messages: `.regex(/^\d+$/, "digits only")` |  |
-| `defaultCheckHook` | const | `standard` | Nothing to install: the validator's default messages; replace them with `v.setGlobalMessage((issue) => …)` | R-B: concrete replacement added (thin target). |
+| `defaultCheckHook` | const | `standard` | Nothing to install: the validator's default messages; replace them with `z.config({ customError: (issue) => … })` | R-B: concrete replacement added (thin target). |
 | `makeFormatterStandardSchemaV1` | function | `not-needed` | Nothing to convert; `ParseError.issues` already is the Standard Schema shape |  |
 | `makeFormatterDefault` | function | `platform` | `issues.map((i) => (i.path?.length ? i.path.map((p) => (typeof p === "object" ? p.key : p)).join(".") + ": " : "") + i.message).join("\n")` |  |
 | `defaultFormatter` | const | `platform` | `String(parseError)`: `ParseError` formats its issues as `path: message` lines in `message` | Detail for `@better-effect/schema`: the error's `message` should be this rendering |
@@ -2996,17 +3000,17 @@ A typed taxonomy of ways data can be wrong, then a formatter to flatten it back 
 **The concept is gone; write this instead** (`not-needed`, 14)
 
 - `SchemaIssue.hasInput` → Nothing to check; Standard Schema issues do not carry the input (a good default for secrets). Keep the input yourself: `{ input, issues }`
-- `SchemaIssue.Filter` (const) → Nothing to construct; the validator produces issues. In a custom check: `v.check((x) => ok(x), "message")`
+- `SchemaIssue.Filter` (const) → Nothing to construct; the validator produces issues. In a custom check: `z.refine((x) => ok(x), "message")`
 - `SchemaIssue.Pointer` (const) → Nothing to construct; the validator produces issues. In a custom check: the location is `issue.path`, e.g. `["address", "city"]`
 - `SchemaIssue.MissingKey` (const) → Nothing to construct; the validator produces issues. In a custom check: `{ message: "Required", path: ["email"] }`
-- `SchemaIssue.UnexpectedKey` (const) → Nothing to construct; the validator produces issues. In a custom check: `v.strictObject({ … })` reports unknown keys
+- `SchemaIssue.UnexpectedKey` (const) → Nothing to construct; the validator produces issues. In a custom check: `z.strictObject({ … })` reports unknown keys
 - `SchemaIssue.Composite` (const) → Nothing to construct; the validator produces issues. In a custom check: several entries in the flat `issues` array
 - `SchemaIssue.InvalidType` (const) → Nothing to construct; the validator produces issues. In a custom check: `{ message: "Expected string, received number", path }`
 - `SchemaIssue.InvalidValue` (const) → Nothing to construct; the validator produces issues. In a custom check: `{ message: "Too small: expected >= 1", path }`
 - `SchemaIssue.makeCompositeAtKey` → Nothing to construct; nested failures already carry their full `path`
-- `SchemaIssue.Forbidden` (const) → Nothing to construct; the validator produces issues. In a custom check: `v.never()` for a field that must not appear
+- `SchemaIssue.Forbidden` (const) → Nothing to construct; the validator produces issues. In a custom check: `z.never()` for a field that must not appear
 - `SchemaIssue.AnyOf` (const) → Nothing to construct; the validator produces issues. In a custom check: a union reports the issues of its branches (flattened, or under the validator's own `errors` field)
-- `SchemaIssue.OneOf` (const) → Nothing to construct; the validator produces issues. In a custom check: `v.union([...])` or a refinement counting matches
+- `SchemaIssue.OneOf` (const) → Nothing to construct; the validator produces issues. In a custom check: `z.union([...])` or a refinement counting matches
 - `SchemaIssue.normalizeFilterOutput` → Nothing to write; a check returns `boolean` (or adds issues through `ctx`)
 - `SchemaIssue.makeFormatterStandardSchemaV1` → Nothing to convert; `ParseError.issues` already is the Standard Schema shape
 
@@ -3021,21 +3025,21 @@ A typed taxonomy of ways data can be wrong, then a formatter to flatten it back 
 - `SchemaIssue.isIssue` → `typeof x === "object" && x !== null && typeof (x as { message?: unknown }).message === "string"`
 - `SchemaIssue.Leaf` → `StandardSchemaV1.Issue`
 - `SchemaIssue.Issue` → `StandardSchemaV1.Issue` from `@standard-schema/spec`
-- `SchemaIssue.Filter` (interface) → A Standard Schema issue: `{ message, path }`; `v.check((x) => ok(x), "message")`
+- `SchemaIssue.Filter` (interface) → A Standard Schema issue: `{ message, path }`; `z.refine((x) => ok(x), "message")`
 - `SchemaIssue.Pointer` (interface) → A Standard Schema issue: `{ message, path }`; the location is `issue.path`, e.g. `["address", "city"]`
 - `SchemaIssue.MissingKey` (interface) → A Standard Schema issue: `{ message, path }`; `{ message: "Required", path: ["email"] }`
-- `SchemaIssue.UnexpectedKey` (interface) → A Standard Schema issue: `{ message, path }`; `v.strictObject({ … })` reports unknown keys
+- `SchemaIssue.UnexpectedKey` (interface) → A Standard Schema issue: `{ message, path }`; `z.strictObject({ … })` reports unknown keys
 - `SchemaIssue.Composite` (interface) → A Standard Schema issue: `{ message, path }`; several entries in the flat `issues` array
 - `SchemaIssue.InvalidType` (interface) → A Standard Schema issue: `{ message, path }`; `{ message: "Expected string, received number", path }`
 - `SchemaIssue.InvalidValue` (interface) → A Standard Schema issue: `{ message, path }`; `{ message: "Too small: expected >= 1", path }`
-- `SchemaIssue.Forbidden` (interface) → A Standard Schema issue: `{ message, path }`; `v.never()` for a field that must not appear
+- `SchemaIssue.Forbidden` (interface) → A Standard Schema issue: `{ message, path }`; `z.never()` for a field that must not appear
 - `SchemaIssue.AnyOf` (interface) → A Standard Schema issue: `{ message, path }`; a union reports the issues of its branches (flattened, or under the validator's own `errors` field)
-- `SchemaIssue.OneOf` (interface) → A Standard Schema issue: `{ message, path }`; `v.union([...])` or a refinement counting matches
+- `SchemaIssue.OneOf` (interface) → A Standard Schema issue: `{ message, path }`; `z.union([...])` or a refinement counting matches
 - `SchemaIssue.makeSingle` → `ctx.addIssue({ code: "custom", message: "must be even", path: ["count"] })` inside a validator check
-- `SchemaIssue.LeafHook` → Per-check messages: `v.pipe(v.string(), v.minLength(3, "at least 3 characters"))`, or the validator's error map / locale
+- `SchemaIssue.LeafHook` → Per-check messages: `z.string().check(z.minLength(3, "at least 3 characters"))`, or the validator's error map / locale
 - `SchemaIssue.defaultLeafHook` → The validator's default messages
 - `SchemaIssue.CheckHook` → Per-check messages: `.regex(/^\d+$/, "digits only")`
-- `SchemaIssue.defaultCheckHook` → Nothing to install: the validator's default messages; replace them with `v.setGlobalMessage((issue) => …)`
+- `SchemaIssue.defaultCheckHook` → Nothing to install: the validator's default messages; replace them with `z.config({ customError: (issue) => … })`
 
 ## Use these instead
 
@@ -3047,7 +3051,7 @@ An issue tree with eleven node kinds, and a formatter whose target format is the
 
 ## Notes and gaps
 
-- `ParseError` in `@better-effect/schema` is a `Tagged` error with `issues: ReadonlyArray<StandardSchemaV1.Issue>`. That is the whole model: a message and an optional path per issue.
+- `ParseError` in `@better-effect/schema` is a `NamedError` error with `issues: ReadonlyArray<StandardSchemaV1.Issue>`. That is the whole model: a message and an optional path per issue.
 - What the upstream issue kinds distinguish (missing key vs wrong type vs failed check) survives as the message text and, with some validators, an extra `code` field on their own issue objects. Code that needs to branch on kinds should use the validator's native error (`safeParse`) rather than the portable one.
 - Rendering for an HTTP 400 is one line: `error.issues.map((i) => ({ path: i.path?.map((p) => (typeof p === "object" ? p.key : p)).join("."), message: i.message }))`.
 - Formatter hooks (custom leaf and check messages) are validator configuration: per-check messages (`.min(3, "too short")`) or the validator's locale / error-map setting.
@@ -3069,11 +3073,11 @@ Package fate: see package summary
 |---|---|---|---|---|
 | `makeEffect` | function | `package` | `await use(decode(User)(input))` | Constructing a value through its schema is decoding it |
 | `makeOption` | function | `package` | `const r = await run(decode(User)(input), {}); const user = r.kind === 'ok' ? r.value : undefined;` | No Option |
-| `make` | function | `standard` | `const user = v.parse(User, input)` | The validator's throwing parse |
-| `is` | function | `standard` | `v.safeParse(User, x).success`; validator-neutral: `!("issues" in (await User["~standard"].validate(x)))` |  |
+| `make` | function | `standard` | `const user = z.parse(User, input)` | The validator's throwing parse |
+| `is` | function | `standard` | `z.safeParse(User, x).success`; validator-neutral: `!("issues" in (await User["~standard"].validate(x)))` |  |
 | `_is` | function | `not-needed` | Nothing to write; internal variant of `is` |  |
 | `_issue` | function | `not-needed` | Nothing to write; internal: issues come back from `validate` |  |
-| `asserts` | function | `standard` | `const user = v.parse(User, x)` (throws on invalid input, returns the typed value) |  |
+| `asserts` | function | `standard` | `const user = z.parse(User, x)` (throws on invalid input, returns the typed value) |  |
 | `decodeUnknownEffect` | function | `package` | `await use(decode(User)(input))` | `@better-effect/schema` |
 | `decodeEffect` | const | `package` | `await use(decode(User)(input))` | Same function; input is `unknown` at boundaries |
 | `decodeUnknownPromise` | function | `package` | `unwrap(await run(decode(User)(input), {}))` | Rejects with `ParseError` |
@@ -3084,8 +3088,8 @@ Package fate: see package summary
 | `decodeOption` | const | `package` | `const r = await run(decode(User)(input), {}); const user = r.kind === 'ok' ? r.value : undefined;` | Same |
 | `decodeUnknownResult` | function | `standard` | `const r = await User["~standard"].validate(input)` (`{ value }` or `{ issues }`) | The raw Standard Schema result |
 | `decodeResult` | const | `standard` | `const r = await User["~standard"].validate(input)` | Same |
-| `decodeUnknownSync` | function | `standard` | `const user = v.parse(User, input)` | Validator's own sync parse |
-| `decodeSync` | const | `standard` | `const user = v.parse(User, input)` | Same |
+| `decodeUnknownSync` | function | `standard` | `const user = z.parse(User, input)` | Validator's own sync parse |
+| `decodeSync` | const | `standard` | `const user = z.parse(User, input)` | Same |
 | `encodeUnknownEffect` | function | `open` | Q-C08-11 (encode direction). Today: `const wire = toWire(user)` | Encode direction undecided |
 | `encodeEffect` | const | `open` | Q-C08-11 (encode direction). Today: `const wire = toWire(user)` | Encode direction undecided |
 | `encodeUnknownPromise` | const | `open` | Q-C08-11 (encode direction). Today: `const wire = await UserCodec.encode(user)` | Encode direction undecided |
@@ -3100,7 +3104,7 @@ Package fate: see package summary
 | `encodeSync` | const | `open` | Q-C08-11 (encode direction). Today: `const wire = UserCodec.encode(user)` | Encode direction undecided |
 | `run` | function | `standard` | `await schema["~standard"].validate(input)` | The one low-level entry point |
 | `asOption` | function | `platform` | `(x) => { const r = parse(x); return r.kind === 'ok' ? r.value : undefined; }` | No Option |
-| `makeClassSync` | function | `not-needed` | `const user: User = v.parse(User, { id, name })`, or a typed literal `{ id, name } satisfies User` | No class construction |
+| `makeClassSync` | function | `not-needed` | `const user: User = z.parse(User, { id, name })`, or a typed literal `{ id, name } satisfies User` | No class construction |
 | `Parser` | interface | `package` | `(input: unknown) => Op<A, ParseError>`: the return type of `decode(schema)` |  |
 | `Compiler` | interface | `not-needed` | Nothing to write; `decode` calls `validate`, there is no compile step to plug into | Validator-internal |
 
@@ -3112,7 +3116,7 @@ One decision ("is this data valid?") offered in six return types and two directi
 
 - `SchemaParser._is` → Nothing to write; internal variant of `is`
 - `SchemaParser._issue` → Nothing to write; internal: issues come back from `validate`
-- `SchemaParser.makeClassSync` → `const user: User = v.parse(User, { id, name })`, or a typed literal `{ id, name } satisfies User`
+- `SchemaParser.makeClassSync` → `const user: User = z.parse(User, { id, name })`, or a typed literal `{ id, name } satisfies User`
 - `SchemaParser.Compiler` → Nothing to write; `decode` calls `validate`, there is no compile step to plug into
 
 **The platform already does it** (`platform`, 1)
@@ -3121,19 +3125,19 @@ One decision ("is this data valid?") offered in six return types and two directi
 
 **An open standard covers it** (`standard`, 8)
 
-- `SchemaParser.make` → `const user = v.parse(User, input)`
-- `SchemaParser.is` → `v.safeParse(User, x).success`; validator-neutral: `!("issues" in (await User["~standard"].validate(x)))`
-- `SchemaParser.asserts` → `const user = v.parse(User, x)` (throws on invalid input, returns the typed value)
+- `SchemaParser.make` → `const user = z.parse(User, input)`
+- `SchemaParser.is` → `z.safeParse(User, x).success`; validator-neutral: `!("issues" in (await User["~standard"].validate(x)))`
+- `SchemaParser.asserts` → `const user = z.parse(User, x)` (throws on invalid input, returns the typed value)
 - `SchemaParser.decodeUnknownResult` → `const r = await User["~standard"].validate(input)` (`{ value }` or `{ issues }`)
 - `SchemaParser.decodeResult` → `const r = await User["~standard"].validate(input)`
-- `SchemaParser.decodeUnknownSync` → `const user = v.parse(User, input)`
-- `SchemaParser.decodeSync` → `const user = v.parse(User, input)`
+- `SchemaParser.decodeUnknownSync` → `const user = z.parse(User, input)`
+- `SchemaParser.decodeSync` → `const user = z.parse(User, input)`
 - `SchemaParser.run` → `await schema["~standard"].validate(input)`
 
 ## Notes and gaps
 
 - One function replaces the decode matrix. `decode(schema)(input)` is an `Op`; the caller picks the style: `await use(…)` inside an op, `await run(…, {})` for a `Result`, `unwrap(await run(…, {}))` for a throwing promise.
-- Synchronous use (module top level, config constants) goes to the validator directly: `v.parse(User, input)`, or `schema["~standard"].validate(input)` when staying validator-neutral. Standard Schema allows `validate` to return a promise, so a portable sync path does not exist; `decode` always awaits.
+- Synchronous use (module top level, config constants) goes to the validator directly: `z.parse(User, input)`, or `schema["~standard"].validate(input)` when staying validator-neutral. Standard Schema allows `validate` to return a promise, so a portable sync path does not exist; `decode` always awaits.
 - All `encode*` rows are `open` under the existing Q-C08-11 (does `@better-effect/schema` define an encode direction?). Today: a plain mapper (`toWire(user)`) or the validator's codec API.
 - No Exit and no Option: those styles are a `Result` and `value | undefined`.
 
@@ -3141,6 +3145,8 @@ One decision ("is this data valid?") offered in six return types and two directi
 <!-- file: api/packages/effect/SchemaRepresentation.md -->
 
 # packages/effect/SchemaRepresentation → better-effect
+
+`jsonText` on this page is the shared JSON-text codec: `z.codec(z.string(), z.json(), { decode: (s, ctx) => { try { return JSON.parse(s) } catch { ctx.issues.push({ code: "invalid_format", format: "json", input: s }); return z.NEVER } }, encode: (v) => JSON.stringify(v) })`, kept in `domain/schemas.ts`. Bad JSON becomes a `ParseError` issue, never a throw (S-schema-09, DL-104).
 
 Upstream purpose: A serialisable description of upstream schemas: a JSON-friendly node tree with references and documents, conversion from schemas to that tree and to JSON Schema, conversion back (from the tree or from JSON Schema) through a registry of "revivers" for every built-in check and type, and code generation helpers.
 
@@ -3152,7 +3158,7 @@ Package fate: see package summary
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `RepresentationAnnotation` | interface | `standard` | JSON Schema annotations: `"title"`, `"description"`, `"examples"`, `"default"`; in code `v.metadata({ title, description })` |  |
+| `RepresentationAnnotation` | interface | `standard` | JSON Schema annotations: `"title"`, `"description"`, `"examples"`, `"default"`; in code `z.meta({ title, description })` |  |
 | `CheckRepresentationAnnotation` | interface | `standard` | The JSON Schema keyword of the check (`"minLength"`, `"pattern"`, …) plus `"description"` |  |
 | `ToJsonSchema` | namespace | `standard` | Types of the emitter: `Parameters<typeof toJsonSchema>[1]` for options, `JSONSchema7` (or the emitter's type) for the result | Namespace of emitter types |
 | `Generation` | namespace | `tooling` | Build-time generators over JSON Schema or OpenAPI (types: `FromSchema<typeof doc>`); `@better-effect/cli` is the only code-writing tool better-effect ships | Code generation is tooling (see Codegen) |
@@ -3160,18 +3166,18 @@ Package fate: see package summary
 | `Suspend` | interface | `not-needed` | The JSON Schema fragment `{ "$ref": "#/$defs/Node" }` | JSON Schema is the portable representation |
 | `Reference` | interface | `not-needed` | The JSON Schema fragment `{ "$ref": "#/$defs/User" }` | JSON Schema is the portable representation |
 | `Null` | interface | `not-needed` | The JSON Schema fragment `{ "type": "null" }` | JSON Schema is the portable representation |
-| `Undefined` | interface | `not-needed` | No JSON Schema form (not a JSON value); keep it in code: `v.undefined()` | JSON Schema is the portable representation |
-| `Void` | interface | `not-needed` | No JSON Schema form (not a JSON value); keep it in code: `v.void()` | JSON Schema is the portable representation |
+| `Undefined` | interface | `not-needed` | No JSON Schema form (not a JSON value); keep it in code: `z.undefined()` | JSON Schema is the portable representation |
+| `Void` | interface | `not-needed` | No JSON Schema form (not a JSON value); keep it in code: `z.void()` | JSON Schema is the portable representation |
 | `Never` | interface | `not-needed` | The JSON Schema fragment `{ "not": {} }` | JSON Schema is the portable representation |
 | `Unknown` | interface | `not-needed` | The JSON Schema fragment `{}` | JSON Schema is the portable representation |
 | `Any` | interface | `not-needed` | The JSON Schema fragment `{}` | JSON Schema is the portable representation |
 | `String` | interface | `not-needed` | The JSON Schema fragment `{ "type": "string" }` | JSON Schema is the portable representation |
 | `Number` | interface | `not-needed` | The JSON Schema fragment `{ "type": "number" }` | JSON Schema is the portable representation |
 | `Boolean` | interface | `not-needed` | The JSON Schema fragment `{ "type": "boolean" }` | JSON Schema is the portable representation |
-| `BigInt` | interface | `not-needed` | No JSON Schema form (not a JSON value); keep it in code: `v.bigint()` | JSON Schema is the portable representation |
-| `Symbol` | interface | `not-needed` | No JSON Schema form (not a JSON value); keep it in code: `v.symbol()` | JSON Schema is the portable representation |
+| `BigInt` | interface | `not-needed` | No JSON Schema form (not a JSON value); keep it in code: `z.bigint()` | JSON Schema is the portable representation |
+| `Symbol` | interface | `not-needed` | No JSON Schema form (not a JSON value); keep it in code: `z.symbol()` | JSON Schema is the portable representation |
 | `Literal` | interface | `not-needed` | The JSON Schema fragment `{ "const": "active" }` | JSON Schema is the portable representation |
-| `UniqueSymbol` | interface | `not-needed` | No JSON Schema form (not a JSON value); keep it in code: `v.custom<typeof marker>((x) => x === marker)` | JSON Schema is the portable representation |
+| `UniqueSymbol` | interface | `not-needed` | No JSON Schema form (not a JSON value); keep it in code: `z.custom<typeof marker>((x) => x === marker)` | JSON Schema is the portable representation |
 | `ObjectKeyword` | interface | `not-needed` | The JSON Schema fragment `{ "type": "object" }` | JSON Schema is the portable representation |
 | `Enum` | interface | `not-needed` | The JSON Schema fragment `{ "enum": ["a", "b"] }` | JSON Schema is the portable representation |
 | `TemplateLiteral` | interface | `not-needed` | The JSON Schema fragment `{ "type": "string", "pattern": "^id_\\d+$" }` | JSON Schema is the portable representation |
@@ -3188,99 +3194,99 @@ Package fate: see package summary
 | `References` | interface | `not-needed` | The JSON Schema fragment `{ "$defs": { "User": { … } } }` | JSON Schema is the portable representation |
 | `Document` | interface | `not-needed` | The JSON Schema fragment `{ "$schema": "https://json-schema.org/draft/2020-12/schema", "$defs": { … }, … }` | JSON Schema is the portable representation |
 | `MultiDocument` | interface | `not-needed` | The JSON Schema fragment `{ "$defs": { "User": { … }, "Team": { … } } }` | JSON Schema is the portable representation |
-| `DeclarationReviver` | interface | `not-needed` | Nothing to register; a custom type is `v.custom<Money>((x) => x instanceof Money)` in code | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `FilterReviver` | interface | `not-needed` | Nothing to register; a check is `v.check(fn, message)` in code | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `DeclarationReviver` | interface | `not-needed` | Nothing to register; a custom type is `z.custom<Money>((x) => x instanceof Money)` in code | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `FilterReviver` | interface | `not-needed` | Nothing to register; a check is `z.refine(fn, message)` in code | No reviver registry: a schema is not rebuilt from a private serialised form |
 | `FilterGroupReviver` | interface | `not-needed` | Nothing to register; chain checks in code: `.min(3).regex(re)` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `CheckReviver` | type | `not-needed` | Nothing to register; `v.check(fn)` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `CheckReviver` | type | `not-needed` | Nothing to register; `z.refine(fn)` | No reviver registry: a schema is not rebuilt from a private serialised form |
 | `Reviver` | type | `not-needed` | Nothing to register; with a JSON Schema at run time: `const validate = ajv.compile(doc)` | No reviver registry: a schema is not rebuilt from a private serialised form |
 | `AnyReviver` | type | `not-needed` | Nothing to register; `ajv.compile(doc)` understands every standard keyword | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `makeReviverDeclaration` | const | `not-needed` | `v.custom<Money>((x) => x instanceof Money)` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `makeReviverFilter` | const | `not-needed` | `v.pipe(v.string(), v.check((s) => isIban(s), "invalid IBAN"))`; for JSON Schema consumers add a custom keyword: `ajv.addFormat("iban", isIban)` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `makeReviverFilterGroup` | const | `not-needed` | `v.pipe(v.string(), v.minLength(15), v.maxLength(34), v.check(isIban))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isTrimmedReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `v.pipe(v.string(), v.check((s) => s === s.trim()))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isPatternReviver` | const | `not-needed` | JSON Schema carries it as `{ "pattern": "^[a-z]+$" }`; in code: `v.pipe(v.string(), v.regex(new RegExp(node.pattern)))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isStringFiniteReviver` | const | `not-needed` | JSON Schema carries it as `{ "pattern": "^-?\\d+(\\.\\d+)?$" }`; in code: `v.pipe(v.string(), v.check((s) => Number.isFinite(Number(s))))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isStringBigIntReviver` | const | `not-needed` | JSON Schema carries it as `{ "pattern": "^-?\\d+$" }`; in code: `v.pipe(v.string(), v.regex(/^-?\d+$/))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isStringSymbolReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `v.pipe(v.string(), v.regex(/^Symbol\((.*)\)$/))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isUUIDReviver` | const | `not-needed` | JSON Schema carries it as `{ "format": "uuid" }`; in code: `v.uuid()` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isGUIDReviver` | const | `not-needed` | JSON Schema carries it as `{ "format": "uuid" }`; in code: `v.pipe(v.string(), v.uuid())` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isULIDReviver` | const | `not-needed` | JSON Schema carries it as `{ "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$" }`; in code: `v.ulid()` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isAsciiReviver` | const | `not-needed` | JSON Schema carries it as `{ "pattern": "^[\\x00-\\x7F]*$" }`; in code: `v.pipe(v.string(), v.regex(/^[\x00-\x7F]*$/))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isBase64Reviver` | const | `not-needed` | JSON Schema carries it as `{ "contentEncoding": "base64" }`; in code: `v.base64()` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isBase64UrlReviver` | const | `not-needed` | JSON Schema carries it as `{ "contentEncoding": "base64url" }`; in code: `v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]*={0,2}$/))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isStartingWithReviver` | const | `not-needed` | JSON Schema carries it as `{ "pattern": "^sk_" }`; in code: `v.pipe(v.string(), v.startsWith("sk_"))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isEndingWithReviver` | const | `not-needed` | JSON Schema carries it as `{ "pattern": "\\.json$" }`; in code: `v.pipe(v.string(), v.endsWith(".json"))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isIncludingReviver` | const | `not-needed` | JSON Schema carries it as `{ "pattern": "@" }`; in code: `v.pipe(v.string(), v.includes("@"))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isUppercasedReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `v.pipe(v.string(), v.check((s) => s === s.toUpperCase(), 'must be upper case'))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isLowercasedReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `v.pipe(v.string(), v.check((s) => s === s.toLowerCase(), 'must be lower case'))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isCapitalizedReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `v.pipe(v.string(), v.check((s) => s[0] === s[0]?.toUpperCase()))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isUncapitalizedReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `v.pipe(v.string(), v.check((s) => s[0] === s[0]?.toLowerCase()))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isFiniteReviver` | const | `not-needed` | JSON Schema carries it as `{ "type": "number" }`; in code: `v.pipe(v.number(), v.finite())` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isGreaterThanReviver` | const | `not-needed` | JSON Schema carries it as `{ "exclusiveMinimum": 0 }`; in code: `v.pipe(v.number(), v.gtValue(node.exclusiveMinimum))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isGreaterThanOrEqualToReviver` | const | `not-needed` | JSON Schema carries it as `{ "minimum": 0 }`; in code: `v.pipe(v.number(), v.minValue(node.minimum))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isLessThanReviver` | const | `not-needed` | JSON Schema carries it as `{ "exclusiveMaximum": 100 }`; in code: `v.pipe(v.number(), v.ltValue(node.exclusiveMaximum))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isLessThanOrEqualToReviver` | const | `not-needed` | JSON Schema carries it as `{ "maximum": 100 }`; in code: `v.pipe(v.number(), v.maxValue(node.maximum))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isBetweenReviver` | const | `not-needed` | JSON Schema carries it as `{ "minimum": 1, "maximum": 100 }`; in code: `v.pipe(v.number(), v.minValue(node.minimum), v.maxValue(node.maximum))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isMultipleOfReviver` | const | `not-needed` | JSON Schema carries it as `{ "multipleOf": 5 }`; in code: `v.pipe(v.number(), v.multipleOf(node.multipleOf))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isIntReviver` | const | `not-needed` | JSON Schema carries it as `{ "type": "integer" }`; in code: `v.pipe(v.number(), v.integer())` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isMinLengthReviver` | const | `not-needed` | JSON Schema carries it as `{ "minLength": 3 }`; in code: `v.pipe(v.string(), v.minLength(node.minLength))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isMaxLengthReviver` | const | `not-needed` | JSON Schema carries it as `{ "maxLength": 64 }`; in code: `v.pipe(v.string(), v.maxLength(node.maxLength))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isBetweenLengthReviver` | const | `not-needed` | JSON Schema carries it as `{ "minLength": 3, "maxLength": 64 }`; in code: `v.pipe(v.string(), v.minLength(node.minLength), v.maxLength(node.maxLength))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isMinCodePointsReviver` | const | `not-needed` | JSON Schema carries it as `{ "minLength": 3 }`; in code: `v.pipe(v.string(), v.check((s) => [...s].length >= 3))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isMaxCodePointsReviver` | const | `not-needed` | JSON Schema carries it as `{ "maxLength": 64 }`; in code: `v.pipe(v.string(), v.check((s) => [...s].length <= 64))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isBetweenCodePointsReviver` | const | `not-needed` | JSON Schema carries it as `{ "minLength": 3, "maxLength": 64 }`; in code: `v.pipe(v.string(), v.check((s) => { const n = [...s].length; return n >= 3 && n <= 64; }))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isMinSizeReviver` | const | `not-needed` | JSON Schema carries it as `{ "minItems": 1 }`; in code: `v.pipe(v.set(item), v.minSize(1))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isMaxSizeReviver` | const | `not-needed` | JSON Schema carries it as `{ "maxItems": 10 }`; in code: `v.pipe(v.set(item), v.maxSize(10))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isBetweenSizeReviver` | const | `not-needed` | JSON Schema carries it as `{ "minItems": 1, "maxItems": 10 }`; in code: `v.pipe(v.set(item), v.minSize(1), v.maxSize(10))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isMinPropertiesReviver` | const | `not-needed` | JSON Schema carries it as `{ "minProperties": 1 }`; in code: `v.pipe(v.record(v.string(), value), v.check((o) => Object.keys(o).length >= 1))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isMaxPropertiesReviver` | const | `not-needed` | JSON Schema carries it as `{ "maxProperties": 20 }`; in code: `v.pipe(v.record(v.string(), value), v.check((o) => Object.keys(o).length <= 20))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isBetweenPropertiesReviver` | const | `not-needed` | JSON Schema carries it as `{ "minProperties": 1, "maxProperties": 20 }`; in code: `v.pipe(v.record(v.string(), value), v.check((o) => { const n = Object.keys(o).length; return n >= 1 && n <= 20; }))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isPropertyNamesReviver` | const | `not-needed` | JSON Schema carries it as `{ "propertyNames": { "pattern": "^[a-z_]+$" } }`; in code: `v.record(v.pipe(v.string(), v.regex(/^[a-z_]+$/)), value)` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isUniqueReviver` | const | `not-needed` | JSON Schema carries it as `{ "uniqueItems": true }`; in code: `v.pipe(v.array(item), v.check((xs) => new Set(xs).size === xs.length))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isUniqueKeyReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `v.pipe(v.array(item), v.check((xs) => new Set(xs.map((x) => x.id)).size === xs.length))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `makeReviverDeclaration` | const | `not-needed` | `z.custom<Money>((x) => x instanceof Money)` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `makeReviverFilter` | const | `not-needed` | `z.string().check(z.refine((s) => isIban(s), "invalid IBAN"))`; for JSON Schema consumers add a custom keyword: `ajv.addFormat("iban", isIban)` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `makeReviverFilterGroup` | const | `not-needed` | `z.string().check(z.minLength(15), z.maxLength(34), z.refine(isIban))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isTrimmedReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `z.string().check(z.refine((s) => s === s.trim()))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isPatternReviver` | const | `not-needed` | JSON Schema carries it as `{ "pattern": "^[a-z]+$" }`; in code: `z.string().check(z.regex(new RegExp(node.pattern)))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isStringFiniteReviver` | const | `not-needed` | JSON Schema carries it as `{ "pattern": "^-?\\d+(\\.\\d+)?$" }`; in code: `z.string().check(z.refine((s) => Number.isFinite(Number(s))))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isStringBigIntReviver` | const | `not-needed` | JSON Schema carries it as `{ "pattern": "^-?\\d+$" }`; in code: `z.string().check(z.regex(/^-?\d+$/))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isStringSymbolReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `z.string().check(z.regex(/^Symbol\((.*)\)$/))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isUUIDReviver` | const | `not-needed` | JSON Schema carries it as `{ "format": "uuid" }`; in code: `z.uuid()` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isGUIDReviver` | const | `not-needed` | JSON Schema carries it as `{ "format": "uuid" }`; in code: `z.uuid()` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isULIDReviver` | const | `not-needed` | JSON Schema carries it as `{ "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$" }`; in code: `z.ulid()` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isAsciiReviver` | const | `not-needed` | JSON Schema carries it as `{ "pattern": "^[\\x00-\\x7F]*$" }`; in code: `z.string().check(z.regex(/^[\x00-\x7F]*$/))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isBase64Reviver` | const | `not-needed` | JSON Schema carries it as `{ "contentEncoding": "base64" }`; in code: `z.base64()` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isBase64UrlReviver` | const | `not-needed` | JSON Schema carries it as `{ "contentEncoding": "base64url" }`; in code: `z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isStartingWithReviver` | const | `not-needed` | JSON Schema carries it as `{ "pattern": "^sk_" }`; in code: `z.string().check(z.startsWith("sk_"))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isEndingWithReviver` | const | `not-needed` | JSON Schema carries it as `{ "pattern": "\\.json$" }`; in code: `z.string().check(z.endsWith(".json"))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isIncludingReviver` | const | `not-needed` | JSON Schema carries it as `{ "pattern": "@" }`; in code: `z.string().check(z.includes("@"))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isUppercasedReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `z.string().check(z.refine((s) => s === s.toUpperCase(), 'must be upper case'))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isLowercasedReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `z.string().check(z.refine((s) => s === s.toLowerCase(), 'must be lower case'))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isCapitalizedReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `z.string().check(z.refine((s) => s[0] === s[0]?.toUpperCase()))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isUncapitalizedReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `z.string().check(z.refine((s) => s[0] === s[0]?.toLowerCase()))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isFiniteReviver` | const | `not-needed` | JSON Schema carries it as `{ "type": "number" }`; in code: `z.number()` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isGreaterThanReviver` | const | `not-needed` | JSON Schema carries it as `{ "exclusiveMinimum": 0 }`; in code: `z.number().check(z.gt(node.exclusiveMinimum))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isGreaterThanOrEqualToReviver` | const | `not-needed` | JSON Schema carries it as `{ "minimum": 0 }`; in code: `z.number().check(z.gte(node.minimum))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isLessThanReviver` | const | `not-needed` | JSON Schema carries it as `{ "exclusiveMaximum": 100 }`; in code: `z.number().check(z.lt(node.exclusiveMaximum))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isLessThanOrEqualToReviver` | const | `not-needed` | JSON Schema carries it as `{ "maximum": 100 }`; in code: `z.number().check(z.lte(node.maximum))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isBetweenReviver` | const | `not-needed` | JSON Schema carries it as `{ "minimum": 1, "maximum": 100 }`; in code: `z.number().check(z.gte(node.minimum), z.lte(node.maximum))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isMultipleOfReviver` | const | `not-needed` | JSON Schema carries it as `{ "multipleOf": 5 }`; in code: `z.number().check(z.multipleOf(node.multipleOf))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isIntReviver` | const | `not-needed` | JSON Schema carries it as `{ "type": "integer" }`; in code: `z.int()` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isMinLengthReviver` | const | `not-needed` | JSON Schema carries it as `{ "minLength": 3 }`; in code: `z.string().check(z.minLength(node.minLength))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isMaxLengthReviver` | const | `not-needed` | JSON Schema carries it as `{ "maxLength": 64 }`; in code: `z.string().check(z.maxLength(node.maxLength))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isBetweenLengthReviver` | const | `not-needed` | JSON Schema carries it as `{ "minLength": 3, "maxLength": 64 }`; in code: `z.string().check(z.minLength(node.minLength), z.maxLength(node.maxLength))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isMinCodePointsReviver` | const | `not-needed` | JSON Schema carries it as `{ "minLength": 3 }`; in code: `z.string().check(z.refine((s) => [...s].length >= 3))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isMaxCodePointsReviver` | const | `not-needed` | JSON Schema carries it as `{ "maxLength": 64 }`; in code: `z.string().check(z.refine((s) => [...s].length <= 64))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isBetweenCodePointsReviver` | const | `not-needed` | JSON Schema carries it as `{ "minLength": 3, "maxLength": 64 }`; in code: `z.string().check(z.refine((s) => { const n = [...s].length; return n >= 3 && n <= 64; }))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isMinSizeReviver` | const | `not-needed` | JSON Schema carries it as `{ "minItems": 1 }`; in code: `z.set(item).check(z.minSize(1))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isMaxSizeReviver` | const | `not-needed` | JSON Schema carries it as `{ "maxItems": 10 }`; in code: `z.set(item).check(z.maxSize(10))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isBetweenSizeReviver` | const | `not-needed` | JSON Schema carries it as `{ "minItems": 1, "maxItems": 10 }`; in code: `z.set(item).check(z.minSize(1), z.maxSize(10))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isMinPropertiesReviver` | const | `not-needed` | JSON Schema carries it as `{ "minProperties": 1 }`; in code: `z.record(z.string(), value).check(z.refine((o) => Object.keys(o).length >= 1))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isMaxPropertiesReviver` | const | `not-needed` | JSON Schema carries it as `{ "maxProperties": 20 }`; in code: `z.record(z.string(), value).check(z.refine((o) => Object.keys(o).length <= 20))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isBetweenPropertiesReviver` | const | `not-needed` | JSON Schema carries it as `{ "minProperties": 1, "maxProperties": 20 }`; in code: `z.record(z.string(), value).check(z.refine((o) => { const n = Object.keys(o).length; return n >= 1 && n <= 20; }))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isPropertyNamesReviver` | const | `not-needed` | JSON Schema carries it as `{ "propertyNames": { "pattern": "^[a-z_]+$" } }`; in code: `z.record(z.string().check(z.regex(/^[a-z_]+$/)), value)` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isUniqueReviver` | const | `not-needed` | JSON Schema carries it as `{ "uniqueItems": true }`; in code: `z.array(item).check(z.refine((xs) => new Set(xs).size === xs.length))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isUniqueKeyReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `z.array(item).check(z.refine((xs) => new Set(xs.map((x) => x.id)).size === xs.length))` | No reviver registry: a schema is not rebuilt from a private serialised form |
 | `OptionReviver` | const | `not-needed` | `inner.optional()` | No Option. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `ResultReviver` | const | `not-needed` | `v.variant("ok", [v.object({ ok: v.literal(true), value }), v.object({ ok: v.literal(false), error })])` | Wire shape of `Result`. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `RedactedReviver` | const | `package` | `v.pipe(v.string(), v.transform((s) => redacted(s)))` | Existing `@better-effect/config` `redacted` proposal. No reviver registry: a schema is not rebuilt from a private serialised form R-B: consumer of the accepted `@better-effect/config` `redacted`/`reveal` proposal → `package` (same rule as `http/Headers#redact`, `http/UrlParams#redact`); the defining rows in `effect/Redacted` stay `new-in-be` until G2 lists them. |
-| `CauseReasonReviver` | const | `not-needed` | `v.variant("name", [NotFoundWire, ForbiddenWire])` | No Cause. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `CauseReviver` | const | `not-needed` | `v.variant("name", [NotFoundWire, ForbiddenWire])` | No Cause. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `ErrorInstanceReviver` | const | `not-needed` | `v.pipe(v.object({ name: v.string(), message: v.string() }), v.transform((e) => Object.assign(new Error(e.message), { name: e.name })))` | An `Error` cannot be a JSON value; send name and message. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `ExitReviver` | const | `not-needed` | `v.variant("ok", [v.object({ ok: v.literal(true), value }), v.object({ ok: v.literal(false), error })])` | No Exit. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `ReadonlyMapReviver` | const | `not-needed` | `v.pipe(v.array(v.tuple([key, value])), v.transform((es) => new Map(es)))` | Maps travel as entry arrays. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `GraphReviver` | const | `out-of-scope` | `v.object({ nodes: v.array(node), edges: v.array(v.tuple([v.number(), v.number()])) })` | No graph type. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `HashMapReviver` | const | `not-needed` | `v.pipe(v.array(v.tuple([key, value])), v.transform((es) => new Map(es)))` | No HashMap. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `ReadonlySetReviver` | const | `not-needed` | `v.pipe(v.array(item), v.transform((xs) => new Set(xs)))` | Sets travel as arrays. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `HashSetReviver` | const | `not-needed` | `v.pipe(v.array(item), v.transform((xs) => new Set(xs)))` | No HashSet. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `ChunkReviver` | const | `not-needed` | `v.array(item)` | No Chunk. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `RegExpReviver` | const | `not-needed` | `v.pipe(v.object({ source: v.string(), flags: v.string() }), v.transform((r) => new RegExp(r.source, r.flags)))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `URLReviver` | const | `not-needed` | `v.pipe(v.string(), v.url(), v.transform((s) => new URL(s)))` | JSON Schema: `"format": "uri"`. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `DateReviver` | const | `not-needed` | `v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => new Date(s)))` | JSON Schema: `"format": "date-time"`. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `DurationReviver` | const | `not-needed` | `v.pipe(v.number(), v.minValue(0))` | Milliseconds; ISO form: `"format": "duration"`. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `ByteSizeReviver` | const | `not-needed` | `v.pipe(v.number(), v.integer(), v.minValue(0))` | Bytes as a number. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `BigDecimalReviver` | const | `out-of-scope` | `v.pipe(v.string(), v.regex(/^-?\d+(\.\d+)?$/))` | Decimal library on top. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `SemVerReviver` | const | `out-of-scope` | `v.pipe(v.string(), v.check((s) => semver.valid(s) !== null))` | Semver library. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `SemVerRangeReviver` | const | `out-of-scope` | `v.pipe(v.string(), v.check((s) => semver.validRange(s) !== null))` | Semver library. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `RationalReviver` | const | `out-of-scope` | `v.pipe(v.string(), v.regex(/^-?\d+\/\d+$/))` | No rational type. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `FileReviver` | const | `not-needed` | `v.file()` | Not a JSON value; multipart only. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `FormDataReviver` | const | `not-needed` | `v.instance(FormData)` | Not a JSON value. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `URLSearchParamsReviver` | const | `not-needed` | `v.pipe(v.string(), v.transform((s) => new URLSearchParams(s)))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `Uint8ArrayReviver` | const | `not-needed` | `v.pipe(v.string(), v.base64(), v.transform((s) => Uint8Array.fromBase64(s)))` | JSON Schema: `"contentEncoding": "base64"`. No reviver registry: a schema is not rebuilt from a private serialised form Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`. |
-| `DateTimeUtcReviver` | const | `not-needed` | `v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => Temporal.Instant.from(s)))` | Application code; without Temporal use `new Date(s)`. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `TimeZoneOffsetReviver` | const | `not-needed` | `v.pipe(v.number(), v.integer())` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `TimeZoneNamedReviver` | const | `not-needed` | `v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z)))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `TimeZoneReviver` | const | `not-needed` | `v.string()` | IANA name or offset. No reviver registry: a schema is not rebuilt from a private serialised form |
-| `DateTimeZonedReviver` | const | `not-needed` | `v.pipe(v.string(), v.transform((s) => Temporal.ZonedDateTime.from(s)))` | Application code. No reviver registry: a schema is not rebuilt from a private serialised form Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
-| `isGreaterThanDateReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `v.pipe(v.date(), v.check((d) => d > after))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isGreaterThanOrEqualToDateReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `v.pipe(v.date(), v.minValue(from))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isLessThanDateReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `v.pipe(v.date(), v.check((d) => d < before))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isLessThanOrEqualToDateReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `v.pipe(v.date(), v.maxValue(to))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isBetweenDateReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `v.pipe(v.date(), v.minValue(from), v.maxValue(to))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isGreaterThanBigIntReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `v.pipe(v.bigint(), v.gtValue(0n))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isGreaterThanOrEqualToBigIntReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `v.pipe(v.bigint(), v.minValue(0n))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isLessThanBigIntReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `v.pipe(v.bigint(), v.ltValue(100n))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isLessThanOrEqualToBigIntReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `v.pipe(v.bigint(), v.maxValue(100n))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `isBetweenBigIntReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `v.pipe(v.bigint(), v.minValue(1n), v.maxValue(100n))` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `JsonReviver` | const | `not-needed` | `v.pipe(v.string(), v.parseJson())` | No reviver registry: a schema is not rebuilt from a private serialised form |
-| `MutableJsonReviver` | const | `not-needed` | `v.pipe(v.string(), v.parseJson())` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `ResultReviver` | const | `not-needed` | `z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), value }), z.object({ ok: z.literal(false), error })])` | Wire shape of `Result`. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `RedactedReviver` | const | `package` | `z.pipe(z.string(), z.transform((s) => redacted(s)))` | Existing `@better-effect/config` `redacted` proposal. No reviver registry: a schema is not rebuilt from a private serialised form R-B: consumer of the accepted `@better-effect/config` `redacted`/`reveal` proposal → `package` (same rule as `http/Headers#redact`, `http/UrlParams#redact`); the defining rows in `effect/Redacted` stay `new-in-be` until G2 lists them. |
+| `CauseReasonReviver` | const | `not-needed` | `z.discriminatedUnion("name", [NotFoundWire, ForbiddenWire])` | No Cause. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `CauseReviver` | const | `not-needed` | `z.discriminatedUnion("name", [NotFoundWire, ForbiddenWire])` | No Cause. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `ErrorInstanceReviver` | const | `not-needed` | `z.pipe(z.object({ name: z.string(), message: z.string() }), z.transform((e) => Object.assign(new Error(e.message), { name: e.name })))` | An `Error` cannot be a JSON value; send name and message. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `ExitReviver` | const | `not-needed` | `z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), value }), z.object({ ok: z.literal(false), error })])` | No Exit. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `ReadonlyMapReviver` | const | `not-needed` | `z.pipe(z.array(z.tuple([key, value])), z.transform((es) => new Map(es)))` | Maps travel as entry arrays. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `GraphReviver` | const | `out-of-scope` | `z.object({ nodes: z.array(node), edges: z.array(z.tuple([z.number(), z.number()])) })` | No graph type. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `HashMapReviver` | const | `not-needed` | `z.pipe(z.array(z.tuple([key, value])), z.transform((es) => new Map(es)))` | No HashMap. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `ReadonlySetReviver` | const | `not-needed` | `z.pipe(z.array(item), z.transform((xs) => new Set(xs)))` | Sets travel as arrays. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `HashSetReviver` | const | `not-needed` | `z.pipe(z.array(item), z.transform((xs) => new Set(xs)))` | No HashSet. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `ChunkReviver` | const | `not-needed` | `z.array(item)` | No Chunk. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `RegExpReviver` | const | `not-needed` | `z.pipe(z.object({ source: z.string(), flags: z.string() }), z.transform((r) => new RegExp(r.source, r.flags)))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `URLReviver` | const | `not-needed` | `z.pipe(z.url(), z.transform((s) => new URL(s)))` | JSON Schema: `"format": "uri"`. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `DateReviver` | const | `not-needed` | `z.pipe(z.iso.datetime(), z.transform((s) => new Date(s)))` | JSON Schema: `"format": "date-time"`. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `DurationReviver` | const | `not-needed` | `z.number().check(z.gte(0))` | Milliseconds; ISO form: `"format": "duration"`. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `ByteSizeReviver` | const | `not-needed` | `z.int().check(z.gte(0))` | Bytes as a number. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `BigDecimalReviver` | const | `out-of-scope` | `z.string().check(z.regex(/^-?\d+(\.\d+)?$/))` | Decimal library on top. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `SemVerReviver` | const | `out-of-scope` | `z.string().check(z.refine((s) => semver.valid(s) !== null))` | Semver library. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `SemVerRangeReviver` | const | `out-of-scope` | `z.string().check(z.refine((s) => semver.validRange(s) !== null))` | Semver library. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `RationalReviver` | const | `out-of-scope` | `z.string().check(z.regex(/^-?\d+\/\d+$/))` | No rational type. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `FileReviver` | const | `not-needed` | `z.file()` | Not a JSON value; multipart only. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `FormDataReviver` | const | `not-needed` | `z.instanceof(FormData)` | Not a JSON value. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `URLSearchParamsReviver` | const | `not-needed` | `z.pipe(z.string(), z.transform((s) => new URLSearchParams(s)))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `Uint8ArrayReviver` | const | `not-needed` | `z.pipe(z.base64(), z.transform((s) => Uint8Array.fromBase64(s)))` | JSON Schema: `"contentEncoding": "base64"`. No reviver registry: a schema is not rebuilt from a private serialised form Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`. |
+| `DateTimeUtcReviver` | const | `not-needed` | `z.pipe(z.iso.datetime(), z.transform((s) => Temporal.Instant.from(s)))` | Application code; without Temporal use `new Date(s)`. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `TimeZoneOffsetReviver` | const | `not-needed` | `z.int()` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `TimeZoneNamedReviver` | const | `not-needed` | `z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z)))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `TimeZoneReviver` | const | `not-needed` | `z.string()` | IANA name or offset. No reviver registry: a schema is not rebuilt from a private serialised form |
+| `DateTimeZonedReviver` | const | `not-needed` | `z.pipe(z.string(), z.transform((s) => Temporal.ZonedDateTime.from(s)))` | Application code. No reviver registry: a schema is not rebuilt from a private serialised form Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
+| `isGreaterThanDateReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `z.date().check(z.refine((d) => d > after))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isGreaterThanOrEqualToDateReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `z.date().check(z.gte(from))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isLessThanDateReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `z.date().check(z.refine((d) => d < before))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isLessThanOrEqualToDateReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `z.date().check(z.lte(to))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isBetweenDateReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `z.date().check(z.gte(from), z.lte(to))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isGreaterThanBigIntReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `z.bigint().check(z.gt(0n))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isGreaterThanOrEqualToBigIntReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `z.bigint().check(z.gte(0n))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isLessThanBigIntReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `z.bigint().check(z.lt(100n))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isLessThanOrEqualToBigIntReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `z.bigint().check(z.lte(100n))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `isBetweenBigIntReviver` | const | `not-needed` | No JSON Schema keyword; keep the check in code: `z.bigint().check(z.gte(1n), z.lte(100n))` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `JsonReviver` | const | `not-needed` | `jsonText` | No reviver registry: a schema is not rebuilt from a private serialised form |
+| `MutableJsonReviver` | const | `not-needed` | `jsonText` | No reviver registry: a schema is not rebuilt from a private serialised form |
 | `FromJsonSchemaOptions` | interface | `standard` | Options of the importer you use: `new Ajv({ strict: true })` (valibot has no JSON Schema importer) |  |
 | `Code` | interface | `tooling` | A generated source string: output of your generator, written with `fs.writeFile` | Tooling |
 | `ReferencePolicyInput` | interface | `standard` | Emitter option for `$ref` handling, e.g. `toJsonSchema(User, { reused: "ref" })` |  |
@@ -3295,7 +3301,7 @@ Package fate: see package summary
 | `toJsonMultiDocument` | function | `platform` | `JSON.stringify(toJsonSchemaDefs({ User, Team }))` |  |
 | `fromJson` | function | `standard` | `const validate = ajv.compile(JSON.parse(text))` | Validate against the document instead of rebuilding a schema |
 | `fromJsonMultiDocument` | function | `standard` | `const ajv = new Ajv(); ajv.addSchema(JSON.parse(text)); const validate = ajv.getSchema("#/$defs/User")` |  |
-| `fromRepresentation` | function | `standard` | `const validate = ajv.compile(doc)`; as an op: `op<{ errors: ParseError }>('name')(async ({ fail }) => (validate(input) ? (input as User) : fail(toParseError(validate.errors))))` |  |
+| `fromRepresentation` | function | `standard` | `const validate = ajv.compile(doc)`; as an op: `op<{ errors: ParseError }>('validateUser')(async ({ fail }) => (validate(input) ? (input as User) : fail(toParseError(validate.errors))))` |  |
 | `fromRepresentations` | function | `standard` | `docs.map((d) => ajv.compile(d))` |  |
 | `fromJsonSchemaDocument` | function | `standard` | `ajv.compile(doc)` (valibot has no JSON Schema importer) |  |
 | `fromJsonSchemaMultiDocument` | function | `standard` | `ajv.addSchema(doc)` then `ajv.getSchema("#/$defs/User")` |  |
@@ -3310,18 +3316,18 @@ A private interchange format for schemas, with converters to and from the public
 - `SchemaRepresentation.Suspend` → The JSON Schema fragment `{ "$ref": "#/$defs/Node" }`
 - `SchemaRepresentation.Reference` → The JSON Schema fragment `{ "$ref": "#/$defs/User" }`
 - `SchemaRepresentation.Null` → The JSON Schema fragment `{ "type": "null" }`
-- `SchemaRepresentation.Undefined` → No JSON Schema form (not a JSON value); keep it in code: `v.undefined()`
-- `SchemaRepresentation.Void` → No JSON Schema form (not a JSON value); keep it in code: `v.void()`
+- `SchemaRepresentation.Undefined` → No JSON Schema form (not a JSON value); keep it in code: `z.undefined()`
+- `SchemaRepresentation.Void` → No JSON Schema form (not a JSON value); keep it in code: `z.void()`
 - `SchemaRepresentation.Never` → The JSON Schema fragment `{ "not": {} }`
 - `SchemaRepresentation.Unknown` → The JSON Schema fragment `{}`
 - `SchemaRepresentation.Any` → The JSON Schema fragment `{}`
 - `SchemaRepresentation.String` → The JSON Schema fragment `{ "type": "string" }`
 - `SchemaRepresentation.Number` → The JSON Schema fragment `{ "type": "number" }`
 - `SchemaRepresentation.Boolean` → The JSON Schema fragment `{ "type": "boolean" }`
-- `SchemaRepresentation.BigInt` → No JSON Schema form (not a JSON value); keep it in code: `v.bigint()`
-- `SchemaRepresentation.Symbol` → No JSON Schema form (not a JSON value); keep it in code: `v.symbol()`
+- `SchemaRepresentation.BigInt` → No JSON Schema form (not a JSON value); keep it in code: `z.bigint()`
+- `SchemaRepresentation.Symbol` → No JSON Schema form (not a JSON value); keep it in code: `z.symbol()`
 - `SchemaRepresentation.Literal` → The JSON Schema fragment `{ "const": "active" }`
-- `SchemaRepresentation.UniqueSymbol` → No JSON Schema form (not a JSON value); keep it in code: `v.custom<typeof marker>((x) => x === marker)`
+- `SchemaRepresentation.UniqueSymbol` → No JSON Schema form (not a JSON value); keep it in code: `z.custom<typeof marker>((x) => x === marker)`
 - `SchemaRepresentation.ObjectKeyword` → The JSON Schema fragment `{ "type": "object" }`
 - `SchemaRepresentation.Enum` → The JSON Schema fragment `{ "enum": ["a", "b"] }`
 - `SchemaRepresentation.TemplateLiteral` → The JSON Schema fragment `{ "type": "string", "pattern": "^id_\\d+$" }`
@@ -3338,93 +3344,93 @@ A private interchange format for schemas, with converters to and from the public
 - `SchemaRepresentation.References` → The JSON Schema fragment `{ "$defs": { "User": { … } } }`
 - `SchemaRepresentation.Document` → The JSON Schema fragment `{ "$schema": "https://json-schema.org/draft/2020-12/schema", "$defs": { … }, … }`
 - `SchemaRepresentation.MultiDocument` → The JSON Schema fragment `{ "$defs": { "User": { … }, "Team": { … } } }`
-- `SchemaRepresentation.DeclarationReviver` → Nothing to register; a custom type is `v.custom<Money>((x) => x instanceof Money)` in code
-- `SchemaRepresentation.FilterReviver` → Nothing to register; a check is `v.check(fn, message)` in code
+- `SchemaRepresentation.DeclarationReviver` → Nothing to register; a custom type is `z.custom<Money>((x) => x instanceof Money)` in code
+- `SchemaRepresentation.FilterReviver` → Nothing to register; a check is `z.refine(fn, message)` in code
 - `SchemaRepresentation.FilterGroupReviver` → Nothing to register; chain checks in code: `.min(3).regex(re)`
-- `SchemaRepresentation.CheckReviver` → Nothing to register; `v.check(fn)`
+- `SchemaRepresentation.CheckReviver` → Nothing to register; `z.refine(fn)`
 - `SchemaRepresentation.Reviver` → Nothing to register; with a JSON Schema at run time: `const validate = ajv.compile(doc)`
 - `SchemaRepresentation.AnyReviver` → Nothing to register; `ajv.compile(doc)` understands every standard keyword
-- `SchemaRepresentation.makeReviverDeclaration` → `v.custom<Money>((x) => x instanceof Money)`
-- `SchemaRepresentation.makeReviverFilter` → `v.pipe(v.string(), v.check((s) => isIban(s), "invalid IBAN"))`; for JSON Schema consumers add a custom keyword: `ajv.addFormat("iban", isIban)`
-- `SchemaRepresentation.makeReviverFilterGroup` → `v.pipe(v.string(), v.minLength(15), v.maxLength(34), v.check(isIban))`
-- `SchemaRepresentation.isTrimmedReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.string(), v.check((s) => s === s.trim()))`
-- `SchemaRepresentation.isPatternReviver` → JSON Schema carries it as `{ "pattern": "^[a-z]+$" }`; in code: `v.pipe(v.string(), v.regex(new RegExp(node.pattern)))`
-- `SchemaRepresentation.isStringFiniteReviver` → JSON Schema carries it as `{ "pattern": "^-?\\d+(\\.\\d+)?$" }`; in code: `v.pipe(v.string(), v.check((s) => Number.isFinite(Number(s))))`
-- `SchemaRepresentation.isStringBigIntReviver` → JSON Schema carries it as `{ "pattern": "^-?\\d+$" }`; in code: `v.pipe(v.string(), v.regex(/^-?\d+$/))`
-- `SchemaRepresentation.isStringSymbolReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.string(), v.regex(/^Symbol\((.*)\)$/))`
-- `SchemaRepresentation.isUUIDReviver` → JSON Schema carries it as `{ "format": "uuid" }`; in code: `v.uuid()`
-- `SchemaRepresentation.isGUIDReviver` → JSON Schema carries it as `{ "format": "uuid" }`; in code: `v.pipe(v.string(), v.uuid())`
-- `SchemaRepresentation.isULIDReviver` → JSON Schema carries it as `{ "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$" }`; in code: `v.ulid()`
-- `SchemaRepresentation.isAsciiReviver` → JSON Schema carries it as `{ "pattern": "^[\\x00-\\x7F]*$" }`; in code: `v.pipe(v.string(), v.regex(/^[\x00-\x7F]*$/))`
-- `SchemaRepresentation.isBase64Reviver` → JSON Schema carries it as `{ "contentEncoding": "base64" }`; in code: `v.base64()`
-- `SchemaRepresentation.isBase64UrlReviver` → JSON Schema carries it as `{ "contentEncoding": "base64url" }`; in code: `v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]*={0,2}$/))`
-- `SchemaRepresentation.isStartingWithReviver` → JSON Schema carries it as `{ "pattern": "^sk_" }`; in code: `v.pipe(v.string(), v.startsWith("sk_"))`
-- `SchemaRepresentation.isEndingWithReviver` → JSON Schema carries it as `{ "pattern": "\\.json$" }`; in code: `v.pipe(v.string(), v.endsWith(".json"))`
-- `SchemaRepresentation.isIncludingReviver` → JSON Schema carries it as `{ "pattern": "@" }`; in code: `v.pipe(v.string(), v.includes("@"))`
-- `SchemaRepresentation.isUppercasedReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.string(), v.check((s) => s === s.toUpperCase(), 'must be upper case'))`
-- `SchemaRepresentation.isLowercasedReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.string(), v.check((s) => s === s.toLowerCase(), 'must be lower case'))`
-- `SchemaRepresentation.isCapitalizedReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.string(), v.check((s) => s[0] === s[0]?.toUpperCase()))`
-- `SchemaRepresentation.isUncapitalizedReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.string(), v.check((s) => s[0] === s[0]?.toLowerCase()))`
-- `SchemaRepresentation.isFiniteReviver` → JSON Schema carries it as `{ "type": "number" }`; in code: `v.pipe(v.number(), v.finite())`
-- `SchemaRepresentation.isGreaterThanReviver` → JSON Schema carries it as `{ "exclusiveMinimum": 0 }`; in code: `v.pipe(v.number(), v.gtValue(node.exclusiveMinimum))`
-- `SchemaRepresentation.isGreaterThanOrEqualToReviver` → JSON Schema carries it as `{ "minimum": 0 }`; in code: `v.pipe(v.number(), v.minValue(node.minimum))`
-- `SchemaRepresentation.isLessThanReviver` → JSON Schema carries it as `{ "exclusiveMaximum": 100 }`; in code: `v.pipe(v.number(), v.ltValue(node.exclusiveMaximum))`
-- `SchemaRepresentation.isLessThanOrEqualToReviver` → JSON Schema carries it as `{ "maximum": 100 }`; in code: `v.pipe(v.number(), v.maxValue(node.maximum))`
-- `SchemaRepresentation.isBetweenReviver` → JSON Schema carries it as `{ "minimum": 1, "maximum": 100 }`; in code: `v.pipe(v.number(), v.minValue(node.minimum), v.maxValue(node.maximum))`
-- `SchemaRepresentation.isMultipleOfReviver` → JSON Schema carries it as `{ "multipleOf": 5 }`; in code: `v.pipe(v.number(), v.multipleOf(node.multipleOf))`
-- `SchemaRepresentation.isIntReviver` → JSON Schema carries it as `{ "type": "integer" }`; in code: `v.pipe(v.number(), v.integer())`
-- `SchemaRepresentation.isMinLengthReviver` → JSON Schema carries it as `{ "minLength": 3 }`; in code: `v.pipe(v.string(), v.minLength(node.minLength))`
-- `SchemaRepresentation.isMaxLengthReviver` → JSON Schema carries it as `{ "maxLength": 64 }`; in code: `v.pipe(v.string(), v.maxLength(node.maxLength))`
-- `SchemaRepresentation.isBetweenLengthReviver` → JSON Schema carries it as `{ "minLength": 3, "maxLength": 64 }`; in code: `v.pipe(v.string(), v.minLength(node.minLength), v.maxLength(node.maxLength))`
-- `SchemaRepresentation.isMinCodePointsReviver` → JSON Schema carries it as `{ "minLength": 3 }`; in code: `v.pipe(v.string(), v.check((s) => [...s].length >= 3))`
-- `SchemaRepresentation.isMaxCodePointsReviver` → JSON Schema carries it as `{ "maxLength": 64 }`; in code: `v.pipe(v.string(), v.check((s) => [...s].length <= 64))`
-- `SchemaRepresentation.isBetweenCodePointsReviver` → JSON Schema carries it as `{ "minLength": 3, "maxLength": 64 }`; in code: `v.pipe(v.string(), v.check((s) => { const n = [...s].length; return n >= 3 && n <= 64; }))`
-- `SchemaRepresentation.isMinSizeReviver` → JSON Schema carries it as `{ "minItems": 1 }`; in code: `v.pipe(v.set(item), v.minSize(1))`
-- `SchemaRepresentation.isMaxSizeReviver` → JSON Schema carries it as `{ "maxItems": 10 }`; in code: `v.pipe(v.set(item), v.maxSize(10))`
-- `SchemaRepresentation.isBetweenSizeReviver` → JSON Schema carries it as `{ "minItems": 1, "maxItems": 10 }`; in code: `v.pipe(v.set(item), v.minSize(1), v.maxSize(10))`
-- `SchemaRepresentation.isMinPropertiesReviver` → JSON Schema carries it as `{ "minProperties": 1 }`; in code: `v.pipe(v.record(v.string(), value), v.check((o) => Object.keys(o).length >= 1))`
-- `SchemaRepresentation.isMaxPropertiesReviver` → JSON Schema carries it as `{ "maxProperties": 20 }`; in code: `v.pipe(v.record(v.string(), value), v.check((o) => Object.keys(o).length <= 20))`
-- `SchemaRepresentation.isBetweenPropertiesReviver` → JSON Schema carries it as `{ "minProperties": 1, "maxProperties": 20 }`; in code: `v.pipe(v.record(v.string(), value), v.check((o) => { const n = Object.keys(o).length; return n >= 1 && n <= 20; }))`
-- `SchemaRepresentation.isPropertyNamesReviver` → JSON Schema carries it as `{ "propertyNames": { "pattern": "^[a-z_]+$" } }`; in code: `v.record(v.pipe(v.string(), v.regex(/^[a-z_]+$/)), value)`
-- `SchemaRepresentation.isUniqueReviver` → JSON Schema carries it as `{ "uniqueItems": true }`; in code: `v.pipe(v.array(item), v.check((xs) => new Set(xs).size === xs.length))`
-- `SchemaRepresentation.isUniqueKeyReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.array(item), v.check((xs) => new Set(xs.map((x) => x.id)).size === xs.length))`
+- `SchemaRepresentation.makeReviverDeclaration` → `z.custom<Money>((x) => x instanceof Money)`
+- `SchemaRepresentation.makeReviverFilter` → `z.string().check(z.refine((s) => isIban(s), "invalid IBAN"))`; for JSON Schema consumers add a custom keyword: `ajv.addFormat("iban", isIban)`
+- `SchemaRepresentation.makeReviverFilterGroup` → `z.string().check(z.minLength(15), z.maxLength(34), z.refine(isIban))`
+- `SchemaRepresentation.isTrimmedReviver` → No JSON Schema keyword; keep the check in code: `z.string().check(z.refine((s) => s === s.trim()))`
+- `SchemaRepresentation.isPatternReviver` → JSON Schema carries it as `{ "pattern": "^[a-z]+$" }`; in code: `z.string().check(z.regex(new RegExp(node.pattern)))`
+- `SchemaRepresentation.isStringFiniteReviver` → JSON Schema carries it as `{ "pattern": "^-?\\d+(\\.\\d+)?$" }`; in code: `z.string().check(z.refine((s) => Number.isFinite(Number(s))))`
+- `SchemaRepresentation.isStringBigIntReviver` → JSON Schema carries it as `{ "pattern": "^-?\\d+$" }`; in code: `z.string().check(z.regex(/^-?\d+$/))`
+- `SchemaRepresentation.isStringSymbolReviver` → No JSON Schema keyword; keep the check in code: `z.string().check(z.regex(/^Symbol\((.*)\)$/))`
+- `SchemaRepresentation.isUUIDReviver` → JSON Schema carries it as `{ "format": "uuid" }`; in code: `z.uuid()`
+- `SchemaRepresentation.isGUIDReviver` → JSON Schema carries it as `{ "format": "uuid" }`; in code: `z.uuid()`
+- `SchemaRepresentation.isULIDReviver` → JSON Schema carries it as `{ "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$" }`; in code: `z.ulid()`
+- `SchemaRepresentation.isAsciiReviver` → JSON Schema carries it as `{ "pattern": "^[\\x00-\\x7F]*$" }`; in code: `z.string().check(z.regex(/^[\x00-\x7F]*$/))`
+- `SchemaRepresentation.isBase64Reviver` → JSON Schema carries it as `{ "contentEncoding": "base64" }`; in code: `z.base64()`
+- `SchemaRepresentation.isBase64UrlReviver` → JSON Schema carries it as `{ "contentEncoding": "base64url" }`; in code: `z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/))`
+- `SchemaRepresentation.isStartingWithReviver` → JSON Schema carries it as `{ "pattern": "^sk_" }`; in code: `z.string().check(z.startsWith("sk_"))`
+- `SchemaRepresentation.isEndingWithReviver` → JSON Schema carries it as `{ "pattern": "\\.json$" }`; in code: `z.string().check(z.endsWith(".json"))`
+- `SchemaRepresentation.isIncludingReviver` → JSON Schema carries it as `{ "pattern": "@" }`; in code: `z.string().check(z.includes("@"))`
+- `SchemaRepresentation.isUppercasedReviver` → No JSON Schema keyword; keep the check in code: `z.string().check(z.refine((s) => s === s.toUpperCase(), 'must be upper case'))`
+- `SchemaRepresentation.isLowercasedReviver` → No JSON Schema keyword; keep the check in code: `z.string().check(z.refine((s) => s === s.toLowerCase(), 'must be lower case'))`
+- `SchemaRepresentation.isCapitalizedReviver` → No JSON Schema keyword; keep the check in code: `z.string().check(z.refine((s) => s[0] === s[0]?.toUpperCase()))`
+- `SchemaRepresentation.isUncapitalizedReviver` → No JSON Schema keyword; keep the check in code: `z.string().check(z.refine((s) => s[0] === s[0]?.toLowerCase()))`
+- `SchemaRepresentation.isFiniteReviver` → JSON Schema carries it as `{ "type": "number" }`; in code: `z.number()`
+- `SchemaRepresentation.isGreaterThanReviver` → JSON Schema carries it as `{ "exclusiveMinimum": 0 }`; in code: `z.number().check(z.gt(node.exclusiveMinimum))`
+- `SchemaRepresentation.isGreaterThanOrEqualToReviver` → JSON Schema carries it as `{ "minimum": 0 }`; in code: `z.number().check(z.gte(node.minimum))`
+- `SchemaRepresentation.isLessThanReviver` → JSON Schema carries it as `{ "exclusiveMaximum": 100 }`; in code: `z.number().check(z.lt(node.exclusiveMaximum))`
+- `SchemaRepresentation.isLessThanOrEqualToReviver` → JSON Schema carries it as `{ "maximum": 100 }`; in code: `z.number().check(z.lte(node.maximum))`
+- `SchemaRepresentation.isBetweenReviver` → JSON Schema carries it as `{ "minimum": 1, "maximum": 100 }`; in code: `z.number().check(z.gte(node.minimum), z.lte(node.maximum))`
+- `SchemaRepresentation.isMultipleOfReviver` → JSON Schema carries it as `{ "multipleOf": 5 }`; in code: `z.number().check(z.multipleOf(node.multipleOf))`
+- `SchemaRepresentation.isIntReviver` → JSON Schema carries it as `{ "type": "integer" }`; in code: `z.int()`
+- `SchemaRepresentation.isMinLengthReviver` → JSON Schema carries it as `{ "minLength": 3 }`; in code: `z.string().check(z.minLength(node.minLength))`
+- `SchemaRepresentation.isMaxLengthReviver` → JSON Schema carries it as `{ "maxLength": 64 }`; in code: `z.string().check(z.maxLength(node.maxLength))`
+- `SchemaRepresentation.isBetweenLengthReviver` → JSON Schema carries it as `{ "minLength": 3, "maxLength": 64 }`; in code: `z.string().check(z.minLength(node.minLength), z.maxLength(node.maxLength))`
+- `SchemaRepresentation.isMinCodePointsReviver` → JSON Schema carries it as `{ "minLength": 3 }`; in code: `z.string().check(z.refine((s) => [...s].length >= 3))`
+- `SchemaRepresentation.isMaxCodePointsReviver` → JSON Schema carries it as `{ "maxLength": 64 }`; in code: `z.string().check(z.refine((s) => [...s].length <= 64))`
+- `SchemaRepresentation.isBetweenCodePointsReviver` → JSON Schema carries it as `{ "minLength": 3, "maxLength": 64 }`; in code: `z.string().check(z.refine((s) => { const n = [...s].length; return n >= 3 && n <= 64; }))`
+- `SchemaRepresentation.isMinSizeReviver` → JSON Schema carries it as `{ "minItems": 1 }`; in code: `z.set(item).check(z.minSize(1))`
+- `SchemaRepresentation.isMaxSizeReviver` → JSON Schema carries it as `{ "maxItems": 10 }`; in code: `z.set(item).check(z.maxSize(10))`
+- `SchemaRepresentation.isBetweenSizeReviver` → JSON Schema carries it as `{ "minItems": 1, "maxItems": 10 }`; in code: `z.set(item).check(z.minSize(1), z.maxSize(10))`
+- `SchemaRepresentation.isMinPropertiesReviver` → JSON Schema carries it as `{ "minProperties": 1 }`; in code: `z.record(z.string(), value).check(z.refine((o) => Object.keys(o).length >= 1))`
+- `SchemaRepresentation.isMaxPropertiesReviver` → JSON Schema carries it as `{ "maxProperties": 20 }`; in code: `z.record(z.string(), value).check(z.refine((o) => Object.keys(o).length <= 20))`
+- `SchemaRepresentation.isBetweenPropertiesReviver` → JSON Schema carries it as `{ "minProperties": 1, "maxProperties": 20 }`; in code: `z.record(z.string(), value).check(z.refine((o) => { const n = Object.keys(o).length; return n >= 1 && n <= 20; }))`
+- `SchemaRepresentation.isPropertyNamesReviver` → JSON Schema carries it as `{ "propertyNames": { "pattern": "^[a-z_]+$" } }`; in code: `z.record(z.string().check(z.regex(/^[a-z_]+$/)), value)`
+- `SchemaRepresentation.isUniqueReviver` → JSON Schema carries it as `{ "uniqueItems": true }`; in code: `z.array(item).check(z.refine((xs) => new Set(xs).size === xs.length))`
+- `SchemaRepresentation.isUniqueKeyReviver` → No JSON Schema keyword; keep the check in code: `z.array(item).check(z.refine((xs) => new Set(xs.map((x) => x.id)).size === xs.length))`
 - `SchemaRepresentation.OptionReviver` → `inner.optional()`
-- `SchemaRepresentation.ResultReviver` → `v.variant("ok", [v.object({ ok: v.literal(true), value }), v.object({ ok: v.literal(false), error })])`
-- `SchemaRepresentation.CauseReasonReviver` → `v.variant("name", [NotFoundWire, ForbiddenWire])`
-- `SchemaRepresentation.CauseReviver` → `v.variant("name", [NotFoundWire, ForbiddenWire])`
-- `SchemaRepresentation.ErrorInstanceReviver` → `v.pipe(v.object({ name: v.string(), message: v.string() }), v.transform((e) => Object.assign(new Error(e.message), { name: e.name })))`
-- `SchemaRepresentation.ExitReviver` → `v.variant("ok", [v.object({ ok: v.literal(true), value }), v.object({ ok: v.literal(false), error })])`
-- `SchemaRepresentation.ReadonlyMapReviver` → `v.pipe(v.array(v.tuple([key, value])), v.transform((es) => new Map(es)))`
-- `SchemaRepresentation.HashMapReviver` → `v.pipe(v.array(v.tuple([key, value])), v.transform((es) => new Map(es)))`
-- `SchemaRepresentation.ReadonlySetReviver` → `v.pipe(v.array(item), v.transform((xs) => new Set(xs)))`
-- `SchemaRepresentation.HashSetReviver` → `v.pipe(v.array(item), v.transform((xs) => new Set(xs)))`
-- `SchemaRepresentation.ChunkReviver` → `v.array(item)`
-- `SchemaRepresentation.RegExpReviver` → `v.pipe(v.object({ source: v.string(), flags: v.string() }), v.transform((r) => new RegExp(r.source, r.flags)))`
-- `SchemaRepresentation.URLReviver` → `v.pipe(v.string(), v.url(), v.transform((s) => new URL(s)))`
-- `SchemaRepresentation.DateReviver` → `v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => new Date(s)))`
-- `SchemaRepresentation.DurationReviver` → `v.pipe(v.number(), v.minValue(0))`
-- `SchemaRepresentation.ByteSizeReviver` → `v.pipe(v.number(), v.integer(), v.minValue(0))`
-- `SchemaRepresentation.FileReviver` → `v.file()`
-- `SchemaRepresentation.FormDataReviver` → `v.instance(FormData)`
-- `SchemaRepresentation.URLSearchParamsReviver` → `v.pipe(v.string(), v.transform((s) => new URLSearchParams(s)))`
-- `SchemaRepresentation.Uint8ArrayReviver` → `v.pipe(v.string(), v.base64(), v.transform((s) => Uint8Array.fromBase64(s)))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`)
-- `SchemaRepresentation.DateTimeUtcReviver` → `v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => Temporal.Instant.from(s)))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`)
-- `SchemaRepresentation.TimeZoneOffsetReviver` → `v.pipe(v.number(), v.integer())`
-- `SchemaRepresentation.TimeZoneNamedReviver` → `v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z)))`
-- `SchemaRepresentation.TimeZoneReviver` → `v.string()`
-- `SchemaRepresentation.DateTimeZonedReviver` → `v.pipe(v.string(), v.transform((s) => Temporal.ZonedDateTime.from(s)))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`)
-- `SchemaRepresentation.isGreaterThanDateReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.date(), v.check((d) => d > after))`
-- `SchemaRepresentation.isGreaterThanOrEqualToDateReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.date(), v.minValue(from))`
-- `SchemaRepresentation.isLessThanDateReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.date(), v.check((d) => d < before))`
-- `SchemaRepresentation.isLessThanOrEqualToDateReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.date(), v.maxValue(to))`
-- `SchemaRepresentation.isBetweenDateReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.date(), v.minValue(from), v.maxValue(to))`
-- `SchemaRepresentation.isGreaterThanBigIntReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.bigint(), v.gtValue(0n))`
-- `SchemaRepresentation.isGreaterThanOrEqualToBigIntReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.bigint(), v.minValue(0n))`
-- `SchemaRepresentation.isLessThanBigIntReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.bigint(), v.ltValue(100n))`
-- `SchemaRepresentation.isLessThanOrEqualToBigIntReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.bigint(), v.maxValue(100n))`
-- `SchemaRepresentation.isBetweenBigIntReviver` → No JSON Schema keyword; keep the check in code: `v.pipe(v.bigint(), v.minValue(1n), v.maxValue(100n))`
-- `SchemaRepresentation.JsonReviver` → `v.pipe(v.string(), v.parseJson())`
-- `SchemaRepresentation.MutableJsonReviver` → `v.pipe(v.string(), v.parseJson())`
+- `SchemaRepresentation.ResultReviver` → `z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), value }), z.object({ ok: z.literal(false), error })])`
+- `SchemaRepresentation.CauseReasonReviver` → `z.discriminatedUnion("name", [NotFoundWire, ForbiddenWire])`
+- `SchemaRepresentation.CauseReviver` → `z.discriminatedUnion("name", [NotFoundWire, ForbiddenWire])`
+- `SchemaRepresentation.ErrorInstanceReviver` → `z.pipe(z.object({ name: z.string(), message: z.string() }), z.transform((e) => Object.assign(new Error(e.message), { name: e.name })))`
+- `SchemaRepresentation.ExitReviver` → `z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), value }), z.object({ ok: z.literal(false), error })])`
+- `SchemaRepresentation.ReadonlyMapReviver` → `z.pipe(z.array(z.tuple([key, value])), z.transform((es) => new Map(es)))`
+- `SchemaRepresentation.HashMapReviver` → `z.pipe(z.array(z.tuple([key, value])), z.transform((es) => new Map(es)))`
+- `SchemaRepresentation.ReadonlySetReviver` → `z.pipe(z.array(item), z.transform((xs) => new Set(xs)))`
+- `SchemaRepresentation.HashSetReviver` → `z.pipe(z.array(item), z.transform((xs) => new Set(xs)))`
+- `SchemaRepresentation.ChunkReviver` → `z.array(item)`
+- `SchemaRepresentation.RegExpReviver` → `z.pipe(z.object({ source: z.string(), flags: z.string() }), z.transform((r) => new RegExp(r.source, r.flags)))`
+- `SchemaRepresentation.URLReviver` → `z.pipe(z.url(), z.transform((s) => new URL(s)))`
+- `SchemaRepresentation.DateReviver` → `z.pipe(z.iso.datetime(), z.transform((s) => new Date(s)))`
+- `SchemaRepresentation.DurationReviver` → `z.number().check(z.gte(0))`
+- `SchemaRepresentation.ByteSizeReviver` → `z.int().check(z.gte(0))`
+- `SchemaRepresentation.FileReviver` → `z.file()`
+- `SchemaRepresentation.FormDataReviver` → `z.instanceof(FormData)`
+- `SchemaRepresentation.URLSearchParamsReviver` → `z.pipe(z.string(), z.transform((s) => new URLSearchParams(s)))`
+- `SchemaRepresentation.Uint8ArrayReviver` → `z.pipe(z.base64(), z.transform((s) => Uint8Array.fromBase64(s)))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`)
+- `SchemaRepresentation.DateTimeUtcReviver` → `z.pipe(z.iso.datetime(), z.transform((s) => Temporal.Instant.from(s)))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`)
+- `SchemaRepresentation.TimeZoneOffsetReviver` → `z.int()`
+- `SchemaRepresentation.TimeZoneNamedReviver` → `z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z)))`
+- `SchemaRepresentation.TimeZoneReviver` → `z.string()`
+- `SchemaRepresentation.DateTimeZonedReviver` → `z.pipe(z.string(), z.transform((s) => Temporal.ZonedDateTime.from(s)))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`)
+- `SchemaRepresentation.isGreaterThanDateReviver` → No JSON Schema keyword; keep the check in code: `z.date().check(z.refine((d) => d > after))`
+- `SchemaRepresentation.isGreaterThanOrEqualToDateReviver` → No JSON Schema keyword; keep the check in code: `z.date().check(z.gte(from))`
+- `SchemaRepresentation.isLessThanDateReviver` → No JSON Schema keyword; keep the check in code: `z.date().check(z.refine((d) => d < before))`
+- `SchemaRepresentation.isLessThanOrEqualToDateReviver` → No JSON Schema keyword; keep the check in code: `z.date().check(z.lte(to))`
+- `SchemaRepresentation.isBetweenDateReviver` → No JSON Schema keyword; keep the check in code: `z.date().check(z.gte(from), z.lte(to))`
+- `SchemaRepresentation.isGreaterThanBigIntReviver` → No JSON Schema keyword; keep the check in code: `z.bigint().check(z.gt(0n))`
+- `SchemaRepresentation.isGreaterThanOrEqualToBigIntReviver` → No JSON Schema keyword; keep the check in code: `z.bigint().check(z.gte(0n))`
+- `SchemaRepresentation.isLessThanBigIntReviver` → No JSON Schema keyword; keep the check in code: `z.bigint().check(z.lt(100n))`
+- `SchemaRepresentation.isLessThanOrEqualToBigIntReviver` → No JSON Schema keyword; keep the check in code: `z.bigint().check(z.lte(100n))`
+- `SchemaRepresentation.isBetweenBigIntReviver` → No JSON Schema keyword; keep the check in code: `z.bigint().check(z.gte(1n), z.lte(100n))`
+- `SchemaRepresentation.JsonReviver` → `jsonText`
+- `SchemaRepresentation.MutableJsonReviver` → `jsonText`
 
 **The platform already does it** (`platform`, 2)
 
@@ -3433,7 +3439,7 @@ A private interchange format for schemas, with converters to and from the public
 
 **An open standard covers it** (`standard`, 18)
 
-- `SchemaRepresentation.RepresentationAnnotation` → JSON Schema annotations: `"title"`, `"description"`, `"examples"`, `"default"`; in code `v.metadata({ title, description })`
+- `SchemaRepresentation.RepresentationAnnotation` → JSON Schema annotations: `"title"`, `"description"`, `"examples"`, `"default"`; in code `z.meta({ title, description })`
 - `SchemaRepresentation.CheckRepresentationAnnotation` → The JSON Schema keyword of the check (`"minLength"`, `"pattern"`, …) plus `"description"`
 - `SchemaRepresentation.ToJsonSchema` → Types of the emitter: `Parameters<typeof toJsonSchema>[1]` for options, `JSONSchema7` (or the emitter's type) for the result
 - `SchemaRepresentation.FromJsonSchemaOptions` → Options of the importer you use: `new Ajv({ strict: true })` (valibot has no JSON Schema importer)
@@ -3447,18 +3453,18 @@ A private interchange format for schemas, with converters to and from the public
 - `SchemaRepresentation.toJsonSchemaMultiDocument` → `toJsonSchemaDefs({ User, Team }, { target: "draft-2020-12" })`
 - `SchemaRepresentation.fromJson` → `const validate = ajv.compile(JSON.parse(text))`
 - `SchemaRepresentation.fromJsonMultiDocument` → `const ajv = new Ajv(); ajv.addSchema(JSON.parse(text)); const validate = ajv.getSchema("#/$defs/User")`
-- `SchemaRepresentation.fromRepresentation` → `const validate = ajv.compile(doc)`; as an op: `op<{ errors: ParseError }>('name')(async ({ fail }) => (validate(input) ? (input as User) : fail(toParseError(validate.errors))))`
+- `SchemaRepresentation.fromRepresentation` → `const validate = ajv.compile(doc)`; as an op: `op<{ errors: ParseError }>('validateUser')(async ({ fail }) => (validate(input) ? (input as User) : fail(toParseError(validate.errors))))`
 - `SchemaRepresentation.fromRepresentations` → `docs.map((d) => ajv.compile(d))`
 - `SchemaRepresentation.fromJsonSchemaDocument` → `ajv.compile(doc)` (valibot has no JSON Schema importer)
 - `SchemaRepresentation.fromJsonSchemaMultiDocument` → `ajv.addSchema(doc)` then `ajv.getSchema("#/$defs/User")`
 
 **Not a better-effect job; use this** (`out-of-scope`, 5)
 
-- `SchemaRepresentation.GraphReviver` → `v.object({ nodes: v.array(node), edges: v.array(v.tuple([v.number(), v.number()])) })`
-- `SchemaRepresentation.BigDecimalReviver` → `v.pipe(v.string(), v.regex(/^-?\d+(\.\d+)?$/))`
-- `SchemaRepresentation.SemVerReviver` → `v.pipe(v.string(), v.check((s) => semver.valid(s) !== null))`
-- `SchemaRepresentation.SemVerRangeReviver` → `v.pipe(v.string(), v.check((s) => semver.validRange(s) !== null))`
-- `SchemaRepresentation.RationalReviver` → `v.pipe(v.string(), v.regex(/^-?\d+\/\d+$/))`
+- `SchemaRepresentation.GraphReviver` → `z.object({ nodes: z.array(node), edges: z.array(z.tuple([z.number(), z.number()])) })`
+- `SchemaRepresentation.BigDecimalReviver` → `z.string().check(z.regex(/^-?\d+(\.\d+)?$/))`
+- `SchemaRepresentation.SemVerReviver` → `z.string().check(z.refine((s) => semver.valid(s) !== null))`
+- `SchemaRepresentation.SemVerRangeReviver` → `z.string().check(z.refine((s) => semver.validRange(s) !== null))`
+- `SchemaRepresentation.RationalReviver` → `z.string().check(z.regex(/^-?\d+\/\d+$/))`
 
 **Tooling** (`tooling`, 2)
 
@@ -3486,9 +3492,11 @@ A bespoke schema-of-schemas plus ninety revivers to bring it back to life. JSON 
 
 # packages/effect/SchemaTransformation → better-effect
 
+`jsonText` on this page is the shared JSON-text codec: `z.codec(z.string(), z.json(), { decode: (s, ctx) => { try { return JSON.parse(s) } catch { ctx.issues.push({ code: "invalid_format", format: "json", input: s }); return z.NEVER } }, encode: (v) => JSON.stringify(v) })`, kept in `domain/schemas.ts`. Bad JSON becomes a `ParseError` issue, never a throw (S-schema-09, DL-104).
+
 Upstream purpose: Two-way transformations for upstream schemas: a transformation pairs a decode getter with an encode getter, and a middleware wraps the whole parse. Includes constructors, composition and a catalogue of ready-made pairs (string to number, bigint, date, duration, URL, bytes; Option conversions; JSON, form data and URL params; time zones and date-times).
 
-Module disposition: not-needed → the validator's `v.transform(fn)` / `v.pipe(S, schema)` for the decode direction, `recover` / `mapError` on the decode op for middleware; the encode half follows Q-C08-11
+Module disposition: not-needed → the validator's `z.transform(fn)` / `z.pipe(S, schema)` for the decode direction, `recover` / `mapError` on the decode op for middleware; the encode half follows Q-C08-11
 
 Package fate: see package summary
 
@@ -3499,55 +3507,55 @@ Package fate: see package summary
 | `Middleware` | interface | `core` | A function from op to op: `(parse: Op<A, ParseError>) => Op<A, E2>` | Wrap the decode op |
 | `Middleware` | const | `core` | `recover(decode(User)(input), { ParseError: () => guestUser })` | Core combinators on the decode op |
 | `Transformation` | interface | `open` | Q-C08-11 (encode direction). Today: `type Pair<W, A> = { decode: (w: W) => A; encode: (a: A) => W }` or the validator's codec type | Two-way pair undecided |
-| `Transformation` | const | `open` | Q-C08-11. Today: `{ schema: v.pipe(v.string(), v.transform(Number)), encode: String }` | Two-way pair undecided |
+| `Transformation` | const | `open` | Q-C08-11. Today: `{ schema: z.pipe(z.string(), z.transform(Number)), encode: String }` | Two-way pair undecided |
 | `composeTransformation` | const | `open` | Q-C08-11. Today: `{ decode: (w) => b.decode(a.decode(w)), encode: (x) => a.encode(b.encode(x)) }` | Two-way pair undecided |
 | `isTransformation` | function | `open` | Q-C08-11. Today: `typeof p?.decode === "function" && typeof p?.encode === "function"` | Two-way pair undecided |
-| `makeTransformation` | const | `open` | Q-C08-11. Today: `{ schema: v.pipe(wire, v.transform(decode)), encode }` | Two-way pair undecided |
+| `makeTransformation` | const | `open` | Q-C08-11. Today: `{ schema: z.pipe(wire, z.transform(decode)), encode }` | Two-way pair undecided |
 | `transformEffect` | function | `not-needed` | `const dto = await use(decode(Dto)(input)); const user = await use(loadUser(dto.id));` | No effects inside schemas: decode, then an op |
-| `transform` | function | `standard` | `v.pipe(v.string(), v.transform((s) => s.length))` |  |
-| `transformOptional` | function | `standard` | `v.pipe(v.optional(v.string()), v.transform((s) => s ?? "n/a"))` |  |
-| `trim` | function | `standard` | `v.pipe(v.string(), v.trim())` |  |
-| `snakeToCamel` | function | `standard` | `v.pipe(v.string(), v.transform((s) => s.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase())))` |  |
-| `toLowerCase` | function | `standard` | `v.pipe(v.string(), v.toLowerCase())` |  |
-| `toUpperCase` | function | `standard` | `v.pipe(v.string(), v.toUpperCase())` |  |
-| `capitalize` | function | `standard` | `v.pipe(v.string(), v.transform((s) => s.charAt(0).toUpperCase() + s.slice(1)))` |  |
-| `uncapitalize` | function | `standard` | `v.pipe(v.string(), v.transform((s) => s.charAt(0).toLowerCase() + s.slice(1)))` |  |
-| `splitKeyValue` | function | `standard` | `v.pipe(v.string(), v.transform((s) => Object.fromEntries(s.split(",").map((p) => p.split("=")))))` |  |
+| `transform` | function | `standard` | `z.pipe(z.string(), z.transform((s) => s.length))` |  |
+| `transformOptional` | function | `standard` | `z.pipe(z.optional(z.string()), z.transform((s) => s ?? "n/a"))` |  |
+| `trim` | function | `standard` | `z.string().check(z.trim())` |  |
+| `snakeToCamel` | function | `standard` | `z.pipe(z.string(), z.transform((s) => s.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase())))` |  |
+| `toLowerCase` | function | `standard` | `z.string().check(z.toLowerCase())` |  |
+| `toUpperCase` | function | `standard` | `z.string().check(z.toUpperCase())` |  |
+| `capitalize` | function | `standard` | `z.pipe(z.string(), z.transform((s) => s.charAt(0).toUpperCase() + s.slice(1)))` |  |
+| `uncapitalize` | function | `standard` | `z.pipe(z.string(), z.transform((s) => s.charAt(0).toLowerCase() + s.slice(1)))` |  |
+| `splitKeyValue` | function | `standard` | `z.pipe(z.string(), z.transform((s) => Object.fromEntries(s.split(",").map((p) => p.split("=")))))` |  |
 | `passthrough` | function | `not-needed` | `schema` | No transformation is no code |
 | `passthroughSupertype` | function | `not-needed` | `schema` | Subtyping needs no transformation |
-| `passthroughSubtype` | function | `standard` | `v.custom<Dog>((x) => isDog(x))` | Narrow with a refinement rather than an unchecked cast |
-| `numberFromString` | const | `standard` | `v.pipe(v.unknown(), v.transform(Number), v.number())` |  |
-| `bigintFromString` | const | `standard` | `v.pipe(v.string(), v.regex(/^-?\d+$/), v.transform(BigInt))` (or `v.rawTransform` that adds an issue where `BigInt` would throw) | A bare `BigInt(x)` transform turns "abc", "1.5" and "1e3" into a defect, so the regex check comes first |
-| `dateFromString` | const | `standard` | `v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => new Date(s)))` |  |
-| `dateFromMillis` | const | `standard` | `v.pipe(v.number(), v.transform((ms) => new Date(ms)))` |  |
-| `durationFromString` | const | `standard` | `v.pipe(v.string(), v.transform((s) => ms(s)))` | Milliseconds; `ms` from a tiny parser library |
-| `durationFromNanos` | const | `standard` | `v.pipe(v.bigint(), v.transform((ns) => Number(ns / 1_000_000n)))` |  |
-| `durationFromMillis` | const | `standard` | `v.pipe(v.number(), v.minValue(0))` | Already milliseconds |
-| `byteSizeFromString` | const | `not-needed` | `v.pipe(v.string(), v.transform(parseBytes))` | No ByteSize type; a number of bytes |
-| `byteSizeFromBigInt` | const | `not-needed` | `v.pipe(v.bigint(), v.minValue(0n))` | No ByteSize type |
-| `byteSizeFromNumber` | const | `not-needed` | `v.pipe(v.number(), v.integer(), v.minValue(0))` | No ByteSize type |
-| `errorFromJsonError` | const | `standard` | `v.pipe(v.object({ name: v.string(), message: v.string() }), v.transform((e) => Object.assign(new Error(e.message), { name: e.name })))` |  |
-| `defectFromJson` | const | `standard` | `v.pipe(v.unknown(), v.transform((x) => (typeof x === "object" && x !== null && "message" in x ? new Error(String(x.message)) : x)))` | A defect is any thrown value (DL-27) |
+| `passthroughSubtype` | function | `standard` | `z.custom<Dog>((x) => isDog(x))` | Narrow with a refinement rather than an unchecked cast |
+| `numberFromString` | const | `standard` | `z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())` |  |
+| `bigintFromString` | const | `standard` | `z.pipe(z.string().check(z.regex(/^-?\d+$/)), z.transform(BigInt))` (or `z.transform` that adds an issue where `BigInt` would throw) | A bare `BigInt(x)` transform turns "abc", "1.5" and "1e3" into a defect, so the regex check comes first |
+| `dateFromString` | const | `standard` | `z.pipe(z.iso.datetime(), z.transform((s) => new Date(s)))` |  |
+| `dateFromMillis` | const | `standard` | `z.pipe(z.number(), z.transform((ms) => new Date(ms)))` |  |
+| `durationFromString` | const | `standard` | `z.pipe(z.string(), z.transform((s) => ms(s)))` | Milliseconds; `ms` from a tiny parser library |
+| `durationFromNanos` | const | `standard` | `z.pipe(z.bigint(), z.transform((ns) => Number(ns / 1_000_000n)))` |  |
+| `durationFromMillis` | const | `standard` | `z.number().check(z.gte(0))` | Already milliseconds |
+| `byteSizeFromString` | const | `not-needed` | `z.pipe(z.string(), z.transform(parseBytes))` | No ByteSize type; a number of bytes |
+| `byteSizeFromBigInt` | const | `not-needed` | `z.bigint().check(z.gte(0n))` | No ByteSize type |
+| `byteSizeFromNumber` | const | `not-needed` | `z.int().check(z.gte(0))` | No ByteSize type |
+| `errorFromJsonError` | const | `standard` | `z.pipe(z.object({ name: z.string(), message: z.string() }), z.transform((e) => Object.assign(new Error(e.message), { name: e.name })))` |  |
+| `defectFromJson` | const | `standard` | `z.pipe(z.unknown(), z.transform((x) => (typeof x === "object" && x !== null && "message" in x ? new Error(String(x.message)) : x)))` | A defect is any thrown value (DL-27) |
 | `optionFromNullOr` | function | `not-needed` | `inner.nullable().transform((x) => x ?? undefined)` | No Option |
 | `optionFromUndefinedOr` | function | `not-needed` | `inner.optional()` | No Option |
 | `optionFromNullishOr` | function | `not-needed` | `inner.nullish().transform((x) => x ?? undefined)` | No Option |
-| `optionFromOptionalKey` | function | `not-needed` | `v.object({ nick: v.optional(v.string()) })` | No Option |
-| `optionFromOptional` | function | `not-needed` | `v.object({ nick: v.optional(v.string()) })` | No Option |
-| `urlFromString` | const | `standard` | `v.pipe(v.string(), v.url(), v.transform((s) => new URL(s)))` |  |
-| `bigDecimalFromString` | const | `out-of-scope` | `v.pipe(v.string(), v.regex(/^-?\d+(\.\d+)?$/), v.transform((s) => new Decimal(s)))` | Decimal library (see BigDecimal) |
-| `uint8ArrayFromBase64String` | const | `standard` | `v.pipe(v.string(), v.base64(), v.transform((s) => Uint8Array.fromBase64(s)))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`. |
-| `stringFromBase64String` | const | `standard` | `v.pipe(v.string(), v.base64(), v.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s))))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`. |
-| `stringFromBase64UrlString` | const | `standard` | `v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]*={0,2}$/), v.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s, { alphabet: "base64url" }))))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64url'))`. |
-| `stringFromHexString` | const | `standard` | `v.pipe(v.string(), v.hexadecimal(), v.transform((s) => new TextDecoder().decode(Uint8Array.fromHex(s))))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'hex'))`. |
-| `stringFromUriComponent` | const | `standard` | `v.pipe(v.string(), v.transform((s) => decodeURIComponent(s)))` |  |
-| `fromJsonString` | function | `standard` | `v.pipe(v.string(), v.transform((s) => JSON.parse(s)), Payload)` |  |
+| `optionFromOptionalKey` | function | `not-needed` | `z.object({ nick: z.optional(z.string()) })` | No Option |
+| `optionFromOptional` | function | `not-needed` | `z.object({ nick: z.optional(z.string()) })` | No Option |
+| `urlFromString` | const | `standard` | `z.pipe(z.url(), z.transform((s) => new URL(s)))` |  |
+| `bigDecimalFromString` | const | `out-of-scope` | `z.pipe(z.string().check(z.regex(/^-?\d+(\.\d+)?$/)), z.transform((s) => new Decimal(s)))` | Decimal library (see BigDecimal) |
+| `uint8ArrayFromBase64String` | const | `standard` | `z.pipe(z.base64(), z.transform((s) => Uint8Array.fromBase64(s)))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`. |
+| `stringFromBase64String` | const | `standard` | `z.pipe(z.base64(), z.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s))))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`. |
+| `stringFromBase64UrlString` | const | `standard` | `z.pipe(z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/)), z.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s, { alphabet: "base64url" }))))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64url'))`. |
+| `stringFromHexString` | const | `standard` | `z.pipe(z.hex(), z.transform((s) => new TextDecoder().decode(Uint8Array.fromHex(s))))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'hex'))`. |
+| `stringFromUriComponent` | const | `standard` | `z.pipe(z.string(), z.transform((s) => decodeURIComponent(s)))` |  |
+| `fromJsonString` | function | `standard` | `z.pipe(jsonText, Payload)` |  |
 | `fromFormData` | const | `standard` | `decode(Form)(Object.fromEntries(formData))` | Convert, then decode |
 | `fromURLSearchParams` | const | `standard` | `decode(Query)(Object.fromEntries(url.searchParams))` | Convert, then decode |
-| `timeZoneOffsetFromNumber` | const | `standard` | `v.pipe(v.number(), v.integer())` | Offset in milliseconds |
-| `timeZoneNamedFromString` | const | `standard` | `v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z)))` |  |
-| `timeZoneFromString` | const | `standard` | `v.pipe(v.string(), v.check((z) => /^[+-]\d{2}:\d{2}$/.test(z) \|\| Intl.supportedValuesOf("timeZone").includes(z)))` |  |
-| `dateTimeUtcFromString` | const | `standard` | `v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => Temporal.Instant.from(s)))` | Application code; without Temporal `new Date(s)` |
-| `dateTimeZonedFromString` | const | `standard` | `v.pipe(v.string(), v.transform((s) => Temporal.ZonedDateTime.from(s)))` | Application code Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
+| `timeZoneOffsetFromNumber` | const | `standard` | `z.int()` | Offset in milliseconds |
+| `timeZoneNamedFromString` | const | `standard` | `z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z)))` |  |
+| `timeZoneFromString` | const | `standard` | `z.string().check(z.refine((z) => /^[+-]\d{2}:\d{2}$/.test(z), |, | Intl.supportedValuesOf("timeZone").includes(z)))` |  |
+| `dateTimeUtcFromString` | const | `standard` | `z.pipe(z.iso.datetime(), z.transform((s) => Temporal.Instant.from(s)))` | Application code; without Temporal `new Date(s)` |
+| `dateTimeZonedFromString` | const | `standard` | `z.pipe(z.string(), z.transform((s) => Temporal.ZonedDateTime.from(s)))` | Application code Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`. |
 
 ## You already have this
 
@@ -3558,54 +3566,54 @@ Pairs of functions, promoted to a concept. The decode half is `.transform`; the 
 - `SchemaTransformation.transformEffect` → `const dto = await use(decode(Dto)(input)); const user = await use(loadUser(dto.id));`
 - `SchemaTransformation.passthrough` → `schema`
 - `SchemaTransformation.passthroughSupertype` → `schema`
-- `SchemaTransformation.byteSizeFromString` → `v.pipe(v.string(), v.transform(parseBytes))`
-- `SchemaTransformation.byteSizeFromBigInt` → `v.pipe(v.bigint(), v.minValue(0n))`
-- `SchemaTransformation.byteSizeFromNumber` → `v.pipe(v.number(), v.integer(), v.minValue(0))`
+- `SchemaTransformation.byteSizeFromString` → `z.pipe(z.string(), z.transform(parseBytes))`
+- `SchemaTransformation.byteSizeFromBigInt` → `z.bigint().check(z.gte(0n))`
+- `SchemaTransformation.byteSizeFromNumber` → `z.int().check(z.gte(0))`
 - `SchemaTransformation.optionFromNullOr` → `inner.nullable().transform((x) => x ?? undefined)`
 - `SchemaTransformation.optionFromUndefinedOr` → `inner.optional()`
 - `SchemaTransformation.optionFromNullishOr` → `inner.nullish().transform((x) => x ?? undefined)`
-- `SchemaTransformation.optionFromOptionalKey` → `v.object({ nick: v.optional(v.string()) })`
-- `SchemaTransformation.optionFromOptional` → `v.object({ nick: v.optional(v.string()) })`
+- `SchemaTransformation.optionFromOptionalKey` → `z.object({ nick: z.optional(z.string()) })`
+- `SchemaTransformation.optionFromOptional` → `z.object({ nick: z.optional(z.string()) })`
 
 **An open standard covers it** (`standard`, 33)
 
-- `SchemaTransformation.transform` → `v.pipe(v.string(), v.transform((s) => s.length))`
-- `SchemaTransformation.transformOptional` → `v.pipe(v.optional(v.string()), v.transform((s) => s ?? "n/a"))`
-- `SchemaTransformation.trim` → `v.pipe(v.string(), v.trim())`
-- `SchemaTransformation.snakeToCamel` → `v.pipe(v.string(), v.transform((s) => s.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase())))`
-- `SchemaTransformation.toLowerCase` → `v.pipe(v.string(), v.toLowerCase())`
-- `SchemaTransformation.toUpperCase` → `v.pipe(v.string(), v.toUpperCase())`
-- `SchemaTransformation.capitalize` → `v.pipe(v.string(), v.transform((s) => s.charAt(0).toUpperCase() + s.slice(1)))`
-- `SchemaTransformation.uncapitalize` → `v.pipe(v.string(), v.transform((s) => s.charAt(0).toLowerCase() + s.slice(1)))`
-- `SchemaTransformation.splitKeyValue` → `v.pipe(v.string(), v.transform((s) => Object.fromEntries(s.split(",").map((p) => p.split("=")))))`
-- `SchemaTransformation.passthroughSubtype` → `v.custom<Dog>((x) => isDog(x))`
-- `SchemaTransformation.numberFromString` → `v.pipe(v.unknown(), v.transform(Number), v.number())`
-- `SchemaTransformation.bigintFromString` → `v.pipe(v.string(), v.regex(/^-?\d+$/), v.transform(BigInt))` (or `v.rawTransform` that adds an issue where `BigInt` would throw)
-- `SchemaTransformation.dateFromString` → `v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => new Date(s)))`
-- `SchemaTransformation.dateFromMillis` → `v.pipe(v.number(), v.transform((ms) => new Date(ms)))`
-- `SchemaTransformation.durationFromString` → `v.pipe(v.string(), v.transform((s) => ms(s)))`
-- `SchemaTransformation.durationFromNanos` → `v.pipe(v.bigint(), v.transform((ns) => Number(ns / 1_000_000n)))`
-- `SchemaTransformation.durationFromMillis` → `v.pipe(v.number(), v.minValue(0))`
-- `SchemaTransformation.errorFromJsonError` → `v.pipe(v.object({ name: v.string(), message: v.string() }), v.transform((e) => Object.assign(new Error(e.message), { name: e.name })))`
-- `SchemaTransformation.defectFromJson` → `v.pipe(v.unknown(), v.transform((x) => (typeof x === "object" && x !== null && "message" in x ? new Error(String(x.message)) : x)))`
-- `SchemaTransformation.urlFromString` → `v.pipe(v.string(), v.url(), v.transform((s) => new URL(s)))`
-- `SchemaTransformation.uint8ArrayFromBase64String` → `v.pipe(v.string(), v.base64(), v.transform((s) => Uint8Array.fromBase64(s)))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`)
-- `SchemaTransformation.stringFromBase64String` → `v.pipe(v.string(), v.base64(), v.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s))))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`)
-- `SchemaTransformation.stringFromBase64UrlString` → `v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]*={0,2}$/), v.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s, { alphabet: "base64url" }))))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64url'))`)
-- `SchemaTransformation.stringFromHexString` → `v.pipe(v.string(), v.hexadecimal(), v.transform((s) => new TextDecoder().decode(Uint8Array.fromHex(s))))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'hex'))`)
-- `SchemaTransformation.stringFromUriComponent` → `v.pipe(v.string(), v.transform((s) => decodeURIComponent(s)))`
-- `SchemaTransformation.fromJsonString` → `v.pipe(v.string(), v.transform((s) => JSON.parse(s)), Payload)`
+- `SchemaTransformation.transform` → `z.pipe(z.string(), z.transform((s) => s.length))`
+- `SchemaTransformation.transformOptional` → `z.pipe(z.optional(z.string()), z.transform((s) => s ?? "n/a"))`
+- `SchemaTransformation.trim` → `z.string().check(z.trim())`
+- `SchemaTransformation.snakeToCamel` → `z.pipe(z.string(), z.transform((s) => s.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase())))`
+- `SchemaTransformation.toLowerCase` → `z.string().check(z.toLowerCase())`
+- `SchemaTransformation.toUpperCase` → `z.string().check(z.toUpperCase())`
+- `SchemaTransformation.capitalize` → `z.pipe(z.string(), z.transform((s) => s.charAt(0).toUpperCase() + s.slice(1)))`
+- `SchemaTransformation.uncapitalize` → `z.pipe(z.string(), z.transform((s) => s.charAt(0).toLowerCase() + s.slice(1)))`
+- `SchemaTransformation.splitKeyValue` → `z.pipe(z.string(), z.transform((s) => Object.fromEntries(s.split(",").map((p) => p.split("=")))))`
+- `SchemaTransformation.passthroughSubtype` → `z.custom<Dog>((x) => isDog(x))`
+- `SchemaTransformation.numberFromString` → `z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())`
+- `SchemaTransformation.bigintFromString` → `z.pipe(z.string().check(z.regex(/^-?\d+$/)), z.transform(BigInt))` (or `z.transform` that adds an issue where `BigInt` would throw)
+- `SchemaTransformation.dateFromString` → `z.pipe(z.iso.datetime(), z.transform((s) => new Date(s)))`
+- `SchemaTransformation.dateFromMillis` → `z.pipe(z.number(), z.transform((ms) => new Date(ms)))`
+- `SchemaTransformation.durationFromString` → `z.pipe(z.string(), z.transform((s) => ms(s)))`
+- `SchemaTransformation.durationFromNanos` → `z.pipe(z.bigint(), z.transform((ns) => Number(ns / 1_000_000n)))`
+- `SchemaTransformation.durationFromMillis` → `z.number().check(z.gte(0))`
+- `SchemaTransformation.errorFromJsonError` → `z.pipe(z.object({ name: z.string(), message: z.string() }), z.transform((e) => Object.assign(new Error(e.message), { name: e.name })))`
+- `SchemaTransformation.defectFromJson` → `z.pipe(z.unknown(), z.transform((x) => (typeof x === "object" && x !== null && "message" in x ? new Error(String(x.message)) : x)))`
+- `SchemaTransformation.urlFromString` → `z.pipe(z.url(), z.transform((s) => new URL(s)))`
+- `SchemaTransformation.uint8ArrayFromBase64String` → `z.pipe(z.base64(), z.transform((s) => Uint8Array.fromBase64(s)))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`)
+- `SchemaTransformation.stringFromBase64String` → `z.pipe(z.base64(), z.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s))))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64'))`)
+- `SchemaTransformation.stringFromBase64UrlString` → `z.pipe(z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/)), z.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s, { alphabet: "base64url" }))))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64url'))`)
+- `SchemaTransformation.stringFromHexString` → `z.pipe(z.hex(), z.transform((s) => new TextDecoder().decode(Uint8Array.fromHex(s))))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'hex'))`)
+- `SchemaTransformation.stringFromUriComponent` → `z.pipe(z.string(), z.transform((s) => decodeURIComponent(s)))`
+- `SchemaTransformation.fromJsonString` → `z.pipe(jsonText, Payload)`
 - `SchemaTransformation.fromFormData` → `decode(Form)(Object.fromEntries(formData))`
 - `SchemaTransformation.fromURLSearchParams` → `decode(Query)(Object.fromEntries(url.searchParams))`
-- `SchemaTransformation.timeZoneOffsetFromNumber` → `v.pipe(v.number(), v.integer())`
-- `SchemaTransformation.timeZoneNamedFromString` → `v.pipe(v.string(), v.check((z) => Intl.supportedValuesOf("timeZone").includes(z)))`
-- `SchemaTransformation.timeZoneFromString` → `v.pipe(v.string(), v.check((z) => /^[+-]\d{2}:\d{2}$/.test(z) || Intl.supportedValuesOf("timeZone").includes(z)))`
-- `SchemaTransformation.dateTimeUtcFromString` → `v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => Temporal.Instant.from(s)))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`)
-- `SchemaTransformation.dateTimeZonedFromString` → `v.pipe(v.string(), v.transform((s) => Temporal.ZonedDateTime.from(s)))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`)
+- `SchemaTransformation.timeZoneOffsetFromNumber` → `z.int()`
+- `SchemaTransformation.timeZoneNamedFromString` → `z.string().check(z.refine((z) => Intl.supportedValuesOf("timeZone").includes(z)))`
+- `SchemaTransformation.timeZoneFromString` → `z.string().check(z.refine((z) => /^[+-]\d{2}:\d{2}$/.test(z) || Intl.supportedValuesOf("timeZone").includes(z)))`
+- `SchemaTransformation.dateTimeUtcFromString` → `z.pipe(z.iso.datetime(), z.transform((s) => Temporal.Instant.from(s)))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`)
+- `SchemaTransformation.dateTimeZonedFromString` → `z.pipe(z.string(), z.transform((s) => Temporal.ZonedDateTime.from(s)))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): no native `Temporal`; use ms numbers and `Date`, or opt in to `temporal-polyfill`)
 
 **Not a better-effect job; use this** (`out-of-scope`, 1)
 
-- `SchemaTransformation.bigDecimalFromString` → `v.pipe(v.string(), v.regex(/^-?\d+(\.\d+)?$/), v.transform((s) => new Decimal(s)))`
+- `SchemaTransformation.bigDecimalFromString` → `z.pipe(z.string().check(z.regex(/^-?\d+(\.\d+)?$/)), z.transform((s) => new Decimal(s)))`
 
 ## Use these instead
 
@@ -3629,7 +3637,7 @@ A catalogue of conversion pairs. Validators ship the same ones as coercions and 
 
 Upstream purpose: The lifetime container of upstream: a scope collects finalizers, can be forked into child scopes, and runs the finalizers (with the exit value) when closed. Effects that need cleanup declare a Scope requirement.
 
-Module disposition: core → `scope(async (s) => …, { onExit: 'abort' })` and `resource(acquire, release)` in `@better-effect/core`, with `using` / `await using` and `AsyncDisposableStack` from the platform (CC-05)
+Module disposition: core → `scope(async (group) => …, { onExit: 'abort' })` and `resource(acquire, release)` in `@better-effect/core`, with `using` / `await using` and `AsyncDisposableStack` from the platform (CC-05)
 
 Package fate: see package summary
 
@@ -3637,20 +3645,20 @@ Package fate: see package summary
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `Scope` | interface | `core` | The `s` in `scope(async (s) => …, { onExit: 'abort' })` for concurrency; a block with `await using` for resources |  |
+| `Scope` | interface | `core` | The `s` in `scope(async (group) => …, { onExit: 'abort' })` for concurrency; a block with `await using` for resources |  |
 | `Closeable` | interface | `platform` | `AsyncDisposableStack` (closeable by `await stack.disposeAsync()`) |  |
 | `State` | namespace | `not-needed` | `stack.disposed` (boolean) on a `DisposableStack` | Open/closed state with finalizer lists is internal |
 | `Scope` | const | `not-needed` | Nothing to request; write `await using x = …` or call `scope(…, { onExit: 'abort' })` where the lifetime starts | No Scope service in deps (CC-03) |
-| `make` | const | `platform` | `await using stack = new AsyncDisposableStack()` | Or `scope(async (s) => …, { onExit: 'abort' })` when children are spawned |
+| `make` | const | `platform` | `await using stack = new AsyncDisposableStack()` | Or `scope(async (group) => …, { onExit: 'abort' })` when children are spawned |
 | `makeUnsafe` | const | `platform` | `const stack = new AsyncDisposableStack()` (you own calling `disposeAsync()`) | No safe/unsafe pair |
 | `provide` | const | `not-needed` | Nothing to provide; pass `s` (or the stack) as an argument to the function that needs it |  |
-| `addFinalizerExit` | const | `core` | `const o = await settle(body); if (o.kind !== "ok") await rollback(o);` | Outcome-aware cleanup via `settle` (B-04) |
+| `addFinalizerExit` | const | `core` | `const o = await use(settle(body)); if (o.kind !== "ok") await rollback(o);` | Outcome-aware cleanup via `settle` (B-04) |
 | `addFinalizer` | const | `platform` | `stack.defer(async () => { await conn.close(); })` | Or `await using conn = …` when the value is disposable |
 | `fork` | const | `core` | A nested `scope(async (child) => …, { onExit: 'abort' })` inside the parent's body | Children are linked by `AbortSignal.any` (CC-02) |
 | `forkUnsafe` | const | `core` | A nested `scope(async (child) => …, { onExit: 'abort' })` | Same; no unsafe variant |
 | `close` | const | `platform` | Leave the `await using` block, or `await stack.disposeAsync()` |  |
 | `closeUnsafe` | const | `platform` | `await stack.disposeAsync()` |  |
-| `use` | const | `core` | `await scope(async (s) => { … }, { onExit: 'abort' })`, or simply a block: `{ await using db = await openDb(); … }` |  |
+| `use` | const | `core` | `await scope(async (group) => { … }, { onExit: 'abort' })`, or simply a block: `{ await using db = await openDb(); … }` |  |
 
 ## You already have this
 
@@ -3682,8 +3690,8 @@ Explicit resource management, hand-rolled before the language shipped it. `await
 ## Notes and gaps
 
 - G1 parity row "Scope, acquireRelease → `using` / `await using` + `resource(acquire, release)`". A lifetime is a block: resources declared with `await using` are disposed in reverse order when the block exits by return, failure, defect or abort (QG-10).
-- `scope(async (s) => …, { onExit: 'abort' })` is the concurrency scope: it owns child ops (`s.spawn`), joins or aborts them, then disposes resources LIFO (RT-02). There is no Scope requirement in `R` and nothing to provide; the scope is lexical.
-- Finalizers that need the outcome (upstream `addFinalizerExit`): `const o = await settle(body); if (o.kind !== "ok") await rollback();`. The four kinds replace inspecting an Exit (B-04).
+- `scope(async (group) => …, { onExit: 'abort' })` is the concurrency scope: it owns child ops (`group.spawn`), joins or aborts them, then disposes resources LIFO (RT-02). There is no Scope requirement in `R` and nothing to provide; the scope is lexical.
+- Finalizers that need the outcome (upstream `addFinalizerExit`): `const o = await use(settle(body)); if (o.kind !== "ok") await rollback();`. The four kinds replace inspecting an Exit (B-04).
 - Dynamic sets of finalizers (register cleanup in a loop, or hand ownership elsewhere with `stack.move()`) use the platform `AsyncDisposableStack`.
 - Sketch (example only): `await using stack = new AsyncDisposableStack(); const dir = stack.use(await tempDir()); stack.defer(() => log.info("done"));`
 
@@ -3905,7 +3913,7 @@ Version arithmetic in an effect library, for symmetry with everything else in an
 
 ## Notes and gaps
 
-- Out of scope by RC-3 / DL-03 (no standard library for everything). Version strings stay strings at the edges; validate them in your Standard Schema validator with a refinement (`v.pipe(v.string(), v.check((s) => semver.valid(s) !== null))`) and `decode` through `@better-effect/schema`.
+- Out of scope by RC-3 / DL-03 (no standard library for everything). Version strings stay strings at the edges; validate them in your Standard Schema validator with a refinement (`z.string().check(z.refine((s) => semver.valid(s) !== null))`) and `decode` through `@better-effect/schema`.
 - Snippets below assume `import semver from "semver"`. Functions return `null` for invalid input; inside an op turn that into a typed failure: `const v = semver.parse(input) ?? fail(new BadVersion({ input }))`.
 - Sorting: `versions.toSorted(semver.compare)`; newest first: `versions.toSorted(semver.rcompare)`.
 
@@ -4008,7 +4016,7 @@ Package fate: see package summary
 | `make` | const | `package` | `const sem = semaphore(5)` |  |
 | `resize` | const | `open` | Q-C11-06: `sem.resize(n)`? Today: capacity is fixed at `semaphore(n)` | Adaptive concurrency limits |
 | `withPermits` | const | `package` | `using _p = await sem.acquire({ permits: 2, signal }); return await use(work);` |  |
-| `withPermitsTraced` | const | `package` | `traced("db.permit", acquire)` around the acquire only, then run the body outside that span | Span from `@better-effect/otel`; no separate traced variant (times only the queue wait; wrapping the body too would time the body as well) |
+| `withPermitsTraced` | const | `package` | `traced("db.permit", acquire)` around the acquire only, then run the body outside that span | Span from `@better-effect/opentelemetry`; no separate traced variant (times only the queue wait; wrapping the body too would time the body as well) |
 | `withPermit` | const | `package` | `using _p = await sem.acquire({ signal }); return await use(work);` |  |
 | `withPermitsIfAvailable` | const | `package` | `using p = sem.tryAcquire({ permits: 2 }); if (!p) return undefined; return await use(work);` | `undefined` replaces `None` |
 | `take` | const | `package` | `const permit = await sem.acquire({ permits: 2, signal })` |  |
@@ -4130,9 +4138,9 @@ Package fate: see package summary
 | `provideContext` | const | `core` | `provide(consume(stream), { db, log })` | Core `provide` on the consuming op |
 | `provideService` | const | `core` | `provide(consume(stream), { db })` |  |
 | `orElse` | const | `core` | `orElse(consume(stream), () => fallbackOp)` |  |
-| `catchCause` | const | `core` | `const o = await settle(consume(stream)); if (o.kind !== "ok") …` | Four-way outcome instead of a Cause (B-04) |
+| `catchCause` | const | `core` | `const o = await use(settle(consume(stream))); if (o.kind !== "ok") …` | Four-way outcome instead of a Cause (B-04) |
 | `catch` | re-export | `core` | `recover(consume(stream), { TooLarge: () => 0 })` |  |
-| `onExit` | const | `core` | `const o = await settle(consume(stream)); audit(o.kind);` |  |
+| `onExit` | const | `core` | `const o = await use(settle(consume(stream))); audit(o.kind);` |  |
 | `ensuring` | const | `platform` | `try { return await use(consume(stream)); } finally { await cleanup(); }`, or `await using` for a disposable |  |
 
 ## You already have this
@@ -4317,3 +4325,5 @@ Three file descriptors behind a dependency-injection key. `process.stdout.write`
 - Stream forms: `Readable.toWeb(process.stdin)` gives a `ReadableStream<Uint8Array>` and `Writable.toWeb(process.stdout)` a `WritableStream`, which is what `@better-effect/stream` operators accept (G2 3.2).
 - Testability: an op that prints declares a port (`deps: { out: (line: string) => void }`); `wire()` binds it to `process.stdout.write`, tests pass an array-backed fake. No test layer is needed.
 - Sketch (example only): `const lines: string[] = []; await run(report, { out: (l: string) => { lines.push(l); } });`
+
+> Synced from Google Drive (master) at H12, 2026-12-01; do not edit here — edit on Drive. (Placed at the end, not the top: lint mapping provenance tests refer to line numbers of these files.)

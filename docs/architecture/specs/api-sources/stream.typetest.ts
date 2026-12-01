@@ -1,14 +1,14 @@
 // Compile-time fixtures of the @better-effect/stream API spec (stream.md §3).
 // Each `@ts-expect-error` must be needed; tsc fails if one is unused.
-import { Tagged, op } from "./core.js";
+import { NamedError, op } from "./core.js";
 import type { Op } from "./core.js";
 import {
   map, filter, takeWhile, mapOp, merge, collect, forEach, drain, splitLines, idleTimeout, debounce, chunk, LineTooLong,
 } from "./stream.js";
 
-class NotFound extends Tagged("NotFound")<{ id: string }> {}
-class DbError extends Tagged("DbError")<{ cause: unknown }> {}
-class Idle extends Tagged("Idle")<{ ms: number }> {}
+class NotFound extends NamedError("NotFound")<{ id: string }> {}
+class DbError extends NamedError("DbError")<{ cause: unknown }> {}
+class Idle extends NamedError("Idle")<{ ms: number }> {}
 type Db = { get(id: string): Promise<string | undefined> };
 
 declare const find: (id: string) => Op<string, NotFound, { db: Db }>;

@@ -2,11 +2,11 @@
 // adapter-drizzle.md §6), compiled with the declarations. Nothing here runs.
 // In the docs the imports read "@better-effect/core", "@better-effect/adapter-kysely",
 // "@better-effect/adapter-drizzle", "@better-effect/schedule", "@better-effect/schema",
-// "@better-effect/otel", "@better-effect/sync", "@better-effect/wire", "valibot", "kysely",
+// "@better-effect/opentelemetry", "@better-effect/sync", "@better-effect/wire", "valibot", "kysely",
 // "drizzle-orm", "pg". Erasable syntax only.
 import { Kysely, PostgresDialect, type Generated } from "kysely";
 import { Pool } from "pg";
-import * as v from "valibot";
+import * as z from 'zod/mini';
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { pgTable, serial, text, integer } from "drizzle-orm/pg-core";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
@@ -15,7 +15,7 @@ import type { DrizzleD1Database } from "drizzle-orm/d1";
 import type { ResultSet } from "@libsql/client";
 import { eq, sql } from "drizzle-orm";
 
-import { Tagged, op, recover, run, settle } from "./core.js";
+import { NamedError, op, recover, run, scope, settle } from "./core.js";
 import { retry } from "./schedule.js";
 import { decode, type ParseError } from "./schema.js";
 import { topic } from "./sync.js";
@@ -40,8 +40,8 @@ type Db = Kysely<DB>;
 // `Kysely` is AsyncDisposable (0.29), so `wire` ends the pool on dispose.
 export const buildDeps = () => wire({ db: () => new Kysely<DB>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: env.DATABASE_URL, max: 10 }) }) }) });
 
-const UserRow = v.object({ id: v.number(), email: v.pipe(v.string(), v.email()), created_at: v.date() });
-class NotFound extends Tagged("NotFound")<{ id: number }> {}
+const UserRow = z.object({ id: z.number(), email: z.email(), created_at: z.date() });
+class NotFound extends NamedError("NotFound")<{ id: number }> {}
 
 export const getUser = (id: number) =>
   op<{ errors: K.DbFailure | NotFound | ParseError; deps: { db: Db } }>("getUser")(async ({ use, fail }) => {
@@ -51,7 +51,7 @@ export const getUser = (id: number) =>
   });
 
 // ── K2. A transfer: one transaction, retried as a whole on transient failures, traced ──
-class InsufficientFunds extends Tagged("InsufficientFunds")<{ account: string }> {}
+class InsufficientFunds extends NamedError("InsufficientFunds")<{ account: string }> {}
 type Transfer = { from: string; to: string; amount: number };
 
 const moveMoney = (t: Transfer) =>
@@ -65,10 +65,10 @@ const moveMoney = (t: Transfer) =>
 
 // Written inline: retry and traced infer from an inline generic op (consistency pass, 29 Nov; was Q-API-sql-14).
 export const transfer = (t: Transfer) =>
-  traced("accounts.transfer", retry(K.transaction(moveMoney(t), { isolation: "serializable" }), { times: 3, retryOnError: K.isTransient }));
+  traced("accounts.transfer", retry(K.transaction(moveMoney(t), { isolation: "serializable" }), { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] }));
 
 // ── K3. A unique violation becomes a domain failure; an optional savepoint never fails the outer ──
-class EmailTaken extends Tagged("EmailTaken")<{ email: string }> {}
+class EmailTaken extends NamedError("EmailTaken")<{ email: string }> {}
 
 const insertUser = (email: string) =>
   op<{ errors: K.DbFailure; deps: { db: Db } }>("insertUser")(async ({ use }) =>
@@ -108,10 +108,10 @@ export const renameUser = (id: number, email: string) =>
 const tenants = keyed((tenant: string) => new Kysely<DB>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: `${env.DATABASE_URL}/${tenant}`, max: 2 }) }) }), { idleTtl: 60_000 });
 
 export async function handleRequest(tenant: string, id: number, signal: AbortSignal): Promise<Response> {
-  const leased = await run(tenants.get(tenant), {}, { signal });
+  await using lease = scope();
+  const leased = await run(lease.adopt(tenants.get(tenant)), {}, { signal });
   if (leased.kind !== "ok") return new Response("busy", { status: 503 });
-  await using lease = leased.value;
-  const outcome = await run(getUser(id), { db: lease.value }, { signal });
+  const outcome = await run(getUser(id), { db: leased.value }, { signal });
   switch (outcome.kind) {
     case "ok":
       return Response.json(outcome.value);
@@ -124,14 +124,14 @@ export async function handleRequest(tenant: string, id: number, signal: AbortSig
 }
 
 // ── K6. Database failures on the wire: plain data, checked on the way in (D-24) ──
-const DbFailureWire = v.variant("name", [
-  v.object({ name: v.picklist(["ConnectionFailed", "Deadlock", "SerializationFailure", "DbTimeout", "DbError"]), message: v.string(), code: v.optional(v.string()) }),
-  v.object({ name: v.picklist(["UniqueViolation", "ConstraintViolation"]), message: v.string(), code: v.optional(v.string()), constraint: v.optional(v.string()) }),
+const DbFailureWire = z.discriminatedUnion("name", [
+  z.object({ name: z.enum(["ConnectionFailed", "Deadlock", "SerializationFailure", "DbTimeout", "DbError"]), message: z.string(), code: z.optional(z.string()) }),
+  z.object({ name: z.enum(["UniqueViolation", "ConstraintViolation"]), message: z.string(), code: z.optional(z.string()), constraint: z.optional(z.string()) }),
 ]);
 export const readRemoteFailure = (body: unknown) =>
   op<{ errors: ParseError }>("readRemoteFailure")(async ({ use }) => {
     const failure = await use(decode(DbFailureWire)(body));
-    return { failure, retryable: K.isTransient(failure) };
+    return { failure, retryable: failure.name === "Deadlock" || failure.name === "SerializationFailure" }; // classes, not a predicate (DL-92)
   });
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -170,7 +170,7 @@ const dMoveMoney = (t: Transfer) =>
 
 export const dTransfer = (t: Transfer) => {
   const unit = D.transaction(dMoveMoney(t), { isolation: "serializable" });
-  return traced("accounts.transfer", retry(unit, { times: 3, retryOnError: D.isTransient }));
+  return traced("accounts.transfer", retry(unit, { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] }));
 };
 
 // ── D3. libSQL: declare the base type; take the write lock at BEGIN ──────────

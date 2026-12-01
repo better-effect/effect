@@ -15,7 +15,6 @@ Exit codes:
 7 internal error of the tool
 
 Rules of the migrate-from-effect preset:
-- airlock-transient-safe
 - explicit-return-type
 - explicit-scope-exit
 - forward-signal
@@ -33,6 +32,7 @@ Rules of the migrate-from-effect preset:
 - migrate-resources
 - migrate-run
 - migrate-schedule
+- migrate-schema
 - migrate-services
 - migrate-tagged-error
 - migrate-time
@@ -41,10 +41,11 @@ Rules of the migrate-from-effect preset:
 - no-ambient-deps
 - no-catch-all-in-op
 - no-detached-work
+- no-duplicate-error-name
 - no-duration-string
 - no-effect-data-shape
 - no-effect-import
-- no-empty-catch
+- no-empty
 - no-escaping-lease-value
 - no-fail-without-return
 - no-floating-op
@@ -58,30 +59,31 @@ Rules of the migrate-from-effect preset:
 - no-leaked-secret
 - no-manual-release
 - no-misused-promises
+- no-name-class-mismatch
 - no-namespace
 - no-nested-run
-- no-nonexhaustive-tag-switch
+- no-nonexhaustive-switch
 - no-orphan-promise
 - no-pipe-chains
 - no-platform-duplicate
 - no-promise-all-in-op
 - no-raw-throwing-call
+- no-renamed-api
 - no-result-in-factory
 - no-shared-op-state
 - no-signal-swallow
 - no-suspicious-duration
-- no-tag-class-mismatch
-- no-throw-failure
+- no-throw-in-op
 - no-throwing-parse
 - no-unannotated-factory
 - no-unbounded-repeat
 - no-underscore-tag
 - no-unfiltered-retry
 - no-unmapped-failure
+- no-unsafe-transient
 - no-unused-deps
 - no-use-in-stream-callback
 - race-semantics
 - require-abandon-after
 - require-using
-- unique-tag
 - unwrap-at-edges

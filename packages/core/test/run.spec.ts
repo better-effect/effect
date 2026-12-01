@@ -13,7 +13,7 @@ Feature: core/run
     { kind: 'aborted', reason }
   and a failure, defect or aborted outcome carries an optional `errors` array that is absent when nothing was lost.
   The internal op call protocol (calling an op directly gives Promise<Result>, with defects and aborts as rejections) is not the public edge; it is described in the op feature.
-  Fixtures: class NotFound extends Tagged('NotFound')<{ message: string; id: string }> {}.
+  Fixtures: class NotFound extends NamedError('NotFound')<{ message: string; id: string }> {}.
   Helpers (RED-SPEC): a gate (a promise plus open and reject handles), a manual clock, a counting AbortSignal listener probe, an unhandled-rejection probe collecting process-level "unhandledRejection" events. Every scenario that has a body ignoring its signal opens its gate before the end, so no spec can hang.
   Ledger statements for B-Effect-coreconc01-06, B-Effect-coreconc01-58 and B-Result-coreother04-04 are pre-propagation (they name runOrThrow, OpFailure and "waits forever"): the scenarios below state the phase 3 behaviour with the same row ids.
 
@@ -102,7 +102,7 @@ Feature: core/run
   @B-Result-coreother04-04 @DL-27 @phase3 @cross-check
   Scenario: a validation failure of another unit surfaces as the error of the failure outcome
     # owned by the outcome unit (B-SchemaParser-schema05-04), restated only to fix the contract of run
-    Given an op that fails with a parse-error-like Tagged failure p
+    Given an op that fails with a parse-error-like NamedError failure p
     When I await run(op)
     Then it resolves { kind: 'failure', error: p } with p identical
 
@@ -293,14 +293,17 @@ import { settle } from '../src/outcome.ts';
 import { err, ok } from '../src/result.ts';
 import type { Result } from '../src/result.ts';
 import { run } from '../src/run.ts';
-import { Tagged } from '../src/tagged.ts';
+import { NamedError } from '../src/named-error.ts';
 import type { Op, RunContext } from '../src/types.ts';
 import { expectType, typeOnly } from './support/expect-type.ts';
 import { abortListenerCount } from './support/listeners.ts';
 import { manualClock } from './support/manual-clock.ts';
 import { deferred } from './support/deferred.ts';
 
-class NotFound extends Tagged('NotFound')<{ message: string; id: string }> {}
+class NotFound extends NamedError('NotFound')<{
+  message: string;
+  id: string;
+}> {}
 
 /** Cooperative scenarios must never hang: a spec-level limit in ms. */
 const COOPERATIVE_TIMEOUT = 3000;
@@ -523,13 +526,19 @@ describe('core/run', () => {
       return fail(failure);
     });
     const outcome = await run(settle(failed), {});
-    expect(outcome).toEqual({ kind: 'ok', value: { kind: 'failure', error: failure } });
+    expect(outcome).toEqual({
+      kind: 'ok',
+      value: { kind: 'failure', error: failure },
+    });
     const inner = outcome.kind === 'ok' ? outcome.value : undefined;
     expect(inner?.kind === 'failure' && Object.is(inner.error, failure)).toBe(true);
   });
 
   it('[B-Result-coreother04-04] a validation failure of another unit surfaces as the error of the failure outcome', async () => {
-    class ParseProblem extends Tagged('ParseProblem')<{ message: string; path: string }> {}
+    class ParseProblem extends NamedError('ParseProblem')<{
+      message: string;
+      path: string;
+    }> {}
     const problem = new ParseProblem({ message: 'bad field', path: 'a.b' });
     const outcome = await run(failing(problem));
     expect(outcome).toEqual({ kind: 'failure', error: problem });
@@ -701,7 +710,10 @@ describe('core/run', () => {
       const outcome = await running;
       expect(outcome).toEqual({ kind: 'aborted', reason });
       expect(outcome.kind === 'aborted' && Object.is(outcome.reason, reason)).toBe(true);
-      expect(await settled).toEqual({ kind: 'ok', value: { kind: 'aborted', reason } });
+      expect(await settled).toEqual({
+        kind: 'ok',
+        value: { kind: 'aborted', reason },
+      });
     },
     COOPERATIVE_TIMEOUT,
   );

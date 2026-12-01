@@ -43,6 +43,16 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = {
   'migrate-cache/autoMemo': 'Cache.makeWith',
   'migrate-cache/autoCacheGet': 'Cache.get',
   'migrate-cache/autoCacheMember': 'Cache.invalidate',
+  // T-1505 migrate-schema (one separate block)
+  'migrate-schema/autoAnnotate': 'Schema.annotate',
+  'migrate-schema/autoMissingKey': 'Schema.annotateKey',
+  'migrate-schema/autoSchemaType': 'Schema.Type',
+  'migrate-schema/autoErrorIssues': 'Schema.SchemaError',
+  'migrate-schema/autoIssueRead': 'SchemaIssue.makeFormatterStandardSchemaV1',
+  'migrate-schema/autoIssueFormat': 'SchemaIssue.makeFormatterStandardSchemaV1',
+  'migrate-schema/autoIssueFormatter': 'SchemaIssue.makeFormatterStandardSchemaV1',
+  'migrate-schema/autoSchemaError': 'Schema.SchemaError',
+  // end of the T-1505 block
 };
 
 /**

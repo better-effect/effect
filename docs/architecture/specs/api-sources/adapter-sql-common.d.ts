@@ -1,5 +1,5 @@
 /**
- * Shared SQL adapter contract — declarations common to `@better-effect/adapter-kysely` and
+ * Shared SQL integration contract — declarations common to `@better-effect/adapter-kysely` and
  * `@better-effect/adapter-drizzle` (API spec, phase 2 step 2; prose in adapter-sql-common.md).
  *
  * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/adapter-*` package ships.
@@ -12,16 +12,15 @@
  * Clean room (ST-46): written from the better-effect design docs and the behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * This file is not a published package. Each adapter re-exports these names from its own entry
+ * This file is not a published package. Each integration re-exports these names from its own entry
  * point and bundles its own copy (⚑ Q-API-sql-01): match failures by `name`, never by
- * `instanceof` across the two adapters (same rule as `ParseError`, schema.d.ts).
+ * `instanceof` across the two integrations (same rule as `ParseError`, schema.d.ts).
  *
- * Runtime exports defined here (re-exported by each adapter): 9 — the seven failure classes,
- * `toDbFailure`, `isTransient`. Type-only: 8 (`DbFailureFields`, `ConstraintFields`,
- * `DbFailureJson`, `DbFailure`, `TransientDbFailure`, `MaybeTagged`, `IsolationLevel`,
- * `TransactionOptions`).
+ * Runtime exports defined here (re-exported by each integration): 8 — the seven failure classes and
+ * `toDbFailure` (`isTransient` dropped 1 Dec, DL-92). Type-only: 7 (`DbFailureFields`, `ConstraintFields`,
+ * `DbFailureJson`, `DbFailure`, `TransientDbFailure`, `IsolationLevel`, `TransactionOptions`).
  */
-import type { TaggedError } from "./core.js";
+import type { NamedError } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Failure classes: seven flat tags (⚑ D-57 / Q-C29-02)
@@ -72,7 +71,7 @@ export type DbFailureJson<Tag extends string> = {
  * (socket errors, SQLSTATE class 08, server shutdown, too many connections, pool connect
  * timeout). Transient. A loss during COMMIT leaves the outcome unknown (S-sql-05, Q-API-sql-15).
  */
-export declare class ConnectionFailed extends Error implements TaggedError<"ConnectionFailed"> {
+export declare class ConnectionFailed extends Error implements NamedError<"ConnectionFailed"> {
   constructor(fields: DbFailureFields);
   readonly name: "ConnectionFailed";
   /** Safe to repeat (DL-54): an airlock may list this class in `transient`. */
@@ -83,7 +82,7 @@ export declare class ConnectionFailed extends Error implements TaggedError<"Conn
 }
 
 /** The database chose this transaction as a deadlock victim (pg 40P01, MySQL 1213, SQL Server 1205). Transient. */
-export declare class Deadlock extends Error implements TaggedError<"Deadlock"> {
+export declare class Deadlock extends Error implements NamedError<"Deadlock"> {
   constructor(fields: DbFailureFields);
   readonly name: "Deadlock";
   /** Safe to repeat (DL-54): an airlock may list this class in `transient`. Only on the airlock around the whole transaction, never on a statement-level one. */
@@ -94,7 +93,7 @@ export declare class Deadlock extends Error implements TaggedError<"Deadlock"> {
 }
 
 /** A serializable or snapshot transaction could not be serialised (SQLSTATE 40001). Retry the whole transaction. Transient. */
-export declare class SerializationFailure extends Error implements TaggedError<"SerializationFailure"> {
+export declare class SerializationFailure extends Error implements NamedError<"SerializationFailure"> {
   constructor(fields: DbFailureFields);
   readonly name: "SerializationFailure";
   /** Safe to repeat (DL-54): an airlock may list this class in `transient`. Only on the airlock around the whole transaction, never on a statement-level one. */
@@ -106,10 +105,10 @@ export declare class SerializationFailure extends Error implements TaggedError<"
 
 /**
  * A server-side or driver-side time limit ended the statement or a lock wait (statement
- * timeout, lock timeout, SQLite busy or locked). Not the core `Timeout` of `timeout(op, ms)`,
+ * timeout, lock timeout, SQLite busy or locked). Not the core `TimeoutError` of `timeout(op, ms)`,
  * which stays a separate tag (⚑ D-03). Transient.
  */
-export declare class DbTimeout extends Error implements TaggedError<"DbTimeout"> {
+export declare class DbTimeout extends Error implements NamedError<"DbTimeout"> {
   constructor(fields: DbFailureFields);
   readonly name: "DbTimeout";
   /** Safe to repeat (DL-54): an airlock may list this class in `transient`. */
@@ -120,7 +119,7 @@ export declare class DbTimeout extends Error implements TaggedError<"DbTimeout">
 }
 
 /** A unique or primary-key constraint rejected the write. Not transient. */
-export declare class UniqueViolation extends Error implements TaggedError<"UniqueViolation"> {
+export declare class UniqueViolation extends Error implements NamedError<"UniqueViolation"> {
   constructor(fields: ConstraintFields);
   readonly name: "UniqueViolation";
   readonly cause: unknown;
@@ -130,7 +129,7 @@ export declare class UniqueViolation extends Error implements TaggedError<"Uniqu
 }
 
 /** Any other integrity constraint rejected the write: foreign key, not null, check, exclusion. Not transient. */
-export declare class ConstraintViolation extends Error implements TaggedError<"ConstraintViolation"> {
+export declare class ConstraintViolation extends Error implements NamedError<"ConstraintViolation"> {
   constructor(fields: ConstraintFields);
   readonly name: "ConstraintViolation";
   readonly cause: unknown;
@@ -144,7 +143,7 @@ export declare class ConstraintViolation extends Error implements TaggedError<"C
  * permission, authentication, data errors, unknown codes, non-driver errors).
  * Not transient.
  */
-export declare class DbError extends Error implements TaggedError<"DbError"> {
+export declare class DbError extends Error implements NamedError<"DbError"> {
   constructor(fields: DbFailureFields);
   readonly name: "DbError";
   readonly cause: unknown;
@@ -152,7 +151,7 @@ export declare class DbError extends Error implements TaggedError<"DbError"> {
   toJSON(): DbFailureJson<"DbError">;
 }
 
-/** The flat union every adapter op can fail with (C20 convention: no wrapper, no reason field). */
+/** The flat union every integration op can fail with (C20 convention: no wrapper, no reason field). */
 export type DbFailure =
   | ConnectionFailed
   | Deadlock
@@ -162,11 +161,11 @@ export type DbFailure =
   | ConstraintViolation
   | DbError;
 
-/** The four tags `isTransient` accepts. */
+/** The four classes that carry the `transient` flag (DL-54); retry them by name (DL-92). */
 export type TransientDbFailure = ConnectionFailed | Deadlock | SerializationFailure | DbTimeout;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 2. Classifier and predicate
+// 2. Classifier
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -183,28 +182,16 @@ export type TransientDbFailure = ConnectionFailed | Deadlock | SerializationFail
  */
 export declare function toDbFailure(cause: unknown): DbFailure;
 
-/**
- * What `isTransient` accepts: any object that may carry a `name` (every `Tagged` failure, a
- * decoded wire object). A weak type on purpose: a value type with no `name` (a row, a number, a
- * `Response`) is rejected by the compiler, so `retryIf: isTransient` does not type-check
- * (⚑ Q-API-sql-11). For a caught `unknown`, classify first: `isTransient(toDbFailure(e))`.
+/*
+ * `isTransient` and its parameter type `MaybeTagged` were dropped 1 Dec (DL-92, Q-P3-41): retry
+ * safety comes from separate error classes. Retry the transaction-conflict classes by name,
+ * `retry(transaction(body), { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] })`;
+ * the recipe's code table picks the class. `ConnectionFailed` is not in that list on purpose: a
+ * `COMMIT` that lost its connection may have committed (Effect's own guidance says the same).
  */
-export type MaybeTagged = { readonly name?: unknown };
-
-/**
- * True for `ConnectionFailed`, `Deadlock`, `SerializationFailure` and `DbTimeout`, false for
- * every other value. Reads `name` only, so it works on a failure from another adapter copy and
- * on a decoded wire object (B-toDbFailure-misc02-08).
- *
- * It is an error predicate: pass it as `retryOnError`, never as `retryIf` (`retryIf` sees
- * successful values; schedule.d.ts). ⚑ Q-B-misc02-11.
- *
- *     retry(transaction(transfer(t)), { times: 3, retryOnError: isTransient })
- */
-export declare function isTransient(failure: MaybeTagged): failure is TransientDbFailure;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 3. Transaction options shared by both adapters
+// 3. Transaction options shared by both integrations
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Isolation levels both builders accept on every dialect that supports them. */

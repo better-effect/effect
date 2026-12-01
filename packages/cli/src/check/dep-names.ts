@@ -16,7 +16,7 @@ import type { Ports } from '../ports.ts';
 import type { CheckFinding, ProjectInfo } from '../types.ts';
 
 /** Finding id of the whole-program dep-name check (DL-47). */
-export const DEP_NAMES_RULE = '@better-effect/consistent-dep-names';
+export const DEP_NAMES_RULE = '@better-effect/no-conflicting-dep-names';
 
 /** Name of the op builder whose type argument is the spec. */
 const OP_BUILDER = 'op';

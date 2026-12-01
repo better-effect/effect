@@ -1,4 +1,4 @@
-import { Tagged, op, run } from '@better-effect/core';
+import { NamedError, op, run } from '@better-effect/core';
 
 // There is no logger package: the op asks for a small log port as a dep.
 interface LogPort {
@@ -6,7 +6,7 @@ interface LogPort {
   error(message: string, cause: Error): void;
 }
 
-class Boom extends Tagged('boom')<{ readonly message: string }> {}
+class Boom extends NamedError('boom')<{ readonly message: string }> {}
 
 const risky = op<{ errors: Boom }>('risky')(async (c) => c.fail(new Boom({ message: 'boom' })));
 

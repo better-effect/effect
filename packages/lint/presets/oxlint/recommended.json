@@ -8,13 +8,13 @@
   "rules": {
     "@better-effect/no-floating-op": "error",
     "@better-effect/forward-signal": "error",
-    "@better-effect/no-nonexhaustive-tag-switch": "warn",
-    "@better-effect/unique-tag": "error",
+    "@better-effect/no-nonexhaustive-switch": "warn",
+    "@better-effect/no-duplicate-error-name": "error",
     "@better-effect/no-fail-without-return": "error",
-    "@better-effect/no-throw-failure": "error",
+    "@better-effect/no-throw-in-op": "error",
     "@better-effect/no-nested-run": "error",
     "@better-effect/no-instanceof-failure": "error",
-    "@better-effect/no-tag-class-mismatch": "error",
+    "@better-effect/no-name-class-mismatch": "error",
     "@better-effect/no-ignored-outcome": "warn",
     "@better-effect/no-signal-swallow": "warn",
     "@better-effect/no-promise-all-in-op": "warn",
@@ -36,7 +36,6 @@
     "@better-effect/no-floating-spawn": "error",
     "@better-effect/no-detached-work": "error",
     "@better-effect/loop-checks-signal": "warn",
-    "@better-effect/no-empty-catch": "error",
     "@better-effect/no-catch-all-in-op": "error",
     "@better-effect/no-shared-op-state": "warn",
     "@better-effect/name-your-ops": "error",
@@ -44,14 +43,21 @@
     "@better-effect/no-pipe-chains": "error",
     "@better-effect/max-wrapper-depth": "error",
     "@better-effect/no-platform-duplicate": "error",
-    "@better-effect/airlock-transient-safe": "error",
+    "@better-effect/no-unsafe-transient": "error",
     "@better-effect/no-raw-throwing-call": "warn",
     "@better-effect/explicit-scope-exit": "error",
     "@better-effect/no-instant-network-retry": "warn",
     "@better-effect/no-duration-string": "error",
     "@better-effect/no-effect-data-shape": "error",
     "@better-effect/unwrap-at-edges": "error",
+    "@better-effect/no-renamed-api": "error",
     "@better-effect/no-underscore-tag": "error",
-    "@better-effect/no-unused-deps": "warn"
+    "@better-effect/no-unused-deps": "warn",
+    "no-empty": [
+      "error",
+      {
+        "allowEmptyCatch": false
+      }
+    ]
   }
 }

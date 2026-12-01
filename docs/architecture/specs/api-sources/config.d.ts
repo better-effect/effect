@@ -17,7 +17,7 @@
  * In the spec the imports below read `from "@better-effect/core"` and `from "@better-effect/schema"`.
  */
 
-import type { Op, TaggedError } from "./core.js";
+import type { Op, NamedError } from "./core.js";
 import type { InferInput, InferOutput, Issue, StandardSchema } from "./schema.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -135,7 +135,7 @@ export interface ConfigIssue extends Issue {
  * - Wire form (`toJSON`): `{ name, issues }` (⚑ D-24). Recognise it by `e.name === 'ConfigError'`,
  *   never by `instanceof` (two installed copies).
  */
-export declare class ConfigError extends Error implements TaggedError<"ConfigError"> {
+export declare class ConfigError extends Error implements NamedError<"ConfigError"> {
   constructor(fields: { readonly issues: readonly ConfigIssue[]; readonly cause?: unknown; readonly message?: string });
   readonly name: "ConfigError";
   readonly issues: readonly ConfigIssue[];

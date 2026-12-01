@@ -18,6 +18,7 @@ import { enclosingSpecEdits } from './migrate-run/enclosing-spec.ts';
 import type { Rewrite } from './migrate-run/enclosing-spec.ts';
 import { declarationOf, isFactoryDeps } from './migrate-run/factory-deps.ts';
 import type { FactoryEnv } from './migrate-run/factory-deps.ts';
+import { matchEdgeRewrite } from './migrate-run/match-edge.ts';
 import { flippedFailureTag, flippedTagEdits } from './migrate-run/flip-tag.ts';
 import { descendantsOf, identifierName } from './migrate-services/edits.ts';
 import { countRunMaps, planWiring } from './migrate-run/wire-hoist.ts';
@@ -286,6 +287,21 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         : replaceFix(rangeOf(awaited), `${unwrapName()}(await ${text})`);
     };
 
+    const isMatchCall = (operand: NodeRecord): boolean =>
+      operand['type'] === 'CallExpression' &&
+      isMember(effectMemberOf(operand['callee'], bindings), 'Effect', 'match');
+
+    /** A run of `Effect.match(...)`: a branch on the result kind at an async edge, else reported only (T-1596). */
+    const checkMatchRun = (call: NodeRecord, operand: NodeRecord): void => {
+      const rewrite = matchEdgeRewrite(call, operand, { sourceCode: context.sourceCode, runOf });
+      const node = asNode(awaitedOf(call) ?? call);
+      context.report({
+        node,
+        messageId: 'autoRun',
+        ...(rewrite === undefined ? {} : { fix: replaceFix(rewrite.range, rewrite.text) }),
+      });
+    };
+
     /** `Effect.runPromise(operand)`: a flipped operand in a test reads the failure, else the run is unwrapped. */
     const checkRunPromise = (call: NodeRecord, operand: NodeRecord, text: string): void => {
       const awaited = awaitedOf(call);
@@ -296,6 +312,10 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       const node = asNode(awaited ?? call);
       if (pendingIn(call)) {
         context.report({ node, messageId: 'autoRun' });
+        return;
+      }
+      if (isMatchCall(operand)) {
+        checkMatchRun(call, operand);
         return;
       }
       context.report({ node, messageId: 'autoRun', fix: runPromiseFix(call, awaited, text) });

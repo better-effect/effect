@@ -142,7 +142,7 @@ export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>)
     const rc = (seen as { value: Rc }).value;
     const start = rc.now();
     for (let attempt = 1; ; attempt += 1) {
-      const result = await target(deps, ctx);
+      const result = await target(deps, { ...ctx, attempt });
       if (result.kind === 'defect' || result.kind === 'aborted') return result;
       if (!(await wantsAgain(result, options))) return result;
       if (times !== undefined && attempt > times) return result;

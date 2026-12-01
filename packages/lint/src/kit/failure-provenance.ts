@@ -176,15 +176,19 @@ export function isCertainFailureRead(member: NodeRecord, names: CoreNames): bool
   return isComparedRead(member) && isFailureValue(member['object'], names);
 }
 
-/** Shape C: the class extends `Error` or core `Tagged('X')` (with or without the trailing call). */
+function isNamedErrorName(name: string | undefined): boolean {
+  return name === 'NamedError' || name === 'Tagged';
+}
+
+/** Shape C: the class extends `Error` or core `NamedError('X')` (or its old name `Tagged`) (with or without the trailing call). */
 export function isErrorOrTaggedClass(cls: NodeRecord | undefined, names: CoreNames): boolean {
   const base = cls?.['superClass'];
   if (!isRecord(base)) return false;
   if (base['type'] === 'Identifier') return base['name'] === 'Error';
   if (base['type'] !== 'CallExpression') return false;
   const callee = base['callee'];
-  if (coreExportOf(callee, names) === 'Tagged') return true;
-  return isRecord(callee) && coreExportOf(callee['callee'], names) === 'Tagged';
+  if (isNamedErrorName(coreExportOf(callee, names))) return true;
+  return isRecord(callee) && isNamedErrorName(coreExportOf(callee['callee'], names));
 }
 
 /** Offsets and text that rename the `_tag` key of a member access to `name`, keeping everything before the key. */

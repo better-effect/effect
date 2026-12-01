@@ -25,7 +25,7 @@ Background:
   Given the rule `yagni-effect/no-catch-all-in-op` is enabled at severity error
   And the file under lint is `src/sample.ts`
   And the host is any of oxlint, ESLint 10 or rslint
-  And `op` and `Tagged` are imported from `@better-effect/core` in every source below
+  And `op` and `NamedError` are imported from `@better-effect/core` in every source below
 ```
 
 ```gherkin
@@ -37,8 +37,8 @@ Scenario: `try { await use(a) } catch (e) { return fail(...) }` in an op body is
   And no fix and no suggestion is offered
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class Upstream extends Tagged('Upstream')<{ reason: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class Upstream extends NamedError('Upstream')<{ reason: string }> {}
 const fetchA = op()(async () => 1);
 export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {
   try {
@@ -58,8 +58,8 @@ Scenario: a `.catch(...)` callback that returns `fail(...)` is reported on the `
   And it reports `catchAllToFailure` at 8:6 covering "catch"
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class Upstream extends Tagged('Upstream')<{ reason: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class Upstream extends NamedError('Upstream')<{ reason: string }> {}
 const fetchA = op()(async () => 1);
 export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {
   const a = await use(fetchA).catch(() => fail(new Upstream({ reason: 'a' })));
@@ -82,8 +82,8 @@ Scenario: exceptional, a catch without a parameter and a context identifier `ctx
   And it reports `catchAllToFailure` at 14:5 covering "catch"
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class Upstream extends Tagged('Upstream')<{}> {}
+import { NamedError, op } from '@better-effect/core';
+class Upstream extends NamedError('Upstream')<{}> {}
 const fetchA = op()(async () => 1);
 export const first = op<{ errors: Upstream }>()(async ({ use, fail }) => {
   try {
@@ -110,8 +110,8 @@ Scenario: valid, a catch that narrows the error before `fail` and rethrows the r
   Then it reports nothing
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class Upstream extends Tagged('Upstream')<{ reason: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class Upstream extends NamedError('Upstream')<{ reason: string }> {}
 const fetchA = op()(async () => 1);
 export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {
   try {
@@ -136,8 +136,8 @@ Scenario: valid, a catch that rethrows, a catch that only logs, and a bare `fail
   Then it reports nothing
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class Upstream extends Tagged('Upstream')<{}> {}
+import { NamedError, op } from '@better-effect/core';
+class Upstream extends NamedError('Upstream')<{}> {}
 const fetchA = op()(async () => 1);
 export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {
   try {
@@ -187,8 +187,8 @@ Scenario: valid, a nested helper function and an airlock callback inside an op b
   Then it reports nothing
 ```
 ```ts
-import { Tagged, airlock, op } from '@better-effect/core';
-class Upstream extends Tagged('Upstream')<{}> {}
+import { NamedError, airlock, op } from '@better-effect/core';
+class Upstream extends NamedError('Upstream')<{}> {}
 declare function risky(): Promise<number>;
 const io = airlock({ classify: (e: unknown) => e });
 export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {
@@ -246,8 +246,8 @@ Scenario: same output in all hosts
   Then oxlint, ESLint 10 and rslint report `catchAllToFailure` at 7:5 covering "catch" with the same message text
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class Offline extends Tagged('Offline')<{}> {}
+import { NamedError, op } from '@better-effect/core';
+class Offline extends NamedError('Offline')<{}> {}
 declare function ping(): Promise<number>;
 export const check = op<{ errors: Offline }>()(async ({ fail }) => {
   try {
@@ -279,8 +279,8 @@ Scenario: the catch-all in a `try` offers a suggestion that narrows by `e.name`
   And applying it inserts the narrowing line before `return fail(...)`
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class Upstream extends Tagged('Upstream')<{ reason: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class Upstream extends NamedError('Upstream')<{ reason: string }> {}
 const fetchA = op()(async () => 1);
 export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {
   try {
@@ -291,8 +291,8 @@ export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {
 });
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class Upstream extends Tagged('Upstream')<{ reason: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class Upstream extends NamedError('Upstream')<{ reason: string }> {}
 const fetchA = op()(async () => 1);
 export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {
   try {
@@ -313,8 +313,8 @@ Scenario: exceptional, a catch without a parameter gets one named `error` with t
   And applying `narrowByName` writes `catch (error)` and the narrowing line on `error`
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class Upstream extends Tagged('Upstream')<{}> {}
+import { NamedError, op } from '@better-effect/core';
+class Upstream extends NamedError('Upstream')<{}> {}
 const fetchA = op()(async () => 1);
 export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {
   try {
@@ -325,8 +325,8 @@ export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {
 });
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class Upstream extends Tagged('Upstream')<{}> {}
+import { NamedError, op } from '@better-effect/core';
+class Upstream extends NamedError('Upstream')<{}> {}
 const fetchA = op()(async () => 1);
 export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {
   try {
@@ -348,8 +348,8 @@ Scenario: a `.catch` callback with a block body gets the suggestion, an expressi
   And applying the second suggestion inserts the narrowing line in the callback block
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class Upstream extends Tagged('Upstream')<{}> {}
+import { NamedError, op } from '@better-effect/core';
+class Upstream extends NamedError('Upstream')<{}> {}
 const fetchA = op()(async () => 1);
 export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {
   const a = await use(fetchA).catch(() => fail(new Upstream()));
@@ -361,8 +361,8 @@ export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {
 });
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class Upstream extends Tagged('Upstream')<{}> {}
+import { NamedError, op } from '@better-effect/core';
+class Upstream extends NamedError('Upstream')<{}> {}
 const fetchA = op()(async () => 1);
 export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {
   const a = await use(fetchA).catch(() => fail(new Upstream()));
@@ -423,8 +423,8 @@ Scenario: valid, a catch that narrows by `e.name`, by `e['name']`, or by the leg
   Then it reports nothing
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class Upstream extends Tagged('Upstream')<{}> {}
+import { NamedError, op } from '@better-effect/core';
+class Upstream extends NamedError('Upstream')<{}> {}
 const fetchA = op()(async () => 1);
 export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {
   try {
@@ -459,8 +459,8 @@ Scenario: exceptional, a spread of the caught value into the failure does not co
   Then it reports `catchAllToFailure` at 7:5 covering "catch" with `narrowByName`
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class Upstream extends Tagged('Upstream')<{ reason: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class Upstream extends NamedError('Upstream')<{ reason: string }> {}
 const fetchA = op()(async () => 1);
 export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {
   try {
@@ -484,8 +484,8 @@ import { noCatchAllInOpRule } from '../../src/rules/no-catch-all-in-op.ts';
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const HEAD = [
-  "import { Tagged, op } from '@better-effect/core';",
-  "class Upstream extends Tagged('Upstream')<{ reason: string }> {}",
+  "import { NamedError, op } from '@better-effect/core';",
+  "class Upstream extends NamedError('Upstream')<{ reason: string }> {}",
   'const fetchA = op()(async () => 1);',
 ];
 const NARROW = (name: string): string =>
@@ -522,8 +522,8 @@ const trySuggested = lines(
 );
 
 const validNarrowCode = lines(
-  "import { Tagged, op } from '@better-effect/core';",
-  "class Upstream extends Tagged('Upstream')<{ reason: string }> {}",
+  "import { NamedError, op } from '@better-effect/core';",
+  "class Upstream extends NamedError('Upstream')<{ reason: string }> {}",
   'const fetchA = op()(async () => 1);',
   'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
   '  try {',
@@ -541,8 +541,8 @@ const validNarrowCode = lines(
 );
 
 const validRethrowCode = lines(
-  "import { Tagged, op } from '@better-effect/core';",
-  "class Upstream extends Tagged('Upstream')<{}> {}",
+  "import { NamedError, op } from '@better-effect/core';",
+  "class Upstream extends NamedError('Upstream')<{}> {}",
   'const fetchA = op()(async () => 1);',
   'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
   '  try {',
@@ -566,8 +566,8 @@ const validRethrowCode = lines(
 );
 
 const bothCatchCode = lines(
-  "import { Tagged, op } from '@better-effect/core';",
-  "class Upstream extends Tagged('Upstream')<{ reason: string }> {}",
+  "import { NamedError, op } from '@better-effect/core';",
+  "class Upstream extends NamedError('Upstream')<{ reason: string }> {}",
   'const fetchA = op()(async () => 1);',
   'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
   "  const a = await use(fetchA).catch(() => fail(new Upstream({ reason: 'a' })));",
@@ -582,8 +582,8 @@ const bothCatchCode = lines(
 );
 
 const ctxCatchCode = lines(
-  "import { Tagged, op } from '@better-effect/core';",
-  "class Upstream extends Tagged('Upstream')<{}> {}",
+  "import { NamedError, op } from '@better-effect/core';",
+  "class Upstream extends NamedError('Upstream')<{}> {}",
   'const fetchA = op()(async () => 1);',
   'export const first = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
   '  try {',
@@ -632,8 +632,8 @@ const valid: ValidCase[] = [
   {
     name: '[no-catch-all-in-op] valid, a nested helper function and an airlock callback inside an op body are not judged',
     code: lines(
-      "import { Tagged, airlock, op } from '@better-effect/core';",
-      "class Upstream extends Tagged('Upstream')<{}> {}",
+      "import { NamedError, airlock, op } from '@better-effect/core';",
+      "class Upstream extends NamedError('Upstream')<{}> {}",
       'declare function risky(): Promise<number>;',
       'const io = airlock({ classify: (e: unknown) => e });',
       'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
@@ -680,8 +680,8 @@ const valid: ValidCase[] = [
   {
     name: "[no-catch-all-in-op] valid, a catch that narrows by `e.name`, by `e['name']`, or by the legacy `e._tag` is silent",
     code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class Upstream extends Tagged('Upstream')<{}> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class Upstream extends NamedError('Upstream')<{}> {}",
       'const fetchA = op()(async () => 1);',
       'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
       '  try {',
@@ -715,8 +715,8 @@ const invalid: InvalidCase[] = [
   {
     name: '[no-catch-all-in-op] `try { await use(a) } catch (e) { return fail(...) }` in an op body is reported on the catch clause',
     code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class Upstream extends Tagged('Upstream')<{ reason: string }> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class Upstream extends NamedError('Upstream')<{ reason: string }> {}",
       'const fetchA = op()(async () => 1);',
       'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
       '  try {',
@@ -757,8 +757,8 @@ const invalid: InvalidCase[] = [
   {
     name: '[no-catch-all-in-op] same output in all hosts',
     code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class Offline extends Tagged('Offline')<{}> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class Offline extends NamedError('Offline')<{}> {}",
       'declare function ping(): Promise<number>;',
       'export const check = op<{ errors: Offline }>()(async ({ fail }) => {',
       '  try {',
@@ -773,8 +773,8 @@ const invalid: InvalidCase[] = [
         7,
         5,
         lines(
-          "import { Tagged, op } from '@better-effect/core';",
-          "class Offline extends Tagged('Offline')<{}> {}",
+          "import { NamedError, op } from '@better-effect/core';",
+          "class Offline extends NamedError('Offline')<{}> {}",
           'declare function ping(): Promise<number>;',
           'export const check = op<{ errors: Offline }>()(async ({ fail }) => {',
           '  try {',
@@ -793,8 +793,8 @@ const invalid: InvalidCase[] = [
   {
     name: '[no-catch-all-in-op] exceptional, a catch without a parameter gets one named `error` with the suggestion',
     code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class Upstream extends Tagged('Upstream')<{}> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class Upstream extends NamedError('Upstream')<{}> {}",
       'const fetchA = op()(async () => 1);',
       'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
       '  try {',
@@ -809,8 +809,8 @@ const invalid: InvalidCase[] = [
         7,
         5,
         lines(
-          "import { Tagged, op } from '@better-effect/core';",
-          "class Upstream extends Tagged('Upstream')<{}> {}",
+          "import { NamedError, op } from '@better-effect/core';",
+          "class Upstream extends NamedError('Upstream')<{}> {}",
           'const fetchA = op()(async () => 1);',
           'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
           '  try {',
@@ -829,8 +829,8 @@ const invalid: InvalidCase[] = [
   {
     name: '[no-catch-all-in-op] a `.catch` callback with a block body gets the suggestion, an expression body does not',
     code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class Upstream extends Tagged('Upstream')<{}> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class Upstream extends NamedError('Upstream')<{}> {}",
       'const fetchA = op()(async () => 1);',
       'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
       '  const a = await use(fetchA).catch(() => fail(new Upstream()));',
@@ -847,8 +847,8 @@ const invalid: InvalidCase[] = [
         7,
         6,
         lines(
-          "import { Tagged, op } from '@better-effect/core';",
-          "class Upstream extends Tagged('Upstream')<{}> {}",
+          "import { NamedError, op } from '@better-effect/core';",
+          "class Upstream extends NamedError('Upstream')<{}> {}",
           'const fetchA = op()(async () => 1);',
           'export const load = op<{ errors: Upstream }>()(async ({ use, fail }) => {',
           '  const a = await use(fetchA).catch(() => fail(new Upstream()));',

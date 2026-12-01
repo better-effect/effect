@@ -252,6 +252,7 @@ const RULE_IDS: ReadonlySet<RuleId> = new Set<RuleId>([
   'migrate-run',
   'migrate-resources',
   'migrate-logging',
+  'migrate-schema',
 ]);
 const GROUP_IDS: ReadonlySet<string> = new Set([
   ...Array.from({ length: 31 }, (_, i) => `MG-${String(i + 1).padStart(2, '0')}`),
@@ -266,7 +267,7 @@ const IMPORT_LEVEL = 'IL';
 const RETIRED_NAMES: readonly string[] = ['runOrThrow', 'fromPromise'];
 const WAVE_A_CORE_NAMES: readonly string[] = [
   'DEFAULT_RELEASE_DEADLINE_MS',
-  'Tagged',
+  'NamedError',
   'Timeout',
   'airlock',
   'all',
@@ -723,7 +724,11 @@ function parseSource(source: string): readonly CitedLine[] {
     }
     bundle = match[1] ?? bundle;
     const from = Number(match[2]);
-    cited.push({ bundle, from, to: match[3] === undefined ? from : Number(match[3]) });
+    cited.push({
+      bundle,
+      from,
+      to: match[3] === undefined ? from : Number(match[3]),
+    });
   }
   return cited;
 }

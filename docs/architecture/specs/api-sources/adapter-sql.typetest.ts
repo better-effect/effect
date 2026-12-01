@@ -17,7 +17,7 @@ import type { DrizzleD1Database } from "drizzle-orm/d1";
 import type { ResultSet } from "@libsql/client";
 import { eq } from "drizzle-orm";
 
-import { Tagged, op, recover, type Op } from "./core.js";
+import { NamedError, op, recover, type Op } from "./core.js";
 import { retry } from "./schedule.js";
 import * as K from "./adapter-kysely.js";
 import * as D from "./adapter-drizzle.js";
@@ -31,8 +31,8 @@ interface DB {
 }
 type KDb = Kysely<DB>;
 type User = { id: number; email: string };
-class NotFound extends Tagged("NotFound")<{ id: number }> {}
-class EmailTaken extends Tagged("EmailTaken")<{ email: string }> {}
+class NotFound extends NamedError("NotFound")<{ id: number }> {}
+class EmailTaken extends NamedError("EmailTaken")<{ email: string }> {}
 
 // K1. `query` infers DB from the enclosing `use`: rows are typed, unknown tables are errors.
 export const kGetUser = (id: number) =>
@@ -63,15 +63,15 @@ declare const mailOnly: Op<void, never, { mailer: { send(to: string): Promise<vo
 // @ts-expect-error K4: no `db` in the body's deps
 K.transaction(mailOnly);
 
-// K5. `isTransient` is an error predicate: fine as `retryOnError`, a compile error as `retryIf`.
-retry(kTx, { times: 3, retryOnError: K.isTransient });
-// @ts-expect-error K5: `retryIf` receives the User value, which has no `name`
-retry(kTx, { times: 3, retryIf: K.isTransient });
+// K5. Retry safety by class (DL-92): the transaction-conflict classes are retried by name.
+retry(kTx, { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] });
+// @ts-expect-error K5: `isTransient` was dropped (DL-92)
+void K.isTransient;
 
-// K6. `isTransient` narrows; `recover` removes a handled database tag.
+// K6. Names narrow; `recover` removes a handled database tag.
 declare const someFailure: K.DbFailure | NotFound;
-if (K.isTransient(someFailure)) {
-  expectType<Equal<typeof someFailure, K.TransientDbFailure>>();
+if (someFailure.name === "Deadlock") {
+  expectType<Equal<typeof someFailure, K.Deadlock>>();
 }
 const kInsert = (email: string) =>
   op<{ errors: K.DbFailure; deps: { db: KDb } }>("kInsert")(async ({ use }) =>
@@ -91,8 +91,6 @@ expectType<Equal<typeof uvJson, K.DbFailureJson<"UniqueViolation">>>();
 new K.Deadlock({ cause: 1, constraint: "x" });
 const classified: K.DbFailure = K.toDbFailure(new Error("boom"));
 void classified;
-// @ts-expect-error K7: a caught `unknown` must be classified before `isTransient`
-K.isTransient(undefined as unknown);
 
 // ── Drizzle ──────────────────────────────────────────────────────────────────
 const users = pgTable("users", { id: serial("id").primaryKey(), email: text("email").notNull() });
@@ -169,9 +167,9 @@ const dAll = D.query((db: PgDb) => db.select().from(users));
 expectType<Equal<typeof dAll, Op<{ id: number; email: string }[], D.DbFailure, D.DrizzleDeps<PgDb>>>>();
 
 // D8. Retry spelling, same as Kysely.
-retry(dTx, { times: 3, retryOnError: D.isTransient });
-// @ts-expect-error D8: `retryIf` receives the row value
-retry(dTx, { times: 3, retryIf: D.isTransient });
+retry(dTx, { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] });
+// @ts-expect-error D8: a name that is not a failure of the body
+retry(dTx, { times: 3, retryOnError: ["NotAFailure"] });
 
 // D9. Options a nested call or a dialect cannot use are run-time defects, not types; the
 // option object itself is checked.

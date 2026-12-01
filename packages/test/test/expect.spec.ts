@@ -91,18 +91,21 @@ Scenario: works in any runner
 Unit tests are generated from this BDD description.
 */
 import { describe, expect, it } from '@rstest/core';
-import { op, run, Tagged } from '@better-effect/core';
+import { op, run, NamedError } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { expectFailure, expectOk } from '../src/index.ts';
 
-const NotFoundBase = Tagged('NotFound');
-class NotFound extends NotFoundBase<{ readonly id: string; readonly message?: string }> {
+const NotFoundBase = NamedError('NotFound');
+class NotFound extends NotFoundBase<{
+  readonly id: string;
+  readonly message?: string;
+}> {
   constructor(fields: { readonly id: string }) {
     super({ ...fields, message: `no such id ${fields.id}` });
   }
 }
 
-const BusyBase = Tagged('Busy');
+const BusyBase = NamedError('Busy');
 /** A Busy failure whose message is empty. */
 class Busy extends BusyBase<{ readonly message?: string }> {
   constructor() {
@@ -110,9 +113,9 @@ class Busy extends BusyBase<{ readonly message?: string }> {
   }
 }
 /** A Busy failure with the default message, which equals the tag. */
-class BusyDefault extends Tagged('Busy') {}
+class BusyDefault extends NamedError('Busy') {}
 
-class SecretWriteFailed extends Tagged('SecretWriteFailed') {}
+class SecretWriteFailed extends NamedError('SecretWriteFailed') {}
 
 function failed<E>(error: E): Result<never, E> {
   return { kind: 'failure', error };

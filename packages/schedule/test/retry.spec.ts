@@ -215,7 +215,7 @@ Scenario: router delivery retries only the retryable failure once with a 250 ms 
 
 Unit tests are generated from this BDD description.
 */
-import { op, run, Tagged } from '@better-effect/core';
+import { op, run, NamedError } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
@@ -252,9 +252,9 @@ function throttled(retryAfter: unknown): Throttled {
   return { name: 'Throttled', retryAfter };
 }
 
-class SourceDown extends Tagged('SourceDown') {}
-class Busy extends Tagged('Busy') {}
-class Other extends Tagged('Other') {}
+class SourceDown extends NamedError('SourceDown') {}
+class Busy extends NamedError('Busy') {}
+class Other extends NamedError('Other') {}
 type Tagged3 = SourceDown | Busy | Other;
 
 const pause = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
@@ -386,7 +386,10 @@ describe('schedule/retry', () => {
 
     const rejecting = scripted(sequence([failWith(fail(1))]));
     const rejected = await run(
-      retry(rejecting.op, { times: 3, retryOnError: () => Promise.reject(boom) }),
+      retry(rejecting.op, {
+        times: 3,
+        retryOnError: () => Promise.reject(boom),
+      }),
     );
     expect(rejecting.runs()).toBe(1);
     expect(rejected.kind === 'defect' && rejected.defect).toBe(boom);
@@ -557,7 +560,9 @@ describe('schedule/retry', () => {
     await driven(
       unlimited,
       run(
-        retry(thirty.op, { policy: (info) => (info.attempt < 30 ? 0 : undefined) }),
+        retry(thirty.op, {
+          policy: (info) => (info.attempt < 30 ? 0 : undefined),
+        }),
         {},
         { clock: unlimited },
       ),
@@ -629,7 +634,10 @@ describe('schedule/retry', () => {
     const firstWait = async (
       retryAfter: unknown,
       options: { readonly delay?: number },
-    ): Promise<{ readonly waits: readonly number[]; readonly runs: number }> => {
+    ): Promise<{
+      readonly waits: readonly number[];
+      readonly runs: number;
+    }> => {
       const c = fakeClock();
       const target = scripted(sequence([failWith(throttled(retryAfter)), succeed('through')]));
       const work = run(retry(target.op, { times: 1, ...options }), {}, { clock: c });
@@ -741,7 +749,10 @@ describe('schedule/retry', () => {
         250,
       );
       expect(both.runs()).toBe(2);
-      expect(second).toEqual({ kind: 'ok', value: { status: 503, retryable: true } });
+      expect(second).toEqual({
+        kind: 'ok',
+        value: { status: 503, retryable: true },
+      });
 
       typeOnly(() => {
         const typed: Op<Sent> = retry(s.op, { times: 1 });
@@ -804,10 +815,14 @@ describe('schedule/retry', () => {
     });
 
     it('[B-Effect-coreconc01-38] router delivery retries only the retryable failure once with a 250 ms wait', async () => {
-      class RetryableOutcome extends Tagged('RetryableOutcome') {}
-      class PermanentOutcome extends Tagged('PermanentOutcome') {}
+      class RetryableOutcome extends NamedError('RetryableOutcome') {}
+      class PermanentOutcome extends NamedError('PermanentOutcome') {}
       type Delivery = RetryableOutcome | PermanentOutcome;
-      const options = { times: 1, delay: 250, retryOnError: 'RetryableOutcome' } as const;
+      const options = {
+        times: 1,
+        delay: 250,
+        retryOnError: 'RetryableOutcome',
+      } as const;
 
       const clock = fakeClock();
       const flaky = scripted<string, Delivery>((n) =>

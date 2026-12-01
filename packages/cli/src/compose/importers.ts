@@ -6,7 +6,10 @@ import {
   isAwaitExpression,
   isCallExpression,
   isClassDeclaration,
+  isExportAssignment,
   isExportDeclaration,
+  isQualifiedName,
+  isTypeReferenceNode,
   isArrowFunction,
   isBlock,
   isFunctionDeclaration,
@@ -41,6 +44,7 @@ import type {
   ParameterDeclaration,
   ExportDeclaration,
   ExportSpecifier,
+  ImportClause,
   Expression,
   ImportDeclaration,
   NamedImportBindings,
@@ -120,7 +124,11 @@ const isParsable = (file: string, text: string): boolean =>
   transpileModule(text, {
     fileName: file,
     reportDiagnostics: true,
-    compilerOptions: { target: ScriptTarget.ESNext, noResolve: true, isolatedModules: true },
+    compilerOptions: {
+      target: ScriptTarget.ESNext,
+      noResolve: true,
+      isolatedModules: true,
+    },
   }).diagnostics?.length === 0;
 
 function resolveSpecifier(
@@ -1002,6 +1010,144 @@ export function scanOpImports(
       return defining !== undefined && target !== undefined && isOpFunction(defining, target.name);
     });
     if (found.length > 0) result.set(importer.file, found.sort(byText));
+  }
+  return new Map([...result.entries()].sort(([a], [b]) => byText(a, b)));
+}
+
+type FunctionNode = ArrowFunction | FunctionExpression | FunctionDeclaration;
+
+const hasDefaultModifier = (node: Node): boolean =>
+  'modifiers' in node && Array.isArray(node.modifiers)
+    ? node.modifiers.some((m: Node) => m.kind === SyntaxKind.DefaultKeyword)
+    : false;
+
+/** The function the default export of a module stands for: `export default function`, `export default <fn or name>`, `export { x as default }`. */
+function defaultFunction(module: ModuleInfo): FunctionNode | undefined {
+  for (const statement of module.source.statements) {
+    const found = defaultOfStatement(module, statement);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+function defaultOfStatement(module: ModuleInfo, statement: Statement): FunctionNode | undefined {
+  if (isFunctionDeclaration(statement))
+    return hasDefaultModifier(statement) ? statement : undefined;
+  if (isExportAssignment(statement)) {
+    const value = unwrap(statement.expression);
+    if (isArrowFunction(value) || isFunctionExpression(value)) return value;
+    return isIdentifier(value) ? functionNamed(module, value.text) : undefined;
+  }
+  return isExportDeclaration(statement) ? defaultOfExportList(module, statement) : undefined;
+}
+
+/** `export { x as default }` without a module specifier. */
+function defaultOfExportList(
+  module: ModuleInfo,
+  statement: ExportDeclaration,
+): FunctionNode | undefined {
+  const clause = statement.exportClause;
+  if (clause === undefined || !isNamedExports(clause) || statement.moduleSpecifier !== undefined) {
+    return undefined;
+  }
+  const element = clause.elements.find((candidate) => candidate.name.text === 'default');
+  return element === undefined
+    ? undefined
+    : functionNamed(module, (element.propertyName ?? element.name).text);
+}
+
+/** True for a call of an `Effect` member (`Effect.succeed(...)`, `Effect.gen(...)`). */
+function isEffectMemberCall(node: Expression): boolean {
+  const value = unwrap(node);
+  return (
+    isCallExpression(value) &&
+    isPropertyAccessExpression(value.expression) &&
+    isIdentifier(value.expression.expression) &&
+    value.expression.expression.text === 'Effect'
+  );
+}
+
+/**
+ * True when the function visibly is a plain function that returns an Effect and no op yet: declared `Effect.Effect<...>`,
+ * or without a return type and returning an `Effect.<member>(...)` call. migrate-gen's later passes convert such a
+ * function, so a caller that reads it has to wait for it (T-1580). Nothing else counts: an op, an unknown shape or a
+ * generator stays unlisted, and its callers keep the old entries.
+ */
+function isWaitingFunction(fn: FunctionNode): boolean {
+  if (fn.asteriskToken !== undefined) return false;
+  const type = fn.type;
+  if (type !== undefined) {
+    return (
+      isTypeReferenceNode(type) &&
+      isQualifiedName(type.typeName) &&
+      type.typeName.right.text === 'Effect'
+    );
+  }
+  return returnedExpressions(fn).some(isEffectMemberCall);
+}
+
+/** The value import clauses of a module that read a relative path, with that path. */
+function relativeImportClauses(
+  importer: ModuleInfo,
+): readonly { readonly clause: ImportClause; readonly specifier: string }[] {
+  const found: { readonly clause: ImportClause; readonly specifier: string }[] = [];
+  for (const statement of importer.source.statements) {
+    if (!isImportDeclaration(statement) || !isStringLiteral(statement.moduleSpecifier)) continue;
+    const clause = statement.importClause;
+    const specifier = statement.moduleSpecifier.text;
+    const isValue = clause !== undefined && clause.phaseModifier !== SyntaxKind.TypeKeyword;
+    if (isValue && specifier.startsWith('.')) found.push({ clause, specifier });
+  }
+  return found;
+}
+
+/** The relative imports of a module as local name to the function they stand for, when the scan can see it (else undefined). */
+function relativeImportFunctions(
+  modules: ReadonlyMap<string, ModuleInfo>,
+  importer: ModuleInfo,
+  sources: ReadonlyMap<string, string>,
+): ReadonlyMap<string, FunctionNode | undefined> {
+  const found = new Map<string, FunctionNode | undefined>();
+  const functionOf = (name: string): FunctionNode | undefined => {
+    const target = definingTargetOfImport(modules, importer, name);
+    const module = target === undefined ? undefined : modules.get(target.file);
+    return module === undefined || target === undefined
+      ? undefined
+      : functionNamed(module, target.name);
+  };
+  const defaultOf = (specifier: string): FunctionNode | undefined => {
+    const from = resolveSpecifier(importer.file, specifier, sources);
+    const module = from === undefined ? undefined : modules.get(from);
+    return module === undefined ? undefined : defaultFunction(module);
+  };
+  for (const { clause, specifier } of relativeImportClauses(importer)) {
+    if (clause.name !== undefined) found.set(clause.name.text, defaultOf(specifier));
+    const bindings = clause.namedBindings;
+    const elements = bindings !== undefined && isNamedImports(bindings) ? bindings.elements : [];
+    for (const element of elements) {
+      if (!element.isTypeOnly) found.set(element.name.text, functionOf(element.name.text));
+    }
+  }
+  return found;
+}
+
+/**
+ * Reads, per module, the local names of its relative imports that migrate-gen may read as ops: every relative import
+ * except one the scan can show to be a plain function returning an Effect (T-1580). A name the scan cannot see (a file
+ * outside the listed set, an export that is an op value, an unparsable file) is listed, so its site keeps the usual
+ * type query entries and never waits for something that cannot be known. Keys are the importing modules in path order;
+ * each list is sorted; a module without relative imports is left out.
+ */
+export function scanGenOpImports(
+  sources: ReadonlyMap<string, string>,
+): ReadonlyMap<string, readonly string[]> {
+  const { modules } = collect(sources);
+  const result = new Map<string, readonly string[]>();
+  for (const importer of modules.values()) {
+    const names = [...relativeImportFunctions(modules, importer, sources)]
+      .filter(([, fn]) => fn === undefined || !isWaitingFunction(fn))
+      .map(([local]) => local);
+    if (names.length > 0) result.set(importer.file, names.sort(byText));
   }
   return new Map([...result.entries()].sort(([a], [b]) => byText(a, b)));
 }

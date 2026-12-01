@@ -39,6 +39,15 @@ export interface ResolvedContext extends RunContext {
   readonly signal: AbortSignal;
   readonly clock: Clock;
   readonly random: () => number;
+  readonly attempt: number;
+}
+
+function wholeAttempt(ctx: RunContext | undefined): number {
+  const attempt = ctx?.attempt ?? 1;
+  if (!Number.isInteger(attempt) || attempt < 1) {
+    throw new RangeError('attempt must be a whole number of 1 or more');
+  }
+  return attempt;
 }
 
 export function resolveContext(ctx?: RunContext): ResolvedContext {
@@ -47,6 +56,7 @@ export function resolveContext(ctx?: RunContext): ResolvedContext {
     signal: ctx?.signal ?? NEVER_ABORTED_SIGNAL,
     clock: ctx?.clock ?? REAL_CLOCK,
     random: ctx?.random ?? DEFAULT_RANDOM,
+    attempt: wholeAttempt(ctx),
   };
 }
 

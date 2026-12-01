@@ -35,14 +35,15 @@ Feature: public entry of @better-effect/lint
 
   Scenario: RuleName is the union of the registered rule names
     Given the rule names listed in the spec as a record keyed by RuleName
-    Then the registered rules of the plugin have exactly those names
+    Then the registered rules of the plugin have exactly those names plus the deprecated aliases of RULE_ALIASES and RULE_REMOVALS
 
 Unit tests are generated from this BDD description.
 */
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from '@rstest/core';
 import type { RuleName } from '../src/index.ts';
-import plugin from '../src/index.ts';
+import plugin, { RULE_ALIASES } from '../src/index.ts';
+import { RULE_REMOVALS } from '../src/kit/rule-aliases.ts';
 import { MAPPING as TABLE } from '../src/mapping.ts';
 
 const ENTRY = '../src/index.ts';
@@ -76,6 +77,7 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'MESSAGE_KEY_WINS',
   'OXLINT_PRESET_FILES',
   'PLUGIN_PREFIX',
+  'RULE_ALIASES',
   'borrowed',
   'buildPresets',
   'callSpecOf',
@@ -91,7 +93,7 @@ const RUNTIME_EXPORTS: readonly string[] = [
 
 /** Every registered rule name; the exhaustive record type makes a missing or extra name a compile error. */
 const REGISTERED: Readonly<Record<RuleName, true>> = {
-  'airlock-transient-safe': true,
+  'no-unsafe-transient': true,
   'core-mcwa-only': true,
   'explicit-return-type': true,
   'explicit-scope-exit': true,
@@ -110,6 +112,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'migrate-resources': true,
   'migrate-run': true,
   'migrate-schedule': true,
+  'migrate-schema': true,
   'migrate-services': true,
   'migrate-tagged-error': true,
   'migrate-time': true,
@@ -122,7 +125,6 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-dynamic-span-name': true,
   'no-effect-data-shape': true,
   'no-effect-import': true,
-  'no-empty-catch': true,
   'no-escaping-lease-value': true,
   'no-fail-without-return': true,
   'no-floating-op': true,
@@ -136,19 +138,20 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-leaky-failure-body': true,
   'no-manual-release': true,
   'no-nested-run': true,
-  'no-nonexhaustive-tag-switch': true,
+  'no-nonexhaustive-switch': true,
   'no-orphan-promise': true,
   'no-pipe-chains': true,
   'no-platform-duplicate': true,
   'no-promise-all-in-op': true,
   'no-raw-throwing-call': true,
+  'no-renamed-api': true,
   'no-result-in-factory': true,
   'no-shared-op-state': true,
   'no-signal-swallow': true,
   'no-suspicious-duration': true,
-  'no-tag-class-mismatch': true,
+  'no-name-class-mismatch': true,
   'no-tag-on-data': true,
-  'no-throw-failure': true,
+  'no-throw-in-op': true,
   'no-throwing-parse': true,
   'no-top-level-await': true,
   'no-unannotated-factory': true,
@@ -164,7 +167,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'require-abandon-after': true,
   'require-using': true,
   'suggest-extract': true,
-  'unique-tag': true,
+  'no-duplicate-error-name': true,
   'unwrap-at-edges': true,
 };
 
@@ -222,6 +225,12 @@ describe('lint public entry', () => {
   });
 
   it('[names] RuleName is the union of the registered rule names', () => {
-    expect(Object.keys(plugin.rules).sort()).toEqual(Object.keys(REGISTERED).sort());
+    expect(Object.keys(plugin.rules).sort()).toEqual(
+      [
+        ...Object.keys(REGISTERED),
+        ...Object.keys(RULE_ALIASES),
+        ...Object.keys(RULE_REMOVALS),
+      ].sort(),
+    );
   });
 });
