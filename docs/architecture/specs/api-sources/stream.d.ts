@@ -19,7 +19,7 @@
  * In the spec the import below reads `from "@better-effect/core"`.
  */
 
-import type { Op, OpContext, ReturnedDeps, ReturnedError, SleepOptions, TaggedError } from "./core.js";
+import type { Op, OpContext, ReturnedDeps, ReturnedError, SleepOptions, NamedError } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Shared types
@@ -84,6 +84,14 @@ export declare const DEFAULT_MAX_LINE_LENGTH: 1048576;
  * `index` is 0-based, counts every source element and restarts at 0 for each iteration
  * (⚑ D-45 / Q-B-coreconc04-04). A throw inside `f` ends the iteration with that value.
  */
+/**
+ * Curried form (DL-131, Q-API-stream-01 decided 1 Dec late): `map(fn, { concurrency })` returns a stream
+ * transformer that is applied to a stream later: `map(fn, { concurrency: 4 })(src)`. `concurrency` defaults to
+ * `DEFAULT_MAP_CONCURRENCY` (1), like JavaScript and Effect's `mapEffect`. A typed failure inside `fn` or a nested op
+ * passes straight through and ends the enclosing op with the same typed failure (Q-API-stream-05, DL-131).
+ * The other operators of this file are not yet rewritten to the curried form: see the open item in H12.
+ */
+export declare function map<T, B>(f: (value: T, index: number) => B, options?: { readonly concurrency?: Concurrency }): (src: Source<T>) => AsyncIterable<B>;
 export declare function map<T, B>(src: Source<T>, f: (value: T, index: number) => B): AsyncIterable<B>;
 
 /**
@@ -322,7 +330,7 @@ export declare function idleTimeout<T>(src: Source<T>, ms: number, options?: Idl
  * `maxLength` is the configured limit; `line` is the 0-based index of the offending line.
  * The message names the limit, never the text.
  */
-export declare class LineTooLong extends Error implements TaggedError<"LineTooLong"> {
+export declare class LineTooLong extends Error implements NamedError<"LineTooLong"> {
   constructor(fields: { readonly maxLength: number; readonly line: number });
   readonly name: "LineTooLong";
   readonly maxLength: number;

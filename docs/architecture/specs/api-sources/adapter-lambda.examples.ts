@@ -3,8 +3,8 @@
 // Clean room (ST-46): written for better-effect.
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2, SQSEvent, SQSBatchResponse } from "aws-lambda";
 import { TracerProvider } from "@opentelemetry/sdk-trace";
-import { Tagged, allSettled, op, run, type Op } from "./core.js";
-import { wire, type Background } from "./wire.js";
+import { NamedError, allSettled, op, run, type Op } from "./core.js";
+import { wire } from "./wire.js";
 import { lambdaHandler } from "./adapter-lambda.js";
 
 interface Db {
@@ -12,21 +12,21 @@ interface Db {
 }
 declare function openDb(url: string): Promise<Db & AsyncDisposable>;
 
-class Conflict extends Tagged("Conflict")<{ id: string }> {}
-class BadInput extends Tagged("BadInput")<{ message: string }> {}
+class Conflict extends NamedError("Conflict")<{ id: string }> {}
+class BadInput extends NamedError("BadInput")<{ message: string }> {}
 
 const provider = new TracerProvider({});
 
 // ── 6.1 API Gateway: typed failures become responses, telemetry flushed per invocation ──
-type Deps = { db: Db; background: Background<{ db: Db }> };
+type Deps = { db: Db };
 
 const placeOrder = (body: string | undefined) =>
-  op<{ errors: Conflict | BadInput; deps: Deps }>("placeOrder")(async ({ deps, fail, signal }): Promise<APIGatewayProxyStructuredResultV2> => {
+  op<{ errors: Conflict | BadInput; deps: Deps }>("placeOrder")(async ({ deps, fail, signal, waitUntil }): Promise<APIGatewayProxyStructuredResultV2> => {
     const order = body ? (JSON.parse(body) as { id: string; total: number }) : undefined;
     if (!order) return fail(new BadInput({ message: "empty body" }));
     await deps.db.insertOrder(order, signal);
-    // Awaited before the handler returns (Lambda does not wait for promises after it returns).
-    deps.background.spawn(sendReceipt(order.id));
+    // Detached work (DL-102): the Lambda recipe awaits it before the handler returns (Lambda does not wait for promises after it returns).
+    waitUntil(sendReceipt(order.id));
     return { statusCode: 201, body: order.id };
   });
 

@@ -7,17 +7,17 @@ import fastify from "fastify";
 import { oc } from "@orpc/contract";
 import { implement } from "@orpc/server";
 import type { ContractRouterClient } from "@orpc/contract";
-import * as v from "valibot";
+import * as z from 'zod/mini';
 import type { Op } from "./core.js";
-import { err, op, Tagged } from "./core.js";
+import { err, op, NamedError } from "./core.js";
 import { decode } from "./schema.js";
 import type { ParseError } from "./schema.js";
 import { opRoute as honoRoute } from "./adapter-hono.js";
 import { opRoute as fastifyRoute } from "./adapter-fastify.js";
 import { clientOps, opHandler, RpcUnavailable } from "./adapter-orpc.js";
 
-class UserNotFound extends Tagged("UserNotFound")<{ id: string }> {}
-class RateLimited extends Tagged("RateLimited")<{ retryAfterMs: number }> {}
+class UserNotFound extends NamedError("UserNotFound")<{ id: string }> {}
+class RateLimited extends NamedError("RateLimited")<{ retryAfterMs: number }> {}
 type Db = { find(id: string, signal: AbortSignal): Promise<{ id: string; name: string } | undefined> };
 
 const getUser = (id: string) =>
@@ -75,8 +75,8 @@ honoRoute((c) => getUser(c.req.param("id")!), {
 honoRoute((c) => getUser(c.req.param("id")!), { deps: {}, failures: { UserNotFound: 404, RateLimited: 429 } });
 
 // input decoding adds ParseError to the required failures
-const Params = v.object({ id: v.pipe(v.string(), v.transform(Number)) });
-const Body = v.object({ name: v.string() });
+const Params = z.object({ id: z.pipe(z.string(), z.transform(Number)) });
+const Body = z.object({ name: z.string() });
 const rename = (id: number, name: string) =>
   op<{ errors: UserNotFound }>("rename")(async ({ fail }) => (id > 0 ? new Response(name) : fail(new UserNotFound({ id: String(id) }))));
 
@@ -131,14 +131,14 @@ f.put(
 );
 
 // ── oRPC server ─────────────────────────────────────────────────────────────
-const User = v.object({ id: v.string(), name: v.string() });
+const User = z.object({ id: z.string(), name: z.string() });
 const contract = {
   users: {
     get: oc
       .route({ method: "GET", path: "/users/{id}" })
-      .input(v.object({ id: v.string() }))
+      .input(z.object({ id: z.string() }))
       .output(User)
-      .errors({ NOT_FOUND: { status: 404, data: v.object({ id: v.string() }) }, TOO_MANY_REQUESTS: {} }),
+      .errors({ NOT_FOUND: { status: 404, data: z.object({ id: z.string() }) }, TOO_MANY_REQUESTS: {} }),
   },
 };
 
