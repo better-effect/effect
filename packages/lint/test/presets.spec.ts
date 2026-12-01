@@ -21,7 +21,7 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Added scenarios (same feature, our words):
   Scenario: the plugin object carries meta, rules, flat configs and the borrowed lists
     Given the exported plugin
-    Then meta has a name and a version, rules equal the registered rules
+    Then meta has a name and a version, rules equal the registered rules plus the deprecated aliases (DL-122)
     And configs has the four presets, each a non-empty array of flat-config objects for the non-typed presets, registering the plugin under its prefix
   Scenario: presets are generated from the rows given to buildPresets
     Given a catalogue of two built rows and one backlog row
@@ -66,7 +66,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import type { CatalogueRow } from '../src/catalogue.ts';
-import { rules } from '../src/rules/index.ts';
+import { deprecatedRules, rules } from '../src/rules/index.ts';
 import { PLUGIN_PREFIX, borrowed, buildPresets, configs, plugin, presets } from '../src/presets.ts';
 import type { BorrowedRule, PluginPresetName, PresetRules } from '../src/presets.ts';
 
@@ -252,7 +252,9 @@ describe('[presets] generated presets', () => {
   it('[presets] the plugin object carries meta, rules, flat configs and the borrowed lists', () => {
     expect(plugin.meta.name.length).toBeGreaterThan(0);
     expect(plugin.meta.version).toMatch(/^\d+\.\d+\.\d+/);
-    expect(Object.keys(plugin.rules).sort()).toEqual(Object.keys(rules).sort());
+    expect(Object.keys(plugin.rules).sort()).toEqual(
+      [...Object.keys(rules), ...Object.keys(deprecatedRules)].sort(),
+    );
     expect(plugin.borrowed).toBe(borrowed);
     for (const name of PRESET_NAMES) {
       const entries = configs[name];

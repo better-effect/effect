@@ -35,37 +35,34 @@ Feature: core/unreachable
     Given `const f = (): never => unreachable()` and a switch whose default arm is `return unreachable(String(x))`
     Then both compile, and the switch keeps `x` narrowed to `never` in the default arm
 */
-import { describe, expect, it } from "@rstest/core";
-import * as core from "../src/index.ts";
+import { describe, expect, it } from '@rstest/core';
+import * as core from '../src/index.ts';
 
 type Maybe = Readonly<Record<string, unknown>>;
 
 function exported(): ((message?: string) => never) | undefined {
-  const candidate = (core as Maybe)["unreachable"];
-  return typeof candidate === "function"
-    ? (candidate as (message?: string) => never)
-    : undefined;
+  const candidate = (core as Maybe)['unreachable'];
+  return typeof candidate === 'function' ? (candidate as (message?: string) => never) : undefined;
 }
 
 function callOf(): (message?: string) => never {
   const fn = exported();
-  if (fn === undefined)
-    throw new Error("unreachable is not exported by the entry");
+  if (fn === undefined) throw new Error('unreachable is not exported by the entry');
   return fn;
 }
 
-describe("core/unreachable", () => {
-  it("[DL-122] the entry exports unreachable", () => {
-    expect(typeof (core as Maybe)["unreachable"]).toBe("function");
+describe('core/unreachable', () => {
+  it('[DL-122] the entry exports unreachable', () => {
+    expect(typeof (core as Maybe)['unreachable']).toBe('function');
   });
 
-  it("[DL-122] the entry has 26 runtime names, within the budget of 60", () => {
+  it('[DL-122] the entry has 26 runtime names, within the budget of 60', () => {
     const count = Object.keys(core).length;
     expect(count).toBe(26);
     expect(count).toBeLessThanOrEqual(60);
   });
 
-  it("[DL-122] calling it throws a plain Error with the fixed message", () => {
+  it('[DL-122] calling it throws a plain Error with the fixed message', () => {
     const unreachable = callOf();
     let caught: unknown;
     try {
@@ -74,42 +71,40 @@ describe("core/unreachable", () => {
       caught = thrown;
     }
     expect(caught).toBeInstanceOf(Error);
-    expect((caught as Error).message).toBe("unreachable");
-    expect((caught as Error).name).toBe("Error");
+    expect((caught as Error).message).toBe('unreachable');
+    expect((caught as Error).name).toBe('Error');
     expect(Object.keys(caught as Error)).toEqual([]);
   });
 
-  it("[DL-122] the message argument is appended", () => {
+  it('[DL-122] the message argument is appended', () => {
     const unreachable = callOf();
-    expect(() => unreachable("state 7")).toThrow(
-      new Error("unreachable: state 7"),
-    );
+    expect(() => unreachable('state 7')).toThrow(new Error('unreachable: state 7'));
   });
 
-  it("[DL-122] [DV-03] inside an op the throw is a defect and run does not reject", async () => {
+  it('[DL-122] [DV-03] inside an op the throw is a defect and run does not reject', async () => {
     const unreachable = callOf();
-    const broken = core.op("broken")(async () => unreachable("x"));
+    const broken = core.op('broken')(async () => unreachable('x'));
     const outcome = await core.run(broken);
-    expect(outcome.kind).toBe("defect");
-    if (outcome.kind !== "defect") return;
+    expect(outcome.kind).toBe('defect');
+    if (outcome.kind !== 'defect') return;
     expect(outcome.defect).toBeInstanceOf(Error);
-    expect((outcome.defect as Error).message).toBe("unreachable: x");
+    expect((outcome.defect as Error).message).toBe('unreachable: x');
   });
 
-  it("[DL-122] the return type is never", () => {
+  it('[DL-122] the return type is never', () => {
     const typed = (): never => core.unreachable();
-    const arm = (x: "a" | "b"): number => {
+    const arm = (x: 'a' | 'b'): number => {
       switch (x) {
-        case "a":
+        case 'a':
           return 1;
-        case "b":
+        case 'b':
           return 2;
         default:
           return core.unreachable(String(x satisfies never));
       }
     };
     expect(exported()).toBeDefined();
-    expect(typeof typed).toBe("function");
-    expect(arm("a")).toBe(1);
+    expect(typeof typed).toBe('function');
+    expect(arm('a')).toBe(1);
   });
 });

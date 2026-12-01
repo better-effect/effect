@@ -93,42 +93,37 @@ Feature: @better-effect/no-throw-in-op (folds no-throw-failure)
 Unit tests are generated from this BDD description.
 */
 
-import { describe, expect, it } from "@rstest/core";
-import { runRuleCases } from "../harness.ts";
-import type { InvalidCase, ValidCase } from "../harness.ts";
-import type { ExpectedReport } from "../support/cases.ts";
-import { rules } from "../../src/rules/index.ts";
+import { describe, expect, it } from '@rstest/core';
+import { runRuleCases } from '../harness.ts';
+import type { InvalidCase, ValidCase } from '../harness.ts';
+import type { ExpectedReport } from '../support/cases.ts';
+import { rules } from '../../src/rules/index.ts';
 
 // The rule has no autofix (`output: null`): the fixes are the editor suggestions `returnFail` and `callUnreachable`,
 // whose outputs are checked per report. Syntax only, so there is no typed table. The spec reads the rule from the
 // registry: before the rename `no-throw-in-op` is not registered, and the old rule object stands in, so the missing
 // registration and the new behaviour are what fail (not a missing module).
-const lines = (...rows: string[]): string => rows.join("\n");
+const lines = (...rows: string[]): string => rows.join('\n');
 
 /** Expected `throwInOp` report of the class `name` at a 1-based position, with the `returnFail` suggestion. */
-function thrown(
-  line: number,
-  column: number,
-  name: string,
-  output: string,
-): ExpectedReport {
+function thrown(line: number, column: number, name: string, output: string): ExpectedReport {
   return {
-    messageId: "throwInOp",
+    messageId: 'throwInOp',
     data: { name },
     line,
     column,
-    suggestions: [{ messageId: "returnFail", output }],
+    suggestions: [{ messageId: 'returnFail', output }],
   };
 }
 
-const registered = rules["no-throw-in-op"];
-const rule = registered ?? rules["no-throw-failure"];
-const alias = rules["no-throw-failure"];
+const registered = rules['no-throw-in-op'];
+const rule = registered ?? rules['no-throw-failure'];
+const alias = rules['no-throw-failure'];
 
 /** Expected `throwInOp` report with no suggestion offered. */
 function plain(line: number, column: number, name: string): ExpectedReport {
   return {
-    messageId: "throwInOp",
+    messageId: 'throwInOp',
     data: { name },
     line,
     column,
@@ -137,319 +132,315 @@ function plain(line: number, column: number, name: string): ExpectedReport {
 }
 
 /** Expected `throwInOp` report whose only suggestion is `callUnreachable`. */
-function unreachableReport(
-  line: number,
-  column: number,
-  output: string,
-): ExpectedReport {
+function unreachableReport(line: number, column: number, output: string): ExpectedReport {
   return {
-    messageId: "throwInOp",
-    data: { name: "Error" },
+    messageId: 'throwInOp',
+    data: { name: 'Error' },
     line,
     column,
-    suggestions: [{ messageId: "callUnreachable", output }],
+    suggestions: [{ messageId: 'callUnreachable', output }],
   };
 }
 
 const valid: ValidCase[] = [
   {
-    name: "[no-throw-in-op] valid, the output of callUnreachable is accepted (idempotent)",
+    name: '[no-throw-in-op] valid, the output of callUnreachable is accepted (idempotent)',
     code: lines(
       "import { op, unreachable } from '@better-effect/core';",
-      "export const check = op()(async () => {",
+      'export const check = op()(async () => {',
       "  return unreachable('cannot happen');",
-      "});",
+      '});',
     ),
   },
   {
-    name: "[no-throw-in-op] valid, a throw inside a nested function of an op is not judged",
+    name: '[no-throw-in-op] valid, a throw inside a nested function of an op is not judged',
     code: lines(
       "import { op } from '@better-effect/core';",
-      "export const check = op()(async () => {",
-      "  const guard = (n: number): number => {",
+      'export const check = op()(async () => {',
+      '  const guard = (n: number): number => {',
       "    if (n < 0) throw new Error('negative');",
-      "    return n;",
-      "  };",
-      "  return guard(1);",
-      "});",
+      '    return n;',
+      '  };',
+      '  return guard(1);',
+      '});',
     ),
   },
   {
-    name: "[no-throw-in-op] valid, a Tagged class thrown in a plain function is not judged",
+    name: '[no-throw-in-op] valid, a Tagged class thrown in a plain function is not judged',
     code: lines(
       "import { Tagged, op } from '@better-effect/core';",
       "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-      "export function guard(id: string): string {",
+      'export function guard(id: string): string {',
       "  if (id === '') {",
-      "    throw new NotFound({ id });",
-      "  }",
-      "  return id;",
-      "}",
+      '    throw new NotFound({ id });',
+      '  }',
+      '  return id;',
+      '}',
     ),
   },
   {
-    name: "[no-throw-in-op] valid, a rethrown caught value is not judged",
+    name: '[no-throw-in-op] valid, a rethrown caught value is not judged',
     code: lines(
       "import { op } from '@better-effect/core';",
-      "declare function risky(): Promise<number>;",
-      "export const main = op()(async () => {",
-      "  try {",
-      "    return await risky();",
-      "  } catch (e) {",
-      "    throw e;",
-      "  }",
-      "});",
+      'declare function risky(): Promise<number>;',
+      'export const main = op()(async () => {',
+      '  try {',
+      '    return await risky();',
+      '  } catch (e) {',
+      '    throw e;',
+      '  }',
+      '});',
     ),
   },
   {
-    name: "[no-throw-in-op] valid, a throw inside a nested callback or inside an `airlock` callback is not judged",
+    name: '[no-throw-in-op] valid, a throw inside a nested callback or inside an `airlock` callback is not judged',
     code: lines(
       "import { Tagged, airlock, op } from '@better-effect/core';",
       "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-      "const io = airlock({ classify: (e: unknown) => e });",
-      "export const main = op()(async ({ use }) => {",
-      "  [1].forEach(() => {",
+      'const io = airlock({ classify: (e: unknown) => e });',
+      'export const main = op()(async ({ use }) => {',
+      '  [1].forEach(() => {',
       "    throw new NotFound({ id: 'a' });",
-      "  });",
-      "  return use(io(() => {",
+      '  });',
+      '  return use(io(() => {',
       "    throw new NotFound({ id: 'b' });",
-      "  }));",
-      "});",
+      '  }));',
+      '});',
     ),
   },
   {
-    name: "[no-throw-in-op] valid, the output of returnFail is accepted (idempotent)",
+    name: '[no-throw-in-op] valid, the output of returnFail is accepted (idempotent)',
     code: lines(
       "import { Tagged, op } from '@better-effect/core';",
       "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-      "export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {",
+      'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
       "  if (id === '') {",
-      "    return fail(new NotFound({ id }));",
-      "  }",
-      "  return id;",
-      "});",
+      '    return fail(new NotFound({ id }));',
+      '  }',
+      '  return id;',
+      '});',
     ),
   },
   {
-    name: "[no-throw-in-op] valid, the output of returnFail with ctx.fail is accepted (idempotent)",
+    name: '[no-throw-in-op] valid, the output of returnFail with ctx.fail is accepted (idempotent)',
     code: lines(
       "import { Tagged, op } from '@better-effect/core';",
       "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-      "export const gone = op<{ errors: NotFound }>()(async (ctx) => {",
+      'export const gone = op<{ errors: NotFound }>()(async (ctx) => {',
       "  return ctx.fail(new NotFound({ id: 'a' }));",
-      "});",
+      '});',
     ),
   },
 ];
 
 const invalid: InvalidCase[] = [
   {
-    name: "[no-throw-in-op] throw of a same-file Tagged class inside an op body: report and suggestion",
+    name: '[no-throw-in-op] throw of a same-file Tagged class inside an op body: report and suggestion',
     code: lines(
       "import { Tagged, op } from '@better-effect/core';",
       "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-      "export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {",
+      'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
       "  if (id === '') {",
-      "    throw new NotFound({ id });",
-      "  }",
-      "  return id;",
-      "});",
+      '    throw new NotFound({ id });',
+      '  }',
+      '  return id;',
+      '});',
     ),
     errors: [
       thrown(
         5,
         5,
-        "NotFound",
+        'NotFound',
         lines(
           "import { Tagged, op } from '@better-effect/core';",
           "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-          "export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {",
+          'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
           "  if (id === '') {",
-          "    return fail(new NotFound({ id }));",
-          "  }",
-          "  return id;",
-          "});",
+          '    return fail(new NotFound({ id }));',
+          '  }',
+          '  return id;',
+          '});',
         ),
       ),
     ],
     output: null,
   },
   {
-    name: "[no-throw-in-op] a class that extends a Tagged class of the same file is also judged",
+    name: '[no-throw-in-op] a class that extends a Tagged class of the same file is also judged',
     code: lines(
       "import { Tagged, op } from '@better-effect/core';",
       "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-      "class Missing extends NotFound {}",
-      "export const find = (id: string) => op<{ errors: Missing }>()(async ({ fail }) => {",
+      'class Missing extends NotFound {}',
+      'export const find = (id: string) => op<{ errors: Missing }>()(async ({ fail }) => {',
       "  if (id === '') {",
-      "    throw new Missing({ id });",
-      "  }",
-      "  return id;",
-      "});",
+      '    throw new Missing({ id });',
+      '  }',
+      '  return id;',
+      '});',
     ),
     errors: [
       thrown(
         6,
         5,
-        "Missing",
+        'Missing',
         lines(
           "import { Tagged, op } from '@better-effect/core';",
           "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-          "class Missing extends NotFound {}",
-          "export const find = (id: string) => op<{ errors: Missing }>()(async ({ fail }) => {",
+          'class Missing extends NotFound {}',
+          'export const find = (id: string) => op<{ errors: Missing }>()(async ({ fail }) => {',
           "  if (id === '') {",
-          "    return fail(new Missing({ id }));",
-          "  }",
-          "  return id;",
-          "});",
+          '    return fail(new Missing({ id }));',
+          '  }',
+          '  return id;',
+          '});',
         ),
       ),
     ],
     output: null,
   },
   {
-    name: "[no-throw-in-op] throw of a class from a module listed in `taggedModules` is reported",
+    name: '[no-throw-in-op] throw of a class from a module listed in `taggedModules` is reported',
     code: lines(
       "import { op } from '@better-effect/core';",
       "import { Gone } from './errors.ts';",
-      "export const find = (id: string) => op<{ errors: Gone }>()(async ({ fail }) => {",
+      'export const find = (id: string) => op<{ errors: Gone }>()(async ({ fail }) => {',
       "  if (id === '') {",
-      "    throw new Gone({ id });",
-      "  }",
-      "  return id;",
-      "});",
+      '    throw new Gone({ id });',
+      '  }',
+      '  return id;',
+      '});',
     ),
-    options: [{ taggedModules: ["./errors.ts"] }],
+    options: [{ taggedModules: ['./errors.ts'] }],
     errors: [
       thrown(
         5,
         5,
-        "Gone",
+        'Gone',
         lines(
           "import { op } from '@better-effect/core';",
           "import { Gone } from './errors.ts';",
-          "export const find = (id: string) => op<{ errors: Gone }>()(async ({ fail }) => {",
+          'export const find = (id: string) => op<{ errors: Gone }>()(async ({ fail }) => {',
           "  if (id === '') {",
-          "    return fail(new Gone({ id }));",
-          "  }",
-          "  return id;",
-          "});",
+          '    return fail(new Gone({ id }));',
+          '  }',
+          '  return id;',
+          '});',
         ),
       ),
     ],
     output: null,
   },
   {
-    name: "[no-throw-in-op] a throw inside a `catch` block of the op body is judged",
+    name: '[no-throw-in-op] a throw inside a `catch` block of the op body is judged',
     code: lines(
       "import { Tagged, op } from '@better-effect/core';",
       "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-      "declare function risky(): Promise<number>;",
-      "export const main = op<{ errors: NotFound }>()(async ({ fail }) => {",
-      "  try {",
-      "    return await risky();",
-      "  } catch {",
+      'declare function risky(): Promise<number>;',
+      'export const main = op<{ errors: NotFound }>()(async ({ fail }) => {',
+      '  try {',
+      '    return await risky();',
+      '  } catch {',
       "    throw new NotFound({ id: 'x' });",
-      "  }",
-      "});",
+      '  }',
+      '});',
     ),
     errors: [
       thrown(
         8,
         5,
-        "NotFound",
+        'NotFound',
         lines(
           "import { Tagged, op } from '@better-effect/core';",
           "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-          "declare function risky(): Promise<number>;",
-          "export const main = op<{ errors: NotFound }>()(async ({ fail }) => {",
-          "  try {",
-          "    return await risky();",
-          "  } catch {",
+          'declare function risky(): Promise<number>;',
+          'export const main = op<{ errors: NotFound }>()(async ({ fail }) => {',
+          '  try {',
+          '    return await risky();',
+          '  } catch {',
           "    return fail(new NotFound({ id: 'x' }));",
-          "  }",
-          "});",
+          '  }',
+          '});',
         ),
       ),
     ],
     output: null,
   },
   {
-    name: "[no-throw-in-op] the suggestion adds `fail` to the context destructuring when it is missing",
+    name: '[no-throw-in-op] the suggestion adds `fail` to the context destructuring when it is missing',
     code: lines(
       "import { Tagged, op } from '@better-effect/core';",
       "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-      "export const find = (id: string) => op<{ errors: NotFound }>()(async ({ use }) => {",
+      'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ use }) => {',
       "  if (id === '') {",
-      "    throw new NotFound({ id });",
-      "  }",
-      "  return id;",
-      "});",
+      '    throw new NotFound({ id });',
+      '  }',
+      '  return id;',
+      '});',
     ),
     errors: [
       thrown(
         5,
         5,
-        "NotFound",
+        'NotFound',
         lines(
           "import { Tagged, op } from '@better-effect/core';",
           "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-          "export const find = (id: string) => op<{ errors: NotFound }>()(async ({ use, fail }) => {",
+          'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ use, fail }) => {',
           "  if (id === '') {",
-          "    return fail(new NotFound({ id }));",
-          "  }",
-          "  return id;",
-          "});",
+          '    return fail(new NotFound({ id }));',
+          '  }',
+          '  return id;',
+          '});',
         ),
       ),
     ],
     output: null,
   },
   {
-    name: "[no-throw-in-op] with no context parameter the suggestion introduces a destructured one",
+    name: '[no-throw-in-op] with no context parameter the suggestion introduces a destructured one',
     code: lines(
       "import { Tagged, op } from '@better-effect/core';",
       "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-      "export const gone = op<{ errors: NotFound }>()(async () => {",
+      'export const gone = op<{ errors: NotFound }>()(async () => {',
       "  throw new NotFound({ id: 'a' });",
-      "});",
+      '});',
     ),
     errors: [
       thrown(
         4,
         3,
-        "NotFound",
+        'NotFound',
         lines(
           "import { Tagged, op } from '@better-effect/core';",
           "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-          "export const gone = op<{ errors: NotFound }>()(async ({ fail }) => {",
+          'export const gone = op<{ errors: NotFound }>()(async ({ fail }) => {',
           "  return fail(new NotFound({ id: 'a' }));",
-          "});",
+          '});',
         ),
       ),
     ],
     output: null,
   },
   {
-    name: "[no-throw-in-op] with a context identifier the suggestion writes `ctx.fail`",
+    name: '[no-throw-in-op] with a context identifier the suggestion writes `ctx.fail`',
     code: lines(
       "import { Tagged, op } from '@better-effect/core';",
       "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-      "export const gone = op<{ errors: NotFound }>()(async (ctx) => {",
+      'export const gone = op<{ errors: NotFound }>()(async (ctx) => {',
       "  throw new NotFound({ id: 'a' });",
-      "});",
+      '});',
     ),
     errors: [
       thrown(
         4,
         3,
-        "NotFound",
+        'NotFound',
         lines(
           "import { Tagged, op } from '@better-effect/core';",
           "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-          "export const gone = op<{ errors: NotFound }>()(async (ctx) => {",
+          'export const gone = op<{ errors: NotFound }>()(async (ctx) => {',
           "  return ctx.fail(new NotFound({ id: 'a' }));",
-          "});",
+          '});',
         ),
       ),
     ],
@@ -459,27 +450,27 @@ const invalid: InvalidCase[] = [
 
 const extraInvalid: InvalidCase[] = [
   {
-    name: "[no-throw-in-op] an imported class that is not listed is reported without a suggestion",
+    name: '[no-throw-in-op] an imported class that is not listed is reported without a suggestion',
     code: lines(
       "import { op } from '@better-effect/core';",
       "import { Gone } from './errors.ts';",
-      "export const find = (id: string) => op<{ errors: Gone }>()(async ({ fail }) => {",
+      'export const find = (id: string) => op<{ errors: Gone }>()(async ({ fail }) => {',
       "  if (id === '') {",
-      "    throw new Gone({ id });",
-      "  }",
-      "  return id;",
-      "});",
+      '    throw new Gone({ id });',
+      '  }',
+      '  return id;',
+      '});',
     ),
-    errors: [plain(5, 5, "Gone")],
+    errors: [plain(5, 5, 'Gone')],
     output: null,
   },
   {
-    name: "[no-throw-in-op] throw new Error with text is reported and callUnreachable returns unreachable",
+    name: '[no-throw-in-op] throw new Error with text is reported and callUnreachable returns unreachable',
     code: lines(
       "import { op, unreachable } from '@better-effect/core';",
-      "export const check = op()(async () => {",
+      'export const check = op()(async () => {',
       "  throw new Error('cannot happen');",
-      "});",
+      '});',
     ),
     errors: [
       unreachableReport(
@@ -487,21 +478,21 @@ const extraInvalid: InvalidCase[] = [
         3,
         lines(
           "import { op, unreachable } from '@better-effect/core';",
-          "export const check = op()(async () => {",
+          'export const check = op()(async () => {',
           "  return unreachable('cannot happen');",
-          "});",
+          '});',
         ),
       ),
     ],
     output: null,
   },
   {
-    name: "[no-throw-in-op] callUnreachable adds unreachable to the core import",
+    name: '[no-throw-in-op] callUnreachable adds unreachable to the core import',
     code: lines(
       "import { op } from '@better-effect/core';",
-      "export const check = op()(async () => {",
+      'export const check = op()(async () => {',
       "  throw new Error('cannot happen');",
-      "});",
+      '});',
     ),
     errors: [
       unreachableReport(
@@ -509,21 +500,21 @@ const extraInvalid: InvalidCase[] = [
         3,
         lines(
           "import { op, unreachable } from '@better-effect/core';",
-          "export const check = op()(async () => {",
+          'export const check = op()(async () => {',
           "  return unreachable('cannot happen');",
-          "});",
+          '});',
         ),
       ),
     ],
     output: null,
   },
   {
-    name: "[no-throw-in-op] throw new Error with no text gives return unreachable()",
+    name: '[no-throw-in-op] throw new Error with no text gives return unreachable()',
     code: lines(
       "import { op, unreachable } from '@better-effect/core';",
-      "export const check = op()(async () => {",
-      "  throw new Error();",
-      "});",
+      'export const check = op()(async () => {',
+      '  throw new Error();',
+      '});',
     ),
     errors: [
       unreachableReport(
@@ -531,65 +522,65 @@ const extraInvalid: InvalidCase[] = [
         3,
         lines(
           "import { op, unreachable } from '@better-effect/core';",
-          "export const check = op()(async () => {",
-          "  return unreachable();",
-          "});",
+          'export const check = op()(async () => {',
+          '  return unreachable();',
+          '});',
         ),
       ),
     ],
     output: null,
   },
   {
-    name: "[no-throw-in-op] new Error with a second argument is reported without callUnreachable",
+    name: '[no-throw-in-op] new Error with a second argument is reported without callUnreachable',
     code: lines(
       "import { op, unreachable } from '@better-effect/core';",
-      "declare const cause: unknown;",
-      "export const check = op()(async () => {",
+      'declare const cause: unknown;',
+      'export const check = op()(async () => {',
       "  throw new Error('x', { cause });",
-      "});",
+      '});',
     ),
-    errors: [plain(4, 3, "Error")],
+    errors: [plain(4, 3, 'Error')],
     output: null,
   },
   {
-    name: "[no-throw-in-op] a thrown non-Tagged class is reported without a suggestion",
+    name: '[no-throw-in-op] a thrown non-Tagged class is reported without a suggestion',
     code: lines(
       "import { op } from '@better-effect/core';",
-      "class Programmer extends Error {}",
-      "export const check = op()(async () => {",
+      'class Programmer extends Error {}',
+      'export const check = op()(async () => {',
       "  throw new Programmer('bug');",
-      "});",
+      '});',
     ),
-    errors: [plain(4, 3, "Programmer")],
+    errors: [plain(4, 3, 'Programmer')],
     output: null,
   },
   {
-    name: "[no-throw-in-op] a throw of a value that is not a new expression is reported",
+    name: '[no-throw-in-op] a throw of a value that is not a new expression is reported',
     code: lines(
       "import { op } from '@better-effect/core';",
-      "declare function makeError(): Error;",
-      "export const check = op()(async () => {",
-      "  throw makeError();",
-      "});",
+      'declare function makeError(): Error;',
+      'export const check = op()(async () => {',
+      '  throw makeError();',
+      '});',
     ),
-    errors: [plain(4, 3, "value")],
+    errors: [plain(4, 3, 'value')],
     output: null,
   },
   {
-    name: "[no-throw-in-op] throwing an identifier that is not the enclosing catch parameter is reported",
+    name: '[no-throw-in-op] throwing an identifier that is not the enclosing catch parameter is reported',
     code: lines(
       "import { op } from '@better-effect/core';",
-      "declare function risky(): Promise<number>;",
-      "declare const other: Error;",
-      "export const main = op()(async () => {",
-      "  try {",
-      "    return await risky();",
-      "  } catch (e) {",
-      "    throw other;",
-      "  }",
-      "});",
+      'declare function risky(): Promise<number>;',
+      'declare const other: Error;',
+      'export const main = op()(async () => {',
+      '  try {',
+      '    return await risky();',
+      '  } catch (e) {',
+      '    throw other;',
+      '  }',
+      '});',
     ),
-    errors: [plain(8, 5, "value")],
+    errors: [plain(8, 5, 'value')],
     output: null,
   },
 ];
@@ -597,68 +588,68 @@ const extraInvalid: InvalidCase[] = [
 const aliasValid: ValidCase[] = [];
 const aliasInvalid: InvalidCase[] = [
   {
-    name: "[no-throw-failure] the old name reports renamedRule once per file and judges like the new rule",
+    name: '[no-throw-failure] the old name reports renamedRule once per file and judges like the new rule',
     code: lines(
       "import { Tagged, op } from '@better-effect/core';",
       "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-      "export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {",
+      'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
       "  if (id === '') {",
-      "    throw new NotFound({ id });",
-      "  }",
-      "  return id;",
-      "});",
+      '    throw new NotFound({ id });',
+      '  }',
+      '  return id;',
+      '});',
     ),
     errors: [
-      { messageId: "renamedRule", line: 1, column: 1 },
+      { messageId: 'renamedRule', line: 1, column: 1 },
       thrown(
         5,
         5,
-        "NotFound",
+        'NotFound',
         lines(
           "import { Tagged, op } from '@better-effect/core';",
           "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-          "export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {",
+          'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
           "  if (id === '') {",
-          "    return fail(new NotFound({ id }));",
-          "  }",
-          "  return id;",
-          "});",
+          '    return fail(new NotFound({ id }));',
+          '  }',
+          '  return id;',
+          '});',
         ),
       ),
     ],
     output: null,
   },
   {
-    name: "[no-throw-failure] the old name still reports renamedRule in a file with no throw",
+    name: '[no-throw-failure] the old name still reports renamedRule in a file with no throw',
     code: lines(
       "import { op } from '@better-effect/core';",
-      "export const fine = op()(async () => 1);",
+      'export const fine = op()(async () => 1);',
     ),
-    errors: [{ messageId: "renamedRule", line: 1, column: 1 }],
+    errors: [{ messageId: 'renamedRule', line: 1, column: 1 }],
     output: null,
   },
 ];
 
-describe("[no-throw-in-op] registry", () => {
-  it("[no-throw-in-op] the rule is registered under its decided name", () => {
+describe('[no-throw-in-op] registry', () => {
+  it('[no-throw-in-op] the rule is registered under its decided name', () => {
     expect(registered).toBeDefined();
   });
 
-  it("[no-throw-in-op] the old name stays registered as a deprecated alias", () => {
+  it('[no-throw-in-op] the old name stays registered as a deprecated alias', () => {
     expect(alias).toBeDefined();
   });
 });
 
 runRuleCases(
-  "no-throw-in-op",
+  'no-throw-in-op',
   rule,
   { valid, invalid: [...invalid, ...extraInvalid] },
-  { hosts: ["eslint", "oxlint"] },
+  { hosts: ['eslint', 'oxlint'] },
 );
 
 runRuleCases(
-  "no-throw-failure",
+  'no-throw-failure',
   alias,
   { valid: aliasValid, invalid: aliasInvalid },
-  { hosts: ["eslint", "oxlint"] },
+  { hosts: ['eslint', 'oxlint'] },
 );
