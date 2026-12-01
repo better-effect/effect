@@ -6,7 +6,7 @@ import {
   endsInExit,
   isSideEffectFree,
   newClauseText,
-} from '../no-nonexhaustive-tag-switch/clauses.ts';
+} from '../no-nonexhaustive-switch/clauses.ts';
 
 /** What the exhaustive default needs to know about the file: which tag each failure class carries and what each alias stands for. */
 export interface TagUniverse {

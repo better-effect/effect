@@ -188,7 +188,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
     ],
     noteSignal: [
       'The cancellation signal is not passed to `{{name}}`',
-      'Take `signal` in the callback and add `{ signal }` to the call to cancel the real request; see `#promise-interop`',
+      'Add `{ signal }` to the call, and take `signal` in the callback, to cancel the real request; see `#promise-interop`',
     ],
     fallbackResumeEffect: [
       '`resume` receives an effect that is not a plain succeed, fail or die',
