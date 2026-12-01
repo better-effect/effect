@@ -11,7 +11,16 @@ export const RELEASE_VERSIONS: Readonly<Record<string, string>> = {
   '@better-effect/schedule': '0.1.0',
   '@better-effect/test': '0.1.0',
   '@better-effect/kit': '0.1.0',
+  '@better-effect/schema': '0.1.0',
 };
+
+/** Range written for `zod` when migrated code imports it: the version the schema package is tested against; satisfies the schema peer `^4.1.0`. */
+export const ZOD_RANGE = '^4.6.7';
+
+/** True for the specifiers of the `zod` package (`zod`, `zod/mini`, `zod/v4`), not lookalikes such as `zodiac`. */
+export function isZodSpecifier(specifier: string): boolean {
+  return specifier === 'zod' || specifier.startsWith('zod/');
+}
 
 /** Where the better-effect packages come from; `files` are the `.tgz` names found in `dir` (the caller lists the directory). */
 export type DepSource =
@@ -139,6 +148,7 @@ function neededPackages(
 ): Map<string, boolean> {
   const production = new Map<string, boolean>();
   for (const used of usedImports) {
+    if (isZodSpecifier(used.specifier)) continue;
     const name = project.importStyle === 'kit' ? KIT_PACKAGE : packageOf(used.specifier);
     if (name === undefined) continue;
     production.set(name, (production.get(name) ?? false) || used.production);
@@ -179,6 +189,18 @@ function additionChanges(
   ];
 }
 
+/** Adds `zod` when migrated code imports it and the manifest declares it nowhere (dependencies, devDependencies or peerDependencies). */
+function planZod(project: ProjectInfo, usedImports: readonly UsedImport[]): DependencyChange[] {
+  const zodImports = usedImports.filter((used) => isZodSpecifier(used.specifier));
+  if (zodImports.length === 0) return [];
+  const declared = (['dependencies', 'devDependencies', 'peerDependencies'] as const).some(
+    (field) => entriesOf(project.packageJson, field).some(([name]) => name === 'zod'),
+  );
+  if (declared) return [];
+  const field = zodImports.some((used) => used.production) ? 'dependencies' : 'devDependencies';
+  return [{ name: 'zod', field, action: 'added', spec: ZOD_RANGE }];
+}
+
 /** Decides which `@better-effect/*` packages to add (from the imports of migrated code) and which Effect entries to remove; throws when a needed tarball is missing. */
 export function planDependencies(
   project: ProjectInfo,
@@ -197,6 +219,7 @@ export function planDependencies(
     const field = production.get(name) === true ? 'dependencies' : 'devDependencies';
     changes.push(...additionChanges(name, field, spec, current));
   }
+  changes.push(...planZod(project, usedImports));
   return {
     packageJsonPath: PACKAGE_JSON,
     changes,
