@@ -11,11 +11,11 @@ import {
   endsInExit,
   isSideEffectFree,
   newClauseText,
-} from './no-nonexhaustive-tag-switch/clauses.ts';
+} from './no-nonexhaustive-switch/clauses.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Options of `no-nonexhaustive-tag-switch`. */
-export interface NoNonexhaustiveTagSwitchOptions {
+/** Options of `no-nonexhaustive-switch`. */
+export interface NoNonexhaustiveSwitchOptions {
   /** Discriminant member names whose `switch` must end in an exhaustive default. */
   readonly keys: readonly string[];
 }
@@ -24,7 +24,7 @@ export interface NoNonexhaustiveTagSwitchOptions {
 export const DEFAULT_TAG_SWITCH_KEYS: readonly string[] = [...FAILURE_TAG_KEYS, 'kind'];
 
 /** Default options. */
-export const DEFAULT_NO_NONEXHAUSTIVE_TAG_SWITCH_OPTIONS: NoNonexhaustiveTagSwitchOptions = {
+export const DEFAULT_NO_NONEXHAUSTIVE_SWITCH_OPTIONS: NoNonexhaustiveSwitchOptions = {
   keys: DEFAULT_TAG_SWITCH_KEYS,
 };
 
@@ -45,8 +45,8 @@ function canInsertDefault(
 }
 
 /** Reports a `switch` on a failure tag or a result `kind` that has no exhaustive default. */
-export const noNonexhaustiveTagSwitchRule: YagniRule = defineYagniRule({
-  name: 'no-nonexhaustive-tag-switch',
+export const noNonexhaustiveSwitchRule: YagniRule = defineYagniRule({
+  name: 'no-nonexhaustive-switch',
   meta: {
     type: 'suggestion',
     fixable: 'code',
@@ -58,16 +58,16 @@ export const noNonexhaustiveTagSwitchRule: YagniRule = defineYagniRule({
       },
     ],
     docs: { description: 'Require an exhaustive default in a switch on a failure tag or a kind.' },
-    messages: messagesOf('no-nonexhaustive-tag-switch'),
+    messages: messagesOf('no-nonexhaustive-switch'),
   },
-  defaultOptions: [DEFAULT_NO_NONEXHAUSTIVE_TAG_SWITCH_OPTIONS],
+  defaultOptions: [DEFAULT_NO_NONEXHAUSTIVE_SWITCH_OPTIONS],
   createOnce: (context) => {
     let keys: readonly string[] = DEFAULT_TAG_SWITCH_KEYS;
 
     return {
       before(): void {
-        const [options] = readOptions<readonly [NoNonexhaustiveTagSwitchOptions]>(context, [
-          DEFAULT_NO_NONEXHAUSTIVE_TAG_SWITCH_OPTIONS,
+        const [options] = readOptions<readonly [NoNonexhaustiveSwitchOptions]>(context, [
+          DEFAULT_NO_NONEXHAUSTIVE_SWITCH_OPTIONS,
         ]);
         keys = options.keys;
       },

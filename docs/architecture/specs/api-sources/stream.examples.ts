@@ -1,15 +1,15 @@
 // Examples of the @better-effect/stream API spec (stream.md §6). Type-checked with the same tsc
 // command as stream.d.ts (scripts/api-streamconfig/tc/tsconfig.stream.json; real valibot 1.5.0).
 // In the spec the imports read "@better-effect/core", "@better-effect/stream", "@better-effect/schema",
-// "@better-effect/sync", "@better-effect/otel" and "valibot". Any Standard Schema validator works.
+// "@better-effect/sync", "@better-effect/opentelemetry" and "valibot". Any Standard Schema validator works.
 
-import { Tagged, op, ok, err, scope, run } from "./core.js";
+import { NamedError, op, ok, err, scope, run } from "./core.js";
 import type { Result } from "./core.js";
 import { decode, ParseError } from "./schema.js";
 import { channel } from "./sync.js";
 import type { Channel } from "./sync.js";
 import { traced } from "./otel.js";
-import * as v from "valibot";
+import * as z from 'zod/mini';
 import {
   map, filter, mapOp, merge, take, takeUntil, chunk, debounce, splitLines, collect, forEach, drain, LineTooLong,
 } from "./stream.js";
@@ -17,9 +17,9 @@ import {
 // #region ex1
 // 1. NDJSON upload: bytes → lines → JSON → validated rows → inserted in chunks of 500.
 //    Typed failures come from the body's own `fail` and `use`; the stream itself carries none (⚑ D-06).
-const LogEntry = v.object({ level: v.picklist(["info", "warn", "error"]), msg: v.string(), at: v.pipe(v.string(), v.isoTimestamp()) });
-type LogEntry = v.InferOutput<typeof LogEntry>;
-class DbError extends Tagged("DbError")<{ cause: unknown }> {}
+const LogEntry = z.object({ level: z.enum(["info", "warn", "error"]), msg: z.string(), at: z.iso.datetime() });
+type LogEntry = z.output<typeof LogEntry>;
+class DbError extends NamedError("DbError")<{ cause: unknown }> {}
 type Db = { insertLogs(rows: LogEntry[], o: { signal: AbortSignal }): Promise<void> };
 
 const insertLogs = (rows: LogEntry[]) =>
@@ -38,7 +38,7 @@ export const importLog = (body: ReadableStream<Uint8Array<ArrayBuffer>>) =>
 
 // #region ex2
 // 2. Bounded concurrency with a span per element; a failure aborts the other in-flight elements.
-class NotFound extends Tagged("NotFound")<{ id: string }> {}
+class NotFound extends NamedError("NotFound")<{ id: string }> {}
 type Order = { id: string; total: number };
 type Orders = { get(id: string, o: { signal: AbortSignal }): Promise<Order | undefined> };
 
@@ -73,7 +73,7 @@ export const searchLoop = (typed: AsyncIterable<Query>, pasted: AsyncIterable<Qu
 // #region ex4
 // 4. A producer that must report an expected failure mid-stream yields `Result` elements;
 //    the consuming op declares the failure and calls `fail` (⚑ D-06 convention).
-class FeedDown extends Tagged("FeedDown")<{ status: number }> {}
+class FeedDown extends NamedError("FeedDown")<{ status: number }> {}
 async function* prices(res: Response): AsyncIterable<Result<number, FeedDown>> {
   if (!res.ok || res.body === null) { yield err(new FeedDown({ status: res.status })); return; }
   for await (const line of splitLines(res.body.pipeThrough(new TextDecoderStream()))) yield ok(Number(line));
@@ -96,16 +96,16 @@ export const firstTen = (res: Response) =>
 type Ev = { user: string; n: number };
 export const perUser = (events: AsyncIterable<Ev>, handle: (user: string, evs: AsyncIterable<Ev>) => Promise<void>) =>
   op("perUser")(async ({ use }) =>
-    use(scope(async (s) => {
+    use(scope(async (group) => {
       const groups = new Map<string, Channel<Ev>>();
-      s.spawn(op("groups")(async ({ use, signal }) => {
+      group.spawn(op("groups")(async ({ use, signal }) => {
         try {
           await use(forEach(events, async (e) => {
             let ch = groups.get(e.user);
             if (ch === undefined) {
               const fresh = channel<Ev>({ capacity: 16 });
               groups.set(e.user, (ch = fresh));
-              s.spawn(op("fresh")(async () => { try { await handle(e.user, fresh); } finally { fresh.close(); } }));
+              group.spawn(op("fresh")(async () => { try { await handle(e.user, fresh); } finally { fresh.close(); } }));
             }
             await ch.send(e, signal); // false once that group's consumer has stopped: the item is dropped
           }));

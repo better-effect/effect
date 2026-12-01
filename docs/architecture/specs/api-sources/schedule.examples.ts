@@ -1,6 +1,6 @@
 // Examples of the @better-effect/schedule API spec (§6). Type-checked with the same tsc command as schedule.d.ts.
-// In the spec the imports read "@better-effect/core", "@better-effect/schedule", "@better-effect/otel".
-import { Tagged, op, run, scope, asResult } from "./core.js";
+// In the spec the imports read "@better-effect/core", "@better-effect/schedule", "@better-effect/opentelemetry".
+import { NamedError, op, run, scope, settle } from "./core.js";
 import type { Op } from "./core.js";
 import { retry, repeat, fallback, exponential, jitter, maxElapsed } from "./schedule.js";
 import type { Policy } from "./schedule.js";
@@ -8,8 +8,8 @@ import { traced } from "./otel.js";
 
 // #region ex1
 // 1. Retry a transient failure; honour the server's hint; one span per attempt (G2 RT-03)
-class HttpStatusError extends Tagged("HttpStatusError")<{ status: number; retryAfterMs: number | undefined }> {}
-class NetworkError extends Tagged("NetworkError")<{ cause: unknown }> {}
+class HttpStatusError extends NamedError("HttpStatusError")<{ status: number; retryAfterMs: number | undefined }> {}
+class NetworkError extends NamedError("NetworkError")<{ cause: unknown }> {}
 type Charge = { id: string };
 
 declare const charge: (amount: number) => Op<Charge, HttpStatusError | NetworkError, { fetch: typeof fetch }>;
@@ -50,7 +50,7 @@ export const waitForJob = (id: string) =>
 
 // #region ex4
 // 4. Fail over between providers (N-C09-01); log every attempt through a declared logger (⚑ D-41)
-class ModelDown extends Tagged("ModelDown")<{ status: number }> {}
+class ModelDown extends NamedError("ModelDown")<{ status: number }> {}
 type Model = { complete(prompt: string, o: { signal: AbortSignal }): Promise<string> };
 type Log = { warn(message: string, data: object): void };
 declare const primary: Model;
@@ -76,10 +76,10 @@ export const answer = (prompt: string, log: Log) =>
 declare class FlagsUnavailable extends Error { readonly name: "FlagsUnavailable"; }
 declare const flags: Op<Record<string, boolean>, FlagsUnavailable, {}> & { readonly refresh: Op<void, FlagsUnavailable, {}> };
 declare const serve: Op<void, never, {}>;
-export const app = scope(async (s) => {
-  // asResult turns a failed refresh into a value, so one failure does not end the loop; the last good value stays
-  const refresher = s.spawn(repeat(asResult(flags.refresh), { delay: 60_000 })); // unbounded: its signal ends it
-  const server = s.spawn(serve);
+export const app = scope(async (group) => {
+  // settle turns a failed refresh into a value, so one failure does not end the loop; the last good value stays
+  const refresher = group.spawn(repeat(settle(flags.refresh), { delay: 60_000 })); // unbounded: its signal ends it
+  const server = group.spawn(serve);
   await server.done;
   refresher.abort(); // a child aborted through its handle does not fail the scope
 }, { onExit: "abort" }); // stated for lint explicit-scope-exit; 'abort' would also stop the refresher by itself (DL-28)

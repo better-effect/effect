@@ -180,11 +180,21 @@ export function checkTags(graph: WorkspaceGraph): readonly string[] {
   return problems;
 }
 
+// An optional peer (peerDependenciesMeta.<name>.optional) is only loaded when the consumer already has it: not a runtime dependency.
+function isOptionalPeer(manifest: unknown, name: string): boolean {
+  const meta = isRecord(manifest) ? manifest['peerDependenciesMeta'] : undefined;
+  const entry = isRecord(meta) ? meta[name] : undefined;
+  return isRecord(entry) && entry['optional'] === true;
+}
+
 function disallowedDependencies(manifest: unknown): readonly string[] {
   const found: string[] = [];
   for (const field of ['dependencies', 'peerDependencies']) {
     const section = isRecord(manifest) ? manifest[field] : undefined;
     for (const dependency of isRecord(section) ? Object.keys(section) : []) {
+      if (field === 'peerDependencies' && isOptionalPeer(manifest, dependency)) {
+        continue;
+      }
       if (!dependency.startsWith(WORKSPACE_SCOPE_PREFIX)) {
         found.push(dependency);
       }

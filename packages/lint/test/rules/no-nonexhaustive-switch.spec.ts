@@ -1,7 +1,7 @@
 /*
-# Feature: yagni-effect/no-nonexhaustive-tag-switch (packages/lint, src/rules/no-nonexhaustive-tag-switch.ts)
+# Feature: yagni-effect/no-nonexhaustive-switch (packages/lint, src/rules/no-nonexhaustive-switch.ts)
 
-Task T-902 (lint backlog batch A, REPLAN 2026-11-30). Catalogue row: #3 `no-nonexhaustive-tag-switch` (QG-10 G1; S-core-21, S-core-26, D-29, D-37), severity warn, needs syntax, fix `fix`, engine L1, preset R. Rule name in configs: `@better-effect/no-nonexhaustive-tag-switch` (until PT-01 the prefix is `yagni-effect/`). Unit tests are generated from this BDD description.
+Task T-902 (lint backlog batch A, REPLAN 2026-11-30). Catalogue row: #3 `no-nonexhaustive-switch` (QG-10 G1; S-core-21, S-core-26, D-29, D-37), severity warn, needs syntax, fix `fix`, engine L1, preset R. Rule name in configs: `@better-effect/no-nonexhaustive-switch` (until PT-01 the prefix is `yagni-effect/`). Unit tests are generated from this BDD description.
 
 A failure is told apart by its tag, a result by its `kind`. A `switch` over one of them that has no exhaustive `default` lets a new failure or a new outcome fall through silently. The rule asks for a `default` that ends in `<value> satisfies never`, so the compiler lists every missing case. It backs the borrowed `@typescript-eslint/switch-exhaustiveness-check` with an agent message and does not need types.
 
@@ -22,14 +22,14 @@ How to read this file: each scenario is a gherkin block followed by fenced `ts` 
 Background:
 ```gherkin
 Background:
-  Given the rule `yagni-effect/no-nonexhaustive-tag-switch` is enabled at severity warn
+  Given the rule `yagni-effect/no-nonexhaustive-switch` is enabled at severity warn
   And the file under lint is `src/sample.ts`
   And the host is any of oxlint, ESLint 10 or rslint
   And the option `keys` is the default unless a scenario says otherwise
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:auto @QG-10 @S-core-21 @D-29
+@rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:auto @QG-10 @S-core-21 @D-29
 Scenario: a `switch (e._tag)` with two cases and no default gets `default: return e satisfies never;`
   Given the source below
   When the rule runs
@@ -70,7 +70,7 @@ export function label(e: Failure): string {
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:auto @QG-10 @S-core-26
+@rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:auto @QG-10 @S-core-26
 Scenario: a `switch (r.kind)` over a run result with no default is reported and fixed
   Given the source below
   When the rule runs
@@ -105,7 +105,7 @@ export function show(r: Done | Broken): string {
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:auto @QG-10
+@rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:auto @QG-10
 Scenario: clauses that end in `break` inside a class method: the new clause copies the indentation
   Given the source below
   When the rule runs
@@ -153,7 +153,7 @@ export class Printer {
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:auto @QG-10
+@rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:auto @QG-10
 Scenario: a bracket discriminant `e['_tag']` on a member chain is fixed with the object chain
   Given the source below
   When the rule runs
@@ -189,7 +189,7 @@ export function pick(): number {
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:none @QG-10
+@rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:none @QG-10
 Scenario: a default that neither throws nor ends in `satisfies never` is reported, never rewritten
   Given the source below
   When the rule runs
@@ -208,7 +208,7 @@ export function code(e: { readonly _tag: 'A' } | { readonly _tag: 'B' }): number
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:none @QG-10
+@rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:none @QG-10
 Scenario: a default that only breaks, or calls a helper, is reported without fix
   Given the source below
   When the rule runs
@@ -237,7 +237,7 @@ export function second(e: { readonly kind: 'a' } | { readonly kind: 'b' }): void
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:none @QG-10
+@rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:none @QG-10
 Scenario: valid, a default ending in `satisfies never` or a throw is accepted
   Given the source below
   When the rule runs
@@ -276,7 +276,7 @@ export function three(e: Failure): number {
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:none @QG-10
+@rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:none @QG-10
 Scenario: valid, a switch on a key that is not listed, on `true` or on a plain identifier is not judged
   Given the source below
   When the rule runs
@@ -304,7 +304,7 @@ export function other(): number {
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:none @QG-10
+@rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:none @QG-10
 Scenario: a switch at module top level is reported without fix
   Given the source below
   When the rule runs
@@ -326,7 +326,7 @@ export {};
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:none @QG-10
+@rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:none @QG-10
 Scenario: a last clause that falls through is reported without fix
   Given the source below
   When the rule runs
@@ -347,7 +347,7 @@ export function run(e: Failure): void {
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:none @QG-10
+@rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:none @QG-10
 Scenario: a discriminant whose object is a call is reported without fix
   Given the source below
   When the rule runs
@@ -367,7 +367,7 @@ export function run(): number {
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:auto @QG-10 @D-37
+@rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:auto @QG-10 @D-37
 Scenario: option `keys: ['status']` makes `switch (r.status)` reportable
   Given the option `keys` is `['status']`
   And the source below
@@ -401,7 +401,7 @@ export function code(r: Reply): number {
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:none @QG-10 @D-37
+@rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:none @QG-10 @D-37
 Scenario: option `keys: ['status']` replaces the default list, so `_tag` and `kind` are no longer judged
   Given the option `keys` is `['status']`
   And the source below
@@ -425,7 +425,7 @@ export function code(e: Failure, r: Outcome): number {
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:none @QG-10
+@rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:none @QG-10
 Scenario: the option schema accepts a string list and rejects anything else
   Given the option objects `{}` and `{ keys: ['_tag', 'kind', 'status'] }`
   Then the schema accepts both
@@ -433,7 +433,7 @@ Scenario: the option schema accepts a string list and rejects anything else
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:auto @QG-10
+@rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:auto @QG-10
 Scenario: same output in all hosts
   Given the source below, a `switch` over a union of three tags
   When the rule runs
@@ -469,7 +469,7 @@ export function weight(e: { readonly _tag: 'S' } | { readonly _tag: 'M' } | { re
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:auto @QG-10
+@rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:auto @QG-10
 Scenario: idempotent second pass
   Given the output of the scenario "a `switch (e._tag)` with two cases and no default gets `default: return e satisfies never;`"
   When the rule runs
@@ -480,7 +480,7 @@ Scenario: idempotent second pass
 ## H7 `name` discriminant and the four-kind result (T-1122)
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @catalogue:3 @fix:auto @DL-58 @PC-118
+@rule:no-nonexhaustive-switch @catalogue:3 @fix:auto @DL-58 @PC-118
 Scenario: a `switch (e.name)` over a failure union gets `default: return e satisfies never;`
   Given failures declared as `class NotFound extends NamedError('NotFound')<{ readonly id: string }> {}`
   And a function that switches on `e.name` with a case per failure and no default
@@ -490,7 +490,7 @@ Scenario: a `switch (e.name)` over a failure union gets `default: return e satis
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @catalogue:3 @fix:auto @DL-62
+@rule:no-nonexhaustive-switch @catalogue:3 @fix:auto @DL-62
 Scenario: a `switch (r.kind)` over a result with four kinds (ok, failure, defect, aborted) is fixed the same way
   Given a function that switches on `r.kind` with one case per kind and no default
   When the rule runs
@@ -499,7 +499,7 @@ Scenario: a `switch (r.kind)` over a result with four kinds (ok, failure, defect
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @catalogue:3 @fix:auto @DL-62
+@rule:no-nonexhaustive-switch @catalogue:3 @fix:auto @DL-62
 Scenario: a result switch where the defect and aborted kinds share one body is fixed after the grouped clause
   Given cases `defect` and `aborted` stacked on one body that returns
   When the rule runs
@@ -507,7 +507,7 @@ Scenario: a result switch where the defect and aborted kinds share one body is f
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @catalogue:3 @fix:auto @DL-58
+@rule:no-nonexhaustive-switch @catalogue:3 @fix:auto @DL-58
 Scenario: the legacy `_tag` discriminant and an optional chain `e?.name` are still judged
   Given a switch on `e._tag` and a switch on `e?.name`, both without a default
   When the rule runs
@@ -515,28 +515,28 @@ Scenario: the legacy `_tag` discriminant and an optional chain `e?.name` are sti
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @catalogue:3 @fix:none @DL-62
+@rule:no-nonexhaustive-switch @catalogue:3 @fix:none @DL-62
 Scenario: valid, a four-kind result switch with an exhaustive default is silent
   Given a switch on `r.kind` with four cases and `default: return r satisfies never;`
   Then the rule reports nothing
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @catalogue:3 @fix:none @DL-58
+@rule:no-nonexhaustive-switch @catalogue:3 @fix:none @DL-58
 Scenario: valid, an exhaustive default written inside a block is accepted
   Given `default: { return e satisfies never; }` and `default: { throw new Error('x'); }` on a `name` switch
   Then the rule reports nothing
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @catalogue:3 @fix:none @DL-58
+@rule:no-nonexhaustive-switch @catalogue:3 @fix:none @DL-58
 Scenario: a block default whose body is not exhaustive is reported without fix
   Given `default: { return undefined; }` on a `name` switch
   Then the rule reports `nonExhaustiveSwitch` and offers no fix
 ```
 
 ```gherkin
-@rule:no-nonexhaustive-tag-switch @catalogue:3 @fix:none @DL-58
+@rule:no-nonexhaustive-switch @catalogue:3 @fix:none @DL-58
 Scenario: exceptional, a computed key or a spread discriminant
   Given `switch (e[key])` with a variable key
   Then the rule reports nothing
@@ -551,14 +551,14 @@ import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
-import { noNonexhaustiveTagSwitchRule } from '../../src/rules/no-nonexhaustive-tag-switch.ts';
+import { noNonexhaustiveSwitchRule } from '../../src/rules/no-nonexhaustive-switch.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
-  // @rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:none @QG-10
+  // @rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:none @QG-10
   {
-    name: '[no-nonexhaustive-tag-switch] valid, a default ending in `satisfies never` or a throw is accepted',
+    name: '[no-nonexhaustive-switch] valid, a default ending in `satisfies never` or a throw is accepted',
     code: lines(
       "type Failure = { readonly _tag: 'A' } | { readonly _tag: 'B' };",
       'export function one(e: Failure): number {',
@@ -591,9 +591,9 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:none @QG-10
+  // @rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:none @QG-10
   {
-    name: '[no-nonexhaustive-tag-switch] valid, a switch on a key that is not listed, on `true` or on a plain identifier is not judged',
+    name: '[no-nonexhaustive-switch] valid, a switch on a key that is not listed, on `true` or on a plain identifier is not judged',
     code: lines(
       "declare const shape: { readonly type: 'circle' } | { readonly type: 'square' };",
       'declare const tag: string;',
@@ -615,9 +615,9 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:none @QG-10 @D-37
+  // @rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:none @QG-10 @D-37
   {
-    name: "[no-nonexhaustive-tag-switch] option `keys: ['status']` replaces the default list, so `_tag` and `kind` are no longer judged",
+    name: "[no-nonexhaustive-switch] option `keys: ['status']` replaces the default list, so `_tag` and `kind` are no longer judged",
     code: lines(
       "type Failure = { readonly _tag: 'A' } | { readonly _tag: 'B' };",
       "type Outcome = { readonly kind: 'ok' } | { readonly kind: 'fail' };",
@@ -638,7 +638,7 @@ const valid: ValidCase[] = [
 
   // @DL-62
   {
-    name: '[no-nonexhaustive-tag-switch] valid, a four-kind result switch with an exhaustive default is silent',
+    name: '[no-nonexhaustive-switch] valid, a four-kind result switch with an exhaustive default is silent',
     code: lines(
       "type R = { readonly kind: 'ok' } | { readonly kind: 'failure' } | { readonly kind: 'defect' } | { readonly kind: 'aborted' };",
       'export function show(r: R): number {',
@@ -659,7 +659,7 @@ const valid: ValidCase[] = [
   },
   // @DL-58
   {
-    name: '[no-nonexhaustive-tag-switch] valid, an exhaustive default written inside a block is accepted',
+    name: '[no-nonexhaustive-switch] valid, an exhaustive default written inside a block is accepted',
     code: lines(
       "type F = { readonly name: 'A' } | { readonly name: 'B' };",
       'export function one(e: F): number {',
@@ -684,7 +684,7 @@ const valid: ValidCase[] = [
   },
   // @DL-58
   {
-    name: '[no-nonexhaustive-tag-switch] exceptional, a computed key is not judged',
+    name: '[no-nonexhaustive-switch] exceptional, a computed key is not judged',
     code: lines(
       'declare const key: string;',
       'declare const e: { readonly name: string };',
@@ -700,9 +700,9 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:auto @QG-10 @S-core-21 @D-29
+  // @rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:auto @QG-10 @S-core-21 @D-29
   {
-    name: '[no-nonexhaustive-tag-switch] a `switch (e._tag)` with two cases and no default gets `default: return e satisfies never;`',
+    name: '[no-nonexhaustive-switch] a `switch (e._tag)` with two cases and no default gets `default: return e satisfies never;`',
     code: lines(
       "type NotFound = { readonly _tag: 'NotFound'; readonly id: string };",
       "type Gone = { readonly _tag: 'Gone'; readonly id: string };",
@@ -735,9 +735,9 @@ const invalid: InvalidCase[] = [
       '}',
     ),
   },
-  // @rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:auto @QG-10 @S-core-26
+  // @rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:auto @QG-10 @S-core-26
   {
-    name: '[no-nonexhaustive-tag-switch] a `switch (r.kind)` over a run result with no default is reported and fixed',
+    name: '[no-nonexhaustive-switch] a `switch (r.kind)` over a run result with no default is reported and fixed',
     code: lines(
       "type Done = { readonly kind: 'ok'; readonly value: number };",
       "type Broken = { readonly kind: 'fail'; readonly reason: string };",
@@ -766,9 +766,9 @@ const invalid: InvalidCase[] = [
       '}',
     ),
   },
-  // @rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:auto @QG-10
+  // @rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:auto @QG-10
   {
-    name: '[no-nonexhaustive-tag-switch] clauses that end in `break` inside a class method: the new clause copies the indentation',
+    name: '[no-nonexhaustive-switch] clauses that end in `break` inside a class method: the new clause copies the indentation',
     code: lines(
       "type NotFound = { readonly _tag: 'NotFound'; readonly id: string };",
       "type Gone = { readonly _tag: 'Gone'; readonly id: string };",
@@ -809,9 +809,9 @@ const invalid: InvalidCase[] = [
       '}',
     ),
   },
-  // @rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:auto @QG-10
+  // @rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:auto @QG-10
   {
-    name: "[no-nonexhaustive-tag-switch] a bracket discriminant `e['_tag']` on a member chain is fixed with the object chain",
+    name: "[no-nonexhaustive-switch] a bracket discriminant `e['_tag']` on a member chain is fixed with the object chain",
     code: lines(
       "type Failure = { readonly _tag: 'A' } | { readonly _tag: 'B' };",
       'declare const box: { readonly failure: Failure };',
@@ -840,9 +840,9 @@ const invalid: InvalidCase[] = [
       '}',
     ),
   },
-  // @rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:none @QG-10
+  // @rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:none @QG-10
   {
-    name: '[no-nonexhaustive-tag-switch] a default that neither throws nor ends in `satisfies never` is reported, never rewritten',
+    name: '[no-nonexhaustive-switch] a default that neither throws nor ends in `satisfies never` is reported, never rewritten',
     code: lines(
       "export function code(e: { readonly _tag: 'A' } | { readonly _tag: 'B' }): number | undefined {",
       '  switch (e._tag) {',
@@ -856,9 +856,9 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('nonExhaustiveSwitch', 2, 3)],
     output: null,
   },
-  // @rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:none @QG-10
+  // @rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:none @QG-10
   {
-    name: '[no-nonexhaustive-tag-switch] a default that only breaks, or calls a helper, is reported without fix',
+    name: '[no-nonexhaustive-switch] a default that only breaks, or calls a helper, is reported without fix',
     code: lines(
       'declare function assertNever(value: never): never;',
       "export function first(e: { readonly kind: 'a' } | { readonly kind: 'b' }): void {",
@@ -881,9 +881,9 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('nonExhaustiveSwitch', 3, 3), reportAt('nonExhaustiveSwitch', 11, 3)],
     output: null,
   },
-  // @rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:none @QG-10
+  // @rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:none @QG-10
   {
-    name: '[no-nonexhaustive-tag-switch] a switch at module top level is reported without fix',
+    name: '[no-nonexhaustive-switch] a switch at module top level is reported without fix',
     code: lines(
       "type Failure = { readonly _tag: 'A' } | { readonly _tag: 'B' };",
       'declare const e: Failure;',
@@ -900,9 +900,9 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('nonExhaustiveSwitch', 3, 1)],
     output: null,
   },
-  // @rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:none @QG-10
+  // @rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:none @QG-10
   {
-    name: '[no-nonexhaustive-tag-switch] a last clause that falls through is reported without fix',
+    name: '[no-nonexhaustive-switch] a last clause that falls through is reported without fix',
     code: lines(
       "type Failure = { readonly _tag: 'A' } | { readonly _tag: 'B' };",
       'export function run(e: Failure): void {',
@@ -918,9 +918,9 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('nonExhaustiveSwitch', 3, 3)],
     output: null,
   },
-  // @rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:none @QG-10
+  // @rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:none @QG-10
   {
-    name: '[no-nonexhaustive-tag-switch] a discriminant whose object is a call is reported without fix',
+    name: '[no-nonexhaustive-switch] a discriminant whose object is a call is reported without fix',
     code: lines(
       "declare function load(): { readonly _tag: 'A' } | { readonly _tag: 'B' };",
       'export function run(): number {',
@@ -935,9 +935,9 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('nonExhaustiveSwitch', 3, 3)],
     output: null,
   },
-  // @rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:auto @QG-10 @D-37
+  // @rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:auto @QG-10 @D-37
   {
-    name: "[no-nonexhaustive-tag-switch] option `keys: ['status']` makes `switch (r.status)` reportable",
+    name: "[no-nonexhaustive-switch] option `keys: ['status']` makes `switch (r.status)` reportable",
     code: lines(
       "type Reply = { readonly status: 'up' } | { readonly status: 'down' };",
       'export function code(r: Reply): number {',
@@ -965,9 +965,9 @@ const invalid: InvalidCase[] = [
       '}',
     ),
   },
-  // @rule:no-nonexhaustive-tag-switch @phase3 @catalogue:3 @fix:auto @QG-10
+  // @rule:no-nonexhaustive-switch @phase3 @catalogue:3 @fix:auto @QG-10
   {
-    name: '[no-nonexhaustive-tag-switch] same output in all hosts',
+    name: '[no-nonexhaustive-switch] same output in all hosts',
     code: lines(
       "export function weight(e: { readonly _tag: 'S' } | { readonly _tag: 'M' } | { readonly _tag: 'L' }): number {",
       '  switch (e._tag) {',
@@ -997,7 +997,7 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[no-nonexhaustive-tag-switch] [DL-58] a `switch (e.name)` over a failure union gets `default: return e satisfies never;`',
+    name: '[no-nonexhaustive-switch] [DL-58] a `switch (e.name)` over a failure union gets `default: return e satisfies never;`',
     code: lines(
       "import { NamedError } from '@better-effect/core';",
       "class NotFound extends NamedError('NotFound')<{ readonly id: string }> {}",
@@ -1029,7 +1029,7 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[no-nonexhaustive-tag-switch] [DL-62] a `switch (r.kind)` over a result with four kinds is fixed',
+    name: '[no-nonexhaustive-switch] [DL-62] a `switch (r.kind)` over a result with four kinds is fixed',
     code: lines(
       "type R = { readonly kind: 'ok' } | { readonly kind: 'failure' } | { readonly kind: 'defect' } | { readonly kind: 'aborted' };",
       'export function show(r: R): number {',
@@ -1065,7 +1065,7 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[no-nonexhaustive-tag-switch] [DL-62] a result switch where defect and aborted share one body is fixed after the grouped clause',
+    name: '[no-nonexhaustive-switch] [DL-62] a result switch where defect and aborted share one body is fixed after the grouped clause',
     code: lines(
       "type R = { readonly kind: 'ok' } | { readonly kind: 'failure' } | { readonly kind: 'defect' } | { readonly kind: 'aborted' };",
       'export function show(r: R): number {',
@@ -1099,7 +1099,7 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[no-nonexhaustive-tag-switch] [DL-58] the legacy `_tag` discriminant is still reported and fixed',
+    name: '[no-nonexhaustive-switch] [DL-58] the legacy `_tag` discriminant is still reported and fixed',
     code: lines(
       "export function a(e: { readonly _tag: 'A' } | { readonly _tag: 'B' }): number {",
       '  switch (e._tag) {',
@@ -1125,7 +1125,7 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[no-nonexhaustive-tag-switch] [DL-58] an optional chain `e?.name` is judged and fixed with the object',
+    name: '[no-nonexhaustive-switch] [DL-58] an optional chain `e?.name` is judged and fixed with the object',
     code: lines(
       "type F = { readonly name: 'A' } | { readonly name: 'B' };",
       'export function a(e: F | undefined): number {',
@@ -1155,7 +1155,7 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[no-nonexhaustive-tag-switch] [DL-58] a block default whose body is not exhaustive is reported without fix',
+    name: '[no-nonexhaustive-switch] [DL-58] a block default whose body is not exhaustive is reported without fix',
     code: lines(
       "type F = { readonly name: 'A' } | { readonly name: 'B' };",
       'export function a(e: F): undefined | number {',
@@ -1171,7 +1171,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('nonExhaustiveSwitch', 3, 3)],
   },
   {
-    name: '[no-nonexhaustive-tag-switch] [DL-58] exceptional, a spread discriminant object is reported without fix',
+    name: '[no-nonexhaustive-switch] [DL-58] exceptional, a spread discriminant object is reported without fix',
     code: lines(
       "declare const e: { readonly name: 'A' | 'B' };",
       'export function a(): number {',
@@ -1188,36 +1188,30 @@ const invalid: InvalidCase[] = [
 ];
 
 runRuleCases(
-  'no-nonexhaustive-tag-switch',
-  noNonexhaustiveTagSwitchRule,
+  'no-nonexhaustive-switch',
+  noNonexhaustiveSwitchRule,
   { valid, invalid },
   { hosts: ['eslint', 'oxlint'] },
 );
 
-describe('no-nonexhaustive-tag-switch options', () => {
-  it('[no-nonexhaustive-tag-switch] the option schema accepts a string list', () => {
-    expect(acceptsOptions('no-nonexhaustive-tag-switch', noNonexhaustiveTagSwitchRule, [{}])).toBe(
-      true,
-    );
+describe('no-nonexhaustive-switch options', () => {
+  it('[no-nonexhaustive-switch] the option schema accepts a string list', () => {
+    expect(acceptsOptions('no-nonexhaustive-switch', noNonexhaustiveSwitchRule, [{}])).toBe(true);
     expect(
-      acceptsOptions('no-nonexhaustive-tag-switch', noNonexhaustiveTagSwitchRule, [
+      acceptsOptions('no-nonexhaustive-switch', noNonexhaustiveSwitchRule, [
         { keys: ['_tag', 'kind', 'status'] },
       ]),
     ).toBe(true);
   });
-  it('[no-nonexhaustive-tag-switch] the option schema rejects anything else', () => {
+  it('[no-nonexhaustive-switch] the option schema rejects anything else', () => {
     expect(
-      acceptsOptions('no-nonexhaustive-tag-switch', noNonexhaustiveTagSwitchRule, [
-        { keys: 'status' },
-      ]),
+      acceptsOptions('no-nonexhaustive-switch', noNonexhaustiveSwitchRule, [{ keys: 'status' }]),
     ).toBe(false);
     expect(
-      acceptsOptions('no-nonexhaustive-tag-switch', noNonexhaustiveTagSwitchRule, [{ keys: [1] }]),
+      acceptsOptions('no-nonexhaustive-switch', noNonexhaustiveSwitchRule, [{ keys: [1] }]),
     ).toBe(false);
     expect(
-      acceptsOptions('no-nonexhaustive-tag-switch', noNonexhaustiveTagSwitchRule, [
-        { unknown: true },
-      ]),
+      acceptsOptions('no-nonexhaustive-switch', noNonexhaustiveSwitchRule, [{ unknown: true }]),
     ).toBe(false);
   });
 });

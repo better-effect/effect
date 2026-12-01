@@ -21,7 +21,7 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Added scenarios (same feature, our words):
   Scenario: the plugin object carries meta, rules, flat configs and the borrowed lists
     Given the exported plugin
-    Then meta has a name and a version, rules equal the registered rules
+    Then meta has a name and a version, rules equal the registered rules plus the deprecated aliases of RULE_ALIASES
     And configs has the four presets, each a non-empty array of flat-config objects for the non-typed presets, registering the plugin under its prefix
   Scenario: presets are generated from the rows given to buildPresets
     Given a catalogue of two built rows and one backlog row
@@ -45,7 +45,7 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (48 and 65) with the preset levels, and nothing else
   Scenario: the dropped explicit-concurrency is not registered, has no row and is in no preset
 
-  Scenario: the three backlog rows (consistent-dep-names, no-retry-if, no-effect-construct) are not registered and in no preset
+  Scenario: the three backlog rows (no-conflicting-dep-names, no-retry-if, no-effect-construct) are not registered and in no preset
   Scenario: explicit-return-type stays registered and in no preset (PT-15)
   Scenario: every built plugin row is registered and every registered rule has a built row (no unregistered drift)
 
@@ -53,7 +53,7 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: race-semantics is in migrate-from-effect only, never in recommended, strict or internal
   Scenario: no-unused-deps is registered, built, and in recommended, strict and migrate-from-effect
   Scenario: every built plugin row is in a preset, except explicit-return-type (PT-15)
-  Scenario: exceptional: consistent-dep-names is letter R in the catalogue but stays backlog, so it is registered nowhere and in no preset
+  Scenario: exceptional: no-conflicting-dep-names is letter R in the catalogue but stays backlog, so it is registered nowhere and in no preset
 
   Plan 2026-11-30 (T-991, REPLAN-lint-backlog §2.1, §4.1, §5): the new cases use synthetic rows only, so they stay valid when rows are built.
 
@@ -66,6 +66,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import type { CatalogueRow } from '../src/catalogue.ts';
+import { RULE_ALIASES } from '../src/kit/rule-aliases.ts';
 import { rules } from '../src/rules/index.ts';
 import { PLUGIN_PREFIX, borrowed, buildPresets, configs, plugin, presets } from '../src/presets.ts';
 import type { BorrowedRule, PluginPresetName, PresetRules } from '../src/presets.ts';
@@ -262,7 +263,9 @@ describe('[presets] generated presets', () => {
   it('[presets] the plugin object carries meta, rules, flat configs and the borrowed lists', () => {
     expect(plugin.meta.name.length).toBeGreaterThan(0);
     expect(plugin.meta.version).toMatch(/^\d+\.\d+\.\d+/);
-    expect(Object.keys(plugin.rules).sort()).toEqual(Object.keys(rules).sort());
+    expect(Object.keys(plugin.rules).sort()).toEqual(
+      [...Object.keys(rules), ...Object.keys(RULE_ALIASES)].sort(),
+    );
     expect(plugin.borrowed).toBe(borrowed);
     for (const name of PRESET_NAMES) {
       const entries = configs[name];
@@ -366,7 +369,7 @@ describe('[presets] borrowed lists', () => {
 });
 
 const RECOMMENDED_IDS: readonly string[] = [
-  'airlock-transient-safe',
+  'no-unsafe-transient',
   'explicit-scope-exit',
   'forward-signal',
   'loop-checks-signal',
@@ -391,7 +394,7 @@ const RECOMMENDED_IDS: readonly string[] = [
   'no-leaked-secret',
   'no-manual-release',
   'no-nested-run',
-  'no-nonexhaustive-tag-switch',
+  'no-nonexhaustive-switch',
   'no-orphan-promise',
   'no-pipe-chains',
   'no-platform-duplicate',
@@ -402,7 +405,7 @@ const RECOMMENDED_IDS: readonly string[] = [
   'no-shared-op-state',
   'no-signal-swallow',
   'no-suspicious-duration',
-  'no-tag-class-mismatch',
+  'no-name-class-mismatch',
   'no-throw-failure',
   'no-throwing-parse',
   'no-unannotated-factory',
@@ -414,7 +417,7 @@ const RECOMMENDED_IDS: readonly string[] = [
   'no-use-in-stream-callback',
   'require-abandon-after',
   'require-using',
-  'unique-tag',
+  'no-duplicate-error-name',
   'unwrap-at-edges',
 ];
 
@@ -427,7 +430,7 @@ const RECOMMENDED_WARN: readonly string[] = [
   'no-ignored-outcome',
   'no-instant-network-retry',
   'no-manual-release',
-  'no-nonexhaustive-tag-switch',
+  'no-nonexhaustive-switch',
   'no-promise-all-in-op',
   'no-raw-throwing-call',
   'no-shared-op-state',
@@ -479,7 +482,7 @@ const TYPES_ROWS: readonly string[] = [
 ];
 
 const BACKLOG_IDS: readonly string[] = [
-  'consistent-dep-names',
+  'no-conflicting-dep-names',
   'no-retry-if',
   'no-effect-construct',
 ];
@@ -585,12 +588,12 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
-  it('[presets] consistent-dep-names is letter R but stays backlog, so it is registered nowhere and in no preset (exceptional)', () => {
-    expect(row('consistent-dep-names').presets).toContain('recommended');
-    expect(row('consistent-dep-names').severity).toBe('error');
-    expect(Object.keys(rules)).not.toContain('consistent-dep-names');
+  it('[presets] no-conflicting-dep-names is letter R but stays backlog, so it is registered nowhere and in no preset (exceptional)', () => {
+    expect(row('no-conflicting-dep-names').presets).toContain('recommended');
+    expect(row('no-conflicting-dep-names').severity).toBe('error');
+    expect(Object.keys(rules)).not.toContain('no-conflicting-dep-names');
     for (const name of [...PRESET_NAMES, 'internal'] as const) {
-      expect(Object.keys(presets[name]), name).not.toContain(fullId('consistent-dep-names'));
+      expect(Object.keys(presets[name]), name).not.toContain(fullId('no-conflicting-dep-names'));
     }
   });
 

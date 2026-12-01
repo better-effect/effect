@@ -31,8 +31,8 @@ export function gzipSize(code: string): number {
   return gzip(code, { level: GZIP_LEVEL }).byteLength;
 }
 
-/** Imports that stay external so each package is measured alone. */
-export const EXTERNAL_IMPORTS: readonly string[] = ['@better-effect/*', 'node:*'];
+/** Imports that stay external so each package is measured alone (zod: an optional peer, loaded only when present). */
+export const EXTERNAL_IMPORTS: readonly string[] = ['@better-effect/*', 'node:*', 'zod', 'zod/*'];
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

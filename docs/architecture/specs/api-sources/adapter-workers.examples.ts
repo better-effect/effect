@@ -10,8 +10,8 @@ import { drizzle as drizzleDo } from "drizzle-orm/durable-sqlite";
 import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
 import { eq, sql } from "drizzle-orm";
 import { TracerProvider } from "@opentelemetry/sdk-trace";
-import { Tagged, op, recover, run, unwrap, airlock, type Op } from "./core.js";
-import { wire, type Background } from "./wire.js";
+import { NamedError, op, recover, run, unwrap, airlock, type Op } from "./core.js";
+import { wire } from "./wire.js";
 import { workerHandler } from "./adapter-workers.js";
 import { opRoute } from "./adapter-hono.js";
 
@@ -23,8 +23,8 @@ interface Env {
 const users = sqliteTable("users", { id: text("id").primaryKey(), name: text("name").notNull(), visits: integer("visits").notNull() });
 type D1Db = ReturnType<typeof drizzleD1>;
 
-class NotFound extends Tagged("NotFound")<{ id: string }> {}
-class DbError extends Tagged("DbError")<{ cause: unknown }> {}
+class NotFound extends NamedError("NotFound")<{ id: string }> {}
+class DbError extends NamedError("DbError")<{ cause: unknown }> {}
 
 const loadUser = (id: string) =>
   op<{ errors: NotFound | DbError; deps: { db: D1Db } }>("loadUser")(async ({ deps, fail }) => {
@@ -35,13 +35,14 @@ const loadUser = (id: string) =>
 // ── 6.1 fetch + scheduled + flush, deps once per isolate (RT-04) ──────────────
 const provider = new TracerProvider({});
 
-type AppDeps = { db: D1Db; background: Background<{ db: D1Db }> };
+type AppDeps = { db: D1Db };
 const app = new Hono<{ Bindings: { deps: AppDeps } }>();
 app.get("/users/:id", async (c) => {
-  const r = await recover(loadUser(c.req.param("id")), { NotFound: () => null })(c.env.deps, { signal: c.req.raw.signal });
+  const r = await recover(loadUser(c.req.param("id")), { NotFound: () => null })({ deps: c.env.deps, signal: c.req.raw.signal });
   if (r.kind !== "ok") return c.json({ error: r.kind === "failure" ? r.error.name : r.kind }, 500);
-  // Respond now, finish later: the adapter hands the task to ctx.waitUntil (⚑ D-05).
-  c.env.deps.background.spawn(touchVisit(c.req.param("id")));
+  // Respond now, finish later. At this edge (outside an op) the platform's own `waitUntil` takes the run;
+  // inside an op write `waitUntil(touchVisit(id))` from the op context (DL-102).
+  c.executionCtx.waitUntil(run(touchVisit(c.req.param("id")), c.env.deps));
   return r.value ? c.json(r.value) : c.notFound();
 });
 
@@ -80,7 +81,7 @@ export default workerHandler({
 });
 
 // ── 6.2 Queue consumer: ack on ok, retry on typed failure (per message) ───────
-class RateLimited extends Tagged("RateLimited")<{ retryAfterS: number }> {}
+class RateLimited extends NamedError("RateLimited")<{ retryAfterS: number }> {}
 declare const sendEmail: (to: string) => Op<void, RateLimited | NotFound, { db: D1Db }>;
 
 export const mailer = workerHandler({

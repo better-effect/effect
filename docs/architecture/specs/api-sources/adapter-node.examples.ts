@@ -6,7 +6,7 @@ import { readFile, mkdir } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { NodeSDK } from "@opentelemetry/sdk-node";
-import { Tagged, airlock, op, run, type Op, type Result } from "./core.js";
+import { NamedError, airlock, op, run, type Op, type Result } from "./core.js";
 import { wire } from "./wire.js";
 import { runMain } from "./adapter-node.js";
 
@@ -16,7 +16,7 @@ interface Db {
 }
 
 // ── 6.1 A batch job: wired deps, telemetry flushed at exit ────────────────────
-class ConfigInvalid extends Tagged("ConfigInvalid")<{ key: string }> {}
+class ConfigInvalid extends NamedError("ConfigInvalid")<{ key: string }> {}
 
 const sdk = new NodeSDK({});
 sdk.start();
@@ -49,7 +49,7 @@ const serveHttp = op("serveHttp")(async ({ signal }) => {
 export const serverMain = (): Promise<number> => runMain(serveHttp);
 
 // ── 6.3 Exit codes chosen at the edge (⚑ D-35 / Q-C11-04) ─────────────────────
-class NotFound extends Tagged("NotFound")<{ id: string }> {}
+class NotFound extends NamedError("NotFound")<{ id: string }> {}
 type CliFailure = ConfigInvalid | NotFound;
 
 const codes = { ConfigInvalid: 78, NotFound: 2 } as const satisfies Record<CliFailure["name"], number>;
@@ -65,13 +65,13 @@ export const cliMain = (): Promise<number> =>
     },
   });
 
-// ── 6.4 Recipe: file-system errors as flat Tagged failures (⚑ D-14 / Q-C09-03) ──
+// ── 6.4 Recipe: file-system errors as flat NamedError failures (⚑ D-14 / Q-C09-03) ──
 type FsFields = { method: string; path: string; code: string; cause: unknown };
-export class FsNotFound extends Tagged("FsNotFound")<FsFields> {}
-export class FsAlreadyExists extends Tagged("FsAlreadyExists")<FsFields> {}
-export class FsBadResource extends Tagged("FsBadResource")<FsFields> {}
-export class FsPermissionDenied extends Tagged("FsPermissionDenied")<FsFields> {}
-export class FsError extends Tagged("FsError")<FsFields> {}
+export class FsNotFound extends NamedError("FsNotFound")<FsFields> {}
+export class FsAlreadyExists extends NamedError("FsAlreadyExists")<FsFields> {}
+export class FsBadResource extends NamedError("FsBadResource")<FsFields> {}
+export class FsPermissionDenied extends NamedError("FsPermissionDenied")<FsFields> {}
+export class FsError extends NamedError("FsError")<FsFields> {}
 export type FsFailure = FsNotFound | FsAlreadyExists | FsBadResource | FsPermissionDenied | FsError;
 
 /** Node errors carry a string `code`; anything else is not a file-system failure, so it is rethrown (a defect). */
@@ -98,7 +98,7 @@ export const ensureDir = (path: string): Op<string | undefined, FsFailure, {}> =
   airlock({ classify: toFsFailure("mkdir", path) })(() => mkdir(path, { recursive: true }));
 
 // ── 6.5 Recipe: run a command (⚑ D-14 / Q-C30-01) ─────────────────────────────
-export class CommandFailed extends Tagged("CommandFailed")<{ file: string; exitCode: number | null; stderr: string; cause: unknown }> {}
+export class CommandFailed extends NamedError("CommandFailed")<{ file: string; exitCode: number | null; stderr: string; cause: unknown }> {}
 
 const execFileAsync = promisify(execFile);
 

@@ -8,6 +8,7 @@
     { "path": "./packages/core" },
     { "path": "./packages/lint" },
     { "path": "./packages/schedule" },
+    { "path": "./packages/schema" },
     { "path": "./packages/test" },
     { "path": "./packages/wire" },
     { "path": "./tools" }

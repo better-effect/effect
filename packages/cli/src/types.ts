@@ -63,6 +63,20 @@ export interface GeneratedFile {
   readonly status: 'written' | 'present';
 }
 
+/** One edit (or a note) about an Effect tooling package that was removed: a script that called its binary, or a tsconfig plugin entry. */
+export interface ToolingChange {
+  readonly kind: 'script-removed' | 'script-changed' | 'script-left' | 'tsconfig-plugin-removed';
+  /** File the entry lives in, relative to the project root. */
+  readonly file: string;
+  /** Script name, or plugin name. */
+  readonly name: string;
+  /** The command before, or the plugin name. */
+  readonly before: string;
+  /** The command after; only for `script-changed`. */
+  readonly after?: string;
+  readonly reason: string;
+}
+
 /** One edit of `package.json`. */
 export interface DependencyChange {
   readonly name: string;

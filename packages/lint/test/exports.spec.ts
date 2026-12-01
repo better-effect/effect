@@ -35,14 +35,14 @@ Feature: public entry of @better-effect/lint
 
   Scenario: RuleName is the union of the registered rule names
     Given the rule names listed in the spec as a record keyed by RuleName
-    Then the registered rules of the plugin have exactly those names
+    Then the registered rules of the plugin have exactly those names plus the deprecated aliases of RULE_ALIASES
 
 Unit tests are generated from this BDD description.
 */
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from '@rstest/core';
 import type { RuleName } from '../src/index.ts';
-import plugin from '../src/index.ts';
+import plugin, { RULE_ALIASES } from '../src/index.ts';
 import { MAPPING as TABLE } from '../src/mapping.ts';
 
 const ENTRY = '../src/index.ts';
@@ -76,6 +76,7 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'MESSAGE_KEY_WINS',
   'OXLINT_PRESET_FILES',
   'PLUGIN_PREFIX',
+  'RULE_ALIASES',
   'borrowed',
   'buildPresets',
   'callSpecOf',
@@ -91,7 +92,7 @@ const RUNTIME_EXPORTS: readonly string[] = [
 
 /** Every registered rule name; the exhaustive record type makes a missing or extra name a compile error. */
 const REGISTERED: Readonly<Record<RuleName, true>> = {
-  'airlock-transient-safe': true,
+  'no-unsafe-transient': true,
   'core-mcwa-only': true,
   'explicit-return-type': true,
   'explicit-scope-exit': true,
@@ -136,7 +137,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-leaky-failure-body': true,
   'no-manual-release': true,
   'no-nested-run': true,
-  'no-nonexhaustive-tag-switch': true,
+  'no-nonexhaustive-switch': true,
   'no-orphan-promise': true,
   'no-pipe-chains': true,
   'no-platform-duplicate': true,
@@ -147,7 +148,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-shared-op-state': true,
   'no-signal-swallow': true,
   'no-suspicious-duration': true,
-  'no-tag-class-mismatch': true,
+  'no-name-class-mismatch': true,
   'no-tag-on-data': true,
   'no-throw-failure': true,
   'no-throwing-parse': true,
@@ -165,7 +166,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'require-abandon-after': true,
   'require-using': true,
   'suggest-extract': true,
-  'unique-tag': true,
+  'no-duplicate-error-name': true,
   'unwrap-at-edges': true,
 };
 
@@ -223,6 +224,8 @@ describe('lint public entry', () => {
   });
 
   it('[names] RuleName is the union of the registered rule names', () => {
-    expect(Object.keys(plugin.rules).sort()).toEqual(Object.keys(REGISTERED).sort());
+    expect(Object.keys(plugin.rules).sort()).toEqual(
+      [...Object.keys(REGISTERED), ...Object.keys(RULE_ALIASES)].sort(),
+    );
   });
 });

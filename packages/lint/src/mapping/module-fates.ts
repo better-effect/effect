@@ -812,7 +812,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'any Standard Schema v1 validator, used through `@better-effect/schema` `decode(schema)` → `(input) => Op<A, ParseError>` (DL-03)',
     anchor: 'not-yet-covered',
-    source: 'C11:964',
+    source: 'C11:966',
   },
   {
     module: 'SchemaAST',
@@ -820,7 +820,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'no own AST: the portable description of a schema is JSON Schema (`toJsonSchema(schema)` or the Standard JSON Schema interface); deeper introspection is the val…',
     anchor: 'not-yet-covered',
-    source: 'C11:2397',
+    source: 'C11:2401',
   },
   {
     module: 'SchemaGetter',
@@ -828,7 +828,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       "a plain function passed to the validator's `v.transform(fn)` / `v.pipe(S, schema)`; most catalogue entries are one platform call",
     anchor: 'not-yet-covered',
-    source: 'C11:2783',
+    source: 'C11:2787',
   },
   {
     module: 'SchemaIssue',
@@ -836,7 +836,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'the flat Standard Schema `issues` array (`{ message, path }`), carried by `@better-effect/schema` `ParseError`',
     anchor: 'not-yet-covered',
-    source: 'C11:2946',
+    source: 'C11:2950',
   },
   {
     module: 'SchemaParser',
@@ -844,7 +844,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`@better-effect/schema` `decode(schema)` → `(input: unknown) => Op<A, ParseError>`; `run` from `@better-effect/core` choose the result style',
     anchor: 'not-yet-covered',
-    source: 'C11:3062',
+    source: 'C11:3066',
   },
   {
     module: 'SchemaRepresentation',
@@ -852,7 +852,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'JSON Schema as the one portable representation: emit with the validator (`toJsonSchema(schema)`) or the Standard JSON Schema interface; validate against receiv…',
     anchor: 'not-yet-covered',
-    source: 'C11:3147',
+    source: 'C11:3153',
   },
   {
     module: 'SchemaTransformation',
@@ -860,7 +860,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       "the validator's `v.transform(fn)` / `v.pipe(S, schema)` for the decode direction, `recover` / `mapError` on the decode op for middleware; the encode half follo…",
     anchor: 'not-yet-covered',
-    source: 'C11:3491',
+    source: 'C11:3499',
   },
   {
     module: 'Scope',
@@ -868,7 +868,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`scope(async (s) => …)` and `resource(acquire, release)` in `@better-effect/core`, with `using` / `await using` and `AsyncDisposableStack` from the platform (C…',
     anchor: 'resources',
-    source: 'C11:3632',
+    source: 'C11:3640',
   },
   {
     module: 'ScopedCache',
@@ -876,14 +876,14 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`@better-effect/wire` `keyed((key) => wire({…}), { idleTtl, capacity })` with leases (proposal N-C09-04)',
     anchor: 'not-yet-covered',
-    source: 'C11:3697',
+    source: 'C11:3705',
   },
   {
     module: 'ScopedRef',
     disposition: 'new-in-be',
     target: '`@better-effect/wire` `lazy()` handle with `refresh()` (proposal N-C09-05)',
     anchor: 'not-yet-covered',
-    source: 'C11:3750',
+    source: 'C11:3758',
   },
   {
     module: 'SemVer',
@@ -891,7 +891,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'a semver library used directly (`semver.parse`, `semver.compare`, `semver.inc`); better-effect ships no version type',
     anchor: 'not-yet-covered',
-    source: 'C11:3786',
+    source: 'C11:3794',
   },
   {
     module: 'SemVerRange',
@@ -899,7 +899,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'a semver library used directly (`semver.satisfies`, `semver.maxSatisfying`, `new semver.Range(…)`)',
     anchor: 'not-yet-covered',
-    source: 'C11:3919',
+    source: 'C11:3927',
   },
   {
     module: 'Semaphore',
@@ -907,7 +907,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`@better-effect/sync` `semaphore(permits)`; permits are `Disposable`, released by `using`',
     anchor: 'not-yet-covered',
-    source: 'C11:3997',
+    source: 'C11:4005',
   },
   {
     module: 'Sink',
@@ -915,7 +915,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`@better-effect/stream` terminal operators `collect`, `forEach`, `drain` (each returns an `Op`), a `for await` loop for custom folds, and `WritableStream` / `p…',
     anchor: 'not-yet-covered',
-    source: 'C11:4049',
+    source: 'C11:4057',
   },
   {
     module: 'StandardSchema',
@@ -923,7 +923,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       'the Standard Schema specification itself: `import type { StandardSchemaV1 } from "@standard-schema/spec"`; `@better-effect/schema` consumes it directly',
     anchor: 'not-yet-covered',
-    source: 'C11:4227',
+    source: 'C11:4235',
   },
   {
     module: 'Stdio',
@@ -931,7 +931,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     target:
       '`process.argv`, `process.stdin` / `stdout` / `stderr` (as Web Streams via `Readable.toWeb` / `Writable.toWeb`), `isTTY`; a small I/O port in `deps` when it mus…',
     anchor: 'not-yet-covered',
-    source: 'C11:4276',
+    source: 'C11:4284',
   },
   {
     module: 'Stream',

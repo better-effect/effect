@@ -1,5 +1,5 @@
 /**
- * @better-effect/otel — public type surface (API spec, phase 2 step 2).
+ * @better-effect/opentelemetry — public type surface (API spec, phase 2 step 2).
  *
  * Status: specification, not an implementation. Every place marked ⚑ uses a recommended
  * answer from R5 (reconcile/R5-decision-list.md) or a behaviour-batch assumption that is
@@ -28,7 +28,7 @@ declare module "./core.js" {
      * OpenTelemetry context that holds the span of the nearest enclosing `traced`.
      *
      * Written only by `traced`; read only by `traced`. Core passes it down unchanged to every
-     * sub-op (`use`), child (`s.spawn`) and member of `all` / `race` / `any`, so nested
+     * sub-op (`use`), child (`group.spawn`) and member of `all` / `race` / `any`, so nested
      * `traced` calls find their parent on every runtime, with or without a context manager.
      * Application code does not set it; to choose a parent explicitly use the `parent` option.
      *
@@ -69,7 +69,7 @@ export interface TracedBaseOptions<E> {
   /** Links, added in the order given. */
   readonly links?: readonly TracedLink[];
   /**
-   * Tracer to start the span with. Default: `trace.getTracer('@better-effect/otel', <package version>)`,
+   * Tracer to start the span with. Default: `trace.getTracer('@better-effect/opentelemetry', <package version>)`,
    * looked up at each run, so a provider registered after the op was built is used (ST-42).
    * ⚑ D-42 / Q-C24-03 (recommended, not decided).
    */
@@ -122,7 +122,7 @@ export type TracedOptions<E> = TracedRootOptions<E> | TracedChildOptions<E>;
  * 1. Parent: none when `root: true`; else `options.parent`; else the span carried on the op
  *    context (`RunContext.otelContext`, set by an enclosing `traced`); else the active
  *    OpenTelemetry context (S-otel-04).
- * 2. Start: tracer from `options.tracer` or the package's own (scope `@better-effect/otel`,
+ * 2. Start: tracer from `options.tracer` or the package's own (scope `@better-effect/opentelemetry`,
  *    package version). Start time from the run's clock when the run was given one
  *    (`run(op, deps, { clock })`), else the SDK's own time (⚑ Q-B-coreother04-10).
  * 3. Run: the op runs with `otelContext` set to a context that holds the new span, inside
