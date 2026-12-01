@@ -120,7 +120,7 @@ Scenario: an aliased Data namespace is recognised
 ```
 ```ts
 import { Data as D } from 'effect';
-class X extends D.NamedError('X')<{ cause: unknown }> {}
+class X extends D.TaggedError('X')<{ cause: unknown }> {}
 ```
 ```ts
 import { Data as D } from 'effect';
@@ -723,7 +723,7 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-tagged-error] an aliased Data namespace is recognised',
-    code: "import { Data as D } from 'effect';\nclass X extends D.NamedError('X')<{ cause: unknown }> {}",
+    code: "import { Data as D } from 'effect';\nclass X extends D.TaggedError('X')<{ cause: unknown }> {}",
     errors: [report('autoTaggedError')],
     output:
       "import { Data as D } from 'effect';\nclass X extends NamedError('X')<{ cause: unknown }> {}",

@@ -37,7 +37,7 @@ Background:
 Scenario: two classes in one file with the same tag: the second tag literal is reported
   Given the source below
   When the rule runs
-  Then it reports `duplicateTag` at 3:37 covering "'NotFound'" with data `{ tag: 'NotFound', other: 'src/sample.ts:2' }`
+  Then it reports `duplicateTag` at 3:41 covering "'NotFound'" with data `{ tag: 'NotFound', other: 'src/sample.ts:2' }`
   And no fix and no suggestion is offered
 ```
 ```ts
@@ -51,8 +51,8 @@ export class Missing extends NamedError('NotFound')<{ path: string }> {}
 Scenario: three classes with one tag give two reports, both naming the first class
   Given the source below
   When the rule runs
-  Then it reports `duplicateTag` at 3:34 covering "'Gone'" with data `{ tag: 'Gone', other: 'src/sample.ts:2' }`
-  And it reports `duplicateTag` at 4:34 covering "'Gone'" with data `{ tag: 'Gone', other: 'src/sample.ts:2' }`
+  Then it reports `duplicateTag` at 3:38 covering "'Gone'" with data `{ tag: 'Gone', other: 'src/sample.ts:2' }`
+  And it reports `duplicateTag` at 4:38 covering "'Gone'" with data `{ tag: 'Gone', other: 'src/sample.ts:2' }`
 ```
 ```ts
 import { NamedError } from '@better-effect/core';
@@ -79,7 +79,7 @@ export const Other = class extends Failure('Busy')<{}> {};
 Scenario: a template literal without substitutions counts as a literal tag
   Given the source below
   When the rule runs
-  Then it reports `duplicateTag` at 3:35 covering "`Busy`" with data `{ tag: 'Busy', other: 'src/sample.ts:2' }`
+  Then it reports `duplicateTag` at 3:39 covering "`Busy`" with data `{ tag: 'Busy', other: 'src/sample.ts:2' }`
 ```
 ```ts
 import { NamedError } from '@better-effect/core';
@@ -124,7 +124,7 @@ Scenario: cross-file, the same tag in `src/a.ts` and then `src/b.ts` is reported
   Given the files below, linted in this order in one process with an empty registry: block 1 is `src/a.ts`, block 2 is `src/b.ts`
   When the rule runs on both files
   Then linting block 1 reports nothing
-  And linting block 2 reports `duplicateTag` at 2:35 covering "'Shared'" in block 2 with data `{ tag: 'Shared', other: 'src/a.ts:2' }`
+  And linting block 2 reports `duplicateTag` at 2:39 covering "'Shared'" in block 2 with data `{ tag: 'Shared', other: 'src/a.ts:2' }`
 ```
 ```ts
 import { NamedError } from '@better-effect/core';
@@ -191,7 +191,7 @@ Scenario: scope `workspace`, the same two files collide (ESLint 10 only)
   And the option `scope` is `workspace`
   When the rule runs
   Then linting block 1 reports nothing
-  And linting block 2 reports `duplicateTag` at 2:35 covering "'Shared'" in block 2 with data `{ tag: 'Shared', other: 'pkg-a/src/a.ts:2' }`
+  And linting block 2 reports `duplicateTag` at 2:39 covering "'Shared'" in block 2 with data `{ tag: 'Shared', other: 'pkg-a/src/a.ts:2' }`
 ```
 ```ts
 import { NamedError } from '@better-effect/core';
@@ -215,7 +215,7 @@ Scenario: the option schema accepts the two scopes and rejects anything else
 Scenario: same output in all hosts (in-file case)
   Given the source below
   When the rule runs
-  Then oxlint, ESLint 10 and rslint report `duplicateTag` at 4:34 covering "'Slow'" with the same message text and data `{ tag: 'Slow', other: 'src/sample.ts:3' }`
+  Then oxlint, ESLint 10 and rslint report `duplicateTag` at 4:38 covering "'Slow'" with the same message text and data `{ tag: 'Slow', other: 'src/sample.ts:3' }`
 ```
 ```ts
 import { NamedError } from '@better-effect/core';
@@ -229,8 +229,8 @@ export class Late extends NamedError('Slow')<{ ms: number }> {}
 Scenario: H7, a tag equal to a standard platform error name is reported, naming the platform
   Given the source below
   When the rule runs
-  Then it reports `duplicateTag` at 2:38 covering "'TypeError'" with data `{ tag: 'TypeError', other: 'platform' }`
-  And it reports `duplicateTag` at 3:37 covering "'AbortError'" with data `{ tag: 'AbortError', other: 'platform' }`
+  Then it reports `duplicateTag` at 2:42 covering "'TypeError'" with data `{ tag: 'TypeError', other: 'platform' }`
+  And it reports `duplicateTag` at 3:41 covering "'AbortError'" with data `{ tag: 'AbortError', other: 'platform' }`
   And no fix and no suggestion is offered
 ```
 ```ts
@@ -244,9 +244,9 @@ export class Aborted extends NamedError('AbortError')<{}> {}
 Scenario: H7, a tag equal to a core error name is reported on every use, naming core
   Given the source below
   When the rule runs
-  Then it reports `duplicateTag` at 2:34 covering "'Timeout'" with data `{ tag: 'Timeout', other: '@better-effect/core' }`
-  And it reports `duplicateTag` at 3:34 covering "'Timeout'" with data `{ tag: 'Timeout', other: '@better-effect/core' }`
-  And it reports `duplicateTag` at 4:35 covering "'AbandonedWork'" with data `{ tag: 'AbandonedWork', other: '@better-effect/core' }`
+  Then it reports `duplicateTag` at 2:38 covering "'Timeout'" with data `{ tag: 'Timeout', other: '@better-effect/core' }`
+  And it reports `duplicateTag` at 3:38 covering "'Timeout'" with data `{ tag: 'Timeout', other: '@better-effect/core' }`
+  And it reports `duplicateTag` at 4:39 covering "'AbandonedWork'" with data `{ tag: 'AbandonedWork', other: '@better-effect/core' }`
 ```
 ```ts
 import { NamedError } from '@better-effect/core';
@@ -260,7 +260,7 @@ export class Stuck extends NamedError('AbandonedWork')<{}> {}
 Scenario: H7 legacy fixture, two classes with one `NamedError` name are still reported when their legacy `_tag` members differ
   Given the source below
   When the rule runs
-  Then it reports `duplicateTag` at 3:37 covering "'NotFound'" with data `{ tag: 'NotFound', other: 'src/sample.ts:2' }`
+  Then it reports `duplicateTag` at 3:41 covering "'NotFound'" with data `{ tag: 'NotFound', other: 'src/sample.ts:2' }`
 ```
 ```ts
 import { NamedError } from '@better-effect/core';
@@ -420,7 +420,7 @@ const invalid: InvalidCase[] = [
     ),
     filename: 'src/sample.ts',
     errors: [
-      reportAt('duplicateTag', 3, 37, {
+      reportAt('duplicateTag', 3, 41, {
         tag: 'NotFound',
         other: 'src/sample.ts:2',
       }),
@@ -438,11 +438,11 @@ const invalid: InvalidCase[] = [
     ),
     filename: 'src/sample.ts',
     errors: [
-      reportAt('duplicateTag', 3, 34, {
+      reportAt('duplicateTag', 3, 38, {
         tag: 'Gone',
         other: 'src/sample.ts:2',
       }),
-      reportAt('duplicateTag', 4, 34, {
+      reportAt('duplicateTag', 4, 38, {
         tag: 'Gone',
         other: 'src/sample.ts:2',
       }),
@@ -476,7 +476,7 @@ const invalid: InvalidCase[] = [
     ),
     filename: 'src/sample.ts',
     errors: [
-      reportAt('duplicateTag', 3, 35, {
+      reportAt('duplicateTag', 3, 39, {
         tag: 'Busy',
         other: 'src/sample.ts:2',
       }),
@@ -494,7 +494,7 @@ const invalid: InvalidCase[] = [
     ),
     filename: 'src/sample.ts',
     errors: [
-      reportAt('duplicateTag', 4, 34, {
+      reportAt('duplicateTag', 4, 38, {
         tag: 'Slow',
         other: 'src/sample.ts:3',
       }),
@@ -511,8 +511,8 @@ const invalid: InvalidCase[] = [
     ),
     filename: 'src/sample.ts',
     errors: [
-      reportAt('duplicateTag', 2, 38, { tag: 'TypeError', other: 'platform' }),
-      reportAt('duplicateTag', 3, 37, { tag: 'AbortError', other: 'platform' }),
+      reportAt('duplicateTag', 2, 42, { tag: 'TypeError', other: 'platform' }),
+      reportAt('duplicateTag', 3, 41, { tag: 'AbortError', other: 'platform' }),
     ],
     output: null,
   },
@@ -527,15 +527,15 @@ const invalid: InvalidCase[] = [
     ),
     filename: 'src/sample.ts',
     errors: [
-      reportAt('duplicateTag', 2, 34, {
+      reportAt('duplicateTag', 2, 38, {
         tag: 'Timeout',
         other: '@better-effect/core',
       }),
-      reportAt('duplicateTag', 3, 34, {
+      reportAt('duplicateTag', 3, 38, {
         tag: 'Timeout',
         other: '@better-effect/core',
       }),
-      reportAt('duplicateTag', 4, 35, {
+      reportAt('duplicateTag', 4, 39, {
         tag: 'AbandonedWork',
         other: '@better-effect/core',
       }),
@@ -552,7 +552,7 @@ const invalid: InvalidCase[] = [
     ),
     filename: 'src/sample.ts',
     errors: [
-      reportAt('duplicateTag', 3, 37, {
+      reportAt('duplicateTag', 3, 41, {
         tag: 'NotFound',
         other: 'src/sample.ts:2',
       }),
@@ -668,7 +668,7 @@ describe('unique-tag cross-file (eslint)', () => {
       ],
       [],
     );
-    expect(results).toEqual([[], ['duplicateTag@2:35']]);
+    expect(results).toEqual([[], ['duplicateTag@2:39']]);
   });
 
   // @rule:unique-tag @phase3 @catalogue:4 @fix:none @QG-10 @S-lint-05
@@ -721,7 +721,7 @@ describe('unique-tag cross-file (eslint)', () => {
       [{ scope: 'workspace' }],
       root,
     );
-    expect(results).toEqual([[], ['duplicateTag@2:35']]);
+    expect(results).toEqual([[], ['duplicateTag@2:39']]);
   });
 });
 

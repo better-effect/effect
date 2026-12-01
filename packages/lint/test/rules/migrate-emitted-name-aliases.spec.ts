@@ -37,7 +37,7 @@ Feature: every better-effect name a fixer writes is aliased when the file declar
   Scenario: the cache, schedule and tagged error names are aliased
     Given a file that declares `memo`, `retry`, `repeat`, `exponential`, `idempotent` or `NamedError`
     When Cache.make, Effect.retry (also over a deadline), Effect.repeat, Schedule.exponential or Data.TaggedError is fixed
-    Then the output calls `memoOp`, `retryOp`, `repeatOp`, `exponentialOp`, `idempotentOp` or `TaggedOp`
+    Then the output calls `memoOp`, `retryOp`, `repeatOp`, `exponentialOp`, `idempotentOp` or `NamedErrorOp`
 
   Scenario: the run, time, services, gen and promise names are aliased
     Given a file that declares `expectOk`, `expectFailure`, `provide`, `op`, `wire`, `fakeClock`, `unwrap` or `airlock`
@@ -526,7 +526,7 @@ const taggedErrorInvalid: InvalidCase[] = [
     output: lines(
       "import { Data } from 'effect';",
       'const NamedError = 1;',
-      "export class NotFound extends TaggedOp('NotFound')<{ id: string }> {}",
+      "export class NotFound extends NamedErrorOp('NotFound')<{ id: string }> {}",
     ),
     filename: FILENAME,
   },
@@ -752,7 +752,7 @@ const importsInvalid: InvalidCase[] = [
       'const wire = 4;',
       'const fakeClock = 5;',
       'const expectOk = 6;',
-      'export const out = [mapOp(a), allOp(b), retryOp(c), memoOp(d), wireOp(e), fakeClockOp(f), expectOkOp(g), TaggedOp(h)];',
+      'export const out = [mapOp(a), allOp(b), retryOp(c), memoOp(d), wireOp(e), fakeClockOp(f), expectOkOp(g), NamedErrorOp(h)];',
     ),
     errors: [
       report('autoAddImport', {
@@ -784,12 +784,12 @@ const importsInvalid: InvalidCase[] = [
         source: '@better-effect/test',
       }),
       report('autoAddImport', {
-        name: 'NamedError as TaggedOp',
+        name: 'NamedError as NamedErrorOp',
         source: '@better-effect/core',
       }),
     ],
     output: lines(
-      "import { NamedError as TaggedOp, all as allOp, map as mapOp } from '@better-effect/core';",
+      "import { NamedError as NamedErrorOp, all as allOp, map as mapOp } from '@better-effect/core';",
       "import { retry as retryOp } from '@better-effect/schedule';",
       "import { memo as memoOp } from '@better-effect/cache';",
       "import { wire as wireOp } from '@better-effect/wire';",
@@ -800,7 +800,7 @@ const importsInvalid: InvalidCase[] = [
       'const wire = 4;',
       'const fakeClock = 5;',
       'const expectOk = 6;',
-      'export const out = [mapOp(a), allOp(b), retryOp(c), memoOp(d), wireOp(e), fakeClockOp(f), expectOkOp(g), TaggedOp(h)];',
+      'export const out = [mapOp(a), allOp(b), retryOp(c), memoOp(d), wireOp(e), fakeClockOp(f), expectOkOp(g), NamedErrorOp(h)];',
     ),
     filename: FILENAME,
   },

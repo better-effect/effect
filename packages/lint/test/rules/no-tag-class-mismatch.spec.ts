@@ -47,7 +47,7 @@ class NotFound extends NamedError('NotFound')<{ id: string }> {}
 Scenario: the tag differs from the class name, report and suggestion
   Given the source below
   When the rule runs
-  Then it reports `tagMismatch` at 2:31 (the string given to `NamedError`)
+  Then it reports `tagMismatch` at 2:35 (the string given to `NamedError`)
   And it offers the suggestion `renameTag` and no autofix
   And applying the suggestion gives the second block
   And the quote style of the literal and the type argument list are unchanged
@@ -66,7 +66,7 @@ class NotFound extends NamedError('NotFound')<{ id: string }> {}
 Scenario: a double-quoted tag keeps its quote style in the suggestion
   Given the source below
   When the rule runs
-  Then it reports `tagMismatch` at 2:31
+  Then it reports `tagMismatch` at 2:35
   And applying the suggestion `renameTag` gives the second block
 ```
 ```ts
@@ -262,7 +262,7 @@ class Foo extends NamedError('Bar') {}
 Scenario: same output with and without type information
   Given the source of the scenario "the tag differs from the class name"
   When the rule runs in ESLint with `parserServices.program`, in rslint, and in oxlint without it
-  Then every host reports `tagMismatch` at 2:31 with the same message text
+  Then every host reports `tagMismatch` at 2:35 with the same message text
   And every host offers the same suggestion output
   And no host crashes when `parserServices.program` is missing
 ```
@@ -296,7 +296,7 @@ const isNotFound = (e: Error): boolean => e.name === 'NotFound';
 Scenario: a legacy fixture that still declares `_tag` is still reported
   Given the source below, where the class body still declares a `_tag` property
   When the rule runs
-  Then it reports `tagMismatch` at 2:31
+  Then it reports `tagMismatch` at 2:35
   And applying the suggestion `renameTag` gives the second block
   And the `_tag` member is unchanged
 ```
@@ -335,7 +335,7 @@ class NotFound extends T('NotFound') {}
 Scenario: a namespace import of core is compared too
   Given the source below
   When the rule runs
-  Then it reports `tagMismatch` at 2:36
+  Then it reports `tagMismatch` at 2:40
   And applying the suggestion `renameTag` gives the second block
 ```
 ```ts
@@ -352,7 +352,7 @@ class NotFound extends core.NamedError('NotFound')<{}> {}
 Scenario: NamedError imported from the kit entry of core is compared too
   Given the source below
   When the rule runs
-  Then it reports `tagMismatch` at 2:31
+  Then it reports `tagMismatch` at 2:35
   And applying the suggestion `renameTag` gives the second block
 ```
 ```ts
@@ -369,7 +369,7 @@ class NotFound extends NamedError('NotFound') {}
 Scenario: the called heritage form NamedError('T')<F>() is compared too
   Given the source below
   When the rule runs
-  Then it reports `tagMismatch` at 2:31
+  Then it reports `tagMismatch` at 2:35
   And applying the suggestion `renameTag` gives the second block
 ```
 ```ts
@@ -386,7 +386,7 @@ class NotFound extends NamedError('NotFound')<{ id: string }>() {}
 Scenario: a template literal without substitutions is compared and keeps its backticks
   Given the source below
   When the rule runs
-  Then it reports `tagMismatch` at 2:31
+  Then it reports `tagMismatch` at 2:35
   And applying the suggestion `renameTag` gives the second block
 ```
 ```ts
@@ -592,7 +592,7 @@ const invalid: InvalidCase[] = [
       "class NotFound extends NamedError('Missing')<{ id: string }> {}",
     ),
     errors: [
-      at('tagMismatch', 2, 31, {
+      at('tagMismatch', 2, 35, {
         id: 'renameTag',
         output: lines(
           "import { NamedError } from '@better-effect/core';",
@@ -609,7 +609,7 @@ const invalid: InvalidCase[] = [
       'class NotFound extends NamedError("Missing") {}',
     ),
     errors: [
-      at('tagMismatch', 2, 31, {
+      at('tagMismatch', 2, 35, {
         id: 'renameTag',
         output: lines(
           "import { NamedError } from '@better-effect/core';",
@@ -761,7 +761,7 @@ const invalid: InvalidCase[] = [
       '}',
     ),
     errors: [
-      at('tagMismatch', 2, 31, {
+      at('tagMismatch', 2, 35, {
         id: 'renameTag',
         output: lines(
           "import { NamedError } from '@better-effect/core';",
@@ -797,7 +797,7 @@ const invalid: InvalidCase[] = [
       "class NotFound extends core.NamedError('Missing')<{}> {}",
     ),
     errors: [
-      at('tagMismatch', 2, 36, {
+      at('tagMismatch', 2, 40, {
         id: 'renameTag',
         output: lines(
           "import * as core from '@better-effect/core';",
@@ -814,7 +814,7 @@ const invalid: InvalidCase[] = [
       "class NotFound extends NamedError('Missing') {}",
     ),
     errors: [
-      at('tagMismatch', 2, 31, {
+      at('tagMismatch', 2, 35, {
         id: 'renameTag',
         output: lines(
           "import { NamedError } from '@better-effect/kit/core';",
@@ -831,7 +831,7 @@ const invalid: InvalidCase[] = [
       "class NotFound extends NamedError('Missing')<{ id: string }>() {}",
     ),
     errors: [
-      at('tagMismatch', 2, 31, {
+      at('tagMismatch', 2, 35, {
         id: 'renameTag',
         output: lines(
           "import { NamedError } from '@better-effect/core';",
@@ -848,7 +848,7 @@ const invalid: InvalidCase[] = [
       'class NotFound extends NamedError(`Missing`) {}',
     ),
     errors: [
-      at('tagMismatch', 2, 31, {
+      at('tagMismatch', 2, 35, {
         id: 'renameTag',
         output: lines(
           "import { NamedError } from '@better-effect/core';",
@@ -868,7 +868,7 @@ const typedInvalid: InvalidCase[] = [
       "class NotFound extends NamedError('Missing')<{ id: string }> {}",
     ),
     errors: [
-      at('tagMismatch', 2, 31, {
+      at('tagMismatch', 2, 35, {
         id: 'renameTag',
         output: lines(
           "import { NamedError } from '@better-effect/core';",
