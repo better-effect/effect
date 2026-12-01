@@ -29,7 +29,9 @@ import { descendantsOf } from './migrate-services/edits.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 type DeclaredNode = Parameters<SourceCode['getDeclaredVariables']>[0];
-type Options = readonly [{ readonly memoExports: RuleHints['memoExports'] }];
+type Options = readonly [
+  { readonly memoExports: RuleHints['memoExports']; readonly opImports?: readonly string[] },
+];
 const DEFAULT_OPTIONS: Options = [{ memoExports: [] }];
 
 /** `Cache` members that construct a cache. */
@@ -79,7 +81,10 @@ export const migrateGenRule: YagniRule = defineYagniRule({
     schema: [
       {
         type: 'object',
-        properties: { memoExports: { type: 'array', items: { type: 'string' } } },
+        properties: {
+          memoExports: { type: 'array', items: { type: 'string' } },
+          opImports: { type: 'array', items: { type: 'string' } },
+        },
         additionalProperties: false,
       },
     ],
@@ -93,6 +98,7 @@ export const migrateGenRule: YagniRule = defineYagniRule({
   createOnce: (context) => {
     let bindings: Bindings = new Map();
     let listed: readonly string[] = [];
+    let opImports: ReadonlySet<string> | undefined;
     let memos: ReadonlySet<string> | undefined;
     let lookups = new WeakMap<object, SiteLookup>();
     let analyses = new WeakMap<object, Analysis>();
@@ -125,6 +131,9 @@ export const migrateGenRule: YagniRule = defineYagniRule({
           ...(program === undefined ? [] : cacheConstructions(program, bindings)),
         ]);
         return memos;
+      },
+      get opImports() {
+        return opImports;
       },
       lookup,
       pipeUse: (call) => pipeUseOf(context, call, bindings),
@@ -164,6 +173,10 @@ export const migrateGenRule: YagniRule = defineYagniRule({
       }
       if (result.kind === 'pending') {
         context.report({ node, messageId: 'pendingInner' });
+        return;
+      }
+      if (result.kind === 'pendingSpec') {
+        context.report({ node, messageId: 'pendingCalleeSpec' });
         return;
       }
       const source = context.sourceCode.text;
@@ -286,6 +299,7 @@ export const migrateGenRule: YagniRule = defineYagniRule({
       before(): void {
         const [options] = readOptions<Options>(context, DEFAULT_OPTIONS);
         listed = options.memoExports;
+        opImports = options.opImports === undefined ? undefined : new Set(options.opImports);
       },
       Program(programNode: Node): void {
         memos = undefined;

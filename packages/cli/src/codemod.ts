@@ -112,6 +112,7 @@ async function readFactoryHints(
   cwd: string,
   files: readonly string[],
   ports: Ports,
+  base: ReadonlyMap<string, FileHintOptions> = new Map(),
 ): Promise<ReadonlyMap<string, FileHintOptions>> {
   const texts = new Map<string, string>();
   for (const file of files) {
@@ -126,8 +127,20 @@ async function readFactoryHints(
   };
   for (const [absolute, names] of scanFactoryMapImports(texts))
     add(absolute, 'factoryMapImports', names);
-  for (const [absolute, names] of scanOpImports(texts)) add(absolute, 'opImports', names);
-  return new Map([...found].map(([file, options]) => [file, { [RUN_RULE]: options }]));
+  const ops = scanOpImports(texts);
+  for (const [absolute, names] of ops) add(absolute, 'opImports', names);
+  // The scan knows every listed file, so migrate-gen is told the ops of each (also none): an imported callee that is
+  // not among them is not an op yet and its site waits (T-1580).
+  const entries = new Map<string, FileHintOptions>();
+  for (const absolute of texts.keys()) {
+    const file = toRelative(cwd, absolute);
+    const names = ops.get(absolute) ?? [];
+    entries.set(file, {
+      ...(found.has(file) ? { [RUN_RULE]: found.get(file) ?? {} } : {}),
+      [GEN_RULE]: { ...base.get(file)?.[GEN_RULE], opImports: names },
+    });
+  }
+  return entries;
 }
 
 /** A file the codemod could not read, parse or write. */
@@ -404,6 +417,8 @@ interface CodemodRun {
   readonly plugin: ESLint.Plugin;
   readonly rules: Linter.RulesRecord;
   readonly perFile: readonly Linter.Config[];
+  /** The hints read at the start; the late hints of a pass keep the options of a rule they extend. */
+  readonly hints: ReadonlyMap<string, FileHintOptions>;
   /** Every listed file, also those that --only leaves unrewritten (the factory map hint reads them all). */
   readonly files: readonly string[];
   readonly ruleOptions: Readonly<Record<string, unknown>>;
@@ -417,7 +432,7 @@ interface CodemodRun {
 /** The per-file configs of one pass: the hints of the start plus the factory map hint of the files as they read now. */
 async function passConfigs(run: CodemodRun): Promise<readonly Linter.Config[]> {
   const late = hintEntries(
-    await readFactoryHints(run.cwd, run.files, run.ports),
+    await readFactoryHints(run.cwd, run.files, run.ports, run.hints),
     run.ruleOptions,
     run.rules,
   );
@@ -612,11 +627,8 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
   const plugin = options.plugin ?? (await loadDefaultPlugin());
   const rules = buildRules(plugin, options.ruleOptions ?? {});
   // Hints come from every listed file, also those that --only leaves unrewritten.
-  const perFile = hintEntries(
-    await readHints(cwd, options.files, ports),
-    options.ruleOptions ?? {},
-    rules,
-  );
+  const hints = await readHints(cwd, options.files, ports);
+  const perFile = hintEntries(hints, options.ruleOptions ?? {}, rules);
   const channel: KeyChannel = {
     rows: (await loadMappingTable()).rows,
     messageKeys: await loadMessageKeys(),
@@ -628,6 +640,7 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
     plugin,
     rules,
     perFile,
+    hints,
     files: options.files,
     ruleOptions: options.ruleOptions ?? {},
     channel,
