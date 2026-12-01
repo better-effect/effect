@@ -259,10 +259,10 @@ describe('schema/decode', () => {
     const stop = new Error('stop');
     const controller = new AbortController();
     const unhandled: unknown[] = [];
-    const onUnhandled = (reason: unknown): void => {
+    const recordUnhandledRejection = (reason: unknown): void => {
       unhandled.push(reason);
     };
-    process.on('unhandledRejection', onUnhandled);
+    process.on('unhandledRejection', recordUnhandledRejection);
     try {
       const running = run(decode(slow)('x'), {}, { signal: controller.signal });
       await flushAll();
@@ -273,7 +273,7 @@ describe('schema/decode', () => {
       expect(unhandled).toEqual([]);
       expect(reasonOf(await running)).toBe(stop);
     } finally {
-      process.off('unhandledRejection', onUnhandled);
+      process.off('unhandledRejection', recordUnhandledRejection);
     }
   });
 
