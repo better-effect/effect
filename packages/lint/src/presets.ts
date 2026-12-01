@@ -2,7 +2,7 @@ import { eslintCompatPlugin } from '@oxlint/plugins';
 import { CATALOGUE, presetMembers } from './catalogue.ts';
 import type { CatalogueRow, PresetName } from './catalogue.ts';
 import type { YagniRule } from './kit/create-rule.ts';
-import { rules } from './rules/index.ts';
+import { deprecatedRules, rules } from './rules/index.ts';
 
 /** Severity of one rule inside a preset. */
 export type RuleLevel = 'error' | 'warn' | 'off';
@@ -184,7 +184,10 @@ export const borrowed: Borrowed = {
   ],
 };
 
-const base = eslintCompatPlugin({ meta: { name: PLUGIN_PREFIX }, rules });
+const base = eslintCompatPlugin({
+  meta: { name: PLUGIN_PREFIX },
+  rules: { ...rules, ...deprecatedRules },
+});
 
 /**
  * `eslintCompatPlugin` reads the per-file properties (`filename`, `sourceCode`, `cwd`) from the prototype of the

@@ -56,7 +56,7 @@ import { noSignalSwallowRule } from './no-signal-swallow.ts';
 import { noSuspiciousDurationRule } from './no-suspicious-duration.ts';
 import { noTagClassMismatchRule } from './no-tag-class-mismatch.ts';
 import { noTagOnDataRule } from './no-tag-on-data.ts';
-import { noThrowFailureRule } from './no-throw-failure.ts';
+import { noThrowFailureAliasRule, noThrowInOpRule } from './no-throw-in-op.ts';
 import { noThrowingParseRule } from './no-throwing-parse.ts';
 import { noTopLevelAwaitRule } from './no-top-level-await.ts';
 import { noUnannotatedFactoryRule } from './no-unannotated-factory.ts';
@@ -75,8 +75,15 @@ import { suggestExtractRule } from './suggest-extract.ts';
 import { uniqueTagRule } from './unique-tag.ts';
 import { unwrapAtEdgesRule } from './unwrap-at-edges.ts';
 
-/** All rules of the plugin by name, alphabetical; each rule RED-SPEC adds one entry. */
-export const rules: Readonly<Record<string, YagniRule>> = {
+/** Deprecated old rule names, kept for one release; each judges like its successor and reports `renamedRule`. */
+export const deprecatedRules: Readonly<Record<string, YagniRule>> = {
+  'no-throw-failure': noThrowFailureAliasRule,
+};
+
+/** The deprecated alias is reachable by name on `rules` but not enumerable: the row list stays one rule per row. */
+type KnownRules = { readonly 'no-throw-failure': YagniRule };
+
+const registry: Record<string, YagniRule> = {
   'airlock-transient-safe': airlockTransientSafeRule,
   'core-mcwa-only': coreMcwaOnlyRule,
   'explicit-return-type': explicitReturnTypeRule,
@@ -134,7 +141,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-suspicious-duration': noSuspiciousDurationRule,
   'no-tag-class-mismatch': noTagClassMismatchRule,
   'no-tag-on-data': noTagOnDataRule,
-  'no-throw-failure': noThrowFailureRule,
+  'no-throw-in-op': noThrowInOpRule,
   'no-throwing-parse': noThrowingParseRule,
   'no-top-level-await': noTopLevelAwaitRule,
   'no-unannotated-factory': noUnannotatedFactoryRule,
@@ -153,3 +160,10 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'unique-tag': uniqueTagRule,
   'unwrap-at-edges': unwrapAtEdgesRule,
 };
+
+/** All rules of the plugin by name, alphabetical; each rule RED-SPEC adds one entry. */
+export const rules: Readonly<Record<string, YagniRule>> & KnownRules = Object.defineProperty(
+  registry,
+  'no-throw-failure',
+  { value: noThrowFailureAliasRule, enumerable: false },
+) as Readonly<Record<string, YagniRule>> & KnownRules;

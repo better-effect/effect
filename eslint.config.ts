@@ -56,6 +56,11 @@ export default defineConfig([
     files: ['packages/core/src/**/*.ts'],
     rules: { complexity: ['error', 8] },
   },
+  // The unreachable spec reads the whole entry namespace and uses async bodies without await (T-1525).
+  {
+    files: ['packages/core/test/unreachable.spec.ts'],
+    rules: { 'no-restricted-syntax': 'off', '@typescript-eslint/require-await': 'off' },
+  },
   // Test code builds floating ops, Effect-shaped data and plain failure classes on purpose.
   {
     files: ['**/test/**', '**/*.spec.ts'],

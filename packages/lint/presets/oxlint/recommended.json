@@ -11,7 +11,7 @@
     "@better-effect/no-nonexhaustive-tag-switch": "warn",
     "@better-effect/unique-tag": "error",
     "@better-effect/no-fail-without-return": "error",
-    "@better-effect/no-throw-failure": "error",
+    "@better-effect/no-throw-in-op": "error",
     "@better-effect/no-nested-run": "error",
     "@better-effect/no-instanceof-failure": "error",
     "@better-effect/no-tag-class-mismatch": "error",

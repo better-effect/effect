@@ -65,6 +65,7 @@ export type RuleName =
   | 'no-tag-class-mismatch'
   | 'no-tag-on-data'
   | 'no-throw-failure'
+  | 'no-throw-in-op'
   | 'no-throwing-parse'
   | 'no-top-level-await'
   | 'no-unannotated-factory'
