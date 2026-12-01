@@ -186,6 +186,10 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       'Effect.callback is replaced by a Promise executor inside an airlock',
       'Call `resolve` or `reject` and classify tagged failures; see `#promise-interop`',
     ],
+    noteSignal: [
+      'The cancellation signal is not passed to `{{name}}`',
+      'Add `{ signal }` to the call, and take `signal` in the callback, to cancel the real request; see `#promise-interop`',
+    ],
     fallbackResumeEffect: [
       '`resume` receives an effect that is not a plain succeed, fail or die',
       'Call `resolve` with the value yourself inside the executor; see `#promise-interop`',

@@ -56,6 +56,11 @@ Feature: Package skeleton generator
     When main runs with "--dry-run"
     Then it prints every path it would write and the workspace is unchanged
 
+  Scenario: [NP-13] a new package carries no size cap (T-1601)
+    When renderPackage runs for kinds "core", "package" and "plugin"
+    Then no rendered file mentions "limitBytes" or a size budget number
+    And the size target of a library only runs the report command
+
 Unit tests are generated from this BDD description.
 */
 
@@ -212,6 +217,17 @@ describe('new-package', () => {
     expect(child(targets, 'size')['options']).toEqual({
       command: 'node tools/scripts/size-check.ts core',
     });
+  });
+
+  it('[NP-13] a new package carries no size cap', () => {
+    for (const kind of ['core', 'package', 'plugin'] as const) {
+      const files = render({ name: kind === 'plugin' ? '@better-effect/lint' : 'demo', kind });
+      for (const content of files.values()) {
+        expect(content).not.toMatch(/limitBytes|size-budgets/);
+      }
+    }
+    const sizeTarget = child(child(json(render(), 'project.json'), 'targets'), 'size');
+    expect(Object.keys(child(sizeTarget, 'options'))).toEqual(['command']);
   });
 
   it('[NP-04] peers become peerDependencies and devDependencies', () => {

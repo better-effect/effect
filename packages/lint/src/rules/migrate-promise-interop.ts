@@ -14,6 +14,7 @@ import {
 } from '../kit/generated.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
+import { signalGaps } from './migrate-promise-interop/signal-note.ts';
 import { callbackReplacement } from './migrate-promise-interop/callback.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -159,6 +160,17 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
         return edits;
       };
 
+    /** One `noteSignal` per known call in the lifted function that does not get the run signal. */
+    const noteSignalGaps = (lifted: unknown): void => {
+      for (const gap of signalGaps(lifted, program, context.sourceCode.text)) {
+        context.report({
+          node: asNode(gap.call),
+          messageId: 'noteSignal',
+          data: { name: gap.name },
+        });
+      }
+    };
+
     const checkCallback = (node: Node, call: NodeRecord, first: NodeRecord): void => {
       const result = callbackReplacement(call, first, context.sourceCode, bindings);
       if (result === undefined) return;
@@ -194,6 +206,7 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
         messageId: 'autoAirlock',
         fix: replaceWith(call, airlockCall(catchText, tryText, airlockOptions), false),
       });
+      noteSignalGaps(tryProperty['value']);
     };
 
     const check = (node: Node): void => {
@@ -213,6 +226,7 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
           messageId: 'autoAirlock',
           fix: replaceWith(call, airlockCall(RETHROW_CLASSIFY, argText, airlockOptions), false),
         });
+        noteSignalGaps(first);
       } else if (first['type'] === 'ObjectExpression') {
         checkOptions(node, call, first);
       } else if (FUNCTION_TYPES.has(String(first['type']))) {
@@ -221,6 +235,7 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
           messageId: 'autoAirlock',
           fix: replaceWith(call, airlockCall(UNKNOWN_CLASSIFY, argText, airlockOptions), true),
         });
+        noteSignalGaps(first);
       }
     };
 

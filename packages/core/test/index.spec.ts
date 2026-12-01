@@ -2,7 +2,7 @@
 # core/index
 
 Source: T-148, rewritten by T-623 (phase 3, wave P3-A). No ledger rows. Driven by G2 5.1 (core row) minus the wave B items, REPLAN section 5 "core/index", `docs/architecture/phase2/core.examples.ts` (examples ex1 to ex6, re-stated for the phase 3 call shapes) and the PR 55 import shape.
-Tags used instead of `@B-...`: `@surface`, `@example:exN`, `@smoke`. Decisions: `@D-26` (flat named exports, `@core-A9` root `.` only; subpaths per package belong to the kit, DL-30), `@D-36` (types do not count), `@D-13` / DL-36 (Node 24 or newer, no polyfill), QG-01 (60 or fewer runtime exports), QG-08, CC-15 (named default constants), DL-27 (never throws, `runOrThrow` and `OpFailure` dropped), DL-29 (`fromPromise` dropped, `airlock` replaces it), DV-01. Flags: DV-10 and DV-11 names kept (`all` concurrent by default, `race` first to settle, `any` first success); D-02 `asResult` kept (beta); V-26 `DEFAULT_RELEASE_DEADLINE_MS` kept until the rename pass.
+Tags used instead of `@B-...`: `@surface`, `@example:exN`, `@smoke`. Decisions: `@D-26` (flat named exports, `@core-A9` root `.` only; subpaths per package belong to the kit, DL-30), `@D-36` (types do not count), `@D-13` / DL-36 (Node 24 or newer, no polyfill), QG-08, CC-15 (named default constants), DL-27 (never throws, `runOrThrow` and `OpFailure` dropped), DL-29 (`fromPromise` dropped, `airlock` replaces it), DV-01. Flags: DV-10 and DV-11 names kept (`all` concurrent by default, `race` first to settle, `any` first success); D-02 `asResult` kept (beta); V-26 `DEFAULT_RELEASE_DEADLINE_MS` kept until the rename pass.
 Test support assumed (RED-SPEC): a manual clock, local fakes `Db`, `Payments`, `Conn`, a local op `decodeUser(row)` standing in for the schema package, a local identity wrapper `traced(name, op)` standing in for the tracing package, and a child-process helper that spawns `process.execPath`.
 The runtime name list (26, wave A plus `unwrap` from DL-62 plus `idempotent` from T-1324): DEFAULT_RELEASE_DEADLINE_MS, NamedError, TimeoutLimitError, airlock, all, allSettled, any, asResult, err, idempotent, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unreachable, unwrap. (T-1525 adds unreachable, DL-122)
 Left out on purpose (wave B, each unit extends this list in its own RED-SPEC): scope, yieldNow, liveOps, AbandonedWork, abandonAfter and the wave B `airlock` transient option. Removed for good: runOrThrow, OpFailure, fromPromise, TYPED_FAILURE_MESSAGE, and the internal START_SETTLE_TURNS.
@@ -17,11 +17,11 @@ Feature: core/index
 
   # ------------------------------------------------------------ surface
 
-  @surface @D-26 @core-A9 @QG-01 @phase3
+  @surface @D-26 @core-A9 @phase3
   Scenario: the entry exports exactly the 26 runtime names
     When Object.keys of the namespace of "../src/index.ts" is read and sorted
     Then it equals the sorted list: DEFAULT_RELEASE_DEADLINE_MS, NamedError, TimeoutLimitError, airlock, all, allSettled, any, asResult, err, idempotent, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unwrap
-    And the list has length 26 and is at most 60 (QG-01)
+    And the list has length 26
 
   @surface @DL-27 @DL-29 @CF-02 @CF-03 @phase3
   Scenario Outline: removed names are not exported
@@ -35,12 +35,6 @@ Feature: core/index
       | fromPromise            |
       | TYPED_FAILURE_MESSAGE  |
       | START_SETTLE_TURNS     |
-
-  @surface @QG-01 @phase3
-  Scenario: the runtime export count stays within the budget
-    When the runtime keys of the namespace are counted
-    Then the count is at most 60
-    And it is exactly 26 until a wave B unit adds its names
 
   @surface @D-26
   Scenario: there is no default export and no namespace object
@@ -474,7 +468,6 @@ describe('core/index', () => {
     const keys = Object.keys(await namespace()).sort();
     expect(keys).toEqual([...WAVE_A_NAMES].sort());
     expect(keys).toHaveLength(26);
-    expect(keys.length).toBeLessThanOrEqual(60);
   });
 
   it.each([
@@ -488,12 +481,6 @@ describe('core/index', () => {
     expect(Object.keys(ns)).not.toContain(removed);
     // a wave A entry exists (otherwise this row would pass against the bootstrap entry)
     expect(Object.keys(ns)).toContain('run');
-  });
-
-  it('[new] the runtime export count stays within the budget', async () => {
-    const count = Object.keys(await namespace()).length;
-    expect(count).toBeLessThanOrEqual(60);
-    expect(count).toBe(26);
   });
 
   it('[new] there is no default export and no namespace object', async () => {

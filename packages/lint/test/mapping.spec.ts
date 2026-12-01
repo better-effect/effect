@@ -290,7 +290,7 @@ const WAVE_A_CORE_NAMES: readonly string[] = [
   'tap',
   'timeout',
 ];
-// Known but not yet exported by core (size budget): `scope` (T-1108) and `idempotent` (T-1112; core exports only the type).
+// Known but not yet exported by core (not part of this build): `scope` (T-1108) and `idempotent` (T-1112; core exports only the type).
 const WAVE_B_CORE_NAMES: readonly string[] = ['idempotent', 'scope'];
 const EXPECTED_GENERATED: Readonly<Record<string, GeneratedModuleId>> = {
   UnknownFailure: 'airlocks/unknown.ts',

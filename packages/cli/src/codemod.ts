@@ -301,6 +301,21 @@ function draftOf(file: string, message: Linter.LintMessage, key?: string): SiteD
   };
 }
 
+/** Options the codemod gives a rule when the caller gives none: a rewritten tag switch is closed with an exhaustive default (T-1598). */
+const DEFAULT_RULE_OPTIONS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  'migrate-tagged-error': { closeTagSwitch: true },
+};
+
+/** The hint options of a rule laid over the codemod defaults, so a hint never drops a default it does not mention. */
+function optionsFor(name: string, hint: unknown): unknown {
+  const defaults = DEFAULT_RULE_OPTIONS[name];
+  if (defaults === undefined) return hint;
+  if (hint === undefined) return defaults;
+  return typeof hint === 'object' && hint !== null && !Array.isArray(hint)
+    ? { ...defaults, ...hint }
+    : hint;
+}
+
 function buildRules(
   plugin: ESLint.Plugin,
   ruleOptions: Readonly<Record<string, unknown>>,
@@ -308,7 +323,7 @@ function buildRules(
   const rules: Linter.RulesRecord = {};
   for (const name of Object.keys(plugin.rules ?? {})) {
     if (!name.startsWith(MIGRATE_PREFIX)) continue;
-    const options = ruleOptions[name];
+    const options = optionsFor(name, ruleOptions[name]);
     rules[`${PLUGIN_NAMESPACE}/${name}`] = options === undefined ? 'error' : ['error', options];
   }
   return rules;
