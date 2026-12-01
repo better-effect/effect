@@ -252,6 +252,7 @@ const RULE_IDS: ReadonlySet<RuleId> = new Set<RuleId>([
   'migrate-run',
   'migrate-resources',
   'migrate-logging',
+  'migrate-schema',
 ]);
 const GROUP_IDS: ReadonlySet<string> = new Set([
   ...Array.from({ length: 31 }, (_, i) => `MG-${String(i + 1).padStart(2, '0')}`),

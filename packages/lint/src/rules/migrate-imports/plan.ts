@@ -5,7 +5,15 @@ import {
 } from '../../kit/generated.ts';
 import type { Context } from '@oxlint/plugins';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { GENERATED_BY_NAME, knownFor, sourceFor, specifiersOf, stringValue } from './support.ts';
+import {
+  GENERATED_BY_NAME,
+  ZOD_NAMESPACE,
+  isZodNamespaceUse,
+  knownFor,
+  sourceFor,
+  specifiersOf,
+  stringValue,
+} from './support.ts';
 import type { ImportGroup, ImportStyle } from './support.ts';
 import type { GeneratedName, KnownName } from '../../mapping.ts';
 
@@ -112,6 +120,16 @@ export function planAdditions(
   const fromFile = sourceRelativePath(context.filename, context.cwd);
   const generatedStyle = generatedImportStyle(context.sourceCode);
   for (const [name, identifier] of firstUse) {
+    if (isZodNamespaceUse(identifier, name)) {
+      addToGroup(plan, identifier, name, {
+        pkg: ZOD_NAMESPACE.source,
+        source: ZOD_NAMESPACE.source,
+        generated: false,
+        kind: 'value',
+        namespace: ZOD_NAMESPACE.local,
+      });
+      continue;
+    }
     const known = knownFor(name);
     if (known !== undefined) {
       addKnown(plan, declarations, identifier, known, name, style);

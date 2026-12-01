@@ -30,14 +30,21 @@ export function importBlock(
   const groups = [...plan.newGroups.values()];
   const lines: string[] = [];
   for (const pkg of packageOrder) {
-    lines.push(...groupLines(groups, (group) => !group.generated && group.pkg === pkg));
+    lines.push(
+      ...groupLines(
+        groups,
+        (group) => !group.generated && group.namespace === undefined && group.pkg === pkg,
+      ),
+    );
   }
+  const namespaces = groups.filter((group) => group.namespace !== undefined);
   const generatedSources = [
     ...new Set(groups.filter((group) => group.generated).map((group) => group.source)),
   ].sort();
   for (const source of generatedSources) {
     lines.push(...groupLines(groups, (group) => group.generated && group.source === source));
   }
+  lines.push(...namespaces.map(groupText));
   return lines.join(eol);
 }
 
