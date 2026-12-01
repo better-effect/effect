@@ -3,7 +3,8 @@ import { CATALOGUE, presetMembers } from './catalogue.ts';
 import type { CatalogueRow, PresetName } from './catalogue.ts';
 import type { YagniRule } from './kit/create-rule.ts';
 import { aliasRule } from './kit/alias-rule.ts';
-import { RULE_ALIASES } from './kit/rule-aliases.ts';
+import { removedRule } from './kit/removed-rule.ts';
+import { RULE_ALIASES, RULE_REMOVALS } from './kit/rule-aliases.ts';
 import { duplicateErrorNameRuleOver } from './rules/no-duplicate-error-name.ts';
 import { rules } from './rules/index.ts';
 
@@ -12,6 +13,9 @@ export type RuleLevel = 'error' | 'warn' | 'off';
 
 /** Rule settings of a preset keyed by the full rule id (`@better-effect/<name>`). */
 export type PresetRules = Readonly<Record<string, RuleLevel>>;
+
+/** One entry of a flat config or an oxlint file: a level alone, or a level with the options of the rule. */
+export type RuleEntry = RuleLevel | readonly [RuleLevel, ...unknown[]];
 
 /** The generated presets (the four plugin presets plus the repository-only `internal`), each a rule map. */
 export type Presets = Readonly<Record<PresetName, PresetRules>>;
@@ -40,7 +44,7 @@ export type PluginPresetName = Exclude<PresetName, 'internal'>;
 export interface FlatConfigEntry {
   readonly name: string;
   readonly plugins: Readonly<Record<string, YagniPlugin>>;
-  readonly rules: PresetRules;
+  readonly rules: Readonly<Record<string, RuleEntry>>;
 }
 
 /** The plugin object: meta, rules, flat configs and borrowed lists. */
@@ -204,9 +208,15 @@ for (const [oldName, newName] of Object.entries(RULE_ALIASES)) {
   aliases[oldName] = aliasRule(oldName, newName, PLUGIN_PREFIX, target);
 }
 
+const removals: Record<string, YagniRule> = {};
+for (const [oldName, { replacement, fix }] of Object.entries(RULE_REMOVALS)) {
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- removed rules are compat pieces (DL-66)
+  removals[oldName] = removedRule(oldName, replacement, { fix });
+}
+
 const base = eslintCompatPlugin({
   meta: { name: PLUGIN_PREFIX },
-  rules: { ...rules, ...aliases },
+  rules: { ...rules, ...aliases, ...removals },
 });
 
 /**
@@ -237,12 +247,32 @@ export const plugin: YagniPlugin = {
   borrowed,
 };
 
+/**
+ * Core rules of the borrowed lists that need no extra plugin (an id without a namespace, such as `no-empty`), for the
+ * rows of a preset (`internal` follows `strict`), keyed by rule id with their options (DL-85). The plugin rows of `presets` do not hold them.
+ */
+function coreBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
+  const out: Record<string, RuleEntry> = {};
+  for (const rule of [...borrowed.recommended, ...borrowed.typed]) {
+    if (rule.id.startsWith('@') || rule.id.includes('/')) continue;
+    const row = CATALOGUE.find((candidate) => candidate.id === rule.id);
+    if (
+      row?.kind !== 'borrowed' ||
+      row.status !== 'built' ||
+      !row.presets.includes(name === 'internal' ? 'strict' : name)
+    )
+      continue;
+    out[rule.id] = rule.options.length === 0 ? rule.level : [rule.level, ...rule.options];
+  }
+  return out;
+}
+
 function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
   return [
     {
       name: `${PLUGIN_PREFIX}/${name}`,
       plugins: { [PLUGIN_PREFIX]: plugin },
-      rules: presets[name],
+      rules: { ...presets[name], ...coreBorrowedRules(name) },
     },
   ];
 }
@@ -272,7 +302,7 @@ function oxlintRules(name: PresetName): PresetRules {
 export function renderOxlintPreset(name: PresetName): string {
   const json = {
     jsPlugins: [{ name: PLUGIN_PREFIX, specifier: '@better-effect/lint' }],
-    rules: oxlintRules(name),
+    rules: { ...oxlintRules(name), ...coreBorrowedRules(name) },
   };
   return `${JSON.stringify(json, null, 2)}\n`;
 }

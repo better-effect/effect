@@ -1835,7 +1835,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
     docRow: 'lint-and-tooling-plan §4.1',
     renamedFrom: 'no-empty-catch',
-    what: 'A `catch` block is empty, so the error is swallowed and the outcome is lost',
+    what: 'A block is empty; an empty `catch` swallows the error and the outcome is lost',
     how: 'Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled',
   }),
 ];

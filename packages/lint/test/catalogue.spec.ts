@@ -500,7 +500,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
   },
   'no-empty': {
     found: [
-      'A `catch` block is empty, so the error is swallowed and the outcome is lost',
+      'A block is empty; an empty `catch` swallows the error and the outcome is lost',
       'Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled',
     ],
   },

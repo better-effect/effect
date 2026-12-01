@@ -68,6 +68,12 @@
     "@better-effect/race-semantics": "error",
     "@better-effect/unwrap-at-edges": "error",
     "@better-effect/no-underscore-tag": "error",
-    "@better-effect/no-unused-deps": "error"
+    "@better-effect/no-unused-deps": "error",
+    "no-empty": [
+      "error",
+      {
+        "allowEmptyCatch": false
+      }
+    ]
   }
 }

@@ -5,8 +5,8 @@ Task T-1527 (session 4, RED). Decision DL-85: general lint is borrowed, not rein
 
 Representation (follows the existing borrowed rows `no-floating-promises`, `no-misused-promises`, `no-namespace`):
 - catalogue: the enforce row `no-empty-catch` is gone; a borrowed row `no-empty` is added (kind borrowed, status built, severity error, needs syntax, fix none, engine L1, letter R) with `renamedFrom: 'no-empty-catch'` and one message `found` (what + how = our fix note).
-- presets.ts: `borrowed.recommended` gets the entry `no-empty` (level error, options `[{ allowEmptyCatch: false }]`, a note). It is a core rule, so the id has no `@typescript-eslint/` prefix.
-- rules: `rules['no-empty-catch']` stays, but is the alias (`meta.deprecated: true`, `meta.replacedBy: ['no-empty']`). It is in no generated preset.
+- presets.ts: `borrowed.recommended` gets the entry `no-empty` (level error, options `[{ allowEmptyCatch: false }]`, a note). It is a core rule, so the id has no `@typescript-eslint/` prefix. Core borrowed entries that need no extra plugin are written into the generated flat configs (recommended, strict, migrate-from-effect, internal) and the oxlint JSON presets next to the plugin rows, with their options (review fix, DL-85: "configure core `no-empty`"). `presets` itself holds plugin rows only.
+- the old name is a removed rule: `RULE_REMOVALS` (next to `RULE_ALIASES`) maps `no-empty-catch` to `no-empty`; `kit/removed-rule.ts` builds the deprecated stand-in, registered in `plugin.rules` by the same loop as the renamed aliases (`meta.deprecated: true`, `meta.replacedBy: ['no-empty']`). It is not in `rules`, and in no generated preset.
 
 Background:
   Given the plugin `@better-effect/eslint-plugin-yagni-effect` (prefix `@better-effect/` until PT-01)
@@ -33,10 +33,14 @@ Scenario: no generated preset names the old rule or the borrowed one
   Given the presets recommended, strict, migrate-from-effect, typed and internal
   Then none has the key `@better-effect/no-empty-catch` and none has `@better-effect/no-empty`
   (a borrowed row is config-only and never gets a plugin key; an alias is not a preset member)
+
+Scenario: the core rule is active in the generated configs
+  Given the flat configs recommended, strict, migrate-from-effect and the repo config internal, and the oxlint JSON presets recommended and migrate-from-effect
+  Then each holds the key `no-empty` with `['error', { allowEmptyCatch: false }]`, and the typed flat config does not
   And the shipped oxlint preset files `presets/oxlint/recommended.json` and `presets/oxlint/migrate-from-effect.json` do not name `@better-effect/no-empty-catch`
 
-Scenario: the old rule name is a deprecated alias that is still registered
-  Given `rules['no-empty-catch']`
+Scenario: the old rule name is a deprecated stand-in that is still registered
+  Given `plugin.rules['no-empty-catch']` and `RULE_REMOVALS`
   Then it exists, and `meta.deprecated` is true and `meta.replacedBy` is `['no-empty']`
   And `meta.docs.description` says it was removed in favour of the core rule `no-empty`
 
@@ -67,15 +71,32 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
-import { rules } from '../src/rules/index.ts';
-import { borrowed, presets } from '../src/presets.ts';
+import { RULE_REMOVALS } from '../src/kit/rule-aliases.ts';
+import {
+  borrowed,
+  configs,
+  plugin,
+  presets,
+  renderOxlintPreset,
+  repoConfigs,
+} from '../src/presets.ts';
+import { isRecord } from '../src/kit/ast.ts';
 import { runRuleCases } from './harness.ts';
 import type { InvalidCase } from './harness.ts';
 import { report } from './support/cases.ts';
 import { acceptsOptions } from './support/options.ts';
 
 const PRESET_KEYS = ['recommended', 'strict', 'migrate-from-effect', 'typed', 'internal'] as const;
-const ALIAS = rules['no-empty-catch'];
+/** Rule map of the rendered oxlint preset text. */
+function oxlintRulesOf(
+  name: 'recommended' | 'migrate-from-effect',
+): Readonly<Record<string, unknown>> {
+  const parsed: unknown = JSON.parse(renderOxlintPreset(name));
+  const rulesOf = isRecord(parsed) ? parsed['rules'] : undefined;
+  return isRecord(rulesOf) ? rulesOf : {};
+}
+
+const ALIAS = plugin.rules['no-empty-catch'];
 
 describe('DL-85 catalogue', () => {
   // @DL-85
@@ -125,6 +146,19 @@ describe('DL-85 presets', () => {
   });
 
   // @DL-85
+  it('[DL-85] the flat configs and the oxlint presets switch the core rule on', () => {
+    const expected = ['error', { allowEmptyCatch: false }];
+    for (const name of ['recommended', 'strict', 'migrate-from-effect'] as const) {
+      expect(configs[name][0]?.rules['no-empty'], name).toEqual(expected);
+    }
+    for (const name of ['recommended', 'migrate-from-effect'] as const) {
+      expect(oxlintRulesOf(name)['no-empty'], name).toEqual(expected);
+    }
+    expect(repoConfigs.internal[0]?.rules['no-empty']).toEqual(expected);
+    expect(configs.typed[0]?.rules['no-empty']).toBeUndefined();
+  });
+
+  // @DL-85
   it('[DL-85] the shipped oxlint preset files do not name the old rule', () => {
     for (const file of ['recommended.json', 'migrate-from-effect.json']) {
       const text = readFileSync(
@@ -145,6 +179,7 @@ describe('DL-85 alias', () => {
     expect(meta['replacedBy']).toEqual(['no-empty']);
     expect(ALIAS?.meta?.docs?.description).toContain('no-empty');
     expect(ALIAS?.meta?.docs?.description).toMatch(/removed/i);
+    expect(RULE_REMOVALS['no-empty-catch']?.replacement).toBe('no-empty');
   });
 
   // @DL-85

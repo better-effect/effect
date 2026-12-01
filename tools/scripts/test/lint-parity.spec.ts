@@ -42,6 +42,10 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
   features' first invalid scenario) and report-only sources (expected equals source) for `no-shared-op-state`
   and `no-signal-swallow`. The same scenarios above cover them; EXPECTED lists their findings.
 
+  T-1527 (DL-85, review fix): the `recommended` fixture's `empty-catch.ts` is reported by the borrowed core rule `no-empty`
+  (`allowEmptyCatch: false`, written into the generated flat config and oxlint preset), at the `{` of the empty catch block (6:11).
+  Each host reports it under its own id for the core rule; the findings file names it `no-empty`.
+
   T-1310: the `migrate` fixture also holds `services.ts`, a service class with a static layer (`Delivery.alb`) that is used in the
   same file; after --fix the class is an interface plus the constant `deliveryAlb` and the use reads that constant, in all three hosts.
   The same scenarios above cover it; EXPECTED lists the class finding (1:14) and the use finding (4:21).

@@ -76,15 +76,6 @@ export default defineConfig([
       '@better-effect/no-underscore-tag': 'off',
     },
   },
-  // Best-effort cleanup in the CLI ignores a failure on purpose; each catch carries a comment saying why (T-990).
-  {
-    files: [
-      'packages/cli/src/bench/bundle.ts',
-      'packages/cli/src/upgrade.ts',
-      'packages/cli/src/worktree.ts',
-    ],
-    rules: { 'no-empty': 'off' },
-  },
   // The switch over every Outcome kind is checked exhaustive by its return type; the file is frozen as a test path (T-990).
   {
     files: ['packages/test/src/expect.ts'],
