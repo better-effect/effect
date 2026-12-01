@@ -4,7 +4,7 @@
 Source: T-148, rewritten by T-623 (phase 3, wave P3-A). No ledger rows. Driven by G2 5.1 (core row) minus the wave B items, REPLAN section 5 "core/index", `docs/architecture/phase2/core.examples.ts` (examples ex1 to ex6, re-stated for the phase 3 call shapes) and the PR 55 import shape.
 Tags used instead of `@B-...`: `@surface`, `@example:exN`, `@smoke`. Decisions: `@D-26` (flat named exports, `@core-A9` root `.` only; subpaths per package belong to the kit, DL-30), `@D-36` (types do not count), `@D-13` / DL-36 (Node 24 or newer, no polyfill), QG-01 (60 or fewer runtime exports), QG-08, CC-15 (named default constants), DL-27 (never throws, `runOrThrow` and `OpFailure` dropped), DL-29 (`fromPromise` dropped, `airlock` replaces it), DV-01. Flags: DV-10 and DV-11 names kept (`all` concurrent by default, `race` first to settle, `any` first success); D-02 `asResult` kept (beta); V-26 `DEFAULT_RELEASE_DEADLINE_MS` kept until the rename pass.
 Test support assumed (RED-SPEC): a manual clock, local fakes `Db`, `Payments`, `Conn`, a local op `decodeUser(row)` standing in for the schema package, a local identity wrapper `traced(name, op)` standing in for the tracing package, and a child-process helper that spawns `process.execPath`.
-The runtime name list (25, wave A plus `unwrap` from DL-62 plus `idempotent` from T-1324): DEFAULT_RELEASE_DEADLINE_MS, Tagged, Timeout, airlock, all, allSettled, any, asResult, err, idempotent, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unwrap.
+The runtime name list (26, wave A plus `unwrap` from DL-62 plus `idempotent` from T-1324): DEFAULT_RELEASE_DEADLINE_MS, Tagged, Timeout, airlock, all, allSettled, any, asResult, err, idempotent, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unreachable, unwrap. (T-1525 adds unreachable, DL-122)
 Left out on purpose (wave B, each unit extends this list in its own RED-SPEC): scope, yieldNow, liveOps, AbandonedWork, abandonAfter and the wave B `airlock` transient option. Removed for good: runOrThrow, OpFailure, fromPromise, TYPED_FAILURE_MESSAGE, and the internal START_SETTLE_TURNS.
 Every Then line about a run uses the outcome forms: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }`, `{ kind: 'aborted', reason }`; `run` never rejects.
 
@@ -18,10 +18,10 @@ Feature: core/index
   # ------------------------------------------------------------ surface
 
   @surface @D-26 @core-A9 @QG-01 @phase3
-  Scenario: the entry exports exactly the 25 runtime names
+  Scenario: the entry exports exactly the 26 runtime names
     When Object.keys of the namespace of "../src/index.ts" is read and sorted
     Then it equals the sorted list: DEFAULT_RELEASE_DEADLINE_MS, Tagged, Timeout, airlock, all, allSettled, any, asResult, err, idempotent, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unwrap
-    And the list has length 25 and is at most 60 (QG-01)
+    And the list has length 26 and is at most 60 (QG-01)
 
   @surface @DL-27 @DL-29 @CF-02 @CF-03 @phase3
   Scenario Outline: removed names are not exported
@@ -40,7 +40,7 @@ Feature: core/index
   Scenario: the runtime export count stays within the budget
     When the runtime keys of the namespace are counted
     Then the count is at most 60
-    And it is exactly 25 until a wave B unit adds its names
+    And it is exactly 26 until a wave B unit adds its names
 
   @surface @D-26
   Scenario: there is no default export and no namespace object
@@ -307,11 +307,11 @@ Unit tests are generated from this BDD description.
 /* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unnecessary-type-arguments -- `{}` is the "no deps" type */
 /* eslint-disable @typescript-eslint/only-throw-error -- a classifier may throw any value by design */
 /* eslint-disable @typescript-eslint/return-await -- ops return the awaited use inside bodies */
-import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { describe, expect, it } from '@rstest/core';
+import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { describe, expect, it } from "@rstest/core";
 import {
   DEFAULT_RELEASE_DEADLINE_MS,
   Tagged,
@@ -325,66 +325,67 @@ import {
   run,
   settle,
   timeout,
-} from '../src/index.ts';
-import type { Clock, Op } from '../src/index.ts';
-import { manualClock } from './support/manual-clock.ts';
-import { flush, untilAborted } from './support/ops.ts';
+} from "../src/index.ts";
+import type { Clock, Op } from "../src/index.ts";
+import { manualClock } from "./support/manual-clock.ts";
+import { flush, untilAborted } from "./support/ops.ts";
 
-const CORE_DIR = fileURLToPath(new URL('..', import.meta.url));
-const ENTRY_PATH = join(CORE_DIR, 'src', 'index.ts');
-const DIST_PATH = join(CORE_DIR, 'dist', 'index.js');
-const SMOKE_PATH = join(CORE_DIR, 'test', 'smoke.ts');
+const CORE_DIR = fileURLToPath(new URL("..", import.meta.url));
+const ENTRY_PATH = join(CORE_DIR, "src", "index.ts");
+const DIST_PATH = join(CORE_DIR, "dist", "index.js");
+const SMOKE_PATH = join(CORE_DIR, "test", "smoke.ts");
 const CHILD_TIMEOUT_MS = 30000;
 
 const WAVE_A_NAMES = [
-  'DEFAULT_RELEASE_DEADLINE_MS',
-  'Tagged',
-  'Timeout',
-  'airlock',
-  'all',
-  'allSettled',
-  'any',
-  'asResult',
-  'err',
-  'idempotent',
-  'map',
-  'mapError',
-  'ok',
-  'op',
-  'orElse',
-  'provide',
-  'race',
-  'recover',
-  'resource',
-  'run',
-  'settle',
-  'shield',
-  'tap',
-  'timeout',
-  'unwrap',
+  "DEFAULT_RELEASE_DEADLINE_MS",
+  "Tagged",
+  "Timeout",
+  "airlock",
+  "all",
+  "allSettled",
+  "any",
+  "asResult",
+  "err",
+  "idempotent",
+  "map",
+  "mapError",
+  "ok",
+  "op",
+  "orElse",
+  "provide",
+  "race",
+  "recover",
+  "resource",
+  "run",
+  "settle",
+  "shield",
+  "tap",
+  "timeout",
+  "unreachable",
+  "unwrap",
 ];
 
 async function namespace(): Promise<Record<string, unknown>> {
-  return { ...(await import('../src/index.ts')) };
+  return { ...(await import("../src/index.ts")) };
 }
 
 function runChild(args: readonly string[], env: Record<string, string> = {}) {
   return spawnSync(process.execPath, [...args], {
-    encoding: 'utf8',
+    encoding: "utf8",
     timeout: CHILD_TIMEOUT_MS,
     env: { ...process.env, ...env },
   });
 }
 
 function readJson(path: string): Record<string, unknown> {
-  return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+  return JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
 }
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory()
       ? sourceFiles(join(dir, entry.name))
-      : entry.name.endsWith('.ts')
+      : entry.name.endsWith(".ts")
         ? [join(dir, entry.name)]
         : [],
   );
@@ -407,19 +408,19 @@ interface Db {
 
 function isUserRow(row: unknown): row is User {
   return (
-    typeof row === 'object' &&
+    typeof row === "object" &&
     row !== null &&
-    'id' in row &&
-    typeof row.id === 'string' &&
-    'admin' in row &&
-    typeof row.admin === 'boolean'
+    "id" in row &&
+    typeof row.id === "string" &&
+    "admin" in row &&
+    typeof row.admin === "boolean"
   );
 }
 
 function errors() {
-  class NotFound extends Tagged('NotFound')<{ readonly id: string }> {}
-  class DbError extends Tagged('DbError')<{ readonly cause: unknown }> {}
-  class Forbidden extends Tagged('Forbidden') {}
+  class NotFound extends Tagged("NotFound")<{ readonly id: string }> {}
+  class DbError extends Tagged("DbError")<{ readonly cause: unknown }> {}
+  class Forbidden extends Tagged("Forbidden") {}
   return { NotFound, DbError, Forbidden };
 }
 
@@ -441,132 +442,144 @@ function userFixtures() {
   type ForbiddenError = InstanceType<typeof Forbidden>;
   const dbCall = airlock({ classify: (cause) => new DbError({ cause }) });
   const decodeUser = (row: unknown) =>
-    op('decodeUser')(async () => {
-      if (!isUserRow(row)) throw new Error('users row has an unexpected shape');
+    op("decodeUser")(async () => {
+      if (!isUserRow(row)) throw new Error("users row has an unexpected shape");
       return row;
     });
   const loadUser = (id: string) =>
-    op<{ errors: NotFoundError | DbFailure; deps: { db: Db } }>('loadUser')(
+    op<{ errors: NotFoundError | DbFailure; deps: { db: Db } }>("loadUser")(
       async ({ deps, use, fail }) => {
-        const rows = await use(dbCall((signal) => deps.db.query('select', [id], { signal })));
+        const rows = await use(
+          dbCall((signal) => deps.db.query("select", [id], { signal })),
+        );
         if (rows.length === 0) return fail(new NotFound({ id }));
         return use(decodeUser(rows[0]));
       },
     );
   const adminPage = (id: string) =>
-    op<{ errors: NotFoundError | DbFailure | ForbiddenError; deps: { db: Db } }>('adminPage')(
-      async ({ use, fail, now }) => {
-        const user = await use(loadUser(id));
-        if (!user.admin) return fail(new Forbidden());
-        return { user, at: now() };
-      },
-    );
-  const page = (id: string) => recover(adminPage(id), { Forbidden: () => '/login' as const });
+    op<{
+      errors: NotFoundError | DbFailure | ForbiddenError;
+      deps: { db: Db };
+    }>("adminPage")(async ({ use, fail, now }) => {
+      const user = await use(loadUser(id));
+      if (!user.admin) return fail(new Forbidden());
+      return { user, at: now() };
+    });
+  const page = (id: string) =>
+    recover(adminPage(id), { Forbidden: () => "/login" as const });
   return { NotFound, DbError, Forbidden, loadUser, adminPage, page };
 }
 
-describe('core/index', () => {
+describe("core/index", () => {
   // ------------------------------------------------------------ surface
 
-  it('[new] the entry exports exactly the 25 runtime names', async () => {
+  it("[new] the entry exports exactly the 26 runtime names", async () => {
     const keys = Object.keys(await namespace()).sort();
     expect(keys).toEqual([...WAVE_A_NAMES].sort());
-    expect(keys).toHaveLength(25);
+    expect(keys).toHaveLength(26);
     expect(keys.length).toBeLessThanOrEqual(60);
   });
 
   it.each([
-    'runOrThrow',
-    'OpFailure',
-    'fromPromise',
-    'TYPED_FAILURE_MESSAGE',
-    'START_SETTLE_TURNS',
-  ])('[new] removed names are not exported: %s', async (removed) => {
+    "runOrThrow",
+    "OpFailure",
+    "fromPromise",
+    "TYPED_FAILURE_MESSAGE",
+    "START_SETTLE_TURNS",
+  ])("[new] removed names are not exported: %s", async (removed) => {
     const ns = await namespace();
     expect(Object.keys(ns)).not.toContain(removed);
     // a wave A entry exists (otherwise this row would pass against the bootstrap entry)
-    expect(Object.keys(ns)).toContain('run');
+    expect(Object.keys(ns)).toContain("run");
   });
 
-  it('[new] the runtime export count stays within the budget', async () => {
+  it("[new] the runtime export count stays within the budget", async () => {
     const count = Object.keys(await namespace()).length;
     expect(count).toBeLessThanOrEqual(60);
-    expect(count).toBe(25);
+    expect(count).toBe(26);
   });
 
-  it('[new] there is no default export and no namespace object', async () => {
+  it("[new] there is no default export and no namespace object", async () => {
     const ns = await namespace();
-    expect(Object.keys(ns)).not.toContain('default');
+    expect(Object.keys(ns)).not.toContain("default");
     expect(Object.keys(ns).length).toBeGreaterThan(2);
     for (const [name, value] of Object.entries(ns)) {
-      if (name === 'DEFAULT_RELEASE_DEADLINE_MS') expect(typeof value).toBe('number');
-      else expect(typeof value).toBe('function');
+      if (name === "DEFAULT_RELEASE_DEADLINE_MS")
+        expect(typeof value).toBe("number");
+      else expect(typeof value).toBe("function");
     }
   });
 
   it.each([
-    'FailSignal',
-    'invoke',
-    'NEVER_ABORTED_SIGNAL',
-    'DEFAULT_CONCURRENCY',
-    'MAX_SYNC_DEPTH',
-    'LOSER_ABORT_MESSAGE',
-    'linkAbort',
-    'combine',
-    'settleTurns',
-    'REAL_CLOCK',
-  ])('[new] internal helpers and defaults are not exported: %s', async (internal) => {
-    const ns = await namespace();
-    expect(Object.keys(ns)).not.toContain(internal);
-    expect(Object.keys(ns)).toContain('run');
-  });
+    "FailSignal",
+    "invoke",
+    "NEVER_ABORTED_SIGNAL",
+    "DEFAULT_CONCURRENCY",
+    "MAX_SYNC_DEPTH",
+    "LOSER_ABORT_MESSAGE",
+    "linkAbort",
+    "combine",
+    "settleTurns",
+    "REAL_CLOCK",
+  ])(
+    "[new] internal helpers and defaults are not exported: %s",
+    async (internal) => {
+      const ns = await namespace();
+      expect(Object.keys(ns)).not.toContain(internal);
+      expect(Object.keys(ns)).toContain("run");
+    },
+  );
 
-  it('[new] the public release bound is the number 30000', () => {
+  it("[new] the public release bound is the number 30000", () => {
     expect(DEFAULT_RELEASE_DEADLINE_MS).toBe(30000);
-    expect(typeof DEFAULT_RELEASE_DEADLINE_MS).toBe('number');
+    expect(typeof DEFAULT_RELEASE_DEADLINE_MS).toBe("number");
   });
 
-  it('[new] every exported default constant is a named constant with its documented value', async () => {
+  it("[new] every exported default constant is a named constant with its documented value", async () => {
     const ns = await namespace();
-    const constants = Object.entries(ns).filter(([, value]) => typeof value !== 'function');
-    expect(constants).toEqual([['DEFAULT_RELEASE_DEADLINE_MS', 30000]]);
+    const constants = Object.entries(ns).filter(
+      ([, value]) => typeof value !== "function",
+    );
+    expect(constants).toEqual([["DEFAULT_RELEASE_DEADLINE_MS", 30000]]);
   });
 
-  it('[new] classes are real classes', () => {
+  it("[new] classes are real classes", () => {
     const timeoutError = new Timeout({ ms: 5 });
     expect(timeoutError).toBeInstanceOf(Error);
     expect(timeoutError).toBeInstanceOf(Timeout);
-    class X extends Tagged('X') {}
+    class X extends Tagged("X") {}
     const instance = new X();
     expect(instance).toBeInstanceOf(Error);
-    expect(instance.name).toBe('X');
+    expect(instance.name).toBe("X");
   });
 
-  it('[new] type-only names are not runtime keys', async () => {
+  it("[new] type-only names are not runtime keys", async () => {
     const keys = Object.keys(await namespace());
-    expect(keys).toContain('run');
+    expect(keys).toContain("run");
     for (const name of [
-      'Op',
-      'Result',
-      'Result',
-      'Scope',
-      'Task',
-      'Clock',
-      'RunContext',
-      'OpContext',
-      'Resource',
-      'Airlock',
-      'SleepOptions',
+      "Op",
+      "Result",
+      "Result",
+      "Scope",
+      "Task",
+      "Clock",
+      "RunContext",
+      "OpContext",
+      "Resource",
+      "Airlock",
+      "SleepOptions",
     ]) {
       expect(keys).not.toContain(name);
     }
   });
 
-  it('[new] the entry file has no wildcard re-export and no namespace import', () => {
-    const text = readFileSync(ENTRY_PATH, 'utf8');
+  it("[new] the entry file has no wildcard re-export and no namespace import", () => {
+    const text = readFileSync(ENTRY_PATH, "utf8");
     expect(text).not.toMatch(/export\s+(type\s+)?\*/);
     expect(text).not.toMatch(/import\s+\*\s+as/);
-    const exportLines = text.split('\n').filter((line) => line.startsWith('export'));
+    const exportLines = text
+      .split("\n")
+      .filter((line) => line.startsWith("export"));
     expect(exportLines.length).toBeGreaterThan(0);
     for (const line of exportLines) {
       expect(line).toMatch(/^export (type )?\{/);
@@ -575,108 +588,126 @@ describe('core/index', () => {
     for (const name of WAVE_A_NAMES) expect(text).toContain(name);
   });
 
-  it('[new] importing the entry has no side effects', () => {
+  it("[new] importing the entry has no side effects", () => {
     const child = runChild([
-      '--input-type=module',
-      '-e',
+      "--input-type=module",
+      "-e",
       `await import(${JSON.stringify(pathToFileURL(ENTRY_PATH).href)});`,
     ]);
-    expect(child.stdout).toBe('');
-    expect(child.stderr).toBe('');
+    expect(child.stdout).toBe("");
+    expect(child.stderr).toBe("");
     expect(child.status).toBe(0);
     // the entry must be the wave A entry, not the bootstrap one
     const listed = runChild([
-      '--input-type=module',
-      '-e',
+      "--input-type=module",
+      "-e",
       `const ns = await import(${JSON.stringify(pathToFileURL(ENTRY_PATH).href)}); process.stdout.write(Object.keys(ns).length.toString());`,
     ]);
-    expect(listed.stdout).toBe('25');
+    expect(listed.stdout).toBe("26");
   });
 
-  it('[new] the built entry has no side effects either', () => {
-    const manifest = readJson(join(CORE_DIR, 'package.json'));
-    expect(manifest['sideEffects']).toBe(false);
+  it("[new] the built entry has no side effects either", () => {
+    const manifest = readJson(join(CORE_DIR, "package.json"));
+    expect(manifest["sideEffects"]).toBe(false);
     if (!existsSync(DIST_PATH)) return; // built by the build target; the manifest check above still ran
     const child = runChild([
-      '--input-type=module',
-      '-e',
+      "--input-type=module",
+      "-e",
       `const ns = await import(${JSON.stringify(pathToFileURL(DIST_PATH).href)}); process.stdout.write(JSON.stringify({ count: Object.keys(ns).length, active: process.getActiveResourcesInfo() }));`,
     ]);
-    expect(child.stderr).toBe('');
+    expect(child.stderr).toBe("");
     expect(child.status).toBe(0);
-    const report = JSON.parse(child.stdout) as { count: number; active: string[] };
-    expect(report.active).not.toContain('Timeout');
-    expect(report.active).not.toContain('Immediate');
+    const report = JSON.parse(child.stdout) as {
+      count: number;
+      active: string[];
+    };
+    expect(report.active).not.toContain("Timeout");
+    expect(report.active).not.toContain("Immediate");
   });
 
-  it('[new] PR 55 style import works with the phase 3 names', async () => {
+  it("[new] PR 55 style import works with the phase 3 names", async () => {
     for (const fn of [op, run, airlock, recover, timeout, all, Tagged]) {
-      expect(typeof fn).toBe('function');
+      expect(typeof fn).toBe("function");
     }
-    const ns = await import('../src/index.ts');
+    const ns = await import("../src/index.ts");
     // @ts-expect-error fromPromise is not exported any more
     expect(ns.fromPromise).toBeUndefined();
     // @ts-expect-error runOrThrow is not exported any more
     expect(ns.runOrThrow).toBeUndefined();
-    const outcome = await run(op('index-618')(async () => 1));
-    expect(outcome).toEqual({ kind: 'ok', value: 1 });
+    const outcome = await run(op("index-618")(async () => 1));
+    expect(outcome).toEqual({ kind: "ok", value: 1 });
   });
 
-  it('[new] the package has only the root entry', () => {
-    const manifest = readJson(join(CORE_DIR, 'package.json'));
-    const exportsMap = manifest['exports'];
-    expect(typeof exportsMap).toBe('object');
+  it("[new] the package has only the root entry", () => {
+    const manifest = readJson(join(CORE_DIR, "package.json"));
+    const exportsMap = manifest["exports"];
+    expect(typeof exportsMap).toBe("object");
     // "./package.json" is metadata access, not an API subpath; every other key must be the root
     const keys = Object.keys(exportsMap as Record<string, unknown>).filter(
-      (key) => key !== './package.json',
+      (key) => key !== "./package.json",
     );
-    expect(keys).toEqual(['.']);
-    expect(keys.some((key) => key.startsWith('./'))).toBe(false);
+    expect(keys).toEqual(["."]);
+    expect(keys.some((key) => key.startsWith("./"))).toBe(false);
   });
 
   // ------------------------------------------------------------ examples
 
-  it('[new] ex1 declared errors and deps, recover removes the handled tag', async () => {
+  it("[new] ex1 declared errors and deps, recover removes the handled tag", async () => {
     const { NotFound, DbError, page } = userFixtures();
     const db = fakeDb({
-      '42': [{ id: '42', admin: false }],
+      "42": [{ id: "42", admin: false }],
       none: [],
-      boom: new Error('down'),
+      boom: new Error("down"),
     });
-    expect(await run(page('42'), { db })).toEqual({ kind: 'ok', value: '/login' });
-    const missing = await run(page('none'), { db });
-    expect(missing).toEqual({ kind: 'failure', error: new NotFound({ id: 'none' }) });
-    if (missing.kind === 'failure') expect(missing.error).toBeInstanceOf(NotFound);
-    const boom = await run(page('boom'), { db });
-    expect(boom.kind).toBe('failure');
-    if (boom.kind === 'failure') {
+    expect(await run(page("42"), { db })).toEqual({
+      kind: "ok",
+      value: "/login",
+    });
+    const missing = await run(page("none"), { db });
+    expect(missing).toEqual({
+      kind: "failure",
+      error: new NotFound({ id: "none" }),
+    });
+    if (missing.kind === "failure")
+      expect(missing.error).toBeInstanceOf(NotFound);
+    const boom = await run(page("boom"), { db });
+    expect(boom.kind).toBe("failure");
+    if (boom.kind === "failure") {
       expect(boom.error).toBeInstanceOf(DbError);
-      expect(boom.error).toHaveProperty('cause', new Error('down'));
+      expect(boom.error).toHaveProperty("cause", new Error("down"));
     }
   });
 
-  it('[new] ex1 a row of the wrong shape is a defect, not a typed failure', async () => {
+  it("[new] ex1 a row of the wrong shape is a defect, not a typed failure", async () => {
     const { page } = userFixtures();
-    const outcome = await run(page('bad'), { db: fakeDb({ bad: [{ id: 7 }] }) });
-    expect(outcome.kind).toBe('defect');
-    if (outcome.kind === 'defect') {
+    const outcome = await run(page("bad"), {
+      db: fakeDb({ bad: [{ id: 7 }] }),
+    });
+    expect(outcome.kind).toBe("defect");
+    if (outcome.kind === "defect") {
       expect(outcome.defect).toBeInstanceOf(Error);
-      expect(outcome.defect).toHaveProperty('message', 'users row has an unexpected shape');
+      expect(outcome.defect).toHaveProperty(
+        "message",
+        "users row has an unexpected shape",
+      );
     }
   });
 
-  it('[new] ex1 an admin user passes through', async () => {
+  it("[new] ex1 an admin user passes through", async () => {
     const { adminPage } = userFixtures();
     const clock: Clock = { now: () => 1000, sleep: () => Promise.resolve() };
     const outcome = await run(
-      adminPage('1'),
-      { db: fakeDb({ '1': [{ id: '1', admin: true }] }) },
+      adminPage("1"),
+      { db: fakeDb({ "1": [{ id: "1", admin: true }] }) },
       { clock },
     );
-    expect(outcome).toEqual({ kind: 'ok', value: { user: { id: '1', admin: true }, at: 1000 } });
+    expect(outcome).toEqual({
+      kind: "ok",
+      value: { user: { id: "1", admin: true }, at: 1000 },
+    });
   });
 
-  describe('ex2 the edge switches on the outcome kind', () => {
+  describe("ex2 the edge switches on the outcome kind", () => {
     interface Reply {
       readonly status: number;
       readonly body?: unknown;
@@ -688,13 +719,13 @@ describe('core/index', () => {
     ): Promise<Reply> {
       const outcome = await run(target, {}, { signal });
       switch (outcome.kind) {
-        case 'ok':
+        case "ok":
           return { status: 200, body: outcome.value };
-        case 'failure':
-          return { status: outcome.error.name === 'NotFound' ? 404 : 503 };
-        case 'aborted':
+        case "failure":
+          return { status: outcome.error.name === "NotFound" ? 404 : 503 };
+        case "aborted":
           return { status: 499 };
-        case 'defect':
+        case "defect":
           report(outcome.defect);
           return { status: 500 };
         default:
@@ -706,318 +737,389 @@ describe('core/index', () => {
       string,
       () => Op<unknown, { readonly name: string }, {}>,
     ])[] = [
-      ['with a value', () => op('index-706')(async () => 'v')],
+      ["with a value", () => op("index-706")(async () => "v")],
       [
-        'with NotFound',
+        "with NotFound",
         () => {
           const { NotFound } = errors();
-          return op<{ errors: InstanceType<typeof NotFound> }>('index-711')(async ({ fail }) =>
-            fail(new NotFound({ id: 'x' })),
+          return op<{ errors: InstanceType<typeof NotFound> }>("index-711")(
+            async ({ fail }) => fail(new NotFound({ id: "x" })),
           );
         },
       ],
       [
-        'with DbError',
+        "with DbError",
         () => {
           const { DbError } = errors();
-          return op<{ errors: InstanceType<typeof DbError> }>('index-720')(async ({ fail }) =>
-            fail(new DbError({ cause: 1 })),
+          return op<{ errors: InstanceType<typeof DbError> }>("index-720")(
+            async ({ fail }) => fail(new DbError({ cause: 1 })),
           );
         },
       ],
       [
-        'because the request signal is aborted',
-        () => op('index-727')(async ({ signal }) => untilAborted(signal)),
+        "because the request signal is aborted",
+        () => op("index-727")(async ({ signal }) => untilAborted(signal)),
       ],
       [
         'with a defect Error("bug")',
         () =>
-          op('index-732')(async () => {
+          op("index-732")(async () => {
             throw bug;
           }),
       ],
     ];
-    const bug = new Error('bug');
+    const bug = new Error("bug");
     const expected: readonly Reply[] = [
-      { status: 200, body: 'v' },
+      { status: 200, body: "v" },
       { status: 404 },
       { status: 503 },
       { status: 499 },
       { status: 500 },
     ];
 
-    it.each(endings.map(([label, build], index) => [label, build, expected[index]] as const))(
-      '[new] the handler maps the ending %s',
-      async (_label, build, reply) => {
-        const controller = new AbortController();
-        if (_label.startsWith('because')) controller.abort('stop');
-        const reported: unknown[] = [];
-        const result = await handler(build(), controller.signal, (e) => reported.push(e));
-        expect(result).toEqual(reply);
-        if (reply?.status === 500) expect(reported[0]).toBe(bug);
-        else expect(reported).toEqual([]);
-      },
-    );
-
-    it('[new] ex2 run never rejects for any ending and the switch is exhaustive', async () => {
+    it.each(
+      endings.map(
+        ([label, build], index) => [label, build, expected[index]] as const,
+      ),
+    )("[new] the handler maps the ending %s", async (_label, build, reply) => {
       const controller = new AbortController();
-      controller.abort('stop');
+      if (_label.startsWith("because")) controller.abort("stop");
+      const reported: unknown[] = [];
+      const result = await handler(build(), controller.signal, (e) =>
+        reported.push(e),
+      );
+      expect(result).toEqual(reply);
+      if (reply?.status === 500) expect(reported[0]).toBe(bug);
+      else expect(reported).toEqual([]);
+    });
+
+    it("[new] ex2 run never rejects for any ending and the switch is exhaustive", async () => {
+      const controller = new AbortController();
+      controller.abort("stop");
       const { NotFound } = errors();
-      const failing = op<{ errors: InstanceType<typeof NotFound> }>('failing')(async ({ fail }) =>
-        fail(new NotFound({ id: 'x' })),
+      const failing = op<{ errors: InstanceType<typeof NotFound> }>("failing")(
+        async ({ fail }) => fail(new NotFound({ id: "x" })),
       );
       const outcomes = [
-        await run(op('index-767')(async () => 1)),
+        await run(op("index-767")(async () => 1)),
         await run(failing),
         await run(
-          op('index-770')(async () => {
-            throw new Error('bug');
+          op("index-770")(async () => {
+            throw new Error("bug");
           }),
         ),
         await run(
-          op('index-775')(async () => 1),
+          op("index-775")(async () => 1),
           {},
           { signal: controller.signal },
         ),
       ];
-      expect(outcomes.map((o) => o.kind)).toEqual(['ok', 'failure', 'defect', 'aborted']);
+      expect(outcomes.map((o) => o.kind)).toEqual([
+        "ok",
+        "failure",
+        "defect",
+        "aborted",
+      ]);
     });
   });
 
-  describe('ex3 compensation', () => {
+  describe("ex3 compensation", () => {
     interface Payments {
-      charge(orderId: string, options: { readonly signal: AbortSignal }): Promise<string>;
+      charge(
+        orderId: string,
+        options: { readonly signal: AbortSignal },
+      ): Promise<string>;
       refund(chargeId: string): Promise<void>;
     }
     function ex3() {
-      class ChargeFailed extends Tagged('ChargeFailed')<{ readonly cause: unknown }> {}
-      class OutOfStock extends Tagged('OutOfStock')<{ readonly sku: string }> {}
+      class ChargeFailed extends Tagged("ChargeFailed")<{
+        readonly cause: unknown;
+      }> {}
+      class OutOfStock extends Tagged("OutOfStock")<{ readonly sku: string }> {}
       type ChargeFailure = InstanceType<typeof ChargeFailed>;
       type Stock = InstanceType<typeof OutOfStock>;
       const refunds: string[] = [];
-      const chargeCall = airlock({ classify: (cause) => new ChargeFailed({ cause }) });
+      const chargeCall = airlock({
+        classify: (cause) => new ChargeFailed({ cause }),
+      });
       const charge = (orderId: string) =>
-        op<{ errors: ChargeFailure; deps: { pay: Payments } }>('charge')(async ({ deps, use }) =>
-          use(chargeCall((signal) => deps.pay.charge(orderId, { signal }))),
+        op<{ errors: ChargeFailure; deps: { pay: Payments } }>("charge")(
+          async ({ deps, use }) =>
+            use(chargeCall((signal) => deps.pay.charge(orderId, { signal }))),
         );
       const pay: Payments = {
-        charge: () => Promise.resolve('ch-1'),
+        charge: () => Promise.resolve("ch-1"),
         refund: (chargeId) => {
           refunds.push(chargeId);
           return Promise.resolve();
         },
       };
-      const placeOrder = (orderId: string, reserve: (id: string) => Op<void, Stock, {}>) =>
-        op<{ errors: ChargeFailure | Stock; deps: { pay: Payments } }>('index-808')(
-          async ({ use, fail, deps }) => {
-            const chargeId = await use(charge(orderId));
-            const reserved = await use(settle(reserve(orderId)));
-            if (reserved.kind !== 'ok') await deps.pay.refund(chargeId);
-            switch (reserved.kind) {
-              case 'ok':
-                return { orderId, chargeId };
-              case 'failure':
-                return fail(reserved.error);
-              case 'defect':
-                throw reserved.defect;
-              case 'aborted':
-                throw reserved.reason;
-              default:
-                return reserved satisfies never;
-            }
-          },
-        );
+      const placeOrder = (
+        orderId: string,
+        reserve: (id: string) => Op<void, Stock, {}>,
+      ) =>
+        op<{ errors: ChargeFailure | Stock; deps: { pay: Payments } }>(
+          "index-808",
+        )(async ({ use, fail, deps }) => {
+          const chargeId = await use(charge(orderId));
+          const reserved = await use(settle(reserve(orderId)));
+          if (reserved.kind !== "ok") await deps.pay.refund(chargeId);
+          switch (reserved.kind) {
+            case "ok":
+              return { orderId, chargeId };
+            case "failure":
+              return fail(reserved.error);
+            case "defect":
+              throw reserved.defect;
+            case "aborted":
+              throw reserved.reason;
+            default:
+              return reserved satisfies never;
+          }
+        });
       const tryCharge = (orderId: string) =>
-        op<{ deps: { pay: Payments } }>('tryCharge')(async ({ use }) => {
+        op<{ deps: { pay: Payments } }>("tryCharge")(async ({ use }) => {
           const r = await use(asResult(charge(orderId)));
-          if (r.kind === 'failure') return { paid: false as const, why: r.error.name };
-          if (r.kind !== 'ok') throw new Error(`unexpected ${r.kind}`);
+          if (r.kind === "failure")
+            return { paid: false as const, why: r.error.name };
+          if (r.kind !== "ok") throw new Error(`unexpected ${r.kind}`);
           return { paid: true as const, chargeId: r.value };
         });
-      return { ChargeFailed, OutOfStock, refunds, pay, placeOrder, tryCharge, charge };
+      return {
+        ChargeFailed,
+        OutOfStock,
+        refunds,
+        pay,
+        placeOrder,
+        tryCharge,
+        charge,
+      };
     }
 
-    it('[new] ex3 placeOrder compensates with a refund when reserve fails', async () => {
+    it("[new] ex3 placeOrder compensates with a refund when reserve fails", async () => {
       const { OutOfStock, refunds, pay, placeOrder } = ex3();
       const outcome = await run(
-        placeOrder('o1', () =>
-          op<{ errors: InstanceType<typeof OutOfStock> }>('index-841')(async ({ fail }) =>
-            fail(new OutOfStock({ sku: 's1' })),
+        placeOrder("o1", () =>
+          op<{ errors: InstanceType<typeof OutOfStock> }>("index-841")(
+            async ({ fail }) => fail(new OutOfStock({ sku: "s1" })),
           ),
         ),
         { pay },
       );
-      expect(outcome).toEqual({ kind: 'failure', error: new OutOfStock({ sku: 's1' }) });
-      expect(refunds).toEqual(['ch-1']);
+      expect(outcome).toEqual({
+        kind: "failure",
+        error: new OutOfStock({ sku: "s1" }),
+      });
+      expect(refunds).toEqual(["ch-1"]);
     });
 
-    it('[new] ex3 refund also happens for a defect of reserve', async () => {
+    it("[new] ex3 refund also happens for a defect of reserve", async () => {
       const { refunds, pay, placeOrder } = ex3();
-      const crash = new Error('db-crash');
+      const crash = new Error("db-crash");
       const outcome = await run(
-        placeOrder('o1', () =>
-          op('index-856')(async () => {
+        placeOrder("o1", () =>
+          op("index-856")(async () => {
             throw crash;
           }),
         ),
         { pay },
       );
-      expect(refunds).toEqual(['ch-1']);
-      expect(outcome).toEqual({ kind: 'defect', defect: crash });
-      if (outcome.kind === 'defect') expect(outcome.defect).toBe(crash);
+      expect(refunds).toEqual(["ch-1"]);
+      expect(outcome).toEqual({ kind: "defect", defect: crash });
+      if (outcome.kind === "defect") expect(outcome.defect).toBe(crash);
     });
 
-    it('[new] ex3 refund also happens for an abort of reserve', async () => {
+    it("[new] ex3 refund also happens for an abort of reserve", async () => {
       const { refunds, pay, placeOrder } = ex3();
       const controller = new AbortController();
       const pending = run(
-        placeOrder('o1', () => op('index-871')(async ({ signal }) => untilAborted(signal))),
+        placeOrder("o1", () =>
+          op("index-871")(async ({ signal }) => untilAborted(signal)),
+        ),
         { pay },
         { signal: controller.signal },
       );
       await flush();
-      controller.abort('stop');
-      expect(await pending).toEqual({ kind: 'aborted', reason: 'stop' });
-      expect(refunds).toEqual(['ch-1']);
+      controller.abort("stop");
+      expect(await pending).toEqual({ kind: "aborted", reason: "stop" });
+      expect(refunds).toEqual(["ch-1"]);
     });
 
-    it('[new] ex3 refund is not called when reserve succeeds', async () => {
+    it("[new] ex3 refund is not called when reserve succeeds", async () => {
       const { refunds, pay, placeOrder } = ex3();
       const outcome = await run(
-        placeOrder('o1', () => op('index-884')(async () => undefined)),
+        placeOrder("o1", () => op("index-884")(async () => undefined)),
         { pay },
       );
-      expect(outcome).toEqual({ kind: 'ok', value: { orderId: 'o1', chargeId: 'ch-1' } });
+      expect(outcome).toEqual({
+        kind: "ok",
+        value: { orderId: "o1", chargeId: "ch-1" },
+      });
       expect(refunds).toEqual([]);
     });
 
     it.each([
-      ['resolves "ch-9"', () => Promise.resolve('ch-9'), { paid: true, chargeId: 'ch-9' }],
+      [
+        'resolves "ch-9"',
+        () => Promise.resolve("ch-9"),
+        { paid: true, chargeId: "ch-9" },
+      ],
       [
         'rejects with Error("x")',
-        () => Promise.reject(new Error('x')),
-        { paid: false, why: 'ChargeFailed' },
+        () => Promise.reject(new Error("x")),
+        { paid: false, why: "ChargeFailed" },
       ],
     ] as const)(
-      '[new] ex3 tryCharge turns the typed failure into data: %s',
+      "[new] ex3 tryCharge turns the typed failure into data: %s",
       async (_label, behave, value) => {
         const { tryCharge } = ex3();
-        const pay: Payments = { charge: behave, refund: () => Promise.resolve() };
-        expect(await run(tryCharge('o1'), { pay })).toEqual({ kind: 'ok', value });
+        const pay: Payments = {
+          charge: behave,
+          refund: () => Promise.resolve(),
+        };
+        expect(await run(tryCharge("o1"), { pay })).toEqual({
+          kind: "ok",
+          value,
+        });
       },
     );
 
-    it('[new] ex3 tryCharge still reports a defect as a defect', async () => {
+    it("[new] ex3 tryCharge still reports a defect as a defect", async () => {
       const m = { code: 1 };
       const classifier = airlock({
         classify: (): never => {
           throw m;
         },
       });
-      const target = op('target')(async ({ use }) => {
-        return use(asResult(classifier(() => Promise.reject(new Error('x')))));
+      const target = op("target")(async ({ use }) => {
+        return use(asResult(classifier(() => Promise.reject(new Error("x")))));
       });
       const outcome = await run(target);
-      expect(outcome.kind).toBe('defect');
-      if (outcome.kind === 'defect') expect(outcome.defect).toBe(m);
+      expect(outcome.kind).toBe("defect");
+      if (outcome.kind === "defect") expect(outcome.defect).toBe(m);
     });
   });
 
-  describe('ex4 concurrency', () => {
+  describe("ex4 concurrency", () => {
     function ex4(delays: Record<string, number>, firstDelay = 0) {
       const { NotFound } = errors();
       type NotFoundError = InstanceType<typeof NotFound>;
-      type DbFailure = InstanceType<ReturnType<typeof errors>['DbError']>;
-      const log = { inFlight: 0, peak: 0, stopped: [] as string[], aborted: [] as string[] };
+      type DbFailure = InstanceType<ReturnType<typeof errors>["DbError"]>;
+      const log = {
+        inFlight: 0,
+        peak: 0,
+        stopped: [] as string[],
+        aborted: [] as string[],
+      };
       const loadUser = (id: string, ms: number | undefined = delays[id]) =>
-        op<{ errors: NotFoundError | DbFailure }>('index-930')(async ({ sleep, signal, fail }) => {
-          log.inFlight += 1;
-          log.peak = Math.max(log.peak, log.inFlight);
-          try {
-            if (id === 'b-fails') return fail(new NotFound({ id }));
-            await sleep(ms ?? 0);
-            return { id };
-          } finally {
-            log.inFlight -= 1;
-            log.stopped.push(id);
-            if (signal.aborted) log.aborted.push(id);
-          }
-        });
+        op<{ errors: NotFoundError | DbFailure }>("index-930")(
+          async ({ sleep, signal, fail }) => {
+            log.inFlight += 1;
+            log.peak = Math.max(log.peak, log.inFlight);
+            try {
+              if (id === "b-fails") return fail(new NotFound({ id }));
+              await sleep(ms ?? 0);
+              return { id };
+            } finally {
+              log.inFlight -= 1;
+              log.stopped.push(id);
+              if (signal.aborted) log.aborted.push(id);
+            }
+          },
+        );
       const dashboard = (ids: readonly string[]) =>
-        op<{ errors: NotFoundError | DbFailure }>('dashboard')(async ({ use }) => {
-          const users = await use(
-            all(
-              ids.map((id) => loadUser(id)),
-              { concurrency: 4 },
-            ),
-          );
-          const bounded = timeout(loadUser(ids[0] ?? '', firstDelay), 2000);
-          const guarded = recover(bounded, { Timeout: () => undefined });
-          const first = await use(guarded);
-          return { users, first };
-        });
+        op<{ errors: NotFoundError | DbFailure }>("dashboard")(
+          async ({ use }) => {
+            const users = await use(
+              all(
+                ids.map((id) => loadUser(id)),
+                { concurrency: 4 },
+              ),
+            );
+            const bounded = timeout(loadUser(ids[0] ?? "", firstDelay), 2000);
+            const guarded = recover(bounded, { Timeout: () => undefined });
+            const first = await use(guarded);
+            return { users, first };
+          },
+        );
       return { NotFound, log, loadUser, dashboard };
     }
 
-    it('[new] ex4 dashboard runs ops with bounded concurrency in input order', async () => {
+    it("[new] ex4 dashboard runs ops with bounded concurrency in input order", async () => {
       const { log, dashboard } = ex4({ a: 10, b: 5, c: 1 });
       const clock = manualClock();
-      const pending = run(dashboard(['a', 'b', 'c']), {}, { clock });
+      const pending = run(dashboard(["a", "b", "c"]), {}, { clock });
       await clock.advance(10);
       await clock.advance(10);
       const outcome = await pending;
-      expect(outcome.kind).toBe('ok');
-      if (outcome.kind === 'ok') {
-        expect(outcome.value.users).toEqual([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+      expect(outcome.kind).toBe("ok");
+      if (outcome.kind === "ok") {
+        expect(outcome.value.users).toEqual([
+          { id: "a" },
+          { id: "b" },
+          { id: "c" },
+        ]);
       }
       expect(log.peak).toBeLessThanOrEqual(4);
     });
 
-    it('[new] ex4 timeout is handled by tag with a fallback value', async () => {
+    it("[new] ex4 timeout is handled by tag with a fallback value", async () => {
       const { log, dashboard } = ex4({ slow: 0 }, 5000);
       const clock = manualClock();
-      const pending = run(dashboard(['slow']), {}, { clock });
+      const pending = run(dashboard(["slow"]), {}, { clock });
       await clock.advance(2000);
       const outcome = await pending;
-      expect(outcome.kind).toBe('ok');
-      if (outcome.kind === 'ok') expect(outcome.value.first).toBeUndefined();
-      expect(log.stopped).toContain('slow');
+      expect(outcome.kind).toBe("ok");
+      if (outcome.kind === "ok") expect(outcome.value.first).toBeUndefined();
+      expect(log.stopped).toContain("slow");
       expect(log.inFlight).toBe(0);
     });
 
-    it('[new] ex4 one failing id fails the whole dashboard and the others are aborted', async () => {
+    it("[new] ex4 one failing id fails the whole dashboard and the others are aborted", async () => {
       const { NotFound, log, dashboard } = ex4({ a: 100, c: 100 });
       const clock = manualClock();
-      const outcome = await run(dashboard(['a', 'b-fails', 'c']), {}, { clock });
-      expect(outcome).toEqual({ kind: 'failure', error: new NotFound({ id: 'b-fails' }) });
-      expect(log.aborted.sort()).toEqual(['a', 'c']);
+      const outcome = await run(
+        dashboard(["a", "b-fails", "c"]),
+        {},
+        { clock },
+      );
+      expect(outcome).toEqual({
+        kind: "failure",
+        error: new NotFound({ id: "b-fails" }),
+      });
+      expect(log.aborted.sort()).toEqual(["a", "c"]);
     });
 
-    it('[new] ex4 the scope part of the example is not part of wave A', async () => {
+    it("[new] ex4 the scope part of the example is not part of wave A", async () => {
       const ns = await namespace();
-      expect(Object.keys(ns)).not.toContain('scope');
+      expect(Object.keys(ns)).not.toContain("scope");
       const { dashboard } = ex4({ a: 0 });
       const clock = manualClock();
-      const pending = run(dashboard(['a']), {}, { clock });
+      const pending = run(dashboard(["a"]), {}, { clock });
       await clock.advance(10);
       await clock.advance(10);
-      expect((await pending).kind).toBe('ok');
+      expect((await pending).kind).toBe("ok");
     });
   });
 
-  describe('ex5 resources', () => {
+  describe("ex5 resources", () => {
     interface Conn {
       query(signal: AbortSignal): Promise<number>;
       close(): Promise<void>;
     }
     function ex5(dial: (signal: AbortSignal) => Promise<Conn>) {
-      class ConnectFailed extends Tagged('ConnectFailed')<{ readonly cause: unknown }> {}
-      const connect = airlock({ classify: (cause) => new ConnectFailed({ cause }) })(dial);
-      const countUsers = op<{ errors: InstanceType<typeof ConnectFailed> }>('countUsers')(async ({
-        use,
-        signal,
-      }) => {
-        await using lease = await use(resource(connect, (conn) => conn.close()));
+      class ConnectFailed extends Tagged("ConnectFailed")<{
+        readonly cause: unknown;
+      }> {}
+      const connect = airlock({
+        classify: (cause) => new ConnectFailed({ cause }),
+      })(dial);
+      const countUsers = op<{ errors: InstanceType<typeof ConnectFailed> }>(
+        "countUsers",
+      )(async ({ use, signal }) => {
+        await using lease = await use(
+          resource(connect, (conn) => conn.close()),
+        );
         return lease.value.query(signal);
       });
       return { ConnectFailed, countUsers };
@@ -1034,47 +1136,47 @@ describe('core/index', () => {
       return { closed, value };
     }
 
-    it('[new] ex5 connect releases the connection once after countUsers', async () => {
+    it("[new] ex5 connect releases the connection once after countUsers", async () => {
       const c = conn(() => Promise.resolve(3));
       const { countUsers } = ex5(() => Promise.resolve(c.value));
-      expect(await run(countUsers)).toEqual({ kind: 'ok', value: 3 });
+      expect(await run(countUsers)).toEqual({ kind: "ok", value: 3 });
       expect(c.closed.count).toBe(1);
     });
 
-    it('[new] ex5 close runs when the query rejects (defect)', async () => {
-      const boom = new Error('q');
+    it("[new] ex5 close runs when the query rejects (defect)", async () => {
+      const boom = new Error("q");
       const c = conn(() => Promise.reject(boom));
       const { countUsers } = ex5(() => Promise.resolve(c.value));
-      expect(await run(countUsers)).toEqual({ kind: 'defect', defect: boom });
+      expect(await run(countUsers)).toEqual({ kind: "defect", defect: boom });
       expect(c.closed.count).toBe(1);
     });
 
-    it('[new] ex5 close runs when the run is aborted', async () => {
+    it("[new] ex5 close runs when the run is aborted", async () => {
       const c = conn((signal) => untilAborted(signal));
       const { countUsers } = ex5(() => Promise.resolve(c.value));
       const controller = new AbortController();
       const pending = run(countUsers, {}, { signal: controller.signal });
       await flush();
-      controller.abort('stop');
-      expect(await pending).toEqual({ kind: 'aborted', reason: 'stop' });
+      controller.abort("stop");
+      expect(await pending).toEqual({ kind: "aborted", reason: "stop" });
       expect(c.closed.count).toBe(1);
     });
 
-    it('[new] ex5 a failed dial is a typed ConnectFailed and nothing is closed', async () => {
+    it("[new] ex5 a failed dial is a typed ConnectFailed and nothing is closed", async () => {
       const c = conn(() => Promise.resolve(1));
-      const refused = new Error('refused');
+      const refused = new Error("refused");
       const { ConnectFailed, countUsers } = ex5(() => Promise.reject(refused));
       const outcome = await run(countUsers);
-      expect(outcome.kind).toBe('failure');
-      if (outcome.kind === 'failure') {
+      expect(outcome.kind).toBe("failure");
+      if (outcome.kind === "failure") {
         expect(outcome.error).toBeInstanceOf(ConnectFailed);
-        expect(outcome.error).toHaveProperty('cause', refused);
+        expect(outcome.error).toHaveProperty("cause", refused);
       }
       expect(c.closed.count).toBe(0);
     });
   });
 
-  it('[new] ex6 poll runs on a manual clock without real waiting', async () => {
+  it("[new] ex6 poll runs on a manual clock without real waiting", async () => {
     let t = 0;
     const clock: Clock = {
       now: () => t,
@@ -1084,50 +1186,55 @@ describe('core/index', () => {
       },
       monotonic: () => t,
     };
-    const poll = op('poll')(async ({ now, sleep }) => {
+    const poll = op("poll")(async ({ now, sleep }) => {
       const started = now();
       await sleep(5 * 60000);
       return now() - started;
     });
     const began = performance.now();
-    expect(await run(poll, {}, { clock })).toEqual({ kind: 'ok', value: 300000 });
+    expect(await run(poll, {}, { clock })).toEqual({
+      kind: "ok",
+      value: 300000,
+    });
     expect(performance.now() - began).toBeLessThan(1000);
   });
 
-  it('[new] ex6 a run without a clock uses the real one and still works', async () => {
-    const measured = op('measured')(async ({ now, sleep }) => {
+  it("[new] ex6 a run without a clock uses the real one and still works", async () => {
+    const measured = op("measured")(async ({ now, sleep }) => {
       const started = now();
       await sleep(1);
       return now() - started;
     });
     const outcome = await run(measured);
-    expect(outcome.kind).toBe('ok');
-    if (outcome.kind === 'ok') expect(outcome.value).toBeGreaterThanOrEqual(0);
+    expect(outcome.kind).toBe("ok");
+    if (outcome.kind === "ok") expect(outcome.value).toBeGreaterThanOrEqual(0);
   });
 
   // ------------------------------------------------------------ smoke
 
-  it('[new] the package runs under native type stripping with no loader and no build', () => {
+  it("[new] the package runs under native type stripping with no loader and no build", () => {
     const child = runChild([SMOKE_PATH]);
     expect(child.status).toBe(0);
-    expect(child.stdout).toContain('core smoke ok');
-    expect(child.stderr).toBe('');
+    expect(child.stdout).toContain("core smoke ok");
+    expect(child.stderr).toBe("");
   });
 
-  it('[new] any mismatch in the smoke file makes the child exit non-zero', () => {
-    const child = runChild([SMOKE_PATH], { CORE_SMOKE_BREAK: '1' });
+  it("[new] any mismatch in the smoke file makes the child exit non-zero", () => {
+    const child = runChild([SMOKE_PATH], { CORE_SMOKE_BREAK: "1" });
     expect(child.status).toBe(1);
-    expect(child.stdout).not.toContain('core smoke ok');
+    expect(child.stdout).not.toContain("core smoke ok");
   });
 
-  it('[new] running under an older Node without disposal support is not supported', () => {
-    const manifest = readJson(join(CORE_DIR, 'package.json'));
-    expect(manifest['engines']).toEqual({ node: '>=24' });
-    for (const file of sourceFiles(join(CORE_DIR, 'src'))) {
-      const text = readFileSync(file, 'utf8');
+  it("[new] running under an older Node without disposal support is not supported", () => {
+    const manifest = readJson(join(CORE_DIR, "package.json"));
+    expect(manifest["engines"]).toEqual({ node: ">=24" });
+    for (const file of sourceFiles(join(CORE_DIR, "src"))) {
+      const text = readFileSync(file, "utf8");
       expect(text).not.toMatch(/Symbol\.asyncDispose\s*=[^=]/);
       expect(text).not.toMatch(/Symbol\.dispose\s*=[^=]/);
-      expect(text).not.toMatch(/defineProperty\(\s*Symbol\s*,\s*['"](async)?[dD]ispose/);
+      expect(text).not.toMatch(
+        /defineProperty\(\s*Symbol\s*,\s*['"](async)?[dD]ispose/,
+      );
     }
   });
 });
