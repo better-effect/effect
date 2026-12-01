@@ -164,7 +164,7 @@ import { op } from '../src/op.ts';
 import { recover } from '../src/recover.ts';
 import { run } from '../src/run.ts';
 import { shield } from '../src/shield.ts';
-import { Tagged } from '../src/tagged.ts';
+import { NamedError } from '../src/named-error.ts';
 import { orElse } from '../src/transform.ts';
 import type { Result } from '../src/result.ts';
 import type { Op } from '../src/types.ts';
@@ -189,7 +189,7 @@ import {
 
 // ---------------------------------------------------------------- fixtures
 
-class Rejected extends Tagged('Rejected')<{ why: string }> {}
+class Rejected extends NamedError('Rejected')<{ why: string }> {}
 
 /** Logs 'critical start', waits at the gate, logs 'critical end', returns 'done'. */
 function critical(gate: Deferred<undefined>, log: string[]): Op<string> {
@@ -498,7 +498,9 @@ describe('core/shield', () => {
     const log: string[] = [];
     const controller = new AbortController();
     controller.abort('early');
-    const outcome = await settledPlain(shield(critical(gate, log)), { signal: controller.signal });
+    const outcome = await settledPlain(shield(critical(gate, log)), {
+      signal: controller.signal,
+    });
     expect(outcome).toEqual({ kind: 'aborted', reason: 'early' });
     expect(log).toEqual([]);
   });
@@ -535,7 +537,9 @@ describe('core/shield', () => {
       const before = abortListenerCount(longLived.signal);
       const gate = deferred<undefined>();
       gate.resolve(undefined);
-      const first = await settledPlain(shield(critical(gate, [])), { signal: longLived.signal });
+      const first = await settledPlain(shield(critical(gate, [])), {
+        signal: longLived.signal,
+      });
       expect(first).toEqual({ kind: 'ok', value: 'done' });
       expect(abortListenerCount(longLived.signal)).toBe(before);
 
@@ -549,7 +553,9 @@ describe('core/shield', () => {
       expect(abortListenerCount(abortedRun.signal)).toBe(0);
 
       for (let i = 0; i < 1000; i += 1) {
-        const outcome = await settledPlain(shield(returning(i)), { signal: longLived.signal });
+        const outcome = await settledPlain(shield(returning(i)), {
+          signal: longLived.signal,
+        });
         expect(outcome).toEqual({ kind: 'ok', value: i });
       }
       expect(abortListenerCount(longLived.signal)).toBe(before);

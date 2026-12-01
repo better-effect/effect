@@ -9,7 +9,7 @@ export interface AirlockBaseOptions<E> {
   readonly classify: (thrown: unknown) => E;
 }
 
-/** A class whose instances an airlock can classify into (any `Tagged` class qualifies). */
+/** A class whose instances an airlock can classify into (any `NamedError` class qualifies). */
 export type FailureClass = abstract new (...args: never[]) => unknown;
 
 /** A failure class that is safe to repeat: its instances carry `transient: true`. */

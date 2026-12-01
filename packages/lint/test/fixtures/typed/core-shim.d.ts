@@ -10,11 +10,15 @@ declare module '@better-effect/core' {
     readonly run: (context: OpContext<D>) => Promise<A>;
     readonly __error?: E;
   }
-  export type ValueOf<T> = T extends { readonly run: (context: never) => Promise<infer A> }
+  export type ValueOf<T> = T extends {
+    readonly run: (context: never) => Promise<infer A>;
+  }
     ? A
     : never;
   export type ErrorOf<T> = T extends { readonly __error?: infer E } ? E : never;
-  export type Deps<T> = T extends { readonly run: (context: OpContext<infer D>) => unknown }
+  export type Deps<T> = T extends {
+    readonly run: (context: OpContext<infer D>) => unknown;
+  }
     ? D
     : never;
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` dependency default
@@ -28,18 +32,18 @@ declare module '@better-effect/core' {
   export function runOrThrow<A, D>(op: Op<A, unknown, D>, deps?: D): Promise<A>;
   // Added for the backlog typed rules (T-900): tagged failures, outcomes, scopes.
   export type Tag<E> = E extends { readonly _tag: infer T extends string } ? T : never;
-  export interface TaggedError<Tag extends string> extends Error {
+  export interface NamedError<Tag extends string> extends Error {
     readonly _tag: Tag;
     readonly name: Tag;
   }
-  export interface TaggedConstructor<Tag extends string> {
+  export interface NamedErrorConstructor<Tag extends string> {
     // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` fields default
     new <Fields extends object = {}>(
       // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` check
       ...args: {} extends Fields ? [fields?: Fields] : [fields: Fields]
-    ): TaggedError<Tag> & Readonly<Fields>;
+    ): NamedError<Tag> & Readonly<Fields>;
   }
-  export function Tagged<Tag extends string>(tag: Tag): TaggedConstructor<Tag>;
+  export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag>;
   export function fail<E>(error: E): Op<never, E>;
   export type Outcome<A, E = never> =
     | { readonly kind: 'ok'; readonly value: A }

@@ -433,7 +433,7 @@ import { recover } from '../src/recover.ts';
 import { err, ok } from '../src/result.ts';
 import type { Result } from '../src/result.ts';
 import { run } from '../src/run.ts';
-import { Tagged } from '../src/tagged.ts';
+import { NamedError } from '../src/named-error.ts';
 import { map, mapError, orElse } from '../src/transform.ts';
 import type { AllOptions, Op, OpContext } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
@@ -461,7 +461,7 @@ import { start } from './support/started.ts';
 
 // ---------------------------------------------------------------- fixtures
 
-class Boom extends Tagged('Boom')<{ n: number }> {}
+class Boom extends NamedError('Boom')<{ n: number }> {}
 
 /** Logs start, waits `ms` on the run clock, logs done and returns `index`. Logs 'abort i' when its signal fires. */
 function child(index: number, ms: number, log: string[]): Op<number> {
@@ -567,7 +567,10 @@ describe('core/all', () => {
     }
   });
 
-  const orderRows: ReadonlyArray<{ readonly name: string; readonly options?: AllOptions }> = [
+  const orderRows: ReadonlyArray<{
+    readonly name: string;
+    readonly options?: AllOptions;
+  }> = [
     { name: 'concurrency 1', options: { concurrency: 1 } },
     { name: 'concurrency 2', options: { concurrency: 2 } },
     { name: "concurrency 'unbounded'", options: { concurrency: 'unbounded' } },
@@ -578,7 +581,10 @@ describe('core/all', () => {
       const ops = [delayed(20, 'a'), delayed(5, 'b'), delayed(1, 'c')];
       const started = await start(all(ops, row.options));
       await started.clock.advance(30);
-      expect(await started.pending).toEqual({ kind: 'ok', value: ['a', 'b', 'c'] });
+      expect(await started.pending).toEqual({
+        kind: 'ok',
+        value: ['a', 'b', 'c'],
+      });
     });
   }
 
@@ -631,7 +637,10 @@ describe('core/all', () => {
     expect(first).toEqual({ kind: 'ok', value: { a: 'A', b: 'B' } });
     expect(first.kind === 'ok' ? Object.keys(first.value) : []).toEqual(['a', 'b']);
     expect(second.kind === 'ok' ? Object.keys(second.value) : []).toEqual(['a', 'b']);
-    expect(third).toEqual({ kind: 'ok', value: { a: ok('A'), b: err('boom') } });
+    expect(third).toEqual({
+      kind: 'ok',
+      value: { a: ok('A'), b: err('boom') },
+    });
     expect(third.kind === 'ok' ? Object.keys(third.value) : []).toEqual(['a', 'b']);
   });
 
@@ -653,7 +662,11 @@ describe('core/all', () => {
   it("[B-Effect-coreconc01-15] ops share the caller's deps, signal and clock", async () => {
     const reader = (): Op<{ tag: string; at: number; aborted: boolean }, never, { tag: string }> =>
       op<{ deps: { tag: string } }>('reader')((ctx) =>
-        Promise.resolve({ tag: ctx.deps.tag, at: ctx.now(), aborted: ctx.signal.aborted }),
+        Promise.resolve({
+          tag: ctx.deps.tag,
+          at: ctx.now(),
+          aborted: ctx.signal.aborted,
+        }),
       );
     const controller = new AbortController();
     const result = await run(
@@ -684,7 +697,9 @@ describe('core/all', () => {
   it('[B-Effect-coreconc01-86] with concurrency 1 x runs first and y after it', async () => {
     const log: string[] = [];
     const started = await start(
-      all([named('x', 50, 'a', log), named('y', 1, 1, log)], { concurrency: 1 }),
+      all([named('x', 50, 'a', log), named('y', 1, 1, log)], {
+        concurrency: 1,
+      }),
     );
     expect(log).toEqual(['x start']);
     await started.clock.advance(49);
@@ -730,7 +745,10 @@ describe('core/all', () => {
       expect(starts).toEqual([1, 2, 3, 4, 5].slice(0, Math.min(5, 2 * n)));
       await started.clock.advance(1000);
       expect(state.max).toBe(n);
-      expect(await started.pending).toEqual({ kind: 'ok', value: [1, 2, 3, 4, 5] });
+      expect(await started.pending).toEqual({
+        kind: 'ok',
+        value: [1, 2, 3, 4, 5],
+      });
     });
   }
 
@@ -1106,7 +1124,10 @@ describe('core/all', () => {
     await started.clock.advance(100);
     expect(log).toEqual(['pull 1', 'pull 2', 'pull 3', 'pull 4']);
     await started.clock.advance(1000);
-    expect(await started.pending).toEqual({ kind: 'ok', value: [1, 2, 3, 4, 5] });
+    expect(await started.pending).toEqual({
+      kind: 'ok',
+      value: [1, 2, 3, 4, 5],
+    });
   });
 
   it('[B-Effect-coreconc01-19] a producer that throws aborts the running ops and ends as a defect', async () => {
@@ -1181,7 +1202,10 @@ describe('core/all', () => {
     const result = await run(
       allSettled({ a: returning(1), b: failing('boom'), c: returning(true) }),
     );
-    expect(result).toEqual({ kind: 'ok', value: { a: ok(1), b: err('boom'), c: ok(true) } });
+    expect(result).toEqual({
+      kind: 'ok',
+      value: { a: ok(1), b: err('boom'), c: ok(true) },
+    });
     if (result.kind === 'ok') {
       expectType<{
         a: Result<number, never>;
@@ -1192,7 +1216,10 @@ describe('core/all', () => {
     }
   });
 
-  const partitionRows: ReadonlyArray<{ readonly name: string; readonly options: AllOptions }> = [
+  const partitionRows: ReadonlyArray<{
+    readonly name: string;
+    readonly options: AllOptions;
+  }> = [
     { name: 'concurrency 1', options: { concurrency: 1 } },
     { name: "concurrency 'unbounded'", options: { concurrency: 'unbounded' } },
   ];
@@ -1225,7 +1252,10 @@ describe('core/all', () => {
   it('[B-Effect-coreconc01-23] allSettled with an empty input and with every shape', async () => {
     expect(await run(allSettled([]))).toEqual({ kind: 'ok', value: [] });
     expect(await run(allSettled({}))).toEqual({ kind: 'ok', value: {} });
-    expect(await run(allSettled(new Set([returning(1)])))).toEqual({ kind: 'ok', value: [ok(1)] });
+    expect(await run(allSettled(new Set([returning(1)])))).toEqual({
+      kind: 'ok',
+      value: [ok(1)],
+    });
   });
 
   it('[B-Effect-coreconc01-23] a defect still stops allSettled', async () => {
@@ -1320,7 +1350,10 @@ describe('core/all', () => {
 
     const abortedRun = await start(all([abortAware(), abortAware()]));
     abortedRun.controller.abort('halt');
-    expect(await abortedRun.pending).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(await abortedRun.pending).toEqual({
+      kind: 'aborted',
+      reason: 'halt',
+    });
     expect(abortListenerCount(abortedRun.controller.signal)).toBe(0);
 
     const warnings: string[] = [];

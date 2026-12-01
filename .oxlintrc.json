@@ -48,7 +48,7 @@
     },
     {
       "files": [
-        "packages/core/src/tagged.ts",
+        "packages/core/src/named-error.ts",
         "packages/test/src/expect.ts",
         "packages/cli/src/**",
         "tools/scripts/**"

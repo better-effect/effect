@@ -5,7 +5,7 @@ export const PLATFORM_OWNER = 'platform';
 export const CORE_OWNER = '@better-effect/core';
 
 /**
- * Names that a `Tagged` failure must not take (H7: the tag is the `name`, the field every `Error` has).
+ * Names that a `NamedError` failure must not take (H7: the tag is the `name`, the field every `Error` has).
  * The standard error classes, the names of the reasons an aborted or timed-out signal carries, and the
  * names of core's own errors. Exact, case-sensitive match; value = owner reported as `other`.
  */

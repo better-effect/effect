@@ -1,21 +1,21 @@
 /*
 # Feature: yagni-effect/no-tag-on-data (packages/lint, src/rules/no-tag-on-data.ts)
 
-Task T-908 (lint backlog batch A, REPLAN 2026-11-30). Catalogue row: #10 `no-tag-on-data` (QG-11; S-core-21, D-29), severity warn, needs types, fix none, engine L2, preset S (strict only). Rule name in configs: `@better-effect/no-tag-on-data` (until PT-01 the prefix is `yagni-effect/`). Unit tests are generated from this BDD description. Tagged `@typed`: the rule reads the TypeScript checker.
+Task T-908 (lint backlog batch A, REPLAN 2026-11-30). Catalogue row: #10 `no-tag-on-data` (QG-11; S-core-21, D-29), severity warn, needs types, fix none, engine L2, preset S (strict only). Rule name in configs: `@better-effect/no-tag-on-data` (until PT-01 the prefix is `yagni-effect/`). Unit tests are generated from this BDD description. NamedError `@typed`: the rule reads the TypeScript checker.
 
-The tag field is the discriminant of failures (`Tagged(...)` classes, told apart in `recover` and on the wire). A union of plain data shapes should use a `kind` field instead, so a data union is never mistaken for a failure union. The rule finds a type alias that is a union of data objects discriminated by the failure tag key.
+The tag field is the discriminant of failures (`NamedError(...)` classes, told apart in `recover` and on the wire). A union of plain data shapes should use a `kind` field instead, so a data union is never mistaken for a failure union. The rule finds a type alias that is a union of data objects discriminated by the failure tag key.
 
 Message id and text (catalogue, "what is wrong. Fix: how"):
 - `tagOnData`: "A `_tag` union is used for plain data, but `_tag` is for failures. Fix: use a `kind` field for data unions." No data. Reported on the name of the type alias (the identifier after `type`). No fix and no suggestion (renaming the field changes every producer and consumer of the type; the author decides).
 
 Rule contract:
-- Judged: a `type` alias declaration (exported or not; generic aliases included) whose declared type, read from the checker, is a union of at least two members where EVERY member is an object type that has a property whose name is in `FAILURE_TAG_KEYS` (`_tag` today, `name` after the DL-58 rename pass, ⚑ LB-03) with a string-literal type, and NO member is an `Error` subtype. A member is an `Error` subtype when it is assignable to `Error` (it has `message` and `name` strings, as every `Tagged` class and every class extending `Error` has).
+- Judged: a `type` alias declaration (exported or not; generic aliases included) whose declared type, read from the checker, is a union of at least two members where EVERY member is an object type that has a property whose name is in `FAILURE_TAG_KEYS` (`_tag` today, `name` after the DL-58 rename pass, ⚑ LB-03) with a string-literal type, and NO member is an `Error` subtype. A member is an `Error` subtype when it is assignable to `Error` (it has `message` and `name` strings, as every `NamedError` class and every class extending `Error` has).
 - Because the checker resolves the members, the members may be object literal types, interfaces, aliases of either or classes declared elsewhere; the report is on the union alias only, never on its members.
 - Not judged (no report): an alias that is not a union (a single object with a tag is the shape of one failure), an interface or class declaration (an interface cannot be a union), a union where some member lacks the tag key or has a non-literal tag type (`string`), and a mixed union where any member is an `Error` subtype (conservative: it may be a failure union with an extra member).
-- Typed mode only (`@typed`): the rule needs `parserServices.program` and a `TypeChecker` (D-YE-01, D-YE-11: no runtime `typescript` import). Without a program (oxlint, rslint without type info, an untyped ESLint config) the rule's `create` returns `{}`: it reports nothing and does not crash (S-lint-04). The whole-program part of the api-spec text ("a `Tagged` class that never reaches `fail`") needs the whole project and is left to the L3 pass (reserved T-993).
+- Typed mode only (`@typed`): the rule needs `parserServices.program` and a `TypeChecker` (D-YE-01, D-YE-11: no runtime `typescript` import). Without a program (oxlint, rslint without type info, an untyped ESLint config) the rule's `create` returns `{}`: it reports nothing and does not crash (S-lint-04). The whole-program part of the api-spec text ("a `NamedError` class that never reaches `fail`") needs the whole project and is left to the L3 pass (reserved T-993).
 - No options. Same diagnostics in ESLint 10 and rslint (hosts with type information).
 
-How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (the source; this rule has no fix, so there is no output block). Positions are 1-based line:column with the text that starts there (`at L:C covering "text"`). Typed scenarios run against the typed fixture project (`packages/lint/test/fixtures/typed`, shims from T-900 provide `Tagged` of `@better-effect/core`).
+How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (the source; this rule has no fix, so there is no output block). Positions are 1-based line:column with the text that starts there (`at L:C covering "text"`). Typed scenarios run against the typed fixture project (`packages/lint/test/fixtures/typed`, shims from T-900 provide `NamedError` of `@better-effect/core`).
 
 Background:
 ```gherkin
@@ -87,15 +87,15 @@ export function area(shape: Shape): number {
 
 ```gherkin
 @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @D-29
-Scenario: typed: a union of `Tagged` failure classes and a union of `Error` subclasses with a tag are valid
+Scenario: typed: a union of `NamedError` failure classes and a union of `Error` subclasses with a tag are valid
   Given type information is available and the source below
   When the rule runs
   Then it reports nothing
 ```
 ```ts
-import { Tagged } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
-class Gone extends Tagged('Gone')<{ id: string }> {}
+import { NamedError } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
+class Gone extends NamedError('Gone')<{ id: string }> {}
 export type Missing = NotFound | Gone;
 class Offline extends Error {
   readonly _tag = 'Offline' as const;
@@ -132,8 +132,8 @@ Scenario: typed: a mixed union with one failure class is not reported
   Then it reports nothing, because one member is an `Error` subtype and the union may be a failure union
 ```
 ```ts
-import { Tagged } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+import { NamedError } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export type Lookup = NotFound | { readonly _tag: 'Pending'; readonly since: number };
 ```
 
@@ -207,9 +207,9 @@ Scenario: typed: a union of H7 failure classes discriminated by `name` is valid
   Then it reports nothing
 ```
 ```ts
-import { Tagged } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
-class Denied extends Tagged('Denied')<{ who: string }> {}
+import { NamedError } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
+class Denied extends NamedError('Denied')<{ who: string }> {}
 export type Failure = NotFound | Denied;
 ```
 
@@ -293,11 +293,11 @@ const valid: ValidCase[] = [
   },
   // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @D-29
   {
-    name: '[no-tag-on-data] typed: a union of `Tagged` failure classes and a union of `Error` subclasses with a tag are valid',
+    name: '[no-tag-on-data] typed: a union of `NamedError` failure classes and a union of `Error` subclasses with a tag are valid',
     code: lines(
-      "import { Tagged } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-      "class Gone extends Tagged('Gone')<{ id: string }> {}",
+      "import { NamedError } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
+      "class Gone extends NamedError('Gone')<{ id: string }> {}",
       'export type Missing = NotFound | Gone;',
       'class Offline extends Error {',
       "  readonly _tag = 'Offline' as const;",
@@ -326,8 +326,8 @@ const valid: ValidCase[] = [
   {
     name: '[no-tag-on-data] typed: a mixed union with one failure class is not reported',
     code: lines(
-      "import { Tagged } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "import { NamedError } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
       "export type Lookup = NotFound | { readonly _tag: 'Pending'; readonly since: number };",
     ),
   },
@@ -350,9 +350,9 @@ const valid: ValidCase[] = [
   {
     name: '[no-tag-on-data] typed: a union of H7 failure classes discriminated by `name` is valid',
     code: lines(
-      "import { Tagged } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-      "class Denied extends Tagged('Denied')<{ who: string }> {}",
+      "import { NamedError } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
+      "class Denied extends NamedError('Denied')<{ who: string }> {}",
       'export type Failure = NotFound | Denied;',
     ),
   },

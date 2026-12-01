@@ -68,17 +68,17 @@ function baseOf(declaration: NodeRecord): NodeRecord | undefined {
   return base['type'] === 'TSInstantiationExpression' && isRecord(inner) ? inner : base;
 }
 
-/** True when `base` is a core `Tagged(...)` call or an identifier of an already tagged class. */
+/** True when `base` is a core `NamedError(...)` call (or its old name `Tagged`) or an identifier of an already tagged class. */
 function isTaggedBase(base: NodeRecord, tagged: ReadonlySet<string>, names: CoreNames): boolean {
   const callee = base['type'] === 'CallExpression' ? base['callee'] : undefined;
   const viaCore =
     isRecord(callee) &&
     callee['type'] === 'Identifier' &&
-    names.get(String(callee['name'])) === 'Tagged';
+    ['NamedError', 'Tagged'].includes(names.get(String(callee['name'])) ?? '');
   return viaCore || (base['type'] === 'Identifier' && tagged.has(String(base['name'])));
 }
 
-/** Names of same-file classes that extend `Tagged(...)` from core, directly or through another such class. */
+/** Names of same-file classes that extend `NamedError(...)` from core, directly or through another such class. */
 function taggedClasses(
   classes: ReadonlyMap<string, NodeRecord>,
   names: CoreNames,

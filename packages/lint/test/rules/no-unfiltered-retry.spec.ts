@@ -9,7 +9,7 @@ Rule contract:
 - Recognised call: the callee is `retry` imported from a `@better-effect/*` module (aliases and namespace members followed), anywhere in the file (inside or outside an op body). Flagged when the second argument is missing, or is an object literal that has no property named `retryOnError` (plain key, string-literal key or shorthand; the value is not inspected) and contains no spread element.
 - Not reported: an options argument that is not an object literal (identifier, call result, conditional: syntax cannot see inside), an object literal with a spread element, an object literal that has `retryOnError` with any value (a tag, a list of tags, a predicate, `() => true`, even `undefined`), `retry` of another library or a local function of that name.
 - A key `retryIf`, `delay`, `policy`, `times` or `onAttempt` does not count as a filter.
-- H7 (T-1127, DL-58): failures are classified by `name` (`class NotFound extends Tagged('NotFound')<...> {}`, read as `e.name`); a `retryOnError` that lists names or reads `e.name` is a filter like any other value. A legacy predicate reading `e._tag` is still a filter and is not reported. The rule never inspects the value.
+- H7 (T-1127, DL-58): failures are classified by `name` (`class NotFound extends NamedError('NotFound')<...> {}`, read as `e.name`); a `retryOnError` that lists names or reads `e.name` is a filter like any other value. A legacy predicate reading `e._tag` is still a filter and is not reported. The rule never inspects the value.
 - Computed keys (T-1127): an object literal key written in brackets with a string literal (`['retryOnError']`) counts as that key. A bracketed key that is not a string literal (`[key]`) may be anything, so such an options object is not inspected and nothing is reported. A bracketed literal for another key (`['delay']`) is still not a filter.
 - No options.
 
@@ -153,10 +153,10 @@ Feature: @better-effect/no-unfiltered-retry
 
   @fix:none @rule:no-unfiltered-retry @phase3 @catalogue:22 @DL-58
   Scenario: H7 name-based filters are valid
-    Given "Tagged" is imported from "@better-effect/core"
+    Given "NamedError" is imported from "@better-effect/core"
     And the source
       """ts
-      class NotFound extends Tagged('NotFound')<{}> {}
+      class NotFound extends NamedError('NotFound')<{}> {}
       retry(load, { times: 3, retryOnError: (e) => e.name !== 'NotFound' })
       retry(load, { times: 3, retryOnError: ['Timeout', 'Throttled'] })
       """
@@ -174,10 +174,10 @@ Feature: @better-effect/no-unfiltered-retry
 
   @fix:none @rule:no-unfiltered-retry @phase3 @catalogue:22 @DL-58
   Scenario: H7 code with no failure filter is reported
-    Given "Tagged" is imported from "@better-effect/core"
+    Given "NamedError" is imported from "@better-effect/core"
     And the source
       """ts
-      class NotFound extends Tagged('NotFound')<{}> {}
+      class NotFound extends NamedError('NotFound')<{}> {}
       export const robust = retry(load, { times: 3, delay: 100 })
       """
     When the rule runs
@@ -269,7 +269,7 @@ const DECLS = [
 ];
 const RETRY = "import { retry } from '@better-effect/schedule';";
 const HEAD = [RETRY, ...DECLS];
-const TAGGED_HEAD = [RETRY, "import { Tagged } from '@better-effect/core';", ...DECLS];
+const TAGGED_HEAD = [RETRY, "import { NamedError } from '@better-effect/core';", ...DECLS];
 
 /** One expected report: position in the feature source and covered text. */
 type Hit = readonly [line: number, column: number, covering: string];
@@ -332,7 +332,7 @@ const valid: ValidCase[] = [
   valid1(
     'H7 name-based filters are valid',
     [
-      "class NotFound extends Tagged('NotFound')<{}> {}",
+      "class NotFound extends NamedError('NotFound')<{}> {}",
       "retry(load, { times: 3, retryOnError: (e) => e.name !== 'NotFound' })",
       "retry(load, { times: 3, retryOnError: ['Timeout', 'Throttled'] })",
     ],
@@ -409,7 +409,7 @@ const invalid: InvalidCase[] = [
   invalid1(
     'H7 code with no failure filter is reported',
     [
-      "class NotFound extends Tagged('NotFound')<{}> {}",
+      "class NotFound extends NamedError('NotFound')<{}> {}",
       'export const robust = retry(load, { times: 3, delay: 100 })',
     ],
     [[2, 23, 'retry(load, { times: 3, delay: 100 })']],

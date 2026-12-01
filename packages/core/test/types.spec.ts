@@ -8,7 +8,7 @@ Feature: core/types
   Governing rules: S-core-02, S-core-21, D-36 (no brand), core-A10 (AnyOp spelled with unknown and never).
   No ledger rows: scenarios are tagged by type name. Every scenario is a compile-time check; the spec
   expresses it with assignment-style type assertions plus a tiny runtime smoke where noted.
-  Notation: Db = { query(sql: string): string }, NotFound and Denied = Tagged failure classes with tags "NotFound" and "Denied".
+  Notation: Db = { query(sql: string): string }, NotFound and Denied = NamedError failure classes with tags "NotFound" and "Denied".
 
   @types:ValueOf @types:ErrorOf @types:Deps @S-core-02
   Scenario: the three parameters of an op can be extracted
@@ -216,14 +216,14 @@ Feature: core/types
     And Resource<number> is assignable to AsyncDisposable
     And ResourceOptions.releaseDeadline is an optional number
 
-  @types:TaggedError @types:TaggedConstructor @S-core-18
+  @types:NamedError @types:NamedErrorConstructor @S-core-18
   Scenario: tagged constructor argument rules
-    Given a class declared with Tagged("A")<{ n: number }>
+    Given a class declared with NamedError("A")<{ n: number }>
     Then its constructor requires one argument of that fields type
-    And a class declared with Tagged("B") and no type argument has a constructor with no required argument
+    And a class declared with NamedError("B") and no type argument has a constructor with no required argument
     And an instance of A has a literal name "A", a name of type "A" and a readonly n
 
-  @types:TaggedError @S-core-18
+  @types:NamedError @S-core-18
   Scenario: fields are read-only at compile time
     Given an instance a of class A
     Then assigning a.n = 2 is a type error
@@ -238,7 +238,7 @@ import { describe, expect, it } from '@rstest/core';
 import { op } from '../src/op.ts';
 import { ok } from '../src/index.ts';
 import { run } from '../src/run.ts';
-import { Tagged } from '../src/tagged.ts';
+import { NamedError } from '../src/named-error.ts';
 import type {
   AnyOp,
   Clock,
@@ -266,7 +266,6 @@ import type {
   SpecDeps,
   SpecErrors,
   TagOf,
-  TaggedError,
   Task,
   UnknownTags,
   ValueOf,
@@ -291,9 +290,9 @@ declare module '../src/types.ts' {
 
 type Db = { query(sql: string): string };
 type Net = { fetch(url: string): string };
-type NotFound = TaggedError<'NotFound'>;
-type Denied = TaggedError<'Denied'>;
-type Offline = TaggedError<'Offline'>;
+type NotFound = NamedError<'NotFound'>;
+type Denied = NamedError<'Denied'>;
+type Offline = NamedError<'Offline'>;
 
 const TYPES_SOURCE = readFileSync(new URL('../src/types.ts', import.meta.url), 'utf8');
 
@@ -358,7 +357,10 @@ describe('core/types', () => {
       const withExtra = { db, extra: 1 };
       void run(needsDb, withExtra);
     });
-    expect(await run(needsDb, { db })).toEqual({ kind: 'ok', value: 'select 1' });
+    expect(await run(needsDb, { db })).toEqual({
+      kind: 'ok',
+      value: 'select 1',
+    });
   });
 
   it('[types:Intersect] a union becomes an intersection', () => {
@@ -605,7 +607,11 @@ describe('core/types', () => {
 
   it('[types:Clock] every context field is optional', () => {
     const clock: Clock = { now: () => 0, sleep: () => Promise.resolve() };
-    const ctx: RunContext = { signal: new AbortController().signal, clock, random: () => 0.5 };
+    const ctx: RunContext = {
+      signal: new AbortController().signal,
+      clock,
+      random: () => 0.5,
+    };
     typeOnly(() => {
       const empty: RunContext = {};
       void empty;
@@ -731,9 +737,9 @@ describe('core/types', () => {
     expect(true).toBe(true);
   });
 
-  it('[types:TaggedConstructor] tagged constructor argument rules', () => {
-    class A extends Tagged('A')<{ n: number }> {}
-    class B extends Tagged('B') {}
+  it('[types:NamedErrorConstructor] tagged constructor argument rules', () => {
+    class A extends NamedError('A')<{ n: number }> {}
+    class B extends NamedError('B') {}
     typeOnly(() => {
       const a = new A({ n: 1 });
       expectEqual<typeof a.name, 'A'>();
@@ -748,8 +754,8 @@ describe('core/types', () => {
     expect(new A({ n: 1 }).n).toBe(1);
   });
 
-  it('[types:TaggedError] fields are read-only at compile time', () => {
-    class A extends Tagged('A')<{ n: number }> {}
+  it('[types:NamedError] fields are read-only at compile time', () => {
+    class A extends NamedError('A')<{ n: number }> {}
     const a = new A({ n: 1 });
     typeOnly(() => {
       // @ts-expect-error n is readonly

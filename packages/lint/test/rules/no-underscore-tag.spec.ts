@@ -3,7 +3,7 @@
 
 Task T-910 (lint backlog batch A, REPLAN 2026-11-30). Not in the 55-rule plan: it comes from D1 DL-58, effect-deviations DV-35 and G8 PC-118 (QG-12, QG-14), so there is no numbered catalogue row yet (T-991 adds it). Proposed row: severity warn, needs syntax, fix `suggestion`, engine L1, preset ⚑ (built and registered by T-990, in no preset until the user decides, DECISIONS-PENDING LB-02). Rule name in configs: `@better-effect/no-underscore-tag` (until PT-01 the prefix is `yagni-effect/`). Unit tests are generated from this BDD description.
 
-DL-58 (30 Nov): errors are told apart by the platform `name` field, `_tag` goes. The rule finds every use of the `_tag` discriminant in user code so the rename pass can follow. Today core and the other tag rules still use `_tag` (⚑ LB-02, LB-03: the rule stays out of every preset until the core rename pass T-657/T-658 ships `name`), so it reports and suggests. T-1133 (30 Nov) adds an autofix for three shapes whose provenance is certain from syntax alone; severity and preset stay as they are (T-1139 flips them). (A) a comparison `e._tag === 'X'` (any of `===`, `!==`, `==`, `!=` against a string literal) and (B) `switch (e._tag)`, where `e` is the first parameter of a handler function in the object passed as second argument to core `recover`, or the `error` member of a value checked with `<value>.kind === 'failure'` (an `if` consequent, the right side of `&&`, a conditional branch, or a `case 'failure'` of `switch (<value>.kind)`); (C) a `_tag` class member with a string-literal value in a class that extends `Error` or core `Tagged('X')`. The fix renames only the `_tag` key to `name`; those reports carry no suggestion. Every other `_tag` use (unknown provenance, a read that is neither a comparison nor a switch discriminant, a class with another base, object literals, interfaces) behaves as before: reported, suggestion on member access, never an autofix.
+DL-58 (30 Nov): errors are told apart by the platform `name` field, `_tag` goes. The rule finds every use of the `_tag` discriminant in user code so the rename pass can follow. Today core and the other tag rules still use `_tag` (⚑ LB-02, LB-03: the rule stays out of every preset until the core rename pass T-657/T-658 ships `name`), so it reports and suggests. T-1133 (30 Nov) adds an autofix for three shapes whose provenance is certain from syntax alone; severity and preset stay as they are (T-1139 flips them). (A) a comparison `e._tag === 'X'` (any of `===`, `!==`, `==`, `!=` against a string literal) and (B) `switch (e._tag)`, where `e` is the first parameter of a handler function in the object passed as second argument to core `recover`, or the `error` member of a value checked with `<value>.kind === 'failure'` (an `if` consequent, the right side of `&&`, a conditional branch, or a `case 'failure'` of `switch (<value>.kind)`); (C) a `_tag` class member with a string-literal value in a class that extends `Error` or core `NamedError('X')`. The fix renames only the `_tag` key to `name`; those reports carry no suggestion. Every other `_tag` use (unknown provenance, a read that is neither a comparison nor a switch discriminant, a class with another base, object literals, interfaces) behaves as before: reported, suggestion on member access, never an autofix.
 
 Message ids and texts (proposed catalogue, "what is wrong. Fix: how"):
 - `underscoreTag`: "The `_tag` field tells errors apart, but the platform `name` field is the discriminant. Fix: use `name` instead of `_tag`." No data. Reported on the `_tag` name node (see the report positions below).
@@ -38,8 +38,8 @@ Scenario: `e._tag === 'NotFound'` is reported with the suggestion `e.name === 'N
   And applying the suggestion gives the second block
 ```
 ```ts
-import type { TaggedError } from '@better-effect/core';
-type Failure = TaggedError<'NotFound'> | TaggedError<'Gone'>;
+import type { NamedError } from '@better-effect/core';
+type Failure = NamedError<'NotFound'> | NamedError<'Gone'>;
 export function label(e: Failure): string {
   if (e._tag === 'NotFound') {
     return 'missing';
@@ -48,8 +48,8 @@ export function label(e: Failure): string {
 }
 ```
 ```ts
-import type { TaggedError } from '@better-effect/core';
-type Failure = TaggedError<'NotFound'> | TaggedError<'Gone'>;
+import type { NamedError } from '@better-effect/core';
+type Failure = NamedError<'NotFound'> | NamedError<'Gone'>;
 export function label(e: Failure): string {
   if (e.name === 'NotFound') {
     return 'missing';
@@ -68,8 +68,8 @@ Scenario: `switch (e._tag)` is reported once on the member, the case labels are 
   And applying the suggestion gives the second block
 ```
 ```ts
-import type { TaggedError } from '@better-effect/core';
-declare const e: TaggedError<'A'> | TaggedError<'B'>;
+import type { NamedError } from '@better-effect/core';
+declare const e: NamedError<'A'> | NamedError<'B'>;
 export function code(): number {
   switch (e._tag) {
     case 'A':
@@ -80,8 +80,8 @@ export function code(): number {
 }
 ```
 ```ts
-import type { TaggedError } from '@better-effect/core';
-declare const e: TaggedError<'A'> | TaggedError<'B'>;
+import type { NamedError } from '@better-effect/core';
+declare const e: NamedError<'A'> | NamedError<'B'>;
 export function code(): number {
   switch (e.name) {
     case 'A':
@@ -103,9 +103,9 @@ Scenario: exceptional, a bracket access and the optional forms are reported and 
   And applying each suggestion `useName` gives the second block (one suggestion applied per report)
 ```
 ```ts
-import type { TaggedError } from '@better-effect/core';
-declare const e: TaggedError<'A'>;
-declare const maybe: TaggedError<'A'> | undefined;
+import type { NamedError } from '@better-effect/core';
+declare const e: NamedError<'A'>;
+declare const maybe: NamedError<'A'> | undefined;
 export const tags = [
   e['_tag'],
   maybe?._tag,
@@ -113,9 +113,9 @@ export const tags = [
 ];
 ```
 ```ts
-import type { TaggedError } from '@better-effect/core';
-declare const e: TaggedError<'A'>;
-declare const maybe: TaggedError<'A'> | undefined;
+import type { NamedError } from '@better-effect/core';
+declare const e: NamedError<'A'>;
+declare const maybe: NamedError<'A'> | undefined;
 export const tags = [
   e.name,
   maybe?.name,
@@ -271,8 +271,8 @@ Scenario: option `ignoreTags` replaces the default list
   And it reports `underscoreTag` at 5:23 covering "_tag" and offers suggestion `useName` for the comparison with `'Some'`
 ```
 ```ts
-import type { TaggedError } from '@better-effect/core';
-declare const o: TaggedError<'Some'>;
+import type { NamedError } from '@better-effect/core';
+declare const o: NamedError<'Some'>;
 export const stripe = { _tag: 'Stripe' };
 export const some = { _tag: 'Some' };
 export const same = o._tag === 'Some';
@@ -295,15 +295,15 @@ Scenario: same output in all hosts
   And each host offers suggestion `useName` and the same suggestion output, the second block
 ```
 ```ts
-import type { TaggedError } from '@better-effect/core';
-declare const failure: TaggedError<'Timeout'>;
+import type { NamedError } from '@better-effect/core';
+declare const failure: NamedError<'Timeout'>;
 export function isTimeout(): boolean {
   return failure._tag === 'Timeout';
 }
 ```
 ```ts
-import type { TaggedError } from '@better-effect/core';
-declare const failure: TaggedError<'Timeout'>;
+import type { NamedError } from '@better-effect/core';
+declare const failure: NamedError<'Timeout'>;
 export function isTimeout(): boolean {
   return failure.name === 'Timeout';
 }
@@ -432,28 +432,28 @@ export function pick(r: Outcome<string, { readonly name: string }>): boolean {
 
 ```gherkin
 @rule:no-underscore-tag @phase3 @catalogue:58 @fix:fix @DL-58 @DV-35
-Scenario: a `readonly _tag = 'X'` member of a class that extends `Error` or `Tagged` becomes `readonly name = 'X'`
-  Given the source below, where `Tagged` is imported from `@better-effect/core`
+Scenario: a `readonly _tag = 'X'` member of a class that extends `Error` or `NamedError` becomes `readonly name = 'X'`
+  Given the source below, where `NamedError` is imported from `@better-effect/core`
   When the rule runs
   Then it reports `underscoreTag` at 3:12 covering "_tag" and at 6:12 covering "'_tag'"
   And the autofix gives the second block
   And no suggestion is offered
 ```
 ```ts
-import { Tagged } from '@better-effect/core';
+import { NamedError } from '@better-effect/core';
 export class Offline extends Error {
   readonly _tag = 'Offline' as const;
 }
-export class Gone extends Tagged('Gone')<{ readonly id: string }> {
+export class Gone extends NamedError('Gone')<{ readonly id: string }> {
   readonly '_tag' = 'Gone';
 }
 ```
 ```ts
-import { Tagged } from '@better-effect/core';
+import { NamedError } from '@better-effect/core';
 export class Offline extends Error {
   readonly name = 'Offline' as const;
 }
-export class Gone extends Tagged('Gone')<{ readonly id: string }> {
+export class Gone extends NamedError('Gone')<{ readonly id: string }> {
   readonly name = 'Gone';
 }
 ```
@@ -657,8 +657,8 @@ const invalid: InvalidCase[] = [
   {
     name: "[no-underscore-tag] `e._tag === 'NotFound'` is reported with the suggestion `e.name === 'NotFound'`",
     code: lines(
-      "import type { TaggedError } from '@better-effect/core';",
-      "type Failure = TaggedError<'NotFound'> | TaggedError<'Gone'>;",
+      "import type { NamedError } from '@better-effect/core';",
+      "type Failure = NamedError<'NotFound'> | NamedError<'Gone'>;",
       'export function label(e: Failure): string {',
       "  if (e._tag === 'NotFound') {",
       "    return 'missing';",
@@ -671,8 +671,8 @@ const invalid: InvalidCase[] = [
         {
           messageId: 'useName',
           output: lines(
-            "import type { TaggedError } from '@better-effect/core';",
-            "type Failure = TaggedError<'NotFound'> | TaggedError<'Gone'>;",
+            "import type { NamedError } from '@better-effect/core';",
+            "type Failure = NamedError<'NotFound'> | NamedError<'Gone'>;",
             'export function label(e: Failure): string {',
             "  if (e.name === 'NotFound') {",
             "    return 'missing';",
@@ -689,8 +689,8 @@ const invalid: InvalidCase[] = [
   {
     name: '[no-underscore-tag] `switch (e._tag)` is reported once on the member, the case labels are untouched',
     code: lines(
-      "import type { TaggedError } from '@better-effect/core';",
-      "declare const e: TaggedError<'A'> | TaggedError<'B'>;",
+      "import type { NamedError } from '@better-effect/core';",
+      "declare const e: NamedError<'A'> | NamedError<'B'>;",
       'export function code(): number {',
       '  switch (e._tag) {',
       "    case 'A':",
@@ -705,8 +705,8 @@ const invalid: InvalidCase[] = [
         {
           messageId: 'useName',
           output: lines(
-            "import type { TaggedError } from '@better-effect/core';",
-            "declare const e: TaggedError<'A'> | TaggedError<'B'>;",
+            "import type { NamedError } from '@better-effect/core';",
+            "declare const e: NamedError<'A'> | NamedError<'B'>;",
             'export function code(): number {',
             '  switch (e.name) {',
             "    case 'A':",
@@ -725,9 +725,9 @@ const invalid: InvalidCase[] = [
   {
     name: '[no-underscore-tag] exceptional, a bracket access and the optional forms are reported and rewritten to `.name`',
     code: lines(
-      "import type { TaggedError } from '@better-effect/core';",
-      "declare const e: TaggedError<'A'>;",
-      "declare const maybe: TaggedError<'A'> | undefined;",
+      "import type { NamedError } from '@better-effect/core';",
+      "declare const e: NamedError<'A'>;",
+      "declare const maybe: NamedError<'A'> | undefined;",
       'export const tags = [',
       "  e['_tag'],",
       '  maybe?._tag,',
@@ -739,9 +739,9 @@ const invalid: InvalidCase[] = [
         {
           messageId: 'useName',
           output: lines(
-            "import type { TaggedError } from '@better-effect/core';",
-            "declare const e: TaggedError<'A'>;",
-            "declare const maybe: TaggedError<'A'> | undefined;",
+            "import type { NamedError } from '@better-effect/core';",
+            "declare const e: NamedError<'A'>;",
+            "declare const maybe: NamedError<'A'> | undefined;",
             'export const tags = [',
             '  e.name,',
             '  maybe?._tag,',
@@ -754,9 +754,9 @@ const invalid: InvalidCase[] = [
         {
           messageId: 'useName',
           output: lines(
-            "import type { TaggedError } from '@better-effect/core';",
-            "declare const e: TaggedError<'A'>;",
-            "declare const maybe: TaggedError<'A'> | undefined;",
+            "import type { NamedError } from '@better-effect/core';",
+            "declare const e: NamedError<'A'>;",
+            "declare const maybe: NamedError<'A'> | undefined;",
             'export const tags = [',
             "  e['_tag'],",
             '  maybe?.name,',
@@ -769,9 +769,9 @@ const invalid: InvalidCase[] = [
         {
           messageId: 'useName',
           output: lines(
-            "import type { TaggedError } from '@better-effect/core';",
-            "declare const e: TaggedError<'A'>;",
-            "declare const maybe: TaggedError<'A'> | undefined;",
+            "import type { NamedError } from '@better-effect/core';",
+            "declare const e: NamedError<'A'>;",
+            "declare const maybe: NamedError<'A'> | undefined;",
             'export const tags = [',
             "  e['_tag'],",
             '  maybe?._tag,',
@@ -844,8 +844,8 @@ const invalid: InvalidCase[] = [
   {
     name: '[no-underscore-tag] option `ignoreTags` replaces the default list',
     code: lines(
-      "import type { TaggedError } from '@better-effect/core';",
-      "declare const o: TaggedError<'Some'>;",
+      "import type { NamedError } from '@better-effect/core';",
+      "declare const o: NamedError<'Some'>;",
       "export const stripe = { _tag: 'Stripe' };",
       "export const some = { _tag: 'Some' };",
       "export const same = o._tag === 'Some';",
@@ -857,8 +857,8 @@ const invalid: InvalidCase[] = [
         {
           messageId: 'useName',
           output: lines(
-            "import type { TaggedError } from '@better-effect/core';",
-            "declare const o: TaggedError<'Some'>;",
+            "import type { NamedError } from '@better-effect/core';",
+            "declare const o: NamedError<'Some'>;",
             "export const stripe = { _tag: 'Stripe' };",
             "export const some = { _tag: 'Some' };",
             "export const same = o.name === 'Some';",
@@ -872,8 +872,8 @@ const invalid: InvalidCase[] = [
   {
     name: '[no-underscore-tag] same output in all hosts',
     code: lines(
-      "import type { TaggedError } from '@better-effect/core';",
-      "declare const failure: TaggedError<'Timeout'>;",
+      "import type { NamedError } from '@better-effect/core';",
+      "declare const failure: NamedError<'Timeout'>;",
       'export function isTimeout(): boolean {',
       "  return failure._tag === 'Timeout';",
       '}',
@@ -883,8 +883,8 @@ const invalid: InvalidCase[] = [
         {
           messageId: 'useName',
           output: lines(
-            "import type { TaggedError } from '@better-effect/core';",
-            "declare const failure: TaggedError<'Timeout'>;",
+            "import type { NamedError } from '@better-effect/core';",
+            "declare const failure: NamedError<'Timeout'>;",
             'export function isTimeout(): boolean {',
             "  return failure.name === 'Timeout';",
             '}',
@@ -998,23 +998,23 @@ const invalid: InvalidCase[] = [
   },
   // @rule:no-underscore-tag @phase3 @catalogue:58 @fix:fix @DL-58 @DV-35
   {
-    name: "[no-underscore-tag] a `readonly _tag = 'X'` member of a class that extends `Error` or `Tagged` becomes `readonly name = 'X'`",
+    name: "[no-underscore-tag] a `readonly _tag = 'X'` member of a class that extends `Error` or `NamedError` becomes `readonly name = 'X'`",
     code: lines(
-      "import { Tagged } from '@better-effect/core';",
+      "import { NamedError } from '@better-effect/core';",
       'export class Offline extends Error {',
       "  readonly _tag = 'Offline' as const;",
       '}',
-      "export class Gone extends Tagged('Gone')<{ readonly id: string }> {",
+      "export class Gone extends NamedError('Gone')<{ readonly id: string }> {",
       "  readonly '_tag' = 'Gone';",
       '}',
     ),
     errors: [reportAt('underscoreTag', 3, 12), reportAt('underscoreTag', 6, 12)],
     output: lines(
-      "import { Tagged } from '@better-effect/core';",
+      "import { NamedError } from '@better-effect/core';",
       'export class Offline extends Error {',
       "  readonly name = 'Offline' as const;",
       '}',
-      "export class Gone extends Tagged('Gone')<{ readonly id: string }> {",
+      "export class Gone extends NamedError('Gone')<{ readonly id: string }> {",
       "  readonly name = 'Gone';",
       '}',
     ),
