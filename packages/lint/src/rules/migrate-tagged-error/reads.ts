@@ -227,28 +227,41 @@ export function failureTypeNames(program: Node, classes: ReadonlySet<string>): R
   return types;
 }
 
+/** The names of the `<T, U>` type parameters of `node`. */
+function typeParameterNames(node: NodeRecord): readonly string[] {
+  const typeParameters = node['typeParameters'];
+  const params = isRecord(typeParameters) ? typeParameters['params'] : undefined;
+  const names: string[] = [];
+  for (const param of Array.isArray(params) ? (params as readonly unknown[]) : []) {
+    const name = isRecord(param) ? param['name'] : undefined;
+    const id = isRecord(name) ? name['name'] : name;
+    if (typeof id === 'string') names.push(id);
+  }
+  return names;
+}
+
+/** The names of the local `type` and `interface` declarations directly in a block. */
+function declaredTypeNames(node: NodeRecord): readonly string[] {
+  const body = node['type'] === 'BlockStatement' ? node['body'] : undefined;
+  const names: string[] = [];
+  for (const statement of Array.isArray(body) ? (body as readonly unknown[]) : []) {
+    if (!isRecord(statement)) continue;
+    const id = statement['id'];
+    const declares =
+      statement['type'] === 'TSTypeAliasDeclaration' ||
+      statement['type'] === 'TSInterfaceDeclaration';
+    if (declares && isRecord(id) && typeof id['name'] === 'string') names.push(id['name']);
+  }
+  return names;
+}
+
 /** Type names declared below the top level of the file (local aliases, interfaces, type parameters) that enclose `node`. */
 function localTypeNames(node: NodeRecord): ReadonlySet<string> {
   const names = new Set<string>();
-  const add = (id: unknown): void => {
-    if (isRecord(id) && typeof id['name'] === 'string') names.add(id['name']);
-  };
   let ancestor = parentOf(node);
   while (ancestor !== undefined && ancestor['type'] !== 'Program') {
-    const typeParameters = ancestor['typeParameters'];
-    const params = isRecord(typeParameters) ? typeParameters['params'] : undefined;
-    if (Array.isArray(params)) {
-      for (const param of params as readonly unknown[]) {
-        add(isRecord(param) ? (param['name'] ?? param['id']) : undefined);
-      }
-    }
-    const body = ancestor['type'] === 'BlockStatement' ? ancestor['body'] : undefined;
-    for (const statement of Array.isArray(body) ? (body as readonly unknown[]) : []) {
-      if (!isRecord(statement)) continue;
-      const type = statement['type'];
-      if (type === 'TSTypeAliasDeclaration' || type === 'TSInterfaceDeclaration') {
-        add(statement['id']);
-      }
+    for (const name of [...typeParameterNames(ancestor), ...declaredTypeNames(ancestor)]) {
+      names.add(name);
     }
     ancestor = parentOf(ancestor);
   }
