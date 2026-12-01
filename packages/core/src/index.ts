@@ -14,7 +14,7 @@ export { recover } from './recover.ts';
 export { DEFAULT_RELEASE_DEADLINE_MS, resource } from './resource.ts';
 export { run } from './run.ts';
 export { shield } from './shield.ts';
-export { NamedError, Timeout } from './named-error.ts';
+export { NamedError, TimeoutLimitError } from './named-error.ts';
 export type { NamedErrorConstructor } from './named-error.ts';
 export { timeout } from './timeout.ts';
 export { unreachable } from './unreachable.ts';

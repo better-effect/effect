@@ -4,8 +4,8 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../../kit/better-effect-imports.ts';
 import { taggedHeritage } from '../../kit/failure-tag.ts';
 
-/** Tag of the core `Timeout` failure. */
-export const TIMEOUT_TAG = 'Timeout';
+/** Tag of the core `TimeoutLimitError` failure. */
+export const TIMEOUT_TAG = 'TimeoutLimitError';
 
 /** A failure class the rule recognises by name. */
 export interface FailureClass {
@@ -64,7 +64,7 @@ function addDerived(found: Map<string, FailureClass>, cls: NodeRecord, program: 
 
 /**
  * Failure classes visible by name in the file: classes on core `NamedError`, classes derived from them, core
- * `Timeout` (by its local name) and the identifiers the option lists.
+ * `TimeoutLimitError` (by its local name) and the identifiers the option lists.
  */
 export function failureClassesOf(
   program: Node,

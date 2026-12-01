@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` is the intended "no fields" default of the constructor type; `{} extends Fields` detects it */
-// NamedError: factory of named failure base classes (DL-123), and Timeout.
+// NamedError: factory of named failure base classes (DL-123), and TimeoutLimitError (DL-114, DL-144).
 
 export interface NamedError<Tag extends string> extends Error {
   readonly name: Tag;
@@ -57,8 +57,11 @@ export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<
   return NamedBase as unknown as NamedErrorConstructor<Tag>;
 }
 
-const TimeoutBase: NamedErrorConstructor<'Timeout'> = NamedError('Timeout');
+const TimeoutBase: NamedErrorConstructor<'TimeoutLimitError'> = NamedError('TimeoutLimitError');
 
-export class Timeout extends TimeoutBase<{ readonly ms: number }> {}
+export class TimeoutLimitError extends TimeoutBase<{ readonly ms: number }> {}
 
-messageHooks.set(Timeout, (fields) => `timed out after ${String(Reflect.get(fields, 'ms'))} ms`);
+messageHooks.set(
+  TimeoutLimitError,
+  (fields) => `timed out after ${String(Reflect.get(fields, 'ms'))} ms`,
+);

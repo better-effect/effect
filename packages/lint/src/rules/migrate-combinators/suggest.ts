@@ -231,10 +231,12 @@ function settleQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | un
   return inner === undefined ? undefined : opText('never', `Deps<${inner}>`);
 }
 
-/** `timeout(op, ms)`: the errors of `op` plus `Timeout`, its deps. */
+/** `timeout(op, ms)`: the errors of `op` plus `TimeoutLimitError`, its deps. */
 function timeoutQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | undefined {
   const inner = args.length === 2 ? innerQuery(args, coreOf, text) : undefined;
-  return inner === undefined ? undefined : opText(`ErrorOf<${inner}> | Timeout`, `Deps<${inner}>`);
+  return inner === undefined
+    ? undefined
+    : opText(`ErrorOf<${inner}> | TimeoutLimitError`, `Deps<${inner}>`);
 }
 
 /** `provide(op, deps)`: the errors of `op`, its deps without the provided keys. */

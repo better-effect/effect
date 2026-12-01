@@ -190,7 +190,7 @@ function addBoundNames(binding: ts.BindingName, names: Set<string>): void {
 }
 
 /**
- * Core names `type` uses as types (`Op<...>`, `ReturnedDeps<q>`, `... | Timeout`), so their import can be added. A
+ * Core names `type` uses as types (`Op<...>`, `ReturnedDeps<q>`, `... | TimeoutLimitError`), so their import can be added. A
  * TypeScript built-in (`Exclude`, `ReturnType`) is not a core name, and a name read only through `typeof` is a value
  * already in scope, so neither is imported.
  */
