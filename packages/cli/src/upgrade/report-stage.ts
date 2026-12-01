@@ -104,7 +104,10 @@ async function buildRunReport(
   const finishedAt = new Date(run.ports.clock.nowMs()).toISOString();
   const table = await loadMappingTable();
   const generatedNames = await loadGeneratedNames();
-  const { sites, rows } = sitesOf(inputs.codemod, table, generatedNames);
+  const emittedNames = generatedNames.filter((entry) =>
+    inputs.generated.some((file) => file.module === entry.module),
+  );
+  const { sites, rows } = sitesOf(inputs.codemod, table, emittedNames);
   const added = addedDependencies(inputs.outcome, inputs.used, finishedAt);
   const { polished, harness } = run;
   const portable = await portableFor(run);

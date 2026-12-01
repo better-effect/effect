@@ -117,6 +117,26 @@ async function depsStage(run: Run, project: ProjectInfo): Promise<DepsResult> {
   return { project: reloaded, used, plan, outcome };
 }
 
+/** Says why repair ran no round while problems remain: repair reads compiler diagnostics only (T-1599). */
+function noteIdleRepair(
+  run: Run,
+  repaired: Awaited<ReturnType<UpgradeStages['repair']>>,
+  checked: CheckResult,
+): void {
+  if (repaired.rounds !== 0) return;
+  const errors = String(repaired.remaining.length);
+  const findings = String(checked.findings.length);
+  if (repaired.remaining.length > 0) {
+    run.notes.push(
+      `repair: 0 rounds; ${errors} type errors remain with no repair applicable (repair widens failures from compiler diagnostics only)`,
+    );
+  } else if (checked.findings.length > 0) {
+    run.notes.push(
+      `repair: 0 rounds; the type-check was clean and repair widens failures from compiler diagnostics only; ${findings} check findings left for the polish loop or by hand`,
+    );
+  }
+}
+
 async function repairStage(
   run: Run,
   project: ProjectInfo,
@@ -224,6 +244,7 @@ export async function runPipeline(run: Run): Promise<ExitCode> {
   const repaired = await repairStage(run, deps.project);
   await formatChanged(run);
   const checked = await checkStage(run, deps.project);
+  noteIdleRepair(run, repaired, checked);
   await harnessStage(run);
   run.ran.push('report');
   const sourceAfter = await listSourceFiles(cwd, ports);
