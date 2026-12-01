@@ -10,3 +10,23 @@ export const RULE_ALIASES: Readonly<Record<string, string>> = {
   'airlock-transient-safe': 'no-unsafe-transient',
   'no-throw-failure': 'no-throw-in-op',
 };
+
+/** One rule removed in favour of a core rule outside the plugin. */
+export interface RuleRemoval {
+  /** Id of the replacement, without a namespace (a core rule). */
+  readonly replacement: string;
+  /** How to configure the replacement, shown in the `removed` notice. */
+  readonly fix: string;
+}
+
+/**
+ * Rule ids that were removed in favour of a core rule (DL-85), old name to its replacement. The plugin keeps each old
+ * name as a deprecated stand-in that reports one `removed` notice per file and judges nothing; presets list no
+ * removed rule. Remove a pair when the old name is no longer needed (every row is a compat piece, DL-66).
+ */
+export const RULE_REMOVALS: Readonly<Record<string, RuleRemoval>> = {
+  'no-empty-catch': {
+    replacement: 'no-empty',
+    fix: 'configure the core rule `no-empty` with `allowEmptyCatch: false`',
+  },
+};

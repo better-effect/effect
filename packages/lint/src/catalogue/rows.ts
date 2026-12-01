@@ -1387,23 +1387,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
-    id: 'no-empty-catch',
-    docRow: 'lint-and-tooling-plan §3.2 #39',
-    goal: 'Errors are handled, not dropped (G6)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'suggestion',
-    letter: 'R',
-    messages: {
-      emptyCatch: [
-        'A `catch` block is empty or swallows the error, so the outcome is lost',
-        'handle the error (convert it with `recover`, keyed by error `name`), or rethrow it',
-      ],
-      rethrow: ['The caught error is dropped', 'rethrow it with `throw` and the caught name'],
-    },
-    status: 'built',
-  }),
-  plan({
     id: 'no-catch-all-in-op',
     docRow: 'lint-and-tooling-plan §3.2 #40',
     goal: 'Defects stay defects (G6)',
@@ -1857,6 +1840,20 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     docRow: 'lint-and-tooling-plan §4.1',
     what: 'A namespace is declared, but only erasable syntax is allowed',
     how: 'Replace it with a module or a plain object',
+  }),
+  plan({
+    id: 'no-empty',
+    goal: 'Borrowed: errors are handled, not dropped (G6)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'R',
+    kind: 'borrowed',
+    status: 'built',
+    docRow: 'lint-and-tooling-plan §4.1',
+    renamedFrom: 'no-empty-catch',
+    what: 'A block is empty; an empty `catch` swallows the error and the outcome is lost',
+    how: 'Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled',
   }),
 ];
 

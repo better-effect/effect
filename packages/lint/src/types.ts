@@ -38,7 +38,6 @@ export type RuleName =
   | 'no-dynamic-span-name'
   | 'no-effect-data-shape'
   | 'no-effect-import'
-  | 'no-empty-catch'
   | 'no-escaping-lease-value'
   | 'no-fail-without-return'
   | 'no-floating-op'

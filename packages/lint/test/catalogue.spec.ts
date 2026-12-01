@@ -83,7 +83,7 @@ Feature: Rule catalogue
 
   @DL-58 @DL-49
   Scenario: failure rows tell errors apart by name
-    Given the rows no-nonexhaustive-switch, no-duplicate-error-name, no-instanceof-failure, no-name-class-mismatch, no-tag-on-data, no-unfiltered-retry, no-empty-catch and no-catch-all-in-op
+    Given the rows no-nonexhaustive-switch, no-duplicate-error-name, no-instanceof-failure, no-name-class-mismatch, no-tag-on-data, no-unfiltered-retry, no-empty and no-catch-all-in-op
     Then their message texts say `name` and kind, where they used to say tag
     And the fix of no-instanceof-failure tells the user to compare `e.name === 'Name'`
     And none of these messages contains `_tag`, except those of no-tag-on-data
@@ -332,7 +332,7 @@ const PLAN_IDS: readonly string[] = [
   'no-floating-spawn',
   'no-detached-work',
   'loop-checks-signal',
-  'no-empty-catch',
+  'no-empty',
   'no-catch-all-in-op',
   'no-shared-op-state',
   'name-your-ops',
@@ -374,7 +374,7 @@ const FAILURE_NAME_IDS: readonly string[] = [
   'no-name-class-mismatch',
   'no-tag-on-data',
   'no-unfiltered-retry',
-  'no-empty-catch',
+  'no-empty',
   'no-catch-all-in-op',
 ];
 
@@ -387,7 +387,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-name-class-mismatch': 'lint-and-tooling-plan §3.1 #9',
   'no-tag-on-data': 'lint-and-tooling-plan §3.1 #10',
   'no-unfiltered-retry': 'lint-and-tooling-plan §3.1 #22',
-  'no-empty-catch': 'lint-and-tooling-plan §3.2 #39',
+  'no-empty': 'lint-and-tooling-plan §4.1',
   'no-catch-all-in-op': 'lint-and-tooling-plan §3.2 #40',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
   'no-unsafe-transient': 'lint-and-tooling-plan §3.2 #48',
@@ -506,12 +506,11 @@ const MESSAGE_CONTRACTS: MessageTable = {
       'Replace it with the matching better-effect function listed in the migration report',
     ],
   },
-  'no-empty-catch': {
-    emptyCatch: [
-      'A `catch` block is empty or swallows the error, so the outcome is lost',
-      'handle the error (convert it with `recover`, keyed by error `name`), or rethrow it',
+  'no-empty': {
+    found: [
+      'A block is empty; an empty `catch` swallows the error and the outcome is lost',
+      'Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled',
     ],
-    rethrow: ['The caught error is dropped', 'rethrow it with `throw` and the caught name'],
   },
   'no-escaping-lease-value': {
     escapingLeaseValue: [
@@ -915,6 +914,7 @@ const RENAMES: ReadonlyArray<readonly [string, string]> = [
   ['require-using', 'no-undisposed-handle'],
   ['no-promise-all-in-op', 'no-promise-all-of-ops'],
   ['no-signal-swallow', 'no-swallowed-abort'],
+  ['no-empty', 'no-empty-catch'],
 ];
 
 const registeredNames: readonly string[] = Object.keys(rules);
@@ -1035,12 +1035,15 @@ describe('catalogue and the registered rules', () => {
       (row) => row.kind === 'borrowed' && row.status === 'built',
     );
     expect(builtBorrowed.map((row) => row.id).sort()).toEqual([
+      'no-empty',
       'no-floating-promises',
       'no-misused-promises',
       'no-namespace',
     ]);
-    for (const row of builtBorrowed)
-      expect(listed.has(`@typescript-eslint/${row.id}`), row.id).toBe(true);
+    // The core rule `no-empty` (DL-85) has no plugin prefix; the typed rules live under @typescript-eslint.
+    const thirdPartyId = (id: string): string =>
+      id === 'no-empty' ? id : `@typescript-eslint/${id}`;
+    for (const row of builtBorrowed) expect(listed.has(thirdPartyId(row.id)), row.id).toBe(true);
   });
 
   it('[catalogue] meta messages of a registered rule equal messagesOf (drift)', () => {
@@ -1124,7 +1127,7 @@ describe('catalogue H7 texts', () => {
     expect(whatOf('no-nonexhaustive-switch', 'nonExhaustiveSwitch')).toContain('`name`');
     expect(whatOf('no-duplicate-error-name', 'duplicateTag')).toContain('`name`');
     expect(whatOf('no-name-class-mismatch', 'tagMismatch')).toContain('`name`');
-    expect(fixOf('no-empty-catch', 'emptyCatch')).toContain('`name`');
+    expect(fixOf('no-empty', 'found')).toContain('`name`');
     expect(fixOf('no-catch-all-in-op', 'catchAllToFailure')).toContain('error names');
   });
 
@@ -1295,7 +1298,6 @@ describe('catalogue H7 texts', () => {
       'no-name-class-mismatch': ['error', 'syntax', 'suggestion', 'L1'],
       'no-tag-on-data': ['warn', 'types', 'none', 'L2'],
       'no-unfiltered-retry': ['warn', 'syntax', 'none', 'L1'],
-      'no-empty-catch': ['error', 'syntax', 'suggestion', 'L1'],
       'no-catch-all-in-op': ['error', 'syntax-subset', 'suggestion', 'L1'],
       'name-your-ops': ['error', 'syntax', 'suggestion', 'L1'],
       'no-unsafe-transient': ['error', 'syntax-subset', 'none', 'L1'],

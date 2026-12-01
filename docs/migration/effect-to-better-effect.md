@@ -386,7 +386,7 @@ The built rules of the preset migrate-from-effect.
 | `no-duration-string` | A duration is written as a string such as `"5 seconds"`, but durations are plain milliseconds | Write the number of milliseconds, for example `5_000` | error | recommended, strict, migrate-from-effect |
 | `no-effect-data-shape` | An object or comparison uses an Effect data shape (`_tag` of `'Some'`, `'None'`, `'Left'`, `'Right'`, `'Success'` or `'Failure'`), but better-effect uses plain data | Use `T \| undefined` for a missing value, a `Result` (`ok` / `err`) for success or failure, or `{ kind }` for your own variants | error | recommended, strict, migrate-from-effect |
 | `no-effect-import` | This file still imports Effect (`effect`, `@effect/*`) | Run the migration codemod, or rewrite it with the Effect to better-effect table in the agent guide | error | migrate-from-effect |
-| `no-empty-catch` | A `catch` block is empty or swallows the error, so the outcome is lost<br>The caught error is dropped | handle the error (convert it with `recover`, keyed by error `name`), or rethrow it<br>rethrow it with `throw` and the caught name | error | recommended, strict, migrate-from-effect |
+| `no-empty` | A block is empty; an empty `catch` swallows the error and the outcome is lost | Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled | error | recommended, strict, migrate-from-effect |
 | `no-escaping-lease-value` | `lease.value` is stored or returned past the lease block, so it may be disposed when used | Keep every use inside the lease block | warn | recommended, strict, migrate-from-effect |
 | `no-fail-without-return` | `fail(...)` is not returned, so the code below it still runs and the op may end ok | Write `return fail(...)` | error | recommended, strict, migrate-from-effect |
 | `no-floating-op` | The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost<br>The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost<br>This op is built but never run | Put `await` (or `return`) in front of it<br>Put `await` (or `return`) in front of it<br>Wrap it as `await use(<expr>)` | error | recommended, strict, migrate-from-effect |
@@ -1187,9 +1187,11 @@ Plain data replaces Effect data shapes (CK-05, MR-04). Severity: error. Fix: Use
 
 Migration is done when no Effect import remains (QG-03). Severity: error. Fix: Run the migration codemod, or rewrite it with the Effect to better-effect table in the agent guide.
 
-### rule-no-empty-catch
+### rule-no-empty
 
-Errors are handled, not dropped (G6). Severity: error. Fix: handle the error (convert it with `recover`, keyed by error `name`), or rethrow it.
+Borrowed: errors are handled, not dropped (G6). Severity: error. Fix: Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled.
+
+The old rule `no-empty-catch` stays registered as a deprecated alias that only reports its removal.
 
 ### rule-no-escaping-lease-value
 

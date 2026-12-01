@@ -231,7 +231,9 @@ function parseEslint(stdout: string, cwd: string): readonly ParityFinding[] {
 
 function oxlintRuleId(code: string): string {
   const match = /^(.*)\((.*)\)$/.exec(code);
-  return match === null ? code : `${String(match[1])}/${String(match[2])}`;
+  if (match === null) return code;
+  // Core rules (`eslint(no-empty)`) carry no plugin namespace in the other hosts.
+  return match[1] === 'eslint' ? String(match[2]) : `${String(match[1])}/${String(match[2])}`;
 }
 
 function parseOxlint(stdout: string, cwd: string): readonly ParityFinding[] {
