@@ -16,7 +16,8 @@ async function readOr(ports: Ports, path: string, fallback: string): Promise<str
   }
 }
 
-const TEST_FILE = /(?:\.(?:test|spec)\.[cm]?[jt]sx?$)|(?:(?:^|\/)(?:test|tests|__tests__)\/)/;
+const TEST_FILE =
+  /(?:\.(?:test|spec)\.[cm]?[jt]sx?$)|(?:(?:^|\/)(?:test|tests|__tests__|__mocks__)\/)|(?:(?:^|\/)(?:vitest|jest|rstest)\.(?:setup|config)(?:\.[\w-]+)*\.[cm]?[jt]s$)|(?:(?:^|\/)test-setup\.[cm]?[jt]s$)/;
 const BETTER_EFFECT_IMPORT = /(?:from|import)\s*\(?\s*['"](@better-effect\/[^'"]+)['"]/g;
 
 /** Every `@better-effect/*` specifier in the given files; `production` is false when only test files use it. */

@@ -165,8 +165,8 @@ function additionChanges(
   const have = current.dependencies.get(name) ?? current.devDependencies.get(name);
   const haveField = current.dependencies.has(name) ? 'dependencies' : 'devDependencies';
   if (have === undefined) return [{ name, field, action: 'added', spec }];
-  if (haveField === field || field === 'devDependencies') {
-    // Already declared where it belongs (a dependency also satisfies a test-only need).
+  if (haveField === field) {
+    // Already declared where it belongs; a test-only package declared in dependencies moves below.
     if (have === spec) return [];
     return [
       { name, field: haveField, action: 'removed', spec: have },
