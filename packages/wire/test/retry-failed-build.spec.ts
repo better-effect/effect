@@ -71,14 +71,16 @@ Unit tests are generated from this BDD description.
 */
 /* eslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
 import { describe, expect, it } from '@rstest/core';
-import { op, run, Tagged } from '@better-effect/core';
+import { op, run, NamedError } from '@better-effect/core';
 import { WIRE_DEFAULTS, wire } from '../src/index.ts';
 import type { WireOptions } from '../src/index.ts';
 import { early, flushAll, gate, untilAborted } from './support/async.ts';
 import { defectOf, failureOf, reasonOf, valueOf } from './support/outcomes.ts';
 import { acquire } from './support/resources.ts';
 
-class RetryConfigInvalid extends Tagged('RetryConfigInvalid')<{ readonly field: string }> {}
+class RetryConfigInvalid extends NamedError('RetryConfigInvalid')<{
+  readonly field: string;
+}> {}
 
 /** A `config` factory that fails typed on its first attempt and succeeds afterwards. */
 function flaky() {

@@ -58,13 +58,14 @@ export type RuleName =
   | 'no-platform-duplicate'
   | 'no-promise-all-in-op'
   | 'no-raw-throwing-call'
+  | 'no-renamed-api'
   | 'no-result-in-factory'
   | 'no-shared-op-state'
   | 'no-signal-swallow'
   | 'no-suspicious-duration'
   | 'no-name-class-mismatch'
   | 'no-tag-on-data'
-  | 'no-throw-failure'
+  | 'no-throw-in-op'
   | 'no-throwing-parse'
   | 'no-top-level-await'
   | 'no-unannotated-factory'
@@ -169,7 +170,9 @@ export interface RuleModule {
     readonly schema: readonly object[];
     readonly messages: { readonly [messageId: string]: string };
   };
-  readonly create: (context: unknown) => { readonly [selector: string]: (node: never) => void };
+  readonly create: (context: unknown) => {
+    readonly [selector: string]: (node: never) => void;
+  };
 }
 
 /** One entry of a flat config array, reduced to what the presets use. */
@@ -177,12 +180,17 @@ export interface BetterEffectConfigEntry {
   readonly name?: string;
   readonly files?: readonly string[];
   readonly plugins?: { readonly [namespace: string]: BetterEffectLintPlugin };
-  readonly rules?: { readonly [qualified: string]: Severity | readonly [Severity, ...unknown[]] };
+  readonly rules?: {
+    readonly [qualified: string]: Severity | readonly [Severity, ...unknown[]];
+  };
 }
 
 /** The shape of the default export of `@better-effect/lint`. */
 export interface BetterEffectLintPlugin {
-  readonly meta: { readonly name: '@better-effect/lint'; readonly version: string };
+  readonly meta: {
+    readonly name: '@better-effect/lint';
+    readonly version: string;
+  };
   readonly rules: { readonly [K in RuleName]: RuleModule };
   readonly configs: {
     readonly recommended: readonly BetterEffectConfigEntry[];

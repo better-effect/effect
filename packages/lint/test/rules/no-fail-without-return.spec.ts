@@ -23,7 +23,7 @@ Background:
   Given the rule `yagni-effect/no-fail-without-return` is enabled at severity error
   And the file under lint is `src/sample.ts`
   And the host is any of oxlint, ESLint 10 or rslint
-  And `op` and `Tagged` are imported from `@better-effect/core`
+  And `op` and `NamedError` are imported from `@better-effect/core`
 ```
 
 ```gherkin
@@ -36,8 +36,8 @@ Scenario: `fail(e);` is fixed to `return fail(e);`
   And indentation and comments are unchanged
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {
   if (id === '') {
     fail(new NotFound({ id }));
@@ -46,8 +46,8 @@ export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) 
 });
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {
   if (id === '') {
     return fail(new NotFound({ id }));
@@ -65,8 +65,8 @@ Scenario: `ctx.fail(e);` through a context identifier is fixed the same way
   And applying the fix gives the second block
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export const find = (id: string) => op<{ errors: NotFound }>()(async (ctx) => {
   if (id === '') {
     ctx.fail(new NotFound({ id }));
@@ -75,8 +75,8 @@ export const find = (id: string) => op<{ errors: NotFound }>()(async (ctx) => {
 });
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export const find = (id: string) => op<{ errors: NotFound }>()(async (ctx) => {
   if (id === '') {
     return ctx.fail(new NotFound({ id }));
@@ -94,8 +94,8 @@ Scenario: a renamed binding `({ fail: stop })` is recognised
   And applying the fix gives the second block
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail: stop }) => {
   if (id === '') {
     stop(new NotFound({ id }));
@@ -104,8 +104,8 @@ export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail: st
 });
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail: stop }) => {
   if (id === '') {
     return stop(new NotFound({ id }));
@@ -124,16 +124,16 @@ Scenario: a braceless `if (bad) fail(e);` is fixed to `if (bad) return fail(e);`
   And no braces are added
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {
   if (id === '') fail(new NotFound({ id }));
   return id;
 });
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {
   if (id === '') return fail(new NotFound({ id }));
   return id;
@@ -149,8 +149,8 @@ Scenario: `else fail(e);` and a `switch` case are fixed
   And applying the fix gives the second block
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {
   if (id !== '') {
     return id;
@@ -162,8 +162,8 @@ export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) 
 });
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {
   if (id !== '') {
     return id;
@@ -184,8 +184,8 @@ Scenario: `void fail(e);` is fixed by replacing `void ` with `return `
   And applying the fix gives the second block
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {
   if (id === '') {
     void fail(new NotFound({ id }));
@@ -194,8 +194,8 @@ export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) 
 });
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {
   if (id === '') {
     return fail(new NotFound({ id }));
@@ -213,8 +213,8 @@ Scenario: a `fail(e);` statement inside a nested callback is reported without fi
   And no fix is offered, because `return` there would leave only the callback
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {
   [id].forEach(() => {
     fail(new NotFound({ id }));
@@ -231,8 +231,8 @@ Scenario: valid, an already returned `fail` and an arrow expression body
   Then it reports nothing
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export const a = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {
   if (id === '') {
     return fail(new NotFound({ id }));
@@ -250,8 +250,8 @@ Scenario: valid, `fail` passed on or stored is not a dropped call
   Then it reports nothing
 ```
 ```ts
-import { Tagged, op } from '@better-effect/core';
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+import { NamedError, op } from '@better-effect/core';
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {
   const f = fail;
   const g = [id].map((x) => x).length > 0 ? f : fail;
@@ -331,8 +331,8 @@ const valid: ValidCase[] = [
   {
     name: '[no-fail-without-return] valid, an already returned `fail` and an arrow expression body',
     code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
       'export const a = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
       "  if (id === '') {",
       '    return fail(new NotFound({ id }));',
@@ -345,8 +345,8 @@ const valid: ValidCase[] = [
   {
     name: '[no-fail-without-return] valid, `fail` passed on or stored is not a dropped call',
     code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
       'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
       '  const f = fail;',
       '  const g = [id].map((x) => x).length > 0 ? f : fail;',
@@ -384,8 +384,8 @@ const invalid: InvalidCase[] = [
   {
     name: '[no-fail-without-return] `fail(e);` is fixed to `return fail(e);`',
     code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
       'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
       "  if (id === '') {",
       '    fail(new NotFound({ id }));',
@@ -395,8 +395,8 @@ const invalid: InvalidCase[] = [
     ),
     errors: [notReturned(5, 5)],
     output: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
       'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
       "  if (id === '') {",
       '    return fail(new NotFound({ id }));',
@@ -408,8 +408,8 @@ const invalid: InvalidCase[] = [
   {
     name: '[no-fail-without-return] `ctx.fail(e);` through a context identifier is fixed the same way',
     code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
       'export const find = (id: string) => op<{ errors: NotFound }>()(async (ctx) => {',
       "  if (id === '') {",
       '    ctx.fail(new NotFound({ id }));',
@@ -419,8 +419,8 @@ const invalid: InvalidCase[] = [
     ),
     errors: [notReturned(5, 5)],
     output: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
       'export const find = (id: string) => op<{ errors: NotFound }>()(async (ctx) => {',
       "  if (id === '') {",
       '    return ctx.fail(new NotFound({ id }));',
@@ -432,8 +432,8 @@ const invalid: InvalidCase[] = [
   {
     name: '[no-fail-without-return] a renamed binding `({ fail: stop })` is recognised',
     code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
       'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail: stop }) => {',
       "  if (id === '') {",
       '    stop(new NotFound({ id }));',
@@ -443,8 +443,8 @@ const invalid: InvalidCase[] = [
     ),
     errors: [notReturned(5, 5)],
     output: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
       'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail: stop }) => {',
       "  if (id === '') {",
       '    return stop(new NotFound({ id }));',
@@ -456,8 +456,8 @@ const invalid: InvalidCase[] = [
   {
     name: '[no-fail-without-return] a braceless `if (bad) fail(e);` is fixed to `if (bad) return fail(e);`',
     code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
       'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
       "  if (id === '') fail(new NotFound({ id }));",
       '  return id;',
@@ -465,8 +465,8 @@ const invalid: InvalidCase[] = [
     ),
     errors: [notReturned(4, 18)],
     output: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
       'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
       "  if (id === '') return fail(new NotFound({ id }));",
       '  return id;',
@@ -476,8 +476,8 @@ const invalid: InvalidCase[] = [
   {
     name: '[no-fail-without-return] `else fail(e);` and a `switch` case are fixed',
     code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
       'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
       "  if (id !== '') {",
       '    return id;',
@@ -490,8 +490,8 @@ const invalid: InvalidCase[] = [
     ),
     errors: [notReturned(6, 10), notReturned(8, 15)],
     output: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
       'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
       "  if (id !== '') {",
       '    return id;',
@@ -506,8 +506,8 @@ const invalid: InvalidCase[] = [
   {
     name: '[no-fail-without-return] `void fail(e);` is fixed by replacing `void ` with `return `',
     code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
       'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
       "  if (id === '') {",
       '    void fail(new NotFound({ id }));',
@@ -517,8 +517,8 @@ const invalid: InvalidCase[] = [
     ),
     errors: [notReturned(5, 5)],
     output: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
       'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
       "  if (id === '') {",
       '    return fail(new NotFound({ id }));',
@@ -530,8 +530,8 @@ const invalid: InvalidCase[] = [
   {
     name: '[no-fail-without-return] a `fail(e);` statement inside a nested callback is reported without fix',
     code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
+      "import { NamedError, op } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
       'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
       '  [id].forEach(() => {',
       '    fail(new NotFound({ id }));',

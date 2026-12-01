@@ -4,16 +4,16 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import type { BeName } from '../../kit/better-effect-imports.ts';
 import { taggedHeritage } from '../../kit/failure-tag.ts';
 
-/** A class whose `extends` clause is a core `Tagged('T')` call. */
+/** A class whose `extends` clause is a core `NamedError('T')` call. */
 export interface TagUse {
   readonly node: NodeRecord;
   /** The tag string, or undefined when it is not a literal. */
   readonly tag: string | undefined;
-  /** The tag argument of `Tagged(...)`. */
+  /** The tag argument of `NamedError(...)`. */
   readonly tagNode: NodeRecord | undefined;
 }
 
-/** Classes of a program that extend core `Tagged(...)`, in source order. */
+/** Classes of a program that extend core `NamedError(...)`, in source order. */
 export function tagUses(
   program: Node,
   names: ReadonlyMap<string, BeName>,

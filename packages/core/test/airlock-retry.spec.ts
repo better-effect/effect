@@ -135,7 +135,7 @@ import {
   airlock,
 } from '../src/airlock.ts';
 import { run } from '../src/run.ts';
-import { Tagged } from '../src/tagged.ts';
+import { NamedError } from '../src/named-error.ts';
 import type { Result } from '../src/result.ts';
 import type { Op, RunContext } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
@@ -143,10 +143,10 @@ import { manualClock } from './support/manual-clock.ts';
 import type { ManualClock } from './support/manual-clock.ts';
 import { defectOf, failureOf, flush, reasonOf, spy, untilAborted } from './support/ops.ts';
 
-class ConnectionLost extends Tagged('ConnectionLost')<{ cause: unknown }> {
+class ConnectionLost extends NamedError('ConnectionLost')<{ cause: unknown }> {
   readonly transient = true as const;
 }
-class QueryFailed extends Tagged('QueryFailed')<{ cause: unknown }> {}
+class QueryFailed extends NamedError('QueryFailed')<{ cause: unknown }> {}
 
 type Failure = ConnectionLost | QueryFailed;
 
@@ -290,7 +290,11 @@ describe('core/airlock-retry', () => {
     const clock = manualClock();
     const call = spy(rejectLost);
     const { classify } = classifier();
-    const pg = airlock({ classify, transient: [ConnectionLost], retry: { times: 1 } });
+    const pg = airlock({
+      classify,
+      transient: [ConnectionLost],
+      retry: { times: 1 },
+    });
     const pending = start(pg(call.fn), clock, () => 1);
     await clock.advance(99);
     expect(call.calls.length).toBe(1);
@@ -358,7 +362,11 @@ describe('core/airlock-retry', () => {
     const clock = manualClock();
     const call = spy(rejectLost);
     const { classify, made } = classifier();
-    const pg = airlock({ classify, transient: [ConnectionLost], retry: { times: 0 } });
+    const pg = airlock({
+      classify,
+      transient: [ConnectionLost],
+      retry: { times: 0 },
+    });
     const outcome = await start(pg(call.fn), clock, () => 0.5);
     expect(call.calls.length).toBe(1);
     expect(clock.pending()).toBe(0);

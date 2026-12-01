@@ -123,7 +123,7 @@ Unit tests are generated from this BDD description.
 /* eslint-disable no-restricted-syntax -- project convention: zod/mini is imported as `z` */
 /* oxlint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
 import { describe, expect, it } from '@rstest/core';
-import { op, recover, run, Tagged } from '@better-effect/core';
+import { op, recover, run, NamedError } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import * as z from 'zod/mini';
 import { decode, ParseError } from '../src/index.ts';
@@ -138,7 +138,7 @@ import {
   validator,
 } from './support/validators.ts';
 
-class NotFound extends Tagged('NotFound')<{ readonly id: string }> {}
+class NotFound extends NamedError('NotFound')<{ readonly id: string }> {}
 
 const User = z.object({
   name: z.string('name must be text'),

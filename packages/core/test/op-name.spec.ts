@@ -6,7 +6,7 @@ Feature: core/op-name
 
   Governing rules: DL-50 (name at definition), DV-37, SP-15. The name argument is required (T-1105); leaving it out
   is a compile error, see typetest-op-name.ts. Naming never changes how an op runs. Reading the name is plain `Function.name`.
-  Fixtures: class NotFound extends Tagged('NotFound') {}; type Spec = { errors: NotFound }.
+  Fixtures: class NotFound extends NamedError('NotFound') {}; type Spec = { errors: NotFound }.
 
   @DL-50 @DV-37 @SP-15
   Scenario: a named op carries its name
@@ -53,10 +53,10 @@ Unit tests are generated from this BDD description.
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../src/op.ts';
 import { run } from '../src/run.ts';
-import { Tagged } from '../src/tagged.ts';
+import { NamedError } from '../src/named-error.ts';
 import { expectEqual } from './support/expect-type.ts';
 
-class NotFound extends Tagged('NotFound') {}
+class NotFound extends NamedError('NotFound') {}
 interface Spec {
   errors: NotFound;
 }

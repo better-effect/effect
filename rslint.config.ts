@@ -42,6 +42,11 @@ export default defineConfig([
     files: ['packages/core/src/**/*.ts'],
     rules: { complexity: ['error', 8] },
   },
+  // The unreachable spec reads the whole entry namespace to check the export and its count (T-1525).
+  {
+    files: ['packages/core/test/unreachable.spec.ts'],
+    rules: { 'import/no-namespace': 'off' },
+  },
   // Test code builds floating ops, Effect-shaped data and plain failure classes on purpose.
   {
     files: ['**/test/**', '**/*.spec.ts'],
@@ -79,7 +84,7 @@ export default defineConfig([
   // Tagged itself, the test assertion error, the CLI and repo scripts define plain Error subclasses.
   {
     files: [
-      'packages/core/src/tagged.ts',
+      'packages/core/src/named-error.ts',
       'packages/test/src/expect.ts',
       'packages/cli/src/**',
       'tools/scripts/**',

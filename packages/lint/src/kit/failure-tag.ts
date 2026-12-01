@@ -7,7 +7,7 @@ import type { BeName } from './better-effect-imports.ts';
 /** Property keys that carry a failure's tag: the H7 `name` first, and `_tag` so code not yet migrated is still seen (DL-58, D-H7-04). One switch point (LB-03). */
 export const FAILURE_TAG_KEYS: readonly string[] = ['name', '_tag'];
 
-/** A class that extends core `Tagged('T')` (with or without the trailing call). */
+/** A class that extends core `NamedError('T')` (with or without the trailing call). */
 export interface TaggedClass {
   readonly className: string;
   /** The tag string, or undefined when it is not a string literal. */
@@ -17,10 +17,22 @@ export interface TaggedClass {
 }
 
 /**
- * The `Tagged('T')` call of a class heritage, or undefined. Both forms count: the canonical
- * `class X extends Tagged('T')<F> {}` (the heritage is the call) and `class X extends Tagged('T')<F>() {}`
+ * The `NamedError('T')` call of a class heritage, or undefined. Both forms count: the canonical
+ * `class X extends NamedError('T')<F> {}` (the heritage is the call) and `class X extends NamedError('T')<F>() {}`
  * (the heritage is a call on it).
  */
+/** True for a call of core `NamedError`, or of its old name `Tagged` (readers accept both for one release, DL-123). */
+export function isNamedErrorCall(
+  node: unknown,
+  names: ReadonlyMap<string, BeName>,
+  namespaces: ReadonlyMap<string, string>,
+): boolean {
+  return (
+    isBeCall(node, names, namespaces, 'core', 'NamedError') ||
+    isBeCall(node, names, namespaces, 'core', 'Tagged')
+  );
+}
+
 export function taggedHeritage(
   cls: NodeRecord,
   names: ReadonlyMap<string, BeName>,
@@ -28,11 +40,9 @@ export function taggedHeritage(
 ): NodeRecord | undefined {
   const superClass = cls['superClass'];
   if (!isRecord(superClass) || superClass['type'] !== 'CallExpression') return undefined;
-  if (isBeCall(superClass, names, namespaces, 'core', 'Tagged')) return superClass;
+  if (isNamedErrorCall(superClass, names, namespaces)) return superClass;
   const factory = superClass['callee'];
-  return isBeCall(factory, names, namespaces, 'core', 'Tagged') && isRecord(factory)
-    ? factory
-    : undefined;
+  return isNamedErrorCall(factory, names, namespaces) && isRecord(factory) ? factory : undefined;
 }
 
 function describeClass(
@@ -69,7 +79,7 @@ function constNameOf(node: NodeRecord): string | undefined {
   return isRecord(id) && id['type'] === 'Identifier' ? String(id['name']) : undefined;
 }
 
-/** Class declarations and class expressions bound to a const that extend core `Tagged('T')`, in source order. */
+/** Class declarations and class expressions bound to a const that extend core `NamedError('T')`, in source order. */
 export function taggedClasses(
   program: Node,
   names: ReadonlyMap<string, BeName>,

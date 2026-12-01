@@ -11,8 +11,8 @@ Feature: core/outcome
   so that I can report, count, recover or pass it on without a defect or an abort ever being mistaken for a typed failure.
 
   # Local fixtures
-  #   class NotFound extends Tagged('NotFound')<{ resource: string }> {}
-  #   class ParseError extends Tagged('ParseError')<{ input: string }> {}
+  #   class NotFound extends NamedError('NotFound')<{ resource: string }> {}
+  #   class ParseError extends NamedError('ParseError')<{ input: string }> {}
   #   decodeLike(validate) = an op that calls `validate(input)`; a validator that returns the text
   #                          is `ok`, one that returns null makes the op fail with a ParseError, a
   #                          validator that throws is a defect
@@ -474,7 +474,7 @@ import { asResult, settle } from '../src/outcome.ts';
 import { recover } from '../src/recover.ts';
 import { run } from '../src/run.ts';
 import { airlock } from '../src/airlock.ts';
-import { Tagged } from '../src/tagged.ts';
+import { NamedError } from '../src/named-error.ts';
 import { map, orElse } from '../src/transform.ts';
 import type { Result } from '../src/result.ts';
 import type { Op, OpContext, RunContext, SleepOptions } from '../src/types.ts';
@@ -483,9 +483,9 @@ import { manualClock } from './support/manual-clock.ts';
 
 // ---------------------------------------------------------------- fixtures
 
-class NotFound extends Tagged('NotFound')<{ resource: string }> {}
-class Other extends Tagged('Other')<{ n: number }> {}
-class ParseError extends Tagged('ParseError')<{ input: string }> {}
+class NotFound extends NamedError('NotFound')<{ resource: string }> {}
+class Other extends NamedError('Other')<{ n: number }> {}
+class ParseError extends NamedError('ParseError')<{ input: string }> {}
 
 // ---------------------------------------------------------------- local helpers
 
@@ -903,7 +903,10 @@ describe('core/outcome', () => {
     const thrown = new Error('E');
     const first = settle(throwing(thrown))({}, {});
     expect(first).toBeInstanceOf(Promise);
-    expect(await first).toEqual({ kind: 'ok', value: { kind: 'defect', defect: thrown } });
+    expect(await first).toEqual({
+      kind: 'ok',
+      value: { kind: 'defect', defect: thrown },
+    });
 
     const controller = new AbortController();
     const second = settle(abortAware())({}, { signal: controller.signal });
@@ -912,7 +915,10 @@ describe('core/outcome', () => {
     controller.abort('stop');
     const result = await second;
     expect(result.kind === 'ok').toBe(true);
-    expect(result).toEqual({ kind: 'ok', value: { kind: 'aborted', reason: 'stop' } });
+    expect(result).toEqual({
+      kind: 'ok',
+      value: { kind: 'aborted', reason: 'stop' },
+    });
   });
 
   // ------------------------------------------------------------ recipes
@@ -1095,7 +1101,9 @@ describe('core/outcome', () => {
     const c = counter();
     const controller = new AbortController();
     const pending = early(
-      settled(counted(abortAware() as Op<unknown, number>, c), { signal: controller.signal }),
+      settled(counted(abortAware() as Op<unknown, number>, c), {
+        signal: controller.signal,
+      }),
     );
     await flush();
     controller.abort('halt');
@@ -1262,8 +1270,13 @@ describe('core/outcome', () => {
     expect(error).toBe(failure);
     expect(failure.name).toBe('NotFound');
     expect(failure.resource).toBe('/test');
-    const recovered = recover(source, { NotFound: (e) => 'caught: ' + e.resource });
-    expect(await run(recovered)).toEqual({ kind: 'ok', value: 'caught: /test' });
+    const recovered = recover(source, {
+      NotFound: (e) => 'caught: ' + e.resource,
+    });
+    expect(await run(recovered)).toEqual({
+      kind: 'ok',
+      value: 'caught: /test',
+    });
     const untouched = await run(recover(source, { Other: () => 'other' }));
     expect(untouched.kind).toBe('failure');
     expect(untouched.kind === 'failure' ? untouched.error : undefined).toBe(failure);

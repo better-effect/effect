@@ -165,7 +165,7 @@ Feature: core/resource
   Scenario: a release that exceeds releaseDeadline is a defect naming the deadline
     Given a manual clock, resource(acquire, release, { releaseDeadline: 500 }) and release waits on a gate that stays closed until the end of the scenario
     When the using block finishes and the clock advances by 500 ms
-    Then settle's outcome is { kind: "defect", defect } whose defect is a plain Error (not a Tagged one) with a message containing "500"
+    Then settle's outcome is { kind: "defect", defect } whose defect is a plain Error (not a NamedError one) with a message containing "500"
     And error._tag is undefined
     And the test opens the gate afterwards so that the release can end (nothing is left hanging)
 
@@ -605,7 +605,10 @@ describe('core/resource', () => {
       log.push('using');
       return Promise.resolve(1);
     });
-    expect(await run(block)).toEqual({ kind: 'failure', error: 'no-connection' });
+    expect(await run(block)).toEqual({
+      kind: 'failure',
+      error: 'no-connection',
+    });
     expect(log).toEqual([]);
   });
 
@@ -670,7 +673,10 @@ describe('core/resource', () => {
         log.push('using');
         return Promise.resolve(1);
       });
-      const { pending } = await started(block, { clock, signal: controller.signal });
+      const { pending } = await started(block, {
+        clock,
+        signal: controller.signal,
+      });
       await clock.advance(10);
       controller.abort('halt');
       await clock.advance(100);
@@ -756,7 +762,10 @@ describe('core/resource', () => {
           throw inner;
         },
       );
-      const { pending } = await started(shield(block), { clock, signal: controller.signal });
+      const { pending } = await started(shield(block), {
+        clock,
+        signal: controller.signal,
+      });
       await clock.advance(10);
       controller.abort('halt');
       await clock.advance(100);
@@ -781,7 +790,9 @@ describe('core/resource', () => {
           }),
           () => Promise.resolve('done'),
         );
-        const { pending, probe } = await started(block, { signal: controller.signal });
+        const { pending, probe } = await started(block, {
+          signal: controller.signal,
+        });
         controller.abort('halt');
         await flushAll(TEN_TURNS);
         expect(probe.isDone()).toBe(false);
@@ -1037,7 +1048,11 @@ describe('core/resource', () => {
       resource(returning(handleOf('db')), () => throwNow('release')),
       (_value, ctx) => Promise.resolve(ctx.fail('error')),
     );
-    expect(await run(block)).toEqual({ kind: 'defect', defect: 'release', errors: ['error'] });
+    expect(await run(block)).toEqual({
+      kind: 'defect',
+      defect: 'release',
+      errors: ['error'],
+    });
   });
 
   it(
@@ -1052,7 +1067,11 @@ describe('core/resource', () => {
       const { pending } = await started(block, { signal: controller.signal });
       controller.abort('halt');
       const outcome = await pending;
-      expect(outcome).toEqual({ kind: 'defect', defect: releaseFailed, errors: ['halt'] });
+      expect(outcome).toEqual({
+        kind: 'defect',
+        defect: releaseFailed,
+        errors: ['halt'],
+      });
       expect(defectOf(outcome)).toBe(releaseFailed);
     },
     SPEC_TIMEOUT_MS,
@@ -1090,7 +1109,11 @@ describe('core/resource', () => {
       () => throwNow(bodyError),
     );
     const outcome = await run(block);
-    expect(outcome).toEqual({ kind: 'defect', defect: releaseError, errors: [bodyError] });
+    expect(outcome).toEqual({
+      kind: 'defect',
+      defect: releaseError,
+      errors: [bodyError],
+    });
     let native: unknown;
     try {
       await using disposable: AsyncDisposable = {
@@ -1120,7 +1143,10 @@ describe('core/resource', () => {
       keep(disposable);
       return 1;
     });
-    expect(await run(typed)).toEqual({ kind: 'failure', error: 'no-connection' });
+    expect(await run(typed)).toEqual({
+      kind: 'failure',
+      error: 'no-connection',
+    });
     const nativeOutcome = await run(native);
     expect(nativeOutcome.kind).toBe('defect');
     expect(defectOf(nativeOutcome)).toBe(refused);
@@ -1170,9 +1196,18 @@ describe('core/resource', () => {
     readonly expected: Result<unknown, unknown>;
   }> = [
     { ending: 'by returning "v"', expected: { kind: 'ok', value: 'v' } },
-    { ending: 'by failing with "e"', expected: { kind: 'failure', error: 'e' } },
-    { ending: 'by throwing Error("d")', expected: { kind: 'defect', defect: new Error('d') } },
-    { ending: 'because the run is aborted with "a"', expected: { kind: 'aborted', reason: 'a' } },
+    {
+      ending: 'by failing with "e"',
+      expected: { kind: 'failure', error: 'e' },
+    },
+    {
+      ending: 'by throwing Error("d")',
+      expected: { kind: 'defect', defect: new Error('d') },
+    },
+    {
+      ending: 'because the run is aborted with "a"',
+      expected: { kind: 'aborted', reason: 'a' },
+    },
   ];
   for (const row of tempRows) {
     it(
@@ -1197,7 +1232,9 @@ describe('core/resource', () => {
             if (row.expected.kind === 'aborted') return untilAborted(ctx.signal);
             return 'v';
           });
-          const { pending } = await started(block, { signal: controller.signal });
+          const { pending } = await started(block, {
+            signal: controller.signal,
+          });
           if (row.expected.kind === 'aborted') {
             await bodyStarted.promise;
             controller.abort('a');
@@ -1243,10 +1280,18 @@ describe('core/resource', () => {
         (held) => rm(held.dir, { recursive: true, force: true }),
       );
       let seen:
-        | { readonly content: string; readonly file: string; readonly dir: string }
+        | {
+            readonly content: string;
+            readonly file: string;
+            readonly dir: string;
+          }
         | undefined;
       const block = usingBlock(tempFile, async (held) => {
-        seen = { content: await readFile(held.file, 'utf8'), file: held.file, dir: held.dir };
+        seen = {
+          content: await readFile(held.file, 'utf8'),
+          file: held.file,
+          dir: held.dir,
+        };
         return 'done';
       });
       expect(await run(block)).toEqual({ kind: 'ok', value: 'done' });
@@ -1268,7 +1313,9 @@ describe('core/resource', () => {
           await gates['body']?.promise;
           return 'done';
         });
-        const { pending, probe } = await started(block, { signal: controller.signal });
+        const { pending, probe } = await started(block, {
+          signal: controller.signal,
+        });
         controller.abort('halt');
         await flushAll(TEN_TURNS);
         expect(release.calls).toHaveLength(0);
@@ -1330,7 +1377,10 @@ describe('core/resource', () => {
       const block = usingBlock(resource(failAfter(100, 'no-conn'), release.fn), () =>
         Promise.resolve(1),
       );
-      const { pending } = await started(block, { clock, signal: controller.signal });
+      const { pending } = await started(block, {
+        clock,
+        signal: controller.signal,
+      });
       await clock.advance(10);
       controller.abort('halt');
       await clock.advance(100);

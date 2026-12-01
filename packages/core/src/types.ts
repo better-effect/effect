@@ -53,20 +53,6 @@ export type UseArg<A, E2, R2, E, R> = [Exclude<E2, E>] extends [never]
 
 export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R, ctx?: RunContext];
 
-export interface TaggedError<Tag extends string> extends Error {
-  readonly name: Tag;
-  toJSON(): { readonly name: Tag; readonly [field: string]: unknown };
-}
-export interface TaggedConstructor<Tag extends string> {
-  new <Fields extends object = {}>(
-    ...args: 'name' extends keyof Fields
-      ? [fieldsCannotDeclareName: never]
-      : {} extends Fields
-        ? [fields?: Fields]
-        : [fields: Fields]
-  ): TaggedError<Tag> & Readonly<Fields>;
-}
-
 export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void
   ? I
   : never;

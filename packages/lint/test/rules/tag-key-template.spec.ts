@@ -67,7 +67,7 @@ Scenario: templates that are not exactly `_tag` stay silent (invalid input)
 ```gherkin
 @rule:migrate-tagged-error @fix:auto @T-1384
 Scenario: a template read of a proven failure becomes a `name` read
-  Given `class Gone extends Tagged('Gone') {}` and `` (e: Gone) => e[`_tag`] === 'Gone' ``
+  Given `class Gone extends NamedError('Gone') {}` and `` (e: Gone) => e[`_tag`] === 'Gone' ``
   When the rule runs with --fix
   Then the read becomes `e.name === 'Gone'` and is reported as `autoErrorTagRead`
   And a template with a placeholder `` e[`_${t}`] === 'Gone' `` is left alone
@@ -90,7 +90,13 @@ const columnOf = (row: string, needle: string, from = 0): number => row.indexOf(
 /** A placeholder-free template node whose single quasi cooks to `cooked`. */
 const template = (cooked: unknown): Record<string, unknown> => ({
   type: 'TemplateLiteral',
-  quasis: [{ type: 'TemplateElement', value: { raw: String(cooked), cooked }, tail: true }],
+  quasis: [
+    {
+      type: 'TemplateElement',
+      value: { raw: String(cooked), cooked },
+      tail: true,
+    },
+  ],
   expressions: [],
 });
 
@@ -105,7 +111,11 @@ describe('[kit][T-1384] isTagKey and the template spelling', () => {
     const withPlaceholder = {
       type: 'TemplateLiteral',
       quasis: [
-        { type: 'TemplateElement', value: { raw: '_', cooked: '_' }, tail: false },
+        {
+          type: 'TemplateElement',
+          value: { raw: '_', cooked: '_' },
+          tail: false,
+        },
         { type: 'TemplateElement', value: { raw: '', cooked: '' }, tail: true },
       ],
       expressions: [{ type: 'Identifier', name: 't' }],
@@ -167,7 +177,10 @@ const noUnderscoreTagInvalid: InvalidCase[] = [
     code: lines(READ_E, READ_MAYBE),
     errors: [
       suggest(reportAt('underscoreTag', 1, columnOf(READ_E, '`_tag`')), [
-        { messageId: 'useName', output: lines(READ_E.replace('e[`_tag`]', 'e.name'), READ_MAYBE) },
+        {
+          messageId: 'useName',
+          output: lines(READ_E.replace('e[`_tag`]', 'e.name'), READ_MAYBE),
+        },
       ]),
       suggest(reportAt('underscoreTag', 2, columnOf(READ_MAYBE, '`_tag`')), [
         {
@@ -212,7 +225,7 @@ const migrateTaggedErrorValid: ValidCase[] = [
   {
     name: '[migrate-tagged-error][T-1384] a template read with a placeholder is left alone',
     code: lines(
-      "class Gone extends Tagged('Gone') {}",
+      "class Gone extends NamedError('Gone') {}",
       'declare const t: string;',
       "export const a = (e: Gone) => e[`_${t}`] === 'Gone';",
     ),
@@ -223,12 +236,12 @@ const migrateTaggedErrorInvalid: InvalidCase[] = [
   {
     name: '[migrate-tagged-error][T-1384] a template read of a proven failure becomes a name read',
     code: lines(
-      "class Gone extends Tagged('Gone') {}",
+      "class Gone extends NamedError('Gone') {}",
       "export const a = (e: Gone) => e[`_tag`] === 'Gone';",
     ),
     errors: [{ messageId: 'autoErrorTagRead' }],
     output: lines(
-      "class Gone extends Tagged('Gone') {}",
+      "class Gone extends NamedError('Gone') {}",
       "export const a = (e: Gone) => e.name === 'Gone';",
     ),
   },

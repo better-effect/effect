@@ -11,9 +11,9 @@ Feature: core/recover
   so that the type of the remaining failures shrinks and unhandled failures still reach the caller unchanged.
 
   # Local test fixtures (built inside the spec, not part of the package)
-  #   class FailA extends Tagged('FailA')<{ n: number }> {}
-  #   class FailB extends Tagged('FailB')<{ n: number }> {}
-  #   class ParseError extends Tagged('ParseError')<{ input: string }> {}
+  #   class FailA extends NamedError('FailA')<{ n: number }> {}
+  #   class FailB extends NamedError('FailB')<{ n: number }> {}
+  #   class ParseError extends NamedError('ParseError')<{ input: string }> {}
   #   failing(e)      = op<{ errors: typeof e }>()(async ({ fail }) => fail(e))
   #   decodeLike(steps) = an op that runs a side-effecting step (pushes 'transform' to a log),
   #                       then fails with ParseError for an invalid input (or returns the input
@@ -99,7 +99,7 @@ Feature: core/recover
 
   @B-SchemaTransformation-schema03-01 @upstream:Schema.test.ts:8347
   Scenario: a handler that wants a new failure returns an op that fails (re-based)
-    Given a local `class Forbidden extends Tagged('Forbidden')<{ detail: string }> {}`
+    Given a local `class Forbidden extends NamedError('Forbidden')<{ detail: string }> {}`
     And a handler `(e) => failing(new Forbidden({ detail: 'my message' }))`
     When `recover(decodeLike('bad'), { ParseError: handler })` is run
     Then the result is an `err` whose error is a `Forbidden` with `name === 'Forbidden'` and `detail === 'my message'`, not a ParseError
@@ -187,7 +187,7 @@ Feature: core/recover
 
   @B-Effect-coreconc01-81 @upstream:Data.test.ts:263
   Scenario: a tagged failure instance is handled by its class tag (row B-Data-coreother02-03 is owned by the outcome unit)
-    Given `class NotFound extends Tagged('NotFound')<{ resource: string }> {}`
+    Given `class NotFound extends NamedError('NotFound')<{ resource: string }> {}`
     And an op that calls `fail(new NotFound({ resource: '/test' }))`
     When `recover(source, { NotFound: (e) => 'caught: ' + e.resource })` is run
     Then the result is `{ kind: 'ok', value: 'caught: /test' }`
@@ -252,7 +252,7 @@ import { ok } from '../src/result.ts';
 import { run } from '../src/run.ts';
 import { provide } from '../src/provide.ts';
 import { recover } from '../src/recover.ts';
-import { Tagged } from '../src/tagged.ts';
+import { NamedError } from '../src/named-error.ts';
 import { orElse } from '../src/transform.ts';
 import type { Result } from '../src/result.ts';
 import type { ErrorOf, Op, RunContext } from '../src/types.ts';
@@ -328,11 +328,11 @@ function waitForAbort(signal: AbortSignal): Promise<never> {
   });
 }
 
-class FailA extends Tagged('FailA')<{ n: number }> {}
-class FailB extends Tagged('FailB')<{ n: number }> {}
-class ParseError extends Tagged('ParseError')<{ input: string }> {}
-class Forbidden extends Tagged('Forbidden')<{ detail: string }> {}
-class NotFound extends Tagged('NotFound')<{ resource: string }> {}
+class FailA extends NamedError('FailA')<{ n: number }> {}
+class FailB extends NamedError('FailB')<{ n: number }> {}
+class ParseError extends NamedError('ParseError')<{ input: string }> {}
+class Forbidden extends NamedError('Forbidden')<{ detail: string }> {}
+class NotFound extends NamedError('NotFound')<{ resource: string }> {}
 
 interface DecodeOptions {
   /** When true the op has a later step that logs 'later' and upper-cases the value. */
@@ -410,8 +410,14 @@ describe('core/recover', () => {
     const fromA: Op<never, FailA | FailB> = failsWith(new FailA({ n: 1 }));
     const fromB: Op<never, FailA | FailB> = failsWith(new FailB({ n: 2 }));
     const handlers = { FailA: describeFailure, FailB: describeFailure };
-    expect(await run(recover(fromA, handlers), {})).toEqual({ kind: 'ok', value: 'seen FailA' });
-    expect(await run(recover(fromB, handlers), {})).toEqual({ kind: 'ok', value: 'seen FailB' });
+    expect(await run(recover(fromA, handlers), {})).toEqual({
+      kind: 'ok',
+      value: 'seen FailA',
+    });
+    expect(await run(recover(fromB, handlers), {})).toEqual({
+      kind: 'ok',
+      value: 'seen FailB',
+    });
   });
 
   it('[B-Effect-coreconc01-81] the rest is caught by orElse composed outside', async () => {
@@ -446,7 +452,9 @@ describe('core/recover', () => {
       seen.at = now();
       return Promise.resolve(deps.defaults.fallback);
     });
-    const recovered = recover(decodeLike('bad', log), { ParseError: () => lookup });
+    const recovered = recover(decodeLike('bad', log), {
+      ParseError: () => lookup,
+    });
     const controller = new AbortController();
     const result = await run(
       recovered,
@@ -460,7 +468,9 @@ describe('core/recover', () => {
 
   it('[B-SchemaTransformation-schema03-02] valid input never touches the defaults', async () => {
     const log: string[] = [];
-    const recovered = recover(decodeLike('good', log), { ParseError: () => lookupDefault() });
+    const recovered = recover(decodeLike('good', log), {
+      ParseError: () => lookupDefault(),
+    });
     let reads = 0;
     const deps = {
       get defaults(): Defaults['defaults'] {
@@ -474,7 +484,9 @@ describe('core/recover', () => {
 
   it('[B-SchemaTransformation-schema03-02] omitting a dep the handler needs is a compile-time error', async () => {
     const log: string[] = [];
-    const recovered = recover(decodeLike('good', log), { ParseError: () => lookupDefault() });
+    const recovered = recover(decodeLike('good', log), {
+      ParseError: () => lookupDefault(),
+    });
     // @ts-expect-error the recovered op requires `defaults`, which is missing here
     const result = await run(recovered, {});
     expect(result).toEqual({ kind: 'ok', value: 'good' });
@@ -492,7 +504,9 @@ describe('core/recover', () => {
 
   it('[B-SchemaTransformation-schema03-01] valid input never calls the handler', async () => {
     const handler = spy<[ParseError], string>(() => 'b');
-    const recovered = recover(decodeLike('good', []), { ParseError: handler.fn });
+    const recovered = recover(decodeLike('good', []), {
+      ParseError: handler.fn,
+    });
     expect(await run(recovered, {})).toEqual({ kind: 'ok', value: 'good' });
     expect(handler.calls.length).toBe(0);
   });
@@ -505,7 +519,9 @@ describe('core/recover', () => {
         return 'b';
       }),
     );
-    const recovered = recover(decodeLike('bad', []), { ParseError: handler.fn });
+    const recovered = recover(decodeLike('bad', []), {
+      ParseError: handler.fn,
+    });
     let settled = false;
     const pending = run(recovered, {}, { clock }).then((r) => {
       settled = true;
@@ -520,7 +536,9 @@ describe('core/recover', () => {
 
   it('[B-SchemaTransformation-schema03-01] a promise returned by a handler is awaited', async () => {
     const gate = deferred<string>();
-    const recovered = recover(decodeLike('bad', []), { ParseError: () => gate.promise });
+    const recovered = recover(decodeLike('bad', []), {
+      ParseError: () => gate.promise,
+    });
     let settled = false;
     const pending = run(recovered, {}).then((r) => {
       settled = true;
@@ -536,7 +554,9 @@ describe('core/recover', () => {
     const handler = spy<[ParseError], Op<never, Forbidden>>(() =>
       failsWith(new Forbidden({ detail: 'my message' })),
     );
-    const recovered = recover(decodeLike('bad', []), { ParseError: handler.fn });
+    const recovered = recover(decodeLike('bad', []), {
+      ParseError: handler.fn,
+    });
     const failure = failureOf(await run(recovered, {}));
     expect(failure).toBeInstanceOf(Forbidden);
     expect(failure.name).toBe('Forbidden');
@@ -614,7 +634,10 @@ describe('core/recover', () => {
     const viaOp = recover(source, { FailA: () => returns('from op') });
     expect(await run(viaOp, {})).toEqual({ kind: 'ok', value: 'from op' });
     const viaValue = recover(source, { FailA: () => ({ plain: true }) });
-    expect(await run(viaValue, {})).toEqual({ kind: 'ok', value: { plain: true } });
+    expect(await run(viaValue, {})).toEqual({
+      kind: 'ok',
+      value: { plain: true },
+    });
   });
 
   // ---------------------------------------------------------------- invalid: other failures pass through
@@ -677,8 +700,13 @@ describe('core/recover', () => {
   it('[B-Effect-coreconc01-81] a tagged failure instance is handled by its class tag', async () => {
     const failure = new NotFound({ resource: '/test' });
     const source: Op<never, NotFound | FailA> = failsWith(failure);
-    const caught = recover(source, { NotFound: (e) => `caught: ${e.resource}` });
-    expect(await run(caught, {})).toEqual({ kind: 'ok', value: 'caught: /test' });
+    const caught = recover(source, {
+      NotFound: (e) => `caught: ${e.resource}`,
+    });
+    expect(await run(caught, {})).toEqual({
+      kind: 'ok',
+      value: 'caught: /test',
+    });
 
     const otherHandler = spy<[FailA], string>(() => 'unused');
     const untouched = await run(recover(source, { FailA: otherHandler.fn }), {});
@@ -715,7 +743,9 @@ describe('core/recover', () => {
     const log: string[] = [];
     const handler = spy<[FailA], string>(() => 'handled');
     const controller = new AbortController();
-    const pending = settle(orElse(cleaningOp(log), handler.fn), { signal: controller.signal });
+    const pending = settle(orElse(cleaningOp(log), handler.fn), {
+      signal: controller.signal,
+    });
     await flush();
     controller.abort('stop');
     expect(await pending).toEqual({ kind: 'aborted', reason: 'stop' });
@@ -748,7 +778,9 @@ describe('core/recover', () => {
       return await waitForAbort(signal);
     });
     const controller = new AbortController();
-    const pending = settle(recover(source, { FailA: handler.fn }), { signal: controller.signal });
+    const pending = settle(recover(source, { FailA: handler.fn }), {
+      signal: controller.signal,
+    });
     await flush();
     controller.abort('stop');
     expect(await pending).toEqual({ kind: 'aborted', reason: 'stop' });

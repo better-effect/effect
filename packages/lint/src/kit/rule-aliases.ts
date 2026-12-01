@@ -8,4 +8,5 @@ export const RULE_ALIASES: Readonly<Record<string, string>> = {
   'no-nonexhaustive-tag-switch': 'no-nonexhaustive-switch',
   'no-tag-class-mismatch': 'no-name-class-mismatch',
   'airlock-transient-safe': 'no-unsafe-transient',
+  'no-throw-failure': 'no-throw-in-op',
 };

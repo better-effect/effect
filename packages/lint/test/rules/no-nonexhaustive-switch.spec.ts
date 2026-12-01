@@ -14,7 +14,7 @@ Rule contract:
 - A `switch` is accepted (no report) when it has a `default` clause whose last statement is `<expr> satisfies never;` or `return <expr> satisfies never;`, or is a `throw` statement. Any other `default` (including `default: break;`, `default: return undefined;`, a call of a helper) is reported: the rule never rewrites an existing `default`, so that report has no fix. A `switch` with no `case` clause at all is not judged.
 - Autofix: append the last clause `default: return <object> satisfies never;` to the end of the case list, written with the indentation of the last existing clause (body one level deeper, same step as the file). `<object>` is the object of the member discriminant (`e` for `e._tag`, `a.b` for `a.b['kind']`), NOT the discriminant itself: in the default branch the compiler narrows the object to `never`, and `e._tag satisfies never` then fails with "Property does not exist on type never" (checked with TS 5.9). The catalogue text names a generic `x`; this is why the fixed output differs from a literal reading of the text (see Findings of T-902).
 - The fix is offered only when all of these hold; otherwise the report stays without fix: (a) the switch is inside a function (a `return` at module top level does not compile); (b) the object of the discriminant is side-effect free (identifiers, `this` and member chains of them; a call such as `load()._tag` would run twice); (c) the last clause ends in an unconditional exit (`return`, `throw`, `break` or `continue` as its last statement), because a last clause that falls through would reach the new `default` and keep the discriminant from narrowing to `never`; (d) there is no `default` yet.
-- Syntax only: the rule does not look at imports or types, so a `switch` on a plain object union is judged the same as one on `Tagged` classes. `@typed` does not apply.
+- Syntax only: the rule does not look at imports or types, so a `switch` on a plain object union is judged the same as one on `NamedError` classes. `@typed` does not apply.
 - Hosts: identical reports and fix outputs in oxlint (jsPlugins), ESLint 10 and rslint. Idempotent: the fixed output has an exhaustive `default` and reports nothing.
 
 How to read this file: each scenario is a gherkin block followed by fenced `ts` blocks (source, then expected output when a fix applies). Positions are 1-based line:column of the reported node, with the text that starts there (`at L:C covering "text"`). The sources carry no import lines (the rule ignores imports; the spec prepends none).
@@ -482,7 +482,7 @@ Scenario: idempotent second pass
 ```gherkin
 @rule:no-nonexhaustive-switch @catalogue:3 @fix:auto @DL-58 @PC-118
 Scenario: a `switch (e.name)` over a failure union gets `default: return e satisfies never;`
-  Given failures declared as `class NotFound extends Tagged('NotFound')<{ readonly id: string }> {}`
+  Given failures declared as `class NotFound extends NamedError('NotFound')<{ readonly id: string }> {}`
   And a function that switches on `e.name` with a case per failure and no default
   When the rule runs
   Then it reports `nonExhaustiveSwitch` on the `switch`
@@ -999,9 +999,9 @@ const invalid: InvalidCase[] = [
   {
     name: '[no-nonexhaustive-switch] [DL-58] a `switch (e.name)` over a failure union gets `default: return e satisfies never;`',
     code: lines(
-      "import { Tagged } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ readonly id: string }> {}",
-      "class Gone extends Tagged('Gone')<{ readonly id: string }> {}",
+      "import { NamedError } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ readonly id: string }> {}",
+      "class Gone extends NamedError('Gone')<{ readonly id: string }> {}",
       'export function label(e: NotFound | Gone): string {',
       '  switch (e.name) {',
       "    case 'NotFound':",
@@ -1013,9 +1013,9 @@ const invalid: InvalidCase[] = [
     ),
     errors: [reportAt('nonExhaustiveSwitch', 5, 3)],
     output: lines(
-      "import { Tagged } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ readonly id: string }> {}",
-      "class Gone extends Tagged('Gone')<{ readonly id: string }> {}",
+      "import { NamedError } from '@better-effect/core';",
+      "class NotFound extends NamedError('NotFound')<{ readonly id: string }> {}",
+      "class Gone extends NamedError('Gone')<{ readonly id: string }> {}",
       'export function label(e: NotFound | Gone): string {',
       '  switch (e.name) {',
       "    case 'NotFound':",
