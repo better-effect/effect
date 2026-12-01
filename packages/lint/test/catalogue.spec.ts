@@ -177,7 +177,7 @@ Feature: Rule catalogue
   @DL-58 @DL-49
   Scenario: no-underscore-tag says what to type
     Given the row no-underscore-tag
-    Then the fix shows `class NotFound extends Tagged('NotFound')<{ id: string }> {}`, `e.name === 'NotFound'` and keying `recover` by `name`
+    Then the fix shows `class NotFound extends NamedError('NotFound')<{ id: string }> {}`, `e.name === 'NotFound'` and keying `recover` by `name`
 
   @G8-EA-07
   Scenario: no-unused-deps is a built row in recommended, strict and migrate-from-effect (T-1139)
@@ -185,6 +185,13 @@ Feature: Rule catalogue
     Then it is a warning of kind enforce that needs syntax-subset, offers a suggestion, runs in L1 and has status built
     And it is in recommended, strict and migrate-from-effect, is registered, and has no placeholder message id found
     And its message says an op spec declares a dep that the body never reads, and the fix says to remove it from the spec or read it from `deps`
+
+  @DL-123
+  Scenario: no-renamed-api is a built row in recommended, strict and migrate-from-effect (T-1503)
+    Given the row no-renamed-api
+    Then it is an error of kind enforce that needs syntax, offers a fix, runs in L1 and has status built
+    And it is in recommended, strict and migrate-from-effect and is registered
+    And its message id is renamedApi, and the fix says to write the new name
 
   @DL-58 @G8-EA-07
   Scenario: the plan ids are counted again
@@ -682,7 +689,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
   'no-underscore-tag': {
     underscoreTag: [
       'A `_tag` field is declared on an error class or read from an error, but errors here are told apart by the platform `name` field',
-      "declare the class with `class NotFound extends Tagged('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`",
+      "declare the class with `class NotFound extends NamedError('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`",
     ],
     useName: ['This reads `_tag`', 'read `name` instead'],
   },
@@ -761,21 +768,24 @@ const MESSAGE_CONTRACTS: MessageTable = {
   },
   'no-tag-class-mismatch': {
     tagMismatch: [
-      'The class name and the string given to `Tagged` differ, so logs and `name` disagree',
+      'The class name and the string given to `NamedError` differ, so logs and `name` disagree',
       'make the two equal',
     ],
     extendsError: [
       'A failure class extends an error class directly',
-      'Use `Tagged(name)` as the base class instead of the error class',
+      'Use `NamedError(name)` as the base class instead of the error class',
     ],
-    notTagged: ['This class still extends an Effect tagged error', 'Rewrite it to `Tagged(name)`'],
+    notTagged: [
+      'This class still extends an Effect tagged error',
+      'Rewrite it to `NamedError(name)`',
+    ],
     renameTag: [
-      'The string given to `Tagged` differs from the class name',
+      'The string given to `NamedError` differs from the class name',
       'Replace the string with the class name',
     ],
     extendTagged: [
-      'The class does not extend `Tagged`',
-      "Use `Tagged('<ClassName>')<{}>` as the base class",
+      'The class does not extend `NamedError`',
+      "Use `NamedError('<ClassName>')<{}>` as the base class",
     ],
   },
   'airlock-transient-safe': {
@@ -1214,7 +1224,7 @@ describe('catalogue H7 texts', () => {
 
   it('[DL-58] no-underscore-tag shows the class, the comparison and the recover key', () => {
     const fix = fixOf('no-underscore-tag', 'underscoreTag');
-    expect(fix).toContain("class NotFound extends Tagged('NotFound')<{ id: string }> {}");
+    expect(fix).toContain("class NotFound extends NamedError('NotFound')<{ id: string }> {}");
     expect(fix).toContain("`e.name === 'NotFound'`");
     expect(fix).toContain('key `recover` by `name`');
   });
@@ -1229,6 +1239,25 @@ describe('catalogue H7 texts', () => {
       expect(membersOf(preset)).toContain('no-unused-deps');
     }
     expect(registeredNames).toContain('no-unused-deps');
+  });
+
+  it('[DL-123] no-renamed-api is a built row in recommended, strict and migrate-from-effect with the renamedApi message', () => {
+    const row = rowOf('no-renamed-api');
+    expect(row).toMatchObject({
+      status: 'built',
+      kind: 'enforce',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'fix',
+      engine: 'L1',
+      presets: ['recommended', 'strict', 'migrate-from-effect'],
+    });
+    expect(Object.keys(row?.messages ?? {})).toEqual(['renamedApi']);
+    expect(row?.messages['renamedApi']?.fix).toMatch(/^Write /);
+    for (const preset of ['recommended', 'strict', 'migrate-from-effect'] as const) {
+      expect(membersOf(preset)).toContain('no-renamed-api');
+    }
+    expect(registeredNames).toContain('no-renamed-api');
   });
 
   it('[texts-only] severity, needs, fix, engine and letter of the other touched rows stay as before (exceptional)', () => {
@@ -1268,7 +1297,10 @@ describe('catalogue message contracts', () => {
       const expected = MESSAGE_CONTRACTS[id] ?? {};
       expect(Object.keys(found?.messages ?? {}).sort(), id).toEqual(Object.keys(expected).sort());
       for (const [messageId, [what, fix]] of Object.entries(expected)) {
-        expect(found?.messages[messageId], `${id}.${messageId}`).toEqual({ what, fix });
+        expect(found?.messages[messageId], `${id}.${messageId}`).toEqual({
+          what,
+          fix,
+        });
       }
     }
   });

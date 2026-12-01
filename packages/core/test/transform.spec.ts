@@ -335,7 +335,7 @@ Feature: core/transform
 
   @B-Config-coreother01-08 @upstream:Config.test.ts:318 @upstream:Config.test.ts:358
   Scenario: a handler runs for a missing key and for an invalid value
-    Given a local `class ConfigProblem extends Tagged('ConfigProblem')<{ path: string; reason: 'missing' | 'invalid' }>` whose message names the path
+    Given a local `class ConfigProblem extends NamedError('ConfigProblem')<{ path: string; reason: 'missing' | 'invalid' }>` whose message names the path
     And `readKey('PORT', env)` is an op failing with ConfigProblem
     When `orElse(readKey('PORT', {}), (error) => 'default for ' + error.message)` is run
     Then the handler received the ConfigProblem with reason 'missing' and the result is `ok` with a text containing 'PORT'
@@ -469,7 +469,7 @@ import { describe, expect, it } from '@rstest/core';
 import { op } from '../src/op.ts';
 import { ok } from '../src/result.ts';
 import { run } from '../src/run.ts';
-import { Tagged } from '../src/tagged.ts';
+import { NamedError } from '../src/named-error.ts';
 import { map, mapError, orElse, tap } from '../src/transform.ts';
 import type { Result } from '../src/result.ts';
 import type { Op, RunContext } from '../src/types.ts';
@@ -538,7 +538,7 @@ const waitsForAbort = (): Op<never> =>
       }),
   );
 
-class ConfigProblem extends Tagged('ConfigProblem')<{
+class ConfigProblem extends NamedError('ConfigProblem')<{
   path: string;
   reason: 'missing' | 'invalid';
   message: string;
@@ -551,12 +551,20 @@ const readKey = (name: string, env: Env): Op<string, ConfigProblem> =>
     const value = env[name];
     if (value === undefined) {
       return fail(
-        new ConfigProblem({ path: name, reason: 'missing', message: `config ${name} is missing` }),
+        new ConfigProblem({
+          path: name,
+          reason: 'missing',
+          message: `config ${name} is missing`,
+        }),
       );
     }
     if (!/^\d+$/.test(value)) {
       return fail(
-        new ConfigProblem({ path: name, reason: 'invalid', message: `config ${name} is invalid` }),
+        new ConfigProblem({
+          path: name,
+          reason: 'invalid',
+          message: `config ${name} is invalid`,
+        }),
       );
     }
     return Promise.resolve(value);
@@ -634,7 +642,11 @@ describe('core/transform', () => {
             (
               await run(
                 map(returns(7), function (this: unknown, _a: number, b?: unknown, c?: unknown) {
-                  seen.push({ args: arguments.length, self: this, extras: [b, c] });
+                  seen.push({
+                    args: arguments.length,
+                    self: this,
+                    extras: [b, c],
+                  });
                   return 1;
                 }),
                 {},
@@ -646,7 +658,11 @@ describe('core/transform', () => {
             (
               await run(
                 tap(returns(7), function (this: unknown, _a: number, b?: unknown) {
-                  seen.push({ args: arguments.length, self: this, extras: [b] });
+                  seen.push({
+                    args: arguments.length,
+                    self: this,
+                    extras: [b],
+                  });
                   return 1;
                 }),
                 {},
@@ -658,7 +674,11 @@ describe('core/transform', () => {
             (
               await run(
                 mapError(failsWith('x'), function (this: unknown, _a: string, b?: unknown) {
-                  seen.push({ args: arguments.length, self: this, extras: [b] });
+                  seen.push({
+                    args: arguments.length,
+                    self: this,
+                    extras: [b],
+                  });
                   return 'y';
                 }),
                 {},
@@ -672,7 +692,11 @@ describe('core/transform', () => {
                 orElse(
                   failsWith('x'),
                   function (this: unknown, _a: string, b?: unknown, c?: unknown, d?: unknown) {
-                    seen.push({ args: arguments.length, self: this, extras: [b, c, d] });
+                    seen.push({
+                      args: arguments.length,
+                      self: this,
+                      extras: [b, c, d],
+                    });
                     return 'y';
                   },
                 ),
@@ -742,7 +766,12 @@ describe('core/transform', () => {
   });
 
   const bothRows = [
-    { source: 'returns 3', fCalls: 1, gCalls: 0, expected: { kind: 'ok', value: 6 } },
+    {
+      source: 'returns 3',
+      fCalls: 1,
+      gCalls: 0,
+      expected: { kind: 'ok', value: 6 },
+    },
     {
       source: "fails with 'bad'",
       fCalls: 0,
@@ -763,8 +792,8 @@ describe('core/transform', () => {
   }
 
   it('[B-Effect-coreconc01-82] a per-tag tap recipe built on mapError runs only for its tag', async () => {
-    class NotFound extends Tagged('A') {}
-    class Denied extends Tagged('B') {}
+    class NotFound extends NamedError('A') {}
+    class Denied extends NamedError('B') {}
     const seen: string[] = [];
     const recipe = <E>(sub: Op<never, E>): Op<never, E> =>
       mapError(sub, (e) => {
@@ -988,7 +1017,11 @@ describe('core/transform', () => {
 
   // The folding recipe: re-based so the handler returns a plain value.
   const foldRows = [
-    { sub: "returns 'a'", build: (): Op<string, unknown> => returns('a'), value: 'got a' },
+    {
+      sub: "returns 'a'",
+      build: (): Op<string, unknown> => returns('a'),
+      value: 'got a',
+    },
     {
       sub: "fails with 'bad'",
       build: (): Op<string, unknown> => failsWith<unknown>('bad'),
@@ -1173,9 +1206,15 @@ describe('core/transform', () => {
     ) => unknown;
   }[] = [
     { expression: 'map(source, f)', build: (source, f) => map(source, f) },
-    { expression: 'mapError(source, f)', build: (source, f) => mapError(source, f) },
+    {
+      expression: 'mapError(source, f)',
+      build: (source, f) => mapError(source, f),
+    },
     { expression: 'tap(source, f)', build: (source, f) => tap(source, f) },
-    { expression: 'orElse(source, f)', build: (source, f) => orElse(source, f) },
+    {
+      expression: 'orElse(source, f)',
+      build: (source, f) => orElse(source, f),
+    },
     {
       expression: 'map(orElse(mapError(source, g), f), h)',
       build: (source, f, g, h) => map(orElse(mapError(source, g), f), h),
@@ -1316,7 +1355,9 @@ describe('core/transform', () => {
       const reason = { why: 'R' };
       const controller = new AbortController();
       const callback = spy((v: unknown) => v);
-      const pending = settle(wrap(waitsForAbort(), callback.fn), { signal: controller.signal });
+      const pending = settle(wrap(waitsForAbort(), callback.fn), {
+        signal: controller.signal,
+      });
       await flush();
       controller.abort(reason);
       const outcome = await pending;
@@ -1386,7 +1427,10 @@ describe('core/transform', () => {
     readonly build: () => Op<unknown, unknown>;
   }[] = [
     { name: 'tap', build: () => tap(returns(1), () => Promise.reject(boom)) },
-    { name: 'orElse', build: () => orElse(failsWith('e'), () => Promise.reject(boom)) },
+    {
+      name: 'orElse',
+      build: () => orElse(failsWith('e'), () => Promise.reject(boom)),
+    },
   ];
   for (const row of rejectedRows) {
     it(`[B-Result-coreother04-06] a rejection inside an asynchronous callback is a defect (${row.name})`, async () => {
@@ -1403,7 +1447,9 @@ describe('core/transform', () => {
       return 2;
     });
     const f2 = spy((n: number) => n);
-    const outcome = await settle(map(map(returns(1), f1.fn), f2.fn), { signal: controller.signal });
+    const outcome = await settle(map(map(returns(1), f1.fn), f2.fn), {
+      signal: controller.signal,
+    });
     expect(f1.calls.length).toBe(1);
     expect(f2.calls.length).toBe(0);
     expect(outcome).toEqual({ kind: 'aborted', reason: 'stop' });

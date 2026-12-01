@@ -4,7 +4,7 @@
 Source: T-148, rewritten by T-623 (phase 3, wave P3-A). No ledger rows. Driven by G2 5.1 (core row) minus the wave B items, REPLAN section 5 "core/index", `docs/architecture/phase2/core.examples.ts` (examples ex1 to ex6, re-stated for the phase 3 call shapes) and the PR 55 import shape.
 Tags used instead of `@B-...`: `@surface`, `@example:exN`, `@smoke`. Decisions: `@D-26` (flat named exports, `@core-A9` root `.` only; subpaths per package belong to the kit, DL-30), `@D-36` (types do not count), `@D-13` / DL-36 (Node 24 or newer, no polyfill), QG-01 (60 or fewer runtime exports), QG-08, CC-15 (named default constants), DL-27 (never throws, `runOrThrow` and `OpFailure` dropped), DL-29 (`fromPromise` dropped, `airlock` replaces it), DV-01. Flags: DV-10 and DV-11 names kept (`all` concurrent by default, `race` first to settle, `any` first success); D-02 `asResult` kept (beta); V-26 `DEFAULT_RELEASE_DEADLINE_MS` kept until the rename pass.
 Test support assumed (RED-SPEC): a manual clock, local fakes `Db`, `Payments`, `Conn`, a local op `decodeUser(row)` standing in for the schema package, a local identity wrapper `traced(name, op)` standing in for the tracing package, and a child-process helper that spawns `process.execPath`.
-The runtime name list (25, wave A plus `unwrap` from DL-62 plus `idempotent` from T-1324): DEFAULT_RELEASE_DEADLINE_MS, Tagged, Timeout, airlock, all, allSettled, any, asResult, err, idempotent, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unwrap.
+The runtime name list (25, wave A plus `unwrap` from DL-62 plus `idempotent` from T-1324): DEFAULT_RELEASE_DEADLINE_MS, NamedError, Timeout, airlock, all, allSettled, any, asResult, err, idempotent, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unwrap.
 Left out on purpose (wave B, each unit extends this list in its own RED-SPEC): scope, yieldNow, liveOps, AbandonedWork, abandonAfter and the wave B `airlock` transient option. Removed for good: runOrThrow, OpFailure, fromPromise, TYPED_FAILURE_MESSAGE, and the internal START_SETTLE_TURNS.
 Every Then line about a run uses the outcome forms: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }`, `{ kind: 'aborted', reason }`; `run` never rejects.
 
@@ -20,7 +20,7 @@ Feature: core/index
   @surface @D-26 @core-A9 @QG-01 @phase3
   Scenario: the entry exports exactly the 25 runtime names
     When Object.keys of the namespace of "../src/index.ts" is read and sorted
-    Then it equals the sorted list: DEFAULT_RELEASE_DEADLINE_MS, Tagged, Timeout, airlock, all, allSettled, any, asResult, err, idempotent, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unwrap
+    Then it equals the sorted list: DEFAULT_RELEASE_DEADLINE_MS, NamedError, Timeout, airlock, all, allSettled, any, asResult, err, idempotent, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unwrap
     And the list has length 25 and is at most 60 (QG-01)
 
   @surface @DL-27 @DL-29 @CF-02 @CF-03 @phase3
@@ -79,8 +79,8 @@ Feature: core/index
 
   @surface @D-36 @core-A12 @phase3
   Scenario: classes are real classes
-    Then Timeout and the result of Tagged("X") can be used with new, and instances are Error instances
-    And a Tagged subclass has name "X"
+    Then Timeout and the result of NamedError("X") can be used with new, and instances are Error instances
+    And a NamedError subclass has name "X"
 
   @surface @D-36 @phase3
   Scenario: type-only names are not runtime keys
@@ -106,7 +106,7 @@ Feature: core/index
 
   @surface @D-26 @core-A9 @phase3
   Scenario: PR 55 style import works with the phase 3 names
-    Given the import line "import { op, run, airlock, recover, timeout, all, Tagged } from '../src/index.ts'"
+    Given the import line "import { op, run, airlock, recover, timeout, all, NamedError } from '../src/index.ts'"
     Then all seven names are defined and callable
     And importing "../src/index.ts" with the names fromPromise or runOrThrow gives undefined for them (a type error in the spec's type check)
 
@@ -122,7 +122,7 @@ Feature: core/index
   @example:ex1 @D-30 @D-36 @DL-27 @phase3
   Scenario: ex1 declared errors and deps, recover removes the handled tag
     Given a fake Db whose query returns [{ id: "42", admin: false }] for id "42", [] for id "none", and rejects with Error("down") for id "boom"
-    And NotFound, DbError, Forbidden are Tagged classes, loadUser(id) is the example op (its Db call goes through an airlock whose classify makes a DbError), decodeUser is a local op that returns the row when it has string id and boolean admin
+    And NotFound, DbError, Forbidden are NamedError classes, loadUser(id) is the example op (its Db call goes through an airlock whose classify makes a DbError), decodeUser is a local op that returns the row when it has string id and boolean admin
     And adminPage("42") fails with Forbidden when user.admin is false and otherwise returns { user, at: now() }
     And page = recover(adminPage(id), { Forbidden: () => "/login" })
     When run(page, { db }) runs for id "42"
@@ -314,7 +314,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import {
   DEFAULT_RELEASE_DEADLINE_MS,
-  Tagged,
+  NamedError,
   Timeout,
   airlock,
   all,
@@ -338,7 +338,7 @@ const CHILD_TIMEOUT_MS = 30000;
 
 const WAVE_A_NAMES = [
   'DEFAULT_RELEASE_DEADLINE_MS',
-  'Tagged',
+  'NamedError',
   'Timeout',
   'airlock',
   'all',
@@ -417,9 +417,9 @@ function isUserRow(row: unknown): row is User {
 }
 
 function errors() {
-  class NotFound extends Tagged('NotFound')<{ readonly id: string }> {}
-  class DbError extends Tagged('DbError')<{ readonly cause: unknown }> {}
-  class Forbidden extends Tagged('Forbidden') {}
+  class NotFound extends NamedError('NotFound')<{ readonly id: string }> {}
+  class DbError extends NamedError('DbError')<{ readonly cause: unknown }> {}
+  class Forbidden extends NamedError('Forbidden') {}
   return { NotFound, DbError, Forbidden };
 }
 
@@ -454,13 +454,14 @@ function userFixtures() {
       },
     );
   const adminPage = (id: string) =>
-    op<{ errors: NotFoundError | DbFailure | ForbiddenError; deps: { db: Db } }>('adminPage')(
-      async ({ use, fail, now }) => {
-        const user = await use(loadUser(id));
-        if (!user.admin) return fail(new Forbidden());
-        return { user, at: now() };
-      },
-    );
+    op<{
+      errors: NotFoundError | DbFailure | ForbiddenError;
+      deps: { db: Db };
+    }>('adminPage')(async ({ use, fail, now }) => {
+      const user = await use(loadUser(id));
+      if (!user.admin) return fail(new Forbidden());
+      return { user, at: now() };
+    });
   const page = (id: string) => recover(adminPage(id), { Forbidden: () => '/login' as const });
   return { NotFound, DbError, Forbidden, loadUser, adminPage, page };
 }
@@ -536,7 +537,7 @@ describe('core/index', () => {
     const timeoutError = new Timeout({ ms: 5 });
     expect(timeoutError).toBeInstanceOf(Error);
     expect(timeoutError).toBeInstanceOf(Timeout);
-    class X extends Tagged('X') {}
+    class X extends NamedError('X') {}
     const instance = new X();
     expect(instance).toBeInstanceOf(Error);
     expect(instance.name).toBe('X');
@@ -604,13 +605,16 @@ describe('core/index', () => {
     ]);
     expect(child.stderr).toBe('');
     expect(child.status).toBe(0);
-    const report = JSON.parse(child.stdout) as { count: number; active: string[] };
+    const report = JSON.parse(child.stdout) as {
+      count: number;
+      active: string[];
+    };
     expect(report.active).not.toContain('Timeout');
     expect(report.active).not.toContain('Immediate');
   });
 
   it('[new] PR 55 style import works with the phase 3 names', async () => {
-    for (const fn of [op, run, airlock, recover, timeout, all, Tagged]) {
+    for (const fn of [op, run, airlock, recover, timeout, all, NamedError]) {
       expect(typeof fn).toBe('function');
     }
     const ns = await import('../src/index.ts');
@@ -643,9 +647,15 @@ describe('core/index', () => {
       none: [],
       boom: new Error('down'),
     });
-    expect(await run(page('42'), { db })).toEqual({ kind: 'ok', value: '/login' });
+    expect(await run(page('42'), { db })).toEqual({
+      kind: 'ok',
+      value: '/login',
+    });
     const missing = await run(page('none'), { db });
-    expect(missing).toEqual({ kind: 'failure', error: new NotFound({ id: 'none' }) });
+    expect(missing).toEqual({
+      kind: 'failure',
+      error: new NotFound({ id: 'none' }),
+    });
     if (missing.kind === 'failure') expect(missing.error).toBeInstanceOf(NotFound);
     const boom = await run(page('boom'), { db });
     expect(boom.kind).toBe('failure');
@@ -657,7 +667,9 @@ describe('core/index', () => {
 
   it('[new] ex1 a row of the wrong shape is a defect, not a typed failure', async () => {
     const { page } = userFixtures();
-    const outcome = await run(page('bad'), { db: fakeDb({ bad: [{ id: 7 }] }) });
+    const outcome = await run(page('bad'), {
+      db: fakeDb({ bad: [{ id: 7 }] }),
+    });
     expect(outcome.kind).toBe('defect');
     if (outcome.kind === 'defect') {
       expect(outcome.defect).toBeInstanceOf(Error);
@@ -673,7 +685,10 @@ describe('core/index', () => {
       { db: fakeDb({ '1': [{ id: '1', admin: true }] }) },
       { clock },
     );
-    expect(outcome).toEqual({ kind: 'ok', value: { user: { id: '1', admin: true }, at: 1000 } });
+    expect(outcome).toEqual({
+      kind: 'ok',
+      value: { user: { id: '1', admin: true }, at: 1000 },
+    });
   });
 
   describe('ex2 the edge switches on the outcome kind', () => {
@@ -790,12 +805,18 @@ describe('core/index', () => {
       refund(chargeId: string): Promise<void>;
     }
     function ex3() {
-      class ChargeFailed extends Tagged('ChargeFailed')<{ readonly cause: unknown }> {}
-      class OutOfStock extends Tagged('OutOfStock')<{ readonly sku: string }> {}
+      class ChargeFailed extends NamedError('ChargeFailed')<{
+        readonly cause: unknown;
+      }> {}
+      class OutOfStock extends NamedError('OutOfStock')<{
+        readonly sku: string;
+      }> {}
       type ChargeFailure = InstanceType<typeof ChargeFailed>;
       type Stock = InstanceType<typeof OutOfStock>;
       const refunds: string[] = [];
-      const chargeCall = airlock({ classify: (cause) => new ChargeFailed({ cause }) });
+      const chargeCall = airlock({
+        classify: (cause) => new ChargeFailed({ cause }),
+      });
       const charge = (orderId: string) =>
         op<{ errors: ChargeFailure; deps: { pay: Payments } }>('charge')(async ({ deps, use }) =>
           use(chargeCall((signal) => deps.pay.charge(orderId, { signal }))),
@@ -834,7 +855,15 @@ describe('core/index', () => {
           if (r.kind !== 'ok') throw new Error(`unexpected ${r.kind}`);
           return { paid: true as const, chargeId: r.value };
         });
-      return { ChargeFailed, OutOfStock, refunds, pay, placeOrder, tryCharge, charge };
+      return {
+        ChargeFailed,
+        OutOfStock,
+        refunds,
+        pay,
+        placeOrder,
+        tryCharge,
+        charge,
+      };
     }
 
     it('[new] ex3 placeOrder compensates with a refund when reserve fails', async () => {
@@ -847,7 +876,10 @@ describe('core/index', () => {
         ),
         { pay },
       );
-      expect(outcome).toEqual({ kind: 'failure', error: new OutOfStock({ sku: 's1' }) });
+      expect(outcome).toEqual({
+        kind: 'failure',
+        error: new OutOfStock({ sku: 's1' }),
+      });
       expect(refunds).toEqual(['ch-1']);
     });
 
@@ -887,7 +919,10 @@ describe('core/index', () => {
         placeOrder('o1', () => op('index-884')(async () => undefined)),
         { pay },
       );
-      expect(outcome).toEqual({ kind: 'ok', value: { orderId: 'o1', chargeId: 'ch-1' } });
+      expect(outcome).toEqual({
+        kind: 'ok',
+        value: { orderId: 'o1', chargeId: 'ch-1' },
+      });
       expect(refunds).toEqual([]);
     });
 
@@ -902,8 +937,14 @@ describe('core/index', () => {
       '[new] ex3 tryCharge turns the typed failure into data: %s',
       async (_label, behave, value) => {
         const { tryCharge } = ex3();
-        const pay: Payments = { charge: behave, refund: () => Promise.resolve() };
-        expect(await run(tryCharge('o1'), { pay })).toEqual({ kind: 'ok', value });
+        const pay: Payments = {
+          charge: behave,
+          refund: () => Promise.resolve(),
+        };
+        expect(await run(tryCharge('o1'), { pay })).toEqual({
+          kind: 'ok',
+          value,
+        });
       },
     );
 
@@ -928,7 +969,12 @@ describe('core/index', () => {
       const { NotFound } = errors();
       type NotFoundError = InstanceType<typeof NotFound>;
       type DbFailure = InstanceType<ReturnType<typeof errors>['DbError']>;
-      const log = { inFlight: 0, peak: 0, stopped: [] as string[], aborted: [] as string[] };
+      const log = {
+        inFlight: 0,
+        peak: 0,
+        stopped: [] as string[],
+        aborted: [] as string[],
+      };
       const loadUser = (id: string, ms: number | undefined = delays[id]) =>
         op<{ errors: NotFoundError | DbFailure }>('index-930')(async ({ sleep, signal, fail }) => {
           log.inFlight += 1;
@@ -989,7 +1035,10 @@ describe('core/index', () => {
       const { NotFound, log, dashboard } = ex4({ a: 100, c: 100 });
       const clock = manualClock();
       const outcome = await run(dashboard(['a', 'b-fails', 'c']), {}, { clock });
-      expect(outcome).toEqual({ kind: 'failure', error: new NotFound({ id: 'b-fails' }) });
+      expect(outcome).toEqual({
+        kind: 'failure',
+        error: new NotFound({ id: 'b-fails' }),
+      });
       expect(log.aborted.sort()).toEqual(['a', 'c']);
     });
 
@@ -1011,8 +1060,12 @@ describe('core/index', () => {
       close(): Promise<void>;
     }
     function ex5(dial: (signal: AbortSignal) => Promise<Conn>) {
-      class ConnectFailed extends Tagged('ConnectFailed')<{ readonly cause: unknown }> {}
-      const connect = airlock({ classify: (cause) => new ConnectFailed({ cause }) })(dial);
+      class ConnectFailed extends NamedError('ConnectFailed')<{
+        readonly cause: unknown;
+      }> {}
+      const connect = airlock({
+        classify: (cause) => new ConnectFailed({ cause }),
+      })(dial);
       const countUsers = op<{ errors: InstanceType<typeof ConnectFailed> }>('countUsers')(async ({
         use,
         signal,
@@ -1090,7 +1143,10 @@ describe('core/index', () => {
       return now() - started;
     });
     const began = performance.now();
-    expect(await run(poll, {}, { clock })).toEqual({ kind: 'ok', value: 300000 });
+    expect(await run(poll, {}, { clock })).toEqual({
+      kind: 'ok',
+      value: 300000,
+    });
     expect(performance.now() - began).toBeLessThan(1000);
   });
 

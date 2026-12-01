@@ -1744,6 +1744,18 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
+    id: 'no-renamed-api',
+    goal: 'A public name that core has renamed is rewritten to its new name (DL-123)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'fix',
+    letter: 'R',
+    messages: {
+      renamedApi: ['`{{from}}` is the old name of `{{to}}`', 'Write `{{to}}`'],
+    },
+    status: 'built',
+  }),
+  plan({
     id: 'no-underscore-tag',
     goal: 'The `name` field, not `_tag`, tells errors apart (⚑ LB-02, DL-58)',
     severity: 'error',

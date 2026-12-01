@@ -35,7 +35,7 @@ Feature: every better-effect name a fixer writes is aliased when the file declar
     Then the output calls `opOp<...>` and `provideOp`
 
   Scenario: the cache, schedule and tagged error names are aliased
-    Given a file that declares `memo`, `retry`, `repeat`, `exponential`, `idempotent` or `Tagged`
+    Given a file that declares `memo`, `retry`, `repeat`, `exponential`, `idempotent` or `NamedError`
     When Cache.make, Effect.retry (also over a deadline), Effect.repeat, Schedule.exponential or Data.TaggedError is fixed
     Then the output calls `memoOp`, `retryOp`, `repeatOp`, `exponentialOp`, `idempotentOp` or `TaggedOp`
 
@@ -516,16 +516,16 @@ const scheduleInvalid: InvalidCase[] = [
 
 const taggedErrorInvalid: InvalidCase[] = [
   {
-    name: '[T-1339] Tagged',
+    name: '[T-1339] NamedError',
     code: lines(
       "import { Data } from 'effect';",
-      'const Tagged = 1;',
+      'const NamedError = 1;',
       "export class NotFound extends Data.TaggedError('NotFound')<{ id: string }> {}",
     ),
     errors: [report('autoTaggedError')],
     output: lines(
       "import { Data } from 'effect';",
-      'const Tagged = 1;',
+      'const NamedError = 1;',
       "export class NotFound extends TaggedOp('NotFound')<{ id: string }> {}",
     ),
     filename: FILENAME,
@@ -755,17 +755,41 @@ const importsInvalid: InvalidCase[] = [
       'export const out = [mapOp(a), allOp(b), retryOp(c), memoOp(d), wireOp(e), fakeClockOp(f), expectOkOp(g), TaggedOp(h)];',
     ),
     errors: [
-      report('autoAddImport', { name: 'map as mapOp', source: '@better-effect/core' }),
-      report('autoAddImport', { name: 'all as allOp', source: '@better-effect/core' }),
-      report('autoAddImport', { name: 'retry as retryOp', source: '@better-effect/schedule' }),
-      report('autoAddImport', { name: 'memo as memoOp', source: '@better-effect/cache' }),
-      report('autoAddImport', { name: 'wire as wireOp', source: '@better-effect/wire' }),
-      report('autoAddImport', { name: 'fakeClock as fakeClockOp', source: '@better-effect/test' }),
-      report('autoAddImport', { name: 'expectOk as expectOkOp', source: '@better-effect/test' }),
-      report('autoAddImport', { name: 'Tagged as TaggedOp', source: '@better-effect/core' }),
+      report('autoAddImport', {
+        name: 'map as mapOp',
+        source: '@better-effect/core',
+      }),
+      report('autoAddImport', {
+        name: 'all as allOp',
+        source: '@better-effect/core',
+      }),
+      report('autoAddImport', {
+        name: 'retry as retryOp',
+        source: '@better-effect/schedule',
+      }),
+      report('autoAddImport', {
+        name: 'memo as memoOp',
+        source: '@better-effect/cache',
+      }),
+      report('autoAddImport', {
+        name: 'wire as wireOp',
+        source: '@better-effect/wire',
+      }),
+      report('autoAddImport', {
+        name: 'fakeClock as fakeClockOp',
+        source: '@better-effect/test',
+      }),
+      report('autoAddImport', {
+        name: 'expectOk as expectOkOp',
+        source: '@better-effect/test',
+      }),
+      report('autoAddImport', {
+        name: 'NamedError as TaggedOp',
+        source: '@better-effect/core',
+      }),
     ],
     output: lines(
-      "import { Tagged as TaggedOp, all as allOp, map as mapOp } from '@better-effect/core';",
+      "import { NamedError as TaggedOp, all as allOp, map as mapOp } from '@better-effect/core';",
       "import { retry as retryOp } from '@better-effect/schedule';",
       "import { memo as memoOp } from '@better-effect/cache';",
       "import { wire as wireOp } from '@better-effect/wire';",

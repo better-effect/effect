@@ -55,7 +55,7 @@ import { settle } from '../src/outcome.ts';
 import { any, race } from '../src/race-any.ts';
 import { resource } from '../src/resource.ts';
 import { run } from '../src/run.ts';
-import { Tagged } from '../src/tagged.ts';
+import { NamedError } from '../src/named-error.ts';
 import type { Op } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import { manualClock } from './support/manual-clock.ts';
@@ -64,7 +64,7 @@ import { untilAborted } from './support/ops.ts';
 const boom = new Error('boom');
 const gone = new Error('gone');
 
-class Busy extends Tagged('Busy')<{ cause: unknown }> {
+class Busy extends NamedError('Busy')<{ cause: unknown }> {
   readonly transient = true as const;
 }
 
@@ -108,8 +108,14 @@ describe('core/src characterization (T-1241)', () => {
   });
 
   it('race and any treat a producer that throws first as a defect', async () => {
-    expect(await run(race(throwingProducer([])))).toEqual({ kind: 'defect', defect: boom });
-    expect(await run(any(throwingProducer([])))).toEqual({ kind: 'defect', defect: boom });
+    expect(await run(race(throwingProducer([])))).toEqual({
+      kind: 'defect',
+      defect: boom,
+    });
+    expect(await run(any(throwingProducer([])))).toEqual({
+      kind: 'defect',
+      defect: boom,
+    });
   });
 
   it('any aborts the started op when the producer throws later', async () => {
@@ -207,7 +213,11 @@ describe('core/src characterization (T-1241)', () => {
     );
     controller.abort('halt');
     gate.resolve(undefined);
-    expect(await pending).toEqual({ kind: 'defect', defect: thrown, errors: ['halt'] });
+    expect(await pending).toEqual({
+      kind: 'defect',
+      defect: thrown,
+      errors: ['halt'],
+    });
   });
 
   it('resource keeps the abort reason when the release after an aborted acquire throws', async () => {
@@ -227,6 +237,10 @@ describe('core/src characterization (T-1241)', () => {
     );
     controller.abort('halt');
     gate.resolve(undefined);
-    expect(await pending).toEqual({ kind: 'defect', defect: thrown, errors: ['halt'] });
+    expect(await pending).toEqual({
+      kind: 'defect',
+      defect: thrown,
+      errors: ['halt'],
+    });
   });
 });

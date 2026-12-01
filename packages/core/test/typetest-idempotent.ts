@@ -39,7 +39,7 @@ Unit tests are generated from this BDD description.
 import { idempotent } from '../src/idempotent.ts';
 import type { Idempotent } from '../src/idempotent.ts';
 import { timeout } from '../src/timeout.ts';
-import type { Timeout } from '../src/tagged.ts';
+import type { Timeout } from '../src/named-error.ts';
 import type { Op } from '../src/types.ts';
 import {
   expectAssignable,

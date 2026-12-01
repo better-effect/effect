@@ -488,7 +488,7 @@ Scenario: modernize does not offer the change when the fake error is also raised
   Then it reports `suggestRetryOnValue` without a suggestion and the guide link explains the manual step
 ```
 ```ts
-class Retryable extends Tagged('Retryable') {}
+class Retryable extends NamedError('Retryable') {}
 const a = op<{ errors: Retryable }>()(async ({ fail }) => fail(new Retryable()));
 const b = op<{ errors: Retryable }>()(async ({ fail }) => fail(new Retryable()));
 export const out = recover(retry(a, { times: 1, delay: 5, retryOnError: () => true }), { Retryable: () => 0 });
@@ -1133,7 +1133,7 @@ const invalid: InvalidCase[] = [
     name: '[migrate-schedule] modernize does not offer the change when the fake error is also raised elsewhere',
     code: withHeader(
       lines(
-        "class Retryable extends Tagged('Retryable') {}",
+        "class Retryable extends NamedError('Retryable') {}",
         'const a = op<{ errors: Retryable }>()(async ({ fail }) => fail(new Retryable()));',
         'const b = op<{ errors: Retryable }>()(async ({ fail }) => fail(new Retryable()));',
         'export const out = recover(retry(a, { times: 1, delay: 5, retryOnError: () => true }), { Retryable: () => 0 });',

@@ -407,6 +407,7 @@ The built rules of the preset migrate-from-effect.
 | `no-platform-duplicate` | `{{name}}` from `{{module}}` duplicates a function the platform already has | use `{{platform}}` | error | recommended, strict, migrate-from-effect |
 | `no-promise-all-in-op` | `Promise.all`, `allSettled`, `race` or `any` inside an op leaves losers running and loses typed failures<br>Run the ops through the core combinator instead of the `Promise` one | Use `await use(all([...]))` (or `allSettled`, `race`, `any`)<br>Replace the call with `use(<combinator>([...]))` of the matching core combinator | warn | recommended, strict, migrate-from-effect |
 | `no-raw-throwing-call` | A third-party call inside an op does not go through an airlock, so its errors arrive untyped | Wrap it with the library's airlock, or create `airlocks/<lib>.ts` | warn | recommended, strict, migrate-from-effect |
+| `no-renamed-api` | `{{from}}` is the old name of `{{to}}` | Write `{{to}}` | error | recommended, strict, migrate-from-effect |
 | `no-result-in-factory` | A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself | Return the value, or raise a typed failure through the factory context `fail` | error | recommended, strict, migrate-from-effect |
 | `no-shared-op-state` | An op writes to state that outlives one run, so a retry or a memo re-run sees half-finished data | keep the state inside the op body, or put it in a handle created in a `wire` factory | warn | recommended, strict, migrate-from-effect |
 | `no-signal-swallow` | This catch or ignored result eats an abort, so a cancelled run carries on as if nothing happened<br>Rethrow the abort before the catch block handles the error | Rethrow the abort, or move the recovery into `recover` or `orElse`<br>Add a check of the run signal that rethrows the error as the first statement of the catch block | warn | recommended, strict, migrate-from-effect |
@@ -1272,6 +1273,10 @@ Concurrency inside ops uses typed combinators (G5). Severity: warn. Fix: Use `aw
 ### rule-no-raw-throwing-call
 
 Third-party calls go through an airlock (G1). Severity: warn. Fix: Wrap it with the library's airlock, or create `airlocks/<lib>.ts`.
+
+### rule-no-renamed-api
+
+A public name that core has renamed is rewritten to its new name (DL-123). Severity: error. Fix: Write `{{to}}`.
 
 ### rule-no-result-in-factory
 

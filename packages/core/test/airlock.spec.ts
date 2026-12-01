@@ -7,7 +7,7 @@ Governing rules: DL-16, DL-29, CC-17 (module shape, call site, explicit exported
 Deferred to wave B (T-652 to T-654): `transient: [...]` and the default retry. This unit has no `transient` option and no retry; a failed call is classified once.
 Flags: Q-RP-07 (after an abort the airlock waits for the call to settle, then ends `aborted`; Effect abandons the promise instead, so the old row B-Effect-coreconc01-61 "settles at once without waiting" is inverted); DV-14 transient default is a user-owned open item, not decided here.
 Test support assumed (RED-SPEC): `deferred()` (a promise plus resolve and reject handles), `gate()`, a counting AbortController subclass, an abort-listener counter around a signal, an unhandled-rejection probe collecting process-level "unhandledRejection" events. Every call that ignores its signal is released by a deferred or gate that the scenario resolves or rejects itself before it ends, so no spec can hang.
-Fixtures: class PgError union members `class ConnectionLost extends Tagged('ConnectionLost')<{ cause: unknown }> {}` and `class QueryFailed extends Tagged('QueryFailed')<{ cause: unknown }> {}`; `type PgError = ConnectionLost | QueryFailed`; `classify = (thrown) => new QueryFailed({ cause: thrown })` unless a scenario says otherwise.
+Fixtures: class PgError union members `class ConnectionLost extends NamedError('ConnectionLost')<{ cause: unknown }> {}` and `class QueryFailed extends NamedError('QueryFailed')<{ cause: unknown }> {}`; `type PgError = ConnectionLost | QueryFailed`; `classify = (thrown) => new QueryFailed({ cause: thrown })` unless a scenario says otherwise.
 
 ```gherkin
 @core @airlock
@@ -66,7 +66,7 @@ Feature: core/airlock
       | undefined                          |
       | null                               |
       | 0                                  |
-      | a Tagged error instance            |
+      | a NamedError error instance            |
       | a plain object { code: 1 }         |
 
   @B-Effect-coreconc01-12 @S-core-07 @DL-29 @phase3 @upstream:Effect.test.ts:681
@@ -189,7 +189,7 @@ Feature: core/airlock
 
   @B-Config-coreother01-19 @DL-29 @phase3 @upstream:Config.test.ts:120
   Scenario: a pending source read that is aborted ends aborted, not as a failure
-    Given a source function read through an airlock whose classify would turn any failure into a ConfigError-like Tagged failure
+    Given a source function read through an airlock whose classify would turn any failure into a ConfigError-like NamedError failure
     And the source stays pending until its signal aborts and then rejects with signal.reason, recording the signal it received
     When the run has started and its controller aborts with reason R
     Then the run resolves { kind: 'aborted', reason: R } and not a failure
@@ -259,17 +259,17 @@ import { airlock } from '../src/airlock.ts';
 import type { Airlock } from '../src/airlock.ts';
 import { op } from '../src/op.ts';
 import { run } from '../src/run.ts';
-import { Tagged } from '../src/tagged.ts';
+import { NamedError } from '../src/named-error.ts';
 import type { Op } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import { expectType, typeOnly } from './support/expect-type.ts';
 import { abortListenerCount } from './support/listeners.ts';
 import { flush, spy, untilAborted } from './support/ops.ts';
 
-class ConnectionLost extends Tagged('ConnectionLost')<{ cause: unknown }> {}
-class QueryFailed extends Tagged('QueryFailed')<{ cause: unknown }> {}
-class AwsCallFailed extends Tagged('AwsCallFailed')<{ cause: unknown }> {}
-class Unrelated extends Tagged('Unrelated')<{ cause: unknown }> {}
+class ConnectionLost extends NamedError('ConnectionLost')<{ cause: unknown }> {}
+class QueryFailed extends NamedError('QueryFailed')<{ cause: unknown }> {}
+class AwsCallFailed extends NamedError('AwsCallFailed')<{ cause: unknown }> {}
+class Unrelated extends NamedError('Unrelated')<{ cause: unknown }> {}
 type PgError = ConnectionLost | QueryFailed;
 
 const toQueryFailed = (thrown: unknown): QueryFailed => new QueryFailed({ cause: thrown });
@@ -323,13 +323,20 @@ describe('core/airlock', () => {
   it('[B-Effect-coreconc01-12] a resolved call ends ok with the value and classify is not called', async () => {
     const classify = spy(toQueryFailed);
     const pg = airlock({ classify: classify.fn });
-    expect(await run(pg(() => Promise.resolve(5)))).toEqual({ kind: 'ok', value: 5 });
+    expect(await run(pg(() => Promise.resolve(5)))).toEqual({
+      kind: 'ok',
+      value: 5,
+    });
     expect(classify.calls).toHaveLength(0);
   });
 
   it.each([
     { returned: 'the number 7', value: 7, make: (): unknown => 7 },
-    { returned: 'the undefined value', value: undefined, make: (): unknown => undefined },
+    {
+      returned: 'the undefined value',
+      value: undefined,
+      make: (): unknown => undefined,
+    },
     {
       returned: 'a hand-made object with only a then method resolving 8',
       value: 8,
@@ -383,7 +390,10 @@ describe('core/airlock', () => {
     { label: 'undefined', thrown: undefined },
     { label: 'null', thrown: null },
     { label: '0', thrown: 0 },
-    { label: 'a Tagged error instance', thrown: new QueryFailed({ cause: 'x' }) },
+    {
+      label: 'a NamedError error instance',
+      thrown: new QueryFailed({ cause: 'x' }),
+    },
     { label: 'a plain object { code: 1 }', thrown: { code: 1 } },
   ])(
     '[B-Effect-coreconc01-12] any rejection value is handed to classify unchanged: $label',
@@ -686,7 +696,7 @@ describe('core/airlock', () => {
   });
 
   it('[B-Config-coreother01-19] a pending source read that is aborted ends aborted, not as a failure', async () => {
-    class ConfigError extends Tagged('ConfigError')<{ cause: unknown }> {}
+    class ConfigError extends NamedError('ConfigError')<{ cause: unknown }> {}
     const classify = spy((cause: unknown) => new ConfigError({ cause }));
     let received: AbortSignal | undefined;
     const reason = new Error('R');
@@ -734,9 +744,9 @@ describe('core/airlock', () => {
     };
     const controller = new AbortController();
     const build = () =>
-      airlock({ classify: (thrown: unknown) => new AwsCallFailed({ cause: thrown }) })((signal) =>
-        sdk.send('cmd', { abortSignal: signal }),
-      );
+      airlock({
+        classify: (thrown: unknown) => new AwsCallFailed({ cause: thrown }),
+      })((signal) => sdk.send('cmd', { abortSignal: signal }));
     expect(await run(build(), {}, { signal: controller.signal })).toEqual({
       kind: 'ok',
       value: 'sent',

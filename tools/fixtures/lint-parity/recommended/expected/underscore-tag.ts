@@ -1,6 +1,6 @@
-import type { TaggedError } from '@better-effect/core';
+import type { NamedError } from '@better-effect/core';
 
-type Failure = TaggedError<'NotFound'> | TaggedError<'Gone'>;
+type Failure = NamedError<'NotFound'> | NamedError<'Gone'>;
 
 export function label(e: Failure): string {
   if (e._tag === 'NotFound') {

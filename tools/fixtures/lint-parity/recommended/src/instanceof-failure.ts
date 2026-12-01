@@ -1,7 +1,7 @@
-import { Tagged } from '@better-effect/core';
+import { NamedError } from '@better-effect/core';
 
-class Absent extends Tagged('Absent')<{ id: string }> {}
-class Vanished extends Tagged('Vanished')<{ id: string }> {}
+class Absent extends NamedError('Absent')<{ id: string }> {}
+class Vanished extends NamedError('Vanished')<{ id: string }> {}
 
 export function label(e: Absent | Vanished): string {
   if (e instanceof Absent) {
