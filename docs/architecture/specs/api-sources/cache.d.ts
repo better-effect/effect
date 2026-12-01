@@ -118,10 +118,17 @@ export interface Memoised<Args extends readonly unknown[], A, E, R, K extends Me
   peek(...key: KeyArg<K>): Result<A, E> | undefined;
   /** Stores `ok(value)` with the memo's TTL, without running the loader; latest write wins. */
   set(key: K, value: A): void;
-  /** True for a live completed entry (⚑ D-23 / Q-C08-09). */
+  /** True for a live completed entry (D-23, DL-112). */
   has(...key: KeyArg<K>): boolean;
-  /** Number of live completed entries; expired entries are never counted (⚑ D-23 / Q-C08-09). */
+  /** Number of live completed entries; expired entries are never counted (D-23, DL-112). */
   readonly size: number;
+  /**
+   * Removes every entry whose key and stored outcome pass `predicate` (like Rust moka's
+   * `invalidate_entries_if`). There is no general key listing (D-23 decided 1 Dec, DL-112).
+   */
+  invalidateIf(predicate: (key: K, result: Result<A, E>) => boolean): void;
+  /** Removes every entry, in memory and in the store (DL-112). */
+  invalidateAll(): void;
 }
 
 /**
@@ -161,7 +168,7 @@ export type BatchResult<V, E> =
 /**
  * What a loader is told about the call that opened its window: that call's run context without
  * its signal (the loader gets the shared signal separately). Fields that other packages add to
- * `RunContext` travel with it, such as `otelContext` from `@better-effect/otel`, so
+ * `RunContext` travel with it, such as `otelContext` from `@better-effect/opentelemetry`, so
  * `run(traced('users.batch', load(keys)), deps, { ...ctx, signal })` parents the loader's span under
  * the first caller's span on every runtime. Later callers in the same window do not change it.
  * ⚑ Q-API-cache-10 (new, consistency pass 29 Nov; recommended, not decided).

@@ -14,7 +14,8 @@ export { recover } from './recover.ts';
 export { DEFAULT_RELEASE_DEADLINE_MS, resource } from './resource.ts';
 export { run } from './run.ts';
 export { shield } from './shield.ts';
-export { Tagged, Timeout } from './tagged.ts';
+export { NamedError, Timeout } from './named-error.ts';
+export type { NamedErrorConstructor } from './named-error.ts';
 export { timeout } from './timeout.ts';
 export { map, mapError, tap, orElse } from './transform.ts';
 export type {
@@ -48,8 +49,6 @@ export type {
   SpecDeps,
   SpecErrors,
   TagOf,
-  TaggedConstructor,
-  TaggedError,
   Task,
   TimeoutOptions,
   UnknownTags,

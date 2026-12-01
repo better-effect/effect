@@ -9,7 +9,7 @@
  * Status: specification, not an implementation. Every place marked ⚑ uses a recommended answer
  * from R5 (reconcile/R5-decision-list.md) or a question added by this spec (Q-API-ai-nn,
  * adapter-ai.md §8). Nothing marked ⚑ is decided. The package itself exists only under
- * ⚑ D-14 / Q-C07-01 (adapter admission rule, user-owned, recommended: ship it).
+ * ⚑ D-14 / Q-C07-01 (integration admission rule, user-owned, recommended: ship it).
  * Clean room (ST-46): written from the better-effect design docs, the conversion ledgers (C01–C07)
  * and the behaviour spec (B-ai-01..04) only. Erasable syntax only (C-09): ambient declarations,
  * no enums, no namespaces, no parameter properties.
@@ -42,7 +42,7 @@ import type {
   generateText,
   streamText,
 } from "ai";
-import type { Op, TagOf, TaggedError } from "./core.js";
+import type { Op, TagOf, NamedError } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 0. Helpers (type-only)
@@ -61,7 +61,7 @@ export type AiOutput = Output.Output;
 export type TextOutput = Output.Output<string, string>;
 
 /**
- * Options the adapter owns and therefore removes from the SDK's options:
+ * Options the integration owns and therefore removes from the SDK's options:
  * - `model`: comes from `deps.model` (N-C07-02);
  * - `abortSignal`: always the op's signal (CC-02);
  * - `maxRetries`: always 0; retries live in `@better-effect/schedule` (CC-06, ⚑ D-58);
@@ -70,7 +70,7 @@ export type TextOutput = Output.Output<string, string>;
 export type AdapterOwnedOption = "model" | "abortSignal" | "maxRetries" | "timeout";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. Failures (flat Tagged family, N-C07-03, ⚑ D-58 / Q-C07-03)
+// 1. Failures (flat NamedError family, N-C07-03, ⚑ D-58 / Q-C07-03)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -83,7 +83,7 @@ export type AdapterOwnedOption = "model" | "abortSignal" | "maxRetries" | "timeo
  * - `message` is built from the declared fields only (wording in adapter-ai.md §5), never from
  *   request headers, URL or body.
  */
-export interface AiFailureBase<Tag extends string> extends TaggedError<Tag> {
+export interface AiFailureBase<Tag extends string> extends NamedError<Tag> {
   readonly cause: unknown;
 }
 

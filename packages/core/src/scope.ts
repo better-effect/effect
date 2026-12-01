@@ -16,8 +16,8 @@ export interface ScopeOptions {
 export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 export const INVALID_ABANDON_AFTER_MESSAGE = 'abandonAfter must be a positive finite number';
 
-// A defect class, not a Tagged failure (DL-17): it never appears in an op's E.
-// eslint-disable-next-line @better-effect/no-tag-class-mismatch -- defect class by design
+// A defect class, not a NamedError failure (DL-17): it never appears in an op's E.
+// eslint-disable-next-line @better-effect/no-name-class-mismatch -- defect class by design
 export class AbandonedWork extends Error {
   override readonly name = 'AbandonedWork' as const;
   readonly names: readonly string[];

@@ -191,7 +191,7 @@ import type { HarnessResult } from '../src/harness.ts';
 import { applyDependencies, planDependencies } from '../src/deps.ts';
 import { exitCodeOf, parseUpgradeArgs, upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../src/upgrade.ts';
-import type { CheckResult, ProjectInfo } from '../src/types.ts';
+import type { CheckResult, GeneratedModuleId, ProjectInfo } from '../src/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
 import {
@@ -313,6 +313,7 @@ interface FakeChoices {
   readonly throwIn?: string;
   readonly installCode?: 0 | 7;
   readonly harnessError?: Error;
+  readonly generated?: readonly GeneratedModuleId[];
 }
 
 function fakes(choices: FakeChoices = {}): Fakes {
@@ -336,7 +337,13 @@ function fakes(choices: FakeChoices = {}): Fakes {
     },
     generate: () => {
       step('generate');
-      return Promise.resolve([]);
+      return Promise.resolve(
+        (choices.generated ?? []).map((path) => ({
+          module: path,
+          path,
+          status: 'written' as const,
+        })),
+      );
     },
     planDependencies: (project: ProjectInfo, _used, source, options) => {
       step('deps');
@@ -871,7 +878,10 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
       ],
       residual: [],
     };
-    const f = fakes({ codemod });
+    const f = fakes({
+      codemod,
+      generated: ['airlocks/unknown.ts', 'src/migrated/flip.ts', 'src/migrated/log.ts'],
+    });
     const w = world();
     await upgrade({ ...BASE, stages: f.stages }, w.ports);
     const report = reportOf(w);

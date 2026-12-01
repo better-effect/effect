@@ -5,24 +5,24 @@
 // Spec: phase2/api/lint.md. Decisions: D-37 (rule set), D-21 (milliseconds only), CC-10 (tooling is optional).
 // Propagation pass, 29 Nov 2026 evening: + `explicit-scope-exit` (error, DL-28) and `no-instant-network-retry`
 // (warning, DL-33); 33 rule ids. The full rule plan after DL-12 is phase3/lint-and-tooling-plan.md.
-// Pass 4, 30 Nov 2026: + `name-your-ops` (error, DL-50), `unwrap-at-edges` (error, DL-62), `consistent-dep-names`
+// Pass 4, 30 Nov 2026: + `name-your-ops` (error, DL-50), `unwrap-at-edges` (error, DL-62), `no-conflicting-dep-names`
 // (error, whole program, DL-47), `no-underscore-tag` (error, DL-58), `no-unused-deps` (warning, G8 EA-07),
-// `airlock-transient-safe` (error, DL-54) and `race-semantics` (warning, `migrate-from-effect` preset only, DL-59);
+// `no-unsafe-transient` (error, DL-54) and `race-semantics` (warning, `migrate-from-effect` preset only, DL-59);
 // 40 rule ids. Every rule carries a fix message (DL-49). `explicit-concurrency` was a proposal and is dropped (DL-59).
 // The names are the ones of the lint plan; whether rule ids follow the voice names or `no-…` is open (Q-P3-04).
 
 /** Every rule id, without the plugin namespace. In a config they appear as `@better-effect/<id>`. */
 export type RuleName =
   | "no-floating-op"
-  | "no-dropped-signal"
-  | "no-nonexhaustive-tag-switch"
-  | "unique-tag"
+  | "forward-signal"
+  | "no-nonexhaustive-switch"
+  | "no-duplicate-error-name"
   | "no-suspicious-duration"
   | "no-fail-without-return"
-  | "no-throw-failure"
+  | "no-throw-in-op"
   | "no-nested-run"
   | "no-instanceof-failure"
-  | "no-tag-class-mismatch"
+  | "no-name-class-mismatch"
   | "no-tag-on-data"
   | "no-ignored-outcome"
   | "no-swallowed-abort"
@@ -48,10 +48,10 @@ export type RuleName =
   | "no-leaky-failure-body"
   | "name-your-ops"
   | "unwrap-at-edges"
-  | "consistent-dep-names"
+  | "no-conflicting-dep-names"
   | "no-underscore-tag"
   | "no-unused-deps"
-  | "airlock-transient-safe"
+  | "no-unsafe-transient"
   | "race-semantics";
 
 /** Namespaced id as written in a flat config: `@better-effect/no-floating-op`. */
@@ -102,7 +102,7 @@ export declare const CHECK_DEFAULTS: {
 
 /** Per-rule options. Rules not listed take no options. */
 export interface RuleOptions {
-  "no-dropped-signal": {
+  "forward-signal": {
     /** Extra callee names that accept a `signal` option, besides the built-in list (fetch, node:fs/promises, execFile, timers/promises). */
     readonly signalAware?: readonly string[];
     /** Also flag `run(op, deps)` without a context at the program edge (BP-10 of core). Default true. */
@@ -146,7 +146,7 @@ export interface RuleOptions {
     /** Extra callee names treated as network calls, besides the built-in list (fetch, an `airlock` whose callback calls fetch, node:http, node:https, node:net, node:dgram, undici). */
     readonly networkCallees?: readonly string[];
   };
-  "unique-tag": {
+  "no-duplicate-error-name": {
     /** Treat a tag as unique per package (default) or per whole workspace. */
     readonly scope?: "package" | "workspace";
   };
@@ -154,7 +154,7 @@ export interface RuleOptions {
     /** Globs of files that are edges even though they hold op bodies (default none): the airlock modules of inbound recipes. */
     readonly edgeFiles?: readonly string[];
   };
-  "consistent-dep-names": {
+  "no-conflicting-dep-names": {
     /** Compare dep names per package (default) or over the whole workspace. */
     readonly scope?: "package" | "workspace";
   };

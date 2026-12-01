@@ -22,8 +22,8 @@ Feature: core/typetest
     And the file contains no "any" type, no non-null assertion, no "import *" and no "export *"
 
   @typetest:1 @D-29
-  Scenario: Tagged classes have literal tags, typed fields and read-only fields
-    Given class NotFound extends Tagged("NotFound")<{ id: string }> and class Forbidden extends Tagged("Forbidden")
+  Scenario: NamedError classes have literal tags, typed fields and read-only fields
+    Given class NotFound extends NamedError("NotFound")<{ id: string }> and class Forbidden extends NamedError("Forbidden")
     Then new NotFound({ id: "42" }).name and .name have the exact type "NotFound" and .id has type string
     And an instance is assignable to Error
     And new Forbidden() with no argument is accepted
@@ -32,7 +32,7 @@ Feature: core/typetest
       | new NotFound()                                               | fields are required when declared   |
       | new NotFound({ id: 42 })                                     | wrong field type                    |
       | e.id = "43" on an instance                                   | fields are read-only                |
-      | const w: Forbidden = new Other() with Other from Tagged("Other") | different tag, same shape      |
+      | const w: Forbidden = new Other() with Other from NamedError("Other") | different tag, same shape      |
 
   @typetest:2 @D-36 @Q-API-core-07
   Scenario: op shape, inference of value, errors and deps, and the plain function shape
@@ -359,7 +359,10 @@ function regionOf(key: string): Region | undefined {
 }
 
 /** Diagnostics inside one scenario region of the fixture, and how many expected-error directives it holds. */
-function inspectRegion(key: string): { diagnostics: Diagnostic[]; expectedErrors: number } {
+function inspectRegion(key: string): {
+  diagnostics: Diagnostic[];
+  expectedErrors: number;
+} {
   const region = regionOf(key);
   if (region === undefined) return { diagnostics: [], expectedErrors: -1 };
   const diagnostics = compileFixture().diagnostics.filter(
@@ -397,7 +400,7 @@ describe('core/typetest', () => {
   );
 
   it(
-    '[new] Tagged classes have literal tags, typed fields and read-only fields',
+    '[new] NamedError classes have literal tags, typed fields and read-only fields',
     () => {
       expectRegionClean('tagged', 4);
     },
@@ -541,10 +544,10 @@ describe('core/typetest', () => {
 
   describe('use of a sub-op with an undeclared error or dep', () => {
     const header = [
-      "import { Tagged, op } from '../../src/index.ts';",
+      "import { NamedError, op } from '../../src/index.ts';",
       "import type { Op } from '../../src/index.ts';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-      "class DbError extends Tagged('DbError')<{ cause: unknown }> {}",
+      "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
+      "class DbError extends NamedError('DbError')<{ cause: unknown }> {}",
       'type Db = { query(): Promise<string> };',
       'declare const loadUser: (id: string) => Op<string, NotFound | DbError, { db: Db }>;',
     ].join('\n');
@@ -556,7 +559,10 @@ describe('core/typetest', () => {
       const source = `${header}\n${body}\n`;
       const line = source.split('\n').findIndex((text) => text.includes('use(loadUser')) + 1;
       const compiled = compileSource(name, source);
-      return { diagnostic: compiled.diagnostics.find((d) => d.file.endsWith(name)), line };
+      return {
+        diagnostic: compiled.diagnostics.find((d) => d.file.endsWith(name)),
+        line,
+      };
     }
 
     it(

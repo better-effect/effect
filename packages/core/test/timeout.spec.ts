@@ -364,7 +364,7 @@ import { provide } from '../src/provide.ts';
 import { recover } from '../src/recover.ts';
 import { run } from '../src/run.ts';
 import { shield } from '../src/shield.ts';
-import { Tagged, Timeout } from '../src/tagged.ts';
+import { NamedError, Timeout } from '../src/named-error.ts';
 import { timeout } from '../src/timeout.ts';
 import { map } from '../src/transform.ts';
 import type { Result } from '../src/result.ts';
@@ -396,7 +396,7 @@ import { collectUnhandled, settledProbe } from './support/unhandled.ts';
 const SPEC_TIMEOUT_MS = 3000;
 const TEN_TURNS = 10;
 
-class NetFailed extends Tagged('NetFailed')<{ cause: unknown }> {}
+class NetFailed extends NamedError('NetFailed')<{ cause: unknown }> {}
 
 /** Runs the body with a gate that is always opened afterwards, so a failing assertion never leaves an op hanging. */
 async function withGate(body: (gate: Deferred<undefined>) => Promise<void>): Promise<void> {
@@ -501,7 +501,9 @@ describe('core/timeout', () => {
 
   it('[B-Effect-coreconc01-50] a typed failure of the op passes through untouched', async () => {
     const clock = manualClock();
-    const { pending } = await started(timeout(failAfter(5, 'nope'), 100), { clock });
+    const { pending } = await started(timeout(failAfter(5, 'nope'), 100), {
+      clock,
+    });
     await clock.advance(5);
     expect(await pending).toEqual({ kind: 'failure', error: 'nope' });
     expect(clock.pending()).toBe(0);
@@ -542,11 +544,18 @@ describe('core/timeout', () => {
     '[B-Cause-coreconc01-06] the Timeout failure can be told apart from other failures by tag',
     async () => {
       const clock = manualClock();
-      const fastFailure = await started(timeout(failAfter(10, 'other'), 20), { clock });
+      const fastFailure = await started(timeout(failAfter(10, 'other'), 20), {
+        clock,
+      });
       await clock.advance(10);
-      expect(await fastFailure.pending).toEqual({ kind: 'failure', error: 'other' });
+      expect(await fastFailure.pending).toEqual({
+        kind: 'failure',
+        error: 'other',
+      });
 
-      const slow = await started(settle(timeout(delayed(40, 'x'), 20)), { clock });
+      const slow = await started(settle(timeout(delayed(40, 'x'), 20)), {
+        clock,
+      });
       await clock.advance(20);
       const settled = await slow.pending;
       expect(settled.kind).toBe('ok');
@@ -612,7 +621,9 @@ describe('core/timeout', () => {
             await gate.promise;
           }
         });
-        const { pending, probe } = await started(timeout(target, 10), { clock });
+        const { pending, probe } = await started(timeout(target, 10), {
+          clock,
+        });
         await clock.advance(10);
         await flushAll(TEN_TURNS);
         expect(probe.isDone()).toBe(false);
@@ -672,7 +683,9 @@ describe('core/timeout', () => {
           throw late;
         });
         const seen = await collectUnhandled(async () => {
-          const { pending } = await started(settle(timeout(target, 10)), { clock });
+          const { pending } = await started(settle(timeout(target, 10)), {
+            clock,
+          });
           await clock.advance(10);
           gate.resolve(undefined);
           const outer = await pending;
@@ -696,7 +709,9 @@ describe('core/timeout', () => {
     async () => {
       const clock = manualClock();
       const seen = await collectUnhandled(async () => {
-        const { pending } = await started(timeout(delayed(60_000, 'x'), 10), { clock });
+        const { pending } = await started(timeout(delayed(60_000, 'x'), 10), {
+          clock,
+        });
         await clock.advance(10);
         expectTimeout(await pending, 10);
       });
@@ -716,7 +731,9 @@ describe('core/timeout', () => {
           finished = true;
           return 'src-value';
         });
-        const { pending, probe } = await started(timeout(shield(src), 10), { clock });
+        const { pending, probe } = await started(timeout(shield(src), 10), {
+          clock,
+        });
         await clock.advance(10);
         await flushAll(TEN_TURNS);
         expect(probe.isDone()).toBe(false);
@@ -868,7 +885,10 @@ describe('core/timeout', () => {
         { clock },
       );
       await clock.advance(10);
-      expect(await pending).toEqual({ kind: 'failure', error: 'fallback-failed' });
+      expect(await pending).toEqual({
+        kind: 'failure',
+        error: 'fallback-failed',
+      });
     },
     SPEC_TIMEOUT_MS,
   );
@@ -1088,7 +1108,9 @@ describe('core/timeout', () => {
         reached = signal;
         return untilAborted(signal);
       });
-      const { pending } = await started(settle(timeout(send, 5_000)), { clock });
+      const { pending } = await started(settle(timeout(send, 5_000)), {
+        clock,
+      });
       await clock.advance(5_000);
       const outer = await pending;
       expect(outer.kind).toBe('ok');
@@ -1108,7 +1130,9 @@ describe('core/timeout', () => {
           await gate.promise;
           return 'reply';
         });
-        const { pending, probe } = await started(timeout(send, 5_000), { clock });
+        const { pending, probe } = await started(timeout(send, 5_000), {
+          clock,
+        });
         await clock.advance(5_000);
         await flushAll(TEN_TURNS);
         expect(probe.isDone()).toBe(false);
@@ -1157,7 +1181,10 @@ describe('core/timeout', () => {
       nested = map(nested, (n) => n + 1);
     }
     // Wrapped in an unlimited timeout so the spec exercises this unit as well; Infinity means no deadline.
-    expect(await run(timeout(nested, Infinity))).toEqual({ kind: 'ok', value: 100_000 });
+    expect(await run(timeout(nested, Infinity))).toEqual({
+      kind: 'ok',
+      value: 100_000,
+    });
   }, 10_000);
 
   // ------------------------------------------------------------------ invalid and exceptional
@@ -1239,7 +1266,9 @@ describe('core/timeout', () => {
     '[B-Effect-coreconc01-51] the deadline waits on the run clock, not on real timers',
     async () => {
       const clock = manualClock();
-      const { pending, probe } = await started(timeout(abortAware(), 10), { clock });
+      const { pending, probe } = await started(timeout(abortAware(), 10), {
+        clock,
+      });
       await new Promise<void>((resolve) => {
         setTimeout(resolve, 50);
       });

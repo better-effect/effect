@@ -12,7 +12,7 @@ How to read this file: each scenario is a gherkin block, followed by fenced `ts`
 
 Phase 3 name resolution for an unbound name used as a callee, a type, a heritage or a value:
 - 1. `GENERATED_NAMES` first: `UnknownFailure` from `airlocks/unknown.ts`, `flip` from `src/migrated/flip.ts`, `parseDurationMs` from `src/migrated/duration.ts`, `consoleLogger` and the type `MigratedLogger` from `src/migrated/log.ts`. The specifier is relative to the linted file (kit `relativeModuleSpecifier`); its extension follows the MAJORITY style of the file's own relative imports (`.ts`, `.js` or none); a file with no relative import evidence gets `.ts` (the repository convention, kit `generatedImportStyle`).
-- 2. `KNOWN_NAMES`, routed to a package. Core: `op run airlock Tagged Timeout map mapError tap orElse recover provide settle asResult shield scope all allSettled race any timeout idempotent resource ok err DEFAULT_RELEASE_DEADLINE_MS`; core types: `Op AnyOp ValueOf ErrorOf Deps ReturnedDeps Result RunContext Clock`. Schedule: `retry repeat exponential`. Cache: `memo`. Wire: `wire`. Test: `fakeClock fakeDeps expectOk expectFailure`. Context members of an op body (`use`, `fail`, `deps`, `signal`, `now`, `sleep`) are bindings, never imports. Retired and never imported: `runOrThrow`, `fromPromise`, `OpFailure`, `Outcome` (DL-62: one `Result` type, read by `kind`), `lazy` (the router's `lazy(() => wire(...))` wrapper is gone, C-WIRE); an unbound use of one is reported `retiredName`.
+- 2. `KNOWN_NAMES`, routed to a package. Core: `op run airlock NamedError Timeout map mapError tap orElse recover provide settle asResult shield scope all allSettled race any timeout idempotent resource ok err DEFAULT_RELEASE_DEADLINE_MS`; core types: `Op AnyOp ValueOf ErrorOf Deps ReturnedDeps Result RunContext Clock`. Schedule: `retry repeat exponential`. Cache: `memo`. Wire: `wire`. Test: `fakeClock fakeDeps expectOk expectFailure`. Context members of an op body (`use`, `fail`, `deps`, `signal`, `now`, `sleep`) are bindings, never imports. Retired and never imported: `runOrThrow`, `fromPromise`, `OpFailure`, `Outcome` (DL-62: one `Result` type, read by `kind`), `lazy` (the router's `lazy(() => wire(...))` wrapper is gone, C-WIRE); an unbound use of one is reported `retiredName`.
 - Import style (PT-19, DV-31, DL-30; the question is open, so the DEFAULT is separate packages until the umbrella package exists): rule option `importStyle: 'packages' | 'kit'`, default `packages`. `kit` imports the same names from `@better-effect/kit` (core) and `@better-effect/kit/<subpath>` (`schedule`, `cache`, `wire`, `test`). A file that already has a declaration for a package in either spelling gets the name merged into that declaration, so a file never mixes styles. Generated-module imports are not affected by the option.
 
 Message ids and texts (what is wrong, then Fix; guide anchors in parentheses):
@@ -322,19 +322,19 @@ Scenario Outline: a core type name is imported with a top-level import type
 
 ```gherkin
 @rule:migrate-imports @fix:auto @phase3 @MG-01 @D-YE-06
-Scenario: Tagged, Timeout and the release deadline constant are value imports from core
-  Given a heritage `Tagged('X')`, an `instanceof Timeout` test and the constant `DEFAULT_RELEASE_DEADLINE_MS`, none bound
+Scenario: NamedError, Timeout and the release deadline constant are value imports from core
+  Given a heritage `NamedError('X')`, an `instanceof Timeout` test and the constant `DEFAULT_RELEASE_DEADLINE_MS`, none bound
   When the rule runs with --fix
   Then one core declaration with the three names, sorted, is added
 ```
 ```ts
-export class X extends Tagged('X') {}
+export class X extends NamedError('X') {}
 export const isLate = (e: unknown) => e instanceof Timeout;
 export const bound = DEFAULT_RELEASE_DEADLINE_MS;
 ```
 ```ts
-import { DEFAULT_RELEASE_DEADLINE_MS, Tagged, Timeout } from '@better-effect/core';
-export class X extends Tagged('X') {}
+import { DEFAULT_RELEASE_DEADLINE_MS, NamedError, Timeout } from '@better-effect/core';
+export class X extends NamedError('X') {}
 export const isLate = (e: unknown) => e instanceof Timeout;
 export const bound = DEFAULT_RELEASE_DEADLINE_MS;
 ```
@@ -903,7 +903,10 @@ const invalid: InvalidCase[] = [
     code: lines("import { Effect } from 'effect';", 'export const one = op()(async () => 1);'),
     errors: [
       reportAt('autoRemoveSpecifier', 1, 10, { name: 'Effect' }),
-      reportAt('autoAddImport', 2, 20, { name: 'op', source: '@better-effect/core' }),
+      reportAt('autoAddImport', 2, 20, {
+        name: 'op',
+        source: '@better-effect/core',
+      }),
     ],
     output: lines(
       "import { op } from '@better-effect/core';",
@@ -949,14 +952,29 @@ const invalid: InvalidCase[] = [
       'export const g = any([a1, a2]);',
     ),
     errors: [
-      report('autoAddImport', { name: 'retry', source: '@better-effect/schedule' }),
-      report('autoAddImport', { name: 'exponential', source: '@better-effect/schedule' }),
+      report('autoAddImport', {
+        name: 'retry',
+        source: '@better-effect/schedule',
+      }),
+      report('autoAddImport', {
+        name: 'exponential',
+        source: '@better-effect/schedule',
+      }),
       report('autoAddImport', { name: 'memo', source: '@better-effect/cache' }),
       report('autoAddImport', { name: 'wire', source: '@better-effect/wire' }),
-      report('autoAddImport', { name: 'fakeClock', source: '@better-effect/test' }),
-      report('autoAddImport', { name: 'expectOk', source: '@better-effect/test' }),
+      report('autoAddImport', {
+        name: 'fakeClock',
+        source: '@better-effect/test',
+      }),
+      report('autoAddImport', {
+        name: 'expectOk',
+        source: '@better-effect/test',
+      }),
       report('autoAddImport', { name: 'run', source: '@better-effect/core' }),
-      report('autoAddImport', { name: 'airlock', source: '@better-effect/core' }),
+      report('autoAddImport', {
+        name: 'airlock',
+        source: '@better-effect/core',
+      }),
       report('autoAddImport', { name: 'any', source: '@better-effect/core' }),
     ],
     output: lines(
@@ -1084,7 +1102,12 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (airlock)',
     code: 'export const x = airlock(input);',
-    errors: [report('autoAddImport', { name: 'airlock', source: '@better-effect/core' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'airlock',
+        source: '@better-effect/core',
+      }),
+    ],
     output: "import { airlock } from '@better-effect/core';\nexport const x = airlock(input);",
   },
   {
@@ -1096,7 +1119,12 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (mapError)',
     code: 'export const x = mapError(input);',
-    errors: [report('autoAddImport', { name: 'mapError', source: '@better-effect/core' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'mapError',
+        source: '@better-effect/core',
+      }),
+    ],
     output: "import { mapError } from '@better-effect/core';\nexport const x = mapError(input);",
   },
   {
@@ -1108,44 +1136,79 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (orElse)',
     code: 'export const x = orElse(input);',
-    errors: [report('autoAddImport', { name: 'orElse', source: '@better-effect/core' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'orElse',
+        source: '@better-effect/core',
+      }),
+    ],
     output: "import { orElse } from '@better-effect/core';\nexport const x = orElse(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (recover)',
     code: 'export const x = recover(input);',
-    errors: [report('autoAddImport', { name: 'recover', source: '@better-effect/core' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'recover',
+        source: '@better-effect/core',
+      }),
+    ],
     output: "import { recover } from '@better-effect/core';\nexport const x = recover(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (provide)',
     code: 'export const x = provide(input);',
-    errors: [report('autoAddImport', { name: 'provide', source: '@better-effect/core' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'provide',
+        source: '@better-effect/core',
+      }),
+    ],
     output: "import { provide } from '@better-effect/core';\nexport const x = provide(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (settle)',
     code: 'export const x = settle(input);',
-    errors: [report('autoAddImport', { name: 'settle', source: '@better-effect/core' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'settle',
+        source: '@better-effect/core',
+      }),
+    ],
     output: "import { settle } from '@better-effect/core';\nexport const x = settle(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (idempotent)',
     code: 'export const x = idempotent(input);',
-    errors: [report('autoAddImport', { name: 'idempotent', source: '@better-effect/core' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'idempotent',
+        source: '@better-effect/core',
+      }),
+    ],
     output:
       "import { idempotent } from '@better-effect/core';\nexport const x = idempotent(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (asResult)',
     code: 'export const x = asResult(input);',
-    errors: [report('autoAddImport', { name: 'asResult', source: '@better-effect/core' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'asResult',
+        source: '@better-effect/core',
+      }),
+    ],
     output: "import { asResult } from '@better-effect/core';\nexport const x = asResult(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (shield)',
     code: 'export const x = shield(input);',
-    errors: [report('autoAddImport', { name: 'shield', source: '@better-effect/core' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'shield',
+        source: '@better-effect/core',
+      }),
+    ],
     output: "import { shield } from '@better-effect/core';\nexport const x = shield(input);",
   },
   {
@@ -1163,7 +1226,12 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (allSettled)',
     code: 'export const x = allSettled(input);',
-    errors: [report('autoAddImport', { name: 'allSettled', source: '@better-effect/core' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'allSettled',
+        source: '@better-effect/core',
+      }),
+    ],
     output:
       "import { allSettled } from '@better-effect/core';\nexport const x = allSettled(input);",
   },
@@ -1182,13 +1250,23 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (timeout)',
     code: 'export const x = timeout(input);',
-    errors: [report('autoAddImport', { name: 'timeout', source: '@better-effect/core' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'timeout',
+        source: '@better-effect/core',
+      }),
+    ],
     output: "import { timeout } from '@better-effect/core';\nexport const x = timeout(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (resource)',
     code: 'export const x = resource(input);',
-    errors: [report('autoAddImport', { name: 'resource', source: '@better-effect/core' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'resource',
+        source: '@better-effect/core',
+      }),
+    ],
     output: "import { resource } from '@better-effect/core';\nexport const x = resource(input);",
   },
   {
@@ -1206,19 +1284,34 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-imports] a function name of another package is imported from that package (retry)',
     code: 'export const x = retry(input);',
-    errors: [report('autoAddImport', { name: 'retry', source: '@better-effect/schedule' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'retry',
+        source: '@better-effect/schedule',
+      }),
+    ],
     output: "import { retry } from '@better-effect/schedule';\nexport const x = retry(input);",
   },
   {
     name: '[migrate-imports] a function name of another package is imported from that package (repeat)',
     code: 'export const x = repeat(input);',
-    errors: [report('autoAddImport', { name: 'repeat', source: '@better-effect/schedule' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'repeat',
+        source: '@better-effect/schedule',
+      }),
+    ],
     output: "import { repeat } from '@better-effect/schedule';\nexport const x = repeat(input);",
   },
   {
     name: '[migrate-imports] a function name of another package is imported from that package (exponential)',
     code: 'export const x = exponential(input);',
-    errors: [report('autoAddImport', { name: 'exponential', source: '@better-effect/schedule' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'exponential',
+        source: '@better-effect/schedule',
+      }),
+    ],
     output:
       "import { exponential } from '@better-effect/schedule';\nexport const x = exponential(input);",
   },
@@ -1237,25 +1330,45 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-imports] a function name of another package is imported from that package (fakeClock)',
     code: 'export const x = fakeClock(input);',
-    errors: [report('autoAddImport', { name: 'fakeClock', source: '@better-effect/test' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'fakeClock',
+        source: '@better-effect/test',
+      }),
+    ],
     output: "import { fakeClock } from '@better-effect/test';\nexport const x = fakeClock(input);",
   },
   {
     name: '[migrate-imports] a function name of another package is imported from that package (fakeDeps)',
     code: 'export const x = fakeDeps(input);',
-    errors: [report('autoAddImport', { name: 'fakeDeps', source: '@better-effect/test' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'fakeDeps',
+        source: '@better-effect/test',
+      }),
+    ],
     output: "import { fakeDeps } from '@better-effect/test';\nexport const x = fakeDeps(input);",
   },
   {
     name: '[migrate-imports] a function name of another package is imported from that package (expectOk)',
     code: 'export const x = expectOk(input);',
-    errors: [report('autoAddImport', { name: 'expectOk', source: '@better-effect/test' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'expectOk',
+        source: '@better-effect/test',
+      }),
+    ],
     output: "import { expectOk } from '@better-effect/test';\nexport const x = expectOk(input);",
   },
   {
     name: '[migrate-imports] a function name of another package is imported from that package (expectFailure)',
     code: 'export const x = expectFailure(input);',
-    errors: [report('autoAddImport', { name: 'expectFailure', source: '@better-effect/test' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'expectFailure',
+        source: '@better-effect/test',
+      }),
+    ],
     output:
       "import { expectFailure } from '@better-effect/test';\nexport const x = expectFailure(input);",
   },
@@ -1274,13 +1387,23 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-imports] a core type name is imported with a top-level import type (ValueOf)',
     code: 'export type T = ValueOf<X>;',
-    errors: [report('autoAddImport', { name: 'ValueOf', source: '@better-effect/core' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'ValueOf',
+        source: '@better-effect/core',
+      }),
+    ],
     output: "import type { ValueOf } from '@better-effect/core';\nexport type T = ValueOf<X>;",
   },
   {
     name: '[migrate-imports] a core type name is imported with a top-level import type (ErrorOf)',
     code: 'export type T = ErrorOf<X>;',
-    errors: [report('autoAddImport', { name: 'ErrorOf', source: '@better-effect/core' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'ErrorOf',
+        source: '@better-effect/core',
+      }),
+    ],
     output: "import type { ErrorOf } from '@better-effect/core';\nexport type T = ErrorOf<X>;",
   },
   {
@@ -1292,13 +1415,23 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-imports] a core type name is imported with a top-level import type (Result)',
     code: 'export type T = Result<X>;',
-    errors: [report('autoAddImport', { name: 'Result', source: '@better-effect/core' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'Result',
+        source: '@better-effect/core',
+      }),
+    ],
     output: "import type { Result } from '@better-effect/core';\nexport type T = Result<X>;",
   },
   {
     name: '[migrate-imports] a core type name is imported with a top-level import type (RunContext)',
     code: 'export type T = RunContext<X>;',
-    errors: [report('autoAddImport', { name: 'RunContext', source: '@better-effect/core' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'RunContext',
+        source: '@better-effect/core',
+      }),
+    ],
     output:
       "import type { RunContext } from '@better-effect/core';\nexport type T = RunContext<X>;",
   },
@@ -1309,23 +1442,29 @@ const invalid: InvalidCase[] = [
     output: "import type { Clock } from '@better-effect/core';\nexport type T = Clock<X>;",
   },
   {
-    name: '[migrate-imports] Tagged, Timeout and the release deadline constant are value imports from core',
+    name: '[migrate-imports] NamedError, Timeout and the release deadline constant are value imports from core',
     code: lines(
-      "export class X extends Tagged('X') {}",
+      "export class X extends NamedError('X') {}",
       'export const isLate = (e: unknown) => e instanceof Timeout;',
       'export const bound = DEFAULT_RELEASE_DEADLINE_MS;',
     ),
     errors: [
-      report('autoAddImport', { name: 'Tagged', source: '@better-effect/core' }),
-      report('autoAddImport', { name: 'Timeout', source: '@better-effect/core' }),
+      report('autoAddImport', {
+        name: 'NamedError',
+        source: '@better-effect/core',
+      }),
+      report('autoAddImport', {
+        name: 'Timeout',
+        source: '@better-effect/core',
+      }),
       report('autoAddImport', {
         name: 'DEFAULT_RELEASE_DEADLINE_MS',
         source: '@better-effect/core',
       }),
     ],
     output: lines(
-      "import { DEFAULT_RELEASE_DEADLINE_MS, Tagged, Timeout } from '@better-effect/core';",
-      "export class X extends Tagged('X') {}",
+      "import { DEFAULT_RELEASE_DEADLINE_MS, NamedError, Timeout } from '@better-effect/core';",
+      "export class X extends NamedError('X') {}",
       'export const isLate = (e: unknown) => e instanceof Timeout;',
       'export const bound = DEFAULT_RELEASE_DEADLINE_MS;',
     ),
@@ -1342,9 +1481,18 @@ const invalid: InvalidCase[] = [
     ),
     errors: [
       report('autoAddImport', { name: 'op', source: '@better-effect/core' }),
-      report('autoAddImport', { name: 'resource', source: '@better-effect/core' }),
-      report('autoAddImport', { name: 'timeout', source: '@better-effect/core' }),
-      report('autoAddImport', { name: 'provide', source: '@better-effect/core' }),
+      report('autoAddImport', {
+        name: 'resource',
+        source: '@better-effect/core',
+      }),
+      report('autoAddImport', {
+        name: 'timeout',
+        source: '@better-effect/core',
+      }),
+      report('autoAddImport', {
+        name: 'provide',
+        source: '@better-effect/core',
+      }),
       report('autoAddImport', { name: 'scope', source: '@better-effect/core' }),
       report('autoAddImport', { name: 'Op', source: '@better-effect/core' }),
     ],
@@ -1416,7 +1564,12 @@ const invalid: InvalidCase[] = [
     name: "[migrate-imports] the specifier is relative to the file's own directory (test)",
     code: 'export const r = flip(write);',
     filename: 'test/endpoint.test.ts',
-    errors: [report('autoAddImport', { name: 'flip', source: '../src/migrated/flip.ts' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'flip',
+        source: '../src/migrated/flip.ts',
+      }),
+    ],
     output: lines(
       "import { flip } from '../src/migrated/flip.ts';",
       'export const r = flip(write);',
@@ -1425,7 +1578,12 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-imports] UnknownFailure comes from the generated airlock module at the project root',
     code: 'export const classify = (cause: unknown) => new UnknownFailure({ cause });',
-    errors: [report('autoAddImport', { name: 'UnknownFailure', source: '../airlocks/unknown.ts' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'UnknownFailure',
+        source: '../airlocks/unknown.ts',
+      }),
+    ],
     output: lines(
       "import { UnknownFailure } from '../airlocks/unknown.ts';",
       'export const classify = (cause: unknown) => new UnknownFailure({ cause });',
@@ -1439,10 +1597,19 @@ const invalid: InvalidCase[] = [
       "export const wait = parseDurationMs('1 minute 30 seconds');",
     ),
     errors: [
-      report('autoAddImport', { name: 'consoleLogger', source: './migrated/log.ts' }),
+      report('autoAddImport', {
+        name: 'consoleLogger',
+        source: './migrated/log.ts',
+      }),
       report('autoAddImport', { name: 'op', source: '@better-effect/core' }),
-      report('autoAddImport', { name: 'MigratedLogger', source: './migrated/log.ts' }),
-      report('autoAddImport', { name: 'parseDurationMs', source: './migrated/duration.ts' }),
+      report('autoAddImport', {
+        name: 'MigratedLogger',
+        source: './migrated/log.ts',
+      }),
+      report('autoAddImport', {
+        name: 'parseDurationMs',
+        source: './migrated/duration.ts',
+      }),
     ],
     output: lines(
       "import { op } from '@better-effect/core';",
@@ -1465,10 +1632,22 @@ const invalid: InvalidCase[] = [
     ),
     options: [{ importStyle: 'kit' }],
     errors: [
-      report('autoAddImport', { name: 'retry', source: '@better-effect/kit/schedule' }),
-      report('autoAddImport', { name: 'memo', source: '@better-effect/kit/cache' }),
-      report('autoAddImport', { name: 'wire', source: '@better-effect/kit/wire' }),
-      report('autoAddImport', { name: 'fakeClock', source: '@better-effect/kit/test' }),
+      report('autoAddImport', {
+        name: 'retry',
+        source: '@better-effect/kit/schedule',
+      }),
+      report('autoAddImport', {
+        name: 'memo',
+        source: '@better-effect/kit/cache',
+      }),
+      report('autoAddImport', {
+        name: 'wire',
+        source: '@better-effect/kit/wire',
+      }),
+      report('autoAddImport', {
+        name: 'fakeClock',
+        source: '@better-effect/kit/test',
+      }),
       report('autoAddImport', { name: 'run', source: '@better-effect/kit' }),
     ],
     output: lines(
@@ -1487,7 +1666,12 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-imports] the default style keeps separate packages',
     code: 'export const a = retry(op1, { times: 2 });',
-    errors: [report('autoAddImport', { name: 'retry', source: '@better-effect/schedule' })],
+    errors: [
+      report('autoAddImport', {
+        name: 'retry',
+        source: '@better-effect/schedule',
+      }),
+    ],
     output: lines(
       "import { retry } from '@better-effect/schedule';",
       'export const a = retry(op1, { times: 2 });',

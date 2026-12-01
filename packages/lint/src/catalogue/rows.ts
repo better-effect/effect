@@ -480,16 +480,16 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
   ),
   migrate(
     'migrate-tagged-error',
-    'Tagged error and data classes become Tagged(tag) and plain classes',
+    'Tagged error and data classes become NamedError(tag) and plain classes',
     'fix',
     {
       autoTaggedError: [
         "This failure class extends Effect's tagged error",
-        "Write `class X extends Tagged('X')<Fields> {}` from `@better-effect/core`; see `#tagged-errors`",
+        "Write `class X extends NamedError('X')<Fields> {}` from `@better-effect/core`; see `#tagged-errors`",
       ],
       autoDataError: [
         "This class extends Effect's untagged error",
-        "Write `class X extends Tagged('X')<Fields> {}` with the class name as tag; see `#tagged-errors`",
+        "Write `class X extends NamedError('X')<Fields> {}` with the class name as tag; see `#tagged-errors`",
       ],
       autoTaggedClass: [
         'A tagged data class has no counterpart',
@@ -505,7 +505,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       ],
       fallbackAnonymous: [
         'An anonymous class has no name to use as the tag',
-        "Name the class, then write `Tagged('Name')`; see `#tagged-errors`",
+        "Name the class, then write `NamedError('Name')`; see `#tagged-errors`",
       ],
       fallbackDataFields: [
         'The fields of this data class are not an object type literal',
@@ -513,7 +513,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       ],
       fallbackSchemaError: [
         'A schema-backed error has no automatic rewrite',
-        'Write a `Tagged` class plus a plain decoder; see `#tagged-errors`',
+        'Write a `NamedError` class plus a plain decoder; see `#tagged-errors`',
       ],
       autoErrorTagRead: [
         'A failure is told apart by `name`, not by the old `_tag` field',
@@ -553,6 +553,10 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
     pendingInner: [
       'An inner generator or pipeline is not converted yet',
       'Keep this call as it is, because the inner one is rewritten first, then run this rule again',
+    ],
+    pendingCalleeSpec: [
+      'The spec of this op depends on a callee that is not an op yet',
+      'Convert the callee first (or add its error type), then run this rule again; see `#generators`',
     ],
     autoOpContext: [
       'The op context destructures a member the body never reads, or a member that hides a name of an enclosing scope',
@@ -737,7 +741,8 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     },
   }),
   plan({
-    id: 'no-nonexhaustive-tag-switch',
+    id: 'no-nonexhaustive-switch',
+    renamedFrom: 'no-nonexhaustive-tag-switch',
     docRow: 'lint-and-tooling-plan §3.1 #3',
     goal: 'New failures never fall through a tag switch (G1)',
     severity: 'warn',
@@ -753,7 +758,8 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
-    id: 'unique-tag',
+    id: 'no-duplicate-error-name',
+    renamedFrom: 'unique-tag',
     docRow: 'lint-and-tooling-plan §3.1 #4',
     goal: 'Failure tags identify one class (G1)',
     severity: 'error',
@@ -786,7 +792,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
   plan({
     id: 'no-throw-failure',
-    goal: 'Tagged failures are returned, not thrown (G1)',
+    goal: 'NamedError failures are returned, not thrown (G1)',
     severity: 'error',
     needs: 'syntax-subset',
     fix: 'suggestion',
@@ -844,35 +850,35 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
-    id: 'no-tag-class-mismatch',
+    id: 'no-name-class-mismatch',
     docRow: 'lint-and-tooling-plan §3.1 #9',
     goal: 'A failure class and its tag agree (G1, QG-02)',
     severity: 'error',
     needs: 'syntax',
     fix: 'suggestion',
     letter: 'R',
-    renamedFrom: 'error-extends-tagged',
+    renamedFrom: 'no-tag-class-mismatch',
     status: 'built',
     messages: {
       tagMismatch: [
-        'The class name and the string given to `Tagged` differ, so logs and `name` disagree',
+        'The class name and the string given to `NamedError` differ, so logs and `name` disagree',
         'make the two equal',
       ],
       extendsError: [
         'A failure class extends an error class directly',
-        'Use `Tagged(name)` as the base class instead of the error class',
+        'Use `NamedError(name)` as the base class instead of the error class',
       ],
       notTagged: [
         'This class still extends an Effect tagged error',
-        'Rewrite it to `Tagged(name)`',
+        'Rewrite it to `NamedError(name)`',
       ],
       renameTag: [
-        'The string given to `Tagged` differs from the class name',
+        'The string given to `NamedError` differs from the class name',
         'Replace the string with the class name',
       ],
       extendTagged: [
-        'The class does not extend `Tagged`',
-        "Use `Tagged('<ClassName>')<{}>` as the base class",
+        'The class does not extend `NamedError`',
+        "Use `NamedError('<ClassName>')<{}>` as the base class",
       ],
     },
   }),
@@ -1536,7 +1542,8 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
-    id: 'airlock-transient-safe',
+    id: 'no-unsafe-transient',
+    renamedFrom: 'airlock-transient-safe',
     docRow: 'lint-and-tooling-plan §3.2 #48',
     goal: 'Transient lists contain only repeat-safe errors (G7)',
     severity: 'error',
@@ -1744,6 +1751,18 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
+    id: 'no-renamed-api',
+    goal: 'A public name that core has renamed is rewritten to its new name (DL-123)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'fix',
+    letter: 'R',
+    messages: {
+      renamedApi: ['`{{from}}` is the old name of `{{to}}`', 'Write `{{to}}`'],
+    },
+    status: 'built',
+  }),
+  plan({
     id: 'no-underscore-tag',
     goal: 'The `name` field, not `_tag`, tells errors apart (⚑ LB-02, DL-58)',
     severity: 'error',
@@ -1754,7 +1773,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     messages: {
       underscoreTag: [
         'A `_tag` field is declared on an error class or read from an error, but errors here are told apart by the platform `name` field',
-        "declare the class with `class NotFound extends Tagged('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`",
+        "declare the class with `class NotFound extends NamedError('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`",
       ],
       useName: ['This reads `_tag`', 'read `name` instead'],
     },
@@ -1777,7 +1796,8 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
-    id: 'consistent-dep-names',
+    id: 'no-conflicting-dep-names',
+    renamedFrom: 'consistent-dep-names',
     goal: 'One dependency has one name in every op (DL-47, whole-program, L3 pass reserved T-993)',
     severity: 'error',
     needs: 'types',

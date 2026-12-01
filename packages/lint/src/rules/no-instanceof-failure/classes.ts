@@ -9,7 +9,7 @@ export const TIMEOUT_TAG = 'Timeout';
 
 /** A failure class the rule recognises by name. */
 export interface FailureClass {
-  /** The tag string, or undefined when it is unknown (non-literal `Tagged` argument, option-listed name, derived class). */
+  /** The tag string, or undefined when it is unknown (non-literal `NamedError` argument, option-listed name, derived class). */
   readonly tag: string | undefined;
   /** True for a class that extends another failure class of the file. */
   readonly derived: boolean;
@@ -20,7 +20,7 @@ function classId(node: NodeRecord): string | undefined {
   return isRecord(id) && typeof id['name'] === 'string' ? id['name'] : undefined;
 }
 
-/** The `Tagged('T')` call of a class heritage (either form), through the kit recogniser. */
+/** The `NamedError('T')` call of a class heritage (either form), through the kit recogniser. */
 function heritageOf(cls: NodeRecord, program: Node): NodeRecord | undefined {
   return taggedHeritage(cls, betterEffectNames(program), betterEffectNamespaces(program));
 }
@@ -35,7 +35,7 @@ function declaredClasses(program: Node): readonly NodeRecord[] {
   return found;
 }
 
-/** Records the classes whose heritage is a core `Tagged(...)` call, with their literal tag. */
+/** Records the classes whose heritage is a core `NamedError(...)` call, with their literal tag. */
 function addTaggedClasses(
   found: Map<string, FailureClass>,
   classes: readonly NodeRecord[],
@@ -63,7 +63,7 @@ function addDerived(found: Map<string, FailureClass>, cls: NodeRecord, program: 
 }
 
 /**
- * Failure classes visible by name in the file: classes on core `Tagged`, classes derived from them, core
+ * Failure classes visible by name in the file: classes on core `NamedError`, classes derived from them, core
  * `Timeout` (by its local name) and the identifiers the option lists.
  */
 export function failureClassesOf(

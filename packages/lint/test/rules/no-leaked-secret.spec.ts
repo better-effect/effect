@@ -17,7 +17,7 @@ Rule contract:
   3. an argument of a `console.<method>(...)` call (any method);
   4. an argument of a logger call: a call whose callee is a member expression with a property in the logger method list (`DEFAULT_LOGGER_METHODS = ['log', 'info', 'warn', 'error', 'debug']` plus the option `sinks`) and whose object is the identifier `log` or `logger`, or a member expression ending in `.log` or `.logger` (`deps.log`, `ctx.deps.logger`);
   5. the value of the property `attributes` in an object-literal argument of a `traced(...)` call imported from `@better-effect/otel`;
-  6. an argument of `new X(...)` where `X` is a class declared in the same file that extends `Tagged(...)` imported from `@better-effect/core` (a failure would carry the value on the wire);
+  6. an argument of `new X(...)` where `X` is a class declared in the same file that extends `NamedError(...)` imported from `@better-effect/core` (a failure would carry the value on the wire);
   7. an argument of a call of `fail(...)` or `<identifier>.fail(...)` (the op context failure channel).
 - One report per `reveal` call: a call that sits in two sink contexts (`log.info(`k=${reveal(k)}`)`) is reported once.
 - Not followed (known limits of a syntax rule, covered as exceptional scenarios): a revealed value first bound to a variable (`const raw = reveal(k); log.info(raw)`), a value passed through a helper, and a `reveal` inside a nested function of a sink argument (`log.info(() => reveal(k))`, the function boundary ends the walk).
@@ -164,10 +164,10 @@ Scenario: a revealed value in the constructor of a tagged failure is reported
   Then it reports `leakedSecret` at 5:84 covering "reveal(key)"
 ```
 ```ts
-import { Tagged } from '@better-effect/core';
+import { NamedError } from '@better-effect/core';
 import { reveal } from '@better-effect/config';
 import type { Redacted } from '@better-effect/config';
-class AuthFailed extends Tagged('AuthFailed')<{ key: string }> {}
+class AuthFailed extends NamedError('AuthFailed')<{ key: string }> {}
 export const denied = (key: Redacted<string>): AuthFailed => new AuthFailed({ key: reveal(key) });
 ```
 
@@ -722,10 +722,10 @@ const invalid: InvalidCase[] = [
   invalid1(
     'a revealed value in the constructor of a tagged failure is reported',
     lines(
-      "import { Tagged } from '@better-effect/core';",
+      "import { NamedError } from '@better-effect/core';",
       "import { reveal } from '@better-effect/config';",
       "import type { Redacted } from '@better-effect/config';",
-      "class AuthFailed extends Tagged('AuthFailed')<{ key: string }> {}",
+      "class AuthFailed extends NamedError('AuthFailed')<{ key: string }> {}",
       'export const denied = (key: Redacted<string>): AuthFailed => new AuthFailed({ key: reveal(key) });',
     ),
     [at('leakedSecret', 5, 84, 'reveal(key)', undefined)],
@@ -769,7 +769,10 @@ const invalid: InvalidCase[] = [
     ),
     [at('revealOutsideBoundary', 4, 73, 'reveal(pw)', undefined)],
     null,
-    { options: [{ allowRevealIn: ['src/boundary/**'] }], filename: 'src/app.ts' },
+    {
+      options: [{ allowRevealIn: ['src/boundary/**'] }],
+      filename: 'src/app.ts',
+    },
   ),
   invalid1(
     'allowRevealIn, a sink inside a boundary file is still a leak and is reported once',
@@ -780,7 +783,10 @@ const invalid: InvalidCase[] = [
     ),
     [at('leakedSecret', 3, 73, 'reveal(pw)', undefined)],
     null,
-    { options: [{ allowRevealIn: ['src/boundary/**'] }], filename: 'src/boundary/db.ts' },
+    {
+      options: [{ allowRevealIn: ['src/boundary/**'] }],
+      filename: 'src/boundary/db.ts',
+    },
   ),
   invalid1(
     'allowRevealIn with several globs, a `*` glob stays inside one segment',

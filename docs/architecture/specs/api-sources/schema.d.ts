@@ -15,7 +15,7 @@
  * validator and never builds, compiles, introspects or encodes schemas.
  */
 
-import type { Op, TaggedConstructor } from "./core.js";
+import type { Op, NamedErrorConstructor } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. The Standard Schema contract, as far as this package reads it
@@ -63,7 +63,7 @@ export interface StandardJsonSchemaOptions {
 /**
  * A validator that also implements the Standard JSON Schema v1 interface
  * (for valibot: `toStandardJsonSchema(schema)` from `@valibot/to-json-schema`; Zod 4.2+ and
- * ArkType 2.1.28+ natively). The same object works with `decode` and `toJsonSchema`.
+ * ArkType 2.1.28+ natively). The same object works with `decode` and `jsonSchema`.
  */
 export interface StandardJsonSchema<In = unknown, Out = In> {
   readonly "~standard": {
@@ -103,13 +103,13 @@ export interface Issue {
   readonly path: readonly PropertyKey[];
 }
 
-declare const ParseErrorBase: TaggedConstructor<"ParseError">;
+declare const ParseErrorBase: NamedErrorConstructor<"ParseError">;
 
 /**
  * The typed failure of `decode`: `{ name: 'ParseError', issues, message }`.
  *
- * - A `Tagged` failure like any other (core): an `Error`, `name === 'ParseError'`,
- *   `String(e) === 'ParseError: ' + e.message`, stack captured like every `Tagged`
+ * - A `NamedError` failure like any other (core): an `Error`, `name === 'ParseError'`,
+ *   `String(e) === 'ParseError: ' + e.message`, stack captured like every `NamedError`
  *   (⚑ D-61 / Q-B-coreother02-04; differs from the batch assumption of Q-B-schema03-02).
  * - `issues`: every issue the validator reported, in its order, never empty when made by `decode`.
  * - `message`: `formatIssues(issues)` — one line per issue, `path: message`.
@@ -117,7 +117,7 @@ declare const ParseErrorBase: TaggedConstructor<"ParseError">;
  * - Recognise it by `e.name === 'ParseError'`, never by `instanceof` (two installed copies, B-Schema-schema01-01).
  * - Applications may build one (tests, recipes): `new ParseError({ issues, message: formatIssues(issues) })`.
  *
- * ⚑ D-32 / Q-RB-01 (name and fields; recommended, not decided).
+ * ⚑ D-32 / Q-RB-01 (name and fields; decided 1 Dec late, DL-132; rejected input never appears in issues or messages by default, `formatIssues(issues, { includeInput: true })` opts in; a validator that throws is a defect).
  */
 export declare class ParseError extends ParseErrorBase<{
   readonly issues: readonly Issue[];
@@ -182,15 +182,32 @@ export type Decoder<Out> = (input: unknown) => Op<Out, ParseError, {}>;
  */
 export declare function decode<S extends StandardSchema>(schema: S): Decoder<InferOutput<S>>;
 
+/**
+ * The other direction: `encode(schema)(value)` turns a domain value into its wire form with the
+ * schema's own encoder (D-07 decided 1 Dec, DL-104). Curried like `decode`. One schema serves
+ * both directions through a `z.codec`; a Valibot project (only when Valibot is already installed)
+ * passes a small `codec(schema, encodeFn)` pair. Returns an op: the encoded value, or a typed
+ * `ParseError` when the value does not satisfy the schema.
+ */
+export declare function encode<I, O>(schema: EncodableSchema<I, O>): (value: O) => Op<I, ParseError, {}>;
+
+/** A schema that can encode: a Zod 4 codec, or a pair made with `codec`. */
+export interface EncodableSchema<I, O> extends StandardSchema<I, O> {
+  readonly "~encode"?: (value: O) => I;
+}
+
+/** Pairs a decode-only Standard Schema with an encode function (Valibot projects, DL-104). */
+export declare function codec<S extends StandardSchema, I>(schema: S, encode: (value: InferOutput<S>) => I): EncodableSchema<I, InferOutput<S>>;
+
 // ─────────────────────────────────────────────────────────────────────────────
-// 4. toJsonSchema
+// 4. jsonSchema
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** JSON Schema dialects this package promises (⚑ D-33 / Q-B-coreother03-03). */
+/** JSON Schema dialects this package promises (⚑ D-33 / Q-B-coreother03-03, decided 1 Dec late, DL-133). */
 export type JsonSchemaTarget = "draft-2020-12" | "draft-07";
 
-/** Options of `toJsonSchema`. */
-export interface ToJsonSchemaOptions {
+/** Options of `jsonSchema`. */
+export interface JsonSchemaOptions {
   /** Dialect. Default `'draft-2020-12'`. */
   readonly target?: JsonSchemaTarget;
   /**
@@ -203,7 +220,7 @@ export interface ToJsonSchemaOptions {
    * converter cannot express the schema, the result degrades to the permissive document and
    * `onDegrade` is told why. `true`: converter errors propagate unchanged, and every object
    * schema without an explicit unknown-key rule is closed (`additionalProperties: false`).
-   * ⚑ D-33 / Q-B-schema01-05, Q-B-coreother03-04 (recommended, not decided).
+   * ⚑ D-33 / Q-B-schema01-05, Q-B-coreother03-04 (decided 1 Dec late, DL-133).
    */
   readonly strict?: boolean;
   /** Passed through to the converter as Standard JSON Schema `libraryOptions` (vendor-specific). */
@@ -231,4 +248,4 @@ export type JsonSchemaDocument = { readonly $schema: string; readonly [keyword: 
  *   converter's returned object is modified.
  * - Synchronous; build-time call: failures are thrown (defects), never typed failures.
  */
-export declare function toJsonSchema(schema: StandardJsonSchema, options?: ToJsonSchemaOptions): JsonSchemaDocument;
+export declare function jsonSchema(schema: StandardJsonSchema, options?: JsonSchemaOptions): JsonSchemaDocument;
