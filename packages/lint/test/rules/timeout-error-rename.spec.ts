@@ -1,0 +1,190 @@
+/*
+Feature: lint/timeout-error-rename
+  As a team that migrated code to better-effect before the rename
+  I want every lint rule and table that names core's deadline failure to say `TimeoutError`
+  So that no rule goes blind, no import is added under a name core no longer exports, and the new name is protected
+
+  Governing rules: DL-114 (`Timeout` becomes `TimeoutError { ms }`), S-lint-04 (no false positive without types).
+  Depends on T-1503 (PR #220, `no-renamed-api` and its table `kit/renamed-api.ts`): the rewrite of an already
+  migrated `Timeout` import is one more row there and is specified by T-1522 once that PR is merged; it is not
+  specified here.
+
+  Scenario: no-instanceof-failure judges the core TimeoutError class
+    Given `import { TimeoutError } from '@better-effect/core'` and `e instanceof TimeoutError`
+    When no-instanceof-failure runs
+    Then it reports instanceofFailure with data { name: "TimeoutError" }
+    And the fix is `e.name === 'TimeoutError'`
+
+  Scenario: no-instanceof-failure no longer judges a core import named Timeout
+    Given `import { Timeout } from '@better-effect/core'` and `e instanceof Timeout`
+    When no-instanceof-failure runs
+    Then it reports nothing
+
+  Scenario: an aliased TimeoutError is still judged
+    Given `import { TimeoutError as Late } from '@better-effect/core'` and `e instanceof Late`
+    When no-instanceof-failure runs
+    Then it reports instanceofFailure with data { name: "TimeoutError" }
+
+  Scenario: no-tag-class-mismatch exempts TimeoutError as a base by default
+    Given the default allowedBases
+    Then the list holds "TimeoutError" and "OpFailure" and holds no "Timeout"
+    And `class Slow extends TimeoutError {}` is not reported
+
+  Scenario: unique-tag reserves TimeoutError and frees Timeout
+    Given two classes `extends Tagged('TimeoutError')` and one `extends Tagged('Timeout')`
+    When unique-tag runs
+    Then the TimeoutError classes are reported with other "@better-effect/core"
+    And the class tagged "Timeout" is not reported
+
+  Scenario: the known-name table lists TimeoutError and not Timeout
+    When I read KNOWN_NAMES
+    Then one entry is { name: "TimeoutError", from: "@better-effect/core", typeOnly: false }
+    And no entry is named "Timeout" from "@better-effect/core"
+
+Unit tests are generated from this BDD description.
+*/
+
+import { describe, expect, it } from "@rstest/core";
+import { KNOWN_NAMES } from "../../src/mapping.ts";
+import { noInstanceofFailureRule } from "../../src/rules/no-instanceof-failure.ts";
+import {
+  DEFAULT_ALLOWED_BASES,
+  noTagClassMismatchRule,
+} from "../../src/rules/no-tag-class-mismatch.ts";
+import { uniqueTagRule } from "../../src/rules/unique-tag.ts";
+import { RESERVED_FAILURE_NAMES } from "../../src/rules/unique-tag/reserved-names.ts";
+import { runRuleCases } from "../harness.ts";
+import type { InvalidCase, ValidCase } from "../harness.ts";
+import { reportAt } from "../support/cases.ts";
+
+const lines = (...rows: string[]): string => rows.join("\n");
+
+describe("lint/timeout-error-rename tables", () => {
+  it("[DL-114] no-tag-class-mismatch exempts TimeoutError as a base by default", () => {
+    expect(DEFAULT_ALLOWED_BASES).toContain("TimeoutError");
+    expect(DEFAULT_ALLOWED_BASES).toContain("OpFailure");
+    expect(DEFAULT_ALLOWED_BASES).not.toContain("Timeout");
+  });
+
+  it("[DL-114] the reserved failure names hold TimeoutError for core and no longer Timeout", () => {
+    expect(RESERVED_FAILURE_NAMES.get("TimeoutError")).toBe(
+      "@better-effect/core",
+    );
+    expect(RESERVED_FAILURE_NAMES.has("Timeout")).toBe(false);
+  });
+
+  it("[DL-114] the known-name table lists TimeoutError and not Timeout", () => {
+    const fromCore = KNOWN_NAMES.filter(
+      (entry) => entry.from === "@better-effect/core",
+    );
+    expect(fromCore).toContainEqual({
+      name: "TimeoutError",
+      from: "@better-effect/core",
+      typeOnly: false,
+    });
+    expect(fromCore.map((entry) => entry.name)).not.toContain("Timeout");
+  });
+});
+
+const instanceofValid: ValidCase[] = [
+  {
+    name: "[DL-114] no-instanceof-failure no longer judges a core import named Timeout",
+    code: lines(
+      "import { Timeout } from '@better-effect/core';",
+      "export const isLate = (e: Error): boolean => e instanceof Timeout;",
+    ),
+  },
+];
+
+const instanceofInvalid: InvalidCase[] = [
+  {
+    name: "[DL-114] no-instanceof-failure judges the core TimeoutError class",
+    code: lines(
+      "import { TimeoutError } from '@better-effect/core';",
+      "export const isLate = (e: Error): boolean => e instanceof TimeoutError;",
+    ),
+    errors: [reportAt("instanceofFailure", 2, 46, { name: "TimeoutError" })],
+    output: lines(
+      "import { TimeoutError } from '@better-effect/core';",
+      "export const isLate = (e: Error): boolean => e.name === 'TimeoutError';",
+    ),
+  },
+  {
+    name: "[DL-114] no-instanceof-failure still judges an aliased TimeoutError",
+    code: lines(
+      "import { TimeoutError as Late } from '@better-effect/core';",
+      "export const isLate = (e: Error): boolean => e instanceof Late;",
+    ),
+    errors: [reportAt("instanceofFailure", 2, 46, { name: "TimeoutError" })],
+    output: lines(
+      "import { TimeoutError as Late } from '@better-effect/core';",
+      "export const isLate = (e: Error): boolean => e.name === 'TimeoutError';",
+    ),
+  },
+];
+
+runRuleCases(
+  "no-instanceof-failure",
+  noInstanceofFailureRule,
+  { valid: instanceofValid, invalid: instanceofInvalid },
+  { hosts: ["eslint", "oxlint"] },
+);
+
+const mismatchValid: ValidCase[] = [
+  {
+    name: "[DL-114] no-tag-class-mismatch does not report a class that extends TimeoutError",
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "declare class TimeoutError {}",
+      "class Slow extends TimeoutError {}",
+    ),
+  },
+];
+
+runRuleCases(
+  "no-tag-class-mismatch",
+  noTagClassMismatchRule,
+  { valid: mismatchValid, invalid: [] },
+  { hosts: ["eslint", "oxlint"] },
+);
+
+const uniqueValid: ValidCase[] = [
+  {
+    name: "[DL-114] unique-tag no longer reserves the tag Timeout",
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "export class Slow extends Tagged('Timeout')<{ ms: number }> {}",
+    ),
+    filename: "src/sample.ts",
+  },
+];
+
+const uniqueInvalid: InvalidCase[] = [
+  {
+    name: "[DL-114] unique-tag reserves the tag TimeoutError for core",
+    code: lines(
+      "import { Tagged } from '@better-effect/core';",
+      "export class Slow extends Tagged('TimeoutError')<{ ms: number }> {}",
+      "export class Late extends Tagged('TimeoutError')<{ ms: number }> {}",
+    ),
+    filename: "src/sample.ts",
+    errors: [
+      reportAt("duplicateTag", 2, 34, {
+        tag: "TimeoutError",
+        other: "@better-effect/core",
+      }),
+      reportAt("duplicateTag", 3, 34, {
+        tag: "TimeoutError",
+        other: "@better-effect/core",
+      }),
+    ],
+    output: null,
+  },
+];
+
+runRuleCases(
+  "unique-tag",
+  uniqueTagRule,
+  { valid: uniqueValid, invalid: uniqueInvalid },
+  { hosts: ["eslint", "oxlint"] },
+);
