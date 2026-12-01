@@ -33,7 +33,8 @@
   },
   "dependencies": {
     "@better-effect/lint": "workspace:*",
-    "@rslib/core": "catalog:"
+    "@rslib/core": "catalog:",
+    "typescript": "catalog:"
   },
   "engines": {
     "node": ">=24"
