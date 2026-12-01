@@ -528,9 +528,10 @@ class Renderer {
     return `await ${this.m('use')}(${text})`;
   }
 
-  /** The memo a body local is bound to, by the name of `node`. */
+  /** The memo a body local is bound to, by the name of `node`; a hoisted local is one too (T-1414). */
   private boundMemo(node: unknown): string | undefined {
-    return this.memoLocals.get(nameOf(node) ?? '');
+    const name = nameOf(node) ?? '';
+    return this.memoLocals.get(name) ?? (this.hoisted.has(name) ? name : undefined);
   }
 
   /** `Cache.get(local, key)` on a memo-bound local: the memo name. */
