@@ -1,8 +1,8 @@
 [
   {
-    "rule": "@better-effect/no-empty-catch",
+    "rule": "no-empty",
     "file": "src/empty-catch.ts",
     "line": 6,
-    "col": 5
+    "col": 11
   }
 ]

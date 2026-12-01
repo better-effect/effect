@@ -63,139 +63,127 @@ Notes for GREEN and the user (not scenarios):
 Unit tests are generated from this BDD description.
 */
 
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { describe, expect, it } from "@rstest/core";
-import { CATALOGUE, rowOf } from "../src/catalogue.ts";
-import { rules } from "../src/rules/index.ts";
-import { borrowed, presets } from "../src/presets.ts";
-import { runRuleCases } from "./harness.ts";
-import type { InvalidCase } from "./harness.ts";
-import { report } from "./support/cases.ts";
-import { acceptsOptions } from "./support/options.ts";
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from '@rstest/core';
+import { CATALOGUE, rowOf } from '../src/catalogue.ts';
+import { rules } from '../src/rules/index.ts';
+import { borrowed, presets } from '../src/presets.ts';
+import { runRuleCases } from './harness.ts';
+import type { InvalidCase } from './harness.ts';
+import { report } from './support/cases.ts';
+import { acceptsOptions } from './support/options.ts';
 
-const PRESET_KEYS = [
-  "recommended",
-  "strict",
-  "migrate-from-effect",
-  "typed",
-  "internal",
-] as const;
-const ALIAS = rules["no-empty-catch"];
+const PRESET_KEYS = ['recommended', 'strict', 'migrate-from-effect', 'typed', 'internal'] as const;
+const ALIAS = rules['no-empty-catch'];
 
-describe("DL-85 catalogue", () => {
+describe('DL-85 catalogue', () => {
   // @DL-85
-  it("[DL-85] the enforce row no-empty-catch is gone and a borrowed row no-empty replaces it", () => {
-    expect(CATALOGUE.some((row) => row.id === "no-empty-catch")).toBe(false);
-    const row = rowOf("no-empty");
-    expect(row?.kind).toBe("borrowed");
-    expect(row?.status).toBe("built");
-    expect(row?.severity).toBe("error");
-    expect(row?.needs).toBe("syntax");
-    expect(row?.fix).toBe("none");
-    expect(row?.engine).toBe("L1");
-    expect(row?.renamedFrom).toBe("no-empty-catch");
+  it('[DL-85] the enforce row no-empty-catch is gone and a borrowed row no-empty replaces it', () => {
+    expect(CATALOGUE.some((row) => row.id === 'no-empty-catch')).toBe(false);
+    const row = rowOf('no-empty');
+    expect(row?.kind).toBe('borrowed');
+    expect(row?.status).toBe('built');
+    expect(row?.severity).toBe('error');
+    expect(row?.needs).toBe('syntax');
+    expect(row?.fix).toBe('none');
+    expect(row?.engine).toBe('L1');
+    expect(row?.renamedFrom).toBe('no-empty-catch');
   });
 
   // @DL-85
-  it("[DL-85] the fix note is ours: a what about the catch block and a how naming recover by name and rethrow", () => {
-    const found = rowOf("no-empty")?.messages["found"];
-    expect(Object.keys(rowOf("no-empty")?.messages ?? {})).toEqual(["found"]);
-    expect(found?.what).toContain("`catch`");
-    expect(found?.what.trimEnd().endsWith(".")).toBe(false);
-    expect(found?.fix).toContain("`recover`");
-    expect(found?.fix).toContain("`name`");
+  it('[DL-85] the fix note is ours: a what about the catch block and a how naming recover by name and rethrow', () => {
+    const found = rowOf('no-empty')?.messages['found'];
+    expect(Object.keys(rowOf('no-empty')?.messages ?? {})).toEqual(['found']);
+    expect(found?.what).toContain('`catch`');
+    expect(found?.what.trimEnd().endsWith('.')).toBe(false);
+    expect(found?.fix).toContain('`recover`');
+    expect(found?.fix).toContain('`name`');
     expect(found?.fix).toMatch(/rethrow/i);
   });
 });
 
-describe("DL-85 borrowed list", () => {
+describe('DL-85 borrowed list', () => {
   // @DL-85
-  it("[DL-85] borrowed.recommended holds core no-empty at error with allowEmptyCatch false and a note", () => {
-    const entry = borrowed.recommended.find((rule) => rule.id === "no-empty");
-    expect(entry?.level).toBe("error");
+  it('[DL-85] borrowed.recommended holds core no-empty at error with allowEmptyCatch false and a note', () => {
+    const entry = borrowed.recommended.find((rule) => rule.id === 'no-empty');
+    expect(entry?.level).toBe('error');
     expect(entry?.options).toEqual([{ allowEmptyCatch: false }]);
-    expect(entry?.note).toContain("`recover`");
-    expect(borrowed.repo.some((rule) => rule.id === "no-empty")).toBe(false);
-    expect(borrowed.typed.some((rule) => rule.id === "no-empty")).toBe(false);
+    expect(entry?.note).toContain('`recover`');
+    expect(borrowed.repo.some((rule) => rule.id === 'no-empty')).toBe(false);
+    expect(borrowed.typed.some((rule) => rule.id === 'no-empty')).toBe(false);
   });
 });
 
-describe("DL-85 presets", () => {
+describe('DL-85 presets', () => {
   // @DL-85
-  it("[DL-85] no generated preset names the old rule or the borrowed one", () => {
+  it('[DL-85] no generated preset names the old rule or the borrowed one', () => {
     for (const name of PRESET_KEYS) {
-      expect(Object.keys(presets[name]), name).not.toContain(
-        "@better-effect/no-empty-catch",
-      );
-      expect(Object.keys(presets[name]), name).not.toContain(
-        "@better-effect/no-empty",
-      );
+      expect(Object.keys(presets[name]), name).not.toContain('@better-effect/no-empty-catch');
+      expect(Object.keys(presets[name]), name).not.toContain('@better-effect/no-empty');
     }
   });
 
   // @DL-85
-  it("[DL-85] the shipped oxlint preset files do not name the old rule", () => {
-    for (const file of ["recommended.json", "migrate-from-effect.json"]) {
+  it('[DL-85] the shipped oxlint preset files do not name the old rule', () => {
+    for (const file of ['recommended.json', 'migrate-from-effect.json']) {
       const text = readFileSync(
-        path.join(import.meta.dirname, "..", "presets", "oxlint", file),
-        "utf8",
+        path.join(import.meta.dirname, '..', 'presets', 'oxlint', file),
+        'utf8',
       );
-      expect(text, file).not.toContain("no-empty-catch");
+      expect(text, file).not.toContain('no-empty-catch');
     }
   });
 });
 
-describe("DL-85 alias", () => {
+describe('DL-85 alias', () => {
   // @DL-85
-  it("[DL-85] the old name is a registered deprecated alias of no-empty", () => {
+  it('[DL-85] the old name is a registered deprecated alias of no-empty', () => {
     expect(ALIAS).toBeDefined();
     const meta: Readonly<Record<string, unknown>> = { ...ALIAS?.meta };
-    expect(meta["deprecated"]).toBe(true);
-    expect(meta["replacedBy"]).toEqual(["no-empty"]);
-    expect(ALIAS?.meta?.docs?.description).toContain("no-empty");
+    expect(meta['deprecated']).toBe(true);
+    expect(meta['replacedBy']).toEqual(['no-empty']);
+    expect(ALIAS?.meta?.docs?.description).toContain('no-empty');
     expect(ALIAS?.meta?.docs?.description).toMatch(/removed/i);
   });
 
   // @DL-85
-  it("[DL-85] the message names the removed rule, the replacement and allowEmptyCatch", () => {
-    const text = ALIAS?.meta?.messages?.["removed"] ?? "";
-    expect(text).toContain("no-empty-catch");
-    expect(text).toContain("no-empty");
-    expect(text).toContain("allowEmptyCatch");
+  it('[DL-85] the message names the removed rule, the replacement and allowEmptyCatch', () => {
+    const text = ALIAS?.meta?.messages?.['removed'] ?? '';
+    expect(text).toContain('no-empty-catch');
+    expect(text).toContain('no-empty');
+    expect(text).toContain('allowEmptyCatch');
   });
 
   // @DL-85
-  it("[DL-85] exceptional: the alias takes no options (allowMarker is gone)", () => {
+  it('[DL-85] exceptional: the alias takes no options (allowMarker is gone)', () => {
     expect(ALIAS).toBeDefined();
     if (ALIAS === undefined) return;
-    expect(acceptsOptions("no-empty-catch", ALIAS, [])).toBe(true);
-    expect(
-      acceptsOptions("no-empty-catch", ALIAS, [{ allowMarker: "x" }]),
-    ).toBe(false);
+    expect(acceptsOptions('no-empty-catch', ALIAS, [])).toBe(true);
+    expect(acceptsOptions('no-empty-catch', ALIAS, [{ allowMarker: 'x' }])).toBe(false);
   });
 });
 
-const once = [report("removed")];
+const once = [report('removed')];
 const invalid: InvalidCase[] = [
   {
-    name: "a file with no catch is warned once",
-    code: "export const a = 1;",
+    name: 'a file with no catch is warned once',
+    code: 'export const a = 1;',
     errors: once,
   },
   {
-    name: "two empty catch blocks give one message, not two",
-    code: "try { f(); } catch {}\ntry { g(); } catch (e) {}",
+    name: 'two empty catch blocks give one message, not two',
+    code: 'try { f(); } catch {}\ntry { g(); } catch (e) {}',
     errors: once,
   },
-  { name: "exceptional: an empty file is warned too", code: "", errors: once },
+  { name: 'exceptional: an empty file is warned too', code: '', errors: once },
 ];
 
 if (ALIAS !== undefined) {
   runRuleCases(
-    "no-empty-catch (alias)",
+    'no-empty-catch (alias)',
     ALIAS,
     { valid: [], invalid },
-    { hosts: ["eslint", "oxlint"] },
+    { hosts: ['eslint', 'oxlint'] },
   );
 }

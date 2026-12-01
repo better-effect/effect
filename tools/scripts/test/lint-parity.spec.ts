@@ -39,7 +39,7 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
 
   T-990 (integration RED step): the `recommended` fixture also holds one source and expected pair per autofix rule of the backlog
   (`no-nonexhaustive-tag-switch`, `no-instanceof-failure`, `no-use-in-stream-callback`, `no-platform-duplicate`; text from the rule
-  features' first invalid scenario) and report-only sources (expected equals source) for `no-empty-catch`, `no-shared-op-state`
+  features' first invalid scenario) and report-only sources (expected equals source) for `no-shared-op-state`
   and `no-signal-swallow`. The same scenarios above cover them; EXPECTED lists their findings.
 
   T-1310: the `migrate` fixture also holds `services.ts`, a service class with a static layer (`Delivery.alb`) that is used in the

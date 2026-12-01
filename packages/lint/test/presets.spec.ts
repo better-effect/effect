@@ -37,7 +37,7 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: every borrowed rule of every list has a non-empty agent note
 
   T-990 (integration, RED step): the 43 backlog rules are registered, so the members are pinned LITERALLY (a count alone hides a swap):
-  Scenario: recommended holds exactly the 49 listed rules, with the listed 19 at warn and the rest at error (T-1139: plus unwrap-at-edges and no-underscore-tag at error and no-unused-deps at warn)
+  Scenario: recommended holds exactly the 48 listed rules, with the listed 19 at warn and the rest at error (T-1139: plus unwrap-at-edges and no-underscore-tag at error and no-unused-deps at warn)
   Scenario: strict holds recommended plus no-dynamic-span-name, no-leaky-failure-body, no-tag-on-data, no-unbounded-capacity, no-unlisted-secret, suggest-extract (55), all at error
   Scenario: migrate-from-effect holds recommended plus race-semantics (T-1139), no-effect-import and the 15 migrate-* rules (66), all at error
   Scenario: typed holds exactly the four needs-types rows
@@ -366,7 +366,6 @@ const RECOMMENDED_IDS: readonly string[] = [
   'no-detached-work',
   'no-duration-string',
   'no-effect-data-shape',
-  'no-empty-catch',
   'no-escaping-lease-value',
   'no-fail-without-return',
   'no-floating-op',
@@ -480,8 +479,8 @@ function plainIds(rulesOfPreset: PresetRules): string[] {
 }
 
 describe('[presets] literal member lists (T-990 drift test)', () => {
-  it('[presets] recommended holds exactly the listed rules (49) with the listed warnings', () => {
-    expect(RECOMMENDED_IDS).toHaveLength(49);
+  it('[presets] recommended holds exactly the listed rules (48) with the listed warnings', () => {
+    expect(RECOMMENDED_IDS).toHaveLength(48);
     expect(plainIds(presets.recommended)).toEqual(sorted(RECOMMENDED_IDS));
     for (const id of RECOMMENDED_IDS) {
       expect(presets.recommended[fullId(id)], id).toBe(
@@ -492,7 +491,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
 
   it('[presets] strict holds recommended plus the six strict rows, all at error', () => {
     expect(plainIds(presets.strict)).toEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(55);
+    expect(Object.keys(presets.strict)).toHaveLength(54);
     expect(new Set(Object.values(presets.strict))).toEqual(new Set(['error']));
   });
 
@@ -501,7 +500,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(plainIds(presets['migrate-from-effect'])).toEqual(
       sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
     );
-    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(66);
+    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(65);
     expect(new Set(Object.values(presets['migrate-from-effect']))).toEqual(new Set(['error']));
   });
 
@@ -513,7 +512,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(plainIds(presets.internal)).toEqual(
       sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA, ...INTERNAL_EXTRA]),
     );
-    expect(Object.keys(presets.internal)).toHaveLength(57);
+    expect(Object.keys(presets.internal)).toHaveLength(56);
     expect(new Set(Object.values(presets.internal))).toEqual(new Set(['error']));
   });
 
@@ -532,8 +531,8 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       for (const id of expected)
         expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
     }
-    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(47);
-    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(64);
+    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(46);
+    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(63);
   });
 
   it('[presets] race-semantics is in migrate-from-effect only', () => {
@@ -602,8 +601,11 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     const built = CATALOGUE.filter((r) => r.status === 'built' && r.kind !== 'borrowed').map(
       (r) => r.id,
     );
-    expect(sorted(Object.keys(rules))).toEqual(sorted(built));
-    expect(built).toHaveLength(Object.keys(rules).length);
+    // The removed rule `no-empty-catch` stays registered as a deprecated alias of core `no-empty` (DL-85); it has no row of its own.
+    const registered = Object.keys(rules).filter((id) => id !== 'no-empty-catch');
+    expect(Object.keys(rules)).toContain('no-empty-catch');
+    expect(sorted(registered)).toEqual(sorted(built));
+    expect(built).toHaveLength(registered.length);
   });
 });
 
