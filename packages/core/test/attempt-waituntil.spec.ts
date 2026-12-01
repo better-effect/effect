@@ -195,6 +195,24 @@ Feature: core/attempt-waituntil
     And with { detachGraceMs: Infinity } it is still not aborted after 1_000_000_000 ms and the run is still pending
 
   @DL-102
+  Scenario: the detached op sees the owner's abort reason when the grace period ends
+    Given a run with no sink and a detached op that records signal.reason when it is aborted
+    When the run's signal aborts with reason 'stop' and the grace period passes
+    Then the detached op recorded 'stop'
+
+  @DL-102
+  Scenario: two runs on one context object do not end each other's grace
+    Given one shared context { signal, clock, detachGraceMs: 50 } and two runs A and B on it, A finishing first
+    When B detaches work and then the shared signal aborts
+    Then B's detached signal aborts 50 ms later and B resolves
+
+  @DL-102 @invalid
+  Scenario: an invalid grace period is a defect, not a hang
+    Given a run with { detachGraceMs: NaN } whose body calls ctx.waitUntil
+    When the run ends
+    Then it resolves a defect and does not reject
+
+  @DL-102
   Scenario: nothing cancelled means no deadline
     Given a run with no sink and detached work that is still running, and a fake clock
     When ten hours pass and nobody aborts
@@ -852,5 +870,72 @@ describe('core/attempt-waituntil', () => {
     // A joining run: the list is gone once the run resolved.
     await run(parent, {});
     expect(() => kept.fn?.(detached)).toThrow(TypeError);
+  });
+  it('[DL-102] the detached op sees the owner’s abort reason when the grace period ends', async () => {
+    const clock = manualClock();
+    const controller = new AbortController();
+    const started = deferred<undefined>();
+    let seenReason: unknown;
+    const detached = op('detached')(async ({ signal }) => {
+      started.resolve(undefined);
+      try {
+        return await untilAborted(signal);
+      } catch (caught) {
+        seenReason = signal.reason;
+        throw caught;
+      }
+    });
+    const parent = op('parent')(({ waitUntil }) => {
+      waitUntil(detached);
+      return Promise.resolve(1);
+    });
+    const running = run(parent, {}, { clock, signal: controller.signal });
+    await started.promise;
+    controller.abort('stop');
+    await clock.advance(30_000);
+    expect(await running).toEqual({ kind: 'ok', value: 1 });
+    expect(seenReason).toBe('stop');
+  });
+
+  it('[DL-102] two runs on one context object do not end each other’s grace', async () => {
+    const clock = manualClock();
+    const controller = new AbortController();
+    const shared: Ctx = { clock, signal: controller.signal, detachGraceMs: 50 };
+    const quick = op('quick')(() => Promise.resolve(1));
+    const gate = deferred<undefined>();
+    const started = deferred<undefined>();
+    let detachedSignal: AbortSignal | undefined;
+    const detached = op('detached')(async ({ signal }) => {
+      detachedSignal = signal;
+      started.resolve(undefined);
+      return await untilAborted(signal);
+    });
+    const parent = op('parent')(async ({ waitUntil }) => {
+      await gate.promise;
+      waitUntil(detached);
+      return 2;
+    });
+    // B starts while A is still running on the same object; A ends before B detaches anything.
+    const a = run(quick, {}, shared);
+    const b = run(parent, {}, shared);
+    expect(await a).toEqual({ kind: 'ok', value: 1 });
+    gate.resolve(undefined);
+    await started.promise;
+    controller.abort('stop');
+    await clock.advance(50);
+    expect(detachedSignal?.aborted).toBe(true);
+    expect(await b).toEqual({ kind: 'ok', value: 2 });
+  });
+
+  it('[DL-102] an invalid grace period is a defect, not a hang', async () => {
+    const detached = op('detached')(() => Promise.resolve(1));
+    const parent = op('parent')(({ waitUntil }) => {
+      waitUntil(detached);
+      return Promise.resolve(1);
+    });
+    for (const detachGraceMs of [Number.NaN, -1]) {
+      const result = await run(parent, {}, { detachGraceMs });
+      expect(result.kind).toBe('defect');
+    }
   });
 });
