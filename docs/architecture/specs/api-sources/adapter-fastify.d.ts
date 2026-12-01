@@ -7,8 +7,8 @@
  * (DL-27, DL-28, DL-29, DL-32).
  *
  * Status: specification, not an implementation. ⚑ marks recommended, not decided answers.
- * Admission: Fastify is one of the eight adapters of G2 §5.1, which ⚑ D-14 option b keeps
- * (recommended, not decided); RISK-05 caps core-owned adapters at six, so its owner/labs
+ * Admission: Fastify is one of the eight integrations of G2 §5.1, which ⚑ D-14 option b keeps
+ * (recommended, not decided); RISK-05 caps core-owned integrations at six, so its owner/labs
  * status is open (Q-API-adapter-http-08).
  * Clean room (ST-46). Erasable syntax only (C-09).
  *

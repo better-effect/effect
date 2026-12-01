@@ -4,10 +4,10 @@
 // Erasable syntax only (C-09). Nothing here runs. No validator library is needed: the fixtures
 // declare structural stand-ins; schema.examples.ts checks the same surface against real valibot.
 
-import { Tagged, op, run, recover, settle, asResult, all } from "./core.js";
+import { NamedError, op, run, recover, settle, all } from "./core.js";
 import type { Op, Result, ErrorOf, Deps } from "./core.js";
-import { decode, ParseError, formatIssues, toJsonSchema } from "./schema.js";
-import type { StandardSchema, StandardJsonSchema, Issue, InferOutput, InferInput, Decoder, JsonSchemaDocument } from "./schema.js";
+import { decode, encode, ParseError, formatIssues, jsonSchema } from "./schema.js";
+import type { StandardSchema, StandardJsonSchema, Issue, InferOutput, InferInput, Decoder, JsonSchemaDocument, EncodableSchema } from "./schema.js";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
@@ -19,7 +19,7 @@ declare const UserSchema: StandardSchema<{ id: string; age: string }, User>; // 
 declare const UserWithJson: StandardSchema<{ id: string; age: string }, User> & StandardJsonSchema<{ id: string; age: string }, User>;
 declare const AsyncSchema: { readonly "~standard": { readonly version: 1; readonly vendor: "x"; readonly validate: (v: unknown) => Promise<{ value: number } | { issues: [{ message: string; path: [{ key: "a" }, 0] }] }>; readonly types?: { input: string; output: number } } };
 
-class NotFound extends Tagged("NotFound")<{ id: string }> {}
+class NotFound extends NamedError("NotFound")<{ id: string }> {}
 
 // 1. decode is curried and returns an op with ParseError and no deps (⚑ D-10)
 const decodeUser = decode(UserSchema);
@@ -35,7 +35,7 @@ decode({ parse: (x: unknown) => x });
 // @ts-expect-error — no per-call options (abort-early and unknown keys live in the schema, D-32)
 decode(UserSchema)({ id: "1" }, { abortEarly: true });
 
-// 2. ParseError is an Error and a Tagged failure with issues and message (⚑ D-32)
+// 2. ParseError is an Error and a NamedError failure with issues and message (⚑ D-32)
 declare const pe: ParseError;
 expectType<"ParseError">()(pe.name);
 expectType<readonly Issue[]>()(pe.issues);
@@ -66,10 +66,10 @@ void forgotParseError;
 expectType<NotFound | ParseError>()(null as unknown as ErrorOf<ReturnType<typeof createUser>>);
 expectType<{}>()(null as unknown as Deps<ReturnType<typeof decodeUser>>);
 
-// 4. Core helpers compose with decode (run and settle → { kind }, asResult, recover, all)
+// 4. Core helpers compose with decode (run and settle → { kind }, recover, all)
 const settled = settle(decode(UserSchema)({}));
 expectType<Op<Result<User, ParseError>, never, {}>>()(settled);
-expectType<Op<Result<User, ParseError>, never, {}>>()(asResult(decode(UserSchema)({})));
+expectType<Op<Result<User, ParseError>, never, {}>>()(settle(decode(UserSchema)({})));
 const withFallback = recover(decode(UserSchema)({}), { ParseError: () => ({ id: "anon", age: 0 }) });
 expectType<never>()(null as unknown as ErrorOf<typeof withFallback>);
 // @ts-expect-error — decode cannot fail with NotFound, so handling it is a type error
@@ -91,19 +91,25 @@ formatIssues(pe.issues, { includeInput: false });
 // @ts-expect-error — includeInput without input has nothing to print
 formatIssues(pe.issues, { includeInput: true });
 
-// 6. toJsonSchema: needs the Standard JSON Schema interface; two targets; io; strict (⚑ D-33)
-expectType<JsonSchemaDocument>()(toJsonSchema(UserWithJson));
-toJsonSchema(UserWithJson, { target: "draft-07", io: "output", strict: true, onDegrade: (cause) => void cause });
-toJsonSchema(UserWithJson, { libraryOptions: { errorMode: "ignore" } });
+// 6. jsonSchema: needs the Standard JSON Schema interface; two targets; io; strict (⚑ D-33)
+expectType<JsonSchemaDocument>()(jsonSchema(UserWithJson));
+jsonSchema(UserWithJson, { target: "draft-07", io: "output", strict: true, onDegrade: (cause) => void cause });
+jsonSchema(UserWithJson, { libraryOptions: { errorMode: "ignore" } });
 // @ts-expect-error — a validator without the JSON Schema interface (also a TypeError at run time)
-toJsonSchema(UserSchema);
+jsonSchema(UserSchema);
 // @ts-expect-error — only draft-2020-12 and draft-07 are promised (Q-B-coreother03-03)
-toJsonSchema(UserWithJson, { target: "draft-04" });
+jsonSchema(UserWithJson, { target: "draft-04" });
 // @ts-expect-error — OpenAPI 3.0 shapes are a converter recipe, not a target here
-toJsonSchema(UserWithJson, { target: "openapi-3.0" });
+jsonSchema(UserWithJson, { target: "openapi-3.0" });
 // @ts-expect-error — io is 'input' or 'output'
-toJsonSchema(UserWithJson, { io: "encoded" });
-const doc = toJsonSchema(UserWithJson);
+jsonSchema(UserWithJson, { io: "encoded" });
+const doc = jsonSchema(UserWithJson);
 expectType<string>()(doc.$schema);
 // the same object works with decode (B-Schema-schema06-03)
 expectType<Decoder<User>>()(decode(UserWithJson));
+
+// ── H11. encode, the other direction (DL-104) ───────────────────────────────
+{
+  const wire = encode(null as unknown as EncodableSchema<string, Date>);
+  expectType<Op<string, ParseError, {}>>()(wire(new Date()));
+}

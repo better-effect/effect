@@ -3,13 +3,7 @@
 // Every `@ts-expect-error` is a compile-time guarantee: if the line stops being an error, tsc fails.
 // Erasable syntax only (C-09). Nothing here runs.
 
-import {
-  Tagged, Timeout, AbandonedWork, DEFAULT_RELEASE_DEADLINE_MS,
-  AIRLOCK_RETRY_TIMES, AIRLOCK_RETRY_BASE_MS, AIRLOCK_RETRY_FACTOR, AIRLOCK_RETRY_MAX_DELAY_MS,
-  op, run, unwrap, idempotent, airlock, ok, err,
-  map, mapError, tap, orElse, recover, provide,
-  settle, asResult, shield, scope, all, allSettled, race, any, timeout, resource,
-} from "./core.js";
+import { NamedError, TimeoutError, AbandonedWork, DEFAULT_RELEASE_DEADLINE_MS, AIRLOCK_RETRY_TIMES, AIRLOCK_RETRY_BASE_MS, AIRLOCK_RETRY_FACTOR, AIRLOCK_RETRY_MAX_DELAY_MS, op, run, unwrap, idempotent, airlock, ok, err, map, mapError, tap, orElse, recover, provide, settle, shield, scope, all, allSettled, race, any, timeout, resource, unreachable } from "./core.js";
 import type { Op, Result, Ok, Err, Deps, ValueOf, ErrorOf, Resource, Task, Clock, RunContext, Idempotent, AirlockRetry } from "./core.js";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -21,9 +15,9 @@ type User = { id: string; admin: boolean };
 type Db = { query(sql: string, args: unknown[], o: { signal: AbortSignal }): Promise<User[]> };
 type Cache = { get(key: string): string | undefined };
 
-class NotFound extends Tagged("NotFound")<{ id: string }> {}
-class DbError extends Tagged("DbError")<{ cause: unknown }> {}
-class Forbidden extends Tagged("Forbidden") {}
+class NotFound extends NamedError("NotFound")<{ id: string }> {}
+class DbError extends NamedError("DbError")<{ cause: unknown }> {}
+class Forbidden extends NamedError("Forbidden") {}
 
 const loadUser = (id: string) =>
   op<{ errors: NotFound | DbError; deps: { db: Db } }>("loadUser")(async ({ deps, signal, fail }) => {
@@ -46,7 +40,7 @@ declare const dial: (url: string, o: { signal: AbortSignal }) => Promise<Conn>;
 declare const db: Db;
 declare const cache: Cache;
 
-// ── 1. Tagged ────────────────────────────────────────────────────────────────
+// ── 1. NamedError ────────────────────────────────────────────────────────────────
 {
   const e = new NotFound({ id: "42" });
   expectType<"NotFound">()(e.name);
@@ -62,7 +56,7 @@ declare const cache: Cache;
   // @ts-expect-error fields are read-only
   e.id = "43";
   // @ts-expect-error tags tell classes apart even when fields match
-  const wrong: Forbidden = new (class Other extends Tagged("Other") {})();
+  const wrong: Forbidden = new (class Other extends NamedError("Other") {})();
   void wrong;
 }
 
@@ -85,12 +79,12 @@ declare const cache: Cache;
   const byHand: Op<number, never, {}> = async () => ({ kind: "ok", value: 1 });
   void byHand;
 
-  // direct call: (deps, ctx?) (D-36)
-  const p1: Promise<Result<User, NotFound | DbError>> = loadUser("1")({ db });
-  const p2 = loadUser("1")({ db }, { signal: new AbortController().signal });
+  // direct call: one options object (D-36, DL-136)
+  const p1: Promise<Result<User, NotFound | DbError>> = loadUser("1")({ deps: { db } });
+  const p2 = loadUser("1")({ deps: { db }, signal: new AbortController().signal });
   void p1; void p2;
-  // @ts-expect-error the prototype's `(deps, signal)` call shape is gone: the second argument is a context object
-  void loadUser("1")({ db }, new AbortController().signal);
+  // @ts-expect-error the old `(deps, signal)` call shape is gone: a call takes one options object
+  void loadUser("1")({ deps: { db } }, new AbortController().signal);
 }
 
 // ── 3. Declared errors are checked (DL-02, prototype) ────────────────────────
@@ -248,8 +242,8 @@ async function running() {
 
   // @ts-expect-error `Missing` is not a tag this op can fail with
   recover(adminPage("42"), { Missing: () => 0 });
-  // @ts-expect-error Timeout is not among the failures of adminPage
-  recover(adminPage("42"), { Forbidden: () => 0, Timeout: () => 0 });
+  // @ts-expect-error TimeoutError is not among the failures of adminPage
+  recover(adminPage("42"), { Forbidden: () => 0, TimeoutError: () => 0 });
 
   // a handler may return an op: its failures and deps join the result (Q-API-core-01)
   const fallback = op<{ errors: Forbidden; deps: { cache: Cache } }>("fallback")(async () => "cached");
@@ -290,7 +284,7 @@ async function providing() {
   provide(needsBoth, { db: 1 });
 }
 
-// ── 9. settle / asResult / shield (D-01, D-02, N-C08-02) ─────────────────────
+// ── 9. settle / shield (D-01, D-02, N-C08-02) ─────────────────────
 async function observing() {
   const settled = settle(loadUser("1"));
   expectType<Op<Result<User, NotFound | DbError>, never, { db: Db }>>()(settled);
@@ -314,12 +308,12 @@ async function observing() {
   // @ts-expect-error `value` exists only on kind 'ok'
   void outcome.value;
   // @ts-expect-error settle is a combinator: its result is an op, not a promise (D-01)
-  await settle(loadUser("1")).kind;
+  await use(settle(loadUser("1"))).kind;
 
-  const r = asResult(loadUser("1"));
+  const r = settle(loadUser("1"));
   expectType<Op<Result<User, NotFound | DbError>, never, { db: Db }>>()(r);
   op<{ errors: Forbidden; deps: { db: Db } }>("r")(async ({ use, fail }) => {
-    const res = await use(asResult(loadUser("1")));
+    const res = await use(settle(loadUser("1")));
     if (res.kind !== "ok") return fail(new Forbidden());
     // @ts-expect-error use takes an op, never a Result (D-02)
     await use(res);
@@ -333,19 +327,19 @@ async function observing() {
 {
   op<{ errors: NotFound | DbError; deps: { db: Db } }>("res")(async ({ use }) => {
     // E and R of the scope are inferred from the enclosing `use`
-    const n = await use(scope(async (s) => {
-      const t = s.spawn(loadUser("1"), { key: "user" });
+    const n = await use(scope(async (group) => {
+      const t = group.spawn(loadUser("1"), { key: "user" });
       expectType<Task<User, NotFound | DbError>>()(t);
       const o = await t.done;
       expectType<Result<User, NotFound | DbError>>()(o);
       t.abort(new Error("not needed"));
-      expectType<number>()(s.size);
+      expectType<number>()(group.size);
       return 1;
     }, { onExit: "abort" }));
     expectType<number>()(n);
 
     // DL-28: 'abort' (default) or 'join'; DL-17: an explicit bound on the wait
-    await use(scope(async (s) => { s.spawn(loadUser("1")); }, { onExit: "join", abandonAfter: 5_000 }));
+    await use(scope(async (group) => { group.spawn(loadUser("1")); }, { onExit: "join", abandonAfter: 5_000 }));
     // the option may be left out for the compiler (default 'abort'); lint explicit-scope-exit asks for it
     await use(scope(async () => 1));
     // @ts-expect-error onExit is 'abort' or 'join'
@@ -359,16 +353,16 @@ async function observing() {
 
   op<{ errors: NotFound; deps: { db: Db } }>("abandoned")(async ({ use }) => {
     // @ts-expect-error the child can fail with DbError, which the parent does not declare
-    return use(scope(async (s) => { s.spawn(loadUser("1")); return 1; }));
+    return use(scope(async (group) => { group.spawn(loadUser("1")); return 1; }));
   });
 
   op<{ errors: NotFound | DbError }>("abandoned")(async ({ use }) => {
     // @ts-expect-error the child needs db, which the parent does not have
-    return use(scope(async (s) => { s.spawn(loadUser("1")); return 1; }));
+    return use(scope(async (group) => { group.spawn(loadUser("1")); return 1; }));
   });
 
   // standalone: declare E and R
-  const standalone = scope<number, NotFound | DbError, { db: Db }>(async (s) => { s.spawn(loadUser("1")); return 1; });
+  const standalone = scope<number, NotFound | DbError, { db: Db }>(async (group) => { group.spawn(loadUser("1")); return 1; });
   expectType<Op<number, NotFound | DbError, { db: Db }>>()(standalone);
 }
 
@@ -418,17 +412,17 @@ async function observing() {
 // ── 12. timeout (D-03) ───────────────────────────────────────────────────────
 {
   const bare = timeout(loadUser("1"), 5_000);
-  expectType<Op<User, NotFound | DbError | Timeout, { db: Db }>>()(bare);
+  expectType<Op<User, NotFound | DbError | TimeoutError, { db: Db }>>()(bare);
 
   const withFallback = timeout(loadUser("1"), 5_000, { orElse: () => undefined });
   expectType<Op<User | undefined, NotFound | DbError, { db: Db }>>()(withFallback);
 
-  // Timeout is a Tagged failure: recover removes it
-  const handled = recover(bare, { Timeout: (e) => { expectType<number>()(e.ms); return undefined; } });
+  // TimeoutError is a NamedError failure: recover removes it
+  const handled = recover(bare, { TimeoutError: (e) => { expectType<number>()(e.ms); return undefined; } });
   expectType<Op<User | undefined, NotFound | DbError, { db: Db }>>()(handled);
 
   op<{ errors: NotFound | DbError; deps: { db: Db } }>("handled")(async ({ use }) => {
-    // @ts-expect-error a bare timeout adds Timeout to E (D-03); the parent does not declare it
+    // @ts-expect-error a bare timeout adds TimeoutError to E (D-03); the parent does not declare it
     return use(timeout(loadUser("1"), 5_000));
   });
   // @ts-expect-error durations are millisecond numbers only (D-21)
@@ -437,7 +431,7 @@ async function observing() {
 
 // ── 13. resource (D-39) and airlock (DL-16, DL-29) ───────────────────────────
 {
-  class ConnectFailed extends Tagged("ConnectFailed")<{ cause: unknown }> {}
+  class ConnectFailed extends NamedError("ConnectFailed")<{ cause: unknown }> {}
 
   // a one-off call: inline airlock, classifier only, no transient list (no retry)
   const connect = airlock({ classify: (cause) => new ConnectFailed({ cause }) })((signal) => dial("db://", { signal }));
@@ -447,9 +441,9 @@ async function observing() {
   airlock({})((signal: AbortSignal) => dial("db://", { signal }));
 
   // a library airlock: transient classes are retried by default and removed from the op's failures (DL-16, DL-54)
-  class UniqueViolation extends Tagged("UniqueViolation")<{ constraint: string }> {}
-  class ConnectionLost extends Tagged("ConnectionLost") { readonly transient = true as const; }
-  class PgFailed extends Tagged("PgFailed")<{ code: string | undefined }> {}
+  class UniqueViolation extends NamedError("UniqueViolation")<{ constraint: string }> {}
+  class ConnectionLost extends NamedError("ConnectionLost") { readonly transient = true as const; }
+  class PgFailed extends NamedError("PgFailed")<{ code: string | undefined }> {}
   type PgError = UniqueViolation | PgFailed; // the explicit union the airlock module exports
   const pg = airlock({
     classify: (thrown: unknown): UniqueViolation | ConnectionLost | PgFailed => {
@@ -485,8 +479,9 @@ async function observing() {
   expectType<Op<Resource<Conn>, ConnectFailed, {}>>()(conn);
 
   op<{ errors: ConnectFailed }>("conn")(async ({ use }) => {
-    await using db2 = await use(conn);
-    return db2.value.query("select 1");
+    await using lease = scope();
+    const db2 = await use(lease.adopt(conn));
+    return db2.query("select 1");
   });
 
   // @ts-expect-error release receives the acquired value only (D-39)
@@ -505,15 +500,15 @@ async function observing() {
   expectType<"NotFound">()(nf.name);
   // @ts-expect-error failures are told apart by `name`; there is no second discriminant field (DL-58)
   void nf._tag;
-  class Clash extends Tagged("Clash")<{ name: string }> {}
+  class Clash extends NamedError("Clash")<{ name: string }> {}
   // @ts-expect-error a field called `name` would replace the discriminant: such a class cannot be constructed
   new Clash({ name: "x" });
 
   // timeout keeps the marker, and only the marker that was there
   const safe = timeout(idempotent(loadUser("1")), 2_000);
-  expectType<Op<User, NotFound | DbError | Timeout, { db: Db }> & Idempotent>()(safe);
+  expectType<Op<User, NotFound | DbError | TimeoutError, { db: Db }> & Idempotent>()(safe);
   const unsafe = timeout(loadUser("1"), 2_000);
-  expectType<Op<User, NotFound | DbError | Timeout, { db: Db }>>()(unsafe);
+  expectType<Op<User, NotFound | DbError | TimeoutError, { db: Db }>>()(unsafe);
   // @ts-expect-error an unmarked op has no `idempotent` property
   void unsafe.idempotent;
   // @ts-expect-error idempotent marks an op, not a value
@@ -523,15 +518,15 @@ async function observing() {
 // ── 14. Combinators nest inside use() without losing inference ───────────────
 {
   op<{ errors: NotFound | DbError; deps: { db: Db } }>("conn")(async ({ use }) => {
-    const a = await use(recover(timeout(loadUser("1"), 2_000), { Timeout: () => undefined }));
+    const a = await use(recover(timeout(loadUser("1"), 2_000), { TimeoutError: () => undefined }));
     expectType<User | undefined>()(a);
     const b = await use(timeout(loadUser("1"), 2_000, { orElse: () => 1 }));
     expectType<User | number>()(b);
     const c = await use(map(all([loadUser("1"), loadUser("2")]), ([x, y]) => x.id + y.id));
     expectType<string>()(c);
-    const d = await use(recover(race([loadUser("1"), timeout(loadUser("2"), 1)]), { Timeout: (e) => e.ms }));
+    const d = await use(recover(race([loadUser("1"), timeout(loadUser("2"), 1)]), { TimeoutError: (e) => e.ms }));
     expectType<User | number>()(d);
-    const f = await use(orElse(asResult(loadUser("1")), () => 1));
+    const f = await use(orElse(settle(loadUser("1")), () => 1));
     expectType<Result<User, NotFound | DbError> | number>()(f);
     const g = await use(shield(tap(provide(loadUser("1"), {}), () => {})));
     expectType<User>()(g);
@@ -549,9 +544,34 @@ async function observing() {
   });
   op<{ deps: { db: Db } }>("cached")(async ({ use }) => {
     const e = await use(settle(timeout(loadUser("1"), 1)));
-    expectType<Result<User, NotFound | DbError | Timeout>>()(e);
+    expectType<Result<User, NotFound | DbError | TimeoutError>>()(e);
     return 1;
   });
 }
 
 void running; void providing; void observing;
+
+// ── H11. Voice decisions of 1 Dec (DL-102, DL-105, DL-108, DL-110, DL-114, DL-122) ──
+{
+  const child = op<{}>("auditTrail")(async () => undefined);
+  const parent = op<{}>("handleOrder")(async ({ attempt, random, waitUntil }) => {
+    expectType<number>()(attempt);
+    expectType<number>()(random());
+    waitUntil(child);
+    // @ts-expect-error detached work takes an op, not a promise (DL-102)
+    waitUntil(Promise.resolve(1));
+    return attempt;
+  });
+  void parent;
+  const late = new TimeoutError({ ms: 500 });
+  expectType<"TimeoutError">()(late.name);
+  const never: () => never = () => unreachable("no other kind");
+  void never;
+  // a lease hands back the resource itself; there is no `.value` (DL-110)
+  class DialFailed extends NamedError("DialFailed")<{ cause: unknown }> {}
+  const open = airlock({ classify: (cause) => new DialFailed({ cause }) })((signal) => dial("db://", { signal }));
+  const lease = scope();
+  expectType<Op<Conn, DialFailed, {}>>()(lease.adopt(resource(open, (c) => c.close())));
+  // @ts-expect-error an acquisition is opaque
+  void (null as unknown as Resource<Conn>).value;
+}

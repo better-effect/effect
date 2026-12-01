@@ -1,24 +1,21 @@
 // Examples of the @better-effect/core API spec (§6). Type-checked with the same tsc command as core.d.ts.
-// In the spec the imports read "@better-effect/core", "@better-effect/schema", "@better-effect/otel" and "valibot".
-import {
-  Tagged, Timeout, op, run, airlock, recover, orElse, map,
-  settle, asResult, scope, all, timeout, resource,
-} from "./core.js";
+// In the spec the imports read "@better-effect/core", "@better-effect/schema", "@better-effect/opentelemetry" and "valibot".
+import { NamedError, TimeoutError, op, run, airlock, recover, orElse, map, settle, scope, all, timeout, resource } from "./core.js";
 import type { Clock } from "./core.js";
 import { decode } from "./schema.js";
 import { traced } from "./otel.js";
-import * as v from "valibot";
+import * as z from 'zod/mini';
 
 // #region ex1
 // 1. Declared errors and deps, checked by the compiler (DL-02)
 type Db = { query(sql: string, args: unknown[], o: { signal: AbortSignal }): Promise<unknown[]> };
 
-class NotFound extends Tagged("NotFound")<{ id: string }> {}
-class DbError extends Tagged("DbError")<{ cause: unknown }> {}
-class Forbidden extends Tagged("Forbidden") {}
+class NotFound extends NamedError("NotFound")<{ id: string }> {}
+class DbError extends NamedError("DbError")<{ cause: unknown }> {}
+class Forbidden extends NamedError("Forbidden") {}
 
-const User = v.object({ id: v.string(), admin: v.boolean() }); // valibot here; any Standard Schema validator works
-type User = v.InferOutput<typeof User>;
+const User = z.object({ id: z.string(), admin: z.boolean() }); // valibot here; any Standard Schema validator works
+type User = z.output<typeof User>;
 
 const loadUser = (id: string) =>
   op<{ errors: NotFound | DbError; deps: { db: Db } }>("loadUser")(async ({ deps, signal, fail, use }) => {
@@ -60,8 +57,8 @@ export async function handler(db: Db, request: { signal: AbortSignal }) {
 // #region ex3
 // 3. Compensation: look at a sub-op's ending without ending the same way (⚑ D-01, D-02)
 type Payments = { charge(orderId: string, o: { signal: AbortSignal }): Promise<string>; refund(chargeId: string): Promise<void> };
-class ChargeFailed extends Tagged("ChargeFailed")<{ cause: unknown }> {}
-class OutOfStock extends Tagged("OutOfStock")<{ sku: string }> {}
+class ChargeFailed extends NamedError("ChargeFailed")<{ cause: unknown }> {}
+class OutOfStock extends NamedError("OutOfStock")<{ sku: string }> {}
 declare const reserve: (orderId: string) => ReturnType<ReturnType<typeof op<{ errors: OutOfStock; deps: { db: Db } }>>>;
 
 const charge = (orderId: string) =>
@@ -82,10 +79,10 @@ const placeOrder = (orderId: string) =>
     }
   });
 
-// asResult when only the typed failure matters
+// settle when only the typed failure matters (asResult was dropped, DL-91)
 const tryCharge = (orderId: string) =>
   op<{ deps: { pay: Payments } }>("tryCharge")(async ({ use }) => {
-    const r = await use(asResult(charge(orderId)));
+    const r = await use(settle(charge(orderId)));
     if (r.kind === "ok") return { paid: true as const, chargeId: r.value };
     return { paid: false as const, why: r.kind === "failure" ? r.error.name : r.kind };
   });
@@ -98,17 +95,17 @@ const dashboard = (ids: readonly string[]) =>
     // at most 4 at a time; the first failure aborts the rest
     const users = await use(all(ids.map(loadUser), { concurrency: 4 }));
 
-    // Timeout is a typed failure: handle it by name, here with a fallback value
-    const first = await use(recover(timeout(loadUser(ids[0] ?? ""), 2_000), { Timeout: () => undefined }));
+    // TimeoutError is a typed failure: handle it by name, here with a fallback value
+    const first = await use(recover(timeout(loadUser(ids[0] ?? ""), 2_000), { TimeoutError: () => undefined }));
 
     // onExit is always stated (lint explicit-scope-exit). 'join': the scope waits for the children
     // still running when the body returns; the default 'abort' would stop them (DL-28).
     // Either way a failing child aborts its siblings.
-    const count = await use(scope(async (s) => {
-      const warm = s.spawn(map(loadUser("warm-up"), () => undefined));
-      for (const id of ids) s.spawn(loadUser(id), { key: id });
+    const count = await use(scope(async (group) => {
+      const warm = group.spawn(map(loadUser("warm-up"), () => undefined));
+      for (const id of ids) group.spawn(loadUser(id), { key: id });
       const outcome = await warm.done; // Result: { kind: 'ok' | 'failure' | 'defect' | 'aborted' }
-      return outcome.kind === "ok" ? s.size : 0;
+      return outcome.kind === "ok" ? group.size : 0;
     }, { onExit: "join" }));
 
     return { users, first, count };
@@ -116,9 +113,9 @@ const dashboard = (ids: readonly string[]) =>
 // #endregion ex4
 
 // #region ex5
-// 5. Resources: acquire and release as a pair; the value sits on `.value`, like a lease (⚑ D-39, D-16)
+// 5. Resources: acquire and release as a pair; a lease hands back the resource itself (DL-110)
 type Conn = { query(sql: string): Promise<unknown[]>; close(): Promise<void> };
-class ConnectFailed extends Tagged("ConnectFailed")<{ cause: unknown }> {}
+class ConnectFailed extends NamedError("ConnectFailed")<{ cause: unknown }> {}
 declare const dial: (url: string, o: { signal: AbortSignal }) => Promise<Conn>;
 
 const connect = (url: string) =>
@@ -128,8 +125,9 @@ const connect = (url: string) =>
   );
 
 const countUsers = op<{ errors: ConnectFailed }>("countUsers")(async ({ use }) => {
-  await using lease = await use(connect("db://primary"));
-  const rows = await lease.value.query("select count(*) from users");
+  await using lease = scope();
+  const db = await use(lease.adopt(connect("db://primary"))); // the resource itself, released with the lease (DL-110)
+  const rows = await db.query("select count(*) from users");
   return rows.length;
 });
 // #endregion ex5
@@ -150,4 +148,4 @@ export async function testPoll() {
 }
 // #endregion ex6
 
-void placeOrder; void tryCharge; void dashboard; void countUsers; void Timeout;
+void placeOrder; void tryCharge; void dashboard; void countUsers; void TimeoutError;

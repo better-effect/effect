@@ -1,5 +1,11 @@
+> Synced from Google Drive (master) at H12, 2026-12-01; do not edit here — edit on Drive.
 
-<!-- FILE: phase2/api/adapter-ai.md -->
+# better-effect API specs, all packages (phase2/api)
+
+Built 1 Dec 2026 (late voice decisions DL-126 to DL-140 applied). Source: the job-state archive h12.
+
+---
+<!-- file: phase2/api/adapter-ai.md -->
 
 # API spec: `@better-effect/adapter-ai` (with the MCP recipe surface)
 
@@ -15,10 +21,10 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 
 ## 1. Purpose and scope
 
-`@better-effect/adapter-ai` is a thin adapter (stage S4, G2 §4.1; DL-05 names AI as an adapter area) between ops and the Vercel AI SDK (`ai`). It owns four things and nothing else:
+`@better-effect/adapter-ai` is a thin integration (stage S4, G2 §4.1; DL-05 names AI as an integration area) between ops and the Vercel AI SDK (`ai`). It owns four things and nothing else:
 
 1. **Model calls as ops.** `generate`, `stream` and `embed` run `generateText`, `streamText` and `embedMany` with the model taken from declared deps, the op's signal, and the SDK's own retries switched off (N-C07-01, N-C07-02, N-C07-05; CC-02, CC-06).
-2. **Typed failures.** A flat family of eight `Tagged`-style failures and one classifier, `toAiFailure`, so that `recover` and `retry({ retryOnError })` work by tag (N-C07-03; CC-01; ⚑ D-58).
+2. **Typed failures.** A flat family of eight `NamedError`-style failures and one classifier, `toAiFailure`, so that `recover` and `retry({ retryOnError })` work by tag (N-C07-03; CC-01; ⚑ D-58).
 3. **Ops as tools.** `opTool` turns an op into an SDK tool: declared failures become text for the model, defects abort the whole call (N-C07-04; DL-27; ⚑ D-58 option a).
 4. **The recipe layer around them** that is documentation, not exports: MCP serving and calling (⚑ Q-C07-02), workload-identity tokens (⚑ D-28), decision-style calls through an inline `airlock` (⚑ Q-C07-08), conversation storage (⚑ Q-C07-06), agent-UI protocols (⚑ Q-C07-07).
 
@@ -37,17 +43,17 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 | Need | Where it lives | Why not here |
 |---|---|---|
 | Providers (Anthropic, OpenAI, Bedrock, OpenAI-compatible, OpenRouter, …) | the provider packages of the SDK (`@ai-sdk/anthropic`, `@ai-sdk/openai`, `@ai-sdk/openai-compatible`, `@ai-sdk/amazon-bedrock`) or the provider's own SDK; the model object goes in `deps.model` | C03, C04: provider packages are out of scope; DL-03 |
-| Prompts, messages, response parts, tool sets, finish reasons, usage | the SDK's plain objects (`ModelMessage`, `TextStreamPart`, `ToolSet`, `FinishReason`, `LanguageModelUsage`) | C07 (Prompt, Response, Toolkit: adapter rows); no wrapper types |
+| Prompts, messages, response parts, tool sets, finish reasons, usage | the SDK's plain objects (`ModelMessage`, `TextStreamPart`, `ToolSet`, `FinishReason`, `LanguageModelUsage`) | C07 (Prompt, Response, Toolkit: integration rows); no wrapper types |
 | Retries and back-off | `retry(op, { times, retryOnError, policy })` of `@better-effect/schedule` | CC-06, ⚑ D-52, ⚑ D-58 (`maxRetries: 0`) |
 | Deadlines | core `timeout(op, ms)`; stream idle limits `idleTimeout` of `@better-effect/stream` | DL-04, ⚑ D-03, ⚑ Q-API-ai-05 |
 | GenAI telemetry | the SDK integration `registerTelemetry(new OpenTelemetry())` (`ai` + `@ai-sdk/otel`) at the composition root, parented by `traced` | ⚑ D-58 / Q-C07-05, ⚑ D-42 |
 | Coalescing single embeds | `batch` of `@better-effect/cache` | ⚑ Q-C11-02, ⚑ D-49 |
-| Conversation state | an array the caller owns, stored through the `Kv` port of `@better-effect/cache` and read back with `decode(v.array(…))` | ⚑ D-58 / Q-C07-06, ⚑ D-23 |
+| Conversation state | an array the caller owns, stored through the `Kv` port of `@better-effect/cache` and read back with `decode(z.array())` | ⚑ D-58 / Q-C07-06, ⚑ D-23 |
 | Workload-identity token exchange | recipe: `memo` (or `lazy()`) around a `fetch` POST, or the provider SDK's native credentials (S-ai-22) | ⚑ D-28 / Q-C03-01, Q-C04-03 (user-owned) |
 | Decision, extraction, evaluation APIs (experimental in the SDK) | `airlock({ classify: toAiFailure })((signal) => experimental_decide({ …, abortSignal: signal, maxRetries: 0 }))` | ⚑ D-28 / Q-C07-08 |
 | Agent-UI protocols (AG-UI), tokenizers, skills | recipes on "Agent UIs: bring a protocol package" and the AI page | ⚑ D-14 / Q-C07-07, C07 |
 | MCP server and client | recipe over `@modelcontextprotocol/server` and `@modelcontextprotocol/client` (S-mcp-nn, adapter-ai.mcp.d.ts); remote MCP tools handed to a model: `createMCPClient(…).tools()` of `@ai-sdk/mcp` | ⚑ D-14 / Q-C07-02 (user-owned) |
-| JSON Schema of a validator | the validator's Standard JSON Schema (`toStandardJsonSchema(v.object(…))` from `@valibot/to-json-schema`), or `toJsonSchema` of `@better-effect/schema` | ⚑ D-33 / Q-C11-08 |
+| JSON Schema of a validator | the validator's Standard JSON Schema (`toStandardJsonSchema(z.object())` from `@valibot/to-json-schema`), or `jsonSchema` of `@better-effect/schema` | ⚑ D-33 / Q-C11-08 |
 
 ### Runtime floor, peers and verified versions
 
@@ -69,7 +75,7 @@ Facts established by running the SDKs (probe scripts above), used as evidence fo
 ```mermaid
 sequenceDiagram
   participant B as op body
-  participant G as generate (adapter)
+  participant G as generate (integration)
   participant S as generateText (SDK)
   participant T as opTool execute
   participant O as tool op
@@ -103,7 +109,7 @@ sequenceDiagram
 | `embed(values, options?)` | function → op | `Op<{ embeddings, usage }, AiFailure, { embedder }>` over `embedMany`; empty input short-circuits; vector count checked | beta | EmbeddingModel embed/embedMany, provider embedding `make` rows | B-EmbeddingModel-ai01-01..-05 |
 | `opTool(config, { deps, failures })` | function → SDK tool | runs an op per tool call; exhaustive `failures` renders declared failures as model text; defects abort the call | beta | Tool make/Tool/Toolkit, FailureMode | B-Tool-ai01-01..-06, B-Tool-ai04-01..-18, B-LanguageModel-ai01-14, -15 |
 | `toAiFailure(cause)` | function | SDK error → one of the eight failures; idempotent; other `Error`s rethrown (defect) | stable candidate | AiError reasons, reasonFromHttpStatus, provider error modules | B-AiError-ai01-03, -04, -08..-10, B-EmbeddingModel-ai01-03 |
-| `AiRateLimited`, `AiQuotaExceeded`, `AiAuthFailed`, `AiContentFiltered`, `AiInvalidRequest`, `AiUnavailable`, `AiInvalidOutput`, `AiError` | 8 classes | flat Tagged failures; `cause` non-enumerable; `toJSON()` = `{ name, ...fields }` | stable candidate | AiError family (C07 rows 27–71) | B-AiError-ai01-01, -02, -05..-07, -11 |
+| `AiRateLimited`, `AiQuotaExceeded`, `AiAuthFailed`, `AiContentFiltered`, `AiInvalidRequest`, `AiUnavailable`, `AiInvalidOutput`, `AiError` | 8 classes | flat NamedError failures; `cause` non-enumerable; `toJSON()` = `{ name, ...fields }` | stable candidate | AiError family (C07 rows 27–71) | B-AiError-ai01-01, -02, -05..-07, -11 |
 
 ### 2.2 Type-only exports (27)
 
@@ -111,7 +117,7 @@ sequenceDiagram
 
 ### 2.3 Export budget
 
-R5 says twice that the adapter's stable surface is "six exports" (D-58 option a "API: six exports as proposed"; D-28 "keeping the adapter's stable surface at six exports"). The proposal those sentences refer to (C07 N-C07-01..05) has five functions plus the failure classes. This spec counts **5 functions + 1 failure family (8 classes) = 6 export groups, 13 runtime names** (⚑ Q-API-ai-01). No export was added beyond the C07 proposal: `opExecute` (Q-B-ai04-05), an `expectOk` MCP helper (Q-B-ai01-13), `ctx.preliminary` (Q-B-ai04-04), a `Decider` port and an `exchangeToken` helper (⚑ D-28) are all answered without an export (§8.1).
+R5 says twice that the integration's stable surface is "six exports" (D-58 option a "API: six exports as proposed"; D-28 "keeping the integration's stable surface at six exports"). The proposal those sentences refer to (C07 N-C07-01..05) has five functions plus the failure classes. This spec counts **5 functions + 1 failure family (8 classes) = 6 export groups, 13 runtime names** (⚑ Q-API-ai-01). No export was added beyond the C07 proposal: `opExecute` (Q-B-ai04-05), an `expectOk` MCP helper (Q-B-ai01-13), `ctx.preliminary` (Q-B-ai04-04), a `Decider` port and an `exchangeToken` helper (⚑ D-28) are all answered without an export (§8.1).
 
 ### 2.4 MCP recipe surface (not exports; ⚑ D-14 / Q-C07-02)
 
@@ -167,7 +173,7 @@ Rules are numbered S-ai-nn (package) and S-mcp-nn (MCP recipe). Each cites the b
 ### 4.1 Model calls
 
 - **S-ai-01** Model, signal, one request. `generate`, `stream` and `embed` read the model from `deps.model` (`deps.embedder` for `embed`) at run time and pass an internal `AbortController` signal linked to the op's signal as `abortSignal`; `model`, `abortSignal`, `maxRetries` and `timeout` cannot be passed (compile error). One `generate` step makes exactly one model request. When the op's signal aborts during the call, the SDK call is aborted and the op rejects with `signal.reason`; no `AiFailure` is produced for an abort, and `settle` reports `aborted`. Building the op calls nothing. B-ids: B-LanguageModel-ai01-01, B-EmbeddingModel-ai01-01.
-- **S-ai-02** No hidden retries. The adapter always sets `maxRetries: 0` (the SDK default would make three requests). Retrying is `retry(op, { times, retryOnError, policy })` of `@better-effect/schedule` (`times` = retries, ⚑ D-52; attempts 1-based, ⚑ D-12). Failures carry no retryable flag (⚑ D-58). The documented retry advice is `retryOnError: ['AiRateLimited', 'AiUnavailable', 'AiInvalidOutput']`; `AiQuotaExceeded`, `AiAuthFailed`, `AiContentFiltered`, `AiInvalidRequest` and `AiError` are not in it. With a model that answers 503 twice and then succeeds, `retry(op, { times: 3, retryOnError: ['AiUnavailable'] })` ends `ok` after three runs; with a 401 it ends `failure` `AiAuthFailed` after one run. B-ids: B-AiError-ai01-02, B-AiError-ai01-08, B-LanguageModel-ai01-01.
+- **S-ai-02** No hidden retries. The integration always sets `maxRetries: 0` (the SDK default would make three requests). Retrying is `retry(op, { times, retryOnError, policy })` of `@better-effect/schedule` (`times` = retries, ⚑ D-52; attempts 1-based, ⚑ D-12). Failures carry no retryable flag (⚑ D-58). The documented retry advice is `retryOnError: ['AiRateLimited', 'AiUnavailable', 'AiInvalidOutput']`; `AiQuotaExceeded`, `AiAuthFailed`, `AiContentFiltered`, `AiInvalidRequest` and `AiError` are not in it. With a model that answers 503 twice and then succeeds, `retry(op, { times: 3, retryOnError: ['AiUnavailable'] })` ends `ok` after three runs; with a 401 it ends `failure` `AiAuthFailed` after one run. B-ids: B-AiError-ai01-02, B-AiError-ai01-08, B-LanguageModel-ai01-01.
 - **S-ai-03** Classification (`toAiFailure`, also the default of every op). In order:
   1. a value that already is an `AiFailure` (its `name` is one of the eight; also when it crossed a module copy and lost its prototype) is returned unchanged, same reference;
   2. the SDK's retry wrapper (`RetryError`) is classified by its `lastError`;
@@ -175,13 +181,13 @@ Rules are numbered S-ai-nn (package) and S-mcp-nn (MCP recipe). Each cites the b
   4. `NoObjectGeneratedError` → `AiInvalidOutput { text: cause.text }` (the complete raw reply); `NoSuchToolError`, `InvalidToolInputError`, `InvalidResponseDataError`, `JSONParseError`, `TypeValidationError` → `AiInvalidOutput { text: undefined }` (names and messages stay readable on `cause`);
   5. `InvalidPromptError`, `UnsupportedFunctionalityError` → `AiInvalidRequest { status: 400, message }`;
   6. any other `AISDKError`, and any thrown value that is not an `Error` → `AiError { cause }`;
-  7. any other `Error` (`TypeError`, `RangeError` from app or adapter code) is rethrown unchanged: a defect (DL-27, ⚑ Q-B-ai01-07).
+  7. any other `Error` (`TypeError`, `RangeError` from app or integration code) is rethrown unchanged: a defect (DL-27, ⚑ Q-B-ai01-07).
   Every failure keeps the original as `cause` (same reference). `options.classify` replaces the whole function for one call; a classifier that throws makes the op reject with that throw (defect). B-ids: B-AiError-ai01-03, B-AiError-ai01-04, B-AiError-ai01-08, B-AiError-ai01-09, B-AiError-ai01-10, B-EmbeddingModel-ai01-03.
 - **S-ai-04** The failure set is closed and flat. Exactly eight classes, each an `Error` whose `name` equals its class name; `AiFailure` is their union and nothing else; `switch (e.name)` over it is exhaustive and `recover` removes handled tags from `E`. There is no wrapper with a nested reason (CC-01, ⚑ D-58 / Q-C07-03). B-ids: B-AiError-ai01-01.
 - **S-ai-05** Rate-limit delay. `AiRateLimited.retryAfterMs` is read from the response headers: `retry-after-ms` (milliseconds) first, else `retry-after` as seconds (`30` → 30 000) or as an HTTP date (milliseconds until then on the run's clock, never negative); `undefined` when neither is present or parsable. No other tag has the field. A policy `({ error }) => error?.retryAfterMs ?? 1_000` waits exactly that long under `fakeClock`. B-ids: B-AiError-ai01-05.
 - **S-ai-06** Messages. Every failure has a non-empty `message` built from its own fields only (wording in §5); the provider's text is appended after `": "` only when it exists, so there is never a dangling separator; there is no module or method prefix (the `traced` span names the call). B-ids: B-AiError-ai01-06.
-- **S-ai-07** Wire form and redaction. `cause` is a non-enumerable own property. `toJSON()` returns `{ name, ...declared fields }` (no `cause`, no `stack`); `String(failure)` is `name: message`; `util.inspect(failure)` shows tag, message and declared fields only. Request headers, URL query values and request bodies (`requestBodyValues`, the prompt) never appear in any of them, even when the SDK error held an authorization header or a secret URL parameter. A hand-written `v.variant('name', [...])` schema decodes the JSON of each of the eight back to the same tag and field values and rejects an unknown tag (⚑ D-24 / Q-C11-09). B-ids: B-AiError-ai01-07, B-AiError-ai01-11.
-- **S-ai-08** Finish reasons are values. A reply that finishes with `length`, `content-filter`, `error`, `other` or `unknown` settles `ok` with `result.finishReason` set (and the same value on the stream's `finish` part). The adapter adds no guard when such a reply also contains tool calls: whether a tool op runs is what the pinned SDK does (SDK-owned, pinned), and the AI page states the caveat (⚑ Q-B-ai01-11). B-ids: B-LanguageModel-ai01-03, B-LanguageModel-ai01-04.
+- **S-ai-07** Wire form and redaction. `cause` is a non-enumerable own property. `toJSON()` returns `{ name, ...declared fields }` (no `cause`, no `stack`); `String(failure)` is `name: message`; `util.inspect(failure)` shows tag, message and declared fields only. Request headers, URL query values and request bodies (`requestBodyValues`, the prompt) never appear in any of them, even when the SDK error held an authorization header or a secret URL parameter. A hand-written `z.discriminatedUnion('name', [...])` schema decodes the JSON of each of the eight back to the same tag and field values and rejects an unknown tag (⚑ D-24 / Q-C11-09). B-ids: B-AiError-ai01-07, B-AiError-ai01-11.
+- **S-ai-08** Finish reasons are values. A reply that finishes with `length`, `content-filter`, `error`, `other` or `unknown` settles `ok` with `result.finishReason` set (and the same value on the stream's `finish` part). The integration adds no guard when such a reply also contains tool calls: whether a tool op runs is what the pinned SDK does (SDK-owned, pinned), and the AI page states the caveat (⚑ Q-B-ai01-11). B-ids: B-LanguageModel-ai01-03, B-LanguageModel-ai01-04.
 - **S-ai-09** Pass-through. Every SDK option that is not adapter-owned reaches the SDK unchanged and nothing is cached between calls: the tools of one call are exactly the tools given to it (two calls with same-named tools run their own handlers and schemas); a tool without `execute` (client tool) is never run and its call stays unresolved in `toolCalls`; provider-defined tools pass untouched and a provider-executed call appears with `providerExecuted: true`; `stopWhen` (for example `isStepCount(n)`) bounds the step loop and, without it, one model request is made; `toolCallConcurrency: n` bounds concurrently running tool ops (it exists in `ai` 7.0.184, so no fallback semaphore, Q-B-ai01-09); `providerOptions` reach the model call exactly as given and none are added; `toolApproval` (call-level) holds approval-gated calls and the op runs once after approval, never after a denial (SDK-owned, pinned; ⚑ Q-API-ai-06); `telemetry` options pass through. Response-id reuse is a `providerOptions` entry the caller sets; falling back to the full history is the caller's `recover`. B-ids: B-LanguageModel-ai01-02, B-LanguageModel-ai01-10, B-LanguageModel-ai01-11, B-LanguageModel-ai01-12, B-LanguageModel-ai01-13, B-LanguageModel-ai01-17, B-LanguageModel-ai01-18.
 - **S-ai-10** Structured output. `generate({ output: Output.object({ schema }) })` settles `ok` with `result.output` already parsed and typed by the schema; there is no present-or-absent wrapper and no `allowEmpty` option. An empty or whitespace-only reply, a non-JSON reply, or a reply that violates the schema is `AiInvalidOutput` with the complete raw text; a caller that tolerates a missing object writes `recover(op, { AiInvalidOutput: () => undefined })`. A schema whose JSON Schema root is not an object is a programming error: the op rejects before any request with what the SDK or the converter throws (defect, SDK-owned, pinned); `Output.array` / `Output.choice` ask for other shapes. B-ids: B-LanguageModel-ai01-08, B-LanguageModel-ai01-09, B-AiError-ai01-08, B-OpenAiStructuredOutput-ai04-01.
 
@@ -192,18 +198,18 @@ Rules are numbered S-ai-nn (package) and S-mcp-nn (MCP recipe). Each cites the b
 
 ### 4.3 Tools
 
-- **S-ai-13** Running a tool op. `opTool` returns a plain SDK tool (no adapter state). For each call: the SDK validates the input against `inputSchema` first; invalid input (missing field, wrong type, `NaN` for a number, a prototype-polluting key such as `__proto__` or `constructor.prototype`, also unicode-escaped) never reaches the op, is reported to the model as a tool-error and the run continues (SDK default, ⚑ Q-B-ai01-10); `Object.prototype` stays unchanged, and `constructor: null` is ordinary data. The op receives the validator's output (transforms applied, verified). With the SDK's raw `jsonSchema({...})` the schema reaches the model unchanged and the op narrows the `unknown` input with `decode(schema)(input)` (⚑ Q-B-ai04-07). `config.op(input, call)` is called once per tool call with `call.toolCallId` and `call.messages` (two concurrent calls of one tool see their own ids; ⚑ Q-B-ai01-08 answered as a factory argument, Q-API-ai-13) and run with `options.deps` (tools built from different deps use their own) and the SDK's `abortSignal`. `generate` fails with `AiInvalidOutput` only when the SDK itself throws for the input (no repair possible); a malformed reply part fails the call before any tool op starts. B-ids: B-Tool-ai01-01, B-LanguageModel-ai01-02, B-LanguageModel-ai01-14, B-LanguageModel-ai01-15, B-Tool-ai04-01, B-Tool-ai04-02, B-Tool-ai04-03, B-Tool-ai04-17.
+- **S-ai-13** Running a tool op. `opTool` returns a plain SDK tool (no integration state). For each call: the SDK validates the input against `inputSchema` first; invalid input (missing field, wrong type, `NaN` for a number, a prototype-polluting key such as `__proto__` or `constructor.prototype`, also unicode-escaped) never reaches the op, is reported to the model as a tool-error and the run continues (SDK default, ⚑ Q-B-ai01-10); `Object.prototype` stays unchanged, and `constructor: null` is ordinary data. The op receives the validator's output (transforms applied, verified). With the SDK's raw `jsonSchema({...})` the schema reaches the model unchanged and the op narrows the `unknown` input with `decode(schema)(input)` (⚑ Q-B-ai04-07). `config.op(input, call)` is called once per tool call with `call.toolCallId` and `call.messages` (two concurrent calls of one tool see their own ids; ⚑ Q-B-ai01-08 answered as a factory argument, Q-API-ai-13) and run with `options.deps` (tools built from different deps use their own) and the SDK's `abortSignal`. `generate` fails with `AiInvalidOutput` only when the SDK itself throws for the input (no repair possible); a malformed reply part fails the call before any tool op starts. B-ids: B-Tool-ai01-01, B-LanguageModel-ai01-02, B-LanguageModel-ai01-14, B-LanguageModel-ai01-15, B-Tool-ai04-01, B-Tool-ai04-02, B-Tool-ai04-03, B-Tool-ai04-17.
 - **S-ai-14** Declared failures are text for the model. When the tool op ends with a typed failure whose `name` has a renderer in `failures`, the renderer is called once with the failure object itself (same instance, extra fields included) and its string is the model-facing result (`error-text`); `toolResults[i].output` holds `{ kind: 'failure', tag, text }` (⚑ Q-API-ai-07); the call goes on and `generate` settles `ok`; the failure never becomes an `AiFailure` of the outer op, also when it is an `AiFailure` of an inner model call made by the tool (for example `AiRateLimited` must then have a renderer). There is no per-tool "fail the whole call" mode: a caller that wants `generate` to fail checks the condition before the call and uses `fail` (⚑ D-58 option a). `failures` is checked at compile time: exactly the tags of the op (missing or extra key fails `tsc`); at run time a failure without a renderer (or without `name`) is a defect. The renderer must return JSON-safe text; it adds no encoding (⚑ D-07). B-ids: B-Tool-ai01-02, B-Tool-ai01-06, B-Tool-ai04-04, B-Tool-ai04-05, B-Tool-ai04-06.
-- **S-ai-15** Defects abort the call. When a tool op throws (a `TypeError`, a non-failure value), a renderer throws, or a success check fails (S-ai-16): inside this package's `generate` / `stream` the adapter records the first such defect, aborts its internal controller (every other running tool op sees its signal aborted), waits for the SDK call to end, and rejects with the original thrown value, so `settle` reports `defect` with that value; the text never reaches the model (verified: the SDK default would send it). With the SDK used directly, `execute` throws `new Error('Internal error', { cause: defect })`, so the model sees only "Internal error" and the SDK's tool-error part carries the original as `cause` (⚑ Q-API-ai-08). B-ids: B-Tool-ai01-03, B-Tool-ai04-05.
-- **S-ai-16** Success values. The op's value is the tool output with plain JSON semantics (⚑ D-07: no encode step, nothing decoded back): a `Date` becomes its ISO string through its own `toJSON`, `undefined` object fields are dropped, and an `undefined` value reaches the model as JSON `null` (verified). Before returning, `opTool` checks the value: `JSON.stringify` must succeed (a `bigint` or a cycle is a defect) and, when `outputSchema` is given, the schema's own validation must pass (`-1` for `v.pipe(v.number(), v.minValue(1))` is a defect). Both defects follow S-ai-15; nothing is mapped to an `AiFailure`. B-ids: B-Tool-ai01-04, B-Tool-ai04-07, B-Tool-ai04-08.
-- **S-ai-17** Tool fields pass through; nothing is mutated. `description`, `title`, `inputSchema`, `outputSchema`, `strict`, `needsApproval`, `inputExamples` and `providerOptions` reach the SDK tool as given (functions identity-equal); a field not given is absent (no `strict` key unless set); `opTool` never mutates its config, so two tools built from one config with different `needsApproval` keep their own value. `toModelOutput` is called only for a success value and its content is what the model sees, while `toolResults` keeps the typed output; the op cannot override model-facing content from its body (⚑ Q-B-ai04-03). `opTool` produces exactly one final result per call: no preliminary results in v1; a tool that streams progress is a plain SDK tool with an async-generator `execute` (⚑ Q-B-ai04-04). `inputSchema` is optional and defaults to an object schema with no properties; the op then receives `{}` (⚑ Q-B-ai04-06). The JSON Schema listed for a valibot schema is the input side of its Standard JSON Schema (a string-to-number transform is listed as `string`; `v.minLength(2)` as `minLength: 2`; required keys follow `v.optional`) (⚑ Q-B-ai04-08). `needsApproval` is deprecated by `ai` 7 in favour of the call-level `toolApproval`, which the docs use (⚑ Q-API-ai-06). B-ids: B-Tool-ai01-05, B-Tool-ai04-09, B-Tool-ai04-10, B-Tool-ai04-14, B-Tool-ai04-15, B-Tool-ai04-16, B-Tool-ai04-18, B-LanguageModel-ai01-18.
+- **S-ai-15** Defects abort the call. When a tool op throws (a `TypeError`, a non-failure value), a renderer throws, or a success check fails (S-ai-16): inside this package's `generate` / `stream` the integration records the first such defect, aborts its internal controller (every other running tool op sees its signal aborted), waits for the SDK call to end, and rejects with the original thrown value, so `settle` reports `defect` with that value; the text never reaches the model (verified: the SDK default would send it). With the SDK used directly, `execute` throws `new Error('Internal error', { cause: defect })`, so the model sees only "Internal error" and the SDK's tool-error part carries the original as `cause` (⚑ Q-API-ai-08). B-ids: B-Tool-ai01-03, B-Tool-ai04-05.
+- **S-ai-16** Success values. The op's value is the tool output with plain JSON semantics (⚑ D-07: no encode step, nothing decoded back): a `Date` becomes its ISO string through its own `toJSON`, `undefined` object fields are dropped, and an `undefined` value reaches the model as JSON `null` (verified). Before returning, `opTool` checks the value: `JSON.stringify` must succeed (a `bigint` or a cycle is a defect) and, when `outputSchema` is given, the schema's own validation must pass (`-1` for `z.number().check(z.gte(1))` is a defect). Both defects follow S-ai-15; nothing is mapped to an `AiFailure`. B-ids: B-Tool-ai01-04, B-Tool-ai04-07, B-Tool-ai04-08.
+- **S-ai-17** Tool fields pass through; nothing is mutated. `description`, `title`, `inputSchema`, `outputSchema`, `strict`, `needsApproval`, `inputExamples` and `providerOptions` reach the SDK tool as given (functions identity-equal); a field not given is absent (no `strict` key unless set); `opTool` never mutates its config, so two tools built from one config with different `needsApproval` keep their own value. `toModelOutput` is called only for a success value and its content is what the model sees, while `toolResults` keeps the typed output; the op cannot override model-facing content from its body (⚑ Q-B-ai04-03). `opTool` produces exactly one final result per call: no preliminary results in v1; a tool that streams progress is a plain SDK tool with an async-generator `execute` (⚑ Q-B-ai04-04). `inputSchema` is optional and defaults to an object schema with no properties; the op then receives `{}` (⚑ Q-B-ai04-06). The JSON Schema listed for a valibot schema is the input side of its Standard JSON Schema (a string-to-number transform is listed as `string`; `z.minLength(2)` as `minLength: 2`; required keys follow `z.optional`) (⚑ Q-B-ai04-08). `needsApproval` is deprecated by `ai` 7 in favour of the call-level `toolApproval`, which the docs use (⚑ Q-API-ai-06). B-ids: B-Tool-ai01-05, B-Tool-ai04-09, B-Tool-ai04-10, B-Tool-ai04-14, B-Tool-ai04-15, B-Tool-ai04-16, B-Tool-ai04-18, B-LanguageModel-ai01-18.
 - **S-ai-18** Provider-defined tools. A provider-defined tool passes through `generate` untouched; a call the provider already executed appears in `toolCalls` and its result (success, or an error result from the provider) in `toolResults` with `providerExecuted: true`; no local op runs and a provider error result is not an `AiFailure`. A provider tool that needs a local handler gets it without a new export: `{ ...providerTool, execute: opTool({ inputSchema: providerTool.inputSchema, op }, { deps, failures }).execute }`; a successful local result has `providerExecuted` false, a declared failure is rendered, the op sees the signal (⚑ Q-B-ai04-05 answered "no `opExecute`", Q-API-ai-09). B-ids: B-LanguageModel-ai01-11, B-Tool-ai04-12, B-Tool-ai04-13.
 
 ### 4.4 Embeddings, telemetry, recipes of the AI page
 
 - **S-ai-19** `embed`. One `embed(values)` makes one `embedMany` call with all values (the SDK may split very large inputs itself, SDK-owned); the value lists one vector per value in input order plus `usage`. `embed([])` settles `ok` with no vectors and `usage.tokens` undefined without touching the model. A response with fewer or more vectors than values is `AiInvalidOutput { text: undefined }`; vectors are never padded or cut. A provider failure is classified (S-ai-03); an already classified failure is not wrapped again. B-ids: B-EmbeddingModel-ai01-01, B-EmbeddingModel-ai01-03, B-EmbeddingModel-ai01-04, B-EmbeddingModel-ai01-05.
 - **S-ai-20** Coalescing embeds. With `const embedOne = batch(async (texts, signal) => { const r = await run(embed(texts), { embedder }, { signal }); return r.kind === 'ok' ? ok(r.value.embeddings.map(ok)) : r })`, three `embedOne` calls made in one tick reach the model in one call with the texts in call order, and each caller gets its own vector (⚑ Q-C11-02, ⚑ D-49; batching is opt-in, never inside `embed`). B-ids: B-EmbeddingModel-ai01-02.
-- **S-ai-21** Telemetry. The adapter writes no GenAI attributes and opens no span. The app registers the SDK integration once (`registerTelemetry(new OpenTelemetry())` from `ai` and `@ai-sdk/otel`); when `generate` runs inside `traced('answer', …)`, the integration's spans are children of `answer` (needs an OpenTelemetry context manager, see `@better-effect/otel` S-otel-05). Recording of inputs and outputs is the SDK's `telemetry: { recordInputs, recordOutputs }` option (⚑ D-58 / Q-C07-05). B-ids: B-LanguageModel-ai01-16.
+- **S-ai-21** Telemetry. The integration writes no GenAI attributes and opens no span. The app registers the SDK integration once (`registerTelemetry(new OpenTelemetry())` from `ai` and `@ai-sdk/otel`); when `generate` runs inside `traced('answer', …)`, the integration's spans are children of `answer` (needs an OpenTelemetry context manager, see `@better-effect/opentelemetry` S-otel-05). Recording of inputs and outputs is the SDK's `telemetry: { recordInputs, recordOutputs }` option (⚑ D-58 / Q-C07-05). B-ids: B-LanguageModel-ai01-16.
 - **S-ai-22** Workload-identity recipe (⚑ D-28 / Q-C03-01, Q-C04-03, user-owned: recipes only). Where the provider SDK has no native credential exchange: `accessToken = memo(() => exchange, { ttl: (r) => r.kind === 'ok' ? r.value.expiresInMs - 60_000 : 0 })` (spelling per ⚑ Q-API-cache-02) shares one exchange among concurrent callers and refreshes 60 s before expiry (calls at 0 s and 3539 s use one token, a call at 3541 s runs a second exchange; the identity-token function runs once per exchange). Every API request carries `authorization: Bearer <token>`. On a 401 the recipe's `authFetch` returns the response unchanged (no replay) and invalidates the cached token only if `peek()` still holds the rejected token (a late 401 never evicts a newer token, ⚑ Q-B-ai04-10, N-C08-01). A failed exchange is `TokenExchangeFailed { status }` (`undefined` for a transport error) with no `cause` and no body; the identity token appears nowhere in its JSON, string, inspect output or message. A throwing identity-token source is a defect and no request is sent. The exchange uses `redirect: 'error'` (a 307 sends nothing to the new location and fails with `status: undefined`); a non-`https:` token URL throws when the recipe is wired. B-ids: B-WorkloadIdentity-ai04-01, B-WorkloadIdentity-ai04-02, B-WorkloadIdentity-ai04-03, B-WorkloadIdentity-ai04-04, B-WorkloadIdentity-ai04-05.
 
 ### 4.5 MCP recipe (⚑ D-14 / Q-C07-02: recipe first; `@better-effect/labs-mcp` if promoted)
@@ -212,7 +218,7 @@ Client side and failures:
 
 - **S-mcp-01** `toMcpFailure` classification. An `McpFailure` (by `name`, also across module copies) is returned unchanged; anything else is wrapped once and keeps the original as `cause` (same reference). `ProtocolError` → `McpProtocolError { code, message, data }` with the JSON-RPC values unchanged, for every code (parse error; invalid request; method not found; invalid params, including unknown tool, prompt or completion reference, bad cursor, bad log level, bad continuation; internal error; resource-not-found on older revisions; missing capability -32021 with the required capabilities in `data`; unsupported version -32022 with `supported` / `requested` in `data`; header mismatch). SDK error codes: `REQUEST_TIMEOUT` → `McpTimeout`; `CLIENT_HTTP_AUTHENTICATION`, `CLIENT_HTTP_FORBIDDEN`, or an HTTP error with status 401 / 403 (including a 403 Origin refusal) → `McpUnauthorized`; every other code → `McpUnavailable { code }` (`SEND_FAILED`, `NOT_CONNECTED`, `CONNECTION_CLOSED` when the server process exits or the connection closes with calls pending, an unknown session; `CAPABILITY_NOT_SUPPORTED` for a feature the peer did not declare, with no request sent; `LIST_PAGINATION_EXCEEDED` for a listing beyond the page or item limit; `INVALID_RESULT` for a reply that fails the SDK's validation; other HTTP refusals such as 400, 404, 405, 406, 415 with the status readable on `cause`). Anything else (a plain transport `Error`) → `McpError { cause }`; nothing is rethrown (⚑ Q-API-ai-11). An uncorrelated parse error makes every pending call fail rather than wait (SDK-owned, pinned). `cause`, status and `WWW-Authenticate` never appear in `JSON.stringify` of a failure. The failed method name is not a field (⚑ Q-B-ai02-04: `data` adopted, `method` not; the op knows which call it made). B-ids: B-McpClientError-ai01-02, B-McpClientError-ai01-04, B-McpClientError-ai01-05, B-McpClientError-ai01-06, B-McpClientError-ai01-07, B-McpClientError-ai01-08, B-McpClientError-ai02-01, B-McpClientError-ai02-02, B-McpClientError-ai02-04, B-McpClientError-ai02-05, B-McpClientError-ai02-06, B-McpProtocol-ai03-01.
 - **S-mcp-02** A tool error is a value. A raw `client.callTool(…)` against a tool that fails returns the `CallToolResult` with `isError: true` (content in order, text intact); it is not a failure. An op that wants a typed failure writes `if (r.isError) return fail(new McpToolError({ result: r }))`, keeping the same result object; `settle` then reports `failure` `McpToolError`. A call refused at protocol level (unknown tool) is `McpProtocolError`, never `McpToolError`. No helper ships (⚑ Q-B-ai01-13: value by default; one line replaces `expectOk`, whose name would clash with `@better-effect/test`). B-ids: B-McpClientError-ai01-03, B-McpClientError-ai02-07.
-- **S-mcp-03** Timeouts and aborts. A call made with the SDK's `timeout` option ends with `McpTimeout` after that time on the clock the SDK uses, and the SDK sends its cancel notification. A call aborted through the op's signal settles `aborted` with `signal.reason` (the core `airlock` ends at once; the SDK's own rejection, an `SdkError` carrying the reason, is ignored), never `McpTimeout`. Core `timeout(op, ms)` yields core `Timeout`, not `McpTimeout` (⚑ D-03). B-ids: B-McpClientError-ai01-01.
+- **S-mcp-03** Timeouts and aborts. A call made with the SDK's `timeout` option ends with `McpTimeout` after that time on the clock the SDK uses, and the SDK sends its cancel notification. A call aborted through the op's signal settles `aborted` with `signal.reason` (the core `airlock` ends at once; the SDK's own rejection, an `SdkError` carrying the reason, is ignored), never `McpTimeout`. Core `timeout(op, ms)` yields core `TimeoutError`, not `McpTimeout` (⚑ D-03). B-ids: B-McpClientError-ai01-01.
 - **S-mcp-04** Input-required is a value. On the 2026-07-28 revision a tool result that needs more input is an `InputRequired` value (`isInputRequiredResult`, `withInputRequired`), not a failure; calling again with the responses and the unchanged state returns the final result; `toMcpFailure` is not involved. Server side, `mcpTool` never emits that shape: a handler that must return keyed input requests and opaque state is a raw SDK callback (`inputRequired(…)`), and a state-only result is allowed (⚑ Q-B-ai02-03). B-ids: B-McpClientError-ai01-09, B-McpServer-ai02-22.
 - **S-mcp-05** Server-to-client requests from an op. An op that asks the client for roots, sampling or elicitation lifts the request with `airlock({ classify: toMcpFailure })(() => ctx.mcpReq.…(params, { signal }))` and declares `McpFailure`: a JSON-RPC error answer (for example -32603 "Roots unavailable", or -32601 naming `roots/list` from a client without a handler) is `McpProtocolError`; a revision that cannot carry the request (elicitation on 2024-11-05 or 2025-03-26; roots, sampling or elicitation on the stateless 2026-07-28 revision) or a capability the client did not advertise is `McpUnavailable { code: 'CAPABILITY_NOT_SUPPORTED' }` with zero messages sent; neither is a defect or a hang. B-ids: B-McpClientError-ai02-03, B-McpServer-ai03-08.
 
@@ -224,12 +230,12 @@ Server side, `mcpTool`:
 - **S-mcp-09** Defects never reach the client. A throw in the op, a `failures` entry that throws or returns a non-string, a runtime tag with no entry, a value that fails the S-mcp-06 checks, an undeclared `ParseError` from the op's own `decode`, or a `render` throw all give `{ isError: true, content: [{ type: 'text', text: 'Internal error' }] }` with no `structuredContent`; the thrown message appears nowhere in the response (test with a marker string). `onDefect(defect, ctx)` is called exactly once with the original value; without it, the defect is recorded once as an exception on the active span and the process does not crash. A defect after progress notifications still ends with the generic result and no second error frame. Reason: the SDK itself turns a callback throw into an `isError` result carrying the message (verified), so `mcpTool` settles the op itself (⚑ D-58 / Q-C07-04). B-ids: B-McpServer-ai01-01, B-McpServer-ai02-04, B-McpServer-ai03-23, B-McpServer-ai03-24.
 - **S-mcp-10** Cancellation and connection loss. The op runs under `ctx.mcpReq.signal`. When the client cancels (cancel notification, aborted HTTP request before any byte, closed stream after headers, unread body under backpressure, session delete, dropped non-resumable stream, stdin end while an elicitation is pending): the op's signal aborts, the op settles `aborted`, its cleanup runs exactly once (observed within one second), the callback rejects with the abort reason, and no result frame is written for that request; a ping or a new call on a live connection afterwards is answered. Cancellation is scoped to the owning session: two sessions with the same JSON-RPC id cancel independently, and overlapping calls with one id each have their own op and signal. A progress notification queued for a cancelled call is dropped while unrelated queued messages are still delivered in order (SDK-owned, pinned; ⚑ Q-API-ai-18). B-ids: B-McpServer-ai02-05, B-McpServer-ai02-06, B-McpConformance-ai03-01, B-McpConformance-ai03-02, B-McpServer-ai03-01, B-McpServer-ai03-04.
 - **S-mcp-11** The call's context. `makeOp(input, ctx)` receives the SDK's `ServerContext` of the call being served (⚑ Q-B-ai02-01): request `_meta` exactly as sent (custom keys, nested values, `null`, the progress token of this call), the per-request envelope and continuation input on 2026-07-28 (`inputResponses`, `requestState`), and `ctx.mcpReq.log` / `notify`. Notifications an op awaits through `ctx` reach only the client that made the call and are on the wire before the call's result. Log level filtering (session level, or per-request level on 2026-07-28; default `info`) is SDK-owned, pinned. Everything a callback reads about the caller comes from its own `ctx`, never from the request that registered it; application `deps` are those given at registration; protocol facts (version, client capabilities, client info) cannot be overwritten by caller `_meta` keys (⚑ Q-B-ai03-02). B-ids: B-McpServer-ai02-13, B-McpServer-ai02-14, B-McpServer-ai03-03, B-McpServer-ai03-05, B-McpServer-ai03-10, B-McpServer-ai03-12, B-McpServer-ai04-06.
-- **S-mcp-12** Per-request server factory, visibility and auth. `createMcpHandler((reqCtx) => buildServer(depsFor(reqCtx)))` builds one server per request: each call sees the deps built for its request and nothing from an earlier one; deps shared per warm container come from `lazy()` (`lease.value`) only when the factory chooses. Visibility is a per-request predicate the factory applies once per request to every registration (tools, resources, templates, prompts): a guest's lists omit admin entries; a hidden entry answers as not found (invalid params for a tool call or prompt, resource-not-found for a read, which never falls through to a broader visible template) before any header or argument check, with zero op runs; a continuation round on 2026-07-28 is a new request and the rule runs again (⚑ Q-B-ai04-12). Authentication in front of the handler answers HTTP 401 before any MCP processing; a failure inside the factory answers the request with a JSON-RPC error whose code and message the factory chose (for example -32001 "Unauthorized"), and a failure while building the tool list fails the whole list (⚑ Q-B-ai04-11). A wrapper written as plain function composition (`guarded(mcpTool(…))`) that throws the SDK's `ProtocolError` refuses the call before the op; values it derives from `ctx` reach the op. B-ids: B-McpServer-ai02-07, B-McpServer-ai02-08, B-McpServer-ai03-11, B-McpServer-ai04-01, B-McpServer-ai04-02, B-McpServer-ai04-03, B-McpServer-ai04-04, B-McpServer-ai04-05, B-McpTest-ai03-01.
-- **S-mcp-13** Input schemas and registration. Tool input is `toStandardJsonSchema(v.object({ … }))`; the SDK lists it as JSON Schema draft 2020-12 (verified, ⚑ Q-B-ai02-06) with root `type: "object"` and keeps whatever keywords the converter emits (`$defs`, `$ref`, `additionalProperties: false` for `v.strictObject`, also nested). The SDK validates arguments before the callback: arguments that are not an object, a wrong type, a missing field, or (with `v.strictObject`) an unknown key are refused with zero op runs, naming every failing path at once and no internals of ours; with `v.object` an unknown key is dropped; valid input is decoded once (a string-to-number field arrives as a number). The refusal shape per revision is SDK-owned (an `isError` result on 2025-11-25, verified). A second `registerTool` with an existing name throws an `Error` naming the tool and leaves the first tool registered (verified, ⚑ Q-B-ai03-04); updating goes through the registration handle (`update`, `remove`). The SDK accepts a non-object root (a union, a bare string) at registration and only fails `tools/list` with -32603 (verified on 2.4.0, re-base of B-McpServer-ai03-18): the recipe's `buildServer` therefore checks `schema['~standard'].jsonSchema.input({ target: 'draft-2020-12' }).type === 'object'` before `registerTool` and throws an `Error` naming the tool (a start-up defect, DL-27); `v.object({})` is accepted and a call with no arguments runs the op (⚑ Q-API-ai-16). B-ids: B-McpServer-ai02-09, B-McpServer-ai02-12, B-McpServer-ai03-17, B-McpServer-ai03-18, B-McpServer-ai03-19.
+- **S-mcp-12** Per-request server factory, visibility and auth. `createMcpHandler((reqCtx) => buildServer(depsFor(reqCtx)))` builds one server per request: each call sees the deps built for its request and nothing from an earlier one; deps shared per warm container come from `lazy()` (`lease.value` (removed by DL-110: a lease hands back the resource itself)) only when the factory chooses. Visibility is a per-request predicate the factory applies once per request to every registration (tools, resources, templates, prompts): a guest's lists omit admin entries; a hidden entry answers as not found (invalid params for a tool call or prompt, resource-not-found for a read, which never falls through to a broader visible template) before any header or argument check, with zero op runs; a continuation round on 2026-07-28 is a new request and the rule runs again (⚑ Q-B-ai04-12). Authentication in front of the handler answers HTTP 401 before any MCP processing; a failure inside the factory answers the request with a JSON-RPC error whose code and message the factory chose (for example -32001 "Unauthorized"), and a failure while building the tool list fails the whole list (⚑ Q-B-ai04-11). A wrapper written as plain function composition (`guarded(mcpTool(…))`) that throws the SDK's `ProtocolError` refuses the call before the op; values it derives from `ctx` reach the op. B-ids: B-McpServer-ai02-07, B-McpServer-ai02-08, B-McpServer-ai03-11, B-McpServer-ai04-01, B-McpServer-ai04-02, B-McpServer-ai04-03, B-McpServer-ai04-04, B-McpServer-ai04-05, B-McpTest-ai03-01.
+- **S-mcp-13** Input schemas and registration. Tool input is `toStandardJsonSchema(z.object({ … }))`; the SDK lists it as JSON Schema draft 2020-12 (verified, ⚑ Q-B-ai02-06) with root `type: "object"` and keeps whatever keywords the converter emits (`$defs`, `$ref`, `additionalProperties: false` for `z.strictObject`, also nested). The SDK validates arguments before the callback: arguments that are not an object, a wrong type, a missing field, or (with `z.strictObject`) an unknown key are refused with zero op runs, naming every failing path at once and no internals of ours; with `z.object` an unknown key is dropped; valid input is decoded once (a string-to-number field arrives as a number). The refusal shape per revision is SDK-owned (an `isError` result on 2025-11-25, verified). A second `registerTool` with an existing name throws an `Error` naming the tool and leaves the first tool registered (verified, ⚑ Q-B-ai03-04); updating goes through the registration handle (`update`, `remove`). The SDK accepts a non-object root (a union, a bare string) at registration and only fails `tools/list` with -32603 (verified on 2.4.0, re-base of B-McpServer-ai03-18): the recipe's `buildServer` therefore checks `schema['~standard'].jsonSchema.input({ target: 'draft-2020-12' }).type === 'object'` before `registerTool` and throws an `Error` naming the tool (a start-up defect, DL-27); `z.object({})` is accepted and a call with no arguments runs the op (⚑ Q-API-ai-16). B-ids: B-McpServer-ai02-09, B-McpServer-ai02-12, B-McpServer-ai03-17, B-McpServer-ai03-18, B-McpServer-ai03-19.
 - **S-mcp-14** No leftover state. After a call, neither `mcpTool` nor the recipe keeps a reference to the call's context, `_meta` or signal; no module-level map keyed by request or client exists. With `--expose-gc` on Node, weak references to those objects are cleared after four calls (skipped on Bun and Deno). B-ids: B-McpServer-ai03-13.
 - **S-mcp-15** Tracing (⚑ Q-B-ai03-01). With the `name` option, each call runs inside `traced('tools/call ' + name, op, { kind: SERVER, attributes, parent })`: attributes `mcp.method.name` = `tools/call`, `gen_ai.operation.name` = `execute_tool`, `gen_ai.tool.name`, `jsonrpc.request.id` (as text) and, for stateful sessions, `mcp.session.id`. Arguments are recorded only with `recordArguments: true` (`gen_ai.tool.call.arguments` = the input's JSON). Only registered names become attributes (an unknown tool never reaches `mcpTool`; the recipe never records a template-matched resource URI or an unknown prompt name). `_meta.traceparent`, when well-formed, is the remote parent (`propagation.extract`); a malformed value is ignored and a new trace starts. A declared failure sets `error.type` = `tool_error`; a defect records the exception and `error.type` = the thrown class name; success sets none (`expected` handling per `traced`, ⚑ D-42). B-ids: B-McpServer-ai03-28, B-McpServer-ai03-29, B-McpServer-ai03-30, B-McpServer-ai03-31.
 - **S-mcp-16** `elicit` (⚑ Q-B-ai02-02; legacy request path only, ⚑ Q-API-ai-17). `elicit(ctx, { message, schema })` sends the message and the flat requested schema (the converter's object with primitive properties, no `$defs`, `$ref` or title wrapper); a schema outside the flat primitive subset (a nested object) is a defect with zero requests sent. `accept`: the content is validated with the schema's own validation and decoded (`{ name: "Ada", age: "37" }` → `{ name: "Ada", age: 37 }`); content that does not validate is a defect (the client broke the contract). `decline` → `ElicitationDeclined`. `cancel` → the op settles `aborted`. The call's signal cancels the pending request, the client is told, and the op settles `aborted`. With two clients the reply of each client resolves only its own request, even with equal request ids (SDK-owned, pinned). Capability or revision refusals are S-mcp-05. Sending an "elicitation complete" notification to an absent or older client resolves without effect and never fails or hangs the op. On a 2026-07-28 request the SDK throws for `elicitInput`; such a tool returns `inputRequired(…)` from a raw callback (S-mcp-04). B-ids: B-McpServer-ai02-15, B-McpServer-ai02-16, B-McpServer-ai02-17, B-McpServer-ai02-18, B-McpServer-ai02-19, B-McpServer-ai02-20, B-McpServer-ai03-06, B-McpServer-ai03-07, B-McpServer-ai03-09.
-- **S-mcp-17** Resources and prompts: no helper (⚑ Q-B-ai02-09). A raw SDK resource or prompt callback runs its op with `run(op, deps, { signal: ctx.mcpReq.signal })` and checks the kind, after decoding template variables or arguments: a failed `decode` of a variable, or a typed `NotFound` from the op, is turned by the callback into the SDK's `ProtocolError` with the code and message it chooses (invalid params), before any body runs; the client sees exactly that code and message, no stack. An unregistered URI gives the SDK's not-found error. A prompt `argsSchema` with `v.pipe(v.string(), v.transform(Number))` passes `12` for `"12"`; completion callbacks return strings as written (no encode, ⚑ D-07). B-ids: B-McpServer-ai02-21, B-McpServer-ai03-14, B-McpServer-ai03-15.
+- **S-mcp-17** Resources and prompts: no helper (⚑ Q-B-ai02-09). A raw SDK resource or prompt callback runs its op with `run(op, deps, { signal: ctx.mcpReq.signal })` and checks the kind, after decoding template variables or arguments: a failed `decode` of a variable, or a typed `NotFound` from the op, is turned by the callback into the SDK's `ProtocolError` with the code and message it chooses (invalid params), before any body runs; the client sees exactly that code and message, no stack. An unregistered URI gives the SDK's not-found error. A prompt `argsSchema` with `z.pipe(z.string(), z.transform(Number))` passes `12` for `"12"`; completion callbacks return strings as written (no encode, ⚑ D-07). B-ids: B-McpServer-ai02-21, B-McpServer-ai03-14, B-McpServer-ai03-15.
 - **S-mcp-18** Serving lifecycle. `serveStdio(factory)` resolves after stdin closes with no call in flight; the process exits 0 with nothing written to stdout (logs go to stderr). When stdin closes, or the server resource is disposed, with calls in flight: new calls are refused, accepted calls get a grace period to deliver their result and are then aborted through their signals; open subscriptions are completed (⚑ Q-B-ai02-10; proposed default 10 000 ms, ⚑ Q-API-ai-19). B-ids: B-McpServer-ai02-23, B-McpServer-ai03-02.
 - **S-mcp-19** Origin check. `createMcpHandler` performs no Origin or Host validation (stated in the SDK's own declarations); the recipe puts `originValidationResponse(request, allowed) ?? hostHeaderValidationResponse(request, hosts) ?? handler.fetch(request)` in front, with `localhostAllowedOrigins()` as the default list. A request with a browser `Origin` that is not allowed gets HTTP 403 with an invalid-request body on every method before any session or op is touched (a refused session delete leaves the session alive); a request without `Origin`, or with an allowed one, is served (⚑ Q-B-ai02-11 answered by the SDK fact). B-ids: B-McpServer-ai02-24, B-McpServer-ai03-27.
 - **S-mcp-20** In-memory test recipe. `const [a, b] = InMemoryTransport.createLinkedPair(); await server.connect(a); await client.connect(b)` over `buildServer(fakeDeps(...))` gives a real handshake with no port or process: the negotiated version is reported by `client.getNegotiatedProtocolVersion()`, `listTools()` returns names in registration order and `callTool` returns the rendered content; closing both at the end leaves no open handle. No helper ships. B-ids: B-McpTest-ai03-02.
@@ -414,7 +420,7 @@ Read and recorded by the behaviour batches as standard, platform, library-owned,
 | B-Chat-ai01-01 | Chat#empty / fromPrompt / exportJson / fromJson / export / … | n/a: not-needed: history is a `ModelMessage[]` the caller owns (R5 D-58 option a, Q-C07-06). Round trips of file parts through JSON are `de… |
 | B-Chat-ai01-02 | Chat.Persistence (store, ttl, ids, missing and invalid chat… | n/a: not-needed: nothing ships; the app saves with `deps.kv.set(key, JSON.stringify(history), ttlMs)`. A missing chat is an app-declared `C… |
 | B-DecisionModel-ai01-01 | DecisionModel (decide, decideSettled, Decision constructors) | n/a: not-needed: R5 Q-C07-08 recommends no wrapper over the SDK's experimental decision API; the page shows an inline airlock, `airlock({ c… |
-| B-AgUi-ai01-01 | AgUi | n/a: out-of-scope: R5 Q-C07-07 recommends a recipe (the forty-line mapper on "Agent UIs: bring a protocol package") over an AG-UI adapter. … |
+| B-AgUi-ai01-01 | AgUi | n/a: out-of-scope: R5 Q-C07-07 recommends a recipe (the forty-line mapper on "Agent UIs: bring a protocol package") over an AG-UI integrati… |
 | B-AgUiSchema-ai01-01 | AgUiSchema#RunAgentInput | n/a: out-of-scope: AG-UI protocol schema; with the recipe the app uses the protocol package's own types. If a valibot schema is hand-writte… |
 | B-AgUiServer-ai01-01 | AgUiServer | n/a: out-of-scope: AG-UI over server-sent events, HttpApi integration and OpenAPI documentation of the run input are the protocol package p… |
 | B-AnthropicStructuredOutput-ai01-01 | AnthropicStructuredOutput#toCodecAnthropic | n/a: not-needed: rewriting a schema into the subset a provider accepts is `@ai-sdk/anthropic`'s job (CodecTransformer is not-needed). Cavea… |
@@ -451,7 +457,7 @@ Read and recorded by the behaviour batches as standard, platform, library-owned,
 | B-McpServer-ai03-37 | McpServer (registration internals, schema conversion, descr… | n/a: not-needed / standard: scanning the registration context once per tool is an optimisation of upstream's service lookup; inlining ident… |
 | B-McpServer-ai03-38 | McpServer (revision downgrades of tool content) | n/a: standard: dropping blocks and fields an older revision cannot carry, replacing audio or links by text, hiding tools that need a newer … |
 | B-McpServer-ai03-39 | McpServer (transport write failure on the span) | n/a: standard: recording the internal error that the RPC layer sends after an error response failed to write is a property of upstream's tr… |
-| B-McpProtocol-ai03-02 | McpProtocol (adapter registry) | n/a: not-needed: the protocol-adapter registry (empty declaration refused, duplicate versions refused, first declared adapter chosen for an… |
+| B-McpProtocol-ai03-02 | McpProtocol (integration registry) | n/a: not-needed: the protocol-adapter registry (empty declaration refused, duplicate versions refused, first declared integration chosen fo… |
 | B-McpProtocol-ai03-03 | McpProtocol (schemas for one revision) | n/a: standard: resource links in prompt messages, dropping later annotation fields, and keeping enum properties in elicitation schemas are … |
 | B-McpProtocol-ai03-04 | McpServer (per-revision wire projection) | n/a: standard: negotiation of the stateful revision when a client offers the stateless one, ignoring a legacy session for a modern request,… |
 | B-McpTest-ai03-03 | McpTest#makeClient (server notifications on the test client) | n/a: standard: a resource-updated notification reaching a client after it subscribed, and notifications emitted before the handshake not re… |
@@ -492,9 +498,9 @@ Same format as the other specs. The behaviour final pass (29 Nov) ran before thi
 
 | Package | B-ids / rule | What it relies on |
 |---|---|---|
-| `@better-effect/schedule` | S-schedule-01, -06 (schedule.md "Retry advice in the AI adapter") | The tag names of S-ai-02 and `retryAfterMs` of S-ai-05. |
+| `@better-effect/schedule` | S-schedule-01, -06 (schedule.md "Retry advice in the AI integration") | The tag names of S-ai-02 and `retryAfterMs` of S-ai-05. |
 | `@better-effect/cache` | S-cache-04, -05, -10, -13, -15 | Workload-identity recipe (S-ai-22) and embed batching (S-ai-20). |
-| `@better-effect/otel` | S-otel-05, S-otel-10 | SDK telemetry spans parented by `traced` (S-ai-21); MCP defects recorded on the active span (S-mcp-09). |
+| `@better-effect/opentelemetry` | S-otel-05, S-otel-10 | SDK telemetry spans parented by `traced` (S-ai-21); MCP defects recorded on the active span (S-mcp-09). |
 | `@better-effect/test` | test.md lists B-AiError-ai01-05 and four MCP rows | `fakeClock` timing of the rate-limit policy; `fakeDeps` in the MCP in-memory test (S-mcp-20). |
 
 ## 5. Errors
@@ -523,7 +529,7 @@ Compiled in `adapter-ai.examples.ts` (with the real SDK types). Shortened here.
 **1. Structured output, retry by tag, history checked on the way in.**
 
 ```ts
-const Verdict = toStandardJsonSchema(v.object({ verdict: v.picklist(["refund", "reject", "escalate"]), reason: v.pipe(v.string(), v.maxLength(500)) }));
+const Verdict = toStandardJsonSchema(z.object({ verdict: z.enum(["refund", "reject", "escalate"]), reason: z.string().check(z.maxLength(500)) }));
 
 const judgeOnce = (stored: unknown) =>
   op<{ errors: AiFailure | ParseError; deps: ModelDeps }>("judgeOnce")(async ({ use }) => {
@@ -545,7 +551,7 @@ const judge = (stored: unknown) =>
 ```ts
 const tools = {
   getInvoice: opTool(
-    { description: "Look up one invoice by id", inputSchema: toStandardJsonSchema(v.object({ id: v.string() })), op: ({ id }) => getInvoice(id) },
+    { description: "Look up one invoice by id", inputSchema: toStandardJsonSchema(z.object({ id: z.string() })), op: ({ id }) => getInvoice(id) },
     { deps: { billing }, failures: { InvoiceNotFound: (e) => "There is no invoice " + e.id + "." } },
   ),
 };
@@ -579,7 +585,7 @@ const embedOne = batch(async (texts: readonly string[], signal) => {
 **5. MCP recipe: serve an op as a tool** (⚑ D-14 / Q-C07-02).
 
 ```ts
-server.registerTool("get_invoice", { description: "Look up one invoice by id", inputSchema: toStandardJsonSchema(v.object({ id: v.string() })) },
+server.registerTool("get_invoice", { description: "Look up one invoice by id", inputSchema: toStandardJsonSchema(z.object({ id: z.string() })) },
   mcpTool((input: { id: string }) => getInvoice(input.id), { deps: { billing }, failures: { InvoiceNotFound: (e) => "No invoice " + e.id }, name: "get_invoice" }));
 
 const handler = createMcpHandler(async () => {
@@ -603,7 +609,7 @@ if (r.isError) return fail(new McpToolError({ result: r }));
 |---|---|
 | Choose a provider | `wire({ model: () => anthropic(config.modelId) })`; any `LanguageModel` (or gateway id string) |
 | A system prompt | `instructions: "…"` on `generate` / `stream` |
-| Conversation history | an array: `history.push(...r.responseMessages)`; stored via the `Kv` port; read back with `decode(v.array(...))` |
+| Conversation history | an array: `history.push(...r.responseMessages)`; stored via the `Kv` port; read back with `decode(z.array(...))` |
 | Stop after n tool rounds | `stopWhen: isStepCount(n)` |
 | Approve a dangerous tool | `toolApproval: { deleteInvoice: "user-approval" }` (call-level, `ai` 7) |
 | Response-id reuse | `providerOptions: { openai: { previousResponseId } }`; fallback with `recover` |
@@ -625,25 +631,25 @@ Generated from the conversion ledgers (`ledger/conv-C0*.jsonl`); link: Migration
 
 | Ledger row | Upstream export | Disposition | Export here | Spelling (ledger target, shortened) |
 |---|---|---|---|---|
-| C01:48 | `ai-docs/01_effect/04_errors/20_reason-errors#AiError` | core | AiFailure family | `class AiError extends Tagged("AiError")<{ reason: RateLimitError \| QuotaExceededError \| SafetyBlockedError }> {}` |
-| C02:65 | `ai-docs/71_ai/10_language-model#AiWriterError` | core | toAiFailure | `export class AiWriterError extends Tagged('AiWriterError')<{ reason: AiFailure }>` with `AiFailure` from C07 (`toAiFailure`) |
-| C02:73 | `ai-docs/71_ai/30_chat#AiAssistantError` | core | AiFailure family | `export class AiAssistantError extends Tagged('AiAssistantError')<{ cause: AiFailure }> {}` |
+| C01:48 | `ai-docs/01_effect/04_errors/20_reason-errors#AiError` | core | AiFailure family | `class AiError extends NamedError("AiError")<{ reason: RateLimitError \| QuotaExceededError \| SafetyBlockedError }> {}` |
+| C02:65 | `ai-docs/71_ai/10_language-model#AiWriterError` | core | toAiFailure | `export class AiWriterError extends NamedError('AiWriterError')<{ reason: AiFailure }>` with `AiFailure` from C07 (`toAiFailure`) |
+| C02:73 | `ai-docs/71_ai/30_chat#AiAssistantError` | core | AiFailure family | `export class AiAssistantError extends NamedError('AiAssistantError')<{ cause: AiFailure }> {}` |
 | C07:2 | `effect/ai/LanguageModel#LanguageModel` | new-in-be | AiFailure family | `op<{ errors: AiFailure; deps: { model: LanguageModel } }>('name')(…)` with `import type { LanguageModel } from 'ai'`; wired once: `wire({ model: () … |
 | C07:23 | `effect/ai/LanguageModel#generateText` | new-in-be | toAiFailure | `const r = await use(generate({ prompt: 'Summarise this', tools }))`. Today without the helper: `airlock({ classify: toAiFailure })((signal) => gener… |
 | C07:24 | `effect/ai/LanguageModel#generateObject` | new-in-be | generate | `const r = await use(generate({ prompt, output: Output.object({ schema: Answer }) })); r.output` |
 | C07:25 | `effect/ai/LanguageModel#streamText` | new-in-be | stream | `for await (const part of await use(stream({ prompt }))) { if (part.type === 'text-delta') write(part.text); if (part.type === 'error') return fail(t… |
-| C07:27 | `effect/ai/AiError` | new-in-be | toAiFailure | `AiFailure` in the AI recipe (`airlocks/ai.ts`) (proposed, N-C07-03): a flat union of eight `Tagged` classes and one classifier `toAiFailure(cause)` … |
+| C07:27 | `effect/ai/AiError` | new-in-be | toAiFailure | `AiFailure` in the AI recipe (`airlocks/ai.ts`) (proposed, N-C07-03): a flat union of eight `NamedError` classes and one classifier `toAiFailure(cause)` … |
 | C07:29 | `effect/ai/AiError#NetworkError` | new-in-be | AiFailure family | `new AiUnavailable({ status: undefined, cause })`: a call that never got a response |
-| C07:46 | `effect/ai/AiError#RateLimitError` | new-in-be | AiFailure family | `class AiRateLimited extends Tagged('AiRateLimited')<{ retryAfterMs: number \| undefined }> {}`; use: `retry(op, { times: 5, retryOnError: 'AiRateLimi… |
-| C07:47 | `effect/ai/AiError#QuotaExhaustedError` | new-in-be | AiFailure family | `class AiQuotaExceeded extends Tagged('AiQuotaExceeded')<{ cause: unknown }> {}` |
-| C07:48 | `effect/ai/AiError#AuthenticationError` | new-in-be | AiFailure family | `class AiAuthFailed extends Tagged('AiAuthFailed')<{ status: number }> {}` |
-| C07:49 | `effect/ai/AiError#ContentPolicyError` | new-in-be | AiFailure family | `class AiContentFiltered extends Tagged('AiContentFiltered')<{ cause: unknown }> {}` |
-| C07:50 | `effect/ai/AiError#InvalidRequestError` | new-in-be | AiFailure family | `class AiInvalidRequest extends Tagged('AiInvalidRequest')<{ status: number; message: string }> {}` |
+| C07:46 | `effect/ai/AiError#RateLimitError` | new-in-be | AiFailure family | `class AiRateLimited extends NamedError('AiRateLimited')<{ retryAfterMs: number \| undefined }> {}`; use: `retry(op, { times: 5, retryOnError: 'AiRateLimi… |
+| C07:47 | `effect/ai/AiError#QuotaExhaustedError` | new-in-be | AiFailure family | `class AiQuotaExceeded extends NamedError('AiQuotaExceeded')<{ cause: unknown }> {}` |
+| C07:48 | `effect/ai/AiError#AuthenticationError` | new-in-be | AiFailure family | `class AiAuthFailed extends NamedError('AiAuthFailed')<{ status: number }> {}` |
+| C07:49 | `effect/ai/AiError#ContentPolicyError` | new-in-be | AiFailure family | `class AiContentFiltered extends NamedError('AiContentFiltered')<{ cause: unknown }> {}` |
+| C07:50 | `effect/ai/AiError#InvalidRequestError` | new-in-be | AiFailure family | `class AiInvalidRequest extends NamedError('AiInvalidRequest')<{ status: number; message: string }> {}` |
 | C07:51 | `effect/ai/AiError#InternalProviderError` | new-in-be | AiFailure family | `new AiUnavailable({ status: 503, cause })` |
 | C07:52 | `effect/ai/AiError#InvalidResponseError` | new-in-be | AiFailure family | `AiInvalidOutput { text: undefined, cause }` (B-AiError-ai01-09, S-ai-03), not `AiError`, where `cause` is the SDK's `InvalidResponseDataError`, `JSO… |
-| C07:53 | `effect/ai/AiError#InvalidOutputError` | new-in-be | AiFailure family | `class AiInvalidOutput extends Tagged('AiInvalidOutput')<{ text: string \| undefined; cause: unknown }> {}` |
+| C07:53 | `effect/ai/AiError#InvalidOutputError` | new-in-be | AiFailure family | `class AiInvalidOutput extends NamedError('AiInvalidOutput')<{ text: string \| undefined; cause: unknown }> {}` |
 | C07:54 | `effect/ai/AiError#StructuredOutputError` | new-in-be | AiFailure family | `new AiInvalidOutput({ text: cause.text, cause })` from `NoObjectGeneratedError.isInstance(cause)`; react with `retry(op, { times: 2, retryOnError: '… |
-| C07:56 | `effect/ai/AiError#UnknownError` | new-in-be | AiFailure family | `class AiError extends Tagged('AiError')<{ cause: unknown }> {}` |
+| C07:56 | `effect/ai/AiError#UnknownError` | new-in-be | AiFailure family | `class AiError extends NamedError('AiError')<{ cause: unknown }> {}` |
 | C07:63 | `effect/ai/AiError#InvalidUserInputError` | new-in-be | AiFailure family | `new AiInvalidRequest({ status: 400, message })`; the SDK raises `InvalidPromptError` / `UnsupportedFunctionalityError` before sending |
 | C07:64 | `effect/ai/AiError#AiErrorReason` | new-in-be | AiFailure family | `type AiFailure = AiRateLimited \| AiQuotaExceeded \| AiAuthFailed \| AiContentFiltered \| AiInvalidRequest \| AiUnavailable \| AiInvalidOutput \| AiError` |
 | C07:68 | `effect/ai/AiError#isAiError` | core | AiFailure family | `r.kind === 'failure' && r.error.name.startsWith('Ai')` is rarely needed; `recover(op, { AiRateLimited: …, AiUnavailable: … })` handles by tag and na… |
@@ -656,23 +662,23 @@ Generated from the conversion ledgers (`ledger/conv-C0*.jsonl`); link: Migration
 | C07:179 | `effect/ai/Tool#make` | new-in-be | opTool | `opTool({ description, inputSchema, op }, { deps, failures })`. Today without the helper: `tool({ description, inputSchema, execute: async (input, { … |
 | C07:657 | `effect/ai/McpSchema#McpReverseOperationError` | new-in-be | toMcpFailure (recipe) | `toMcpFailure(cause)` on the rejected `ctx.mcpReq.elicitInput(…)` / `requestSampling(…)` promise: `airlock({ classify: toMcpFailure })(() => ctx.mcpR… |
 | C07:726 | `effect/ai/McpServer#registerToolkit` | new-in-be | mcpTool (recipe) | `server.registerTool('get_invoice', { description, inputSchema, annotations }, mcpTool(({ id }) => getInvoice(id), { deps, failures: { InvoiceNotFoun… |
-| C07:763 | `effect/ai/McpClientError` | new-in-be | toMcpFailure (recipe) | `McpFailure` in the MCP recipes (`airlocks/mcp-client.ts`, `airlocks/mcp-server.ts`) (proposed, N-C07-06): a flat union of six `Tagged` classes and o… |
-| C07:764 | `effect/ai/McpClientError#TransportError` | new-in-be | McpFailure family (recipe) | `class McpUnavailable extends Tagged('McpUnavailable')<{ code: string; cause: unknown }> {}` from `SdkError` codes `SEND_FAILED`, `NOT_CONNECTED`, `C… |
-| C07:765 | `effect/ai/McpClientError#ProtocolError` | new-in-be | McpFailure family (recipe) | `class McpProtocolError extends Tagged('McpProtocolError')<{ code: number; message: string }> {}` from `cause instanceof ProtocolError` |
+| C07:763 | `effect/ai/McpClientError` | new-in-be | toMcpFailure (recipe) | `McpFailure` in the MCP recipes (`airlocks/mcp-client.ts`, `airlocks/mcp-server.ts`) (proposed, N-C07-06): a flat union of six `NamedError` classes and o… |
+| C07:764 | `effect/ai/McpClientError#TransportError` | new-in-be | McpFailure family (recipe) | `class McpUnavailable extends NamedError('McpUnavailable')<{ code: string; cause: unknown }> {}` from `SdkError` codes `SEND_FAILED`, `NOT_CONNECTED`, `C… |
+| C07:765 | `effect/ai/McpClientError#ProtocolError` | new-in-be | McpFailure family (recipe) | `class McpProtocolError extends NamedError('McpProtocolError')<{ code: number; message: string }> {}` from `cause instanceof ProtocolError` |
 | C07:766 | `effect/ai/McpClientError#HttpError` | new-in-be | McpFailure family (recipe) | `McpUnauthorized { cause }` for `SdkErrorCode.ClientHttpAuthentication` / `ClientHttpForbidden`; other HTTP failures → `McpUnavailable` |
 | C07:767 | `effect/ai/McpClientError#UnsupportedError` | new-in-be | McpFailure family (recipe) | `new McpUnavailable({ code: 'CAPABILITY_NOT_SUPPORTED', cause })` |
 | C07:768 | `effect/ai/McpClientError#ClosedError` | new-in-be | McpFailure family (recipe) | `new McpUnavailable({ code: 'CONNECTION_CLOSED', cause })` |
-| C07:769 | `effect/ai/McpClientError#TimeoutError` | new-in-be | McpFailure family (recipe) | `class McpTimeout extends Tagged('McpTimeout') {}` from `SdkErrorCode.RequestTimeout` |
+| C07:769 | `effect/ai/McpClientError#TimeoutError` | new-in-be | McpFailure family (recipe) | `class McpTimeout extends NamedError('McpTimeout') {}` from `SdkErrorCode.RequestTimeout` |
 | C07:770 | `effect/ai/McpClientError#LimitError` | new-in-be | McpFailure family (recipe) | `new McpUnavailable({ code: 'LIST_PAGINATION_EXCEEDED', cause })` |
 | C07:772 | `effect/ai/McpClientError#ValidationError` | new-in-be | McpFailure family (recipe) | `new McpUnavailable({ code: 'INVALID_RESULT', cause })` when the server's reply fails the SDK's validation; invalid arguments are rejected by the ser… |
-| C07:773 | `effect/ai/McpClientError#ToolError` | new-in-be | McpFailure family (recipe) | `class McpToolError extends Tagged('McpToolError')<{ result: CallToolResult }> {}`, raised by the op when `result.isError` |
+| C07:773 | `effect/ai/McpClientError#ToolError` | new-in-be | McpFailure family (recipe) | `class McpToolError extends NamedError('McpToolError')<{ result: CallToolResult }> {}`, raised by the op when `result.isError` |
 | C07:775 | `effect/ai/McpClientError#McpClientErrorReason` | new-in-be | McpFailure family (recipe) | `type McpFailure = McpUnavailable \| McpTimeout \| McpUnauthorized \| McpProtocolError \| McpToolError \| McpError` |
 | C07:932 | `effect/ai/index#McpClientError` | new-in-be | toMcpFailure (recipe) | `type McpFailure = McpUnavailable \| McpTimeout \| McpUnauthorized \| McpProtocolError \| McpToolError \| McpError` and `toMcpFailure(cause)` |
 | C07:945 | `effect/ai/index#Tool` | new-in-be | opTool | `opTool({ description, inputSchema, op }, { deps, failures })` |
 
 ### 7.2 AI rows spelled with the SDK through this package's deps (0)
 
-Rows of disposition `adapter` in C01–C04 and C07 whose replacement is the SDK's own API (a part type, an option, a provider factory, an MCP SDK call) used inside an op that declares `deps: { model }` or `deps: { mcp }`. They need no export of ours; they appear here so every adapter row of the area has a home.
+Rows of disposition `adapter` in C01–C04 and C07 whose replacement is the SDK's own API (a part type, an option, a provider factory, an MCP SDK call) used inside an op that declares `deps: { model }` or `deps: { mcp }`. They need no export of ours; they appear here so every integration row of the area has a home.
 
 | Upstream module | Rows | Ledger refs |
 |---|---|---|
@@ -693,13 +699,13 @@ Rows of disposition `adapter` in C01–C04 and C07 whose replacement is the SDK'
 | C03:162 | `ai/anthropic/AnthropicWorkloadIdentity#make` | ⚑ D-28 / Q-C03-01: SDK-native credentials where they exist, else the workload-identity recipe (S-ai-22); no shared helper. |
 | C04:141 | `ai/openrouter/OpenRouterWorkloadIdentity#make` | ⚑ D-28 / Q-C04-03: as C03:162; `@openrouter/sdk` async `apiKey` fed by `lazy()`. |
 | C04:143 | `ai/openrouter/OpenRouterWorkloadIdentity` | ⚑ D-28 / Q-C04-03: as C04:141. |
-| C07:65 | `effect/ai/AiError#AiErrorReason` | ⚑ D-24 / Q-C11-09: fixed wire shape `{ name, ...fields }` (S-ai-07) plus a hand-written `v.variant` schema on the receiving side. |
-| C07:67 | `effect/ai/AiError#AiErrorEncoded` | ⚑ D-24: `v.InferOutput<typeof AiFailureWire>`. |
+| C07:65 | `effect/ai/AiError#AiErrorReason` | ⚑ D-24 / Q-C11-09: fixed wire shape `{ name, ...fields }` (S-ai-07) plus a hand-written `z.discriminatedUnion` schema on the receiving side. |
+| C07:67 | `effect/ai/AiError#AiErrorEncoded` | ⚑ D-24: `z.output<typeof AiFailureWire>`. |
 | C07:129 | `effect/ai/Telemetry#CurrentSpanTransformer` | ⚑ D-58 / Q-C07-05: the SDK telemetry integration options at the composition root; per-request attributes on the `traced` parent (S-ai-21). |
 | C07:137 | `effect/ai/Tool#FailureMode` | ⚑ D-58 / Q-C07-04: `failures` renders every declared failure; no per-tool fail mode (S-ai-14). |
-| C07:184 | `effect/ai/Tool#getJsonSchema` | ⚑ D-33 / Q-C11-08: `toJsonSchema` of `@better-effect/schema`, or the validator's own Standard JSON Schema (`draft-2020-12`, input side; S-ai-17). |
+| C07:184 | `effect/ai/Tool#getJsonSchema` | ⚑ D-33 / Q-C11-08: `jsonSchema` of `@better-effect/schema`, or the validator's own Standard JSON Schema (`draft-2020-12`, input side; S-ai-17). |
 | C07:185 | `effect/ai/Tool#getJsonSchemaFromSchema` | As C07:184. |
-| C07:230 | `effect/ai/Chat#Persistence` | ⚑ D-58 / Q-C07-06: nothing ships; `Kv` port of `@better-effect/cache` (⚑ D-23) and `decode(v.array(…))` on read. |
+| C07:230 | `effect/ai/Chat#Persistence` | ⚑ D-58 / Q-C07-06: nothing ships; `Kv` port of `@better-effect/cache` (⚑ D-23) and `decode(z.array())` on read. |
 | C07:776 | `effect/ai/McpClientError#McpClientErrorReason` | ⚑ D-24: `McpFailureWire` hand-written variant schema; `cause` never on the wire. |
 | C07:922 | `effect/ai/index#AgUiServer` | ⚑ D-14 / Q-C07-07: recipe on "Agent UIs: bring a protocol package". |
 | C07:923 | `effect/ai/index#AiError` | ⚑ D-58 / Q-C07-03: the eight tags and `toAiFailure` (this spec §5). |
@@ -788,7 +794,7 @@ One row per question (consistency pass, 29 Nov: the earlier bullet list became t
 |---|---|---|---|---|
 | Q-API-ai-01 | Export budget: how is R5's "six exports" counted when `AiFailure` is a family of eight classes? | 5 functions + 1 failure family (13 runtime names, §2.3) | Count classes (13 > 6): raise the budget or fold the classes into one `AiFailure` factory, which loses `instanceof`; or count functions only (5) | no (related ⚑ D-14, D-26) |
 | Q-API-ai-02 | Should `toAiFailure` classify errors of a provider's own SDK that carry a numeric `status` (`Anthropic.APIError`, `OpenAI.APIError`) by the same table? | Yes (C03:76, C03:263 already assume it) | Such errors are rethrown as defects and apps write a mapper (C03:77) | no |
-| Q-API-ai-03 | `AiContentFiltered` is never produced from an HTTP status alone (providers report refusals inconsistently): accept, or map a known provider error code here? | Accept: only provider-aware classifiers and app lifters build it | A provider-specific code table inside the adapter | no |
+| Q-API-ai-03 | `AiContentFiltered` is never produced from an HTTP status alone (providers report refusals inconsistently): accept, or map a known provider error code here? | Accept: only provider-aware classifiers and app lifters build it | A provider-specific code table inside the integration | no |
 | Q-API-ai-04 | What is the "first part" of Q-B-ai01-01 (a stream fails typed before it)? | The first part other than `start` / `start-step` (the SDK emits those before any provider byte) | Any part: the typed-failure window shrinks to nothing | no |
 | Q-API-ai-05 | Does the SDK's `timeout` option (total, step, chunk, tool) stay in the options? | Removed: deadlines are core `timeout` and stream `idleTimeout` | Pass it through and classify its timeout rejection as `AiUnavailable` | no |
 | Q-API-ai-06 | `ai` 7 deprecates `needsApproval` (and `title`) on tools in favour of the call-level `toolApproval`: drop it from `OpToolConfig`? | Docs use `toolApproval`; `opTool` passes `needsApproval` through while the SDK accepts it; drop it at the next SDK major | Drop now (breaks SDK 7 users of the field) or keep indefinitely | no |
@@ -813,12 +819,12 @@ One row per question (consistency pass, 29 Nov: the earlier bullet list became t
 | `@better-effect/core` | `Op`, `TagOf`, `TaggedError`, `op`, `recover`, `settle`, `airlock`, `run`, `ok` | closed; used as is |
 | `@better-effect/schedule` | `retry` with `retryOnError` tag lists and `policy({ error, attempt })` | done; the inline-inference limit (Q-API-ai-12) was fixed in schedule's signature in the consistency pass |
 | `@better-effect/cache` | `batch` (Result-per-key loader), `memo` handle `peek` / `invalidate` | done |
-| `@better-effect/schema` | `decode`, `ParseError`, `toJsonSchema` | done |
-| `@better-effect/otel` | `traced` with `kind`, `attributes`, `parent` (MCP recipe tracing) | done; note: the `phase2/node_modules/@opentelemetry/api` symlink points to a missing directory, so this spec's harness maps `@opentelemetry/api` to the scratch install (1.9.1) |
-| `@better-effect/wire` | `wire`, `lazy` with `lease()` / `lease.value` | done |
+| `@better-effect/schema` | `decode`, `ParseError`, `jsonSchema` | done |
+| `@better-effect/opentelemetry` | `traced` with `kind`, `attributes`, `parent` (MCP recipe tracing) | done; note: the `phase2/node_modules/@opentelemetry/api` symlink points to a missing directory, so this spec's harness maps `@opentelemetry/api` to the scratch install (1.9.1) |
+| `@better-effect/wire` | `wire`, `lazy` with `lease()` / `lease.value` (removed by DL-110: a lease hands back the resource itself) | done |
 | `@better-effect/test` | `fakeClock`, `fakeDeps` for the conformance suite | done |
 | `@better-effect/stream` | `idleTimeout` (replacement for the SDK chunk timeout), `mapOp(src, f, { use })` for per-part op work | done |
-| HTTP adapters (`adapter-hono`, …) | mounting `fetchMcp` | in progress; referenced by name only |
+| HTTP integrations (`adapter-hono`, …) | mounting `fetchMcp` | in progress; referenced by name only |
 
 ### 8.4 Ledger rows to re-spell (4)
 
@@ -838,9 +844,9 @@ Also: C02/C04 rows still using the older `Llm` / `sdkLlm` wording are normalised
 - **Provider error text can contain partial secrets.** `AiAuthFailed.message` includes the provider's text; some providers echo a masked key. Keep `message` out of client-facing responses; `toJSON()` never includes it for `AiAuthFailed`. Source type: design caveat (B-AiError-ai01-06/-07).
 - **Finish reasons are values.** A `length` or `content-filter` finish can still contain a complete tool call that runs; check `finishReason` before trusting a result. Source type: upstream test reading (B-LanguageModel-ai01-04), Q-B-ai01-11.
 - **Read or cancel a stream in the op that created it.** The stream lives until the caller's signal aborts. Source type: design rule (S-ai-12; Q-API-core-04 re-decided 29 Nov evening: abort (DL-28)).
-- **Stored history is JSON.** Bytes need base64, `undefined` fields vanish, `Date`s come back as strings, tool outputs must be JSON-safe; validate on read with `decode(v.array(...))`. Source type: upstream test reading (Chat, Prompt, Response rows).
+- **Stored history is JSON.** Bytes need base64, `undefined` fields vanish, `Date`s come back as strings, tool outputs must be JSON-safe; validate on read with `decode(z.array(...))`. Source type: upstream test reading (Chat, Prompt, Response rows).
 - **Pin the SDK major and run the conformance suite on upgrade.** Approval, tool concurrency and part ordering are SDK-owned and moved between majors (for example `needsApproval` → `toolApproval` in 7). Source type: verified SDK change, QG-06.
-- **For strict structured output prefer `v.nullable` over `v.optional` and object roots.** Tuples, records and classes may not convert. Source type: upstream test reading (OpenAiStructuredOutput, AnthropicStructuredOutput), ⚑ Q-C11-08.
+- **For strict structured output prefer `z.nullable` over `z.optional` and object roots.** Tuples, records and classes may not convert. Source type: upstream test reading (OpenAiStructuredOutput, AnthropicStructuredOutput), ⚑ Q-C11-08.
 - **Batch single embeddings.** Concurrent single-text `embed` calls are one request each unless wrapped with `batch`. Source type: upstream test reading (B-EmbeddingModel-ai01-02).
 - **MCP: validate Origin and Host in front of `createMcpHandler`.** The SDK's handler does neither by design. Source type: SDK declaration text (2.4.0), upstream test reading.
 - **MCP: check the input schema root at registration.** SDK 2.4.0 only fails at `tools/list`, taking the whole list down. Source type: runtime probe (this spec).
@@ -859,7 +865,8 @@ Also: C02/C04 rows still using the older `Llm` / `sdkLlm` wording are normalised
 - `tsc` 5.9.3 and 7.0.2, `--strict --erasableSyntaxOnly`, lib checking on, over adapter-ai.d.ts, adapter-ai.mcp.d.ts, adapter-ai.typetest.ts (13 `@ts-expect-error` fixtures), adapter-ai.examples.ts and tc/sdk-names.ts: TS 5.9.3 pass, TS 7.0.2 pass.
 - Grep for the retired scope prefix (`@be` followed by a slash) over this package's outputs and scripts: 0 matches.
 
-<!-- FILE: phase2/api/adapter-drizzle.md -->
+---
+<!-- file: phase2/api/adapter-drizzle.md -->
 
 # API spec: `@better-effect/adapter-drizzle`
 
@@ -873,7 +880,7 @@ Clean room (C-05, ST-46): our own words; no upstream code or doc text. Drizzle n
 
 ## 1. Purpose and scope
 
-`@better-effect/adapter-drizzle` is the SQL adapter for apps that use Drizzle ORM (G2 §5.1, stage S4). The app keeps `drizzle({ client, schema })` as the dep `db`; the adapter adds `transaction(body)`, `query(run)` and the database failure classifier (common §1). Drizzle reaches more runtimes than Kysely's first-party dialects: node-postgres, PGlite, Neon (serverless and HTTP), mysql2, libSQL / Turso, better-sqlite3, bun:sqlite, Cloudflare D1 and Durable Object SQLite, op-sqlite and expo-sqlite. Drivers without interactive transactions get `query` only (⚑ D-57 / Q-C36-02, S-drizzle-02).
+`@better-effect/adapter-drizzle` is the SQL integration for apps that use Drizzle ORM (G2 §5.1, stage S4). The app keeps `drizzle({ client, schema })` as the dep `db`; the integration adds `transaction(body)`, `query(run)` and the database failure classifier (common §1). Drizzle reaches more runtimes than Kysely's first-party dialects: node-postgres, PGlite, Neon (serverless and HTTP), mysql2, libSQL / Turso, better-sqlite3, bun:sqlite, Cloudflare D1 and Durable Object SQLite, op-sqlite and expo-sqlite. Drivers without interactive transactions get `query` only (⚑ D-57 / Q-C36-02, S-drizzle-02).
 
 ### What the package owns
 
@@ -881,12 +888,12 @@ Clean room (C-05, ST-46): our own words; no upstream code or doc text. Drizzle n
 |---|---|
 | Transactions and savepoints | `transaction`, `DrizzleTransactionOptions`, `TransactionOptions`, `IsolationLevel`, `TransactionAdmission` |
 | One statement as an op | `query` |
-| Failures and classification (shared) | `ConnectionFailed`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, `DbError`, `toDbFailure`, `isTransient`, `DbFailure`, `TransientDbFailure`, `DbFailureFields`, `ConstraintFields`, `DbFailureJson`, `MaybeTagged` |
+| Failures and classification (shared) | `ConnectionFailed`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, `DbError`, `toDbFailure`, `DbFailure`, `TransientDbFailure`, `DbFailureFields`, `ConstraintFields`, `DbFailureJson`, `MaybeTagged` |
 | Dep shapes | `DrizzleDb`, `DrizzleDeps` |
 
 ### What the package does not own
 
-Everything in common §1 "What the adapters do not own", and specifically for Drizzle:
+Everything in common §1 "What the integrations do not own", and specifically for Drizzle:
 
 | Need | Use | Licence (verified) |
 |---|---|---|
@@ -896,7 +903,7 @@ Everything in common §1 "What the adapters do not own", and specifically for Dr
 | Table-first validation schemas | `drizzle-valibot` 0.4.2 (`createSelectSchema`, `createInsertSchema`, `createUpdateSchema`) (⚑ D-34 / Q-C28-01) | Apache-2.0 |
 | Atomic multi-statement on HTTP drivers | `db.batch([...])` (libSQL, D1, Neon HTTP), run inside `query` | Apache-2.0 |
 
-### Use these instead (when you need no adapter at all)
+### Use these instead (when you need no integration at all)
 
 - `drizzle-orm` alone with `airlock({ classify: toDbError })(() => db.select()…)` from `@better-effect/core` and an app-declared `DbError` (the pre-adapter spelling of the C29/C36 rows), and `db.transaction(async (tx) => …)` with `run(op, { ...deps, db: tx })` and a check of the kind inside (C15/C19 rows).
 - `drizzle-kit` for migrations, `drizzle-valibot` for schemas.
@@ -910,7 +917,6 @@ Everything in common §1 "What the adapters do not own", and specifically for Dr
 | `transaction` | function | Runs an op in a transaction (savepoint when nested); value, same failure, `DbFailure` from control statements; admitted only for interactive drivers | beta (⚑ D-14, D-57) | 0 | S-sql-01 … S-sql-15, S-drizzle-01 … S-drizzle-05, S-drizzle-07 | 14 |
 | `query` | function | One builder call as an op on `deps.db`; synchronous drivers allowed; rejections classified | beta (⚑ D-57) | 0 | S-sql-16, S-sql-17, S-drizzle-06 | 2 |
 | `toDbFailure` | function | Classifier (common §5); unwraps `DrizzleQueryError` | beta (⚑ D-57 / Q-C29-02) | 17 (C29:5, C29:43, C29:44, C29:45, C29:46, C29:47, … (+11)) | S-sql-18 … S-sql-29 | 8 |
-| `isTransient` | function | `name` predicate for `retryOnError` | beta (⚑ Q-B-misc02-11) | 0 | S-sql-12, S-sql-18, S-sql-28 | 3 |
 | `ConnectionFailed` | class | Transient connection failure | beta | 1 (C29:44) | S-sql-18, S-sql-25 | 1 |
 | `Deadlock` | class | Transient deadlock | beta | 1 (C29:50) | S-sql-18, S-sql-25 | 1 |
 | `SerializationFailure` | class | Transient serialisation conflict | beta | 1 (C29:51) | S-sql-05, S-sql-12, S-sql-18 | 3 |
@@ -931,13 +937,12 @@ Everything in common §1 "What the adapters do not own", and specifically for Dr
 | `DbFailure`, `TransientDbFailure` | Unions of the seven and of the four transient tags | S-sql-18 |
 | `DbFailureFields`, `ConstraintFields` | Constructor fields | S-sql-19, S-sql-20 |
 | `DbFailureJson` | Wire form | S-sql-28 |
-| `MaybeTagged` | Parameter of `isTransient` | S-sql-12 |
 
 ### 2.3 Export budget
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
-| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; D-57 names "three functions and seven classes"; `isTransient` is ⚑ Q-B-misc02-11) | 11 | within budget, 1 to spare |
+| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; D-57 names "three functions and seven classes"; `isTransient` dropped 1 Dec, DL-92) | 10 | within budget, 2 to spare |
 | Type-only exports | not counted (as ⚑ D-36 for core) | 12 | — |
 | Named defaults (CC-15) | — | 0 | — |
 
@@ -957,7 +962,7 @@ The declarations below are `phase2/api/adapter-drizzle.d.ts` verbatim; the share
  *
  * Status: specification, not an implementation. Every place marked ⚑ uses a recommended answer
  * from R5 (reconcile/R5-decision-list.md) or a behaviour-batch assumption that is NOT decided.
- * Package existence and its helpers: ⚑ D-14 / Q-C29-01 (user-owned; recommended: adapter helpers).
+ * Package existence and its helpers: ⚑ D-14 / Q-C29-01 (user-owned; recommended: integration helpers).
  * Helper behaviour, classifier, drivers without interactive transactions: ⚑ D-57 / Q-C29-02, Q-C36-02.
  * Clean room (ST-46): written from the better-effect design docs and the behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
@@ -968,7 +973,7 @@ The declarations below are `phase2/api/adapter-drizzle.d.ts` verbatim; the share
  * `TransactionRollbackError`; drivers `NodePgDatabase`, `MySql2Database`, `LibSQLDatabase`,
  * `BetterSQLite3Database`, `DrizzleSqliteDODatabase`, `DrizzleD1Database`, `NeonHttpDatabase`.
  *
- * Runtime exports: 11 (`transaction`, `query`, `toDbFailure`, `isTransient` and the seven failure
+ * Runtime exports: 10 (`transaction`, `query`, `toDbFailure` and the seven failure
  * classes; proposed budget 12, Q-API-schedule-04). Type-only exports: 12.
  */
 import type { PgDatabase } from "drizzle-orm/pg-core";
@@ -986,7 +991,6 @@ export {
   ConstraintViolation,
   DbError,
   toDbFailure,
-  isTransient,
 } from "./adapter-sql-common.js";
 export type {
   DbFailure,
@@ -994,7 +998,6 @@ export type {
   DbFailureFields,
   ConstraintFields,
   DbFailureJson,
-  MaybeTagged,
   IsolationLevel,
   TransactionOptions,
 } from "./adapter-sql-common.js";
@@ -1055,7 +1058,7 @@ export interface DrizzleTransactionOptions extends TransactionOptions {
 
 /**
  * Runs `body` inside a database transaction and returns an op (S-sql-01 … S-sql-15).
- * Same contract as the Kysely adapter; Drizzle specifics are S-drizzle-01 … S-drizzle-07:
+ * Same contract as the Kysely integration; Drizzle specifics are S-drizzle-01 … S-drizzle-07:
  *
  * - Built on the builder's own `db.transaction(cb, config)`; a nested call uses the handle's
  *   own `transaction(cb)`, which Drizzle runs as a savepoint.
@@ -1104,16 +1107,16 @@ export declare function query<A, Db extends DrizzleDb = DrizzleDb>(
 - D4: synchronous SQLite drivers are refused (`synchronousDriverHasNoAsyncTransactions`) while `query` works with them and may return rows synchronously.
 - D5: `DrizzleD1Database` and `LibSQLDatabase` (both carry `batch`) are refused.
 - D7: a thenable Drizzle builder returned from `run` yields its rows, not the builder.
-- D8: `retryOnError: isTransient` compiles; `retryIf: isTransient` does not. D9: option values are checked.
+- D8: `retryOnError: ["Deadlock", "SerializationFailure"]` compiles; a name that is not a failure of the body does not. D9: option values are checked.
 
 ## 4. Semantics
 
 All shared rules **S-sql-01 … S-sql-29** (common §4) apply to this package; its conformance run is the shared suite with the Drizzle binding. The rules below say how Drizzle is driven.
 
 - **S-drizzle-01 Declare `db` with a type the transaction object satisfies.** Inside the body `deps.db` is a guarded view of Drizzle's transaction object (`PgTransaction`, `MySqlTransaction`, `SQLiteTransaction`), which extends the database class but has no `$client` and no `batch`. So the dep type must be `NodePgDatabase<typeof schema>`, `PgDatabase<NodePgQueryResultHKT, typeof schema>`, `MySql2Database<…>`, or for libSQL `BaseSQLiteDatabase<'async', ResultSet, typeof schema>`; the value built by `drizzle(…)` fits all of them. A type with `$client` or `batch` is refused at compile time by `TransactionAdmission` (⚑ Q-API-sql-08). B-ids: B-transaction-misc02-01.
-- **S-drizzle-02 Drivers without interactive transactions.** Synchronous SQLite drivers (better-sqlite3, bun:sqlite, Durable Object SQLite, op-sqlite, expo-sqlite: `BaseSQLiteDatabase<'sync', …>`) are refused at compile time, because Drizzle runs their transactions synchronously and an async body cannot run inside. D1 and Neon HTTP have no interactive transactions: declared with their own types they are refused at compile time (they carry `batch`); declared through a base type, `transaction` throws a defect at run time naming the driver, detected with Drizzle's own `is(db, DrizzleD1Database)` / `is(db, NeonHttpDatabase)` entity check, before anything is sent. On all of them `query` works; the atomic multi-statement form is `query((db) => db.batch([...]))` (⚑ D-57 / Q-C36-02). Durable Objects additionally offer the platform's own `transactionSync` outside the adapter. B-ids: B-transaction-misc02-01, B-transaction-misc02-02.
-- **S-drizzle-03 Built on Drizzle's transaction.** The outermost call runs `db.transaction(cb, config)`; a nested call runs the handle's own `transaction(cb)`, which Drizzle executes as a savepoint (generated names, never user input). A typed failure of the body makes the callback throw a private marker, which Drizzle answers with ROLLBACK; the adapter then settles with the body's failure object (S-sql-03). Calling the handle's `rollback()` inside the body (Drizzle's `TransactionRollbackError`) is refused with a defect: end the body with `fail(e)`. B-ids: B-transaction-misc02-03, B-transaction-misc02-10.
-- **S-drizzle-04 Abort while waiting for a connection.** Drizzle's `transaction` takes no signal. The adapter races the call against the run's signal: on abort it settles `aborted` at once and does not wait; when the connection arrives later, the callback sees the aborted signal and throws the private marker before running the body, so Drizzle sends ROLLBACK and releases the connection (a BEGIN / ROLLBACK pair is visible on the wire; the conformance suite accepts it for Drizzle). ⚑ Q-B-misc02-06. B-ids: B-transaction-misc02-06.
+- **S-drizzle-02 Drivers without interactive transactions.** Synchronous SQLite drivers (better-sqlite3, bun:sqlite, Durable Object SQLite, op-sqlite, expo-sqlite: `BaseSQLiteDatabase<'sync', …>`) are refused at compile time, because Drizzle runs their transactions synchronously and an async body cannot run inside. D1 and Neon HTTP have no interactive transactions: declared with their own types they are refused at compile time (they carry `batch`); declared through a base type, `transaction` throws a defect at run time naming the driver, detected with Drizzle's own `is(db, DrizzleD1Database)` / `is(db, NeonHttpDatabase)` entity check, before anything is sent. On all of them `query` works; the atomic multi-statement form is `query((db) => db.batch([...]))` (⚑ D-57 / Q-C36-02). Durable Objects additionally offer the platform's own `transactionSync` outside the integration. B-ids: B-transaction-misc02-01, B-transaction-misc02-02.
+- **S-drizzle-03 Built on Drizzle's transaction.** The outermost call runs `db.transaction(cb, config)`; a nested call runs the handle's own `transaction(cb)`, which Drizzle executes as a savepoint (generated names, never user input). A typed failure of the body makes the callback throw a private marker, which Drizzle answers with ROLLBACK; the integration then settles with the body's failure object (S-sql-03). Calling the handle's `rollback()` inside the body (Drizzle's `TransactionRollbackError`) is refused with a defect: end the body with `fail(e)`. B-ids: B-transaction-misc02-03, B-transaction-misc02-10.
+- **S-drizzle-04 Abort while waiting for a connection.** Drizzle's `transaction` takes no signal. The integration races the call against the run's signal: on abort it settles `aborted` at once and does not wait; when the connection arrives later, the callback sees the aborted signal and throws the private marker before running the body, so Drizzle sends ROLLBACK and releases the connection (a BEGIN / ROLLBACK pair is visible on the wire; the conformance suite accepts it for Drizzle). ⚑ Q-B-misc02-06. B-ids: B-transaction-misc02-06.
 - **S-drizzle-05 Guard at the session.** After the transaction or savepoint ends, Drizzle's transaction object still holds the session of a connection that has gone back to the pool (node-postgres, mysql2), so a late statement would run on another caller's connection. The guarded view replaces the session with one that throws the S-sql-11 defect when anything executes after the end, including builders created before the end and awaited later. B-ids: B-transaction-misc02-12.
 - **S-drizzle-06 `query` with Drizzle.** Drizzle queries take no signal; `run` receives it for its own use. A Drizzle builder returned from `run` is a thenable and is awaited once (it executes then); a synchronous driver may return rows directly (`.all()`, `.get()`, `.run()`), and a synchronous throw is classified like a rejection. When the signal aborts, the op settles `aborted` and the statement may still complete on the server (BP-D2). B-ids: B-transaction-misc02-12.
 - **S-drizzle-07 Options.** `isolation` → `isolationLevel`, `readOnly: true` → `accessMode: 'read only'` (Postgres, MySQL), `deferrable` → `deferrable` (Postgres only), `behavior` → `behavior` (SQLite only). An option outside its dialect is a defect (S-sql-10); for MySQL, where Drizzle's config needs an isolation level whenever a config is given, `readOnly` alone is sent with the server's default level made explicit as `'repeatable read'` (⚑ Q-API-drizzle-02). B-ids: B-transaction-misc02-08.
@@ -1175,7 +1178,7 @@ const dMoveMoney = (t: Transfer) =>
 
 export const dTransfer = (t: Transfer) => {
   const unit = D.transaction(dMoveMoney(t), { isolation: "serializable" });
-  return traced("accounts.transfer", retry(unit, { times: 3, retryOnError: D.isTransient }));
+  return traced("accounts.transfer", retry(unit, { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] }));
 };
 ```
 
@@ -1284,7 +1287,7 @@ Their snippet predates D-57 or a choice made in this spec. The disposition does 
 
 ### 7.4 Rows that name this package with another disposition (0)
 
-Out-of-scope or not-needed rows of other areas whose snippet builds on a SQL adapter (outbox tables, event journals, transactional handlers). Not replaced by this package; listed so their snippets are re-checked against §3.
+Out-of-scope or not-needed rows of other areas whose snippet builds on a SQL integration (outbox tables, event journals, transactional handlers). Not replaced by this package; listed so their snippets are re-checked against §3.
 
 | Ledger row | Upstream export | Disposition |
 |---|---|---|
@@ -1317,14 +1320,15 @@ Common §9 applies. Specific to Drizzle:
 ## 10. Self-check (APISPEC.md)
 
 - Conversion-ledger rows for this package (disposition core / package / new-in-be / adapter in C29, C36, C37 applying to Drizzle or both, plus rows elsewhere naming the package): **41** (core 19, package 22) in 16 upstream modules. In the migration map: 41. **Missing: 0.** Rows without an assignment: 0. Rows to re-spell: 1. Rows elsewhere that name the package with core/package/new-in-be/adapter: 0.
-- Behaviour rows (`spec` or `open`) whose `beTarget` names the SQL adapters: **0** (all in B-misc-02). Cited by an S rule: 0. Listed under "Not covered (why)": 1. **Missing: 0.**
+- Behaviour rows (`spec` or `open`) whose `beTarget` names the SQL integrations: **0** (all in B-misc-02). Cited by an S rule: 0. Listed under "Not covered (why)": 1. **Missing: 0.**
 - S rules that apply: 36 (29 shared S-sql, 7 S-drizzle). S rules without a B-id: 0. B-ids cited that do not exist in a behaviour ledger: 0. References to an S rule that does not exist: 0. Statements to re-base: 5.
-- Runtime exports in `adapter-drizzle.d.ts`: **11** (transaction, query, ConnectionFailed, Deadlock, SerializationFailure, DbTimeout, UniqueViolation, ConstraintViolation, DbError, toDbFailure, isTransient; proposed budget 12). Type-only exports: 12. Surface table vs `.d.ts` mismatch: 0.
-- `tsc -p phase2/scripts/api-sql/tc` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, paths to the scratch install) over `adapter-sql-common.d.ts`, `adapter-kysely.d.ts`, `adapter-drizzle.d.ts`, `adapter-sql.typetest.ts`, `adapter-sql.examples.ts`: Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 13.
+- Runtime exports in `adapter-drizzle.d.ts`: **10** (transaction, query, ConnectionFailed, Deadlock, SerializationFailure, DbTimeout, UniqueViolation, ConstraintViolation, DbError, toDbFailure; proposed budget 12). Type-only exports: 11. Surface table vs `.d.ts` mismatch: 0.
+- `tsc -p phase2/scripts/api-sql/tc` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, paths to the scratch install) over `adapter-sql-common.d.ts`, `adapter-kysely.d.ts`, `adapter-drizzle.d.ts`, `adapter-sql.typetest.ts`, `adapter-sql.examples.ts`: Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 12.
 - Third-party declarations verified (scratch install `/home/claude/scratch-sql`, `npm install --ignore-scripts`): `kysely@0.29.9` (MIT), `drizzle-orm@0.45.4` (Apache-2.0), `pg@8.23.1` (MIT), `@types/pg@8.23.1` (MIT), `mysql2@3.24.6` (MIT), `better-sqlite3@13.2.0` (MIT), `@types/better-sqlite3@9.6.0` (MIT), `@libsql/client@0.18.0` (MIT), `tedious@20.4.3` (MIT), `valibot@1.5.0` (MIT). Also checked with `npm view`: `drizzle-kit@0.31.11` (MIT), `kysely-ctl@0.22.0` (MIT), `kysely-codegen@0.20.0` (MIT), `node-pg-migrate@9.0.0` (MIT), `umzug@3.8.3` (MIT), `drizzle-valibot@0.4.2` (Apache-2.0), `@libsql/kysely-libsql@0.4.1` (MIT), `@opentelemetry/instrumentation-pg@0.78.0` (Apache-2.0).
 - Old-scope check (grep for the retired short scope prefix over the outputs): 0 matches.
 
-<!-- FILE: phase2/api/adapter-fastify.md -->
+---
+<!-- file: phase2/api/adapter-fastify.md -->
 
 # API spec: `@better-effect/adapter-fastify`
 
@@ -1332,7 +1336,7 @@ Common §9 applies. Specific to Drizzle:
 
 Phase 2 step 2. Status: specification, not an implementation. ⚑ marks a recommended answer that is not decided. Shared rules (S-http-nn), errors and shared open questions: [adapter-http.md](adapter-http.md). Decided by the user (29 Nov 2026): npm scope `@better-effect/*`; Q-API-core-04 re-decided 29 Nov evening: abort (DL-28) (these recipes open no scope). Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through). Declarations: `adapter-fastify.d.ts`; type tests: `adapter-http.typetest.ts`.
 
-**Admission check (⚑ D-14, user-owned, recommended option b, not decided).** G2 §5.1 lists Fastify among the eight adapters, and option b keeps every G2 adapter while adding `adapter-ai` and `adapter-node`. Fastify is therefore on the recommended list and this spec is written. With ten adapters against R1 RISK-05's cap of six core-owned ones, its ownership tier is open (Q-API-adapter-http-08: recommended core-owned only if the pilot or first worker uses Fastify, otherwise `labs` with the same API).
+**Admission check (⚑ D-14, user-owned, recommended option b, not decided).** G2 §5.1 lists Fastify among the eight integrations, and option b keeps every G2 integration while adding `adapter-ai` and `adapter-node`. Fastify is therefore on the recommended list and this spec is written. With ten integrations against R1 RISK-05's cap of six core-owned ones, its ownership tier is open (Q-API-adapter-http-08: recommended core-owned only if the pilot or first worker uses Fastify, otherwise `labs` with the same API).
 
 Third-party versions checked against installed type declarations (29 Nov 2026): `fastify` 5.12.8 (MIT) with `@types/node` 24.19.4 (MIT), `valibot` 1.5.0 (MIT). Probed with `app.inject()`: `reply.send(new Response(…))` keeps status, headers and body; a thrown handler error reaches `setErrorHandler` once; `request.signal` exists (an `AbortSignal`, declared in `types/request.d.ts`).
 
@@ -1361,7 +1365,7 @@ export declare function opRoute<E, R, const I extends InputSchemas = {}, RG exte
 ): OpRouteHandler<RG>;
 ```
 
-- Inputs and options: as adapter-hono; `make` receives `(request, reply, input)`. `reply` is given for framework features (cookies via `@fastify/cookie`, `reply.log`); the op's answer is still its `Response`, and `make` must not call `reply.send` itself (doing so is a defect: the adapter's own send then fails, S-http-06).
+- Inputs and options: as adapter-hono; `make` receives `(request, reply, input)`. `reply` is given for framework features (cookies via `@fastify/cookie`, `reply.log`); the op's answer is still its `Response`, and `make` must not call `reply.send` itself (doing so is a defect: the integration's own send then fails, S-http-06).
 - Typed failures: `ParseError` when input is declared.
 - Defects: the async handler rejects with the original value; Fastify calls `setErrorHandler` once.
 - Cancellation: `request.signal`.
@@ -1376,9 +1380,9 @@ All of S-http-01 to S-http-11 apply. Fastify-specific:
 
 - **S-fastify-01 Inputs are Fastify's parsed values.** `input.params`, `input.query`, `input.headers` and `input.body` decode `request.params`, `request.query`, `request.headers` and `request.body`. Fastify parses the body before the handler runs, so a malformed JSON body is answered 400 by Fastify itself before `opRoute` is reached, and the media-type part of S-http-09 is Fastify's content-type parser (415 for an unregistered type). Tests: B-FindMyWay-http01-01, B-HttpApiBuilder-http02-01, B-HttpApiBuilder-http02-12.
 - **S-fastify-02 Unread request bodies.** Fastify reads the body for registered content types. A route whose op streams the body (B-HttpApiBuilder-http02-21) must register a pass-through parser for that type (`app.addContentTypeParser('application/x-ndjson', (req, payload, done) => done(null, payload))`) and read `request.body` as the stream, or read `request.raw`; `opRoute` itself reads nothing. Tests: B-HttpApiBuilder-http02-21.
-- **S-fastify-03 Sending.** The ending is sent with `reply.send(response)` (Fastify 5 copies status, headers and the body stream). For abort the adapter sends an empty 499 only while `reply.sent` is false and the socket is open. A defect is rethrown, not sent. Tests: B-HttpEffect-http01-01, B-HttpEffect-http01-03, B-HttpEffect-http01-05, B-HttpServerRespondable-http02-01.
+- **S-fastify-03 Sending.** The ending is sent with `reply.send(response)` (Fastify 5 copies status, headers and the body stream). For abort the integration sends an empty 499 only while `reply.sent` is false and the socket is open. A defect is rethrown, not sent. Tests: B-HttpEffect-http01-01, B-HttpEffect-http01-03, B-HttpEffect-http01-05, B-HttpServerRespondable-http02-01.
 
-### Not covered by adapter code (why)
+### Not covered by integration code (why)
 
 | B-id | Why |
 |---|---|
@@ -1415,9 +1419,9 @@ app.get<{ Params: { id: string } }>('/users/:id',
 
 ```ts
 // 2. Decoded input with valibot; ParseError mapped.
-import * as v from 'valibot';
+import * as z from 'zod/mini';
 app.put('/users/:id', opRoute((_req, _reply, input) => rename(input.params.id, input.body.name), {
-  input: { params: v.object({ id: v.pipe(v.string(), v.transform(Number)) }), body: v.object({ name: v.string() }) },
+  input: { params: z.object({ id: z.pipe(z.string(), z.transform(Number)) }), body: z.object({ name: z.string() }) },
   deps,
   failures: { UserNotFound: 404, ParseError: 400 },
 }));
@@ -1439,69 +1443,69 @@ const res = await app.inject({ method: 'GET', url: '/users/1' });
 
 ## 7. Migration map
 
-Generated by `/home/claude/scratch-adapters/gen/migmap.mjs` from `ledger/conv-*.jsonl`. Rows: 53 (naming this package or its exports: 5; open rows waiting on D-54/D-56: 6; framework rows of the area served under this adapter: 42).
+Generated by `/home/claude/scratch-adapters/gen/migmap.mjs` from `ledger/conv-*.jsonl`. Rows: 53 (naming this package or its exports: 5; open rows waiting on D-54/D-56: 6; framework rows of the area served under this integration: 42).
 
 | Ledger ref | Upstream export | Disposition | better-effect |
 |---|---|---|---|
 | C21:73 | `effect/http-api/HttpApiSchema#asProblem` | open | app recipe "RFC 9457 problem responses" ⚑ D-54 / Q-C21-03 |
-| C21:141 | `effect/http-api/HttpApiTest` | adapter | framework (no export) |
-| C21:184 | `effect/http-api/index` | adapter | this package as a whole (module-level row) |
+| C21:141 | `effect/http-api/HttpApiTest` | integration | framework (no export) |
+| C21:184 | `effect/http-api/index` | integration | this package as a whole (module-level row) |
 | C21:186 | `effect/http-api/index#HttpApiBuilder` | open | `opRoute` / `opHandler` ⚑ D-54 |
 | C21:292 | `effect/http-api/HttpApiError#Problem` | open | app recipe "RFC 9457 problem responses" ⚑ D-54 / Q-C21-03 |
 | C21:344 | `effect/http-api/HttpApiMiddleware#ProblemDetails` | open | app recipe "RFC 9457 problem responses" ⚑ D-54 / Q-C21-03 |
 | C21:345 | `effect/http-api/HttpApiMiddleware#layerProblemDetails` | open | app recipe "RFC 9457 problem responses" ⚑ D-54 / Q-C21-03 |
-| C22:48 | `effect/http/FindMyWay` | adapter | this package as a whole (module-level row) |
-| C22:49 | `effect/http/FindMyWay#RouterConfig` | adapter | framework (no export) |
-| C22:50 | `effect/http/FindMyWay#strictConfig` | adapter | framework (no export) |
-| C22:52 | `effect/http/FindMyWay#Router` | adapter | framework (no export) |
-| C22:54 | `effect/http/FindMyWay#make` | adapter | framework (no export) |
-| C22:259 | `effect/http/HttpEffect` | adapter | `opRoute` (replaces the hand-written `run` + signal line) |
-| C22:264 | `effect/http/HttpEffect#appendPreResponseHandler` | adapter | framework (no export) |
-| C22:280 | `effect/http/HttpIncomingMessage#MaxBodySize` | adapter | framework (no export) |
-| C22:289 | `effect/http/HttpMiddleware` | adapter | framework (no export) |
-| C22:290 | `effect/http/HttpMiddleware#HttpMiddleware` | adapter | framework (no export) |
-| C22:293 | `effect/http/HttpMiddleware#withLoggerDisabled` | adapter | framework (no export) |
-| C22:298 | `effect/http/HttpMiddleware#logger` | adapter | framework (no export) |
-| C22:300 | `effect/http/HttpMiddleware#tracer` | adapter | framework (no export) |
-| C22:301 | `effect/http/HttpMiddleware#TrustedProxyOptions` | adapter | framework (no export) |
-| C22:302 | `effect/http/HttpMiddleware#xForwardedHeaders` | adapter | framework (no export) |
-| C22:304 | `effect/http/HttpMiddleware#cors` | adapter | framework (no export) |
-| C22:305 | `effect/http/HttpMiddleware#compression` | adapter | framework (no export) |
-| C22:313 | `effect/http/HttpPlatform#Compression` | adapter | framework (no export) |
-| C22:316 | `effect/http/HttpRouter` | adapter | `opRoute` (replaces the hand-written `run` + signal line) |
-| C22:317 | `effect/http/HttpRouter#HttpRouter` | adapter | framework (no export) |
-| C22:319 | `effect/http/HttpRouter#make` | adapter | framework (no export) |
-| C22:320 | `effect/http/HttpRouter#RouterConfig` | adapter | framework (no export) |
-| C22:321 | `effect/http/HttpRouter#RouteContext` | adapter | framework (no export) |
-| C22:322 | `effect/http/HttpRouter#params` | adapter | framework (no export) |
-| C22:329 | `effect/http/HttpRouter#addAll` | adapter | framework (no export) |
-| C22:345 | `effect/http/HttpRouter#cors` | adapter | framework (no export) |
-| C22:346 | `effect/http/HttpRouter#disableLogger` | adapter | framework (no export) |
-| C22:348 | `effect/http/HttpRouter#serve` | adapter | framework (no export) |
-| C22:353 | `effect/http/HttpServer#serve` | adapter | framework (no export) |
-| C22:359 | `effect/http/HttpServer#makeTestClient` | adapter | framework (no export) |
-| C22:365 | `effect/http/HttpServerError#RouteNotFound` | adapter | framework (no export) |
-| C22:366 | `effect/http/HttpServerError#InternalError` | adapter | framework (no export) |
-| C22:377 | `effect/http/HttpServerRequest#MaxBodySize` | adapter | framework (no export) |
-| C22:383 | `effect/http/HttpServerRequest#upgradeChannel` | adapter | framework (no export) |
-| C22:447 | `effect/http/HttpStaticServer` | adapter | framework (no export) |
-| C22:449 | `effect/http/HttpStaticServer#layer` | adapter | framework (no export) |
-| C22:464 | `effect/http/index#FindMyWay` | adapter | framework (no export) |
+| C22:48 | `effect/http/FindMyWay` | integration | this package as a whole (module-level row) |
+| C22:49 | `effect/http/FindMyWay#RouterConfig` | integration | framework (no export) |
+| C22:50 | `effect/http/FindMyWay#strictConfig` | integration | framework (no export) |
+| C22:52 | `effect/http/FindMyWay#Router` | integration | framework (no export) |
+| C22:54 | `effect/http/FindMyWay#make` | integration | framework (no export) |
+| C22:259 | `effect/http/HttpEffect` | integration | `opRoute` (replaces the hand-written `run` + signal line) |
+| C22:264 | `effect/http/HttpEffect#appendPreResponseHandler` | integration | framework (no export) |
+| C22:280 | `effect/http/HttpIncomingMessage#MaxBodySize` | integration | framework (no export) |
+| C22:289 | `effect/http/HttpMiddleware` | integration | framework (no export) |
+| C22:290 | `effect/http/HttpMiddleware#HttpMiddleware` | integration | framework (no export) |
+| C22:293 | `effect/http/HttpMiddleware#withLoggerDisabled` | integration | framework (no export) |
+| C22:298 | `effect/http/HttpMiddleware#logger` | integration | framework (no export) |
+| C22:300 | `effect/http/HttpMiddleware#tracer` | integration | framework (no export) |
+| C22:301 | `effect/http/HttpMiddleware#TrustedProxyOptions` | integration | framework (no export) |
+| C22:302 | `effect/http/HttpMiddleware#xForwardedHeaders` | integration | framework (no export) |
+| C22:304 | `effect/http/HttpMiddleware#cors` | integration | framework (no export) |
+| C22:305 | `effect/http/HttpMiddleware#compression` | integration | framework (no export) |
+| C22:313 | `effect/http/HttpPlatform#Compression` | integration | framework (no export) |
+| C22:316 | `effect/http/HttpRouter` | integration | `opRoute` (replaces the hand-written `run` + signal line) |
+| C22:317 | `effect/http/HttpRouter#HttpRouter` | integration | framework (no export) |
+| C22:319 | `effect/http/HttpRouter#make` | integration | framework (no export) |
+| C22:320 | `effect/http/HttpRouter#RouterConfig` | integration | framework (no export) |
+| C22:321 | `effect/http/HttpRouter#RouteContext` | integration | framework (no export) |
+| C22:322 | `effect/http/HttpRouter#params` | integration | framework (no export) |
+| C22:329 | `effect/http/HttpRouter#addAll` | integration | framework (no export) |
+| C22:345 | `effect/http/HttpRouter#cors` | integration | framework (no export) |
+| C22:346 | `effect/http/HttpRouter#disableLogger` | integration | framework (no export) |
+| C22:348 | `effect/http/HttpRouter#serve` | integration | framework (no export) |
+| C22:353 | `effect/http/HttpServer#serve` | integration | framework (no export) |
+| C22:359 | `effect/http/HttpServer#makeTestClient` | integration | framework (no export) |
+| C22:365 | `effect/http/HttpServerError#RouteNotFound` | integration | framework (no export) |
+| C22:366 | `effect/http/HttpServerError#InternalError` | integration | framework (no export) |
+| C22:377 | `effect/http/HttpServerRequest#MaxBodySize` | integration | framework (no export) |
+| C22:383 | `effect/http/HttpServerRequest#upgradeChannel` | integration | framework (no export) |
+| C22:447 | `effect/http/HttpStaticServer` | integration | framework (no export) |
+| C22:449 | `effect/http/HttpStaticServer#layer` | integration | framework (no export) |
+| C22:464 | `effect/http/index#FindMyWay` | integration | framework (no export) |
 | C22:471 | `effect/http/index#HttpEffect` | open | `opRoute` / `opHandler` ⚑ D-54 |
-| C22:474 | `effect/http/index#HttpMiddleware` | adapter | framework (no export) |
-| C27:201 | `effect/rpc/RpcServer#Protocol` | adapter | framework (no export) |
-| C34:159 | `platform/node-shared/NodeHttpCompression#make` | adapter | framework (no export) |
-| C35:51 | `platform/node/index#NodeHttpServerRequest` | adapter | framework (no export) |
-| C35:123 | `platform/node/NodeHttpServer` | adapter | this package as a whole (module-level row) |
-| C35:132 | `platform/node/NodeHttpServer#layerTest` | adapter | framework (no export) |
-| C35:133 | `platform/node/NodeHttpServerRequest` | adapter | framework (no export) |
-| C35:135 | `platform/node/NodeHttpServerRequest#toServerResponse` | adapter | framework (no export) |
+| C22:474 | `effect/http/index#HttpMiddleware` | integration | framework (no export) |
+| C27:201 | `effect/rpc/RpcServer#Protocol` | integration | framework (no export) |
+| C34:159 | `platform/node-shared/NodeHttpCompression#make` | integration | framework (no export) |
+| C35:51 | `platform/node/index#NodeHttpServerRequest` | integration | framework (no export) |
+| C35:123 | `platform/node/NodeHttpServer` | integration | this package as a whole (module-level row) |
+| C35:132 | `platform/node/NodeHttpServer#layerTest` | integration | framework (no export) |
+| C35:133 | `platform/node/NodeHttpServerRequest` | integration | framework (no export) |
+| C35:135 | `platform/node/NodeHttpServerRequest#toServerResponse` | integration | framework (no export) |
 
 ## 8. Open questions affecting this package
 
 | Id | Recommended answer used here (not decided) | What changes otherwise |
 |---|---|---|
-| ⚑ D-14 (user-owned) | Fastify adapter exists (G2 §5.1; option b) | Option a keeps it too; if the user drops Fastify from G2, this spec becomes a recipe page "HTTP APIs: bring a router" section. |
+| ⚑ D-14 (user-owned) | Fastify integration exists (G2 §5.1; option b) | Option a keeps it too; if the user drops Fastify from G2, this spec becomes a recipe page "HTTP APIs: bring a router" section. |
 | Q-API-adapter-http-08 | Core-owned only if the pilot uses Fastify, else `labs` | Package name `@better-effect/labs-adapter-fastify`. |
 | ⚑ D-54 / Q-C21-01, Q-C22-04, Q-C21-03 | `opRoute` only, exhaustive `failures` | As adapter-hono. |
 | Q-API-adapter-http-01 … -06 | adapter-http.md §D | — |
@@ -1515,7 +1519,8 @@ Generated by `/home/claude/scratch-adapters/gen/migmap.mjs` from `ledger/conv-*.
 4. Fastify is the only one of the three whose request is not a web `Request`; code that needs one builds it from `request.raw`, or the app picks Hono. Source type: our analysis.
 5. Shared items: adapter-http.md §E. Source type: shared section.
 
-<!-- FILE: phase2/api/adapter-hono.md -->
+---
+<!-- file: phase2/api/adapter-hono.md -->
 
 # API spec: `@better-effect/adapter-hono`
 
@@ -1579,7 +1584,7 @@ export interface RouteOptions<E, R, I extends InputSchemas, C = unknown> {
 - Typed failures: none of its own; `ParseError` from `@better-effect/schema` when input is declared.
 - Defects: rethrown to `app.onError` (S-http-06).
 - Cancellation: `c.req.raw.signal` (S-http-02).
-- Cleanup: the op's own; the adapter cancels unsent or abandoned body streams (S-http-07, S-http-08). A streamed body owns its resources: it acquires them inside the stream, or the op moves an `AsyncDisposableStack` into it (S-http-08, ⚑ Q-API-adapter-http-01); the op's own disposers run when the op returns, and no request scope outlives the op (in both exit modes; Q-API-core-04 re-decided 29 Nov evening: abort (DL-28)).
+- Cleanup: the op's own; the integration cancels unsent or abandoned body streams (S-http-07, S-http-08). A streamed body owns its resources: it acquires them inside the stream, or the op moves an `AsyncDisposableStack` into it (S-http-08, ⚑ Q-API-adapter-http-01); the op's own disposers run when the op returns, and no request scope outlives the op (in both exit modes; Q-API-core-04 re-decided 29 Nov evening: abort (DL-28)).
 - Timing: no timers; one `make` and one run per request.
 
 Type-check: `tsc --noEmit --strict --erasableSyntaxOnly` (TypeScript 7.0.2 from `phase2/api/node_modules/.bin/tsc`, and 5.9.3) over `adapter-http.typetest.ts` with the real `hono`, `fastify`, `@orpc/*`, `valibot` and `@types/node`, no `skipLibCheck`: **0 errors**, including 9 `@ts-expect-error` lines that must fail (the ninth, added in the consistency pass: a context whose deps lack a member) (missing tag, extra tag, missing deps, `ParseError` not mapped, non-`Response` value, wrong or undeclared oRPC code, unmapped client code). Run from `/home/claude/scratch-adapters/check` (copies of the `.d.ts` files plus a link to the scratch `node_modules`), because `phase2/api` has no third-party packages installed and other agents share it. Since the consistency pass (29 Nov) the same files are also checked in one program with every other package: `node phase2/scripts/consistency/check-all.mjs` (TypeScript 5.9.3 and 7.0.2, `--strict --erasableSyntaxOnly`): 0 errors.
@@ -1589,17 +1594,17 @@ Type-check: `tsc --noEmit --strict --erasableSyntaxOnly` (TypeScript 7.0.2 from 
 All of S-http-01 to S-http-11 (adapter-http.md §B) apply. Hono-specific:
 
 - **S-hono-01 Registration.** `opRoute(…)` returns an ordinary `Handler`; Hono middleware placed before it (auth, `sValidator`, body limit) runs first and may answer without calling it. `c.req.valid(target)` works inside `make` when `sValidator` ran, but its failures are answered by `sValidator`'s hook, not by `failures` (choose one of `input` or `sValidator` per slot). Path grammar (regex parameters, suffixes such as `:id{[0-9]+}`, the `QUERY` method) is Hono's. Tests: B-HttpApiBuilder-http02-05, B-HttpApiBuilder-http02-18.
-- **S-hono-02 Body slot.** `input.body` reads `await c.req.json()` after the media-type check of S-http-09; Hono caches the parsed body, so a later `c.req.json()` in the op returns the same value. Without `input.body` the adapter never touches `c.req.raw.body`. Tests: B-HttpApiBuilder-http02-21, B-HttpApiBuilder-http02-12.
+- **S-hono-02 Body slot.** `input.body` reads `await c.req.json()` after the media-type check of S-http-09; Hono caches the parsed body, so a later `c.req.json()` in the op returns the same value. Without `input.body` the integration never touches `c.req.raw.body`. Tests: B-HttpApiBuilder-http02-21, B-HttpApiBuilder-http02-12.
 - **S-hono-03 Defect and abort.** A defect is thrown out of the handler; Hono's compose calls `app.onError` once (verified). An abort returns `new Response(null, { status: 499 })`; on Node, `@hono/node-server` aborts `c.req.raw.signal` when the client disconnects (to pin in the conformance kit, CC-16). Tests: B-HttpEffect-http01-05, B-HttpEffect-http01-03.
 
-### Not covered by adapter code (why)
+### Not covered by integration code (why)
 
 | B-id | Why |
 |---|---|
-| B-HttpCompression-http01-01, B-HttpCompression-http01-02, B-HttpCompression-http01-03, B-HttpCompression-http01-04, B-HttpCompression-http01-05, B-HttpCompression-http01-06, B-HttpCompression-http01-07, B-HttpCompression-http01-08, B-HttpCompression-http01-09 | `hono/compress` behaviour; kept as conformance-kit acceptance tests for the middleware (⚑ Q-B-http01-06), not adapter code. |
+| B-HttpCompression-http01-01, B-HttpCompression-http01-02, B-HttpCompression-http01-03, B-HttpCompression-http01-04, B-HttpCompression-http01-05, B-HttpCompression-http01-06, B-HttpCompression-http01-07, B-HttpCompression-http01-08, B-HttpCompression-http01-09 | `hono/compress` behaviour; kept as conformance-kit acceptance tests for the middleware (⚑ Q-B-http01-06), not integration code. |
 | B-HttpMiddleware-http01-05 | Server-span URL redaction is `@hono/otel` / instrumentation configuration (S-http-10). |
 | B-HttpMiddleware-http01-07 | Trusted proxies: `proxy-addr` recipe for Hono on Node. |
-| B-HttpRouter-http01-04 | Concurrent disposal of wired deps is `@better-effect/wire`'s rule (S-http-11); the adapter has no app handle (⚑ Q-C22-04 "`opRoute` only"). |
+| B-HttpRouter-http01-04 | Concurrent disposal of wired deps is `@better-effect/wire`'s rule (S-http-11); the integration has no app handle (⚑ Q-C22-04 "`opRoute` only"). |
 | B-HttpServerRequest-http02-02, B-HttpApiBuilder-http02-22 | Body-size limits: `hono/body-limit`; streaming limits are the recipe "Streaming request bodies: bring limits" (⚑ Q-B-http02-13), whose failures the route maps through `failures`. |
 | B-HttpServerRequest-http02-07 | Remote address: `getConnInfo(c)`. |
 | B-HttpStaticServer-http02-01 | `serveStatic` per runtime. |
@@ -1611,7 +1616,7 @@ All of S-http-01 to S-http-11 (adapter-http.md §B) apply. Hono-specific:
 
 ## 5. Errors
 
-No failure class of its own. See adapter-http.md §C: `ParseError` (schema) when input is declared, the app's `Tagged` failures, defects as throws.
+No failure class of its own. See adapter-http.md §C: `ParseError` (schema) when input is declared, the app's `NamedError` failures, defects as throws.
 
 ## 6. Examples
 
@@ -1621,10 +1626,10 @@ Validator snippets use valibot (any Standard Schema validator works).
 // 1. A route with deps from wire and two mapped failures.
 import { Hono } from 'hono';
 import { opRoute } from '@better-effect/adapter-hono';
-import { op, Tagged } from '@better-effect/core';
+import { op, NamedError } from '@better-effect/core';
 
-class UserNotFound extends Tagged('UserNotFound')<{ id: string }> {}
-class RateLimited extends Tagged('RateLimited')<{ retryAfterMs: number }> {}
+class UserNotFound extends NamedError('UserNotFound')<{ id: string }> {}
+class RateLimited extends NamedError('RateLimited')<{ retryAfterMs: number }> {}
 
 const getUser = (id: string) =>
   op<{ errors: UserNotFound | RateLimited; deps: { db: Db } }>("getUser")(async ({ deps, fail, signal }) => {
@@ -1644,9 +1649,9 @@ app.get('/users/:id', opRoute((c) => getUser(c.req.param('id')!), {
 
 ```ts
 // 2. Decoded input: ParseError must be mapped, issue paths start with the slot.
-import * as v from 'valibot';
-const Params = v.object({ id: v.pipe(v.string(), v.transform(Number)) });
-const Body = v.object({ name: v.string() });
+import * as z from 'zod/mini';
+const Params = z.object({ id: z.pipe(z.string(), z.transform(Number)) });
+const Body = z.object({ name: z.string() });
 
 app.put('/users/:id', opRoute((_c, input) => rename(input.params.id, input.body.name), {
   input: { params: Params, body: Body },
@@ -1661,7 +1666,7 @@ app.put('/users/:id', opRoute((_c, input) => rename(input.params.id, input.body.
 ```ts
 // 3. Result inspection and a span inside make: settle(op) gives { kind }.
 import { settle, map } from '@better-effect/core';
-import { traced } from '@better-effect/otel';
+import { traced } from '@better-effect/opentelemetry';
 app.get('/health', opRoute(() => traced('GET /health', map(settle(pingDb()), (o) =>
   new Response(o.kind === 'ok' ? 'ok' : 'degraded', { status: o.kind === 'ok' ? 200 : 503 }))), {
   deps, failures: {},
@@ -1692,122 +1697,122 @@ const exportRows = op<{ deps: { db: Db } }>("exportRows")(async ({ deps, signal 
 
 ## 7. Migration map
 
-Upstream export → this package. Rows whose disposition is `framework (no export)` are served by Hono itself under this adapter; they are listed so that every C21/C22/C32–C35 row naming Hono has a home. Migration index: "Migrating from Effect" (P04).
+Upstream export → this package. Rows whose disposition is `framework (no export)` are served by Hono itself under this integration; they are listed so that every C21/C22/C32–C35 row naming Hono has a home. Migration index: "Migrating from Effect" (P04).
 
-Generated by `/home/claude/scratch-adapters/gen/migmap.mjs` from `ledger/conv-*.jsonl`. Rows: 103 (naming this package or its exports: 16; open rows waiting on D-54/D-56: 7; framework rows of the area served under this adapter: 80).
+Generated by `/home/claude/scratch-adapters/gen/migmap.mjs` from `ledger/conv-*.jsonl`. Rows: 103 (naming this package or its exports: 16; open rows waiting on D-54/D-56: 7; framework rows of the area served under this integration: 80).
 
 | Ledger ref | Upstream export | Disposition | better-effect |
 |---|---|---|---|
-| C02:2 | `ai-docs/51_http-server/fixtures/api/Users` | adapter | this package as a whole (module-level row) |
-| C21:1 | `effect/http-api/HttpApi` | adapter | this package as a whole (module-level row) |
-| C21:22 | `effect/http-api/HttpApiBuilder` | adapter | `opRoute` / `opHandler` |
-| C21:23 | `effect/http-api/HttpApiBuilder#layer` | adapter | framework (no export) |
-| C21:30 | `effect/http-api/HttpApiBuilder#endpoint` | adapter | `opRoute` |
+| C02:2 | `ai-docs/51_http-server/fixtures/api/Users` | integration | this package as a whole (module-level row) |
+| C21:1 | `effect/http-api/HttpApi` | integration | this package as a whole (module-level row) |
+| C21:22 | `effect/http-api/HttpApiBuilder` | integration | `opRoute` / `opHandler` |
+| C21:23 | `effect/http-api/HttpApiBuilder#layer` | integration | framework (no export) |
+| C21:30 | `effect/http-api/HttpApiBuilder#endpoint` | integration | `opRoute` |
 | C21:73 | `effect/http-api/HttpApiSchema#asProblem` | open | app recipe "RFC 9457 problem responses" ⚑ D-54 / Q-C21-03 |
-| C21:80 | `effect/http-api/HttpApiSchema#StreamSse` | adapter | framework (no export) |
-| C21:88 | `effect/http-api/HttpApiSchema#Upgrade` | adapter | framework (no export) |
-| C21:135 | `effect/http-api/HttpApiSecurity#apiKey` | adapter | framework (no export) |
-| C21:136 | `effect/http-api/HttpApiSecurity#basic` | adapter | framework (no export) |
-| C21:141 | `effect/http-api/HttpApiTest` | adapter | framework (no export) |
-| C21:184 | `effect/http-api/index` | adapter | this package as a whole (module-level row) |
+| C21:80 | `effect/http-api/HttpApiSchema#StreamSse` | integration | framework (no export) |
+| C21:88 | `effect/http-api/HttpApiSchema#Upgrade` | integration | framework (no export) |
+| C21:135 | `effect/http-api/HttpApiSecurity#apiKey` | integration | framework (no export) |
+| C21:136 | `effect/http-api/HttpApiSecurity#basic` | integration | framework (no export) |
+| C21:141 | `effect/http-api/HttpApiTest` | integration | framework (no export) |
+| C21:184 | `effect/http-api/index` | integration | this package as a whole (module-level row) |
 | C21:186 | `effect/http-api/index#HttpApiBuilder` | open | `opRoute` / `opHandler` ⚑ D-54 |
-| C21:191 | `effect/http-api/index#HttpApiMiddleware` | adapter | framework (no export) |
-| C21:198 | `effect/http-api/HttpApiEndpoint` | adapter | this package as a whole (module-level row) |
-| C21:221 | `effect/http-api/HttpApiEndpoint#Request` | adapter | framework (no export) |
-| C21:252 | `effect/http-api/HttpApiEndpoint#get` | adapter | framework (no export) |
-| C21:253 | `effect/http-api/HttpApiEndpoint#query` | adapter | `opRoute` |
-| C21:254 | `effect/http-api/HttpApiEndpoint#post` | adapter | framework (no export) |
-| C21:255 | `effect/http-api/HttpApiEndpoint#put` | adapter | framework (no export) |
-| C21:256 | `effect/http-api/HttpApiEndpoint#patch` | adapter | framework (no export) |
-| C21:257 | `effect/http-api/HttpApiEndpoint#delete` | adapter | framework (no export) |
-| C21:258 | `effect/http-api/HttpApiEndpoint#head` | adapter | framework (no export) |
+| C21:191 | `effect/http-api/index#HttpApiMiddleware` | integration | framework (no export) |
+| C21:198 | `effect/http-api/HttpApiEndpoint` | integration | this package as a whole (module-level row) |
+| C21:221 | `effect/http-api/HttpApiEndpoint#Request` | integration | framework (no export) |
+| C21:252 | `effect/http-api/HttpApiEndpoint#get` | integration | framework (no export) |
+| C21:253 | `effect/http-api/HttpApiEndpoint#query` | integration | `opRoute` |
+| C21:254 | `effect/http-api/HttpApiEndpoint#post` | integration | framework (no export) |
+| C21:255 | `effect/http-api/HttpApiEndpoint#put` | integration | framework (no export) |
+| C21:256 | `effect/http-api/HttpApiEndpoint#patch` | integration | framework (no export) |
+| C21:257 | `effect/http-api/HttpApiEndpoint#delete` | integration | framework (no export) |
+| C21:258 | `effect/http-api/HttpApiEndpoint#head` | integration | framework (no export) |
 | C21:292 | `effect/http-api/HttpApiError#Problem` | open | app recipe "RFC 9457 problem responses" ⚑ D-54 / Q-C21-03 |
-| C21:301 | `effect/http-api/HttpApiError#HttpApiPayloadTooLarge` | adapter | framework (no export) |
-| C21:302 | `effect/http-api/HttpApiGroup` | adapter | framework (no export) |
-| C21:321 | `effect/http-api/HttpApiGroup#AddMiddleware` | adapter | framework (no export) |
-| C21:323 | `effect/http-api/HttpApiMiddleware` | adapter | framework (no export) |
-| C21:325 | `effect/http-api/HttpApiMiddleware#HttpApiMiddleware` | adapter | framework (no export) |
-| C21:326 | `effect/http-api/HttpApiMiddleware#HttpApiMiddlewareSecurity` | adapter | framework (no export) |
-| C21:343 | `effect/http-api/HttpApiMiddleware#layerSchemaErrorTransform` | adapter | framework (no export) |
+| C21:301 | `effect/http-api/HttpApiError#HttpApiPayloadTooLarge` | integration | framework (no export) |
+| C21:302 | `effect/http-api/HttpApiGroup` | integration | framework (no export) |
+| C21:321 | `effect/http-api/HttpApiGroup#AddMiddleware` | integration | framework (no export) |
+| C21:323 | `effect/http-api/HttpApiMiddleware` | integration | framework (no export) |
+| C21:325 | `effect/http-api/HttpApiMiddleware#HttpApiMiddleware` | integration | framework (no export) |
+| C21:326 | `effect/http-api/HttpApiMiddleware#HttpApiMiddlewareSecurity` | integration | framework (no export) |
+| C21:343 | `effect/http-api/HttpApiMiddleware#layerSchemaErrorTransform` | integration | framework (no export) |
 | C21:344 | `effect/http-api/HttpApiMiddleware#ProblemDetails` | open | app recipe "RFC 9457 problem responses" ⚑ D-54 / Q-C21-03 |
 | C21:345 | `effect/http-api/HttpApiMiddleware#layerProblemDetails` | open | app recipe "RFC 9457 problem responses" ⚑ D-54 / Q-C21-03 |
-| C22:48 | `effect/http/FindMyWay` | adapter | this package as a whole (module-level row) |
-| C22:49 | `effect/http/FindMyWay#RouterConfig` | adapter | framework (no export) |
-| C22:50 | `effect/http/FindMyWay#strictConfig` | adapter | framework (no export) |
-| C22:52 | `effect/http/FindMyWay#Router` | adapter | framework (no export) |
-| C22:53 | `effect/http/FindMyWay#FindResult` | adapter | framework (no export) |
-| C22:54 | `effect/http/FindMyWay#make` | adapter | framework (no export) |
-| C22:259 | `effect/http/HttpEffect` | adapter | `opRoute` (replaces the hand-written `run` + signal line) |
-| C22:263 | `effect/http/HttpEffect#PreResponseHandler` | adapter | framework (no export) |
-| C22:264 | `effect/http/HttpEffect#appendPreResponseHandler` | adapter | framework (no export) |
-| C22:280 | `effect/http/HttpIncomingMessage#MaxBodySize` | adapter | framework (no export) |
-| C22:289 | `effect/http/HttpMiddleware` | adapter | framework (no export) |
-| C22:290 | `effect/http/HttpMiddleware#HttpMiddleware` | adapter | framework (no export) |
-| C22:292 | `effect/http/HttpMiddleware#make` | adapter | framework (no export) |
-| C22:293 | `effect/http/HttpMiddleware#withLoggerDisabled` | adapter | framework (no export) |
-| C22:298 | `effect/http/HttpMiddleware#logger` | adapter | framework (no export) |
-| C22:300 | `effect/http/HttpMiddleware#tracer` | adapter | framework (no export) |
-| C22:302 | `effect/http/HttpMiddleware#xForwardedHeaders` | adapter | framework (no export) |
-| C22:304 | `effect/http/HttpMiddleware#cors` | adapter | framework (no export) |
-| C22:305 | `effect/http/HttpMiddleware#compression` | adapter | framework (no export) |
-| C22:313 | `effect/http/HttpPlatform#Compression` | adapter | framework (no export) |
-| C22:316 | `effect/http/HttpRouter` | adapter | `opRoute` (replaces the hand-written `run` + signal line) |
-| C22:317 | `effect/http/HttpRouter#HttpRouter` | adapter | framework (no export) |
-| C22:319 | `effect/http/HttpRouter#make` | adapter | framework (no export) |
-| C22:320 | `effect/http/HttpRouter#RouterConfig` | adapter | framework (no export) |
-| C22:321 | `effect/http/HttpRouter#RouteContext` | adapter | framework (no export) |
-| C22:322 | `effect/http/HttpRouter#params` | adapter | framework (no export) |
-| C22:323 | `effect/http/HttpRouter#schemaJson` | adapter | `opRoute` (replaces the hand-written `run` + signal line) |
-| C22:324 | `effect/http/HttpRouter#schemaNoBody` | adapter | framework (no export) |
-| C22:325 | `effect/http/HttpRouter#schemaParams` | adapter | framework (no export) |
-| C22:326 | `effect/http/HttpRouter#schemaPathParams` | adapter | framework (no export) |
-| C22:329 | `effect/http/HttpRouter#addAll` | adapter | framework (no export) |
-| C22:332 | `effect/http/HttpRouter#Route` | adapter | framework (no export) |
-| C22:337 | `effect/http/HttpRouter#prefixRoute` | adapter | framework (no export) |
-| C22:342 | `effect/http/HttpRouter#Middleware` | adapter | framework (no export) |
-| C22:343 | `effect/http/HttpRouter#middleware` | adapter | `opRoute` (replaces the hand-written `run` + signal line) |
-| C22:344 | `effect/http/HttpRouter#middleware` | adapter | framework (no export) |
-| C22:345 | `effect/http/HttpRouter#cors` | adapter | framework (no export) |
-| C22:346 | `effect/http/HttpRouter#disableLogger` | adapter | framework (no export) |
-| C22:348 | `effect/http/HttpRouter#serve` | adapter | framework (no export) |
-| C22:352 | `effect/http/HttpServer#make` | adapter | framework (no export) |
-| C22:359 | `effect/http/HttpServer#makeTestClient` | adapter | framework (no export) |
-| C22:360 | `effect/http/HttpServer#layerTestClient` | adapter | framework (no export) |
-| C22:366 | `effect/http/HttpServerError#InternalError` | adapter | framework (no export) |
-| C22:377 | `effect/http/HttpServerRequest#MaxBodySize` | adapter | framework (no export) |
-| C22:383 | `effect/http/HttpServerRequest#upgradeChannel` | adapter | framework (no export) |
-| C22:447 | `effect/http/HttpStaticServer` | adapter | framework (no export) |
-| C22:448 | `effect/http/HttpStaticServer#make` | adapter | framework (no export) |
-| C22:464 | `effect/http/index#FindMyWay` | adapter | framework (no export) |
+| C22:48 | `effect/http/FindMyWay` | integration | this package as a whole (module-level row) |
+| C22:49 | `effect/http/FindMyWay#RouterConfig` | integration | framework (no export) |
+| C22:50 | `effect/http/FindMyWay#strictConfig` | integration | framework (no export) |
+| C22:52 | `effect/http/FindMyWay#Router` | integration | framework (no export) |
+| C22:53 | `effect/http/FindMyWay#FindResult` | integration | framework (no export) |
+| C22:54 | `effect/http/FindMyWay#make` | integration | framework (no export) |
+| C22:259 | `effect/http/HttpEffect` | integration | `opRoute` (replaces the hand-written `run` + signal line) |
+| C22:263 | `effect/http/HttpEffect#PreResponseHandler` | integration | framework (no export) |
+| C22:264 | `effect/http/HttpEffect#appendPreResponseHandler` | integration | framework (no export) |
+| C22:280 | `effect/http/HttpIncomingMessage#MaxBodySize` | integration | framework (no export) |
+| C22:289 | `effect/http/HttpMiddleware` | integration | framework (no export) |
+| C22:290 | `effect/http/HttpMiddleware#HttpMiddleware` | integration | framework (no export) |
+| C22:292 | `effect/http/HttpMiddleware#make` | integration | framework (no export) |
+| C22:293 | `effect/http/HttpMiddleware#withLoggerDisabled` | integration | framework (no export) |
+| C22:298 | `effect/http/HttpMiddleware#logger` | integration | framework (no export) |
+| C22:300 | `effect/http/HttpMiddleware#tracer` | integration | framework (no export) |
+| C22:302 | `effect/http/HttpMiddleware#xForwardedHeaders` | integration | framework (no export) |
+| C22:304 | `effect/http/HttpMiddleware#cors` | integration | framework (no export) |
+| C22:305 | `effect/http/HttpMiddleware#compression` | integration | framework (no export) |
+| C22:313 | `effect/http/HttpPlatform#Compression` | integration | framework (no export) |
+| C22:316 | `effect/http/HttpRouter` | integration | `opRoute` (replaces the hand-written `run` + signal line) |
+| C22:317 | `effect/http/HttpRouter#HttpRouter` | integration | framework (no export) |
+| C22:319 | `effect/http/HttpRouter#make` | integration | framework (no export) |
+| C22:320 | `effect/http/HttpRouter#RouterConfig` | integration | framework (no export) |
+| C22:321 | `effect/http/HttpRouter#RouteContext` | integration | framework (no export) |
+| C22:322 | `effect/http/HttpRouter#params` | integration | framework (no export) |
+| C22:323 | `effect/http/HttpRouter#schemaJson` | integration | `opRoute` (replaces the hand-written `run` + signal line) |
+| C22:324 | `effect/http/HttpRouter#schemaNoBody` | integration | framework (no export) |
+| C22:325 | `effect/http/HttpRouter#schemaParams` | integration | framework (no export) |
+| C22:326 | `effect/http/HttpRouter#schemaPathParams` | integration | framework (no export) |
+| C22:329 | `effect/http/HttpRouter#addAll` | integration | framework (no export) |
+| C22:332 | `effect/http/HttpRouter#Route` | integration | framework (no export) |
+| C22:337 | `effect/http/HttpRouter#prefixRoute` | integration | framework (no export) |
+| C22:342 | `effect/http/HttpRouter#Middleware` | integration | framework (no export) |
+| C22:343 | `effect/http/HttpRouter#middleware` | integration | `opRoute` (replaces the hand-written `run` + signal line) |
+| C22:344 | `effect/http/HttpRouter#middleware` | integration | framework (no export) |
+| C22:345 | `effect/http/HttpRouter#cors` | integration | framework (no export) |
+| C22:346 | `effect/http/HttpRouter#disableLogger` | integration | framework (no export) |
+| C22:348 | `effect/http/HttpRouter#serve` | integration | framework (no export) |
+| C22:352 | `effect/http/HttpServer#make` | integration | framework (no export) |
+| C22:359 | `effect/http/HttpServer#makeTestClient` | integration | framework (no export) |
+| C22:360 | `effect/http/HttpServer#layerTestClient` | integration | framework (no export) |
+| C22:366 | `effect/http/HttpServerError#InternalError` | integration | framework (no export) |
+| C22:377 | `effect/http/HttpServerRequest#MaxBodySize` | integration | framework (no export) |
+| C22:383 | `effect/http/HttpServerRequest#upgradeChannel` | integration | framework (no export) |
+| C22:447 | `effect/http/HttpStaticServer` | integration | framework (no export) |
+| C22:448 | `effect/http/HttpStaticServer#make` | integration | framework (no export) |
+| C22:464 | `effect/http/index#FindMyWay` | integration | framework (no export) |
 | C22:471 | `effect/http/index#HttpEffect` | open | `opRoute` / `opHandler` ⚑ D-54 |
-| C22:474 | `effect/http/index#HttpMiddleware` | adapter | framework (no export) |
-| C22:476 | `effect/http/index#HttpRouter` | adapter | framework (no export) |
+| C22:474 | `effect/http/index#HttpMiddleware` | integration | framework (no export) |
+| C22:476 | `effect/http/index#HttpRouter` | integration | framework (no export) |
 | C27:94 | `effect/rpc/RpcSerialization#jsonRpc` | open | recipe / async-iterable result ⚑ D-56 |
-| C27:210 | `effect/rpc/RpcServer#toHttpEffect` | adapter | framework (no export) |
-| C27:211 | `effect/rpc/RpcServer#toHttpEffectWebsocket` | adapter | framework (no export) |
-| C27:226 | `effect/rpc/index#RpcServer` | adapter | framework (no export) |
-| C32:173 | `platform/bun/BunHttpServer` | adapter | `opRoute` (replaces the hand-written `run` + signal line) |
-| C33:49 | `platform/bun/index#BunHttpServer` | adapter | `opRoute` (conversion spelled `respond(c, op)`; normalised) |
-| C34:9 | `platform/deno/DenoHttpServer` | adapter | `opRoute` (replaces the hand-written `run` + signal line) |
-| C34:75 | `platform/deno/index#DenoHttpServer` | adapter | this package as a whole (module-level row) |
-| C34:159 | `platform/node-shared/NodeHttpCompression#make` | adapter | framework (no export) |
-| C35:50 | `platform/node/index#NodeHttpServer` | adapter | `opRoute` (conversion spelled `respond(c, op)`; normalised) |
-| C35:51 | `platform/node/index#NodeHttpServerRequest` | adapter | framework (no export) |
-| C35:76 | `platform/node/NodeClusterHttp#layerHttpServer` | adapter | framework (no export) |
-| C35:123 | `platform/node/NodeHttpServer` | adapter | this package as a whole (module-level row) |
-| C35:126 | `platform/node/NodeHttpServer#makeHandler` | adapter | framework (no export) |
-| C35:127 | `platform/node/NodeHttpServer#makeUpgradeHandler` | adapter | framework (no export) |
-| C35:130 | `platform/node/NodeHttpServer#layer` | adapter | `opRoute` (conversion spelled `respond(c, op)`; normalised) |
-| C35:133 | `platform/node/NodeHttpServerRequest` | adapter | framework (no export) |
-| C35:134 | `platform/node/NodeHttpServerRequest#toIncomingMessage` | adapter | framework (no export) |
-| C35:135 | `platform/node/NodeHttpServerRequest#toServerResponse` | adapter | framework (no export) |
+| C27:210 | `effect/rpc/RpcServer#toHttpEffect` | integration | framework (no export) |
+| C27:211 | `effect/rpc/RpcServer#toHttpEffectWebsocket` | integration | framework (no export) |
+| C27:226 | `effect/rpc/index#RpcServer` | integration | framework (no export) |
+| C32:173 | `platform/bun/BunHttpServer` | integration | `opRoute` (replaces the hand-written `run` + signal line) |
+| C33:49 | `platform/bun/index#BunHttpServer` | integration | `opRoute` (conversion spelled `respond(c, op)`; normalised) |
+| C34:9 | `platform/deno/DenoHttpServer` | integration | `opRoute` (replaces the hand-written `run` + signal line) |
+| C34:75 | `platform/deno/index#DenoHttpServer` | integration | this package as a whole (module-level row) |
+| C34:159 | `platform/node-shared/NodeHttpCompression#make` | integration | framework (no export) |
+| C35:50 | `platform/node/index#NodeHttpServer` | integration | `opRoute` (conversion spelled `respond(c, op)`; normalised) |
+| C35:51 | `platform/node/index#NodeHttpServerRequest` | integration | framework (no export) |
+| C35:76 | `platform/node/NodeClusterHttp#layerHttpServer` | integration | framework (no export) |
+| C35:123 | `platform/node/NodeHttpServer` | integration | this package as a whole (module-level row) |
+| C35:126 | `platform/node/NodeHttpServer#makeHandler` | integration | framework (no export) |
+| C35:127 | `platform/node/NodeHttpServer#makeUpgradeHandler` | integration | framework (no export) |
+| C35:130 | `platform/node/NodeHttpServer#layer` | integration | `opRoute` (conversion spelled `respond(c, op)`; normalised) |
+| C35:133 | `platform/node/NodeHttpServerRequest` | integration | framework (no export) |
+| C35:134 | `platform/node/NodeHttpServerRequest#toIncomingMessage` | integration | framework (no export) |
+| C35:135 | `platform/node/NodeHttpServerRequest#toServerResponse` | integration | framework (no export) |
 
 ## 8. Open questions affecting this package
 
 | Id | Recommended answer used here (not decided) | What changes otherwise |
 |---|---|---|
 | ⚑ D-54 / Q-C21-01, Q-C22-04, Q-C21-03 | `opRoute` only; exhaustive `failures`; no problem helper | Option b adds a default renderer and `problem()` (+2 exports); option c removes `opRoute`. |
-| ⚑ D-14 (user-owned) | Hono adapter exists (G2 §5.1) | Under option a or c nothing changes for Hono. |
+| ⚑ D-14 (user-owned) | Hono integration exists (G2 §5.1) | Under option a or c nothing changes for Hono. |
 | ⚑ D-55 | no client export; `fetch` recipe | Option b would add `adapter-fetch`, not this package. |
 | ⚑ Q-API-schema-08 | `ParseError` paths prefixed by slot | A `slot` field on `ParseError` would change S-http-09 and the type of the mapper argument. |
 | Q-API-adapter-http-01 … -06 | see adapter-http.md §D | — |
@@ -1823,24 +1828,25 @@ Generated by `/home/claude/scratch-adapters/gen/migmap.mjs` from `ledger/conv-*.
 5. Workers, Bun and Deno use the same `opRoute`; only the listener differs (`Bun.serve({ fetch: app.fetch })`, `Deno.serve(app.fetch)`; on Workers `export default workerHandler({ deps, fetch: (request, deps, inv) => app.fetch(request, { deps }, inv.ctx) })` from `@better-effect/adapter-workers`, with routes reading `deps: (_signal, c) => c.env.deps`, so per-isolate deps, `waitUntil` for background tasks and the flush are handled there; adapter-workers §6.1). Source type: conversion ledgers C32–C35; adapter-workers spec.
 6. See adapter-http.md §E for the shared items. Source type: shared section.
 
-<!-- FILE: phase2/api/adapter-http.md -->
+---
+<!-- file: phase2/api/adapter-http.md -->
 
-# HTTP and RPC adapters: the shared op → handler contract
+# HTTP and RPC integrations: the shared op → handler contract
 
 > **Superseded by DL-05 → recipe.** We ship no `@better-effect/adapter-*` packages (D1 DL-05, decided 29 Nov 2026). The content of this spec is kept as the **draft of a recipe**: user-owned airlock code that is copied into the project's `airlocks/` folder from the docs and the agent guide. Recipe: R-12 HTTP route (Hono), `airlocks/hono.ts`, and R-13 HTTP route (Fastify), `airlocks/fastify.ts` (shared rules; R-14 oRPC procedure reuses them) (`phase3/recipes-plan.md` §2, §4, §5). Read every "package", "export" and "adapter" below as "recipe module", "recipe function" and "airlock". The declarations still type-check against core as it is after the propagation pass of 29 Nov evening: `run` never rejects and resolves to ok, failure, defect or aborted (DL-27); a one-off outside call is an inline `airlock({ classify })` (DL-29); scopes state `onExit`, default `'abort'` (DL-28); `wire` is lazy (DL-32). Sentences below that describe a handler "rejecting as the throwing runner does" describe the recipe's own choice to throw at the platform edge, not a core function. Behaviour questions that the package answered stay open as recipe content. Pass 4 (30 Nov): the draft follows the voice decisions: one result type with four kinds and `unwrap` at an edge that has to throw (DL-62), `errors` (DL-46), failures told apart by `name` (DL-58), ops named at definition (DL-50), the process-main callback `onShutdown` (DL-55), recipes importing the user's shared `policies` module (DL-42). "adapter" is a banned word in our API, docs and agent guide (DL-51): in this file it survives only as the name of the superseded package and in the file name.
 
-Shared section of the API specs `adapter-hono.md`, `adapter-fastify.md` and `adapter-orpc.md` (phase 2 step 2). It holds the rules the three adapters have in common, so each package spec only states what differs. Rule ids `S-http-nn` are cited from the package specs; package-only rules are `S-hono-nn`, `S-fastify-nn`, `S-orpc-nn`.
+Shared section of the API specs `adapter-hono.md`, `adapter-fastify.md` and `adapter-orpc.md` (phase 2 step 2). It holds the rules the three integrations have in common, so each package spec only states what differs. Rule ids `S-http-nn` are cited from the package specs; package-only rules are `S-hono-nn`, `S-fastify-nn`, `S-orpc-nn`.
 
 Status: specification, not an implementation. Every place that depends on an open question uses the R5 recommended answer and is marked ⚑ with its id. Nothing marked ⚑ is decided. Decided by the user (29 Nov 2026): npm scope `@better-effect/*`; Q-API-core-04 re-decided 29 Nov evening: abort (DL-28) (no effect here: these recipes open no scope). Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through).
 
 ## A. Admission and the package set
 
-- ⚑ D-14 (user-owned, recommended option b, not decided): an adapter ships only if its area is named in DL-05, the glue needs more than a few dozen lines or a conformance suite (CC-16), and Zephyr uses it. G2 §5.1 already lists Hono, Fastify and oRPC; option b keeps all eight G2 adapters and adds `adapter-ai` and `adapter-node`. So **Fastify is in the recommended list**. Because ten adapters exceed R1 RISK-05's cap of six core-owned adapters, which of these three the core team owns and which go to a `labs` tier (DL-06) is open (Q-API-adapter-http-08).
+- ⚑ D-14 (user-owned, recommended option b, not decided): an integration ships only if its area is named in DL-05, the glue needs more than a few dozen lines or a conformance suite (CC-16), and Zephyr uses it. G2 §5.1 already lists Hono, Fastify and oRPC; option b keeps all eight G2 integrations and adds `adapter-ai` and `adapter-node`. So **Fastify is in the recommended list**. Because ten integrations exceed R1 RISK-05's cap of six core-owned integrations, which of these three the core team owns and which go to a `labs` tier (DL-06) is open (Q-API-adapter-http-08).
 - ⚑ D-54 option a (recommended, not decided): `opRoute(make, { deps, failures })` for Hono and Fastify, `opHandler(make, { deps, failures })` for oRPC; `failures` is an exhaustive record keyed by `name`; no default problem renderer; RFC 9457 output is an app recipe.
 - ⚑ D-56 option a (recommended, not decided): `clientOps(client)` ships as beta in `@better-effect/adapter-orpc`; a streaming procedure is an op returning an async iterable; JSON-RPC 2.0 is a recipe page.
-- ⚑ D-55 option a (recommended, not decided): the HTTP client is a tested `fetch` recipe, not a package. None of these adapters exports a client for plain HTTP.
+- ⚑ D-55 option a (recommended, not decided): the HTTP client is a tested `fetch` recipe, not a package. None of these integrations exports a client for plain HTTP.
 - ⚑ D-06 (user-owned, recommended option c, not decided): streams carry no `E`.
-- DL-27 (decided in D1): defects stay native throws; failures are values. Adapters never send defect detail to a client.
+- DL-27 (decided in D1): defects stay native throws; failures are values. Integrations never send defect detail to a client.
 - D-13 (decided 29 Nov evening, DL-36: Node ≥ 24 and matching Bun, Deno, Workers): the stream-ownership pattern in S-http-08 uses `AsyncDisposableStack`.
 
 ## B. The contract every route or procedure handler follows
@@ -1862,56 +1868,57 @@ flowchart TD
 ### Semantics (shared by `opRoute` in Hono and Fastify; `opHandler` follows S-http-01, -02, -04, -05, -06 with oRPC's names)
 
 - **S-http-01 Construction and call count.** Building a handler with `opRoute(make, options)` calls neither `make` nor `deps`. Each request calls `deps` (when it is a function) once and `make` once, after input decoding succeeded, and runs the returned op once. Decoded input reaches `make` as the validator's output (a path segment a validator turns into a number arrives as that number). Tests: B-HttpApiBuilder-http02-05, B-opHandler-http03-01, B-HttpEffect-http01-01 (op ran once).
-- **S-http-02 Cancellation.** The op runs with the request's own signal (`c.req.raw.signal` in Hono, `request.signal` in Fastify, the procedure `signal` in oRPC); the adapter allocates no controller of its own (CC-02). If the signal is already aborted, or aborts while the op runs, the op ends `aborted` (its `using` disposers run exactly once, core rules), `failures` is not consulted, and the framework error handler is not called. The HTTP adapters then answer an empty `Response` with status 499 (⚑ Q-B-http01-03, recommended; the value is a documented constant, see Q-API-adapter-http-02); if the connection is already gone nothing is written. Tests: B-HttpEffect-http01-02, B-HttpEffect-http01-03, B-opHandler-http03-04.
-- **S-http-03 Success.** The op's value must be a `Response` (⚑ Q-B-http01-02: no implicit JSON rendering; `Response.json(value)` is the platform spelling). The adapter returns it as it is: same status, same header values (an explicit `content-type` and `content-length` are not recomputed), same body, the object itself, except for the no-body rule S-http-07. A value that is not a `Response` (possible only in untyped code) is a defect `TypeError` whose message is `<METHOD> <route template>: op value is not a Response` (S-http-06 path). Tests: B-HttpEffect-http01-01, B-opRoute-http03-03 (non-serialisable value is a defect).
+- **S-http-02 Cancellation.** The op runs with the request's own signal (`c.req.raw.signal` in Hono, `request.signal` in Fastify, the procedure `signal` in oRPC); the integration allocates no controller of its own (CC-02). If the signal is already aborted, or aborts while the op runs, the op ends `aborted` (its `using` disposers run exactly once, core rules), `failures` is not consulted, and the framework error handler is not called. The HTTP integrations then answer an empty `Response` with status 499 (⚑ Q-B-http01-03, recommended; the value is a documented constant, see Q-API-adapter-http-02); if the connection is already gone nothing is written. Tests: B-HttpEffect-http01-02, B-HttpEffect-http01-03, B-opHandler-http03-04.
+- **S-http-03 Success.** The op's value must be a `Response` (⚑ Q-B-http01-02: no implicit JSON rendering; `Response.json(value)` is the platform spelling). The integration returns it as it is: same status, same header values (an explicit `content-type` and `content-length` are not recomputed), same body, the object itself, except for the no-body rule S-http-07. A value that is not a `Response` (possible only in untyped code) is a defect `TypeError` whose message is `<METHOD> <route template>: op value is not a Response` (S-http-06 path). Tests: B-HttpEffect-http01-01, B-opRoute-http03-03 (non-serialisable value is a defect).
 - **S-http-04 Typed failure.** A typed failure is answered only by `failures[e.name]`:
-  - a `number` entry gives that status, `content-type: application/json` and the body `JSON.stringify(e)`, which is the `Tagged` wire form `{ name, ...fields }` without `stack` or `cause` (⚑ Q-B-http03-01, ⚑ D-24 / Q-C11-09);
+  - a `number` entry gives that status, `content-type: application/json` and the body `JSON.stringify(e)`, which is the `NamedError` wire form `{ name, ...fields }` without `stack` or `cause` (⚑ Q-B-http03-01, ⚑ D-24 / Q-C11-09);
   - a function entry is called once with the failure; its `Response` is returned untouched, or its `Reply` (`{ status, headers?, body? }`, ⚑ Q-B-http02-08) is turned into one: header values must already be strings (the mapper writes `String(n)` or an ISO date itself), an `undefined` value is omitted, declared headers are written after the headers `body` implies so a declared `content-type` wins;
   - the op has fully ended before the entry is called, so every disposer the op registered has run exactly once;
   - a throw or rejection inside an entry is a defect (S-http-06).
   Middleware that ran before the route (authentication) is unaffected: a failure of the route's op is rendered by the route's own entry, never as an auth failure. Tests: B-HttpEffect-http01-04, B-opRoute-http03-01, B-HttpApiBuilder-http02-13, B-HttpApiBuilder-http02-04, B-HttpApiBuilder-http02-18.
-- **S-http-05 Exhaustiveness.** `failures` must have exactly one entry per `name` in the op's `E`; a missing tag or an extra key is a compile error (checked in `adapter-http.typetest.ts`). When `input` declares at least one slot, `ParseError` joins `E` and must be mapped; an op that decodes by itself (`await use(decode(S)(raw))`) has `ParseError` in its own `E` with the same effect. There is no default renderer and no runtime fallback branch (⚑ D-54 option a, QG-10). A `ParseError` is an expected outcome: it is never passed to the framework error handler or logged at error level by the adapter. Tests: B-HttpServerError-http02-02, B-opRoute-http03-02, B-problemRecipe-http03-03, B-HttpServerRespondable-http02-01 (no fallback branch).
-- **S-http-06 Defects.** A defect (a throw in the op body, in `make`, in `deps`, in a `failures` entry, or a non-`Response` value) is rethrown unchanged, the same value, so the framework's error handler (`app.onError` in Hono, `setErrorHandler` in Fastify, interceptors and `onError` in oRPC) sees it exactly once and builds the 5xx answer; no `failures` entry is called for it. When an op ends with several bad outcomes at once, core precedence applies (defect, then typed failure, then aborted, others in `errors`, D-04 / Q-P01-06 (decided 30 Nov, DL-59)): the adapter takes the defect path whenever a defect is present. A request body stream that breaks while the op reads it surfaces as whatever the op's read threw, which is a defect unless the op maps it (⚑ Q-B-http03-03). Tests: B-HttpEffect-http01-05, B-HttpEffect-http01-06, B-HttpServerRespondable-http02-01, B-opRoute-http03-03, B-opRoute-http03-04.
-- **S-http-07 No-body statuses and HEAD.** For a HEAD request, or a final status of 204, 205 or 304, the adapter sends no body whatever the `Response` held, drops `content-length` for 204 and 205, keeps the representation headers (`content-type`, `content-length`) for HEAD and 304, and cancels an unsent body stream exactly once so its producer's cleanup runs (⚑ Q-B-http02-12, Q-B-http01-04). The original `Response` is not mutated; a new one is built when something changes. Tests: B-HttpEffect-http01-08, B-HttpServerResponse-http02-01 (header merging between an outer default and a ready `Response` does not arise: the adapter adds no default headers).
-- **S-http-08 Streamed bodies own their resources.** The op ends when it returns the `Response`; its `using` disposers run then. A stream body owns whatever it needs after that point: it acquires inside the stream (generator `finally`, `await using` inside the generator) or takes over the op's resources by moving an `AsyncDisposableStack` into the stream and disposing it in the stream's end, error and `cancel` paths. The adapter calls `cancel()` (or `return()` for an async iterable) when the client aborts after the head was sent, so stream cleanup runs exactly once whether the stream ends, errors, or is cancelled after the first chunk or with a chunk buffered. Order: op disposers first, stream cleanup second. ⚑ Q-API-adapter-http-01 reconciles the two assumed answers (Q-B-http01-04 "the stream owns them" and Q-B-http03-03 "the resource lives until the stream ends"): recommended, both hold through the move pattern, and the adapter adds no request scope; this is consistent with Q-API-core-04 re-decided 29 Nov evening: abort (DL-28) (no scope outlives the op in either exit mode), and the same rule is stated in adapter-hono (example 5), adapter-fastify §3, adapter-orpc S-orpc-06 and stream §4. The behaviour rows B-HttpClient-http01-04 and -35 were re-based to `await using` handles in the final pass. Tests: B-HttpEffect-http01-07, B-opRoute-http03-05.
-- **S-http-09 Input decoding (opRoute only).** With `input`, the adapter decodes the declared slots in the order params, query, headers, body, each with `decode(schema)(value)` from `@better-effect/schema`, and stops at the first slot that fails. Values are what the framework decoded (percent-decoding done once by the router, never again; a value the router rejects never reaches the op). The resulting `ParseError` keeps every issue the validator returned in validator order; the adapter prefixes each issue path with the slot name (`['body', 'firstName']`, `['query', 'page']`) and rebuilds `message` with `formatIssues` (⚑ Q-API-schema-08, replacing the `slot` field assumed by Q-B-http02-07; whether a validator stops at the first issue is the schema's own setting, and strictness is `v.strictObject` in the schema, ⚑ Q-B-http02-07). The body is read only when `input.body` is declared (Hono: `await c.req.json()`; Fastify: the already-parsed `request.body`); without it the body stream is left unread for the op, so a streaming route sees the first line before the client sends the second. A body slot on a request whose media type (lower-cased, parameters removed) is neither `application/json` nor `…+json`, or whose text is not valid JSON, fails as `ParseError` with one issue at path `['body']` (⚑ Q-API-adapter-http-04; the route maps it, for example to 415 or 400). Validator messages may quote the rejected input (⚑ Q-API-schema-02): adapters do not promise input-free issue messages. Tests: B-HttpApiBuilder-http02-01, B-HttpApiBuilder-http02-12, B-HttpApiBuilder-http02-21, B-FindMyWay-http01-01, B-HttpServerError-http02-02.
-- **S-http-10 Text, spans and context.** The adapters open no span, write no log line and add no trace-context extraction of their own. Server spans come from the framework instrumentation (`@hono/otel`, `@opentelemetry/instrumentation-http`, `@fastify/otel`), which records `http.route` as the route template; core creates no async context, so a `traced(name, op)` inside `make` becomes a child of the active server span (⚑ D-38 / Q-P06-01, Q-C40-01). Any text an adapter itself produces (the S-http-03 `TypeError`, the S-http-09 body issue) names `<METHOD> <route template>` and never a concrete path value, a query string or user info (⚑ Q-B-http02-03, Q-B-http01-16). Redaction of URLs in client spans is the `fetch` recipe's (D-55) and the instrumentation's options. Tests: B-HttpServerError-http02-01, B-HttpRouter-http01-02, B-HttpApiBuilder-http02-20, B-HttpTraceContext-http02-01.
-- **S-http-11 Deps.** `deps` is an object or a function `(signal, context) => deps | Promise<deps>` called per request, where `context` is the framework's own (`c` in Hono, `request` in Fastify, the procedure context in oRPC; ⚑ Q-API-adapter-http-05, consistency pass 29 Nov), so a Workers route reads `c.env.deps` set by `workerHandler` (adapter-workers S-workers-04); a throw is a defect. The adapter never disposes deps and holds no lease after the op ends: process lifetime belongs to `wire` (`await using deps = wire({…})`) or a `lazy` handle from `@better-effect/wire`. Tests: B-HttpApiBuilder-http02-05 (deps not touched at construction).
+- **S-http-05 Exhaustiveness.** `failures` must have exactly one entry per `name` in the op's `E`; a missing tag or an extra key is a compile error (checked in `adapter-http.typetest.ts`). When `input` declares at least one slot, `ParseError` joins `E` and must be mapped; an op that decodes by itself (`await use(decode(S)(raw))`) has `ParseError` in its own `E` with the same effect. There is no default renderer and no runtime fallback branch (⚑ D-54 option a, QG-10). A `ParseError` is an expected outcome: it is never passed to the framework error handler or logged at error level by the integration. Tests: B-HttpServerError-http02-02, B-opRoute-http03-02, B-problemRecipe-http03-03, B-HttpServerRespondable-http02-01 (no fallback branch).
+- **S-http-06 Defects.** A defect (a throw in the op body, in `make`, in `deps`, in a `failures` entry, or a non-`Response` value) is rethrown unchanged, the same value, so the framework's error handler (`app.onError` in Hono, `setErrorHandler` in Fastify, interceptors and `onError` in oRPC) sees it exactly once and builds the 5xx answer; no `failures` entry is called for it. When an op ends with several bad outcomes at once, core precedence applies (defect, then typed failure, then aborted, others in `errors`, D-04 / Q-P01-06 (decided 30 Nov, DL-59)): the integration takes the defect path whenever a defect is present. A request body stream that breaks while the op reads it surfaces as whatever the op's read threw, which is a defect unless the op maps it (⚑ Q-B-http03-03). Tests: B-HttpEffect-http01-05, B-HttpEffect-http01-06, B-HttpServerRespondable-http02-01, B-opRoute-http03-03, B-opRoute-http03-04.
+- **S-http-07 No-body statuses and HEAD.** For a HEAD request, or a final status of 204, 205 or 304, the integration sends no body whatever the `Response` held, drops `content-length` for 204 and 205, keeps the representation headers (`content-type`, `content-length`) for HEAD and 304, and cancels an unsent body stream exactly once so its producer's cleanup runs (⚑ Q-B-http02-12, Q-B-http01-04). The original `Response` is not mutated; a new one is built when something changes. Tests: B-HttpEffect-http01-08, B-HttpServerResponse-http02-01 (header merging between an outer default and a ready `Response` does not arise: the integration adds no default headers).
+- **S-http-08 Streamed bodies own their resources.** The op ends when it returns the `Response`; its `using` disposers run then. A stream body owns whatever it needs after that point: it acquires inside the stream (generator `finally`, `await using` inside the generator) or takes over the op's resources by moving an `AsyncDisposableStack` into the stream and disposing it in the stream's end, error and `cancel` paths. The integration calls `cancel()` (or `return()` for an async iterable) when the client aborts after the head was sent, so stream cleanup runs exactly once whether the stream ends, errors, or is cancelled after the first chunk or with a chunk buffered. Order: op disposers first, stream cleanup second. ⚑ Q-API-adapter-http-01 reconciles the two assumed answers (Q-B-http01-04 "the stream owns them" and Q-B-http03-03 "the resource lives until the stream ends"): recommended, both hold through the move pattern, and the integration adds no request scope; this is consistent with Q-API-core-04 re-decided 29 Nov evening: abort (DL-28) (no scope outlives the op in either exit mode), and the same rule is stated in adapter-hono (example 5), adapter-fastify §3, adapter-orpc S-orpc-06 and stream §4. The behaviour rows B-HttpClient-http01-04 and -35 were re-based to `await using` handles in the final pass. Tests: B-HttpEffect-http01-07, B-opRoute-http03-05.
+- **S-http-09 Input decoding (opRoute only).** With `input`, the integration decodes the declared slots in the order params, query, headers, body, each with `decode(schema)(value)` from `@better-effect/schema`, and stops at the first slot that fails. Values are what the framework decoded (percent-decoding done once by the router, never again; a value the router rejects never reaches the op). The resulting `ParseError` keeps every issue the validator returned in validator order; the integration prefixes each issue path with the slot name (`['body', 'firstName']`, `['query', 'page']`) and rebuilds `message` with `formatIssues` (⚑ Q-API-schema-08, replacing the `slot` field assumed by Q-B-http02-07; whether a validator stops at the first issue is the schema's own setting, and strictness is `z.strictObject` in the schema, ⚑ Q-B-http02-07). The body is read only when `input.body` is declared (Hono: `await c.req.json()`; Fastify: the already-parsed `request.body`); without it the body stream is left unread for the op, so a streaming route sees the first line before the client sends the second. A body slot on a request whose media type (lower-cased, parameters removed) is neither `application/json` nor `…+json`, or whose text is not valid JSON, fails as `ParseError` with one issue at path `['body']` (⚑ Q-API-adapter-http-04; the route maps it, for example to 415 or 400). Validator messages may quote the rejected input (⚑ Q-API-schema-02): integrations do not promise input-free issue messages. Tests: B-HttpApiBuilder-http02-01, B-HttpApiBuilder-http02-12, B-HttpApiBuilder-http02-21, B-FindMyWay-http01-01, B-HttpServerError-http02-02.
+- **S-http-10 Text, spans and context.** The integrations open no span, write no log line and add no trace-context extraction of their own. Server spans come from the framework instrumentation (`@hono/otel`, `@opentelemetry/instrumentation-http`, `@fastify/otel`), which records `http.route` as the route template; core creates no async context, so a `traced(name, op)` inside `make` becomes a child of the active server span (⚑ D-38 / Q-P06-01, Q-C40-01). Any text an integration itself produces (the S-http-03 `TypeError`, the S-http-09 body issue) names `<METHOD> <route template>` and never a concrete path value, a query string or user info (⚑ Q-B-http02-03, Q-B-http01-16). Redaction of URLs in client spans is the `fetch` recipe's (D-55) and the instrumentation's options. Tests: B-HttpServerError-http02-01, B-HttpRouter-http01-02, B-HttpApiBuilder-http02-20, B-HttpTraceContext-http02-01.
+- **S-http-11 Deps.** `deps` is an object or a function `(signal, context) => deps | Promise<deps>` called per request, where `context` is the framework's own (`c` in Hono, `request` in Fastify, the procedure context in oRPC; ⚑ Q-API-adapter-http-05, consistency pass 29 Nov), so a Workers route reads `c.env.deps` set by `workerHandler` (adapter-workers S-workers-04); a throw is a defect. The integration never disposes deps and holds no lease after the op ends: process lifetime belongs to `wire` (`await using deps = wire({…})`) or a `lazy` handle from `@better-effect/wire`. Tests: B-HttpApiBuilder-http02-05 (deps not touched at construction).
 
 ## C. Errors (shared)
 
 | Tag | Package | When | Wire |
 |---|---|---|---|
 | `ParseError` (from `@better-effect/schema`, ⚑ D-32) | schema | a declared input slot fails (S-http-09) or the op decodes | `{ name, issues, message }`, paths prefixed by slot |
-| app `Tagged` failures | app | declared by the op | per `failures` entry |
+| app `NamedError` failures | app | declared by the op | per `failures` entry |
 | none | — | defects are native throws (DL-27) | never sent |
 
-The adapters define no failure class of their own on the server side. `adapter-orpc` adds `RpcUnavailable` on the client side (⚑ Q-B-http03-06).
+The integrations define no failure class of their own on the server side. `adapter-orpc` adds `RpcUnavailable` on the client side (⚑ Q-B-http03-06).
 
 ## D. Open questions owned by this section
 
 | Id | Question | Recommended here (not decided) | If decided otherwise |
 |---|---|---|---|
-| Q-API-adapter-http-01 | Stream resource lifetime: Q-B-http01-04 (stream owns, op disposers first) and Q-B-http03-03 / D-55 (resource lives until the stream ends) were assumed separately. | Both, via moving an `AsyncDisposableStack` into the stream; no request scope in the adapter; documented recipe plus test. Consistent with Q-API-core-04 re-decided 29 Nov evening: abort (DL-28) (no scope outlives the op in either exit mode); applied the same way in adapter-hono, adapter-fastify, adapter-orpc and stream (consistency pass). | If the adapter must keep the op's disposers open until the stream ends, `opRoute` needs a scope that outlives the op, which core does not provide in either exit mode (a new core rule). |
-| Q-API-adapter-http-02 | CC-15 asks every default to be a named, exported constant. The 499 abort status is one. | Documented constant in the API manifest, not exported (keeps D-54's one-export budget). | Export `ABORTED_STATUS` from each HTTP adapter (+1 runtime export each). |
+| Q-API-adapter-http-01 | Stream resource lifetime: Q-B-http01-04 (stream owns, op disposers first) and Q-B-http03-03 / D-55 (resource lives until the stream ends) were assumed separately. | Both, via moving an `AsyncDisposableStack` into the stream; no request scope in the integration; documented recipe plus test. Consistent with Q-API-core-04 re-decided 29 Nov evening: abort (DL-28) (no scope outlives the op in either exit mode); applied the same way in adapter-hono, adapter-fastify, adapter-orpc and stream (consistency pass). | If the integration must keep the op's disposers open until the stream ends, `opRoute` needs a scope that outlives the op, which core does not provide in either exit mode (a new core rule). |
+| Q-API-adapter-http-02 | CC-15 asks every default to be a named, exported constant. The 499 abort status is one. | Documented constant in the API manifest, not exported (keeps D-54's one-export budget). | Export `ABORTED_STATUS` from each HTTP integration (+1 runtime export each). |
 | Q-API-adapter-http-03 | Which body formats can `input.body` decode? | JSON only; forms and multipart are read by the op (`request.formData()`, recipe "Uploads: bring a parser"). | Add `input.form` (Hono `parseBody`, Fastify `@fastify/formbody`). |
 | Q-API-adapter-http-04 | Who answers an unexpected request content type for a body slot? | `ParseError` at `['body']`, mapped by the route; a framework validator may answer 415 earlier (Q-B-http02-14). | A built-in 415 would be the default renderer D-54 option a rejects. |
-| Q-API-adapter-http-05 | Is the per-request deps function given the framework context as well as the signal? | `(signal, context)` for all three adapters (changed in the consistency pass, 29 Nov: oRPC already had it, and adapter-workers needs it so that a route reads the per-invocation deps view, Q-API-adapter-workers-07). Fixtures in `adapter-http.typetest.ts`. | Signal only for HTTP: Workers routes need module-scope deps and lose `waitUntil` tracking (adapter-workers §6.1). |
+| Q-API-adapter-http-05 | Is the per-request deps function given the framework context as well as the signal? | `(signal, context)` for all three integrations (changed in the consistency pass, 29 Nov: oRPC already had it, and adapter-workers needs it so that a route reads the per-invocation deps view, Q-API-adapter-workers-07). Fixtures in `adapter-http.typetest.ts`. | Signal only for HTTP: Workers routes need module-scope deps and lose `waitUntil` tracking (adapter-workers §6.1). |
 | Q-API-adapter-http-06 | Hono's path-parameter types do not flow through a generic `opRoute` (verified with hono 4.13.23: `c.req.param('id')` is `string \| undefined`). | Accept; document `input.params` (typed by the validator) or `c.req.param('id')!`. | Ship a path-typed overload `opRoute<'/users/:id'>(…)`, or recommend `sValidator` + `c.req.valid`. |
-| Q-API-adapter-http-08 | RISK-05: which of Hono, Fastify, oRPC adapters are core-owned and which `labs`? (D-14, user-owned) | Hono and oRPC core-owned (pilot uses them, C21/C27); Fastify core-owned only if the pilot or first worker uses it, else `labs`. | Fastify as `@better-effect/labs-adapter-fastify`, same API. |
+| Q-API-adapter-http-08 | RISK-05: which of Hono, Fastify, oRPC integrations are core-owned and which `labs`? (D-14, user-owned) | Hono and oRPC core-owned (pilot uses them, C21/C27); Fastify core-owned only if the pilot or first worker uses it, else `labs`. | Fastify as `@better-effect/labs-adapter-fastify`, same API. |
 
-Questions from the behaviour batches handled here, with the answer adopted (⚑ not decided): Q-B-http01-02 adopted; Q-B-http01-03 adopted; Q-B-http01-04 adopted with Q-API-adapter-http-01; Q-B-http01-06 adopted as a conformance-kit item for the framework middleware, not adapter code; Q-B-http01-16 adopted (route template comes from the instrumentation); Q-B-http02-03 adopted for adapter-produced text, delegated to instrumentation and the `fetch` recipe for spans; Q-B-http02-07 adopted, `slot` replaced by the path prefix (Q-API-schema-08); Q-B-http02-08 adopted (`Reply`); Q-B-http02-12 adopted; Q-B-http02-13 adopted as a recipe (not exported); Q-B-http02-14 adopted with Q-API-adapter-http-04; Q-B-http03-01 adopted; Q-B-http03-02 adopted (no output validator in `opRoute`; oRPC's output schema mismatch is a defect); Q-B-http03-03 adopted with Q-API-adapter-http-01; Q-C40-01 adopted as "the instrumentation sets the active context".
+Questions from the behaviour batches handled here, with the answer adopted (⚑ not decided): Q-B-http01-02 adopted; Q-B-http01-03 adopted; Q-B-http01-04 adopted with Q-API-adapter-http-01; Q-B-http01-06 adopted as a conformance-kit item for the framework middleware, not integration code; Q-B-http01-16 adopted (route template comes from the instrumentation); Q-B-http02-03 adopted for adapter-produced text, delegated to instrumentation and the `fetch` recipe for spans; Q-B-http02-07 adopted, `slot` replaced by the path prefix (Q-API-schema-08); Q-B-http02-08 adopted (`Reply`); Q-B-http02-12 adopted; Q-B-http02-13 adopted as a recipe (not exported); Q-B-http02-14 adopted with Q-API-adapter-http-04; Q-B-http03-01 adopted; Q-B-http03-02 adopted (no output validator in `opRoute`; oRPC's output schema mismatch is a defect); Q-B-http03-03 adopted with Q-API-adapter-http-01; Q-C40-01 adopted as "the instrumentation sets the active context".
 
 ## E. Best practices and caveats (to discuss)
 
 1. Map `ParseError` deliberately: a five-line RFC 9457 mapper (`application/problem+json`, `{ type, title, status, detail }`, issue list only behind an explicit `includeDetails`) is the documented recipe (⚑ D-54 / Q-C21-03). Source type: R5 recommendation + behaviour batch (B-problemRecipe-http03-01, B-problemRecipe-http03-02, B-problemRecipe-http03-03, B-problemRecipe-http03-04, B-problemRecipe-http03-05, B-problemRecipe-http03-06, B-problemRecipe-http03-07).
 2. The framework error handler is where defects are reported (Sentry, logs). Because declared failures never reach it (S-http-05, S-http-06), an alert on it means a bug, not a 404. Source type: design rule DL-27.
-3. Never put secrets in a `failures` body: the number shorthand sends every own field of the failure. Declare a mapper when a failure carries internal data. Source type: our analysis of the `Tagged` wire form (D-24).
+3. Never put secrets in a `failures` body: the number shorthand sends every own field of the failure. Declare a mapper when a failure carries internal data. Source type: our analysis of the `NamedError` wire form (D-24).
 4. Compression, CORS, body limits, trusted proxies and static files are framework middleware; the conformance kit (CC-16) pins the upstream-derived rules as documented tests and records where a framework differs (`hono/compress` knows gzip and deflate only). Source type: behaviour batch B-http-01 (Q-B-http01-06).
 5. `traced('GET /users/:id', op)` inside `make` names the span after the route template, never the concrete path. Source type: OpenTelemetry HTTP semantic conventions (`http.route`), ST standard.
 6. Validator messages may contain the rejected input (Q-API-schema-02); do not forward `issues` to clients by default. Source type: schema spec.
 
-<!-- FILE: phase2/api/adapter-kysely.md -->
+---
+<!-- file: phase2/api/adapter-kysely.md -->
 
 # API spec: `@better-effect/adapter-kysely`
 
@@ -1925,7 +1932,7 @@ Clean room (C-05, ST-46): our own words; no upstream code or doc text. Kysely na
 
 ## 1. Purpose and scope
 
-`@better-effect/adapter-kysely` is the SQL adapter for apps that use Kysely (G2 §5.1, stage S4). The app keeps `new Kysely<DB>({ dialect })` as the dep `db`; the adapter adds `transaction(body)`, `query(run)` and the database failure classifier (common §1). Every first-party Kysely dialect is covered: `PostgresDialect` (pg, and PGlite through its dialect), `MysqlDialect` (mysql2), `SqliteDialect` (better-sqlite3, or node:sqlite through a small shim), `MssqlDialect` (tedious + tarn). Community dialects are not named in the docs (⚑ D-57 / Q-C36-01).
+`@better-effect/adapter-kysely` is the SQL integration for apps that use Kysely (G2 §5.1, stage S4). The app keeps `new Kysely<DB>({ dialect })` as the dep `db`; the integration adds `transaction(body)`, `query(run)` and the database failure classifier (common §1). Every first-party Kysely dialect is covered: `PostgresDialect` (pg, and PGlite through its dialect), `MysqlDialect` (mysql2), `SqliteDialect` (better-sqlite3, or node:sqlite through a small shim), `MssqlDialect` (tedious + tarn). Community dialects are not named in the docs (⚑ D-57 / Q-C36-01).
 
 ### What the package owns
 
@@ -1933,12 +1940,12 @@ Clean room (C-05, ST-46): our own words; no upstream code or doc text. Kysely na
 |---|---|
 | Transactions and savepoints | `transaction`, `KyselyTransactionOptions` |
 | One statement as an op | `query` |
-| Failures and classification (shared) | `ConnectionFailed`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, `DbError`, `toDbFailure`, `isTransient`, `DbFailure`, `TransientDbFailure`, `DbFailureFields`, `ConstraintFields`, `DbFailureJson`, `MaybeTagged` |
+| Failures and classification (shared) | `ConnectionFailed`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, `DbError`, `toDbFailure`, `DbFailure`, `TransientDbFailure`, `DbFailureFields`, `ConstraintFields`, `DbFailureJson`, `MaybeTagged` |
 | Dep shapes | `KyselyDeps`, `AnyKyselyDeps` |
 
 ### What the package does not own
 
-Everything in common §1 "What the adapters do not own", and specifically for Kysely:
+Everything in common §1 "What the integrations do not own", and specifically for Kysely:
 
 | Need | Use | Licence (verified) |
 |---|---|---|
@@ -1949,7 +1956,7 @@ Everything in common §1 "What the adapters do not own", and specifically for Ky
 | Generated `DB` types | `kysely-codegen` 0.20.0 | MIT |
 | Durable Object SQLite | Not through Kysely: Drizzle or raw `ctx.storage.sql.exec` (⚑ D-14 / Q-C37-01) | — |
 
-### Use these instead (when you need no adapter at all)
+### Use these instead (when you need no integration at all)
 
 - `kysely` alone with `airlock({ classify: toDbError })((signal) => q.execute({ signal }))` from `@better-effect/core` and an app-declared `DbError`: the pre-adapter spelling of the C29 rows, still valid.
 - `kysely-ctl` for migrations, `kysely-codegen` for types.
@@ -1963,7 +1970,6 @@ Everything in common §1 "What the adapters do not own", and specifically for Ky
 | `transaction` | function | Runs an op in a transaction (savepoint when nested); value, same failure, `DbFailure` from control statements | beta (⚑ D-14, D-57) | 0 | S-sql-01 … S-sql-15, S-kysely-01, S-kysely-02, S-kysely-03, S-kysely-05, S-kysely-06 | 14 |
 | `query` | function | One builder call as an op on `deps.db`, signal forwarded, rejections classified | beta (⚑ D-57) | 0 | S-sql-16, S-sql-17, S-kysely-04 | 2 |
 | `toDbFailure` | function | Classifier (common §5) | beta (⚑ D-57 / Q-C29-02) | 17 (C29:5, C29:43, C29:44, C29:45, C29:46, C29:47, … (+11)) | S-sql-18 … S-sql-29 | 8 |
-| `isTransient` | function | `name` predicate for `retryOnError` | beta (⚑ Q-B-misc02-11) | 0 | S-sql-12, S-sql-18, S-sql-28 | 3 |
 | `ConnectionFailed` | class | Transient connection failure | beta | 1 (C29:44) | S-sql-18, S-sql-25 | 1 |
 | `Deadlock` | class | Transient deadlock | beta | 1 (C29:50) | S-sql-18, S-sql-25 | 1 |
 | `SerializationFailure` | class | Transient serialisation conflict | beta | 1 (C29:51) | S-sql-05, S-sql-12, S-sql-18 | 3 |
@@ -1982,7 +1988,6 @@ Everything in common §1 "What the adapters do not own", and specifically for Ky
 | `DbFailure`, `TransientDbFailure` | Unions of the seven and of the four transient tags | S-sql-18 |
 | `DbFailureFields`, `ConstraintFields` | Constructor fields | S-sql-19, S-sql-20 |
 | `DbFailureJson` | Wire form | S-sql-28 |
-| `MaybeTagged` | Parameter of `isTransient` | S-sql-12 |
 
 Every ledger row this package replaces is in §7. B-id counts are the statements cited by the export's S rules.
 
@@ -1990,7 +1995,7 @@ Every ledger row this package replaces is in §7. B-id counts are the statements
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
-| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; D-57 names "three functions and seven classes"; `isTransient` is ⚑ Q-B-misc02-11) | 11 | within budget, 1 to spare |
+| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; D-57 names "three functions and seven classes"; `isTransient` dropped 1 Dec, DL-92) | 10 | within budget, 2 to spare |
 | Type-only exports | not counted (as ⚑ D-36 for core) | 9 | — |
 | Named defaults (CC-15) | — | 0 (no numeric default; the rollback deadline is core's `DEFAULT_RELEASE_DEADLINE_MS`) | — |
 
@@ -2010,7 +2015,7 @@ The declarations below are `phase2/api/adapter-kysely.d.ts` verbatim; the shared
  *
  * Status: specification, not an implementation. Every place marked ⚑ uses a recommended answer
  * from R5 (reconcile/R5-decision-list.md) or a behaviour-batch assumption that is NOT decided.
- * Package existence and its helpers: ⚑ D-14 / Q-C29-01 (user-owned; recommended: adapter helpers).
+ * Package existence and its helpers: ⚑ D-14 / Q-C29-01 (user-owned; recommended: integration helpers).
  * Helper behaviour and classifier: ⚑ D-57 / Q-C29-02.
  * Clean room (ST-46): written from the better-effect design docs and the behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
@@ -2019,9 +2024,9 @@ The declarations below are `phase2/api/adapter-kysely.d.ts` verbatim; the shared
  * `ControlledTransaction`, `IsolationLevel`, `ConnectionBuilder.execute(cb, { signal })`,
  * query `execute({ signal })`.
  *
- * Runtime exports: 11 (`transaction`, `query`, `toDbFailure`, `isTransient` and the seven failure
+ * Runtime exports: 10 (`transaction`, `query`, `toDbFailure` and the seven failure
  * classes; proposed budget 12, Q-API-schedule-04; D-57 names "three functions and seven classes",
- * `isTransient` is Q-B-misc02-11). Type-only exports: 9.
+ * `isTransient` was dropped 1 Dec, DL-92). Type-only exports: 8.
  */
 import type { IsolationLevel as KyselyIsolationLevel, Kysely } from "kysely";
 import type { Op } from "./core.js";
@@ -2036,7 +2041,6 @@ export {
   ConstraintViolation,
   DbError,
   toDbFailure,
-  isTransient,
 } from "./adapter-sql-common.js";
 export type {
   DbFailure,
@@ -2044,7 +2048,6 @@ export type {
   DbFailureFields,
   ConstraintFields,
   DbFailureJson,
-  MaybeTagged,
 } from "./adapter-sql-common.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2081,11 +2084,11 @@ export interface KyselyTransactionOptions {
 /**
  * Runs `body` inside a database transaction and returns an op (S-sql-01 … S-sql-15).
  *
- * - Outermost call (`deps.db` is not a transaction of this adapter): takes a connection
+ * - Outermost call (`deps.db` is not a transaction of this integration): takes a connection
  *   (waiting for the pool honours the run's signal, S-kysely-02), BEGIN with `options`, runs
  *   `body` with `{ ...deps, db: trx }`, COMMIT once, releases the connection, then settles with
  *   the body's value. The caller's deps object is never modified.
- * - Nested call (`deps.db` is a transaction handle of this adapter): a savepoint on the same
+ * - Nested call (`deps.db` is a transaction handle of this integration): a savepoint on the same
  *   connection; nested calls inside one parent run one at a time (S-sql-07, S-sql-09).
  * - Typed failure of the body: ROLLBACK (or ROLLBACK TO SAVEPOINT), the same failure object.
  *   Defect: rollback, the same thrown value. Abort: rollback, `aborted`.
@@ -2094,7 +2097,7 @@ export interface KyselyTransactionOptions {
  * - The handle is guarded: once its transaction or savepoint has ended, any statement through it
  *   throws (defect) and never reaches the connection (⚑ Q-B-misc02-07, S-sql-11).
  * - Re-runnable: each run of the returned op is a new transaction, so
- *   `retry(transaction(body), { times: 3, retryOnError: isTransient })` retries the whole unit.
+ *   `retry(transaction(body), { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] })` retries the whole unit.
  * - No after-commit hook: code after `await use(transaction(body))` runs only after COMMIT and
  *   connection release (⚑ Q-C29-01, B-transaction-misc02-13).
  */
@@ -2134,7 +2137,7 @@ export declare function query<A, DB = any>(
 - K1: inside a body, `query((db, signal) => …)` infers `DB` from the body's declared deps; an unknown table is a compile error.
 - K3: `transaction` keeps the body's value and deps and adds `DbFailure`; `isolation` accepts Kysely's list (including `'snapshot'`) and nothing else.
 - K4: a body without a Kysely `db` dep is a compile error.
-- K5: `retryOnError: isTransient` compiles; `retryIf: isTransient` does not.
+- K5: `retryOnError: ["Deadlock", "SerializationFailure"]` compiles; `isTransient` no longer exists (DL-92).
 - K6: `recover(op, { UniqueViolation })` removes the tag.
 - K7: `constraint` exists only on the two constraint tags; `isTransient` on a caught `unknown` is a compile error.
 
@@ -2142,11 +2145,11 @@ export declare function query<A, DB = any>(
 
 All shared rules **S-sql-01 … S-sql-29** (common §4) apply to this package; its conformance run is the shared suite with the Kysely binding. The rules below say how Kysely is driven. Each cites the statements it serves.
 
-- **S-kysely-01 The handle.** Inside the body `deps.db` is a guarded view of a Kysely `ControlledTransaction<DB>` for this transaction (Kysely's `Transaction<DB>` extends `Kysely<DB>`, so it has the declared type). The view refuses, with a defect naming `transaction` from this package, the Kysely methods that cannot work on a transaction (`transaction()`, `startTransaction()`, `connection()`, which Kysely types as `never` on a transaction) and the controlled-transaction methods the adapter owns (`commit()`, `rollback()`, `savepoint()`, `rollbackToSavepoint()`, `releaseSavepoint()`): ending the transaction is the body's return or `fail`. `withPlugin`, `withSchema` and the other derivations return views that share the guard. B-ids: B-transaction-misc02-01, B-transaction-misc02-12.
+- **S-kysely-01 The handle.** Inside the body `deps.db` is a guarded view of a Kysely `ControlledTransaction<DB>` for this transaction (Kysely's `Transaction<DB>` extends `Kysely<DB>`, so it has the declared type). The view refuses, with a defect naming `transaction` from this package, the Kysely methods that cannot work on a transaction (`transaction()`, `startTransaction()`, `connection()`, which Kysely types as `never` on a transaction) and the controlled-transaction methods the integration owns (`commit()`, `rollback()`, `savepoint()`, `rollbackToSavepoint()`, `releaseSavepoint()`): ending the transaction is the body's return or `fail`. `withPlugin`, `withSchema` and the other derivations return views that share the guard. B-ids: B-transaction-misc02-01, B-transaction-misc02-12.
 - **S-kysely-02 Connection and BEGIN.** The outermost call acquires the connection with `db.connection().execute(cb, { signal })`, which passes the run's signal to Kysely's connection provider, so a waiting call aborts without holding a slot (no race needed). Inside, it begins with `startTransaction()` (plus `setIsolationLevel` / `setAccessMode`) on the connection-bound instance and drives the controlled transaction with `commit().execute()` and `rollback().execute()`. A connection that the pool hands over after the abort is released by Kysely's runtime driver itself (it races acquisition against the signal and releases a late connection, `runtime-driver.js`); the body is not called. B-ids: B-transaction-misc02-06, B-transaction-misc02-02.
-- **S-kysely-03 Savepoints.** A nested call uses the controlled transaction's `savepoint(name)`, `rollbackToSavepoint(name)` and `releaseSavepoint(name)` with names the adapter generates (`be_sp_1`, `be_sp_2`, … per transaction; never derived from user input). On SQL Server, where release does not exist, the dialect's own behaviour is used and S-sql-07's "release" is a no-op. A dialect whose driver does not implement savepoints makes the nested call a defect (misuse, DL-27) with Kysely's message as `cause`. B-ids: B-transaction-misc02-10, B-transaction-misc02-11.
+- **S-kysely-03 Savepoints.** A nested call uses the controlled transaction's `savepoint(name)`, `rollbackToSavepoint(name)` and `releaseSavepoint(name)` with names the integration generates (`be_sp_1`, `be_sp_2`, … per transaction; never derived from user input). On SQL Server, where release does not exist, the dialect's own behaviour is used and S-sql-07's "release" is a no-op. A dialect whose driver does not implement savepoints makes the nested call a defect (misuse, DL-27) with Kysely's message as `cause`. B-ids: B-transaction-misc02-10, B-transaction-misc02-11.
 - **S-kysely-04 Queries and the signal.** `query` passes the run's signal to `run`; in Kysely 0.29 `execute({ signal })` and `executeTakeFirst({ signal })` on builders accept it (verified in the declarations of `SelectQueryBuilder`), so the statement's own wait is cancellable. What happens to the statement on the server after an abort is Kysely's `inflightQueryAbortStrategy` (default: stop waiting), chosen by the app per call (BP-08 in common §9). `executeTakeFirstOrThrow()` throws Kysely's `NoResultError` when there is no row, which `query` classifies as `DbError`; prefer `executeTakeFirst` and a typed `NotFound` (C29 `SqlSchema#findOne`). B-ids: B-transaction-misc02-12.
-- **S-kysely-05 A Kysely transaction made elsewhere.** If `deps.db` is a Kysely `Transaction` that this adapter did not create (`db.transaction().execute((trx) => run(op, { ...deps, db: trx }))` in app code) and the op calls `transaction(sub)`, the call is a defect: a plain Kysely `Transaction` has no savepoint API, and running `sub` without one would silently lose partial rollback (⚑ Q-API-sql-09). Statements through `query` on such a handle work normally. B-ids: B-transaction-misc02-10.
+- **S-kysely-05 A Kysely transaction made elsewhere.** If `deps.db` is a Kysely `Transaction` that this integration did not create (`db.transaction().execute((trx) => run(op, { ...deps, db: trx }))` in app code) and the op calls `transaction(sub)`, the call is a defect: a plain Kysely `Transaction` has no savepoint API, and running `sub` without one would silently lose partial rollback (⚑ Q-API-sql-09). Statements through `query` on such a handle work normally. B-ids: B-transaction-misc02-10.
 - **S-kysely-06 Options.** `isolation` maps to `setIsolationLevel` (Kysely's list: the four shared levels and `'snapshot'`), `readOnly: true` to `setAccessMode('read only')`. Kysely validates the pair; its error, and an option the dialect rejects at BEGIN for being unsupported, are defects (S-sql-10). A rejection of BEGIN by the server for any other reason is S-sql-02. B-ids: B-transaction-misc02-08.
 
 ### Behaviour coverage of this package
@@ -2178,8 +2181,8 @@ Type-checked in `phase2/api/adapter-sql.examples.ts`. Validator snippets use val
 // `Kysely` is AsyncDisposable (0.29), so `wire` ends the pool on dispose.
 export const buildDeps = () => wire({ db: () => new Kysely<DB>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: env.DATABASE_URL, max: 10 }) }) }) });
 
-const UserRow = v.object({ id: v.number(), email: v.pipe(v.string(), v.email()), created_at: v.date() });
-class NotFound extends Tagged("NotFound")<{ id: number }> {}
+const UserRow = z.object({ id: z.number(), email: z.email(), created_at: z.date() });
+class NotFound extends NamedError("NotFound")<{ id: number }> {}
 
 export const getUser = (id: number) =>
   op<{ errors: K.DbFailure | NotFound | ParseError; deps: { db: Db } }>("getUser")(async ({ use, fail }) => {
@@ -2193,7 +2196,7 @@ export const getUser = (id: number) =>
 
 ```ts
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
-class InsufficientFunds extends Tagged("InsufficientFunds")<{ account: string }> {}
+class InsufficientFunds extends NamedError("InsufficientFunds")<{ account: string }> {}
 type Transfer = { from: string; to: string; amount: number };
 
 const moveMoney = (t: Transfer) =>
@@ -2207,14 +2210,14 @@ const moveMoney = (t: Transfer) =>
 
 // Written inline: retry and traced infer from an inline generic op (consistency pass, 29 Nov; was Q-API-sql-14).
 export const transfer = (t: Transfer) =>
-  traced("accounts.transfer", retry(K.transaction(moveMoney(t), { isolation: "serializable" }), { times: 3, retryOnError: K.isTransient }));
+  traced("accounts.transfer", retry(K.transaction(moveMoney(t), { isolation: "serializable" }), { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] }));
 ```
 
 ### 6.3 A unique violation becomes a domain failure; an optional savepoint never fails the outer
 
 ```ts
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
-class EmailTaken extends Tagged("EmailTaken")<{ email: string }> {}
+class EmailTaken extends NamedError("EmailTaken")<{ email: string }> {}
 
 const insertUser = (email: string) =>
   op<{ errors: K.DbFailure; deps: { db: Db } }>("insertUser")(async ({ use }) =>
@@ -2262,10 +2265,10 @@ export const renameUser = (id: number, email: string) =>
 const tenants = keyed((tenant: string) => new Kysely<DB>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: `${env.DATABASE_URL}/${tenant}`, max: 2 }) }) }), { idleTtl: 60_000 });
 
 export async function handleRequest(tenant: string, id: number, signal: AbortSignal): Promise<Response> {
-  const leased = await run(tenants.get(tenant), {}, { signal });
+  await using lease = scope();
+  const leased = await run(lease.adopt(tenants.get(tenant)), {}, { signal });
   if (leased.kind !== "ok") return new Response("busy", { status: 503 });
-  await using lease = leased.value;
-  const outcome = await run(getUser(id), { db: lease.value }, { signal });
+  const outcome = await run(getUser(id), { db: leased.value }, { signal });
   switch (outcome.kind) {
     case "ok":
       return Response.json(outcome.value);
@@ -2282,14 +2285,14 @@ export async function handleRequest(tenant: string, id: number, signal: AbortSig
 
 ```ts
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
-const DbFailureWire = v.variant("name", [
-  v.object({ name: v.picklist(["ConnectionFailed", "Deadlock", "SerializationFailure", "DbTimeout", "DbError"]), message: v.string(), code: v.optional(v.string()) }),
-  v.object({ name: v.picklist(["UniqueViolation", "ConstraintViolation"]), message: v.string(), code: v.optional(v.string()), constraint: v.optional(v.string()) }),
+const DbFailureWire = z.discriminatedUnion("name", [
+  z.object({ name: z.enum(["ConnectionFailed", "Deadlock", "SerializationFailure", "DbTimeout", "DbError"]), message: z.string(), code: z.optional(z.string()) }),
+  z.object({ name: z.enum(["UniqueViolation", "ConstraintViolation"]), message: z.string(), code: z.optional(z.string()), constraint: z.optional(z.string()) }),
 ]);
 export const readRemoteFailure = (body: unknown) =>
   op<{ errors: ParseError }>("readRemoteFailure")(async ({ use }) => {
     const failure = await use(decode(DbFailureWire)(body));
-    return { failure, retryable: K.isTransient(failure) };
+    return { failure, retryable: failure.name === "Deadlock" || failure.name === "SerializationFailure" }; // classes, not a predicate (DL-92)
   });
 ```
 
@@ -2371,7 +2374,7 @@ Their snippet predates D-57 or a choice made in this spec. The disposition does 
 
 ### 7.4 Rows that name this package with another disposition (0)
 
-Out-of-scope or not-needed rows of other areas whose snippet builds on a SQL adapter (outbox tables, event journals, transactional handlers). Not replaced by this package; listed so their snippets are re-checked against §3.
+Out-of-scope or not-needed rows of other areas whose snippet builds on a SQL integration (outbox tables, event journals, transactional handlers). Not replaced by this package; listed so their snippets are re-checked against §3.
 
 | Ledger row | Upstream export | Disposition |
 |---|---|---|
@@ -2403,14 +2406,15 @@ Common §9 applies. Specific to Kysely:
 ## 10. Self-check (APISPEC.md)
 
 - Conversion-ledger rows for this package (disposition core / package / new-in-be / adapter in C29, C36, C37 applying to Kysely or both, plus rows elsewhere naming the package): **41** (core 19, package 22) in 16 upstream modules. In the migration map: 41. **Missing: 0.** Rows without an assignment: 0. Rows to re-spell: 1. Rows elsewhere that name the package with core/package/new-in-be/adapter: 0.
-- Behaviour rows (`spec` or `open`) whose `beTarget` names the SQL adapters: **0** (all in B-misc-02). Cited by an S rule: 0. Listed under "Not covered (why)": 1. **Missing: 0.**
+- Behaviour rows (`spec` or `open`) whose `beTarget` names the SQL integrations: **0** (all in B-misc-02). Cited by an S rule: 0. Listed under "Not covered (why)": 1. **Missing: 0.**
 - S rules that apply: 35 (29 shared S-sql, 6 S-kysely). S rules without a B-id: 0. B-ids cited that do not exist in a behaviour ledger: 0. References to an S rule that does not exist: 0. Statements to re-base: 5.
-- Runtime exports in `adapter-kysely.d.ts`: **11** (transaction, query, ConnectionFailed, Deadlock, SerializationFailure, DbTimeout, UniqueViolation, ConstraintViolation, DbError, toDbFailure, isTransient; proposed budget 12). Type-only exports: 9. Surface table vs `.d.ts` mismatch: 0.
-- `tsc -p phase2/scripts/api-sql/tc` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, paths to the scratch install) over `adapter-sql-common.d.ts`, `adapter-kysely.d.ts`, `adapter-drizzle.d.ts`, `adapter-sql.typetest.ts`, `adapter-sql.examples.ts`: Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 13.
+- Runtime exports in `adapter-kysely.d.ts`: **10** (transaction, query, ConnectionFailed, Deadlock, SerializationFailure, DbTimeout, UniqueViolation, ConstraintViolation, DbError, toDbFailure; proposed budget 12). Type-only exports: 8. Surface table vs `.d.ts` mismatch: 0.
+- `tsc -p phase2/scripts/api-sql/tc` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, paths to the scratch install) over `adapter-sql-common.d.ts`, `adapter-kysely.d.ts`, `adapter-drizzle.d.ts`, `adapter-sql.typetest.ts`, `adapter-sql.examples.ts`: Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 12.
 - Third-party declarations verified (scratch install `/home/claude/scratch-sql`, `npm install --ignore-scripts`): `kysely@0.29.9` (MIT), `drizzle-orm@0.45.4` (Apache-2.0), `pg@8.23.1` (MIT), `@types/pg@8.23.1` (MIT), `mysql2@3.24.6` (MIT), `better-sqlite3@13.2.0` (MIT), `@types/better-sqlite3@9.6.0` (MIT), `@libsql/client@0.18.0` (MIT), `tedious@20.4.3` (MIT), `valibot@1.5.0` (MIT). Also checked with `npm view`: `drizzle-kit@0.31.11` (MIT), `kysely-ctl@0.22.0` (MIT), `kysely-codegen@0.20.0` (MIT), `node-pg-migrate@9.0.0` (MIT), `umzug@3.8.3` (MIT), `drizzle-valibot@0.4.2` (Apache-2.0), `@libsql/kysely-libsql@0.4.1` (MIT), `@opentelemetry/instrumentation-pg@0.78.0` (Apache-2.0).
 - Old-scope check (grep for the retired short scope prefix over the outputs): 0 matches.
 
-<!-- FILE: phase2/api/adapter-lambda.md -->
+---
+<!-- file: phase2/api/adapter-lambda.md -->
 
 # API spec: `@better-effect/adapter-lambda`
 
@@ -2418,7 +2422,7 @@ Common §9 applies. Specific to Kysely:
 
 Draft 2026-11-29. Phase 2 step 2 (APISPEC.md). Built by `phase2/scripts/api-rtadapters/build.mjs` from `adapter-lambda.template.md`, the conversion ledgers and the behaviour ledgers. Declarations: `phase2/api/adapter-lambda.d.ts`. Type fixtures: `phase2/api/adapter-lambda.typetest.ts`. Examples: `phase2/api/adapter-lambda.examples.ts`. Check: `phase2/scripts/api-rtadapters/check.sh`.
 
-**Why this spec exists.** The task was to write it only if R5 D-14's recommended adapter list includes Lambda. It does: D-14 option b (recommended, not decided) keeps every adapter of G2 §5.1 (Hono, Fastify, **AWS Lambda**, Cloudflare Workers, Drizzle, Kysely, oRPC, React) and adds `adapter-ai` and `adapter-node` ("ten adapters against RISK-05's cap of six"). R5 also names `@better-effect/adapter-lambda` in D-05, D-25 and D-44.
+**Why this spec exists.** The task was to write it only if R5 D-14's recommended integration list includes Lambda. It does: D-14 option b (recommended, not decided) keeps every integration of G2 §5.1 (Hono, Fastify, **AWS Lambda**, Cloudflare Workers, Drizzle, Kysely, oRPC, React) and adds `adapter-ai` and `adapter-node` ("ten integrations against RISK-05's cap of six"). R5 also names `@better-effect/adapter-lambda` in D-05, D-25 and D-44.
 
 **Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (D-nn) or a question (Q-…) and uses its recommended answer. Decided by the user (29 Nov) and used as decided: scope `@better-effect/*` (D-17), Q-API-core-04 re-decided 29 Nov evening: abort (DL-28). Questions this spec adds are numbered Q-API-adapter-lambda-nn (§8.2). Nothing outside this package's files was edited.
 
@@ -2471,7 +2475,7 @@ sequenceDiagram
   H->>H: signal = abort at remaining - margin
   H->>D: get deps (build on first use)
   H->>O: handle(event, inv)(depsView, { signal })
-  O->>B: depsView.background.spawn(task)
+  O->>B: waitUntil(task)
   O-->>H: outcome
   H->>B: await tasks (abort them at the deadline)
   H->>H: await flush()
@@ -2622,7 +2626,7 @@ export type LambdaHandler<Event, Out> = (event: Event, context: LambdaContext) =
  * Per invocation (S-lambda-01 … S-lambda-09):
  * 1. `inv.signal` is created from `context.getRemainingTimeInMillis() - deadlineMarginMs`.
  * 2. Deps: the environment's deps (built on first use), seen through a per-invocation view whose
- *    `background.spawn` records each task (⚑ D-05 / Q-C08-04).
+ *    `waitUntil` records each task (⚑ D-05 / Q-C08-04).
  * 3. The op runs once: `handle(event, inv)(depsView, { signal: inv.signal })`.
  * 4. Background tasks recorded in step 2 are awaited; when `inv.signal` aborts, those still
  *    running are aborted and awaited (⚑ Q-API-adapter-lambda-04).
@@ -2645,13 +2649,13 @@ export declare function lambdaHandler<Event, Out, E, D>(options: LambdaOptions<E
 ### 4.1 Deps and the deadline
 
 - **S-lambda-01** **Deps once per execution environment.** The first invocation builds the deps with `options.deps(signal)`; warm invocations reuse them (RT-04, B-05). A build that throws or rejects is not cached: that invocation rejects with the same value and the next one builds again (S-wire-09, S-wire-10). The build's signal aborts when every invocation waiting for it has left (S-wire-11); with one invocation at a time per environment this is that invocation's deadline. Related: B-ManagedRuntime-coreconc02-01.
-- **S-lambda-02** **Deadline signal.** At the start of each invocation the adapter reads `context.getRemainingTimeInMillis()` and creates a signal that aborts after that time minus `deadlineMarginMs` (default 1 000; at once when the result is ≤ 0), with a `DOMException` named `TimeoutError` as reason. The op runs with `{ signal }` only; clock and random are core's defaults. The timer is cleared when the invocation ends. ⚑ Q-API-adapter-lambda-02.
+- **S-lambda-02** **Deadline signal.** At the start of each invocation the integration reads `context.getRemainingTimeInMillis()` and creates a signal that aborts after that time minus `deadlineMarginMs` (default 1 000; at once when the result is ≤ 0), with a `DOMException` named `TimeoutError` as reason. The op runs with `{ signal }` only; clock and random are core's defaults. The timer is cleared when the invocation ends. ⚑ Q-API-adapter-lambda-02.
 
 ### 4.2 Running
 
 - **S-lambda-03** **One op per invocation.** `options.handle(event, inv)` builds the op; it runs once with the per-invocation deps view (S-lambda-04) and `inv.signal`. Its outcome is read with the rules of `settle` (S-core-12) and acted on only after S-lambda-05 and S-lambda-06.
 - **S-lambda-04** **Per-invocation deps view.** As S-workers-04: if the deps have a `background` member with `spawn`, the op sees `{ ...deps, background: view }`; `view.spawn(op, o)` spawns `provide(op, { background: view })` on `wire`'s scope and records the task, so tasks started by tasks are recorded too. Other deps are the same instances. ⚑ D-05 / Q-C08-04.
-- **S-lambda-05** **Background tasks finish before the handler returns.** After the op has settled, the adapter waits until every task recorded for this invocation has ended. If `inv.signal` aborts first, the tasks still running are aborted (`task.abort(reason)`) and awaited. The task's own failure goes to `wire`'s `onError` and to its `done`, never to the handler's result (S-wire-07). Without this wait the work would freeze with the environment and resume, or be lost, at an unknown later invocation. ⚑ Q-API-adapter-lambda-04. Related: B-Effect-coreconc01-69.
+- **S-lambda-05** **Background tasks finish before the handler returns.** After the op has settled, the integration waits until every task recorded for this invocation has ended. If `inv.signal` aborts first, the tasks still running are aborted (`task.abort(reason)`) and awaited. The task's own failure goes to `wire`'s `onError` and to its `done`, never to the handler's result (S-wire-07). Without this wait the work would freeze with the environment and resume, or be lost, at an unknown later invocation. ⚑ Q-API-adapter-lambda-04. Related: B-Effect-coreconc01-69.
 
 ### 4.3 Telemetry
 
@@ -2660,7 +2664,7 @@ export declare function lambdaHandler<Event, Out, E, D>(options: LambdaOptions<E
 ### 4.4 Result
 
 - **S-lambda-07** **Result to result.** `ok` → the handler resolves with the value. Typed failure → with `onFailure`, the handler resolves with `await onFailure(error, event)` (a throw there is a defect and rejects); without it, the handler rejects with the typed failure itself, through `unwrap(await run(…))` (core's `run` never rejects, DL-27; `unwrap` is the edge helper, DL-62, S-core-60), so the invocation is reported as failed and the platform's retry and dead-letter rules for async and stream events apply. Defect → rejects with the same thrown value. Abort → rejects with the reason (a `TimeoutError` after the deadline). ⚑ Q-API-adapter-lambda-03.
-- **S-lambda-08** **Deps are never disposed.** The environment gives no shutdown phase to a function without extensions, so the adapter never calls the deps' disposer. Connections must tolerate being frozen and dropped (RT-04 caveat).
+- **S-lambda-08** **Deps are never disposed.** The environment gives no shutdown phase to a function without extensions, so the integration never calls the deps' disposer. Connections must tolerate being frozen and dropped (RT-04 caveat).
 - **S-lambda-09** **The handler form.** The returned function takes `(event, context)` and returns a promise; it is assignable to the `Handler` type of `@types/aws-lambda`. One `lambdaHandler` call owns one deps slot; export one per function.
 
 ### 4.5 Not covered (why)
@@ -2700,7 +2704,7 @@ export const handler = lambdaHandler({
 });
 ```
 
-`placeOrder` spawns `sendReceipt` on `deps.background`; the adapter awaits it before returning (S-lambda-05).
+`placeOrder` spawns `sendReceipt` on `deps.background`; the integration awaits it before returning (S-lambda-05).
 
 ### 6.2 SQS with partial batch responses
 
@@ -2722,7 +2726,7 @@ export const consumer = lambdaHandler({
 | Ref | Upstream | Disposition | → export | Ledger target (abridged) |
 |---|---|---|---|---|
 
-Upstream has no Lambda module; the row is the HTTP handler module whose server side is "an adapter" (C22). Missing = 0 (§10).
+Upstream has no Lambda module; the row is the HTTP handler module whose server side is "an integration" (C22). Missing = 0 (§10).
 
 ### 7.2 Open conversion rows answered here with the recommended answer (1)
 
@@ -2737,11 +2741,11 @@ Upstream has no Lambda module; the row is the HTTP handler module whose server s
 | ID | What is used | What changes if decided otherwise |
 |---|---|---|
 | ⚑ D-14 (option b) | The package exists (kept from G2) | Option a keeps it too (it is in G2); a RISK-05 cut could make it `labs` (DL-06) |
-| ⚑ D-05 / Q-C08-04 | Background through `wire`; adapter awaits it before returning | Option a: no background, S-lambda-04/05 go; option c: wrap a core `spawnDetached` instead |
-| ⚑ D-25 / Q-C24-01 | Per-invocation flush given by the app | A flush helper in `@better-effect/otel` becomes the default of `flush` |
+| ⚑ D-05 / Q-C08-04 | Background through `wire`; integration awaits it before returning | Option a: no background, S-lambda-04/05 go; option c: wrap a core `spawnDetached` instead |
+| ⚑ D-25 / Q-C24-01 | Per-invocation flush given by the app | A flush helper in `@better-effect/opentelemetry` becomes the default of `flush` |
 | ⚑ D-44 / Q-C24-02 | SDK + OTLP exporter flushed per invocation where no native tracing is used | — |
-| D-13 (**decided 29 Nov evening, DL-36**) | `nodejs24.x` | `nodejs22.x` would also allow callback handlers; the adapter keeps the async form |
-| ⚑ D-54 | HTTP mapping belongs to the router adapter | `onFailure` would become a `failures` record |
+| D-13 (**decided 29 Nov evening, DL-36**) | `nodejs24.x` | `nodejs22.x` would also allow callback handlers; the integration keeps the async form |
+| ⚑ D-54 | HTTP mapping belongs to the router integration | `onFailure` would become a `failures` record |
 
 ### 8.2 Questions added by this spec
 
@@ -2757,7 +2761,7 @@ Upstream has no Lambda module; the row is the HTTP handler module whose server s
 
 - `@better-effect/wire`: `lazy` (S-wire-09 … S-wire-11) and `background` (S-wire-07), as for Workers.
 - `@better-effect/core`: `provide` (S-core-28); `unwrap` (S-core-60).
-- `@better-effect/adapter-hono`: since the consistency pass (29 Nov) `opRoute`'s `DepsSource` function receives the signal and the Hono context (Q-API-adapter-workers-07). Behind API Gateway a route can therefore read deps that the Lambda entry puts on the context (for example `c.env` of Hono's Lambda entry) and its background tasks stay with this adapter's invocation; a module-level `wire(…)` wiring (lazy, DL-32) still works but its background tasks are then not awaited by this adapter. Hono's own Lambda entry was not verified here.
+- `@better-effect/adapter-hono`: since the consistency pass (29 Nov) `opRoute`'s `DepsSource` function receives the signal and the Hono context (Q-API-adapter-workers-07). Behind API Gateway a route can therefore read deps that the Lambda entry puts on the context (for example `c.env` of Hono's Lambda entry) and its background tasks stay with this integration's invocation; a module-level `wire(…)` wiring (lazy, DL-32) still works but its background tasks are then not awaited by this integration. Hono's own Lambda entry was not verified here.
 
 ## 9. Best practices and caveats (to discuss)
 
@@ -2769,7 +2773,7 @@ Upstream has no Lambda module; the row is the HTTP handler module whose server s
 
 ## 10. Self-check (APISPEC.md)
 
-Run of `phase2/scripts/api-rtadapters/check.sh` (2026-11-30T12:06Z):
+Run of `phase2/scripts/api-rtadapters/check.sh` (2026-12-01T00:24Z):
 
 | Check | Result |
 |---|---|
@@ -2791,7 +2795,8 @@ Run of `phase2/scripts/api-rtadapters/check.sh` (2026-11-30T12:06Z):
 
 Versions checked (npm registry and installed declarations, scratch dir `/home/claude/scratch-rtadapters`): @types/node 24.19.4, @cloudflare/workers-types 5.20261129.1, @types/aws-lambda 8.10.164, wrangler 4.169.1 (registry only), hono 4.13.23, drizzle-orm 0.45.4, @opentelemetry/api 1.10.0, @opentelemetry/sdk-trace 3.1.1, @opentelemetry/sdk-node 0.301.2, close-with-grace 2.5.0. Licences: MIT, MIT OR Apache-2.0, Apache-2.0 (all permissive).
 
-<!-- FILE: phase2/api/adapter-node.md -->
+---
+<!-- file: phase2/api/adapter-node.md -->
 
 # API spec: `@better-effect/adapter-node`
 
@@ -2823,12 +2828,12 @@ It ships one function and its named defaults. Everything else that upstream's No
 | Need | Where it lives | Why not here |
 |---|---|---|
 | Running an op inside a request, job or test | `@better-effect/core` `run` | One run per unit of work; `runMain` is for the process (S-node-11) |
-| File-system errors as typed failures | Recipe §6.4: an inline `airlock` over `node:fs/promises` with an app-owned flat `Tagged` set | ⚑ D-14 / Q-C09-03, Q-U-P02-25: about 20 obvious lines; `node:fs` is the API |
+| File-system errors as typed failures | Recipe §6.4: an inline `airlock` over `node:fs/promises` with an app-owned flat `NamedError` set | ⚑ D-14 / Q-C09-03, Q-U-P02-25: about 20 obvious lines; `node:fs` is the API |
 | Running a command | Recipe §6.5: `execFile` with the op's signal and an app-owned `CommandFailed` | ⚑ D-14 / Q-C30-01 |
 | A helper process for commands (upstream proxy process) | Not offered; plain `spawn`, and `fork` of a helper only after a measured stall (C34:115) | ⚑ Q-C30-01 sub-question (Q-API-adapter-node-07) |
 | WebSocket as streams | Recipe §6.6 on "Sockets: use the runtime": the global `WebSocket` (Node ≥ 22, Bun, Deno) to a `ReadableStream` / `WritableStream` pair; TCP via `Duplex.toWeb(socket)` | ⚑ D-45 / Q-C30-02 |
-| HTTP server | `node:http`, `Bun.serve`, `Deno.serve`, or a framework (Hono, Fastify) started from the main op (§6.2); routes via `@better-effect/adapter-hono` / `-fastify` `opRoute` (⚑ D-54; `adapter-hono.md` starts its listeners under `runMain`, consistent with this spec) | DL-05: HTTP is an adapter of a framework, not of the runtime |
-| Telemetry SDK, flush helper, exporter | `@opentelemetry/sdk-node` `NodeSDK` (`shutdown()`), provider `forceFlush()`; `@better-effect/otel` exports none (⚑ D-25, D-42) | PT-31 Native first |
+| HTTP server | `node:http`, `Bun.serve`, `Deno.serve`, or a framework (Hono, Fastify) started from the main op (§6.2); routes via `@better-effect/adapter-hono` / `-fastify` `opRoute` (⚑ D-54; `adapter-hono.md` starts its listeners under `runMain`, consistent with this spec) | DL-05: HTTP is an integration of a framework, not of the runtime |
+| Telemetry SDK, flush helper, exporter | `@opentelemetry/sdk-node` `NodeSDK` (`shutdown()`), provider `forceFlush()`; `@better-effect/opentelemetry` exports none (⚑ D-25, D-42) | PT-31 Native first |
 | Uncaught exceptions and unhandled rejections outside the op | The runtime's default (process ends with its own code) or `process.on('uncaughtException')` in the app | Not the op's outcome; changing the default hides bugs |
 | Browser page lifecycle | `run(op, deps, { signal })` with a controller aborted on `pagehide` (C11 guidelines page) | Not a process |
 | Serverless hosts | `@better-effect/adapter-lambda`, `@better-effect/adapter-workers` | No process signals; per-invocation flush |
@@ -2883,7 +2888,7 @@ Every conversion row that targets this package is in §7 (20 rows). Recipe-only 
 |---|---|---|---|
 | Runtime exports | 2: one function (⚑ D-14 / D-25 "ships `runMain` only") + one named-defaults constant (CC-15) (⚑ Q-API-adapter-node-02) | 2 | at budget |
 | Type-only exports | not counted (as ⚑ D-36 for core) | 6 | — |
-| Runtime dependencies | 0 (C-04: adapters use peer dependencies) | 0 | — |
+| Runtime dependencies | 0 (C-04: integrations use peer dependencies) | 0 | — |
 
 Subpath: `@better-effect/adapter-node/runMain` (⚑ D-26 option a).
 
@@ -3120,7 +3125,7 @@ These rules hold for the recipes of §6.4–6.6. They are tested as docs snippet
 | B-id | Package | Rule here |
 |---|---|---|
 | B-ManagedRuntime-coreconc02-05, -06 | `@better-effect/wire` (disposal idempotent, not abortable) | S-node-07 relies on them |
-| B-traced-misc02-18 | `@better-effect/otel` (span ended when the run resolves) | S-node-08 |
+| B-traced-misc02-18 | `@better-effect/opentelemetry` (span ended when the run resolves) | S-node-08 |
 | B-runInTest-misc02-02 | `@better-effect/test` (deps disposed between tests) | Same disposal order as S-node-07, outside `runMain` |
 
 ## 5. Errors
@@ -3268,16 +3273,16 @@ All rows map to `runMain` or one of its options; missing = 0 (§10).
 | Ref | Upstream | Question | Ledger text today (abridged; the answer used here is in §8.1 and §4) |
 |---|---|---|---|
 | C09:134 | `effect/FileSystem#FileSystem` | Q-C09-03 | Today: `import { readFile } from 'node:fs/promises'` + `airlock({ classify: toFsError })((signal) => readFile(p, { signal }))`. Q… |
-| C10:406 | `effect/PlatformError#SystemError` | Q-C09-03 | Today: `class FsError extends Tagged('FsError')<{ code: string; path?: string; cause: unknown }> {}` in your project. Q-C09-03 |
+| C10:406 | `effect/PlatformError#SystemError` | Q-C09-03 | Today: `class FsError extends NamedError('FsError')<{ code: string; path?: string; cause: unknown }> {}` in your project. Q-C09-03 |
 | C10:409 | `effect/PlatformError#systemError` | Q-C09-03 | Today: `airlock({ classify: (e) => new FsError({ code: (e as NodeJS.ErrnoException).code ?? 'UNKNOWN', path: p, cause: e }) })((s… |
-| C11:214 | `effect/Runtime#errorExitCode` | Q-C11-04 | Q-C11-04: can a `Tagged` error carry an exit code? Today: `exitCode: (o) => (o.kind === "failure" ? codes[o.error.name] : undefin… |
+| C11:214 | `effect/Runtime#errorExitCode` | Q-C11-04 | Q-C11-04: can a `NamedError` error carry an exit code? Today: `exitCode: (o) => (o.kind === "failure" ? codes[o.error.name] : undefin… |
 | C11:215 | `effect/Runtime#errorExitCode` | Q-C11-04 | Q-C11-04. Today: `const codes = { ConfigInvalid: 78, NotFound: 2 } as const` |
 | C11:216 | `effect/Runtime#getErrorExitCode` | Q-C11-04 | Q-C11-04. Today: `codes[o.error.name] ?? 1` |
 | C11:217 | `effect/Runtime#errorReported` | Q-C11-04 | Q-C11-04: "already printed" marker on errors? Today: print in one place only, the `runMain` default reporter, or pass `{ report: … |
 | C11:218 | `effect/Runtime#errorReported` | Q-C11-04 | Q-C11-04. Today: `await runMain(main, deps, { report: false })` after logging the failure yourself |
 | C11:219 | `effect/Runtime#getErrorReported` | Q-C11-04 | Q-C11-04. Today: no check; one reporter owns printing |
-| C14:44 | `effect/cli/CliError#userMessage` | Q-C11-04 | Q-C11-04 (same question). Today: `class DeployFailed extends Tagged("DeployFailed")<{ message: string }> {}` |
-| C14:45 | `effect/cli/CliError#userMessage` | Q-C11-04 | Q-C11-04. Today: the `message` field of your `Tagged` error |
+| C14:44 | `effect/cli/CliError#userMessage` | Q-C11-04 | Q-C11-04 (same question). Today: `class DeployFailed extends NamedError("DeployFailed")<{ message: string }> {}` |
+| C14:45 | `effect/cli/CliError#userMessage` | Q-C11-04 | Q-C11-04. Today: the `message` field of your `NamedError` error |
 | C14:46 | `effect/cli/CliError#getUserMessage` | Q-C11-04 | Q-C11-04. Today: `outcome.kind === "failure" ? outcome.error.message : "internal error"` on the `settle` shape |
 | C24:17 | `effect/observability/OtlpExporter#Flusher` | Q-C24-01 | Q-C24-01. Today: `await sdk.shutdown()` at exit; mid-run `await Promise.all([tracerProvider.forceFlush(), meterProvider.forceFlus… |
 | C30:38 | `effect/process/ChildProcessSpawner#ChildProcessSpawner` | Q-C30-01 | Q-C30-01. Today: a port in `deps`, `type Exec = (file: string, args: readonly string[]) => Op<{ stdout: string; stderr: string },… |
@@ -3319,13 +3324,13 @@ Link: Migration index, section "Runtime and entry point" (docs site; generated f
 | ID | Question | Recommended answer used here | Alternative |
 |---|---|---|---|
 | Q-API-adapter-node-01 | P03's unnumbered item: names of the `runMain` options. P01/C11: `{ exitCode? }`; P02/P03 page: `{ report?, onExit?: (outcome) => number }`; R5 D-25: `{ exitCode?: (outcome) => number, onExit?: () => Promise<void> }`; B-misc-01: `exitTimeoutMs` | `{ exitCode?, report?, onExit?, exitTimeoutMs?, signals? }`: `exitCode` maps to a code (R5), `onExit` is the last cleanup step (R5), `report` controls printing (P03, C11:217/218), `exitTimeoutMs` bounds `onExit` (Q-B-misc01-02) | Drop `report` and print nothing by default (apps print in `exitCode`), or fold it into `onExit` |
-| Q-API-adapter-node-02 | Export budget of a runtime adapter | 1 entry function + 1 named-defaults constant (CC-15) = 2, for all three runtime adapters | Defaults documented only, not exported (contradicts CC-15) |
+| Q-API-adapter-node-02 | Export budget of a runtime integration | 1 entry function + 1 named-defaults constant (CC-15) = 2, for all three runtime integrations | Defaults documented only, not exported (contradicts CC-15) |
 | Q-API-adapter-node-03 | Configurable signal list? | Yes, `signals` (default SIGINT, SIGTERM); SIGHUP, SIGQUIT, SIGBREAK allowed | Fixed list |
 | Q-API-adapter-node-04 | What does a second signal do? | Ends the process at once with 128 + n; a first signal during teardown is absorbed | Ignore further signals; or force after a deadline only |
 | Q-API-adapter-node-05 | Does `runMain` dispose the deps, and does a disposal error change the code? | Yes (abort → await → dispose, R5 Q-B-coreconc02-09); a disposal error turns 0 into 1 | Leave disposal to the app's `await using`; code from the op only |
 | Q-API-adapter-node-06 | Call `process.exit` after teardown? | No: set `process.exitCode`, let the loop drain; the second signal is the escape | Always `process.exit(code)` (drops buffered output on pipes) |
 | Q-API-adapter-node-07 | Q-C30-01 sub-question: a helper process for spawning (upstream proxy process) | No; plain `spawn`/`execFile`; `fork` a helper only after a measured stall (C34:115) | Ship a helper in a `labs` package |
-| Q-API-adapter-node-08 | Abort reason after a signal | `DOMException` `AbortError` with the signal in the message; the signal itself is in `ExitInfo.signal` | A `Tagged` `ShutdownRequested { signal }` export (+1 runtime export) |
+| Q-API-adapter-node-08 | Abort reason after a signal | `DOMException` `AbortError` with the signal in the message; the signal itself is in `ExitInfo.signal` | A `NamedError` `ShutdownRequested { signal }` export (+1 runtime export) |
 
 ### 8.3 Places where R5, conversion rows or finished batches disagree
 
@@ -3352,7 +3357,7 @@ Link: Migration index, section "Runtime and entry point" (docs site; generated f
 
 ## 10. Self-check (APISPEC.md)
 
-Run of `phase2/scripts/api-rtadapters/check.sh` (2026-11-30T12:06Z):
+Run of `phase2/scripts/api-rtadapters/check.sh` (2026-12-01T00:24Z):
 
 | Check | Result |
 |---|---|
@@ -3374,7 +3379,8 @@ Run of `phase2/scripts/api-rtadapters/check.sh` (2026-11-30T12:06Z):
 
 Versions checked (npm registry and installed declarations, scratch dir `/home/claude/scratch-rtadapters`): @types/node 24.19.4, @cloudflare/workers-types 5.20261129.1, @types/aws-lambda 8.10.164, wrangler 4.169.1 (registry only), hono 4.13.23, drizzle-orm 0.45.4, @opentelemetry/api 1.10.0, @opentelemetry/sdk-trace 3.1.1, @opentelemetry/sdk-node 0.301.2, close-with-grace 2.5.0. Licences: MIT, MIT OR Apache-2.0, Apache-2.0 (all permissive).
 
-<!-- FILE: phase2/api/adapter-orpc.md -->
+---
+<!-- file: phase2/api/adapter-orpc.md -->
 
 # API spec: `@better-effect/adapter-orpc`
 
@@ -3391,7 +3397,7 @@ Owns:
 - `clientOps` (beta): lifting an oRPC client into ops whose failures come from the contract's error map (⚑ D-56 option a / Q-C21-02).
 - `RpcUnavailable`: the default failure of a lifted call whose transport failed (⚑ Q-B-http03-06).
 
-Does not own: contracts (`@orpc/contract` `oc`), routers and middleware (`implement`, `os.use`), transports (`@orpc/server/fetch`, `/node`, `/websocket`, `/message-port`; `@orpc/client/fetch`, `/websocket`, `/message-port`), the OpenAPI document (`@orpc/openapi` `OpenAPIGenerator` with `toJsonSchema` from `@better-effect/schema`, docs recipe, ⚑ D-33), JSON-RPC 2.0 (recipe page "JSON-RPC: bring a library", ⚑ D-56 / Q-C27-02), the HTTP client for non-oRPC APIs (`fetch` recipe, ⚑ D-55), workflow platforms (C31: a hand-written contract in front of the platform client).
+Does not own: contracts (`@orpc/contract` `oc`), routers and middleware (`implement`, `os.use`), transports (`@orpc/server/fetch`, `/node`, `/websocket`, `/message-port`; `@orpc/client/fetch`, `/websocket`, `/message-port`), the OpenAPI document (`@orpc/openapi` `OpenAPIGenerator` with `jsonSchema` from `@better-effect/schema`, docs recipe, ⚑ D-33), JSON-RPC 2.0 (recipe page "JSON-RPC: bring a library", ⚑ D-56 / Q-C27-02), the HTTP client for non-oRPC APIs (`fetch` recipe, ⚑ D-55), workflow platforms (C31: a hand-written contract in front of the platform client).
 
 ## 2. Public surface
 
@@ -3401,7 +3407,7 @@ Runtime exports: **3** (budget: 2 functions per ⚑ D-54 / D-56, +1 failure clas
 |---|---|---|---|---|---|
 | `opHandler(make, { deps, failures })` | function | Op → oRPC `ProcedureHandler`; failures → defined errors by `name`; defects → generic internal error | stable candidate (⚑ D-54) | 16 rows (C02:15, C02:17, C21:22, C21:24, C21:25, C21:186 ⚑, C21:229, C27:1, C27:6, C27:54, C27:55, C27:59, C27:177, C27:195, C31:93, C31:94; plus C30:378, C34:63 as module-level rows; §7) | S-orpc-01..08 |
 | `clientOps(client, { failures, toFailure? })` | function | oRPC client → same-shaped object of op factories; defined errors → typed failures; transport → `RpcUnavailable` | **beta** (⚑ D-56 option a) | 12 rows (C01:156 ⚑, C21:34, C21:35, C21:45 ⚑, C21:187, C27:179, C27:180, C27:183, C27:184 ⚑, C27:187, C27:190, C27:219; §7) | S-orpc-09..13 |
-| `RpcUnavailable` | class (`Tagged`) | transport failure of a lifted call: `{ procedure, cause }` | beta (⚑ Q-B-http03-06) | — | B-clientOps-http03-02, B-clientOps-http03-06 |
+| `RpcUnavailable` | class (`NamedError`) | transport failure of a lifted call: `{ procedure, cause }` | beta (⚑ Q-B-http03-06) | — | B-clientOps-http03-02, B-clientOps-http03-06 |
 | `ProcedureFailures<E, M>`, `ProcedureFailureEntry<F, M>`, `CodeFor<F, M>`, `WireFields<F>`, `ErrorDataInput<Item>` | types | exact record from `name` to a declared code (checked against the code's `data` schema) or a mapper | stable candidate | — | B-opHandler-http03-03 |
 | `ProcedureDeps<R, C>`, `OpHandlerOptions<E, R, C, M>` | types | deps per call `(signal, context)`; options of `opHandler` | stable candidate | — | — |
 | `StreamEnd<E>` | type | return value of a streaming generator: nothing, or `err(failure)` (⚑ Q-API-adapter-orpc-02) | beta | C27:68 ⚑ | B-opHandler-http03-09 |
@@ -3428,9 +3434,9 @@ export declare function clientOps<C extends object, const M extends ClientFailur
   client: C, options: ClientOpsOptions<C, M, U> & { readonly toFailure: (cause: unknown, procedure: string) => U },
 ): ClientOps<C, M, U>;
 
-export declare class RpcUnavailable extends Error implements TaggedError<'RpcUnavailable'> {
+export declare class RpcUnavailable extends Error implements NamedError<'RpcUnavailable'> {
   constructor(fields: { readonly procedure: string; readonly cause: unknown });
-  readonly procedure: string; readonly cause: unknown; /* name, name, toJSON as every Tagged */
+  readonly procedure: string; readonly cause: unknown; /* name, name, toJSON as every NamedError */
 }
 ```
 
@@ -3454,7 +3460,7 @@ Type-check: see adapter-hono §3 (0 errors, TypeScript 7.0.2 and 5.9.3, `--stric
 - **S-orpc-05 Abort.** When the client aborts the request, or a WebSocket or MessagePort peer closes, oRPC aborts the per-call `signal`; the op ends `aborted`, its cleanup runs exactly once, `failures` is not consulted, and `opHandler` rethrows `signal.reason`. Each connection's calls are aborted independently, in close order; an app close hook that never returns does not stop other connections' aborts (oRPC peer behaviour, ⚑ Q-B-http03-07, to pin in CC-16). Tests: B-opHandler-http03-04, B-opHandler-http03-07.
 - **S-orpc-06 Streaming procedures (⚑ D-56 option a, ⚑ D-06).** An op whose value is an async iterable answers as an oRPC event iterator (`text/event-stream` over HTTP): items are written as produced, reading is pull-driven with the platform's small buffer (a client that reads nothing stops the producer far before it is exhausted; no buffer option, ⚑ Q-B-http03-08), and keep-alive comments are oRPC's option. Failures before the op returns the iterable are typed (S-orpc-02). After that, items are plain values (streams carry no `E`); an expected failure after the first item is either an item of the declared item type (a `kind` union or a `Result` the app puts in its schema) or the generator's **return value** `err(failure)`, which `opHandler` maps through the same `failures` record and sends as one terminal defined error event (⚑ Q-API-adapter-orpc-02). A throw from the iterable is a defect: one terminal generic error event with public fields only, no stack and no cause (⚑ Q-B-http02-06). When the client stops reading, `return()` is called on the iterable so its cleanup runs once. The iterable owns its resources the same way as a streamed HTTP body: acquired inside the generator (`await using` there), or moved in as an `AsyncDisposableStack` by the op, because the op's own disposers run when it returns the iterable (S-http-08, ⚑ Q-API-adapter-http-01; Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): no scope outlives the op in either exit mode). NDJSON is not an oRPC format: recipe (⚑ Q-B-http02-05). Tests: B-HttpApiBuilder-http02-07, B-HttpApiBuilder-http02-08, B-opHandler-http03-08, B-opHandler-http03-09.
 - **S-orpc-07 Input validation is the contract's.** oRPC validates `input` against the contract schema before calling the handler; an invalid input is oRPC's `BAD_REQUEST` with the validator's issues on its `ValidationError` cause, and the op never starts. That failure is not a `ParseError` and is not in `failures` (⚑ Q-API-adapter-orpc-01). `ParseError` appears in `failures` only when the op decodes something itself (S-http-05). All issues are kept because Standard Schema validators return their full issue list (⚑ Q-B-http02-07). Tests: B-HttpApiBuilder-http02-01.
-- **S-orpc-08 Duplicate method and path.** `opHandler` sees one procedure and cannot detect two procedures with the same method and path; the documented guard is an app-owned test over the generated OpenAPI document (⚑ Q-B-http03-05 adopted; ⚑ Q-B-http02-10's "adapter refuses at startup" is not adopted, Q-API-adapter-orpc-05). Tests: B-HttpApiBuilder-http02-17, B-OpenApi-http03-02.
+- **S-orpc-08 Duplicate method and path.** `opHandler` sees one procedure and cannot detect two procedures with the same method and path; the documented guard is an app-owned test over the generated OpenAPI document (⚑ Q-B-http03-05 adopted; ⚑ Q-B-http02-10's "integration refuses at startup" is not adopted, Q-API-adapter-orpc-05). Tests: B-HttpApiBuilder-http02-17, B-OpenApi-http03-02.
 
 ### Client: `clientOps` (beta)
 
@@ -3478,7 +3484,7 @@ Type-check: see adapter-hono §3 (0 errors, TypeScript 7.0.2 and 5.9.3, `--stric
 | B-HttpApiClient-http02-03 | URL building is `OpenAPILink` and platform `URL`. |
 | B-HttpApiClient-http02-06 | SSE parsing and size limits are oRPC's / the parser library's. |
 | B-HttpApi-http02-01, B-HttpApi-http02-02 | Contracts are plain objects (`@orpc/contract`); OpenAPI metadata is generator options. |
-| B-OpenApi-http03-01, B-OpenApi-http03-03 | Docs recipe "HTTP APIs: contract first with oRPC" with `toJsonSchema` from `@better-effect/schema` (⚑ D-33, Q-B-http03-04). |
+| B-OpenApi-http03-01, B-OpenApi-http03-03 | Docs recipe "HTTP APIs: contract first with oRPC" with `jsonSchema` from `@better-effect/schema` (⚑ D-33, Q-B-http03-04). |
 | B-HttpApiBuilder-http02-20 | Server-span redaction: instrumentation (S-http-10). |
 | B-HttpApiBuilder-http02-17, B-OpenApi-http03-02 | Cited by S-orpc-08 as an app-owned test, not package code. |
 
@@ -3487,7 +3493,7 @@ Type-check: see adapter-hono §3 (0 errors, TypeScript 7.0.2 and 5.9.3, `--stric
 | Tag | Fields | When | Wire (`toJSON`) |
 |---|---|---|---|
 | `RpcUnavailable` (beta) | `procedure: string`, `cause: unknown` | a lifted call's transport failed (S-orpc-09) | `{ name, procedure, message }`; `cause` never |
-| app `Tagged` failures | app fields | built by `clientOps` `failures` mappers from defined errors | app's |
+| app `NamedError` failures | app fields | built by `clientOps` `failures` mappers from defined errors | app's |
 | `ParseError` (schema) | `issues`, `message` | only when the op decodes something itself | `{ name, issues, message }` |
 
 Server side: oRPC's own `ORPCError` codes are the wire vocabulary; better-effect adds none.
@@ -3498,15 +3504,15 @@ Server side: oRPC's own `ORPCError` codes are the wire vocabulary; better-effect
 // 1. Contract and server: each procedure is an op; failures by tag.
 import { oc } from '@orpc/contract';
 import { implement } from '@orpc/server';
-import * as v from 'valibot';
+import * as z from 'zod/mini';
 import { opHandler } from '@better-effect/adapter-orpc';
 
 export const contract = {
   users: {
     get: oc.route({ method: 'GET', path: '/users/{id}' })
-      .input(v.object({ id: v.string() }))
-      .output(v.object({ id: v.string(), name: v.string() }))
-      .errors({ NOT_FOUND: { status: 404, data: v.object({ id: v.string() }) }, TOO_MANY_REQUESTS: {} }),
+      .input(z.object({ id: z.string() }))
+      .output(z.object({ id: z.string(), name: z.string() }))
+      .errors({ NOT_FOUND: { status: 404, data: z.object({ id: z.string() }) }, TOO_MANY_REQUESTS: {} }),
   },
 };
 
@@ -3545,7 +3551,7 @@ const profile = op<{ errors: UserNotFound | RateLimited | RpcUnavailable }>("pro
 ```ts
 // 3. Retries on the transport failure only; spans by name.
 import { retry, exponential } from '@better-effect/schedule';
-import { traced } from '@better-effect/otel';
+import { traced } from '@better-effect/opentelemetry';
 const getUserOp = traced('users.get', retry(api.users.get({ id }), {
   times: 3,                                           // ⚑ D-52: retries, not runs
   policy: exponential({ base: 100 }),
@@ -3574,110 +3580,110 @@ if (outcome.kind === 'defect') report(outcome.defect);
 
 ## 7. Migration map
 
-Generated by `/home/claude/scratch-adapters/gen/migmap.mjs` from `ledger/conv-*.jsonl`. Rows: 100 (naming this package or its exports: 24; open rows waiting on D-54/D-56: 7; framework rows of the area served under this adapter: 69).
+Generated by `/home/claude/scratch-adapters/gen/migmap.mjs` from `ledger/conv-*.jsonl`. Rows: 100 (naming this package or its exports: 24; open rows waiting on D-54/D-56: 7; framework rows of the area served under this integration: 69).
 
 | Ledger ref | Upstream export | Disposition | better-effect |
 |---|---|---|---|
 | C01:156 | `ai-docs/51_http-server/10_basics#ApiClient` | open | `clientOps` (beta) ⚑ D-56 |
-| C02:2 | `ai-docs/51_http-server/fixtures/api/Users` | adapter | this package as a whole (module-level row) |
-| C02:15 | `ai-docs/51_http-server/fixtures/server/Users/http#UsersApiHandlersNoDeps` | adapter | `opHandler` |
-| C02:17 | `ai-docs/51_http-server/fixtures/server/Users/http` | adapter | `opHandler` |
-| C21:1 | `effect/http-api/HttpApi` | adapter | this package as a whole (module-level row) |
-| C21:3 | `effect/http-api/HttpApi#HttpApi` | adapter | framework (no export) |
-| C21:6 | `effect/http-api/HttpApi#make` | adapter | framework (no export) |
-| C21:22 | `effect/http-api/HttpApiBuilder` | adapter | `opRoute` / `opHandler` |
-| C21:24 | `effect/http-api/HttpApiBuilder#group` | adapter | `opHandler` |
-| C21:25 | `effect/http-api/HttpApiBuilder#handler` | adapter | `opHandler` |
-| C21:28 | `effect/http-api/HttpApiBuilder#Handlers` | adapter | framework (no export) |
-| C21:34 | `effect/http-api/HttpApiClient` | adapter | `clientOps` (beta) |
-| C21:35 | `effect/http-api/HttpApiClient#Client` | adapter | `clientOps` (beta) |
+| C02:2 | `ai-docs/51_http-server/fixtures/api/Users` | integration | this package as a whole (module-level row) |
+| C02:15 | `ai-docs/51_http-server/fixtures/server/Users/http#UsersApiHandlersNoDeps` | integration | `opHandler` |
+| C02:17 | `ai-docs/51_http-server/fixtures/server/Users/http` | integration | `opHandler` |
+| C21:1 | `effect/http-api/HttpApi` | integration | this package as a whole (module-level row) |
+| C21:3 | `effect/http-api/HttpApi#HttpApi` | integration | framework (no export) |
+| C21:6 | `effect/http-api/HttpApi#make` | integration | framework (no export) |
+| C21:22 | `effect/http-api/HttpApiBuilder` | integration | `opRoute` / `opHandler` |
+| C21:24 | `effect/http-api/HttpApiBuilder#group` | integration | `opHandler` |
+| C21:25 | `effect/http-api/HttpApiBuilder#handler` | integration | `opHandler` |
+| C21:28 | `effect/http-api/HttpApiBuilder#Handlers` | integration | framework (no export) |
+| C21:34 | `effect/http-api/HttpApiClient` | integration | `clientOps` (beta) |
+| C21:35 | `effect/http-api/HttpApiClient#Client` | integration | `clientOps` (beta) |
 | C21:45 | `effect/http-api/HttpApiClient#make` | open | `clientOps` (beta) ⚑ D-56 |
-| C21:62 | `effect/http-api/HttpApiSchema#status` | adapter | framework (no export) |
-| C21:75 | `effect/http-api/HttpApiSchema#StreamSse` | adapter | framework (no export) |
-| C21:141 | `effect/http-api/HttpApiTest` | adapter | framework (no export) |
-| C21:142 | `effect/http-api/HttpApiTest#groups` | adapter | framework (no export) |
-| C21:184 | `effect/http-api/index` | adapter | this package as a whole (module-level row) |
-| C21:185 | `effect/http-api/index#HttpApi` | adapter | framework (no export) |
+| C21:62 | `effect/http-api/HttpApiSchema#status` | integration | framework (no export) |
+| C21:75 | `effect/http-api/HttpApiSchema#StreamSse` | integration | framework (no export) |
+| C21:141 | `effect/http-api/HttpApiTest` | integration | framework (no export) |
+| C21:142 | `effect/http-api/HttpApiTest#groups` | integration | framework (no export) |
+| C21:184 | `effect/http-api/index` | integration | this package as a whole (module-level row) |
+| C21:185 | `effect/http-api/index#HttpApi` | integration | framework (no export) |
 | C21:186 | `effect/http-api/index#HttpApiBuilder` | open | `opRoute` / `opHandler` ⚑ D-54 |
-| C21:187 | `effect/http-api/index#HttpApiClient` | adapter | `clientOps` (beta) |
-| C21:188 | `effect/http-api/index#HttpApiEndpoint` | adapter | framework (no export) |
-| C21:191 | `effect/http-api/index#HttpApiMiddleware` | adapter | framework (no export) |
-| C21:196 | `effect/http-api/index#HttpApiTest` | adapter | framework (no export) |
-| C21:198 | `effect/http-api/HttpApiEndpoint` | adapter | this package as a whole (module-level row) |
-| C21:201 | `effect/http-api/HttpApiEndpoint#HttpApiEndpoint` | adapter | framework (no export) |
-| C21:221 | `effect/http-api/HttpApiEndpoint#Request` | adapter | framework (no export) |
-| C21:229 | `effect/http-api/HttpApiEndpoint#Handler` | adapter | `opHandler` |
-| C21:242 | `effect/http-api/HttpApiEndpoint#AddPrefix` | adapter | framework (no export) |
-| C21:243 | `effect/http-api/HttpApiEndpoint#AddMiddleware` | adapter | framework (no export) |
-| C21:251 | `effect/http-api/HttpApiEndpoint#make` | adapter | framework (no export) |
-| C21:252 | `effect/http-api/HttpApiEndpoint#get` | adapter | framework (no export) |
-| C21:254 | `effect/http-api/HttpApiEndpoint#post` | adapter | framework (no export) |
-| C21:255 | `effect/http-api/HttpApiEndpoint#put` | adapter | framework (no export) |
-| C21:256 | `effect/http-api/HttpApiEndpoint#patch` | adapter | framework (no export) |
-| C21:257 | `effect/http-api/HttpApiEndpoint#delete` | adapter | framework (no export) |
-| C21:258 | `effect/http-api/HttpApiEndpoint#head` | adapter | framework (no export) |
-| C21:302 | `effect/http-api/HttpApiGroup` | adapter | framework (no export) |
-| C21:304 | `effect/http-api/HttpApiGroup#HttpApiGroup` | adapter | framework (no export) |
-| C21:320 | `effect/http-api/HttpApiGroup#AddPrefix` | adapter | framework (no export) |
-| C21:321 | `effect/http-api/HttpApiGroup#AddMiddleware` | adapter | framework (no export) |
-| C21:322 | `effect/http-api/HttpApiGroup#make` | adapter | framework (no export) |
-| C21:323 | `effect/http-api/HttpApiMiddleware` | adapter | framework (no export) |
-| C21:342 | `effect/http-api/HttpApiMiddleware#Service` | adapter | framework (no export) |
-| C27:1 | `effect/rpc/Rpc` | adapter | `opHandler` |
-| C27:4 | `effect/rpc/Rpc#Rpc` | adapter | framework (no export) |
-| C27:6 | `effect/rpc/Rpc#Handler` | adapter | `opHandler` |
-| C27:28 | `effect/rpc/Rpc#AddError` | adapter | framework (no export) |
-| C27:29 | `effect/rpc/Rpc#AddMiddleware` | adapter | framework (no export) |
-| C27:40 | `effect/rpc/Rpc#make` | adapter | framework (no export) |
+| C21:187 | `effect/http-api/index#HttpApiClient` | integration | `clientOps` (beta) |
+| C21:188 | `effect/http-api/index#HttpApiEndpoint` | integration | framework (no export) |
+| C21:191 | `effect/http-api/index#HttpApiMiddleware` | integration | framework (no export) |
+| C21:196 | `effect/http-api/index#HttpApiTest` | integration | framework (no export) |
+| C21:198 | `effect/http-api/HttpApiEndpoint` | integration | this package as a whole (module-level row) |
+| C21:201 | `effect/http-api/HttpApiEndpoint#HttpApiEndpoint` | integration | framework (no export) |
+| C21:221 | `effect/http-api/HttpApiEndpoint#Request` | integration | framework (no export) |
+| C21:229 | `effect/http-api/HttpApiEndpoint#Handler` | integration | `opHandler` |
+| C21:242 | `effect/http-api/HttpApiEndpoint#AddPrefix` | integration | framework (no export) |
+| C21:243 | `effect/http-api/HttpApiEndpoint#AddMiddleware` | integration | framework (no export) |
+| C21:251 | `effect/http-api/HttpApiEndpoint#make` | integration | framework (no export) |
+| C21:252 | `effect/http-api/HttpApiEndpoint#get` | integration | framework (no export) |
+| C21:254 | `effect/http-api/HttpApiEndpoint#post` | integration | framework (no export) |
+| C21:255 | `effect/http-api/HttpApiEndpoint#put` | integration | framework (no export) |
+| C21:256 | `effect/http-api/HttpApiEndpoint#patch` | integration | framework (no export) |
+| C21:257 | `effect/http-api/HttpApiEndpoint#delete` | integration | framework (no export) |
+| C21:258 | `effect/http-api/HttpApiEndpoint#head` | integration | framework (no export) |
+| C21:302 | `effect/http-api/HttpApiGroup` | integration | framework (no export) |
+| C21:304 | `effect/http-api/HttpApiGroup#HttpApiGroup` | integration | framework (no export) |
+| C21:320 | `effect/http-api/HttpApiGroup#AddPrefix` | integration | framework (no export) |
+| C21:321 | `effect/http-api/HttpApiGroup#AddMiddleware` | integration | framework (no export) |
+| C21:322 | `effect/http-api/HttpApiGroup#make` | integration | framework (no export) |
+| C21:323 | `effect/http-api/HttpApiMiddleware` | integration | framework (no export) |
+| C21:342 | `effect/http-api/HttpApiMiddleware#Service` | integration | framework (no export) |
+| C27:1 | `effect/rpc/Rpc` | integration | `opHandler` |
+| C27:4 | `effect/rpc/Rpc#Rpc` | integration | framework (no export) |
+| C27:6 | `effect/rpc/Rpc#Handler` | integration | `opHandler` |
+| C27:28 | `effect/rpc/Rpc#AddError` | integration | framework (no export) |
+| C27:29 | `effect/rpc/Rpc#AddMiddleware` | integration | framework (no export) |
+| C27:40 | `effect/rpc/Rpc#make` | integration | framework (no export) |
 | C27:54 | `effect/rpc/Rpc#uninterruptible` | core | `opHandler` |
-| C27:55 | `effect/rpc/RpcGroup` | adapter | `opHandler` |
-| C27:58 | `effect/rpc/RpcGroup#HandlersFrom` | adapter | framework (no export) |
-| C27:59 | `effect/rpc/RpcGroup#HandlerFrom` | adapter | `opHandler` |
-| C27:64 | `effect/rpc/RpcSchema` | adapter | framework (no export) |
-| C27:66 | `effect/rpc/RpcSchema#getStreamSchemas` | adapter | framework (no export) |
+| C27:55 | `effect/rpc/RpcGroup` | integration | `opHandler` |
+| C27:58 | `effect/rpc/RpcGroup#HandlersFrom` | integration | framework (no export) |
+| C27:59 | `effect/rpc/RpcGroup#HandlerFrom` | integration | `opHandler` |
+| C27:64 | `effect/rpc/RpcSchema` | integration | framework (no export) |
+| C27:66 | `effect/rpc/RpcSchema#getStreamSchemas` | integration | framework (no export) |
 | C27:68 | `effect/rpc/RpcSchema#Stream` | open | recipe / async-iterable result ⚑ D-56 |
-| C27:73 | `effect/rpc/RpcTest` | adapter | framework (no export) |
-| C27:74 | `effect/rpc/RpcTest#makeClient` | adapter | framework (no export) |
-| C27:84 | `effect/rpc/RpcSerialization` | adapter | framework (no export) |
-| C27:86 | `effect/rpc/RpcSerialization#RpcSerialization` | adapter | framework (no export) |
+| C27:73 | `effect/rpc/RpcTest` | integration | framework (no export) |
+| C27:74 | `effect/rpc/RpcTest#makeClient` | integration | framework (no export) |
+| C27:84 | `effect/rpc/RpcSerialization` | integration | framework (no export) |
+| C27:86 | `effect/rpc/RpcSerialization#RpcSerialization` | integration | framework (no export) |
 | C27:94 | `effect/rpc/RpcSerialization#jsonRpc` | open | recipe / async-iterable result ⚑ D-56 |
 | C27:157 | `effect/rpc/OpenRpc#fromRpcGroup` | open | recipe / async-iterable result ⚑ D-56 |
-| C27:158 | `effect/rpc/RpcMiddleware` | adapter | framework (no export) |
-| C27:161 | `effect/rpc/RpcMiddleware#RpcMiddleware` | adapter | framework (no export) |
-| C27:171 | `effect/rpc/RpcMiddleware#ErrorSchema` | adapter | framework (no export) |
-| C27:177 | `effect/rpc/RpcMiddleware#Service` | adapter | `opHandler` |
-| C27:179 | `effect/rpc/RpcClient` | adapter | `clientOps` (beta) |
-| C27:180 | `effect/rpc/RpcClient#RpcClient` | adapter | `clientOps` (beta) |
-| C27:183 | `effect/rpc/RpcClient#makeNoSerialization` | adapter | `clientOps` (beta) |
+| C27:158 | `effect/rpc/RpcMiddleware` | integration | framework (no export) |
+| C27:161 | `effect/rpc/RpcMiddleware#RpcMiddleware` | integration | framework (no export) |
+| C27:171 | `effect/rpc/RpcMiddleware#ErrorSchema` | integration | framework (no export) |
+| C27:177 | `effect/rpc/RpcMiddleware#Service` | integration | `opHandler` |
+| C27:179 | `effect/rpc/RpcClient` | integration | `clientOps` (beta) |
+| C27:180 | `effect/rpc/RpcClient#RpcClient` | integration | `clientOps` (beta) |
+| C27:183 | `effect/rpc/RpcClient#makeNoSerialization` | integration | `clientOps` (beta) |
 | C27:184 | `effect/rpc/RpcClient#make` | open | `clientOps` (beta) ⚑ D-56 |
-| C27:187 | `effect/rpc/RpcClient#Protocol` | adapter | `clientOps` (beta) |
-| C27:190 | `effect/rpc/RpcClient#makeProtocolSocket` | adapter | `clientOps` (beta) |
-| C27:195 | `effect/rpc/RpcServer` | adapter | `opHandler` |
-| C27:197 | `effect/rpc/RpcServer#makeNoSerialization` | adapter | framework (no export) |
-| C27:198 | `effect/rpc/RpcServer#make` | adapter | framework (no export) |
-| C27:201 | `effect/rpc/RpcServer#Protocol` | adapter | framework (no export) |
-| C27:204 | `effect/rpc/RpcServer#makeProtocolWithHttpEffectWebsocket` | adapter | framework (no export) |
-| C27:211 | `effect/rpc/RpcServer#toHttpEffectWebsocket` | adapter | framework (no export) |
-| C27:214 | `effect/rpc/RpcServer#makeProtocolWorkerRunner` | adapter | framework (no export) |
-| C27:216 | `effect/rpc/index` | adapter | this package as a whole (module-level row) |
-| C27:218 | `effect/rpc/index#Rpc` | adapter | framework (no export) |
-| C27:219 | `effect/rpc/index#RpcClient` | adapter | `clientOps` (beta) |
-| C27:221 | `effect/rpc/index#RpcGroup` | adapter | framework (no export) |
-| C27:223 | `effect/rpc/index#RpcMiddleware` | adapter | framework (no export) |
-| C27:224 | `effect/rpc/index#RpcSchema` | adapter | framework (no export) |
-| C27:225 | `effect/rpc/index#RpcSerialization` | adapter | framework (no export) |
-| C27:226 | `effect/rpc/index#RpcServer` | adapter | framework (no export) |
-| C27:227 | `effect/rpc/index#RpcTest` | adapter | framework (no export) |
-| C30:378 | `effect/workers/WorkerRunner#WorkerRunnerPlatform` | adapter | this package as a whole (module-level row) |
-| C31:50 | `effect/workflow/index#WorkflowProxy` | adapter | framework (no export) |
-| C31:51 | `effect/workflow/index#WorkflowProxyServer` | adapter | framework (no export) |
-| C31:88 | `effect/workflow/WorkflowProxy` | adapter | this package as a whole (module-level row) |
-| C31:89 | `effect/workflow/WorkflowProxy#toRpcGroup` | adapter | framework (no export) |
-| C31:91 | `effect/workflow/WorkflowProxy#toHttpApiGroup` | adapter | framework (no export) |
-| C31:93 | `effect/workflow/WorkflowProxyServer` | adapter | `opHandler` |
-| C31:94 | `effect/workflow/WorkflowProxyServer#layerHttpApi` | adapter | `opHandler` |
-| C31:95 | `effect/workflow/WorkflowProxyServer#layerRpcHandlers` | adapter | framework (no export) |
-| C34:63 | `platform/deno/DenoWorkerRunner#layerMessagePort` | adapter | this package as a whole (module-level row) |
+| C27:187 | `effect/rpc/RpcClient#Protocol` | integration | `clientOps` (beta) |
+| C27:190 | `effect/rpc/RpcClient#makeProtocolSocket` | integration | `clientOps` (beta) |
+| C27:195 | `effect/rpc/RpcServer` | integration | `opHandler` |
+| C27:197 | `effect/rpc/RpcServer#makeNoSerialization` | integration | framework (no export) |
+| C27:198 | `effect/rpc/RpcServer#make` | integration | framework (no export) |
+| C27:201 | `effect/rpc/RpcServer#Protocol` | integration | framework (no export) |
+| C27:204 | `effect/rpc/RpcServer#makeProtocolWithHttpEffectWebsocket` | integration | framework (no export) |
+| C27:211 | `effect/rpc/RpcServer#toHttpEffectWebsocket` | integration | framework (no export) |
+| C27:214 | `effect/rpc/RpcServer#makeProtocolWorkerRunner` | integration | framework (no export) |
+| C27:216 | `effect/rpc/index` | integration | this package as a whole (module-level row) |
+| C27:218 | `effect/rpc/index#Rpc` | integration | framework (no export) |
+| C27:219 | `effect/rpc/index#RpcClient` | integration | `clientOps` (beta) |
+| C27:221 | `effect/rpc/index#RpcGroup` | integration | framework (no export) |
+| C27:223 | `effect/rpc/index#RpcMiddleware` | integration | framework (no export) |
+| C27:224 | `effect/rpc/index#RpcSchema` | integration | framework (no export) |
+| C27:225 | `effect/rpc/index#RpcSerialization` | integration | framework (no export) |
+| C27:226 | `effect/rpc/index#RpcServer` | integration | framework (no export) |
+| C27:227 | `effect/rpc/index#RpcTest` | integration | framework (no export) |
+| C30:378 | `effect/workers/WorkerRunner#WorkerRunnerPlatform` | integration | this package as a whole (module-level row) |
+| C31:50 | `effect/workflow/index#WorkflowProxy` | integration | framework (no export) |
+| C31:51 | `effect/workflow/index#WorkflowProxyServer` | integration | framework (no export) |
+| C31:88 | `effect/workflow/WorkflowProxy` | integration | this package as a whole (module-level row) |
+| C31:89 | `effect/workflow/WorkflowProxy#toRpcGroup` | integration | framework (no export) |
+| C31:91 | `effect/workflow/WorkflowProxy#toHttpApiGroup` | integration | framework (no export) |
+| C31:93 | `effect/workflow/WorkflowProxyServer` | integration | `opHandler` |
+| C31:94 | `effect/workflow/WorkflowProxyServer#layerHttpApi` | integration | `opHandler` |
+| C31:95 | `effect/workflow/WorkflowProxyServer#layerRpcHandlers` | integration | framework (no export) |
+| C34:63 | `platform/deno/DenoWorkerRunner#layerMessagePort` | integration | this package as a whole (module-level row) |
 
 ## 8. Open questions affecting this package
 
@@ -3686,9 +3692,9 @@ Generated by `/home/claude/scratch-adapters/gen/migmap.mjs` from `ledger/conv-*.
 | ⚑ D-54 / Q-C21-01 | `opHandler(make, { deps, failures })`, exhaustive | Option c: hand-written handlers with `run` per procedure. |
 | ⚑ D-56 / Q-C21-02 | `clientOps` ships as beta | Option b removes `clientOps` and `RpcUnavailable` (one export left). |
 | ⚑ D-56 / Q-C27-01 | streaming procedure = op returning an async iterable | — |
-| ⚑ D-56 / Q-C27-02 | JSON-RPC is a recipe page; its own conformance tests live with the docs (⚑ Q-B-http03-10) | Option c adds an adapter (fails D-14 test 2). |
+| ⚑ D-56 / Q-C27-02 | JSON-RPC is a recipe page; its own conformance tests live with the docs (⚑ Q-B-http03-10) | Option c adds an integration (fails D-14 test 2). |
 | ⚑ D-06 (user-owned) | streams carry no `E` | If streams carry `E`, S-orpc-06 and S-orpc-11 type the error on the stream instead of `Result` items and generator return values. |
-| ⚑ D-14 (user-owned) | oRPC adapter exists (G2 §5.1) | — |
+| ⚑ D-14 (user-owned) | oRPC integration exists (G2 §5.1) | — |
 | ⚑ Q-B-http03-06 | ship `RpcUnavailable` and `toFailure` | Apps declare their own transport failure (`toFailure` becomes required). |
 | Q-API-adapter-orpc-01 | contract input validation stays oRPC's `BAD_REQUEST`; not mapped as `ParseError` | `opHandler` could translate oRPC `ValidationError` into `ParseError` with paths prefixed `['input', …]`, adding it to `failures`. |
 | Q-API-adapter-orpc-02 | a streaming generator ends with an expected failure by returning `err(f)` | Alternative: items typed `T \| Err<F>` detected at run time (ambiguous for item types with an `ok` field). |
@@ -3707,49 +3713,50 @@ Generated by `/home/claude/scratch-adapters/gen/migmap.mjs` from `ledger/conv-*.
 6. A code shorthand sends every own field of the failure as `data`; declare a mapper for failures with internal fields. Source type: our analysis.
 7. Shared items: adapter-http.md §E. Source type: shared section.
 
-<!-- FILE: phase2/api/adapter-sql-common.md -->
+---
+<!-- file: phase2/api/adapter-sql-common.md -->
 
-# API spec: SQL adapters, shared contract (`@better-effect/adapter-kysely`, `@better-effect/adapter-drizzle`)
+# API spec: SQL integrations, shared contract (`@better-effect/adapter-kysely`, `@better-effect/adapter-drizzle`)
 
 > **Superseded by DL-05 → recipe.** We ship no `@better-effect/adapter-*` packages (D1 DL-05, decided 29 Nov 2026). The content of this spec is kept as the **draft of a recipe**: user-owned airlock code that is copied into the project's `airlocks/` folder from the docs and the agent guide. Recipe: R-01 Postgres classifier, `airlocks/pg.ts`, R-02 MySQL classifier, `airlocks/mysql.ts`, R-03 SQLite classifier, `airlocks/sqlite.ts` (`phase3/recipes-plan.md` §2, §4, §5). Read every "package", "export" and "adapter" below as "recipe module", "recipe function" and "airlock". The declarations still type-check against core as it is after the propagation pass of 29 Nov evening: `run` never rejects and resolves to ok, failure, defect or aborted (DL-27); a one-off outside call is an inline `airlock({ classify })` (DL-29); scopes state `onExit`, default `'abort'` (DL-28); `wire` is lazy (DL-32). Sentences below that describe a handler "rejecting as the throwing runner does" describe the recipe's own choice to throw at the platform edge, not a core function. Behaviour questions that the package answered stay open as recipe content. Pass 4 (30 Nov): the draft follows the voice decisions: one result type with four kinds and `unwrap` at an edge that has to throw (DL-62), `errors` (DL-46), failures told apart by `name` (DL-58), ops named at definition (DL-50), the process-main callback `onShutdown` (DL-55), recipes importing the user's shared `policies` module (DL-42). "adapter" is a banned word in our API, docs and agent guide (DL-51): in this file it survives only as the name of the superseded package and in the file name.
 
-Draft 2026-11-29. Phase 2 step 2 (APISPEC.md). This file is the section both SQL adapter specs share: the transaction and query contract, the failure catalogue and the driver-error classifier. The package specs are `adapter-kysely.md` and `adapter-drizzle.md`; each lists its own surface, its builder-specific rules (S-kysely-nn, S-drizzle-nn), examples and migration map, and points here for S-sql-nn. Declarations: `phase2/api/adapter-sql-common.d.ts` (shared), `adapter-kysely.d.ts`, `adapter-drizzle.d.ts`. Type fixtures: `adapter-sql.typetest.ts`. Examples: `adapter-sql.examples.ts`. Builder of the generated parts (§7, §10): `phase2/scripts/api-sql/build.mjs`.
+Draft 2026-11-29. Phase 2 step 2 (APISPEC.md). This file is the section both SQL integration specs share: the transaction and query contract, the failure catalogue and the driver-error classifier. The package specs are `adapter-kysely.md` and `adapter-drizzle.md`; each lists its own surface, its builder-specific rules (S-kysely-nn, S-drizzle-nn), examples and migration map, and points here for S-sql-nn. Declarations: `phase2/api/adapter-sql-common.d.ts` (shared), `adapter-kysely.d.ts`, `adapter-drizzle.d.ts`. Type fixtures: `adapter-sql.typetest.ts`. Examples: `adapter-sql.examples.ts`. Builder of the generated parts (§7, §10): `phase2/scripts/api-sql/build.mjs`.
 
-**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. User-owned ones are flagged as such: whether the SQL adapters ship helpers at all is ⚑ D-14 / Q-C29-01 (user-owned, recommended: yes, the adapters are already in G2 §5.1), and reactive queries are ⚑ D-27 / Q-C26-03 (user-owned). Questions this spec had to add are Q-API-sql-nn (§8.2). Decided by the user on 29 Nov and used as decided: npm scope `@better-effect/*`; Q-API-core-04 re-decided 29 Nov evening: abort (DL-28). Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through). The design docs, `core.d.ts` and the other package specs were not edited (needs and conflicts: §8.4).
+**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. User-owned ones are flagged as such: whether the SQL integrations ship helpers at all is ⚑ D-14 / Q-C29-01 (user-owned, recommended: yes, the integrations are already in G2 §5.1), and reactive queries are ⚑ D-27 / Q-C26-03 (user-owned). Questions this spec had to add are Q-API-sql-nn (§8.2). Decided by the user on 29 Nov and used as decided: npm scope `@better-effect/*`; Q-API-core-04 re-decided 29 Nov evening: abort (DL-28). Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through). The design docs, `core.d.ts` and the other package specs were not edited (needs and conflicts: §8.4).
 
 Clean room (C-05, ST-46): every statement is written in our own words from the better-effect design docs, the conversion ledgers and the behaviour spec. No upstream code or doc text is used.
 
 ## 1. Purpose and scope
 
-There is no `@better-effect/sql` (C29, CONVENTIONS "SQL (C29)"). The application keeps the query builder and driver it already uses, holds the builder instance as the dep `db`, and gets three things from the adapter of its builder (⚑ D-57 option a):
+There is no `@better-effect/sql` (C29, CONVENTIONS "SQL (C29)"). The application keeps the query builder and driver it already uses, holds the builder instance as the dep `db`, and gets three things from the integration of its builder (⚑ D-57 option a):
 
 1. `transaction(body, options?)`: runs an op inside a database transaction, hands the transaction to the body as `deps.db`, nests as savepoints, and maps the control statements' failures to typed failures.
 2. `query(run)`: lifts one builder call into an op that reads `deps.db`, forwards the run's signal and classifies rejections.
-3. `toDbFailure(cause)` with seven flat `Tagged` failures and the predicate `isTransient`, so that "retry a deadlock, never retry a duplicate key" (CC-06) is one option instead of a per-app code table.
+3. `toDbFailure(cause)` with seven flat `NamedError` failures whose classes decide retry safety (DL-92; the predicate `isTransient` was dropped), so that "retry a deadlock, never retry a duplicate key" (CC-06) is one option instead of a per-app code table.
 
-Both adapters implement the same contract; they differ only in how the builder is driven (S-kysely-nn, S-drizzle-nn).
+Both integrations implement the same contract; they differ only in how the builder is driven (S-kysely-nn, S-drizzle-nn).
 
-### What the adapters own
+### What the integrations own
 
 | Area | Exports | Design source |
 |---|---|---|
-| Transactions | `transaction`, `KyselyTransactionOptions` / `DrizzleTransactionOptions`, `TransactionOptions`, `IsolationLevel` | G2 §5.1 (adapter row), ⚑ D-14 / Q-C29-01, ⚑ D-57 |
+| Transactions | `transaction`, `KyselyTransactionOptions` / `DrizzleTransactionOptions`, `TransactionOptions`, `IsolationLevel` | G2 §5.1 (integration row), ⚑ D-14 / Q-C29-01, ⚑ D-57 |
 | One statement as an op | `query` | ⚑ D-57, C29 `SqlClient#SqlClient` |
 | Failures | `ConnectionFailed`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, `DbError`, `DbFailure`, `TransientDbFailure`, `DbFailureFields`, `ConstraintFields`, `DbFailureJson` | ⚑ D-57 / Q-C29-02, C20 flat unions, ⚑ D-24 |
-| Classification | `toDbFailure`, `isTransient`, `MaybeTagged` | ⚑ D-57 / Q-C29-02, ⚑ Q-B-misc02-11 |
+| Classification | `toDbFailure`, `MaybeTagged` | ⚑ D-57 / Q-C29-02, ⚑ Q-B-misc02-11 |
 | Dep shapes | `KyselyDeps`, `AnyKyselyDeps`; `DrizzleDb`, `DrizzleDeps`, `TransactionAdmission` | CONVENTIONS C29 (`deps: { db }`) |
 
-### What the adapters do not own
+### What the integrations do not own
 
 | Need | Where it lives | Why not here |
 |---|---|---|
-| Building statements, dialects, compilation, identifier quoting | The query builder: Kysely (`kysely`, MIT) or Drizzle (`drizzle-orm`, Apache-2.0) | DL-05: adapters, not reimplementations (C29 `Statement` rows) |
+| Building statements, dialects, compilation, identifier quoting | The query builder: Kysely (`kysely`, MIT) or Drizzle (`drizzle-orm`, Apache-2.0) | DL-05: integrations, not reimplementations (C29 `Statement` rows) |
 | Connections and pooling | The driver's pool (`pg` `Pool`, `mysql2` `createPool`, tarn for SQL Server), configured where `db` is built | ⚑ D-46 / Q-C10-02: no pool in better-effect |
 | Building and disposing `db` | `@better-effect/wire` (`db: () => new Kysely<DB>(…)`; Kysely 0.29 is `AsyncDisposable`) | G2 RT-04 composition root |
-| Checking rows | `@better-effect/schema` `decode(v.array(Row))(rows)` (B-decode-misc02-01..05) | CONVENTIONS: rows are validated, not typed by faith |
+| Checking rows | `@better-effect/schema` `decode(z.array(Row))(rows)` (B-decode-misc02-01..05) | CONVENTIONS: rows are validated, not typed by faith |
 | Batched lookups (DataLoader) | `@better-effect/cache` `batch(loader)` (B-batch-misc02-01) | ⚑ D-49 |
 | Migrations | Deploy-time tools: `drizzle-kit migrate`, Kysely `Migrator` / `kysely-ctl`, `node-pg-migrate`, `umzug`; embedded databases migrate in the `wire` factory (⚑ D-57 / Q-C36-03) | C16/C29 stance: a deploy step, not a library feature; failure tag `MigrationFailed` is a core recipe (B-Migrator-coreother03-01) |
-| Model variants (select, insert, update, JSON shapes) | Table-first: `drizzle-valibot` (`createSelectSchema`, `createInsertSchema`), Kysely `Selectable` / `Insertable` / `Updateable`; schema-first `v.pick` / `v.omit` elsewhere | ⚑ D-34 / Q-C28-01: no helper, no `repository(table)` |
+| Model variants (select, insert, update, JSON shapes) | Table-first: `drizzle-valibot` (`createSelectSchema`, `createInsertSchema`), Kysely `Selectable` / `Insertable` / `Updateable`; schema-first `z.pick` / `z.omit` elsewhere | ⚑ D-34 / Q-C28-01: no helper, no `repository(table)` |
 | Statement spans | Driver instrumentation: `@opentelemetry/instrumentation-pg` (Apache-2.0), `-mysql2`, `-tedious`, under the caller's `traced(name, op)` | ⚑ D-43, CC-07 |
 | Reactive queries (re-run on invalidation) | The query library's invalidation on the client; server-side a `topic` plus a re-run loop (S-sql-14) | ⚑ D-27 / Q-C26-03 (user-owned) |
 | snake_case ↔ camelCase | Kysely `CamelCasePlugin`, Drizzle `casing: 'snake_case'` | C29 `Statement#defaultTransforms` (caveat §9 BP-09) |
@@ -3785,7 +3792,7 @@ sequenceDiagram
 
 ## 2. Shared surface
 
-Each adapter exports these names from its own entry point (`@better-effect/adapter-kysely`, `@better-effect/adapter-drizzle`). The adapters' `transaction` and `query` are listed in the package specs.
+Each integration exports these names from its own entry point (`@better-effect/adapter-kysely`, `@better-effect/adapter-drizzle`). The integrations' `transaction` and `query` are listed in the package specs.
 
 | Export | Kind | Contract | Stability (CC-11) | S rules | B-ids |
 |---|---|---|---|---|---|
@@ -3797,24 +3804,22 @@ Each adapter exports these names from its own entry point (`@better-effect/adapt
 | `ConstraintViolation` | class | Other integrity constraint; `constraint?`; not transient | beta | S-sql-24, S-sql-25 | 2 |
 | `DbError` | class | Catch-all; not transient | beta | S-sql-18, S-sql-21 | 2 |
 | `toDbFailure` | function | Classifies any rejection into one of the seven; total, pure | beta (⚑ D-57 / Q-C29-02) | S-sql-18 … S-sql-29 | 8 |
-| `isTransient` | function | `name`-only predicate for `retryOnError` | beta (⚑ Q-B-misc02-11) | S-sql-12, S-sql-18, S-sql-28 | 3 |
 | `DbFailure` | type | Union of the seven | beta | S-sql-18 | 1 |
 | `TransientDbFailure` | type | Union of the four transient tags | beta | S-sql-18 | 1 |
 | `DbFailureFields` | type | `{ cause, message?, code? }` | beta | S-sql-19 | 1 |
 | `ConstraintFields` | type | `DbFailureFields` plus `constraint?` | beta | S-sql-20, S-sql-23 | 2 |
 | `DbFailureJson` | type | Wire form `{ name, message, code?, constraint? }` | beta (⚑ D-24) | S-sql-28 | 1 |
-| `MaybeTagged` | type | Parameter type of `isTransient` (rejects `retryIf` use at compile time) | beta (⚑ Q-API-sql-11) | S-sql-12 | 1 |
 | `TransactionOptions`, `IsolationLevel` | types | `{ isolation?, readOnly? }` shared options (Drizzle re-exports them; Kysely uses its own level list) | beta | S-sql-10 | 1 |
 
-Stability is `beta` for the whole SQL surface until D-14 and D-57 are decided and the conformance suite (CC-16) passes on Postgres, MySQL and SQLite for both adapters.
+Stability is `beta` for the whole SQL surface until D-14 and D-57 are decided and the conformance suite (CC-16) passes on Postgres, MySQL and SQLite for both integrations.
 
 ## 3. Signatures (shared)
 
-The declarations below are `phase2/api/adapter-sql-common.d.ts` verbatim. Each adapter re-exports them; in the published packages they are bundled into each adapter (no extra package, ⚑ Q-API-sql-01).
+The declarations below are `phase2/api/adapter-sql-common.d.ts` verbatim. Each integration re-exports them; in the published packages they are bundled into each integration (no extra package, ⚑ Q-API-sql-01).
 
 ```ts
 /**
- * Shared SQL adapter contract — declarations common to `@better-effect/adapter-kysely` and
+ * Shared SQL integration contract — declarations common to `@better-effect/adapter-kysely` and
  * `@better-effect/adapter-drizzle` (API spec, phase 2 step 2; prose in adapter-sql-common.md).
  *
  * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/adapter-*` package ships.
@@ -3827,16 +3832,15 @@ The declarations below are `phase2/api/adapter-sql-common.d.ts` verbatim. Each a
  * Clean room (ST-46): written from the better-effect design docs and the behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * This file is not a published package. Each adapter re-exports these names from its own entry
+ * This file is not a published package. Each integration re-exports these names from its own entry
  * point and bundles its own copy (⚑ Q-API-sql-01): match failures by `name`, never by
- * `instanceof` across the two adapters (same rule as `ParseError`, schema.d.ts).
+ * `instanceof` across the two integrations (same rule as `ParseError`, schema.d.ts).
  *
- * Runtime exports defined here (re-exported by each adapter): 9 — the seven failure classes,
- * `toDbFailure`, `isTransient`. Type-only: 8 (`DbFailureFields`, `ConstraintFields`,
- * `DbFailureJson`, `DbFailure`, `TransientDbFailure`, `MaybeTagged`, `IsolationLevel`,
- * `TransactionOptions`).
+ * Runtime exports defined here (re-exported by each integration): 8 — the seven failure classes and
+ * `toDbFailure` (`isTransient` dropped 1 Dec, DL-92). Type-only: 7 (`DbFailureFields`, `ConstraintFields`,
+ * `DbFailureJson`, `DbFailure`, `TransientDbFailure`, `IsolationLevel`, `TransactionOptions`).
  */
-import type { TaggedError } from "./core.js";
+import type { NamedError } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Failure classes: seven flat tags (⚑ D-57 / Q-C29-02)
@@ -3887,7 +3891,7 @@ export type DbFailureJson<Tag extends string> = {
  * (socket errors, SQLSTATE class 08, server shutdown, too many connections, pool connect
  * timeout). Transient. A loss during COMMIT leaves the outcome unknown (S-sql-05, Q-API-sql-15).
  */
-export declare class ConnectionFailed extends Error implements TaggedError<"ConnectionFailed"> {
+export declare class ConnectionFailed extends Error implements NamedError<"ConnectionFailed"> {
   constructor(fields: DbFailureFields);
   readonly name: "ConnectionFailed";
   /** Safe to repeat (DL-54): an airlock may list this class in `transient`. */
@@ -3898,7 +3902,7 @@ export declare class ConnectionFailed extends Error implements TaggedError<"Conn
 }
 
 /** The database chose this transaction as a deadlock victim (pg 40P01, MySQL 1213, SQL Server 1205). Transient. */
-export declare class Deadlock extends Error implements TaggedError<"Deadlock"> {
+export declare class Deadlock extends Error implements NamedError<"Deadlock"> {
   constructor(fields: DbFailureFields);
   readonly name: "Deadlock";
   /** Safe to repeat (DL-54): an airlock may list this class in `transient`. Only on the airlock around the whole transaction, never on a statement-level one. */
@@ -3909,7 +3913,7 @@ export declare class Deadlock extends Error implements TaggedError<"Deadlock"> {
 }
 
 /** A serializable or snapshot transaction could not be serialised (SQLSTATE 40001). Retry the whole transaction. Transient. */
-export declare class SerializationFailure extends Error implements TaggedError<"SerializationFailure"> {
+export declare class SerializationFailure extends Error implements NamedError<"SerializationFailure"> {
   constructor(fields: DbFailureFields);
   readonly name: "SerializationFailure";
   /** Safe to repeat (DL-54): an airlock may list this class in `transient`. Only on the airlock around the whole transaction, never on a statement-level one. */
@@ -3921,10 +3925,10 @@ export declare class SerializationFailure extends Error implements TaggedError<"
 
 /**
  * A server-side or driver-side time limit ended the statement or a lock wait (statement
- * timeout, lock timeout, SQLite busy or locked). Not the core `Timeout` of `timeout(op, ms)`,
+ * timeout, lock timeout, SQLite busy or locked). Not the core `TimeoutError` of `timeout(op, ms)`,
  * which stays a separate tag (⚑ D-03). Transient.
  */
-export declare class DbTimeout extends Error implements TaggedError<"DbTimeout"> {
+export declare class DbTimeout extends Error implements NamedError<"DbTimeout"> {
   constructor(fields: DbFailureFields);
   readonly name: "DbTimeout";
   /** Safe to repeat (DL-54): an airlock may list this class in `transient`. */
@@ -3935,7 +3939,7 @@ export declare class DbTimeout extends Error implements TaggedError<"DbTimeout">
 }
 
 /** A unique or primary-key constraint rejected the write. Not transient. */
-export declare class UniqueViolation extends Error implements TaggedError<"UniqueViolation"> {
+export declare class UniqueViolation extends Error implements NamedError<"UniqueViolation"> {
   constructor(fields: ConstraintFields);
   readonly name: "UniqueViolation";
   readonly cause: unknown;
@@ -3945,7 +3949,7 @@ export declare class UniqueViolation extends Error implements TaggedError<"Uniqu
 }
 
 /** Any other integrity constraint rejected the write: foreign key, not null, check, exclusion. Not transient. */
-export declare class ConstraintViolation extends Error implements TaggedError<"ConstraintViolation"> {
+export declare class ConstraintViolation extends Error implements NamedError<"ConstraintViolation"> {
   constructor(fields: ConstraintFields);
   readonly name: "ConstraintViolation";
   readonly cause: unknown;
@@ -3959,7 +3963,7 @@ export declare class ConstraintViolation extends Error implements TaggedError<"C
  * permission, authentication, data errors, unknown codes, non-driver errors).
  * Not transient.
  */
-export declare class DbError extends Error implements TaggedError<"DbError"> {
+export declare class DbError extends Error implements NamedError<"DbError"> {
   constructor(fields: DbFailureFields);
   readonly name: "DbError";
   readonly cause: unknown;
@@ -3967,7 +3971,7 @@ export declare class DbError extends Error implements TaggedError<"DbError"> {
   toJSON(): DbFailureJson<"DbError">;
 }
 
-/** The flat union every adapter op can fail with (C20 convention: no wrapper, no reason field). */
+/** The flat union every integration op can fail with (C20 convention: no wrapper, no reason field). */
 export type DbFailure =
   | ConnectionFailed
   | Deadlock
@@ -3977,11 +3981,11 @@ export type DbFailure =
   | ConstraintViolation
   | DbError;
 
-/** The four tags `isTransient` accepts. */
+/** The four classes that carry the `transient` flag (DL-54); retry them by name (DL-92). */
 export type TransientDbFailure = ConnectionFailed | Deadlock | SerializationFailure | DbTimeout;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 2. Classifier and predicate
+// 2. Classifier
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -3998,28 +4002,16 @@ export type TransientDbFailure = ConnectionFailed | Deadlock | SerializationFail
  */
 export declare function toDbFailure(cause: unknown): DbFailure;
 
-/**
- * What `isTransient` accepts: any object that may carry a `name` (every `Tagged` failure, a
- * decoded wire object). A weak type on purpose: a value type with no `name` (a row, a number, a
- * `Response`) is rejected by the compiler, so `retryIf: isTransient` does not type-check
- * (⚑ Q-API-sql-11). For a caught `unknown`, classify first: `isTransient(toDbFailure(e))`.
+/*
+ * `isTransient` and its parameter type `MaybeTagged` were dropped 1 Dec (DL-92, Q-P3-41): retry
+ * safety comes from separate error classes. Retry the transaction-conflict classes by name,
+ * `retry(transaction(body), { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] })`;
+ * the recipe's code table picks the class. `ConnectionFailed` is not in that list on purpose: a
+ * `COMMIT` that lost its connection may have committed (Effect's own guidance says the same).
  */
-export type MaybeTagged = { readonly name?: unknown };
-
-/**
- * True for `ConnectionFailed`, `Deadlock`, `SerializationFailure` and `DbTimeout`, false for
- * every other value. Reads `name` only, so it works on a failure from another adapter copy and
- * on a decoded wire object (B-toDbFailure-misc02-08).
- *
- * It is an error predicate: pass it as `retryOnError`, never as `retryIf` (`retryIf` sees
- * successful values; schedule.d.ts). ⚑ Q-B-misc02-11.
- *
- *     retry(transaction(transfer(t)), { times: 3, retryOnError: isTransient })
- */
-export declare function isTransient(failure: MaybeTagged): failure is TransientDbFailure;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 3. Transaction options shared by both adapters
+// 3. Transaction options shared by both integrations
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Isolation levels both builders accept on every dialect that supports them. */
@@ -4038,13 +4030,13 @@ export interface TransactionOptions {
 }
 ```
 
-## 4. Semantics (S-sql rules, shared by both adapters)
+## 4. Semantics (S-sql rules, shared by both integrations)
 
-Numbered rules. Each cites the behaviour statements (B-ids) that test it; one shared conformance suite runs them against both adapters and three databases (CC-16). "(re-based)" marks a statement written for another answer and re-stated by the behaviour final pass (29 Nov; table at the end of this section); "(re-base)" would mark one still waiting. Rules that also hold a builder-specific part say so and point to S-kysely-nn / S-drizzle-nn.
+Numbered rules. Each cites the behaviour statements (B-ids) that test it; one shared conformance suite runs them against both integrations and three databases (CC-16). "(re-based)" marks a statement written for another answer and re-stated by the behaviour final pass (29 Nov; table at the end of this section); "(re-base)" would mark one still waiting. Rules that also hold a builder-specific part say so and point to S-kysely-nn / S-drizzle-nn.
 
 ### Transactions
 
-- **S-sql-01 Outermost transaction.** When `deps.db` is not a transaction handle created by this adapter, running `transaction(body, options)` takes one connection from the driver's pool, sends BEGIN (with the options of S-sql-10), runs `body` with `{ ...deps, db: handle }` and the caller's context, sends COMMIT exactly once when the body ends `ok`, releases the connection, and only then settles `ok` with the body's value. Every other dep passes through unchanged (same objects), the caller's deps object is never modified, and after the call (any ending) the caller still holds its original `db`. Statements the body issues through `handle` (directly, through `query`, or through nested ops that read `deps.db`) run on that connection. If the run's signal is already aborted on entry, nothing is acquired and the op settles `aborted`. B-ids: B-transaction-misc02-01.
+- **S-sql-01 Outermost transaction.** When `deps.db` is not a transaction handle created by this integration, running `transaction(body, options)` takes one connection from the driver's pool, sends BEGIN (with the options of S-sql-10), runs `body` with `{ ...deps, db: handle }` and the caller's context, sends COMMIT exactly once when the body ends `ok`, releases the connection, and only then settles `ok` with the body's value. Every other dep passes through unchanged (same objects), the caller's deps object is never modified, and after the call (any ending) the caller still holds its original `db`. Statements the body issues through `handle` (directly, through `query`, or through nested ops that read `deps.db`) run on that connection. If the run's signal is already aborted on entry, nothing is acquired and the op settles `aborted`. B-ids: B-transaction-misc02-01.
 - **S-sql-02 BEGIN fails.** If BEGIN is rejected, the op settles `failure` with `toDbFailure(cause)`, the body is never called, no ROLLBACK is sent (nothing was begun), and the connection is released. A connection that cannot be acquired at all (pool error, connect timeout) is classified the same way (usually `ConnectionFailed`). B-ids: B-transaction-misc02-02.
 - **S-sql-03 The body ends badly.** Typed failure: ROLLBACK is sent (no COMMIT), the op settles `failure` with the very same failure object (same tag, same fields), and the connection is released. Defect: ROLLBACK, the same thrown value is rethrown unchanged. Abort (the body rejects with the signal's reason): ROLLBACK, `aborted` with that reason. In all three cases the rollback is shielded from the caller's abort and bounded like a core release (⚑ D-39 / Q-B-coreconc01-05, `DEFAULT_RELEASE_DEADLINE_MS`). B-ids: B-transaction-misc02-03.
 - **S-sql-04 Cancellation.** The run's signal governs the whole transaction (CC-02).
@@ -4055,24 +4047,24 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it; one sh
   B-ids: B-transaction-misc02-06.
 - **S-sql-05 COMMIT fails.** When COMMIT is rejected and the cleanup after it succeeds, the op settles `failure` with `toDbFailure(cause)` (so `recover` and `retry` can act on it) and the connection is released. A `SerializationFailure` at COMMIT is the common case and is retried by S-sql-12. A `ConnectionFailed` at COMMIT means the outcome is unknown (the server may have committed): it is still reported as `ConnectionFailed` and `isTransient` is still true, so a whole-transaction retry is only safe for idempotent work (CC-06, PT-34; ⚑ Q-API-sql-15). B-ids: B-transaction-misc02-04.
 - **S-sql-06 Cleanup that fails.** If the cleanup after an ending fails (ROLLBACK after a failed COMMIT or a failed body, or releasing the connection), the op settles `defect` with the cleanup error as the primary value and the earlier ending in `errors` (core S-core-13, S-core-53); a `recover` on the earlier tag does not turn this into success. The connection is still released, or destroyed when the driver cannot reuse it. B-ids: B-transaction-misc02-05.
-- **S-sql-07 Nested transaction = savepoint.** When `deps.db` is a transaction handle of this adapter, `transaction(sub)` creates a savepoint on the same connection instead of a new transaction. Creating the savepoint can fail: that is a typed failure (`toDbFailure`) and `sub` does not run. When `sub` ends `ok`, the savepoint is released (on dialects that support release) and its work stays part of the outer transaction. When `sub` ends with a failure, defect or abort, only that savepoint is rolled back and then released; the outer transaction stays usable and can still commit. Savepoint names are generated by the adapter and unique per transaction. B-ids: B-transaction-misc02-10.
+- **S-sql-07 Nested transaction = savepoint.** When `deps.db` is a transaction handle of this integration, `transaction(sub)` creates a savepoint on the same connection instead of a new transaction. Creating the savepoint can fail: that is a typed failure (`toDbFailure`) and `sub` does not run. When `sub` ends `ok`, the savepoint is released (on dialects that support release) and its work stays part of the outer transaction. When `sub` ends with a failure, defect or abort, only that savepoint is rolled back and then released; the outer transaction stays usable and can still commit. Savepoint names are generated by the integration and unique per transaction. B-ids: B-transaction-misc02-10.
 - **S-sql-08 Savepoint cleanup fails.** If rolling back to a savepoint fails, or releasing it fails, the nested op settles `defect` (the earlier body failure, if any, in `errors`); release is not attempted after a failed rollback; the outer transaction is marked broken, so the outermost `transaction` rolls back and releases its connection whatever its body returns. B-ids: B-transaction-misc02-11.
 - **S-sql-09 Concurrent nested calls.** Several `transaction(sub)` calls started concurrently inside one parent (for example under `all`) share its connection one at a time, first come first served: the second waits until the first's savepoint has ended. A waiting call whose signal aborts ends `aborted` promptly without running its body (also while the first still holds the savepoint). A holder that is aborted has its savepoint rolled back. Neither leaves the slot taken, so a later nested call works. Statements issued directly through the parent handle while a savepoint is open run inside that savepoint (one connection); BP-04 advises against concurrency inside one transaction. ⚑ Q-B-misc02-09 (adopted). B-ids: B-transaction-misc02-07.
 - **S-sql-10 Options.** `isolation` and `readOnly` (and the builder extras of S-kysely-06 / S-drizzle-07) apply only when the call starts the outermost transaction; without options BEGIN is plain. A nested call that passes any option is a defect (`TypeError` naming the option), not a silent ignore, because dropping an isolation level unnoticed is a correctness trap. An option the dialect cannot honour (for example `readOnly` on SQLite) is a defect too. ⚑ Q-B-misc02-08 (adopted). B-ids: B-transaction-misc02-08.
 - **S-sql-11 Ended handles are guarded.** Once a transaction or savepoint has ended (committed, rolled back, or failed), every statement issued through its handle throws an `Error` whose message says the transaction has already ended, and nothing reaches the connection (which may already serve another caller). This holds for work started inside the body and left running (a spawned child of a scope cannot outlive that scope in either exit mode, but a timer or a detached promise can outlive the body), for a nested `transaction` on the stale handle, for a statement issued while COMMIT is in progress, and for a detached nested call whose outer transaction ended meanwhile (that call also leaves the connection alone). Through `query` the throw is a defect (DL-27: a stale handle is a programming error). ⚑ Q-B-misc02-07 (adopted). B-ids: B-transaction-misc02-12.
-- **S-sql-12 Re-runnable, retried as a whole.** The op returned by `transaction` holds no state between runs: each run is a new transaction on a newly acquired connection. `retry(transaction(body), { times: 5, retryOnError: isTransient })` re-runs BEGIN, body and COMMIT after a `SerializationFailure` at COMMIT (calls: BEGIN, body, COMMIT, release, BEGIN, body, COMMIT, release) and returns the second run's value; code the caller runs after the successful result runs once. `isTransient` goes in `retryOnError` (error predicate); `retryIf` sees successful values and rejects `isTransient` at compile time (⚑ Q-API-sql-11). ⚑ D-52 (`times` = retries), ⚑ Q-B-misc02-11. B-ids: B-transaction-misc02-09 (re-based).
+- **S-sql-12 Re-runnable, retried as a whole.** The op returned by `transaction` holds no state between runs: each run is a new transaction on a newly acquired connection. `retry(transaction(body), { times: 5, retryOnError: ["Deadlock", "SerializationFailure"] })` re-runs BEGIN, body and COMMIT after a `SerializationFailure` at COMMIT (calls: BEGIN, body, COMMIT, release, BEGIN, body, COMMIT, release) and returns the second run's value; code the caller runs after the successful result runs once. `isTransient` goes in `retryOnError` (error predicate); `retryIf` sees successful values and rejects `isTransient` at compile time (⚑ Q-API-sql-11). ⚑ D-52 (`times` = retries), ⚑ Q-B-misc02-11. B-ids: B-transaction-misc02-09 (re-based).
 - **S-sql-13 After-commit work is the next line.** There is no after-commit hook (⚑ D-14 / Q-C29-01, recommended answer: helpers only). Code after `await use(transaction(body))` runs only when the transaction committed, and by then the connection has been released; after a rolled-back body or a failed COMMIT that line is not reached. A nested `transaction` returns when its savepoint is released, which is not a commit: post-commit work belongs after the outermost call. B-ids: B-transaction-misc02-13.
 - **S-sql-14 Invalidation after commit (composition, no API).** Keys to invalidate are returned as part of the body's value (or collected in a list local to the body) and published after the outermost `transaction` settles `ok` (`invalidations.tryPublish(key)` on a `@better-effect/sync` `topic`). Keys from a rolled-back transaction are never published; keys from a nested savepoint that failed are dropped with its value; keys from a committed savepoint are published only after the outer commit. ⚑ D-27 / Q-C26-03 (user-owned; recommended: no invalidation hub). B-ids: B-invalidateAfterCommit-misc02-01.
-- **S-sql-15 No pool, no connection policy.** The adapters never create, size, configure or validate connections; `transaction` asks the builder for one connection and gives it back. Pool size, connect timeout, idle timeout and statement timeout are driver options set where `db` is built (⚑ D-46 / Q-C10-02). A pool slot is held exactly from acquisition to release; an aborted waiter holds none (S-sql-04). B-ids: B-transaction-misc02-06.
+- **S-sql-15 No pool, no connection policy.** The integrations never create, size, configure or validate connections; `transaction` asks the builder for one connection and gives it back. Pool size, connect timeout, idle timeout and statement timeout are driver options set where `db` is built (⚑ D-46 / Q-C10-02). A pool slot is held exactly from acquisition to release; an aborted waiter holds none (S-sql-04). B-ids: B-transaction-misc02-06.
 
 ### Statements
 
 - **S-sql-16 `query(run)`.** Running the op calls `run(deps.db, signal)` exactly once with the run's own signal (no new `AbortController`). A resolved value (or, for synchronous drivers, a returned value) ends `ok` with it, unchanged. A rejection or a synchronous throw ends `failure` with `toDbFailure(cause)`; a throw from `toDbFailure` cannot happen (S-sql-29). If the signal aborts while `run` is pending, the op settles `aborted` at once and the late result or rejection is ignored (⚑ D-61 / Q-B-coreconc01-10); a rejection caused by the abort is never classified. If the signal is already aborted, `run` is not called. If `deps.db` is an ended transaction handle, the op throws the S-sql-11 defect before calling `run`. Every rejection is classified, including errors that are not from the driver (⚑ Q-API-sql-10). B-ids: B-transaction-misc02-12.
 - **S-sql-17 Statements join the current transaction.** Inside a `transaction` body `deps.db` is the transaction, so `query` and every op that reads `deps.db` run their statements in it without being told; the same op runs outside a transaction unchanged. B-ids: B-transaction-misc02-01.
 
-### Classification (`toDbFailure`, `isTransient`)
+### Classification (`toDbFailure`; retry by class, DL-92)
 
-- **S-sql-18 Seven flat tags, transient set.** `toDbFailure` returns exactly one of `ConnectionFailed`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, `DbError` (catch-all). Authentication, authorisation, syntax and data errors are not separate tags; they fall into `DbError` (an app that branches on one wraps the adapter op with `recover({ DbError: … })` and reads `code`). The four classes that are safe to repeat, `ConnectionFailed`, `Deadlock`, `SerializationFailure` and `DbTimeout`, carry `transient: true` (DL-54: the ready classifier pre-marks them, so a user-owned airlock may list them in `transient`); `isTransient(failure)` is true for exactly those four and false for every other value. `Deadlock` and `SerializationFailure` are listed only on the airlock that wraps the whole transaction, never on a statement-level one (DL-54, Q-P3-19 closed; lint `airlock-transient-safe`): after either, the transaction is lost and only a new transaction can succeed (S-sql-12). How often and how long to retry is not written here: the airlock imports the user's shared `policies` module (`retry: policies.database`, DL-42). ⚑ D-57 / Q-C29-02. B-ids: B-toDbFailure-misc02-01.
+- **S-sql-18 Seven flat tags, transient set.** `toDbFailure` returns exactly one of `ConnectionFailed`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, `DbError` (catch-all). Authentication, authorisation, syntax and data errors are not separate tags; they fall into `DbError` (an app that branches on one wraps the integration op with `recover({ DbError: … })` and reads `code`). The four classes that are safe to repeat, `ConnectionFailed`, `Deadlock`, `SerializationFailure` and `DbTimeout`, carry `transient: true` (DL-54: the ready classifier pre-marks them, so a user-owned airlock may list them in `transient`); `isTransient(failure)` is true for exactly those four and false for every other value. `Deadlock` and `SerializationFailure` are listed only on the airlock that wraps the whole transaction, never on a statement-level one (DL-54, Q-P3-19 closed; lint `no-unsafe-transient`): after either, the transaction is lost and only a new transaction can succeed (S-sql-12). How often and how long to retry is not written here: the airlock imports the user's shared `policies` module (`retry: policies.database`, DL-42). ⚑ D-57 / Q-C29-02. B-ids: B-toDbFailure-misc02-01.
 - **S-sql-19 Cause, message, code.** Every `DbFailure` keeps the driver's error as `cause`, the same object. A drizzle-orm `DrizzleQueryError` is unwrapped once: `cause` is the driver error it wraps, so the query text and its parameters are not carried on the failure (⚑ Q-API-sql-02). `message` is the driver message when it is a non-empty string, otherwise the tag name. `code` is the code that decided the tag, as text (⚑ Q-API-sql-05), absent when there was none. B-ids: B-toDbFailure-misc02-02.
 - **S-sql-20 `UniqueViolation`.** Built with a constraint name it exposes it as `constraint`; it is not transient; it is matched by `name` everywhere, never by `instanceof` across copies (`instanceof UniqueViolation` holds only for failures produced by the same copy of the recipe module) (⚑ Q-API-sql-01). B-ids: B-toDbFailure-misc02-03.
 - **S-sql-21 SQLite: unique violations.** A SQLite error is a `UniqueViolation` when its code is the unique-constraint name (`SQLITE_CONSTRAINT_UNIQUE`), or the number 2067 appears in any code field (`code`, `errno`, node:sqlite `errcode`, libSQL `rawCode`, or `extendedCode` as a name), including when `code` is the generic 19 and another field holds 2067: the most specific (extended) code wins. The constraint name is the error's `constraint` field with blanks trimmed. A code that is not a SQLite code (and no SQLite marker on the error) leads to the other families or to `DbError`. B-ids: B-toDbFailure-misc02-04 (extended: `errcode`, `rawCode`, `extendedCode`, verified on node:sqlite 22.23.5 and @libsql/client 0.18.0).
@@ -4089,7 +4081,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it; one sh
 
 | B-id | Why |
 |---|---|
-| B-transaction-misc02-14 | Conditional statement: holds only if Q-C29-01 (b) ships an after-commit hook. The recommended answer (⚑ D-14 / Q-C29-01) ships `transaction` and `query` only, so the post-commit rule is S-sql-13. If the user decides for a hook, this statement becomes the hook's contract (`afterCommit(fn)` on the handle) and adds one runtime export per adapter. |
+| B-transaction-misc02-14 | Conditional statement: holds only if Q-C29-01 (b) ships an after-commit hook. The recommended answer (⚑ D-14 / Q-C29-01) ships `transaction` and `query` only, so the post-commit rule is S-sql-13. If the user decides for a hook, this statement becomes the hook's contract (`afterCommit(fn)` on the handle) and adds one runtime export per integration. |
 
 ### Out of package: statements of other packages that lean on a rule here
 
@@ -4107,7 +4099,7 @@ These belong to another package or to a docs recipe; they are listed so that the
 
 | B-id | Written for | Re-state as | Decision | Status |
 |---|---|---|---|---|
-| B-transaction-misc02-09 | `retry(transaction(body), { times: 5, retryIf: isTransient })` | `retryOnError: isTransient` (`retryIf` takes the successful value; schedule.d.ts) | schedule spelling, ⚑ Q-B-misc02-11, Q-API-sql-11 | re-based (final pass, 29 Nov) |
+| B-transaction-misc02-09 | `retry(transaction(body), { times: 5, retryIf: <transient predicate> })` (the B row as written) | `retryOnError: ["Deadlock", "SerializationFailure"]` (`retryIf` takes the successful value; schedule.d.ts) | schedule spelling, ⚑ Q-B-misc02-11, Q-API-sql-11 | re-based (final pass, 29 Nov) |
 | B-toDbFailure-misc02-07 | Primary-key code 1555 → `ConstraintViolation` | 1555 → `UniqueViolation`; other constraint codes unchanged | ⚑ Q-API-sql-03 | re-based (final pass, 29 Nov) |
 | B-toDbFailure-misc02-04 (extension only) | Codes read from `code` or `errno` | Also `errcode` (node:sqlite), `rawCode` and `extendedCode` (libSQL) | S-sql-21 (verified driver fields) | re-based (final pass, 29 Nov) |
 | B-transaction-misc02-06 (rationale only) | "Kysely has no abort option for waiting on the pool" | Kysely 0.29.9 `connection().execute(cb, { signal })` takes a signal; Drizzle still has none, so the race remains for Drizzle | S-kysely-02, S-drizzle-04 | re-based (final pass, 29 Nov) |
@@ -4126,7 +4118,7 @@ These belong to another package or to a docs recipe; they are listed so that the
 | `ConstraintViolation` | same plus `constraint?` | no | every other `23xxx` (`23502`, `23503`, `23514`, `23P01`, `23001`) |
 | `DbError` | `cause`, `message`, `code?` | no | everything else (`28xxx` authentication, `42xxx` syntax and permission, `22xxx` data) |
 
-All seven extend `Error`, carry `name` equal to the tag, and capture a stack (⚑ D-61 / Q-B-coreother02-04). The core `Timeout` of `timeout(op, ms)` (⚑ D-03) is not a `DbFailure` and is never produced by the classifier.
+All seven extend `Error`, carry `name` equal to the tag, and capture a stack (⚑ D-61 / Q-B-coreother02-04). The core `TimeoutError` of `timeout(op, ms)` (⚑ D-03) is not a `DbFailure` and is never produced by the classifier.
 
 ### 5.2 MySQL (mysql2)
 
@@ -4187,21 +4179,21 @@ Message patterns are used only in this table, only as a last resort, and only in
 
 ### 5.7 Abort reasons
 
-The adapters set no reason of their own: an aborted transaction or query settles with the run's `signal.reason`.
+The integrations set no reason of their own: an aborted transaction or query settles with the run's `signal.reason`.
 
 ## 6. Examples
 
 Per package: `adapter-kysely.md` §6 and `adapter-drizzle.md` §6 (type-checked in `adapter-sql.examples.ts`). One shared example, the wire check of S-sql-28:
 
 ```ts
-const DbFailureWire = v.variant("name", [
-  v.object({ name: v.picklist(["ConnectionFailed", "Deadlock", "SerializationFailure", "DbTimeout", "DbError"]), message: v.string(), code: v.optional(v.string()) }),
-  v.object({ name: v.picklist(["UniqueViolation", "ConstraintViolation"]), message: v.string(), code: v.optional(v.string()), constraint: v.optional(v.string()) }),
+const DbFailureWire = z.discriminatedUnion("name", [
+  z.object({ name: z.enum(["ConnectionFailed", "Deadlock", "SerializationFailure", "DbTimeout", "DbError"]), message: z.string(), code: z.optional(z.string()) }),
+  z.object({ name: z.enum(["UniqueViolation", "ConstraintViolation"]), message: z.string(), code: z.optional(z.string()), constraint: z.optional(z.string()) }),
 ]);
 export const readRemoteFailure = (body: unknown) =>
   op<{ errors: ParseError }>("readRemoteFailure")(async ({ use }) => {
     const failure = await use(decode(DbFailureWire)(body));
-    return { failure, retryable: isTransient(failure) };
+    return { failure, retryable: failure.name === "Deadlock" || failure.name === "SerializationFailure" };
   });
 ```
 
@@ -4242,30 +4234,30 @@ The rows of the failure model (upstream `sql/SqlError` and the driver error rows
 | C36:205 | `sql/pg/PgProtocol#EncodeError` | core | `DbError`, `toDbFailure` |  |
 | C36:261 | `sql/pg/PgTypes#CodecError` | core | `DbError`, `toDbFailure` |  |
 
-## 8. Open questions affecting both adapters
+## 8. Open questions affecting both integrations
 
 ### 8.1 Decisions of R5 used here (recommended, not decided)
 
 | D-id | User-owned | Questions | Used as | If decided otherwise |
 |---|---|---|---|---|
-| D-14 | **yes** ⚑ | Q-C29-01, Q-C37-01 | The SQL adapters ship helpers (`transaction`, `query`); Durable Object SQLite is Drizzle-only, raw `sql.exec` otherwise, no shipped Kysely dialect | Option a (recipe only): both packages shrink to nothing or to the classifier; the helpers become a docs recipe and S-sql-01 … 17 become the recipe's acceptance list |
+| D-14 | **yes** ⚑ | Q-C29-01, Q-C37-01 | The SQL integrations ship helpers (`transaction`, `query`); Durable Object SQLite is Drizzle-only, raw `sql.exec` otherwise, no shipped Kysely dialect | Option a (recipe only): both packages shrink to nothing or to the classifier; the helpers become a docs recipe and S-sql-01 … 17 become the recipe's acceptance list |
 | D-57 | no | Q-C29-02, Q-C36-01, Q-C36-02, Q-C36-03, Q-B-coreother03-01 | `transaction`, `query`, `toDbFailure` with seven tags, no retryable flag; no `transaction` where the driver has no interactive transactions (S-drizzle-02); first-party dialects only in docs; embedded databases migrate in the `wire` factory | Option b: no classifier (S-sql-18 … 29 and the seven classes go; apps map errors); option c: eleven reasons with flags (contradicts CC-06 placement) |
 | D-27 | **yes** ⚑ | Q-C26-03 | No invalidation hub; S-sql-14 is a composition | A hub in `@better-effect/cache` would let `transaction` publish keys after commit itself |
-| D-34 | no | Q-C28-01 | Table-first model variants in docs; no `repository(table)` | Option c adds one helper per adapter |
+| D-34 | no | Q-C28-01 | Table-first model variants in docs; no `repository(table)` | Option c adds one helper per integration |
 | D-46 | no | Q-C10-02 | No pool; the driver's pool | Option b: `transaction` could take a pool from `@better-effect/sync` |
 | D-61 | no | Q-B-coreconc01-10, Q-B-coreconc02-03 | `query` settles `aborted` at once; an op whose work completed ends `ok` (used for COMMIT) | — |
 | D-38, D-39 | no | Q-B-coreconc01-05, Q-B-coreconc01-06 | Rollback and release are shielded and bounded | — |
 | D-52, D-12 | no / yes ⚑ | Q-B-coreconc01-08, Q-C08-13 | `times` = retries; attempts from 1 | — |
-| D-24, D-07 | yes ⚑ | Q-C11-09, Q-C08-11 | Fixed wire shape without `cause`; no encode API | Schema-backed `Tagged` would let failures revive as classes |
+| D-24, D-07 | yes ⚑ | Q-C11-09, Q-C08-11 | Fixed wire shape without `cause`; no encode API | Schema-backed `NamedError` would let failures revive as classes |
 | D-04 | yes ⚑ | Q-P01-06 | `errors` on the defect outcome (as core.d.ts) | — |
-| D-03 | yes ⚑ | Q-C08-01 | Core `Timeout` stays separate from `DbTimeout` | — |
+| D-03 | yes ⚑ | Q-C08-01 | Core `TimeoutError` stays separate from `DbTimeout` | — |
 | D-13 | yes ⚑ | Q-U-P02-39 | Node ≥ 24 | — |
 
 ### 8.2 Questions added by this spec
 
 | Q-id | Question | Recommended here (not decided) | If decided otherwise |
 |---|---|---|---|
-| Q-API-sql-01 | Where do the seven failure classes live? | In a shared source module bundled into each adapter; each adapter exports its own copy. Match by `name` across adapters (as `ParseError`) | A tiny `@better-effect/sql-failures` package gives one class identity (`instanceof` across adapters) but contradicts "no `@better-effect/sql`" (C29) |
+| Q-API-sql-01 | Where do the seven failure classes live? | In a shared source module bundled into each integration; each integration exports its own copy. Match by `name` across integrations (as `ParseError`) | A tiny `@better-effect/sql-failures` package gives one class identity (`instanceof` across integrations) but contradicts "no `@better-effect/sql`" (C29) |
 | Q-API-sql-02 | Drizzle wraps driver errors in `DrizzleQueryError` (query text and parameters in the message): unwrap? | Yes, once: `cause` is the driver error; nothing of the wrapper is copied (no parameters in logs) | Keep the wrapper as `cause`; B-toDbFailure-misc02-02 then holds only for Kysely |
 | Q-API-sql-03 | SQLite primary-key violations (1555): `UniqueViolation` or `ConstraintViolation`? | `UniqueViolation`, same tag as Postgres, MySQL and SQL Server for a duplicate key | `ConstraintViolation` as the batch assumed; apps tested on SQLite and run on Postgres see different tags |
 | Q-API-sql-04 | Which driver families does the classifier know, and may it read messages? | Postgres, MySQL, SQLite (incl. node:sqlite, libSQL, D1), SQL Server; message patterns only for SQLite's constraint and lock messages and pg-pool's connection messages | Fewer families (SQL Server to `DbError`); or no message patterns (D1 and Durable Object SQLite then classify everything as `DbError`) |
@@ -4273,14 +4265,14 @@ The rows of the failure model (upstream `sql/SqlError` and the driver error rows
 | Q-API-sql-06 | Abort around COMMIT: commit a body that returned after the caller aborted? Report a COMMIT that finished after the abort? | Check the signal before COMMIT (aborted → ROLLBACK, `aborted`); once COMMIT is sent, report its own result even if the caller aborted | Shield COMMIT like `shield` and report `aborted` afterwards (the caller cannot tell that the commit happened) |
 | Q-API-sql-07 | Fixed dep key `db`, or a `key` option for a second database? | Fixed `db` in 1.0 | `transaction(body, { key: 'analytics' })`, typed by key; one more option and a heavier signature |
 | Q-API-sql-08 | Drizzle: reject at compile time a `db` type that a transaction object does not satisfy (`$client`, `batch`) and synchronous drivers? | Yes (`TransactionAdmission`) | Accept any Drizzle type; the body's `deps.db` then lies about `$client` and `batch`, and synchronous drivers fail at run time |
-| Q-API-sql-09 | Kysely: a `Transaction` created outside the adapter (`db.transaction().execute(trx => run(op, { db: trx }))`) and a nested `transaction` in it? | Defect with a message naming the adapter (Kysely's plain `Transaction` has no savepoint API) | Run the nested body without a savepoint (no partial rollback, silently) |
+| Q-API-sql-09 | Kysely: a `Transaction` created outside the integration (`db.transaction().execute(trx => run(op, { db: trx }))`) and a nested `transaction` in it? | Defect with a message naming the integration (Kysely's plain `Transaction` has no savepoint API) | Run the nested body without a savepoint (no partial rollback, silently) |
 | Q-API-sql-10 | Does `query` classify every rejection (also a `TypeError` thrown by a bug in `run`)? | Yes, like `airlock({ classify: toDbFailure })(f)`: every rejection is a typed `DbFailure` (`DbError` for non-driver errors), matching D-57's catch-all | Only driver-shaped errors are classified; others are rethrown as defects (closer to DL-27 and to the C29 `SqlSyntaxError` row) |
 | Q-API-sql-11 | Parameter type of `isTransient`: `unknown`, or a weak `{ name?: unknown }` that makes `retryIf: isTransient` a compile error? | The weak type (`MaybeTagged`); a caught `unknown` is classified first: `isTransient(toDbFailure(e))` | `unknown`: any value accepted; the `retryIf` mistake compiles |
 | Q-API-sql-12 | `query`'s builder type when there is no contextual type | Inferred from the enclosing `use` (verified, tsc 5.9.3 and 7.0.2); standalone calls annotate `db` | A curried `query<DB>()(run)` form; one more call shape |
 | Q-API-sql-13 | Transaction body as an op only, or also a plain async function `(db, signal) => …`? | Op only: the body declares its failures and deps like any op | Overload for async functions; failures of the function are then all classified |
 | Q-API-sql-14 | `retry(transaction(body), { retryOnError })` written inline did not infer (tsc 5.9.3 and 7.0.2; the same happened with core `shield`, so it was `retry`'s signature) | Resolved in the consistency pass (29 Nov): schedule's `retry` / `repeat` / `fallback` and otel's `traced` take the op itself as type parameter (`<O extends AnyOp>`), so the inline form infers; example K2 is written inline again. Close | — (if reverted: bind the transaction to a `const` first) |
 | Q-API-sql-15 | `ConnectionFailed` at COMMIT has an unknown outcome: separate tag or field? | No: seven tags as D-57; documented (S-sql-05, BP-05) | A `phase: 'commit'` field or a `CommitUnknown` tag; `isTransient` false for it |
-| Q-API-sql-16 | Export budget for the adapters | 11 runtime exports each (budget 12, Q-API-schedule-04; D-57's "three functions and seven classes" plus `isTransient`) | — |
+| Q-API-sql-16 | Export budget for the integrations | 10 runtime exports each since 1 Dec (budget 12, Q-API-schedule-04; D-57's "three functions and seven classes"; `isTransient` dropped, DL-92) | — |
 
 ### 8.3 Behaviour-batch questions (Q-B-misc02-05 … 11): adopted or flagged
 
@@ -4292,46 +4284,47 @@ The rows of the failure model (upstream `sql/SqlError` and the driver error rows
 | Q-B-misc02-08 | Options on the outermost call only; nested with options is a defect | **Adopted** (S-sql-10), extended: an option the dialect cannot honour is a defect too |
 | Q-B-misc02-09 | Concurrent nested calls run one at a time, FIFO, abort while queued honoured | **Adopted** (S-sql-09) |
 | Q-B-misc02-10 | Unknown constraint name is `undefined` | **Adopted** (S-sql-23) |
-| Q-B-misc02-11 | Export `isTransient` "for use as `retryIf`" | **Adopted with a correction**: exported, but for `retryOnError` (schedule spelling); `retryIf: isTransient` is a compile error (Q-API-sql-11); B-transaction-misc02-09 re-bases |
+| Q-B-misc02-11 | Export `isTransient` "for use as `retryIf`" | **Superseded 1 Dec (DL-92): `isTransient` dropped; retry by class.** Earlier: adopted with a correction: exported, but for `retryOnError` (schedule spelling); `retryIf: isTransient` is a compile error (Q-API-sql-11); B-transaction-misc02-09 re-bases |
 
 ### 8.4 Places where R5, conversion rows, other specs or finished batches disagree; needs from other packages
 
-- **C29 `SqlError#*` rows vs D-57.** C29 has the app declare its own tags with different names (`DbUnavailable`, `LockTimeout`, `StatementTimeout`, `DbForbidden`, `toDbError`) and treats syntax errors as defects; D-57 and B-toDbFailure-misc02-01 ship seven adapter tags with syntax in `DbError`. This spec follows D-57; §7 marks the rows to re-spell.
+- **C29 `SqlError#*` rows vs D-57.** C29 has the app declare its own tags with different names (`DbUnavailable`, `LockTimeout`, `StatementTimeout`, `DbForbidden`, `toDbError`) and treats syntax errors as defects; D-57 and B-toDbFailure-misc02-01 ship seven integration tags with syntax in `DbError`. This spec follows D-57; §7 marks the rows to re-spell.
 - **C29 `SqlClient#makeWithTransaction` is `out-of-scope` and `SqlClient#BeginTransaction` `not-needed`,** while `transaction` replaces exactly that behaviour. Suggest `adapter` → `transaction` at the next reconciliation (§7 of each package lists them).
-- **Ledger gap (from B-misc-02, confirmed here):** the client members `withTransaction`, `afterCommit`, `batch`, `reactive`, `reserve` (and the name-transform switch) of upstream `sql/SqlClient` have no ledger rows; they appear only in the `SqlClient` module row's prose. Proposed rows: `withTransaction` → adapter `transaction`; `afterCommit` → not-needed (S-sql-13, next line); `batch` → adapter (Drizzle `db.batch` inside `query`, a transaction elsewhere); `reactive` → open, ⚑ D-27 / Q-C26-03; `reserve` → adapter (Kysely `db.connection().execute(cb, { signal })`, Drizzle: a transaction or the driver's pool client); name transforms off → builder (`withoutPlugins()` / no `casing`).
+- **Ledger gap (from B-misc-02, confirmed here):** the client members `withTransaction`, `afterCommit`, `batch`, `reactive`, `reserve` (and the name-transform switch) of upstream `sql/SqlClient` have no ledger rows; they appear only in the `SqlClient` module row's prose. Proposed rows: `withTransaction` → integration `transaction`; `afterCommit` → not-needed (S-sql-13, next line); `batch` → integration (Drizzle `db.batch` inside `query`, a transaction elsewhere); `reactive` → open, ⚑ D-27 / Q-C26-03; `reserve` → integration (Kysely `db.connection().execute(cb, { signal })`, Drizzle: a transaction or the driver's pool client); name transforms off → builder (`withoutPlugins()` / no `casing`).
 - **B-misc-02 caveat on `CamelCasePlugin`** says the plugin leaves keys inside JSON values alone by default and needs `maintainNestedObjectKeys`; kysely 0.29.9 does the opposite (nested plain objects are converted by default; `maintainNestedObjectKeys: true` keeps them). Verified in `camel-case-plugin.js`. The n/a row B-NA-Statement-misc02-01 and C29 `Statement#defaultTransforms` should be corrected.
 - **Schedule spec:** `retry(genericOp(x), { retryOnError })` inline failed inference (Q-API-sql-14); fixed in `schedule.d.ts` in the consistency pass (op-generic signature, fixture "inline generic op" in `schedule.typetest.ts`).
 - **Core:** none required. Uses `Op`, `TaggedError`, `Result.errors` (S-core-13), shielded bounded cleanup (S-core-53, `DEFAULT_RELEASE_DEADLINE_MS`). A never-throwing formatter (⚑ D-61 / Q-B-coreother02-12, internal first) would serve `toDbFailure`'s message fallback; not needed as an export.
 - **Wire (`wire.d.ts`, read only):** factories that read deps declare their input (⚑ Q-API-wire-01), so the Drizzle example annotates `db: ({ pool }: { pool: Pool }) => …`. `pg`'s `Pool` is not `AsyncDisposable`; Kysely is.
 - **Otel:** examples use the real `traced(name, op)` from `otel.d.ts` (the stub was removed in the consistency pass). Statement spans are the driver instrumentation's.
 - **Test:** `test.md` is not written yet (`test.d.ts` exists). The conformance suite needs no helper beyond `fakeDeps`; a fake driver that records BEGIN / COMMIT / ROLLBACK / release calls is part of the suite, not of `@better-effect/test`.
-- **Stream, config:** not used by the adapter surface. `config.md` and `stream.md` are still placeholders; the ledger's `layerConfig` rows point at `@better-effect/config` by name only.
+- **Stream, config:** not used by the integration surface. `config.md` and `stream.md` are still placeholders; the ledger's `layerConfig` rows point at `@better-effect/config` by name only.
 
 ## 9. Best practices and caveats (to discuss)
 
 - **BP-01 Declare `db` once, as the builder type, and write every op against it.** The same op then runs inside and outside a transaction (S-sql-17). Drizzle: `NodePgDatabase<typeof schema>` or the base type, never the return type of `drizzle(…)` (S-drizzle-01). Source type: this spec, CONVENTIONS C29.
-- **BP-02 Retry whole transactions, never statements inside one.** After a deadlock or serialisation failure the transaction is aborted on the server; only a new transaction can succeed. `retry(transaction(body), { retryOnError: isTransient })`. Source type: database semantics (SQLSTATE 40001 / 40P01), CC-06.
+- **BP-02 Retry whole transactions, never statements inside one.** After a deadlock or serialisation failure the transaction is aborted on the server; only a new transaction can succeed. `retry(transaction(body), { retryOnError: ["Deadlock", "SerializationFailure"] })`. Source type: database semantics (SQLSTATE 40001 / 40P01), CC-06.
 - **BP-03 Keep side effects out of the body.** A retried transaction re-runs its body; e-mails, HTTP calls and queue messages belong after the outermost commit (S-sql-13) or in an outbox table written in the same transaction. Source type: behaviour spec (B-transaction-misc02-09, -13), PT-34.
 - **BP-04 No concurrency inside one transaction.** One connection runs one statement at a time; concurrent nested calls are serialised (S-sql-09) and plain statements issued during an open savepoint land in it. Use `all` outside the transaction or for independent reads on the pool. Source type: this spec.
 - **BP-05 A connection lost during COMMIT has an unknown outcome.** `ConnectionFailed` is transient, but retrying a non-idempotent transaction can apply it twice. Use idempotency keys or natural unique keys for such work. Source type: CC-06, PT-34, Q-API-sql-15.
 - **BP-06 Map database failures at the edge before they leave the process.** `recover(op, { UniqueViolation: … })` into a domain tag (`EmailTaken`), `DbError` into a 503. The wire form carries no `cause`, but MySQL's duplicate-key message contains the duplicated value. Source type: C29 `SqlErrorReason` row, D-24, this spec (S-sql-28).
 - **BP-07 Use `'immediate'` for SQLite writers** (`behavior` in Drizzle) and a `busy_timeout`; a deferred transaction that upgrades to a write lock is the usual source of `SQLITE_BUSY` (`DbTimeout`). Source type: SQLite documentation (locking), C36 `sqlite-*` rows.
-- **BP-08 Abort strategy for in-flight Kysely queries is the app's choice.** Kysely's default stops waiting while the server keeps running the statement; `'cancel query'` asks the server to stop. The adapter only forwards the signal. Source type: kysely 0.29.9 `AbortableQueryOptions` declarations.
+- **BP-08 Abort strategy for in-flight Kysely queries is the app's choice.** Kysely's default stops waiting while the server keeps running the statement; `'cancel query'` asks the server to stop. The integration only forwards the signal. Source type: kysely 0.29.9 `AbortableQueryOptions` declarations.
 - **BP-09 `CamelCasePlugin` converts keys inside JSON columns by default.** Set `maintainNestedObjectKeys: true` to keep JSON payloads as stored; Drizzle `casing` affects column names only. Source type: kysely 0.29.9 source (`camel-case-plugin.js`), correcting B-misc-02's caveat.
 - **BP-10 Migrations are a deploy step.** `drizzle-kit migrate` (MIT), Kysely `Migrator` / `kysely-ctl` (MIT), `node-pg-migrate` (MIT) or `umzug` (MIT); embedded databases (SQLite file, PGlite, Durable Objects) migrate in the `wire` factory before the first request (⚑ D-57 / Q-C36-03). Source type: C29/C36 ledger rows, versions verified with `npm view` (§10).
 - **BP-11 Licences.** Every package named in these specs is MIT or Apache-2.0 (§10). The Postgres client published as `postgres` is not named anywhere because of its licence. Source type: project rule (CLAUDE.md third-party picks), CONVENTIONS C29.
 
-## 10. Self-check (APISPEC.md, both adapters)
+## 10. Self-check (APISPEC.md, both integrations)
 
 - Union of both packages: **44** conversion-ledger rows (core 19, package 25): Kysely only 3, Drizzle only 3, both 38. **Missing from the migration maps: 0** (each row is in the map of every package it applies to; shared failure rows also in §7 here: 18).
-- Behaviour rows targeting the SQL adapters: **0**; cited by an S rule: 0; not covered (why): 1 (B-transaction-misc02-14); **missing: 0**. Out-of-package statement groups listed: -1.
+- Behaviour rows targeting the SQL integrations: **0**; cited by an S rule: 0; not covered (why): 1 (B-transaction-misc02-14); **missing: 0**. Out-of-package statement groups listed: -1.
 - S rules defined: 42 (S-sql 29, S-kysely 6, S-drizzle 7). Without a B-id: 0. Unknown B-ids cited: 0. Dangling S references: 0.
-- Runtime exports: Kysely 11, Drizzle 11 (9 of them shared, defined in `adapter-sql-common.d.ts`); type-only: Kysely 9, Drizzle 12.
-- Type-check: Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 13.
+- Runtime exports: Kysely 10, Drizzle 10 (9 of them shared, defined in `adapter-sql-common.d.ts`); type-only: Kysely 8, Drizzle 11.
+- Type-check: Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 12.
 - Third-party versions verified: `kysely@0.29.9` (MIT), `drizzle-orm@0.45.4` (Apache-2.0), `pg@8.23.1` (MIT), `@types/pg@8.23.1` (MIT), `mysql2@3.24.6` (MIT), `better-sqlite3@13.2.0` (MIT), `@types/better-sqlite3@9.6.0` (MIT), `@libsql/client@0.18.0` (MIT), `tedious@20.4.3` (MIT), `valibot@1.5.0` (MIT).
 - Old-scope check (grep for the retired short scope prefix over the three specs): 0.
 
-<!-- FILE: phase2/api/adapter-workers.md -->
+---
+<!-- file: phase2/api/adapter-workers.md -->
 
 # API spec: `@better-effect/adapter-workers`
 
@@ -4349,7 +4342,7 @@ Clean room (C-05, ST-46): our own words, from the better-effect design docs, the
 
 - builds the deps once per isolate from the first invocation's `env` (with the rules of `lazy`, `@better-effect/wire`);
 - runs ops from `scheduled` and `queue` handlers and calls a fetch router with the deps;
-- hands background tasks (`deps.background.spawn`, ⚑ D-05) and the per-invocation telemetry flush (⚑ D-25 / Q-C24-01) to `ctx.waitUntil`;
+- hands background tasks (`waitUntil`, ⚑ D-05) and the per-invocation telemetry flush (⚑ D-25 / Q-C24-01) to `ctx.waitUntil`;
 - turns op outcomes into the platform's answers (rejection for `scheduled`, `ack` / `retry` per queue message).
 
 It passes D-14's admission rule as G2 already lists it: the glue (isolate-lifetime deps, waitUntil bookkeeping, per-message ack/retry, flush ordering) is more than a few dozen lines and needs the CC-16 runtime suite to be trusted.
@@ -4371,7 +4364,7 @@ It passes D-14's admission rule as G2 already lists it: the glue (isolate-lifeti
 | HTTP routing and typed-failure → `Response` mapping | A fetch router (`hono` 4.13.23, MIT) with `@better-effect/adapter-hono` `opRoute` (⚑ D-54; `adapter-hono.d.ts` read 29 Nov, see §8.4 for the deps hand-over) | DL-05; `fetch` here is a plain function so any router fits |
 | Durable Object helper (base class, per-object deps, sleep/wake) | Recipe §6.3: a `DurableObject` subclass whose methods call `run(op, this.deps)` and throw for a kind other than `ok` | ⚑ D-14 / Q-C15-01, Q-C06-02: not in 1.0; first candidate when a Zephyr worker uses Durable Objects (admission test 3) |
 | Query builder on Durable Object SQLite | Drizzle `drizzle-orm/durable-sqlite` behind `@better-effect/adapter-drizzle`, plus raw `ctx.storage.sql.exec` (§6.3) | ⚑ D-14 / Q-C37-01: no shipped Kysely dialect |
-| D1 `transaction(body)` | Not exported for D1 by the SQL adapters; one atomic `db.batch([...])` instead (§6.4) | ⚑ D-57 / Q-C36-02: D1 has no interactive transactions |
+| D1 `transaction(body)` | Not exported for D1 by the SQL integrations; one atomic `db.batch([...])` instead (§6.4) | ⚑ D-57 / Q-C36-02: D1 has no interactive transactions |
 | A `TracerProvider` over the Workers custom-span API | Not shipped (§8.2, Q-API-adapter-workers-05 records candidate (d)) | ⚑ D-44 / Q-C24-02 option a: runtime tracing where present, else the OpenTelemetry SDK + OTLP exporter flushed per invocation |
 | Queues producer, Workflows, Cron config, bindings, deploy | Cloudflare's primitives and `wrangler` 4.169.1 (MIT OR Apache-2.0) | C33: out of scope; the platform is the durable layer |
 | Binding types | `wrangler types` output or `@cloudflare/workers-types` 5.20261129.1 (MIT OR Apache-2.0) | Types only, the app's choice |
@@ -4394,7 +4387,7 @@ sequenceDiagram
   H->>L: get deps (build on first use, env of this call)
   L-->>H: deps
   H->>O: fetch(request, depsView, { env, ctx, signal: request.signal })
-  O->>B: depsView.background.spawn(task)
+  O->>B: waitUntil(task)
   H->>P: ctx.waitUntil(task.done)
   O-->>H: Response
   H-->>P: Response
@@ -4454,7 +4447,7 @@ The declarations below are `phase2/api/adapter-workers.d.ts` verbatim. They impo
  * ⚑ D-44 / Q-C24-02): see adapter-workers.md §6 and §8.
  *
  * Runtime exports: 2 (`workerHandler`, `WORKER_DEFAULTS`). Budget: 1 function + 1 named-defaults
- * constant (⚑ Q-API-adapter-node-02, same rule for every runtime adapter). Type-only: 9.
+ * constant (⚑ Q-API-adapter-node-02, same rule for every runtime integration). Type-only: 9.
  *
  * Host types are written structurally (a subset of `@cloudflare/workers-types` 5.20261129.1,
  * checked in adapter-workers.typetest.ts), so the declarations do not depend on that package
@@ -4562,7 +4555,7 @@ export interface WorkerOptions<Env, D, Body, QE, SE> {
   /**
    * HTTP entry. A plain function, so any fetch-style router fits (`app.fetch` of Hono,
    * with `@better-effect/adapter-hono` routes inside); typed-failure → `Response` mapping is the
-   * router adapter's job (⚑ D-54). Receives the per-invocation deps view (S-workers-04).
+   * router integration's job (⚑ D-54). Receives the per-invocation deps view (S-workers-04).
    */
   readonly fetch?: (request: Request, deps: NoInfer<D>, inv: WorkerInvocation<Env>) => Response | PromiseLike<Response>;
   /** Cron Trigger entry: an op run with the deps view. A typed failure or defect fails the invocation. */
@@ -4606,7 +4599,7 @@ export interface WorkerHandler<Env, Body> {
  *
  * Per invocation (S-workers-01 … S-workers-11):
  * - Deps: the isolate's deps (built on first use), seen through a per-invocation view whose
- *   `background.spawn` hands every task's `done` to `ctx.waitUntil` (⚑ D-05 / Q-C08-04).
+ *   `waitUntil` hands every task's `done` to `ctx.waitUntil` (⚑ D-05 / Q-C08-04).
  * - `fetch`: the callback's response is returned as is; a throw rejects the handler (the
  *   platform answers with its error page unless `passThroughOnException` was called).
  * - `scheduled`: `ok` resolves; a typed failure rejects with the failure itself (thrown by the recipe through `unwrap`, DL-62; `run` never rejects, DL-27),
@@ -4640,34 +4633,34 @@ export declare function workerHandler<Env, D, Body = unknown, QE = never, SE = n
 
 ### 4.2 Background work and `waitUntil`
 
-- **S-workers-04** **Per-invocation deps view.** If the built deps have a `background` member with a `spawn` function (as `wire` deps do, ⚑ D-05), handlers receive a view `{ ...deps, background: view }`: every other member is the same instance (S-wire-01), and `view.spawn(op, options)` calls `deps.background.spawn(provide(op, { background: view }), options)`, so tasks spawned by tasks are tracked by the same invocation (S-core-28: the nearest provider wins). `view.size` reads the shared scope. Deps without such a member are passed unchanged (same object).
+- **S-workers-04** **Per-invocation deps view.** If the built deps have a `background` member with a `spawn` function (as `wire` deps do, ⚑ D-05), handlers receive a view `{ ...deps, background: view }`: every other member is the same instance (S-wire-01), and `view.spawn(op, options)` calls `waitUntil(provide(op, { background: view }), options)`, so tasks spawned by tasks are tracked by the same invocation (S-core-28: the nearest provider wins). `view.size` reads the shared scope. Deps without such a member are passed unchanged (same object).
 - **S-workers-05** **Respond now, finish later.** The `done` promise of each task spawned through the view is handed to `ctx.waitUntil` at once. The task runs on the application-lifetime scope of `wire` (S-wire-07): aborting the request does not abort it, and its failure or defect goes to `wire`'s `onError` and to `done`, never to the response. The platform keeps the isolate working on it for up to 30 s after the response (shared with every other `waitUntil` of the request); work still pending then is cancelled by the platform. ⚑ D-05 / Q-C08-04. Related: B-Effect-coreconc01-69 (detached work is not aborted with the op that started it).
 
 ### 4.3 Handlers
 
-- **S-workers-06** **`fetch`.** `options.fetch(request, depsView, inv)` is called once per request and its `Response` is returned as is. A throw or rejection rejects the handler with the same value (the platform answers with its error page, or passes through to the origin after `passThroughOnException`). The adapter maps no typed failure: that is the router adapter's job (⚑ D-54), and `fetch` is a plain function so any fetch-style router fits (`app.fetch(request, env, ctx)` of Hono).
+- **S-workers-06** **`fetch`.** `options.fetch(request, depsView, inv)` is called once per request and its `Response` is returned as is. A throw or rejection rejects the handler with the same value (the platform answers with its error page, or passes through to the origin after `passThroughOnException`). The integration maps no typed failure: that is the router integration's job (⚑ D-54), and `fetch` is a plain function so any fetch-style router fits (`app.fetch(request, env, ctx)` of Hono).
 - **S-workers-07** **`scheduled`.** The op returned by `options.scheduled(controller, inv)` runs once with the deps view and `inv.signal`. `ok` resolves the handler. A typed failure rejects it with the failure itself, through `unwrap` (core's `run` never rejects, DL-27; S-core-60); a defect rejects with the thrown value; an abort with the reason. The controller is passed on, so the op can read `cron` and call `noRetry()`.
 - **S-workers-08** **`queue`, one op per message.** For each message of the batch, `queue.message(body, message, inv)` builds an op that runs with the deps view, at most `concurrency` at a time (default `WORKER_DEFAULTS.queueConcurrency`, `'unbounded'`; `1` keeps batch order). Exactly one of `ack` / `retry` is called per message, when its op settles: `ok` → `message.ack()`; typed failure → `message.retry({ delaySeconds })` with `retryDelaySeconds(error, message)`, or `message.retry()` when that is absent or returns `undefined`; defect or abort → `message.retry()` and the value goes to `onError`. A throw from `retryDelaySeconds` counts as a defect of that message. The handler resolves when every message has settled, so one bad message does not make the platform redeliver the others (⚑ Q-API-adapter-workers-02). The op must not call `ack` / `retry` itself.
 
 ### 4.4 Telemetry
 
 - **S-workers-09** **One flush per invocation, after everything.** If `flush` is given, it is called once per invocation inside `ctx.waitUntil`, after (a) the handler's own work has settled (`fetch`: the callback's promise; `scheduled`: the op; `queue`: every message) and (b) every task tracked by the invocation's view has ended. A rejected `flush` goes to `onError` and changes nothing else. One `flush` covers every enabled signal (traces, logs, metrics) because the app writes it over its providers' `forceFlush()` (⚑ D-25 / Q-C24-01; ⚑ Q-B-misc01-03 assumed recipe, not a helper). Given traces, logs and metrics each recorded once, one `flush` produces one export request per enabled signal and none for a disabled one (SDK behaviour, tested by the suite). B: B-OtlpExporter-misc01-02.
-- **S-workers-10** **No tracer here.** The package registers no OpenTelemetry provider and wraps no span. With Workers tracing enabled (`observability.traces.enabled`), the runtime traces the invocation, `fetch` subrequests and binding calls on its own; `traced` spans from `@better-effect/otel` are recorded only where the app registered an OpenTelemetry provider (for example `@opentelemetry/sdk-trace` 3.1.1 `TracerProvider` with an OTLP HTTP exporter) and flushed with `flush` (⚑ D-44 / Q-C24-02 option a). Candidate (d), a provider over the Workers custom-span API, is recorded in §8.2.
+- **S-workers-10** **No tracer here.** The package registers no OpenTelemetry provider and wraps no span. With Workers tracing enabled (`observability.traces.enabled`), the runtime traces the invocation, `fetch` subrequests and binding calls on its own; `traced` spans from `@better-effect/opentelemetry` are recorded only where the app registered an OpenTelemetry provider (for example `@opentelemetry/sdk-trace` 3.1.1 `TracerProvider` with an OTLP HTTP exporter) and flushed with `flush` (⚑ D-44 / Q-C24-02 option a). Candidate (d), a provider over the Workers custom-span API, is recorded in §8.2.
 
 ### 4.5 Lifetime
 
-- **S-workers-11** **Deps are never disposed.** An isolate has no shutdown hook, so the adapter never calls the deps' disposer; values that need cleanup per request belong inside the op (`await using`, `resource`). Background tasks are never drained at shutdown; `waitUntil` is their only lifetime.
+- **S-workers-11** **Deps are never disposed.** An isolate has no shutdown hook, so the integration never calls the deps' disposer; values that need cleanup per request belong inside the op (`await using`, `resource`). Background tasks are never drained at shutdown; `waitUntil` is their only lifetime.
 - **S-workers-12** **Only the handlers given.** The returned object has `fetch`, `scheduled` and `queue` members only for the options given, so the platform does not route events to a handler that does not exist. Each call of `workerHandler` has its own deps slot.
 
 ### 4.6 Recipe rules (snippet-tested, not exported)
 
 - **S-workers-13** **Durable Object methods run ops.** A `DurableObject` subclass builds its deps once in the constructor (`{ db: drizzle(ctx.storage) }`) and each RPC method awaits `run(op, this.deps)` and passes the result to `unwrap`, which throws the typed failure itself, so the failure crosses the RPC boundary as a rejection; a caller that needs the failure as data returns `run(…)`'s outcome instead (plain data, S-core-10; ⚑ D-24 for rebuilding classes on the other side). ⚑ D-14 / Q-C15-01, Q-C06-02 (recipe). Conversion rows: C15:48, C37:9, C06:10.
 - **S-workers-14** **Durable Object SQLite is synchronous.** Queries through `drizzle-orm/durable-sqlite` or `ctx.storage.sql.exec` return without awaiting; a group of writes that must be atomic goes in one `ctx.storage.transactionSync(() => …)` with no `await` inside. No Kysely dialect is shipped (⚑ D-14 / Q-C37-01).
-- **S-workers-15** **D1 atomicity is a batch.** D1 has no interactive transactions: statements that must commit together go in one `db.batch([...])` (Drizzle's D1 driver, or `env.DB.batch([...])`), brought in through an inline `airlock` with an app-owned failure. The SQL adapters do not export `transaction` for D1 (⚑ D-57 / Q-C36-02).
+- **S-workers-15** **D1 atomicity is a batch.** D1 has no interactive transactions: statements that must commit together go in one `db.batch([...])` (Drizzle's D1 driver, or `env.DB.batch([...])`), brought in through an inline `airlock` with an app-owned failure. The SQL integrations do not export `transaction` for D1 (⚑ D-57 / Q-C36-02).
 
 ### 4.7 Not covered (why)
 
-No behaviour row has a beTarget in this package. B-OtlpExporter-misc01-02 targets `@better-effect/adapter-lambda` and names "the Lambda and Workers adapters"; it is cited by S-workers-09. B-Effect-coreconc01-69 and B-ManagedRuntime-coreconc02-01 belong to core and wire and are cited as related.
+No behaviour row has a beTarget in this package. B-OtlpExporter-misc01-02 targets `@better-effect/adapter-lambda` and names "the Lambda and Workers integrations"; it is cited by S-workers-09. B-Effect-coreconc01-69 and B-ManagedRuntime-coreconc02-01 belong to core and wire and are cited as related.
 
 ## 5. Errors
 
@@ -4699,9 +4692,9 @@ const provider = new TracerProvider({});
 const app = new Hono<{ Bindings: { deps: AppDeps } }>();
 
 app.get("/users/:id", async (c) => {
-  const r = await recover(loadUser(c.req.param("id")), { NotFound: () => null })(c.env.deps, { signal: c.req.raw.signal });
+  const r = await recover(loadUser(c.req.param("id")), { NotFound: () => null })({ deps: c.env.deps, signal: c.req.raw.signal });
   if (r.kind !== "ok") return c.json({ error: r.kind === "failure" ? r.error.name : r.kind }, 500);
-  c.env.deps.background.spawn(touchVisit(c.req.param("id"))); // respond now, finish later
+  c.env.waitUntil(touchVisit(c.req.param("id"))); // respond now, finish later
   return r.value ? c.json(r.value) : c.notFound();
 });
 
@@ -4771,7 +4764,7 @@ export const renameAndCount = (id: string, name: string) =>
       ]))));
 ```
 
-### 6.5 The runtime's own custom span (no adapter export; ⚑ Q-C24-02 candidate d not adopted)
+### 6.5 The runtime's own custom span (no integration export; ⚑ Q-C24-02 candidate d not adopted)
 
 ```ts
 export const withRuntimeSpan = <A>(ctx: ExecutionContext, name: string, f: () => Promise<A>): Promise<A> =>
@@ -4785,7 +4778,7 @@ export const withRuntimeSpan = <A>(ctx: ExecutionContext, name: string, f: () =>
 | Ref | Upstream | Disposition | → export | Ledger target (abridged) |
 |---|---|---|---|---|
 
-C36:23 and C36:32 are shared with `@better-effect/adapter-drizzle` (the `db` value); C22:259 is shared with the HTTP adapters (the request signal and the `Result` → `Response` mapping, ⚑ D-54). Missing = 0 (§10).
+C36:23 and C36:32 are shared with `@better-effect/adapter-drizzle` (the `db` value); C22:259 is shared with the HTTP integrations (the request signal and the `Result` → `Response` mapping, ⚑ D-54). Missing = 0 (§10).
 
 ### 7.2 Open conversion rows answered here with the recommended answer (7)
 
@@ -4794,7 +4787,7 @@ C36:23 and C36:32 are shared with `@better-effect/adapter-drizzle` (the `db` val
 | C06:10 | `chat/discord/DiscordChat#layerDispatchHook` | Q-C15-01, Q-C06-02 | Candidate: a recipe in the Workers docs that forwards each raw dispatch to handle(toEvent(...)) from a Durable Object alarm()/fet… |
 | C15:48 | `effect/cluster/Entity#make` | Q-C15-01 | Today: `export class Counter extends DurableObject<Env> { … }` plus `const stub = env.COUNTER.get(env.COUNTER.idFromName(id)); aw… |
 | C24:14 | `effect/observability/Otlp#layerJson` | Q-C24-02 | Q-C24-02. Today, on Node: `import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'` (JSON over HTTP) passed t… |
-| C33:104 | `platform/cloudflare/CloudflareTracer` | Q-C24-02 | Q-C24-02 (existing). Today: `traced('name', op)` from `@better-effect/otel` over `@opentelemetry/api`, with Workers' built-in tra… |
+| C33:104 | `platform/cloudflare/CloudflareTracer` | Q-C24-02 | Q-C24-02 (existing). Today: `traced('name', op)` from `@better-effect/opentelemetry` over `@opentelemetry/api`, with Workers' built-in tra… |
 | C33:105 | `platform/cloudflare/CloudflareTracer#make` | Q-C24-02 | Q-C24-02. Today: `"observability": { "traces": { "enabled": true } }` in `wrangler.jsonc` (runtime spans for `fetch` and bindings… |
 | C33:116 | `platform/cloudflare/index#CloudflareTracer` | Q-C24-02 | Q-C24-02. Today: `traced('name', op)` plus `"observability": { "traces": { "enabled": true } }` |
 | C37:9 | `sql/sqlite-do/SqliteClient#make` | Q-C15-01, Q-C37-01 | Q-C15-01 (Durable Object helper in the Workers recipe (`airlocks/workers.ts`)) and Q-C37-01 (Kysely path). Today: `export class C… |
@@ -4814,11 +4807,11 @@ C36:23 and C36:32 are shared with `@better-effect/adapter-drizzle` (the `db` val
 | ID | What is used | What changes if decided otherwise |
 |---|---|---|
 | ⚑ D-14 (option b) / Q-C15-01, Q-C06-02, Q-C37-01 | The package exists (G2); Durable Object helper and Kysely-on-DO dialect are recipes | Helper admitted: add a `durableObject(…)` base or `runInObject` (+1–2 runtime exports, a DO conformance suite); dialect admitted: a Kysely dialect over `sql.exec` (+1) |
-| ⚑ D-05 / Q-C08-04 | Background via `wire`'s scope; adapter hands `done` to `waitUntil` | Option a (banned): drop the deps view and S-workers-04/05; option c (`spawnDetached` in core): adapter wraps that instead |
-| ⚑ D-25 / Q-C24-01 | Per-invocation flush is the adapter's job, given by the app as `flush` | A flush helper in `@better-effect/otel`: `flush` defaults to it |
+| ⚑ D-05 / Q-C08-04 | Background via `wire`'s scope; integration hands `done` to `waitUntil` | Option a (banned): drop the deps view and S-workers-04/05; option c (`spawnDetached` in core): integration wraps that instead |
+| ⚑ D-25 / Q-C24-01 | Per-invocation flush is the integration's job, given by the app as `flush` | A flush helper in `@better-effect/opentelemetry`: `flush` defaults to it |
 | ⚑ D-44 / Q-C24-02 | Option a: runtime tracing where present, else SDK + OTLP exporter flushed per invocation; no provider export | Option b: always SDK; option c: third-party Workers SDK; candidate (d): see Q-API-adapter-workers-05 |
-| ⚑ D-57 / Q-C36-02 | No `transaction` for D1; batch recipe | — (owned by the SQL adapter specs) |
-| ⚑ D-54 / Q-C22-04 | HTTP mapping belongs to `opRoute` | If no router adapter ships, `fetch` could take an op plus a `failures` record here |
+| ⚑ D-57 / Q-C36-02 | No `transaction` for D1; batch recipe | — (owned by the SQL integration specs) |
+| ⚑ D-54 / Q-C22-04 | HTTP mapping belongs to `opRoute` | If no router integration ships, `fetch` could take an op plus a `failures` record here |
 | ⚑ D-61 / Q-B-coreconc01-11 | Queue messages concurrent by default | Sequential default (`1`) |
 | D-13 (**decided 29 Nov evening, DL-36**) | Workers version that parses `using` | — |
 
@@ -4826,7 +4819,7 @@ C36:23 and C36:32 are shared with `@better-effect/adapter-drizzle` (the `db` val
 
 | ID | Question | Recommended answer used here | Alternative |
 |---|---|---|---|
-| Q-API-adapter-workers-01 | Name and shape of the adapter's surface (G2 names none) | `workerHandler({ deps, fetch?, scheduled?, queue?, flush?, onError? })` returning the module handler | Separate `onFetch` / `onScheduled` / `onQueue` wrappers (3 exports); or a `WorkerEntrypoint` base class |
+| Q-API-adapter-workers-01 | Name and shape of the integration's surface (G2 names none) | `workerHandler({ deps, fetch?, scheduled?, queue?, flush?, onError? })` returning the module handler | Separate `onFetch` / `onScheduled` / `onQueue` wrappers (3 exports); or a `WorkerEntrypoint` base class |
 | Q-API-adapter-workers-02 | Queue outcome policy | Per message: `ok` → ack; failure → retry (delay from the failure); defect → retry + `onError`; handler resolves | Defect rejects the handler (whole batch redelivered); or a whole-batch op form |
 | Q-API-adapter-workers-03 | Signal for `scheduled` / `queue` | A signal that never aborts (the platform has none) | An optional per-handler timeout option (`AbortSignal.timeout`) |
 | Q-API-adapter-workers-04 | Default queue concurrency | `'unbounded'`, as `all` (D-61) | `1` (batch order kept) |
@@ -4846,21 +4839,21 @@ C36:23 and C36:32 are shared with `@better-effect/adapter-drizzle` (the `db` val
 - `@better-effect/core`: `provide` (S-core-28) is used to keep nested background spawns on the invocation's view.
 - `@better-effect/adapter-hono`: `DepsSource` receives the Hono context since the consistency pass (29 Nov; Q-API-adapter-workers-07).
 - `@better-effect/adapter-drizzle` (read 29 Nov): it lists `DrizzleD1Database` and `DrizzleSqliteDODatabase` and refuses `transaction` where the driver has no async transactions (Q-C36-02); S-workers-14/15 agree.
-- `@better-effect/otel`: `traced`'s explicit parent (S-otel-04) is why candidate (d) cannot nest spans today.
+- `@better-effect/opentelemetry`: `traced`'s explicit parent (S-otel-04) is why candidate (d) cannot nest spans today.
 
 ## 9. Best practices and caveats (to discuss)
 
 - **BP-01** Turn on `enable_request_signal`, or client disconnects never reach your ops. Source type: platform fact (Cloudflare changelog 2025-05-22, "Handle incoming request cancellation").
 - **BP-02** Keep background work short: everything after the response shares a 30 s `waitUntil` budget, and work still running then is cancelled. Durable work goes to Queues or Workflows. Source type: platform fact (Cloudflare "Context" docs).
 - **BP-03** Build per-isolate deps from `env` only; never cache per-request data in them. An isolate serves many requests concurrently. Source type: platform behaviour (isolate reuse) and RT-04.
-- **BP-04** Do not call `ack()` / `retry()` inside a per-message op: the adapter calls exactly one of them from the outcome. Source type: design rule (S-workers-08).
+- **BP-04** Do not call `ack()` / `retry()` inside a per-message op: the integration calls exactly one of them from the outcome. Source type: design rule (S-workers-08).
 - **BP-05** Prefer Workers' own tracing for request and binding spans; register an OpenTelemetry provider only when `traced` spans must reach your own backend, and then always pass `flush`. Source type: design rationale (⚑ D-44, PT-31 Native first).
 - **BP-06** Durable Object SQLite and D1 differ: the first is synchronous with real transactions (`transactionSync`), the second is remote with batches only. Do not share one repository implementation that awaits inside a transaction. Source type: platform fact (`@cloudflare/workers-types`: `DurableObjectStorage.transactionSync`, `D1Database.batch`).
 - **BP-07** `@microlabs/otel-cf-workers` is not listed: still a release candidate and unpublished since 2025-05 (C33 CloudflareTracer row; not re-checked here). Source type: registry fact from the conversion.
 
 ## 10. Self-check (APISPEC.md)
 
-Run of `phase2/scripts/api-rtadapters/check.sh` (2026-11-30T12:06Z):
+Run of `phase2/scripts/api-rtadapters/check.sh` (2026-12-01T00:24Z):
 
 | Check | Result |
 |---|---|
@@ -4882,13 +4875,14 @@ Run of `phase2/scripts/api-rtadapters/check.sh` (2026-11-30T12:06Z):
 
 Versions checked (npm registry and installed declarations, scratch dir `/home/claude/scratch-rtadapters`): @types/node 24.19.4, @cloudflare/workers-types 5.20261129.1, @types/aws-lambda 8.10.164, wrangler 4.169.1 (registry only), hono 4.13.23, drizzle-orm 0.45.4, @opentelemetry/api 1.10.0, @opentelemetry/sdk-trace 3.1.1, @opentelemetry/sdk-node 0.301.2, close-with-grace 2.5.0. Licences: MIT, MIT OR Apache-2.0, Apache-2.0 (all permissive).
 
-<!-- FILE: phase2/api/cache.md -->
+---
+<!-- file: phase2/api/cache.md -->
 
 # API spec: `@better-effect/cache`
 
 Draft 2026-11-29. Phase 2 step 2 (APISPEC.md). Built by `phase2/scripts/api-schedcache/build.mjs` from this template, the conversion ledgers and the behaviour ledgers. Declarations: `phase2/api/cache.d.ts`. Type fixtures: `phase2/api/cache.typetest.ts`. Examples: `phase2/api/cache.examples.ts`.
 
-**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. Decided by the user (29 Nov 2026) and used as decided: npm scope `@better-effect/*` (D-17 scope part). Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): children still running when a scope body returns are aborted, then awaited; `onExit: 'join'` is opt-in; lint `explicit-scope-exit` requires every `scope` call to state `onExit`; core scopes register no cleanup. Also decided on 29 Nov evening and applied in the propagation pass: `run` never rejects and resolves to ok, failure, defect or aborted, a defect keeping its original error object (DL-27; the throwing runner is removed); a promise-returning call comes into an op through `airlock` only (DL-29; the promise-lifting helper is removed); `wire` is lazy, builds independent deps in parallel and has typed build failures (DL-32); retry defaults match Effect (DL-33); the one-shot cell is removed from `@better-effect/sync` (DL-34, `Promise.withResolvers()`); no adapter packages, recipes instead (DL-05); Node ≥ 24 (DL-36, D-13 closed); MIT (DL-38, D-18 closed); umbrella package `@better-effect/kit` (DL-30); the codemod is the engine of `@better-effect/cli` (DL-31). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Not decided, kept open:** Q-P3-02, Q-P3-04 (lint rule names), Q-P3-05, Q-P3-07, Q-P3-13 to Q-P3-15, Q-P3-17, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-38 (MoSCoW tiers), the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through). Questions this spec had to add are numbered Q-API-cache-nn and listed in §8. The design docs (G1–G6, D1) were not edited, and neither was `core.d.ts` (needs from core are listed in §8.4).
+**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. Decided by the user (29 Nov 2026) and used as decided: npm scope `@better-effect/*` (D-17 scope part). Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): children still running when a scope body returns are aborted, then awaited; `onExit: 'join'` is opt-in; lint `explicit-scope-exit` requires every `scope` call to state `onExit`; core scopes register no cleanup. Also decided on 29 Nov evening and applied in the propagation pass: `run` never rejects and resolves to ok, failure, defect or aborted, a defect keeping its original error object (DL-27; the throwing runner is removed); a promise-returning call comes into an op through `airlock` only (DL-29; the promise-lifting helper is removed); `wire` is lazy, builds independent deps in parallel and has typed build failures (DL-32); retry defaults match Effect (DL-33); the one-shot cell is removed from `@better-effect/sync` (DL-34, `Promise.withResolvers()`); no packages that depend on a library, recipes instead (DL-05); Node ≥ 24 (DL-36, D-13 closed); MIT (DL-38, D-18 closed); umbrella package `@better-effect/kit` (DL-30); the codemod is the engine of `@better-effect/cli` (DL-31). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Decided 30 Nov afternoon (DL-65 to DL-80):** lint rule names and severities (DL-65, DL-78), core export cap (DL-79), MoSCoW tiers (DL-77), `keyed` `eager` keys (DL-67), one span per named op (DL-68), test ids in test titles (DL-69), D-61 closed (DL-76), own circuit breaker in `@better-effect/schedule` (DL-73). **Not decided, kept open:** Q-P3-02, Q-P3-13 to Q-P3-15, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-47, the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through). Questions this spec had to add are numbered Q-API-cache-nn and listed in §8. The design docs (G1–G6, D1) were not edited, and neither was `core.d.ts` (needs from core are listed in §8.4).
 
 Clean room (C-05, ST-46): every statement is written in our own words from the better-effect design docs, the conversion ledgers and the behaviour spec. No upstream code or doc text is used.
 
@@ -4921,7 +4915,7 @@ It also exports the one key-value port type of better-effect, `Kv` (⚑ D-23 / Q
 | Iterating cache keys | Not offered (`size` and `has` only) | ⚑ D-23 / Q-C08-09: iteration pins memory and leaks keys |
 | Equality and hashing of keys | A derived primitive key: ``key: (q) => `${q.page}:${q.text}` `` | No equality protocol (DL-03) |
 | HTTP caching | The platform: `Cache-Control`, the Cache API, a CDN | Out of scope |
-| Spans around a loader | `@better-effect/otel` `traced('users.batch', op)` inside the loader | CC-07 |
+| Spans around a loader | `@better-effect/opentelemetry` `traced('users.batch', op)` inside the loader | CC-07 |
 
 ### Runtime floor
 
@@ -5103,10 +5097,17 @@ export interface Memoised<Args extends readonly unknown[], A, E, R, K extends Me
   peek(...key: KeyArg<K>): Result<A, E> | undefined;
   /** Stores `ok(value)` with the memo's TTL, without running the loader; latest write wins. */
   set(key: K, value: A): void;
-  /** True for a live completed entry (⚑ D-23 / Q-C08-09). */
+  /** True for a live completed entry (D-23, DL-112). */
   has(...key: KeyArg<K>): boolean;
-  /** Number of live completed entries; expired entries are never counted (⚑ D-23 / Q-C08-09). */
+  /** Number of live completed entries; expired entries are never counted (D-23, DL-112). */
   readonly size: number;
+  /**
+   * Removes every entry whose key and stored outcome pass `predicate` (like Rust moka's
+   * `invalidate_entries_if`). There is no general key listing (D-23 decided 1 Dec, DL-112).
+   */
+  invalidateIf(predicate: (key: K, result: Result<A, E>) => boolean): void;
+  /** Removes every entry, in memory and in the store (DL-112). */
+  invalidateAll(): void;
 }
 
 /**
@@ -5146,7 +5147,7 @@ export type BatchResult<V, E> =
 /**
  * What a loader is told about the call that opened its window: that call's run context without
  * its signal (the loader gets the shared signal separately). Fields that other packages add to
- * `RunContext` travel with it, such as `otelContext` from `@better-effect/otel`, so
+ * `RunContext` travel with it, such as `otelContext` from `@better-effect/opentelemetry`, so
  * `run(traced('users.batch', load(keys)), deps, { ...ctx, signal })` parents the loader's span under
  * the first caller's span on every runtime. Later callers in the same window do not change it.
  * ⚑ Q-API-cache-10 (new, consistency pass 29 Nov; recommended, not decided).
@@ -5216,7 +5217,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 ### Deps and context
 
-- **S-cache-12** A load runs `make(...args)` with the deps and the context of the call that started it (its clock for `sleep`, its random source, and any field added by other packages, such as `otelContext` of `@better-effect/otel`, so a `traced` load nests under the first caller's span on every runtime, ⚑ D-42), with the shared signal of S-cache-08. Later callers that hit the entry or join the load ignore their own deps; when the value depends on who calls, that part belongs in the key (⚑ Q-API-cache-05). B-ids: B-Cache-coreconc01-23, B-PersistedCache-misc01-03.
+- **S-cache-12** A load runs `make(...args)` with the deps and the context of the call that started it (its clock for `sleep`, its random source, and any field added by other packages, such as `otelContext` of `@better-effect/opentelemetry`, so a `traced` load nests under the first caller's span on every runtime, ⚑ D-42), with the shared signal of S-cache-08. Later callers that hit the entry or join the load ignore their own deps; when the value depends on who calls, that part belongs in the key (⚑ Q-API-cache-05). B-ids: B-Cache-coreconc01-23, B-PersistedCache-misc01-03.
 
 ### `batch`
 
@@ -5248,7 +5249,7 @@ These statements belong to another package or to a docs recipe; they are listed 
 
 | Group | B-ids | Owner | Rule relied on |
 |---|---|---|---|
-| Spans of memoised and batched loads | B-Cache-coreconc01-24, B-Request-coreother04-24 | `@better-effect/otel` `traced` (⚑ D-42) | S-cache-12 (the load runs in the starting call's context, so its span parents correctly) |
+| Spans of memoised and batched loads | B-Cache-coreconc01-24, B-Request-coreother04-24 | `@better-effect/opentelemetry` `traced` (⚑ D-42) | S-cache-12 (the load runs in the starting call's context, so its span parents correctly) |
 | Batching in the AI recipes | B-EmbeddingModel-ai01-02 | AI airlock recipe R-07, `airlocks/ai.ts` (no package, DL-05; N-C07-02) | S-cache-13, S-cache-15 |
 | OpenAPI document served once | B-HttpApiDocumentation-http02-01, B-HttpApiDocumentation-http02-02 | recipe "HTTP APIs: serve the OpenAPI document" (Q-B-http02-02) | S-cache-03, S-cache-04 (defect not cached) |
 | Typed store wrapper | B-KeyValueStore-misc01-03 | `@better-effect/schema` recipe (Q-C08-11) | S-cache-21 (the port it wraps) |
@@ -5303,7 +5304,7 @@ export const getUser = memo(loadUser, {
 
 ```ts
 // 2. A token cache that drops a rejected token only if it is still the cached one (Q-B-ai04-10)
-class TokenExchangeFailed extends Tagged("TokenExchangeFailed")<{ status: number | undefined }> {}
+class TokenExchangeFailed extends NamedError("TokenExchangeFailed")<{ status: number | undefined }> {}
 type Token = { accessToken: string; expiresInMs: number };
 declare const exchange: Op<Token, TokenExchangeFailed, {}>;
 
@@ -5373,7 +5374,7 @@ export const inTests = makeProfileCache(new Map<string, StoredEntry>());
 // 6. A plain async lookup brought in through an inline airlock (no transient list: no retry) and cached once per process
 type Flags = Record<string, boolean>;
 declare const fetchFlags: (signal: AbortSignal) => Promise<Flags>;
-class FlagsUnavailable extends Tagged("FlagsUnavailable")<{ cause: unknown }> {}
+class FlagsUnavailable extends NamedError("FlagsUnavailable")<{ cause: unknown }> {}
 export const flags = memo(() => airlock({ classify: (cause) => new FlagsUnavailable({ cause }) })(fetchFlags), {
   ttl: (r) => (r.kind === "ok" ? 30_000 : 1_000),
 });
@@ -5495,7 +5496,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 |---|---|---|---|
 | D-23 | Q-C08-09, Q-P01-03, Q-C11-03, Q-C25-01 | Handle gains `has` and `size`, no iteration; type-only `Kv`; beta `store` | Option b removes `has`, `size`, `Kv`, `MemoStore`, `StoredEntry`, `StandardSchemaLike` and S-cache-20/-21; option c adds `keys()`/`entries()` and makes `store` stable |
 | D-49 | Q-C11-02, Q-C20-02, Q-B-coreconc01-01..03 | Plain loader `(keys, signal, ctx?)` (`ctx`: ⚑ Q-API-cache-10); ref-counted shared signal for `memo` and `batch`; synchronous `peek`; defects never cached | Option b runs the loader as an op with the first caller's deps and signal (S-cache-16/-17 change); option c adds `groupBy` |
-| D-24 | Q-C11-09 | Stored failures use the `{ name, ...fields }` wire form and need a validator | Schema-backed `Tagged` would let the store revive class instances |
+| D-24 | Q-C11-09 | Stored failures use the `{ name, ...fields }` wire form and need a validator | Schema-backed `NamedError` would let the store revive class instances |
 | D-40 | Q-B-coreconc03-12 | Shared loaders close over construction-time deps | Per-call deps for `batch` |
 | D-11 | Q-P03-04, Q-C08-05 | Batch window waits on the first caller's clock | Real timers |
 | D-48 | Q-B-coreconc03-01 | Size options throw `RangeError` | Normalised silently |
@@ -5518,7 +5519,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 | Q-API-cache-08 | A plain loader that rejects because of its own internal abort (for example `AbortSignal.timeout` inside): defect or `aborted`? | Defect, unless the shared signal aborted: only the library's own signal means "cancelled" | Classify `AbortError` / `TimeoutError` rejections as aborted |
 | Q-API-schedule-04 (shared with the schedule spec) | Export budget for S2 packages (QG-01 budgets core only) | 12 runtime exports per package; type-only exports do not count | — |
 | Q-API-cache-09 | Store failures (`kv.get` / `kv.set` throw): miss and ignore, or a typed failure? | Miss on read, ignored on write; the in-memory tier keeps working | A `StoreFailed` tag added to every memo with a store |
-| Q-API-cache-10 (new, consistency pass) | How does a batch loader reach the caller's span (and clock, random source)? It receives only keys and a shared signal, so `run(traced(…), deps, { signal })` inside it starts a fresh context and its span is parented only through `context.active()` (none on runtimes without a context manager). | A third loader argument `ctx: LoaderContext` = the `RunContext` of the call that opened the window, minus `signal` (`otelContext` included when `@better-effect/otel` is present); loaders written with two parameters still fit. | No context: loader spans are roots or follow the ambient context only (S-otel-11 caveat); or the context of the last caller (non-deterministic parent) |
+| Q-API-cache-10 (new, consistency pass) | How does a batch loader reach the caller's span (and clock, random source)? It receives only keys and a shared signal, so `run(traced(…), deps, { signal })` inside it starts a fresh context and its span is parented only through `context.active()` (none on runtimes without a context manager). | A third loader argument `ctx: LoaderContext` = the `RunContext` of the call that opened the window, minus `signal` (`otelContext` included when `@better-effect/opentelemetry` is present); loaders written with two parameters still fit. | No context: loader spans are roots or follow the ambient context only (S-otel-11 caveat); or the context of the last caller (non-deterministic parent) |
 
 ### 8.3 Places where R5, conversion rows or finished batches disagree
 
@@ -5531,7 +5532,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 
 - `@better-effect/core`: none required. Uses `Clock`, `Op`, `Result` as exported today. A shared "real clock" value is internal to each package; if core exported one (for example `realClock`), `memo` would use it as the default of `clock`. Flag only, not needed.
 - `@better-effect/wire` (written in parallel by another agent; `wire.d.ts` read, not edited): `keyed` owns the ScopedCache rows; loaders are built inside `wire` factories (S-cache-17); a store-backed stale-while-revalidate would need the `background` scope (⚑ D-05). Referenced by name only.
-- `@better-effect/otel`: loader spans via `traced` (example 4), parented through the first caller's `otelContext` that `LoaderContext` carries (⚑ Q-API-cache-10); parenting rows are in §4 "Out of package".
+- `@better-effect/opentelemetry`: loader spans via `traced` (example 4), parented through the first caller's `otelContext` that `LoaderContext` carries (⚑ Q-API-cache-10); parenting rows are in §4 "Out of package".
 - `@better-effect/test` (`test.d.ts`, read, not edited): `FakeClock` extends core `Clock`, so it can be passed as `memo`'s `clock` (⚑ D-53). The `Kv` shared check (S-cache-21) could ship there as a helper (open, with D-53).
 
 ## 9. Best practices and caveats (to discuss)
@@ -5553,9 +5554,24 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 - Behaviour batches read (ledger present): B-ai-01, B-ai-02, B-ai-03, B-ai-04, B-core-conc-01, B-core-conc-02, B-core-conc-03, B-core-conc-04, B-core-conc-05, B-core-other-01, B-core-other-02, B-core-other-03, B-core-other-04, B-http-01, B-http-02, B-http-03, B-misc-01, B-misc-02, B-schema-01, B-schema-02, B-schema-03, B-schema-04, B-schema-05, B-schema-06.
 - S rules: **21**.
 - Runtime exports in `cache.d.ts`: **2** (proposed budget 12). Type-only exports: 13. Surface table vs `.d.ts` mismatch: 0.
-- `tsc -p phase2/scripts/consistency/tc/cache.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files cache.d.ts cache.typetest.ts cache.examples.ts; real valibot 1.5.0 and @opentelemetry/api 1.10.0 through paths; all packages together: `node phase2/scripts/consistency/check-all.mjs`): Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 7.
+- `tsc -p phase2/scripts/consistency/tc/cache.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files cache.d.ts cache.typetest.ts cache.examples.ts; real valibot 1.5.0 and @opentelemetry/api 1.10.0 through paths; all packages together: `node phase2/scripts/consistency/check-all.mjs`): Version 5.9.3: FAIL
 
-<!-- FILE: phase2/api/codemod.md -->
+```
+cache.examples.ts(10,20): error TS2307: Cannot find module 'zod/mini' or its corresponding type declarations.
+cache.typetest.ts(10,20): error TS2307: Cannot find module 'zod/mini' or its corresponding type declarations.
+cache.typetest.ts(63,1): error TS2578: Unused '@ts-expect-error' directive.
+
+```; Version 7.0.2: FAIL
+
+```
+cache.examples.ts(10,20): error TS2307: Cannot find module 'zod/mini' or its corresponding type declarations.
+cache.typetest.ts(10,20): error TS2307: Cannot find module 'zod/mini' or its corresponding type declarations.
+cache.typetest.ts(63,1): error TS2578: Unused '@ts-expect-error' directive.
+
+```. `@ts-expect-error` fixtures: 7.
+
+---
+<!-- file: phase2/api/codemod.md -->
 
 # @better-effect/cli: API spec of the engine (was `@better-effect/codemod`)
 
@@ -5569,7 +5585,7 @@ Decided and applied here:
 | DL-24 migration is fully automatic by default and never stops to ask | S-codemod-09; the three classes of §4 now say how a default is produced, not how much a person has to do |
 | DL-35 / QG-03.4 incremental migration with a temporary bridge | S-codemod-10 |
 | DL-31 harness polish loop after the deterministic pass | S-codemod-11 |
-| DL-05 no adapter packages | S-codemod-12: the engine generates airlock recipes into the user's `airlocks/` folder; it adds no `@better-effect/adapter-*` dependency |
+| DL-05 no packages that depend on a library | S-codemod-12: the engine generates airlock recipes into the user's `airlocks/` folder; it adds no `@better-effect/adapter-*` dependency |
 | DL-27, DL-28, DL-29, DL-32, DL-33, DL-34 | S-codemod-13: what the engine writes for runners, scopes, promise wrappers, layers, retries and one-shot cells |
 | DL-30 umbrella package `@better-effect/kit` (working name) with subpath exports | `init` installs it; which specifier the engine writes in imports is ⚑ Q-API-codemod-09 |
 | DL-36 Node ≥ 24; DL-38 MIT | package facts in §1 |
@@ -5587,7 +5603,7 @@ Decided on 29–30 Nov and applied here in pass 4:
 | DL-62 one result type, `unwrap`; DL-46 `errors`; DL-58 `name`; DL-50 named ops | The spellings the engine writes (S-codemod-13) |
 | DL-52 versions stay 0.x until the user declares readiness | Version codemods (S-codemod-15) become mandatory per breaking change only from 1.0 |
 
-**Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Not decided, kept open:** Q-P3-02, Q-P3-04 (lint rule names), Q-P3-05, Q-P3-07, Q-P3-13 to Q-P3-15, Q-P3-17, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-38 (MoSCoW tiers), the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). Where a transform depends on one of them it says so (S-codemod-06).
+**Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Decided 30 Nov afternoon (DL-65 to DL-80):** lint rule names and severities (DL-65, DL-78), core export cap (DL-79), MoSCoW tiers (DL-77), `keyed` `eager` keys (DL-67), one span per named op (DL-68), test ids in test titles (DL-69), D-61 closed (DL-76), own circuit breaker in `@better-effect/schedule` (DL-73). **Not decided, kept open:** Q-P3-02, Q-P3-13 to Q-P3-15, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-47, the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). Where a transform depends on one of them it says so (S-codemod-06).
 
 The pipeline, the flags, the exit codes, the report types, the bridge and the polish loop are specified in full in `phase3/migration-automatic.md` (§4 to §8). This file is the API-level summary of the engine and must not disagree with it; where both speak, that document is the source.
 
@@ -5614,7 +5630,7 @@ Clean room (ST-46): the tool reads the user's code, which imports the old librar
 | Command | Owns |
 |---|---|
 | `be init` | Project set-up: installs `@better-effect/kit`; adds the lint preset to the user's linter; detects or asks for the user's AI harness (Claude Code, Codex, Cursor, Gemini, …) and installs its agent files (AGENTS.md or CLAUDE.md, skills, an optional dev MCP config); generates airlocks for the libraries it finds in `package.json` and checks that no airlock exists twice. Pass 4 (S-codemod-18): it detects the repo layout and puts the airlocks in one user-owned workspace library (monorepo: Nx, pnpm workspaces, Turborepo) or in `airlocks/` (single app) (DL-43); generates the shared `policies` module that every airlock imports (DL-42); adds `import '@better-effect/core/shim'` to the entry file on Fastly Compute and Akamai EdgeWorkers targets (DL-62); and for React picks the TanStack Query edge when that library is installed, else writes the hook recipe (DL-45) |
-| `better-effect check` | The pre-flight command (DL-49): type check, the lint preset, the whole-program rules (`unique-tag`, `consistent-dep-names`), the duplication check (jscpd, Q-LT-19), the banned-word and fix-message checks. `--agent` prints one batch of findings (`CHECK_DEFAULTS.agentBatchSize`, 10) and the number left (S-codemod-17) |
+| `better-effect check` | The pre-flight command (DL-49): type check, the lint preset, the whole-program rules (`no-duplicate-error-name`, `no-conflicting-dep-names`), the duplication check (jscpd, Q-LT-19), the banned-word and fix-message checks. `--agent` prints one batch of findings (`CHECK_DEFAULTS.agentBatchSize`, 10) and the number left (S-codemod-17) |
 | `be upgrade` | (a) The migration from the old library: the **deterministic engine** first (this spec), then optionally the harness polish loop, then the before/after harness and the report. (b) Version codemods between better-effect releases (QG-06): `be upgrade` with a better-effect version instead of `effect@…` |
 | `be eject` | The way back: better-effect code to plain `async` functions and `Result` (QG-04 No lock-in), with a test that the output compiles and passes |
 
@@ -5722,7 +5738,7 @@ Semantics:
   - The run that migrates the last file rewrites the remaining bridge calls into direct `use(…)` calls, deletes the bridge, removes the old library from `package.json`, and then the strict check applies. Nobody has to remember to delete the bridge.
   - The function names of the bridge are working names (Q-MIG-15, open).
 - **S-codemod-11** **Harness polish loop (DL-31).** Optional, off unless asked for (`--polish`; whether it turns on when a harness is detected is open, Q-MIG-16). After the deterministic pass, when lint or check findings or type errors remain, the CLI launches the user's own AI harness headless with a versioned prompt file (for example Claude Code's print mode with a prompt file) and loops: harness round, then the CLI itself runs the type check, the lint preset `migrate-from-effect` and the check. "Done" is zero findings counted by the CLI, not the model's word. The loop is bounded (a named default of 5 rounds, and it stops when a round does not lower the number of findings). Fences, each checked by the CLI after the loop: no test assertion changed; no new lint disable comment without a reason and no rule switched off; no package added that is built on the old library or fails the licence rule; no edit under `be-migration/`. A failed fence reverts the tree to the deterministic result. The deterministic result is recorded before the first round, so "what the engine did" and "what the harness did" are two separate diffs; only the first is reproducible.
-- **S-codemod-12** **Generated airlocks instead of adapter imports (DL-05).** Wherever a ledger row's replacement was an adapter package, the engine copies the matching recipe into the user's `airlocks/` folder and imports from there: outbound (`airlocks/pg.ts`, `mysql.ts`, `sqlite.ts`, `sql.ts`, `http.ts`, `orpc-client.ts`, `ai.ts`, `mcp-client.ts`, `fs.ts`, `process.ts`, `socket.ts`; recipes R-01 to R-11) and inbound (`airlocks/hono.ts`, `fastify.ts`, `orpc-server.ts`, `main.ts`, `workers.ts`, `lambda.ts`, `ai-tools.ts`, `mcp-server.ts`; recipes R-12 to R-19). The libraries it adds to `package.json` are the libraries themselves (`hono`, `kysely`, `ai`, …); no `@better-effect/adapter-*` is added. Every generated outbound airlock exports an explicit error union (DL-16).
+- **S-codemod-12** **Generated airlocks instead of integration imports (DL-05).** Wherever a ledger row's replacement was a package that depends on a library, the engine copies the matching recipe into the user's `airlocks/` folder and imports from there: outbound (`airlocks/pg.ts`, `mysql.ts`, `sqlite.ts`, `sql.ts`, `http.ts`, `orpc-client.ts`, `ai.ts`, `mcp-client.ts`, `fs.ts`, `process.ts`, `socket.ts`; recipes R-01 to R-11) and inbound (`airlocks/hono.ts`, `fastify.ts`, `orpc-server.ts`, `main.ts`, `workers.ts`, `lambda.ts`, `ai-tools.ts`, `mcp-server.ts`; recipes R-12 to R-19). The libraries it adds to `package.json` are the libraries themselves (`hono`, `kysely`, `ai`, …); no `@better-effect/adapter-*` is added. Every generated outbound airlock exports an explicit error union (DL-16).
 - **S-codemod-13** **Spellings the engine writes (evening decisions).**
 
   | Old idiom (described) | The engine writes | Decision |
@@ -5731,7 +5747,7 @@ Semantics:
   | Run and unwrap in a test | `expectOk(await run(x, deps))` from `@better-effect/test`; an expected failure is `expectFailure(await run(x, deps), 'NotFound')` (the failure's `name`) | DL-27, DL-58 |
   | Run to a promise that must reject (a query library's fetch function, a platform handler that reports by throwing) | `unwrap(await run(x, deps, { signal }))`: the value, or the failure, defect or abort reason thrown. Only at such an edge (lint `unwrap-at-edges`) | DL-62 |
   | A generator-based function or a named effect | `op<Spec>('loadUser')(async (…) => …)`: the name is the old function's or variable's name; an anonymous one gets the name of the enclosing function plus a counter and is listed in the report | DL-50 |
-  | A tagged error class and reads of its tag | `class X extends Tagged('X')<{ … }> {}`; `e.name === 'X'`; `switch (e.name)`; `recover(sub, { X: … })`. A field called `name` on the old class is renamed and reported | DL-58 |
+  | A tagged error class and reads of its tag | `class X extends NamedError('X')<{ … }> {}`; `e.name === 'X'`; `switch (e.name)`; `recover(sub, { X: … })`. A field called `name` on the old class is renamed and reported | DL-58 |
   | Running a collection with the old default (one at a time) | `all(xs, { concurrency: 1 })`. Where the old code set a concurrency, that value is kept (`'unbounded'` is dropped, it is the default here) | DL-59, DL-56 |
   | The old first-success race | `any([...])`. Lint `race-semantics` (preset `migrate-from-effect`) flags a `race` left by hand | DL-59, DL-56 |
   | A library wrapped at many sites (an `airlocks/` module) | `airlock({ classify, transient: […], retry: false })`: the transient classes are marked and listed, and retry is off because the old wrapper did not retry. Turning it on is deleting `retry: false` | DL-54, DL-56 |
@@ -5740,7 +5756,7 @@ Semantics:
   | The list of secondary errors of a result | `result.errors` | DL-46 |
   | A process entry point with a shutdown callback | The generated `airlocks/main.ts` (recipe R-15) with `onShutdown`; `wire(map, { eager: true })` | DL-55, DL-61 |
   | Wrap a promise-returning call with an error mapper | An inline airlock with the mapper as classifier and no `transient` list, so nothing is retried: `airlock({ classify: (e) => new X({ cause: e }) })((signal) => call(signal))`. A library wrapped at many sites becomes one module in `airlocks/` | DL-29, DL-16 |
-  | Forked children in a scope | `scope(async (s) => { … }, { onExit: 'abort' })`; `onExit` is always written (lint `explicit-scope-exit`); `'join'` only where the old code joined explicitly | DL-28 |
+  | Forked children in a scope | `scope(async (group) => { … }, { onExit: 'abort' })`; `onExit` is always written (lint `explicit-scope-exit`); `'join'` only where the old code joined explicitly | DL-28 |
   | A one-shot completion cell | `Promise.withResolvers<A>()`; a typed failure travels as a resolved `Result`; a wait that must end on abort goes through an inline airlock | DL-34 |
   | Layers and a managed runtime | One `wire({ … })` wiring at module level: lazy, shared, built in parallel. A layer that can fail becomes a factory with `ctx: FactoryContext<E>` and `fail` / `use`. No `lazy(() => wire(…))` wrapper | DL-32 |
   | Retry with a count and no schedule | `retry(x, { times: n })`: same number of extra tries, no wait added | DL-33 |
@@ -5750,7 +5766,7 @@ Semantics:
   - a test that fails because it was tied to the old library's internals (its runtime, its fibers, its test services) is rewritten by the polish loop and **listed for review**;
   - a test is **never weakened or deleted** to make the run pass: the engine and the polish loop may not remove an assertion, skip a test or lower a threshold (a fence of S-codemod-11);
   - a benchmark that got worse is a **warning** in the report, not a failure.
-- **S-codemod-17** **`better-effect check` (DL-49).** The pre-flight command, for people, CI and agents. It runs, in this order: the type check; the lint preset (`recommended`, or `migrate-from-effect` while a migration is open); the whole-program rules `unique-tag` and `consistent-dep-names`; the duplication check (jscpd) over the airlock modules and the `policies` module, so that a retry policy is written once (DL-42, Q-LT-19); the banned-word check ("adapter", DL-51) and, in our own repository, the fix-message check (`be/fix-message-missing`). Exit code 0 means no finding. Every finding carries the rule's fix message. With `--agent` it prints the first `CHECK_DEFAULTS.agentBatchSize` findings (10, a named default exported by `@better-effect/lint`) in a stable order (severity, file, line) and one last line with the number left; the polish loop fixes a batch, commits and runs it again. `upgrade --check` is the same command with the migration fences added.
+- **S-codemod-17** **`better-effect check` (DL-49).** The pre-flight command, for people, CI and agents. It runs, in this order: the type check; the lint preset (`recommended`, or `migrate-from-effect` while a migration is open); the whole-program rules `no-duplicate-error-name` and `no-conflicting-dep-names`; the duplication check (jscpd) over the airlock modules and the `policies` module, so that a retry policy is written once (DL-42, Q-LT-19); the banned-word check ("adapter", DL-51) and, in our own repository, the fix-message check (`be/fix-message-missing`). Exit code 0 means no finding. Every finding carries the rule's fix message. With `--agent` it prints the first `CHECK_DEFAULTS.agentBatchSize` findings (10, a named default exported by `@better-effect/lint`) in a stable order (severity, file, line) and one last line with the number left; the polish loop fixes a batch, commits and runs it again. `upgrade --check` is the same command with the migration fences added.
 - **S-codemod-18** **What `init` detects (DL-42, DL-43, DL-45, DL-62).**
   - *Repo layout.* A workspace file (`nx.json`, `pnpm-workspace.yaml`, `turbo.json`, or `workspaces` in the root `package.json`) means a monorepo: the airlocks go into **one user-owned workspace library** shared by the apps (default name `airlocks`, in the folder the workspace keeps its libraries in), and apps import from it. Otherwise (a single app) they go into the `airlocks/` folder of the project. The choice is printed and stored in the CLI's config file, so later commands generate into the same place.
   - *Policies module.* `init` generates one shared, user-owned `policies` module next to the airlocks (`policies.ts`), holding the retry policy objects by name (`network`, `database`, …) with the `AIRLOCK_RETRY_*` defaults spelled out. An airlock says which errors are transient; it imports `policies` to say how they are retried (`retry: policies.network`). Generated recipes import it; `better-effect check` flags a policy written inline twice.
@@ -5768,18 +5784,18 @@ Semantics:
 |---|---|---|---|---|---|
 | 1 | A generator function wrapped as the program, with `yield*` for each step | An `async` body inside `op<{ errors; deps }>('name')(…)` (the name is the old function's or variable's name, DL-50); each `yield*` of an op is `await use(…)`; early failure is `return fail(…)` | `gen-to-op`, `yield-to-use` | guided (body mechanical; `errors` and `deps` from resolved types, S-codemod-05) | `Effect#gen` (C08:1092), `Effect#fn` (C08:1269); 240 ledger targets contain `await use(` and 33 `op<` |
 | 2 | Pipe chains and `.pipe(...)` methods | Sequential statements or nested calls, one per step | `pipe-to-calls` | mechanical when every step has a mapping, guided otherwise | 33 `not-needed` rows in the function and pipeable modules say "no pipe style, the codemod rewrites it" (CC-08, DL-04) |
-| 3 | Value, failure and promise-wrapping constructors (succeed, fail, sync, try, promise, callback) | `return value`, `return fail(new X(…))`, and for a promise wrapper an inline `airlock({ classify: mapper })((signal) => …)` with no `transient` list (DL-29) | `constructors` | mechanical for succeed/fail/sync; guided for the promise wrappers (a wrapper without a mapper gets a generated `Tagged` class as classifier result) | `Effect#succeed` (platform), `Effect#fail` (C08:1094), `Effect#tryPromise` (C08:1078); 36 targets used the removed helper before the ledger pass |
+| 3 | Value, failure and promise-wrapping constructors (succeed, fail, sync, try, promise, callback) | `return value`, `return fail(new X(…))`, and for a promise wrapper an inline `airlock({ classify: mapper })((signal) => …)` with no `transient` list (DL-29) | `constructors` | mechanical for succeed/fail/sync; guided for the promise wrappers (a wrapper without a mapper gets a generated `NamedError` class as classifier result) | `Effect#succeed` (platform), `Effect#fail` (C08:1094), `Effect#tryPromise` (C08:1078); 36 targets used the removed helper before the ledger pass |
 | 4 | The catch family and the combinators on results (catchTag, catchTags, catch, mapError, tap, all, timeout) | `recover(sub, { Tag: … })`, `orElse`, `mapError`, `tap`, `all`, `timeout(sub, ms)` | `catch-family` | mechanical when the handlers are arrow functions; guided when a handler yields | `Effect#catchTag` (C08:1123), `#catch` (C08:1122), `#mapError` (C08:1136), `#timeout` (C08:1156); 19 targets use `recover(` |
-| 5 | Error base classes (tagged error classes, data classes) | `class X extends Tagged('X')<{ … }> {}`; plain data stays a plain type | `tagged-errors` | mechanical for the tagged-error class; manual for schema-backed error classes (Q-C11-09 open) | `Data#TaggedError` (core); 131 targets contain `Tagged(`; `Schema#TaggedError` is open |
+| 5 | Error base classes (tagged error classes, data classes) | `class X extends NamedError('X')<{ … }> {}`; plain data stays a plain type | `tagged-errors` | mechanical for the tagged-error class; manual for schema-backed error classes (Q-C11-09 open) | `Data#TaggedError` (core); 131 targets contain `NamedError(`; `Schema#TaggedError` is open |
 | 6 | Service tags, context requirements, layers and their composition | A `Deps` type, one lazy `wire({ key: (deps, ctx) => … })` wiring (DL-32), `provide(sub, { … })`; layer composition order disappears (the factory parameter is the wiring); a failing layer becomes a typed build failure | `service-to-deps`, `layer-to-wire` | guided: the tool generates the deps type and the factories; ambiguous graphs, finalisers and memoisation take the documented default (`satisfies Factories<…>` per Q-API-wire-01) | `Layer#succeed`/`#effect` (package), `Layer#provide` (not-needed); 69 targets contain `wire(` |
-| 7 | Schemas and parsing calls | valibot schemas (`v.object`, `v.string`, …) and `decode(schema)(input)`, used as `await use(decode(User)(input))` | `schema-to-valibot`, `decode-calls` | mechanical for the common vocabulary (struct, string, number, array, union, optional); guided for transformations, brands, filters; manual for encode (D-07, **open**: there is no encode API) | `Schema#decodeUnknownEffect` (C11:527); 137 targets contain `decode(`; `Schema#Class` rows say "nothing to declare, infer the type" |
+| 7 | Schemas and parsing calls | valibot schemas (`z.object`, `z.string`, …) and `decode(schema)(input)`, used as `await use(decode(User)(input))` | `schema-to-valibot`, `decode-calls` | mechanical for the common vocabulary (struct, string, number, array, union, optional); guided for transformations, brands, filters; manual for encode (D-07, **open**: there is no encode API) | `Schema#decodeUnknownEffect` (C11:527); 137 targets contain `decode(`; `Schema#Class` rows say "nothing to declare, infer the type" |
 | 8 | Retry and repeat with composed schedules | `retry(sub, { times, policy, retryOnError })` with the policy the old schedule had and none when it had none (DL-33), `repeat(sub, { delay })`; duration strings become milliseconds | `schedule-to-policy` | mechanical for the exponential/spaced/recurs/jittered combinations; guided for compositions the table does not know | `Effect#retry` (C08:1147); 26 targets use `retry(` |
-| 9 | Fibers: fork, join, interrupt, scoped forks | `scope(async (s) => { const t = s.spawn(sub); … }, { onExit: 'abort' })` (DL-28; `'join'` where the old code joined); daemon forks become `deps.background.spawn(sub)` | `fork-to-scope` | guided: where the scope boundary sits follows the old scope (D-05, D-38) | `Effect#forkChild` (C08:1247); 19 targets use `scope(` |
+| 9 | Fibers: fork, join, interrupt, scoped forks | `scope(async (group) => { const t = group.spawn(sub); … }, { onExit: 'abort' })` (DL-28; `'join'` where the old code joined); daemon forks become `waitUntil(sub)` | `fork-to-scope` | guided: where the scope boundary sits follows the old scope (D-05, D-38) | `Effect#forkChild` (C08:1247); 19 targets use `scope(` |
 | 10 | Acquire/release and scoped resources | `await using r = await use(resource(acquire, release))` | `resource-to-using` | guided (the surrounding block decides the lifetime) | `Effect#acquireRelease` (C08:1198); 10 targets use `resource(` |
 | 11 | Running at the edge | `const r = await run(op, deps, { signal })` and a check of `r.kind` (DL-27); in tests `expectOk(await run(op, deps))`; a process entry point becomes the generated `airlocks/main.ts` (recipe R-15, DL-05) | `run-edge` | mechanical for run-to-promise; guided for the forked and exit-code variants | `Effect#runPromise` (C08:1259); 23 targets mentioned the process entry helper before the ledger pass |
 | 12 | Streams, queues, pubsub, one-shot cells, semaphores, latches | `@better-effect/stream` operators over async iterables; `channel`, `topic`, `semaphore`, `gate` from `@better-effect/sync`; a one-shot cell becomes `Promise.withResolvers()` (DL-34); permits bound with `using` | `stream-ops`, `sync-primitives` | mechanical renames; guided for stream constructors and sinks (89 guided of 165) | `Stream#…`, `Queue#…`, `PubSub#…` rows; 18 targets use `semaphore(` |
 | 13 | Config readers and redacted values | `config(schema, envSource())`, `redacted(x)`, `reveal(x)` | `config-sources` | mechanical (17 of 24 config rows); guided for providers with nested layouts | `Config`, `ConfigProvider`, `Redacted` rows; 31 targets use `config(`/`envSource` |
-| 14 | Spans and annotations | `traced('name', op)` from `@better-effect/otel` | `span-to-traced` | mechanical; logging calls take the default of D-41 (a declared `deps.log`) | `Effect#withSpan` (C08:1242); 18 targets use `traced(` |
+| 14 | Spans and annotations | `traced('name', op)` from `@better-effect/opentelemetry` | `span-to-traced` | mechanical; logging calls take the default of D-41 (a declared `deps.log`) | `Effect#withSpan` (C08:1242); 18 targets use `traced(` |
 | 15 | Test clock and test layers | `fakeClock`, `seeded`, `fakeDeps`, `expectOk(await run(op, deps))` in the test runner | `test-to-fake` | guided | 25 targets use `fakeClock`/`fakeDeps` |
 | 16 | Imports with no counterpart | Deleted; calls replaced by a native expression (`Option` → `T \| undefined`, durations → numbers, arrays → array methods) | `delete-import`, `native-expression` | mechanical | 2 876 `not-needed`, 3 383 `platform` and 1 494 `standard` export rows (import level, not counted in §5) |
 
@@ -5787,7 +5803,7 @@ Semantics:
 
 **Snapshot note.** The table below is the classification of the conversion ledger as it was before the propagation pass (`counts.json`, 29 Nov, not re-run here). Two things changed since: (1) DL-05 turned the 797 rows of the "adapter" lines into recipe rows, for which the engine now generates an airlock instead of leaving the site to a person (S-codemod-12); the ledger pass records them with the disposition `out-of-scope` plus "recipe: <name>" until the disposition word is settled (Q-P3-18); (2) DL-24 gave every guided and manual row a default. The recount of the automation claim is owned by `phase3/migration-automatic.md` (its summary and §2); this table is kept as the phase 2 baseline and must be re-run with `classify.mjs` once Q-P3-18 is answered (⚑ Q-API-codemod-10).
 
-Source: `ledger/conv-*.jsonl`, 13 683 rows. Rows with disposition `core`, `package`, `adapter` or `new-in-be`: **2 078** (core 488, package 636, adapter 687, new-in-be 267; one duplicate id and target removed, 2 077 counted). Each row is attributed to one better-effect package by its upstream module (a hand table in `classify.mjs`), falling back to the packages named in the replacement text. Core-disposition rows always count under `core`. The attribution differs by a few rows from the "Migration map" of each API spec, because those use overlapping selections; the numbers below are exclusive.
+Source: `ledger/conv-*.jsonl`, 13 683 rows. Rows with disposition `core`, `package`, `adapter` or `new-in-be`: **2 078** (core 488, package 636, integration 687, new-in-be 267; one duplicate id and target removed, 2 077 counted). Each row is attributed to one better-effect package by its upstream module (a hand table in `classify.mjs`), falling back to the packages named in the replacement text. Core-disposition rows always count under `core`. The attribution differs by a few rows from the "Migration map" of each API spec, because those use overlapping selections; the numbers below are exclusive.
 
 Classification is a heuristic over each row, applied by `classify.mjs`:
 
@@ -5823,11 +5839,11 @@ Import-level rows (outside the 2 077): `not-needed` 2 876 (delete the import, au
 
 ```ts
 // Output for a function that used patterns 1, 3, 5, 8 and 11 (the input is the user's own code and is not shown here).
-import { airlock, op, run, Tagged } from "@better-effect/core";
+import { airlock, op, run, NamedError } from "@better-effect/core";
 import { retry, exponential, jitter } from "@better-effect/schedule";
 
-class NotFound extends Tagged("NotFound")<{ id: string }> {}
-class UserLookupFailed extends Tagged("UserLookupFailed")<{ cause: unknown }> {}
+class NotFound extends NamedError("NotFound")<{ id: string }> {}
+class UserLookupFailed extends NamedError("UserLookupFailed")<{ cause: unknown }> {}
 
 const loadUser = (id: string) =>
   op<{ errors: NotFound | UserLookupFailed; deps: { db: Db } }>("loadUser")(async ({ deps, fail, use }) => {
@@ -5916,16 +5932,17 @@ For rewrites that are not ours (project-specific rules, one-off refactors):
 - `codemod.d.ts`: `tsc --noEmit --strict --erasableSyntaxOnly` passes on TypeScript 7.0.2 and 5.9.3 (it is part of `node phase2/scripts/consistency/check-all.mjs`).
 - Counts in §5 are the pre-propagation baseline of `phase2/scripts/api-codemod/counts.json`; totals 862 + 805 + 410 = 2 077. They were not re-run in the propagation pass (Q-API-codemod-10).
 - Pass 4: `check`, `CheckOptions`, `CheckReport`, `RepoLayout` and `ReactEdge` are declared in `codemod.d.ts`; S-codemod-16 to S-codemod-18 are new; S-codemod-13 has eleven more rows.
-- Retired names: this file and `codemod.d.ts` name neither the removed throwing runner nor the removed promise-lifting helper; the removed one-shot cell and the adapter packages appear only as "removed" or "was".
+- Retired names: this file and `codemod.d.ts` name neither the removed throwing runner nor the removed promise-lifting helper; the removed one-shot cell and the packages that depend on a library appear only as "removed" or "was".
 - A search for the pre-decision short scope over this file and `codemod.d.ts` finds nothing (the scope is `@better-effect/*`).
 
-<!-- FILE: phase2/api/config.md -->
+---
+<!-- file: phase2/api/config.md -->
 
 # API spec: `@better-effect/config`
 
 Draft 2026-11-29. Phase 2 step 2 (APISPEC.md). Built by `phase2/scripts/api-streamconfig/build-md.mjs` from `config.template.md`, the declarations, the examples and the conversion ledgers. Declarations: `phase2/api/config.d.ts`. Type fixtures: `phase2/api/config.typetest.ts`. Examples: `phase2/api/config.examples.ts`.
 
-**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. Decided by the user (29 Nov 2026) and used as decided: npm scope `@better-effect/*` (D-17 scope part). Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): children still running when a scope body returns are aborted, then awaited; `onExit: 'join'` is opt-in; lint `explicit-scope-exit` requires every `scope` call to state `onExit`; core scopes register no cleanup. Also decided on 29 Nov evening and applied in the propagation pass: `run` never rejects and resolves to ok, failure, defect or aborted, a defect keeping its original error object (DL-27; the throwing runner is removed); a promise-returning call comes into an op through `airlock` only (DL-29; the promise-lifting helper is removed); `wire` is lazy, builds independent deps in parallel and has typed build failures (DL-32); retry defaults match Effect (DL-33); the one-shot cell is removed from `@better-effect/sync` (DL-34, `Promise.withResolvers()`); no adapter packages, recipes instead (DL-05); Node ≥ 24 (DL-36, D-13 closed); MIT (DL-38, D-18 closed); umbrella package `@better-effect/kit` (DL-30); the codemod is the engine of `@better-effect/cli` (DL-31). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Not decided, kept open:** Q-P3-02, Q-P3-04 (lint rule names), Q-P3-05, Q-P3-07, Q-P3-13 to Q-P3-15, Q-P3-17, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-38 (MoSCoW tiers), the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through). Questions this spec had to add are numbered Q-API-config-nn and listed in §8. Core is closed (`core.md`); `@better-effect/schema` is specified in parallel (`schema.md`), and this spec imports its `Issue`, `StandardSchema`, `InferInput`, `InferOutput` and `formatIssues` as they stand, flagging the dependency. The npm scope is `@better-effect/*` (user decision, 29 Nov 2026).
+**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. Decided by the user (29 Nov 2026) and used as decided: npm scope `@better-effect/*` (D-17 scope part). Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): children still running when a scope body returns are aborted, then awaited; `onExit: 'join'` is opt-in; lint `explicit-scope-exit` requires every `scope` call to state `onExit`; core scopes register no cleanup. Also decided on 29 Nov evening and applied in the propagation pass: `run` never rejects and resolves to ok, failure, defect or aborted, a defect keeping its original error object (DL-27; the throwing runner is removed); a promise-returning call comes into an op through `airlock` only (DL-29; the promise-lifting helper is removed); `wire` is lazy, builds independent deps in parallel and has typed build failures (DL-32); retry defaults match Effect (DL-33); the one-shot cell is removed from `@better-effect/sync` (DL-34, `Promise.withResolvers()`); no packages that depend on a library, recipes instead (DL-05); Node ≥ 24 (DL-36, D-13 closed); MIT (DL-38, D-18 closed); umbrella package `@better-effect/kit` (DL-30); the codemod is the engine of `@better-effect/cli` (DL-31). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Decided 30 Nov afternoon (DL-65 to DL-80):** lint rule names and severities (DL-65, DL-78), core export cap (DL-79), MoSCoW tiers (DL-77), `keyed` `eager` keys (DL-67), one span per named op (DL-68), test ids in test titles (DL-69), D-61 closed (DL-76), own circuit breaker in `@better-effect/schedule` (DL-73). **Not decided, kept open:** Q-P3-02, Q-P3-13 to Q-P3-15, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-47, the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through). Questions this spec had to add are numbered Q-API-config-nn and listed in §8. Core is closed (`core.md`); `@better-effect/schema` is specified in parallel (`schema.md`), and this spec imports its `Issue`, `StandardSchema`, `InferInput`, `InferOutput` and `formatIssues` as they stand, flagging the dependency. The npm scope is `@better-effect/*` (user decision, 29 Nov 2026).
 
 Clean room (C-05, ST-46): every statement is written in our own words from the better-effect design docs, the conversion ledgers and the behaviour spec. No upstream code or doc text is used.
 
@@ -5947,7 +5964,7 @@ The upstream spelling `loadConfig(…)` seen in some conversion rows is a variab
 
 | Need | Where it lives | Why not here |
 |---|---|---|
-| Value shapes, coercion (text to number, boolean, URL, date), defaults, optional fields | The validator: `v.pipe(v.string(), v.transform(Number), v.integer())`, `v.optional(schema, default)` | DL-03; ⚑ D-51 / Q-B-coreother01-04 (coercions are tested recipes) |
+| Value shapes, coercion (text to number, boolean, URL, date), defaults, optional fields | The validator: `z.pipe(z.pipe(z.string(), z.transform(Number)), z.int())`, `z.optional(schema)` | DL-03; ⚑ D-51 / Q-B-coreother01-04 (coercions are tested recipes) |
 | Loading once and sharing | A `wire()` factory of `@better-effect/wire` (lazy and shared since DL-32; a `ConfigError` is a typed build failure) | CC-03 composition root |
 | `.env` files | The platform: `util.parseEnv(text)` and `process.loadEnvFile()` (Node ≥ 20.12), `Deno.env`, Bun's built-in loader | D-13 runtime floor (decided: Node ≥ 24, DL-36) |
 | `${VAR}` expansion inside `.env` values | A tested docs recipe `expandEnv(map)`; no library pick yet | ⚑ D-51 / Q-B-coreother01-11 (the registry showed an implausible version for the usual package; re-verify first) |
@@ -5981,7 +5998,7 @@ Stability tags follow CC-11. All rows are proposed. "Upstream rows" counts conve
 | Export | Kind | Contract | Stability | Upstream rows | B-ids |
 |---|---|---|---|---|---|
 | `config` | function → Op | `config(schema, source, options?)`: `Op<Out, ConfigError, {}>` | stable | 44 | B-Config-coreother01-{01–19, 25}; B-ConfigProvider-coreother01-{01, 02, 05, 11} |
-| `ConfigError` | class (Tagged) | The one typed failure: `{ issues, message, cause? }` | stable | 6 | B-Config-coreother01-{02, 03, 07, 12, 17, 18, 26}; B-ConfigProvider-coreother01-{02, 14} |
+| `ConfigError` | class (NamedError) | The one typed failure: `{ issues, message, cause? }` | stable | 6 | B-Config-coreother01-{02, 03, 07, 12, 17, 18, 26}; B-ConfigProvider-coreother01-{02, 14} |
 | `envSource` | function | Environment record as a source; flat by default ⚑ D-51 | beta | 25 | B-ConfigProvider-coreother01-{03, 04, 06–11} |
 | `dirSource` | function (`/fs`) | One file per value (N-C08-04) | beta | 1 | B-ConfigProvider-coreother01-{13–15} |
 | `jsonSource` | function (`/fs`) | A JSON file whose top level is an object ⚑ D-51, Q-API-config-03 | beta | 0 | none (new) |
@@ -6037,7 +6054,7 @@ The block below is `phase2/api/config.d.ts`, verbatim. In the spec its imports r
  * In the spec the imports below read `from "@better-effect/core"` and `from "@better-effect/schema"`.
  */
 
-import type { Op, TaggedError } from "./core.js";
+import type { Op, NamedError } from "./core.js";
 import type { InferInput, InferOutput, Issue, StandardSchema } from "./schema.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -6155,7 +6172,7 @@ export interface ConfigIssue extends Issue {
  * - Wire form (`toJSON`): `{ name, issues }` (⚑ D-24). Recognise it by `e.name === 'ConfigError'`,
  *   never by `instanceof` (two installed copies).
  */
-export declare class ConfigError extends Error implements TaggedError<"ConfigError"> {
+export declare class ConfigError extends Error implements NamedError<"ConfigError"> {
   constructor(fields: { readonly issues: readonly ConfigIssue[]; readonly cause?: unknown; readonly message?: string });
   readonly name: "ConfigError";
   readonly issues: readonly ConfigIssue[];
@@ -6258,7 +6275,7 @@ export declare function secret<S extends StandardSchema>(
 - **S-config-01** **Lazy; one read per run.** Building `config(…)` (and wrapping it with `orElse`, `mapError`, `recover`) reads nothing and calls no callback. Each run reads the source exactly once: a record is snapshotted at the start of the run; a source function is called once with the run's signal and awaited; `envSource` reads its record at the start of each run, so a change is seen by the next run and never in the middle of one, and two sources over the same record do not share a snapshot. There is no caching (load once with `lazy()` of `@better-effect/wire`).
   - ⚑ D-51 / Q-B-coreother01-09 (recommended, not decided).
   - Tested by: B-Config-coreother01-13; B-ConfigProvider-coreother01-{01, 11}.
-- **S-config-02** **The value is the validator's output.** `config` resolves with exactly what the validator returns: nested objects, arrays, recursive shapes and transformed fields (text to number, URL, `Date`, picklist members) come out converted, and no key outside the schema is added. Any Standard Schema is accepted, permissive ones included (`v.unknown()`, `v.any()`): the field then receives the raw source value. The source supplies the schema's input shape, so transforms that change shape work per field, list item or union member. Keys the schema never mentions (all of `process.env`) are neither read for meaning nor a reason to fail; strictness is the schema's choice. Object sources pass values as they are (`42` stays a number, `true` a boolean, a bigint a bigint).
+- **S-config-02** **The value is the validator's output.** `config` resolves with exactly what the validator returns: nested objects, arrays, recursive shapes and transformed fields (text to number, URL, `Date`, picklist members) come out converted, and no key outside the schema is added. Any Standard Schema is accepted, permissive ones included (`z.unknown()`, `z.any()`): the field then receives the raw source value. The source supplies the schema's input shape, so transforms that change shape work per field, list item or union member. Keys the schema never mentions (all of `process.env`) are neither read for meaning nor a reason to fail; strictness is the schema's choice. Object sources pass values as they are (`42` stays a number, `true` a boolean, a bigint a bigint).
   - Tested by: B-Config-coreother01-{01, 14–16}; B-ConfigProvider-coreother01-05.
 - **S-config-03** **Absence.** A key is absent when its value is `undefined`; in `envSource` and `dirSource` an empty string (or empty file) is absent too, unless `keepEmpty: true`. Absent keys are removed from the copy, so the validator's own optional and default rules decide: a default is used if and only if the key is absent; an optional field without default gives `undefined`; a present valid value wins. `envSource` never produces the text `"undefined"`. In a plain record source, `""` and `null` reach the validator untouched. A default for a whole group is used only when the group's key is absent; a present but incomplete group (even `{}`) is validated and fails at its first missing child; defaults are never merged into a partial group. Several optional sources chain in the body (`cfg.PRIMARY ?? cfg.SECONDARY ?? 3001`); a present but invalid primary fails and does not fall through.
   - ⚑ D-51 / Q-B-coreother01-01 (recommended, not decided).
@@ -6274,7 +6291,7 @@ export declare function secret<S extends StandardSchema>(
 - **S-config-06** **One failure, with paths.** Every validation problem is one issue of one `ConfigError`, in the validator's order. Each issue carries the full logical path from the root (`["database", "host"]`, `["items", 1]`; a missing key inside a group reports the nested path) and the validator's message, and, when the source knows it, `key`: the name it looked up (`APP_DATABASE_HOST`). The path is never the variable name.
   - ⚑ D-32 (issue shape, from `@better-effect/schema`); D-51 / Q-B-coreother01-08 (`key`). Recommended, not decided.
   - Tested by: B-Config-coreother01-{02, 03, 26}.
-- **S-config-07** **A `Tagged` failure.** `ConfigError` is an `Error` with `name` `'ConfigError'`; `String(e)` starts with `ConfigError: `. `message` is built once at construction from the issues (`formatIssues` of `@better-effect/schema`: path and validator message, never the rejected input by default); it is not an own enumerable key, so spreading or serialising the error does not duplicate it, and it does not change if `cause` is replaced later. Its wire form is `{ name, issues }`. Code recognises it by `e.name === 'ConfigError'`, which also matches an error made by another installed copy; core exports no `isTagged` helper. The `cause` it carries is the same reference that was thrown.
+- **S-config-07** **A `NamedError` failure.** `ConfigError` is an `Error` with `name` `'ConfigError'`; `String(e)` starts with `ConfigError: `. `message` is built once at construction from the issues (`formatIssues` of `@better-effect/schema`: path and validator message, never the rejected input by default); it is not an own enumerable key, so spreading or serialising the error does not duplicate it, and it does not change if `cause` is replaced later. Its wire form is `{ name, issues }`. Code recognises it by `e.name === 'ConfigError'`, which also matches an error made by another installed copy; core exports no `isTagged` helper. The `cause` it carries is the same reference that was thrown.
   - ⚑ D-24 / Q-C11-09 (wire form); D-32 / Q-B-coreother02-13 (message). Recommended, not decided.
   - Tested by: B-Config-coreother01-{17, 18}.
 - **S-config-08** **Source failures.** A source function that throws or rejects fails the run with a `ConfigError` whose `cause` is that value (same reference) and whose single issue sits at path `[]`; if it throws a `ConfigError`, that same error is the failure. Defaults and optional fields do not swallow it, and no other source is consulted. A loader op that returns `fail(new ConfigError(…))` fails with that error whatever the source holds. A missing file in `dirSource` or `jsonSource` is absence, not failure.
@@ -6317,7 +6334,7 @@ export declare function secret<S extends StandardSchema>(
   - ⚑ D-50 / Q-C11-01 (wipe: no; recommended, not decided).
   - Tested by: B-Redacted-coreother04-04.
   - Re-based in the behaviour final pass (29 Nov; old text in the ledger's `rebasedFrom`): B-Redacted-coreother04-04 assumes `Symbol.dispose` and a throwing `reveal` after disposal; under D-50 there is no disposal, and the statement becomes "the wrapper is not disposable".
-- **S-config-19** **Secret fields in config.** A secret field comes back as `Redacted<T>`: wrap it in the schema (`v.pipe(v.string(), v.url(), v.transform((s) => redacted(s)))`, or `secret(schema)` where the validator accepts a Standard Schema as a field) and list its path in `config(…, { secrets: [["database", "url"]] })`. An absent secret fails at its path like any field; an invalid secret fails at its path with the fixed message `invalid secret`, so neither `ConfigError.message`, its issues nor its JSON contain the value (a raw secret string of the wrong type reports the type, never the text). A default for a secret is wrapped when the default sits inside the wrapping (`secret(v.optional(v.string(), 'dev'))`, or the transform after `v.optional`). A wrapped value given as input to a validator prints its placeholder in any message (`Invalid data <redacted:password>`), also with `formatIssues(…, { includeInput: true })`. A label given at wrapping is kept and appears in placeholders and messages.
+- **S-config-19** **Secret fields in config.** A secret field comes back as `Redacted<T>`: wrap it in the schema (`z.pipe(z.url(), z.transform((s) => redacted(s)))`, or `secret(schema)` where the validator accepts a Standard Schema as a field) and list its path in `config(…, { secrets: [["database", "url"]] })`. An absent secret fails at its path like any field; an invalid secret fails at its path with the fixed message `invalid secret`, so neither `ConfigError.message`, its issues nor its JSON contain the value (a raw secret string of the wrong type reports the type, never the text). A default for a secret is wrapped when the default sits inside the wrapping (`secret(z.prefault(z.string(), 'dev'))`, or the transform after `z.optional`). A wrapped value given as input to a validator prints its placeholder in any message (`Invalid data <redacted:password>`), also with `formatIssues(…, { includeInput: true })`. A label given at wrapping is kept and appears in placeholders and messages.
   - ⚑ D-50 / Q-B-coreother01-03, Q-U-P05-03; Q-API-config-02 (new: `secret(schema)` cannot nest in valibot or Zod object schemas, found by type-checking; `{ secrets }` option added); D-32 / Q-B-coreother02-13. Recommended, not decided.
   - Tested by: B-Config-coreother01-20; B-Formatter-coreother02-06; B-Schema-schema03-{03, 04}; B-Redacted-schema05-01.
 - **S-config-20** **Secrets at the edges.** Outside config, wrap at the boundary and reveal at the last step. A header-redaction helper replaces the value of every header whose lower-cased name is in a sensitive set (names given in any case) with `redacted(value)` and keeps the others as they are, each header judged on its own. A query-string recipe writes the revealed value on the wire (`remote=param-secret&q=visible`) while `String`, JSON and inspection of the holding object show the placeholder, and the wrapping survives a rebuild of the pairs. A client that adds `authorization` reveals the token inside the header callback only.
@@ -6353,13 +6370,13 @@ All six are compiled with the declarations (§3) against real valibot 1.5.0. Any
 
 ```ts
 // 1. Typed config from the environment, loaded once at the composition root.
-const Port = v.pipe(v.string(), v.transform(Number), v.integer(), v.minValue(1), v.maxValue(65_535));
-const AppConfig = v.object({
-  port: v.optional(Port, "8080"),
-  database: v.object({ url: v.pipe(v.string(), v.url(), v.transform((s) => redacted(s, { label: "database.url" }))), poolMax: v.optional(v.pipe(v.string(), v.transform(Number), v.integer()), "10") }),
-  logLevel: v.optional(v.picklist(["debug", "info", "warn", "error"]), "info"),
+const Port = z.pipe(z.pipe(z.string(), z.transform(Number)), z.int()).check(z.gte(1), z.lte(65_535));
+const AppConfig = z.object({
+  port: z.prefault(Port, "8080"),
+  database: z.object({ url: z.pipe(z.url(), z.transform((s) => redacted(s, { label: "database.url" }))), poolMax: z.prefault(z.pipe(z.pipe(z.string(), z.transform(Number)), z.int()), "10") }),
+  logLevel: z.prefault(z.enum(["debug", "info", "warn", "error"]), "info"),
 });
-export type AppConfig = v.InferOutput<typeof AppConfig>;
+export type AppConfig = z.output<typeof AppConfig>;
 
 // APP__PORT, APP__DATABASE__URL, APP__DATABASE__POOL_MAX, APP__LOG_LEVEL
 export const loadAppConfig = (env: EnvRecord) =>
@@ -6392,7 +6409,7 @@ export const loadLayered = (env: EnvRecord) => config(AppConfig, layered(env));
 
 ```ts
 // 3. Mounted secrets (one file per value) next to plain env values.
-const Mounted = v.object({ apiKey: v.pipe(v.string(), v.minLength(20), v.transform((s) => redacted(s, { label: "apiKey" }))), region: v.string() });
+const Mounted = z.object({ apiKey: z.pipe(z.string().check(z.minLength(20)), z.transform((s) => redacted(s, { label: "apiKey" }))), region: z.string() });
 export const loadMounted = (env: EnvRecord) =>
   config(Mounted, async (signal) => ({
     ...(await dirSource("/var/run/secrets/app", { include: ["apiKey"] })(signal)),
@@ -6400,14 +6417,14 @@ export const loadMounted = (env: EnvRecord) =>
   }), { secrets: [["apiKey"]] });
 
 // A standalone secret (top level): validate one token with any validator.
-export const ApiToken = secret(v.pipe(v.string(), v.minLength(20)), { label: "api token" });
+export const ApiToken = secret(z.string().check(z.minLength(20)), { label: "api token" });
 ```
 
 4. Recovering from an unreachable remote source only:
 
 ```ts
 // 4. Recovering: fall back to defaults only when the whole source is unusable; report everything else.
-const Flags = v.object({ beta: v.optional(v.picklist(["on", "off"]), "off") });
+const Flags = z.object({ beta: z.prefault(z.enum(["on", "off"]), "off") });
 export const loadFlags = (flagsUrl: string) => {
   const remote: SourceFunction = async (signal) => (await fetch(flagsUrl, { signal })).json() as Promise<Record<string, unknown>>;
   return orElse(config(Flags, remote), (e) =>
@@ -6435,14 +6452,9 @@ export const callApi = (token: Redacted, url: string) =>
 
 ```ts
 // 6. Coercion is the validator's job: a boolean-from-text recipe (docs recipe, not an export; ⚑ D-51).
-const BoolText = v.pipe(
-  v.string(),
-  v.toLowerCase(),
-  v.picklist(["true", "yes", "on", "1", "y", "false", "no", "off", "0", "n"], "expected one of true/yes/on/1/y or false/no/off/0/n"),
-  v.transform((s) => ["true", "yes", "on", "1", "y"].includes(s)),
-);
+const BoolText = z.pipe(z.pipe(z.string().check(z.toLowerCase()), z.enum(["true", "yes", "on", "1", "y", "false", "no", "off", "0", "n"], "expected one of true/yes/on/1/y or false/no/off/0/n")), z.transform((s) => ["true", "yes", "on", "1", "y"].includes(s)));
 export const loadDebug = (env: EnvRecord) =>
-  recover(config(v.object({ DEBUG: v.optional(BoolText, "false") }), envSource(env)), {
+  recover(config(z.object({ DEBUG: z.prefault(BoolText, "false") }), envSource(env)), {
     ConfigError: (e) => {
       console.error(e.message); // path and expectation; never the rejected text (⚑ D-32)
       return { DEBUG: false };
@@ -6477,11 +6489,11 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 
 | Ledger ref | Upstream | Disposition | better-effect (normalised) | Normalised because |
 |---|---|---|---|---|
-| C04:110 | `ai/openrouter/OpenRouterClient#layerConfig` | package | `const env = config(v.object({ OPENROUTER_API_KEY: v.string() }), envSource()); new OpenRouter({ apiKey: env.OPENROUTER_API_KEY })` (`@better-effect/config`) | – |
-| C04:154 | `ai/typesafe/TypeSafeClient#layerConfig` | package | `const env = config(v.object({ TYPESAFE_API_KEY: v.string() }), envSource()); makeTypeSafe({ apiKey: env.TYPESAFE_API_KEY })` (`@better-effect/config`) | – |
-| C07:48 | `ai/AiError#AuthenticationError` | new-in-be | `class AiAuthFailed extends Tagged('AiAuthFailed')<{ status: number }> {}` | – |
+| C04:110 | `ai/openrouter/OpenRouterClient#layerConfig` | package | `const env = config(z.object({ OPENROUTER_API_KEY: z.string() }), envSource()); new OpenRouter({ apiKey: env.OPENROUTER_API_KEY })` (`@better-effect/config`) | – |
+| C04:154 | `ai/typesafe/TypeSafeClient#layerConfig` | package | `const env = config(z.object({ TYPESAFE_API_KEY: z.string() }), envSource()); makeTypeSafe({ apiKey: env.TYPESAFE_API_KEY })` (`@better-effect/config`) | – |
+| C07:48 | `ai/AiError#AuthenticationError` | new-in-be | `class AiAuthFailed extends NamedError('AiAuthFailed')<{ status: number }> {}` | – |
 | C08:733 | `Config` | package | `@better-effect/config` `config(schema, source)` returning `Op<Config, ConfigError>`; value shapes come from the Standard Schema validator | – |
-| C08:735 | `Config#ConfigError` | package | `ConfigError` from `@better-effect/config` (a `Tagged` error with path and issues) | – |
+| C08:735 | `Config#ConfigError` | package | `ConfigError` from `@better-effect/config` (a `NamedError` error with path and issues) | – |
 | C08:736 | `Config#Config` | package | `config(schema, source)` → `Op<T, ConfigError>` | – |
 | C08:747 | `Config#schema` | package | `config(schema, source)` | – |
 | C08:748 | `Config#fail` | core | `fail(new ConfigError({ … }))` in a custom loader op | – |
@@ -6499,9 +6511,9 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C11:55 | `Redacted#Redacted` | new-in-be | `Redacted<T>` type from `@better-effect/config` | – |
 | C11:58 | `Redacted#make` | new-in-be | `redacted(value)` from `@better-effect/config` | – |
 | C11:59 | `Redacted#value` | new-in-be | `reveal(secret)` from `@better-effect/config` | – |
-| C11:1141 | `Schema#Redacted` | package | `v.pipe(v.string(), v.transform((s) => redacted(s)))` | – |
-| C11:1143 | `Schema#RedactedFromValue` | package | `v.pipe(v.string(), v.transform((s) => redacted(s)))` | – |
-| C11:1598 | `SchemaRepresentation#RedactedReviver` | package | `v.pipe(v.string(), v.transform((s) => redacted(s)))` | – |
+| C11:1141 | `Schema#Redacted` | package | `z.pipe(z.string(), z.transform((s) => redacted(s)))` | – |
+| C11:1143 | `Schema#RedactedFromValue` | package | `z.pipe(z.string(), z.transform((s) => redacted(s)))` | – |
+| C11:1598 | `SchemaRepresentation#RedactedReviver` | package | `z.pipe(z.string(), z.transform((s) => redacted(s)))` | – |
 | C14:11 | `cli/Argument#Redacted` | package | `const token = redacted(args.token)` from `@better-effect/config` | – |
 | C14:19 | `cli/Argument#withFallbackConfig` | package | `const region = args.region ?? (await use(loadConfig)).region` | – |
 | C14:132 | `cli/Flag#Redacted` | package | `const token = redacted(args.token)` from `@better-effect/config` | – |
@@ -6514,21 +6526,21 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C22:73 | `http/Headers#redact` | package | `Object.fromEntries([...h].map(([k, v]) => [k, SENSITIVE.has(k) ? redacted(v) : v]))` with `redacted` from `@better-effect/config` (proposal from the page batches) and `const SENSITIVE = new Set(['authorization', 'cookie', 'set-cookie', 'x-api-key'])` | – |
 | C23:119 | `http/UrlParams#redact` | package | `[...p].map(([k, v]) => [k, isSecret(k) ? redacted(v) : v] as const)` with `redacted` from `@better-effect/config` | – |
 | C32:164 | `platform/bun/BunDns#layerConfig` | package | `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), resolver: ({ settings }: { settings: Settings }) => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })` | – |
-| C32:181 | `platform/bun/BunHttpServer#layerConfig` | package | `const settings = unwrap(await run(config(v.object({ port: v.number(), hostname: v.optional(v.string(), '0.0.0.0') }), envSource()), {})); Bun.serve({ ...settings, fetch: app.fetch })` | – |
-| C33:155 | `platform/deno/DenoDns#layerConfig` | package | `const cfg = unwrap(await run(config(v.object({ DNS_SERVER: v.optional(v.pipe(v.string(), v.ip())) }), envSource(process.env)), {})); const opts = cfg.DNS_SERVER ? { nameServer: { ipAddr: cfg.DNS_SERVER } } : {}` | – |
+| C32:181 | `platform/bun/BunHttpServer#layerConfig` | package | `const settings = unwrap(await run(config(z.object({ port: z.number(), hostname: z.prefault(z.string(), '0.0.0.0') }), envSource()), {})); Bun.serve({ ...settings, fetch: app.fetch })` | – |
+| C33:155 | `platform/deno/DenoDns#layerConfig` | package | `const cfg = unwrap(await run(config(z.object({ DNS_SERVER: z.optional(z.string().check(z.refine((s: string) => z.safeParse(z.union([z.ipv4(), z.ipv6()]), s).success))) }), envSource(process.env)), {})); const opts = cfg.DNS_SERVER ? { nameServer: { ipAddr: cfg.DNS_SERVER } } : {}` | – |
 | C34:17 | `platform/deno/DenoHttpServer#layerConfig` | package | `const cfg = await use(config(ServerConfig, envSource(Deno.env.toObject()))); Deno.serve({ port: cfg.PORT, hostname: cfg.HOST, signal }, app.fetch)` with `const ServerConfig = v.object({ PORT: v.pipe(v.string(), v.transform(Number), v.integer()), HOST: v.optio … | – |
-| C34:154 | `platform/node-shared/NodeDns#layerConfig` | package | `const cfg = await use(config(v.object({ DNS_SERVERS: v.optional(v.pipe(v.string(), v.transform((s) => s.split(',')))) }), envSource(process.env))); if (cfg.DNS_SERVERS) r.setServers(cfg.DNS_SERVERS)` | – |
-| C35:90 | `platform/node/NodeDns#layerConfig` | package | `const cfg = unwrap(await run(config(v.object({ DNS_SERVER: v.optional(v.pipe(v.string(), v.ip())) }), envSource(process.env)), {})); const r = new Resolver(); if (cfg.DNS_SERVER) r.setServers([cfg.DNS_SERVER])` | – |
+| C34:154 | `platform/node-shared/NodeDns#layerConfig` | package | `const cfg = await use(config(z.object({ DNS_SERVERS: z.optional(z.pipe(z.string(), z.transform((s) => s.split(',')))) }), envSource(process.env))); if (cfg.DNS_SERVERS) r.setServers(cfg.DNS_SERVERS)` | – |
+| C35:90 | `platform/node/NodeDns#layerConfig` | package | `const cfg = unwrap(await run(config(z.object({ DNS_SERVER: z.optional(z.string().check(z.refine((s: string) => z.safeParse(z.union([z.ipv4(), z.ipv6()]), s).success))) }), envSource(process.env)), {})); const r = new Resolver(); if (cfg.DNS_SERVER) r.setServers([cfg.DNS_SERVER])` | – |
 | C36:11 | `sql/clickhouse/ClickhouseClient#layerConfig` | package | `wire({ settings: async () => unwrap(await run(config(v.object({ CLICKHOUSE_URL: v.pipe(v.string(), v.url()), CLICKHOUSE_PASSWORD: v.string() }), envSource()), {})), ch: ({ settings }: { settings: Settings }) => createClient({ url: settings.CLICKHOUSE_URL, pas … | – |
 | C36:45 | `sql/libsql/LibsqlClient#layerConfig` | package | `wire({ settings: async () => unwrap(await run(config(v.object({ TURSO_URL: v.pipe(v.string(), v.url()), TURSO_TOKEN: v.string() }), envSource()), {})), db: ({ settings }: { settings: Settings }) => drizzle({ connection: { url: settings.TURSO_URL, authToken: s … | – |
 | C36:65 | `sql/mssql/MssqlClient#layerConfig` | package | `wire({ settings: async () => unwrap(await run(config(v.object({ MSSQL_HOST: v.string(), MSSQL_USER: v.string(), MSSQL_PASSWORD: v.string(), MSSQL_DB: v.string() }), envSource()), {})), db: ({ settings }: { settings: Settings }) => new Kysely<DB>({ dialect: ne … | – |
 | C36:100 | `sql/mysql2/MysqlClient#layerConfig` | package | `wire({ settings: async () => unwrap(await run(config(v.object({ DATABASE_URL: v.pipe(v.string(), v.url()) }), envSource()), {})), db: ({ settings }: { settings: Settings }) => new Kysely<DB>({ dialect: new MysqlDialect({ pool: createPool({ uri: settings.DATAB … | – |
-| C36:129 | `sql/pglite/PgliteClient#layerConfig` | package | `wire({ settings: async () => unwrap(await run(config(v.object({ PGLITE_DIR: v.optional(v.string(), 'memory://') }), envSource()), {})), pglite: ({ settings }: { settings: Settings }) => PGlite.create(settings.PGLITE_DIR) })` | – |
+| C36:129 | `sql/pglite/PgliteClient#layerConfig` | package | `wire({ settings: async () => unwrap(await run(config(z.object({ PGLITE_DIR: z.prefault(z.string(), 'memory://') }), envSource()), {})), pglite: ({ settings }: { settings: Settings }) => PGlite.create(settings.PGLITE_DIR) })` | – |
 | C36:158 | `sql/pg/PgClient#layerConfig` | package | `wire({ settings: async () => unwrap(await run(config(v.object({ DATABASE_URL: v.pipe(v.string(), v.url()), DB_POOL_MAX: v.optional(v.pipe(v.string(), v.transform(Number), v.integer()), '10') }), envSource()), {})), pool: ({ settings }: { settings: Settings }) … | – |
-| C36:330 | `sql/sqlite-bun/SqliteClient#layerConfig` | package | `wire({ settings: async () => unwrap(await run(config(v.object({ SQLITE_FILE: v.optional(v.string(), 'app.db') }), envSource()), {})), sqlite: ({ settings }: { settings: Settings }) => new Database(settings.SQLITE_FILE, { strict: true }) })` | – |
+| C36:330 | `sql/sqlite-bun/SqliteClient#layerConfig` | package | `wire({ settings: async () => unwrap(await run(config(z.object({ SQLITE_FILE: z.prefault(z.string(), 'app.db') }), envSource()), {})), sqlite: ({ settings }: { settings: Settings }) => new Database(settings.SQLITE_FILE, { strict: true }) })` | – |
 | C37:28 | `sql/sqlite-node/SqliteClient#layerConfig` | package | `wire({ settings: async () => unwrap(await run(config(v.object({ SQLITE_FILE: v.string(), SQLITE_BUSY_MS: v.optional(v.pipe(v.string(), v.transform(Number), v.integer()), '5000') }), envSource()), {})), sqlite: ({ settings }: { settings: Settings }) => openDb( … | – |
-| C37:47 | `sql/sqlite-react-native/SqliteClient#layerConfig` | package | `const settings = unwrap(await run(config(v.object({ DB_NAME: v.string() }), envSource(appSettings)), {}))` then `open({ name: settings.DB_NAME })` | – |
-| C37:74 | `sql/sqlite-wasm/SqliteClient#layerConfig` | package | `const settings = unwrap(await run(config(v.object({ VITE_DB_FILE: v.optional(v.string(), 'app.sqlite3') }), envSource(import.meta.env)), {})); const sqlite = new SQLocalKysely(settings.VITE_DB_FILE)` | – |
+| C37:47 | `sql/sqlite-react-native/SqliteClient#layerConfig` | package | `const settings = unwrap(await run(config(z.object({ DB_NAME: z.string() }), envSource(appSettings)), {}))` then `open({ name: settings.DB_NAME })` | – |
+| C37:74 | `sql/sqlite-wasm/SqliteClient#layerConfig` | package | `const settings = unwrap(await run(config(z.object({ VITE_DB_FILE: z.prefault(z.string(), 'app.sqlite3') }), envSource(import.meta.env)), {})); const sqlite = new SQLocalKysely(settings.VITE_DB_FILE)` | – |
 
 ### 7.3 Normalisations applied by this spec
 
@@ -6537,7 +6549,7 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | `loadConfig` | C14:19, C14:148, C14:246 (and C08:738/739, C33, C35 in reasons) | Kept as a variable name holding `config(schema, envSource(…))`; never an export (CONVENTIONS, P01 re-check) |
 | `envSource({ rename: (k) => toConstantCase(k) })` | C16:10 | `envSource(process.env, { constantCase: true })` (⚑ D-51 option names) |
 | `envSource()` with no argument | 15 rows (C04, C32, C36, C37) | Kept: the default record is `process.env` where it exists |
-| `secret` inside a validator's object | none yet | Nested secrets are `v.transform((s) => redacted(s))` plus `{ secrets }` (Q-API-config-02) |
+| `secret` inside a validator's object | none yet | Nested secrets are `z.transform((s) => redacted(s))` plus `{ secrets }` (Q-API-config-02) |
 | `Redacted#isRedacted`, `Redacted#wipeUnsafe`, `index#Redacted` | C11:57, C11:60, C09:749 (open) | `isRedacted` exported; no wipe; `redacted` / `reveal` exported (⚑ D-50 closes them once confirmed) |
 | `persistence/CircuitBreaker#layerStoreRedisConfig` | C25:31 (open, Q-C22-02) | Unchanged; its config part is `config(schema, envSource(process.env))` used inside a `wire` factory (`use(config(…))`), or run at the edge with `run` |
 
@@ -6593,13 +6605,14 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 - `tsc --noEmit --strict --erasableSyntaxOnly --target es2024 --lib es2024,esnext.disposable,dom --module preserve --moduleResolution bundler` (as `phase2/scripts/api-streamconfig/tc/tsconfig.config.json`, real valibot 1.5.0) on `config.d.ts`, `config.typetest.ts`, `config.examples.ts`: TypeScript 5.9.3: pass (0 errors); TypeScript 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 5.
 - Search for the retired scope prefix (`@` followed by `be/`) over `config.md`, `config.d.ts`, `config.typetest.ts`, `config.examples.ts`: 0 hits.
 
-<!-- FILE: phase2/api/core.md -->
+---
+<!-- file: phase2/api/core.md -->
 
 # API spec: `@better-effect/core`
 
 Draft 2026-11-29. Phase 2 step 2 (APISPEC.md). Generated by `phase2/scripts/api-core/build-core-md.mjs` from `core.template.md`, `rules.mjs`, the conversion ledgers and the behaviour ledgers. Declarations: `phase2/api/core.d.ts`. Type fixtures: `phase2/api/core.typetest.ts`. Examples: `phase2/api/core.examples.ts`.
 
-**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. Questions that this spec had to add are numbered Q-API-core-nn and listed in §8. The design docs (G1–G6, D1) were not edited. The npm scope is `@better-effect/*` (user decision of 29 Nov 2026, which closes Q-RB-04 and the scope part of D-17; the product name itself is still open). Decided by the user (29 Nov 2026) and used as decided: npm scope `@better-effect/*` (D-17 scope part). Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): children still running when a scope body returns are aborted, then awaited; `onExit: 'join'` is opt-in; lint `explicit-scope-exit` requires every `scope` call to state `onExit`; core scopes register no cleanup. Also decided on 29 Nov evening and applied in the propagation pass: `run` never rejects and resolves to ok, failure, defect or aborted, a defect keeping its original error object (DL-27; the throwing runner is removed); a promise-returning call comes into an op through `airlock` only (DL-29; the promise-lifting helper is removed); `wire` is lazy, builds independent deps in parallel and has typed build failures (DL-32); retry defaults match Effect (DL-33); the one-shot cell is removed from `@better-effect/sync` (DL-34, `Promise.withResolvers()`); no adapter packages, recipes instead (DL-05); Node ≥ 24 (DL-36, D-13 closed); MIT (DL-38, D-18 closed); umbrella package `@better-effect/kit` (DL-30); the codemod is the engine of `@better-effect/cli` (DL-31). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Not decided, kept open:** Q-P3-02, Q-P3-04 (lint rule names), Q-P3-05, Q-P3-07, Q-P3-13 to Q-P3-15, Q-P3-17, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-38 (MoSCoW tiers), the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through).
+**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. Questions that this spec had to add are numbered Q-API-core-nn and listed in §8. The design docs (G1–G6, D1) were not edited. The npm scope is `@better-effect/*` (user decision of 29 Nov 2026, which closes Q-RB-04 and the scope part of D-17; the product name itself is still open). Decided by the user (29 Nov 2026) and used as decided: npm scope `@better-effect/*` (D-17 scope part). Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): children still running when a scope body returns are aborted, then awaited; `onExit: 'join'` is opt-in; lint `explicit-scope-exit` requires every `scope` call to state `onExit`; core scopes register no cleanup. Also decided on 29 Nov evening and applied in the propagation pass: `run` never rejects and resolves to ok, failure, defect or aborted, a defect keeping its original error object (DL-27; the throwing runner is removed); a promise-returning call comes into an op through `airlock` only (DL-29; the promise-lifting helper is removed); `wire` is lazy, builds independent deps in parallel and has typed build failures (DL-32); retry defaults match Effect (DL-33); the one-shot cell is removed from `@better-effect/sync` (DL-34, `Promise.withResolvers()`); no packages that depend on a library, recipes instead (DL-05); Node ≥ 24 (DL-36, D-13 closed); MIT (DL-38, D-18 closed); umbrella package `@better-effect/kit` (DL-30); the codemod is the engine of `@better-effect/cli` (DL-31). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Decided 30 Nov afternoon (DL-65 to DL-80):** lint rule names and severities (DL-65, DL-78), core export cap (DL-79), MoSCoW tiers (DL-77), `keyed` `eager` keys (DL-67), one span per named op (DL-68), test ids in test titles (DL-69), D-61 closed (DL-76), own circuit breaker in `@better-effect/schedule` (DL-73). **Not decided, kept open:** Q-P3-02, Q-P3-13 to Q-P3-15, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-47, the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through).
 
 Clean room (C-05, ST-46): every statement is written in our own words from the better-effect design docs, the conversion ledgers and the behaviour spec. No upstream code or doc text is used.
 
@@ -6614,12 +6627,12 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 | The op and its body context | `op`, `Op`, context members `use`, `fail`, `deps`, `signal`, `now`, `sleep`, `random` | DL-01, DL-02, DL-08, G2 §5.2 "op", "context" |
 | Running | `run` (the only runner, never rejects, DL-27), `unwrap` (value or throw, edges only, DL-62) | G2 §3.2, QG-03 |
 | Bringing outside calls in | `airlock` (DL-16, DL-29; transient retry on by default, DL-54), the four `AIRLOCK_RETRY_*` constants | CC-17 Airlocks, CC-15 Defaults, QG-03 |
-| Results | `Result` (one type, four kinds, DL-62), `ok`, `err`, `settle`, `asResult` | CC-01 Errors, DL-27, DL-46, R3 B-04 |
+| Results | `Result` (one type, four kinds, DL-62), `ok`, `err`, `settle` | CC-01 Errors, DL-27, DL-46, R3 B-04 |
 | Idempotency | `idempotent` (the marker `timeout` keeps and `retry` checks) | CC-06 Retries, DL-48 |
 | Platform shim | separate entry `@better-effect/core/shim` (`core-shim.d.ts`; no runtime exports) | DL-62, runtime matrix |
-| Typed failures | `Tagged`, `Timeout` | CC-01 Errors |
+| Typed failures | `NamedError`, `TimeoutError` | CC-01 Errors |
 | Combinators | `map`, `mapError`, `tap`, `orElse`, `recover`, `provide` | G2 §5.2 "combinators", "deps" |
-| Concurrency and cancellation | `scope(fn, { onExit, abandonAfter })` (with `s.spawn`), `AbandonedWork`, `all`, `allSettled`, `race`, `any`, `timeout`, `shield` | CC-02 Cancellation, CC-19, G2 RT-02, N-C08-02, DL-28, DL-17 |
+| Concurrency and cancellation | `scope(fn, { onExit, abandonAfter })` (with `group.spawn`), `AbandonedWork`, `all`, `allSettled`, `race`, `any`, `timeout`, `shield` | CC-02 Cancellation, CC-19, G2 RT-02, N-C08-02, DL-28, DL-17 |
 | Resources | `resource`, `DEFAULT_RELEASE_DEADLINE_MS` | CC-05 Resources, CC-15 Defaults |
 
 ### What the package does not own
@@ -6628,8 +6641,8 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 |---|---|---|
 | Retry, repeat, backoff, fallback chains | `@better-effect/schedule` (`retry`, `repeat`, `fallback`) | CC-06 Retries; S2 |
 | Caching and batching | `@better-effect/cache` (`memo`, `batch`) | S2 |
-| Composition root, lazy and keyed deps, background scope | `@better-effect/wire` (`wire`, `lazy`, `keyed`; `deps.background.spawn` ⚑ D-05) | CC-03 Dependencies |
-| Spans, metrics, logs | `@better-effect/otel` (`traced('name', op)`) over `@opentelemetry/api`; logger is a declared dep or OpenTelemetry Logs (⚑ D-41) | CC-07 Observability |
+| Composition root, lazy and keyed deps, background scope | `@better-effect/wire` (`wire`, `lazy`, `keyed`; `waitUntil` ⚑ D-05) | CC-03 Dependencies |
+| Spans, metrics, logs | `@better-effect/opentelemetry` (`traced('name', op)`) over `@opentelemetry/api`; logger is a declared dep or OpenTelemetry Logs (⚑ D-41) | CC-07 Observability |
 | Validation | `@better-effect/schema` (`decode(schema)(input)`) over any Standard Schema validator | DL-03 |
 | Configuration and secrets | `@better-effect/config` (`config(schema, source)`, `redacted`) | S3 |
 | Streams | `@better-effect/stream` over `AsyncIterable` and Web Streams | S4 |
@@ -6668,7 +6681,7 @@ flowchart TD
 
 Versions stay 0.x until the user declares readiness; 1.0 is cut only on the user's call, and until then a minor version may break (DL-52). Stability tags follow CC-11 Stability and versioning: `stable` = frozen at 1.0; `beta` = shape depends on a ⚑ decision or was added during conversion, may change before 1.0; `labs` = none in core. All rows are proposed.
 
-### 2.1 Runtime exports (31)
+### 2.1 Runtime exports (32)
 
 | Export | Kind | Contract | Stability | Upstream rows replaced (count: top modules) | B-ids (by behaviour target) |
 |---|---|---|---|---|---|
@@ -6679,8 +6692,8 @@ Versions stay 0.x until the user declares readiness; 1.0 is cut only on the user
 | `AIRLOCK_RETRY_TIMES`, `AIRLOCK_RETRY_BASE_MS`, `AIRLOCK_RETRY_FACTOR`, `AIRLOCK_RETRY_MAX_DELAY_MS` | const (4) | Named defaults of the airlock's transient retry: 3 extra tries, 100 ms base, ×2 with jitter, cap 2 000 ms (DL-54, CC-15) | stable | 0 | none |
 | `ok` | function | Builds `{ kind: 'ok', value }` | stable | 27: Result (10), Exit (6), Cause (2), … | none |
 | `err` | function | Builds `{ kind: 'failure', error }` | stable | 0 | none |
-| `Tagged` | function (class factory) | Base for typed failures: `class X extends Tagged('X')<Fields> {}` | stable | 175: http-api/HttpApiError (14), jose/JoseError (11), socket/Socket (6), … | 7: B-Data-coreother02-{01, 02, 04–06}; B-Migrator-coreother03-01; B-TextDiff-coreother04-01 |
-| `Timeout` | class (Tagged) | The typed failure of a bare `timeout`: `{ name: 'Timeout', ms }` ⚑ D-03 | beta | 6: Effect (4), index (1), http/HttpClient (1) | 13: B-Cause-coreconc01-06; B-Effect-coreconc01-{45–53}; B-HttpClient-coreother02-03; B-HttpClient-http01-20; B-TestClock-coreconc05-04 |
+| `NamedError` | function (class factory) | Base for typed failures: `class X extends NamedError('X')<Fields> {}` | stable | 175: http-api/HttpApiError (14), jose/JoseError (11), socket/Socket (6), … | 7: B-Data-coreother02-{01, 02, 04–06}; B-Migrator-coreother03-01; B-TextDiff-coreother04-01 |
+| `TimeoutError` | class (NamedError) | The typed failure of a bare `timeout`: `{ name: 'TimeoutError', ms }` ⚑ D-03 | beta | 6: Effect (4), index (1), http/HttpClient (1) | 13: B-Cause-coreconc01-06; B-Effect-coreconc01-{45–53}; B-HttpClient-coreother02-03; B-HttpClient-http01-20; B-TestClock-coreconc05-04 |
 | `map` | function | Transforms the value | stable | 4: Effect (4) | 5: B-Effect-coreconc01-{56, 85}; B-Effect-coreconc02-{03, 06}; B-Result-coreother04-05 |
 | `mapError` | function | Transforms the typed failure; never sees a defect or an abort | stable | 9: Effect (5), ai-docs/01_effect/02_schema/10_schema-basics (1), Cause (1), … | 5: B-Cause-coreconc01-04; B-Effect-coreconc01-82; B-Effect-coreconc02-04; B-Exit-coreconc02-02; B-Result-coreother04-05 |
 | `tap` | function | Observes the value and passes it on | stable | 2: Effect (1), http/HttpClient (1) | 1: B-Result-coreother04-06 |
@@ -6688,23 +6701,23 @@ Versions stay 0.x until the user declares readiness; 1.0 is cut only on the user
 | `recover` | function | Handles failures by `name` and removes the handled classes from `E` (DL-58) | stable | 21: Effect (4), ai-docs/01_effect/04_errors/01_error-handling (3), ai-docs/01_effect/04_errors/10_catch-tags (2), … | 6: B-Data-coreother02-03; B-Effect-coreconc01-81; B-Schema-schema01-03; B-SchemaTransformation-schema03-{01, 02}; B-SchemaTransformation-schema05-01 |
 | `provide` | function | Supplies some deps; the result requires only the rest | stable | 16: Effect (9), DateTime (4), Sink (2), … | 6: B-Context-coreother02-{01, 02}; B-DateTime-coreother02-03; B-Effect-coreconc01-{04, 10, 95} |
 | `settle` | function | Turns every ending into a `Result` value (four kinds) ⚑ D-01 | stable | 50: Effect (22), Cause (14), Exit (6), … | 18: B-Cause-coreconc01-{01–03, 05}; B-Data-coreother02-03; B-Effect-coreconc01-{73, 76, 80, 87}; B-Effect-coreconc02-{07–11}; B-Fiber-coreconc02-01; B-Metric-coreother03-01; B-SchemaParser-schema05-{03, 04} |
-| `asResult` | function | Turns the typed failure into a `Result` value (kinds `ok` and `failure`; a defect or an abort still rejects) ⚑ D-02 | beta | 3: Effect (3) | none |
+| `settle` | function | Turns the typed failure into a `Result` value (kinds `ok` and `failure`; a defect or an abort still rejects) ⚑ D-02 | beta | 3: Effect (3) | none |
 | `shield` | function | Lets an op finish even if the caller is aborted (N-C08-02) ⚑ D-38 | beta | 2: Effect (1), rpc/Rpc (1) | 4: B-Effect-coreconc01-{09, 55, 65}; B-Effect-coreconc02-12 |
-| `scope` | function | Region that owns concurrent children; `s.spawn`, `s.abort`, `s.size`; options `{ onExit: 'abort' | 'join', abandonAfter? }`, default abort (RT-02, DL-28, DL-17) ⚑ D-38 | stable | 33: Effect (7), FiberSet (7), Scope (5), … | 31: B-Effect-coreconc01-{03, 62–64, 66–71}; B-Effect-coreconc02-{08, 13}; B-Fiber-coreconc02-{01, 02}; B-FiberSet-coreconc02-{01–05}; B-Scope-coreconc02-{01–04}; B-Scope-coreconc03-{01–06}; B-scope-misc02-{01, 02} |
+| `scope` | function | Region that owns concurrent children; `group.spawn`, `s.abort`, `s.size`; options `{ onExit: 'abort' | 'join', abandonAfter? }`, default abort (RT-02, DL-28, DL-17) ⚑ D-38 | stable | 0 | 31: B-Effect-coreconc01-{03, 62–64, 66–71}; B-Effect-coreconc02-{08, 13}; B-Fiber-coreconc02-{01, 02}; B-FiberSet-coreconc02-{01–05}; B-Scope-coreconc02-{01–04}; B-Scope-coreconc03-{01–06}; B-scope-misc02-{01, 02} |
 | `AbandonedWork` | class (defect) | The defect a scope reports when `abandonAfter` passes (DL-17) | beta | 0 | none |
 | `all` | function | Runs every op; values in input shape; fail-fast; parallel by default, `concurrency` optional (DL-59) | stable | 15: Effect (9), Fiber (2), ai-docs/52_graphql/30_batching (1), … | 15: B-Effect-coreconc01-{02, 15–22, 24, 25, 86}; B-Effect-coreconc02-08; B-Fiber-coreconc02-01; B-Result-coreother04-08 |
 | `allSettled` | function | Runs every op to its end; one `Result` per op | beta | 2: Effect (2) | 1: B-Effect-coreconc01-23 |
 | `race` | function | First to settle wins, like `Promise.race`; losers aborted (DL-59) | stable | 5: Effect (3), index (1), RequestResolver (1) | 5: B-Effect-coreconc01-{29–33} |
 | `any` | function | First success wins, like `Promise.any`; losers aborted; what Effect's `race` maps to (DL-59) | stable | 0 | 5: B-Effect-coreconc01-{29–33} |
-| `idempotent` | function | Marks an op as safe to repeat; `timeout` keeps the marker, `retry` and `fallback` require it after a `Timeout` (DL-48) | stable | 0 | none |
-| `timeout` | function | Deadline on the run's clock; `Timeout` failure or `orElse` fallback ⚑ D-03, D-11 | stable | 0 | 13: B-Cause-coreconc01-06; B-Effect-coreconc01-{45–53}; B-HttpClient-coreother02-03; B-HttpClient-http01-20; B-TestClock-coreconc05-04 |
+| `idempotent` | function | Marks an op as safe to repeat; `timeout` keeps the marker, `retry` and `fallback` require it after a `TimeoutError` (DL-48) | stable | 0 | none |
+| `timeout` | function | Deadline on the run's clock; `TimeoutError` failure or `orElse` fallback ⚑ D-03, D-11 | stable | 0 | 13: B-Cause-coreconc01-06; B-Effect-coreconc01-{45–53}; B-HttpClient-coreother02-03; B-HttpClient-http01-20; B-TestClock-coreconc05-04 |
 | `resource` | function | Pairs acquire with release; yields `AsyncDisposable & { value }` ⚑ D-39 | stable | 4: Effect (2), index (1), Scope (1) | 7: B-Effect-coreconc01-{07, 08, 26, 60, 77, 78}; B-FileSystem-misc01-01 |
 | `DEFAULT_RELEASE_DEADLINE_MS` | const | Named default bound for `release` (CC-15 Defaults) ⚑ D-39 | beta | 0 | none |
 
 
 Notes on the two generated columns:
 
-- "Upstream rows replaced" counts conversion-ledger rows whose replacement text uses the export (one row can use several). `0` means no upstream export maps to it by name: `err` and `any` share the rows of `ok` and `race`; `timeout` shares the rows of `Timeout`; the constant is new.
+- "Upstream rows replaced" counts conversion-ledger rows whose replacement text uses the export (one row can use several). `0` means no upstream export maps to it by name: `err` and `any` share the rows of `ok` and `race`; `timeout` shares the rows of `TimeoutError`; the constant is new.
 - "B-ids" lists behaviour statements by their declared target. §4 is the authoritative mapping from rule to statement.
 
 ### 2.2 Members of the body context
@@ -6720,7 +6733,7 @@ They are not exports: the body receives them (`async ({ use, fail, deps, signal,
 | `random` | context member | Ambient random number in [0, 1) ⚑ D-09 | beta | 0 | 3: B-Random-coreother04-{01–03} |
 
 
-### 2.3 Type-only exports (48)
+### 2.3 Type-only exports (50)
 
 | Type exports | Contract | Upstream rows replaced |
 |---|---|---|
@@ -6730,7 +6743,7 @@ They are not exports: the body receives them (`async ({ use, fail, deps, signal,
 | `ValueOf<O>`, `ErrorOf<O>`, `Deps<O>` | Parts of an op type (N-C08-03) | 18: eventlog/Event (4), Effect (3), http-api/HttpApiEndpoint (3), … |
 | `RunContext`, `Clock`, `RunArgs<R>` | Second argument of an op call; time source; argument list of `run` | 0 |
 | `OpSpec`, `SpecErrors<S>`, `SpecDeps<S>`, `OpContext<E, R>`, `SleepOptions` | Spec and body-context types | 0 |
-| `TaggedError<Tag>`, `TaggedConstructor<Tag>` | Instance and constructor shapes of `Tagged` | 0 |
+| `NamedError<Tag>`, `NamedErrorConstructor<Tag>` | Instance and constructor shapes of `NamedError` | 0 |
 | `Scope<E, R>`, `Task<A, E>`, `SpawnOptions`, `ScopeOptions` | Scope handle, child handle, spawn options, scope options (`onExit`, `abandonAfter`) ⚑ D-38 | 0 |
 | `Airlock<E>`, `AirlockOptions<C>`, `TransientAirlockOptions<C, T>`, `NoRetryAirlockOptions<C, T>`, `AirlockRetry`, `FailureClass`, `TransientClass` | The wrapper `airlock` returns, its options, the retry policy object and the class shapes it accepts (DL-16, DL-54) | 0 |
 | `AllOptions`, `TimeoutOptions<X>`, `Resource<T>`, `ResourceOptions` | Option and result shapes | 0 |
@@ -6741,14 +6754,14 @@ They are not exports: the body receives them (`async ({ use, fail, deps, signal,
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
-| Runtime exports | ≤ 60 (QG-01) | 31 | within budget, 29 to spare (pass 4: 26 − the removed error class + `unwrap` + `idempotent` + four airlock constants) |
-| Runtime plus type-only exports | ≤ 60 only if types count | 31 + 48 | over, if types are counted |
+| Runtime exports | ≤ 60 (QG-01) | 32 | within budget, 29 to spare (pass 4: 26 − the removed error class + `unwrap` + `idempotent` + four airlock constants) |
+| Runtime plus type-only exports | ≤ 60 only if types count | 32 + 50 | over, if types are counted |
 | Size | ≤ 3 kB min+gz (QG-08) | not measurable from a spec | open until the prototype is promoted (G2 S1 exit) |
 
 - ⚑ D-36 / Q-U-P02-13 (recommended, not decided): type-only exports do not count toward the 60. Under that answer nothing has to move.
 - If the user decides that types count: stop exporting the 15 helper aliases in the last row of §2.3 (declare them without `export`; they still appear in hovers by name) and fold `SpecErrors`, `SpecDeps`, `RunArgs`, `SleepOptions`, `SpawnOptions`, `AllOptions`, `TimeoutOptions`, `ResourceOptions` into their one use site. That leaves 17 named types and a total of 43.
 - Size: each function has its own entry point (C-06; `@better-effect/core/recover`, ⚑ D-26), so an application pays only for what it imports. If the full bundle misses 3 kB, the first candidates to leave the root entry, in this order, are `any`, `allSettled`, `shield` and `tap` (each is expressible with the rest), then `resource` to a `@better-effect/core/resource` subpath only. This is a proposal; nothing was measured.
-- The runtime list: `ok`, `err`, `unwrap`, `op`, `run`, `AIRLOCK_RETRY_TIMES`, `AIRLOCK_RETRY_BASE_MS`, `AIRLOCK_RETRY_FACTOR`, `AIRLOCK_RETRY_MAX_DELAY_MS`, `airlock`, `Tagged`, `Timeout`, `map`, `mapError`, `tap`, `orElse`, `recover`, `provide`, `settle`, `asResult`, `shield`, `AbandonedWork`, `scope`, `all`, `allSettled`, `race`, `any`, `idempotent`, `timeout`, `DEFAULT_RELEASE_DEADLINE_MS`, `resource`.
+- The runtime list: `ok`, `err`, `unwrap`, `op`, `run`, `AIRLOCK_RETRY_TIMES`, `AIRLOCK_RETRY_BASE_MS`, `AIRLOCK_RETRY_FACTOR`, `AIRLOCK_RETRY_MAX_DELAY_MS`, `airlock`, `NamedError`, `TimeoutError`, `unreachable`, `map`, `mapError`, `tap`, `orElse`, `recover`, `provide`, `settle`, `shield`, `AbandonedWork`, `scope`, `all`, `allSettled`, `race`, `any`, `idempotent`, `timeout`, `DEFAULT_RELEASE_DEADLINE_MS`, `resource`, `yieldNow`.
 
 ## 3. Signatures
 
@@ -6756,7 +6769,7 @@ The block below is `phase2/api/core.d.ts`, verbatim. Contracts (inputs, outputs,
 
 Three points differ from the typing prototype (`ref/03-core-typing-prototype.ts`); all three are flagged in §8:
 
-1. An op is called as `(deps, ctx?)`, not `(deps, signal)` (⚑ D-36, R5 fix 41 and 42).
+1. An op is called with one options object, `op({ deps, signal })`, not `(deps, signal)` (DL-136) (⚑ D-36, R5 fix 41 and 42).
 2. `Op` has no phantom `_A` / `_E` / `_R` members: an op is a plain function with no brand (⚑ D-36 / Q-U-P02-06).
 3. `use` checks the sub-op by assignability to `Op<A, E, R>` instead of by a constrained type parameter plus a "missing deps" rest argument (Q-API-core-07). The guarantees are the same and are pinned by fixtures; the reason is given in §8.
 
@@ -6769,7 +6782,21 @@ Three points differ from the typing prototype (`ref/03-core-typing-prototype.ts`
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 31 (budget QG-01: 60). Type-only exports do not count (⚑ D-36).
+ * Runtime exports: 32 (budget QG-01: 60; DL-79: development-only exports such as `liveOps` do not count).
+ * Cap rule decided 1 Dec (DL-90, Q-P3-47): the cap counts runtime exports plus hand-written types
+ * (about 52 together); the inferred helper types move to the subpath `@better-effect/core/types`
+ * (re-exported by `core-types.d.ts`; 26 helper types, 21 hand-written types stay on the main entry).
+ *
+ * Voice decisions of 1 Dec 2026 (D1 DL-84 to DL-125), applied in this file:
+ * - `Tagged` is renamed `NamedError` (DL-123); the instance type is `NamedError<'X'>`.
+ * - `settle` is dropped; `settle` is the one way to observe an outcome (DL-91, D-01 / DL-113).
+ * - The op context carries `attempt` (DL-108) and `waitUntil(op)` (DL-102); `random()` is
+ *   decided (DL-105).
+ * - A bare `timeout` adds `TimeoutError { ms }` (DL-114).
+ * - Leases hand back the resource itself: `scope()` gives a `Lease`, `lease.adopt(resource(…))`
+ *   gives the value; there is no `.value` (DL-110).
+ * - `unreachable()` for impossible branches (DL-122, lint `no-throw-in-op`).
+ * - Wire form of failures: `{ name, ...fields }`, no stack, no cause (DL-115).
  *
  * Propagation pass, 29 Nov 2026 evening: `run` never rejects and resolves to one of four kinds
  * (DL-27); the throwing runner and the promise-lifting helper of the earlier draft are removed
@@ -6793,6 +6820,7 @@ Three points differ from the typing prototype (`ref/03-core-typing-prototype.ts`
  * - Separate entry `@better-effect/core/shim` (core-shim.d.ts) and a platform-feature check on
  *   first use (DL-62).
  * Count: 26 − the removed error class + `unwrap` + `idempotent` + 4 airlock constants = 31.
+ * Voice decisions of 30 Nov afternoon: + `yieldNow` (DL-19, listed in G2, missing here until now) = 32 (DL-79).
  */
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -6826,7 +6854,7 @@ export type Err<E> = { readonly kind: "failure"; readonly error: E; readonly err
  *
  * Who produces which kinds:
  * - `run` and `settle` report all four.
- * - An op called directly as a function, `asResult` and `allSettled` only ever produce `ok` and
+ * - An op called directly as a function and `allSettled` only ever produce `ok` and
  *   `failure`: there a defect or an abort travels as a rejection (⚑ Q-API-core-14, new, open:
  *   whether their types should say so with `Ok<A> | Err<E>`).
  *
@@ -6853,7 +6881,7 @@ export declare function err<E>(error: E): Err<E>;
  *
  *     queryFn: async ({ signal }) => unwrap(await run(loadUser(id), deps, { signal }))
  *
- * - `failure`: throws the failure itself when it is an `Error` (every `Tagged` instance is one);
+ * - `failure`: throws the failure itself when it is an `Error` (every `NamedError` instance is one);
  *   any other value is thrown as an `Error` whose `cause` is that value.
  * - `defect`: throws the defect, same object. `aborted`: throws `reason`, same object.
  * - The thrown object is never modified; a result's `errors` list is not attached to it.
@@ -6889,12 +6917,12 @@ export interface Clock {
  * `performance.now`), `random` = `Math.random`.
  *
  * An interface so that other `@better-effect/*` packages can add fields by declaration merging
- * (for example the active span of `@better-effect/otel`, D-42). Unknown fields are passed down unchanged.
+ * (for example the active span of `@better-effect/opentelemetry`, D-42). Unknown fields are passed down unchanged.
  *
  * Core creates no async context: a body, its sub-ops, its spawned children and its callbacks run in
- * the async context of the code that started them (⚑ D-38 / Q-P06-01; recommended, not decided).
+ * the async context of the code that started them (⚑ D-38 / Q-P06-01; decided 1 Dec late, DL-139).
  *
- * ⚑ D-36 / Q-U-P02-12 (call shape `(deps, ctx?)`; recommended, not decided). R5 writes the
+ * ⚑ D-36 / Q-U-P02-12 (call shape: one options object, decided 1 Dec late, DL-136). R5 wrote the
  *   fields once as `{ signal, now, sleep, random }` (D-36) and once as a `clock` object
  *   (D-11, G2 §3.2); this spec uses the `clock` object. See core.md §8, Q-API-core-02.
  * ⚑ D-09 / Q-C10-05 (`random`; recommended, not decided).
@@ -6917,10 +6945,19 @@ export interface RunContext {
  *   stack frames and `AbandonedWork` use it.
  * - Never throws synchronously.
  *
- * ⚑ D-36 (no brand; two copies of `@better-effect/core` interoperate; recommended, not decided).
+ * ⚑ D-36 (no brand; two copies of `@better-effect/core` interoperate; decided 1 Dec late, DL-136).
  */
+/**
+ * Options of one call, a single object (1 Dec late decision, DL-136 / D-36): `op({ deps, signal })`.
+ * `deps` is required exactly when the op declares dependencies. `now`, `sleep` and `random` of the
+ * D-36 text live in `clock` / `random` here (see Q-P3-54: does `run` follow the same shape).
+ */
+export interface CallOptions<R> extends RunContext {
+  readonly deps?: R;
+}
+
 export interface Op<A, E = never, R = {}> {
-  (deps: R, ctx?: RunContext): Promise<Result<A, E>>;
+  (...args: {} extends R ? [options?: CallOptions<R>] : [options: CallOptions<R> & { deps: R }]): Promise<Result<A, E>>;
 }
 
 /** Any op, for constraints. */
@@ -6979,7 +7016,7 @@ export interface OpContext<E, R> {
    * - If this run's signal is already aborted, the sub-op is not started and `use`
    *   rejects with `signal.reason`.
    *
-   * `use` takes an op only, never a `Result` (⚑ D-02 / Q-U-P02-05).
+   * `use` takes an op only, never a `Result` (D-02 closed 1 Dec by DL-91).
    */
   use<A>(sub: Op<A, E, R>): Promise<A>;
 
@@ -6987,7 +7024,7 @@ export interface OpContext<E, R> {
    * Ends the body with a typed failure. Never returns; write `return fail(e)` so that
    * control flow is visible. The op resolves to `{ kind: "failure", error }` with the same object.
    * Not callable when the spec declares no errors (`E` is `never`).
-   * ⚑ D-30 (errors are always declared; recommended, not decided).
+   * D-30 decided 1 Dec (DL-119): errors are always declared; a quick-fix adds missing ones.
    */
   fail(error: E): never;
 
@@ -6998,10 +7035,27 @@ export interface OpContext<E, R> {
   sleep(ms: number, options?: SleepOptions): Promise<void>;
 
   /**
-   * A number in [0, 1) from the run's random source.
-   * ⚑ D-09 / Q-C10-05 (recommended, not decided).
+   * A number in [0, 1) from the run's random source. Seedable per run in `@better-effect/test`;
+   * the built-in jitter uses it. Not for secrets: use `crypto`.
+   * D-09 decided 1 Dec (DL-105): matches Effect's Random service.
    */
   random(): number;
+
+  /**
+   * Which try this is, counted from 1 (tries made so far). The same number appears in spans.
+   * Under `retry({ times: n })` the body sees 1 to n + 1 (`times` = extra tries).
+   * D-12 decided 1 Dec (DL-108), like p-retry's `attemptNumber`.
+   */
+  readonly attempt: number;
+
+  /**
+   * Hands detached work to the app's long-lived scope (from `wire`): it outlives this run,
+   * its errors go to spans, and shutdown gives it a deadline (`WIRE_DEFAULTS.detachedDeadlineMs`).
+   * Takes an op only; passing a promise is a compile error ("wrap it in an op"). On Workers and
+   * Lambda the recipes hand it to the platform's own `waitUntil`.
+   * D-05 decided 1 Dec (DL-102); replaces `deps.background.spawn`; lint `no-detached-work` points here.
+   */
+  waitUntil<A, F>(op: Op<A, F, R>): void;
 }
 
 /**
@@ -7012,7 +7066,7 @@ export interface OpContext<E, R> {
  *       op<{ errors: NotFound | DbError; deps: { db: Db } }>("loadUser")(async ({ deps, fail, signal }) => { … });
  *
  * - The name is required. It becomes the `name` of the returned function and feeds the span
- *   (`@better-effect/otel`), the stack frame and the list of live ops; lint `name-your-ops`
+ *   (`@better-effect/opentelemetry`), the stack frame and the list of live ops; lint `name-your-ops`
  *   (error) rejects an empty or computed name. `traced('name', x)` is only for extra spans.
  * - `op('ping')` with no type argument declares no failures and no deps.
  * - The body is a native async function: breakpoints, stacks and `await` are the platform's (DL-01).
@@ -7049,13 +7103,13 @@ export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R,
  *   reports or rethrows `r.defect` itself; `run` does not.
  * - Extra keys in `deps` are accepted (structural typing).
  *
- * ⚑ D-36 / Q-U-P02-11 (`run(op)` without deps when `R` is `{}`; recommended, not decided).
- * ⚑ D-01 (open): `run` and `settle` report the same four kinds (premise changed by DL-27).
+ * ⚑ D-36 / Q-U-P02-11 (`run(op)` without deps when `R` is `{}`; decided 1 Dec late, DL-136).
+ * D-01 decided 1 Dec (DL-113): `settle` is a combinator; `run` and `settle` report the same four kinds.
  * Q-P3-31 decided 30 Nov (DL-62): one result type; field names as in `Result`.
  */
 export declare function run<A, E, R>(op: Op<A, E, R>, ...args: RunArgs<R>): Promise<Result<A, E>>;
 
-/** A class whose instances an airlock can classify into (any `Tagged` class qualifies). */
+/** A class whose instances an airlock can classify into (any `NamedError` class qualifies). */
 export type FailureClass = abstract new (...args: any[]) => unknown;
 
 /**
@@ -7063,10 +7117,10 @@ export type FailureClass = abstract new (...args: any[]) => unknown;
  * closed). Only such classes may be listed in an airlock's `transient`; the ready classifiers of
  * the recipes pre-mark theirs.
  *
- *     class ConnectionLost extends Tagged('ConnectionLost')<{ cause: unknown }> { readonly transient = true as const; }
+ *     class ConnectionLost extends NamedError('ConnectionLost')<{ cause: unknown }> { readonly transient = true as const; }
  *
  * ⚑ Q-API-core-17 (new, open): the flag is an instance field here; a second argument of
- *   `Tagged` is the alternative.
+ *   `NamedError` is the alternative.
  */
 export type TransientClass = abstract new (...args: any[]) => { readonly transient: true };
 
@@ -7114,7 +7168,7 @@ export interface TransientAirlockOptions<C, T extends readonly TransientClass[]>
    * Classes of classified errors that are safe to repeat. A call that ends in one of them is
    * tried again, and these classes are removed from the returned op's failure type (DL-16).
    * Only classes whose instances carry `transient: true` are accepted (compile error otherwise);
-   * lint `airlock-transient-safe` (error) checks the call sites. A SQL deadlock or serialization
+   * lint `no-unsafe-transient` (error) checks the call sites. A SQL deadlock or serialization
    * failure is transient only on the airlock that wraps the whole transaction, never on a
    * statement-level one (DL-54, Q-P3-19 closed).
    * ⚑ Q-API-core-13 (open): how the op ends when the tries are used up. The classes are gone
@@ -7180,37 +7234,39 @@ export declare function airlock<C, const T extends readonly TransientClass[]>(
 ): Airlock<Exclude<C, InstanceType<T[number]>>>;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 5. Tagged failures
+// 5. NamedError failures
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Instance shape shared by every `Tagged` class: an `Error` whose `name` is a literal (DL-58 C4:
+ * Instance shape shared by every `NamedError` class: an `Error` whose `name` is a literal (DL-58 C4:
  * failures are told apart by the platform field `name`; there is no second discriminant field).
  * `stack` is captured at construction (⚑ D-61 / Q-B-coreother02-04; recommended, not decided).
  */
-export interface TaggedError<Tag extends string> extends Error {
+export interface NamedError<Tag extends string> extends Error {
   readonly name: Tag;
   /**
-   * Wire form: `{ name, ...fields }`. No `stack`, no `cause` unless `cause` is a declared field.
-   * ⚑ D-24 / Q-C11-09 (recommended, not decided).
+   * Wire form: `{ name, ...fields }`. No `stack` and no `cause` unless `cause` is a declared field;
+   * the W3C trace id travels instead (a dev-mode opt-in may add the stack locally, never in
+   * production). Migrated apps keep `_tag` on the wire through a `@deprecated` mapping.
+   * D-24 decided 1 Dec (DL-115, Q-MIG-21 / DL-96).
    */
   toJSON(): { readonly name: Tag; readonly [field: string]: unknown };
 }
 
 /**
- * Constructor returned by `Tagged(tag)`. The type argument is the fields object. It cannot
+ * Constructor returned by `NamedError(tag)`. The type argument is the fields object. It cannot
  * declare a field called `name` (that is the discriminant): such a class cannot be constructed.
  */
-export interface TaggedConstructor<Tag extends string> {
+export interface NamedErrorConstructor<Tag extends string> {
   new <Fields extends object = {}>(
     ...args: "name" extends keyof Fields
       ? [fieldsCannotDeclareName: never]
       : {} extends Fields ? [fields?: Fields] : [fields: Fields]
-  ): TaggedError<Tag> & Readonly<Fields>;
+  ): NamedError<Tag> & Readonly<Fields>;
 }
 
 /**
- * Base for typed failures: `class NotFound extends Tagged('NotFound')<{ id: string }> {}`.
+ * Base for typed failures: `class NotFound extends NamedError('NotFound')<{ id: string }> {}`.
  *
  * - The instance is an `Error` with `name === 'NotFound'` and the given fields as own enumerable
  *   read-only properties: `e.name === 'NotFound'`, `switch (e.name)`, `recover(op, { NotFound: … })`.
@@ -7218,22 +7274,30 @@ export interface TaggedConstructor<Tag extends string> {
  *   as data and never changes the prototype.
  * - A `message` field, when given, is the error message; otherwise the message is the name.
  * - No fields type argument: the constructor takes no argument.
- * - For failures only: data unions use `kind` (⚑ D-29 / Q-P01-01). No metadata such as
+ * - For failures only: data unions use `kind`; matching is `switch` + `satisfies never` (D-29, DL-118). No metadata such as
  *   exit codes or telemetry levels (⚑ D-35). The one flag core reads is `transient` (DL-54).
  */
-export declare function Tagged<Tag extends string>(tag: Tag): TaggedConstructor<Tag>;
+export declare function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag>;
 
 /**
  * The failure `timeout(op, ms)` adds when no `orElse` is given. `ms` is the configured
- * limit; the message names it.
- * ⚑ D-03 / Q-C08-01 (recommended, not decided).
+ * limit; the message names it. The name is the platform's: `AbortSignal.timeout` aborts with a
+ * `DOMException` named `TimeoutError` too. `timeout` returns at the deadline after aborting the
+ * signal; it does not wait for code that ignores the signal (like `tokio::time::timeout`).
+ * D-03 decided 1 Dec (DL-114); migration maps Effect's timeout failure to this class.
  */
-export declare class Timeout extends Error implements TaggedError<"Timeout"> {
+export declare class TimeoutError extends Error implements NamedError<"TimeoutError"> {
   constructor(fields: { readonly ms: number });
-  readonly name: "Timeout";
+  readonly name: "TimeoutError";
   readonly ms: number;
-  toJSON(): { readonly name: "Timeout"; readonly [field: string]: unknown };
+  toJSON(): { readonly name: "TimeoutError"; readonly [field: string]: unknown };
 }
+
+/**
+ * Marks a branch that cannot happen, like Rust's `panic!`: throws a defect with the message.
+ * The lint `no-throw-in-op` (DL-122) bans `throw` in op bodies; this is the one sanctioned way.
+ */
+export declare function unreachable(message?: string): never;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 6. Combinators (op in, op out; nothing runs until the returned op is called)
@@ -7283,7 +7347,7 @@ export declare function orElse<A, E, R, X>(
 /**
  * `name` literals found in a failure union (DL-58: the platform field `name` tells failures apart).
  * A member whose `name` is only `string` (a plain `Error` in `E`) widens this to `string`, and
- * the key check of `recover` is then lost for that op: keep failure unions to `Tagged` classes
+ * the key check of `recover` is then lost for that op: keep failure unions to `NamedError` classes
  * (⚑ Q-API-core-20, new, open: a stricter form broke inference for inline generic ops).
  */
 export type TagOf<E> = E extends { readonly name: infer T extends string } ? T : never;
@@ -7348,18 +7412,10 @@ export declare function provide<A, E, R, P extends Partial<R>>(op: Op<A, E, R>, 
  * four kinds, so no `settle` is needed there (DL-27).
  * After observing an `aborted` outcome the caller should stop or re-check `signal.aborted`.
  *
- * ⚑ D-01 / Q-C08-12 (combinator form; recommended, not decided).
+ * D-01 decided 1 Dec (DL-113): combinator form, `await use(settle(sub))`. `settle` was dropped
+ * (DL-91, Q-P3-39; D-02 closed): `settle` covers it.
  */
 export declare function settle<A, E, R>(op: Op<A, E, R>): Op<Result<A, E>, never, R>;
-
-/**
- * Turns the typed failure into a value: resolves `ok` with the op's `Result<A, E>`.
- * Defects and aborts still reject.
- * In a body: `const r = await use(asResult(sub)); if (r.kind === 'failure') …`.
- *
- * ⚑ D-02 / Q-C08-02 (recommended, not decided).
- */
-export declare function asResult<A, E, R>(op: Op<A, E, R>): Op<Result<A, E>, never, R>;
 
 /**
  * Lets an op finish even if the caller is aborted (N-C08-02). Inside, `signal` never aborts.
@@ -7368,7 +7424,7 @@ export declare function asResult<A, E, R>(op: Op<A, E, R>): Op<Result<A, E>, nev
  * the caller waits for it, and then the shielded op rejects with the caller's
  * `signal.reason`. Its value or typed failure is dropped; a defect raised inside wins.
  *
- * ⚑ D-38 / Q-B-coreconc01-06 (recommended, not decided).
+ * ⚑ D-38 / Q-B-coreconc01-06 (decided 1 Dec late, DL-139).
  */
 export declare function shield<A, E, R>(op: Op<A, E, R>): Op<A, E, R>;
 
@@ -7376,7 +7432,7 @@ export declare function shield<A, E, R>(op: Op<A, E, R>): Op<A, E, R>;
 // 7. Structured concurrency
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Options of `s.spawn`. */
+/** Options of `group.spawn`. */
 export interface SpawnOptions {
   /** Spawning with a key that a running child already holds aborts that child first. */
   readonly key?: PropertyKey;
@@ -7387,7 +7443,7 @@ export interface SpawnOptions {
 /**
  * Handle of a spawned child. The scope still owns the child and waits for it to end; the handle only
  * reads its outcome and aborts it.
- * ⚑ D-38 / Q-C09-01 (recommended, not decided).
+ * ⚑ D-38 / Q-C09-01 (decided 1 Dec late, DL-139).
  */
 export interface Task<A, E> {
   /** Resolves (never rejects) when the child has ended, cleanup included. */
@@ -7413,14 +7469,14 @@ export interface ScopeOptions {
    * Upper bound, in ms, for the wait on children that do not stop after an abort (code that
    * ignores its signal). Default: none, the scope waits forever. When it passes, the scope ends
    * with the defect `AbandonedWork` naming the work that did not stop (DL-17). Lint
-   * `require-abandon-after` asks for it only at hard-deadline edges.
+   * `bound-hard-deadlines` asks for it only at hard-deadline edges.
    */
   readonly abandonAfter?: number;
 }
 
 /**
  * The defect a scope reports when `abandonAfter` passes while a child has still not ended
- * (DL-17). A defect class, not a `Tagged` failure: it never appears in an op's `E`.
+ * (DL-17). A defect class, not a `NamedError` failure: it never appears in an op's `E`.
  * `names` lists the abandoned children (span or op names where known, else their spawn index).
  */
 export declare class AbandonedWork extends Error {
@@ -7451,7 +7507,7 @@ export interface Scope<E, R> {
 /**
  * A region that owns concurrent children (G2 RT-02). Returns an op; run it with `use`.
  *
- *     const total = await use(scope(async (s) => { s.spawn(a); s.spawn(b); return 1; }, { onExit: 'join' }));
+ *     const total = await use(scope(async (group) => { group.spawn(a); group.spawn(b); return 1; }, { onExit: 'join' }));
  *
  * - The op ends only after the body has returned and every child has ended (or `abandonAfter` passed).
  * - Body returns while children run: `onExit: 'abort'` (default) aborts them and waits for their
@@ -7468,6 +7524,12 @@ export declare function scope<A, E = never, R = {}>(
   body: (s: Scope<E, R>) => Promise<A>,
   options?: ScopeOptions,
 ): Op<A, E, R>;
+/**
+ * With no arguments: a lease that ties releases to the enclosing block (DL-110):
+ * `await using lease = scope(); const conn = await use(lease.adopt(pool.acquire()))`.
+ * ⚑ Q-P3-50 (new, open): one name for the concurrency scope and the lease holder, as written in the decision.
+ */
+export declare function scope(): Lease;
 
 /** A list or a record of ops. */
 export type OpCollection = readonly AnyOp[] | { readonly [key: string | symbol]: AnyOp };
@@ -7564,7 +7626,7 @@ export interface Idempotent {
  * idempotency key (PT-34), or for any read. Returns the same behaviour with the marker set.
  *
  * - `timeout` keeps the marker; `retry` and `fallback` (`@better-effect/schedule`) require it
- *   when the op can fail with `Timeout`: retrying a timed-out call that is not idempotent does
+ *   when the op can fail with `TimeoutError`: retrying a timed-out call that is not idempotent does
  *   not compile.
  * - Other combinators return an unmarked op. Mark the op that is retried:
  *   `retry(idempotent(timeout(map(x, f), 2_000)))`.
@@ -7587,8 +7649,8 @@ export interface TimeoutOptions<X> {
  * Gives an op a deadline of `ms` milliseconds on the run's clock.
  *
  * - The op finishes first: its result passes through and the timer is cleared.
- * - The deadline passes first: the op's signal is aborted (reason: a `Timeout`), and
- *   `timeout` ends at once with the typed failure `Timeout { ms }`, or with `orElse()` when
+ * - The deadline passes first: the op's signal is aborted (reason: a `TimeoutError`), and
+ *   `timeout` ends at once with the typed failure `TimeoutError { ms }`, or with `orElse()` when
  *   given. A late result is discarded (⚑ D-03 / Q-U-P02-02: it does not wait for a body
  *   that ignores its signal).
  * - An op that can complete without waiting wins over a deadline of `0`.
@@ -7596,13 +7658,15 @@ export interface TimeoutOptions<X> {
  *
  * - Idempotency (DL-48): a timed-out call may still be running on the other side. The result
  *   keeps the `Idempotent` marker only when the op had it; `retry` and `fallback` of
- *   `@better-effect/schedule` do not compile around an op that can fail with `Timeout` and has
+ *   `@better-effect/schedule` do not compile around an op that can fail with `TimeoutError` and has
  *   no marker.
  *
- * ⚑ D-03 / Q-C08-01 (`Timeout` in `E`), D-11 / Q-P03-04 (context clock); recommended, not decided.
+ * D-03 decided 1 Dec (DL-114): `TimeoutError` in `E`. D-11 decided 1 Dec (DL-107): `timeout` uses the
+ * op clock; in production that is real timers / native `AbortSignal.timeout`; it follows `fakeClock`
+ * only when a test passes one to `run`.
  */
-export declare function timeout<A, E, R>(op: Op<A, E, R> & Idempotent, ms: number): Op<A, E | Timeout, R> & Idempotent;
-export declare function timeout<A, E, R>(op: Op<A, E, R>, ms: number): Op<A, E | Timeout, R>;
+export declare function timeout<A, E, R>(op: Op<A, E, R> & Idempotent, ms: number): Op<A, E | TimeoutError, R> & Idempotent;
+export declare function timeout<A, E, R>(op: Op<A, E, R>, ms: number): Op<A, E | TimeoutError, R>;
 export declare function timeout<A, E, R, X>(
   op: Op<A, E, R>,
   ms: number,
@@ -7614,11 +7678,28 @@ export declare function timeout<A, E, R, X>(
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * An acquired value with its disposal: `await using db = await use(resource(open, close)); db.value`.
- * Same field name as leases in `@better-effect/wire` (⚑ D-16, D-39 / Q-U-P02-37).
+ * A value paired with its release, not yet owned by anyone. Opaque: there is no `.value`.
+ * Hand it to a lease: `await using lease = scope(); const db = await use(lease.adopt(resource(open, close)))`.
+ * Wire handles (`lazy(…).lease`, `keyed(…).get(key)`) produce the same type.
+ * D-16 decided 1 Dec, revised (DL-110): leases hand back the resource itself.
  */
-export interface Resource<T> extends AsyncDisposable {
-  readonly value: T;
+export interface Resource<T> {
+  readonly [resourceBrand]: T;
+}
+declare const resourceBrand: unique symbol;
+
+/**
+ * Ties releases to a block, `DisposableStack.adopt`-style. Create it with `scope()`; disposing it
+ * (`await using`) runs every adopted release once, last adopted first.
+ * A guard-only lease (a semaphore permit) has no inner value: `adopt` returns `void`.
+ * D-16 decided 1 Dec, revised (DL-110); the same shape as native `DisposableStack.adopt`,
+ * Effect's acquire/release (the value directly) and Rust guards (`Deref`).
+ */
+export interface Lease extends AsyncDisposable {
+  /** Takes ownership of an acquisition and returns the resource itself; its release runs when the lease is disposed. */
+  adopt<T, E, R>(acquisition: Op<Resource<T>, E, R>): Op<T, E, R>;
+  /** Same, for an already acquired value (for example `keyed(…).peek(key)`). */
+  adopt<T>(acquired: Resource<T>): T;
 }
 
 /** Options of `resource`. */
@@ -7629,7 +7710,7 @@ export interface ResourceOptions {
 
 /**
  * Default upper bound for a `release` call, in milliseconds (CC-15 Defaults).
- * ⚑ D-39 / Q-U-P02-36 (a named default exists; the value 30 000 is proposed here, not decided).
+ * ⚑ D-39 / Q-U-P02-36 (a named default exists; DL-140 decided the named release deadline, the value 30 000 is still proposed: Q-P3-51..53).
  */
 export declare const DEFAULT_RELEASE_DEADLINE_MS: 30000;
 
@@ -7638,7 +7719,7 @@ export declare const DEFAULT_RELEASE_DEADLINE_MS: 30000;
  *
  * - `acquire` is an op; its typed failure is the failure of the resource op, and then
  *   `release` does not run.
- * - `release(value)` runs exactly once, when the `Resource` is disposed (`await using`,
+ * - `release(value)` runs exactly once, when the lease that adopted it is disposed (`await using`,
  *   LIFO with its neighbours), on success, failure, defect and abort alike. It receives
  *   only the value (⚑ D-39 / Q-U-P02-38). A throw or rejection from `release` is a defect.
  * - `acquire` and `release` are shielded from the caller's abort: an acquisition in
@@ -7650,6 +7731,15 @@ export declare function resource<T, E, R>(
   release: (value: T) => void | PromiseLike<void>,
   options?: ResourceOptions,
 ): Op<Resource<T>, E, R>;
+
+/**
+ * Gives the event loop a turn inside a long CPU loop (DL-19; D-61 closed 30 Nov, DL-66, DL-76).
+ * Ops never yield on their own (JavaScript behaviour); the lint `check-signal-in-loops` points here.
+ * Uses `scheduler.yield()` where the platform has it, else a macrotask fallback (R1 RISK-03).
+ * Resolves after the turn; it does not check the signal (call `signal.throwIfAborted()` for that).
+ * Added to this declaration file 30 Nov (pass "voice3"): G2 listed it since DL-19.
+ */
+export declare function yieldNow(): Promise<void>;
 ```
 
 ### Compile-time guarantees pinned by fixtures
@@ -7671,7 +7761,7 @@ export declare function resource<T, E, R>(
 | `scope`: `onExit` is `'abort'` or `'join'`; `abandonAfter` is a number | 10 |
 | `scope`: a child's undeclared failure or missing dep | 10 |
 | `all`: members' deps and failures are required of the parent; invalid `concurrency` | 11 |
-| A bare `timeout` adds `Timeout` to `E`; durations are numbers | 12 |
+| A bare `timeout` adds `TimeoutError` to `E`; durations are numbers | 12 |
 | `airlock` without a classifier; a transient class is not in the op's failures; `transient` takes classes; `release` with a second parameter | 13 |
 | A fallback op's deps are required even when only one branch returns it | 14 |
 
@@ -7679,13 +7769,13 @@ export declare function resource<T, E, R>(
 
 64 rules. Each rule names the behaviour statements (B-ids, `phase2/spec/*.md`) that test it. "Re-based in the behaviour final pass" lists statements that were written for a different assumed answer than the one R5 recommends and have since been re-stated in the behaviour ledgers (29 Nov); "To re-base" would list any still waiting.
 
-Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, or **aborted**. At the promise level of a bare op call (`op(deps, ctx)`, and what a body sees through `use`) these are: resolves `{ kind: 'ok' }`, resolves `{ kind: 'failure' }`, rejects with the thrown value, rejects with `signal.reason`. `run` never rejects (DL-27): it resolves to the same four as `Result.kind`, and `settle` reports them inside a body. Where a rule below says an op "rejects", it speaks of that inner level; at the edge the same ending is the `defect` or `aborted` kind of `run`.
+Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, or **aborted**. At the promise level of a bare op call (`op({ deps, signal })`, and what a body sees through `use`) these are: resolves `{ kind: 'ok' }`, resolves `{ kind: 'failure' }`, rejects with the thrown value, rejects with `signal.reason`. `run` never rejects (DL-27): it resolves to the same four as `Result.kind`, and `settle` reports them inside a body. Where a rule below says an op "rejects", it speaks of that inner level; at the edge the same ending is the `defect` or `aborted` kind of `run`.
 
 ### Ops and running
 
 - **S-core-01** **Lazy and repeatable.** Building an op, calling an op factory or wrapping an op with any combinator runs nothing, reads nothing and calls no user callback. Each call of the op runs the body once, with fresh local state; two calls are two independent runs.
   - Tested by: B-Config-coreother01-13; B-Effect-coreconc02-{01, 07}.
-- **S-core-02** **Call shape.** An op is a plain async function called as `op(deps, ctx?)`; `run(op, deps, ctx)` is the same call. Missing context fields get defaults: a signal that never aborts, the real clock, `Math.random`. An op carries no brand (its `name` is the platform's `Function.name`, set from the name given at definition, S-core-59), so a hand-written function of the same shape is an op and two installed copies of `@better-effect/core` work together. A run that ends `ok` allocates no `Error`.
+- **S-core-02** **Call shape.** An op is a plain async function called as `op({ deps, signal })` (one options object, DL-136); `run(op, deps, ctx)` keeps its own shape until Q-P3-54 is answered. Missing context fields get defaults: a signal that never aborts, the real clock, `Math.random`. An op carries no brand (its `name` is the platform's `Function.name`, set from the name given at definition, S-core-59), so a hand-written function of the same shape is an op and two installed copies of `@better-effect/core` work together. A run that ends `ok` allocates no `Error`.
   - ⚑ D-36 / Q-U-P02-12, Q-U-P02-06, Q-U-P02-08; Q-B-coreother04-13 (not in R5) (recommended, not decided).
   - Tested by: B-Clock-coreconc01-01; B-Effect-coreconc01-{06, 14}; B-StackCapture-coreother04-01.
 - **S-core-03** **`use` sequences.** `await use(sub)` calls `sub` with this run's deps and context and yields its value. Sub-ops run in the order the body awaits them; a later step never hides an earlier failure. When `sub` ends in a typed failure, the body stops at that `await`: nothing after it runs except `finally` blocks and `using` disposals, and the enclosing op resolves `{ kind: 'failure', error }` with the very same error object.
@@ -7721,7 +7811,7 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
   - Re-based in the behaviour final pass (29 Nov; written for another assumed answer, ledger `rebasedFrom` / `rebaseReason`): B-SchemaParser-schema05-04.
   - Note: B-SchemaParser-schema05-04 was written for the removed throwing runner (a rejection carrying the `ParseError`). Under DL-27 the same run resolves to `{ kind: 'failure', error }` with that `ParseError`; the behaviour pass re-bases the statement.
 
-### Outcomes (`settle`, `asResult`)
+### Outcomes (`settle`)
 
 - **S-core-12** **`settle` classifies.** `settle(op)` resolves `ok` with exactly one `Result`: `ok` (value), `failure` (the object given to `fail`, any value), `defect` (the thrown value, same instance) or `aborted` (`signal.reason`, same object). The `value`, `error`, `defect` and `reason` fields exist only on their own kind. Exactly one branch of a `switch (o.kind)` runs per run. With no explicit abort reason, the reason is the platform's `AbortError` `DOMException`. `aborted` is decided by the run's own signal only: a rejection with an `AbortError` (from `fetch`, a disposed `wire` handle, any library) while the run's signal is not aborted is a `defect`, never `aborted` (consistency pass with wire S-wire-16 / Q-API-wire-06).
   - ⚑ D-01 / Q-C08-12, Q-U-P02-03 (recommended, not decided).
@@ -7740,13 +7830,13 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
   - Tested by: B-Effect-coreconc02-10.
 - **S-core-16** **Settle-and-continue recipes.** `const o = await use(settle(sub))` lets code see every ending and decide: report it and pass it on unchanged (return the value, `fail` again with the same error, rethrow the same defect), recover on a condition, count it, or drop it. Dropping an outcome swallows every ending, including an abort, so the caller should re-check `signal.aborted` afterwards.
   - Tested by: B-Effect-coreconc01-{76, 80, 87}; B-Metric-coreother03-01.
-- **S-core-17** **`asResult`.** `await use(asResult(sub))` yields the sub-op's `Result`: a typed failure becomes a value the body can branch on (`if (r.kind === 'failure') return fail(r.error)`); a defect or an abort of `sub` still rejects, so only the kinds `ok` and `failure` occur here.
+- **S-core-17** **`settle`.** `await use(settle(sub))` yields the sub-op's `Result`: a typed failure becomes a value the body can branch on (`if (r.kind === 'failure') return fail(r.error)`); a defect or an abort of `sub` still rejects, so only the kinds `ok` and `failure` occur here.
   - ⚑ D-02 / Q-C08-02, Q-U-P02-05 (recommended, not decided).
   - Tested by: B-Effect-coreconc01-11; B-SchemaParser-schema05-{03, 04}.
 
-### Typed failures (`Tagged`)
+### Typed failures (`NamedError`)
 
-- **S-core-18** **Shape.** An instance of `class X extends Tagged('X')<Fields> {}` is an `Error` and an instance of `X`, with `name === 'X'`, the given fields as readable own properties, a non-empty `stack` captured at construction, and a `message` (the `message` field when given). A class declared without fields is constructed with no argument. Two failures with equal fields and different names differ by `name` and by class; there is no built-in structural equality. `name` is the one discriminant (DL-58 C4: the platform field, no second tag field); the fields object cannot declare a field called `name`.
+- **S-core-18** **Shape.** An instance of `class X extends NamedError('X')<Fields> {}` is an `Error` and an instance of `X`, with `name === 'X'`, the given fields as readable own properties, a non-empty `stack` captured at construction, and a `message` (the `message` field when given). A class declared without fields is constructed with no argument. Two failures with equal fields and different names differ by `name` and by class; there is no built-in structural equality. `name` is the one discriminant (DL-58 C4: the platform field, no second tag field); the fields object cannot declare a field called `name`.
   - ⚑ D-61 / Q-B-coreother02-04 (stack capture) (recommended, not decided).
   - Tested by: B-Data-coreother02-{01, 02, 04}.
 - **S-core-19** **Safe construction.** The constructor copies only the fields object's own enumerable keys (string and symbol) as enumerable properties. Non-enumerable inputs are ignored. An own key named `__proto__` is stored as data and never replaces the prototype.
@@ -7756,7 +7846,7 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
   - Tested by: B-Data-coreother02-05.
   - Re-based in the behaviour final pass (29 Nov; written for another assumed answer, ledger `rebasedFrom` / `rebaseReason`): B-Data-coreother02-05.
   - Note: B-Data-coreother02-05 also expects `message` in the JSON; under D-24 `message` appears only when it is a declared field.
-- **S-core-21** **Failures only.** `Tagged` and its literal `name` are for failures. Data unions (such as `Result`) use `kind` and are matched with `switch` plus `satisfies never`. A `Tagged` class carries no telemetry level, exit code or other policy; the one flag core reads is `transient` (S-core-62).
+- **S-core-21** **Failures only.** `NamedError` and its literal `name` are for failures. Data unions (such as `Result`) use `kind` and are matched with `switch` plus `satisfies never`. A `NamedError` class carries no telemetry level, exit code or other policy; the one flag core reads is `transient` (S-core-62).
   - ⚑ D-29 / Q-P01-01, Q-P01-02; D-35 / Q-C09-02, Q-C11-04 (recommended, not decided).
   - Tested by: B-Cause-coreconc01-01; B-Data-coreother02-{01, 04}.
   - Note: The cited statements test the two halves that exist today: `Result` is matched by `kind` (B-Cause-coreconc01-01) and failures are told apart by `name` and carry only their fields (B-Data-coreother02-01, -04). No statement asserts the absence of policy fields yet; that conformance test is to be written from this rule.
@@ -7816,7 +7906,7 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
   - ⚑ D-61 / Q-B-coreconc01-10; Q-API-core-13: how the op ends when transient tries are used up; Q-API-core-18 (new): an airlock call builds an op without a name (recommended, not decided).
   - Decided: DL-29 (29 Nov evening): an inline airlock with a classifier and no transient list replaces the removed helper; DL-54 (30 Nov): transient retry is on by default (DV-14, Q-P3-08, Q-P3-09 closed).
   - Tested by: B-Deferred-coreconc01-{03, 04}; B-Effect-coreconc01-{12, 13, 61}.
-- **S-core-36** **`shield`.** Inside `shield(op)` the signal never aborts: the op runs to completion, including later steps, recovery inside it and releases. If the caller is aborted meanwhile, the caller stays pending until the shielded op finishes and then ends `aborted` with the caller's reason; the shielded value or typed failure is dropped, and recovery placed outside the shield does not run. A defect raised inside the shield wins over the abort. Shielding a spawned child (`s.spawn(shield(child))`) or a whole scope works the same way.
+- **S-core-36** **`shield`.** Inside `shield(op)` the signal never aborts: the op runs to completion, including later steps, recovery inside it and releases. If the caller is aborted meanwhile, the caller stays pending until the shielded op finishes and then ends `aborted` with the caller's reason; the shielded value or typed failure is dropped, and recovery placed outside the shield does not run. A defect raised inside the shield wins over the abort. Shielding a spawned child (`group.spawn(shield(child))`) or a whole scope works the same way.
   - ⚑ D-38 / Q-B-coreconc01-06 (recommended, not decided).
   - Tested by: B-Effect-coreconc01-{09, 53, 55, 65}; B-Effect-coreconc02-12.
   - Re-based in the behaviour final pass (29 Nov; written for another assumed answer, ledger `rebasedFrom` / `rebaseReason`): B-Effect-coreconc01-65.
@@ -7852,7 +7942,7 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
   - Tested by: B-Effect-coreconc01-{27, 28}.
   - Re-based in the behaviour final pass (29 Nov; written for another assumed answer, ledger `rebasedFrom` / `rebaseReason`): B-Effect-coreconc01-{27, 28}.
   - Note: Both statements say `race`; they describe first-success, which DL-59 names `any`.
-- **S-core-44** **`timeout`: the deadline.** When `ms` pass on the run's clock before the op ends, the op's signal is aborted and `timeout` ends at once with the typed failure `Timeout { ms }` (an `Error` with `name: 'Timeout'`, message naming the duration). It does not wait for a body that ignores its signal; a late value is discarded and a late defect goes to the platform's unhandled-rejection path. An op that can complete without waiting wins over a deadline of `0`. A request stuck mid-response is cut at the deadline through the op's signal. A timed-out call may still be running on the other side: see the idempotency rule S-core-61.
+- **S-core-44** **`timeout`: the deadline.** When `ms` pass on the run's clock before the op ends, the op's signal is aborted and `timeout` ends at once with the typed failure `TimeoutError { ms }` (an `Error` with `name: 'TimeoutError'`, message naming the duration). It does not wait for a body that ignores its signal; a late value is discarded; a late rejection is swallowed by default (like `Promise.race`), and a late error that is not the abort itself is recorded as an event on the op's span, plus a warning in development mode only (D-61 closed, DL-76). An op that can complete without waiting wins over a deadline of `0`. A request stuck mid-response is cut at the deadline through the op's signal. A timed-out call may still be running on the other side: see the idempotency rule S-core-61.
   - ⚑ D-03 / Q-C08-01, Q-U-P02-01, Q-U-P02-02 (recommended, not decided).
   - Tested by: B-Cause-coreconc01-06; B-Effect-coreconc01-{02, 46, 50, 52, 53}; B-HttpClient-coreother02-03; B-HttpClient-http01-20.
   - Re-based in the behaviour final pass (29 Nov; written for another assumed answer, ledger `rebasedFrom` / `rebaseReason`): B-Effect-coreconc01-{02, 45, 53}.
@@ -7874,17 +7964,17 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
   - ⚑ RT-02 (as kept by D-38 / Q-B-coreconc02-05); D-38 / Q-B-coreconc03-10 (recommended, not decided).
   - Decided: D-04 / Q-P01-06 decided 30 Nov (DL-59; CC-01): defect > failure > aborted, the rest in `errors`.
   - Tested by: B-Effect-coreconc01-64; B-FiberSet-coreconc02-03; B-Scope-coreconc03-06.
-- **S-core-49** **Abort reaches every child.** Aborting the caller, or the scope with `s.abort(reason)`, aborts every running child: parent and child abort listeners both run. The scope (and `s.abort`) settle only after each child's cleanup has finished, however the children were started; the scope then ends `aborted`. It does not wait for work that ignores the signal beyond that cleanup.
+- **S-core-49** **Abort reaches every child.** Aborting the caller, or the scope with `group.abort(reason)`, aborts every running child: parent and child abort listeners both run. The scope (and `s.abort`) settle only after each child's cleanup has finished, however the children were started; the scope then ends `aborted`. It does not wait for work that ignores the signal beyond that cleanup.
   - ⚑ D-38 / Q-C09-01 (recommended, not decided).
   - Tested by: B-Effect-coreconc01-{63, 68}; B-Fiber-coreconc02-02; B-Scope-coreconc02-02.
-- **S-core-50** **`spawn` starts now and the scope owns the child.** `s.spawn(op)` runs the child's body synchronously up to its first `await` before it returns; there is no deferred start. The child belongs to the scope from that moment: if it aborts its starter during startup, or the code that started it ends `aborted`, the child is still registered, is aborted when the scope closes, and the scope waits for its cleanup. Spawning into a closed scope runs nothing and the handle's `done` resolves `aborted`, also for shielded work.
+- **S-core-50** **`spawn` starts now and the scope owns the child.** `group.spawn(op)` runs the child's body synchronously up to its first `await` before it returns; there is no deferred start. The child belongs to the scope from that moment: if it aborts its starter during startup, or the code that started it ends `aborted`, the child is still registered, is aborted when the scope closes, and the scope waits for its cleanup. Spawning into a closed scope runs nothing and the handle's `done` resolves `aborted`, also for shielded work.
   - ⚑ D-38 / Q-B-coreconc02-04 (recommended, not decided).
   - Tested by: B-Effect-coreconc01-{67, 70, 71}; B-Scope-coreconc02-{03, 04}; B-scope-misc02-01.
 - **S-core-51** **Task handles.** `task.done` resolves with the child's `Result` and never rejects. `task.abort(reason)`, or aborting the `signal` given to `spawn`, ends that child `aborted` without failing the scope or touching its siblings. Awaiting `done` never owns the child: any number of waiters may await it, and a waiter that stops waiting does not affect the child or the other waiters. Spawning with a `key` held by a running child aborts that child first.
   - ⚑ D-38 / Q-C09-01, Q-U-P02-22, Q-B-coreconc02-01 (recommended, not decided).
   - Tested by: B-Fiber-coreconc02-01; B-FiberSet-coreconc02-01.
   - Note: B-FiberSet-coreconc02-01 also sketches an opt-in `propagateAbort`; D-38 leaves it out of 1.0.
-- **S-core-52** **No detached work in core.** A child cannot outlive its scope. Work that must outlive the op that starts it is spawned on an application-lifetime scope owned by the composition root (`deps.background.spawn(op)` from `@better-effect/wire`); aborting the starting op does not abort it.
+- **S-core-52** **No detached work in core.** A child cannot outlive its scope. Work that must outlive the op that starts it is spawned on an application-lifetime scope owned by the composition root (`waitUntil(op)` from `@better-effect/wire`); aborting the starting op does not abort it.
   - ⚑ D-05 / Q-C08-04 (recommended, not decided).
   - Tested by: B-Effect-coreconc01-69.
 
@@ -7907,33 +7997,33 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
 
 ### Async context
 
-- **S-core-57** **The caller's async context is kept.** Core creates no async context of its own and never moves work into another one. An op body, the sub-ops it runs through `use`, the children it starts with `s.spawn` and every user callback see the `AsyncLocalStorage` store of the code that started them. After a wait (`sleep`, an `airlock` call, a wait that another run completes) the body resumes with its own store, not with the store of the code that ended the wait.
+- **S-core-57** **The caller's async context is kept.** Core creates no async context of its own and never moves work into another one. An op body, the sub-ops it runs through `use`, the children it starts with `group.spawn` and every user callback see the `AsyncLocalStorage` store of the code that started them. After a wait (`sleep`, an `airlock` call, a wait that another run completes) the body resumes with its own store, not with the store of the code that ended the wait.
   - ⚑ D-38 / Q-P06-01 (recommended, not decided).
   - Tested by: B-Effect-coreconc01-96.
   - Note: B-Effect-coreconc01-96 is written for `deferred` of `@better-effect/sync`; its checks after an awaited promise and after `sleep(1)` are this rule. The `d.wait` part stays with the sync spec. B-Effect-coreconc01-97 (pool, open on Q-C10-02) asserts the same for a pooled wait.
 
 ### Bounded wait (DL-17)
 
-- **S-core-58** **Bounded wait: `abandonAfter`.** By default a scope waits for its children without limit, in both exit modes: cancellation is cooperative, so a child that ignores its signal keeps the scope open. `scope(body, { onExit, abandonAfter: ms })` bounds that wait on the run's clock, counted from the moment the scope starts to wait for children it has aborted. When the bound passes, the scope ends with the defect `AbandonedWork` (`names` lists the children that did not stop, `ms` the bound); the abandoned work keeps running outside any scope and its later result is ignored. Lint `require-abandon-after` asks for the option only at hard-deadline edges (the Lambda, Workers and process-main recipes).
+- **S-core-58** **Bounded wait: `abandonAfter`.** By default a scope waits for its children without limit, in both exit modes: cancellation is cooperative, so a child that ignores its signal keeps the scope open. `scope(body, { onExit, abandonAfter: ms })` bounds that wait on the run's clock, counted from the moment the scope starts to wait for children it has aborted. When the bound passes, the scope ends with the defect `AbandonedWork` (`names` lists the children that did not stop, `ms` the bound); the abandoned work keeps running outside any scope and its later result is ignored. Lint `bound-hard-deadlines` asks for the option only at hard-deadline edges (the Lambda, Workers and process-main recipes).
   - ⚑ Q-P3-17 (open): how the lint rule recognises a hard-deadline edge in recipe code (recommended, not decided).
   - Decided: DL-17 (29 Nov): explicit bounded wait, default wait forever.
   - Tested by: no behaviour statement yet (conformance test to be written from this rule).
 
 ### Pass 4 (voice decisions of 29–30 Nov)
 
-- **S-core-59** **Named at definition.** `op<Spec>('loadUser')(body)` takes the op's name as its one argument; `op('ping')(body)` declares no failures and no deps. The name is the `name` of the returned function and is what a span (`@better-effect/otel`), a stack frame, the list of live ops and `AbandonedWork.names` show. Two ops may share a name. `traced('name', x)` is for extra spans only. Lint `name-your-ops` (error) rejects a missing, empty or computed name.
+- **S-core-59** **Named at definition.** `op<Spec>('loadUser')(body)` takes the op's name as its one argument; `op('ping')(body)` declares no failures and no deps. The name is the `name` of the returned function and is what a span (`@better-effect/opentelemetry`), a stack frame, the list of live ops and `AbandonedWork.names` show. Two ops may share a name. `traced('name', x)` is for extra spans only. Lint `name-your-ops` (error) rejects a missing, empty or computed name.
   - ⚑ Q-API-core-18 (new): the op an airlock call builds has no name (recommended, not decided).
   - Decided: DL-50 (30 Nov): ops are named at definition (Q-P3-06 closed).
   - Tested by: no behaviour statement yet (conformance test to be written from this rule).
-- **S-core-60** **`unwrap`.** `unwrap(result)` returns the value of an `ok` result and throws for the other kinds: a typed failure that is an `Error` is thrown as it is (every `Tagged` instance), any other failure value as an `Error` whose `cause` is that value; a defect and an abort reason are thrown as the same object. The thrown object is never modified. It is for edges only, where the caller's contract is "return or throw" (a TanStack Query fetch function, a platform handler, a test runner): `unwrap(await run(op, deps, { signal }))`. Inside an op body `use` takes the value; lint `unwrap-at-edges` (error) rejects `unwrap` there.
+- **S-core-60** **`unwrap`.** `unwrap(result)` returns the value of an `ok` result and throws for the other kinds: a typed failure that is an `Error` is thrown as it is (every `NamedError` instance), any other failure value as an `Error` whose `cause` is that value; a defect and an abort reason are thrown as the same object. The thrown object is never modified. It is for edges only, where the caller's contract is "return or throw" (a TanStack Query fetch function, a platform handler, a test runner): `unwrap(await run(op, deps, { signal }))`. Inside an op body `use` takes the value; lint `unwrap-at-edges` (error) rejects `unwrap` there.
   - ⚑ Q-API-core-15 (new): the `errors` list is not attached to the thrown value (recommended, not decided).
   - Decided: DL-62 (30 Nov): `unwrap` replaces the inline rejecting bridge (Q-P3-36 closed).
   - Tested by: no behaviour statement yet (conformance test to be written from this rule).
-- **S-core-61** **Idempotency is a type.** `idempotent(op)` returns the op with the read-only property `idempotent: true` (type `Idempotent`); it changes nothing else. `timeout` keeps the marker when the op has it. `retry` and `fallback` of `@better-effect/schedule` do not compile around an op whose failures include `Timeout` and that has no marker, because a timed-out call may still be running on the other side. Fixes the compiler points to: mark the op that is retried when the call is safe to repeat (a read, or a write with an idempotency key, PT-34); handle `Timeout` before the retry; or put the `timeout` outside the `retry`. The marker is the author's promise; nothing checks it at run time.
+- **S-core-61** **Idempotency is a type.** `idempotent(op)` returns the op with the read-only property `idempotent: true` (type `Idempotent`); it changes nothing else. `timeout` keeps the marker when the op has it. `retry` and `fallback` of `@better-effect/schedule` do not compile around an op whose failures include `TimeoutError` and that has no marker, because a timed-out call may still be running on the other side. Fixes the compiler points to: mark the op that is retried when the call is safe to repeat (a read, or a write with an idempotency key, PT-34); handle `TimeoutError` before the retry; or put the `timeout` outside the `retry`. The marker is the author's promise; nothing checks it at run time.
   - ⚑ Q-API-core-16 (new): should pass-through combinators keep the marker (recommended, not decided).
   - Decided: DL-48 (29 Nov): idempotency is a type that `retry` and `timeout` check (G6 QS-45).
   - Tested by: no behaviour statement yet (conformance test to be written from this rule).
-- **S-core-62** **Airlock transient retry.** With a `transient` list an airlock retries by default: `AIRLOCK_RETRY_TIMES` (3) extra tries; before each, a wait of at most `AIRLOCK_RETRY_BASE_MS` (100) × `AIRLOCK_RETRY_FACTOR` (2) per try, capped at `AIRLOCK_RETRY_MAX_DELAY_MS` (2 000), with full jitter, on the run's clock and random source. `retry: { times, base, factor, maxDelay }` replaces any of the four (the object lives in the user's shared `policies` module, DL-42: the airlock says which errors are transient, the policy says how to retry). `retry: false` turns retry off, and then the listed classes stay in the op's failure type. Only classes whose instances carry `transient: true` may be listed (compile error otherwise; lint `airlock-transient-safe`). A SQL deadlock or serialization failure is transient only on the airlock around the whole transaction. An abort during a wait ends the op at once. Code migrated from Effect is written with `retry: false`.
+- **S-core-62** **Airlock transient retry.** With a `transient` list an airlock retries by default: `AIRLOCK_RETRY_TIMES` (3) extra tries; before each, a wait of at most `AIRLOCK_RETRY_BASE_MS` (100) × `AIRLOCK_RETRY_FACTOR` (2) per try, capped at `AIRLOCK_RETRY_MAX_DELAY_MS` (2 000), with full jitter, on the run's clock and random source. `retry: { times, base, factor, maxDelay }` replaces any of the four (the object lives in the user's shared `policies` module, DL-42: the airlock says which errors are transient, the policy says how to retry). `retry: false` turns retry off, and then the listed classes stay in the op's failure type. Only classes whose instances carry `transient: true` may be listed (compile error otherwise; lint `no-unsafe-transient`). A SQL deadlock or serialization failure is transient only on the airlock around the whole transaction. An abort during a wait ends the op at once. Code migrated from Effect is written with `retry: false`.
   - ⚑ Q-API-core-13: how the op ends when the tries are used up; Q-API-core-17 (new): the flag is an instance field (recommended, not decided).
   - Decided: DL-54 (30 Nov): defaults, opt-out, `transient` flag (Q-P3-08, Q-P3-09, Q-P3-19 closed); DL-42 (29 Nov): shared policies module; DL-56 (30 Nov): the migration writes `retry: false`.
   - Tested by: no behaviour statement yet (conformance test to be written from this rule).
@@ -7970,7 +8060,7 @@ These statements have another package (or a recipe) as their target, so the spec
 | B-FileSystem-coreother02-01 | recipe R-09 File-system errors, `airlocks/fs.ts` (DL-05; was the adapter-node recipe, Q-C09-03) | S-core-35 | yes | An inline `airlock` with an application classifier; a classifier that throws is a defect. Core hands every rejection to the classifier, so "a non-Error rejection is a defect" is that classifier's choice (it rethrows), not a core rule. |
 | B-Config-coreother01-18 | @better-effect/config | S-core-02, S-core-18 | yes | Across two installed copies a failure is recognised by `name`, not by `instanceof`. The statement also names an `isTagged` helper; core exports none (QG-01), so the config spec spells it as a `name` comparison. |
 | B-Effect-coreconc01-97 | pool (open, Q-C10-02) | S-core-57 | yes | A waiter resumes in its own async context (⚑ D-38 / Q-P06-01). |
-| B-Stream-coreconc04-61; B-TestClock-coreconc05-{03, 05, 13}; B-Tracer-coreother04-03 | @better-effect/test, @better-effect/stream, @better-effect/otel | S-core-30 | yes | `now()` and `sleep()` of the body follow the clock given to `run` (⚑ D-11). |
+| B-Stream-coreconc04-61; B-TestClock-coreconc05-{03, 05, 13}; B-Tracer-coreother04-03 | @better-effect/test, @better-effect/stream, @better-effect/opentelemetry | S-core-30 | yes | `now()` and `sleep()` of the body follow the clock given to `run` (⚑ D-11). |
 
 ### Statements re-based in the behaviour final pass (29 Nov)
 
@@ -7996,7 +8086,7 @@ Every statement this spec listed for re-base was re-stated by the behaviour fina
 | B-Random-coreother04-01 | re-based (final pass, 29 Nov) | D-09 / Q-C10-05 (core S-core-31): randomness is the `random` run option read through ambient `random()`, not a declared dep |
 | B-Random-coreother04-02 | re-based (final pass, 29 Nov) | D-09 / Q-C10-05 (core S-core-31): randomness is the `random` run option, not a declared dep |
 | B-Random-coreother04-03 | re-based (final pass, 29 Nov) | D-09 / Q-C10-05 (core S-core-31): randomness is the `random` run option, not a declared dep |
-| B-SchemaParser-schema05-04 | re-based (final pass, 29 Nov) | DL-62: one result type; `asResult` has no shape of its own any more (Q-P3-39); DL-58 (C4): failures are told apart by the platform `name` field, not `_tag`; `recover` keys by `name` |
+| B-SchemaParser-schema05-04 | re-based (final pass, 29 Nov) | DL-62: one result type; `settle` has no shape of its own any more (Q-P3-39); DL-58 (C4): failures are told apart by the platform `name` field, not `_tag`; `recover` keys by `name` |
 | B-SchemaTransformation-schema03-01 | re-based (final pass, 29 Nov) | DL-58 (C4): failures are told apart by the platform `name` field, not `_tag`; `recover` keys by `name` |
 | B-Scope-coreconc02-01 | re-based (final pass, 29 Nov) | Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): the child is aborted by the body returning; resources stay in the enclosing block (whether a scope registers cleanup again is Q-P3-29) |
 
@@ -8008,7 +8098,7 @@ Every statement this spec listed for re-base was re-stated by the behaviour fina
 | Meaning of `times` (retries or total runs) | ⚑ D-52 / Q-B-coreconc01-08, Q-B-coreother02-06: retries (`times: n` = n + 1 runs); attempts are 1-based (⚑ D-12) | Not a core concept: `retry`, `repeat` and `fallback` belong to `@better-effect/schedule` (§1). No core signature, rule or example uses `times` or an attempt number, so nothing in core depends on the answer |
 | Close rule of `topic` and `channel` | ⚑ D-48 / Q-B-coreconc03-04: one rule for both | Not a core concept: both belong to `@better-effect/sync` (§1). Core only supplies the scope that a producer runs in (S-core-48) |
 | Keyed per-call deps | ⚑ D-40 | Not a core concept (`keyed` is `@better-effect/wire`); core's `provide` is S-core-28 |
-| `toJsonSchema` throwing by default | ⚑ D-33 | Not a core concept (`@better-effect/schema`) |
+| `jsonSchema` throwing by default | ⚑ D-33 | Not a core concept (`@better-effect/schema`) |
 
 ## 5. Errors
 
@@ -8016,9 +8106,9 @@ Every statement this spec listed for re-base was re-stated by the behaviour fina
 
 | `name` | Class | Fields | Added to `E` by | Meaning |
 |---|---|---|---|---|
-| `Timeout` | `Timeout` | `ms: number` | `timeout(op, ms)` without `orElse` | The deadline passed first. ⚑ D-03 / Q-C08-01 |
+| `TimeoutError` | `TimeoutError` | `ms: number` | `timeout(op, ms)` without `orElse` | The deadline passed first. ⚑ D-03 / Q-C08-01 |
 
-Core adds no other typed failure. Every other failure in an op's `E` is declared by the application with `Tagged`. In particular `airlock` has no generic "unknown error": its classifier is required (S-core-35).
+Core adds no other typed failure. Every other failure in an op's `E` is declared by the application with `NamedError`. In particular `airlock` has no generic "unknown error": its classifier is required (S-core-35).
 
 ### Defects and abort reasons (never in `E`)
 
@@ -8040,14 +8130,14 @@ Core adds no other typed failure. Every other failure in an op's `E` is declared
 
 | Reason given to the aborted work | Set by |
 |---|---|
-| A `Timeout` instance | `timeout`, on the op it stops |
+| A `TimeoutError` instance | `timeout`, on the op it stops |
 | The failure or thrown value that ended the scope | `scope` and `all`, on the remaining children (⚑ D-38 / Q-B-coreconc03-10) |
-| A `DOMException` named `AbortError` | `race` and `any` on losers; `s.spawn` with a `key` on the replaced child |
+| A `DOMException` named `AbortError` | `race` and `any` on losers; `group.spawn` with a `key` on the replaced child |
 | The caller's own reason | passed down unchanged |
 
 ### Rules for application failures
 
-- Declare one `Tagged` class per failure; keep the union flat; tell failures apart by `name` (DL-58). How to retry belongs in `retry` options and in the shared `policies` module, not on the class (CONVENTIONS, ⚑ D-35); the one flag a class carries is `transient: true`, which lets an airlock list it (DL-54).
+- Declare one `NamedError` class per failure; keep the union flat; tell failures apart by `name` (DL-58). How to retry belongs in `retry` options and in the shared `policies` module, not on the class (CONVENTIONS, ⚑ D-35); the one flag a class carries is `transient: true`, which lets an airlock list it (DL-54).
 - Untrusted input and I/O problems are typed failures (through an `airlock` or `fail`); misuse and broken invariants are defects (DL-27).
 - A failure that crosses a process boundary is sent as `{ name, ...fields }` and rebuilt after validation (⚑ D-24).
 
@@ -8056,26 +8146,23 @@ Core adds no other typed failure. Every other failure in an op's `E` is declared
 All six snippets are compiled by the same `tsc` command as the declarations (`core.examples.ts` against the real `schema.d.ts`, `otel.d.ts` and valibot 1.5.0; the stand-ins in `phase2/api/stubs/` were removed in the consistency pass). The validator is valibot (`v.`); any Standard Schema validator works.
 
 ```ts
-import {
-  Tagged, Timeout, op, run, airlock, recover, orElse, map,
-  settle, asResult, scope, all, timeout, resource,
-} from "@better-effect/core";
+import { NamedError, TimeoutError, op, run, airlock, recover, orElse, map, settle, scope, all, timeout, resource } from "@better-effect/core";
 import type { Clock } from "@better-effect/core";
 import { decode } from "@better-effect/schema";
-import { traced } from "@better-effect/otel";
-import * as v from "valibot";
+import { traced } from "@better-effect/opentelemetry";
+import * as z from 'zod/mini';
 ```
 
 ```ts
 // 1. Declared errors and deps, checked by the compiler (DL-02)
 type Db = { query(sql: string, args: unknown[], o: { signal: AbortSignal }): Promise<unknown[]> };
 
-class NotFound extends Tagged("NotFound")<{ id: string }> {}
-class DbError extends Tagged("DbError")<{ cause: unknown }> {}
-class Forbidden extends Tagged("Forbidden") {}
+class NotFound extends NamedError("NotFound")<{ id: string }> {}
+class DbError extends NamedError("DbError")<{ cause: unknown }> {}
+class Forbidden extends NamedError("Forbidden") {}
 
-const User = v.object({ id: v.string(), admin: v.boolean() }); // valibot here; any Standard Schema validator works
-type User = v.InferOutput<typeof User>;
+const User = z.object({ id: z.string(), admin: z.boolean() }); // valibot here; any Standard Schema validator works
+type User = z.output<typeof User>;
 
 const loadUser = (id: string) =>
   op<{ errors: NotFound | DbError; deps: { db: Db } }>("loadUser")(async ({ deps, signal, fail, use }) => {
@@ -8117,8 +8204,8 @@ export async function handler(db: Db, request: { signal: AbortSignal }) {
 ```ts
 // 3. Compensation: look at a sub-op's ending without ending the same way (⚑ D-01, D-02)
 type Payments = { charge(orderId: string, o: { signal: AbortSignal }): Promise<string>; refund(chargeId: string): Promise<void> };
-class ChargeFailed extends Tagged("ChargeFailed")<{ cause: unknown }> {}
-class OutOfStock extends Tagged("OutOfStock")<{ sku: string }> {}
+class ChargeFailed extends NamedError("ChargeFailed")<{ cause: unknown }> {}
+class OutOfStock extends NamedError("OutOfStock")<{ sku: string }> {}
 declare const reserve: (orderId: string) => ReturnType<ReturnType<typeof op<{ errors: OutOfStock; deps: { db: Db } }>>>;
 
 const charge = (orderId: string) =>
@@ -8139,10 +8226,10 @@ const placeOrder = (orderId: string) =>
     }
   });
 
-// asResult when only the typed failure matters
+// settle when only the typed failure matters (asResult was dropped, DL-91)
 const tryCharge = (orderId: string) =>
   op<{ deps: { pay: Payments } }>("tryCharge")(async ({ use }) => {
-    const r = await use(asResult(charge(orderId)));
+    const r = await use(settle(charge(orderId)));
     if (r.kind === "ok") return { paid: true as const, chargeId: r.value };
     return { paid: false as const, why: r.kind === "failure" ? r.error.name : r.kind };
   });
@@ -8155,17 +8242,17 @@ const dashboard = (ids: readonly string[]) =>
     // at most 4 at a time; the first failure aborts the rest
     const users = await use(all(ids.map(loadUser), { concurrency: 4 }));
 
-    // Timeout is a typed failure: handle it by name, here with a fallback value
-    const first = await use(recover(timeout(loadUser(ids[0] ?? ""), 2_000), { Timeout: () => undefined }));
+    // TimeoutError is a typed failure: handle it by name, here with a fallback value
+    const first = await use(recover(timeout(loadUser(ids[0] ?? ""), 2_000), { TimeoutError: () => undefined }));
 
     // onExit is always stated (lint explicit-scope-exit). 'join': the scope waits for the children
     // still running when the body returns; the default 'abort' would stop them (DL-28).
     // Either way a failing child aborts its siblings.
-    const count = await use(scope(async (s) => {
-      const warm = s.spawn(map(loadUser("warm-up"), () => undefined));
-      for (const id of ids) s.spawn(loadUser(id), { key: id });
+    const count = await use(scope(async (group) => {
+      const warm = group.spawn(map(loadUser("warm-up"), () => undefined));
+      for (const id of ids) group.spawn(loadUser(id), { key: id });
       const outcome = await warm.done; // Result: { kind: 'ok' | 'failure' | 'defect' | 'aborted' }
-      return outcome.kind === "ok" ? s.size : 0;
+      return outcome.kind === "ok" ? group.size : 0;
     }, { onExit: "join" }));
 
     return { users, first, count };
@@ -8173,9 +8260,9 @@ const dashboard = (ids: readonly string[]) =>
 ```
 
 ```ts
-// 5. Resources: acquire and release as a pair; the value sits on `.value`, like a lease (⚑ D-39, D-16)
+// 5. Resources: acquire and release as a pair; a lease hands back the resource itself (DL-110)
 type Conn = { query(sql: string): Promise<unknown[]>; close(): Promise<void> };
-class ConnectFailed extends Tagged("ConnectFailed")<{ cause: unknown }> {}
+class ConnectFailed extends NamedError("ConnectFailed")<{ cause: unknown }> {}
 declare const dial: (url: string, o: { signal: AbortSignal }) => Promise<Conn>;
 
 const connect = (url: string) =>
@@ -8185,8 +8272,9 @@ const connect = (url: string) =>
   );
 
 const countUsers = op<{ errors: ConnectFailed }>("countUsers")(async ({ use }) => {
-  await using lease = await use(connect("db://primary"));
-  const rows = await lease.value.query("select count(*) from users");
+  await using lease = scope();
+  const db = await use(lease.adopt(connect("db://primary"))); // the resource itself, released with the lease (DL-110)
+  const rows = await db.query("select count(*) from users");
   return rows.length;
 });
 ```
@@ -8215,7 +8303,7 @@ Generated from `ledger/conv-*.jsonl`: every row with disposition `core`, plus ro
 
 | Core export or context member | Ledger rows whose replacement uses it |
 |---|---|
-| Tagged | 175 |
+| NamedError | 175 |
 | use (context) | 74 |
 | settle / Result | 50 |
 | fail (context) | 45 |
@@ -8243,146 +8331,146 @@ Generated from `ledger/conv-*.jsonl`: every row with disposition `core`, plus ro
 | tap | 2 |
 | shield | 2 |
 
-"Tagged" is the largest group because every upstream error class, in every product area, becomes an application-defined `class X extends Tagged('X')<Fields> {}`.
+"Tagged" is the largest group because every upstream error class, in every product area, becomes an application-defined `class X extends NamedError('X')<Fields> {}`.
 
 ### 7.2 By upstream module
 
 | Upstream module | Rows | Maps to (rows) |
 |---|---|---|
-| `packages/effect/Effect` | 106 | use (context) (33), settle / Result (22), deps / signal (context) (16), run (13), orElse (10), provide (9), all (9), fail (context) (7), scope / s.spawn (7), now / sleep / random (context) (5), mapError (5), Tagged (5), op (4), recover (4), timeout / Timeout (4), map (4), race (3), ValueOf / ErrorOf / Deps (types) (3), asResult (3), airlock (2), resource (2), Op (type) (2), allSettled (2), Result / ok / err (2), tap (1), shield (1), run options (signal, clock) (1) |
+| `packages/effect/Effect` | 106 | use (context) (33), settle / Result (22), deps / signal (context) (16), run (13), orElse (10), provide (9), all (9), fail (context) (7), scope / s.spawn (7), now / sleep / random (context) (5), mapError (5), NamedError (5), op (4), recover (4), timeout / Timeout (4), map (4), race (3), ValueOf / ErrorOf / Deps (types) (3), asResult (3), airlock (2), resource (2), Op (type) (2), allSettled (2), Result / ok / err (2), tap (1), shield (1), run options (signal, clock) (1) |
 | `packages/effect/Stream` | 21 | use (context) (15), scope / s.spawn (4), now / sleep / random (context) (2) |
-| `packages/effect/Cause` | 18 | settle / Result (14), Result / ok / err (2), fail (context) (2), mapError (1), Tagged (1) |
-| `packages/effect/http-api/HttpApiError` | 14 | Tagged (14) |
-| `packages/effect/Sink` | 14 | use (context) (5), fail (context) (2), provide (2), settle / Result (2), Tagged (1), mapError (1), orElse (1), recover (1) |
-| `packages/effect/sql/SqlError` | 13 | plain code in an op body (12), airlock (1), Tagged (1) |
+| `packages/effect/Cause` | 18 | settle / Result (14), Result / ok / err (2), fail (context) (2), mapError (1), NamedError (1) |
+| `packages/effect/http-api/HttpApiError` | 14 | NamedError (14) |
+| `packages/effect/Sink` | 14 | use (context) (5), fail (context) (2), provide (2), settle / Result (2), NamedError (1), mapError (1), orElse (1), recover (1) |
+| `packages/effect/sql/SqlError` | 13 | plain code in an op body (12), airlock (1), NamedError (1) |
 | `packages/effect/Exit` | 12 | Result / ok / err (6), settle / Result (6), plain code in an op body (2), fail (context) (1) |
-| `packages/effect/jose/JoseError` | 11 | Tagged (11), airlock (1) |
+| `packages/effect/jose/JoseError` | 11 | NamedError (11), airlock (1) |
 | `packages/effect/Result` | 11 | Result / ok / err (10), op (1), run (1) |
 | `packages/effect/DateTime` | 10 | now / sleep / random (context) (5), provide (4), deps / signal (context) (2) |
-| `packages/effect/http/HttpClient` | 9 | recover (2), use (context) (2), fail (context) (2), Tagged (2), orElse (1), Op (type) (1), timeout / Timeout (1), tap (1), scope / s.spawn (1) |
+| `packages/effect/http/HttpClient` | 9 | recover (2), use (context) (2), fail (context) (2), NamedError (2), orElse (1), Op (type) (1), timeout / Timeout (1), tap (1), scope / s.spawn (1) |
 | `packages/effect/FiberSet` | 7 | scope / s.spawn (7) |
-| `packages/effect/index` | 7 | run (2), Tagged (2), scope / s.spawn (2), now / sleep / random (context) (1), op (1), use (context) (1), fail (context) (1), recover (1), all (1), race (1), timeout / Timeout (1), Op (type) (1), airlock (1), Result / ok / err (1), resource (1) |
-| `packages/effect/socket/DatagramSocket` | 7 | Tagged (5), plain code in an op body (2), airlock (2) |
-| `packages/effect/socket/Socket` | 7 | Tagged (6), Result / ok / err (1), airlock (1) |
-| `packages/effect/workers/WorkerError` | 7 | Tagged (6), airlock (1), plain code in an op body (1), fail (context) (1) |
+| `packages/effect/index` | 7 | run (2), NamedError (2), scope / s.spawn (2), now / sleep / random (context) (1), op (1), use (context) (1), fail (context) (1), recover (1), all (1), race (1), timeout / Timeout (1), Op (type) (1), airlock (1), Result / ok / err (1), resource (1) |
+| `packages/effect/socket/DatagramSocket` | 7 | NamedError (5), plain code in an op body (2), airlock (2) |
+| `packages/effect/socket/Socket` | 7 | NamedError (6), Result / ok / err (1), airlock (1) |
+| `packages/effect/workers/WorkerError` | 7 | NamedError (6), airlock (1), plain code in an op body (1), fail (context) (1) |
 | `packages/effect/Fiber` | 6 | scope / s.spawn (4), all (2), Result / ok / err (1), settle / Result (1), use (context) (1) |
 | `packages/effect/Scope` | 6 | scope / s.spawn (5), resource (1), settle / Result (1) |
-| `ai-docs/01_effect/04_errors/01_error-handling` | 5 | recover (3), orElse (2), Tagged (2) |
-| `packages/effect/cli/Command` | 5 | use (context) (2), ValueOf / ErrorOf / Deps (types) (1), deps / signal (context) (1), fail (context) (1), Tagged (1) |
-| `ai-docs/01_effect/01_basics/02_effect-fn` | 4 | op (3), Tagged (3), fail (context) (2), deps / signal (context) (1) |
-| `ai-docs/01_effect/04_errors/10_catch-tags` | 4 | recover (2), Tagged (2) |
-| `ai-docs/01_effect/04_errors/20_reason-errors` | 4 | Tagged (4) |
+| `ai-docs/01_effect/04_errors/01_error-handling` | 5 | recover (3), orElse (2), NamedError (2) |
+| `packages/effect/cli/Command` | 5 | use (context) (2), ValueOf / ErrorOf / Deps (types) (1), deps / signal (context) (1), fail (context) (1), NamedError (1) |
+| `ai-docs/01_effect/01_basics/02_effect-fn` | 4 | op (3), NamedError (3), fail (context) (2), deps / signal (context) (1) |
+| `ai-docs/01_effect/04_errors/10_catch-tags` | 4 | recover (2), NamedError (2) |
+| `ai-docs/01_effect/04_errors/20_reason-errors` | 4 | NamedError (4) |
 | `packages/effect/Channel` | 4 | use (context) (3), scope / s.spawn (1) |
-| `packages/effect/cli/Argument` | 4 | fail (context) (3), Tagged (3), use (context) (1) |
-| `packages/effect/cli/Flag` | 4 | fail (context) (3), Tagged (3), use (context) (1) |
-| `packages/effect/cli/Param` | 4 | fail (context) (3), Tagged (3), use (context) (1) |
+| `packages/effect/cli/Argument` | 4 | fail (context) (3), NamedError (3), use (context) (1) |
+| `packages/effect/cli/Flag` | 4 | fail (context) (3), NamedError (3), use (context) (1) |
+| `packages/effect/cli/Param` | 4 | fail (context) (3), NamedError (3), use (context) (1) |
 | `packages/effect/Clock` | 4 | now / sleep / random (context) (4), run (2), run options (signal, clock) (1) |
-| `packages/effect/crypto/CryptoError` | 4 | Tagged (4), airlock (2) |
-| `packages/effect/eventlog/Event` | 4 | ValueOf / ErrorOf / Deps (types) (4), Tagged (2) |
-| `packages/effect/http/HttpClientError` | 4 | Tagged (4), fail (context) (1) |
+| `packages/effect/crypto/CryptoError` | 4 | NamedError (4), airlock (2) |
+| `packages/effect/eventlog/Event` | 4 | ValueOf / ErrorOf / Deps (types) (4), NamedError (2) |
+| `packages/effect/http/HttpClientError` | 4 | NamedError (4), fail (context) (1) |
 | `packages/effect/schema/Model` | 4 | now / sleep / random (context) (4) |
-| `packages/platform/browser/Geolocation` | 4 | Tagged (4) |
-| `ai-docs/03_stream/10_creating-streams` | 3 | now / sleep / random (context) (1), plain code in an op body (1), Tagged (1) |
-| `ai-docs/51_http-server/fixtures/domain/UserErrors` | 3 | Tagged (3) |
-| `packages/effect/eventlog/EventLogServerEncrypted` | 3 | Tagged (3) |
+| `packages/platform/browser/Geolocation` | 4 | NamedError (4) |
+| `ai-docs/03_stream/10_creating-streams` | 3 | now / sleep / random (context) (1), plain code in an op body (1), NamedError (1) |
+| `ai-docs/51_http-server/fixtures/domain/UserErrors` | 3 | NamedError (3) |
+| `packages/effect/eventlog/EventLogServerEncrypted` | 3 | NamedError (3) |
 | `packages/effect/Filter` | 3 | Op (type) (1), recover (1), Result / ok / err (1) |
 | `packages/effect/http-api/HttpApiEndpoint` | 3 | ValueOf / ErrorOf / Deps (types) (3) |
 | `packages/effect/reactivity/AsyncResult` | 3 | settle / Result (2), Result / ok / err (1) |
-| `packages/effect/rpc/Rpc` | 3 | op (1), fail (context) (1), deps / signal (context) (1), Tagged (1), Op (type) (1), shield (1) |
-| `packages/effect/rpc/RpcClientError` | 3 | Tagged (3), airlock (2) |
-| `packages/platform/browser/Permissions` | 3 | Tagged (3) |
-| `ai-docs/01_effect/01_basics/01_effect-gen` | 2 | op (1), Tagged (1) |
-| `ai-docs/01_effect/01_basics/10_creating-effects` | 2 | op (1), now / sleep / random (context) (1), airlock (1), Tagged (1) |
-| `ai-docs/01_effect/02_schema/10_schema-basics` | 2 | Tagged (2), mapError (1) |
-| `ai-docs/01_effect/05_resources/10_acquire-release` | 2 | Tagged (2) |
-| `ai-docs/06_schedule/10_schedules` | 2 | Tagged (2), op (1), fail (context) (1) |
+| `packages/effect/rpc/Rpc` | 3 | op (1), fail (context) (1), deps / signal (context) (1), NamedError (1), Op (type) (1), shield (1) |
+| `packages/effect/rpc/RpcClientError` | 3 | NamedError (3), airlock (2) |
+| `packages/platform/browser/Permissions` | 3 | NamedError (3) |
+| `ai-docs/01_effect/01_basics/01_effect-gen` | 2 | op (1), NamedError (1) |
+| `ai-docs/01_effect/01_basics/10_creating-effects` | 2 | op (1), now / sleep / random (context) (1), airlock (1), NamedError (1) |
+| `ai-docs/01_effect/02_schema/10_schema-basics` | 2 | NamedError (2), mapError (1) |
+| `ai-docs/01_effect/05_resources/10_acquire-release` | 2 | NamedError (2) |
+| `ai-docs/06_schedule/10_schedules` | 2 | NamedError (2), op (1), fail (context) (1) |
 | `ai-docs/51_http-server/fixtures/server/Users` | 2 | Op (type) (2), deps / signal (context) (1) |
 | `ai-docs/52_graphql/30_batching` | 2 | op (1), use (context) (1), all (1), run (1) |
 | `ai-docs/52_graphql/40_aliased-batching` | 2 | op (1), use (context) (1), all (1), run (1) |
-| `ai-docs/60_child-process/10_working-with-child-processes` | 2 | Tagged (1), op (1), use (context) (1) |
-| `ai-docs/71_ai/10_language-model` | 2 | Tagged (1), run (1) |
-| `packages/effect/ai/McpSchema` | 2 | Tagged (2), fail (context) (1) |
+| `ai-docs/60_child-process/10_working-with-child-processes` | 2 | NamedError (1), op (1), use (context) (1) |
+| `ai-docs/71_ai/10_language-model` | 2 | NamedError (1), run (1) |
+| `packages/effect/ai/McpSchema` | 2 | NamedError (2), fail (context) (1) |
 | `packages/effect/ai/Tool` | 2 | ValueOf / ErrorOf / Deps (types) (1), Op (type) (1) |
-| `packages/effect/Config` | 2 | use (context) (1), fail (context) (1), Tagged (1) |
-| `packages/effect/Data` | 2 | Tagged (2) |
-| `packages/effect/encoding/EncodingError` | 2 | Tagged (2), fail (context) (1) |
-| `packages/effect/encoding/Sse` | 2 | fail (context) (1), Tagged (1), op (1) |
-| `packages/effect/eventlog/EventLogServerUnencrypted` | 2 | Tagged (2) |
-| `packages/effect/http/Cookies` | 2 | fail (context) (2), Tagged (2) |
-| `packages/effect/http/Headers` | 2 | fail (context) (1), Tagged (1), now / sleep / random (context) (1) |
+| `packages/effect/Config` | 2 | use (context) (1), fail (context) (1), NamedError (1) |
+| `packages/effect/Data` | 2 | NamedError (2) |
+| `packages/effect/encoding/EncodingError` | 2 | NamedError (2), fail (context) (1) |
+| `packages/effect/encoding/Sse` | 2 | fail (context) (1), NamedError (1), op (1) |
+| `packages/effect/eventlog/EventLogServerUnencrypted` | 2 | NamedError (2) |
+| `packages/effect/http/Cookies` | 2 | fail (context) (2), NamedError (2) |
+| `packages/effect/http/Headers` | 2 | fail (context) (1), NamedError (1), now / sleep / random (context) (1) |
 | `packages/effect/http/HttpRouter` | 2 | ValueOf / ErrorOf / Deps (types) (1), run (1), provide (1) |
-| `packages/effect/PlatformError` | 2 | Tagged (2), airlock (1), mapError (1) |
+| `packages/effect/PlatformError` | 2 | NamedError (2), airlock (1), mapError (1) |
 | `packages/effect/Request` | 2 | ValueOf / ErrorOf / Deps (types) (1), Result / ok / err (1) |
-| `packages/effect/rpc/RpcMessage` | 2 | Tagged (1), run (1), Result / ok / err (1) |
+| `packages/effect/rpc/RpcMessage` | 2 | NamedError (1), run (1), Result / ok / err (1) |
 | `packages/effect/SchemaTransformation` | 2 | Op (type) (1), recover (1) |
-| `packages/effect/socket/SocketServer` | 2 | Tagged (2), airlock (1) |
-| `packages/effect/Terminal` | 2 | Tagged (1), recover (1) |
-| `packages/effect/TextDiff` | 2 | Tagged (1), recover (1) |
+| `packages/effect/socket/SocketServer` | 2 | NamedError (2), airlock (1) |
+| `packages/effect/Terminal` | 2 | NamedError (1), recover (1) |
+| `packages/effect/TextDiff` | 2 | NamedError (1), recover (1) |
 | `packages/platform/browser/BrowserRuntime` | 2 | run (2) |
-| `packages/sql/pg/PgProtocol` | 2 | airlock (2), use (context) (1), Tagged (1) |
-| `ai-docs/01_effect/03_services/01_service` | 1 | Tagged (1) |
-| `ai-docs/01_effect/03_services/20_layer-composition` | 1 | Tagged (1) |
-| `ai-docs/01_effect/03_services/20_layer-unwrap` | 1 | Tagged (1) |
-| `ai-docs/05_batching/10_request-resolver` | 1 | Tagged (1) |
-| `ai-docs/40_sql/10_basics` | 1 | Tagged (1) |
-| `ai-docs/50_http-client/10_basics` | 1 | Tagged (1) |
-| `ai-docs/51_http-server/fixtures/api/Authorization` | 1 | Tagged (1) |
+| `packages/sql/pg/PgProtocol` | 2 | airlock (2), use (context) (1), NamedError (1) |
+| `ai-docs/01_effect/03_services/01_service` | 1 | NamedError (1) |
+| `ai-docs/01_effect/03_services/20_layer-composition` | 1 | NamedError (1) |
+| `ai-docs/01_effect/03_services/20_layer-unwrap` | 1 | NamedError (1) |
+| `ai-docs/05_batching/10_request-resolver` | 1 | NamedError (1) |
+| `ai-docs/40_sql/10_basics` | 1 | NamedError (1) |
+| `ai-docs/50_http-client/10_basics` | 1 | NamedError (1) |
+| `ai-docs/51_http-server/fixtures/api/Authorization` | 1 | NamedError (1) |
 | `ai-docs/52_graphql/10_basics` | 1 | op (1) |
 | `ai-docs/52_graphql/50_errors-and-retries` | 1 | op (1), use (context) (1), fail (context) (1), recover (1) |
-| `ai-docs/71_ai/20_tools` | 1 | Tagged (1) |
-| `ai-docs/71_ai/30_chat` | 1 | Tagged (1) |
+| `ai-docs/71_ai/20_tools` | 1 | NamedError (1) |
+| `ai-docs/71_ai/30_chat` | 1 | NamedError (1) |
 | `packages/effect/ai/AiError` | 1 | recover (1) |
-| `packages/effect/ai/Chat` | 1 | Tagged (1) |
-| `packages/effect/cli/CliError` | 1 | fail (context) (1), Tagged (1) |
+| `packages/effect/ai/Chat` | 1 | NamedError (1) |
+| `packages/effect/cli/CliError` | 1 | fail (context) (1), NamedError (1) |
 | `packages/effect/cli/GlobalFlag` | 1 | run (1) |
-| `packages/effect/cli/Prompt` | 1 | use (context) (1), fail (context) (1), airlock (1), Tagged (1) |
+| `packages/effect/cli/Prompt` | 1 | use (context) (1), fail (context) (1), airlock (1), NamedError (1) |
 | `packages/effect/Console` | 1 | deps / signal (context) (1) |
 | `packages/effect/Context` | 1 | deps / signal (context) (1), Op (type) (1), ValueOf / ErrorOf / Deps (types) (1) |
-| `packages/effect/crypto/index` | 1 | Tagged (1) |
-| `packages/effect/encoding/index` | 1 | Tagged (1) |
-| `packages/effect/encoding/Ndjson` | 1 | fail (context) (1), Tagged (1) |
-| `packages/effect/eventlog/EventJournal` | 1 | Tagged (1) |
-| `packages/effect/eventlog/EventLogMessage` | 1 | Tagged (1) |
-| `packages/effect/eventlog/EventLogRemote` | 1 | Tagged (1) |
-| `packages/effect/eventlog/EventLogSessionAuth` | 1 | Tagged (1) |
+| `packages/effect/crypto/index` | 1 | NamedError (1) |
+| `packages/effect/encoding/index` | 1 | NamedError (1) |
+| `packages/effect/encoding/Ndjson` | 1 | fail (context) (1), NamedError (1) |
+| `packages/effect/eventlog/EventJournal` | 1 | NamedError (1) |
+| `packages/effect/eventlog/EventLogMessage` | 1 | NamedError (1) |
+| `packages/effect/eventlog/EventLogRemote` | 1 | NamedError (1) |
+| `packages/effect/eventlog/EventLogSessionAuth` | 1 | NamedError (1) |
 | `packages/effect/FiberHandle` | 1 | scope / s.spawn (1) |
 | `packages/effect/FiberMap` | 1 | scope / s.spawn (1) |
 | `packages/effect/graphql/GraphQL` | 1 | ValueOf / ErrorOf / Deps (types) (1) |
-| `packages/effect/http-api/index` | 1 | Tagged (1) |
-| `packages/effect/http/HttpClientResponse` | 1 | fail (context) (1), Tagged (1) |
+| `packages/effect/http-api/index` | 1 | NamedError (1) |
+| `packages/effect/http/HttpClientResponse` | 1 | fail (context) (1), NamedError (1) |
 | `packages/effect/http/HttpServerError` | 1 | run (1), settle / Result (1) |
-| `packages/effect/http/index` | 1 | Tagged (1) |
-| `packages/effect/http/Multipart` | 1 | use (context) (1), airlock (1), Tagged (1) |
-| `packages/effect/http/Url` | 1 | Tagged (1) |
-| `packages/effect/jose/index` | 1 | Tagged (1) |
+| `packages/effect/http/index` | 1 | NamedError (1) |
+| `packages/effect/http/Multipart` | 1 | use (context) (1), airlock (1), NamedError (1) |
+| `packages/effect/http/Url` | 1 | NamedError (1) |
+| `packages/effect/jose/index` | 1 | NamedError (1) |
 | `packages/effect/jose/Jwks` | 1 | deps / signal (context) (1) |
-| `packages/effect/jose/Jwt` | 1 | Tagged (1) |
+| `packages/effect/jose/Jwt` | 1 | NamedError (1) |
 | `packages/effect/Layer` | 1 | ValueOf / ErrorOf / Deps (types) (1) |
-| `packages/effect/net/Dns` | 1 | Tagged (1) |
-| `packages/effect/net/NetAddress` | 1 | Tagged (1) |
-| `packages/effect/persistence/KeyValueStore` | 1 | deps / signal (context) (1), airlock (1), Tagged (1) |
+| `packages/effect/net/Dns` | 1 | NamedError (1) |
+| `packages/effect/net/NetAddress` | 1 | NamedError (1) |
+| `packages/effect/persistence/KeyValueStore` | 1 | deps / signal (context) (1), airlock (1), NamedError (1) |
 | `packages/effect/persistence/Persistable` | 1 | ValueOf / ErrorOf / Deps (types) (1) |
-| `packages/effect/persistence/Persistence` | 1 | deps / signal (context) (1), airlock (1), Tagged (1) |
+| `packages/effect/persistence/Persistence` | 1 | deps / signal (context) (1), airlock (1), NamedError (1) |
 | `packages/effect/RequestResolver` | 1 | run (1), race (1) |
-| `packages/effect/rpc/index` | 1 | Tagged (1) |
-| `packages/effect/rpc/RpcSerialization` | 1 | Tagged (1) |
+| `packages/effect/rpc/index` | 1 | NamedError (1) |
+| `packages/effect/rpc/RpcSerialization` | 1 | NamedError (1) |
 | `packages/effect/Schema` | 1 | recover (1) |
 | `packages/effect/schema/VariantSchema` | 1 | now / sleep / random (context) (1) |
 | `packages/effect/SchemaAST` | 1 | recover (1) |
 | `packages/effect/SchemaParser` | 1 | run (1), Op (type) (1) |
-| `packages/effect/sql/index` | 1 | Tagged (1) |
-| `packages/effect/sql/Migrator` | 1 | fail (context) (1), Tagged (1) |
+| `packages/effect/sql/index` | 1 | NamedError (1) |
+| `packages/effect/sql/Migrator` | 1 | fail (context) (1), NamedError (1) |
 | `packages/effect/Types` | 1 | all (1) |
-| `packages/effect/workers/index` | 1 | Tagged (1) |
-| `packages/platform/browser/Clipboard` | 1 | Tagged (1) |
+| `packages/effect/workers/index` | 1 | NamedError (1) |
+| `packages/platform/browser/Clipboard` | 1 | NamedError (1) |
 | `packages/platform/browser/index` | 1 | run (1) |
-| `packages/platform/browser/IndexedDbDatabase` | 1 | airlock (1), Tagged (1) |
-| `packages/platform/browser/IndexedDbQueryBuilder` | 1 | airlock (1), Tagged (1) |
+| `packages/platform/browser/IndexedDbDatabase` | 1 | airlock (1), NamedError (1) |
+| `packages/platform/browser/IndexedDbQueryBuilder` | 1 | airlock (1), NamedError (1) |
 | `packages/platform/cloudflare/CloudflareDurableObjectPrograms` | 1 | run (1), settle / Result (1) |
-| `packages/platform/node-shared/NodeDns` | 1 | Tagged (1) |
-| `packages/platform/node-shared/NodeStream` | 1 | fail (context) (1), Tagged (1) |
+| `packages/platform/node-shared/NodeDns` | 1 | NamedError (1) |
+| `packages/platform/node-shared/NodeStream` | 1 | fail (context) (1), NamedError (1) |
 | `packages/sql/pg/PgAuth` | 1 | airlock (1) |
-| `packages/sql/pg/PgTypes` | 1 | use (context) (1), Tagged (1) |
+| `packages/sql/pg/PgTypes` | 1 | use (context) (1), NamedError (1) |
 
 ## 8. Open questions affecting this package
 
@@ -8391,10 +8479,10 @@ Generated from `ledger/conv-*.jsonl`: every row with disposition `core`, plus ro
 | ⚑ | Question | Answer used in this spec | If the user decides otherwise |
 |---|---|---|---|
 | D-01 / Q-C08-12, Q-U-P02-03 (**open; premise changed by DL-27**) | `settle` call shape and outcome shape | Combinator inside a body: `await use(settle(sub))`. At the edge `run` already resolves to the same `Result` with `kind` (DL-27), so no `settle` is needed there | Option b (context member): `OpContext` gains `settle`, a second edge function is needed, S-core-12 and example 2 and 3 change |
-| D-02 / Q-C08-02, Q-U-P02-05 | Seeing a typed failure without short-circuit | `asResult(op)`; `use` takes ops only | Without it: one export less; bodies use `settle` and ignore two kinds |
-| D-03 / Q-C08-01, Q-U-P02-01, Q-U-P02-02 | Bare `timeout` | Typed `Timeout { ms }` in `E`; returns at the deadline without waiting | Option b (aborted with `TimeoutError`): `Timeout` export goes, `timeout` no longer widens `E`, `retryOnError('Timeout')` is impossible. If it must wait for cleanup: S-core-44 changes and three statements need no re-base |
+| D-02 / Q-C08-02, Q-U-P02-05 | Seeing a typed failure without short-circuit | `settle(op)`; `use` takes ops only | Without it: one export less; bodies use `settle` and ignore two kinds |
+| D-03 / Q-C08-01, Q-U-P02-01, Q-U-P02-02 | Bare `timeout` | Typed `TimeoutError { ms }` in `E`; returns at the deadline without waiting | Option b (aborted with `TimeoutError`): `TimeoutError` export goes, `timeout` no longer widens `E`, `retryOnError('TimeoutError')` is impossible. If it must wait for cleanup: S-core-44 changes and three statements need no re-base |
 | D-04 / Q-C08-03, Q-P01-06 (**decided 30 Nov, DL-59; DV-11 closed**) | `race` meaning; which ending wins | `race` = first to settle, `any` = first success, both exported; defect > typed failure > aborted (CC-01) | — (decided). Effect's `race` is first success: the migration writes `any` |
-| D-05 / Q-C08-04 | Detached work | None in core; `deps.background.spawn` in `@better-effect/wire` | A core `detach` would add an export and break "a child cannot outlive its scope" (S-core-52) |
+| D-05 / Q-C08-04 | Detached work | None in core; `waitUntil` in `@better-effect/wire` | A core `detach` would add an export and break "a child cannot outlive its scope" (S-core-52) |
 | D-09 / Q-C10-05 | Ambient `random()` | On the context and in `RunContext` | A declared dep instead: `random` leaves `OpContext` and `RunContext`; S-core-31 becomes a `@better-effect/test` rule |
 | D-11 / Q-P03-04, Q-C08-05 | Clock for timeouts; monotonic reading | `timeout` waits on the run's clock; `Clock.monotonic?()` | Keeping `AbortSignal.timeout`: timeouts cannot be tested with `fakeClock`; `monotonic` goes |
 | D-13 / Q-U-P02-39 (**decided 29 Nov evening: Node ≥ 24, DL-36**) | Runtime floor | Node ≥ 24; no disposal polyfill | — (decided) |
@@ -8402,12 +8490,12 @@ Generated from `ledger/conv-*.jsonl`: every row with disposition `core`, plus ro
 | D-21 / Q-C08-06, Q-P01-05 | Duration inputs | Millisecond numbers only | Accepting `Temporal.Duration` or strings widens `ms` parameters and adds parsing to core |
 | D-24 / Q-C11-09 | Failures on the wire | `toJSON()` gives `{ name, ...fields }` | A schema-backed twin class lives in `@better-effect/schema`; core's `toJSON` stays or goes with it |
 | D-26 / Q-C40-04, Q-U-P02-10 | Export style | Flat named exports plus `@better-effect/core/<export>` subpaths | Namespace objects would change every import in the corpus |
-| D-29 / Q-P01-01, Q-P01-02 | `Tagged` for non-errors; `matchTag` | Failures only; no `matchTag` | A `matchTag` export (+1) |
+| D-29 / Q-P01-01, Q-P01-02 | `NamedError` for non-errors; `matchTag` | Failures only; no `matchTag` | A `matchTag` export (+1) |
 | D-30 | Declared or inferred errors | Always declared | Inference for leaf ops changes `op`'s signature and the QG-05 measurements |
-| D-35 / Q-C09-02, Q-C11-04 | Metadata on `Tagged` | None | Static fields on `TaggedConstructor` |
-| D-36 / Q-U-P02-06, -07, -08, -11, -12, -13, -31, -32, Q-B-coreother02-01, -02 | Call shape and small guarantees | `(deps, ctx?)`; no brand; port methods are plain async functions that take a signal, brought in through an `airlock` (ops allowed); `op('name')` without type argument; `run(op)` without deps; nearest `provide` wins; `undefined` optional dep is absent; types do not count toward 60 | Keeping `(deps, signal)`: no place for clock and random overrides (breaks DL-08). Types counting: see §2.4 |
+| D-35 / Q-C09-02, Q-C11-04 | Metadata on `NamedError` | None | Static fields on `NamedErrorConstructor` |
+| D-36 / Q-U-P02-06, -07, -08, -11, -12, -13, -31, -32, Q-B-coreother02-01, -02 | Call shape and small guarantees | one options object `op({ deps, signal })` (DL-136); no brand; port methods are plain async functions that take a signal, brought in through an `airlock` (ops allowed); `op('name')` without type argument; `run(op)` without deps; nearest `provide` wins; `undefined` optional dep is absent; types do not count toward 60 | Keeping `(deps, signal)`: no place for clock and random overrides (breaks DL-08). Types counting: see §2.4 |
 | D-38 / Q-C09-01, Q-U-P02-22, Q-P05-02, Q-P06-01, Q-B-coreconc01-06, Q-B-coreconc02-01, -04, -05, Q-B-coreconc03-10 | `scope`, `spawn`, `shield`, async context | Task handle `{ done, abort }`; `s.abort`; per-child `signal`; no `onChild` hook; synchronous start; external child abort does not fail the scope; `shield` waits then ends `aborted`; children see the failure as reason; ops run in the caller's async context (S-core-57) | `spawn` returning nothing: `Task` type goes, per-child outcome needs a `Promise.withResolvers()` cell. No async-context promise: S-core-57 goes and `traced` relies on the op context alone (D-42) |
-| D-61 / Q-B-coreconc01-07, -09, -10, -11, Q-B-coreconc02-02, -03, Q-B-coreother02-04, -12, Q-B-coreconc03-09 | Core runtime rules | `all` parallel by default (**decided 30 Nov, DL-59; DV-10 closed; the migration writes `concurrency: 1`**); iterables pulled lazily; abort checked between steps; an `airlock` call settles at once on abort; abort-cleanup throw is a defect; body that returns after abort is `ok`; `Tagged` captures a stack; formatting helper internal | The `all` default is decided. For the other sub-questions: yielding inside library loops (Q-B-coreconc03-09) is used by `repeat` and stream loops; core has no open-ended loop of its own (see Q-API-core-11) |
+| D-61 / Q-B-coreconc01-07, -09, -10, -11, Q-B-coreconc02-02, -03, Q-B-coreother02-04, -12, Q-B-coreconc03-09 | Core runtime rules | `all` parallel by default (**decided 30 Nov, DL-59; DV-10 closed; the migration writes `concurrency: 1`**); iterables pulled lazily; abort checked between steps; an `airlock` call settles at once on abort; abort-cleanup throw is a defect; body that returns after abort is `ok`; `NamedError` captures a stack; formatting helper internal | The `all` default is decided. For the other sub-questions: yielding inside library loops (Q-B-coreconc03-09) is used by `repeat` and stream loops; core has no open-ended loop of its own (see Q-API-core-11) |
 | RT-02 (G2), kept by D-38 | Scope fail-fast | First child failure or defect aborts siblings and ends the scope | A "supervisor" scope that keeps siblings running would be a new option, not a change of default |
 
 Decisions that draw the boundary of core (the recommended answer keeps the thing out of core):
@@ -8418,7 +8506,7 @@ Decisions that draw the boundary of core (the recommended answer keeps the thing
 | D-25 / Q-C33-01, Q-U-P02-27 | Where the process entry point lives | Package part closed by DL-05: the process-main recipe R-15 (`airlocks/main.ts`); core touches no `process` API (C-03). Its behaviour (exit codes, flush, shutdown order) stays open as recipe content | — |
 | D-37 / Q-U-P02-42 | Lint rules that back the type checks | `@better-effect/lint` has `no-floating-op` (also for `use(sub)` without `await`) and the rules named in BP-02, BP-05, BP-10; core adds no runtime check for them | Without the rules, a forgotten `await` before `use` is found only at run time |
 | D-41 / Q-C09-06, Q-U-P02-14, Q-U-P02-16 | Ambient logger | None: a logger is a declared dep or OpenTelemetry Logs; a child logger is `provide(op, { log: child })` | An ambient logger: `OpContext` gains `log` and `RunContext` gains a field |
-| D-42 / Q-C40-02 | How the active span reaches nested ops | On the op context: `RunContext` is an interface so that `@better-effect/otel` can add its field by declaration merging; core passes unknown context fields down unchanged | Async context only: `RunContext` can be a closed type and S-core-57 becomes the only carrier |
+| D-42 / Q-C40-02 | How the active span reaches nested ops | On the op context: `RunContext` is an interface so that `@better-effect/opentelemetry` can add its field by declaration merging; core passes unknown context fields down unchanged | Async context only: `RunContext` can be a closed type and S-core-57 becomes the only carrier |
 | D-50 / Q-C11-01 | Secret wrapper | `redacted` / `reveal` are exports of `@better-effect/config` (see "Not covered" in §4) | In core: +2 runtime exports |
 | D-12, D-33, D-40, D-48, D-52 | Attempt numbering, JSON Schema export, keyed deps, channel and topic close rule, meaning of `times` | Not core concepts; core is written so that neither answer changes it (table at the end of §4) | No change in core |
 
@@ -8436,9 +8524,9 @@ Questions used that R5 does not cover yet (raised by batches finished after R5 w
 
 | ID | Question | Recommended here (not decided) | Alternatives and what they change |
 |---|---|---|---|
-| Q-API-core-01 | What may a recovery callback (`orElse` handler, `recover` handler, `timeout` `orElse`) return? The corpus uses three shapes: a plain value (`() => undefined`), an op (`() => fallbackOp`), and in two behaviour statements a `Result` (`ok(…)`). | A plain value (or a promise of one, which is awaited), or an op to run next. A returned function is treated as an op. To end in a new typed failure, return an op that fails. | (b) Value or `Result`: needs a way to tell a `Result` from a value that looks like one. (c) Value only: fallbacks to another op move into bodies with `asResult`. Changes `ReturnedValue` / `ReturnedError` / `ReturnedDeps` and S-core-25, S-core-26, S-core-45 |
+| Q-API-core-01 | What may a recovery callback (`orElse` handler, `recover` handler, `timeout` `orElse`) return? The corpus uses three shapes: a plain value (`() => undefined`), an op (`() => fallbackOp`), and in two behaviour statements a `Result` (`ok(…)`). | A plain value (or a promise of one, which is awaited), or an op to run next. A returned function is treated as an op. To end in a new typed failure, return an op that fails. | (b) Value or `Result`: needs a way to tell a `Result` from a value that looks like one. (c) Value only: fallbacks to another op move into bodies with `settle`. Changes `ReturnedValue` / `ReturnedError` / `ReturnedDeps` and S-core-25, S-core-26, S-core-45 |
 | Q-API-core-02 | Context spelling: D-36 lists `{ signal, now, sleep, random }`; D-11, G2 §3.2 and 13 corpus snippets use a `clock` object (`run(op, deps, { clock })`). | `RunContext = { signal?, clock?, random? }` with `Clock = { now, sleep, monotonic? }`; the body context stays flat (`now()`, `sleep()`, `random()`). | Flat fields in `RunContext`: `fakeClock()` must be spread (`{ ...clock }`), and 13 snippets change |
-| Q-API-core-03 | What does `any` fail with when every op fails with a typed failure? | The failure that arrived last; the others in `errors` | A new `Tagged` `AllFailed { errors }` (+1 export, exact types), or `AggregateError` as a defect (mirrors `Promise.any`, loses typing) |
+| Q-API-core-03 | What does `any` fail with when every op fails with a typed failure? | The failure that arrived last; the others in `errors` | A new `NamedError` `AllFailed { errors }` (+1 export, exact types), or `AggregateError` as a defect (mirrors `Promise.any`, loses typing) |
 | Q-API-core-04 (**Q-API-core-04 re-decided 29 Nov evening: abort (DL-28)**) | When a scope body returns while children still run: join them or abort them? Two finished core statements say join (B-Effect-coreconc01-62, B-FiberSet-coreconc02-05), two say abort (B-FiberSet-coreconc02-02, B-Scope-coreconc02-01). Four statements of `@better-effect/sync` also assume abort (B-FiberHandle-coreconc02-01, -02, B-FiberMap-coreconc02-04, -06), and five statements of sync and wire speak of cleanup "registered in a scope" (§4 "Out of core"). So the finished batches lean to abort, 6 to 2. G1 says "joins or aborts all"; G2 §5.2 says "joins all children". | **Q-API-core-04 re-decided 29 Nov evening: abort (DL-28).** History: decided join on 29 Nov (DL-11), superseded the same evening by DL-28 (Effect parity, QG-15). Now: abort is the default (children still running when the body returns are aborted, then awaited); `scope(fn, { onExit: 'join' })` waits instead; lint `explicit-scope-exit` (error) requires every call to state `onExit`. Resources that must outlive the children are acquired outside the scope body; core scopes register no cleanup (no `s.defer`). The statements re-based to join in the behaviour final pass go back to abort in the propagation pass. | — (decided). `taskSlot` / `taskMap` children are aborted on body return by default; declared with `using` they are also aborted when their own block exits (⚑ Q-API-sync-03) |
 | Q-API-core-05 | Where do the endings that lost go? The behaviour batches assume `errors` on the outcome; D-04's reasoning says a lost typed failure is "recorded on the span, not attached to the error"; D-61 attaches an abort reason as `cause`. | `errors` on `Result` (seen through `settle` and `task.done`); the thrown defect object is not modified, except `cause` in the one case of S-core-14; `run` resolves to the winning outcome with the same `errors` list (DL-27). Core keeps a defect's list beside the thrown object (weak map), so a wrapper that rethrows the very same value (`traced`, S-otel-02) keeps it for an outer `settle` (S-core-13; otel states the same rule; conformance case in both suites) | No `errors` list at all (spans only): `Result` loses the field and nine statements lose an assertion |
 | Q-API-core-06 | Should `timeout` wait for the aborted op's cleanup before it ends? D-03 says no; `all`, `race` and `scope` do wait for their children; three behaviour statements assume `timeout` waits too. | Follow D-03 (no wait): a deadline must hold even for a body that ignores its signal (R1 RISK-02) | Wait for cleanup, bounded by a named default: consistent with structured concurrency; S-core-44 changes; one more default constant |
@@ -8450,13 +8538,13 @@ Questions used that R5 does not cover yet (raised by batches finished after R5 w
 
 | Q-API-core-12 (**closed 30 Nov, DL-62 / Q-P3-31**) | `OpFailure` was what the removed throwing runner threw. Does it stay a core export? | **No: removed.** An edge that has to throw uses `unwrap`, which throws the typed failure itself | — |
 | Q-API-core-13 (new, propagation pass) | DL-16 removes `transient` classes from the op's failure type. How does the op end when the transient tries are used up? | A defect carrying the last classified transient error (the type has no room for it) | A typed `TransientExhausted { last, attempts }` failure added to the airlock's union (+1 export, visible to `recover`); or the transient classes stay in the union and only the retry is automatic. DV-14 and Q-P3-08 are decided (DL-54: retry on by default, `retry: false` keeps the classes in the union); the ending after the last try is still open |
-| Q-API-core-14 (new, pass 4) | DL-62 gives one result type with four kinds. An op called directly, `asResult` and `allSettled` can only produce `ok` and `failure` (a defect or an abort rejects there). Should their types say so? | No: they are typed `Result<A, E>` like everything else (one type to learn); code branches with `r.kind === 'failure'` | Type them `Ok<A> \| Err<E>`: `if (r.kind !== 'ok') r.error` then compiles without a second check, at the price of a second spelling in hovers |
-| Q-API-core-15 (new, pass 4) | DL-46: for a logger the `errors` list becomes a native `AggregateError` (siblings) or `SuppressedError` (cleanup). Which function does the conversion, and does `unwrap` throw that native error when the result carries `errors`? | No new export yet. `unwrap` throws the primary ending unchanged and attaches nothing; the conversion is written out in the logging recipe (`@better-effect/otel` records one event per entry, S-otel-13) | A core `toError(result)` (+1 export) that `unwrap` also uses: the thrown value then differs from the original defect object when `errors` is present |
+| Q-API-core-14 (new, pass 4) | DL-62 gives one result type with four kinds. An op called directly, `settle` and `allSettled` can only produce `ok` and `failure` (a defect or an abort rejects there). Should their types say so? | No: they are typed `Result<A, E>` like everything else (one type to learn); code branches with `r.kind === 'failure'` | Type them `Ok<A> \| Err<E>`: `if (r.kind !== 'ok') r.error` then compiles without a second check, at the price of a second spelling in hovers |
+| Q-API-core-15 (new, pass 4) | DL-46: for a logger the `errors` list becomes a native `AggregateError` (siblings) or `SuppressedError` (cleanup). Which function does the conversion, and does `unwrap` throw that native error when the result carries `errors`? | No new export yet. `unwrap` throws the primary ending unchanged and attaches nothing; the conversion is written out in the logging recipe (`@better-effect/opentelemetry` records one event per entry, S-otel-13) | A core `toError(result)` (+1 export) that `unwrap` also uses: the thrown value then differs from the original defect object when `errors` is present |
 | Q-API-core-16 (new, pass 4) | `idempotent(op)` marks one op; `timeout` keeps the marker. Should `map`, `tap`, `provide`, `shield`, `traced` and the other pass-through combinators keep it too? | No: only `timeout` keeps it; the op that is retried is marked (`retry(idempotent(…))`). An unmarked op is refused, never silently accepted | Keep it through every combinator that does not add a call: fewer re-marks, 10 more overloads, slower hovers (QG-05) |
-| Q-API-core-17 (new, pass 4) | How does a failure class carry the `transient` flag (DL-54)? | An instance field: `class ConnectionLost extends Tagged('ConnectionLost') { readonly transient = true as const }`; the airlock's `transient` list accepts only such classes | A second argument, `Tagged('ConnectionLost', { transient: true })`: shorter, but `Tagged` gains an options bag (D-35 said no metadata on the class) |
+| Q-API-core-17 (new, pass 4) | How does a failure class carry the `transient` flag (DL-54)? | An instance field: `class ConnectionLost extends NamedError('ConnectionLost') { readonly transient = true as const }`; the airlock's `transient` list accepts only such classes | A second argument, `NamedError('ConnectionLost', { transient: true })`: shorter, but `NamedError` gains an options bag (D-35 said no metadata on the class) |
 | Q-API-core-18 (new, pass 4) | Ops are named at definition (DL-50), but an airlock call (`pg((signal) => …)`) builds an op without `op('name')`. Does it take a name? | No: G3 CC-17 shows the call without one. Its spans and stack frames show the enclosing op; `name-your-ops` does not apply to airlock calls | `pg('listUsers', (signal) => …)`: every outside call is named in traces; every airlock snippet of the conversion changes |
 | Q-API-core-19 (new, pass 4) | The shim entry covers `AbortController` / `AbortSignal`. Fastly also lacks an async-iterable `ReadableStream` (matrix gap G-13), which `@better-effect/stream` needs | Not in the core shim: core does not need it. A `@better-effect/stream/shim` entry is the candidate | One shim entry for every package: simpler to explain, larger for users of core alone |
-| Q-API-core-20 (new, pass 4) | With `name` as the discriminant (DL-58), a plain `Error` in an op's `E` has `name: string`, which widens the set of failure names to `string`: `recover` then accepts any key for that op. A stricter `TagOf` (dropping non-literal names) broke inference for ops built inline by a generic factory on tsc 5.9.3 and 7.0.2 | Keep the one-conditional `TagOf`; lint `no-underscore-tag` and the docs say "failure unions hold `Tagged` classes only" | Find a stricter form that keeps inference; or reject a non-literal `name` in `op<Spec>` (`SpecErrors`) |
+| Q-API-core-20 (new, pass 4) | With `name` as the discriminant (DL-58), a plain `Error` in an op's `E` has `name: string`, which widens the set of failure names to `string`: `recover` then accepts any key for that op. A stricter `TagOf` (dropping non-literal names) broke inference for ops built inline by a generic factory on tsc 5.9.3 and 7.0.2 | Keep the one-conditional `TagOf`; lint `no-underscore-tag` and the docs say "failure unions hold `NamedError` classes only" | Find a stricter form that keeps inference; or reject a non-literal `name` in `op<Spec>` (`SpecErrors`) |
 
 ### 8.2b State after pass 4 (30 Nov, voice decisions DL-41 to DL-62)
 
@@ -8475,7 +8563,7 @@ Questions used that R5 does not cover yet (raised by batches finished after R5 w
 | DL-61 core scopes register no cleanup (Q-P3-29 closed) | decided, unchanged | S-core-56 |
 | DL-52 versions stay 0.x until the user declares readiness | decided | §2 note on stability |
 | DL-51 "adapter" is a banned word | decided, applied to this spec's own text | upstream names and history lines keep it |
-| D-01 field names of the result; D-02 `asResult`; D-03 `Timeout` | **open** (user-owned) | rows above |
+| D-01 field names of the result; D-02 `settle`; D-03 `TimeoutError` | **open** (user-owned) | rows above |
 | Q-P3-14 inbound form of `airlock`; Q-P3-17 | **open** | `airlock` is outbound only here |
 | DL-19 `yieldNow`, DL-20 `liveOps` | decided 29 Nov, **not yet in this spec** (on neither propagation list) | reported as not done |
 | Q-API-core-13 to Q-API-core-20 | **open** (this spec's own) | rows above |
@@ -8511,19 +8599,19 @@ These are not new questions; they are listed so that the answer to the ⚑ items
 - Resources "registered in a scope" in sync and wire statements: settled, core scopes register nothing (unchanged by DL-28; re-based in the final pass; S-core-56).
 - `AbortError` from a disposed `wire` handle: core classifies `aborted` by the run's own signal only, so outside shutdown it is a `defect` (S-core-12, wire S-wire-16, ⚑ Q-API-wire-06).
 - `timeout` waiting for cleanup (Q-API-core-06).
-- `Tagged` JSON: with `message` in B-core-other-02, `{ name, ...fields }` in D-24 (S-core-20).
+- `NamedError` JSON: with `message` in B-core-other-02, `{ name, ...fields }` in D-24 (S-core-20).
 - "`run` never rejects" in B-Effect-coreconc01-01 versus G2 RT-01 "native rejection": settled by DL-27, `run` never rejects (S-core-05, S-core-11). RT-01 itself is presented but not yet confirmed by the user (open).
 
 ## 9. Best practices and caveats (to discuss)
 
 - BP-01 A spec that type-checks is not an implementation. Source type: own design rule (CC-14 Proofs). The declarations and 40-odd fixtures compile under TS 5.9 and TS 7, but no line of runtime exists; QG-08 (3 kB) and QG-09 (overhead) are unproven. Question: promote the prototype against this `.d.ts` before the other package specs are frozen?
-- BP-02 Error messages of the type checks. Source type: measured here (tsc output of the fixtures). A missing dep reads "Property 'db' is missing in type '{}' but required in type '{ db: Db; }'"; an undeclared failure reads "Type 'Timeout' is not assignable to type 'NotFound | DbError'"; an unknown tag in `recover` reads "Expected 3 arguments, but got 2" with the parameter named `unknownTag`. The last one is poor. Question: accept it and rely on the `exhaustive-recover` lint rule (⚑ D-37) for a readable message, or drop the compile-time check?
+- BP-02 Error messages of the type checks. Source type: measured here (tsc output of the fixtures). A missing dep reads "Property 'db' is missing in type '{}' but required in type '{ db: Db; }'"; an undeclared failure reads "Type 'TimeoutError' is not assignable to type 'NotFound | DbError'"; an unknown tag in `recover` reads "Expected 3 arguments, but got 2" with the parameter named `unknownTag`. The last one is poor. Question: accept it and rely on the `exhaustive-recover` lint rule (⚑ D-37) for a readable message, or drop the compile-time check?
 - BP-03 Ops whose deps are all optional. Source type: TypeScript behaviour (weak-type check), measured here. `use(sub)` is rejected when `sub` declares only optional deps (`{ log?: Log }`) and the parent declares deps with no key in common. The parent must also declare `log?: Log`, which is correct (deps flow by name, ST-09 Dependency addressing) but surprising. Question: document it under "Dependencies and wiring", or avoid all-optional deps specs by lint?
 - BP-04 Inference inside `use(…)`. Source type: measured here. A generic call nested in another generic call nested in `use` can lose inference if a signature constrains one type parameter by another; `recover` had to be typed over the whole op type for this reason. Every future core signature needs the nested fixtures of section 14 of `core.typetest.ts`. Source for the rule: QG-05, CC-09 Type design.
 - BP-05 `settle` can hide a cancellation. Source type: behaviour spec (B-Effect-coreconc01-80). Dropping an outcome swallows an abort, and the caller keeps running on an aborted signal. Question: should the `no-floating-op` lint family include "outcome of `settle` ignored"?
 - BP-06 `shield` delays shutdown. Source type: platform fact (cooperative cancellation, R1 RISK-02). A shielded op holds its caller until it finishes; a shielded op that never finishes blocks the scope forever. Question: a named default bound for `shield`, like the release deadline (CC-15 Defaults)?
-- BP-07 `timeout` that does not wait leaves work running. Source type: R5 D-03 and R1 RISK-02. After the deadline the op may still be inside a call that ignores its signal; its late defect reaches the unhandled-rejection handler of the host. Applications need that handler to log rather than crash. See Q-API-core-06.
-- BP-08 Stack capture on every `Tagged`. Source type: R5 D-61, to be measured (CC-14 Proofs). A failure used for control flow in a hot loop pays for a stack each time. Question: measure in the G6 harness before promising it at 1.0.
+- BP-07 `timeout` that does not wait leaves work running. Source type: R5 D-03 and R1 RISK-02. After the deadline the op may still be inside a call that ignores its signal; its late rejection is swallowed by default (like `Promise.race`); a late error that is not the abort itself becomes an event on the op's span and, in development mode only, a warning (DL-76). It never reaches the host's unhandled-rejection handler; Effect also ignores a settlement that arrives after interruption. Applications need that handler to log rather than crash. See Q-API-core-06.
+- BP-08 Stack capture on every `NamedError`. Source type: R5 D-61, to be measured (CC-14 Proofs). A failure used for control flow in a hot loop pays for a stack each time. Question: measure in the G6 harness before promising it at 1.0.
 - BP-09 Resources and scopes. Source type: platform semantics of `await using` (TC39 explicit resource management). A resource declared inside a scope body is disposed when the body returns, before the children have ended (they are aborted or joined after that point). Rule of thumb for docs: acquire outside the scope, spawn inside. This holds in both exit modes (Q-API-core-04 re-decided 29 Nov evening: abort (DL-28)).
 - BP-10 Never-aborting default signal. Source type: own design rule (CC-02 Cancellation). Calling an op without a context gives it a signal that never aborts, so a forgotten `{ signal }` at the edge silently disables cancellation. Question: should the `forward-signal` lint rule also flag `run(op, deps)` inside request handlers (now inbound airlock recipes, DL-05)?
 - BP-11 Returned functions are run as ops. Source type: this spec (Q-API-core-01). A recovery handler that returns a function value gets it executed. Rare, but it must be stated on the "Errors" page.
@@ -8540,18 +8628,23 @@ These are not new questions; they are listed so that the answer to the ⚑ items
 - Behaviour batches read (ledger present): B-ai-01, B-ai-02, B-ai-03, B-ai-04, B-core-conc-01, B-core-conc-02, B-core-conc-03, B-core-conc-04, B-core-conc-05, B-core-other-01, B-core-other-02, B-core-other-03, B-core-other-04, B-http-01, B-http-02, B-http-03, B-misc-01, B-misc-02, B-schema-01, B-schema-02, B-schema-03, B-schema-04, B-schema-05, B-schema-06.
 - Behaviour batches not included (no ledger yet): none.
 - S rules: **64**. Statements listed for re-base: 21; re-based in the behaviour final pass: 21; still to re-base: 0.
-- Runtime exports in `core.d.ts`: **31** (budget 60). Type-only exports: 48. Surface table vs `.d.ts` mismatch: 5.
-- `tsc -p phase2/scripts/consistency/tc/core.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files core.d.ts core.typetest.ts core.examples.ts, which pull in schema.d.ts and otel.d.ts; real valibot 1.5.0 and @opentelemetry/api 1.10.0 through paths): Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 56. All packages together: `node phase2/scripts/consistency/check-all.mjs`.
+- Runtime exports in `core.d.ts`: **32** (budget 60). Type-only exports: 50. Surface table vs `.d.ts` mismatch: 12.
+- `tsc -p phase2/scripts/consistency/tc/core.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files core.d.ts core.typetest.ts core.examples.ts, which pull in schema.d.ts and otel.d.ts; real valibot 1.5.0 and @opentelemetry/api 1.10.0 through paths): Version 5.9.3: FAIL
+core.examples.ts(7,20): error TS2307: Cannot find module 'zod/mini' or its corresponding type declarations.
+; Version 7.0.2: FAIL
+core.examples.ts(7,20): error TS2307: Cannot find module 'zod/mini' or its corresponding type declarations.
+. `@ts-expect-error` fixtures: 58. All packages together: `node phase2/scripts/consistency/check-all.mjs`.
 
-<!-- FILE: phase2/api/lint.md -->
+---
+<!-- file: phase2/api/lint.md -->
 
 # @better-effect/lint: API spec
 
-Status: draft for review. Optional package (CC-10 Tooling, C-01): nothing in the other packages depends on it, and every rule backs a check that the type system or a test already makes less pleasantly. Stability: beta (CC-11). Scope `@better-effect/*` (decided by the user, 29 Nov). Rule ids are `@better-effect/no-…`, with the exceptions `unique-tag` (its D-37 name), `explicit-scope-exit` and the pass-4 rules, which keep the names of the lint plan (`name-your-ops`, `unwrap-at-edges`, `consistent-dep-names`, `airlock-transient-safe`, `race-semantics`); whether rule ids follow the voice names or the `no-…` form is asked and not answered (Q-P3-04), so nothing is renamed here. Where R5 is not decided the text says ⚑ with the D-id and the recommended answer.
+Status: draft for review. Optional package (CC-10 Tooling, C-01): nothing in the other packages depends on it, and every rule backs a check that the type system or a test already makes less pleasantly. Stability: beta (CC-11). Scope `@better-effect/*` (decided by the user, 29 Nov). Rule ids are `@better-effect/no-…`, with the exceptions `no-duplicate-error-name` (its D-37 name), `explicit-scope-exit` and the pass-4 rules, which keep the names of the lint plan (`name-your-ops`, `unwrap-at-edges`, `no-conflicting-dep-names`, `no-unsafe-transient`, `race-semantics`); whether rule ids follow the voice names or the `no-…` form is asked and not answered (Q-P3-04), so nothing is renamed here. Where R5 is not decided the text says ⚑ with the D-id and the recommended answer.
 
-**Propagation pass, 29 Nov 2026 evening.** Applied here: two new rules, `explicit-scope-exit` (error; every `scope` call states `onExit`; Q-API-core-04 re-decided 29 Nov evening: abort (DL-28)) and `no-instant-network-retry` (warning; a `retry` with no wait around a network call, DL-33); the rule texts follow DL-27 (`run` is the only runner and never rejects), DL-29 (`airlock` is the one way to bring a promise-returning call in), DL-32 (`wire` is lazy and has typed build failures) and DL-05 (no adapter packages: the HTTP and RPC rules now look at inbound airlock recipes). Not applied here: DL-12 turned lint from an optional extra into enforcement and reshaped the rule set and the presets; that plan, with its own rule numbers and the proposed (open, Q-P3-23) rules `explicit-concurrency` and `race-semantics`, is `phase3/lint-and-tooling-plan.md`, and this spec is to be regenerated from it (⚑ Q-API-lint-08). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Not decided, kept open:** Q-P3-02, Q-P3-04 (lint rule names), Q-P3-05, Q-P3-07, Q-P3-13 to Q-P3-15, Q-P3-17, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-38 (MoSCoW tiers), the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest).
+**Propagation pass, 29 Nov 2026 evening.** Applied here: two new rules, `explicit-scope-exit` (error; every `scope` call states `onExit`; Q-API-core-04 re-decided 29 Nov evening: abort (DL-28)) and `no-instant-network-retry` (warning; a `retry` with no wait around a network call, DL-33); the rule texts follow DL-27 (`run` is the only runner and never rejects), DL-29 (`airlock` is the one way to bring a promise-returning call in), DL-32 (`wire` is lazy and has typed build failures) and DL-05 (no packages that depend on a library: the HTTP and RPC rules now look at inbound airlock recipes). Not applied here: DL-12 turned lint from an optional extra into enforcement and reshaped the rule set and the presets; that plan, with its own rule numbers and the proposed (open, Q-P3-23) rules `explicit-concurrency` and `race-semantics`, is `phase3/lint-and-tooling-plan.md`, and this spec is to be regenerated from it (⚑ Q-API-lint-08). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Decided 30 Nov afternoon (DL-65 to DL-80):** lint rule names and severities (DL-65, DL-78), core export cap (DL-79), MoSCoW tiers (DL-77), `keyed` `eager` keys (DL-67), one span per named op (DL-68), test ids in test titles (DL-69), D-61 closed (DL-76), own circuit breaker in `@better-effect/schedule` (DL-73). **Not decided, kept open:** Q-P3-02, Q-P3-13 to Q-P3-15, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-47, the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest).
 
-**Pass 4, 30 Nov 2026, applied here.** Seven rules added (§4 "Pass 4 rules"): `name-your-ops` (error, DL-50), `unwrap-at-edges` (error, DL-62), `consistent-dep-names` (error, whole program, DL-47), `no-underscore-tag` (error, DL-58), `no-unused-deps` (warning, G8 EA-07), `airlock-transient-safe` (error, DL-54) and `race-semantics` (warning, in the `migrate-from-effect` preset only, DL-59). `explicit-concurrency` is **dropped**: `all` is parallel by default and `concurrency` is optional (DL-59), so a rule that demands the option would contradict the decision. Every rule has a fix message and CI fails a rule without one (DL-49, S-lint-07). The pre-flight command is `better-effect check`; its agent mode prints about 10 findings per batch, a named default (S-lint-08). The rule texts follow `name` instead of the earlier tag field (DL-58), one result type (DL-62), `errors` (DL-46) and named ops (DL-50). The 1.0 rule list is still the lint plan's (60 rows there, 40 here; ⚑ Q-API-lint-08).
+**Pass 4, 30 Nov 2026, applied here.** Seven rules added (§4 "Pass 4 rules"): `name-your-ops` (error, DL-50), `unwrap-at-edges` (error, DL-62), `no-conflicting-dep-names` (error, whole program, DL-47), `no-underscore-tag` (error, DL-58), `no-unused-deps` (warning, G8 EA-07), `no-unsafe-transient` (error, DL-54) and `race-semantics` (warning, in the `migrate-from-effect` preset only, DL-59). `explicit-concurrency` is **dropped**: `all` is parallel by default and `concurrency` is optional (DL-59), so a rule that demands the option would contradict the decision. Every rule has a fix message and CI fails a rule without one (DL-49, S-lint-07). The pre-flight command is `better-effect check`; its agent mode prints about 10 findings per batch, a named default (S-lint-08). The rule texts follow `name` instead of the earlier tag field (DL-58), one result type (DL-62), `errors` (DL-46) and named ops (DL-50). The 1.0 rule list is still the lint plan's (60 rows there, 40 here; ⚑ Q-API-lint-08).
 
 Type surface: `lint.d.ts` (same folder). It type-checks with `--strict --erasableSyntaxOnly` on TypeScript 7.0.2 and 5.9.3.
 
@@ -8580,7 +8673,7 @@ One finding for the plan: the peer range of `typescript-eslint` 8.74.0 is `types
 
 All three tools are MIT or MIT OR Apache-2.0; no BlueOak or copyleft dependency. The plugin itself is MIT (D-18).
 
-Design rule: write each rule as an ESLint-compatible `create(context)` visitor over ESTree, with type information used only through one helper (`isOp(type)`, `isTaggedClass(type)`). A rule marked `syntax-subset` runs without types by resolving names from imports in the same file (`use` destructured from the op context, `Tagged` imported from `@better-effect/core`); with types it also sees through re-exports and aliases. That keeps the same rule file loadable by oxlint.
+Design rule: write each rule as an ESLint-compatible `create(context)` visitor over ESTree, with type information used only through one helper (`isOp(type)`, `isTaggedClass(type)`). A rule marked `syntax-subset` runs without types by resolving names from imports in the same file (`use` destructured from the op context, `NamedError` imported from `@better-effect/core`); with types it also sees through re-exports and aliases. That keeps the same rule file loadable by oxlint.
 
 ## 2. Public surface
 
@@ -8615,22 +8708,22 @@ See `lint.d.ts`. Highlights: `RuleName` (the 40 ids), `RuleMeta` (id, tier, seve
 
 ## 4. Rule catalogue
 
-Columns: Tier 1 = the D-37 recommended set (the three G2 rules `no-floating-op`, `no-dropped-signal` (G2 `forward-signal`), `no-nonexhaustive-tag-switch` (G2 `exhaustive-recover`, ⚑ Q-API-lint-01), plus `unique-tag` and the duration rule that D-37 says "follows D-21"). Tier 2 = additions derived from the API specs, beyond D-37 (⚑ Q-API-lint-02). Severity is the level used when the rule is enabled. Needs: `syntax` runs on any host, `syntax-subset` runs without types at reduced precision, `types` needs the TypeScript program. Fix: `fix` (applied by `--fix`), `suggestion` (editor only), `none`.
+Columns: Tier 1 = the D-37 recommended set (the three G2 rules `no-floating-op`, `forward-signal` (one name since DL-65), `no-nonexhaustive-switch` (G2 `exhaustive-recover`, ⚑ Q-API-lint-01), plus `no-duplicate-error-name` and the duration rule that D-37 says "follows D-21"). Tier 2 = additions derived from the API specs, beyond D-37 (⚑ Q-API-lint-02). Severity is the level used when the rule is enabled. Needs: `syntax` runs on any host, `syntax-subset` runs without types at reduced precision, `types` needs the TypeScript program. Fix: `fix` (applied by `--fix`), `suggestion` (editor only), `none`.
 
 #### Core ops and failures
 
 | Rule | Tier | Severity | Needs | Fix | Flags | Why (cites) | Fix text |
 |---|---|---|---|---|---|---|---|
-| `@better-effect/no-floating-op` | 1 | error | syntax-subset | fix | A statement that calls `use(...)`, `fail(...)`, `settle(...)`, `asResult(...)` or `run(...)` and drops the result; with types also an expression statement whose value is an `Op` (an op that is built and never run). | A `use` without `await` starts the sub-op but nobody waits for it: its typed failure is lost, and its defect becomes an unhandled rejection. Building an op runs nothing (S-core-01), so an unused op is dead code. D-37 widens the G2 rule to cover `use`. (S-core-03, S-core-01, D-37) | Insert `await` (or `return`). |
-| `@better-effect/no-dropped-signal` | 1 | warn | syntax-subset | suggestion | Inside an op body: a call to a signal-aware API (`fetch`, `node:fs/promises`, `execFile`, `timers/promises`, anything listed in `signalAware`) without `signal`; an `airlock` call whose callback ignores its `signal` parameter; an async generator that awaits without the run signal; `new AbortController()` not linked to the run signal. At the program edge: `run(op, deps)` with no context. | Cancellation is cooperative (S-core-15). Work that never sees the signal cannot be stopped, and the run signal that the edge does not pass never aborts (BP-10). This is G2 `forward-signal`. (S-core-33, S-core-35, S-stream-28, D-37, BP-10 of core) | Add `{ signal }` (suggestion). |
-| `@better-effect/no-nonexhaustive-tag-switch` | 1 | warn | syntax | fix | A `switch` over `x.name`, `x.kind` or `outcome.kind` that has neither a `default` branch that ends in `x satisfies never` nor a `default` that throws. | Without the `satisfies never` guard a new failure tag or outcome kind compiles and falls through silently. This is our reading of G2 `exhaustive-recover` (⚑ Q-API-lint-01): `recover` itself is partial by design (S-core-26), so the exhaustiveness check belongs to hand-written switches. (S-core-21, S-core-26, D-29, D-37) | Add `default: return x satisfies never;`. |
-| `@better-effect/unique-tag` | 1 | error | syntax | none | Two `class X extends Tagged('T')` declarations in the checked scope that use the same tag string `T`. | Two failures with one `name` merge silently in `recover`, in `failures` maps and on the wire (S-core-20). Only a project-wide check sees it (⚑ Q-API-lint-05: cross-file state). (S-core-18, D-29, D-37) | Rename one tag (no fix). |
+| `@better-effect/no-floating-op` | 1 | error | syntax-subset | fix | A statement that calls `use(...)`, `fail(...)`, `settle(...)` or `run(...)` and drops the result; with types also an expression statement whose value is an `Op` (an op that is built and never run). | A `use` without `await` starts the sub-op but nobody waits for it: its typed failure is lost, and its defect becomes an unhandled rejection. Building an op runs nothing (S-core-01), so an unused op is dead code. D-37 widens the G2 rule to cover `use`. (S-core-03, S-core-01, D-37) | Insert `await` (or `return`). |
+| `@better-effect/forward-signal` | 1 | warn | syntax-subset | suggestion | Inside an op body: a call to a signal-aware API (`fetch`, `node:fs/promises`, `execFile`, `timers/promises`, anything listed in `signalAware`) without `signal`; an `airlock` call whose callback ignores its `signal` parameter; an async generator that awaits without the run signal; `new AbortController()` not linked to the run signal. At the program edge: `run(op, deps)` with no context. | Cancellation is cooperative (S-core-15). Work that never sees the signal cannot be stopped, and the run signal that the edge does not pass never aborts (BP-10). This is G2 `forward-signal`. (S-core-33, S-core-35, S-stream-28, D-37, BP-10 of core) | Add `{ signal }` (suggestion). |
+| `@better-effect/no-nonexhaustive-switch` | 1 | warn | syntax | fix | A `switch` over `x.name`, `x.kind` or `outcome.kind` that has neither a `default` branch that ends in `x satisfies never` nor a `default` that throws. | Without the `satisfies never` guard a new failure tag or outcome kind compiles and falls through silently. This is our reading of G2 `exhaustive-recover` (⚑ Q-API-lint-01): `recover` itself is partial by design (S-core-26), so the exhaustiveness check belongs to hand-written switches. (S-core-21, S-core-26, D-29, D-37) | Add `default: return x satisfies never;`. |
+| `@better-effect/no-duplicate-error-name` | 1 | error | syntax | none | Two `class X extends NamedError('T')` declarations in the checked scope that use the same tag string `T`. | Two failures with one `name` merge silently in `recover`, in `failures` maps and on the wire (S-core-20). Only a project-wide check sees it (⚑ Q-API-lint-05: cross-file state). (S-core-18, D-29, D-37) | Rename one tag (no fix). |
 | `@better-effect/no-fail-without-return` | 2 | error | syntax | fix | A statement `fail(e);` that is not returned. | `fail` ends the body only through `return` (S-core-04); without it the code after it runs and the op may end `ok`. (S-core-04) | Add `return`. |
-| `@better-effect/no-throw-failure` | 2 | error | syntax-subset | suggestion | `throw new X(...)` inside an op body where `X` extends `Tagged`. | A thrown value is a defect (S-core-05), never a typed failure: `recover` and `retryOnError` will not see it. (S-core-05, S-core-04, D-36) | `return fail(new X(...))` (suggestion). |
+| `@better-effect/no-throw-in-op` | 2 | error | syntax-subset | suggestion | `throw new X(...)` inside an op body where `X` extends `NamedError`. | A thrown value is a defect (S-core-05), never a typed failure: `recover` and `retryOnError` will not see it. (S-core-05, S-core-04, D-36) | `return fail(new X(...))` (suggestion). |
 | `@better-effect/no-nested-run` | 2 | error | syntax-subset | suggestion | `run(...)` inside an op body; with types also a direct call `sub(deps)` of an op-typed value. Not flagged: `run` in an inbound airlock module (`airlocks/*.ts`), which is not an op body and calls `run` legitimately (DL-05). | A nested run starts a fresh call: it loses the run signal, clock and random source, and turns the sub-op's failure, defect and abort into an outcome value that is easy to drop (DL-27). `use` shares the context. (S-core-02, S-core-03, S-core-11) | `await use(sub)` (suggestion). |
-| `@better-effect/no-instanceof-failure` | 2 | error | syntax-subset | fix | `x instanceof NotFound` where the class extends `Tagged`, including in `catch (e)` blocks. | A failure that crossed a process or two installed copies of a package is a plain `{ name, ...fields }` object (S-core-20) and fails `instanceof`; `name` works everywhere (S-schema-16). The class check is a refinement of the `unknown`-catch habit, so the rule names the `name` form. (S-core-18, S-schema-16, S-core-20) | `x.name === 'NotFound'`. |
-| `@better-effect/no-tag-class-mismatch` | 2 | error | syntax | fix | `class A extends Tagged('B')`: tag string different from the class name. | Tag and `name` are one string (S-core-18); a mismatch makes logs and `name` disagree. (S-core-18) | Rewrite the tag to the class name. |
-| `@better-effect/no-tag-on-data` | 2 | warn | types | none | A `Tagged` class that never reaches `fail(...)`, a declared `errors`, or an `E` position; a hand-written union that discriminates on `name` but is not a failure set. | `name` and `Tagged` are for failures; data unions use `kind` (S-core-21, D-29). (S-core-21, D-29) | Use a `kind` field (no fix). |
+| `@better-effect/no-instanceof-failure` | 2 | error | syntax-subset | fix | `x instanceof NotFound` where the class extends `NamedError`, including in `catch (e)` blocks. | A failure that crossed a process or two installed copies of a package is a plain `{ name, ...fields }` object (S-core-20) and fails `instanceof`; `name` works everywhere (S-schema-16). The class check is a refinement of the `unknown`-catch habit, so the rule names the `name` form. (S-core-18, S-schema-16, S-core-20) | `x.name === 'NotFound'`. |
+| `@better-effect/no-name-class-mismatch` | 2 | error | syntax | fix | `class A extends NamedError('B')`: tag string different from the class name. | Tag and `name` are one string (S-core-18); a mismatch makes logs and `name` disagree. (S-core-18) | Rewrite the tag to the class name. |
+| `@better-effect/no-tag-on-data` | 2 | warn | types | none | A `NamedError` class that never reaches `fail(...)`, a declared `errors`, or an `E` position; a hand-written union that discriminates on `name` but is not a failure set. | `name` and `NamedError` are for failures; data unions use `kind` (S-core-21, D-29). (S-core-21, D-29) | Use a `kind` field (no fix). |
 | `@better-effect/no-ignored-outcome` | 2 | warn | syntax-subset | suggestion | `await use(settle(sub))` whose result is unused, or `const o = ...` that is never branched on `o.kind` (so `aborted` and `defect` are dropped). | Swallowing a settled outcome swallows a cancellation: the caller keeps running on an aborted signal (BP-05). (S-core-12, S-core-16, BP-05 of core) | Handle `kind` or pass the outcome on (suggestion). |
 | `@better-effect/no-swallowed-abort` | 2 | warn | syntax | suggestion | A `try { ... await use(...) ... } catch {}` (empty, or without a rethrow) around a sub-op. | Defects and aborts reach a body as rejections (S-core-27); an empty catch turns a cancelled run into a silent success. (S-core-27, S-core-33) | Rethrow, or move the recovery into `recover`/`orElse` (suggestion). |
 | `@better-effect/no-promise-all-of-ops` | 2 | warn | types | suggestion | `Promise.all`, `Promise.allSettled`, `Promise.race`, `Promise.any` over op calls inside an op body. | `all`, `allSettled`, `race` and `any` abort the losers, wait for their cleanup and keep typed failures typed (S-core-39, S-core-42). (S-core-37, S-core-39, S-core-42) | Swap for `await use(all([...]))` etc. (suggestion). |
@@ -8646,10 +8739,10 @@ The "Fix text" column is the rule's fix message (DL-49): what an agent is told t
 |---|---|---|---|---|---|---|---|
 | `@better-effect/name-your-ops` | 1 | error | syntax | suggestion | `op()` or `op<Spec>()` with no argument; an empty string; a name that is not a string literal (a variable, a template with `${…}`). | The name feeds the span, the stack frame, the list of live ops and `AbandonedWork.names`; without it none of them can say which op it is. The compiler already rejects a missing argument; the rule adds the remedy and catches computed names. (S-core-59, DL-50) | Name the op where it is defined: `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => …)`. Use `traced('name', x)` only for an extra span. |
 | `@better-effect/unwrap-at-edges` | 1 | error | syntax-subset | suggestion | `unwrap(...)` inside an op body (the callback of `op(...)(…)`, a `scope` body, a combinator callback). Not flagged: files listed in `edgeFiles`, and code outside op bodies. | `unwrap` throws the failure, and a throw inside an op is a defect, so the typed failure is lost to `recover` and to the op's `E`. (S-core-60, S-core-05, DL-62) | Inside an op write `await use(sub)`. Keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a TanStack Query fetch function, a script's main function, a test. |
-| `@better-effect/consistent-dep-names` | 1 | error | types | none | Whole program: the same dep name (`db`) declared with different types in the specs of two ops; both places are printed. Runs in `better-effect check`, not per file. | Deps are a plain typed object addressed by name (ST-09); one `wire` map cannot serve two meanings of one name, and a reader cannot trust the name. (G3 CC-03, DL-47) | Give the two deps different names, or make both ops declare the same type. |
-| `@better-effect/no-underscore-tag` | 1 | error | syntax-subset | fix | A `_tag` field declared on an error class; `e._tag` read from a failure (after `recover`, `settle`, a `kind: 'failure'` branch); `switch (e._tag)`; `{ _tag: … }` in a wire schema of a failure. The fix rewrites the three known shapes. | Failures are told apart by the platform field `name`; there is no second discriminant, and a hand-written `_tag` is invisible to `recover`. (S-core-18, S-core-26, DL-58 C4) | Declare the class with `class NotFound extends Tagged('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by name. |
+| `@better-effect/no-conflicting-dep-names` | 1 | error | types | none | Whole program: the same dep name (`db`) declared with different types in the specs of two ops; both places are printed. Runs in `better-effect check`, not per file. | Deps are a plain typed object addressed by name (ST-09); one `wire` map cannot serve two meanings of one name, and a reader cannot trust the name. (G3 CC-03, DL-47) | Give the two deps different names, or make both ops declare the same type. |
+| `@better-effect/no-underscore-tag` | 1 | error | syntax-subset | fix | A `_tag` field declared on an error class; `e._tag` read from a failure (after `recover`, `settle`, a `kind: 'failure'` branch); `switch (e._tag)`; `{ _tag: … }` in a wire schema of a failure. The fix rewrites the three known shapes. | Failures are told apart by the platform field `name`; there is no second discriminant, and a hand-written `_tag` is invisible to `recover`. (S-core-18, S-core-26, DL-58 C4) | Declare the class with `class NotFound extends NamedError('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by name. |
 | `@better-effect/no-unused-deps` | 2 | warn | syntax-subset | suggestion | A dep declared in the op's spec (`deps: { mailer: Mailer }`) that the body never reads, directly or by passing `deps` on. | Every caller has to provide something the op does not use (interface segregation). (G8 EA-07, DL-02) | Remove the dep from the spec, or read it from `deps`. |
-| `@better-effect/airlock-transient-safe` | 1 | error | syntax-subset | none | An airlock's `transient` list names a class that does not carry `transient: true` (also a compile error, S-core-62), or names a deadlock or serialization failure on an airlock that wraps one SQL statement. | A retry there could repeat a side effect, or repeat one statement of a transaction that is already lost. (S-core-62, DL-54, R1 RISK-11) | List only classes declared with the `transient` flag (the ready classifier recipes mark theirs); retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry. |
+| `@better-effect/no-unsafe-transient` | 1 | error | syntax-subset | none | An airlock's `transient` list names a class that does not carry `transient: true` (also a compile error, S-core-62), or names a deadlock or serialization failure on an airlock that wraps one SQL statement. | A retry there could repeat a side effect, or repeat one statement of a transaction that is already lost. (S-core-62, DL-54, R1 RISK-11) | List only classes declared with the `transient` flag (the ready classifier recipes mark theirs); retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry. |
 | `@better-effect/race-semantics` | 2 (`migrate-from-effect` preset only) | warn | syntax-subset | none | A `race(...)` call in a file the migration touched, or in any file while the `migrate-from-effect` preset is on. | `race` here is the first to settle, like `Promise.race`; in code that came from Effect it meant the first to succeed, which is `any` here. The engine maps it, so a remaining `race` is a hand-written one that needs a look. (S-core-42, S-core-43, DL-59) | Use `any` for the first success; keep `race` only where the first to settle is meant, and say so in a comment on that line. |
 
 Dropped proposal: `explicit-concurrency` (asked every `all` call to state `concurrency`). `all` is parallel by default, like `Promise.all`, and the option is optional (DL-59); the migration writes `concurrency: 1` where Effect's default applied, so no rule is needed.
@@ -8664,7 +8757,7 @@ Dropped proposal: `explicit-concurrency` (asked every `all` call to state `concu
 
 | Rule | Tier | Severity | Needs | Fix | Flags | Why (cites) | Fix text |
 |---|---|---|---|---|---|---|---|
-| `@better-effect/no-escaping-lease-value` | 2 | warn | syntax | none | `lease.value` (or `r.value`) assigned to an outer variable, stored on a longer-lived object, or returned from the function that owns the `using` lease. | The value is valid only while the lease is held; after release it may be disposed (S-wire-12). (S-wire-12, S-wire-16) | Keep the use inside the lease block (no fix). |
+| `@better-effect/no-escaping-lease-value` | 2 | warn | syntax | none | `lease.value` (removed by DL-110; what the rule checks now is open, Q-LT-33) (or `r.value`) assigned to an outer variable, stored on a longer-lived object, or returned from the function that owns the `using` lease. | The value is valid only while the lease is held; after release it may be disposed (S-wire-12). (S-wire-12, S-wire-16) | Keep the use inside the lease block (no fix). |
 | `@better-effect/no-unannotated-factory` | 2 | error | syntax | suggestion | A `wire({ ... })` map where a factory reads its dependencies (`({ db }) => ...`) without an annotation and the map has no `satisfies Factories<AppDeps>`. | The compiler cannot infer chains of unannotated factories (⚑ Q-API-wire-01); the rule replaces a long type error with the one-line remedy. (S-wire-02, Q-API-wire-01) | Append `satisfies Factories<AppDeps>` (suggestion; the type name is a placeholder). |
 | `@better-effect/no-result-in-factory` | 2 | error | syntax-subset | none | A `wire` factory that returns `err(...)`, a `Result` or an `Op`. Not flagged: `return fail(e)` with the `fail` of the factory's own context (`ctx: FactoryContext<E>`), which is how a typed build failure is raised since DL-32. | A returned `Result` or op would be stored as the dep. A typed build failure goes through the factory context (`fail`, or `use(op)`), a bug is a throw (S-wire-04, DL-32, Q-C09-04 closed: yes). (S-wire-04) | `return fail(e)` from the factory context, or `await use(op)` (no fix). |
 | `@better-effect/no-handle-in-op-body` | 2 | warn | syntax | none | `memo(...)`, `batch(...)`, `lazy(...)`, `keyed(...)`, `wire(...)` created inside an op body (names configurable). | Every call of the op would build a new cache or handle, so nothing is ever shared or hit. Build them once, in a `wire` factory or at module level. (S-wire-01, S-wire-09) | Move to a factory (no fix). |
@@ -8694,13 +8787,13 @@ Dropped proposal: `explicit-concurrency` (asked every `all` call to state `concu
 
 | Rule | Tier | Severity | Needs | Fix | Flags | Why (cites) | Fix text |
 |---|---|---|---|---|---|---|---|
-| `@better-effect/no-throwing-parse` | 2 | warn | syntax | suggestion | `v.parse(...)`, `v.parseAsync(...)` or `v.parser(...)` inside an op body. | A thrown `ValiError` is a defect; `decode(schema)(input)` returns a typed `ParseError` (S-schema-15, S-schema-17). (S-schema-15, S-schema-17, D-10) | `await use(decode(schema)(input))` (suggestion). |
+| `@better-effect/no-throwing-parse` | 2 | warn | syntax | suggestion | `z.parse(...)` or `z.parseAsync(...)` inside an op body. | A thrown `ZodError` is a defect; `decode(schema)(input)` returns a typed `ParseError` (S-schema-15, S-schema-17). (S-schema-15, S-schema-17, D-10) | `await use(decode(schema)(input))` (suggestion). |
 
 #### Config and secrets
 
 | Rule | Tier | Severity | Needs | Fix | Flags | Why (cites) | Fix text |
 |---|---|---|---|---|---|---|---|
-| `@better-effect/no-leaked-secret` | 2 | error | syntax-subset | none | `reveal(x)` inside a template literal, `JSON.stringify`, a console or logger call, a `traced` attribute, a `Tagged` constructor argument, or in a file outside `allowRevealIn`. | The wrapper never prints (S-config-16); `reveal` is the one door to the value (S-config-17) and should sit at the last step (S-config-20). (S-config-16, S-config-17, S-config-20, D-50) | Reveal at the boundary only (no fix). |
+| `@better-effect/no-leaked-secret` | 2 | error | syntax-subset | none | `reveal(x)` inside a template literal, `JSON.stringify`, a console or logger call, a `traced` attribute, a `NamedError` constructor argument, or in a file outside `allowRevealIn`. | The wrapper never prints (S-config-16); `reveal` is the one door to the value (S-config-17) and should sit at the last step (S-config-20). (S-config-16, S-config-17, S-config-20, D-50) | Reveal at the boundary only (no fix). |
 | `@better-effect/no-unlisted-secret` | 2 | warn | syntax | suggestion | `redacted` or `secret(...)` inside a config schema with no matching path in `config(..., { secrets })`. | Mark every secret twice: wrap it in the schema and list its path, or validator messages may echo the value (BP-04, ⚑ Q-API-config-02). (S-config-19, Q-API-config-02, BP-04 of config) | Add the path to `secrets` (suggestion). |
 
 #### Tracing
@@ -8711,7 +8804,7 @@ Dropped proposal: `explicit-concurrency` (asked every `all` call to state `concu
 
 #### Inbound airlock recipes (HTTP, RPC)
 
-Since DL-05 there is no adapter package: `opRoute` and `opHandler` are functions of user-owned recipe modules (`airlocks/hono.ts`, `airlocks/fastify.ts`, `airlocks/orpc-server.ts`; recipes R-12, R-13, R-14). The two rules keep their meaning; how they recognise the failure map in user code, now that no package import marks it, is open (Q-P3-15).
+Since DL-05 there is no package that depends on a library: `opRoute` and `opHandler` are functions of user-owned recipe modules (`airlocks/hono.ts`, `airlocks/fastify.ts`, `airlocks/orpc-server.ts`; recipes R-12, R-13, R-14). The two rules keep their meaning; how they recognise the failure map in user code, now that no package import marks it, is open (Q-P3-15).
 
 | Rule | Tier | Severity | Needs | Fix | Flags | Why (cites) | Fix text |
 |---|---|---|---|---|---|---|---|
@@ -8722,13 +8815,13 @@ Since DL-05 there is no adapter package: `opRoute` and `opHandler` are functions
 
 - **S-lint-01** Rules never import or execute `@better-effect/*` code and never read the project's files except through the host's AST and program. A rule resolves a name by import specifier (`@better-effect/core`, `@better-effect/schedule`, …) and by destructuring from the op context parameter.
 - **S-lint-02** A `fix` is applied only when it cannot change behaviour and is safe to run on a whole tree (`await` insertion, `const` → `await using`, key rename). Anything that moves code or needs a name the rule does not know is a `suggestion`.
-- **S-lint-03** `recommended` enables exactly the tier 1 rules: the five of D-37, `explicit-scope-exit`, which DL-28 requires on every `scope` call, and the five tier 1 rules of pass 4 (`name-your-ops`, `unwrap-at-edges`, `consistent-dep-names`, `no-underscore-tag`, `airlock-transient-safe`) (eleven rules; the presets after DL-12 are recounted in `phase3/lint-and-tooling-plan.md`, ⚑ Q-API-lint-08). `all` adds tier 2. Severity is per rule; the presets never turn a warning into an error except `strict`.
+- **S-lint-03** `recommended` enables exactly the tier 1 rules: the five of D-37, `explicit-scope-exit`, which DL-28 requires on every `scope` call, and the five tier 1 rules of pass 4 (`name-your-ops`, `unwrap-at-edges`, `no-conflicting-dep-names`, `no-underscore-tag`, `no-unsafe-transient`) (eleven rules; the presets after DL-12 are recounted in `phase3/lint-and-tooling-plan.md`, ⚑ Q-API-lint-08). `all` adds tier 2. Severity is per rule; the presets never turn a warning into an error except `strict`.
 - **S-lint-04** `syntax-subset` rules must produce no false positive when types are absent; they may miss cases. `types` rules are skipped (not guessed) when the host gives no program.
-- **S-lint-05** `unique-tag` keeps its state in a per-process map filled during the run and checked at `Program:exit`; with `scope: 'package'` the map is keyed by the nearest `package.json`. Parallel or cached runs may miss a duplicate across files; `be-lint-tags` (a CLI in this package, ⚑ Q-API-lint-05) does the same check once over the whole program.
+- **S-lint-05** `no-duplicate-error-name` keeps its state in a per-process map filled during the run and checked at `Program:exit`; with `scope: 'package'` the map is keyed by the nearest `package.json`. Parallel or cached runs may miss a duplicate across files; `be-lint-tags` (a CLI in this package, ⚑ Q-API-lint-05) does the same check once over the whole program.
 - **S-lint-07** **Every rule has a fix message (DL-49).** `RuleMeta.fixMessage` is required and non-empty, and every message of the rule ends with "Fix:" and that text, so an agent reading one finding knows what to type. The repository check `be/fix-message-missing` reads the catalogue and the `meta.messages` of every rule and fails CI for a rule without one. A fix message says what to write, not what is wrong (the "Why" does that).
 - **S-lint-08** **Agent batch mode (DL-49).** `better-effect check --agent` prints the first `CHECK_DEFAULTS.agentBatchSize` findings (10, a named and exported default, CC-15) and then one line with the total left, for example "10 of 137 findings shown, 127 left. Fix these, commit, run again." Findings are sorted by severity, file and line, so two runs on the same tree show the same batch. The polish loop of the CLI fixes a batch, commits and takes the next.
 - **S-lint-09** **The `migrate-from-effect` preset.** It is `all` plus the rules whose meta says `only: 'migrate-from-effect'` (today `race-semantics`). `recommended`, `all` and `strict` never enable those rules. A migration is done when this preset reports nothing (DL-56).
-- **S-lint-10** **Whole-program rules.** `consistent-dep-names` and `unique-tag` need every file at once. Inside an editor or a per-file lint run they check what the host gives them; the complete check runs in `better-effect check` (the pre-flight command, DL-49).
+- **S-lint-10** **Whole-program rules.** `no-conflicting-dep-names` and `no-duplicate-error-name` need every file at once. Inside an editor or a per-file lint run they check what the host gives them; the complete check runs in `better-effect check` (the pre-flight command, DL-49).
 - **S-lint-06** Each rule has a test file with valid and invalid cases for every row of its "Flags" cell, run with `@typescript-eslint/rule-tester`; the `types` rules run against a fixture program that imports the real `.d.ts` of the checked package.
 
 ## 6. Examples
@@ -8748,8 +8841,8 @@ retry(op, { times: 3, retryIf: isTransient });         // flagged; fix: retryOnE
 retry(op, { times: 3, retryOnError: isTransient });    // fine
 
 // explicit-scope-exit: error
-await use(scope(async (s) => { s.spawn(job); }));                        // flagged; fix: { onExit: 'abort' }
-await use(scope(async (s) => { s.spawn(job); }, { onExit: 'join' }));    // fine: waits for job
+await use(scope(async (group) => { group.spawn(job); }));                        // flagged; fix: { onExit: 'abort' }
+await use(scope(async (group) => { group.spawn(job); }, { onExit: 'join' }));    // fine: waits for job
 
 // no-instant-network-retry: warn
 retry(fetchUser(id), { times: 3 });                                              // flagged: three more tries with no wait
@@ -8781,16 +8874,16 @@ The upstream tooling rows that point here, from the ledgers: `packages/tools/doc
 
 | Id | Question | Recommended answer used here | If the user decides otherwise |
 |---|---|---|---|
-| Q-API-lint-01 (new) | What did G2's `exhaustive-recover` mean? | A hand-written `switch` over `name` or `kind` needs a `satisfies never` default: rule `no-nonexhaustive-tag-switch` | Rename or replace the rule; `recover` is partial by design (S-core-26) |
+| Q-API-lint-01 (new) | What did G2's `exhaustive-recover` mean? | A hand-written `switch` over `name` or `kind` needs a `satisfies never` default: rule `no-nonexhaustive-switch` | Rename or replace the rule; `recover` is partial by design (S-core-26) |
 | Q-API-lint-02 (new, relates D-37) | Ship the 27 tier 2 rules in 1.0 (26 before the propagation pass, plus `no-instant-network-retry`), or only the tier 1 rules? (Changed by DL-12: lint is enforcement, the five-rule default no longer holds; see Q-API-lint-08) | Ship tier 2 behind `configs.all`; the default preset is tier 1 (the five D-37 rules plus `explicit-scope-exit`) | Only five rules: drop tier 2 from 1.0 and keep the table as a backlog |
 | Q-API-lint-03 (new) | Official support for oxlint and Biome? | ESLint only for 1.0; keep rules host-neutral so oxlint JS plugins can load the `syntax` ones; Biome only after its JS plugin API leaves Developer Preview | Add an oxlint preset (syntax rules, no types) or Biome GritQL ports of the five tier 1 rules |
 | Q-API-lint-04 (new) | `typescript-eslint` does not accept TypeScript 7 (peer `<6.1.0`). Wait, or document a side-by-side install? | Document a side-by-side TS 5.9/6.0 for linting; re-check each release | Make `types` rules optional, ship only `syntax` ones |
-| Q-API-lint-05 (new) | Cross-file `unique-tag` in a cached, parallel ESLint run? | Per-run map plus a `be-lint-tags` CLI | Drop `unique-tag` from the plugin and keep only the CLI |
+| Q-API-lint-05 (new) | Cross-file `no-duplicate-error-name` in a cached, parallel ESLint run? | Per-run map plus a `be-lint-tags` CLI | Drop `no-duplicate-error-name` from the plugin and keep only the CLI |
 | Q-API-lint-06 (new) | Is the table of disposable factories (`resource`, `lease`, `acquire`, `subscribe`) maintained by hand or generated from the `.d.ts` files? | By hand in the rule, `handles` option for extras; a type-based version after S4 | Generate from a `Disposable` brand in the packages' types |
-| Q-API-lint-07 (new) | A quick-fix generator for new `Tagged` classes (D-37 says no) | No generator; leave to snippets | Add `be-lint --new-tag` |
+| Q-API-lint-07 (new) | A quick-fix generator for new `NamedError` classes (D-37 says no) | No generator; leave to snippets | Add `be-lint --new-tag` |
 | Q-API-lint-08 (new, propagation pass) | This spec predates DL-12 (lint is enforcement) and carries 33 rules in two tiers; `phase3/lint-and-tooling-plan.md` carries the full plan with other numbers and presets. Which is the source for the 1.0 rule list, and in which preset do the two new rules sit? | The lint plan is the source and this spec is regenerated from it when the plan is confirmed. Until then: `explicit-scope-exit` is tier 1 here (error, decided by DL-28); `no-instant-network-retry` is tier 2 (warning, DL-33) | Keep this spec as the source: fold the plan's rules in here and renumber the plan |
-| Q-P3-04 (open, asked in the voice review, not answered) | Do rule ids follow the voice names (`name-your-ops`, `require-using`, …) or the `no-…` form this spec used first? | Not renamed in either direction: the 33 earlier ids keep their names, the 7 pass-4 ids use the names of the lint plan | One sweep over `RuleName`, the catalogue and every spec that cites a rule |
-| Q-API-lint-09 (new, pass 4) | This spec now has 40 of the lint plan's 60 rules. The 20 it lacks (for example `require-abandon-after`, `loop-checks-signal`, `no-raw-throwing-call`, the repository-only rules) are cited by other specs by name | Left to the regeneration from the plan (Q-API-lint-08); the pass-4 list given to this area named seven rules | Add the 20 rows now, by hand, and keep two lists in step |
+| Q-P3-04 (open, asked in the voice review, not answered) | Do rule ids follow the voice names (`name-your-ops`, `no-undisposed-handle`, …) or the `no-…` form this spec used first? | Not renamed in either direction: the 33 earlier ids keep their names, the 7 pass-4 ids use the names of the lint plan | One sweep over `RuleName`, the catalogue and every spec that cites a rule |
+| Q-API-lint-09 (new, pass 4) | This spec now has 40 of the lint plan's 60 rules. The 20 it lacks (for example `bound-hard-deadlines`, `check-signal-in-loops`, `no-raw-throwing-call`, the repository-only rules) are cited by other specs by name | Left to the regeneration from the plan (Q-API-lint-08); the pass-4 list given to this area named seven rules | Add the 20 rows now, by hand, and keep two lists in step |
 | Q-API-lint-10 (new, pass 4) | Where does `CHECK_DEFAULTS` live: in `@better-effect/lint` (here) or in `@better-effect/cli`, which owns the `check` command? | Here, next to the catalogue and the sort order; the CLI imports it | In the CLI: lint stays free of anything about the command |
 | Q-P3-15 (open, from the recipes plan) | How do `no-unmapped-failure` and `no-leaky-failure-body` recognise a failure map in user-owned recipe code? | Not answered here: a type-only helper exported by core is the candidate (recipes-plan §1) | The rules match by function name (`opRoute`, `opHandler`) only, or are dropped |
 
@@ -8800,7 +8893,7 @@ The upstream tooling rows that point here, from the ledgers: `packages/tools/doc
 2. Keep the compiler as the source of truth. Rules that duplicate a type error (`no-unannotated-factory`, `no-unmapped-failure`) exist for the message and the escape hatches, not to replace the check. Source type: design rule (CC-10).
 3. `no-ambient-clock` is noisy in code that is not an op body. The rule only looks inside bodies that are the callback of `op(...)`. Source type: our analysis. Question: also flag helpers called from ops?
 4. Rules cannot see through dynamic calls (an op stored in a map, a `use` passed as a callback). Treat the plugin as a net, not a proof. Source type: AST limits.
-5. `no-throw-failure` and `no-instanceof-failure` both look at `Tagged` subclasses; with `syntax-subset` they see classes imported from the same file or package only. Source type: our analysis.
+5. `no-throw-in-op` and `no-instanceof-failure` both look at `NamedError` subclasses; with `syntax-subset` they see classes imported from the same file or package only. Source type: our analysis.
 6. Duration literals under 50 ms are legitimate in tests (`sleep(10)` under `fakeClock`). Suggest `minMs: 0` for test files. Source type: S-test-10.
 7. The rule count is a cost: every rule needs docs, a test file and a place in "Tooling". Tier 2 should earn its place from the pilot's findings. Source type: our analysis (D-37 rationale).
 
@@ -8821,19 +8914,20 @@ For rules that are not ours:
 - Retired names: this file and `lint.d.ts` name neither the removed throwing runner nor the removed promise-lifting helper.
 - A search for the pre-decision short scope over this file and `lint.d.ts` finds nothing (the scope is `@better-effect/*`).
 
-<!-- FILE: phase2/api/otel.md -->
+---
+<!-- file: phase2/api/otel.md -->
 
-# API spec: `@better-effect/otel`
+# API spec: `@better-effect/opentelemetry`
 
 Draft 2026-11-29. Phase 2 step 2 (APISPEC.md). Generated by `phase2/scripts/api-oteltest/build.mjs` from `otel.template.md`, the conversion ledgers and the behaviour ledgers. Declarations: `phase2/api/otel.d.ts`. Type fixtures: `phase2/api/otel-test.typetest.ts` (shared with `@better-effect/test`). Examples: `phase2/api/otel-test.examples.ts`.
 
-**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. Decided by the user (29 Nov 2026) and used as decided: npm scope `@better-effect/*` (D-17 scope part). Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): children still running when a scope body returns are aborted, then awaited; `onExit: 'join'` is opt-in; lint `explicit-scope-exit` requires every `scope` call to state `onExit`; core scopes register no cleanup. Also decided on 29 Nov evening and applied in the propagation pass: `run` never rejects and resolves to ok, failure, defect or aborted, a defect keeping its original error object (DL-27; the throwing runner is removed); a promise-returning call comes into an op through `airlock` only (DL-29; the promise-lifting helper is removed); `wire` is lazy, builds independent deps in parallel and has typed build failures (DL-32); retry defaults match Effect (DL-33); the one-shot cell is removed from `@better-effect/sync` (DL-34, `Promise.withResolvers()`); no adapter packages, recipes instead (DL-05); Node ≥ 24 (DL-36, D-13 closed); MIT (DL-38, D-18 closed); umbrella package `@better-effect/kit` (DL-30); the codemod is the engine of `@better-effect/cli` (DL-31). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Not decided, kept open:** Q-P3-02, Q-P3-04 (lint rule names), Q-P3-05, Q-P3-07, Q-P3-13 to Q-P3-15, Q-P3-17, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-38 (MoSCoW tiers), the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through). "(user-owned)" marks the D-ids that R5 lists as the user's to decide (D-01 to D-31). Questions this spec had to add are numbered Q-API-otel-nn (§8). Core is closed and was not edited; other package specs are being written in parallel and are only referred to by name (§8.3 lists what this spec needs from them). The npm scope is `@better-effect/*` (user decision of 29 Nov 2026); span attributes of our own live under `better_effect.*`.
+**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. Decided by the user (29 Nov 2026) and used as decided: npm scope `@better-effect/*` (D-17 scope part). Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): children still running when a scope body returns are aborted, then awaited; `onExit: 'join'` is opt-in; lint `explicit-scope-exit` requires every `scope` call to state `onExit`; core scopes register no cleanup. Also decided on 29 Nov evening and applied in the propagation pass: `run` never rejects and resolves to ok, failure, defect or aborted, a defect keeping its original error object (DL-27; the throwing runner is removed); a promise-returning call comes into an op through `airlock` only (DL-29; the promise-lifting helper is removed); `wire` is lazy, builds independent deps in parallel and has typed build failures (DL-32); retry defaults match Effect (DL-33); the one-shot cell is removed from `@better-effect/sync` (DL-34, `Promise.withResolvers()`); no packages that depend on a library, recipes instead (DL-05); Node ≥ 24 (DL-36, D-13 closed); MIT (DL-38, D-18 closed); umbrella package `@better-effect/kit` (DL-30); the codemod is the engine of `@better-effect/cli` (DL-31). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Decided 30 Nov afternoon (DL-65 to DL-80):** lint rule names and severities (DL-65, DL-78), core export cap (DL-79), MoSCoW tiers (DL-77), `keyed` `eager` keys (DL-67), one span per named op (DL-68), test ids in test titles (DL-69), D-61 closed (DL-76), own circuit breaker in `@better-effect/schedule` (DL-73). **Not decided, kept open:** Q-P3-02, Q-P3-13 to Q-P3-15, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-47, the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through). "(user-owned)" marks the D-ids that R5 lists as the user's to decide (D-01 to D-31). Questions this spec had to add are numbered Q-API-otel-nn (§8). Core is closed and was not edited; other package specs are being written in parallel and are only referred to by name (§8.3 lists what this spec needs from them). The npm scope is `@better-effect/*` (user decision of 29 Nov 2026); span attributes of our own live under `better_effect.*`.
 
 Clean room (C-05, ST-46): every statement is written in our own words from the better-effect design docs, the conversion ledgers and the behaviour spec. No upstream code or doc text is used, and nothing here recommends upstream or anything built on it.
 
 ## 1. Purpose and scope
 
-`@better-effect/otel` is stage S3 of G2 §4.1. It owns one thing: putting an op inside an OpenTelemetry span, `traced('name', op, options?)` (CC-07 Observability, ST-16 OpenTelemetry). Everything else about telemetry is the stock OpenTelemetry API and SDK, called directly by the application (DL-03: no wrapper where the standard already has the shape).
+`@better-effect/opentelemetry` is stage S3 of G2 §4.1. It owns one thing: putting an op inside an OpenTelemetry span, `traced('name', op, options?)` (CC-07 Observability, ST-16 OpenTelemetry). Everything else about telemetry is the stock OpenTelemetry API and SDK, called directly by the application (DL-03: no wrapper where the standard already has the shape).
 
 ### What the package owns
 
@@ -8841,7 +8935,7 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 |---|---|---|
 | A span per op run, with parent, kind, attributes, links, failure policy | `traced` | G2 §5.1, CC-07, ⚑ D-42 |
 | The span carried on the op context, so nesting works without a context manager | declaration merge into core's `RunContext` (`otelContext`) | ⚑ D-42 / Q-C40-02, core.d.ts `RunContext` |
-| Instrumentation scope `@better-effect/otel` + package version | default tracer of `traced` | ST-42 Version attribute, ⚑ D-42 / Q-C24-03 |
+| Instrumentation scope `@better-effect/opentelemetry` + package version | default tracer of `traced` | ST-42 Version attribute, ⚑ D-42 / Q-C24-03 |
 | The `better_effect.*` attribute names that `traced` writes | `better_effect.failure`, `better_effect.aborted` | user decision 29 Nov (namespace), ⚑ D-42 |
 
 ### What the package does not own
@@ -8849,7 +8943,7 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 | Need | Where it lives | Why not here |
 |---|---|---|
 | SDK setup, exporters, processors, samplers, resources | `@opentelemetry/sdk-node` (`new NodeSDK({ resource, spanProcessors, metricReaders, logRecordProcessors })`), `@opentelemetry/sdk-trace` `TracerProvider` on other runtimes, `@opentelemetry/exporter-*-otlp-http` / `-proto`, `@opentelemetry/resources` | C24: no export package of our own; ⚑ D-44 / Q-C24-02 |
-| Flushing at exit and per invocation | the app: the process-main recipe R-15 (`airlocks/main.ts`) calls `sdk.shutdown()` at exit; the Lambda (R-17) and Workers (R-16) recipes flush per invocation (no adapter packages, DL-05) | ⚑ D-25 / Q-C24-01 (user-owned): "`@better-effect/otel` exports no flush helper" |
+| Flushing at exit and per invocation | the app: the process-main recipe R-15 (`airlocks/main.ts`) calls `sdk.shutdown()` at exit; the Lambda (R-17) and Workers (R-16) recipes flush per invocation (no packages that depend on a library, DL-05) | ⚑ D-25 / Q-C24-01 (user-owned): "`@better-effect/opentelemetry` exports no flush helper" |
 | Metrics (`timed`, `counted`, runtime metrics) | `metrics.getMeter(name)` from `@opentelemetry/api`; duration and failure metrics derived from spans in the collector; a ten-line recipe (§6 example 4) | ⚑ D-43 |
 | Logging | a declared `deps.log` or OpenTelemetry Logs (`logs.getLogger(name).emit(…)` from `@opentelemetry/api-logs` or `@opentelemetry/api` 1.10); records inside a `traced` span carry its ids through the OpenTelemetry context | ⚑ D-41 / Q-C09-06; CC-07 "no bespoke logger" |
 | Server and client HTTP spans, URL redaction, `http.route` | framework instrumentation (`@hono/otel`, `@fastify/otel`, `@opentelemetry/instrumentation-http`, undici instrumentation) and the inbound airlock recipes; `traced` records only what it is given | Q-B-http01-01, Q-B-http01-16, Q-B-http02-03 (recipe drafts) |
@@ -8908,7 +9002,7 @@ Every other type a user touches (`Span`, `SpanContext`, `SpanKind`, `Context`, `
 |---|---|---|---|
 | Runtime exports | G2 §5.1 names 1 (`traced`; "automatic span names" dropped by ⚑ D-42, R5 fix 30) | 1 | within |
 | Type-only exports | do not count (⚑ D-36 / Q-U-P02-13) | 6 | n/a |
-| Subpaths | `@better-effect/otel/traced` (⚑ D-26 / Q-C40-04, user-owned) | 1 | n/a |
+| Subpaths | `@better-effect/opentelemetry/traced` (⚑ D-26 / Q-C40-04, user-owned) | 1 | n/a |
 | Size | none set by G1/G2 for packages other than core | not measurable from a spec | open (QG-08 applies to core only) |
 
 ## 3. Signatures
@@ -8917,7 +9011,7 @@ The block below is `phase2/api/otel.d.ts`, verbatim. Contracts (inputs, outputs,
 
 ```ts
 /**
- * @better-effect/otel — public type surface (API spec, phase 2 step 2).
+ * @better-effect/opentelemetry — public type surface (API spec, phase 2 step 2).
  *
  * Status: specification, not an implementation. Every place marked ⚑ uses a recommended
  * answer from R5 (reconcile/R5-decision-list.md) or a behaviour-batch assumption that is
@@ -8946,7 +9040,7 @@ declare module "./core.js" {
      * OpenTelemetry context that holds the span of the nearest enclosing `traced`.
      *
      * Written only by `traced`; read only by `traced`. Core passes it down unchanged to every
-     * sub-op (`use`), child (`s.spawn`) and member of `all` / `race` / `any`, so nested
+     * sub-op (`use`), child (`group.spawn`) and member of `all` / `race` / `any`, so nested
      * `traced` calls find their parent on every runtime, with or without a context manager.
      * Application code does not set it; to choose a parent explicitly use the `parent` option.
      *
@@ -8987,7 +9081,7 @@ export interface TracedBaseOptions<E> {
   /** Links, added in the order given. */
   readonly links?: readonly TracedLink[];
   /**
-   * Tracer to start the span with. Default: `trace.getTracer('@better-effect/otel', <package version>)`,
+   * Tracer to start the span with. Default: `trace.getTracer('@better-effect/opentelemetry', <package version>)`,
    * looked up at each run, so a provider registered after the op was built is used (ST-42).
    * ⚑ D-42 / Q-C24-03 (recommended, not decided).
    */
@@ -9040,7 +9134,7 @@ export type TracedOptions<E> = TracedRootOptions<E> | TracedChildOptions<E>;
  * 1. Parent: none when `root: true`; else `options.parent`; else the span carried on the op
  *    context (`RunContext.otelContext`, set by an enclosing `traced`); else the active
  *    OpenTelemetry context (S-otel-04).
- * 2. Start: tracer from `options.tracer` or the package's own (scope `@better-effect/otel`,
+ * 2. Start: tracer from `options.tracer` or the package's own (scope `@better-effect/opentelemetry`,
  *    package version). Start time from the run's clock when the run was given one
  *    (`run(op, deps, { clock })`), else the SDK's own time (⚑ Q-B-coreother04-10).
  * 3. Run: the op runs with `otelContext` set to a context that holds the new span, inside
@@ -9095,13 +9189,13 @@ Rules are numbered S-otel-nn. "Tested by" lists the behaviour statements (B-ids)
 - **S-otel-02** **Transparent outcome.** The traced op settles exactly as the wrapped op: the same value, the same failure object, the same thrown defect, the same abort reason (never re-wrapped), and an outer `settle` sees the same `errors` list (D-04 / Q-P01-06, decided 30 Nov, DL-59). With no tracer provider registered the behaviour is the same and the span is non-recording. Telemetry never changes an outcome: a throw from the OpenTelemetry API, a tracer or a span method is caught and reported through `diag.error`, and the op runs as if untraced. On the success path `traced` allocates no `Error` (B-StackCapture-coreother04-01, owned by core).
   - Tested by: B-Tracer-coreother04-05, B-Tracer-coreother04-09, B-traced-misc02-16, B-Effect-coreconc01-54.
   - Note: `traced` rethrows the very same value (no wrapping, no copy), so the `errors` list survives: core keeps a defect's list beside the thrown object and an outer `settle` reads it back for the same value (core S-core-13, ⚑ Q-API-core-05, recommended, not decided; both specs state the same rule since the consistency pass). Conformance case to write in both suites: an op whose defect carries a typed failure in its `errors` list, wrapped in `traced`, observed by an outer `settle` → same `defect` object, same `errors` entries, one `exception` event per entry (S-otel-10).
-- **S-otel-03** **Tracer and instrumentation scope.** Without `options.tracer`, the span is started with `trace.getTracer('@better-effect/otel', <package version>)`, looked up at the start of each run, so a provider registered after the op was built (at the composition root, after module load) is used. The exported span therefore reports the scope `{ name: '@better-effect/otel', version }`; that version is the ST-42 Version attribute. With `options.tracer` the span reports that tracer's scope instead.
+- **S-otel-03** **Tracer and instrumentation scope.** Without `options.tracer`, the span is started with `trace.getTracer('@better-effect/opentelemetry', <package version>)`, looked up at the start of each run, so a provider registered after the op was built (at the composition root, after module load) is used. The exported span therefore reports the scope `{ name: '@better-effect/opentelemetry', version }`; that version is the ST-42 Version attribute. With `options.tracer` the span reports that tracer's scope instead.
   - ⚑ D-42 / Q-C24-03 (recommended, not decided).
   - Tested by: B-OtlpTracer-misc01-01, B-traced-misc02-17.
 
 ### Parent and active span
 
-- **S-otel-04** **Choosing the parent.** In order: (1) `root: true`: no parent, a new trace, even when a span is active or carried; (2) `options.parent`: a `SpanContext` is placed into the context with `trace.setSpanContext`, a `Context` is used as is; (3) `ctx.otelContext`, written by an enclosing `traced` and passed down by core through `use`, `s.spawn`, `all`, `race`, `any`, `timeout` and its fallback; (4) `context.active()`. The parent is read only through the OpenTelemetry API: its trace id, span id, trace flags (sampled or not), trace state and `isRemote` reach the tracer unchanged, whether the span context is a plain object or exposes its ids through getters. A remote parent is never written to. Sampling is the provider's sampler (for example parent-based), never a per-span switch.
+- **S-otel-04** **Choosing the parent.** In order: (1) `root: true`: no parent, a new trace, even when a span is active or carried; (2) `options.parent`: a `SpanContext` is placed into the context with `trace.setSpanContext`, a `Context` is used as is; (3) `ctx.otelContext`, written by an enclosing `traced` and passed down by core through `use`, `group.spawn`, `all`, `race`, `any`, `timeout` and its fallback; (4) `context.active()`. The parent is read only through the OpenTelemetry API: its trace id, span id, trace flags (sampled or not), trace state and `isRemote` reach the tracer unchanged, whether the span context is a plain object or exposes its ids through getters. A remote parent is never written to. Sampling is the provider's sampler (for example parent-based), never a per-span switch.
   - Consequences: a child has the parent's trace id and the parent's span id as parent id; a run started with `run(…)` from plain code inside a traced body, or inside a foreign `tracer.startActiveSpan` callback, is parented through `context.active()` where a context manager exists; a loader of a shared memo or batch started inside `traced('parent', …)` is a child of `parent` when the cache starts it in the caller's context (§8.3, cache).
   - ⚑ D-42 / Q-C40-01, Q-C40-02 (recommended, not decided); ⚑ Q-B-misc02-01 (inherit, not a new root); ⚑ Q-API-otel-02 (the carried span wins over `context.active()`; new); ⚑ D-38 / Q-P06-01 (ops run in the caller's async context).
   - Tested by: B-Tracer-coreother04-01, B-Tracer-coreother04-02, B-OtlpTracer-misc01-03, B-traced-misc02-03, B-traced-misc02-04, B-traced-misc02-05, B-traced-misc02-06, B-traced-misc02-08, B-traced-misc02-09, B-Cache-coreconc01-24.
@@ -9123,7 +9217,7 @@ Rules are numbered S-otel-nn. "Tested by" lists the behaviour statements (B-ids)
   - Typed failure: attribute `better_effect.failure` = the failure's `name` (`"_OTHER"` when it has none). Unless the tag is listed in `expected`: status ERROR with the failure's `message` (the tag when the message is empty) and attribute `error.type` = the tag. A tag in `expected` leaves the status as it is and sets no `error.type`.
   - Aborted: no status change, no `exception` event, no message from the reason; attribute `better_effect.aborted` = `true`.
   - An OK status set by the body stays OK whatever the ending (the OpenTelemetry rule that OK is final).
-  - ⚑ D-42 / Q-U-P02-20, Q-U-P02-21; D-35 (no telemetry metadata on `Tagged`); ⚑ Q-B-coreother04-12 (abort attribute name); ⚑ Q-API-otel-04 (`better_effect.failure` next to `error.type`; new).
+  - ⚑ D-42 / Q-U-P02-20, Q-U-P02-21; D-35 (no telemetry metadata on `NamedError`); ⚑ Q-B-coreother04-12 (abort attribute name); ⚑ Q-API-otel-04 (`better_effect.failure` next to `error.type`; new).
   - Tested by: B-Tracer-coreother04-07, B-OtlpTracer-misc01-02, B-traced-misc02-10, B-traced-misc02-11, B-traced-misc02-14.
 - **S-otel-10** **Defects.** Status ERROR with the defect's message (`String(value)` for a non-`Error`), `error.type` = the defect's `name` (`"_OTHER"` for a non-`Error`), and one `exception` event per error: the defect first, then each entry of `errors` in order. Each event has `exception.type`, `exception.message` and `exception.stacktrace`; the stack text continues with the `cause` chain (each cause under a "Caused by:" line, at most 8 levels, cycles cut), so a nested reason is not lost. `AggregateError` members are causes of nothing: they are reported as `errors` by core and get their own events.
   - ⚑ Q-B-misc02-02 (one event per error, primary first; recommended in the batch, not decided); Q-B-coreother02-12 (cause chain formatting is internal).
@@ -9141,7 +9235,7 @@ Rules are numbered S-otel-nn. "Tested by" lists the behaviour statements (B-ids)
 - **S-otel-14** **Spans made by other `@better-effect/*` packages.** A package that offers spans (the opt-in `trace` option of `wire` that wraps each factory build, ⚑ D-40 / Q-C09-05) makes them with `traced` and so follows S-otel-01 to S-otel-13: the build span is active while the factory runs and ends when that build settles, not when the deps are disposed; there is no stack-capture option (native stacks, F-05).
   - Tested by: B-Layer-coreconc02-11.
   - Note: B-Layer-coreconc02-11 has `@better-effect/wire` as its first target; the wire spec states the option, this rule states the span. Dependency flagged in §8.3.
-- **S-otel-15** **Flushing is not ours.** `@better-effect/otel` exports no flush, shutdown or exporter helper. Because of S-otel-07 the app flushes after a run with the SDK (`await sdk.shutdown()` in the exit hook of the process-main recipe R-15, `forceFlush()` of each provider per invocation in the Lambda and Workers recipes through `waitUntil`). Since DL-27 a defect is a result kind of `run`, not a rejection: an inbound recipe that wants the platform's error channel (a Lambda log, Sentry) to see it reports or rethrows `outcome.defect` itself; the span has already recorded it (S-otel-02).
+- **S-otel-15** **Flushing is not ours.** `@better-effect/opentelemetry` exports no flush, shutdown or exporter helper. Because of S-otel-07 the app flushes after a run with the SDK (`await sdk.shutdown()` in the exit hook of the process-main recipe R-15, `forceFlush()` of each provider per invocation in the Lambda and Workers recipes through `waitUntil`). Since DL-27 a defect is a result kind of `run`, not a rejection: an inbound recipe that wants the platform's error channel (a Lambda log, Sentry) to see it reports or rethrows `outcome.defect` itself; the span has already recorded it (S-otel-02).
   - ⚑ D-25 / Q-C24-01 (user-owned), D-44 / Q-C24-02, Q-B-misc01-03 (recipe, not a `flushAll` export).
   - Tested by: B-traced-misc02-18.
 
@@ -9169,7 +9263,7 @@ These have another package as their target; they are listed so that a change her
 
 ## 5. Errors
 
-`@better-effect/otel` adds no typed failure (no `Tagged` class) and throws nothing of its own.
+`@better-effect/opentelemetry` adds no typed failure (no `NamedError` class) and throws nothing of its own.
 
 | Value | Where | When |
 |---|---|---|
@@ -9216,7 +9310,7 @@ const sendWelcome = (id: string) =>
 
 ```ts
 // O2. At the edge: continue the caller's trace; record the route template, never the raw path.
-const Hook = v.object({ event: v.string() });
+const Hook = z.object({ event: z.string() });
 const handleHook = (body: unknown) =>
   op<{ errors: import("./schema.js").ParseError }>("handleHook")(async ({ use }) => {
     const hook = await use(decode(Hook)(body));
@@ -9259,14 +9353,14 @@ const latency: Histogram = metrics.getMeter("billing").createHistogram("op.durat
 
 const measured =
   <A, E, R>(name: string, inner: Op<A, E, R>): Op<A, E, R> =>
-  async (deps, ctx) => {
-    const read = ctx?.clock?.monotonic ?? (() => performance.now());
+  (async (options?: { readonly clock?: { monotonic?: () => number } }) => {
+    const read = options?.clock?.monotonic ?? (() => performance.now());
     const t0 = read();
-    const r = await settle(inner)(deps, ctx);
+    const r = await settle(inner)(options as never);
     const o = r.kind === "ok" ? r.value : undefined;
     if (o) latency.record(read() - t0, { op: name, outcome: o.kind });
     return replay(o!);
-  };
+  }) as unknown as Op<A, E, R>;
 // Re-raise the same ending (value, failure, defect or abort reason).
 const replay = <A, E>(o: Result<A, E>) => {
   switch (o.kind) {
@@ -9281,7 +9375,7 @@ export const measuredLoad = measured("users.get", loadUser("u1"));
 
 ## 7. Migration map
 
-Generated from the conversion ledgers (`ledger/conv-*.jsonl`): every row whose disposition is `core`, `package`, `new-in-be` or `adapter` and whose target names `@better-effect/otel` or uses `traced(`. Each row's full replacement text is in the ledger and in the "Migration index" page (P04).
+Generated from the conversion ledgers (`ledger/conv-*.jsonl`): every row whose disposition is `core`, `package`, `new-in-be` or `adapter` and whose target names `@better-effect/opentelemetry` or uses `traced(`. Each row's full replacement text is in the ledger and in the "Migration index" page (P04).
 
 ### 7.1 Rows that name this package (18)
 
@@ -9293,14 +9387,14 @@ Generated from the conversion ledgers (`ledger/conv-*.jsonl`): every row whose d
 | C01:139 | `ai-docs/08_observability/20_otlp-tracing#Checkout` | package | `const processCheckout = (orderId: string) => traced("Checkout.processCheckout", op<{ deps: { log: Logger } }>('processCheckout')(async ({ deps, use, sleep }) => { ... }))` |
 | C01:150 | `ai-docs/50_http-client/10_basics#JsonPlaceholder` | package | `const getTodo = (id: number) => traced("JsonPlaceholder.getTodo", op<{ errors: JsonPlaceholderError \| ParseError }>('getTodo')(async ({ use }) => use(decode(Todo)(await use(retry(send("/to… |
 | C02:53 | `ai-docs/52_graphql/40_aliased-batching#pullRequestTitles` | core | `const titles = (numbers: readonly number[]) => traced('pullRequestTitles', op<…>('titles')(async ({ use }) => { const rs = await use(all(numbers.map((n) => getPullRequest({ owner, name, nu… |
-| C08:582 | `Channel#withSpan` | package | `@better-effect/otel` `traced(name, op)` around the op that consumes the stream |
+| C08:582 | `Channel#withSpan` | package | `@better-effect/opentelemetry` `traced(name, op)` around the op that consumes the stream |
 | C08:1055 | `Effect` | core | `@better-effect/core`: `Op`, `op`, `use`, `fail`, `recover`, `mapError`, `map`, `tap`, `orElse`, `provide`, `scope`/`spawn`, `all`, `race`, `timeout`, `settle`, `resource`, `airlock`, `run`… |
-| C08:1242 | `Effect#withSpan` | package | `traced('charge', sub)` from `@better-effect/otel` |
-| C08:1243 | `Effect#withSpanScoped` | package | `traced('charge', sub)` from `@better-effect/otel` |
+| C08:1242 | `Effect#withSpan` | package | `traced('charge', sub)` from `@better-effect/opentelemetry` |
+| C08:1243 | `Effect#withSpanScoped` | package | `traced('charge', sub)` from `@better-effect/opentelemetry` |
 | C08:1268 | `Effect#fnUntraced` | core | `const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>('loadUser')(async ({ deps }) => { … })`; add `traced('loadUser', …)` for a span |
 | C08:1269 | `Effect#fn` | core | `const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>('loadUser')(async ({ deps }) => { … })`; add `traced('loadUser', …)` for a span |
-| C08:1283 | `Effect#withLogSpan` | package | `traced('step', sub)` from `@better-effect/otel` |
-| C09:8 | `ErrorReporter#report` | package | `traced('charge', charge)` from `@better-effect/otel` records the failure tag or defect on the span; by hand: `if (r.kind !== 'ok') deps.report(r.error)` |
+| C08:1283 | `Effect#withLogSpan` | package | `traced('step', sub)` from `@better-effect/opentelemetry` |
+| C09:8 | `ErrorReporter#report` | package | `traced('charge', charge)` from `@better-effect/opentelemetry` records the failure tag or defect on the span; by hand: `if (r.kind !== 'ok') deps.report(r.error)` |
 | C11:149 | `RequestResolver#withSpan` | package | `batch((ids, signal) => run(traced("users.batch", loadUsers(ids)), deps, { signal }))` |
 | C11:317 | `Semaphore#withPermitsTraced` | package | `traced("db.permit", acquire)` around the acquire only, then run the body outside that span |
 | C12:581 | `Stream#withSpan` | package | `traced("import.users", consume)` |
@@ -9311,7 +9405,7 @@ Generated from the conversion ledgers (`ledger/conv-*.jsonl`): every row whose d
 | Ledger row | Upstream export | Disposition now | Question | With the recommended answer |
 |---|---|---|---|---|
 | C12:88 | `Tracer#SpanOptions` | open | ⚑ D-42 / Q-C12-02 | `package`: `traced(name, op, { kind, attributes, links })` |
-| C24:59 | `observability/OtlpTracer#ScopeSpan` | open | ⚑ D-42 / Q-C24-03 | `package`: scope `@better-effect/otel` + version by default; `{ tracer }` overrides |
+| C24:59 | `observability/OtlpTracer#ScopeSpan` | open | ⚑ D-42 / Q-C24-03 | `package`: scope `@better-effect/opentelemetry` + version by default; `{ tracer }` overrides |
 | C40:36 | `opentelemetry/OtelTracer#withSpanContext` | open | ⚑ D-42 / Q-C40-01 | `package`: `traced(name, op, { parent: spanContext })`; `context.with(…)` keeps working |
 | C24:17 | `observability/OtlpExporter#Flusher` | open | ⚑ D-25 / Q-C24-01 (user-owned) | `standard`: `sdk.shutdown()` / `forceFlush()` in the exit hook of the process-main recipe R-15; nothing exported here |
 | C24:14 | `observability/Otlp#layerJson` | open | ⚑ D-44 / Q-C24-02 | `standard`: OTLP HTTP exporter; per-runtime recipe on "Observability with OpenTelemetry" |
@@ -9338,17 +9432,17 @@ Rows of the same upstream areas that need nothing from this package (counts by d
 
 | ⚑ | Question | Answer used in this spec | If the user decides otherwise |
 |---|---|---|---|
-| D-42 / Q-C12-02, Q-C24-03, Q-C40-01, Q-C40-02, Q-U-P02-19, -20, -21 | `traced` options, propagation, scope, status | `traced(name, op, { kind, attributes, links, root, parent, tracer, expected })`; span on the op context and in the OpenTelemetry context; scope `@better-effect/otel` + version; abort = unset + attribute; failure = ERROR + `error.type` unless `expected` | (b) name only: `TracedOptions` goes; remote parents, client spans and links are written with `tracer.startActiveSpan` by hand; S-otel-03/-06/-09 shrink. (c) OpenTelemetry context only: the `RunContext` merge goes and nesting breaks without a context manager (S-otel-04 step 3, S-otel-11) |
+| D-42 / Q-C12-02, Q-C24-03, Q-C40-01, Q-C40-02, Q-U-P02-19, -20, -21 | `traced` options, propagation, scope, status | `traced(name, op, { kind, attributes, links, root, parent, tracer, expected })`; span on the op context and in the OpenTelemetry context; scope `@better-effect/opentelemetry` + version; abort = unset + attribute; failure = ERROR + `error.type` unless `expected` | (b) name only: `TracedOptions` goes; remote parents, client spans and links are written with `tracer.startActiveSpan` by hand; S-otel-03/-06/-09 shrink. (c) OpenTelemetry context only: the `RunContext` merge goes and nesting breaks without a context manager (S-otel-04 step 3, S-otel-11) |
 | D-43 / Q-C10-01, Q-U-P02-17, -18, Q-U-P05-04, Q-B-coreother03-02 | Metrics for ops | None; spans only; recipe (§6 ex. 4) | (b) `traced(…, { metrics: true })`: one option and a meter dependency; (c) automatic metrics: hidden cost (QG-09) |
 | D-41 / Q-C09-06, Q-U-P02-14, -15, -16 | Logger | None here; declared dep or OpenTelemetry Logs | (c) a `Log` type and `otelLog()` here: +2 exports |
 | D-25 / Q-C24-01 (user-owned; package part closed by DL-05) | Who flushes | The app in the exit hook of the process-main recipe R-15; the Lambda and Workers recipes per invocation | A flush helper here: +1 export (`flushAll(providers)`, Q-B-misc01-03) |
 | D-44 / Q-C24-02 | Fetch-only runtimes | Native runtime tracing, else the unified trace SDK with an OTLP HTTP exporter flushed per invocation | No change in this package (setup only) |
-| D-35 / Q-C09-02 | Telemetry metadata on `Tagged` | None; the policy is `expected` on `traced` | Static metadata on failure classes: `expected` becomes optional sugar |
+| D-35 / Q-C09-02 | Telemetry metadata on `NamedError` | None; the policy is `expected` on `traced` | Static metadata on failure classes: `expected` becomes optional sugar |
 | D-38 / Q-P06-01 | Ops run in the caller's async context | Relied on by S-otel-04/-05 (core S-core-57) | Without it, only the carried span nests; `context.active()` parenting of plain `run` calls (B-traced-misc02-05) fails |
 | D-04 / Q-P01-06 (decided 30 Nov, DL-59) | Endings that lost (`errors`) | One `exception` event each (S-otel-10) | No `errors`: one event only |
 | D-11 / Q-P03-04 (user-owned) | Run clock | Span timestamps from the run's clock when one is given (S-otel-08) | No change to the API; S-otel-08 drops |
 | D-36 / Q-U-P02-13 | Types count toward budgets? | No | 7 named things instead of 1 |
-| D-26 / Q-C40-04 (user-owned) | Export style | Flat root export plus `@better-effect/otel/traced` | Namespace object: every import changes |
+| D-26 / Q-C40-04 (user-owned) | Export style | Flat root export plus `@better-effect/opentelemetry/traced` | Namespace object: every import changes |
 | D-13 (**decided 29 Nov evening, DL-36**) | Runtime floor | Node ≥ 24 | — (decided) |
 | D-40 / Q-C09-05 | `wire` build spans | Opt-in `trace` option in wire; spans made with `traced` (S-otel-14) | Off entirely: S-otel-14 and B-Layer-coreconc02-11 go |
 
@@ -9383,7 +9477,7 @@ Batch questions used that R5 does not cover:
 | core (closed) | Unknown `RunContext` fields reach `timeout`'s fallback and every combinator (core.d.ts says "passed down unchanged") | S-otel-04 step 3 |
 | core | Done in the consistency pass (29 Nov): every example imports the real `otel.d.ts`; `phase2/api/stubs/` is gone. `traced` is op-generic (`traced<O extends AnyOp>`), like schedule's `retry`, so an inline generic op infers | consistency |
 | cache | `memo` / `batch` loaders started by the first caller should run with that caller's extra `RunContext` fields (or in its async context), so B-Cache-coreconc01-24 and B-Request-coreother04-24 hold without a context manager. `cache.examples.ts` example 4 calls `run(traced(…), deps, { signal })` inside the loader, which parents only through `context.active()` | S-otel-04 |
-| wire | `WireOptions.trace` (opt-in build spans) makes its spans with `traced` (optional peer `@better-effect/otel`) | S-otel-14 |
+| wire | `WireOptions.trace` (opt-in build spans) makes its spans with `traced` (optional peer `@better-effect/opentelemetry`) | S-otel-14 |
 | schedule | Attempt numbers on spans (Q-API-otel-03); `onAttempt` is the hook the recipe uses | G2 RT-03 |
 | process-main recipe R-15 (was adapter-node) | exit hook, exit deadline (Q-B-misc01-02) | S-otel-15 |
 | recipes (hono, fastify, orpc, lambda, workers) | Run the op inside the extracted context or pass `parent`; route template and URL redaction before `attributes` | S-otel-04, S-otel-06 |
@@ -9391,7 +9485,7 @@ Batch questions used that R5 does not cover:
 
 ### 8.4 Ledger rows to reconcile
 
-- **C09:805** `index#Version` (`package`): target says "`@better-effect/otel` sets the ST-42 version attribute". With ⚑ D-42 the version is the instrumentation scope version of `traced` spans (S-otel-03), not a span attribute. Reword the target; disposition stays `package`.
+- **C09:805** `index#Version` (`package`): target says "`@better-effect/opentelemetry` sets the ST-42 version attribute". With ⚑ D-42 the version is the instrumentation scope version of `traced` spans (S-otel-03), not a span attribute. Reword the target; disposition stays `package`.
 - **C12:88** `Tracer#SpanOptions`, **C24:59** `OtlpTracer#ScopeSpan`, **C40:36** `OtelTracer#withSpanContext` (`open`): become `package` once D-42 is confirmed (table above).
 - **C24:17** `OtlpExporter#Flusher` (`open`): becomes `standard` once D-25 is confirmed; the target already shows `sdk.shutdown()`.
 - **C10:114**, **C10:116** `Metric#enableRuntimeMetrics*` (`open`): become `not-needed` / `standard` once D-43 is confirmed.
@@ -9413,19 +9507,24 @@ Batch questions used that R5 does not cover:
 
 ## Self-check (APISPEC.md)
 
-- Ledger rows (disposition core / package / new-in-be / adapter) whose target names `@better-effect/otel` or uses its exports: 18; in §7.1: 18; missing: 0. Open rows resolved by a ⚑ answer: 9 (§7.2).
+- Ledger rows (disposition core / package / new-in-be / adapter) whose target names `@better-effect/opentelemetry` or uses its exports: 18; in §7.1: 18; missing: 0. Open rows resolved by a ⚑ answer: 9 (§7.2).
 - Behaviour rows with `beTarget` in this package (kind spec or open): 37; cited by an S-otel rule: 37; listed in "Not covered": 0; missing: 0. Rules: 15. Statements cited that have another first target: none.
 - Runtime exports: 1 (`traced`). Type-only exports: 6 (`TracedAttributes`, `TracedLink`, `TracedBaseOptions`, `TracedRootOptions`, `TracedChildOptions`, `TracedOptions`).
-- `tsc -p phase2/scripts/consistency/tc/otel-test.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files otel.d.ts test.d.ts otel-test.typetest.ts otel-test.examples.ts; real valibot 1.5.0, `schema.d.ts` and `@opentelemetry/api` 1.10.0 through paths; all packages together: `node phase2/scripts/consistency/check-all.mjs`): Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures (shared file): 16.
+- `tsc -p phase2/scripts/consistency/tc/otel-test.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files otel.d.ts test.d.ts otel-test.typetest.ts otel-test.examples.ts; real valibot 1.5.0, `schema.d.ts` and `@opentelemetry/api` 1.10.0 through paths; all packages together: `node phase2/scripts/consistency/check-all.mjs`): Version 5.9.3: FAIL
+otel-test.examples.ts(11,20): error TS2307: Cannot find module 'zod/mini' or its corresponding type declarations.
+; Version 7.0.2: FAIL
+otel-test.examples.ts(11,20): error TS2307: Cannot find module 'zod/mini' or its corresponding type declarations.
+. `@ts-expect-error` fixtures (shared file): 16.
 - Scope check: `grep -rn` for the retired short scope (at-sign, `be`, slash) over `otel.md`, `otel.d.ts`, `otel-test.typetest.ts`, `otel-test.examples.ts`: 0 hits.
 
-<!-- FILE: phase2/api/schedule.md -->
+---
+<!-- file: phase2/api/schedule.md -->
 
 # API spec: `@better-effect/schedule`
 
 Draft 2026-11-29. Phase 2 step 2 (APISPEC.md). Built by `phase2/scripts/api-schedcache/build.mjs` from this template, the conversion ledgers and the behaviour ledgers. Declarations: `phase2/api/schedule.d.ts`. Type fixtures: `phase2/api/schedule.typetest.ts`. Examples: `phase2/api/schedule.examples.ts`.
 
-**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. Decided by the user (29 Nov 2026) and used as decided: npm scope `@better-effect/*` (D-17 scope part). Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): children still running when a scope body returns are aborted, then awaited; `onExit: 'join'` is opt-in; lint `explicit-scope-exit` requires every `scope` call to state `onExit`; core scopes register no cleanup. Also decided on 29 Nov evening and applied in the propagation pass: `run` never rejects and resolves to ok, failure, defect or aborted, a defect keeping its original error object (DL-27; the throwing runner is removed); a promise-returning call comes into an op through `airlock` only (DL-29; the promise-lifting helper is removed); `wire` is lazy, builds independent deps in parallel and has typed build failures (DL-32); retry defaults match Effect (DL-33); the one-shot cell is removed from `@better-effect/sync` (DL-34, `Promise.withResolvers()`); no adapter packages, recipes instead (DL-05); Node ≥ 24 (DL-36, D-13 closed); MIT (DL-38, D-18 closed); umbrella package `@better-effect/kit` (DL-30); the codemod is the engine of `@better-effect/cli` (DL-31). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Not decided, kept open:** Q-P3-02, Q-P3-04 (lint rule names), Q-P3-05, Q-P3-07, Q-P3-13 to Q-P3-15, Q-P3-17, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-38 (MoSCoW tiers), the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). For this package the decided item is **DL-33, retry defaults match Effect**: `times` counts extra tries; no wait unless `delay` or `policy` is given (PT-20 backoff is opt-in); a `Retry-After` hint is honoured; waits are whole milliseconds; lint `no-instant-network-retry` (warning). Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through). Questions this spec had to add are numbered Q-API-schedule-nn and listed in §8. The design docs (G1–G6, D1) were not edited, and neither was `core.d.ts` (needs from core are listed in §8.4).
+**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. Decided by the user (29 Nov 2026) and used as decided: npm scope `@better-effect/*` (D-17 scope part). Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): children still running when a scope body returns are aborted, then awaited; `onExit: 'join'` is opt-in; lint `explicit-scope-exit` requires every `scope` call to state `onExit`; core scopes register no cleanup. Also decided on 29 Nov evening and applied in the propagation pass: `run` never rejects and resolves to ok, failure, defect or aborted, a defect keeping its original error object (DL-27; the throwing runner is removed); a promise-returning call comes into an op through `airlock` only (DL-29; the promise-lifting helper is removed); `wire` is lazy, builds independent deps in parallel and has typed build failures (DL-32); retry defaults match Effect (DL-33); the one-shot cell is removed from `@better-effect/sync` (DL-34, `Promise.withResolvers()`); no packages that depend on a library, recipes instead (DL-05); Node ≥ 24 (DL-36, D-13 closed); MIT (DL-38, D-18 closed); umbrella package `@better-effect/kit` (DL-30); the codemod is the engine of `@better-effect/cli` (DL-31). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Decided 30 Nov afternoon (DL-65 to DL-80):** lint rule names and severities (DL-65, DL-78), core export cap (DL-79), MoSCoW tiers (DL-77), `keyed` `eager` keys (DL-67), one span per named op (DL-68), test ids in test titles (DL-69), D-61 closed (DL-76), own circuit breaker in `@better-effect/schedule` (DL-73). **Not decided, kept open:** Q-P3-02, Q-P3-13 to Q-P3-15, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-47, the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). For this package the decided item is **DL-33, retry defaults match Effect**: `times` counts extra tries; no wait unless `delay` or `policy` is given (PT-20 backoff is opt-in); a `Retry-After` hint is honoured; waits are whole milliseconds; lint `no-instant-network-retry` (warning). Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through). Questions this spec had to add are numbered Q-API-schedule-nn and listed in §8. The design docs (G1–G6, D1) were not edited, and neither was `core.d.ts` (needs from core are listed in §8.4).
 
 Clean room (C-05, ST-46): every statement is written in our own words from the better-effect design docs, the conversion ledgers and the behaviour spec. No upstream code or doc text is used.
 
@@ -9455,7 +9554,7 @@ A policy is a plain function `(info) => delayMs | undefined` (CONVENTIONS "polic
 | Rate limiter | Recipe: an in-process limiter (`p-limit`, `bottleneck`, both MIT) or a shared limiter library; docs-defined tag `RateLimitExceeded { key, retryAfterMs }` | ⚑ D-22 / Q-C22-03 |
 | `Retry-After` parsing | Recipe `parseRetryAfter(value, nowMs)` in the HTTP client recipe R-05 (`airlocks/http.ts`): it puts the hint, in ms, on the typed failure as `retryAfterMs`. Honouring it is this package's job (S-schedule-04, `retryAfter` option, DL-33) | ⚑ D-55; parsing stays recipe content; the field name is ⚑ Q-API-schedule-08 |
 | Attempt number inside the op body | Not exposed; pass it through a closure; durable engines expose their own | ⚑ D-12 / Q-C31-02 |
-| Spans per attempt | `@better-effect/otel` `traced('name', op)` placed inside `retry` | ⚑ Q-API-schedule-03 |
+| Spans per attempt | `@better-effect/opentelemetry` `traced('name', op)` placed inside `retry` | ⚑ Q-API-schedule-03 |
 | Stream-level retry that keeps already-yielded items | Generator recipe on "Streams" | Q-B-coreconc04-09 |
 | Durable retries across process restarts | A durable engine (Temporal, Inngest, Cloudflare Workflows) | C31 out-of-scope |
 
@@ -9483,7 +9582,7 @@ flowchart TD
 
 ## 2. Public surface
 
-### 2.1 Exports (7 runtime, 16 type-only)
+### 2.1 Exports (12 runtime, 19 type-only)
 
 | Export | Kind | Contract | Stability (CC-11) | Upstream rows it replaces | S rules | B-ids |
 |---|---|---|---|---|---|---|
@@ -9493,7 +9592,7 @@ flowchart TD
 | `exponential` | function | `base * factor ** (attempt - 1)`, capped at `maxDelay`; never stops by itself | stable | 11 (C01:114, C01:122, C01:123, C01:150, C08:1147, C09:759, … (+5)) | S-schedule-05 | 3 |
 | `jitter` | function | Full jitter over a policy: delay `d` becomes a draw in `[0, d)` from `info.random()` | stable | 5 (C01:114, C01:115, C09:759, C11:220, C11:249) | S-schedule-05 | 3 |
 | `maxElapsed` | function | Stops when `elapsed` exceeds the limit (inclusive at the limit) | stable | 4 (C09:759, C11:220, C11:242, C11:254) | S-schedule-05 | 3 |
-| `StepUnavailable` | class (Tagged) | Failure of a `fallback` step whose deps factory rejected and no later step succeeded | beta | 0 | S-schedule-15 | 1 |
+| `StepUnavailable` | class (NamedError) | Failure of a `fallback` step whose deps factory rejected and no later step succeeded | beta | 0 | S-schedule-15 | 1 |
 | `Policy` | type | `(info) => delayMs \| undefined`, generic in the op's failure and value | stable | 14 (C01:118, C07:46, C08:493, C08:518, C11:221, C11:231, … (+8)) | S-schedule-03 | 3 |
 | `PolicyInfo` | type | `{ attempt, elapsed, startedAt, error?, value?, random() }` | stable | 2 (C11:222, C11:223) | S-schedule-03 | 3 |
 | `ExponentialOptions` | type | `{ base, factor?, maxDelay? }` | stable | 0 | S-schedule-05 | 3 |
@@ -9516,11 +9615,11 @@ Every row of the conversion ledgers that this package replaces is listed in §7 
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
-| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; QG-01 budgets core only) | 7 | within budget, 5 to spare |
-| Type-only exports | not counted (as ⚑ D-36 for core) | 16 | — |
+| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; QG-01 budgets core only) | 12 | within budget, 0 to spare |
+| Type-only exports | not counted (as ⚑ D-36 for core) | 19 | — |
 | Size | no budget for S2 packages (QG-08 covers core) | not measurable from a spec | open until implemented |
 
-- Runtime list: `exponential`, `jitter`, `maxElapsed`, `retry`, `repeat`, `StepUnavailable`, `fallback`.
+- Runtime list: `exponential`, `jitter`, `maxElapsed`, `retry`, `repeat`, `StepUnavailable`, `fallback`, `BREAKER_DEFAULTS`, `CircuitOpen`, `breaker`, `RateLimitExceeded`, `limiter`.
 - Each function has its own subpath (`@better-effect/schedule/exponential`, ⚑ D-26), so an app pays only for what it imports.
 
 ## 3. Signatures
@@ -9545,11 +9644,14 @@ The declarations below are `phase2/api/schedule.d.ts` verbatim. They import `Op`
  * wait around a network call.
  *
  * Pass 4, 30 Nov 2026: `retry` and `fallback` check the `Idempotent` marker of core (DL-48):
- * an op that can fail with `Timeout` and is not marked `idempotent(…)` is a compile error.
+ * an op that can fail with `TimeoutError` and is not marked `idempotent(…)` is a compile error.
  * Failures are matched by `name` (DL-58).
- * Not shipped (⚑ D-22): cron policies, circuit breaker, rate limiter (recipes on "Retry and repeat").
+ * Not shipped (D-22): cron policies (platform scheduler plus a cron library).
+ * Decided 30 Nov (DL-73, DL-81): a small clean-room circuit breaker and a rate limiter ship in this
+ * package. Their API was decided 1 Dec (DL-101, Q-API-schedule-11), with breaker defaults (DL-89)
+ * and a flat limiter error (DL-86); they are declared in section 9 below.
  */
-import type { AnyOp, Deps, ErrorOf, Op, Intersect, TagOf, TaggedError, ValueOf, Idempotent } from "./core.js";
+import type { AnyOp, Deps, ErrorOf, Op, Intersect, TagOf, NamedError, ValueOf, Idempotent } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Policies: plain functions of the decision info
@@ -9650,19 +9752,19 @@ export type AttemptEvent<A, E> =
 
 /**
  * Compile-time guard of `retry` and `fallback` (DL-48; G6 QS-45). When the op's failures include
- * core's `Timeout`, a run that timed out may still be in progress on the other side, so running
+ * core's `TimeoutError`, a run that timed out may still be in progress on the other side, so running
  * it again is only safe for an op marked with `idempotent(…)`. The guard then requires the
  * marker: without it the call needs one more argument, named `markTheOpIdempotent`, that no
  * value can fill (the pattern `recover` uses for unknown keys), so the compiler reports
  * "Expected 3 arguments" and names it.
  * Fixes: wrap the op that is retried, `retry(idempotent(timeout(x, ms)))`, when the call is safe
- * to repeat (a read, or a write with an idempotency key, PT-34); or take `Timeout` out of the
- * failures first, `retry(recover(timeout(x, ms), { Timeout: … }))`; or put the `timeout` outside
+ * to repeat (a read, or a write with an idempotency key, PT-34); or take `TimeoutError` out of the
+ * failures first, `retry(recover(timeout(x, ms), { TimeoutError: … }))`; or put the `timeout` outside
  * the `retry`.
  */
 export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
   ? [] // failure type `any` (also the state of an inline generic op during inference): no check
-  : [Extract<ErrorOf<O>, { readonly name: "Timeout" }>] extends [never]
+  : [Extract<ErrorOf<O>, { readonly name: "TimeoutError" }>] extends [never]
     ? []
     : O extends Idempotent
       ? []
@@ -9720,14 +9822,14 @@ export type RetryOptions<A, E> = Spacing<E, A> & {
  *   `delay` or `policy` around an op that calls the network.
  * - A `Retry-After` hint on the failure is honoured (`retryAfter` option).
  * - Ends with the outcome of the last run. Defects are never retried; an abort ends at once.
- * - Idempotency (DL-48): an op whose failures include `Timeout` must carry the `Idempotent`
+ * - Idempotency (DL-48): an op whose failures include `TimeoutError` must carry the `Idempotent`
  *   marker (`RetrySafe`), otherwise the call does not compile.
  * - Waits on the run's clock (`sleep`) and its signal (⚑ D-11).
  * - Options are checked against the op: the type parameter is the op itself (`O`), and the
  *   options are typed from `ValueOf<O>` / `ErrorOf<O>`, so the op alone fixes the types. A
  *   policy typed for fewer failures than the op can produce is a compile error on the policy,
  *   not on the op. This form also infers when the op is built inline by a generic factory,
- *   `retry(transaction(body), { retryOnError: isTransient })` (consistency pass, 29 Nov: the
+ *   `retry(transaction(body), { retryOnError: ["Deadlock", "SerializationFailure"] })` (DL-92) (consistency pass, 29 Nov: the
  *   earlier `<A, E, R>` + `NoInfer` form failed there on tsc 5.9.3 and 7.0.2, Q-API-sql-14,
  *   Q-API-ai-12; typetest fixture "inline generic op").
  */
@@ -9771,7 +9873,7 @@ export declare function repeat<O extends AnyOp>(op: O, options?: RepeatOptions<V
  * `step` is the step index; `cause` is the rejection value (same reference).
  * ⚑ D-52 / Q-B-coreother02-08 (a failed factory is a failed attempt), Q-API-schedule-06 (this tag).
  */
-export declare class StepUnavailable extends Error implements TaggedError<"StepUnavailable"> {
+export declare class StepUnavailable extends Error implements NamedError<"StepUnavailable"> {
   constructor(fields: { readonly step: number; readonly cause: unknown });
   readonly name: "StepUnavailable";
   readonly step: number;
@@ -9835,14 +9937,107 @@ export declare function fallback<
   options?: FallbackOptions<ValueOf<O>, ErrorOf<O>>,
   ...idempotency: RetrySafe<O>
 ): Op<ValueOf<O>, ErrorOf<O> | FactoryFailure<S>, Omit<Deps<O>, ProvidedByAll<S>>>;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 9. Circuit breaker and rate limiter (DL-73, DL-81; API DL-101, defaults DL-89, error DL-86)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Shared state of breakers and limiters (and of memo, DL-112): `get` / `set` by key, per-key
+ * prefix chosen by the caller. The default is in memory; the Redis recipe package
+ * (`@better-effect/redis`, node-redis on Node, DL-86) provides the shared one (DL-82).
+ */
+export interface StateStore {
+  get(key: string, signal?: AbortSignal): Promise<string | undefined>;
+  set(key: string, value: string, options?: { readonly ttlMs?: number; readonly signal?: AbortSignal }): Promise<void>;
+}
+
+/** Named defaults of the breaker (CC-15). Decided 1 Dec (DL-89, Q-CB-02); migration writes Effect's explicit values. */
+export declare const BREAKER_DEFAULTS: {
+  /** Consecutive failures that open the breaker. */
+  readonly failureThreshold: 5;
+  /** Ms the breaker stays open before a half-open trial. */
+  readonly openMs: 30000;
+  /** Calls let through while half-open. */
+  readonly halfOpenTrials: 1;
+};
+
+/** Options of `breaker` (DL-101). Every field has a named default; durations are ms numbers (DL-111). */
+export interface BreakerOptions<K extends string = string> {
+  readonly failureThreshold?: number;
+  readonly openMs?: number;
+  readonly halfOpenTrials?: number;
+  /** One breaker state per key; default: one shared state. */
+  readonly key?: K;
+  /** Default: in memory. */
+  readonly store?: StateStore;
+}
+
+/** The failure a breaker adds while open: flat, `name` `CircuitOpen` (DL-101). */
+export declare class CircuitOpen extends Error implements NamedError<"CircuitOpen"> {
+  constructor(fields: { readonly key: string; readonly retryAfterMs: number });
+  readonly name: "CircuitOpen";
+  readonly key: string;
+  readonly retryAfterMs: number;
+  toJSON(): { readonly name: "CircuitOpen"; readonly [field: string]: unknown };
+}
+
+/**
+ * Wraps an op in a circuit breaker: `breaker({ failureThreshold, openMs, halfOpenTrials, key, store })(op)`.
+ * Closed → open after `failureThreshold` consecutive typed failures or defects; open → fails at
+ * once with `CircuitOpen` until `openMs` passed; half-open → `halfOpenTrials` calls decide.
+ * Aborts do not count. One breaker library per project: lint `no-mixed-breakers` (DL-95).
+ */
+export declare function breaker(options?: BreakerOptions): <O extends AnyOp>(op: O) => Op<ValueOf<O>, ErrorOf<O> | CircuitOpen, Deps<O>>;
+
+/** Options of `limiter` (DL-101). Token bucket by default (DL-81). */
+export interface LimiterOptions {
+  /** Calls allowed per window. */
+  readonly limit: number;
+  /** Window length in ms. */
+  readonly windowMs: number;
+  /** One budget per key; default: one shared budget. */
+  readonly key?: string;
+  /** Default: in memory. */
+  readonly store?: StateStore;
+  /**
+   * Counting algorithm. Default `"token-bucket"` (DL-81). Code migrated from Effect is written
+   * with `"fixed-window"`, Effect's default, marked `@deprecated` (DL-121, DV-40).
+   */
+  readonly algorithm?: "token-bucket" | "fixed-window";
+  /** Opt-in: wait for a slot (stopped by the signal) instead of failing at once. */
+  readonly wait?: boolean;
+}
+
+/**
+ * The failure a limiter adds when a key is over its limit: flat, no outer wrapper
+ * (DL-86, Q-RL-02, DV-41). The codemod rewrites reads of Effect's inner fields.
+ */
+export declare class RateLimitExceeded extends Error implements NamedError<"RateLimitExceeded"> {
+  constructor(fields: { readonly key: string; readonly retryAfterMs: number; readonly limit: number; readonly remaining: number });
+  readonly name: "RateLimitExceeded";
+  readonly key: string;
+  readonly retryAfterMs: number;
+  readonly limit: number;
+  readonly remaining: number;
+  toJSON(): { readonly name: "RateLimitExceeded"; readonly [field: string]: unknown };
+}
+
+/**
+ * Wraps an op in a rate limiter: `limiter({ limit, windowMs })(op)`. Over the limit it fails at
+ * once with `RateLimitExceeded` (DL-81); `wait: true` waits instead. Adaptive limiting from
+ * HTTP 429 + `Retry-After` is a recipe, not this function (DL-86, Q-RL-03).
+ * One limiter library per project: lint `no-mixed-rate-limiters` (DL-88).
+ */
+export declare function limiter(options: LimiterOptions): <O extends AnyOp>(op: O) => Op<ValueOf<O>, ErrorOf<O> | RateLimitExceeded, Deps<O>>;
 ```
 
 ### Compile-time guarantees pinned by fixtures
 
-`schedule.typetest.ts` holds 13 `@ts-expect-error` fixtures. Each line must stay an error:
+`schedule.typetest.ts` holds 14 `@ts-expect-error` fixtures. Each line must stay an error:
 
-- `retryOnError` accepts only failure names of the op's failure union (`"Timeout"` on an op that cannot time out is an error).
-- Idempotency is a type (DL-48; G6 QS-45): `retry` and `fallback` around an op whose failures include core's `Timeout` compile only when the op carries the `Idempotent` marker (`idempotent(op)`). The error reads "Expected 3 arguments" and names the missing argument `markTheOpIdempotent`. Handling `Timeout` first (`recover`), or putting `timeout` outside `retry`, needs no marker.
+- `retryOnError` accepts only failure names of the op's failure union (`"TimeoutError"` on an op that cannot time out is an error).
+- Idempotency is a type (DL-48; G6 QS-45): `retry` and `fallback` around an op whose failures include core's `TimeoutError` compile only when the op carries the `Idempotent` marker (`idempotent(op)`). The error reads "Expected 3 arguments" and names the missing argument `markTheOpIdempotent`. Handling `TimeoutError` first (`recover`), or putting `timeout` outside `retry`, needs no marker.
 - A policy is typed by the op: `info.error` is `E | undefined`, `info.value` is `A | undefined` (⚑ D-52 / Q-P03-06). A typo in a field of the failure is a compile error, and a policy written for fewer failures than the op produces is rejected (the type parameter is the op itself, `retry<O extends AnyOp>`, and the options are typed from `ValueOf<O>` / `ErrorOf<O>`, so the error lands on the policy, not on the op). The same form makes `retry(transaction(body), { retryOnError: isTransient })` infer when the op is built inline by a generic factory (consistency pass, 29 Nov; the earlier `<A, E, R>` + `NoInfer` signature fixed `A`, `E`, `R` to `unknown` there on tsc 5.9.3 and 7.0.2, reported as Q-API-sql-14 and Q-API-ai-12; fixture "inline generic op" in `schedule.typetest.ts`). `repeat` and `fallback` use the same form.
 - `delay` and `policy` are exclusive.
 - `repeat` policies never see a failure (`E` is `never` in `RepeatOptions`).
@@ -9866,7 +10061,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 ### What is retried
 
 - **S-schedule-06** A typed failure is retryable when `retryOnError` matches it: a failure name, a list of names, or a predicate `(error) => boolean | Promise<boolean>`. Without `retryOnError`, every typed failure is retryable. The options are typed from the op (`retry<O extends AnyOp>`), so tags and predicates are checked against the op's failures also when the op is built inline by a generic factory (§2, fixture "inline generic op"). A successful value is treated as a failed run when `retryIf(value)` returns true (R3 B-01); when the retries are used up, that last value is the result (`ok`), not a failure. Predicates may be synchronous or return a promise; a predicate that throws or rejects ends the loop at once as a defect with the thrown value (DL-27). B-ids: B-Effect-coreconc01-40 (re-based), B-Effect-coreconc01-42.
-- **S-schedule-21** **Idempotency guard (DL-48).** `retry(op, …)` and `fallback(op, …)` are compile errors when `op` can fail with core's `Timeout` and does not carry the `Idempotent` marker: a run that timed out may still be in progress on the other side, so running it again is safe only when the author says so with `idempotent(op)` (a read, or a write with an idempotency key, PT-34). `timeout` keeps the marker, so `retry(timeout(idempotent(charge), 2_000))` compiles and `retry(timeout(charge, 2_000))` does not. At run time the marker changes nothing: it is a type-level promise. Code migrated from Effect that retried after a timeout is marked by the engine and listed in the report for review (DV-38). No behaviour statement yet (new in pass 4); fixtures in `schedule.typetest.ts`.
+- **S-schedule-21** **Idempotency guard (DL-48).** `retry(op, …)` and `fallback(op, …)` are compile errors when `op` can fail with core's `TimeoutError` and does not carry the `Idempotent` marker: a run that timed out may still be in progress on the other side, so running it again is safe only when the author says so with `idempotent(op)` (a read, or a write with an idempotency key, PT-34). `timeout` keeps the marker, so `retry(timeout(idempotent(charge), 2_000))` compiles and `retry(timeout(charge, 2_000))` does not. At run time the marker changes nothing: it is a type-level promise. Code migrated from Effect that retried after a timeout is marked by the engine and listed in the report for review (DV-38). No behaviour statement yet (new in pass 4); fixtures in `schedule.typetest.ts`.
 - **S-schedule-07** Defects are never retried, and an abort is never retried: the loop ends with that outcome after the run's own cleanup. If a run ends with a typed failure and a defect together, the defect wins and the loop does not retry (precedence of core, D-04 / Q-P01-06 (decided 30 Nov, DL-59)). B-ids: B-Effect-coreconc01-38, B-ExecutionPlan-coreother02-09.
 - **S-schedule-08** Each run is a fresh call of the same op with the caller's deps and context: an op that opens and drains a stream re-opens it from the start, the previous run's `finally` / `using` cleanup has finished before the next run starts, and what a failed run gathered is discarded. Output that a failed run already pushed outside the op (for example items handed to a consumer) is not retracted. B-ids: B-Stream-coreconc04-59, B-ExecutionPlan-coreother02-10, B-ExecutionPlan-coreother02-02.
 
@@ -9892,7 +10087,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 ### Background loops
 
-- **S-schedule-17** `repeat` is how periodic work is written: the first run is immediate, then each `delay` counts from the end of the previous run. Spawned in a scope (`s.spawn(repeat(job, { delay }))`) it ends when the scope's signal aborts. With a `lazy` handle of `@better-effect/wire` (N-C09-05; an op since DL-61) the refresh loop is `repeat(asResult(flags.refresh), { delay })`: a failed refresh keeps the last good value and, because `asResult` turns the failure into a value, does not end the loop (S-schedule-09 would otherwise stop it). How `refresh` itself behaves (value swap, disposal of the old value) belongs to the `@better-effect/wire` spec. B-ids: B-Resource-coreother04-01, B-Resource-coreother04-02, B-Resource-coreother04-03, B-Resource-coreother04-04, B-Resource-coreother04-06.
+- **S-schedule-17** `repeat` is how periodic work is written: the first run is immediate, then each `delay` counts from the end of the previous run. Spawned in a scope (`group.spawn(repeat(job, { delay }))`) it ends when the scope's signal aborts. With a `lazy` handle of `@better-effect/wire` (N-C09-05; an op since DL-61) the refresh loop is `repeat(settle(flags.refresh), { delay })`: a failed refresh keeps the last good value and, because `settle` turns the failure into a value, does not end the loop (S-schedule-09 would otherwise stop it). How `refresh` itself behaves (value swap, disposal of the old value) belongs to the `@better-effect/wire` spec. B-ids: B-Resource-coreother04-01, B-Resource-coreother04-02, B-Resource-coreother04-03, B-Resource-coreother04-04, B-Resource-coreother04-06.
 
 ### Not covered (why)
 
@@ -9979,8 +10174,8 @@ Type-checked in `phase2/api/schedule.examples.ts` (imports there point at the lo
 
 ```ts
 // 1. Retry a transient failure; honour the server's hint; one span per attempt (G2 RT-03)
-class HttpStatusError extends Tagged("HttpStatusError")<{ status: number; retryAfterMs: number | undefined }> {}
-class NetworkError extends Tagged("NetworkError")<{ cause: unknown }> {}
+class HttpStatusError extends NamedError("HttpStatusError")<{ status: number; retryAfterMs: number | undefined }> {}
+class NetworkError extends NamedError("NetworkError")<{ cause: unknown }> {}
 type Charge = { id: string };
 
 declare const charge: (amount: number) => Op<Charge, HttpStatusError | NetworkError, { fetch: typeof fetch }>;
@@ -10027,7 +10222,7 @@ export const waitForJob = (id: string) =>
 
 ```ts
 // 4. Fail over between providers (N-C09-01); log every attempt through a declared logger (⚑ D-41)
-class ModelDown extends Tagged("ModelDown")<{ status: number }> {}
+class ModelDown extends NamedError("ModelDown")<{ status: number }> {}
 type Model = { complete(prompt: string, o: { signal: AbortSignal }): Promise<string> };
 type Log = { warn(message: string, data: object): void };
 declare const primary: Model;
@@ -10055,10 +10250,10 @@ export const answer = (prompt: string, log: Log) =>
 declare class FlagsUnavailable extends Error { readonly name: "FlagsUnavailable"; }
 declare const flags: Op<Record<string, boolean>, FlagsUnavailable, {}> & { readonly refresh: Op<void, FlagsUnavailable, {}> };
 declare const serve: Op<void, never, {}>;
-export const app = scope(async (s) => {
-  // asResult turns a failed refresh into a value, so one failure does not end the loop; the last good value stays
-  const refresher = s.spawn(repeat(asResult(flags.refresh), { delay: 60_000 })); // unbounded: its signal ends it
-  const server = s.spawn(serve);
+export const app = scope(async (group) => {
+  // settle turns a failed refresh into a value, so one failure does not end the loop; the last good value stays
+  const refresher = group.spawn(repeat(settle(flags.refresh), { delay: 60_000 })); // unbounded: its signal ends it
+  const server = group.spawn(serve);
   await server.done;
   refresher.abort(); // a child aborted through its handle does not fail the scope
 }, { onExit: "abort" }); // stated for lint explicit-scope-exit; 'abort' would also stop the refresher by itself (DL-28)
@@ -10212,7 +10407,8 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 |---|---|---|---|
 | Q-API-schedule-01 (**spacing part decided 29 Nov evening, DL-33: no wait by default**) | Defaults of `retry`. Decided: no spacing unless `delay` or `policy` is given; `times` = extra tries. Still open: the default number of extra tries when `times` is left out | 3 (CC-06 says every retry is bounded) | Another number changes only S-schedule-01 text; an unbounded default would contradict CC-06 |
 | Q-API-schedule-09 (new, pass 4) | How does the DL-48 guard report a missing `idempotent` marker? An intersection on the op parameter (`O & Idempotent`) broke inference for ops built inline by a generic factory (tsc 5.9.3 and 7.0.2) | A rest argument that no value can fill, named `markTheOpIdempotent` (the pattern core's `recover` uses for unknown keys); message "Expected 3 arguments" | A branded error type on the options argument; or lint only (weaker than DL-48) |
-| Q-API-schedule-10 (new, pass 4) | The guard keys on core's `Timeout` being in the op's failures. `mapError` can rename a `Timeout` and so hide it; a `timeout(…, { orElse })` has no `Timeout` at all | Accepted: lint `no-instant-network-retry` and the docs cover the renamed case; with `orElse` nothing timed out is retried as a failure | Track "was timed out" as a second marker type that only `idempotent` clears |
+| Q-API-schedule-10 (new, pass 4) | The guard keys on core's `TimeoutError` being in the op's failures. `mapError` can rename a `TimeoutError` and so hide it; a `timeout(…, { orElse })` has no `TimeoutError` at all | Accepted: lint `no-instant-network-retry` and the docs cover the renamed case; with `orElse` nothing timed out is retried as a failure | Track "was timed out" as a second marker type that only `idempotent` clears |
+| Q-API-schedule-11 (new, 30 Nov) | DL-73 ships a circuit breaker in this package. Its API is not written: the factory name (a noun per C1), the options (trip rule, open duration as a number or policy function, rejection mode), the store interface, the typed rejection error's name and fields, and the named default constants. Which shape, and do our defaults copy Effect's (Q-CB-02)? | Write the declarations in the next API pass from DL-73 and the deviations check (QS-42). | — |
 | Q-API-schedule-08 (new, propagation pass) | How `retry` finds the `Retry-After` hint that DL-33 says it honours | The option `retryAfter?: false \| ((error) => number \| undefined)`; default: the failure's own `retryAfterMs` field (the name the HTTP client recipe and the AI recipe already use); the wait is the larger of hint and spacing; no cap | A cap (`maxRetryAfter`, named default) so a hostile or broken server cannot park a caller for an hour; or no default reader (the hint is honoured only when `retryAfter` is given) |
 | Q-API-schedule-02 | `exponential({ base, factor, max })` in older snippets: is `max` a count or a delay cap? | Drop `max`; the cap is `maxDelay`, the count is `times` | Keeping `max` as a count duplicates `times` (DL-04) |
 | Q-API-schedule-03 | G2 RT-03 says `traced('charge', retry(…))` yields one span per attempt. Should `retry` create spans (an optional dependency on `@opentelemetry/api`), or is the spelling `retry(traced('charge.attempt', op))` with the parent span outside? | The latter: zero dependencies; the attempt number reaches the span through `onAttempt` if wanted; RT-03 wording to fix | `retry` gains an optional peer and reads the active span from the context (⚑ D-42) |
@@ -10231,7 +10427,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 
 - `@better-effect/core`: none required. Uses `AnyOp`, `ValueOf`, `ErrorOf`, `Deps`, `Op`, `Intersect`, `TagOf`, `TaggedError` as exported today. Since the consistency pass this package needs no `NoInfer` (the options are typed from the op type parameter); core.md states the floor (TS ≥ 5.8, C-01), and the whole set is checked with 5.9.3 and 7.0.2.
 - `@better-effect/wire` (written in parallel by another agent; `wire.d.ts` read, not edited): S-schedule-17 and example 5 use the `Lazy<T, E>` handle as declared there since pass 4 (the handle and `flags.refresh` are ops; a failed refresh ends with the build's typed failure and keeps the old value current, DL-61). App-lifetime loops would use the `background` scope of ⚑ D-05. Referenced by name only; no type import.
-- `@better-effect/otel`: example 1 uses `traced(name, op)` (the real `otel.d.ts`; `traced` is op-generic like `retry`, so both infer from an inline generic op).
+- `@better-effect/opentelemetry`: example 1 uses `traced(name, op)` (the real `otel.d.ts`; `traced` is op-generic like `retry`, so both infer from an inline generic op).
 - `@better-effect/test` (`test.d.ts`, read, not edited): `FakeClock` extends core `Clock` and its doc already says every `@better-effect/schedule` delay waits on it; a seeded random source is `seeded` there (⚑ D-53, D-09). A 0 ms `sleep` on the fake clock resolves at the next microtask, which is why the yield of S-schedule-10 does not go through the clock.
 
 ## 9. Best practices and caveats (to discuss)
@@ -10252,16 +10448,17 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 - Out-of-package statements listed (§4): 35. B-ids cited that do not exist in a behaviour ledger: 0. S rules without a B-id: 1. References to an S rule that does not exist: 0. Statements marked "(re-base)": 10.
 - Behaviour batches read (ledger present): B-ai-01, B-ai-02, B-ai-03, B-ai-04, B-core-conc-01, B-core-conc-02, B-core-conc-03, B-core-conc-04, B-core-conc-05, B-core-other-01, B-core-other-02, B-core-other-03, B-core-other-04, B-http-01, B-http-02, B-http-03, B-misc-01, B-misc-02, B-schema-01, B-schema-02, B-schema-03, B-schema-04, B-schema-05, B-schema-06.
 - S rules: **18**.
-- Runtime exports in `schedule.d.ts`: **7** (proposed budget 12). Type-only exports: 16. Surface table vs `.d.ts` mismatch: 1 (RetrySafe).
-- `tsc -p phase2/scripts/consistency/tc/schedule.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files schedule.d.ts schedule.typetest.ts schedule.examples.ts; real valibot 1.5.0 and @opentelemetry/api 1.10.0 through paths; all packages together: `node phase2/scripts/consistency/check-all.mjs`): Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 13.
+- Runtime exports in `schedule.d.ts`: **12** (proposed budget 12). Type-only exports: 19. Surface table vs `.d.ts` mismatch: 9 (BREAKER_DEFAULTS, CircuitOpen, breaker, RateLimitExceeded, limiter, RetrySafe, StateStore, BreakerOptions, LimiterOptions).
+- `tsc -p phase2/scripts/consistency/tc/schedule.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files schedule.d.ts schedule.typetest.ts schedule.examples.ts; real valibot 1.5.0 and @opentelemetry/api 1.10.0 through paths; all packages together: `node phase2/scripts/consistency/check-all.mjs`): Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 14.
 
-<!-- FILE: phase2/api/schema.md -->
+---
+<!-- file: phase2/api/schema.md -->
 
 # API spec: `@better-effect/schema`
 
 Draft 2026-11-29. Phase 2 step 2 (APISPEC.md). Generated by `phase2/scripts/api-schema/build-schema-md.mjs` from `schema.template.md`, `rules.mjs`, the conversion ledgers and the behaviour ledgers. Declarations: `phase2/api/schema.d.ts`. Type fixtures: `phase2/api/schema.typetest.ts`. Examples: `phase2/api/schema.examples.ts` (checked against real valibot 1.5.0).
 
-**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. Decisions that R5 marks as user-owned are flagged **⚑ user-owned**: D-07 (encode direction), D-10 (`decode` call shape), D-24 (failures on the wire). Questions this spec had to add are numbered Q-API-schema-nn and listed in §8. The design docs (G1–G6, D1) were not edited. Decided by the user (29 Nov 2026): the npm scope is `@better-effect/*`. Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): it does not touch this package (`decode` opens no scope). Decided on 29 Nov evening and applied in the propagation pass: `run` never rejects and resolves to ok, failure, defect or aborted (DL-27; the throwing runner is removed, tests use `expectOk(await run(x, deps))` from `@better-effect/test`); no adapter packages, recipes instead (DL-05); Node ≥ 24 (DL-36). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Not decided, kept open:** Q-P3-02, Q-P3-04 (lint rule names), Q-P3-05, Q-P3-07, Q-P3-13 to Q-P3-15, Q-P3-17, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-38 (MoSCoW tiers), the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). D-07 (encode direction) is among the user-owned ones. Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through).
+**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. Decisions that R5 marks as user-owned are flagged **⚑ user-owned**: D-07 (encode direction), D-10 (`decode` call shape), D-24 (failures on the wire). Questions this spec had to add are numbered Q-API-schema-nn and listed in §8. The design docs (G1–G6, D1) were not edited. Decided by the user (29 Nov 2026): the npm scope is `@better-effect/*`. Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): it does not touch this package (`decode` opens no scope). Decided on 29 Nov evening and applied in the propagation pass: `run` never rejects and resolves to ok, failure, defect or aborted (DL-27; the throwing runner is removed, tests use `expectOk(await run(x, deps))` from `@better-effect/test`); no packages that depend on a library, recipes instead (DL-05); Node ≥ 24 (DL-36). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Decided 30 Nov afternoon (DL-65 to DL-80):** lint rule names and severities (DL-65, DL-78), core export cap (DL-79), MoSCoW tiers (DL-77), `keyed` `eager` keys (DL-67), one span per named op (DL-68), test ids in test titles (DL-69), D-61 closed (DL-76), own circuit breaker in `@better-effect/schedule` (DL-73). **Not decided, kept open:** Q-P3-02, Q-P3-13 to Q-P3-15, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-47, the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). D-07 (encode direction) is among the user-owned ones. Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through).
 
 Clean room (C-05, ST-46): every statement is written in our own words from the better-effect design docs, the conversion ledgers, the behaviour spec and the published Standard Schema interfaces. No upstream code or doc text is used.
 
@@ -10274,9 +10471,9 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 | Area | Exports | Design source |
 |---|---|---|
 | Validation as an op | `decode(schema)(input)` → `Op<Out, ParseError, {}>` ⚑ user-owned D-10 | G1 "Schema" parity row; G2 §5.1; DL-03 |
-| The decode failure | `ParseError` (`Tagged`, `{ issues, message }`), type `Issue` ⚑ D-32 | CC-01 Errors; G1, G2 name |
+| The decode failure | `ParseError` (`NamedError`, `{ issues, message }`), type `Issue` ⚑ D-32 | CC-01 Errors; G1, G2 name |
 | Safe messages | `formatIssues(issues, { includeInput?, input? })` ⚑ D-32 | D-50 secrets reasoning; QG-10 |
-| JSON Schema out | `toJsonSchema(schema, { target, io, strict })`, a thin reader over Standard JSON Schema v1 ⚑ D-33 | Q-C11-08; recipes for OpenAPI, AI tools, MCP |
+| JSON Schema out | `jsonSchema(schema, { target, io, strict })`, a thin reader over Standard JSON Schema v1 ⚑ D-33 | Q-C11-08; recipes for OpenAPI, AI tools, MCP |
 | Structural types | `StandardSchema`, `StandardJsonSchema`, `InferInput`, `InferOutput`, `Decoder`, … | Standard Schema v1, Standard JSON Schema v1 |
 
 ### What the package does not own
@@ -10285,8 +10482,8 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 |---|---|---|
 | The schema language (objects, unions, pipes, checks, transforms, brands, defaults, messages) | The validator: valibot (`v.`), Zod 4, ArkType, any Standard Schema v1 implementation | DL-03; G1 "no lock-in" |
 | Encoding (value → wire) | An application function next to the schema: the `{ schema, encode }` pattern with a round-trip test (S-schema-30) ⚑ user-owned D-07 / Q-C08-11 | Standard Schema validates one way; a derived inverse would tie us to one validator |
-| Model variants (insert, update, JSON shapes of one entity) | `v.omit` / `v.pick` / `v.partial`, or table-first with `drizzle-valibot` (S-schema-34) ⚑ D-34 / Q-C28-01 | Standard Schema cannot enumerate keys, so no validator-neutral helper is possible |
-| Schema-backed error classes | Core `Tagged` with its fixed wire form plus a hand-written wire schema (S-schema-31) ⚑ user-owned D-24 / Q-C11-09 | One way to declare an error (DL-04) |
+| Model variants (insert, update, JSON shapes of one entity) | `z.omit` / `z.pick` / `z.partial`, or table-first with `drizzle-valibot` (S-schema-34) ⚑ D-34 / Q-C28-01 | Standard Schema cannot enumerate keys, so no validator-neutral helper is possible |
+| Schema-backed error classes | Core `NamedError` with its fixed wire form plus a hand-written wire schema (S-schema-31) ⚑ user-owned D-24 / Q-C11-09 | One way to declare an error (DL-04) |
 | Secrets in decoded values | `@better-effect/config`: `redacted`, `reveal`, `secret(schema)` ⚑ D-50 | Config owns secrets; this package only promises not to print input |
 | Configuration loading | `@better-effect/config` `config(schema, source)` (uses `Issue`, `formatIssues`) ⚑ D-51 | S3 sibling |
 | JSON Schema conversion itself, other dialects, OpenAPI documents | The validator's converter (`@valibot/to-json-schema`, Zod 4, ArkType), oRPC `OpenAPIGenerator` (`@orpc/openapi`) | D-33: no converter of our own |
@@ -10297,7 +10494,7 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 ### Use these instead (verified with `npm view`, 29 Nov 2026)
 
 - Validators: `valibot` 1.5.0 (MIT), `zod` 4.6.7 (MIT), `arktype` 2.2.10 (MIT).
-- JSON Schema from valibot: `@valibot/to-json-schema` 1.8.0 (MIT) — `toStandardJsonSchema(schema)` adds the interface `toJsonSchema` reads.
+- JSON Schema from valibot: `@valibot/to-json-schema` 1.8.0 (MIT) — `toStandardJsonSchema(schema)` adds the interface `jsonSchema` reads.
 - Checking a JSON Schema document: `ajv` 8.20.0 (MIT). OpenAPI: `@orpc/openapi` 1.16.7 (MIT).
 - Table-first model variants: `drizzle-valibot` 0.4.2 (Apache-2.0). Build-time validators: `typia` 15.5.0 (MIT).
 - Types from a JSON Schema document: `json-schema-to-typescript` 16.0.0 (MIT). Property tests: `fast-check` 4.11.0 (MIT). Time-ordered ids: `uuidv7` 1.2.1 (Apache-2.0).
@@ -10306,11 +10503,11 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 
 | Upstream habit | What you write | Why it is enough |
 |---|---|---|
-| Six result styles per direction (effect, promise, option, result, sync, exit) | `decode(S)(x)` plus `run` (four kinds, never rejects), `settle`, `asResult` | One op, the core helpers do the rest |
+| Six result styles per direction (effect, promise, option, result, sync, exit) | `decode(S)(x)` plus `run` (four kinds, never rejects), `settle` | One op, the core helpers do the rest |
 | A schema-level fallback middleware | `recover(decode(S)(x), { ParseError: () => fallback })` | Composition outside the schema (CC-08) |
-| A guard `is(schema)` | `v.is(schema, x)` from the validator, or `!('issues' in await S['~standard'].validate(x))` | The validator already has it |
-| A brand constructor that throws | The validator's own `v.parse(Port, n)` where a throw is wanted; otherwise `await run(decode(Port)(n))` and a check of the kind (in tests `expectOk(await run(decode(Port)(n)))`) | One failure path; nothing of ours throws (DL-27) |
-| Excess-property and error-collection parse options | `v.strictObject` / `v.object` / `v.looseObject`; valibot `abortEarly` in the schema | The schema is the one place (S-schema-08) |
+| A guard `is(schema)` | `z.safeParse(schema, x).success` from the validator, or `!('issues' in await S['~standard'].validate(x))` | The validator already has it |
+| A brand constructor that throws | The validator's own `z.parse(Port, n)` where a throw is wanted; otherwise `await run(decode(Port)(n))` and a check of the kind (in tests `expectOk(await run(decode(Port)(n)))`) | One failure path; nothing of ours throws (DL-27) |
+| Excess-property and error-collection parse options | `z.strictObject` / `z.object` / `z.looseObject`; valibot `abortEarly` in the schema | The schema is the one place (S-schema-08) |
 | A decoder registry, compiler and JIT | Nothing. "We compiled your interpreter" is a fine sentence for a validator to say, not for a thin bridge | S-schema-12 |
 
 ### Call flow
@@ -10325,7 +10522,7 @@ flowchart TD
   V -->|"issues"| PE["typed failure ParseError { issues: {message, path}[], message }"]
   V -->|"throws or rejects"| DF["defect: the thrown value"]
   V -->|"pending and signal aborts"| AB
-  T["toJsonSchema(schema, { target, io, strict })"] -->|"no ~standard.jsonSchema"| TE["TypeError"]
+  T["jsonSchema(schema, { target, io, strict })"] -->|"no ~standard.jsonSchema"| TE["TypeError"]
   T -->|"jsonSchema[io]({ target, libraryOptions })"| C{"converter"}
   C -->|"document"| J["fresh JSON-safe copy with $schema; strict closes objects"]
   C -->|"throws, default"| P["{ $schema } (permissive) and onDegrade(error)"]
@@ -10336,48 +10533,48 @@ flowchart TD
 
 Stability tags follow CC-11 Stability and versioning: `stable` = frozen at 1.0; `beta` = added by the conversion or shaped by an open question, may change before 1.0. All rows are proposed.
 
-### 2.1 Runtime exports (4)
+### 2.1 Runtime exports (6)
 
 | Export | Kind | Contract | Stability | Upstream rows replaced (count: top modules) | B-ids (by rule) |
 |---|---|---|---|---|---|
 | `decode` | function | `decode(schema)` → `(input) => Op<Out, ParseError, {}>`; one `validate` per run; throw = defect; races the signal ⚑ user-owned D-10, D-32 | stable | 116: SchemaParser (12), Schema (11), cli/Argument (9), … | 63: B-Brand-coreother01-{01–04}; B-decode-misc02-{01, 05–08}; B-Formatter-coreother02-07; B-Record-coreother04-01; B-Schema-schema01-{02–06}; B-Schema-schema02-14; B-Schema-schema03-{01, 03, 04}; B-Schema-schema05-01; B-SchemaIssue-schema05-01; B-SchemaParser-schema01-{01–05}; B-SchemaParser-schema03-{04–10}; B-SchemaParser-schema04-{01–11}; B-SchemaParser-schema05-{01–07, 09–11, 13, 20}; B-SchemaParser-schema06-{01–03}; B-SchemaTransformation-schema03-{01, 02}; B-SchemaTransformation-schema05-01 |
-| `ParseError` | class (Tagged) | Typed failure `{ name: 'ParseError', issues: Issue[], message }`; no input inside ⚑ D-32 | stable | 30: Schema (4), http-api/HttpApiError (3), Brand (2), … | 32: B-Brand-coreother01-{02, 03}; B-decode-misc02-05; B-Formatter-coreother02-{04, 07}; B-Record-coreother04-01; B-Schema-schema01-{01, 03–06}; B-Schema-schema03-{02, 04, 07}; B-Schema-schema05-01; B-SchemaIssue-schema05-01; B-SchemaParser-schema03-{01–03, 06, 09}; B-SchemaParser-schema04-{07–10}; B-SchemaParser-schema05-{04, 11}; B-SchemaParser-schema06-{02, 03}; B-SchemaTransformation-schema03-{01, 02}; B-SchemaTransformation-schema05-01 |
+| `ParseError` | class (NamedError) | Typed failure `{ name: 'ParseError', issues: Issue[], message }`; no input inside ⚑ D-32 | stable | 30: Schema (4), http-api/HttpApiError (3), Brand (2), … | 32: B-Brand-coreother01-{02, 03}; B-decode-misc02-05; B-Formatter-coreother02-{04, 07}; B-Record-coreother04-01; B-Schema-schema01-{01, 03–06}; B-Schema-schema03-{02, 04, 07}; B-Schema-schema05-01; B-SchemaIssue-schema05-01; B-SchemaParser-schema03-{01–03, 06, 09}; B-SchemaParser-schema04-{07–10}; B-SchemaParser-schema05-{04, 11}; B-SchemaParser-schema06-{02, 03}; B-SchemaTransformation-schema03-{01, 02}; B-SchemaTransformation-schema05-01 |
 | `formatIssues` | function | Issues as text, one `path: message` line each; `includeInput` + `input` opt-in ⚑ D-32 / Q-B-schema05-02 | beta | 0 | 5: B-Formatter-coreother02-{04–06}; B-SchemaIssue-schema05-01; B-SchemaParser-schema03-02 |
-| `toJsonSchema` | function | Reads Standard JSON Schema v1: `{ target, io, strict, libraryOptions, onDegrade }`; permissive by default ⚑ D-33, Q-API-schema-01 | beta | 0 | 55: B-JsonSchema-coreother03-{01–04}; B-Schema-schema01-{07–10}; B-Schema-schema02-{03–08, 12, 13}; B-Schema-schema06-{01–22}; B-SchemaRepresentation-schema02-{10, 11, 17, 18}; B-SchemaRepresentation-schema03-{01–13} |
+| `jsonSchema` | function | Reads Standard JSON Schema v1: `{ target, io, strict, libraryOptions, onDegrade }`; permissive by default ⚑ D-33, Q-API-schema-01 | beta | 0 | 55: B-JsonSchema-coreother03-{01–04}; B-Schema-schema01-{07–10}; B-Schema-schema02-{03–08, 12, 13}; B-Schema-schema06-{01–22}; B-SchemaRepresentation-schema02-{10, 11, 17, 18}; B-SchemaRepresentation-schema03-{01–13} |
 
 Notes on the generated columns:
 
-- "Upstream rows replaced" counts conversion-ledger rows with disposition `core | package | new-in-be | adapter` whose replacement text uses the export (one row can use several). `toJsonSchema` also answers 3 rows still `open` on Q-C11-08 (§7.3); `formatIssues` is new (from the behaviour spec), so no upstream export maps to it by name.
+- "Upstream rows replaced" counts conversion-ledger rows with disposition `core | package | new-in-be | adapter` whose replacement text uses the export (one row can use several). `jsonSchema` also answers 3 rows still `open` on Q-C11-08 (§7.3); `formatIssues` is new (from the behaviour spec), so no upstream export maps to it by name.
 - "B-ids" lists the behaviour statements cited by the S-rules tagged with the export (§4 is the authoritative mapping).
 
-### 2.2 Type-only exports (14)
+### 2.2 Type-only exports (15)
 
 | Type exports | Contract | Upstream rows replaced |
 |---|---|---|
 | `StandardSchema<In, Out>`, `StandardIssue`, `StandardPathSegment`, `StandardResult<Out>` | Structural subset of Standard Schema v1 that `decode` reads ⚑ Q-API-schema-04 | `Schema` family rows with disposition `standard` (§7.4) |
-| `StandardJsonSchema<In, Out>`, `StandardJsonSchemaOptions` | Structural subset of Standard JSON Schema v1 that `toJsonSchema` reads | 0 |
-| `InferInput<S>`, `InferOutput<S>` | Input and output types of a validator (for valibot also `v.InferInput` / `v.InferOutput`) | 0 |
+| `StandardJsonSchema<In, Out>`, `StandardJsonSchemaOptions` | Structural subset of Standard JSON Schema v1 that `jsonSchema` reads | 0 |
+| `InferInput<S>`, `InferOutput<S>` | Input and output types of a validator (for valibot also `z.input` / `z.output`) | 0 |
 | `Issue` | `{ message, path }` of a `ParseError` ⚑ D-32 | 5 (Issue rows, §7.1) |
 | `Decoder<Out>` | `(input: unknown) => Op<Out, ParseError, {}>` ⚑ user-owned D-10 | 0 |
-| `FormatIssuesOptions`, `ToJsonSchemaOptions`, `JsonSchemaTarget`, `JsonSchemaDocument` | Option and result shapes | 0 |
+| `FormatIssuesOptions`, `JsonSchemaOptions`, `JsonSchemaTarget`, `JsonSchemaDocument` | Option and result shapes | 0 |
 
 ### 2.3 Export budget (QG-01, QG-08)
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
 | Runtime exports | none set for this package in G1/G2; proposed ≤ 5 (Q-API-schema-05) | 4 | within the proposed budget |
-| Runtime plus type-only exports | counts only if D-36 is decided the other way | 4 + 14 = 18 | over the proposed ≤ 5 only if types count (then see below) |
+| Runtime plus type-only exports | counts only if D-36 is decided the other way | 6 + 15 = 21 | over the proposed ≤ 5 only if types count (then see below) |
 | Size | none set; proposed ≤ 1 kB min+gz for `decode` + `ParseError` | not measurable from a spec | open until an implementation exists |
 
-- ⚑ D-36 / Q-U-P02-13 (recommended, not decided): type-only exports do not count. If they do, `StandardIssue`, `StandardPathSegment`, `StandardResult`, `StandardJsonSchemaOptions`, `FormatIssuesOptions` and `JsonSchemaDocument` can stay unexported (they still show in hovers), leaving 8 types.
-- Entry points (C-06, ⚑ D-26): `@better-effect/schema` (all four) and `@better-effect/schema/json-schema` (`toJsonSchema` only), so an app that never emits JSON Schema does not ship the copy-and-close walker.
-- Not exported, on purpose: `encode` / `Codec` (⚑ user-owned D-07), `toJsonSchemaDefs` (the converter's, Q-B-schema03-05), `isJsonValue` and `jsonString` (recipes, Q-B-schema04-07, Q-B-schema03-04), a schema-backed `Tagged` (⚑ user-owned D-24), a model-variant helper (⚑ D-34), `secret(schema)` (config, ⚑ D-50).
+- ⚑ D-36 / Q-U-P02-13 (recommended, not decided): type-only exports do not count. If they do, `StandardIssue`, `StandardPathSegment`, `StandardResult`, `StandardJsonSchemaOptions`, `FormatIssuesOptions` and `JsonSchemaDocument` can stay unexported (they still show in hovers), leaving 9 types.
+- Entry points (C-06, ⚑ D-26): `@better-effect/schema` (all four) and `@better-effect/schema/json-schema` (`jsonSchema` only), so an app that never emits JSON Schema does not ship the copy-and-close walker.
+- Not exported, on purpose: `encode` / `Codec` (⚑ user-owned D-07), `toJsonSchemaDefs` (the converter's, Q-B-schema03-05), `isJsonValue` and `jsonString` (recipes, Q-B-schema04-07, Q-B-schema03-04), a schema-backed `NamedError` (⚑ user-owned D-24), a model-variant helper (⚑ D-34), `secret(schema)` (config, ⚑ D-50).
 
 ## 3. Signatures
 
-The block below is `phase2/api/schema.d.ts`, verbatim. Contracts (inputs, outputs, typed failures, defects, cancellation, cleanup, timing) are in the doc comments; §4 states the same rules as numbered, testable statements. Imported from core (closed, not edited): `Op`, `TaggedConstructor`.
+The block below is `phase2/api/schema.d.ts`, verbatim. Contracts (inputs, outputs, typed failures, defects, cancellation, cleanup, timing) are in the doc comments; §4 states the same rules as numbered, testable statements. Imported from core (closed, not edited): `Op`, `NamedErrorConstructor`.
 
-Cleanup and timing in one place: `decode` holds no resource and starts no timer; its only wait is the validator's promise, raced against the run's signal. `toJsonSchema` is synchronous and holds nothing. Neither registers anything with a scope.
+Cleanup and timing in one place: `decode` holds no resource and starts no timer; its only wait is the validator's promise, raced against the run's signal. `jsonSchema` is synchronous and holds nothing. Neither registers anything with a scope.
 
 ```ts
 /**
@@ -10397,7 +10594,7 @@ Cleanup and timing in one place: `decode` holds no resource and starts no timer;
  * validator and never builds, compiles, introspects or encodes schemas.
  */
 
-import type { Op, TaggedConstructor } from "./core.js";
+import type { Op, NamedErrorConstructor } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. The Standard Schema contract, as far as this package reads it
@@ -10445,7 +10642,7 @@ export interface StandardJsonSchemaOptions {
 /**
  * A validator that also implements the Standard JSON Schema v1 interface
  * (for valibot: `toStandardJsonSchema(schema)` from `@valibot/to-json-schema`; Zod 4.2+ and
- * ArkType 2.1.28+ natively). The same object works with `decode` and `toJsonSchema`.
+ * ArkType 2.1.28+ natively). The same object works with `decode` and `jsonSchema`.
  */
 export interface StandardJsonSchema<In = unknown, Out = In> {
   readonly "~standard": {
@@ -10485,13 +10682,13 @@ export interface Issue {
   readonly path: readonly PropertyKey[];
 }
 
-declare const ParseErrorBase: TaggedConstructor<"ParseError">;
+declare const ParseErrorBase: NamedErrorConstructor<"ParseError">;
 
 /**
  * The typed failure of `decode`: `{ name: 'ParseError', issues, message }`.
  *
- * - A `Tagged` failure like any other (core): an `Error`, `name === 'ParseError'`,
- *   `String(e) === 'ParseError: ' + e.message`, stack captured like every `Tagged`
+ * - A `NamedError` failure like any other (core): an `Error`, `name === 'ParseError'`,
+ *   `String(e) === 'ParseError: ' + e.message`, stack captured like every `NamedError`
  *   (⚑ D-61 / Q-B-coreother02-04; differs from the batch assumption of Q-B-schema03-02).
  * - `issues`: every issue the validator reported, in its order, never empty when made by `decode`.
  * - `message`: `formatIssues(issues)` — one line per issue, `path: message`.
@@ -10499,7 +10696,7 @@ declare const ParseErrorBase: TaggedConstructor<"ParseError">;
  * - Recognise it by `e.name === 'ParseError'`, never by `instanceof` (two installed copies, B-Schema-schema01-01).
  * - Applications may build one (tests, recipes): `new ParseError({ issues, message: formatIssues(issues) })`.
  *
- * ⚑ D-32 / Q-RB-01 (name and fields; recommended, not decided).
+ * ⚑ D-32 / Q-RB-01 (name and fields; decided 1 Dec late, DL-132; rejected input never appears in issues or messages by default, `formatIssues(issues, { includeInput: true })` opts in; a validator that throws is a defect).
  */
 export declare class ParseError extends ParseErrorBase<{
   readonly issues: readonly Issue[];
@@ -10564,15 +10761,32 @@ export type Decoder<Out> = (input: unknown) => Op<Out, ParseError, {}>;
  */
 export declare function decode<S extends StandardSchema>(schema: S): Decoder<InferOutput<S>>;
 
+/**
+ * The other direction: `encode(schema)(value)` turns a domain value into its wire form with the
+ * schema's own encoder (D-07 decided 1 Dec, DL-104). Curried like `decode`. One schema serves
+ * both directions through a `z.codec`; a Valibot project (only when Valibot is already installed)
+ * passes a small `codec(schema, encodeFn)` pair. Returns an op: the encoded value, or a typed
+ * `ParseError` when the value does not satisfy the schema.
+ */
+export declare function encode<I, O>(schema: EncodableSchema<I, O>): (value: O) => Op<I, ParseError, {}>;
+
+/** A schema that can encode: a Zod 4 codec, or a pair made with `codec`. */
+export interface EncodableSchema<I, O> extends StandardSchema<I, O> {
+  readonly "~encode"?: (value: O) => I;
+}
+
+/** Pairs a decode-only Standard Schema with an encode function (Valibot projects, DL-104). */
+export declare function codec<S extends StandardSchema, I>(schema: S, encode: (value: InferOutput<S>) => I): EncodableSchema<I, InferOutput<S>>;
+
 // ─────────────────────────────────────────────────────────────────────────────
-// 4. toJsonSchema
+// 4. jsonSchema
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** JSON Schema dialects this package promises (⚑ D-33 / Q-B-coreother03-03). */
+/** JSON Schema dialects this package promises (⚑ D-33 / Q-B-coreother03-03, decided 1 Dec late, DL-133). */
 export type JsonSchemaTarget = "draft-2020-12" | "draft-07";
 
-/** Options of `toJsonSchema`. */
-export interface ToJsonSchemaOptions {
+/** Options of `jsonSchema`. */
+export interface JsonSchemaOptions {
   /** Dialect. Default `'draft-2020-12'`. */
   readonly target?: JsonSchemaTarget;
   /**
@@ -10585,7 +10799,7 @@ export interface ToJsonSchemaOptions {
    * converter cannot express the schema, the result degrades to the permissive document and
    * `onDegrade` is told why. `true`: converter errors propagate unchanged, and every object
    * schema without an explicit unknown-key rule is closed (`additionalProperties: false`).
-   * ⚑ D-33 / Q-B-schema01-05, Q-B-coreother03-04 (recommended, not decided).
+   * ⚑ D-33 / Q-B-schema01-05, Q-B-coreother03-04 (decided 1 Dec late, DL-133).
    */
   readonly strict?: boolean;
   /** Passed through to the converter as Standard JSON Schema `libraryOptions` (vendor-specific). */
@@ -10613,7 +10827,7 @@ export type JsonSchemaDocument = { readonly $schema: string; readonly [keyword: 
  *   converter's returned object is modified.
  * - Synchronous; build-time call: failures are thrown (defects), never typed failures.
  */
-export declare function toJsonSchema(schema: StandardJsonSchema, options?: ToJsonSchemaOptions): JsonSchemaDocument;
+export declare function jsonSchema(schema: StandardJsonSchema, options?: JsonSchemaOptions): JsonSchemaDocument;
 ```
 
 ### Compile-time guarantees pinned by fixtures
@@ -10628,7 +10842,7 @@ export declare function toJsonSchema(schema: StandardJsonSchema, options?: ToJso
 | A parent that `use`s `decode` without declaring `ParseError` | 3 |
 | `recover(decode(…), { NotFound })`: a tag `decode` cannot fail with | 4 |
 | `formatIssues(issues, { includeInput: true })` without `input` | 5 |
-| `toJsonSchema` of a validator without the JSON Schema interface; target `draft-04` or `openapi-3.0`; an unknown `io` | 6 |
+| `jsonSchema` of a validator without the JSON Schema interface; target `draft-04` or `openapi-3.0`; an unknown `io` | 6 |
 
 ## 4. Semantics
 
@@ -10657,9 +10871,9 @@ Words used below, as in core: an op ends `ok`, in a **typed failure**, in a **de
   - Tested by: B-Brand-coreother01-{02, 03}; B-decode-misc02-05; B-Formatter-coreother02-07; B-Schema-schema01-{04, 05}; B-Schema-schema05-01; B-SchemaParser-schema03-06; B-SchemaParser-schema04-{07, 08}; B-SchemaParser-schema06-{02, 03}.
 - **S-schema-07** **No rejected input by default.** `decode` never puts the input, or a validator's `input`, `received`, `expected` or other vendor fields, into an `Issue`, and builds `ParseError.message` with `formatIssues(issues)` without input. A secret-looking input (or a raw value later wrapped with `redacted`, D-50) therefore cannot reach logs through anything `decode` adds. Text the validator itself writes into `message` is passed through; the recommended validator setup keeps the input out of it (§9 BP-02). ⚑ D-32 / Q-B-schema01-03, Q-B-coreother02-13.
   - Tested by: B-Schema-schema01-06; B-Schema-schema03-04; B-SchemaIssue-schema05-01.
-- **S-schema-08** **No per-call options.** `decode` takes the schema and then the input, nothing else. Stop-at-first-issue, check-level abort, unknown-key policy (strip, reject, keep) and error wording are chosen in the schema (valibot `abortEarly` / `abortPipeEarly`, `v.object` / `v.strictObject` / `v.looseObject`), so one schema gives the same issues at every call site, and a metadata key that looks like a parse option has no effect. ⚑ D-32 / Q-B-coreother01-13, Q-B-schema02-07.
+- **S-schema-08** **No per-call options.** `decode` takes the schema and then the input, nothing else. Stop-at-first-issue, check-level abort, unknown-key policy (strip, reject, keep) and error wording are chosen in the schema (valibot `abortEarly` / `abortPipeEarly`, `z.object` / `z.strictObject` / `z.looseObject`), so one schema gives the same issues at every call site, and a metadata key that looks like a parse option has no effect. ⚑ D-32 / Q-B-coreother01-13, Q-B-schema02-07.
   - Tested by: B-Brand-coreother01-04; B-SchemaParser-schema03-{04, 05}.
-- **S-schema-09** **A throwing validator is a defect.** If `validate` throws synchronously or its promise rejects (a throwing check or transform, a stack overflow in a deep recursive schema), the op ends in a defect with that same value, never in a `ParseError`, never both. `run` and `settle` report `{ kind: 'defect', defect }` with the thrown value itself (DL-27: `run` never rejects); inside a body `asResult` still lets the defect pass. Whatever the validator did up to the throw (for example not trying later union members) is the validator's. ⚑ D-32 / Q-U-P03-04, Q-B-schema04-06.
+- **S-schema-09** **A throwing validator is a defect.** If `validate` throws synchronously or its promise rejects (a throwing check or transform, a stack overflow in a deep recursive schema), the op ends in a defect with that same value, never in a `ParseError`, never both. `run` and `settle` report `{ kind: 'defect', defect }` with the thrown value itself (DL-27: `run` never rejects); inside a body `settle` still lets the defect pass. Whatever the validator did up to the throw (for example not trying later union members) is the validator's. ⚑ D-32 / Q-U-P03-04, Q-B-schema04-06.
   - Tested by: B-decode-misc02-07; B-SchemaParser-schema03-07; B-SchemaParser-schema04-11; B-SchemaParser-schema05-03.
 - **S-schema-10** **Cancellation races the signal.** If the run's signal is already aborted when the op starts, `validate` is not called and the op rejects with `signal.reason`. While an asynchronous `validate` is pending, the op races the signal: on abort it ends `aborted` at once, without waiting; the validator's late value or issues are ignored. A synchronous `validate` runs to completion (there is no await to stop at). ⚑ D-32 / Q-B-schema01-04, Q-B-misc02-05.
   - Tested by: B-decode-misc02-08; B-SchemaParser-schema01-03.
@@ -10667,20 +10881,20 @@ Words used below, as in core: an op ends `ok`, in a **typed failure**, in a **de
   - Tested by: B-SchemaParser-schema04-06; B-SchemaParser-schema05-05.
 - **S-schema-12** **No code generation.** `@better-effect/schema` never calls `eval` or `new Function`. The conformance suite runs every `decode` case under `--disallow-code-generation-from-strings` with each recommended validator in its non-generating mode and expects the same outcomes as in the default mode. ⚑ D-32 / Q-B-schema01-01.
   - Tested by: B-SchemaParser-schema01-02; B-SchemaParser-schema04-05.
-- **S-schema-13** **Own keys and prototype safety.** Objects the package builds itself (`Issue`, path arrays, `toJsonSchema` output) are fresh literals or null-prototype copies: a key named `__proto__` stays an ordinary own data key and nothing reaches `Object.prototype`. Reading the input is the validator's job: the conformance suite pins own-property-only reads for declared object keys and string records (inherited `toString`, `constructor` or `__proto__` count as missing) and records divergences of a recommended validator as caveats (valibot 1.5.0 reads inherited properties; it also reports keys that fail a record's key schema, where the upstream library ignored them). ⚑ Q-B-schema04-02, Q-B-schema04-04, Q-B-schema05-06, Q-B-coreother04-15.
+- **S-schema-13** **Own keys and prototype safety.** Objects the package builds itself (`Issue`, path arrays, `jsonSchema` output) are fresh literals or null-prototype copies: a key named `__proto__` stays an ordinary own data key and nothing reaches `Object.prototype`. Reading the input is the validator's job: the conformance suite pins own-property-only reads for declared object keys and string records (inherited `toString`, `constructor` or `__proto__` count as missing) and records divergences of a recommended validator as caveats (valibot 1.5.0 reads inherited properties; it also reports keys that fail a record's key schema, where the upstream library ignored them). ⚑ Q-B-schema04-02, Q-B-schema04-04, Q-B-schema05-06, Q-B-coreother04-15.
   - Tested by: B-Record-coreother04-01; B-SchemaParser-schema04-{09, 10}; B-SchemaParser-schema05-11.
 - **S-schema-14** **Robustness samples are reported, not promised.** The conformance suite runs a wide object (4 096 optional keys), a 5 000-deep invalid root and a shared-subgraph schema against each recommended validator and publishes the result per validator. `decode` adds no depth limit of its own; a stack overflow is a defect (S-schema-09). ⚑ Q-B-schema05-04 (batch assumption).
   - Tested by: B-SchemaParser-schema05-10.
 
 ### `ParseError`
 
-- **S-schema-15** **Shape of `ParseError`.** `ParseError` is `Tagged('ParseError')` with fields `issues` and `message` (core rules for `Tagged`): an `Error`, `name === 'ParseError'`, `String(e) === 'ParseError: ' + e.message`, a stack captured like every `Tagged` (⚑ D-61 / Q-B-coreother02-04), and `JSON.stringify(e)` gives `{ name: 'ParseError', issues, message }` (⚑ D-24). Made by `decode`, `issues` is never empty and `message` is `formatIssues(issues)`. ⚑ D-32.
+- **S-schema-15** **Shape of `ParseError`.** `ParseError` is `NamedError('ParseError')` with fields `issues` and `message` (core rules for `NamedError`): an `Error`, `name === 'ParseError'`, `String(e) === 'ParseError: ' + e.message`, a stack captured like every `NamedError` (⚑ D-61 / Q-B-coreother02-04), and `JSON.stringify(e)` gives `{ name: 'ParseError', issues, message }` (⚑ D-24). Made by `decode`, `issues` is never empty and `message` is `formatIssues(issues)`. ⚑ D-32.
   - Tested by: B-Schema-schema03-07; B-SchemaParser-schema03-{01–03}.
   - Re-based in the behaviour final pass (29 Nov; written for another assumed answer, ledger `rebasedFrom` / `rebaseReason`): B-SchemaParser-schema03-03.
-  - Note: B-SchemaParser-schema03-03 assumes `ParseError` skips stack capture (Q-B-schema03-02). Here it is a plain `Tagged` and captures a stack like every other failure; the `instanceof Error`, `name`, `String(e)` and `Error.stackTraceLimit` parts hold. If the user prefers cheap creation, core's `Tagged` would need an opt-out (§8, Q-API-schema-03).
+  - Note: B-SchemaParser-schema03-03 assumes `ParseError` skips stack capture (Q-B-schema03-02). Here it is a plain `NamedError` and captures a stack like every other failure; the `instanceof Error`, `name`, `String(e)` and `Error.stackTraceLimit` parts hold. If the user prefers cheap creation, core's `NamedError` would need an opt-out (§8, Q-API-schema-03).
 - **S-schema-16** **Recognised by `name`.** Code recognises a decode failure by `e.name === 'ParseError'`, which works across two installed copies of the package and needs no brand; an object that copies the name is treated as one (there is nothing to forge). A decode failure is recognised by `name`, never by `instanceof`: `instanceof ParseError` is not part of the contract. (CC-01 Errors.)
   - Tested by: B-Schema-schema01-01; B-Schema-schema03-02.
-- **S-schema-17** **Composes through core only.** The six upstream result styles are one op plus core helpers: `run` gives `{ kind }` with four kinds and never rejects (a failed decode is `{ kind: 'failure', error }` with the `ParseError`; core S-core-11, DL-27), `settle` gives the same inside a body, `asResult` turns `ParseError` into a value, a test unwraps with `expectOk(await run(…))`, and `recover(decode(S)(input), { ParseError: … })` replaces it with a value or an op (whose deps then become required). The fallback is not run through the schema again; later steps are composed outside (CC-08, no `flatMap`).
+- **S-schema-17** **Composes through core only.** The six upstream result styles are one op plus core helpers: `run` gives `{ kind }` with four kinds and never rejects (a failed decode is `{ kind: 'failure', error }` with the `ParseError`; core S-core-11, DL-27), `settle` gives the same inside a body, `settle` turns `ParseError` into a value, a test unwraps with `expectOk(await run(…))`, and `recover(decode(S)(input), { ParseError: … })` replaces it with a value or an op (whose deps then become required). The fallback is not run through the schema again; later steps are composed outside (CC-08, no `flatMap`).
   - Tested by: B-Schema-schema01-03; B-SchemaParser-schema03-09; B-SchemaParser-schema05-04; B-SchemaTransformation-schema03-{01, 02}; B-SchemaTransformation-schema05-01.
   - Re-based in the behaviour final pass (29 Nov; written for another assumed answer, ledger `rebasedFrom` / `rebaseReason`): B-SchemaParser-schema03-09; B-SchemaParser-schema05-04; B-SchemaTransformation-schema03-01.
   - Note: B-SchemaParser-schema03-09 and -05-04 were written for the removed throwing runner; under DL-27 `run` resolves to `{ kind: 'failure', error }` with the `ParseError` (same object), and the behaviour pass re-bases them. B-SchemaTransformation-schema03-01 is re-based by core (a handler returns an op that fails, not a failure value). The last two were already listed by core.md §4.
@@ -10696,9 +10910,9 @@ Words used below, as in core: an op ends `ok`, in a **typed failure**, in a **de
   - Re-based in the behaviour final pass (29 Nov; written for another assumed answer, ledger `rebasedFrom` / `rebaseReason`): B-Formatter-coreother02-05.
   - Note: B-Formatter-coreother02-05 has the per-call option override "a default set on the decoder"; `decode` takes no options (S-schema-08), so that clause is dropped. Its per-path value lookup holds.
 
-### `toJsonSchema`
+### `jsonSchema`
 
-- **S-schema-20** **A thin reader over the standard interface.** `toJsonSchema(schema, options)` calls `schema['~standard'].jsonSchema[io]({ target, libraryOptions })` once and returns its result (copied, S-schema-25). A schema without that interface (for example a bare valibot schema not passed through `toStandardJsonSchema`) is a compile error, and at run time a `TypeError` naming the vendor, in both modes: never a silent `{}`. The same validator object serves `decode` and `toJsonSchema` without a copy. ⚑ D-33 / Q-C11-08 (name: Q-API-schema-01).
+- **S-schema-20** **A thin reader over the standard interface.** `jsonSchema(schema, options)` calls `schema['~standard'].jsonSchema[io]({ target, libraryOptions })` once and returns its result (copied, S-schema-25). A schema without that interface (for example a bare valibot schema not passed through `toStandardJsonSchema`) is a compile error, and at run time a `TypeError` naming the vendor, in both modes: never a silent `{}`. The same validator object serves `decode` and `jsonSchema` without a copy. ⚑ D-33 / Q-C11-08 (name: Q-API-schema-01).
   - Tested by: B-Schema-schema06-03.
 - **S-schema-21** **Two dialects.** `target` is `'draft-2020-12'` (default) or `'draft-07'`; any other value is a compile error and, at run time, a `TypeError` before the converter is called. The result carries `$schema` with the dialect URI (set by us when the converter left it out). Draft-04 and OpenAPI 3.0 shapes are converter-library recipes. The conformance suite checks every result against the dialect's meta-schema (ajv). ⚑ D-33 / Q-B-coreother03-03.
   - Tested by: B-JsonSchema-coreother03-{01, 02}; B-Schema-schema06-01.
@@ -10706,28 +10920,28 @@ Words used below, as in core: an op ends `ok`, in a **typed failure**, in a **de
   - Tested by: B-Schema-schema02-03; B-Schema-schema06-02.
   - Re-based in the behaviour final pass (29 Nov; written for another assumed answer, ledger `rebasedFrom` / `rebaseReason`): B-Schema-schema02-03.
   - Note: B-Schema-schema02-03 spells the option `side: 'output'`; this spec uses `io` (as B-Schema-schema06-02 does). Only the spelling changes.
-- **S-schema-23** **One rule: degrade by default, throw under `strict`.** When the converter throws (a part with no JSON form, a dialect gap, a hook or override that throws, a symbol key, an unregistered reference): by default `toJsonSchema` returns the permissive document `{ $schema }`, which accepts every value and so never rejects one the validator accepts, and calls `onDegrade(error)` once if given; with `strict: true` it rethrows the converter's error object unchanged. Degrading part by part instead of the whole document is the converter's own setting, passed through `libraryOptions` (valibot `{ errorMode: 'ignore' }`, see §9 BP-04). A missing interface and a bad target are `TypeError`s in both modes (S-schema-20, S-schema-21). ⚑ D-33 / Q-B-coreother03-04, Q-B-schema02-05.
+- **S-schema-23** **One rule: degrade by default, throw under `strict`.** When the converter throws (a part with no JSON form, a dialect gap, a hook or override that throws, a symbol key, an unregistered reference): by default `jsonSchema` returns the permissive document `{ $schema }`, which accepts every value and so never rejects one the validator accepts, and calls `onDegrade(error)` once if given; with `strict: true` it rethrows the converter's error object unchanged. Degrading part by part instead of the whole document is the converter's own setting, passed through `libraryOptions` (valibot `{ errorMode: 'ignore' }`, see §9 BP-04). A missing interface and a bad target are `TypeError`s in both modes (S-schema-20, S-schema-21). ⚑ D-33 / Q-B-coreother03-04, Q-B-schema02-05.
   - Tested by: B-JsonSchema-coreother03-03; B-Schema-schema01-08; B-Schema-schema02-07; B-Schema-schema06-{05, 06, 22}; B-SchemaRepresentation-schema03-{09, 10, 13}.
   - Re-based in the behaviour final pass (29 Nov; written for another assumed answer, ledger `rebasedFrom` / `rebaseReason`): B-JsonSchema-coreother03-03; B-Schema-schema01-08; B-Schema-schema02-07; B-Schema-schema06-{05, 06}; B-SchemaRepresentation-schema03-{09, 10, 13}.
-  - Note: Throw-by-default rows re-based to D-33 (degrade by default, throw under `strict`): B-JsonSchema-coreother03-03 (dialect gaps), B-Schema-schema02-07 (custom check or type), B-SchemaRepresentation-schema03-09 (bigint, symbol, undefined, void), B-SchemaRepresentation-schema03-10 (symbol field names, non-text record keys, unregistered or invalid references), B-SchemaRepresentation-schema03-13 (a throwing hook comes out unchanged: now only under `strict`). Their setup stays; the default expectation becomes "returns `{ $schema }` and reports through `onDegrade`", the strict expectation keeps the throw. B-Schema-schema01-08, -06-05 and -06-06 expect part-by-part loosening by default; under the thin reader that needs the converter's permissive setting in `libraryOptions`, otherwise the whole document degrades. B-Schema-schema06-22 holds as written (recipes convert; bare `v.date()` follows this rule).
-- **S-schema-24** **`strict: true` closes objects.** In strict mode every object schema node in the result (type `object`, or with `properties` / `patternProperties`) that has neither `additionalProperties` nor `unevaluatedProperties` gets `additionalProperties: false`; an explicit rule written by the converter (a closed `v.strictObject`, a rest or record value schema) is kept. Nodes inside `const`, `enum`, `default` and `examples` are data and never touched. In the default mode nothing is closed. ⚑ D-33 / Q-B-schema01-05.
+  - Note: Throw-by-default rows re-based to D-33 (degrade by default, throw under `strict`): B-JsonSchema-coreother03-03 (dialect gaps), B-Schema-schema02-07 (custom check or type), B-SchemaRepresentation-schema03-09 (bigint, symbol, undefined, void), B-SchemaRepresentation-schema03-10 (symbol field names, non-text record keys, unregistered or invalid references), B-SchemaRepresentation-schema03-13 (a throwing hook comes out unchanged: now only under `strict`). Their setup stays; the default expectation becomes "returns `{ $schema }` and reports through `onDegrade`", the strict expectation keeps the throw. B-Schema-schema01-08, -06-05 and -06-06 expect part-by-part loosening by default; under the thin reader that needs the converter's permissive setting in `libraryOptions`, otherwise the whole document degrades. B-Schema-schema06-22 holds as written (recipes convert; bare `z.date()` follows this rule).
+- **S-schema-24** **`strict: true` closes objects.** In strict mode every object schema node in the result (type `object`, or with `properties` / `patternProperties`) that has neither `additionalProperties` nor `unevaluatedProperties` gets `additionalProperties: false`; an explicit rule written by the converter (a closed `z.strictObject`, a rest or record value schema) is kept. Nodes inside `const`, `enum`, `default` and `examples` are data and never touched. In the default mode nothing is closed. ⚑ D-33 / Q-B-schema01-05.
   - Tested by: B-Schema-schema01-09; B-Schema-schema02-{08, 13}; B-Schema-schema06-04.
 - **S-schema-25** **A fresh, JSON-safe document; nothing mutated.** The result is a deep copy of the converter's object with own enumerable string keys only: `__proto__` is kept as a data key and the copy keeps `Object.prototype`; inherited keys, functions, `undefined`, symbols, bigints and the key holding a cycle are dropped one key at a time (no half-written value); a shared object is written in full at each place; a getter is read once. Neither the schema (deep-equal to a `structuredClone` taken before the call) nor the converter's returned object (it may be frozen) is modified.
   - Tested by: B-JsonSchema-coreother03-04; B-SchemaRepresentation-schema02-{11, 17, 18}.
   - Re-based in the behaviour final pass (29 Nov; written for another assumed answer, ledger `rebasedFrom` / `rebaseReason`): B-SchemaRepresentation-schema02-{11, 17}.
   - Note: B-SchemaRepresentation-schema02-11 and -02-17 speak of a caller key selector; there is none (S-schema-26). Their `__proto__`, inherited-key, non-JSON-value, shared-value and getter parts hold through the copy rule.
-- **S-schema-26** **Annotations are what the converter writes.** Title, description, examples, default and vendor `x-` keys appear where the converter puts them; `toJsonSchema` adds no key selector and emits no internal metadata of its own. A conformance case checks that standard annotations stay where they were attached. ⚑ Q-B-schema02-01 (batch assumed a selector; this spec recommends none, Q-API-schema-10).
+- **S-schema-26** **Annotations are what the converter writes.** Title, description, examples, default and vendor `x-` keys appear where the converter puts them; `jsonSchema` adds no key selector and emits no internal metadata of its own. A conformance case checks that standard annotations stay where they were attached. ⚑ Q-B-schema02-01 (batch assumed a selector; this spec recommends none, Q-API-schema-10).
   - Tested by: B-Schema-schema06-17; B-SchemaRepresentation-schema02-10; B-SchemaRepresentation-schema03-11.
   - Re-based in the behaviour final pass (29 Nov; written for another assumed answer, ledger `rebasedFrom` / `rebaseReason`): B-Schema-schema06-17; B-SchemaRepresentation-schema02-10.
-  - Note: Both expect custom `x-` keys only behind an `includeKey` selector. Without a selector, `x-` keys appear when the converter writes them (valibot does, from `v.metadata`). The placement checks hold.
+  - Note: Both expect custom `x-` keys only behind an `includeKey` selector. Without a selector, `x-` keys appear when the converter writes them (valibot does, from `z.meta`). The placement checks hold.
 - **S-schema-27** **String length is a documented divergence.** JSON Schema counts code points; common validators count UTF-16 units. The emitted `minLength` / `maxLength` are passed through, the conformance suite pins the disagreement on an astral-character sample, and the docs state it. ⚑ D-33 / Q-B-schema01-02.
   - Tested by: B-Schema-schema01-10; B-Schema-schema06-13.
 - **S-schema-28** **Document content is the converter's; the suite checks it by samples.** Which keywords express tuples, records, unions, literals, numbers, formats, nullable and optional fields, JSON text in a string and Go-style null lists is decided by the validator's converter. The conformance suite runs each case through an independent JSON Schema validator (ajv 8, format assertion off) against the original validator's accept/reject samples, with the converter in its documented permissive setting, and requires: valid JSON Schema for the target; never rejecting a value the validator accepts (except S-schema-27); agreement on the listed rejects. Where a recommended converter fails a case, the case is kept and the failure is listed as a caveat (valibot 1.5.0 / to-json-schema 1.8.0: `enum: []`, `anyOf: []`, a dropped `i` flag, numeric record keys, JSON text described on the parsed side). ⚑ Q-B-schema06-03, Q-B-schema02-04, Q-B-schema02-06, Q-B-schema06-04.
   - Tested by: B-Schema-schema01-07; B-Schema-schema02-{05, 06, 12}; B-Schema-schema06-{07–12, 14–16, 19–21}; B-SchemaRepresentation-schema03-{05–08, 12}.
-- **S-schema-29** **Shared definitions and recursion are the converter's.** A recursive schema and a schema used in several places become a definition plus `$ref`s as the converter writes them; naming is the converter's option (valibot: `libraryOptions: { definitions: { User } }`, or `toJsonSchemaDefs({ A, B })` from `@valibot/to-json-schema` for several roots). `toJsonSchema` has no `definitions` option and the package exports no multi-root function; JSON Pointer escaping and name-clash suffixes are conformance cases. ⚑ Q-B-schema02-03, Q-B-schema03-05.
+- **S-schema-29** **Shared definitions and recursion are the converter's.** A recursive schema and a schema used in several places become a definition plus `$ref`s as the converter writes them; naming is the converter's option (valibot: `libraryOptions: { definitions: { User } }`, or `toJsonSchemaDefs({ A, B })` from `@valibot/to-json-schema` for several roots). `jsonSchema` has no `definitions` option and the package exports no multi-root function; JSON Pointer escaping and name-clash suffixes are conformance cases. ⚑ Q-B-schema02-03, Q-B-schema03-05.
   - Tested by: B-Schema-schema02-04; B-Schema-schema06-18; B-SchemaRepresentation-schema03-{01–04}.
   - Re-based in the behaviour final pass (29 Nov; written for another assumed answer, ledger `rebasedFrom` / `rebaseReason`): B-Schema-schema02-04; B-Schema-schema06-18; B-SchemaRepresentation-schema03-04.
-  - Note: They pass a definitions map to `toJsonSchema` or call a `toJsonSchemaDefs` of ours; the map goes through `libraryOptions` (or the converter's own multi-root function) instead. B-SchemaRepresentation-schema03-02 (suffixes) holds as a conformance case on the converter.
+  - Note: They pass a definitions map to `jsonSchema` or call a `toJsonSchemaDefs` of ours; the map goes through `libraryOptions` (or the converter's own multi-root function) instead. B-SchemaRepresentation-schema03-02 (suffixes) holds as a conformance case on the converter.
 
 ### Documented patterns (docs page "Validation with Standard Schema"; no export)
 
@@ -10735,13 +10949,13 @@ Words used below, as in core: an op ends `ok`, in a **typed failure**, in a **de
   - Tested by: B-Schema-schema02-11; B-Schema-schema03-{08–10}; B-Schema-schema05-{02–05}; B-SchemaGetter-schema05-01; B-SchemaParser-schema01-06.
 - **S-schema-31** **Failures on the wire.** A failure crosses a process as `{ name, ...fields }` (core `toJSON`); the receiver validates it with a hand-written wire schema and rebuilds the class from the decoded fields (the validator, not the class, drops unknown keys). A `ParseError` crosses as `{ name, issues, message }`; symbol path segments are written as text by the sender. Errors of other kinds use a documented `toWire(error)` recipe. ⚑ D-24 / Q-C11-09.
   - Tested by: B-Schema-schema03-06; B-Schema-schema05-06; B-SchemaIssue-schema05-02.
-- **S-schema-32** **Shaping input before `decode`.** JSON text inside a field uses the validator's own JSON-parsing step (valibot `v.parseJson()`), so malformed text is a `ParseError` issue at that field, never a defect (a bare `JSON.parse` in a transform would throw: S-schema-09). Form and query entries become a nested value with a tested snippet (own-property writes only, sparse-index cap). A JSON-value guard is an iterative recipe, not an export. ⚑ Q-B-schema03-04, Q-B-schema05-03, Q-B-schema04-07 (batch assumptions).
+- **S-schema-32** **Shaping input before `decode`.** JSON text inside a field uses the validator's own JSON-parsing step (valibot `z.parseJson()`), so malformed text is a `ParseError` issue at that field, never a defect (a bare `JSON.parse` in a transform would throw: S-schema-09). Form and query entries become a nested value with a tested snippet (own-property writes only, sparse-index cap). A JSON-value guard is an iterative recipe, not an export. ⚑ Q-B-schema03-04, Q-B-schema05-03, Q-B-schema04-07 (batch assumptions).
   - Tested by: B-Schema-schema03-05; B-SchemaAST-schema04-01; B-SchemaGetter-schema05-{02, 03}.
-- **S-schema-33** **Optional keys and defaults follow the validator.** Defaults, exact-optional keys, null-as-absent and null-or-missing-to-default are recipes in the validator's spelling, each with a doc-snippet test. With valibot a default is fed through the whole pipe as input (write it in the wire form), absent and `undefined` both take the default unless `v.exactOptional` is used, a default thunk runs once per missing key, and removing a key happens one level up (an object-level transform). ⚑ Q-B-schema05-05, Q-B-schema06-05 (batch assumptions).
+- **S-schema-33** **Optional keys and defaults follow the validator.** Defaults, exact-optional keys, null-as-absent and null-or-missing-to-default are recipes in the validator's spelling, each with a doc-snippet test. With valibot a default is fed through the whole pipe as input (write it in the wire form), absent and `undefined` both take the default unless `z.exactOptional` is used, a default thunk runs once per missing key, and removing a key happens one level up (an object-level transform). ⚑ Q-B-schema05-05, Q-B-schema06-05 (batch assumptions).
   - Tested by: B-SchemaParser-schema05-08; B-SchemaParser-schema06-{04–06}.
-- **S-schema-34** **Model variants are sibling schemas.** One entity with several shapes is a record or a few sibling constants built with the validator's `v.omit` / `v.pick` / `v.partial`, or, in SQL code, schemas generated from the table (`drizzle-valibot`); no helper. Insert defaults (timestamps, ids) are a line in the op on the run's clock (`input.createdAt ?? new Date(now())`) or a column default; time-ordered ids come from a monotonic UUID v7 generator. ⚑ D-34 / Q-C28-01, Q-B-schema06-01.
+- **S-schema-34** **Model variants are sibling schemas.** One entity with several shapes is a record or a few sibling constants built with the validator's `z.omit` / `z.pick` / `z.partial`, or, in SQL code, schemas generated from the table (`drizzle-valibot`); no helper. Insert defaults (timestamps, ids) are a line in the op on the run's clock (`input.createdAt ?? new Date(now())`) or a column default; time-ordered ids come from a monotonic UUID v7 generator. ⚑ D-34 / Q-C28-01, Q-B-schema06-01.
   - Tested by: B-VariantSchema-schema06-{01–03}.
-- **S-schema-35** **Rows from a query.** SQL result rows are decoded as a whole: `decode(v.array(Row))(rows)` gives the transformed rows in order (`[]` for none) or one `ParseError` for the list, never a partial list. "Exactly one", "at least one" and "maybe one" lookups check the length after `decode` and fail with an application tag (`NotFound { id }`) or return `undefined`; a bad first row is a `ParseError`, not a defect. Encoding the request through the schema, as upstream did, is plain code here (⚑ user-owned D-07). Replaces the `SqlSchema` helpers (C29).
+- **S-schema-35** **Rows from a query.** SQL result rows are decoded as a whole: `decode(z.array(Row))(rows)` gives the transformed rows in order (`[]` for none) or one `ParseError` for the list, never a partial list. "Exactly one", "at least one" and "maybe one" lookups check the length after `decode` and fail with an application tag (`NotFound { id }`) or return `undefined`; a bad first row is a `ParseError`, not a defect. Encoding the request through the schema, as upstream did, is plain code here (⚑ user-owned D-07). Replaces the `SqlSchema` helpers (C29).
   - Tested by: B-decode-misc02-{01–05}.
 
 ### Out of package: statements that lean on a schema rule
@@ -10750,19 +10964,19 @@ These statements have another package or a recipe as their target, so that spec 
 
 | Statements | Owner | Schema rule relied on | Fits the rule as written? | Note |
 |---|---|---|---|---|
-| B-HttpServerError-http02-02 | the Hono route recipe R-12 (was `adapter-hono`, DL-05), the Fastify route recipe R-13 (was `adapter-fastify`, DL-05) (`opRoute`, ⚑ D-54) | S-schema-06, S-schema-16 | no: written for another answer | Assumes a `slot` field on `ParseError`. `ParseError` has `issues` and `message` only; the adapter can put the slot first in each issue path (`['body', 'firstName']`) or declare its own failure (Q-API-schema-08). |
+| B-HttpServerError-http02-02 | the Hono route recipe R-12 (was `adapter-hono`, DL-05), the Fastify route recipe R-13 (was `adapter-fastify`, DL-05) (`opRoute`, ⚑ D-54) | S-schema-06, S-schema-16 | no: written for another answer | Assumes a `slot` field on `ParseError`. `ParseError` has `issues` and `message` only; the integration can put the slot first in each issue path (`['body', 'firstName']`) or declare its own failure (Q-API-schema-08). |
 | B-HttpApiBuilder-http02-01 | the oRPC recipes R-14 and R-06 (was `adapter-orpc`, DL-05), the Hono route recipe R-12 (was `adapter-hono`, DL-05) (⚑ D-54) | S-schema-06, S-schema-08 | partly | All issues, abort-early in the schema and strict objects hold; `slot: 'body'` as above (Q-API-schema-08). |
-| B-OpenApi-http03-{01, 03} | docs recipe for the oRPC recipes R-14 and R-06 (was `adapter-orpc`, DL-05) (⚑ D-33) | S-schema-20, S-schema-22, S-schema-23 | yes | Wire side by default; a validator without the interface fails loudly. They spell the function `jsonSchema` (R5 wording); this spec spells it `toJsonSchema` (Q-API-schema-01). |
+| B-OpenApi-http03-{01, 03} | docs recipe for the oRPC recipes R-14 and R-06 (was `adapter-orpc`, DL-05) (⚑ D-33) | S-schema-20, S-schema-22, S-schema-23 | yes | Wire side by default; a validator without the interface fails loudly. They spell the function `jsonSchema` (R5 wording); this spec spells it `jsonSchema` (Q-API-schema-01). |
 | B-OpenApi-http03-02 | docs recipe for the oRPC recipes R-14 and R-06 (was `adapter-orpc`, DL-05) | none | n/a | Duplicate-route guard test over the generated document; no schema rule involved. |
 | B-KeyValueStore-misc01-03 | recipe (typed key-value wrapper; `Kv` port of `@better-effect/cache`, ⚑ D-23) | S-schema-05, S-schema-30 | yes | Write with `JSON.stringify`, read with `decode(schema)(JSON.parse(text))`; no encode direction (⚑ D-07). |
-| B-AgUiSchema-ai01-01 | recipe (Q-C07-07), AI recipe docs | S-schema-05, S-schema-08 | yes | Lenient decoding is a looser schema (`v.looseObject`), not a `decode` option. |
+| B-AgUiSchema-ai01-01 | recipe (Q-C07-07), AI recipe docs | S-schema-05, S-schema-08 | yes | Lenient decoding is a looser schema (`z.looseObject`), not a `decode` option. |
 | B-Redacted-schema05-01; B-Redacted-schema06-{01, 02} | `@better-effect/config` (`redacted`, `reveal`, ⚑ D-50 / Q-C11-01) | S-schema-07, S-schema-19 | yes | B-Redacted-schema05-01 names `@better-effect/core redacted`; `redacted` is a config export (core.md §4 lists it the same way). The schema side: issues and messages never hold the raw value. |
 
 ### Not applicable (kind `na`, named this package)
 
 | Statements | Why nothing is implemented |
 |---|---|
-| B-SchemaRepresentation-schema01-{02–09} | No representation tree and no reviver registry: JSON Schema (`toJsonSchema`) is the portable form, and the check sample pairs are validator semantics (candidate doc-snippet tests). |
+| B-SchemaRepresentation-schema01-{02–09} | No representation tree and no reviver registry: JSON Schema (`jsonSchema`) is the portable form, and the check sample pairs are validator semantics (candidate doc-snippet tests). |
 | B-Schema-schema05-09 | No derived serializer codecs (⚑ D-07); wire shapes are the S-schema-30 recipes. |
 | B-Schema-schema05-18 | No wrapper that turns a schema into a Standard (JSON) Schema: the validator implements the interfaces itself (valibot via `toStandardJsonSchema`). |
 | B-Schema-schema06-34 | Spread updates do not re-run checks; the docs say to call `decode` on the updated value. Nothing new to implement. |
@@ -10786,13 +11000,13 @@ Every statement listed here was re-stated by the behaviour final pass: the ledge
 | B-Schema-schema02-04 | re-based (final pass, 29 Nov) | Q-B-schema02-03 (schema S-schema-29): definitions are the converter's option, passed through `libraryOptions` |
 | B-Schema-schema02-07 | re-based (final pass, 29 Nov) | D-33 / Q-B-schema02-05 (schema S-schema-23): degrade by default, throw under `strict` |
 | B-Schema-schema06-05 | re-based (final pass, 29 Nov) | D-33 (schema S-schema-23): part-by-part loosening needs the converter's permissive setting |
-| B-Schema-schema06-06 | re-based (final pass, 29 Nov) | D-33 / Q-B-coreother03-04 (schema S-schema-20, S-schema-23): `toJsonSchema` is a thin reader; it does not pass ignore mode itself |
+| B-Schema-schema06-06 | re-based (final pass, 29 Nov) | D-33 / Q-B-coreother03-04 (schema S-schema-20, S-schema-23): `jsonSchema` is a thin reader; it does not pass ignore mode itself |
 | B-Schema-schema06-17 | re-based (final pass, 29 Nov) | Q-B-schema02-01 / Q-API-schema-10 (schema S-schema-26): no key selector; `x-` keys are what the converter writes |
 | B-Schema-schema06-18 | re-based (final pass, 29 Nov) | Q-B-schema02-03, Q-B-schema03-05 (schema S-schema-29): definitions via `libraryOptions` or the converter's multi-root function |
-| B-SchemaParser-schema03-03 | re-based (final pass, 29 Nov) | D-61 / Q-B-coreother02-04 (schema S-schema-15): `ParseError` is a plain `Tagged` and captures a stack (opt-out is Q-API-schema-03) |
+| B-SchemaParser-schema03-03 | re-based (final pass, 29 Nov) | D-61 / Q-B-coreother02-04 (schema S-schema-15): `ParseError` is a plain `NamedError` and captures a stack (opt-out is Q-API-schema-03) |
 | B-SchemaParser-schema03-08 | re-based (final pass, 29 Nov) | DL-27: `run` is the only runner and never rejects; `runOrThrow` is removed (tests: `expectOk(await run(x, deps))`; app code: a check of the result kind) |
 | B-SchemaParser-schema03-09 | re-based (final pass, 29 Nov) | DL-58 (C4): failures are told apart by the platform `name` field, not `_tag`; `recover` keys by `name` |
-| B-SchemaParser-schema05-04 | re-based (final pass, 29 Nov) | DL-62: one result type; `asResult` has no shape of its own any more (Q-P3-39); DL-58 (C4): failures are told apart by the platform `name` field, not `_tag`; `recover` keys by `name` |
+| B-SchemaParser-schema05-04 | re-based (final pass, 29 Nov) | DL-62: one result type; `settle` has no shape of its own any more (Q-P3-39); DL-58 (C4): failures are told apart by the platform `name` field, not `_tag`; `recover` keys by `name` |
 | B-SchemaRepresentation-schema02-10 | re-based (final pass, 29 Nov) | Q-B-schema02-01 / Q-API-schema-10 (schema S-schema-26): no key selector |
 | B-SchemaRepresentation-schema02-11 | re-based (final pass, 29 Nov) | Q-API-schema-10 (schema S-schema-25, S-schema-26): the copy rule holds; there is no selector to throw |
 | B-SchemaRepresentation-schema02-17 | re-based (final pass, 29 Nov) | Q-API-schema-10 (schema S-schema-25): JSON-safe copy of the converter's output, no selector |
@@ -10812,7 +11026,7 @@ The D-33 throw-by-default rows asked for in the handoff (B-schema-02 / B-schema-
 |---|---|---|---|---|
 | `ParseError` | `ParseError` | `issues: readonly Issue[]` (`{ message, path }`), `message: string` | `decode(schema)(input)` | The validator rejected the input. ⚑ D-32 |
 
-That is the only typed failure of the package. Application failures that come from decoded data (a domain rule broken after decoding) are the application's own `Tagged` classes.
+That is the only typed failure of the package. Application failures that come from decoded data (a domain rule broken after decoding) are the application's own `NamedError` classes.
 
 ### Thrown by this package (never in `E`)
 
@@ -10821,8 +11035,8 @@ That is the only typed failure of the package. Application failures that come fr
 | `TypeError` | `decode(x)` | `x` is not a Standard Schema validator (S-schema-02) |
 | The original thrown value | the op of `decode` | `validate` threw or rejected: a defect (S-schema-09) |
 | `signal.reason` | the op of `decode` | The run was aborted (S-schema-10) |
-| `TypeError` | `toJsonSchema` | No Standard JSON Schema interface; a `target` other than the two dialects (S-schema-20, S-schema-21) |
-| The converter's error, unchanged | `toJsonSchema` with `strict: true` | The converter could not express the schema (S-schema-23) |
+| `TypeError` | `jsonSchema` | No Standard JSON Schema interface; a `target` other than the two dialects (S-schema-20, S-schema-21) |
+| The converter's error, unchanged | `jsonSchema` with `strict: true` | The converter could not express the schema (S-schema-23) |
 | nothing | `formatIssues` | Never throws (S-schema-18) |
 
 ### Rules for application code
@@ -10838,23 +11052,23 @@ All six snippets are compiled by `tsc` against real valibot 1.5.0 and `@valibot/
 
 ```ts
 // Imports used by all six snippets
-import { Tagged, op, run, asResult, recover, all } from "@better-effect/core";
-import { decode, formatIssues, toJsonSchema, ParseError } from "@better-effect/schema";
-import { traced } from "@better-effect/otel";
-import * as v from "valibot";
+import { NamedError, op, run, asResult, recover, all } from "@better-effect/core";
+import { decode, formatIssues, jsonSchema, ParseError } from "@better-effect/schema";
+import { traced } from "@better-effect/opentelemetry";
+import * as z from "zod/mini";
 import { toStandardJsonSchema } from "@valibot/to-json-schema";
 ```
 
 **1. Decode at the edge; the parent declares ParseError; the edge reads one outcome by `kind`**
 
 ```ts
-const CreateUser = v.object({
-  email: v.pipe(v.string(), v.email()),
-  age: v.pipe(v.string(), v.transform(Number), v.number(), v.integer(), v.minValue(0)), // form text → number
+const CreateUser = z.object({
+  email: z.email(),
+  age: z.pipe(z.pipe(z.pipe(z.string(), z.transform(Number)), z.number()), z.int()).check(z.gte(0)), // form text → number
 });
-type CreateUser = v.InferOutput<typeof CreateUser>;
+type CreateUser = z.output<typeof CreateUser>;
 
-class EmailTaken extends Tagged("EmailTaken")<{ email: string }> {}
+class EmailTaken extends NamedError("EmailTaken")<{ email: string }> {}
 type Db = { insertUser(u: CreateUser, o: { signal: AbortSignal }): Promise<{ id: string } | undefined> };
 
 const createUser = (body: unknown) =>
@@ -10883,12 +11097,12 @@ export async function handleCreateUser(req: Request, db: Db): Promise<Response> 
 **2. `decode(schema)` is a reusable function from input to op: map it over rows, run them with `all`**
 
 ```ts
-const Row = v.object({ id: v.pipe(v.string(), v.uuid()), name: v.string() });
+const Row = z.object({ id: z.uuid(), name: z.string() });
 
 const parseRows = (rows: readonly unknown[]) => all(rows.map(decode(Row))); // Op<Row[], ParseError, {}>
 
 // A bad optional block falls back to defaults instead of failing the request (recover removes ParseError)
-const Prefs = v.object({ theme: v.picklist(["light", "dark"]) });
+const Prefs = z.object({ theme: z.enum(["light", "dark"]) });
 const prefsOrDefault = (raw: unknown) => recover(decode(Prefs)(raw), { ParseError: () => ({ theme: "light" as const }) });
 
 async function report(raw: unknown[]): Promise<string> {
@@ -10911,20 +11125,20 @@ async function debugLine(body: unknown): Promise<string | undefined> {
 void debugLine;
 ```
 
-**4. JSON Schema for an OpenAPI body, an AI tool or an MCP tool: one object for decode and toJsonSchema**
+**4. JSON Schema for an OpenAPI body, an AI tool or an MCP tool: one object for decode and jsonSchema**
 
 ```ts
-const SearchInput = toStandardJsonSchema(
-  v.object({
-    query: v.pipe(v.string(), v.minLength(1), v.description("Free text")),
-    limit: v.optional(v.pipe(v.number(), v.integer(), v.maxValue(50))),
+const SearchInput = z.toJSONSchema(
+  z.object({
+    query: z.string().check(z.minLength(1), z.describe("Free text")),
+    limit: z.optional(z.int().check(z.lte(50))),
   }),
 );
 const searchArgs = (raw: unknown) => decode(SearchInput)(raw); // same object, validate side
 
-export const searchToolSchema = toJsonSchema(SearchInput); // draft-2020-12, wire (input) side, permissive
-export const searchToolSchemaClosed = toJsonSchema(SearchInput, { target: "draft-07", strict: true }); // closed objects; converter errors thrown
-export const withDates = toJsonSchema(toStandardJsonSchema(v.object({ at: v.date() })), {
+export const searchToolSchema = jsonSchema(SearchInput); // draft-2020-12, wire (input) side, permissive
+export const searchToolSchemaClosed = jsonSchema(SearchInput, { target: "draft-07", strict: true }); // closed objects; converter errors thrown
+export const withDates = jsonSchema(z.toJSONSchema(z.object({ at: z.date() })), {
   onDegrade: (cause) => console.warn("JSON Schema degraded to permissive", cause), // v.date() has no JSON form
 });
 void searchArgs;
@@ -10934,7 +11148,7 @@ void searchArgs;
 
 ```ts
 const Timestamp = {
-  schema: v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => new Date(s))),
+  schema: z.pipe(z.iso.datetime(), z.transform((s) => new Date(s))),
   encode: (d: Date): string => d.toISOString(),
 };
 
@@ -10948,12 +11162,12 @@ void roundTripHolds;
 **6. Model variants are sibling schemas (⚑ D-34); a failure crossing a process is rebuilt from its wire shape (⚑ D-24)**
 
 ```ts
-const User = v.object({ id: v.pipe(v.string(), v.uuid()), email: v.pipe(v.string(), v.email()), passwordHash: v.string() });
-const UserInsert = v.omit(User, ["id"]);
-const UserJson = v.omit(User, ["passwordHash"]);
+const User = z.object({ id: z.uuid(), email: z.email(), passwordHash: z.string() });
+const UserInsert = z.omit(User, { "id": true });
+const UserJson = z.omit(User, { "passwordHash": true });
 
-class UserNotFound extends Tagged("UserNotFound")<{ id: string }> {}
-const UserNotFoundWire = v.object({ name: v.literal("UserNotFound"), id: v.string() });
+class UserNotFound extends NamedError("UserNotFound")<{ id: string }> {}
+const UserNotFoundWire = z.object({ name: z.literal("UserNotFound"), id: z.string() });
 
 const readRemoteFailure = (json: unknown) =>
   op<{ errors: ParseError }>("readRemoteFailure")(async ({ use }) => {
@@ -10967,7 +11181,7 @@ void readRemoteFailure;
 
 ## 7. Migration map
 
-Generated by `phase2/scripts/api-schema/ledger-map.mjs` from `ledger/conv-*.jsonl`. Selection: disposition `core | package | new-in-be | adapter` and replacement text that names `@better-effect/schema` or one of its exports (`decode(`, `ParseError`, `toJsonSchema`, `jsonSchema(`, `formatIssues`). 130 rows from 49 upstream modules (package 120, core 10), missing 0. The published "Migration index" page is built from the same ledgers (⚑ D-60).
+Generated by `phase2/scripts/api-schema/ledger-map.mjs` from `ledger/conv-*.jsonl`. Selection: disposition `core | package | new-in-be | adapter` and replacement text that names `@better-effect/schema` or one of its exports (`decode(`, `ParseError`, `jsonSchema`, `jsonSchema(`, `formatIssues`). 130 rows from 49 upstream modules (package 120, core 10), missing 0. The published "Migration index" page is built from the same ledgers (⚑ D-60).
 
 ### 7.1 By schema export
 
@@ -11036,7 +11250,7 @@ Generated by `phase2/scripts/api-schema/ledger-map.mjs` from `ledger/conv-*.json
 
 | Rows | Question | Answer used here |
 |---|---|---|
-| C07:184, C07:185, C11:524 (3) | Q-C11-08: Export a JSON Schema reader? | ⚑ D-33: `toJsonSchema(schema, { target })` over Standard JSON Schema v1 (S-schema-20) |
+| C07:184, C07:185, C11:524 (3) | Q-C11-08: Export a JSON Schema reader? | ⚑ D-33: `jsonSchema(schema, { target })` over Standard JSON Schema v1 (S-schema-20) |
 | C08:609, C08:610, C11:539, C11:540, C11:541, C11:542, C11:543, C11:544, C11:545, C11:546, C11:547, C11:548, C11:549, C11:550, C11:567, C11:657, C11:660, C11:661, C11:670, C11:671, C11:1441, C11:1662 (22) | Q-C08-11: Encode direction in `@better-effect/schema`? | ⚑ user-owned D-07: no encode export; `{ schema, encode }` pattern with a round-trip test (S-schema-30) |
 | C20:86 (1) | Q-C20-01: GraphQL package vs recipe | Not this package; the recipe decodes responses with `decode` (S-schema-05) |
 | C22:467 (1) | Q-C22-01: HTTP client helper vs recipe | Not this package; `decode(User)(await res.json())` as written (S-schema-05) |
@@ -11058,7 +11272,7 @@ The Schema family (C11 `packages/effect/Schema*`, C28 schema extras, C29 `SqlSch
 | tooling | 9 |
 | total | 1332 |
 
-Rows that still use the old Zod-style chained validator spelling and must be normalised to valibot (`v.pipe(…)`, functions instead of methods) before publication (2 rows): C11:{} (`Schema#Mac…Address`, `v.mac().refine(…)`); C11:1366; C19:225. Correct spellings: `v.pipe(v.string(), v.mac(), v.check((m) => …))` for the MAC rows, `v.safeParse(v.pipe(v.string(), v.parseJson()), x).success` for C11:1366, `v.partial(v.omit(Todo, ['id']))` for C19:225. The C07 and C08 `z.` rows are the AI SDK's own zod schemas or a date library and stay (R-B).
+Rows that still use the old Zod-style chained validator spelling and must be normalised to valibot (`v.pipe(…)`, functions instead of methods) before publication (2 rows): C11:{} (`Schema#Mac…Address`, `z.mac().refine(…)`); C11:1366; C19:225. Correct spellings: `z.mac().check(z.refine((m) =>))` for the MAC rows, `z.safeParse(z.pipe(z.string(), z.transform((s: string) => JSON.parse(s))), x).success` for C11:1366, `z.partial(z.omit(Todo, { 'id': true }))` for C19:225. The C07 and C08 `z.` rows are the AI SDK's own zod schemas or a date library and stay (R-B).
 
 ## 8. Open questions affecting this package
 
@@ -11068,27 +11282,27 @@ Rows that still use the old Zod-style chained validator spelling and must be nor
 |---|---|---|---|---|
 | D-10 (Q-P03-03) | **user** | Curried `decode(schema)(input)` returning `Op<Out, ParseError, {}>` | §3, S-schema-01, all examples | Option b `decode(schema, input)`: `Decoder<Out>` disappears, stage use (`rows.map(decode(Row))`, stream `mapOp`) needs a lambda, a corpus-wide rewrite (R5: 66 edits) |
 | D-07 (Q-C08-11) | **user** | No encode API; `{ schema, encode }` is a documented pattern with a round-trip test | §1, §2.3, S-schema-30, example 5 | Option b adds `codec(schema, encode)` and `Codec<In, Out>` (2 runtime exports, still within ≤ 5) and a `roundTrip` helper in `@better-effect/test`; option c adds `encode(schema)(value)` for validators with codecs only, breaking DL-03 |
-| D-24 (Q-C11-09) | **user** | No schema-backed `Tagged`; wire form `{ name, ...fields }`, hand-written wire schema | S-schema-31, example 6 | Option b adds `taggedSchema(tag, fieldsSchema)` here (one export) and a second way to declare errors (DL-04) |
-| D-32 (Q-RB-01, Q-U-P03-04, Q-B-schema01-01/-03/-04, Q-B-coreother01-13, Q-B-coreother02-13) | R5 | `ParseError` = `Tagged('ParseError')<{ issues, message }>`; no input by default; `formatIssues` opt-in; a throw is a defect; race the signal; abort-early in the schema; suite without codegen | §3, §5, S-schema-06–12, S-schema-15, S-schema-18/19 | Option b (`ValidationError`, validator messages with input) renames the class across 360 corpus lines; option c turns S-schema-09 into "a throw becomes a path-less issue" |
-| D-33 (Q-C11-08, Q-B-schema01-02/-05, Q-B-coreother03-03/-04) | R5 | Thin reader over Standard JSON Schema v1; two dialects; permissive by default, throw under `strict`; length caveat | §3, S-schema-20–29, example 4 | Option b removes `toJsonSchema` (recipes call converters directly); option c means a converter per validator in this package |
+| D-24 (Q-C11-09) | **user** | No schema-backed `NamedError`; wire form `{ name, ...fields }`, hand-written wire schema | S-schema-31, example 6 | Option b adds `taggedSchema(tag, fieldsSchema)` here (one export) and a second way to declare errors (DL-04) |
+| D-32 (Q-RB-01, Q-U-P03-04, Q-B-schema01-01/-03/-04, Q-B-coreother01-13, Q-B-coreother02-13) | R5 | `ParseError` = `NamedError('ParseError')<{ issues, message }>`; no input by default; `formatIssues` opt-in; a throw is a defect; race the signal; abort-early in the schema; suite without codegen | §3, §5, S-schema-06–12, S-schema-15, S-schema-18/19 | Option b (`ValidationError`, validator messages with input) renames the class across 360 corpus lines; option c turns S-schema-09 into "a throw becomes a path-less issue" |
+| D-33 (Q-C11-08, Q-B-schema01-02/-05, Q-B-coreother03-03/-04) | R5 | Thin reader over Standard JSON Schema v1; two dialects; permissive by default, throw under `strict`; length caveat | §3, S-schema-20–29, example 4 | Option b removes `jsonSchema` (recipes call converters directly); option c means a converter per validator in this package |
 | D-34 (Q-C28-01) | R5 | Both routes documented, table-first for SQL, no helper | S-schema-34, example 6 | Option c (`repository(table)`) lives in the SQL recipes, not here |
 | D-36 (Q-U-P02-13) | R5 | Type-only exports do not count toward a budget | §2.3 | Unexport six helper types (§2.3) |
 | D-50 (Q-C11-01, Q-U-P05-03) | R5 | Secrets live in `@better-effect/config` (`redacted`, `secret(schema)`) | §1, S-schema-07, S-schema-19 | If `secret(schema)` is dropped, an invalid secret can leak through the validator's own message (S-schema-07 caveat becomes a hard gap) |
 | D-54 | R5 | Recipes map `ParseError` explicitly, no default renderer | §5 | Option b gives recipes a default 400 for `ParseError`; nothing changes here |
-| D-61 / Q-B-coreother02-04 | R5 | Every `Tagged` captures a stack, `ParseError` included | S-schema-15 | See Q-API-schema-03 |
-| D-01, D-02 | R5 | `settle` → `{ kind }`, `asResult` → `Result` (core) | S-schema-17, examples | Core's choice; examples follow it |
+| D-61 / Q-B-coreother02-04 | R5 | Every `NamedError` captures a stack, `ParseError` included | S-schema-15 | See Q-API-schema-03 |
+| D-01, D-02 | R5 | `settle` → `{ kind }`, `settle` → `Result` (core) | S-schema-17, examples | Core's choice; examples follow it |
 
 ### 8.2 Questions added by this spec
 
 | Q-id | Question | Recommended here (not decided) | What changes otherwise |
 |---|---|---|---|
-| Q-API-schema-01 | Name of the JSON Schema reader: `toJsonSchema` (behaviour spec, handoff) or `jsonSchema` (R5 D-33 wording)? | `toJsonSchema`, as the behaviour batches and the handoff spell it. Cost: `@valibot/to-json-schema` exports a function with the same name, so a file that uses both imports one under an alias | `jsonSchema`: no clash with the valibot converter's name; B-OpenApi-http03-{01–03} fit as written and the B-schema rows that say `toJsonSchema` are re-spelled |
+| Q-API-schema-01 | Name of the JSON Schema reader: `jsonSchema` (behaviour spec, handoff) or `jsonSchema` (R5 D-33 wording)? | `jsonSchema`, as the behaviour batches and the handoff spell it. Cost: `@valibot/to-json-schema` exports a function with the same name, so a file that uses both imports one under an alias | `jsonSchema`: no clash with the valibot converter's name; B-OpenApi-http03-{01–03} fit as written and the B-schema rows that say `jsonSchema` are re-spelled |
 | Q-API-schema-02 | D-32 says messages never contain the rejected input, but `issue.message` is validator text (valibot's default: "Invalid type: Expected string but received 1", measured here). Enforce how? | `decode` adds no input and copies no input fields (S-schema-07); validator text passes through; docs recommend a message setup without input (valibot ``v.setGlobalMessage((issue) => `Expected ${issue.expected}`)``, measured here) and `secret(schema)` for secrets | (b) `ParseError.message` lists paths only, no validator text: B-Brand-coreother01-02, B-SchemaParser-schema03-08 and -06-03 are re-based. (c) Vendor-specific scrubbing: rejected, breaks DL-03 |
-| Q-API-schema-03 | Does `ParseError` capture a stack (core `Tagged` rule) or skip it for cheap creation (batch assumption Q-B-schema03-02)? | Capture, like every `Tagged` (one rule, D-61) | Core's `Tagged` needs an opt-out (`Tagged('ParseError', { stack: false })`), a core change; B-SchemaParser-schema03-03 then holds as written |
+| Q-API-schema-03 | Does `ParseError` capture a stack (core `NamedError` rule) or skip it for cheap creation (batch assumption Q-B-schema03-02)? | Capture, like every `NamedError` (one rule, D-61) | Core's `NamedError` needs an opt-out (`NamedError('ParseError', { stack: false })`), a core change; B-SchemaParser-schema03-03 then holds as written |
 | Q-API-schema-04 | Own structural Standard Schema types or a types-only dependency on `@standard-schema/spec` (1.1.0, MIT)? | Own declarations (zero dependencies, C-04); a conformance fixture asserts assignability both ways against the published types | One `peerDependency` (types only); the exported names become the published ones |
 | Q-API-schema-05 | Export budget of this package (G1/G2 set none)? | ≤ 5 runtime exports, ≤ 1 kB min+gz for `decode` + `ParseError` | Without a budget, D-07 option b and similar additions have no limit to argue against |
 | Q-API-schema-06 | `Issue.path` always present (`[]` = root) and the `formatIssues` layout (`a.b.0: message`) as stable contracts? | Yes to both (Q-B-schema03-01 assumption) | Optional path: consumers handle `undefined` and `[]`; a layout change is a breaking change of `ParseError.message` |
-| Q-API-schema-07 | Name and default of the side option of `toJsonSchema`? | `io: 'input' \| 'output'`, default `'input'` (wire side), as the standard's method names | `side` / `mode` spelling; B-Schema-schema06-02 re-based instead of B-Schema-schema02-03 |
+| Q-API-schema-07 | Name and default of the side option of `jsonSchema`? | `io: 'input' \| 'output'`, default `'input'` (wire side), as the standard's method names | `side` / `mode` spelling; B-Schema-schema06-02 re-based instead of B-Schema-schema02-03 |
 | Q-API-schema-08 | HTTP route recipes assume `ParseError.slot` (`'params' \| 'query' \| 'headers' \| 'body'`). Add it? | No field; the recipe puts the slot first in each issue path (`['body', 'firstName']`) | A `slot?` field on `ParseError` used only by recipes; or a recipe-owned `RequestParseError` |
 | Q-API-schema-09 | A thin reader cannot loosen one part of a document. When the converter throws, the whole document degrades to `{ $schema }`. Acceptable? | Yes, with `onDegrade` and a docs table of each converter's per-part permissive option (valibot `errorMode: 'ignore'`) | (b) Default to throwing (contradicts D-33's recommendation); (c) set vendor options by `vendor` name (adds validator knowledge, against D-33 option a) |
 | Q-API-schema-10 | Filter custom `x-` annotations through a caller key selector (Q-B-schema02-01 assumed `includeKey`)? | No: the output is what the converter writes; JSON safety is the copy rule | One more option and a walker over every node |
@@ -11101,9 +11315,9 @@ Questions of the behaviour batches that R5 does not cover and that this spec ans
 | Place | Disagreement | Used here |
 |---|---|---|
 | G1 parity row "Schema" | Says `decode(schema)` returns `Op<A, ParseError>` (input missing) | R5 fix row 8: `decode(schema)(input)` → `Op<Out, ParseError, {}>` |
-| R5 D-33 vs behaviour batches | `jsonSchema(schema, { target })` vs `toJsonSchema(schema, { target })` | `toJsonSchema` (Q-API-schema-01) |
+| R5 D-33 vs behaviour batches | `jsonSchema(schema, { target })` vs `jsonSchema(schema, { target })` | `jsonSchema` (Q-API-schema-01) |
 | R5 D-32 vs Standard Schema | "formatter built from path and expectation" — Standard Schema issues have no expectation field | Path plus the validator's message (Q-API-schema-02) |
-| B-SchemaParser-schema03-03 vs core | No stack on `ParseError` vs stack on every `Tagged` | Core rule (Q-API-schema-03) |
+| B-SchemaParser-schema03-03 vs core | No stack on `ParseError` vs stack on every `NamedError` | Core rule (Q-API-schema-03) |
 | B-Schema-schema01-08 vs B-JsonSchema-coreother03-03 | Degrade vs throw | One rule, D-33 (S-schema-23) |
 | CONVENTIONS (C11 era) vs CONVENTIONS (C28 on) | Zod-like `v.` dialect vs real valibot spelling | Real valibot; 2 ledger rows to normalise (§7.4) |
 | HTTP batches vs this spec | `ParseError.slot` | No `slot` (Q-API-schema-08) |
@@ -11117,20 +11331,20 @@ Questions of the behaviour batches that R5 does not cover and that this spec ans
 | `@better-effect/cache` | S-schema-31 wire rules | `memo` `store: Kv` (⚑ D-23) serialises values and failures as `{ name, ...fields }` (⚑ user-owned D-24) |
 | `@better-effect/schedule` | `ParseError` | Nothing to retry: a `ParseError` is deterministic; `retry` options should not list it (docs note) |
 | `@better-effect/sync`, `@better-effect/wire` | — | None |
-| `@better-effect/core` | `Op`, `TaggedConstructor`, `Tagged` rules, `run` → `Result` with four kinds (DL-27) | Core's examples now import this `schema.d.ts` itself (the stub `stubs/be-schema.d.ts` was removed in the consistency pass, 29 Nov) |
-| Recipes (HTTP, AI, MCP) | `ParseError`, `toJsonSchema` | ⚑ D-54 failure records; tool inputs and OpenAPI bodies through `toJsonSchema` (Q-API-schema-08, Q-API-schema-01) |
+| `@better-effect/core` | `Op`, `NamedErrorConstructor`, `NamedError` rules, `run` → `Result` with four kinds (DL-27) | Core's examples now import this `schema.d.ts` itself (the stub `stubs/be-schema.d.ts` was removed in the consistency pass, 29 Nov) |
+| Recipes (HTTP, AI, MCP) | `ParseError`, `jsonSchema` | ⚑ D-54 failure records; tool inputs and OpenAPI bodies through `jsonSchema` (Q-API-schema-08, Q-API-schema-01) |
 
 ## 9. Best practices and caveats (to discuss)
 
 - **BP-01 Decode once, at the edge.** Source type: design rule (DL-03, QG-03). Decode request bodies, messages, config and rows from other services where they enter; pass typed values inward. A second `decode` deeper in the code is a sign the value was widened to `unknown` on the way. Question: lint rule that flags `decode` inside an op whose input is already typed?
 - **BP-02 Validator messages can echo input.** Source type: measured here (valibot 1.5.0: an object field given `1` reports "Invalid type: Expected string but received 1"; with ``v.setGlobalMessage((issue) => `Expected ${issue.expected}`)`` it reports "Expected string"). `decode` adds no input (S-schema-07), but the validator's own text passes through. Docs should show the message setup and route secret fields through `secret(schema)` (⚑ D-50). Question: should the conformance suite fail a recommended validator setup whose messages contain the sample input? (Q-API-schema-02)
-- **BP-03 Strip, reject or keep unknown keys in the schema.** Source type: behaviour spec (B-Schema-schema02-14, B-SchemaParser-schema05-09). `v.object` strips, `v.strictObject` rejects, `v.looseObject` keeps; the choice is made once per schema. Public APIs: strict on input you own, strip on input from partners. Question: which one do the docs show by default?
-- **BP-04 Per-part JSON Schema degrade is a converter option.** Source type: measured here (`@valibot/to-json-schema` 1.8.0 throws "The \"date\" schema cannot be converted" for `v.date()`; with `libraryOptions: { errorMode: 'ignore' }` the field becomes `{}`). Pass the converter's permissive option for documents that must exist even with unconvertible parts, and use `onDegrade` to see when the whole document degraded. The behaviour batch found ignore-mode outputs that are stricter than the validator or invalid (Q-B-schema06-03); the conformance suite lists them. Question: publish a per-validator table of the permissive option in "Validation with Standard Schema"?
-- **BP-05 Never `JSON.parse` inside a transform.** Source type: design rule (S-schema-09, D-32). A throw inside a validator is a defect, so malformed text would be a 500 instead of a 400. Use the validator's JSON-parsing step (`v.parseJson()`).
+- **BP-03 Strip, reject or keep unknown keys in the schema.** Source type: behaviour spec (B-Schema-schema02-14, B-SchemaParser-schema05-09). `z.object` strips, `z.strictObject` rejects, `z.looseObject` keeps; the choice is made once per schema. Public APIs: strict on input you own, strip on input from partners. Question: which one do the docs show by default?
+- **BP-04 Per-part JSON Schema degrade is a converter option.** Source type: measured here (`@valibot/to-json-schema` 1.8.0 throws "The \"date\" schema cannot be converted" for `z.date()`; with `libraryOptions: { errorMode: 'ignore' }` the field becomes `{}`). Pass the converter's permissive option for documents that must exist even with unconvertible parts, and use `onDegrade` to see when the whole document degraded. The behaviour batch found ignore-mode outputs that are stricter than the validator or invalid (Q-B-schema06-03); the conformance suite lists them. Question: publish a per-validator table of the permissive option in "Validation with Standard Schema"?
+- **BP-05 Never `JSON.parse` inside a transform.** Source type: design rule (S-schema-09, D-32). A throw inside a validator is a defect, so malformed text would be a 500 instead of a 400. Use the validator's JSON-parsing step (`z.parseJson()`).
 - **BP-06 Every `{ schema, encode }` pair has a round-trip test.** Source type: R5 D-07 risk. Without a derived inverse, drift is caught only by the test; `fast-check` property tests make it cheap. Question: a `roundTrip` helper in `@better-effect/test` (D-07 option b) even if `codec` is not exported?
 - **BP-07 Aborting does not stop the validator.** Source type: own analysis (S-schema-10). Racing the signal ends the op at once, but an async check that ignores signals keeps running in the background and its side effects still happen. Async checks that do I/O should be ops after `decode`, not checks inside the schema (B-Schema-schema06 "no effects inside schemas").
 - **BP-08 Symbol keys do not survive JSON.** Source type: platform behaviour, measured here (`JSON.stringify([Symbol('a')])` is `[null]`). A `ParseError` whose path holds a symbol loses that segment on the wire; senders write it as text (S-schema-31).
-- **BP-09 String length in JSON Schema is not the validator's.** Source type: behaviour spec (S-schema-27). A client that validates with the published JSON Schema may reject an emoji-heavy string the server accepts, or the reverse. Question: document the direction only, or recommend code-point checks (`v.check((s) => [...s].length >= n)`) on public text fields?
+- **BP-09 String length in JSON Schema is not the validator's.** Source type: behaviour spec (S-schema-27). A client that validates with the published JSON Schema may reject an emoji-heavy string the server accepts, or the reverse. Question: document the direction only, or recommend code-point checks (`z.refine((s) => [...s].length >= n)`) on public text fields?
 - **BP-10 Own-property reads depend on the validator.** Source type: behaviour spec, checked by the batch on valibot 1.5.0 (B-SchemaParser-schema04-10, -05-11). Inherited properties can satisfy a required key in valibot. For objects that are not plain JSON (class instances, `Object.create`) decode a plain copy. Question: pin own-property-only as a conformance requirement or as a documented caveat?
 - **BP-11 Normalise the Zod-style rows before publishing.** Source type: ledger scan (§7.4). 2 rows still chain validator methods; valibot has none.
 
@@ -11140,16 +11354,17 @@ Questions of the behaviour batches that R5 does not cover and that this spec ans
 - Behaviour statements with a target in this package (kind spec or open, or kind na naming the package): 176. Cited by an S-rule: 154; out of package: 9; not applicable: 13. Missing: 0. Unknown ids cited: 0. Statements to re-base: 23.
 - `tsc --noEmit --strict --erasableSyntaxOnly --target es2024 --lib es2024,esnext.disposable,dom schema.d.ts schema.typetest.ts` (in `phase2/api`): Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 13.
 - `tsc -p scripts/api-schema/tc/tsconfig.json` (same flags: `strict`, `erasableSyntaxOnly`; adds `schema.examples.ts` with real valibot 1.5.0 and @valibot/to-json-schema 1.8.0 installed in `scripts/api-schema/tc/`): Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors).
-- Runtime exports: 4 (ParseError, formatIssues, decode, toJsonSchema); type-only exports: 14.
+- Runtime exports: 6 (ParseError, formatIssues, decode, encode, codec, jsonSchema); type-only exports: 15.
 - Old scope spelling in the outputs (the short scope `@` + `be/`, searched with grep): 0.
 
-<!-- FILE: phase2/api/stream.md -->
+---
+<!-- file: phase2/api/stream.md -->
 
 # API spec: `@better-effect/stream`
 
 Draft 2026-11-29. Phase 2 step 2 (APISPEC.md). Built by `phase2/scripts/api-streamconfig/build-md.mjs` from `stream.template.md`, the declarations, the examples and the conversion ledgers. Declarations: `phase2/api/stream.d.ts`. Type fixtures: `phase2/api/stream.typetest.ts`. Examples: `phase2/api/stream.examples.ts`.
 
-**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. Decided by the user (29 Nov 2026) and used as decided: npm scope `@better-effect/*` (D-17 scope part). Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): children still running when a scope body returns are aborted, then awaited; `onExit: 'join'` is opt-in; lint `explicit-scope-exit` requires every `scope` call to state `onExit`; core scopes register no cleanup. Also decided on 29 Nov evening and applied in the propagation pass: `run` never rejects and resolves to ok, failure, defect or aborted, a defect keeping its original error object (DL-27; the throwing runner is removed); a promise-returning call comes into an op through `airlock` only (DL-29; the promise-lifting helper is removed); `wire` is lazy, builds independent deps in parallel and has typed build failures (DL-32); retry defaults match Effect (DL-33); the one-shot cell is removed from `@better-effect/sync` (DL-34, `Promise.withResolvers()`); no adapter packages, recipes instead (DL-05); Node ≥ 24 (DL-36, D-13 closed); MIT (DL-38, D-18 closed); umbrella package `@better-effect/kit` (DL-30); the codemod is the engine of `@better-effect/cli` (DL-31). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Not decided, kept open:** Q-P3-02, Q-P3-04 (lint rule names), Q-P3-05, Q-P3-07, Q-P3-13 to Q-P3-15, Q-P3-17, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-38 (MoSCoW tiers), the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through). Questions this spec had to add are numbered Q-API-stream-nn and listed in §8. Core is closed (`core.md`); where this package leans on a core rule that core does not state, the dependency is flagged, never patched. The npm scope is `@better-effect/*` (user decision, 29 Nov 2026).
+**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. Decided by the user (29 Nov 2026) and used as decided: npm scope `@better-effect/*` (D-17 scope part). Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): children still running when a scope body returns are aborted, then awaited; `onExit: 'join'` is opt-in; lint `explicit-scope-exit` requires every `scope` call to state `onExit`; core scopes register no cleanup. Also decided on 29 Nov evening and applied in the propagation pass: `run` never rejects and resolves to ok, failure, defect or aborted, a defect keeping its original error object (DL-27; the throwing runner is removed); a promise-returning call comes into an op through `airlock` only (DL-29; the promise-lifting helper is removed); `wire` is lazy, builds independent deps in parallel and has typed build failures (DL-32); retry defaults match Effect (DL-33); the one-shot cell is removed from `@better-effect/sync` (DL-34, `Promise.withResolvers()`); no packages that depend on a library, recipes instead (DL-05); Node ≥ 24 (DL-36, D-13 closed); MIT (DL-38, D-18 closed); umbrella package `@better-effect/kit` (DL-30); the codemod is the engine of `@better-effect/cli` (DL-31). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Decided 30 Nov afternoon (DL-65 to DL-80):** lint rule names and severities (DL-65, DL-78), core export cap (DL-79), MoSCoW tiers (DL-77), `keyed` `eager` keys (DL-67), one span per named op (DL-68), test ids in test titles (DL-69), D-61 closed (DL-76), own circuit breaker in `@better-effect/schedule` (DL-73). **Not decided, kept open:** Q-P3-02, Q-P3-13 to Q-P3-15, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-47, the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through). Questions this spec had to add are numbered Q-API-stream-nn and listed in §8. Core is closed (`core.md`); where this package leans on a core rule that core does not state, the dependency is flagged, never patched. The npm scope is `@better-effect/*` (user decision, 29 Nov 2026).
 
 Clean room (C-05, ST-46): every statement is written in our own words from the better-effect design docs, the conversion ledgers and the behaviour spec. No upstream code or doc text is used.
 
@@ -11231,7 +11446,7 @@ Stability tags follow CC-11: `stable` = frozen at 1.0; `beta` = shape depends on
 | `debounce` | function | Latest element after a quiet period | stable | 1 | B-Stream-coreconc04-{43–45} |
 | `idleTimeout` | function | Ends or switches when no element arrives in time ⚑ D-45 / Q-P03-02 | beta | 0 (2 open rows) | B-Stream-coreconc04-62 |
 | `splitLines` | function | Text chunks to lines; LF, CRLF, CR; length limit | stable | 21 | B-Stream-coreconc04-{06–08} |
-| `LineTooLong` | class (Tagged) | Typed failure of `splitLines`: `{ maxLength, line }` | stable | 1 | B-Stream-coreconc04-{06–08} (via S-stream-26) |
+| `LineTooLong` | class (NamedError) | Typed failure of `splitLines`: `{ maxLength, line }` | stable | 1 | B-Stream-coreconc04-{06–08} (via S-stream-26) |
 | `collect` | function → Op | All elements into an array | stable | 18 | B-Sink-coreconc04-01; B-Channel-coreconc01-02 |
 | `forEach` | function → Op | A callback (value or op) per element, in order | stable | 19 | B-Channel-coreconc01-03; B-Stream-coreconc04-16 |
 | `drain` | function → Op | Reads to the end, discards | stable | 12 | B-Stream-coreconc04-02 |
@@ -11286,7 +11501,7 @@ The block below is `phase2/api/stream.d.ts`, verbatim. Contracts are in the doc 
  * In the spec the import below reads `from "@better-effect/core"`.
  */
 
-import type { Op, OpContext, ReturnedDeps, ReturnedError, SleepOptions, TaggedError } from "./core.js";
+import type { Op, OpContext, ReturnedDeps, ReturnedError, SleepOptions, NamedError } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Shared types
@@ -11351,6 +11566,14 @@ export declare const DEFAULT_MAX_LINE_LENGTH: 1048576;
  * `index` is 0-based, counts every source element and restarts at 0 for each iteration
  * (⚑ D-45 / Q-B-coreconc04-04). A throw inside `f` ends the iteration with that value.
  */
+/**
+ * Curried form (DL-131, Q-API-stream-01 decided 1 Dec late): `map(fn, { concurrency })` returns a stream
+ * transformer that is applied to a stream later: `map(fn, { concurrency: 4 })(src)`. `concurrency` defaults to
+ * `DEFAULT_MAP_CONCURRENCY` (1), like JavaScript and Effect's `mapEffect`. A typed failure inside `fn` or a nested op
+ * passes straight through and ends the enclosing op with the same typed failure (Q-API-stream-05, DL-131).
+ * The other operators of this file are not yet rewritten to the curried form: see the open item in H12.
+ */
+export declare function map<T, B>(f: (value: T, index: number) => B, options?: { readonly concurrency?: Concurrency }): (src: Source<T>) => AsyncIterable<B>;
 export declare function map<T, B>(src: Source<T>, f: (value: T, index: number) => B): AsyncIterable<B>;
 
 /**
@@ -11589,7 +11812,7 @@ export declare function idleTimeout<T>(src: Source<T>, ms: number, options?: Idl
  * `maxLength` is the configured limit; `line` is the 0-based index of the offending line.
  * The message names the limit, never the text.
  */
-export declare class LineTooLong extends Error implements TaggedError<"LineTooLong"> {
+export declare class LineTooLong extends Error implements NamedError<"LineTooLong"> {
   constructor(fields: { readonly maxLength: number; readonly line: number });
   readonly name: "LineTooLong";
   readonly maxLength: number;
@@ -11683,7 +11906,7 @@ Words: an operator's output **ends** (`done`), **throws** (a value surfaces from
 
 ### Failures (⚑ D-06)
 
-- **S-stream-05** **The consuming op is the error channel.** A stream has no failure type. A typed failure reaches the consuming op only through that op body's `use` or `fail` (given to `mapOp`, `splitLines`, `idleTimeout`, or called in a `forEach` callback, a generator or a `for await` loop) and ends that op with the same failure. Error handling around the consuming op (`recover`, `mapError`, `orElse`, `retry`) therefore sees failures from anywhere in the pipeline; to handle a per-element failure only, handle it inside the callback (`asResult(sub)`). Upstream's stream-level recovery operators become recovery on the consuming op; nothing is logged by the library (a handler that wants a log line writes it, ⚑ D-41).
+- **S-stream-05** **The consuming op is the error channel.** A stream has no failure type. A typed failure reaches the consuming op only through that op body's `use` or `fail` (given to `mapOp`, `splitLines`, `idleTimeout`, or called in a `forEach` callback, a generator or a `for await` loop) and ends that op with the same failure. Error handling around the consuming op (`recover`, `mapError`, `orElse`, `retry`) therefore sees failures from anywhere in the pipeline; to handle a per-element failure only, handle it inside the callback (`settle(sub)`). Upstream's stream-level recovery operators become recovery on the consuming op; nothing is logged by the library (a handler that wants a log line writes it, ⚑ D-41).
   - ⚑ D-06 / Q-C08-10 (recommended, not decided); D-41 / Q-C09-06.
   - Tested by: B-Channel-coreconc01-14; B-Stream-coreconc04-{16–18}.
   - Re-based in the behaviour final pass (29 Nov; old text in the ledger's `rebasedFrom`): B-Channel-coreconc01-14 and B-Stream-coreconc04-17 assume typed stream failures ("if streams carry typed failures"); under D-06 the same outcomes come from `recover(consume, { Tag: … })` on the consuming op, or a generator that catches and yields fallback items.
@@ -11691,7 +11914,7 @@ Words: an operator's output **ends** (`done`), **throws** (a value surfaces from
   - D-04 / Q-P01-06 (decided 30 Nov, DL-59); Q-API-stream-06 (new): `SuppressedError` as the carrier (recommended here, not decided).
   - Tested by: B-Channel-coreconc01-{03, 08, 15}; B-Stream-coreconc04-{19, 30}.
   - Re-based in the behaviour final pass (29 Nov; old text in the ledger's `rebasedFrom`): B-Channel-coreconc01-03 keeps the downstream failure primary when the stream's `cancel()` rejects; under D-04 the rejection of `cancel()` is a defect and wins, with the downstream failure listed in `errors`.
-- **S-stream-07** **No hidden failure path.** A value the source throws that is not a short-circuit of the enclosing body is a defect of the consuming op, even when it is a `Tagged` instance (core S-core-05). A short-circuit of the enclosing body that crosses a nested op (`await use(collect(…))` where `collect` reads an operator that called the body's `use`) ends the enclosing op with that typed failure.
+- **S-stream-07** **No hidden failure path.** A value the source throws that is not a short-circuit of the enclosing body is a defect of the consuming op, even when it is a `NamedError` instance (core S-core-05). A short-circuit of the enclosing body that crosses a nested op (`await use(collect(…))` where `collect` reads an operator that called the body's `use`) ends the enclosing op with that typed failure.
   - ⚑ Q-API-stream-05 (new): core does not state how a short-circuit raised by one run's `use`/`fail` behaves when it crosses the boundary of a nested run; this spec needs "passes through unchanged, or is re-raised as the same typed failure" (core S-core-03, S-core-05). Dependency on core, not decided.
   - Tested by: B-Stream-coreconc04-16.
 
@@ -11818,9 +12041,9 @@ All six are compiled with the declarations (§3). The validator is valibot (`v.`
 ```ts
 // 1. NDJSON upload: bytes → lines → JSON → validated rows → inserted in chunks of 500.
 //    Typed failures come from the body's own `fail` and `use`; the stream itself carries none (⚑ D-06).
-const LogEntry = v.object({ level: v.picklist(["info", "warn", "error"]), msg: v.string(), at: v.pipe(v.string(), v.isoTimestamp()) });
-type LogEntry = v.InferOutput<typeof LogEntry>;
-class DbError extends Tagged("DbError")<{ cause: unknown }> {}
+const LogEntry = z.object({ level: z.enum(["info", "warn", "error"]), msg: z.string(), at: z.iso.datetime() });
+type LogEntry = z.output<typeof LogEntry>;
+class DbError extends NamedError("DbError")<{ cause: unknown }> {}
 type Db = { insertLogs(rows: LogEntry[], o: { signal: AbortSignal }): Promise<void> };
 
 const insertLogs = (rows: LogEntry[]) =>
@@ -11841,7 +12064,7 @@ export const importLog = (body: ReadableStream<Uint8Array<ArrayBuffer>>) =>
 
 ```ts
 // 2. Bounded concurrency with a span per element; a failure aborts the other in-flight elements.
-class NotFound extends Tagged("NotFound")<{ id: string }> {}
+class NotFound extends NamedError("NotFound")<{ id: string }> {}
 type Order = { id: string; total: number };
 type Orders = { get(id: string, o: { signal: AbortSignal }): Promise<Order | undefined> };
 
@@ -11880,7 +12103,7 @@ export const searchLoop = (typed: AsyncIterable<Query>, pasted: AsyncIterable<Qu
 ```ts
 // 4. A producer that must report an expected failure mid-stream yields `Result` elements;
 //    the consuming op declares the failure and calls `fail` (⚑ D-06 convention).
-class FeedDown extends Tagged("FeedDown")<{ status: number }> {}
+class FeedDown extends NamedError("FeedDown")<{ status: number }> {}
 async function* prices(res: Response): AsyncIterable<Result<number, FeedDown>> {
   if (!res.ok || res.body === null) { yield err(new FeedDown({ status: res.status })); return; }
   for await (const line of splitLines(res.body.pipeThrough(new TextDecoderStream()))) yield ok(Number(line));
@@ -11905,16 +12128,16 @@ export const firstTen = (res: Response) =>
 type Ev = { user: string; n: number };
 export const perUser = (events: AsyncIterable<Ev>, handle: (user: string, evs: AsyncIterable<Ev>) => Promise<void>) =>
   op("perUser")(async ({ use }) =>
-    use(scope(async (s) => {
+    use(scope(async (group) => {
       const groups = new Map<string, Channel<Ev>>();
-      s.spawn(op("groups")(async ({ use, signal }) => {
+      group.spawn(op("groups")(async ({ use, signal }) => {
         try {
           await use(forEach(events, async (e) => {
             let ch = groups.get(e.user);
             if (ch === undefined) {
               const fresh = channel<Ev>({ capacity: 16 });
               groups.set(e.user, (ch = fresh));
-              s.spawn(op("fresh")(async () => { try { await handle(e.user, fresh); } finally { fresh.close(); } }));
+              group.spawn(op("fresh")(async () => { try { await handle(e.user, fresh); } finally { fresh.close(); } }));
             }
             await ch.send(e, signal); // false once that group's consumer has stopped: the item is dropped
           }));
@@ -12049,11 +12272,11 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C12:435 | `Stream#tapSink` | package | `tap(src, (x) => audit.write(x))` | – |
 | C12:437 | `Stream#switchMap` | package | `switchMap(queries, (q) => search(q))` | – |
 | C12:440 | `Stream#drain` | package | `await use(drain(src))` | – |
-| C12:441 | `Stream#drainFork` | core | `await scope(async (s) => { s.spawn(drain(background)); for await (const x of src) handle(x); }, { onExit: 'abort' })` | – |
+| C12:441 | `Stream#drainFork` | core | `await scope(async (group) => { group.spawn(drain(background)); for await (const x of src) handle(x); }, { onExit: 'abort' })` | – |
 | C12:452 | `Stream#merge` | package | `merge([a, b])` | – |
 | C12:454 | `Stream#mergeResult` | package | `merge([map(a, (x) => ({ from: "a" as const, x })), map(b, (x) => ({ from: "b" as const, x }))])` | – |
-| C12:455 | `Stream#mergeLeft` | core | `await scope(async (s) => { s.spawn(drain(b)); for await (const x of a) handle(x); }, { onExit: 'abort' })` | – |
-| C12:456 | `Stream#mergeRight` | core | `await scope(async (s) => { s.spawn(drain(a)); for await (const y of b) handle(y); }, { onExit: 'abort' })` | – |
+| C12:455 | `Stream#mergeLeft` | core | `await scope(async (group) => { group.spawn(drain(b)); for await (const x of a) handle(x); }, { onExit: 'abort' })` | – |
+| C12:456 | `Stream#mergeRight` | core | `await scope(async (group) => { group.spawn(drain(a)); for await (const y of b) handle(y); }, { onExit: 'abort' })` | – |
 | C12:457 | `Stream#mergeAll` | package | `merge(streams, { concurrency: 4 })` | – |
 | C12:470 | `Stream#zipLatestAll` | package | `async function* () { let x: A \| undefined, y: B \| undefined; for await (const m of merge([map(a, (v) => ({ a: v })), map(b, (v) => ({ b: v }))])) { if ("a" in m) x = m.a; else y = m.b; if (x !== undefined && y !== undefined) yield [x, y] as const; } }` | – |
 | C12:471 | `Stream#zipLatest` | package | `async function* () { let x: A \| undefined, y: B \| undefined; for await (const m of merge([map(a, (v) => ({ a: v })), map(b, (v) => ({ b: v }))])) { if ("a" in m) x = m.a; else y = m.b; if (x !== undefined && y !== undefined) yield [x, y] as const; } }` | – |
@@ -12062,7 +12285,7 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C12:476 | `Stream#filterMap` | package | `filter(map(src, parse), (x) => x !== undefined)` | – |
 | C12:477 | `Stream#filterEffect` | package | `map(filter(mapOp(src, async (x) => [x, await use(isAllowed(x))] as const), ([, ok]) => ok), ([x]) => x)` | – |
 | C12:478 | `Stream#filterMapEffect` | package | `filter(mapOp(src, (x) => tryEnrich(x), { use }), (x) => x !== undefined)` | op form of `mapOp` takes the body's `use` (Q-API-stream-01) |
-| C12:479 | `Stream#partitionQueue` | package | `const pass = channel<T>({ capacity: 16 }), rest = channel<T>({ capacity: 16 }); s.spawn(forEach(src, (x) => (pred(x) ? pass : rest).send(x, signal)));` | – |
+| C12:479 | `Stream#partitionQueue` | package | `const pass = channel<T>({ capacity: 16 }), rest = channel<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => (pred(x) ? pass : rest).send(x, signal)));` | – |
 | C12:484 | `Stream#buffer` | package | `buffer(src, { capacity: 16 })` | – |
 | C12:510 | `Stream#take` | new-in-be | `take(src, 10)` | – |
 | C12:515 | `Stream#takeWhile` | new-in-be | `takeWhile(src, (x) => x.ts < cutoff)` | – |
@@ -12074,26 +12297,26 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C12:540 | `Stream#throttle` | package | `throttle(src, { limit: 10, per: 1000 })` | – |
 | C12:541 | `Stream#grouped` | package | `chunk(src, { size: 100 })` | D-45 / Q-RB-02: stream `batch` → `chunk` |
 | C12:548 | `Stream#aggregateWithin` | package | `map(chunk(src, { size: 100, maxWait: 1000 }), summarize)` | D-45 / Q-RB-02: stream `batch` → `chunk` |
-| C12:549 | `Stream#broadcastN` | new-in-be | `const t = topic<T>({ capacity: 16 }); s.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
-| C12:550 | `Stream#broadcast` | new-in-be | `const t = topic<T>({ capacity: 16 }); s.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
-| C12:551 | `Stream#share` | new-in-be | `const t = topic<T>({ capacity: 16 }); s.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
+| C12:549 | `Stream#broadcastN` | new-in-be | `const t = topic<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
+| C12:550 | `Stream#broadcast` | new-in-be | `const t = topic<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
+| C12:551 | `Stream#share` | new-in-be | `const t = topic<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
 | C12:556 | `Stream#accumulate` | package | `scan(src, (all, x) => [...all, x], [] as T[])` | – |
 | C12:562 | `Stream#splitLines` | package | `splitLines(text)` | – |
-| C12:567 | `Stream#interruptWhen` | package | `const stop = new AbortController(); s.spawn(op<{}>('name')(async ({ use }) => { await use(trigger); stop.abort(); })); for await (const x of takeUntil(src, stop.signal)) …` | – |
+| C12:567 | `Stream#interruptWhen` | package | `const stop = new AbortController(); group.spawn(op<{}>('name')(async ({ use }) => { await use(trigger); stop.abort(); })); for await (const x of takeUntil(src, stop.signal)) …` | – |
 | C12:568 | `Stream#haltWhen` | package | `takeUntil(src, stop.signal)`; finish the current element first: `for await (const x of src) { yield x; if (stop.signal.aborted) return }` | – |
 | C12:588 | `Stream#runCollect` | package | `const items = await use(collect(src))` | – |
 | C12:595 | `Stream#runForEach` | package | `await use(forEach(src, (x) => save(x)))` | op form of `forEach`: the callback returns the op |
 | C12:597 | `Stream#runForEachArray` | package | `await use(forEach(chunk(src, { size: 100 }), (xs) => saveAll(xs)))` | D-45 / Q-RB-02: stream `batch` → `chunk`; op form of `forEach`: the callback returns the op |
 | C12:598 | `Stream#runDrain` | package | `await use(drain(src))` | – |
 | C12:609 | `Stream#runIntoPubSub` | new-in-be | `await use(forEach(src, (x) => t.publish(x, signal)))` | – |
-| C12:610 | `Stream#toPubSub` | new-in-be | `const t = topic<T>({ capacity: 16 }); s.spawn(forEach(src, (x) => t.publish(x, signal)));` | – |
-| C12:612 | `Stream#toQueue` | package | `const ch = channel<T>({ capacity: 16 }); s.spawn(op<{}>('name')(async ({ use }) => { try { await use(forEach(src, (x) => ch.send(x, signal))); } finally { ch.close(); } }));` | – |
+| C12:610 | `Stream#toPubSub` | new-in-be | `const t = topic<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => t.publish(x, signal)));` | – |
+| C12:612 | `Stream#toQueue` | package | `const ch = channel<T>({ capacity: 16 }); group.spawn(op<{}>('name')(async ({ use }) => { try { await use(forEach(src, (x) => ch.send(x, signal))); } finally { ch.close(); } }));` | – |
 | C12:613 | `Stream#runIntoQueue` | package | `try { await use(forEach(src, (x) => ch.send(x, signal))); } finally { ch.close(); }` | – |
 | C18:45 | `encoding/Csv#decodeSchemaString` | package | `const users = mapOp(source.pipe(parse({ columns: true })), (x) => decode(User)(x), { use })` then `await use(collect(users))` | op form needs the body's `use` (Q-API-stream-01) |
 | C18:46 | `encoding/Csv#decodeSchema` | package | `mapOp(createReadStream(path).pipe(parse({ columns: true })), (x) => decode(User)(x), { use })` | op form needs the body's `use` (Q-API-stream-01) |
 | C18:58 | `encoding/JsonArray#decodeSchema` | package | `mapOp(map(res.body.pipeThrough(new JSONParser({ paths: ["$.items.*"] })), (x) => x.value), (x) => decode(Item)(x), { use })` | op form needs the body's `use` (Q-API-stream-01) |
 | C18:63 | `encoding/Ndjson` | package | `@better-effect/stream` `splitLines` + `map` with `JSON.parse` / `JSON.stringify`; `TextDecoderStream` for bytes; `mapOp(…, (x) => decode(schema)(x), { use })` for typed lines | op form needs the body's `use` (Q-API-stream-01) |
-| C18:64 | `encoding/Ndjson#NdjsonError` | core | `class BadLine extends Tagged("BadLine")<{ line: number; message: string }> {}`, raised from the parse step: `try { return JSON.parse(l) } catch (e) { return fail(new BadLine({ line, message: String(e) })) }` | – |
+| C18:64 | `encoding/Ndjson#NdjsonError` | core | `class BadLine extends NamedError("BadLine")<{ line: number; message: string }> {}`, raised from the parse step: `try { return JSON.parse(l) } catch (e) { return fail(new BadLine({ line, message: String(e) })) }` | – |
 | C18:67 | `encoding/Ndjson#encodeString` | package | `map(values, (v) => JSON.stringify(v) + "\n")` | – |
 | C18:71 | `encoding/Ndjson#decodeString` | package | `map(filter(splitLines(text), (l) => l.trim() !== ""), (l) => JSON.parse(l))` | – |
 | C18:72 | `encoding/Ndjson#decode` | new-in-be | `map(splitLines(res.body.pipeThrough(new TextDecoderStream()), { maxLength: 1_000_000 }), (l) => JSON.parse(l))` | – |
@@ -12155,7 +12378,7 @@ Migration index: these rows feed the generated "Migration index" page (P04).
 | Q-API-stream-04 | `splitLines`: default limit and what happens over it without `fail` | 1 MiB of text; without `fail` the `LineTooLong` instance is thrown (defect) | `Infinity` default (no limit unless asked; memory risk on untrusted input); or `fail` required whenever a limit applies |
 | Q-API-stream-05 (left open by the user, 29 Nov: R5 walk-through; a core question) | Core dependency: a short-circuit raised by the body's `use`/`fail` inside an operator crosses a nested op (`await use(collect(…))`). Core does not state the rule | It passes through unchanged (or is re-raised as the same typed failure) and ends the enclosing op with that failure | If core treats it as a defect of the nested op, the op form of `mapOp` and the `fail` options must be used only in `for await` loops in the body, not through terminal ops |
 | Q-API-stream-06 | Carrier for "cleanup error after another ending" inside a pipeline | The platform's `SuppressedError(cleanup, earlier)`; core's `settle` reports it as a defect | `AggregateError`; or keep the first value and drop the cleanup error (against D-04) |
-| Q-API-stream-07 | Recipes that spawn a background pump (`drainFork`, `mergeLeft`, `toQueue`) under scope exit. Q-API-core-04 re-decided 29 Nov evening: abort (DL-28) | Close this question: it follows from the decision. Every recipe states `onExit`: `'join'` when the body returns while the pump must finish (group-by, ex5), `'abort'` when the pump must stop with the body (a pump that never ends needs no `await s.abort()` any more); operators never rely on a silent default (lint `explicit-scope-exit`) | — (decided) |
+| Q-API-stream-07 | Recipes that spawn a background pump (`drainFork`, `mergeLeft`, `toQueue`) under scope exit. Q-API-core-04 re-decided 29 Nov evening: abort (DL-28) | Close this question: it follows from the decision. Every recipe states `onExit`: `'join'` when the body returns while the pump must finish (group-by, ex5), `'abort'` when the pump must stop with the body (a pump that never ends needs no `await group.abort()` any more); operators never rely on a silent default (lint `explicit-scope-exit`) | — (decided) |
 
 ### 8.3 Places where inputs disagree
 
@@ -12173,7 +12396,7 @@ Migration index: these rows feed the generated "Migration index" page (P04).
 - BP-05 Throttle and debounce on the monotonic clock. Source type: behaviour spec B-core-conc-04 caveat 8 (wall-clock pacing drifts on NTP jumps). Only reachable through a time source with `monotonic` today (Q-API-stream-02). Question: raise "monotonic on the body context" with core for 1.1?
 - BP-06 Recipes need conformance tests. Source type: behaviour spec B-core-conc-04 caveat 9. Group-by, partition, broadcast, latest-pair, paginate, repeat, retry, pacing and NDJSON limits are recipes; their acceptance rows (S-stream-30..32) only run if the docs pipeline tests the snippets (⚑ D-60). Question: one `recipes/stream` test folder in the docs repo?
 - BP-07 Never parse lines without a limit on untrusted input. Source type: security practice (memory exhaustion) and B-http-02. `splitLines` has a default limit (Q-API-stream-04); byte limits are the NDJSON recipe's. Question: document `maxLength` in every HTTP example?
-- BP-08 One error channel. Source type: R5 D-06 reasoning. Recovery around the consuming op also sees failures of per-element ops; to handle only per-element failures, use `asResult(sub)` inside the callback. Question: is that clear enough without a stream-level `catch`, or does the pilot show a need (D-06 option a later)?
+- BP-08 One error channel. Source type: R5 D-06 reasoning. Recovery around the consuming op also sees failures of per-element ops; to handle only per-element failures, use `settle(sub)` inside the callback. Question: is that clear enough without a stream-level `catch`, or does the pilot show a need (D-06 option a later)?
 
 ## Self-check (APISPEC.md)
 
@@ -12185,13 +12408,14 @@ Migration index: these rows feed the generated "Migration index" page (P04).
 - `tsc --noEmit --strict --erasableSyntaxOnly --target es2024 --lib es2024,esnext.disposable,dom --module preserve --moduleResolution bundler` (as `phase2/scripts/api-streamconfig/tc/tsconfig.stream.json`, real valibot 1.5.0) on `stream.d.ts`, `stream.typetest.ts`, `stream.examples.ts`: TypeScript 5.9.3: pass (0 errors); TypeScript 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 5.
 - Search for the retired scope prefix (`@` followed by `be/`) over `stream.md`, `stream.d.ts`, `stream.typetest.ts`, `stream.examples.ts`: 0 hits.
 
-<!-- FILE: phase2/api/sync.md -->
+---
+<!-- file: phase2/api/sync.md -->
 
 # @better-effect/sync: API spec
 
 Draft 2026-11-29 (phase 2 step 2). Status: specification, not an implementation. Inputs: G1, G2 §5.1, CONVENTIONS (N-C09-02, N-C09-03, N-C10-01, N-C10-02), R5 decisions (D-06, D-15, D-38, D-46, D-47, D-48), the behaviour batches B-core-conc-01…05 and B-core-other-02…04, the conversion ledgers, and `core.d.ts`. Written together with `wire.md`; they share §0.
 
-**Nothing marked ⚑ is decided.** Each ⚑ names the R5 decision (D-xx) and question (Q-…) whose recommended answer is used here. Decided and applied in the propagation pass of 29 Nov evening: **Q-API-core-04 re-decided 29 Nov evening: abort (DL-28)** (children still running when a scope body returns are aborted, then awaited; `onExit: 'join'` is opt-in; lint `explicit-scope-exit` requires stating `onExit`; core scopes register no cleanup); **the one-shot result cell is removed from this package (DL-34, Native first): use `Promise.withResolvers()`**, `channel` and `semaphore` stay; `run` never rejects and resolves to ok, failure, defect or aborted (DL-27); a promise-returning call comes into an op through `airlock` only (DL-29); Node ≥ 24 (DL-36). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Not decided, kept open:** Q-P3-02, Q-P3-04 (lint rule names), Q-P3-05, Q-P3-07, Q-P3-13 to Q-P3-15, Q-P3-17, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-38 (MoSCoW tiers), the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest).
+**Nothing marked ⚑ is decided.** Each ⚑ names the R5 decision (D-xx) and question (Q-…) whose recommended answer is used here. Decided and applied in the propagation pass of 29 Nov evening: **Q-API-core-04 re-decided 29 Nov evening: abort (DL-28)** (children still running when a scope body returns are aborted, then awaited; `onExit: 'join'` is opt-in; lint `explicit-scope-exit` requires stating `onExit`; core scopes register no cleanup); **the one-shot result cell is removed from this package (DL-34, Native first): use `Promise.withResolvers()`**, `channel` and `semaphore` stay; `run` never rejects and resolves to ok, failure, defect or aborted (DL-27); a promise-returning call comes into an op through `airlock` only (DL-29); Node ≥ 24 (DL-36). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Decided 30 Nov afternoon (DL-65 to DL-80):** lint rule names and severities (DL-65, DL-78), core export cap (DL-79), MoSCoW tiers (DL-77), `keyed` `eager` keys (DL-67), one span per named op (DL-68), test ids in test titles (DL-69), D-61 closed (DL-76), own circuit breaker in `@better-effect/schedule` (DL-73). **Not decided, kept open:** Q-P3-02, Q-P3-13 to Q-P3-15, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-47, the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest).
 
 Files: `phase2/api/sync.d.ts` (declarations), `phase2/api/sync-wire.typetest.ts` (compile-time guarantees), `phase2/api/sync-wire.examples.ts` (§6 snippets), generator `phase2/scripts/syncwire/` (§4, §7, self-checks).
 
@@ -12229,7 +12453,7 @@ Coordination between concurrent ops and plain async code inside one process:
 | Durable or cross-process queues | Out of scope (C25: page "Queues and Redis: bring a client library") | `bullmq` (MIT), `pg-boss` (MIT) |
 | Typed failure on a channel, `peek`, `resize`, partial permit release | ⚑ D-06, D-48; Q-B-coreconc05-05 | Send a `Result` element or a domain message; `tryReceive` + put back is not offered on purpose; acquire smaller permits |
 | Transactions over several primitives (Tx* modules) | No transaction concept: synchronous code between `await`s is already atomic (B-core-conc-05 note) | Plain variables plus the primitives above |
-| Detached work | Belongs to the composition root | `deps.background.spawn(op)` from `@better-effect/wire` (⚑ D-05) |
+| Detached work | Belongs to the composition root | `waitUntil(op)` from `@better-effect/wire` (⚑ D-05) |
 
 npm picks verified with `npm view` on 2026-11-29: tarn 3.1.2 MIT, p-limit 7.3.3 MIT, heap-js 3.0.0 BSD-3-Clause, @datastructures-js/priority-queue 6.4.0 MIT, p-queue 10.0.0 MIT, @preact/signals-core 1.14.5 MIT, nanostores 1.5.5 MIT, bullmq 6.7.10 MIT, pg-boss 12.40.0 MIT.
 
@@ -12245,7 +12469,7 @@ flowchart LR
   W1 -- "acquire" --> S["semaphore (partitioned)"]
   W2 -- "acquire" --> S
   B["scope body"] -- "run" --> T["taskSlot / taskMap"]
-  T -- "s.spawn" --> SC["core scope (owns the children; onExit: abort or join)"]
+  T -- "group.spawn" --> SC["core scope (owns the children; onExit: abort or join)"]
   D["gate"] -. "wake waiters" .-> W1
 ```
 
@@ -12259,8 +12483,8 @@ flowchart LR
 | `topic` | function | `topic<T>({ capacity, overflow?, replay? })` → broadcast hub; `subscribe()` gives a `Disposable` cursor | beta (N-C10-02) | 19: PubSub, TxPubSub, Stream#broadcast/share/toPubSub, Channel#fromPubSub, Sink#fromPubSub | 40 (S-sync-12…20) |
 | `semaphore` | function | `semaphore(n)` → `acquire({ permits?, signal?, partition? })` gives a `Disposable` permit | stable | 39: Semaphore, TxSemaphore, PartitionedSemaphore, SynchronizedRef, TxReentrantLock | 49 (S-sync-21…26) |
 | `gate` | function | `gate({ open? })` → `open`, `close`, `pulse`, `wait(signal)` | beta (N-C09-03) | 5: Latch | 6 (S-sync-29) |
-| `taskSlot` | function | `taskSlot(s)` → at most one child of scope `s`; `run(op, { ifBusy })` | beta (N-C09-02) | 4: FiberHandle | 18 shared with `taskMap` (S-sync-30…33) |
-| `taskMap` | function | `taskMap(s)` → one child per key of scope `s` | beta (N-C09-02) | 4: FiberMap | as above |
+| `taskSlot` | function | `taskSlot(group)` → at most one child of scope `s`; `run(op, { ifBusy })` | beta (N-C09-02) | 4: FiberHandle | 18 shared with `taskMap` (S-sync-30…33) |
+| `taskMap` | function | `taskMap(group)` → one child per key of scope `s` | beta (N-C09-02) | 4: FiberMap | as above |
 
 The observable-value recipe (S-sync-34) is tested by 9 statements but ships no export. 37 statements are listed under "Not covered (why)" in §4.
 
@@ -12624,7 +12848,7 @@ export declare function taskMap<E, R>(s: Scope<E, R>): TaskMap<E, R>;
 - A `Receiver` view cannot send; a `Subscription` cannot publish.
 - No `fail`, `peek` on channels; no `resize` on semaphores; no partial `release` on permits; `tryAcquire` takes no signal.
 - The one-shot cell export is gone (DL-34): importing it is a compile error; the fixture shows the `Promise.withResolvers()` spelling and the signal-aware wait through an inline `airlock`.
-- A child given to `taskSlot(s).run` must fit the scope's failures and deps.
+- A child given to `taskSlot(group).run` must fit the scope's failures and deps.
 
 ## 4. Semantics
 
@@ -12733,7 +12957,7 @@ Rules are numbered S-sync-nn. "Tested by" lists the behaviour statements (B-ids)
   - ⚑ N-C09-02 (recommended, not decided).
   - Tested by: B-FiberHandle-coreconc02-05; B-FiberMap-coreconc02-{03, 05, 07}.
   - Re-based in the behaviour final pass (29 Nov): B-FiberHandle-coreconc02-02 (written for another answer; see "Statements re-based in the behaviour final pass").
-- **S-sync-32** **Failures.** An abort that the slot or map itself caused (replace, `abort`, dispose) is never reported as a failure. A child aborted from outside (its handle, its own signal) is ignored. A child's typed failure or defect fails the owning scope, which aborts its siblings (RT-02); a child that may fail is wrapped with `asResult` or `settle`.
+- **S-sync-32** **Failures.** An abort that the slot or map itself caused (replace, `abort`, dispose) is never reported as a failure. A child aborted from outside (its handle, its own signal) is ignored. A child's typed failure or defect fails the owning scope, which aborts its siblings (RT-02); a child that may fail is wrapped with `settle`.
   - ⚑ D-38 / Q-B-coreconc02-05, Q-B-coreconc02-01 (recommended, not decided).
   - Tested by: B-FiberHandle-coreconc02-{06, 08}. Of these, written as open (assumed answer, matches this rule): B-FiberHandle-coreconc02-{06, 08}.
 - **S-sync-33** **`abort` and `idle`.** `abort()` aborts the running child (or children) and resolves when those have ended, even if a newer child was installed meanwhile (the newer one is not touched). `idle(signal)` resolves when nothing is running; aborting its signal rejects only that wait. After the owning scope has ended, `size` is 0.
@@ -12767,7 +12991,7 @@ Each statement below was written for another answer and has been re-stated in th
 | B-FiberHandle-coreconc02-01 | S-sync-30 | Written for a scope that aborts a never-ending slot child when its body returns. That is the default again (Q-API-core-04 re-decided 29 Nov evening: abort (DL-28)): re-based to join in the final pass, re-based back in the propagation pass. | re-based (final pass, 29 Nov) |
 | B-FiberHandle-coreconc02-03 | S-sync-30 | Speaks of a resource "registered" in the scope; a core scope registers nothing. Re-write with the resource acquired by `await using` in the block enclosing the scope (S-core-56): the order (child cleanup first, then the resource) holds. | re-based (final pass, 29 Nov) |
 | B-FiberMap-coreconc02-01 | S-sync-30 | Same "registered in the scope" wording as B-FiberHandle-coreconc02-03. | re-based (final pass, 29 Nov) |
-| B-FiberMap-coreconc02-04 | S-sync-30 | Abort-on-return for ten never-ending children: the default again (DL-28); under `onExit: 'join'` it is `using tasks = taskMap(s)` or `await tasks.abort()`. | re-based (final pass, 29 Nov) |
+| B-FiberMap-coreconc02-04 | S-sync-30 | Abort-on-return for ten never-ending children: the default again (DL-28); under `onExit: 'join'` it is `using tasks = taskMap(group)` or `await tasks.abort()`. | re-based (final pass, 29 Nov) |
 | B-FiberHandle-coreconc02-02 | S-sync-31 | Same abort-on-return wording for the never-ending children of its three `run` calls (holds again under the abort default, DL-28); the `ifBusy` part holds as written. | re-based (final pass, 29 Nov) |
 | B-FiberMap-coreconc02-06 | S-sync-33 | `size` is 0 after the scope ends: holds; the statement reaches that state through abort-on-return, the default again (DL-28). | re-based (final pass, 29 Nov) |
 | B-Pool-coreconc02-04 | not covered (D-46) | Speaks of a pool "registered" in a scope; core scopes register nothing (unchanged by Q-API-core-04 re-decided 29 Nov evening: abort (DL-28); whether a scope registers cleanup again is Q-P3-29). If D-46 turns to option b, re-write with `await using` in the enclosing block. | re-based (final pass, 29 Nov) |
@@ -12788,7 +13012,7 @@ Upstream's capacity error class has no counterpart (B-Cause-coreconc01-07): a re
 
 ## 6. Examples
 
-All snippets compile with the declarations (`sync-wire.examples.ts`). Imports read `@better-effect/core`, `@better-effect/sync`, `@better-effect/otel` in the spec.
+All snippets compile with the declarations (`sync-wire.examples.ts`). Imports read `@better-effect/core`, `@better-effect/sync`, `@better-effect/opentelemetry` in the spec.
 
 **Work queue with three workers; the end of the queue is a value.**
 
@@ -12796,9 +13020,9 @@ All snippets compile with the declarations (`sync-wire.examples.ts`). Imports re
 const drainJobs = (jobs: Job[]) =>
   op<{ errors: DbError; deps: { db: Db } }>("drainJobs")(async ({ use, signal }) =>
     use(
-      scope(async (s) => {
+      scope(async (group) => {
         const ch = channel<Job>({ capacity: 100 });
-        s.spawn(
+        group.spawn(
           op<{ errors: DbError; deps: { db: Db } }>("ch")(async () => {
             try {
               for (const job of jobs) if (!(await ch.send(job, signal))) break;
@@ -12808,7 +13032,7 @@ const drainJobs = (jobs: Job[]) =>
           }),
         );
         for (let i = 0; i < 3; i++) {
-          s.spawn(
+          group.spawn(
             op<{ errors: DbError; deps: { db: Db } }>("i")(async ({ use }) => {
               for (let job = await ch.receive(signal); job !== undefined; job = await ch.receive(signal)) {
                 await use(handle(job));
@@ -13160,13 +13384,14 @@ Generated by `phase2/scripts/syncwire/build.mjs`:
 - Scope check: `grep -rn` for the retired short scope prefix over `sync.*`, `wire.*`, `sync-wire.*`: no match; every package is written `@better-effect/*`.
 - Type check: see the final report line in `wire.md` §10 (one command checks both packages).
 
-<!-- FILE: phase2/api/test.md -->
+---
+<!-- file: phase2/api/test.md -->
 
 # API spec: `@better-effect/test`
 
-Draft 2026-11-29. Phase 2 step 2 (APISPEC.md). Generated by `phase2/scripts/api-oteltest/build.mjs` from `test.template.md`, the conversion ledgers and the behaviour ledgers. Declarations: `phase2/api/test.d.ts`. Type fixtures: `phase2/api/otel-test.typetest.ts` (shared with `@better-effect/otel`). Examples: `phase2/api/otel-test.examples.ts`.
+Draft 2026-11-29. Phase 2 step 2 (APISPEC.md). Generated by `phase2/scripts/api-oteltest/build.mjs` from `test.template.md`, the conversion ledgers and the behaviour ledgers. Declarations: `phase2/api/test.d.ts`. Type fixtures: `phase2/api/otel-test.typetest.ts` (shared with `@better-effect/opentelemetry`). Examples: `phase2/api/otel-test.examples.ts`.
 
-**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. Decided by the user (29 Nov 2026) and used as decided: npm scope `@better-effect/*` (D-17 scope part). Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): children still running when a scope body returns are aborted, then awaited; `onExit: 'join'` is opt-in; lint `explicit-scope-exit` requires every `scope` call to state `onExit`; core scopes register no cleanup. Also decided on 29 Nov evening and applied in the propagation pass: `run` never rejects and resolves to ok, failure, defect or aborted, a defect keeping its original error object (DL-27; the throwing runner is removed); a promise-returning call comes into an op through `airlock` only (DL-29; the promise-lifting helper is removed); `wire` is lazy, builds independent deps in parallel and has typed build failures (DL-32); retry defaults match Effect (DL-33); the one-shot cell is removed from `@better-effect/sync` (DL-34, `Promise.withResolvers()`); no adapter packages, recipes instead (DL-05); Node ≥ 24 (DL-36, D-13 closed); MIT (DL-38, D-18 closed); umbrella package `@better-effect/kit` (DL-30); the codemod is the engine of `@better-effect/cli` (DL-31). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Not decided, kept open:** Q-P3-02, Q-P3-04 (lint rule names), Q-P3-05, Q-P3-07, Q-P3-13 to Q-P3-15, Q-P3-17, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-38 (MoSCoW tiers), the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). For this package: **`expectOk(await run(x, deps))` is the test spelling of "run and unwrap"** since the throwing runner is removed (DL-27); `expectOk` and `expectFailure` accept what `run` resolves to. Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through). "(user-owned)" marks D-ids that R5 lists as the user's to decide (D-01 to D-31). Questions this spec had to add are numbered Q-API-test-nn (§8). Core is closed and was not edited; other package specs are referred to by name only (§8.3). The npm scope is `@better-effect/*` (user decision of 29 Nov 2026).
+**Nothing marked ⚑ is decided.** Each ⚑ names a decision of R5 (`reconcile/R5-decision-list.md`, D-nn) or a question (Q-…) and uses its recommended answer. Decided by the user (29 Nov 2026) and used as decided: npm scope `@better-effect/*` (D-17 scope part). Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): children still running when a scope body returns are aborted, then awaited; `onExit: 'join'` is opt-in; lint `explicit-scope-exit` requires every `scope` call to state `onExit`; core scopes register no cleanup. Also decided on 29 Nov evening and applied in the propagation pass: `run` never rejects and resolves to ok, failure, defect or aborted, a defect keeping its original error object (DL-27; the throwing runner is removed); a promise-returning call comes into an op through `airlock` only (DL-29; the promise-lifting helper is removed); `wire` is lazy, builds independent deps in parallel and has typed build failures (DL-32); retry defaults match Effect (DL-33); the one-shot cell is removed from `@better-effect/sync` (DL-34, `Promise.withResolvers()`); no packages that depend on a library, recipes instead (DL-05); Node ≥ 24 (DL-36, D-13 closed); MIT (DL-38, D-18 closed); umbrella package `@better-effect/kit` (DL-30); the codemod is the engine of `@better-effect/cli` (DL-31). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Decided 30 Nov afternoon (DL-65 to DL-80):** lint rule names and severities (DL-65, DL-78), core export cap (DL-79), MoSCoW tiers (DL-77), `keyed` `eager` keys (DL-67), one span per named op (DL-68), test ids in test titles (DL-69), D-61 closed (DL-76), own circuit breaker in `@better-effect/schedule` (DL-73). **Not decided, kept open:** Q-P3-02, Q-P3-13 to Q-P3-15, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-47, the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). For this package: **`expectOk(await run(x, deps))` is the test spelling of "run and unwrap"** since the throwing runner is removed (DL-27); `expectOk` and `expectFailure` accept what `run` resolves to. Left open by the user on purpose: Q-API-stream-01 and Q-API-stream-05 (R5 walk-through). "(user-owned)" marks D-ids that R5 lists as the user's to decide (D-01 to D-31). Questions this spec had to add are numbered Q-API-test-nn (§8). Core is closed and was not edited; other package specs are referred to by name only (§8.3). The npm scope is `@better-effect/*` (user decision of 29 Nov 2026).
 
 Clean room (C-05, ST-46): every statement is written in our own words from the better-effect design docs, the conversion ledgers and the behaviour spec. No upstream code or doc text is used, and nothing here recommends upstream or anything built on it.
 
@@ -13406,7 +13631,7 @@ export declare function fakeDeps<D extends object>(scripted?: FakeDepsInput<D>):
 /**
  * The defect thrown when code touches a dep member that the test did not script.
  * `path` names it (`"svc.two"`); the message says it was called but not scripted.
- * A defect class, not a `Tagged` failure: it never appears in an op's `E`.
+ * A defect class, not a `NamedError` failure: it never appears in an op's `E`.
  * ⚑ Q-API-test-04 (name from B-Layer-coreconc02-10; runtime export; new).
  */
 export declare class Unimplemented extends Error {
@@ -13436,7 +13661,7 @@ export interface TestAssertionError extends Error {
  * This is the test spelling of "run and unwrap" since `run` never rejects (DL-27).
  *
  * Accepts a `Result` (the one result type, DL-62): what `run` resolves to, and the value of
- * `asResult` or `settle`. Throws a `TestAssertionError` when the argument is:
+ * `settle` (`settle` was dropped, DL-91). Throws a `TestAssertionError` when the argument is:
  * - a typed failure: the message names its `name` and message; `actual` is the argument;
  * - a defect: the message names the thrown value, and `cause` is that original object, so the
  *   test runner prints the real stack;
@@ -13524,7 +13749,7 @@ Rules are numbered S-test-nn. "Tested by" lists behaviour statements whose `beTa
 
 ### Assertions
 
-- **S-test-15** **`expectOk`.** `expectOk(await run(x, deps))` is how a test runs an op and takes its value (DL-27: `run` never rejects, the throwing runner is removed). It takes a `Result` (the one result type, DL-62: what `run` resolves to and what `asResult` and `settle` yield) and returns the value of `{ kind: 'ok', value }`. For a typed failure (`{ kind: 'failure', error }`) it throws a `TestAssertionError` whose message names the failure's `name` and message and whose `actual` is the argument. For `{ kind: 'defect', defect }` it throws a `TestAssertionError` whose `cause` is the original thrown object, so the runner prints the real stack; for `{ kind: 'aborted', reason }` the `cause` is the reason. For anything else (a promise, an arbitrary object) it throws a `TestAssertionError` whose message says so (for a promise: a missing `await`).
+- **S-test-15** **`expectOk`.** `expectOk(await run(x, deps))` is how a test runs an op and takes its value (DL-27: `run` never rejects, the throwing runner is removed). It takes a `Result` (the one result type, DL-62: what `run` resolves to and what `settle` yield) and returns the value of `{ kind: 'ok', value }`. For a typed failure (`{ kind: 'failure', error }`) it throws a `TestAssertionError` whose message names the failure's `name` and message and whose `actual` is the argument. For `{ kind: 'defect', defect }` it throws a `TestAssertionError` whose `cause` is the original thrown object, so the runner prints the real stack; for `{ kind: 'aborted', reason }` the `cause` is the reason. For anything else (a promise, an arbitrary object) it throws a `TestAssertionError` whose message says so (for a promise: a missing `await`).
   - ⚑ D-53 / Q-C40-03.
   - Tested by: B-expectOk-misc02-01.
 - **S-test-16** **`expectFailure`.** Returns the failure of `{ kind: 'failure', error }`; with a name as second argument, only when `error.name` equals it (DL-58), and then narrowed to that class. Otherwise throws a `TestAssertionError` naming the actual outcome (`ok` with its value, the actual `name`, or `defect` / `aborted` with the thrown value or the reason as `cause`).
@@ -13545,8 +13770,8 @@ Rules are numbered S-test-nn. "Tested by" lists behaviour statements whose `beTa
 - **S-test-20** **Suite-shared deps by hand.** Deps built once in `beforeAll` with `wire` are visible to every test of the suite and of nested suites (an inner suite spreads the outer deps and adds its own), are built exactly once, and are disposed in `afterAll` after the last test and after the suite's own hooks. `@better-effect/test` ships no suite helper and no runner integration.
   - ⚑ D-53 / Q-C40-05 (recommended, not decided).
   - Tested by: B-suiteDeps-misc02-01.
-- **S-test-21** **Spans in tests.** To assert on spans, register a `TracerProvider` with a `SimpleSpanProcessor` over an `InMemorySpanExporter` once per file, run the op with `fakeClock` so span durations are exact (`@better-effect/otel` S-otel-08), and read `exporter.getFinishedSpans()` after awaiting the run (S-otel-07). No helper ships.
-  - Tested by: none here (the `@better-effect/otel` statements use this setup).
+- **S-test-21** **Spans in tests.** To assert on spans, register a `TracerProvider` with a `SimpleSpanProcessor` over an `InMemorySpanExporter` once per file, run the op with `fakeClock` so span durations are exact (`@better-effect/opentelemetry` S-otel-08), and read `exporter.getFinishedSpans()` after awaiting the run (S-otel-07). No helper ships.
+  - Tested by: none here (the `@better-effect/opentelemetry` statements use this setup).
 - **S-test-22** **Property tests.** Use `fast-check` (`fc.assert(fc.asyncProperty(arb, async (x) => { … }))`) or `@fast-check/vitest` `it.prop`; write arbitraries by hand or with a library that derives them; round trips are tested against the app's own encode function (⚑ D-07, user-owned). A property that runs ops passes `{ clock: fakeClock(), random: seeded(seed) }` per run so a shrunk counterexample replays exactly.
   - Tested by: none here (fast-check owns shrinking and replay).
 
@@ -13562,7 +13787,7 @@ Behaviour statements of other packages use `fakeClock`, `fakeDeps`, `seeded`, `e
 |---|---|
 | @better-effect/cache | B-Cache-coreconc01-{02, 04, 10, 14}; B-WorkloadIdentity-ai04-01 (5) |
 | @better-effect/core | B-Clock-coreconc01-02; B-Effect-coreconc01-{02, 14, 16, 21, 24, 27, 44}; B-Effect-coreconc02-{03–07}; B-FiberSet-coreconc02-05; B-SchemaTransformation-schema03-01 (15) |
-| @better-effect/otel | B-Tracer-coreother04-03 (1) |
+| @better-effect/opentelemetry | B-Tracer-coreother04-03 (1) |
 | @better-effect/schedule | B-Effect-coreconc01-{36, 43}; B-ExecutionPlan-coreother02-{04, 08}; B-Schedule-coreconc03-{02–04, 07} (8) |
 | @better-effect/schema | B-SchemaParser-schema03-{08, 09}; B-SchemaParser-schema05-04 (3) |
 | @better-effect/stream | B-Stream-coreconc04-{22, 26, 28, 39, 43, 45, 47, 58, 60, 61} (10) |
@@ -13572,7 +13797,7 @@ Behaviour statements of other packages use `fakeClock`, `fakeDeps`, `seeded`, `e
 
 ## 5. Errors
 
-`@better-effect/test` adds no typed failure (no `Tagged` class); everything it throws is a defect or an assertion error, by design (DL-27).
+`@better-effect/test` adds no typed failure (no `NamedError` class); everything it throws is a defect or an assertion error, by design (DL-27).
 
 | Value | Thrown by | When |
 |---|---|---|
@@ -13599,7 +13824,7 @@ test("gives up after 30 s", async () => {
   await clock.advance(29_999);
   expect(clock.pending).toEqual([30_000]);
   await clock.advance(1);
-  expect(expectFailure(await p, "Timeout").ms).toBe(30_000);
+  expect(expectFailure(await p, "TimeoutError").ms).toBe(30_000);
 });
 ```
 
@@ -13794,16 +14019,21 @@ Batch questions used that R5 does not cover:
 - Ledger rows (disposition core / package / new-in-be / adapter) whose target names `@better-effect/test` or uses its exports: 23; in §7.1: 23; missing: 0. Open rows resolved by a ⚑ answer: 6 (§7.2).
 - Behaviour rows with `beTarget` in this package (kind spec or open): 34; cited by an S-test rule: 31; listed in "Not covered": 1; missing: 2 (B-Effect-coreconc01-06, B-Result-coreother04-04). Rules: 22. Statements cited that have another first target: none.
 - Runtime exports: 6 (`fakeClock`, `seeded`, `fakeDeps`, `Unimplemented`, `expectOk`, `expectFailure`). Type-only exports: 4 (`FakeClockOptions`, `FakeClock`, `FakeDepsInput`, `TestAssertionError`).
-- `tsc -p phase2/scripts/consistency/tc/otel-test.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files otel.d.ts test.d.ts otel-test.typetest.ts otel-test.examples.ts; real valibot 1.5.0, `schema.d.ts` and `@opentelemetry/api` 1.10.0 through paths; all packages together: `node phase2/scripts/consistency/check-all.mjs`): Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures (shared file): 16.
+- `tsc -p phase2/scripts/consistency/tc/otel-test.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files otel.d.ts test.d.ts otel-test.typetest.ts otel-test.examples.ts; real valibot 1.5.0, `schema.d.ts` and `@opentelemetry/api` 1.10.0 through paths; all packages together: `node phase2/scripts/consistency/check-all.mjs`): Version 5.9.3: FAIL
+otel-test.examples.ts(11,20): error TS2307: Cannot find module 'zod/mini' or its corresponding type declarations.
+; Version 7.0.2: FAIL
+otel-test.examples.ts(11,20): error TS2307: Cannot find module 'zod/mini' or its corresponding type declarations.
+. `@ts-expect-error` fixtures (shared file): 16.
 - Scope check: `grep -rn` for the retired short scope (at-sign, `be`, slash) over `test.md`, `test.d.ts`, `otel-test.typetest.ts`, `otel-test.examples.ts`: 0 hits.
 
-<!-- FILE: phase2/api/wire.md -->
+---
+<!-- file: phase2/api/wire.md -->
 
 # @better-effect/wire: API spec
 
 Draft 2026-11-29 (phase 2 step 2). Status: specification, not an implementation. Inputs: G1 (Context/Layer row), G2 §5.1 and B-05/RT-04, G4 ("wire", "lazy"), CONVENTIONS (N-C09-04, N-C09-05, N-C10-03, N-C10-04), R5 decisions (D-05, D-08, D-16, D-40, D-04), the behaviour batches B-core-conc-02…04 and B-core-other-02…04, the conversion ledgers, and `core.d.ts`. Written together with `sync.md`; the shared reasoning is `sync.md` §0.
 
-**Nothing marked ⚑ is decided.** Each ⚑ names the R5 decision (D-xx) and question whose recommended answer is used here. Decided: D-17 scope `@better-effect/*`. Decided on 29 Nov evening and applied in the propagation pass: **`wire` matches Effect's Layer behaviour (DL-32): lazy by default (built on first use), built once and shared, independent deps built in parallel, typed build failures (Q-C09-04 closed: yes), each value closed once in reverse order; `lazy(() => wire(…))` is no longer needed for a warm container**; Q-API-core-04 re-decided 29 Nov evening: abort (DL-28) (scopes register no cleanup); `run` never rejects and resolves to ok, failure, defect or aborted (DL-27); a promise-returning call comes in through `airlock` only (DL-29); no adapter packages, recipes instead (DL-05); Node ≥ 24 (DL-36). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Not decided, kept open:** Q-P3-02, Q-P3-04 (lint rule names), Q-P3-05, Q-P3-07, Q-P3-13 to Q-P3-15, Q-P3-17, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-38 (MoSCoW tiers), the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). The call form of the wiring stays this spec's own open answer (Q-API-wire-10); the shape of a `lazy` handle is Q-API-wire-12.
+**Nothing marked ⚑ is decided.** Each ⚑ names the R5 decision (D-xx) and question whose recommended answer is used here. Decided: D-17 scope `@better-effect/*`. Decided on 29 Nov evening and applied in the propagation pass: **`wire` matches Effect's Layer behaviour (DL-32): lazy by default (built on first use), built once and shared, independent deps built in parallel, typed build failures (Q-C09-04 closed: yes), each value closed once in reverse order; `lazy(() => wire(…))` is no longer needed for a warm container**; Q-API-core-04 re-decided 29 Nov evening: abort (DL-28) (scopes register no cleanup); `run` never rejects and resolves to ok, failure, defect or aborted (DL-27); a promise-returning call comes in through `airlock` only (DL-29); no packages that depend on a library, recipes instead (DL-05); Node ≥ 24 (DL-36). **Decided in the voice review of 29–30 Nov and applied in pass 4 (DL-41 to DL-62):** one result type with four kinds told apart by `kind`; the two-shape result and the error class that carried a typed failure are removed; `unwrap(result)` is the edge helper (DL-62). The list of secondary endings is `errors` (DL-46). Failures are told apart by the platform field `name` (DL-58). Ops are named at definition, `op<Spec>('name')(…)` (DL-50). `all` runs in parallel by default; `race` is first to settle and `any` is first success (DL-59; DV-10, DV-11, D-61 and D-04 closed for these points). Airlock transient retry is on by default with named constants, `retry: false` opts out, and only classes carrying `transient: true` may be listed (DL-54; DV-14 closed). `idempotent(op)` is the marker `timeout` keeps and `retry` checks (DL-48). `wire` has `eager` and `retryFailedBuild`; `lazy` and `keyed` have typed build failures (DL-61). `@better-effect/core/shim` is a separate entry (DL-62). The process-main callback is `onShutdown` (DL-55). Versions stay 0.x until the user declares readiness (DL-52). **Decided 30 Nov afternoon (DL-65 to DL-80):** `keyed` takes `eager: readonly K[]` (DL-67); lint names and severities (DL-65, DL-78); core export cap (DL-79); MoSCoW tiers (DL-77). **Not decided, kept open:** Q-P3-02, Q-P3-13 to Q-P3-15, Q-P3-18, Q-P3-27, Q-P3-28, Q-P3-47, the Q-LT, Q-MIG and Q-PC series, and the user-owned R5 decisions (D-01, D-07 and the rest). The call form of the wiring stays this spec's own open answer (Q-API-wire-10); the shape of a `lazy` handle is Q-API-wire-12.
 
 Files: `phase2/api/wire.d.ts`, `phase2/api/sync-wire.typetest.ts`, `phase2/api/sync-wire.examples.ts`, generator `phase2/scripts/syncwire/`.
 
@@ -13829,13 +14059,13 @@ The composition root and the values that live longer than one run:
 | Service tags, a container, injection by type | ST-09 addressing by name; C-07 | Plain deps objects declared per op (DL-02) |
 | Fakes for tests | `@better-effect/test` | `fakeDeps`, or `wire` with fake factories |
 | Memoising op results by key | `@better-effect/cache` (`memo`, `batch`) | `memo` for results; `keyed` is for resources with a lifetime and leases (CONVENTIONS: ScopedCache → `keyed`) |
-| Spans and metrics | `@better-effect/otel` | `traced('name', op)`; `wire(…, { trace: true })` wraps each build in `traced('wire.build <key>', …)` (S-wire-06) |
+| Spans and metrics | `@better-effect/opentelemetry` | `traced('name', op)`; `wire(…, { trace: true })` wraps each build in `traced('wire.build <key>', …)` (S-wire-06) |
 | Process lifecycle (signals, exit codes) | The process-main recipe R-15, `airlocks/main.ts` (no package, DL-05; behaviour ⚑ D-25) | The recipe aborts the root signal, awaits runs, then disposes the wiring |
 | Host keep-alive (`waitUntil`) | Inbound airlock recipes (DL-05) | The Workers recipe R-16 and the Lambda recipe R-17 hand `task.done` to the host |
 
 ### Runtime floor
 
-`AsyncDisposable`, `await using`, `AbortSignal.any` (D-13 decided: Node ≥ 24 and matching runtimes, DL-36). Optional peer `@better-effect/otel` (and through it `@opentelemetry/api`) only when `trace: true` (⚑ D-42).
+`AsyncDisposable`, `await using`, `AbortSignal.any` (D-13 decided: Node ≥ 24 and matching runtimes, DL-36). Optional peer `@better-effect/opentelemetry` (and through it `@opentelemetry/api`) only when `trace: true` (⚑ D-42).
 
 ```mermaid
 sequenceDiagram
@@ -13849,7 +14079,7 @@ sequenceDiagram
   end
   W-->>H: Result { kind: ok, value: deps + background } (shared by later runs)
   H->>H: run(op, deps, { signal })
-  H->>W: deps.background.spawn(op) (outlives the request)
+  H->>W: waitUntil(op) (outlives the request)
   Note over H,W: shutdown, dispose the wiring: drain background, then dispose values in reverse build order
 ```
 
@@ -13861,8 +14091,8 @@ sequenceDiagram
 |---|---|---|---|---|---|
 | `wire` | function | `wire(factories, options?)` → `Wiring`: an op that resolves to `deps & { background }` and is `AsyncDisposable`; lazy (built on first run) or `eager`, shared, parallel, typed build failures, a failed build not kept (`retryFailedBuild`), reverse disposal (DL-32, DL-61) | stable; the call form is ⚑ Q-API-wire-10 | 28 (+24 that use it): Layer, ManagedRuntime, Logger#layer, index#Layer, HTTP layer constructors (the AI, SQL and RPC client rows are recipes since DL-05) | 17 (S-wire-01…08) |
 | `lazy` | function | `lazy((ctx) => value, { idleTtl? })` → a handle that is an op, with the ops `lease` and `refresh`, and `invalidate()`; shared build, typed build failures through `FactoryContext<E>`, failures not cached (DL-61; ⚑ Q-API-wire-12) | stable (G2 B-05); `idleTtl`, `lease`, `refresh` beta (N-C09-05, N-C10-04) | 26 (+1): LayerRef, RcRef, Resource, ScopedRef, ManagedRuntime pages, EntityResource, Effect#cached | 36 (S-wire-09…17) |
-| `keyed` | function | `keyed((key, ctx) => value, { capacity?, idleTtl?, ttl? })` → `get(key)` op giving a `Lease`; the factory's typed failures join `KeyedAtCapacity` (DL-61) | beta (N-C09-04, N-C10-03) | 17: LayerMap, RcMap, ScopedCache | 68 (S-wire-18…28) |
-| `KeyedAtCapacity` | class (`Tagged`) | Typed failure of `keyed.get`/`refresh` when every entry is leased | beta | — (new, N-C10-03) | B-RcMap-coreconc03-17 (S-wire-24) |
+| `keyed` | function | `keyed((key, ctx) => value, { capacity?, idleTtl?, ttl?, eager? })` → `get(key)` op giving a `Lease`; the factory's typed failures join `KeyedAtCapacity` (DL-61) | beta (N-C09-04, N-C10-03) | 17: LayerMap, RcMap, ScopedCache | 68 (S-wire-18…28) |
+| `KeyedAtCapacity` | class (`NamedError`) | Typed failure of `keyed.get`/`refresh` when every entry is leased | beta | — (new, N-C10-03) | B-RcMap-coreconc03-17 (S-wire-24) |
 | `WIRE_DEFAULTS` | const | Named defaults (CC-15): background capacity and deadline, lease drain deadline, keyed capacity and idle TTL, lazy idle TTL, `eager` (false), `retryFailedBuild` (true) | beta | — | — |
 
 9 statements are listed under "Not covered (why)" in §4.
@@ -13912,7 +14142,7 @@ Since the propagation pass (DL-32) `wire` returns a `Wiring` at once, not a prom
  * - Core scopes register no cleanup (Q-P3-29 closed): resources use `await using`.
  */
 
-import type { Clock, Op, Resource, Task, TaggedError } from "./core.js";
+import type { Clock, Op, Resource, Task, NamedError } from "./core.js";
 // Pass 4: `lazy` and `keyed` take `FactoryContext<E>` (declared below) instead of a bare signal.
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -14032,7 +14262,7 @@ export interface WireOptions {
   readonly retryFailedBuild?: boolean;
   /**
    * One span per factory build: the build runs as `traced('wire.build <key>', …)` from
-   * `@better-effect/otel` (optional peer, loaded only when this is true) (⚑ D-40 / Q-C09-05: opt-in;
+   * `@better-effect/opentelemetry` (optional peer, loaded only when this is true) (⚑ D-40 / Q-C09-05: opt-in;
    * ⚑ D-42). Default `false`.
    */
   readonly trace?: boolean;
@@ -14052,7 +14282,9 @@ export interface BackgroundOptions {
 
 /**
  * Application-lifetime scope owned by the composition root: work that must outlive the op that
- * starts it ("respond now, finish later") (⚑ D-05 / Q-C08-04).
+ * starts it ("respond now, finish later"). Internal since 1 Dec (DL-102): user code reaches it
+ * only through `waitUntil(op)` on the op context; its capacity and shutdown deadline are the
+ * named defaults below.
  *
  * - `spawn` runs the op with the wired deps and the background scope's own signal; aborting
  *   the op that called `spawn` does not abort the task.
@@ -14068,14 +14300,10 @@ export interface Background<R = {}> {
   readonly size: number;
 }
 
-/** What `wire` adds to every built map. */
-export interface WireExtras<F> {
-  /** The background scope; its ops may require any wired dep (⚑ D-05). */
-  readonly background: Background<WiredDeps<F>>;
-}
-
-/** The deps object a wiring builds: the built values and `background`. Disposal is on the `Wiring` handle. */
-export type WiredDeps<F> = Wired<F> & WireExtras<F>;
+/** The deps object a wiring builds: the built values. Disposal is on the `Wiring` handle.
+ * D-05 decided 1 Dec (DL-102): detached work goes through `waitUntil(op)` on the op context, not
+ * through a `background` dep; the key `background` stays reserved for the wiring's own scope. */
+export type WiredDeps<F> = Wired<F>;
 
 /**
  * What `wire` returns: a lazy, shared build of the deps, and their disposal.
@@ -14142,15 +14370,21 @@ export declare function wire<const F extends FactoryRecord>(factories: F, option
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * A counted reference to a shared value: `await using lease = await h.lease(); lease.value`.
- * The same shape as core's `Resource` (⚑ D-16 / Q-U-RB-01: `lease.value`). Ending it more than
- * once releases once; ending the last lease of a value may dispose it (per `idleTtl`), and the
- * returned promise waits for that disposal.
+ * A counted reference to a shared value, handed out as an acquisition: adopt it into a lease
+ * and you get the value itself, `await using lease = scope(); const db = await use(lease.adopt(h.lease))`.
+ * D-16 decided 1 Dec, revised (DL-110): no `.value`. Disposing the lease ends the reference once;
+ * ending the last reference to a value may dispose it (per `idleTtl`), and disposal waits for that.
  */
 export type Lease<T> = Resource<T>;
 
 /** Options shared by `lazy` and `keyed`. */
 export interface HandleOptions {
+  /**
+   * After a failed build: `true` (default) builds again on the next use; `false` keeps the
+   * failure. Decided 1 Dec on `lazy` and `keyed` too (DL-93, Q-P3-43, Q-API-wire-13); code
+   * migrated from Effect is written with `false`, marked `@deprecated` (DL-121).
+   */
+  readonly retryFailedBuild?: boolean;
   /** Clock for idle and TTL timers (a `fakeClock` in tests). Default: the real clock (⚑ Q-P03-05). */
   readonly clock?: Clock;
   /** Reporter for errors of background disposal (⚑ D-40 / Q-B-coreconc03-06). */
@@ -14228,7 +14462,7 @@ export interface KeyedAtCapacityFields {
  * Typed failure of `get` and `refresh` when a new key needs a slot and every entry is leased
  * (N-C10-03; ⚑ D-40 / Q-B-coreconc03-08).
  */
-export declare class KeyedAtCapacity extends Error implements TaggedError<"KeyedAtCapacity"> {
+export declare class KeyedAtCapacity extends Error implements NamedError<"KeyedAtCapacity"> {
   constructor(fields: KeyedAtCapacityFields);
   readonly name: "KeyedAtCapacity";
   readonly capacity: number;
@@ -14247,6 +14481,13 @@ export interface KeyedOptions<K, V> extends HandleOptions {
    * A throwing `ttl` function counts as 0 and is reported through `onError`.
    */
   readonly ttl?: number | ((value: V, key: K) => number);
+  /**
+   * Keys built at startup, for example `{ eager: ['eu', 'us'] }` (DL-67, Q-P3-40 closed 30 Nov):
+   * the same word as `wire`'s `eager: true`; there is no `preload`. The builds start when the
+   * handle is created; a failed eager build is not kept and is retried on the first `get`.
+   * Default: none (every key is built on first use).
+   */
+  readonly eager?: readonly NoInfer<K>[];
 }
 
 /**
@@ -14315,8 +14556,8 @@ The compiler cannot infer a chain of unannotated factories (`db: ({ config }) =>
 - `background` is a reserved key. A wiring is an op: it runs with `run` or `use`, and its typed build failures must be declared by an op that uses it; the wiring is not the deps (passing it where deps are expected is an error); disposal is on the wiring, not on the built deps.
 - A factory's `fail` takes only the failure its `FactoryContext<E>` declares; a factory without a context annotation declares none.
 - An op spawned on `background` may require any wired dep (`Background<{ mailer: Mailer }>` accepts the full deps).
-- `lease.value` (not `lease.deps`); `Lease<T>` is core's `Resource<T>`.
-- `keyed.get` is `Op<Lease<V>, KeyedAtCapacity, {}>`: the caller must declare `KeyedAtCapacity` or `recover` it. No per-call deps, no `preload`.
+- `lease.value` (removed by DL-110: a lease hands back the resource itself) (not `lease.deps`); `Lease<T>` is core's `Resource<T>`.
+- `keyed.get` is `Op<Lease<V>, KeyedAtCapacity, {}>`: the caller must declare `KeyedAtCapacity` or `recover` it. No per-call deps, no `preload`; keys built at startup are listed in `eager` (DL-67, Q-P3-40 closed 30 Nov).
 
 ## 4. Semantics
 
@@ -14345,10 +14586,10 @@ Rules are numbered S-wire-nn. "Tested by" lists the behaviour statements (B-ids)
   - ⚑ D-40 / Q-B-coreconc02-06, Q-B-coreconc02-07 (recommended, not decided).
   - Decided: DL-32 decided 29 Nov evening: lazy, shared, parallel, typed build failures (Q-C09-04 closed: yes), reverse close.
   - Tested by: B-Layer-coreconc02-01. Of these, written as open (assumed answer, matches this rule): B-Layer-coreconc02-01.
-- **S-wire-06** **Build spans (opt-in).** With `trace: true`, each factory build runs as `traced('wire.build <key>', build)` from `@better-effect/otel` (the same span rules as every traced op: S-otel-01 … S-otel-04), so the span is the active parent while the factory runs and ends when that build settles (error status on throw). `wire` is called outside any run, so the parent is the active OpenTelemetry context at the call (or none); `wire` writes no span code of its own. Off by default (QG-09); `@better-effect/otel` is an optional peer, loaded only when `trace: true`.
+- **S-wire-06** **Build spans (opt-in).** With `trace: true`, each factory build runs as `traced('wire.build <key>', build)` from `@better-effect/opentelemetry` (the same span rules as every traced op: S-otel-01 … S-otel-04), so the span is the active parent while the factory runs and ends when that build settles (error status on throw). `wire` is called outside any run, so the parent is the active OpenTelemetry context at the call (or none); `wire` writes no span code of its own. Off by default (QG-09); `@better-effect/opentelemetry` is an optional peer, loaded only when `trace: true`.
   - ⚑ D-40 / Q-C09-05; D-42 (recommended, not decided).
   - Tested by: B-Layer-coreconc02-11. Of these, written as open (assumed answer, matches this rule): B-Layer-coreconc02-11.
-- **S-wire-07** **Background scope.** `deps.background.spawn(op)` runs `op` with the wired deps on an application-lifetime scope: the op that called `spawn` can end or be aborted without affecting it. Failures and defects go to `onError` and to the task's `done`, never to sibling tasks. At `capacity` running tasks, `spawn` starts nothing and `done` resolves `aborted`. Disposal stops accepting, waits up to `deadline` ms, aborts what is still running and waits for its cleanup, then disposes the factory values.
+- **S-wire-07** **Background scope.** `waitUntil(op)` runs `op` with the wired deps on an application-lifetime scope: the op that called `spawn` can end or be aborted without affecting it. Failures and defects go to `onError` and to the task's `done`, never to sibling tasks. At `capacity` running tasks, `spawn` starts nothing and `done` resolves `aborted`. Disposal stops accepting, waits up to `deadline` ms, aborts what is still running and waits for its cleanup, then disposes the factory values.
   - ⚑ D-05 / Q-C08-04; Q-API-wire-05 (recommended, not decided).
   - Tested by: none yet (new; conformance statements to be written in the final behaviour pass).
 - **S-wire-08** **Disposal from awkward places.** Disposal may be started from inside an op that uses the deps, from a child it spawned, from another disposer of the same deps or while a factory still builds (that build then ends as abandoned, S-wire-05). It never waits for its own caller, so it cannot deadlock on itself; the edge (the process-main recipe R-15, `airlocks/main.ts`) aborts the root signal, awaits the runs, then disposes the wiring.
@@ -14380,7 +14621,7 @@ Rules are numbered S-wire-nn. "Tested by" lists the behaviour statements (B-ids)
 - **S-wire-14** **`refresh`.** Running `refresh` (an op, `await use(h.refresh)`) builds a replacement while the current value stays in service. Success: the replacement becomes current and the old value is disposed once, after its leases end. Failure: `refresh` ends with the build's typed failure (or defect) and the old value stays current. If disposing the old value throws, `refresh` ends with that defect and the replacement stays. A refresh whose build finishes after the handle was disposed has its value disposed and never installed. A handle that depends on another (`await use(s1)` inside its build) can be refreshed without rebuilding the other.
   - ⚑ D-40 / Q-B-coreconc04-01, Q-B-coreconc03-13 (recommended, not decided).
   - Tested by: B-ScopedRef-coreconc04-{01, 02, 05, 06, 07}; B-Resource-coreother04-{03, 06}; B-LayerRef-coreconc02-05. Of these, written as open (assumed answer, matches this rule): B-ScopedRef-coreconc04-06; B-Resource-coreother04-{03, 06}.
-- **S-wire-15** **Periodic refresh (recipe).** Background refresh is `s.spawn(repeat(asResult(h.refresh), { delay }))` inside a `scope(fn, { onExit: 'abort' })`, so the refresher stops when the body returns: the first refresh runs at once, `times: n` means n repeats after the first run, and `asResult` turns a failed refresh into a value so that one failure does not stop the loop (no airlock is needed since `refresh` is an op with a typed failure, DL-61).
+- **S-wire-15** **Periodic refresh (recipe).** Background refresh is `group.spawn(repeat(settle(h.refresh), { delay }))` inside a `scope(fn, { onExit: 'abort' })`, so the refresher stops when the body returns: the first refresh runs at once, `times: n` means n repeats after the first run, and `settle` turns a failed refresh into a value so that one failure does not stop the loop (no airlock is needed since `refresh` is an op with a typed failure, DL-61).
   - ⚑ D-52 / Q-C08-13 (times = repeats) (recommended, not decided).
   - Tested by: B-Resource-coreother04-{02, 04, 05}.
 - **S-wire-16** **Disposing the handle.** Disposing a handle stops new runs (they end in a defect, an `AbortError` `DOMException`), waits for outstanding leases up to `leaseDrainDeadline`, aborts a build still running, and disposes the current value (and an idle value whose disposal is in progress is awaited) exactly once. Releasing a lease after that rebuilds nothing. A handle declared with `await using` in a block is disposed when the block exits, after the scope inside the block has ended (its children aborted or joined, per `onExit`).
@@ -14394,7 +14635,7 @@ Rules are numbered S-wire-nn. "Tested by" lists the behaviour statements (B-ids)
 
 ### keyed
 
-- **S-wire-18** **One build per key, shared.** Each key builds separately; concurrent `get` calls for one key share one build and the same value. Keys compare like `Map` keys (SameValueZero): numbers and strings work as such, composite keys are passed as a derived primitive, and only that key is retained. The factory closes over what it needs when the handle is created; every build sees the same closure, whichever caller triggered it, and keeps no reference to what callers computed from `lease.value`.
+- **S-wire-18** **One build per key, shared.** Each key builds separately; concurrent `get` calls for one key share one build and the same value. Keys compare like `Map` keys (SameValueZero): numbers and strings work as such, composite keys are passed as a derived primitive, and only that key is retained. The factory closes over what it needs when the handle is created; every build sees the same closure, whichever caller triggered it, and keeps no reference to what callers computed from `lease.value` (removed by DL-110: a lease hands back the resource itself).
   - ⚑ D-40 / Q-B-coreconc03-12 (recommended, not decided).
   - Tested by: B-ScopedCache-coreconc03-{01, 02, 05, 09, 36}; B-RcMap-coreconc03-18.
 - **S-wire-19** **Failures are never cached.** The factory receives the key and a `FactoryContext<E>` (DL-61). A typed failure (`fail(e)`, or a failing `use`) is the failure of every `get` already waiting for that build (same object) and joins `KeyedAtCapacity` in the `E` of `get` and `refresh`; a factory that throws ends them in a defect with the same value. Either way the entry is dropped at once: `has` is false, `peek` returns `undefined`, it takes no capacity slot, and the next `get` runs the factory again. Resources a failing build had acquired are released by the build itself as it fails.
@@ -14409,7 +14650,7 @@ Rules are numbered S-wire-nn. "Tested by" lists the behaviour statements (B-ids)
 - **S-wire-22** **Looking without building.** `peek(key)` returns a lease on a ready entry or `undefined` (missing, still building, expired, failed, disposed handle); it never builds, waits or keeps a build alive, takes no capacity, and counts as use for eviction. `has(key)` does not count as use. `keys()` lists ready keys in first-insertion order; `size` counts ready entries; `capacity` is the configured limit.
   - ⚑ N-C10-03; Q-B-coreconc01-02 (recommended, not decided).
   - Tested by: B-LayerMap-coreconc02-01; B-RcMap-coreconc03-{06, 07, 08, 12, 19}; B-ScopedCache-coreconc03-{03, 13, 14, 16, 26}. Of these, written as open (assumed answer, matches this rule): B-ScopedCache-coreconc03-26.
-- **S-wire-23** **`invalidate`.** `invalidate(key)` hides the entry at once (`has` false; the next `get` builds again) and disposes its value only after every lease on it has ended, exactly once (at once if unleased); a build in flight is not affected for its own caller. Unknown keys are a no-op. Concurrent invalidations dispose each value once. The stale-check recipe (`get`, test `lease.value`, `invalidate`) is built on this.
+- **S-wire-23** **`invalidate`.** `invalidate(key)` hides the entry at once (`has` false; the next `get` builds again) and disposes its value only after every lease on it has ended, exactly once (at once if unleased); a build in flight is not affected for its own caller. Unknown keys are a no-op. Concurrent invalidations dispose each value once. The stale-check recipe (`get`, test `lease.value` (removed by DL-110: a lease hands back the resource itself), `invalidate`) is built on this.
   - Tested by: B-RcMap-coreconc03-{04, 11}; B-ScopedCache-coreconc03-{12, 17, 18, 45}.
 - **S-wire-24** **Capacity and eviction.** When a new entry is needed at capacity, the least recently used idle entry is evicted and disposed; if every entry is leased, `get` fails with `KeyedAtCapacity` without building, and succeeds once a slot frees. Size never exceeds capacity, even with refreshes, invalidations and new keys racing; every disposed value was built and each is disposed at most once.
   - ⚑ D-40 / Q-B-coreconc03-08; N-C10-03 (recommended, not decided).
@@ -14468,7 +14709,7 @@ Wire form (⚑ D-24): `{ "name": "KeyedAtCapacity", "capacity": 50 }`.
 | `AbortError` `DOMException` | runs on a disposed `lazy`/`keyed` handle | a defect; `settle` reports `aborted` only when the run's own signal is aborted, otherwise `defect` (⚑ Q-API-wire-06) | Handle disposed |
 | Disposer error | `refresh` (old value's disposer), deps disposal, `clear()` (`AggregateError` when several) | defect | Cleanup threw (D-04 / Q-P01-06 (decided 30 Nov, DL-59)) |
 | Background errors | `onError` (default `reportError`, else `console.error`) | reported, never thrown | Idle/TTL expiry, eviction, abandoned builds, background tasks (⚑ D-40 / Q-B-coreconc03-06) |
-| `QuotaExceededError` `DOMException` | `background.spawn` | abort reason in `task.done` | Background scope at capacity (⚑ Q-API-wire-05) |
+| `QuotaExceededError` `DOMException` | `waitUntil` | abort reason in `task.done` | Background scope at capacity (⚑ Q-API-wire-05) |
 
 ## 6. Examples
 
@@ -14477,13 +14718,13 @@ All snippets compile with the declarations (`sync-wire.examples.ts`); validator:
 **Composition root at the edge: one lazy wiring per warm container (DL-32), `decode`, `run` → `{ kind }`, and background mail.**
 
 ```ts
-const Signup = v.object({ email: v.string() });
+const Signup = z.object({ email: z.string() });
 const signup = (input: unknown) =>
   op<{ errors: DbError | ParseError; deps: { db: Db; background: Background<{ mailer: Mailer }> } }>("signup")(
     async ({ use, deps, signal, fail }) => {
       const { email } = await use(decode(Signup)(input));
       await deps.db.query("insert into users(email) values ($1)", [email], signal).catch((cause) => fail(new DbError({ cause })));
-      deps.background.spawn(
+      waitUntil(
         op<{ deps: { mailer: Mailer } }>("signup")(async ({ deps, signal }) => deps.mailer.send(email, "welcome", signal)),
       ); // respond now, mail later (D-05)
       return { email };
@@ -14515,7 +14756,7 @@ export async function fetchHandler(req: Request): Promise<Response> {
 ```ts
 const usersRepo = ({ db }: { db: Db }) => ({ count: (signal: AbortSignal) => db.query("select 1", [], signal) });
 
-class ConfigMissing extends Tagged("ConfigMissing")<{ key: string }> {}
+class ConfigMissing extends NamedError("ConfigMissing")<{ key: string }> {}
 await using annotated = wire({
   config: (_: {}, { fail }: FactoryContext<ConfigMissing>) => (env.DATABASE_URL ? loadConfig() : fail(new ConfigMissing({ key: "DATABASE_URL" }))),
   db: ({ config }: { config: Cfg }) => openDbAt(config.url),
@@ -14530,7 +14771,7 @@ const a = await run(annotated); // Result<deps, ConfigMissing>: 'failure' carrie
 const b = await run(same);
 ```
 
-**One pool per tenant, leased through `lease.value`, with a typed "too many tenants" answer.**
+**One pool per tenant, leased through `lease.value` (removed by DL-110: a lease hands back the resource itself), with a typed "too many tenants" answer.**
 
 ```ts
 const tenantDbs = keyed((tenant: string) => openDb(`${env.DATABASE_URL}/${tenant}`), { idleTtl: 60_000, capacity: 50 });
@@ -14548,10 +14789,10 @@ const countUsers = (tenant: string) =>
 **A value refreshed in the background (recipe, S-wire-15).**
 
 ```ts
-use(scope(async (s) => {
+use(scope(async (group) => {
   // a lazy handle is an op (DL-61); its build declares a typed failure through FactoryContext
       const flags = lazy(({ fail }: FactoryContext<FlagsUnavailable>) => fetchFlags().catch((cause) => fail(new FlagsUnavailable({ cause }))));
-  s.spawn(repeat(asResult(flags.refresh), { delay: 60_000 })); // a failed refresh keeps the last good value
+  group.spawn(repeat(settle(flags.refresh), { delay: 60_000 })); // a failed refresh keeps the last good value
   return use(flags); // the current value; the first use builds it
 }, { onExit: "abort" })); // the refresher never ends by itself: the scope aborts it when the body returns (DL-28)
 ```
@@ -14731,8 +14972,8 @@ Counts: not-needed 3, out-of-scope 6, merge 2, keep 4. They are not replaced by 
 | Question | Recommended answer used here | What changes if decided otherwise |
 |---|---|---|
 | D-08 / Q-C09-04, Q-U-P02-33 (**Q-C09-04 closed 29 Nov evening: yes, DL-32**) | `wire` build failures are typed: the wiring is an op whose `E` is the union of the factories' declared failures; failures never cached | — (decided for `wire` on 29 Nov, and for `lazy` and `keyed` on 30 Nov, DL-61) |
-| ⚑ D-05 / Q-C08-04 (user-owned) | `deps.background.spawn(op)` on a wire-owned scope, drained at disposal with a deadline | Option a: no `background` member, no `WIRE_DEFAULTS.background*`; S-wire-07 disappears. Option c: a core `spawnDetached` |
-| ⚑ D-16 / Q-U-RB-01 (user-owned) | `lease.value` (`Lease<T> = Resource<T>`) | `lease.deps`: `Lease` stops being `Resource`; 23 snippets change |
+| ⚑ D-05 / Q-C08-04 (user-owned) | `waitUntil(op)` on a wire-owned scope, drained at disposal with a deadline | Option a: no `background` member, no `WIRE_DEFAULTS.background*`; S-wire-07 disappears. Option c: a core `spawnDetached` |
+| ⚑ D-16 / Q-U-RB-01 (user-owned) | `lease.value` (removed by DL-110: a lease hands back the resource itself) (`Lease<T> = Resource<T>`) | `lease.deps`: `Lease` stops being `Resource`; 23 snippets change |
 | ⚑ D-40 (all sub-questions: Q-U-P02-29/30/34/35, Q-C09-05, Q-C11-05, Q-B-coreconc02-06/07/08, Q-B-coreconc03-05/06/07/08/12/13, Q-B-coreconc04-01) | **Lazy by default (decided, DL-32)**, read-discovered order, independent factories in parallel; disposables returned by factories; the build's signal comes from the runs that wait for it; opt-in `trace`; caller abort cancels only its wait; no `preload`; `keyed` idle TTL 0, LRU-idle eviction else `KeyedAtCapacity`, `ttl` by value, no per-call deps, `refresh(key)`; `onError` | Option c (declaration order): S-wire-02 becomes "in map order". Laziness itself is decided; an eager start for fail-fast boot is the `eager` option (DL-61, Q-P3-24 closed) |
 | ⚑ Q-B-coreconc02-09 | Disposal waits for leases up to a named deadline; the process-main recipe (R-15) aborts, awaits, disposes | No wait: B-RcMap-coreconc03-01 holds as written; `leaseDrainDeadline` goes |
 | ⚑ Q-B-coreconc01-01, -02 (R5: yes, for `memo`) | Applied to `lazy`/`keyed`: last waiter leaving aborts the build; `peek` never waits | Builds run to completion: S-wire-11/26 change |
@@ -14778,4 +15019,4 @@ Generated by `phase2/scripts/syncwire/build.mjs`:
 - ledger rows (core/package/new-in-be/adapter) naming sync/wire or their exports: 226; in a migration map: 226; missing: 0
 - sync migration rows: 130; wire migration rows: 96
 - Scope check: `grep -rn` for the retired short scope prefix over `sync.*`, `wire.*`, `sync-wire.*`: no match; every package is written `@better-effect/*`.
-- Type check (both packages, both compilers): `tsc -p phase2/scripts/consistency/tc/sync-wire.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files core.d.ts sync.d.ts wire.d.ts sync-wire.typetest.ts sync-wire.examples.ts, with the real schema, otel and schedule declarations and valibot 1.5.0; all packages together: `node phase2/scripts/consistency/check-all.mjs`):  Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors); `@ts-expect-error` fixtures: 32.
+- Type check (both packages, both compilers): `tsc -p phase2/scripts/consistency/tc/sync-wire.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files core.d.ts sync.d.ts wire.d.ts sync-wire.typetest.ts sync-wire.examples.ts, with the real schema, otel and schedule declarations and valibot 1.5.0; all packages together: `node phase2/scripts/consistency/check-all.mjs`):  Version 5.9.3: FAIL (1 errors); Version 7.0.2: FAIL (1 errors); `@ts-expect-error` fixtures: 35.

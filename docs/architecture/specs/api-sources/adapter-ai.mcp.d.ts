@@ -22,7 +22,7 @@
  * (phase2/scripts/api-ai/probe-mcp.mjs). Clean room (ST-46). Erasable syntax only (C-09).
  */
 import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from "@modelcontextprotocol/server";
-import type { Op, TaggedError } from "./core.js";
+import type { Op, NamedError } from "./core.js";
 import type { DepsOption, FailureTexts, FailuresOption } from "./adapter-ai.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -30,7 +30,7 @@ import type { DepsOption, FailureTexts, FailuresOption } from "./adapter-ai.js";
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Common rules: as `AiFailureBase` — `cause` is non-enumerable and never serialised (⚑ D-24). */
-export interface McpFailureBase<Tag extends string> extends TaggedError<Tag> {
+export interface McpFailureBase<Tag extends string> extends NamedError<Tag> {
   readonly cause: unknown;
 }
 
@@ -48,7 +48,7 @@ export declare class McpUnavailable extends Error implements McpFailureBase<"Mcp
   toJSON(): { readonly name: "McpUnavailable"; readonly code: string };
 }
 
-/** The SDK's own request timeout (`REQUEST_TIMEOUT`). Core `timeout(op, ms)` gives core `Timeout` instead. */
+/** The SDK's own request timeout (`REQUEST_TIMEOUT`). Core `timeout(op, ms)` gives core `TimeoutError` instead. */
 export declare class McpTimeout extends Error implements McpFailureBase<"McpTimeout"> {
   constructor(fields?: { readonly cause?: unknown });
   readonly name: "McpTimeout";
@@ -173,7 +173,7 @@ export declare function mcpTool<I, A, E, R, F extends FailureTexts<E> = FailureT
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** The user declined the elicitation form. A normal outcome the op may recover from. */
-export declare class ElicitationDeclined extends Error implements TaggedError<"ElicitationDeclined"> {
+export declare class ElicitationDeclined extends Error implements NamedError<"ElicitationDeclined"> {
   constructor();
   readonly name: "ElicitationDeclined";
   toJSON(): { readonly name: "ElicitationDeclined" };

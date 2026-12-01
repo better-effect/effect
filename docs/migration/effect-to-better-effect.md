@@ -446,7 +446,7 @@ The deviation table below lists every default where better-effect differs from E
 | DV-13 | Generators and `pipe` chains | Plain `async`/`await` | Rewrites |
 | DV-14 | The promise-wrapping helpers bring one promise in, with an error mapper per call, and **no retry** | `airlock({ classify, transient })` is the only way in (DL-29). **Decided 30 Nov (DL-54):** errors flagged `transient` are retried by default in new code: 3 extra tries, 100 ms base, ×2 + jitter, cap 2 s; `retry: false` opts out | Inline airlock with `retry: false` (Effect behaviour kept) |
 | DV-15 | `times` counts extra tries; no wait between tries unless a schedule is given | **Same** (DL-33) | — |
-| DV-17 | A combinator algebra builds schedules | Policy objects and options (`exponential({ base, factor, max })`, `retryIf`, `retryOnError`) | Common combinations map one to one; others are reported (cron, breaker, limiter: D-22 open) |
+| DV-17 | A combinator algebra builds schedules | Policy objects and options (`exponential({ base, factor, max })`, `retryIf`, `retryOnError`) | Common combinations map one to one; others are reported (breaker DL-73 and limiter DL-81 map to ours with Effect's options written out; cron: platform scheduler plus a cron library) |
 | DV-18 | Layers: built once and shared, independent ones in parallel, typed build failures, released in reverse order, built when the program first runs | **Same** (DL-32, `wire` lazy by default) | Layer graphs → `wire({...})` |
 | DV-19 | Service tags, layers, provide, merge and a managed runtime (several concepts) | One function `wire` plus a plain object | Rewrites |
 | DV-20 | Default clock service, swapped in tests | **Same** (DL-08: ambient `now()` / `sleep()`, fake clock per run) | — |

@@ -3,17 +3,17 @@
 // Every `@ts-expect-error` is a compile-time guarantee: if the line stops being an error, tsc fails.
 // Erasable syntax only (C-09). Nothing here runs.
 
-import { Tagged, op, ok, err, run } from "./core.js";
+import { NamedError, op, ok, err, run } from "./core.js";
 import type { Op, Result } from "./core.js";
 import { memo, batch } from "./cache.js";
 import type { Kv, StoredEntry, Memoised } from "./cache.js";
-import * as v from "valibot";
+import * as z from 'zod/mini';
 
 type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
 declare function expectType<Expected>(): <Actual>(value: Actual & (Equal<Actual, Expected> extends true ? unknown : never)) => void;
 
-class NotFound extends Tagged("NotFound")<{ id: string }> {}
-class DbError extends Tagged("DbError")<{ cause: unknown }> {}
+class NotFound extends NamedError("NotFound")<{ id: string }> {}
+class DbError extends NamedError("DbError")<{ cause: unknown }> {}
 type User = { id: string; name: string };
 type Db = { users(ids: readonly string[], o: { signal: AbortSignal }): Promise<User[]> };
 
@@ -57,11 +57,11 @@ memo(loadUser, { ttl: (r, key) => (key.startsWith("tmp") ? 0 : r.kind === "ok" ?
 const asMap: Kv<StoredEntry> = new Map<string, StoredEntry>();
 declare const keyvLike: { get(k: string): Promise<any>; set(k: string, v: any, ttl?: number): Promise<boolean>; delete(k: string): Promise<boolean> };
 const asKeyv: Kv<StoredEntry> = keyvLike;
-const UserSchema = v.object({ id: v.string(), name: v.string() });
+const UserSchema = z.object({ id: z.string(), name: z.string() });
 memo(loadUser, { store: { kv: asMap, namespace: "users", value: UserSchema } });
 memo(loadUser, { store: { kv: asKeyv, namespace: "users", value: UserSchema } });
 // @ts-expect-error the store's value schema must produce A
-memo(loadUser, { store: { kv: asMap, namespace: "users", value: v.object({ id: v.string() }) } });
+memo(loadUser, { store: { kv: asMap, namespace: "users", value: z.object({ id: z.string() }) } });
 
 // ── batch: per-key Results, inferred V and E ────────────────────────────────
 declare const db: Db;

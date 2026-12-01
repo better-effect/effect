@@ -1,12 +1,12 @@
 // @better-effect/adapter-workers — compile-time fixtures, checked with @cloudflare/workers-types as the global environment.
-import { Tagged, type Op } from "./core.js";
+import { NamedError, type Op } from "./core.js";
 import { workerHandler, WORKER_DEFAULTS, type WorkerHandler } from "./adapter-workers.js";
 
 interface Env {
   KV: KVNamespace;
 }
 type Deps = { kv: KVNamespace };
-class Busy extends Tagged("Busy")<{ seconds: number }> {}
+class Busy extends NamedError("Busy")<{ seconds: number }> {}
 declare const job: Op<void, Busy, Deps>;
 declare const narrowJob: Op<number, never, { kv: KVNamespace }>;
 declare const needsOther: Op<void, never, { db: string }>;
