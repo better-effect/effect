@@ -178,24 +178,30 @@ describe('upgrade-test-package-devdep', () => {
       'packages/a/tests/x.ts',
     ];
     const tree = Object.fromEntries(
-      files.map((file, index) => [file, `import { a } from '@better-effect/p${index}';\n`]),
+      files.map((file, index) => [file, `import { a } from '@better-effect/p${String(index)}';\n`]),
     );
     const dir = await makeProject(tree);
     const found = await usedImports(dir, files, realPorts);
     expect(found).toEqual(
-      files.map((_, index) => ({ specifier: `@better-effect/p${index}`, production: false })),
+      files.map((_, index) => ({
+        specifier: `@better-effect/p${String(index)}`,
+        production: false,
+      })),
     );
   });
 
   it('[devdep] lookalike names are production files', async () => {
     const files = ['src/latest/clock.ts', 'src/contest.ts', 'src/testing.ts', 'src/attestation.ts'];
     const tree = Object.fromEntries(
-      files.map((file, index) => [file, `import { a } from '@better-effect/q${index}';\n`]),
+      files.map((file, index) => [file, `import { a } from '@better-effect/q${String(index)}';\n`]),
     );
     const dir = await makeProject(tree);
     const found = await usedImports(dir, files, realPorts);
     expect(found).toEqual(
-      files.map((_, index) => ({ specifier: `@better-effect/q${index}`, production: true })),
+      files.map((_, index) => ({
+        specifier: `@better-effect/q${String(index)}`,
+        production: true,
+      })),
     );
   });
 });
