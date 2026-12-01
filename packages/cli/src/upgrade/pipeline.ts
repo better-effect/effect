@@ -113,6 +113,15 @@ async function depsStage(run: Run, project: ProjectInfo): Promise<DepsResult> {
     throw new StageFailure(ExitCode.INTERNAL, `install failed: ${outcome.installOutput}`);
   }
   if (outcome.changes.length > 0) run.changed.add('package.json');
+  for (const change of outcome.tooling ?? []) {
+    if (change.kind.startsWith('script-') && change.kind !== 'script-left') {
+      run.changed.add('package.json');
+    }
+    if (change.file !== 'package.json') run.changed.add(change.file);
+    if (change.kind === 'script-left') {
+      run.notes.push(`deps: left script ${change.name}: ${change.reason}`);
+    }
+  }
   const reloaded = await loadProject(cwd, options.importStyle, ports, project.bundlerEntries);
   return { project: reloaded, used, plan, outcome };
 }
