@@ -12,7 +12,7 @@ import { resolveSite } from '../report-sites.ts';
 import type { DraftFate } from '../report-sites.ts';
 import type { UpgradeStages } from '../upgrade.ts';
 import { sha256 } from './files.ts';
-import { CLI_VERSION, exitCodeOf } from './run.ts';
+import { CLI_VERSION, exitCodeOf, portableFor } from './run.ts';
 import type { Run } from './run.ts';
 
 type Applied = Awaited<ReturnType<UpgradeStages['applyDependencies']>>;
@@ -107,14 +107,15 @@ async function buildRunReport(
   const { sites, rows } = sitesOf(inputs.codemod, table, generatedNames);
   const added = addedDependencies(inputs.outcome, inputs.used, finishedAt);
   const { polished, harness } = run;
+  const portable = await portableFor(run);
   return buildReport({
     tool: { version: CLI_VERSION, mappingsHash: table.hash },
     startedAt: new Date(run.startedAt).toISOString(),
     finishedAt,
     mode: 'default',
-    configHash: sha256(JSON.stringify({ ...run.options, stages: undefined })),
+    configHash: sha256(portable.text(JSON.stringify({ ...run.options, stages: undefined }))),
     project: {
-      root: run.cwd,
+      root: portable.root,
       tsconfig: inputs.project.tsconfig,
       gitBefore: inputs.gitSha,
       gitAfter: inputs.gitSha,
@@ -138,11 +139,12 @@ async function buildRunReport(
   });
 }
 
-/** Writes report.json and report.md; a custom report directory is written here because `writeReport` always nests below `be-migration`. */
+/** Writes report.json and report.md with no absolute path of this machine in them (T-1418); a custom report directory is written here because `writeReport` always nests below `be-migration`. */
 async function writeReports(
   run: Run,
-  report: Parameters<UpgradeStages['writeReport']>[1],
+  built: Parameters<UpgradeStages['writeReport']>[1],
 ): Promise<void> {
+  const report = (await portableFor(run)).scrub(built);
   if (run.options.reportDir === REPORT_DIR) {
     await run.stages.writeReport(run.cwd, report, run.ports);
     return;

@@ -106,6 +106,7 @@ export interface MigrationReport {
   readonly mode: 'default' | 'byo';
   readonly configHash: string;
   readonly project: {
+    /** The project root relative to the git root with `/` separators (`.` at the root or without git), never an absolute path (T-1418). */
     readonly root: string;
     readonly tsconfig: string;
     readonly gitBefore: string;
