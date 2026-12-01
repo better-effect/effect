@@ -557,4 +557,76 @@ export const SITE_CASES: readonly SiteCase[] = [
     messageId: 'pendingInner',
     code: "import { Clock, Duration, Effect, Layer, TestClock } from 'effect';\nconst fixedClock = fakeClock({ now: NOW_MS, sleep: 'real' });\nconst v = await Effect.runPromise(Effect.provide(program, fixedClock));",
   },
+  // ---- T-1505 migrate-schema (one separate block) ----
+  {
+    rule: 'migrate-schema',
+    messageId: 'autoStruct',
+    code: "import { Schema } from 'effect';\nconst Req = Schema.Struct({ id: aField });",
+  },
+  {
+    rule: 'migrate-schema',
+    messageId: 'autoString',
+    code: "import { Schema } from 'effect';\nconst Name = Schema.String;",
+  },
+  {
+    rule: 'migrate-schema',
+    messageId: 'autoOptionalKey',
+    code: "import { Schema } from 'effect';\nconst Req = Schema.Struct({ note: Schema.optionalKey(aField) });",
+  },
+  {
+    rule: 'migrate-schema',
+    messageId: 'autoAnnotate',
+    code: "import { Schema } from 'effect';\nconst Name = Schema.String.annotate({ message: 'Name must be text' });",
+  },
+  {
+    rule: 'migrate-schema',
+    messageId: 'autoMissingKey',
+    code: "import { Schema } from 'effect';\nconst Name = Schema.String.annotateKey({ messageMissingKey: 'Name is required' });",
+  },
+  {
+    rule: 'migrate-schema',
+    messageId: 'autoNonEmpty',
+    code: "import { Schema } from 'effect';\nconst Name = Schema.String.check(Schema.isNonEmpty());",
+  },
+  {
+    rule: 'migrate-schema',
+    messageId: 'autoFilter',
+    code: "import { Schema } from 'effect';\nconst isHttps = Schema.makeFilter<string>((value) => value.startsWith('https://') || 'Must be https');",
+  },
+  {
+    rule: 'migrate-schema',
+    messageId: 'autoSchemaType',
+    code: "import { Schema } from 'effect';\nconst Req = Schema.Struct({ a: aField });\ntype Domain = typeof Req.Type;",
+  },
+  {
+    rule: 'migrate-schema',
+    messageId: 'autoDecode',
+    code: "import { Schema } from 'effect';\nconst decodeReq = Schema.decodeUnknownEffect(Req);",
+  },
+  {
+    rule: 'migrate-schema',
+    messageId: 'autoSchemaError',
+    code: "import { Schema } from 'effect';\nconst toBad = (error: Schema.SchemaError) => error.message;",
+  },
+  {
+    rule: 'migrate-schema',
+    messageId: 'autoErrorIssues',
+    code: "import { Schema } from 'effect';\nconst toBad = (error: Schema.SchemaError) => error.issue;",
+  },
+  {
+    rule: 'migrate-schema',
+    messageId: 'autoIssueFormatter',
+    code: "import { Schema, SchemaIssue } from 'effect';\nconst format = SchemaIssue.makeFormatterStandardSchemaV1();\nexport const first = (error: Schema.SchemaError) => format(error.issue).issues[0]?.message;",
+  },
+  {
+    rule: 'migrate-schema',
+    messageId: 'autoIssueRead',
+    code: "import { Schema, SchemaIssue } from 'effect';\nconst format = SchemaIssue.makeFormatterStandardSchemaV1();\nexport const first = (error: Schema.SchemaError) => format(error.issue).issues[0]?.message;",
+  },
+  {
+    rule: 'migrate-schema',
+    messageId: 'autoIssueFormat',
+    code: "import { Schema, SchemaIssue } from 'effect';\nconst format = SchemaIssue.makeFormatterStandardSchemaV1();\nexport const describe = (error: Schema.SchemaError) => format(error.issue);",
+  },
+  // ---- end of the T-1505 block ----
 ];

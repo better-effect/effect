@@ -21,6 +21,7 @@
     "@better-effect/migrate-logging": "error",
     "@better-effect/migrate-imports": "error",
     "@better-effect/migrate-pipe": "error",
+    "@better-effect/migrate-schema": "error",
     "@better-effect/no-floating-op": "error",
     "@better-effect/forward-signal": "error",
     "@better-effect/no-nonexhaustive-tag-switch": "error",

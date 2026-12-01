@@ -22,7 +22,8 @@ export type RuleId =
   | 'migrate-services'
   | 'migrate-run'
   | 'migrate-resources'
-  | 'migrate-logging';
+  | 'migrate-logging'
+  | 'migrate-schema';
 
 /** Identifier of a migration group: mapped (`MG-xx`), open question (`OQ:D-xx`), out of scope (`OS-xx`), tooling (`TL-xx`) or import-level (`IL`). */
 export type GroupId = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'IL';
@@ -47,6 +48,7 @@ export type TargetPackage =
   | '@better-effect/cache'
   | '@better-effect/wire'
   | '@better-effect/test'
+  | '@better-effect/schema'
   | 'platform';
 
 /** Section of the migration guide that explains an entry; `rule-<id>` anchors are per-rule sections. */

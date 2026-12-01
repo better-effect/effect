@@ -33,6 +33,7 @@ Rules of the migrate-from-effect preset:
 - migrate-resources
 - migrate-run
 - migrate-schedule
+- migrate-schema
 - migrate-services
 - migrate-tagged-error
 - migrate-time
