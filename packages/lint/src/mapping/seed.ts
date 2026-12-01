@@ -642,6 +642,14 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     anchor: 'compensation-settle',
     source: 'C08:2506-2539',
   }),
+  ...many('Cause', ['pretty'], {
+    replacement: 'x instanceof Error ? x.stack ?? x.message : String(x) (S4-08, default a)',
+    introduces: [],
+    fix: 'auto',
+    rule: 'migrate-error-handling',
+    anchor: 'error-handling',
+    source: 'C08:943',
+  }),
   ...many('Cause', ['squash', 'hasInterruptsOnly'], {
     replacement: 'settle(op) and check the outcome kind',
     introduces: ['settle'],

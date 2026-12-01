@@ -410,6 +410,14 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
         'This handler reads the cause structure, which is flat here',
         'Switch on `kind` of the result and read `error`, `defect`, `reason` or `errors` yourself; see `#compensation-settle`',
       ],
+      autoDefectText: [
+        'Rendering a thrown value as text needs no cause',
+        'Write `x instanceof Error ? x.stack ?? x.message : String(x)` (⚑ S4-08, default a); see `#error-handling`',
+      ],
+      fallbackCausePretty: [
+        'A cause has no counterpart here',
+        'Read the thrown value from the `defect` member of `settle(op)` and write the text by hand, or move the code that builds the value out of the call so it can be read twice; see `#error-handling`',
+      ],
       pendingInner: [
         'An argument still holds an Effect call that another migration rule rewrites first',
         'Keep this call as it is, because the inner rule converts it first, then run this rule again',
@@ -1883,7 +1891,7 @@ const SCHEMA_MIGRATE_ROWS: readonly CatalogueRow[] = [
       ],
       autoMissingKey: [
         'A message for a missing key is an `error` callback that looks at the input',
-        `Write \`z.string({ error: (issue) => (issue.input === undefined ? 'missing key message' : 'type message') })\`; ${SEE_RULE}`,
+        `Write \`z.string({ error: (issue) => (issue.input === undefined ? 'missing key message' : 'type message') })\`, or \`z.string({ error: 'text' })\` when both messages are the same; ${SEE_RULE}`,
       ],
       fallbackAnnotate: [
         'This annotation has no counterpart',
@@ -1896,6 +1904,10 @@ const SCHEMA_MIGRATE_ROWS: readonly CatalogueRow[] = [
       autoFilter: [
         'A filter that returns `true` or a message is a refinement',
         `Write \`z.refine<T>(test, { error: 'message' })\`; ${SEE_RULE}`,
+      ],
+      autoFilterCheck: [
+        'A filter that returns `true` or a message, written as a block or with a computed message, is a custom check',
+        `Write \`z.check<T>((ctx) => { ... ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true }) })\`, with the function kept as it is; ${SEE_RULE}`,
       ],
       fallbackFilter: [
         'This filter builds its message at run time',
