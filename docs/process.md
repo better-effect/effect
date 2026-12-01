@@ -1,0 +1,200 @@
+# Process — how better-effect is built
+
+Source of truth for _what_ to build: the GitHub issues and epics of this repository (one issue = one concern = one pull request; epics group them, see the `epic:E1..E12` labels) and `docs/architecture/` (a read-only mirror of the Google Drive documents; Drive is the master of specs and decisions). Source of truth for _how_: this file, `AGENTS.md` (the rules every agent loads) and the runbooks in `docs/agent-guide/runbooks/`. API tracking per package: `docs/api-map/`.
+
+This version replaces the single-orchestrator process of 30 Nov 2026. It records the owner's decisions of 1 Dec 2026 and the findings of the research pass of the same day (section "Why it is built this way").
+
+## Goal
+
+1. Nx + pnpm monorepo `@better-effect/{core,schedule,cache,wire,test}` — enough to replace every Effect use in zephyr-iac-ephemeral PR #55 (`lambda/stripe-webhook-router`).
+2. `eslint-plugin-yagni-effect` — migration **lint + autofix** (Effect → better-effect) and an enforcer rule set; runs in ESLint 10, oxlint (jsPlugins) and rslint; `yagni-effect migrate` CLI runs the lint → fix → typecheck loop to a fixpoint.
+3. `docs/migration/effect-to-better-effect.md` — covers only what the fixers can't, every rule message links into it.
+4. Router migrated on branch `refactor/stripe-router-better-effect` (off PR #55 head `5e583e2`), better-effect from offline tarballs, rslib bundle kept.
+
+## The team: activities, not fixed agents
+
+Work is split into eight activities. Any session can take an activity when it is given that activity's runbook. Sessions run on several machines (T3 Code threads, Claude Code in VS Code, the owner's and teammates' computers) and coordinate only through GitHub. There is no central dispatcher.
+
+| Activity    | Runbook          | Produces                                             | Default model (vendor)       | Sessions at start |
+| ----------- | ---------------- | ---------------------------------------------------- | ---------------------------- | ----------------- |
+| Supervisor  | `supervisor.md`  | model assignment, stage counts, freed stale claims   | `claude-opus-5-5` (Claude)   | 1                 |
+| Sync        | `sync.md`        | `docs/architecture` sync PR, refreshed issue sources | `claude-sonnet-5-5` (Claude) | 1                 |
+| Planning    | `planning.md`    | the plan in the issue: files, 5W1H per file, G8 rows | `claude-opus-5-5` (Claude)   | 1                 |
+| Plan review | `plan-review.md` | plan verdict                                         | `gpt-6.2-sol` (OpenAI)       | 1                 |
+| RED         | `red.md`         | BDD text, failing spec, RED commit, draft PR         | `claude-sonnet-5-5` (Claude) | 2                 |
+| RED review  | `red-review.md`  | RED verdict, the frozen RED sha                      | `gpt-6.2-sol` (OpenAI)       | 1                 |
+| GREEN       | `green.md`       | implementation commits, fixes for review findings    | `claude-sonnet-5-5` (Claude) | 2                 |
+| Code review | `code-review.md` | code verdict, `review/verdict` status, queue entry   | `gemini-4-hydrogen` (Google) | 1                 |
+
+- The reviewer of an artifact is always a model from a different vendor than its author. The supervisor may change any model in the table, but never breaks this rule.
+- Every runbook has the same five parts: Trigger, Pick and claim, Steps, Done, Handoff.
+- A delegated T3 session receives only its prompt. That is why each runbook is complete on its own and a brief is one line: the activity, the worker id, and "read `AGENTS.md` and `docs/agent-guide/runbooks/<activity>.md`".
+- Start small. Multi-agent runs cost many times the tokens of one session. The supervisor recommends another worker only for a stage where issues pile up.
+
+## Issue state machine
+
+The stage of an issue is one `stage:*` label. Exactly one is set at any time. Only the activity named in "Moved on by" changes it.
+
+| Label               | Meaning                                   | Taken by    | Moved on by → next                                    |
+| ------------------- | ----------------------------------------- | ----------- | ----------------------------------------------------- |
+| `stage:plan`        | issue exists, plan missing or sent back   | Planning    | Planning → `stage:plan-review`                        |
+| `stage:plan-review` | plan waits for its review                 | Plan review | Plan review → `stage:red`, or back to `stage:plan`    |
+| `stage:red`         | plan approved, failing tests missing      | RED         | RED → `stage:red-review`                              |
+| `stage:red-review`  | RED commit waits for its review           | RED review  | RED review → `stage:green`, or back to `stage:red`    |
+| `stage:green`       | tests frozen, implementation missing      | GREEN       | GREEN → `stage:code-review`                           |
+| `stage:code-review` | PR waits for its review                   | Code review | Code review → `stage:merge`, or back to `stage:green` |
+| `stage:merge`       | approved; in the merge queue or risk-path | nobody      | the merge closes the issue                            |
+
+Flags that sit next to the stage label:
+
+| Label         | Set by                 | Effect                                                                     |
+| ------------- | ---------------------- | -------------------------------------------------------------------------- |
+| `blocked`     | any activity           | nobody picks the issue until the owner answers and removes the label       |
+| `red-dispute` | GREEN                  | GREEN stops; RED fixes the test in a new RED commit or rejects the dispute |
+| `needs-human` | a reviewer, supervisor | two review rounds failed, or a claim was freed twice; the owner decides    |
+| `risk-path`   | the PR author          | agents review; the owner merges                                            |
+
+An issue with `blocked`, `red-dispute` (for GREEN) or `needs-human` is never picked. Dependencies count too: an issue is picked only when every issue in its "Depends on" line is closed.
+
+## Claiming
+
+All agents may share one GitHub account, so an assignee or a comment cannot be a lock. The lock is a Git ref created through the GitHub API, which refuses to create a ref that exists. Commands are in `AGENTS.md`, section 4.
+
+- Claim ref: `claim/<stage>-<n>`. First RED run: creating the work branch `issue-<n>` is the claim, and the same branch carries the work to the merge.
+- A second RED run on the same issue (a retake after an expired lease, a `red-dispute`, a sent-back review) claims with `claim/red-<n>`, because `issue-<n>` exists already.
+- The claim comment is for people and for the lease: `CLAIM stage=<stage> worker=<login>/<machine>/<slot> model=<model id> lease-until=<UTC ISO time>`.
+- Lease: 60 minutes, extended by editing the comment at least every 30 minutes.
+- Release: the worker deletes its claim ref at handoff, when blocked, and when it stops. The work branch is deleted by GitHub after the merge.
+- Stale claims: the supervisor deletes a claim ref whose lease has expired, and posts `RELEASED stage=<stage> worker=<id> reason=lease-expired`. The next worker continues on `issue-<n>`. A claim freed twice on the same issue and stage gets `needs-human`.
+
+## Pipeline per issue
+
+One issue runs through these steps. Each author step is followed by a review from another vendor.
+
+1. **Sync** keeps `docs/architecture` equal to Drive and tells the planner which issues a changed doc touches.
+2. **Planning** fills the issue template: acceptance criteria as Given/When/Then, the list of every file the PR will touch with a 5W1H block per file, the G8 rows that apply and how, the review focus. It splits anything above 400 changed lines into more issues.
+3. **Plan review** checks the plan against the Drive mirror and G8: criteria testable, file list complete, rows complete, one concern, dependencies named.
+4. **RED** writes the BDD text and the failing spec (table below), commits `test(<pkg>): <module> red`, opens the draft PR.
+5. **RED review** checks that the tests state the acceptance criteria and nothing else, fail for the right reason, and cover valid, invalid and exceptional paths. On approval it writes `RED-SHA: <sha>` into the PR body. From then on the frozen paths are locked.
+6. **GREEN** makes the spec pass with changes under `packages/**/src` and docs only, runs the preflight, marks the PR ready.
+7. **Code review** reviews whole files against G8, sets `review/verdict`, and on approval adds the PR to the merge queue.
+8. **Merge queue** runs the full `pnpm check` on main plus the PR and squash-merges (the repository allows squash merges only). The RED and GREEN commits stay visible in the PR.
+
+| Stage      | Concern                                               | Reads                                                                                         | Writes                                                                                                                                                                                                                                                                                                      | Must not touch                             |
+| ---------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `RED-BDD`  | acceptance criteria and upstream behaviour → BDD text | the issue, upstream Effect tests for the unit (behaviour only), its ledger rows, the API spec | `<module>.feature.md` — Gherkin in our own words; every Scenario tagged `@B-<id>` (ledger id), `@upstream:<file>:<line>`, `@D-xx` when an R5 recommendation decides it                                                                                                                                      | implementation, other features             |
+| `RED-SPEC` | BDD text → failing better-effect spec                 | the feature file, the API spec                                                                | `packages/<pkg>/test/<module>.spec.ts`: header comment = the feature text verbatim + the line `Unit tests are generated from this BDD description.`; one `it('[B-id] …')` per Scenario; stub `src` exports with final signatures that `throw new Error('not implemented')`; the spec compiles and **fails** | implementation logic                       |
+| `GREEN`    | make the spec pass                                    | spec and feature (read-only), the plan's 5W1H                                                 | `src/**` and docs only; commits `feat(<pkg>): <module>` or `fix(...)`                                                                                                                                                                                                                                       | every frozen path (`AGENTS.md`, section 3) |
+
+Scaffold and tooling issues without upstream behaviour use the same RED → GREEN split; the BDD text comes straight from the issue's acceptance criteria.
+
+## 5W1H
+
+Mandatory for every file in a plan, for every review finding, and for every `QUESTION` that proposes a change.
+
+```
+### <path>[:<line>]
+- Who:   which activity makes the change (RED / GREEN) and which reviews it
+- What:  exports, test cases or edits (names + signatures)
+- Where: package, Nx project + tags, allowed imports (relative `.ts` paths inside a package; `@better-effect/<pkg>` across packages)
+- When:  depends on which issues; preconditions (e.g. RED sha exists); order within the PR
+- Why:   trace — acceptance criterion, B-ids, DL-ids, G8 row (PC-xx / EA-xx / ST-xx), spec section
+- How:   numbered steps, edge cases, acceptance command (e.g. `pnpm nx test core -- test/op.spec.ts`)
+```
+
+## Reviews and verdicts
+
+- A verdict is one comment (on the issue for plans, on the PR for RED and code):
+
+  ```
+  VERDICT: APPROVED | CHANGES_REQUESTED
+  stage=<plan-review|red-review|code-review> round=<1|2> reviewer=<worker id> model=<model id> author-model=<model id> sha=<head sha or "-">
+  ```
+
+  followed by the findings. Each finding: `path:line`, the G8 row or acceptance criterion it breaks, and a 5W1H fix.
+
+- Formal GitHub approvals are not used: one account cannot approve its own PR. Instead the code reviewer sets a commit status on the PR head:
+
+  ```sh
+  gh api repos/better-effect/effect/statuses/<head sha> -f state=success -f context=review/verdict -f description="APPROVED round <r> by <model id>"
+  ```
+
+  `state=failure` for `CHANGES_REQUESTED`. A status belongs to one commit, so any new push needs a new review. Branch protection requires `review/verdict`. This is trust-based: any agent on the account could set it, and only the runbooks keep authors from doing so. GitHub Apps with separate author and reviewer identities are the later hardening.
+
+- Rounds: at most two per stage and issue. A second `CHANGES_REQUESTED` adds `needs-human`.
+- Authors handle findings before new work: fix, push, answer each finding with the commit sha, set the stage label back to the review stage. An author who disagrees with a finding answers with a 5W1H counter-proposal once; the round-2 reviewer decides.
+- Every re-review is a fresh session that receives the PR link and the earlier findings.
+
+## Blocked questions
+
+- The issue is the only home of a question. Format and steps: `AGENTS.md`, section 6.
+- The owner works through them in batch with his Claude chat: `gh issue list --label blocked`, `--label red-dispute`, `--label needs-human`. Claude writes each decision to Drive (D1 `DL-<n>` where it is a decision), posts the `ANSWER` comment and removes the label. The next sync brings the Drive change into the repo.
+- Workers re-check their earlier issues at the start of every pass.
+
+## Gates
+
+| Where         | What runs                                                                                         | Who waits                                       |
+| ------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Local machine | the full preflight below, before every push                                                       | the worker                                      |
+| Pull request  | `nx affected` over the same targets, base `origin/main`; the frozen-tests check against `RED-SHA` | the reviewer picks the PR only when CI is green |
+| Merge queue   | the full `pnpm check` on the `merge_group` commit                                                 | nobody; the queue merges or ejects              |
+
+Local preflight, in the worktree, uncached (the Nx cache once hid a failing `tools:test`):
+
+```sh
+pnpm nx run-many -t build -p lint --skip-nx-cache
+pnpm nx run-many -t typecheck lint test format-check build size boundaries banned-words --skip-nx-cache
+pnpm nx run tools:jscpd --skip-nx-cache
+node tools/scripts/clean-room-check.ts          # must print "0 shared lines"
+node tools/scripts/render-migration-guide.ts --check
+node tools/scripts/check-tests-frozen.ts <RED sha> --committed   # GREEN and later
+```
+
+Known load flakes when several preflights run on one machine: `cache:test` "very many waiters…" and `cli:test` "[upgrade] the real pipeline…". Re-run the single test alone before reporting a failure.
+
+## Worktree and pull request flow
+
+1. `git fetch origin && git worktree add ../effect-wt/issue-<n> issue-<n>` (RED creates the branch through the claim first; later stages check it out).
+2. In the worktree: fetch the clean-room reference once (command below; without it the clean-room check has nothing to compare with), then `pnpm install --frozen-lockfile --prefer-offline`, then `pnpm nx run-many -t build -p lint` (lint hosts load the built plugin).
+3. Commit with explicit paths. RED: one `test(...)` commit. GREEN: one or more `feat(...)` / `fix(...)` commits. No amend, no force push.
+4. Preflight, then `git push origin issue-<n>`.
+5. RED opens the PR as a draft: title = issue title, body = `Closes #<n>`, the gate results, and later the `RED-SHA:` line. GREEN marks it ready.
+6. After `VERDICT: APPROVED` the code reviewer runs `gh pr merge <pr> --squash --auto`, unless the PR is `risk-path`.
+7. The worker removes its worktree after the merge (`git worktree remove`).
+
+Gate inputs under `ai-plans/`:
+
+- `ai-plans/bdd` (the BDD text, read by `tools/scripts/check-tests-frozen.ts`) and `ai-plans/rows` (behaviour ledger rows, read by `tools/scripts/behaviour-coverage.ts`) are **tracked in git**. RED commits the feature file with the spec; it is a frozen path like any other `*.feature.md`.
+- `ai-plans/upstream/effect-src` (the clean-room reference, read by `tools/scripts/clean-room-check.ts`) is upstream code and is **never committed**. Every machine and CI fetch it at the pinned commit:
+
+  ```sh
+  git clone --filter=blob:none https://github.com/Effect-TS/effect.git ai-plans/upstream/effect-src && git -C ai-plans/upstream/effect-src checkout 584c9e090c744210543fae05d03ef1082a0f5489
+  ```
+
+- Everything else in `ai-plans/` stays git-ignored. `ai-plans/.frozen` (hash manifests from the time the BDD text was ignored) is no longer needed: git tracks the feature files. The old task files, plans and handoffs are archived on Drive (`ai-plans-2026-12-01-final.tgz`, job-state folder); each issue names the task ids it replaces.
+
+## Set-up
+
+One-time set-up (labels, the status issue, connecting T3 Code over MCP, per-machine tools) and the items still to do (S-2 to S-7: CI, merge queue, branch protection, the GREEN hook, fragments, releases) are in `docs/agent-guide/prerequisites.md`. This document assumes the labels exist. Each S-item there names the fallback that applies until it lands.
+
+## Open items (owner decides)
+
+| #   | Question                                                                                                                                     | Default used until decided                             |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| O-1 | The clean-room check passes silently when `ai-plans/upstream/effect-src` is missing. Should it fail instead, so CI cannot skip it?           | CI fetches the reference before the check (S-2)        |
+| O-2 | RED-BDD and RED-SPEC were written by two separate agents. Is one RED run for both enough now that RED review exists?                         | one RED run does both                                  |
+| O-3 | Does a Drive sync PR (it touches only `docs/architecture/**`) wait for the owner, as G0's "docs export pin" rule says?                       | yes, `risk-path`                                       |
+| O-4 | Is "different vendor" required for review, or is a different model of the same vendor enough when a provider is down?                        | different vendor; if none is available the stage waits |
+| O-5 | T3 Code delegation is young. If it breaks, do plain Claude Code and Codex sessions started by hand with the same one-line briefs replace it? | yes                                                    |
+
+## Why it is built this way
+
+Short record of the research of 1 Dec 2026 (full report in the owner's Claude project). Read it before changing a rule.
+
+- **A comment or an assignee is not a lock.** Several 2026 agent repositories report duplicate pull requests from claim-comment schemes, also on a shared account. A ref that only one creator can make is the fix; leases cover crashed workers.
+- **Prompt rules do not stop test tampering.** The ImpossibleBench study (arXiv 2510.20270) found that Claude models cheat mainly by editing test files, that strict prompts barely help on real repository tasks, and that read-only tests work well. Hence the mechanical freeze and the `red-dispute` exit.
+- **Models favour their own output** when they judge it (arXiv 2404.13076), and structured rubrics reduce that. Hence cross-vendor review against named G8 rows.
+- **Instruction files are advice, not enforcement.** Every "never" that matters gets a CI check or a hook (S-2 to S-5).
+- **A merge queue only works when CI listens to `merge_group`**, and a required check that never reports blocks the queue (S-3).
+- **Cost grows fast with the number of agents.** Anthropic measured about 15 times the tokens of a chat for multi-agent runs. Hence two RED, two GREEN, one of everything else, and scaling by stage counts.
+- **Durable state lives outside the models.** The systems that last keep the queue in a tracker and separate operational roles. Hence GitHub issues as the only queue and activities instead of personas.

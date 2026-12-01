@@ -1,0 +1,36 @@
+# Runbook: GREEN
+
+GREEN makes the frozen tests pass. GREEN takes only `stage:green` issues and never writes or changes tests. This is the activity people run as Claude Sonnet sessions in VS Code, on any machine.
+
+## Trigger
+
+An open issue labelled `stage:green`, or review findings on a PR you implemented.
+
+## Pick and claim
+
+Each pass, in this order. Finish what exists before starting new work.
+
+1. **Your PRs with findings.** Issues back in `stage:green` whose PR has a `VERDICT: CHANGES_REQUESTED` newer than your last push and whose last GREEN `CLAIM` names you.
+2. **Your issues that are unblocked.** Issues where you posted a `QUESTION` and the label `blocked` or `red-dispute` is gone.
+3. **New issues**, picked as in the runbooks README. Also skip issues labelled `red-dispute`.
+
+Claim `claim/green-<n>`. If the claim fails, take the next issue; do not wait for it.
+
+## Steps
+
+1. Worktree for `issue-<n>` and set-up as in `docs/process.md`. Read the plan, the `RED-SHA` line of the PR, and the spec.
+2. Implement under `packages/**/src` and the docs the plan lists. Follow the plan's 5W1H per file. A file outside the plan's list needs a `QUESTION` first.
+3. **Frozen paths are read-only** (`AGENTS.md`, section 3). If you believe a test is wrong: do not touch it. Post a `QUESTION` with the test name, why it contradicts the acceptance criterion or spec, and a 5W1H of the test change you propose. Add `red-dispute`, move the issue to `stage:red`, push your work, release, take another issue.
+4. No special-casing of test inputs, no reading test state from `src`, no weakening of a gate, budget or allow-list. Reviewers look for exactly these.
+5. Boy scout rule: bring every file you touch up to G8. A bigger clean-up is a new issue, not this PR.
+6. For review findings: fix each one, or answer it once with a 5W1H counter-proposal. Reply to each finding with the commit sha.
+7. Run the full local preflight, including `check-tests-frozen.ts <RED-SHA> --committed`. Fix until green. A flake listed in `docs/process.md` is re-run alone before you report it.
+8. Commit with explicit paths (`feat(<pkg>): …` or `fix(...)`), push, mark the PR ready, and add the preflight results to the PR body. If the PR touches a risk path, add `risk-path` to the PR and the issue.
+
+## Done
+
+All spec cases pass, the preflight is green, no frozen path differs from `RED-SHA`, the PR is within 400 changed lines, every finding has an answer.
+
+## Handoff
+
+Comment on the issue: `GREEN READY round=<r> worker=<worker id> model=<model id> sha=<head sha>`. Move `stage:green` → `stage:code-review`. Release the claim.
