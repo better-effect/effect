@@ -79,6 +79,13 @@
         "command": "jscpd --config .jscpd.json"
       }
     },
+    "api-map": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/api-map.ts"
+      }
+    },
     "export-migration": {
       "cache": false,
       "executor": "nx:run-commands",

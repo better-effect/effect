@@ -1,0 +1,32 @@
+# Runbook: RED review
+
+RED review decides whether the failing tests are the right tests, and freezes them. The reviewer's vendor differs from the RED author's (`model=` in `RED READY`).
+
+## Trigger
+
+An open issue labelled `stage:red-review`.
+
+## Pick and claim
+
+Pick as in the runbooks README. Claim `claim/red-review-<n>`. The round is the number of earlier RED verdicts for the current plan plus one.
+
+## Steps
+
+1. Check out `issue-<n>` in a worktree. Review the commit named in `RED READY`.
+2. **Coverage.** Each acceptance criterion has at least one case; valid, invalid and exceptional paths are present; nothing is tested that the issue does not ask for.
+3. **Honest failure.** Run the spec. Each new case fails because the stub throws, not through a typo, a wrong import or an assertion that can never pass. No case passes already.
+4. **Form.** Header equals the feature text; `[B-id]` tags match the Scenarios; stubs carry the planned signatures and no logic; only files from the plan's RED list changed.
+5. **Rules.** Clean room (run `node tools/scripts/clean-room-check.ts`), G8 rows of the issue for test code, whole files, not only the diff.
+6. Write findings with `path:line`, the criterion or row, and a 5W1H fix.
+
+## Done
+
+One verdict comment on the PR with `stage=red-review` and `sha=<RED commit>`.
+
+## Handoff
+
+- `APPROVED`: add the line `RED-SHA: <sha>` to the PR body (replace an older one). From now on the frozen paths are locked to that commit. Move `stage:red-review` → `stage:green`.
+- `CHANGES_REQUESTED`, round 1: move back to `stage:red`.
+- `CHANGES_REQUESTED`, round 2: add `needs-human`.
+
+Only this activity writes `RED-SHA`. Release the claim.
