@@ -44,12 +44,12 @@ Feature: a generator over a pipeline operand is converted after the pipe rule ha
     And the residual lists a `migrate-gen` `fallbackYield` site for each, and a `migrate-pipe` `manualPipeArg` for the data-first one
     And a second run changes nothing
 
-  # invalid
-  Scenario: a fallible operand has no entry for Effect.map and tsc names what is missing
+  # valid
+  Scenario: a fallible operand declares its error for Effect.map and the output type-checks
     Given `yield* pipe(job, Effect.map(f))` for a `job` that fails with `Error`
     When the codemod runs
     Then the output has no `pipe` and no `typeof pipe`
-    And tsc reports only `use: error not declared`, which the repair stage adds
+    And the op spec declares the error of `job` and tsc reports nothing (T-1417)
 
   # exceptional
   Scenario: a flatMap with a path callback does not break the run
@@ -261,14 +261,11 @@ describe('codemod over generators that yield a pipeline (T-1403)', () => {
     await expectStable(dir, 'src/own.ts', text);
   }, 120_000);
 
-  it('[T-1403] a fallible operand has no entry for Effect.map and tsc names what is missing', async () => {
+  it('[T-1403] a fallible operand declares its error for Effect.map and the output type-checks', async () => {
     const { dir, text } = await migrate('src/fallible.ts', FALLIBLE);
     expectNoPipe(text);
-    const checked = await typecheck(dir);
-    expect(checked.code).not.toBe(0);
-    expect(checked.output).toContain('use: error not declared');
-    expect(checked.output.match(/error TS/g)).toHaveLength(1);
-    await expectStable(dir, 'src/fallible.ts', text);
+    expect(text).toContain('errors: ErrorOf<typeof job>');
+    await expectCleanAndStable(dir, 'src/fallible.ts', text);
   }, 120_000);
 
   it('[T-1403] a flatMap with a path callback does not break the run', async () => {

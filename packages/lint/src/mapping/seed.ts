@@ -231,6 +231,7 @@ const KEY_META: Readonly<Record<string, Partial<Meta>>> = {
   'Context.GenericTag': { outcome: 'inferred', confidence: 'medium' },
   'Context.Reference': { outcome: 'inferred', confidence: 'medium' },
   'Logger.make': { semantics: [] },
+  'Run.provide': { testOnly: [] },
   'Imports.add': { outcome: 'exact', confidence: 'high' },
   'Imports.remove': { outcome: 'exact', confidence: 'high' },
 };

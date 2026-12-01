@@ -50,7 +50,8 @@ import { migrateCacheRule } from '../../src/rules/migrate-cache.ts';
 const HEADER = "import { Cache, Duration, Effect, Exit } from 'effect';\n";
 const OP_IMPORT = "import { op } from '@better-effect/core';";
 const MAKE = 'Cache.make({ lookup: fetchItem, capacity: 10 })';
-const MEMO = 'memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 })';
+const MEMO =
+  'memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 })';
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
 

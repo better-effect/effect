@@ -63,6 +63,18 @@ export async function loadMappingTable(): Promise<MappingTable> {
   }
 }
 
+/** The `<rule>/<messageId>` ids of `@better-effect/lint` (`MESSAGE_KEY_WINS`) whose message key beats the key of the source text; empty when absent. */
+export async function loadMessageKeyWins(): Promise<ReadonlySet<string>> {
+  try {
+    const loaded: unknown = await import('@better-effect/lint');
+    const wins = isRecord(loaded) ? loaded['MESSAGE_KEY_WINS'] : undefined;
+    const ids = wins instanceof Set ? [...(wins as ReadonlySet<unknown>)] : [];
+    return new Set(ids.filter((id): id is string => typeof id === 'string'));
+  } catch {
+    return new Set();
+  }
+}
+
 /** Names provided by the generated modules of the migrated project (`GENERATED_NAMES` of `@better-effect/lint`); empty when the lint package exposes none. */
 export async function loadGeneratedNames(): Promise<readonly GeneratedNameRow[]> {
   try {
