@@ -67,6 +67,11 @@ Feature: Banned words in our API, docs and agent guide (DL-51, G3 CC-08, lint pl
     Then BANNED_WORDS has an entry for "adapter" with the fix text "say airlock (inbound or outbound) or recipe"
     And the allowed phrase "ports and adapters"
 
+  Scenario: [BW-18] pages generated from the Drive bundles are not scanned (edge)
+    Given docs/migration/exports/effect/Chat.md says "ChatAdapter" and docs/migration/guide.md says the same
+    When the check runs
+    Then only docs/migration/guide.md is reported
+
   Scenario: [BW-13] an allow-list entry with an expiry date hides a known hit until it expires (exceptional)
     Given tools/scripts/banned-words-allow.json lists the file, the matching text, a reason and expires "2099-01-01"
     When the check runs
@@ -176,6 +181,17 @@ describe('banned-words', () => {
     const result = await run(root);
     expect(result.code).toBe(1);
     expect(result.text).toContain('docs/migration/guide.md:3: be/banned-word');
+  });
+
+  it('[BW-18] pages generated from the Drive bundles are not scanned (edge)', async () => {
+    const root = workspace({
+      'docs/migration/exports/effect/Chat.md': '# Chat\n\n`ChatAdapter` is an Effect export\n',
+      'docs/migration/guide.md': '# Guide\n\nUse ChatAdapter here\n',
+    });
+    const result = await run(root);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain('docs/migration/guide.md:3');
+    expect(result.text).not.toContain('docs/migration/exports');
   });
 
   it('[BW-03] the word in a package README is a finding (DL-51)', async () => {
