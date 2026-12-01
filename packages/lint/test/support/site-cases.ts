@@ -108,6 +108,11 @@ export const SITE_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-error-handling',
+    messageId: 'autoDefectText',
+    code: "import { Cause } from 'effect';\nconst text = (error: unknown) => Cause.pretty(Cause.die(error));",
+  },
+  {
+    rule: 'migrate-error-handling',
     messageId: 'autoMapError',
     code: "import * as Fx from 'effect/Effect';\nFx.mapError(x, f);",
   },
@@ -587,6 +592,11 @@ export const SITE_CASES: readonly SiteCase[] = [
     rule: 'migrate-schema',
     messageId: 'autoNonEmpty',
     code: "import { Schema } from 'effect';\nconst Name = Schema.String.check(Schema.isNonEmpty());",
+  },
+  {
+    rule: 'migrate-schema',
+    messageId: 'autoFilterCheck',
+    code: "import { Schema } from 'effect';\nconst isHttps = Schema.makeFilter<string>((value) => value.startsWith('https://') || `Must be https: ${value}`);",
   },
   {
     rule: 'migrate-schema',

@@ -416,7 +416,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
       ],
       fallbackCausePretty: [
         'A cause has no counterpart here',
-        'Take the thrown value from the `defect` member of `settle(op)` and write the text by hand, or move the code that builds the value out of the call so it can be read twice; see `#error-handling`',
+        'Read the thrown value from the `defect` member of `settle(op)` and write the text by hand, or move the code that builds the value out of the call so it can be read twice; see `#error-handling`',
       ],
       pendingInner: [
         'An argument still holds an Effect call that another migration rule rewrites first',
