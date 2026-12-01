@@ -715,7 +715,7 @@ const promiseInteropInvalid: InvalidCase[] = [
       'const airlock = 1;',
       'export const p = Effect.tryPromise({ try: () => fetch(u), catch: (e) => new Failed(e) });',
     ),
-    errors: [report('autoAirlock')],
+    errors: [report('autoAirlock'), report('noteSignal', { name: 'fetch' })],
     output: lines(
       EFFECT,
       'const airlock = 1;',

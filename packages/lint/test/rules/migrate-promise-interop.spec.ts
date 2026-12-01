@@ -456,7 +456,7 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-promise-interop] function form without catch widens to UnknownFailure',
     code: withHeader('const call = Effect.tryPromise(() => fetch(url));'),
-    errors: [report('autoAirlock')],
+    errors: [report('autoAirlock'), report('noteSignal', { name: 'fetch' })],
     output: withHeader(
       lines(
         "import { UnknownFailure } from './airlocks/unknown.ts';",
@@ -483,7 +483,7 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-promise-interop] Effect.promise keeps a rejection a defect',
     code: withHeader('Effect.promise(() => send(r));'),
-    errors: [report('autoAirlock')],
+    errors: [report('autoAirlock'), report('noteSignal', { name: 'send' })],
     output: withHeader(
       'airlock({ classify: (cause) => { throw cause; }, retry: false })(() => send(r));',
     ),
