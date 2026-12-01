@@ -2,11 +2,11 @@
 
 # better-effect architecture docs (mirror of Google Drive)
 
-Google Drive folder "Better-effect" (`1mVZMbXs9ysj9YtgQJUI6BVf723kv61T5`) is the master. Start at "G0 Index" (`1potqmB_egmw5I0GSb2ziFsalNhMd3xvDx06O4tcQZ84`) and the newest handoff (H12, `1NXt_GdVxD4D3Ru69Lt_kg-OiyeqAXSmV3sTSJmXU9xY`). This folder holds the Markdown sources the Drive docs are built from, one file per doc (the Drive copies are split into an index doc plus parts of at most 30 kB, DL-64). State: decisions D1 up to DL-140; Memory part 4 holds the voice decisions of 1 Dec.
+Google Drive folder "Better-effect" (`1mVZMbXs9ysj9YtgQJUI6BVf723kv61T5`) is the master. Start at "G0 Index" (`1potqmB_egmw5I0GSb2ziFsalNhMd3xvDx06O4tcQZ84`) and the newest handoff (H12, `1NXt_GdVxD4D3Ru69Lt_kg-OiyeqAXSmV3sTSJmXU9xY`). This folder holds the Markdown sources the Drive docs are built from, one file per doc (the Drive copies are split into an index doc plus parts of at most 30 kB, DL-64). State: decisions D1 up to DL-145; Memory part 4 holds the voice decisions of 1 Dec.
 
 | Folder | Content |
 |---|---|
-| `arc42/` | G0 (Drive index), G1, G2, G3, G4 glossary, G6, G8, R1, R4, D1 decision log (DL-01..140), CHANGES, VOICE-DECISIONS, effect-deviations (+ part 2, DV-47..50), runtime-compat-matrix |
+| `arc42/` | G0 (Drive index), G1, G2, G3, G4 glossary, G6, G8, R1, R4, D1 decision log (DL-01..145), CHANGES, VOICE-DECISIONS, effect-deviations (+ part 2, DV-47..50), runtime-compat-matrix |
 | `plans/` | lint and tooling plan, migration (fully automatic) + supplement SP-34..41, recipes plan |
 | `decisions/` | R5 decision list (md + json) |
 | `specs/` | api-spec-all (h12), behaviour-spec-all and behaviour-ledger-all (h9, the version on Drive), out-of-scope.json, `api-sources/` (`.d.ts`, examples, type tests) |

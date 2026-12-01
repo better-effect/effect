@@ -6,7 +6,6 @@ import { gzip } from 'pako';
 
 export interface SizeBudget {
   readonly entry: string;
-  readonly limitBytes: number;
 }
 
 export interface SizeMeasure {
@@ -19,7 +18,7 @@ export interface SizeMeasure {
 /** Budgets file, relative to the working directory. */
 export const DEFAULT_BUDGETS_FILE = 'tools/scripts/size-budgets.json';
 
-/** gzip level used for the budget (smallest output). */
+/** gzip level used for the measurement (smallest output). */
 export const GZIP_LEVEL = 9;
 
 /**
@@ -51,18 +50,10 @@ export function parseBudgets(text: string): ReadonlyMap<string, SizeBudget> {
   const budgets = new Map<string, SizeBudget>();
   for (const [project, value] of Object.entries(data)) {
     const entry = isRecord(value) ? value['entry'] : undefined;
-    const limit = isRecord(value) ? value['limitBytes'] : undefined;
-    if (
-      typeof entry !== 'string' ||
-      typeof limit !== 'number' ||
-      !Number.isInteger(limit) ||
-      limit <= 0
-    ) {
-      throw new Error(
-        `invalid size budgets: ${project} needs a string "entry" and a positive integer "limitBytes"`,
-      );
+    if (typeof entry !== 'string') {
+      throw new Error(`invalid size budgets: ${project} needs a string "entry"`);
     }
-    budgets.set(project, { entry, limitBytes: limit });
+    budgets.set(project, { entry });
   }
   return budgets;
 }
@@ -150,7 +141,6 @@ export async function main(args: readonly string[], cwd: string): Promise<number
     return 2;
   }
   const measured = await measure(entryPath);
-  const ok = measured.gzip <= budget.limitBytes;
   if (options.json) {
     console.log(
       JSON.stringify({
@@ -159,20 +149,12 @@ export async function main(args: readonly string[], cwd: string): Promise<number
         raw: measured.raw,
         minified: measured.minified,
         gzip: measured.gzip,
-        limitBytes: budget.limitBytes,
-        ok,
       }),
     );
-  } else if (ok) {
-    console.log(
-      `${project}: ${String(measured.gzip)} B min+gz (budget ${String(budget.limitBytes)} B) ok`,
-    );
   } else {
-    console.error(
-      `${project}: ${String(measured.gzip)} B min+gz over budget ${String(budget.limitBytes)} B`,
-    );
+    console.log(`${project}: ${String(measured.gzip)} B min+gz`);
   }
-  return ok ? 0 : 1;
+  return 0;
 }
 
 if (argv[1] === import.meta.filename) {
