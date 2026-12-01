@@ -39,7 +39,7 @@ export interface Reply {
 
 /**
  * How one typed failure becomes an HTTP response.
- * - `number`: that status with body `JSON.stringify(failure)` (the `Tagged` wire form
+ * - `number`: that status with body `JSON.stringify(failure)` (the `NamedError` wire form
  *   `{ name, ...fields }`, never `stack` or `cause`) and `content-type: application/json`
  *   (⚑ Q-B-http03-01, recommended: `name` plus fields).
  * - function: called once with the failure; returns a `Response` or a `Reply`, possibly async.
@@ -62,14 +62,14 @@ export type Failures<E> = { readonly [T in TagOf<E>]: FailureEntry<Extract<E, { 
  *   (here the Hono `Context`); may be async. a `wire({ … })` wiring from `@better-effect/wire`, run once per request (lazy and shared, DL-32),
  *   fits directly (it ignores the second argument); on Workers, `(_signal, c) => c.env.deps` reads
  *   the per-invocation deps view that `workerHandler` passes to `app.fetch` (S-workers-04).
- * A throw or rejection from the function is a defect. The adapter never disposes deps.
+ * A throw or rejection from the function is a defect. The integration never disposes deps.
  * Same shape as adapter-fastify (`FastifyRequest`) and adapter-orpc `ProcedureDeps` (oRPC context)
  * (consistency pass, 29 Nov; ⚑ Q-API-adapter-workers-07, recommended, not decided).
  */
 export type DepsSource<R, C = unknown> = R | ((signal: AbortSignal, context: C) => R | PromiseLike<R>);
 
 /**
- * Request input slots that the adapter decodes before the op starts. Each value is a Standard
+ * Request input slots that the integration decodes before the op starts. Each value is a Standard
  * Schema validator. A failed check becomes `ParseError` (from `@better-effect/schema`) with every
  * issue's path prefixed by the slot name: `['body', 'email']`, `['query', 'page']`
  * (⚑ Q-API-schema-08; replaces the `slot` field assumed by Q-B-http02-07).
@@ -82,7 +82,7 @@ export interface InputSchemas {
   /** Request headers as a record with lower-case names. */
   readonly headers?: StandardSchema;
   /**
-   * JSON request body. The adapter reads the body only when this slot is given; without it
+   * JSON request body. The integration reads the body only when this slot is given; without it
    * the body stream is left unread for the op (B-HttpApiBuilder-http02-21).
    */
   readonly body?: StandardSchema;

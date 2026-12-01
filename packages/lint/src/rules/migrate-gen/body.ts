@@ -12,6 +12,7 @@ import { inScopeAt } from '../../kit/spec-scope.ts';
 import { callSpecOf, effectFormOf } from '../migrate-combinators/suggest.ts';
 import { cacheFlatMapQuery, generatorMemoRead } from './cache-read.ts';
 import { failureStatementRange, isFailure } from './failure.ts';
+import { classifyCallee } from './callee.ts';
 import { hoistedMemos } from './hoisted-memos.ts';
 import type { FailureScope } from './failure.ts';
 import { newState } from './spec.ts';
@@ -24,12 +25,16 @@ import type { PipeUse } from '../migrate-pipe.ts';
 export type Analysis =
   | { readonly kind: 'manual'; readonly nodes: readonly NodeRecord[] }
   | { readonly kind: 'pending' }
+  /** The spec would read a callee that is not an op yet (T-1580): the site keeps its text. */
+  | { readonly kind: 'pendingSpec' }
   | { readonly kind: 'ok'; readonly state: SpecState; readonly body: string };
 
 /** What the analysis needs from the rule. */
 export interface BodyEnv extends FailureScope {
   /** Names whose `yield*` reads a memoised function: listed by `memoExports` or a same-file cache construction. */
   readonly memos: ReadonlySet<string>;
+  /** Imported names that already are ops, as the CLI importer scan reads them; undefined when there is no such scan. */
+  readonly opImports: ReadonlySet<string> | undefined;
   lookup(call: NodeRecord): SiteLookup;
   analyze(call: NodeRecord): Analysis;
   /** What the pipe rule makes of a call: a yield operand that is a pipeline has to be unfolded before it is read (T-1403). */
@@ -331,6 +336,8 @@ type EffectLeaf = (value: NodeRecord, parent: NodeRecord | undefined) => string 
 class Renderer {
   readonly state = newState();
   readonly rejected: NodeRecord[] = [];
+  /** True once a callee turned out not to be an op yet: the spec would read an unknown (T-1580). */
+  calleePending = false;
   private readonly env: BodyEnv;
   /** Body locals bound by `const local = yield* memo`, to the memo name (T-1261). */
   private readonly memoLocals = new Map<string, string>();
@@ -573,8 +580,52 @@ class Renderer {
     const memo = this.boundMemo(callee);
     if (memo !== undefined) return this.memoCall(memo, call);
     const text = (node: NodeRecord): string => this.text(node);
+    const known = this.knownCallee(callee, text);
+    if (known === 'pending') return this.waitOn(call);
+    if (known !== undefined) return this.useErrors(call, known);
     const spec = callSpecOf(call, this.combinatorOf, text, this.body, this.hoisted);
     return spec === undefined ? undefined : this.use(call, spec.error, spec.deps);
+  }
+
+  /**
+   * The entries of `yield* name(...)` for a callee name that is not an op: its declared error union written out
+   * (`R` is `never`), `'pending'` when nothing is known yet, or undefined for the usual type query (T-1580).
+   */
+  private knownCallee(
+    callee: unknown,
+    text: (node: NodeRecord) => string,
+  ): readonly string[] | 'pending' | undefined {
+    const name = nameOf(callee);
+    if (name === undefined) return undefined;
+    const found = classifyCallee(
+      name,
+      {
+        body: this.body,
+        opImports: this.env.opImports,
+        isEffectModule: (local) => this.env.bindings.get(local)?.module === 'Effect',
+        isEffectCall: (node) =>
+          node['type'] === 'CallExpression' &&
+          effectMemberOf(node['callee'], this.env.bindings)?.module === 'Effect',
+        isOpName: (local) => isEmitted(local, 'op'),
+      },
+      text,
+    );
+    if (found.kind === 'query') return undefined;
+    return found.kind === 'pending' ? 'pending' : found.errors;
+  }
+
+  /** A use whose errors are written out one by one, so a class the body also fails with is listed once. */
+  private useErrors(call: NodeRecord, errors: readonly string[]): string {
+    const [first = '', ...rest] = errors;
+    const out = this.use(call, first, undefined);
+    for (const error of rest) this.state.refs.push({ error, deps: undefined, operand: undefined });
+    return out;
+  }
+
+  /** Marks the site as waiting; the text stays as it is. */
+  private waitOn(call: NodeRecord): string {
+    this.calleePending = true;
+    return this.text(call);
   }
 
   /** A call of a memo-bound local (`cache(key)` or `Cache.get(cache, key)`) is typed from the memo (T-1261, T-1275). */
@@ -613,5 +664,6 @@ export function analyzeSite(site: GenSite, env: BodyEnv): Analysis {
   const renderer = new Renderer(env, site.fn['body'] as NodeRecord);
   const body = renderer.node(site.fn['body'] as NodeRecord);
   if (renderer.rejected.length > 0) return { kind: 'manual', nodes: renderer.rejected };
+  if (renderer.calleePending) return { kind: 'pendingSpec' };
   return { kind: 'ok', state: renderer.state, body };
 }

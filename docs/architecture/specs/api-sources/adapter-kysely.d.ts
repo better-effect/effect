@@ -9,7 +9,7 @@
  *
  * Status: specification, not an implementation. Every place marked ⚑ uses a recommended answer
  * from R5 (reconcile/R5-decision-list.md) or a behaviour-batch assumption that is NOT decided.
- * Package existence and its helpers: ⚑ D-14 / Q-C29-01 (user-owned; recommended: adapter helpers).
+ * Package existence and its helpers: ⚑ D-14 / Q-C29-01 (user-owned; recommended: integration helpers).
  * Helper behaviour and classifier: ⚑ D-57 / Q-C29-02.
  * Clean room (ST-46): written from the better-effect design docs and the behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
@@ -18,9 +18,9 @@
  * `ControlledTransaction`, `IsolationLevel`, `ConnectionBuilder.execute(cb, { signal })`,
  * query `execute({ signal })`.
  *
- * Runtime exports: 11 (`transaction`, `query`, `toDbFailure`, `isTransient` and the seven failure
+ * Runtime exports: 10 (`transaction`, `query`, `toDbFailure` and the seven failure
  * classes; proposed budget 12, Q-API-schedule-04; D-57 names "three functions and seven classes",
- * `isTransient` is Q-B-misc02-11). Type-only exports: 9.
+ * `isTransient` was dropped 1 Dec, DL-92). Type-only exports: 8.
  */
 import type { IsolationLevel as KyselyIsolationLevel, Kysely } from "kysely";
 import type { Op } from "./core.js";
@@ -35,7 +35,6 @@ export {
   ConstraintViolation,
   DbError,
   toDbFailure,
-  isTransient,
 } from "./adapter-sql-common.js";
 export type {
   DbFailure,
@@ -43,7 +42,6 @@ export type {
   DbFailureFields,
   ConstraintFields,
   DbFailureJson,
-  MaybeTagged,
 } from "./adapter-sql-common.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -80,11 +78,11 @@ export interface KyselyTransactionOptions {
 /**
  * Runs `body` inside a database transaction and returns an op (S-sql-01 … S-sql-15).
  *
- * - Outermost call (`deps.db` is not a transaction of this adapter): takes a connection
+ * - Outermost call (`deps.db` is not a transaction of this integration): takes a connection
  *   (waiting for the pool honours the run's signal, S-kysely-02), BEGIN with `options`, runs
  *   `body` with `{ ...deps, db: trx }`, COMMIT once, releases the connection, then settles with
  *   the body's value. The caller's deps object is never modified.
- * - Nested call (`deps.db` is a transaction handle of this adapter): a savepoint on the same
+ * - Nested call (`deps.db` is a transaction handle of this integration): a savepoint on the same
  *   connection; nested calls inside one parent run one at a time (S-sql-07, S-sql-09).
  * - Typed failure of the body: ROLLBACK (or ROLLBACK TO SAVEPOINT), the same failure object.
  *   Defect: rollback, the same thrown value. Abort: rollback, `aborted`.
@@ -93,7 +91,7 @@ export interface KyselyTransactionOptions {
  * - The handle is guarded: once its transaction or savepoint has ended, any statement through it
  *   throws (defect) and never reaches the connection (⚑ Q-B-misc02-07, S-sql-11).
  * - Re-runnable: each run of the returned op is a new transaction, so
- *   `retry(transaction(body), { times: 3, retryOnError: isTransient })` retries the whole unit.
+ *   `retry(transaction(body), { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] })` retries the whole unit.
  * - No after-commit hook: code after `await use(transaction(body))` runs only after COMMIT and
  *   connection release (⚑ Q-C29-01, B-transaction-misc02-13).
  */
