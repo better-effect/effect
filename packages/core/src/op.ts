@@ -1,12 +1,16 @@
 // op: builder for typed ops. The body is a native async function; typed failures travel as Result values.
 /* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/only-throw-error, @typescript-eslint/prefer-promise-reject-errors -- {} is the empty deps default; abort reasons and failure sentinels are thrown as-is by design */
-import { resolveContext } from './internal/context.ts';
+import { NEVER_ABORTED_SIGNAL, resolveContext } from './internal/context.ts';
 import type { ResolvedContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { FailSignal, isFailSignal } from './internal/fail-signal.ts';
 import { invoke } from './internal/invoke.ts';
+import { sinkOf } from './internal/join.ts';
+import { settle } from './outcome.ts';
 import { err, ok } from './result.ts';
-import type { OpResult } from './result.ts';
+import type { OpResult, Result } from './result.ts';
+
+type Settled = Result<unknown, unknown>;
 import type {
   Op,
   OpContext,
@@ -80,15 +84,42 @@ export function op<Spec extends OpSpec = {}>(
       if (resolved.signal.aborted) {
         throw resolved.signal.reason;
       }
+      const { attempt = 1 } = resolved;
+      if (!Number.isInteger(attempt) || attempt < 1) {
+        throw new RangeError('attempt must be a whole number of 1 or more');
+      }
       let failed: FailSignal | undefined;
       const bodyCtx: OpContext<E, R> = {
         deps,
         signal: resolved.signal,
+        attempt,
+        waitUntil(detached: Op<unknown, unknown, R>): void {
+          if (resolved.signal.aborted) {
+            throw resolved.signal.reason;
+          }
+          // The sink gets the promise before the op starts, so a refusing sink leaves the op unstarted.
+          let start: (work: Settled | PromiseLike<Settled>) => void = () => undefined;
+          sinkOf(resolved)(
+            new Promise<Settled>((resolve) => {
+              start = resolve;
+            }),
+          );
+          start(
+            invoke(settle(detached), deps, {
+              ...resolved,
+              signal: NEVER_ABORTED_SIGNAL,
+              attempt: 1,
+            }).then((r) => (r as { readonly value: Settled }).value),
+          );
+        },
         async use<B, E2, R2>(sub: UseArg<B, E2, R2, E, R>): Promise<B> {
           if (resolved.signal.aborted) {
             throw resolved.signal.reason;
           }
-          const result = await invoke(sub as unknown as Op<B, E, R>, deps, resolved);
+          const result = await invoke(sub as unknown as Op<B, E, R>, deps, {
+            ...resolved,
+            attempt: 1,
+          });
           if (result.kind === 'ok') {
             return result.value;
           }
