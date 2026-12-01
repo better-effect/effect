@@ -95,6 +95,19 @@ interface DepsResult {
   readonly outcome: Applied;
 }
 
+/** Marks the files the tooling cleanup touched as changed and notes the scripts it left. */
+function recordToolingChanges(run: Run, changes: NonNullable<Applied['tooling']>): void {
+  for (const change of changes) {
+    if (change.kind.startsWith('script-') && change.kind !== 'script-left') {
+      run.changed.add('package.json');
+    }
+    if (change.file !== 'package.json') run.changed.add(change.file);
+    if (change.kind === 'script-left') {
+      run.notes.push(`deps: left script ${change.name}: ${change.reason}`);
+    }
+  }
+}
+
 /** Plans and applies the dependency changes, then reloads the project (its manifest changed). */
 async function depsStage(run: Run, project: ProjectInfo): Promise<DepsResult> {
   const { cwd, ports, options } = run;
@@ -108,21 +121,13 @@ async function depsStage(run: Run, project: ProjectInfo): Promise<DepsResult> {
   if (plan.kept !== undefined) {
     run.notes.push(`deps: kept ${plan.kept.join(', ')} because migrated sources still import it`);
   }
-  for (const note of plan.notes ?? []) run.notes.push(note);
+  run.notes.push(...(plan.notes ?? []));
   const outcome = await run.stages.applyDependencies(project, plan, ports);
   if (outcome.exitCode !== ExitCode.OK) {
     throw new StageFailure(ExitCode.INTERNAL, `install failed: ${outcome.installOutput}`);
   }
   if (outcome.changes.length > 0) run.changed.add('package.json');
-  for (const change of outcome.tooling ?? []) {
-    if (change.kind.startsWith('script-') && change.kind !== 'script-left') {
-      run.changed.add('package.json');
-    }
-    if (change.file !== 'package.json') run.changed.add(change.file);
-    if (change.kind === 'script-left') {
-      run.notes.push(`deps: left script ${change.name}: ${change.reason}`);
-    }
-  }
+  recordToolingChanges(run, outcome.tooling ?? []);
   const reloaded = await loadProject(cwd, options.importStyle, ports, project.bundlerEntries);
   return { project: reloaded, used, plan, outcome };
 }
