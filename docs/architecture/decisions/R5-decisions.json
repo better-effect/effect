@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-30T12:11:00.328Z",
+ "generated": "2026-11-30T23:50:00.756Z",
  "status": "every recommendation is recommended, not decided; answers go to D1 as DL-xx",
  "totals": {
   "decisions": 64,
@@ -37,7 +37,7 @@
    "B-schema-06"
   ],
   "fixes": 48,
-  "qIdsApiSpec": 193,
+  "qIdsApiSpec": 194,
   "qIdsApiSpecUserOwned": 6,
   "decidedItems": [
    "D-17",
@@ -51,7 +51,60 @@
    "D-04",
    "D-08",
    "D-25",
-   "D-26"
+   "D-26",
+   "D-61",
+   "D-22",
+   "Q-C22-03",
+   "Q-C22-02",
+   "Q-U-P02-02",
+   "Q-P3-04",
+   "Q-P3-05",
+   "Q-P3-07",
+   "Q-P3-17",
+   "Q-P3-38",
+   "Q-P3-40",
+   "Q-P3-42",
+   "Q-P3-44",
+   "Q-P3-46",
+   "Q-LT-20",
+   "Q-LT-21",
+   "Q-LT-27",
+   "D-01",
+   "D-02",
+   "D-03",
+   "D-05",
+   "Q-C08-04",
+   "D-06",
+   "D-07",
+   "D-09",
+   "D-10",
+   "D-11",
+   "D-12",
+   "D-15",
+   "D-16",
+   "D-21",
+   "D-23",
+   "D-24",
+   "D-27",
+   "D-28",
+   "D-29",
+   "D-30",
+   "Q-API-wire-13",
+   "Q-API-schedule-11",
+   "D-32",
+   "D-33",
+   "D-34",
+   "D-35",
+   "D-36",
+   "D-37",
+   "D-38",
+   "D-39",
+   "D-63",
+   "Q-API-adapter-http-08",
+   "Q-API-ai-10",
+   "Q-API-codemod-14",
+   "Q-API-stream-01",
+   "Q-API-stream-05"
   ]
  },
  "sameAs": [
@@ -192,7 +245,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-113): `settle` is a combinator (op in, op out): `await use(settle(sub))`; outcome `{ kind: ok | failure | defect | aborted }`; matches Effect's exit shape (migration rename).",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-113): `settle` is a combinator (op in, op out): `await use(settle(sub))`; outcome `{ kind: ok | failure | defect | aborted }`; matches Effect's exit shape (migration rename).",
    "reasoning": "One rule covers every combinator: it takes an op and returns an op, and `use` is the only way a body runs a sub-op. That keeps the context at `use`, `fail`, `deps`, `signal`, `now`, `sleep` (QG-01, DL-04) and makes `settle` composable with `traced` and `retry` without special cases. The outcome is a plain union discriminated by `kind` (CONVENTIONS: data unions use `kind`; `_tag` stays reserved for failures). The price is one mechanical pass over 137 snippets, which R-A already knows how to do.",
    "answers": [
     {
@@ -270,7 +324,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-91, Q-P3-39): keep `settle` and the `ok()` / `err()` builders, drop `asResult`; one 4-kind result everywhere.",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-91, Q-P3-39): keep `settle` and the `ok()` / `err()` builders, drop `asResult`; one 4-kind result everywhere.",
    "reasoning": "The need is real (10 source rows plus every \"collect errors\" recipe) and option c makes the unsafe path the short one. A combinator keeps D-01's rule, and the name `asResult` avoids the noun/verb clash with `info.attempt`. `use` keeps one signature: it does not accept a bare `Result`, because the extra overload costs type depth (CC-09 Type design) and `if (!r.ok) return fail(r.error)` is one line. A dedicated error tap stays `mapError` with a side effect, as R-B aligned it.",
    "answers": [
     {
@@ -367,7 +422,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-114): a bare `timeout(op, ms)` adds a typed `TimeoutError { ms }` (name 'TimeoutError', as the platform's `AbortSignal.timeout`); returns at the deadline after aborting the signal; migration maps Effect's `TimeoutError`.",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-114): a bare `timeout(op, ms)` adds a typed `TimeoutError { ms }` (name 'TimeoutError', as the platform's `AbortSignal.timeout`); returns at the deadline after aborting the signal; migration maps Effect's `TimeoutError`.",
    "reasoning": "A timeout is an expected failure, so by CC-01 Errors it belongs in `E`. It lets `retry` and `recover` treat it by tag and lets BP-02 in G3 (idempotency marking) be checked by types later. On the deadline, `timeout` aborts the op's signal and returns at once with `Timeout`; it does not wait for a body that ignores the signal, because waiting would turn a deadline into a hope (RISK-02, G2 BP-02).",
    "answers": [
     {
@@ -383,7 +439,8 @@
     {
      "q": "Q-U-P02-02",
      "question": "Return at the deadline or wait for the body to settle?",
-     "recommended": "Return at the deadline after aborting the signal; a late result is discarded and a late defect is reported through the unhandled-rejection path."
+     "recommended": "DECIDED. Re-decided by the user, 30 Nov 2026 (DL-76): return at the deadline after aborting the signal; a late result is discarded; a late rejection is swallowed; a late error that is not the abort becomes a span event plus a development-mode warning, never an unhandled rejection. (Was recommended: Return at the deadline after aborting the signal; a late result is discarded; a late rejection is swallowed by default (like `Promise.race`), and a late error that is not the abort itself is recorded as an event on the op's span plus a development-mode warning (DL-76; was: reported through the unhandled-rejection path).)",
+     "decided": true
     }
    ],
    "blocks": [
@@ -501,8 +558,8 @@
     },
     {
      "key": "b",
-     "summary": "Application-lifetime scope owned by the composition root: `wire` exposes `background` with `spawn(op)`; disposal joins it with a deadline; adapters pass it to the host's `waitUntil`",
-     "consequences": "API: one `@better-effect/wire` member plus adapter glue. Docs: one section in \"Concurrency and cancellation\". Risk: unbounded background queue unless capacity is a named default (CC-15 Defaults)."
+     "summary": "Application-lifetime scope owned by the composition root: `wire` exposes `background` with `spawn(op)`; disposal joins it with a deadline; integrations pass it to the host's `waitUntil`",
+     "consequences": "API: one `@better-effect/wire` member plus integration glue. Docs: one section in \"Concurrency and cancellation\". Risk: unbounded background queue unless capacity is a named default (CC-15 Defaults)."
     },
     {
      "key": "c",
@@ -511,13 +568,15 @@
     }
    ],
    "recommended": "b",
-   "recommendedStatus": "recommended, not decided",
-   "reasoning": "The work stays structured: it has an owner (the composition root), a lifetime (the warm container, B-05) and a place where failures are seen (the background scope's handler and spans). It fits Lambda and Workers through the adapters without adding a core export, and it keeps `scope` honest. The capacity and the shutdown deadline are named defaults.",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-102): detached work via `waitUntil(op)` on the op context (op only; a promise is a compile error); owned by the app's long-lived scope from `wire`; errors in spans; shutdown deadline; Workers / Lambda recipes hand it to the platform `waitUntil`; migration `forkDetach` → `waitUntil`; replaces `deps.background.spawn`.",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-102): detached work via `waitUntil(op)` on the op context (op only; a promise is a compile error); owned by the app's long-lived scope from `wire`; errors in spans; shutdown deadline; Workers / Lambda recipes hand it to the platform `waitUntil`; migration `forkDetach` → `waitUntil`; replaces `deps.background.spawn`.",
+   "reasoning": "The work stays structured: it has an owner (the composition root), a lifetime (the warm container, B-05) and a place where failures are seen (the background scope's handler and spans). It fits Lambda and Workers through the integrations without adding a core export, and it keeps `scope` honest. The capacity and the shutdown deadline are named defaults.",
    "answers": [
     {
      "q": "Q-C08-04",
      "question": "Is there a sanctioned form of detached work?",
-     "recommended": "Yes, one: `deps.background.spawn(op)` on a scope owned by `wire`, joined at disposal with a deadline and handed to `waitUntil` by adapters."
+     "recommended": "DECIDED. Decided by the user, 1 Dec 2026 (DL-102): yes, one form: `waitUntil(op)` on the op context (replaces `deps.background.spawn`). (Was recommended: Yes, one: `deps.background.spawn(op)` on a scope owned by `wire`, joined at disposal with a deadline and handed to `waitUntil` by integrations.)",
+     "decided": true
     }
    ],
    "blocks": [
@@ -819,7 +878,8 @@
     }
    ],
    "recommended": "c",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-103): streams carry no typed error; the reading op declares the error and calls `fail`; producers send ok / err result elements when needed; channels only close.",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-103): streams carry no typed error; the reading op declares the error and calls `fail`; producers send ok / err result elements when needed; channels only close.",
    "reasoning": "It keeps streams as plain `AsyncIterable` and `ReadableStream` (DL-03, QG-03, QG-04), so nothing needs converting at library boundaries, and typed errors stay where the type system already checks them: on ops. Channels follow: `channel<T>` only closes (`close(reason?)`); a producer that hits an expected failure sends a domain message or a `Result` element. If the Stripe router pilot or the first worker shows the convention is not enough, option a can be added later as an operator family without breaking option c.",
    "answers": [
     {
@@ -1250,7 +1310,7 @@
     {
      "key": "b",
      "summary": "`codec(schema, encode)` helper and a `Codec<In, Out>` type in `@better-effect/schema`, plus `roundTrip` law helper in `@better-effect/test`",
-     "consequences": "API: two exports and one test helper. Docs: adapters can accept a `Codec`. Risk: looks like a bidirectional schema but still hand-written; invites requests for derived encoders."
+     "consequences": "API: two exports and one test helper. Docs: integrations can accept a `Codec`. Risk: looks like a bidirectional schema but still hand-written; invites requests for derived encoders."
     },
     {
      "key": "c",
@@ -1259,8 +1319,9 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
-   "reasoning": "`@better-effect/schema` exists to adapt a standard, not to add a second direction the standard does not have (DL-03, QG-04). The pair pattern is already consistent across the corpus, costs zero bytes, and keeps the reverse mapping an ordinary function with its own typed failure when it can fail. HTTP and RPC adapters do not need it: oRPC and the frameworks serialise outputs themselves. Option b can be added later without breaking option a.",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-104): yes, curried `encode(schema)(value)` next to `decode`; `zod/mini` is the default validator (full `zod` only if already used, Valibot only if installed, via `codec(schema, encodeFn)`); migration maps Effect transforms to `z.codec` or a stub + report entry; lint `no-zod-classic-in-mini`.",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-104): yes, curried `encode(schema)(value)` next to `decode`; `zod/mini` is the default validator (full `zod` only if already used, Valibot only if installed, via `codec(schema, encodeFn)`); migration maps Effect transforms to `z.codec` or a stub + report entry; lint `no-zod-classic-in-mini`.",
+   "reasoning": "`@better-effect/schema` exists to adapt a standard, not to add a second direction the standard does not have (DL-03, QG-04). The pair pattern is already consistent across the corpus, costs zero bytes, and keeps the reverse mapping an ordinary function with its own typed failure when it can fail. HTTP and RPC integrations do not need it: oRPC and the frameworks serialise outputs themselves. Option b can be added later without breaking option a.",
    "answers": [
     {
      "q": "Q-C08-11",
@@ -1442,7 +1503,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-105): ambient `random()` on the op context, overridable per run and seedable in `@better-effect/test`; jitter uses it; matches Effect's Random service.",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-105): ambient `random()` on the op context, overridable per run and seedable in `@better-effect/test`; jitter uses it; matches Effect's Random service.",
    "reasoning": "It is the same argument that DL-08 already accepted for time: a value every retrying op needs, that tests must control, and that should not appear in every deps type. One override point makes all jitter deterministic at once. A custom policy function computes its own delay and so bypasses default jitter; built-in policies use the ambient source.",
    "answers": [
     {
@@ -1514,7 +1576,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-106): curried `decode(schema)(input)`, same shape as `encode(schema)(value)`; matches Effect (migration is a rename).",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-106): curried `decode(schema)(input)`, same shape as `encode(schema)(value)`; matches Effect (migration is a rename).",
    "reasoning": "`decode(User)` is a reusable function from input to op, which is how it is used in stream stages, route handlers and config. It is the reading closest to the G1 sentence, and it is already applied everywhere, so confirming costs nothing.",
    "answers": [
     {
@@ -1586,7 +1649,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-107): `timeout` uses the op clock; real timers / native `AbortSignal.timeout` in production; follows `fakeClock` only when a test passes it to `run`; the clock exposes `monotonic()`.",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-107): `timeout` uses the op clock; real timers / native `AbortSignal.timeout` in production; follows `fakeClock` only when a test passes it to `run`; the clock exposes `monotonic()`.",
    "reasoning": "DL-08 promises deterministic tests through the ambient clock, and a timeout that ignores that clock breaks the promise at its most common use. Routing the library's own duration maths (max-elapsed policies, span timing) through a monotonic reading on the same override fixes clock-adjustment bugs without teaching users a second time API. A public `elapsed()` can be added later if measured code asks for it.",
    "answers": [
     {
@@ -1661,7 +1725,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-108): `times` = extra tries; `attempt` counts from 1 and is visible on the op context and in spans.",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-108): `times` = extra tries; `attempt` counts from 1 and is visible on the op context and in spans.",
    "reasoning": "\"Attempt 1 failed, deciding whether to make attempt 2\" is how people speak and how Temporal counts (some job queues count from 0), and the corpus already says it everywhere. One number on the policy and on the span keeps dashboards and code aligned. The body of an op does not learn its attempt from the library: an op that needs it takes it as an argument from a closure, and durable engines supply their own counter.",
    "answers": [
     {
@@ -1771,9 +1836,9 @@
   },
   {
    "id": "D-14",
-   "title": "Adapters vs recipes: one rule for every product area",
+   "title": "Packages vs recipes: one rule for every product area",
    "userOwned": true,
-   "userOwnedBasis": "H1 §6.3 and §6.4; registry group \"adapters vs recipes\"",
+   "userOwnedBasis": "H1 §6.3 and §6.4; registry group \"packages vs recipes\"",
    "qIds": [
     "Q-C02-01",
     "Q-C06-01",
@@ -2030,7 +2095,7 @@
     ]
    },
    "sourceRows": 193,
-   "context": "D1 DL-05 says HTTP, SQL, RPC, cluster, workflow and AI are adapters; G1's parity row adds CLI; G2 §5.1 lists eight adapters (Hono, Fastify, AWS Lambda, Cloudflare Workers, Drizzle, Kysely, oRPC, React) and no AI, CLI, cluster or workflow adapter. The conversion took \"recipe only\" for every area missing from G2 and asked the same question fifteen times. R1 RISK-05 caps the core team at six adapters, and CC-16 Adapter conformance requires a contract suite per adapter kind. Q-C02-01, Q-C06-01, Q-C07-01 and Q-C26-01 are the same question (sameAs group).",
+   "context": "D1 DL-05 says HTTP, SQL, RPC, cluster, workflow and AI are integrations; G1's parity row adds CLI; G2 §5.1 lists eight integrations (Hono, Fastify, AWS Lambda, Cloudflare Workers, Drizzle, Kysely, oRPC, React) and no AI, CLI, cluster or workflow integration. The conversion took \"recipe only\" for every area missing from G2 and asked the same question fifteen times. R1 RISK-05 caps the core team at six integrations, and CC-16 Integration conformance requires a contract suite per integration kind. Q-C02-01, Q-C06-01, Q-C07-01 and Q-C26-01 are the same question (sameAs group).",
    "options": [
     {
      "key": "a",
@@ -2039,39 +2104,39 @@
     },
     {
      "key": "b",
-     "summary": "A written admission rule. An adapter ships only if (1) the area is named in DL-05, (2) the glue is more than a few dozen lines or needs a conformance suite to be trusted (CC-16), and (3) Zephyr uses it in the pilot or the first worker. Everything else is a recipe page with verified picks. Applied now: add `@better-effect/adapter-ai` and `@better-effect/adapter-node`; all other listed areas stay recipes",
-     "consequences": "API: two packages added to G2 §5.1. Docs: per-area table below becomes part of G2. Risk: ten adapters against RISK-05's cap of six; needs an owner per adapter or a `labs` tier."
+     "summary": "A written admission rule. An integration ships only if (1) the area is named in DL-05, (2) the glue is more than a few dozen lines or needs a conformance suite to be trusted (CC-16), and (3) Zephyr uses it in the pilot or the first worker. Everything else is a recipe page with verified picks. Applied now: add `@better-effect/adapter-ai` and `@better-effect/adapter-node`; all other listed areas stay recipes",
+     "consequences": "API: two packages added to G2 §5.1. Docs: per-area table below becomes part of G2. Risk: ten integrations against RISK-05's cap of six; needs an owner per integration or a `labs` tier."
     },
     {
      "key": "c",
-     "summary": "Adapters for every area upstream covers",
+     "summary": "Integrations for every area upstream covers",
      "consequences": "API: fifteen or more packages. Docs: large. Risk: this is the \"standard library for everything\" root cause (R2 RC-3, F-03, F-13)."
     }
    ],
    "recommended": "b",
-   "recommendedStatus": "Decided by the user, 29 Nov 2026 (DL-05): no adapter packages; every area is a user-owned airlock recipe (outbound and inbound) in the docs and agent guide.",
-   "decided": "Decided by the user, 29 Nov 2026 (DL-05): no adapter packages; every area is a user-owned airlock recipe (outbound and inbound) in the docs and agent guide.",
-   "reasoning": "A rule ends the repeated question and gives future requests a test. AI passes it: DL-05 and G1 name it, the glue (typed failures, signal, retries moved to `@better-effect/schedule`, tool failures) is easy to get wrong, and G2 simply forgot it. `runMain` passes it as the one thing the runtime packages still need. Chat, CLI, GraphQL, Redis, AG-UI, crypto errors, file-system errors and process helpers fail test 2 (each is 5 to 40 obvious lines) and stay recipes. Durable-execution and Durable Object helpers fail test 3 today and are recorded as candidates for when a Zephyr worker needs them. Because the list then exceeds RISK-05's cap, G2 should mark which adapters the core team owns and which are `labs` (DL-06).",
+   "recommendedStatus": "Decided by the user, 29 Nov 2026 (DL-05): no packages that depend on a library; every area is a user-owned airlock recipe (outbound and inbound) in the docs and agent guide.",
+   "decided": "Decided by the user, 29 Nov 2026 (DL-05): no packages that depend on a library; every area is a user-owned airlock recipe (outbound and inbound) in the docs and agent guide.",
+   "reasoning": "A rule ends the repeated question and gives future requests a test. AI passes it: DL-05 and G1 name it, the glue (typed failures, signal, retries moved to `@better-effect/schedule`, tool failures) is easy to get wrong, and G2 simply forgot it. `runMain` passes it as the one thing the runtime packages still need. Chat, CLI, GraphQL, Redis, AG-UI, crypto errors, file-system errors and process helpers fail test 2 (each is 5 to 40 obvious lines) and stay recipes. Durable-execution and Durable Object helpers fail test 3 today and are recorded as candidates for when a Zephyr worker needs them. Because the list then exceeds RISK-05's cap, G2 should mark which integrations the core team owns and which are `labs` (DL-06).",
    "answers": [
     {
      "q": "Q-C02-01",
      "question": "AI: `@better-effect/adapter-ai` or recipe? (same as Q-C06-01, Q-C07-01, Q-C26-01 as a policy question)",
-     "recommended": "Adapter: `@better-effect/adapter-ai` over the `ai` package (N-C07-01..05). The 21 provider-SDK \"today\" rows stay as the side-by-side spelling."
+     "recommended": "Integration: `@better-effect/adapter-ai` over the `ai` package (N-C07-01..05). The 21 provider-SDK \"today\" rows stay as the side-by-side spelling."
     },
     {
      "q": "Q-C07-01",
      "question": "AI: package or recipe pages?",
-     "recommended": "Same as Q-C02-01: adapter."
+     "recommended": "Same as Q-C02-01: integration."
     },
     {
      "q": "Q-C06-01",
-     "question": "Chat bots (and H1 §6.4 effect/chat): adapters or app-owned `ChatPort` recipes?",
-     "recommended": "Recipe. Out of scope with picks; no chat adapter."
+     "question": "Chat bots (and H1 §6.4 effect/chat): integrations or app-owned `ChatPort` recipes?",
+     "recommended": "Recipe. Out of scope with picks; no chat integration."
     },
     {
      "q": "Q-C26-01",
      "question": "UI state: `@better-effect/adapter-tanstack-query` or the one-line bridge?",
-     "recommended": "Recipe: the one-line `queryFn` bridge. G2's `@better-effect/adapter-react` (`useOp`) stays the only UI adapter; see D-27."
+     "recommended": "Recipe: the one-line `queryFn` bridge. G2's `@better-effect/adapter-react` (`useOp`) stays the only UI integration; see D-27."
     },
     {
      "q": "Q-C07-02",
@@ -2080,7 +2145,7 @@
     },
     {
      "q": "Q-C07-07",
-     "question": "AG-UI: adapter or recipe?",
+     "question": "AG-UI: integration or recipe?",
      "recommended": "Recipe (the forty-line mapper on the page \"Agent UIs: bring a protocol package\")."
     },
     {
@@ -2140,8 +2205,8 @@
     },
     {
      "q": "Q-C29-01",
-     "question": "SQL `transaction(body)` and `query(run)`: adapter helpers or recipe?",
-     "recommended": "DECIDED. Closed by DL-05 (29 Nov 2026): SQL helpers such as transaction(body) live in the SQL recipe, not a package. (Was recommended: Adapter helpers: the SQL adapters are already in G2, so the helpers ship there. Their exact behaviour is D-57.)",
+     "question": "SQL `transaction(body)` and `query(run)`: integration helpers or recipe?",
+     "recommended": "DECIDED. Closed by DL-05 (29 Nov 2026): SQL helpers such as transaction(body) live in the SQL recipe, not a package. (Was recommended: Integration helpers: the SQL integrations are already in G2, so the helpers ship there. Their exact behaviour is D-57.)",
      "decided": true
     }
    ],
@@ -2253,7 +2318,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-109): `topic` (broadcast, optional `replay: n`) and `channel` (work queue); always bounded with a named default size; migration writes a large capacity where Effect used unbounded (DV-44).",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-109): `topic` (broadcast, optional `replay: n`) and `channel` (work queue); always bounded with a named default size; migration writes a large capacity where Effect used unbounded (DV-44).",
    "reasoning": "Queue and broadcast differ in who receives a message, which is exactly the kind of difference that deserves two names (CC-08 Naming, G4). `replay: n` is bounded and already in the assumed shape. Capacity has no silent default of \"infinite\": it is required or a named default (CC-15 Defaults), and `Infinity` must be typed by hand, which makes it visible in review and easy to lint.",
    "answers": [
     {
@@ -2315,7 +2381,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026, revised (DL-110): no `.value`: a lease hands back the resource itself, `DisposableStack.adopt`-style (`lease.adopt(pool.acquire())`); guard-only leases have no value. Supersedes `lease.value`.",
+   "decided": "Decided by the user, 1 Dec 2026, revised (DL-110): no `.value`: a lease hands back the resource itself, `DisposableStack.adopt`-style (`lease.adopt(pool.acquire())`); guard-only leases have no value. Supersedes `lease.value`.",
    "reasoning": "A lease can hold anything, and `value` is the word `Result` already uses for a payload. It also lets `resource` use the same field (D-39), so there is one way to reach what a disposable wrapper holds.",
    "answers": [
     {
@@ -2749,7 +2816,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-111): durations are millisecond numbers only; lint flags suspiciously small literals; migration converts Effect durations to numbers.",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-111): durations are millisecond numbers only; lint flags suspiciously small literals; migration converts Effect durations to numbers.",
    "reasoning": "One unit, one type, no parsing in the core (QG-08, C-03). The unit mistake is real but cheap to catch with a lint rule and option names that carry the unit where it is ambiguous (`windowMs`, `idleTtl` documented as ms). Strings like \"5 seconds\" are not accepted anywhere.",
    "answers": [
     {
@@ -3163,7 +3231,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 30 Nov 2026 (DL-73 breaker and cron; DL-81 rate limiter and DL-82 library picks, late afternoon; details 1 Dec: DL-86, DL-89, DL-101): circuit breaker = our own small clean-room breaker in `@better-effect/schedule` (closed / open / half-open, one trial call, pluggable store with memory default, typed rejection, named default constants); library recipes under \"Use these instead\" (which libraries: none for now, DL-82: recipe packages cover only what Effect provides, so no `cockatiel` or `opossum` recipe; shared state comes from the Redis store recipe). Effect does ship a keyed `CircuitBreaker` (experimental, since 4.0.7) and `HttpClient.withCircuitBreaker`. Cron: platform scheduler plus a cron library (as recommended). Rate limiter: decided 30 Nov late afternoon (DL-81): same pattern as the breaker; our own limiter in `@better-effect/schedule` with an in-memory store by default, token bucket by default, fails at once with a typed error when a key is over its limit (error shape decided 1 Dec: flat `RateLimitExceeded`, DL-86), waiting opt-in and stopped by the `AbortSignal`; Redis recipe package for limits shared across processes; lint: `no-mixed-rate-limiters` (DL-88); migration writes `algorithm: \"fixed-window\"`, Effect's default (DV-40).",
+   "decided": "Decided by the user, 30 Nov 2026 (DL-73 breaker and cron; DL-81 rate limiter and DL-82 library picks, late afternoon; details 1 Dec: DL-86, DL-89, DL-101): circuit breaker = our own small clean-room breaker in `@better-effect/schedule` (closed / open / half-open, one trial call, pluggable store with memory default, typed rejection, named default constants); library recipes under \"Use these instead\" (which libraries: none for now, DL-82: recipe packages cover only what Effect provides, so no `cockatiel` or `opossum` recipe; shared state comes from the Redis store recipe). Effect does ship a keyed `CircuitBreaker` (experimental, since 4.0.7) and `HttpClient.withCircuitBreaker`. Cron: platform scheduler plus a cron library (as recommended). Rate limiter: decided 30 Nov late afternoon (DL-81): same pattern as the breaker; our own limiter in `@better-effect/schedule` with an in-memory store by default, token bucket by default, fails at once with a typed error when a key is over its limit (error shape decided 1 Dec: flat `RateLimitExceeded`, DL-86), waiting opt-in and stopped by the `AbortSignal`; Redis recipe package for limits shared across processes; lint: `no-mixed-rate-limiters` (DL-88); migration writes `algorithm: \"fixed-window\"`, Effect's default (DV-40).",
    "reasoning": "None of the three is needed by the pilot (R3) or by the first worker, the main targets schedule with the platform, and R6 downgraded the breaker to a guideline. A good breaker or limiter is mostly its shared store, which is library territory (PT-31 Native first, DL-05). Defining the two failure tags in the docs keeps apps consistent without owning the machinery. Revisit option b when a Zephyr service needs an in-process breaker.",
    "answers": [
     {
@@ -3174,12 +3243,14 @@
     {
      "q": "Q-C22-02",
      "question": "Circuit breaker for ops: ship or recipe?",
-     "recommended": "Recipe over the picked breaker library; `CircuitOpen` tag defined in docs. The C25 sub-questions do not arise."
+     "recommended": "DECIDED. Decided by the user, 30 Nov 2026 (DL-73): ship our own breaker in `@better-effect/schedule`; library breakers are recipes for shared stores and dashboards; lint `no-mixed-breakers` flags a project that uses both. (Was recommended: Recipe over the picked breaker library; `CircuitOpen` tag defined in docs. The C25 sub-questions do not arise.)",
+     "decided": true
     },
     {
      "q": "Q-C22-03",
      "question": "Rate limiter for ops: ship or recipe?",
-     "recommended": "Recipe (in-process throttle or a shared limiter library); `RateLimitExceeded` tag defined in docs."
+     "recommended": "DECIDED. Decided by the user, 30 Nov 2026 (DL-81): ship our own limiter in `@better-effect/schedule` (token bucket, memory store, fails at once by default, waiting opt-in); Redis recipe package for shared limits; one limiter library per project (lint). (Was recommended: Recipe (in-process throttle or a shared limiter library); `RateLimitExceeded` tag defined in docs.)",
+     "decided": true
     },
     {
      "q": "Q-B-coreother02-03",
@@ -3384,7 +3455,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-112): memo handle = `size`, `has`, `invalidate`, `invalidateIf(fn)`, `invalidateAll`; no key listing; one store interface `get` / `set` / `delete` shared with breaker and limiter.",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-112): memo handle = `size`, `has`, `invalidate`, `invalidateIf(fn)`, `invalidateAll`; no key listing; one store interface `get` / `set` / `delete` shared with breaker and limiter.",
    "reasoning": "`size` and `has` are what metrics and tests ask for and cost nothing; iterating keys is how caches leak. A single exported port type costs zero bytes and stops three packages from each inventing their own key-value shape. The `store` option is worth having (a warm container plus a shared tier is a common need) but it should not be stable until D-24 says how a failure crosses a process boundary.",
    "answers": [
     {
@@ -3552,12 +3624,13 @@
     },
     {
      "key": "c",
-     "summary": "Nothing defined; each adapter decides its own wire form",
-     "consequences": "API: none. Docs: per adapter. Risk: five incompatible encodings of the same failure."
+     "summary": "Nothing defined; each integration decides its own wire form",
+     "consequences": "API: none. Docs: per integration. Risk: five incompatible encodings of the same failure."
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-115): errors serialize as `{ name, ...fields }`; no stack (dev-only opt-in, never in production) and no cause over the wire; the trace id travels instead; the receiving side decodes with a Zod schema per error class; migrated apps keep `_tag` (`@deprecated` mapping). `Tagged` is renamed `NamedError` (DL-123).",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-115): errors serialize as `{ name, ...fields }`; no stack (dev-only opt-in, never in production) and no cause over the wire; the trace id travels instead; the receiving side decodes with a Zod schema per error class; migrated apps keep `_tag` (`@deprecated` mapping). `Tagged` is renamed `NamedError` (DL-123).",
    "reasoning": "The important thing is that one wire shape exists and never leaks `cause` or stacks; that is a property of `Tagged`, not a new API. Writing the variant schema by hand is a few lines per boundary and keeps one way to declare an error (DL-04, CC-01 Errors). Option b can be revisited when validators expose enough structure to derive it safely.",
    "answers": [
     {
@@ -3622,7 +3695,7 @@
    "options": [
     {
      "key": "a",
-     "summary": "One `runMain` in `@better-effect/adapter-node`, tested in CI on Node, Bun and Deno. Options: `{ exitCode?: (outcome) => number, onExit?: () => Promise<void> }`. Defaults: 0 for ok, 1 for failure or defect, 128 + signal number when aborted by a signal. Telemetry flush is the app's `onExit: () => sdk.shutdown()`; the Lambda and Workers adapters flush per invocation through the host's `waitUntil`",
+     "summary": "One `runMain` in `@better-effect/adapter-node`, tested in CI on Node, Bun and Deno. Options: `{ exitCode?: (outcome) => number, onExit?: () => Promise<void> }`. Defaults: 0 for ok, 1 for failure or defect, 128 + signal number when aborted by a signal. Telemetry flush is the app's `onExit: () => sdk.shutdown()`; the Lambda and Workers integrations flush per invocation through the host's `waitUntil`",
      "consequences": "API: one function, two options, in one package. Docs: one page \"Running ops\". Risk: the package name says \"node\" while serving three runtimes."
     },
     {
@@ -3639,7 +3712,7 @@
    "recommended": "a",
    "recommendedStatus": "Decided by the user, 29 Nov 2026 (DL-44, DL-55): one process-main recipe for Node, Bun and Deno (no package); its shutdown callback is `onShutdown`; it uses `wire(map, { eager: true })` and an `abandonAfter` bound at shutdown.",
    "decided": "Decided by the user, 29 Nov 2026 (DL-44, DL-55): one process-main recipe for Node, Bun and Deno (no package); its shutdown callback is `onShutdown`; it uses `wire(map, { eager: true })` and an `abandonAfter` bound at shutdown.",
-   "reasoning": "The three runtimes share the `process` signal surface, so one tested function is cheaper than three recipes (CC-16 Adapter conformance gives it a suite). `@better-effect/otel` exports no flush helper: the OpenTelemetry SDK already has `shutdown()` and `forceFlush()`, and `onExit` is where the app calls them (DL-03). Exit codes are mapped at the edge by a function, not carried on errors (D-35).",
+   "reasoning": "The three runtimes share the `process` signal surface, so one tested function is cheaper than three recipes (CC-16 Integration conformance gives it a suite). `@better-effect/otel` exports no flush helper: the OpenTelemetry SDK already has `shutdown()` and `forceFlush()`, and `onExit` is where the app calls them (DL-03). Exit codes are mapped at the edge by a function, not carried on errors (D-35).",
    "answers": [
     {
      "q": "Q-C33-01",
@@ -3649,7 +3722,7 @@
     {
      "q": "Q-C24-01",
      "question": "Who flushes telemetry at exit and per invocation?",
-     "recommended": "The app, through `runMain`'s `onExit`; Lambda and Workers adapters flush per invocation."
+     "recommended": "The app, through `runMain`'s `onExit`; Lambda and Workers integrations flush per invocation."
     },
     {
      "q": "Q-U-P02-26",
@@ -3823,7 +3896,7 @@
     {
      "key": "b",
      "summary": "Type-only `AsyncState<A, E>` in `@better-effect/core` with one constructor over a `settle` outcome",
-     "consequences": "API: one type, one function in core. Docs: adapters share a shape. Risk: export budget (QG-01) for a UI concern in the core."
+     "consequences": "API: one type, one function in core. Docs: integrations share a shape. Risk: export budget (QG-01) for a UI concern in the core."
     },
     {
      "key": "c",
@@ -3832,7 +3905,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-116): no UI state library; TanStack Query's result and `invalidateQueries`; fallback React hook and Angular `resource()` recipes; migration Atom → TanStack Query.",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-116): no UI state library; TanStack Query's result and `invalidateQueries`; fallback React hook and Angular `resource()` recipes; migration Atom → TanStack Query.",
    "reasoning": "UI state is the clearest \"bring a library\" area: the query libraries already own render state, deduplication and invalidation, and they accept a promise-returning function, which every op is (QG-03). The recommended pair is TanStack Query for server state and nanostores for client state because both work across React, Solid and Vue. For typed errors, narrowing by `_tag` at the boundary is the default; the app-wide `Register` declaration is shown as an option.",
    "answers": [
     {
@@ -3924,7 +3998,7 @@
     ]
    },
    "sourceRows": 27,
-   "context": "Two provider packages upstream exchange a workload identity token for an API token; a third area offers \"decide, classify, rate\" calls that the underlying SDK marks experimental. QG-06 API stability is at risk if an adapter wraps experimental calls. Q-C03-01 and Q-C04-03 are the same question (sameAs group, plus the C07 WorkloadIdentity row).",
+   "context": "Two provider packages upstream exchange a workload identity token for an API token; a third area offers \"decide, classify, rate\" calls that the underlying SDK marks experimental. QG-06 API stability is at risk if an integration wraps experimental calls. Q-C03-01 and Q-C04-03 are the same question (sameAs group, plus the C07 WorkloadIdentity row).",
    "options": [
     {
      "key": "a",
@@ -3943,8 +4017,9 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
-   "reasoning": "Both needs are small and sit on moving ground. `lazy()` already provides the single shared exchange with refresh, so the recipe is short and correct. Keeping the adapter's stable surface at six exports protects QG-06; a labs package can follow if the upstream APIs settle.",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-117): `workloadToken(…)` on `lazy()` in the matching AI recipe packages; decision-style calls behind an `experimental` subpath with a stability tag.",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-117): `workloadToken(…)` on `lazy()` in the matching AI recipe packages; decision-style calls behind an `experimental` subpath with a stability tag.",
+   "reasoning": "Both needs are small and sit on moving ground. `lazy()` already provides the single shared exchange with refresh, so the recipe is short and correct. Keeping the integration's stable surface at six exports protects QG-06; a labs package can follow if the upstream APIs settle.",
    "answers": [
     {
      "q": "Q-C03-01",
@@ -4010,7 +4085,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-118): errors use `name`, data unions use `kind`; plain `switch` + `satisfies never`, no `matchTag`; mixed migrations map `_tag` ↔ `kind` with a `@deprecated` `z.codec` at the edge.",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-118): errors use `name`, data unions use `kind`; plain `switch` + `satisfies never`, no `matchTag`; mixed migrations map `_tag` ↔ `kind` with a `@deprecated` `z.codec` at the edge.",
    "reasoning": "When `_tag` always means \"a declared failure\", `recover`, spans and lint rules can rely on it, and readers can tell a failure from data at a glance (CC-01 Errors, CC-08 Naming). `switch` with an exhaustiveness check is the platform's matcher and needs no export.",
    "answers": [
     {
@@ -4062,7 +4138,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026 (DL-119): op errors always declared in 1.0; a quick-fix adds missing ones; inference revisited after the first user study.",
+   "decided": "Decided by the user, 1 Dec 2026 (DL-119): op errors always declared in 1.0; a quick-fix adds missing ones; inference revisited after the first user study.",
    "reasoning": "Declared sets are the design's main bet (DL-02) and the prototype proves it type-checks shallowly. Adding inference before measuring the pain would trade a known property (QG-05) for a guessed one. The quick-fix and the user study in S1 give evidence either way.",
    "answers": [],
    "blocks": [
@@ -4172,7 +4249,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026, late session (DL-132): `ParseError` (a `NamedError`) with `{ issues, message }`, issues follow Standard Schema with the path flattened; rejected input is never in issues or messages by default, opt-in `formatIssues(issues, { includeInput: true })` (the migration writes it, with a comment and a report entry, not `@deprecated`); a validator that throws is a defect (accepted migration difference, DV-47); `decode` races the op's signal; abort-early is set in the schema only.",
+   "decided": "Decided by the user, 1 Dec 2026, late session (DL-132): `ParseError` (a `NamedError`) with `{ issues, message }`, issues follow Standard Schema with the path flattened; rejected input is never in issues or messages by default, opt-in `formatIssues(issues, { includeInput: true })` (the migration writes it, with a comment and a report entry, not `@deprecated`); a validator that throws is a defect (accepted migration difference, DV-47); `decode` races the op's signal; abort-early is set in the schema only.",
    "reasoning": "The name is already in G1, G2 and the corpus; what was missing is the definition. Leaving rejected input out by default follows the same reasoning as `redacted` (D-50): a config or request value must not reach logs through an error message. A throwing validator is a bug in the schema, so it is a defect (DL-07). Racing the signal keeps CC-02 Cancellation true for async validators, and running the suite without code generation proves the edge targets of C-02.",
    "answers": [
     {
@@ -4219,7 +4297,7 @@
    "blocks": [
     "`@better-effect/schema` API spec §3 and §5",
     "`@better-effect/config` `ConfigError` issue shape (D-51)",
-    "HTTP adapter default for invalid input (D-54)",
+    "HTTP integration default for invalid input (D-54)",
     "B-schema statements on issues and paths"
    ],
    "dependsOn": [
@@ -4318,7 +4396,7 @@
     {
      "key": "b",
      "summary": "Nothing: users call their validator's converter directly",
-     "consequences": "API: none. Docs: three spellings per validator. Risk: adapters each pick a different converter."
+     "consequences": "API: none. Docs: three spellings per validator. Risk: integrations each pick a different converter."
     },
     {
      "key": "c",
@@ -4327,8 +4405,9 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
-   "reasoning": "Adapters need one call that works for any compliant schema (oRPC, AI tools, MCP), and a reader over the standard interface is a few lines with no validator knowledge (DL-03). The code-point difference is documented as a caveat and pinned by a conformance test rather than hidden. The emitted schema is permissive by default (it never rejects a value the validator accepts); `strict: true` asks for closed objects.",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026, late session (DL-133): a thin `jsonSchema(schema, { target })` over the Standard JSON Schema interface, no own converter; unexpressible checks are left out by default, `strict: true` throws; dialects 2020-12 and draft-07; code-point vs UTF-16 string length is a documented caveat pinned by a conformance test.",
+   "decided": "Decided by the user, 1 Dec 2026, late session (DL-133): a thin `jsonSchema(schema, { target })` over the Standard JSON Schema interface, no own converter; unexpressible checks are left out by default, `strict: true` throws; dialects 2020-12 and draft-07; code-point vs UTF-16 string length is a documented caveat pinned by a conformance test.",
+   "reasoning": "Integrations need one call that works for any compliant schema (oRPC, AI tools, MCP), and a reader over the standard interface is a few lines with no validator knowledge (DL-03). The code-point difference is documented as a caveat and pinned by a conformance test rather than hidden. The emitted schema is permissive by default (it never rejects a value the validator accepts); `strict: true` asks for closed objects.",
    "answers": [
     {
      "q": "Q-C11-08",
@@ -4430,7 +4509,7 @@
     ]
    },
    "sourceRows": 13,
-   "context": "Upstream derives select, insert, update and JSON body shapes from one model class. Standard Schema cannot enumerate keys, so a validator-neutral variant helper cannot exist (C18, C28). The docs and the SQL adapters must commit to a route.",
+   "context": "Upstream derives select, insert, update and JSON body shapes from one model class. Standard Schema cannot enumerate keys, so a validator-neutral variant helper cannot exist (C18, C28). The docs and the SQL integrations must commit to a route.",
    "options": [
     {
      "key": "a",
@@ -4444,17 +4523,18 @@
     },
     {
      "key": "c",
-     "summary": "A `repository(table)` helper in the SQL adapters",
-     "consequences": "API: one helper per adapter. Docs: CRUD in one call. Risk: an ORM layer by another name (RC-3)."
+     "summary": "A `repository(table)` helper in the SQL integrations",
+     "consequences": "API: one helper per integration. Docs: CRUD in one call. Risk: an ORM layer by another name (RC-3)."
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026, late session (DL-134): no variant or repository helper in new code (table-first with the query builder's schema generator, otherwise zod `pick` / `omit` / `partial`; one \"Model variants\" docs section); the codemod rewrites each Effect `Model.Class` file in place into `zod/mini` sibling schemas and each `makeRepository` into a generated user-owned repository ops file with tests.",
+   "decided": "Decided by the user, 1 Dec 2026, late session (DL-134): no variant or repository helper in new code (table-first with the query builder's schema generator, otherwise zod `pick` / `omit` / `partial`; one \"Model variants\" docs section); the codemod rewrites each Effect `Model.Class` file in place into `zod/mini` sibling schemas and each `makeRepository` into a generated user-owned repository ops file with tests.",
    "reasoning": "The table is the source of truth where there is one, and the query builders already generate validator schemas from it. Elsewhere, a few sibling schemas are clearer than a variant machine. Defaults such as timestamps and ids are a line in the op or a column default.",
    "answers": [
     {
      "q": "Q-C28-01",
-     "question": "Which model-variant route do docs and SQL adapters commit to?",
+     "question": "Which model-variant route do docs and SQL integrations commit to?",
      "recommended": "Both documented; table-first recommended for SQL; no helper and no `repository(table)`."
     }
    ],
@@ -4636,7 +4716,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026, late session (DL-135): errors carry no reporting metadata; policy at the edge: an `exitCode` map in process-main and a `traced` expected-errors option, both exhaustive with `satisfies`; the migration generates the edge map from Effect's metadata.",
+   "decided": "Decided by the user, 1 Dec 2026, late session (DL-135): errors carry no reporting metadata; policy at the edge: an `exitCode` map in process-main and a `traced` expected-errors option, both exhaustive with `satisfies`; the migration generates the edge map from Effect's metadata.",
    "reasoning": "An error is data about what went wrong; how to report it depends on where it surfaces, which the edge knows and the error does not. This matches the existing rule for retries and keeps `Tagged` a plain class (CC-01 Errors, CC-03 Dependencies style: explicit over ambient).",
    "answers": [
     {
@@ -4702,7 +4783,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026, late session (DL-136): one-object call shape `op({ deps, signal, now, sleep, random })`, every field optional; no runtime brand, two copies of core interoperate; `ValueOf` / `ErrorOf` / `Deps` in `core/types`; deps rules (plain async methods with a signal, extra keys, nearest provider wins, `undefined` counts as absent).",
+   "decided": "Decided by the user, 1 Dec 2026, late session (DL-136): one-object call shape `op({ deps, signal, now, sleep, random })`, every field optional; no runtime brand, two copies of core interoperate; `ValueOf` / `ErrorOf` / `Deps` in `core/types`; deps rules (plain async methods with a signal, extra keys, nearest provider wins, `undefined` counts as absent).",
    "reasoning": "The context is where DL-08 puts the clock and where D-09 puts `random`, so the second parameter has to be an object. Making it optional keeps QG-03's promise that an op is just a function you can call. The interoperability guarantee holds by construction (the short-circuit sentinel never crosses an op boundary and `Result` is a plain object), so it should be written down and tested.",
    "answers": [
     {
@@ -4723,7 +4805,7 @@
     {
      "q": "Q-U-P02-06",
      "question": "A runtime way to tell an op from another function?",
-     "recommended": "No brand. Adapters accept ops by type; lint relies on types."
+     "recommended": "No brand. Integrations accept ops by type; lint relies on types."
     },
     {
      "q": "Q-U-P02-07",
@@ -4804,7 +4886,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026, late session (DL-137): `no-floating-op` also flags `use(sub)` without `await`; new quick-fix generates a missing `NamedError` class into `errors.ts`; doc comments are required for our public API (build fails) and not in any user preset (docs mention `eslint-plugin-jsdoc`); the migration keeps existing comments.",
+   "decided": "Decided by the user, 1 Dec 2026, late session (DL-137): `no-floating-op` also flags `use(sub)` without `await`; new quick-fix generates a missing `NamedError` class into `errors.ts`; doc comments are required for our public API (build fails) and not in any user preset (docs mention `eslint-plugin-jsdoc`); the migration keeps existing comments.",
    "reasoning": "Duplicate `_tag` strings silently merge two failures in `recover`, and a project-wide rule is the only cheap way to see them. An un-awaited `use` loses a failure, which is the exact bug `no-floating-op` exists for. Generators and presets are convenience that can wait.",
    "answers": [
     {
@@ -4931,7 +5014,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026, late session (DL-139): `spawn` returns `{ done, abort(reason?) }`, the scope has `abort(reason?)`, per-child signal, no `onChild`; a child aborted on its own does not fail the scope, a typed failure or defect does and aborts siblings; no `propagateAbort` in 1.0; `shield(op)` waits, then settles `aborted` (a defect wins, a typed failure is dropped); synchronous start up to the first `await`; `taskMap` / `taskSlot` failures fail the owning scope.",
+   "decided": "Decided by the user, 1 Dec 2026, late session (DL-139): `spawn` returns `{ done, abort(reason?) }`, the scope has `abort(reason?)`, per-child signal, no `onChild`; a child aborted on its own does not fail the scope, a typed failure or defect does and aborts siblings; no `propagateAbort` in 1.0; `shield(op)` waits, then settles `aborted` (a defect wins, a typed failure is dropped); synchronous start up to the first `await`; `taskMap` / `taskSlot` failures fail the owning scope.",
    "reasoning": "Reading one child's outcome and aborting one child are the two things upstream handles are used for, and a small handle covers both without changing who owns the child (the scope still joins it). Using `Outcome` ties it to D-01. The async-context promise is free given DL-01 and is worth a test: the upstream advisory behind Q-P06-01 was about request context leaking when a scheduler resumed work under the wrong async-local context.",
    "answers": [
     {
@@ -5034,7 +5118,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Partly decided by the user, 1 Dec 2026, late session (DL-140): `resource(open, close)` gives back the value itself and is released when the calling op ends; leaks are errors (`no-floating-op`, the `AbandonedWork` defect, a release that throws or hangs is a defect with a named deadline). Still open: `pool.acquire()` without a lease (Q-P3-51), `semaphore(n)(op)` as an op wrapper (Q-P3-52), the amendment to Q-P3-29 (Q-P3-53).",
+   "decided": "Partly decided by the user, 1 Dec 2026, late session (DL-140): `resource(open, close)` gives back the value itself and is released when the calling op ends; leaks are errors (`no-floating-op`, the `AbandonedWork` defect, a release that throws or hangs is a defect with a named deadline). Still open: `pool.acquire()` without a lease (Q-P3-51), `semaphore(n)(op)` as an op wrapper (Q-P3-52), the amendment to Q-P3-29 (Q-P3-53).",
    "reasoning": "A wrapper with `.value` works for every kind of value and reads the same as a lease, so there is one way to hold a disposable thing. Shielding acquire and release is what makes CC-05 true under abort; the deadline keeps a stuck release from hanging shutdown. Commit-or-rollback is written with `DisposableStack` and `move()`, the platform's own pattern (DL-03).",
    "answers": [
     {
@@ -5158,7 +5243,7 @@
     ]
    },
    "sourceRows": 8,
-   "context": "G2 §5.1 defines `wire({ db: () => …, repo: ({ db }) => … })` and `lazy()` (B-05); `keyed` (N-C09-04) and the lazy handle (N-C09-05) are accepted proposals. How factories are ordered, when they run, how cleanup is registered and how builds behave under abort are open.",
+   "context": "NOTE (1 Dec): option a below recommends eager construction, but DL-32 and DL-61 already decided that `wire` is lazy by default (eager is opt-in, `wire(map, { eager: true })`, DL-55); read option a against that; this item stays open. G2 §5.1 defines `wire({ db: () => …, repo: ({ db }) => … })` and `lazy()` (B-05); `keyed` (N-C09-04) and the lazy handle (N-C09-05) are accepted proposals. How factories are ordered, when they run, how cleanup is registered and how builds behave under abort are open.",
    "options": [
     {
      "key": "a",
@@ -5327,7 +5412,7 @@
     {
      "key": "c",
      "summary": "Option a plus a tiny exported `Log` type and `otelLog()` in `@better-effect/otel`",
-     "consequences": "API: two exports. Docs: adapters share a shape. Risk: small; still a logging contract to keep stable."
+     "consequences": "API: two exports. Docs: integrations share a shape. Risk: small; still a logging contract to keep stable."
     }
    ],
    "recommended": "a",
@@ -5645,7 +5730,7 @@
    "options": [
     {
      "key": "a",
-     "summary": "Prefer the runtime's native tracing where it exists (for example Workers observability); otherwise the unified trace SDK with an OTLP HTTP exporter, flushed per invocation through `waitUntil`; one tested recipe per runtime in the adapter conformance suite",
+     "summary": "Prefer the runtime's native tracing where it exists (for example Workers observability); otherwise the unified trace SDK with an OTLP HTTP exporter, flushed per invocation through `waitUntil`; one tested recipe per runtime in the integration conformance suite",
      "consequences": "API: none. Docs: one section per runtime on \"Observability with OpenTelemetry\". Risk: native tracing differs per vendor."
     },
     {
@@ -5661,7 +5746,7 @@
    ],
    "recommended": "a",
    "recommendedStatus": "recommended, not decided",
-   "reasoning": "It follows PT-31 Native first and keeps better-effect out of exporter business (C24: no export package of our own). Because D-42 carries the span on the op context, nesting does not depend on which setup is chosen. The per-invocation flush is the adapter's job (D-25).",
+   "reasoning": "It follows PT-31 Native first and keeps better-effect out of exporter business (C24: no export package of our own). Because D-42 carries the span on the op context, nesting does not depend on which setup is chosen. The per-invocation flush is the integration's job (D-25).",
    "answers": [
     {
      "q": "Q-C24-02",
@@ -6926,7 +7011,7 @@
   },
   {
    "id": "D-54",
-   "title": "HTTP server adapters: surface and error rendering",
+   "title": "HTTP server integrations: surface and error rendering",
    "userOwned": false,
    "userOwnedBasis": "Q-C21-01; Q-C22-04",
    "qIds": [
@@ -6999,17 +7084,17 @@
     ]
    },
    "sourceRows": 41,
-   "context": "G2 §5.1 lists Hono, Fastify and oRPC adapters but not what they export. The conversion assumed `opRoute(make, { deps, failures })` for Hono and Fastify and `opHandler(make, { deps, failures })` for oRPC: the adapter runs the op with the request's signal, maps each declared failure through an exhaustive record keyed by tag, and lets defects reach the framework's error handler (DL-07). CC-16 Adapter conformance needs a contract to test.",
+   "context": "G2 §5.1 lists Hono, Fastify and oRPC integrations but not what they export. The conversion assumed `opRoute(make, { deps, failures })` for Hono and Fastify and `opHandler(make, { deps, failures })` for oRPC: the integration runs the op with the request's signal, maps each declared failure through an exhaustive record keyed by tag, and lets defects reach the framework's error handler (DL-07). CC-16 Integration conformance needs a contract to test.",
    "options": [
     {
      "key": "a",
      "summary": "Confirm that surface. `failures` must be exhaustive, including `ParseError` when input is decoded; no default problem responder; RFC 9457 output is a five-line recipe",
-     "consequences": "API: one function per adapter. Docs: one page \"HTTP APIs: bring a router\". Risk: every route states its failure mapping."
+     "consequences": "API: one function per integration. Docs: one page \"HTTP APIs: bring a router\". Risk: every route states its failure mapping."
     },
     {
      "key": "b",
      "summary": "Same surface plus a default renderer (`ParseError` to 400, others to 500) and a `problem()` helper",
-     "consequences": "API: two more exports per adapter. Docs: shorter routes. Risk: silent defaults for failures the author forgot (against \"declared, then checked\")."
+     "consequences": "API: two more exports per integration. Docs: shorter routes. Risk: silent defaults for failures the author forgot (against \"declared, then checked\")."
     },
     {
      "key": "c",
@@ -7023,12 +7108,12 @@
    "answers": [
     {
      "q": "Q-C21-01",
-     "question": "Adapter surface?",
+     "question": "Integration surface?",
      "recommended": "`opRoute(make, { deps, failures })` (Hono, Fastify) and `opHandler(make, { deps, failures })` (oRPC), with exhaustive `failures`."
     },
     {
      "q": "Q-C22-04",
-     "question": "What do the Hono and Fastify adapters export?",
+     "question": "What do the Hono and Fastify integrations export?",
      "recommended": "`opRoute` only."
     },
     {
@@ -7097,7 +7182,7 @@
     {
      "key": "b",
      "summary": "Ship `@better-effect/adapter-fetch` now",
-     "consequences": "API: one package (`send`, two failure classes, one policy). Docs: shorter. Risk: an eleventh adapter against RISK-05 before any demand is measured."
+     "consequences": "API: one package (`send`, two failure classes, one policy). Docs: shorter. Risk: an eleventh integration against RISK-05 before any demand is measured."
     },
     {
      "key": "c",
@@ -7136,7 +7221,7 @@
   },
   {
    "id": "D-56",
-   "title": "RPC adapter: client lifting, streaming, JSON-RPC",
+   "title": "RPC integration: client lifting, streaming, JSON-RPC",
    "userOwned": false,
    "userOwnedBasis": "Q-C21-02; Q-C27-01; Q-C27-02",
    "qIds": [
@@ -7220,7 +7305,7 @@
     },
     {
      "key": "c",
-     "summary": "A JSON-RPC adapter as well",
+     "summary": "A JSON-RPC integration as well",
      "consequences": "API: one more package. Docs: more. Risk: fails D-14's admission rule."
     }
    ],
@@ -7235,13 +7320,13 @@
     },
     {
      "q": "Q-C27-01",
-     "question": "How does a streaming procedure meet the adapter?",
+     "question": "How does a streaming procedure meet the integration?",
      "recommended": "An op returning an async iterable; setup failures typed, mid-stream per D-06."
     },
     {
      "q": "Q-C27-02",
      "question": "JSON-RPC 2.0 interop?",
-     "recommended": "Recipe page \"JSON-RPC: bring a library\"; no adapter, no OpenRPC generator."
+     "recommended": "Recipe page \"JSON-RPC: bring a library\"; no integration, no OpenRPC generator."
     }
    ],
    "blocks": [
@@ -7256,7 +7341,7 @@
   },
   {
    "id": "D-57",
-   "title": "SQL adapters: helpers, error classifier, edge cases",
+   "title": "SQL integrations: helpers, error classifier, edge cases",
    "userOwned": false,
    "userOwnedBasis": "Q-C29-02; Q-C36-01..03 (helper existence is D-14, Q-C29-01)",
    "qIds": [
@@ -7305,8 +7390,8 @@
    "options": [
     {
      "key": "a",
-     "summary": "Each SQL adapter ships `transaction`, `query` and a small classifier `toDbFailure(cause)` returning a flat union (`UniqueViolation`, `ConstraintViolation`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `ConnectionFailed`, catch-all `DbError`). `transaction` is not exported for drivers without interactive transactions, so misuse is a compile error. Docs name first-party dialects only. Embedded databases get a documented exception: migrate in the `wire` factory",
-     "consequences": "API: three functions and seven classes per adapter. Docs: one page \"SQL: bring a query builder\". Risk: per-driver code tables to maintain (RISK-05), contained by the conformance suite (CC-16)."
+     "summary": "Each SQL integration ships `transaction`, `query` and a small classifier `toDbFailure(cause)` returning a flat union (`UniqueViolation`, `ConstraintViolation`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `ConnectionFailed`, catch-all `DbError`). `transaction` is not exported for drivers without interactive transactions, so misuse is a compile error. Docs name first-party dialects only. Embedded databases get a documented exception: migrate in the `wire` factory",
+     "consequences": "API: three functions and seven classes per integration. Docs: one page \"SQL: bring a query builder\". Risk: per-driver code tables to maintain (RISK-05), contained by the conformance suite (CC-16)."
     },
     {
      "key": "b",
@@ -7830,7 +7915,8 @@
     }
    ],
    "recommended": "a",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 30 Nov 2026 (DL-66, DL-76): closed as a whole; the seven sub-rules follow JavaScript: `all` takes any iterable; combinators check abort before the next step; a body that finishes normally after abort ends `ok`; cleanup that throws during abort is a defect with the abort reason as `cause`; typed errors capture a stack; the never-throwing value-to-text helper stays internal; library loops yield with `scheduler.yield()`. Late rejection from an abandoned promise is swallowed by default; a late error that is not the abort becomes a span event plus a development-mode warning. Effect also ignores the late settlement (checked in the private source reference). The migration keeps Effect's behaviour (DL-66).",
+   "decided": "Decided by the user, 30 Nov 2026 (DL-66, DL-76): closed as a whole; the seven sub-rules follow JavaScript: `all` takes any iterable; combinators check abort before the next step; a body that finishes normally after abort ends `ok`; cleanup that throws during abort is a defect with the abort reason as `cause`; typed errors capture a stack; the never-throwing value-to-text helper stays internal; library loops yield with `scheduler.yield()`. Late rejection from an abandoned promise is swallowed by default; a late error that is not the abort becomes a span event plus a development-mode warning. Effect also ignores the late settlement (checked in the private source reference). The migration keeps Effect's behaviour (DL-66).",
    "reasoning": "D-04 mirrors the `Promise` combinators by name, so the default must match too: a developer who reads `all([a, b, c])` expects concurrency. The remaining assumptions are consistent with cooperative cancellation (DL-01, CC-02) and with defects never being hidden (DL-07), so they are confirmed. Stack capture on `Tagged` is confirmed but must be measured in the G6 harness before 1.0 (CC-14 Proofs).",
    "answers": [
     {
@@ -7850,8 +7936,8 @@
     },
     {
      "q": "Q-B-coreconc01-10",
-     "question": "`fromPromise` on abort: settle at once or wait?",
-     "recommended": "Settle `aborted` at once; the abandoned promise's rejection is swallowed."
+     "question": "An airlock call on abort (the promise-lifting helper `fromPromise` was removed by DL-29): settle at once or wait?",
+     "recommended": "Settle `aborted` at once; the abandoned promise's rejection is swallowed (like `Promise.race`); a late error that is not the abort itself becomes an event on the op's span, plus a warning in development mode only (DL-76)."
     },
     {
      "q": "Q-B-coreconc02-02",
@@ -7871,7 +7957,7 @@
     {
      "q": "Q-B-coreother02-12",
      "question": "A never-throwing `formatUnknown` helper in core?",
-     "recommended": "Yes, internal first (used by `runMain`, spans and `ParseError.message`); export only if adapters need it."
+     "recommended": "Yes, internal first (used by `runMain`, spans and `ParseError.message`); export only if recipes need it (DL-76: it stays internal)."
     },
     {
      "q": "Q-B-coreconc03-09",
@@ -8339,7 +8425,7 @@
     },
     {
      "q": "Q-B-ai01-03",
-     "question": "Does `embed([])` short-circuit in the adapter (`ok`, empty list, `usage.tokens` undefined, model not called)? Assumed: yes.",
+     "question": "Does `embed([])` short-circuit in the integration (`ok`, empty list, `usage.tokens` undefined, model not called)? Assumed: yes.",
      "recommended": "Not triaged yet: use the assumed answer in the spec until reviewed."
     },
     {
@@ -8384,7 +8470,7 @@
     },
     {
      "q": "Q-B-ai01-12",
-     "question": "A tool op returns a value JSON cannot represent (bigint, cycle) or violates `outputSchema`: defect, or encoded by the adapter? Assumed: defect (no encode direction, D-07).",
+     "question": "A tool op returns a value JSON cannot represent (bigint, cycle) or violates `outputSchema`: defect, or encoded by the integration? Assumed: defect (no encode direction, D-07).",
      "recommended": "Not triaged yet: use the assumed answer in the spec until reviewed."
     },
     {
@@ -8494,7 +8580,7 @@
     },
     {
      "q": "Q-B-ai04-05",
-     "question": "Does the adapter give a handler helper (assumed name `opExecute`) for provider-defined tools that need a local handler (shell, editor, computer)? Assumed: yes.",
+     "question": "Does the integration give a handler helper (assumed name `opExecute`) for provider-defined tools that need a local handler (shell, editor, computer)? Assumed: yes.",
      "recommended": "Not triaged yet: use the assumed answer in the spec until reviewed."
     },
     {
@@ -8639,17 +8725,17 @@
     },
     {
      "q": "Q-B-http01-02",
-     "question": "Does an `opRoute` op return a `Response` (no implicit JSON rendering of a plain value)? Assumed: yes; the adapter passes the `Response` through untouched.",
+     "question": "Does an `opRoute` op return a `Response` (no implicit JSON rendering of a plain value)? Assumed: yes; the integration passes the `Response` through untouched.",
      "recommended": "Not triaged yet: use the assumed answer in the spec until reviewed."
     },
     {
      "q": "Q-B-http01-03",
-     "question": "When the client aborts, does the adapter answer with an empty 499 (nginx convention) and skip the framework error handler? Assumed: yes.",
+     "question": "When the client aborts, does the integration answer with an empty 499 (nginx convention) and skip the framework error handler? Assumed: yes.",
      "recommended": "Not triaged yet: use the assumed answer in the spec until reviewed."
     },
     {
      "q": "Q-B-http01-04",
-     "question": "Who owns the resources of a streamed response body, and does the adapter cancel an unread stream for HEAD and body-less statuses? Assumed: the stream owns them; the adapter cancels it so cleanup runs exactly once.",
+     "question": "Who owns the resources of a streamed response body, and does the integration cancel an unread stream for HEAD and body-less statuses? Assumed: the stream owns them; the integration cancels it so cleanup runs exactly once.",
      "recommended": "Not triaged yet: use the assumed answer in the spec until reviewed."
     },
     {
@@ -8659,7 +8745,7 @@
     },
     {
      "q": "Q-B-http01-06",
-     "question": "Which server-middleware behaviours (compression negotiation and skip rules, request decompression with inflated-size limit, CORS Vary rules, forwarded-header trust, maxParamLength misses) do we pin in an adapter conformance suite, given hono/compress, @fastify/compress, hono/cors and trustProxy differ from the upstream rules? Assumed: pin them as documented conformance tests; where a framework fails, document the cav",
+     "question": "Which server-middleware behaviours (compression negotiation and skip rules, request decompression with inflated-size limit, CORS Vary rules, forwarded-header trust, maxParamLength misses) do we pin in an integration conformance suite, given hono/compress, @fastify/compress, hono/cors and trustProxy differ from the upstream rules? Assumed: pin them as documented conformance tests; where a framework fails, document the",
      "recommended": "Not triaged yet: use the assumed answer in the spec until reviewed."
     },
     {
@@ -8709,7 +8795,7 @@
     },
     {
      "q": "Q-B-http01-16",
-     "question": "Do adapter spans and logs use the route template (`http.route`) instead of the concrete path so no per-route redaction list is needed? Assumed: yes.",
+     "question": "Do integration spans and logs use the route template (`http.route`) instead of the concrete path so no per-route redaction list is needed? Assumed: yes.",
      "recommended": "Not triaged yet: use the assumed answer in the spec until reviewed."
     },
     {
@@ -8724,17 +8810,17 @@
     },
     {
      "q": "Q-B-http02-03",
-     "question": "Which redaction defaults and which span shape do adapters and the `fetch` recipe guarantee: route template instead of raw path, sensitive query names (`sig`, the three `X-Amz-*` names, user info always), header allow-list, `redacted(...)` fields without listing, fail closed on uncertain segments, redacted `<METHOD> <path>` in failure messages? Assumed: yes to all, implemented by a `redactUrl(url, names?)` recipe plus",
+     "question": "Which redaction defaults and which span shape do integrations and the `fetch` recipe guarantee: route template instead of raw path, sensitive query names (`sig`, the three `X-Amz-*` names, user info always), header allow-list, `redacted(...)` fields without listing, fail closed on uncertain segments, redacted `<METHOD> <path>` in failure messages? Assumed: yes to all, implemented by a `redactUrl(url, names?)` recipe ",
      "recommended": "Not triaged yet: use the assumed answer in the spec until reviewed."
     },
     {
      "q": "Q-B-http02-04",
-     "question": "Does the adapter (and `clientOps`) check op results and responses against the contract's output schema at runtime, and is a mismatch a defect (500 on the server, `defect` on the client) rather than a typed failure? Assumed: yes, defect, validator issues in the log only.",
+     "question": "Does the integration (and `clientOps`) check op results and responses against the contract's output schema at runtime, and is a mismatch a defect (500 on the server, `defect` on the client) rather than a typed failure? Assumed: yes, defect, validator issues in the log only.",
      "recommended": "Not triaged yet: use the assumed answer in the spec until reviewed."
     },
     {
      "q": "Q-B-http02-05",
-     "question": "Streaming responses: SSE through oRPC's event iterator with keep-alive comments at a configured interval, NDJSON through a page recipe, bytes as a platform `ReadableStream`. Does the adapter ship any streaming helper beyond that? Assumed: no.",
+     "question": "Streaming responses: SSE through oRPC's event iterator with keep-alive comments at a configured interval, NDJSON through a page recipe, bytes as a platform `ReadableStream`. Does the integration ship any streaming helper beyond that? Assumed: no.",
      "recommended": "Not triaged yet: use the assumed answer in the spec until reviewed."
     },
     {
@@ -8759,7 +8845,7 @@
     },
     {
      "q": "Q-B-http02-10",
-     "question": "Does the oRPC adapter (or the router build) refuse two procedures with the same method and path at startup with a descriptive error? Assumed: yes, as a conformance requirement; oRPC may already do it.",
+     "question": "Does the oRPC integration (or the router build) refuse two procedures with the same method and path at startup with a descriptive error? Assumed: yes, as a conformance requirement; oRPC may already do it.",
      "recommended": "Not triaged yet: use the assumed answer in the spec until reviewed."
     },
     {
@@ -8814,7 +8900,7 @@
     },
     {
      "q": "Q-B-http03-05",
-     "question": "Is the duplicate method/path and duplicate operation id check an app-owned test over the generated document (not an adapter feature)? Recommended: yes, documented as a test recipe.",
+     "question": "Is the duplicate method/path and duplicate operation id check an app-owned test over the generated document (not an integration feature)? Recommended: yes, documented as a test recipe.",
      "recommended": "Not triaged yet: use the assumed answer in the spec until reviewed."
     },
     {
@@ -8924,7 +9010,7 @@
     },
     {
      "q": "Q-B-misc02-07",
-     "question": "Does `transaction` guard the transaction handle so that use after the transaction ended is a defect with a clear message (assumed, implemented with a thin proxy per adapter), or only documented (\"do not let `db` leave the body\") and left to the driver (which may run it on a connection another caller now holds)? Used by: B-transaction-misc02-12.",
+     "question": "Does `transaction` guard the transaction handle so that use after the transaction ended is a defect with a clear message (assumed, implemented with a thin proxy per integration), or only documented (\"do not let `db` leave the body\") and left to the driver (which may run it on a connection another caller now holds)? Used by: B-transaction-misc02-12.",
      "recommended": "Not triaged yet: use the assumed answer in the spec until reviewed."
     },
     {
@@ -8944,7 +9030,7 @@
     },
     {
      "q": "Q-B-misc02-11",
-     "question": "Do the SQL adapters export a predicate `isTransient(failure)` (true for `ConnectionFailed`, `Deadlock`, `SerializationFailure`, `DbTimeout`; assumed) for use as `retryIf`, instead of a retryable flag on each error? Used by: B-toDbFailure-misc02-01, B-transaction-misc02-09.",
+     "question": "Do the SQL integrations export a predicate `isTransient(failure)` (true for `ConnectionFailed`, `Deadlock`, `SerializationFailure`, `DbTimeout`; assumed) for use as `retryIf`, instead of a retryable flag on each error? Used by: B-toDbFailure-misc02-01, B-transaction-misc02-09.",
      "recommended": "Not triaged yet: use the assumed answer in the spec until reviewed."
     },
     {
@@ -9158,26 +9244,30 @@
     }
    ],
    "recommended": "b",
-   "recommendedStatus": "recommended, not decided",
+   "recommendedStatus": "Decided by the user, 1 Dec 2026, late session (DL-129, DL-131): all six rows closed (no Hono, Fastify or oRPC packages; MCP recipe package; `airlocks/react.ts`; DL-28 unchanged; streams).",
+   "decided": "Decided by the user, 1 Dec 2026, late session (DL-129, DL-131): all six rows closed (no Hono, Fastify or oRPC packages; MCP recipe package; `airlocks/react.ts`; DL-28 unchanged; streams).",
    "reasoning": "Most Q-API questions refine an R5 decision (the row names it); answering them together with that decision keeps one record per topic in D1.",
    "answers": [
     {
      "q": "Q-API-adapter-http-08",
-     "question": "[adapter-http.md; related D-14; user-owned: the spec row says user-owned] RISK-05: which of Hono, Fastify, oRPC adapters are core-owned and which `labs`? (D-14, user-owned)",
-     "recommended": "Hono and oRPC core-owned (pilot uses them, C21/C27); Fastify core-owned only if the pilot or first worker uses it, else `labs`. (Otherwise: Fastify as `@better-effect/labs-adapter-fastify`, same API.)",
-     "userOwned": true
+     "question": "[adapter-http.md; related D-14; user-owned: the spec row says user-owned] RISK-05: which of Hono, Fastify, oRPC integrations are core-owned and which `labs`? (D-14, user-owned)",
+     "recommended": "DECIDED. Decided by the user, 1 Dec 2026, late session (DL-129): no packages of ours for Hono, Fastify or oRPC (DL-82); the docs show the glue (`run` + `toResponse`) and list them under \"Use these instead\"; every recipe, including docs glue snippets, has tests on CI.",
+     "userOwned": true,
+     "decided": true
     },
     {
      "q": "Q-API-ai-10",
      "question": "[adapter-ai.md; related D-14; user-owned: the spec row says user-owned] If MCP is promoted, name of the labs package (10 exports: 3 functions, 7 classes): `@better-effect/labs-mcp` (R5) or `@better-effect/adapter-mcp` (C07)? (user-owned: rides on ⚑ D-14 / Q-C07-02)",
-     "recommended": "`@better-effect/labs-mcp`, only if the pilot needs `mcpTool`; recipe until then (Otherwise: `@better-effect/adapter-mcp` as in C07 N-C07-06 | yes (D-14 / Q-C07-02))",
-     "userOwned": true
+     "recommended": "DECIDED. Decided by the user, 1 Dec 2026, late session (DL-129): MCP gets a thin inbound airlock recipe package over the official `@modelcontextprotocol/sdk` (name = Effect's name with our scope, to verify); tool handlers are named ops; client cancel becomes the op signal; typed failures become MCP error results; `zod/mini` input schemas; tested on CI; our docs MCP server is the first app on it.",
+     "userOwned": true,
+     "decided": true
     },
     {
      "q": "Q-API-codemod-14",
      "question": "[codemod.md; user-owned: the spec row says user-owned] The React hook recipe (DL-45): is it generated into the project by `init`, or only shown in the agent guide?",
-     "recommended": "Generated, as one user-owned file, because the rule for recipes is copy and own (DL-05) (Otherwise: Agent guide only: `init` writes nothing for React)",
-     "userOwned": true
+     "recommended": "DECIDED. Decided by the user, 1 Dec 2026, late session (DL-129): `init` generates the React hook as a user-owned file `airlocks/react.ts` when TanStack Query is not installed (general rule DL-130).",
+     "userOwned": true,
+     "decided": true
     },
     {
      "q": "Q-API-core-04",
@@ -9188,15 +9278,17 @@
     },
     {
      "q": "Q-API-stream-01",
-     "question": "[stream.md; related D-06; user-owned: left open by the user (29 Nov): decide in the R5 walk-through] How does an operator run one op per element with a per-element signal and still type-check its failures and deps against the consuming op, when streams carry no `E` (D-06) and core's `use(sub)` has no signal argument?",
-     "recommended": "`mapOp(src, f, { use })`: the body hands over its own `use`; `mapOp` wraps each op so that it sees the per-element signal; failures and deps are checked by `use`'s type. `forEach` (an op) runs returned ops itself (Otherwise: (b) A core addition `use(sub, { signal })` (core is closed; additive) and callbacks written `(x, i, signal) => use(enrich(x), { signal })`. (c) Terminals infer `E`/`R` from a phantom-typed pipeline: that is D-06 option b)",
-     "userOwned": true
+     "question": "[stream.md; related D-06; user-owned: decided by the user (1 Dec, late session, DL-131)] How does an operator run one op per element with a per-element signal and still type-check its failures and deps against the consuming op, when streams carry no `E` (D-06) and core's `use(sub)` has no signal argument?",
+     "recommended": "DECIDED. Decided by the user, 1 Dec 2026, late session (DL-131): follows TC39 async-iterator-helpers plus the concurrency proposal; curried `map(fn, { concurrency })`, default concurrency 1 (named constant); the codemod copies an explicit Effect concurrency.",
+     "userOwned": true,
+     "decided": true
     },
     {
      "q": "Q-API-stream-05",
-     "question": "[stream.md; user-owned: left open by the user (29 Nov): a core question (short-circuit through a nested op); decide in the R5 walk-through] Core dependency: a short-circuit raised by the body's `use`/`fail` inside an operator crosses a nested op (`await use(collect(…))`). Core does not state the rule",
-     "recommended": "It passes through unchanged (or is re-raised as the same typed failure) and ends the enclosing op with that failure (Otherwise: If core treats it as a defect of the nested op, the op form of `mapOp` and the `fail` options must be used only in `for await` loops in the body, not through terminal ops)",
-     "userOwned": true
+     "question": "[stream.md; user-owned: decided by the user (1 Dec, late session, DL-131)] Core dependency: a short-circuit raised by the body's `use`/`fail` inside an operator crosses a nested op (`await use(collect(…))`). Core does not state the rule",
+     "recommended": "DECIDED. Decided by the user, 1 Dec 2026, late session (DL-131): a typed failure inside `map` or a nested op passes straight through and ends the enclosing op with the same typed failure.",
+     "userOwned": true,
+     "decided": true
     }
    ],
    "blocks": [
@@ -9341,6 +9433,7 @@
     "Q-API-schedule-08",
     "Q-API-schedule-09",
     "Q-API-schedule-10",
+    "Q-API-schedule-11",
     "Q-API-schema-01",
     "Q-API-schema-02",
     "Q-API-schema-03",
@@ -9437,13 +9530,13 @@
     {
      "q": "Q-API-adapter-http-01",
      "question": "[adapter-http.md; related D-55] Stream resource lifetime: Q-B-http01-04 (stream owns, op disposers first) and Q-B-http03-03 / D-55 (resource lives until the stream ends) were assumed separately.",
-     "recommended": "Both, via moving an `AsyncDisposableStack` into the stream; no request scope in the adapter; documented recipe plus test. Consistent with Q-API-core-04 re-decided 29 Nov evening: abort (DL-28) (no scope outlives the op in either exit mode); applied the same way in adapter-hono, adapter-fastify, adapter-orpc and stream (consistency pass). (Otherwise: If the adapter must keep the op's disposers open until the stream ends, `opRoute` needs a scope that outlives the op, which core does not provide in either exit mode (a new core rule).)",
+     "recommended": "Both, via moving an `AsyncDisposableStack` into the stream; no request scope in the integration; documented recipe plus test. Consistent with Q-API-core-04 re-decided 29 Nov evening: abort (DL-28) (no scope outlives the op in either exit mode); applied the same way in adapter-hono, adapter-fastify, adapter-orpc and stream (consistency pass). (Otherwise: If the integration must keep the op's disposers open until the stream ends, `opRoute` needs a scope that outlives the op, which core does not provide in either exit mode (a new core rule).)",
      "userOwned": false
     },
     {
      "q": "Q-API-adapter-http-02",
      "question": "[adapter-http.md; related D-54] CC-15 asks every default to be a named, exported constant. The 499 abort status is one.",
-     "recommended": "Documented constant in the API manifest, not exported (keeps D-54's one-export budget). (Otherwise: Export `ABORTED_STATUS` from each HTTP adapter (+1 runtime export each).)",
+     "recommended": "Documented constant in the API manifest, not exported (keeps D-54's one-export budget). (Otherwise: Export `ABORTED_STATUS` from each HTTP integration (+1 runtime export each).)",
      "userOwned": false
     },
     {
@@ -9461,7 +9554,7 @@
     {
      "q": "Q-API-adapter-http-05",
      "question": "[adapter-http.md] Is the per-request deps function given the framework context as well as the signal?",
-     "recommended": "`(signal, context)` for all three adapters (changed in the consistency pass, 29 Nov: oRPC already had it, and adapter-workers needs it so that a route reads the per-invocation deps view, Q-API-adapter-workers-07). Fixtures in `adapter-http.typetest.ts`. (Otherwise: Signal only for HTTP: Workers routes need module-scope deps and lose `waitUntil` tracking (adapter-workers §6.1).)",
+     "recommended": "`(signal, context)` for all three integrations (changed in the consistency pass, 29 Nov: oRPC already had it, and adapter-workers needs it so that a route reads the per-invocation deps view, Q-API-adapter-workers-07). Fixtures in `adapter-http.typetest.ts`. (Otherwise: Signal only for HTTP: Workers routes need module-scope deps and lose `waitUntil` tracking (adapter-workers §6.1).)",
      "userOwned": false
     },
     {
@@ -9508,8 +9601,8 @@
     },
     {
      "q": "Q-API-adapter-node-02",
-     "question": "[adapter-node.md] Export budget of a runtime adapter",
-     "recommended": "1 entry function + 1 named-defaults constant (CC-15) = 2, for all three runtime adapters (Otherwise: Defaults documented only, not exported (contradicts CC-15))",
+     "question": "[adapter-node.md] Export budget of a runtime integration",
+     "recommended": "1 entry function + 1 named-defaults constant (CC-15) = 2, for all three runtime integrations (Otherwise: Defaults documented only, not exported (contradicts CC-15))",
      "userOwned": false
     },
     {
@@ -9545,7 +9638,7 @@
     {
      "q": "Q-API-adapter-node-08",
      "question": "[adapter-node.md] Abort reason after a signal",
-     "recommended": "`DOMException` `AbortError` with the signal in the message; the signal itself is in `ExitInfo.signal` (Otherwise: A `Tagged` `ShutdownRequested { signal }` export (+1 runtime export))",
+     "recommended": "`DOMException` `AbortError` with the signal in the message; the signal itself is in `ExitInfo.signal` (Otherwise: A `NamedError` `ShutdownRequested { signal }` export (+1 runtime export))",
      "userOwned": false
     },
     {
@@ -9586,7 +9679,7 @@
     },
     {
      "q": "Q-API-adapter-workers-01",
-     "question": "[adapter-workers.md] Name and shape of the adapter's surface (G2 names none)",
+     "question": "[adapter-workers.md] Name and shape of the integration's surface (G2 names none)",
      "recommended": "`workerHandler({ deps, fetch?, scheduled?, queue?, flush?, onError? })` returning the module handler (Otherwise: Separate `onFetch` / `onScheduled` / `onQueue` wrappers (3 exports); or a `WorkerEntrypoint` base class)",
      "userOwned": false
     },
@@ -9641,7 +9734,7 @@
     {
      "q": "Q-API-ai-03",
      "question": "[adapter-ai.md] `AiContentFiltered` is never produced from an HTTP status alone (providers report refusals inconsistently): accept, or map a known provider error code here?",
-     "recommended": "Accept: only provider-aware classifiers and app lifters build it (Otherwise: A provider-specific code table inside the adapter | no)",
+     "recommended": "Accept: only provider-aware classifiers and app lifters build it (Otherwise: A provider-specific code table inside the integration | no)",
      "userOwned": false
     },
     {
@@ -9791,7 +9884,7 @@
     {
      "q": "Q-API-cache-10",
      "question": "[cache.md] How does a batch loader reach the caller's span (and clock, random source)? It receives only keys and a shared signal, so `run(traced(…), deps, { signal })` inside it starts a fresh context and its span is parented only through `context.active()` (none on runtimes without a context manager).",
-     "recommended": "A third loader argument `ctx: LoaderContext` = the `RunContext` of the call that opened the window, minus `signal` (`otelContext` included when `@better-effect/otel` is present); loaders written with two parameters still fit. (Otherwise: No context: loader spans are roots or follow the ambient context only (S-otel-11 caveat); or the context of the last caller (non-deterministic parent))",
+     "recommended": "A third loader argument `ctx: LoaderContext` = the `RunContext` of the call that opened the window, minus `signal` (`otelContext` included when `@better-effect/opentelemetry` is present); loaders written with two parameters still fit. (Otherwise: No context: loader spans are roots or follow the ambient context only (S-otel-11 caveat); or the context of the last caller (non-deterministic parent))",
      "userOwned": false
     },
     {
@@ -9905,7 +9998,7 @@
     {
      "q": "Q-API-core-01",
      "question": "[core.md] What may a recovery callback (`orElse` handler, `recover` handler, `timeout` `orElse`) return? The corpus uses three shapes: a plain value (`() => undefined`), an op (`() => fallbackOp`), and in two behaviour statements a `Result` (`ok(…)`).",
-     "recommended": "A plain value (or a promise of one, which is awaited), or an op to run next. A returned function is treated as an op. To end in a new typed failure, return an op that fails. (Otherwise: (b) Value or `Result`: needs a way to tell a `Result` from a value that looks like one. (c) Value only: fallbacks to another op move into bodies with `asResult`. Changes `ReturnedValue` / `ReturnedError` / `ReturnedDeps` and S-core-25, S-core-26, S-core-45)",
+     "recommended": "A plain value (or a promise of one, which is awaited), or an op to run next. A returned function is treated as an op. To end in a new typed failure, return an op that fails. (Otherwise: (b) Value or `Result`: needs a way to tell a `Result` from a value that looks like one. (c) Value only: fallbacks to another op move into bodies with `settle`. Changes `ReturnedValue` / `ReturnedError` / `ReturnedDeps` and S-core-25, S-core-26, S-core-45)",
      "userOwned": false
     },
     {
@@ -9917,7 +10010,7 @@
     {
      "q": "Q-API-core-03",
      "question": "[core.md] What does `any` fail with when every op fails with a typed failure?",
-     "recommended": "The failure that arrived last; the others in `errors` (Otherwise: A new `Tagged` `AllFailed { errors }` (+1 export, exact types), or `AggregateError` as a defect (mirrors `Promise.any`, loses typing))",
+     "recommended": "The failure that arrived last; the others in `errors` (Otherwise: A new `NamedError` `AllFailed { errors }` (+1 export, exact types), or `AggregateError` as a defect (mirrors `Promise.any`, loses typing))",
      "userOwned": false
     },
     {
@@ -9976,14 +10069,14 @@
     },
     {
      "q": "Q-API-core-14",
-     "question": "[core.md] DL-62 gives one result type with four kinds. An op called directly, `asResult` and `allSettled` can only produce `ok` and `failure` (a defect or an abort rejects there). Should their types say so?",
+     "question": "[core.md] DL-62 gives one result type with four kinds. An op called directly, `settle` and `allSettled` can only produce `ok` and `failure` (a defect or an abort rejects there). Should their types say so?",
      "recommended": "No: they are typed `Result<A, E>` like everything else (one type to learn); code branches with `r.kind === 'failure'` (Otherwise: Type them `Ok<A> \\| Err<E>`: `if (r.kind !== 'ok') r.error` then compiles without a second check, at the price of a second spelling in hovers)",
      "userOwned": false
     },
     {
      "q": "Q-API-core-15",
      "question": "[core.md] DL-46: for a logger the `errors` list becomes a native `AggregateError` (siblings) or `SuppressedError` (cleanup). Which function does the conversion, and does `unwrap` throw that native error when the result carries `errors`?",
-     "recommended": "No new export yet. `unwrap` throws the primary ending unchanged and attaches nothing; the conversion is written out in the logging recipe (`@better-effect/otel` records one event per entry, S-otel-13) (Otherwise: A core `toError(result)` (+1 export) that `unwrap` also uses: the thrown value then differs from the original defect object when `errors` is present)",
+     "recommended": "No new export yet. `unwrap` throws the primary ending unchanged and attaches nothing; the conversion is written out in the logging recipe (`@better-effect/opentelemetry` records one event per entry, S-otel-13) (Otherwise: A core `toError(result)` (+1 export) that `unwrap` also uses: the thrown value then differs from the original defect object when `errors` is present)",
      "userOwned": false
     },
     {
@@ -9995,7 +10088,7 @@
     {
      "q": "Q-API-core-17",
      "question": "[core.md; related D-35] How does a failure class carry the `transient` flag (DL-54)?",
-     "recommended": "An instance field: `class ConnectionLost extends Tagged('ConnectionLost') { readonly transient = true as const }`; the airlock's `transient` list accepts only such classes (Otherwise: A second argument, `Tagged('ConnectionLost', { transient: true })`: shorter, but `Tagged` gains an options bag (D-35 said no metadata on the class))",
+     "recommended": "An instance field: `class ConnectionLost extends NamedError('ConnectionLost') { readonly transient = true as const }`; the airlock's `transient` list accepts only such classes (Otherwise: A second argument, `NamedError('ConnectionLost', { transient: true })`: shorter, but `NamedError` gains an options bag (D-35 said no metadata on the class))",
      "userOwned": false
     },
     {
@@ -10013,7 +10106,7 @@
     {
      "q": "Q-API-core-20",
      "question": "[core.md] With `name` as the discriminant (DL-58), a plain `Error` in an op's `E` has `name: string`, which widens the set of failure names to `string`: `recover` then accepts any key for that op. A stricter `TagOf` (dropping non-literal names) broke inference for ops built inline by a generic factory on tsc 5.9.3 and 7.0.2",
-     "recommended": "Keep the one-conditional `TagOf`; lint `no-underscore-tag` and the docs say \"failure unions hold `Tagged` classes only\" (Otherwise: Find a stricter form that keeps inference; or reject a non-literal `name` in `op<Spec>` (`SpecErrors`))",
+     "recommended": "Keep the one-conditional `TagOf`; lint `no-underscore-tag` and the docs say \"failure unions hold `NamedError` classes only\" (Otherwise: Find a stricter form that keeps inference; or reject a non-literal `name` in `op<Spec>` (`SpecErrors`))",
      "userOwned": false
     },
     {
@@ -10049,7 +10142,7 @@
     {
      "q": "Q-API-lint-01",
      "question": "[lint.md] What did G2's `exhaustive-recover` mean?",
-     "recommended": "A hand-written `switch` over `name` or `kind` needs a `satisfies never` default: rule `no-nonexhaustive-tag-switch` (Otherwise: Rename or replace the rule; `recover` is partial by design (S-core-26))",
+     "recommended": "A hand-written `switch` over `name` or `kind` needs a `satisfies never` default: rule `no-nonexhaustive-switch` (Otherwise: Rename or replace the rule; `recover` is partial by design (S-core-26))",
      "userOwned": false
     },
     {
@@ -10072,8 +10165,8 @@
     },
     {
      "q": "Q-API-lint-05",
-     "question": "[lint.md] Cross-file `unique-tag` in a cached, parallel ESLint run?",
-     "recommended": "Per-run map plus a `be-lint-tags` CLI (Otherwise: Drop `unique-tag` from the plugin and keep only the CLI)",
+     "question": "[lint.md] Cross-file `no-duplicate-error-name` in a cached, parallel ESLint run?",
+     "recommended": "Per-run map plus a `be-lint-tags` CLI (Otherwise: Drop `no-duplicate-error-name` from the plugin and keep only the CLI)",
      "userOwned": false
     },
     {
@@ -10084,7 +10177,7 @@
     },
     {
      "q": "Q-API-lint-07",
-     "question": "[lint.md; related D-37] A quick-fix generator for new `Tagged` classes (D-37 says no)",
+     "question": "[lint.md; related D-37] A quick-fix generator for new `NamedError` classes (D-37 says no)",
      "recommended": "No generator; leave to snippets (Otherwise: Add `be-lint --new-tag`)",
      "userOwned": false
     },
@@ -10096,7 +10189,7 @@
     },
     {
      "q": "Q-API-lint-09",
-     "question": "[lint.md] This spec now has 40 of the lint plan's 60 rules. The 20 it lacks (for example `require-abandon-after`, `loop-checks-signal`, `no-raw-throwing-call`, the repository-only rules) are cited by other specs by name",
+     "question": "[lint.md] This spec now has 40 of the lint plan's 60 rules. The 20 it lacks (for example `bound-hard-deadlines`, `check-signal-in-loops`, `no-raw-throwing-call`, the repository-only rules) are cited by other specs by name",
      "recommended": "Left to the regeneration from the plan (Q-API-lint-08); the pass-4 list given to this area named seven rules (Otherwise: Add the 20 rows now, by hand, and keep two lists in step)",
      "userOwned": false
     },
@@ -10198,9 +10291,16 @@
     },
     {
      "q": "Q-API-schedule-10",
-     "question": "[schedule.md] The guard keys on core's `Timeout` being in the op's failures. `mapError` can rename a `Timeout` and so hide it; a `timeout(…, { orElse })` has no `Timeout` at all",
+     "question": "[schedule.md] The guard keys on core's `TimeoutError` being in the op's failures. `mapError` can rename a `TimeoutError` and so hide it; a `timeout(…, { orElse })` has no `TimeoutError` at all",
      "recommended": "Accepted: lint `no-instant-network-retry` and the docs cover the renamed case; with `orElse` nothing timed out is retried as a failure (Otherwise: Track \"was timed out\" as a second marker type that only `idempotent` clears)",
      "userOwned": false
+    },
+    {
+     "q": "Q-API-schedule-11",
+     "question": "[schedule.md] DL-73 ships a circuit breaker in this package. Its API is not written: the factory name (a noun per C1), the options (trip rule, open duration as a number or policy function, rejection mode), the store interface, the typed rejection error's name and fields, and the named default constants. Which shape, and do our defaults copy Effect's (Q-CB-02)?",
+     "recommended": "DECIDED. Decided by the user, 1 Dec 2026 (DL-101): `breaker({ failureThreshold, openMs, halfOpenTrials, key, store })(op)`; flat `CircuitOpen { key, retryAfterMs }`; store `get` / `set` shared with `limiter({ limit, windowMs })(op)`; defaults 5 / 30 000 ms / 1 (DL-89).",
+     "userOwned": false,
+     "decided": true
     },
     {
      "q": "Q-API-schema-01",
@@ -10216,8 +10316,8 @@
     },
     {
      "q": "Q-API-schema-03",
-     "question": "[schema.md; related D-61] Does `ParseError` capture a stack (core `Tagged` rule) or skip it for cheap creation (batch assumption Q-B-schema03-02)?",
-     "recommended": "Capture, like every `Tagged` (one rule, D-61) (Otherwise: Core's `Tagged` needs an opt-out (`Tagged('ParseError', { stack: false })`), a core change; B-SchemaParser-schema03-03 then holds as written)",
+     "question": "[schema.md; related D-61] Does `ParseError` capture a stack (core `NamedError` rule) or skip it for cheap creation (batch assumption Q-B-schema03-02)?",
+     "recommended": "Capture, like every `NamedError` (one rule, D-61) (Otherwise: Core's `NamedError` needs an opt-out (`NamedError('ParseError', { stack: false })`), a core change; B-SchemaParser-schema03-03 then holds as written)",
      "userOwned": false
     },
     {
@@ -10271,7 +10371,7 @@
     {
      "q": "Q-API-sql-01",
      "question": "[adapter-sql-common.md] Where do the seven failure classes live?",
-     "recommended": "In a shared source module bundled into each adapter; each adapter exports its own copy. Match by `name` across adapters (as `ParseError`) (Otherwise: A tiny `@better-effect/sql-failures` package gives one class identity (`instanceof` across adapters) but contradicts \"no `@better-effect/sql`\" (C29))",
+     "recommended": "In a shared source module bundled into each integration; each integration exports its own copy. Match by `name` across integrations (as `ParseError`) (Otherwise: A tiny `@better-effect/sql-failures` package gives one class identity (`instanceof` across integrations) but contradicts \"no `@better-effect/sql`\" (C29))",
      "userOwned": false
     },
     {
@@ -10318,8 +10418,8 @@
     },
     {
      "q": "Q-API-sql-09",
-     "question": "[adapter-sql-common.md] Kysely: a `Transaction` created outside the adapter (`db.transaction().execute(trx => run(op, { db: trx }))`) and a nested `transaction` in it?",
-     "recommended": "Defect with a message naming the adapter (Kysely's plain `Transaction` has no savepoint API) (Otherwise: Run the nested body without a savepoint (no partial rollback, silently))",
+     "question": "[adapter-sql-common.md] Kysely: a `Transaction` created outside the integration (`db.transaction().execute(trx => run(op, { db: trx }))`) and a nested `transaction` in it?",
+     "recommended": "Defect with a message naming the integration (Kysely's plain `Transaction` has no savepoint API) (Otherwise: Run the nested body without a savepoint (no partial rollback, silently))",
      "userOwned": false
     },
     {
@@ -10360,8 +10460,8 @@
     },
     {
      "q": "Q-API-sql-16",
-     "question": "[adapter-sql-common.md; related D-57] Export budget for the adapters",
-     "recommended": "11 runtime exports each (budget 12, Q-API-schedule-04; D-57's \"three functions and seven classes\" plus `isTransient`) (Otherwise: —)",
+     "question": "[adapter-sql-common.md; related D-57] Export budget for the integrations",
+     "recommended": "10 runtime exports each since 1 Dec (budget 12, Q-API-schedule-04; D-57's \"three functions and seven classes\"; `isTransient` dropped, DL-92) (Otherwise: —)",
      "userOwned": false
     },
     {
@@ -10547,8 +10647,9 @@
     {
      "q": "Q-API-wire-13",
      "question": "[wire.md] `retryFailedBuild` is an option of `wire` (DL-61). `lazy` and `keyed` never keep a failed build (S-wire-10, S-wire-19). Do they get the option too, for code migrated from the upstream cached-failure types?",
-     "recommended": "No: `wire` only. Upstream keeps a failed `keyed` entry only while its first borrower's scope is open, which the migration cannot reproduce with a flag; those call sites are listed in the migration report (Otherwise: The same option on `lazy` and `keyed`)",
-     "userOwned": false
+     "recommended": "DECIDED. Decided by the user, 1 Dec 2026 (DL-93, Q-P3-43): yes, `retryFailedBuild` on `wire`, `lazy` and `keyed` (default true; migration writes false, `@deprecated`).",
+     "userOwned": false,
+     "decided": true
     }
    ],
    "blocks": [
@@ -10676,8 +10777,8 @@
    "n": 15,
    "doc": "G1",
    "section": "1.1 parity, row \"HTTP, RPC, SQL, CLI, Cluster, Workflow, AI\"",
-   "current": "All seven are \"thin adapters\"",
-   "change": "Split: HTTP, RPC, SQL, AI → adapters; CLI, cluster, workflow (and chat, eventlog, GraphQL) → out of scope with a recipe page and picks",
+   "current": "All seven are \"thin integrations\"",
+   "change": "Split: HTTP, RPC, SQL, AI → integrations; CLI, cluster, workflow (and chat, eventlog, GraphQL) → out of scope with a recipe page and picks",
    "source": "H1 §4; Q-C14-01; Q-C31-01; D-14"
   },
   {
@@ -10813,7 +10914,7 @@
    "doc": "G2",
    "section": "§5.1 `@better-effect/adapter-*` row",
    "current": "Hono, Fastify, AWS Lambda, Cloudflare Workers, Drizzle, Kysely, oRPC, React",
-   "change": "Add `@better-effect/adapter-ai` (named in D1 DL-05 and G1 but missing here) and `@better-effect/adapter-node` (`runMain`); name each adapter's main export (`opRoute`, `opHandler`, `transaction`, `useOp`, `runMain`)",
+   "change": "Add `@better-effect/adapter-ai` (named in D1 DL-05 and G1 but missing here) and `@better-effect/adapter-node` (`runMain`); name each integration's main export (`opRoute`, `opHandler`, `transaction`, `useOp`, `runMain`)",
    "source": "Q-C07-01; Q-C21-01; Q-C33-01; D-14; D-25; D-54"
   },
   {
@@ -10837,7 +10938,7 @@
    "doc": "G2",
    "section": "§7 Deployment, \"Browser / React\"",
    "current": "`@better-effect/adapter-react`: `useOp(op, deps)`",
-   "change": "Add that query libraries are bridged with one line and need no adapter",
+   "change": "Add that query libraries are bridged with one line and need no integration",
    "source": "Q-C26-01; D-27"
   },
   {
@@ -10900,8 +11001,8 @@
    "n": 43,
    "doc": "D1",
    "section": "DL-05",
-   "current": "\"HTTP, SQL, RPC, cluster, workflow, AI are adapters\"",
-   "change": "\"HTTP, SQL, RPC and AI are adapters; cluster and workflow are out of scope with recipes\", plus the admission rule from D-14",
+   "current": "\"HTTP, SQL, RPC, cluster, workflow, AI are integrations\"",
+   "change": "\"HTTP, SQL, RPC and AI are integrations; cluster and workflow are out of scope with recipes\", plus the admission rule from D-14",
    "source": "H1 §4; C15; C31; D-14"
   },
   {
@@ -10924,8 +11025,8 @@
    "n": 46,
    "doc": "R1",
    "section": "RISK-05",
-   "current": "\"core team owns ≤ 6 adapters\"",
-   "change": "G2 already lists eight and D-14 adds two: raise the cap or mark which adapters are `labs`",
+   "current": "\"core team owns ≤ 6 integrations\"",
+   "change": "G2 already lists eight and D-14 adds two: raise the cap or mark which integrations are `labs`",
    "source": "D-14"
   },
   {

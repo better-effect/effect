@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { writeAtomic } from './atomic-write.ts';
 import type { Ports } from './ports.ts';
 import type { PolishResult, TestRewrite } from './polish.ts';
-import type { CheckResult, IdempotentMark } from './types.ts';
+import type { CheckResult, IdempotentMark, ToolingChange } from './types.ts';
 
 /** How a site was decided. */
 export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';
@@ -128,6 +128,8 @@ export interface MigrationReport {
     readonly removed: readonly { readonly name: string; readonly version: string }[];
     /** Effect packages kept because migrated sources still import them; absent when none. */
     readonly kept?: readonly string[];
+    /** Scripts and tsconfig plugin entries changed or left because their Effect tooling package was removed (T-1590); absent when none. */
+    readonly tooling?: readonly ToolingChange[];
   };
   readonly generated: {
     readonly airlocks: readonly string[];
@@ -423,6 +425,24 @@ function summaryLines(report: MigrationReport): string[] {
   ];
 }
 
+const TOOLING_LABELS: Readonly<Record<ToolingChange['kind'], string>> = {
+  'script-removed': 'script removed',
+  'script-changed': 'script changed',
+  'script-left': 'script left for review',
+  'tsconfig-plugin-removed': 'tsconfig plugin removed',
+};
+
+function toolingLines(tooling: readonly ToolingChange[]): string[] {
+  if (tooling.length === 0) return [];
+  return [
+    'Tooling:',
+    ...tooling.map((entry) => {
+      const detail = entry.after === undefined ? entry.before : `${entry.before} -> ${entry.after}`;
+      return `- ${TOOLING_LABELS[entry.kind]}: ${entry.file} ${entry.name} (${detail}): ${entry.reason}`;
+    }),
+  ];
+}
+
 function dependencyLines({ dependencies }: MigrationReport): string[] {
   const kept = dependencies.kept ?? [];
   return [
@@ -430,6 +450,7 @@ function dependencyLines({ dependencies }: MigrationReport): string[] {
     `Added: ${listOrDash(dependencies.added.map((dep) => `${dep.name} ${dep.version}`))}`,
     `Removed: ${listOrDash(dependencies.removed.map((dep) => `${dep.name} ${dep.version}`))}`,
     ...(kept.length === 0 ? [] : [`Kept (still imported): ${kept.join(', ')}`]),
+    ...toolingLines(dependencies.tooling ?? []),
     '',
   ];
 }

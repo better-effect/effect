@@ -1,7 +1,9 @@
 import { join, posix, relative, sep } from 'node:path';
 import { writeAtomic } from './atomic-write.ts';
 import type { Ports } from './ports.ts';
-import type { DependencyChange, ProjectInfo } from './types.ts';
+import { isNote, planScript, removeTsconfigPlugins, TOOLING_BINARIES } from './tooling-cleanup.ts';
+import type { ScriptEdit } from './tooling-cleanup.ts';
+import type { DependencyChange, ProjectInfo, ToolingChange } from './types.ts';
 
 /** Exact versions of the `@better-effect/*` packages this CLI release installs from the registry. */
 export const RELEASE_VERSIONS: Readonly<Record<string, string>> = {
@@ -42,6 +44,12 @@ export interface DependencyPlan {
   readonly install: boolean;
   /** Effect packages kept because migrated code still imports them (fallback residue); absent when none. */
   readonly kept?: readonly string[];
+  /** Script edits and notes for removed Effect tooling packages (T-1590); the tsconfig part is found when the plan is applied. */
+  readonly tooling?: readonly ToolingChange[];
+  /** The planned package.json script edits behind `tooling`. */
+  readonly scriptEdits?: readonly ScriptEdit[];
+  /** Names of the removed tooling packages, for the tsconfig plugin entries. */
+  readonly removedTooling?: readonly string[];
   /** Notes for the report (for example an existing zod below v4); absent when none. */
   readonly notes?: readonly string[];
 }
@@ -53,6 +61,8 @@ export interface DependencyOutcome {
   readonly installCode: number | undefined;
   /** Package manager output of a failed install. */
   readonly installOutput: string;
+  /** Scripts and tsconfig plugin entries changed or left because their tooling package was removed. */
+  readonly tooling?: readonly ToolingChange[];
   /** 0, or 7 (INTERNAL) when the install failed. */
   readonly exitCode: 0 | 7;
 }
@@ -249,13 +259,56 @@ export function planDependencies(
   }
   const zod = planZod(project, usedImports);
   changes.push(...zod.changes);
+  const cleanup = planToolingCleanup(project, changes);
   return {
     packageJsonPath: PACKAGE_JSON,
     changes,
     install: options?.install ?? true,
     ...(kept.size === 0 ? {} : { kept: [...kept].sort() }),
+    ...cleanup,
     ...(zod.notes.length === 0 ? {} : { notes: zod.notes }),
   };
+}
+
+/** Scripts that call the binary of a removed Effect tooling package (T-1590). */
+function planToolingCleanup(
+  project: ProjectInfo,
+  changes: readonly DependencyChange[],
+): Pick<DependencyPlan, 'tooling' | 'scriptEdits' | 'removedTooling'> {
+  const removedTooling = [
+    ...new Set(
+      changes
+        .filter(
+          (change) => change.action === 'removed' && TOOLING_BINARIES[change.name] !== undefined,
+        )
+        .map((change) => change.name),
+    ),
+  ].sort();
+  if (removedTooling.length === 0) return {};
+  const binaries = removedTooling.flatMap((name) => TOOLING_BINARIES[name] ?? []);
+  const scripts = project.packageJson['scripts'];
+  const edits: ScriptEdit[] = [];
+  const tooling: ToolingChange[] = [];
+  const names = removedTooling.join(', ');
+  for (const [name, command] of isRecord(scripts) ? Object.entries(scripts) : []) {
+    if (typeof command !== 'string') continue;
+    const planned = planScript(name, command, binaries, names);
+    if (planned === undefined) continue;
+    if (isNote(planned)) {
+      tooling.push(planned);
+      continue;
+    }
+    edits.push(planned);
+    tooling.push({
+      kind: planned.command === undefined ? 'script-removed' : 'script-changed',
+      file: PACKAGE_JSON,
+      name,
+      before: command,
+      ...(planned.command === undefined ? {} : { after: planned.command }),
+      reason: `called the binary of removed ${names}`,
+    });
+  }
+  return { tooling, scriptEdits: edits, removedTooling };
 }
 
 /** Indentation of a JSON text: the whitespace in front of the first indented line, two spaces when there is none. */
@@ -320,13 +373,34 @@ function withRemovals(
   );
 }
 
+/** Manifest with the planned script edits applied; an emptied scripts map is dropped. */
+function withScriptEdits(
+  manifest: Record<string, unknown>,
+  edits: readonly ScriptEdit[],
+): Record<string, unknown> {
+  const scripts = manifest['scripts'];
+  if (edits.length === 0 || !isRecord(scripts)) return manifest;
+  const next: Record<string, unknown> = {};
+  for (const [name, command] of Object.entries(scripts)) {
+    const edit = edits.find((candidate) => candidate.name === name);
+    if (edit === undefined) next[name] = command;
+    else if (edit.command !== undefined) next[name] = edit.command;
+  }
+  if (Object.keys(next).length > 0) return { ...manifest, scripts: next };
+  return Object.fromEntries(Object.entries(manifest).filter(([key]) => key !== 'scripts'));
+}
+
 function applyToManifest(
   manifest: Readonly<Record<string, unknown>>,
   changes: readonly DependencyChange[],
+  edits: readonly ScriptEdit[] = [],
 ): Record<string, unknown> {
-  const result = withRemovals(
-    manifest,
-    changes.filter((change) => change.action === 'removed'),
+  const result = withScriptEdits(
+    withRemovals(
+      manifest,
+      changes.filter((change) => change.action === 'removed'),
+    ),
+    edits,
   );
   for (const field of ['dependencies', 'devDependencies'] as const) {
     const added: Record<string, string> = {};
@@ -363,6 +437,51 @@ async function packageManager(
   return name === 'pnpm' || name === 'yarn' || name === 'bun' ? name : 'npm';
 }
 
+const TSCONFIG_NAME = /^(tsconfig(\..+)?|jsconfig)\.json$/;
+
+/** Removes plugin entries of the removed tooling packages from the tsconfig files at the project root, keeping comments and layout. */
+async function cleanTsconfigs(
+  project: ProjectInfo,
+  removedTooling: readonly string[],
+  ports: Ports,
+): Promise<readonly ToolingChange[]> {
+  if (removedTooling.length === 0) return [];
+  const names = new Set(removedTooling);
+  const changes: ToolingChange[] = [];
+  for (const file of [...(await ports.fs.list(project.cwd))].sort()) {
+    if (!TSCONFIG_NAME.test(file)) continue;
+    const path = join(project.cwd, file);
+    const text = await ports.fs.readText(path);
+    const result = removeTsconfigPlugins(file, text, names);
+    if (result.removed.length === 0) continue;
+    await writeAtomic(ports, path, result.text);
+    for (const name of result.removed) {
+      changes.push({
+        kind: 'tsconfig-plugin-removed',
+        file,
+        name,
+        before: name,
+        reason: 'compilerOptions.plugins entry of a removed package',
+      });
+    }
+  }
+  return changes;
+}
+
+/** Writes the manifest when the plan changes it, keeping indentation and the final newline. */
+async function writeManifest(
+  path: string,
+  text: string,
+  parsed: Readonly<Record<string, unknown>>,
+  plan: DependencyPlan,
+  ports: Ports,
+): Promise<void> {
+  const edits = plan.scriptEdits ?? [];
+  if (plan.changes.length === 0 && edits.length === 0) return;
+  const next = JSON.stringify(applyToManifest(parsed, plan.changes, edits), null, indentOf(text));
+  await writeAtomic(ports, path, text.endsWith('\n') ? `${next}\n` : next);
+}
+
 /** Writes `package.json` (formatting and key order kept) and runs the install step through `ports.exec`. */
 export async function applyDependencies(
   project: ProjectInfo,
@@ -373,18 +492,27 @@ export async function applyDependencies(
   const text = await ports.fs.readText(path);
   const parsed: unknown = JSON.parse(text);
   if (!isRecord(parsed)) throw new Error(`${plan.packageJsonPath} is not a JSON object`);
-  if (plan.changes.length > 0) {
-    const next = JSON.stringify(applyToManifest(parsed, plan.changes), null, indentOf(text));
-    await writeAtomic(ports, path, text.endsWith('\n') ? `${next}\n` : next);
-  }
+  await writeManifest(path, text, parsed, plan, ports);
+  const tooling = [
+    ...(plan.tooling ?? []),
+    ...(await cleanTsconfigs(project, plan.removedTooling ?? [], ports)),
+  ];
+  const toolingPart = tooling.length === 0 ? {} : { tooling };
   if (!plan.install) {
-    return { changes: plan.changes, installCode: undefined, installOutput: '', exitCode: 0 };
+    return {
+      changes: plan.changes,
+      ...toolingPart,
+      installCode: undefined,
+      installOutput: '',
+      exitCode: 0,
+    };
   }
   const manager = await packageManager(project, parsed, ports);
   const result = await ports.exec.run(manager, ['install'], project.cwd);
   const failed = result.code !== 0;
   return {
     changes: plan.changes,
+    ...toolingPart,
     installCode: result.code,
     installOutput: failed ? `${result.stdout}${result.stderr}`.trim() : '',
     exitCode: failed ? 7 : 0,

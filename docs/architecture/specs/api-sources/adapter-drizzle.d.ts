@@ -9,7 +9,7 @@
  *
  * Status: specification, not an implementation. Every place marked ⚑ uses a recommended answer
  * from R5 (reconcile/R5-decision-list.md) or a behaviour-batch assumption that is NOT decided.
- * Package existence and its helpers: ⚑ D-14 / Q-C29-01 (user-owned; recommended: adapter helpers).
+ * Package existence and its helpers: ⚑ D-14 / Q-C29-01 (user-owned; recommended: integration helpers).
  * Helper behaviour, classifier, drivers without interactive transactions: ⚑ D-57 / Q-C29-02, Q-C36-02.
  * Clean room (ST-46): written from the better-effect design docs and the behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
@@ -20,7 +20,7 @@
  * `TransactionRollbackError`; drivers `NodePgDatabase`, `MySql2Database`, `LibSQLDatabase`,
  * `BetterSQLite3Database`, `DrizzleSqliteDODatabase`, `DrizzleD1Database`, `NeonHttpDatabase`.
  *
- * Runtime exports: 11 (`transaction`, `query`, `toDbFailure`, `isTransient` and the seven failure
+ * Runtime exports: 10 (`transaction`, `query`, `toDbFailure` and the seven failure
  * classes; proposed budget 12, Q-API-schedule-04). Type-only exports: 12.
  */
 import type { PgDatabase } from "drizzle-orm/pg-core";
@@ -38,7 +38,6 @@ export {
   ConstraintViolation,
   DbError,
   toDbFailure,
-  isTransient,
 } from "./adapter-sql-common.js";
 export type {
   DbFailure,
@@ -46,7 +45,6 @@ export type {
   DbFailureFields,
   ConstraintFields,
   DbFailureJson,
-  MaybeTagged,
   IsolationLevel,
   TransactionOptions,
 } from "./adapter-sql-common.js";
@@ -107,7 +105,7 @@ export interface DrizzleTransactionOptions extends TransactionOptions {
 
 /**
  * Runs `body` inside a database transaction and returns an op (S-sql-01 … S-sql-15).
- * Same contract as the Kysely adapter; Drizzle specifics are S-drizzle-01 … S-drizzle-07:
+ * Same contract as the Kysely integration; Drizzle specifics are S-drizzle-01 … S-drizzle-07:
  *
  * - Built on the builder's own `db.transaction(cb, config)`; a nested call uses the handle's
  *   own `transaction(cb)`, which Drizzle runs as a savepoint.
