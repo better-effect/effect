@@ -110,7 +110,11 @@ function nearestFunction(node: NodeRecord): NodeRecord | undefined {
 }
 
 /** True when the throw rethrows the parameter of the `catch` clause that encloses it (inside `fn`). */
-function rethrowsCatchParameter(statement: NodeRecord, argument: NodeRecord, fn: NodeRecord): boolean {
+function rethrowsCatchParameter(
+  statement: NodeRecord,
+  argument: NodeRecord,
+  fn: NodeRecord,
+): boolean {
   if (argument['type'] !== 'Identifier') return false;
   let current = parentOf(statement);
   while (current !== undefined && current !== fn) {
@@ -140,7 +144,9 @@ function isCoreValueImport(statement: unknown): statement is NodeRecord {
 /** True for a value `ImportSpecifier` (not a namespace, default or type specifier). */
 function isValueSpecifier(specifier: unknown): specifier is NodeRecord {
   return (
-    isRecord(specifier) && specifier['type'] === 'ImportSpecifier' && specifier['importKind'] !== 'type'
+    isRecord(specifier) &&
+    specifier['type'] === 'ImportSpecifier' &&
+    specifier['importKind'] !== 'type'
   );
 }
 
@@ -164,7 +170,9 @@ function thrownClass(argument: NodeRecord): string | undefined {
 /** True for `new Error()` and `new Error(message)`: at most one argument, and not a spread. */
 function isPlainErrorCall(argument: NodeRecord, className: string | undefined): boolean {
   if (className !== 'Error') return false;
-  const args: readonly unknown[] = Array.isArray(argument['arguments']) ? argument['arguments'] : [];
+  const args: readonly unknown[] = Array.isArray(argument['arguments'])
+    ? argument['arguments']
+    : [];
   const first = args[0];
   return args.length <= 1 && !(isRecord(first) && first['type'] === 'SpreadElement');
 }
@@ -184,7 +192,8 @@ function makeRule(name: string, deprecatedAlias: boolean): YagniRule {
         },
       ],
       docs: {
-        description: 'Report a throw inside an op body; return the failure with fail or call unreachable.',
+        description:
+          'Report a throw inside an op body; return the failure with fail or call unreachable.',
       },
       messages: messagesOf('no-throw-in-op'),
     },
@@ -232,12 +241,20 @@ function makeRule(name: string, deprecatedAlias: boolean): YagniRule {
       /** Edits for `callUnreachable`: the local name of `unreachable` and the import edit when it is missing. */
       const unreachableAccess = (
         fixer: Fixer,
-      ): { readonly text: string; readonly edits: readonly ReturnType<Fixer['insertTextAfterRange']>[] } | undefined => {
+      ):
+        | {
+            readonly text: string;
+            readonly edits: readonly ReturnType<Fixer['insertTextAfterRange']>[];
+          }
+        | undefined => {
         for (const [local, imported] of names) {
           if (imported === 'unreachable') return { text: local, edits: [] };
         }
         if (lastImport === undefined) return undefined;
-        return { text: 'unreachable', edits: [fixer.insertTextAfterRange(span(lastImport), ', unreachable')] };
+        return {
+          text: 'unreachable',
+          edits: [fixer.insertTextAfterRange(span(lastImport), ', unreachable')],
+        };
       };
 
       /** The `returnFail` suggestion for a thrown Tagged class. */
@@ -276,20 +293,32 @@ function makeRule(name: string, deprecatedAlias: boolean): YagniRule {
       ) => {
         const range = span(asRecord(node));
         const semicolon = context.sourceCode.getText(node).endsWith(';') ? ';' : '';
-        if (className !== undefined && (tagged.has(className) || importedFromModules.has(className))) {
+        if (
+          className !== undefined &&
+          (tagged.has(className) || importedFromModules.has(className))
+        ) {
           const argumentText = context.sourceCode.getText(asNode(argument));
           return [
-            returnFailSuggestion(fn, range, (access) => `return ${access}(${argumentText})${semicolon}`),
+            returnFailSuggestion(
+              fn,
+              range,
+              (access) => `return ${access}(${argumentText})${semicolon}`,
+            ),
           ];
         }
         const canCallUnreachable =
           lastImport !== undefined || [...names.values()].includes('unreachable');
         if (!canCallUnreachable || !isPlainErrorCall(argument, className)) return [];
-        const args: readonly unknown[] = Array.isArray(argument['arguments']) ? argument['arguments'] : [];
+        const args: readonly unknown[] = Array.isArray(argument['arguments'])
+          ? argument['arguments']
+          : [];
         const first = args[0];
         const messageText = isRecord(first) ? context.sourceCode.getText(asNode(first)) : '';
         return [
-          callUnreachableSuggestion(range, (access) => `return ${access}(${messageText})${semicolon}`),
+          callUnreachableSuggestion(
+            range,
+            (access) => `return ${access}(${messageText})${semicolon}`,
+          ),
         ];
       };
 

@@ -1294,9 +1294,9 @@ Durations are written in milliseconds (QG-14). Severity: warn. Fix: Write the va
 
 A failure class and its tag agree (G1, QG-02). Severity: error. Fix: make the two equal.
 
-### rule-no-throw-failure
+### rule-no-throw-in-op
 
-Tagged failures are returned, not thrown (G1). Severity: error. Fix: Return it with `return fail(new X(...))`.
+A throw in an op body is returned with `fail`, or ended with `unreachable()` (G1, DL-122). Severity: error. Fix: Return it with `return fail(new X(...))` for an expected failure; for a branch that cannot happen call `unreachable()`.
 
 ### rule-no-throwing-parse
 
