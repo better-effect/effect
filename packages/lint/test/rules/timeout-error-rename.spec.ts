@@ -97,24 +97,24 @@ const instanceofInvalid: InvalidCase[] = [
     name: '[DL-114] no-instanceof-failure judges the core TimeoutLimitError class',
     code: lines(
       "import { TimeoutLimitError } from '@better-effect/core';",
-      'export const isLate = (e: Error): boolean => e instanceof TimeoutLimitError;',
+      'export const isLate = (e: TimeoutLimitError): boolean => e instanceof TimeoutLimitError;',
     ),
-    errors: [reportAt('instanceofFailure', 2, 46, { name: 'TimeoutLimitError' })],
+    errors: [reportAt('instanceofFailure', 2, 58, { name: 'TimeoutLimitError' })],
     output: lines(
       "import { TimeoutLimitError } from '@better-effect/core';",
-      "export const isLate = (e: Error): boolean => e.name === 'TimeoutLimitError';",
+      "export const isLate = (e: TimeoutLimitError): boolean => e.name === 'TimeoutLimitError';",
     ),
   },
   {
     name: '[DL-114] no-instanceof-failure still judges an aliased TimeoutLimitError',
     code: lines(
       "import { TimeoutLimitError as Late } from '@better-effect/core';",
-      'export const isLate = (e: Error): boolean => e instanceof Late;',
+      'export const isLate = (e: Late): boolean => e instanceof Late;',
     ),
-    errors: [reportAt('instanceofFailure', 2, 46, { name: 'TimeoutLimitError' })],
+    errors: [reportAt('instanceofFailure', 2, 45, { name: 'Late' })],
     output: lines(
       "import { TimeoutLimitError as Late } from '@better-effect/core';",
-      "export const isLate = (e: Error): boolean => e.name === 'TimeoutLimitError';",
+      "export const isLate = (e: Late): boolean => e.name === 'TimeoutLimitError';",
     ),
   },
 ];

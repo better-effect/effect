@@ -12,8 +12,8 @@ Message ids and texts (catalogue, "what is wrong. Fix: how"):
 - `notTagged`: "This class still extends an Effect tagged error. Fix: Rewrite it to `NamedError(name)`." (the task text calls this "incompleteMigration"; the catalogue id `notTagged` wins so the catalogue test stays green). No suggestion: `migrate-tagged-error` owns that rewrite; the message points to it.
 
 Rule contract:
-- Looks only at `class X extends <expr>` (declarations and class expressions). `<expr>` is judged when it is: a call of the core `NamedError` (a named import, also renamed, or `ns.NamedError` of a namespace import, from `@better-effect/core` or `@better-effect/kit/core`) in either heritage form `NamedError('T')<F>` or `NamedError('T')<F>()`, an identifier or member ending in `Error` (`Error`, `TypeError`, `RangeError`, `AggregateError`, `MyError`), or `Data.TaggedError(...)` / `Schema.TaggedError(...)` calls. Any other base (domain classes, mixins, `Timeout`) is not judged.
-- Option `allowedBases` (string array, default exported constant `DEFAULT_ALLOWED_BASES = ['Timeout', 'OpFailure']`): identifiers exempt from `extendsError`. Passing the option REPLACES the default list.
+- Looks only at `class X extends <expr>` (declarations and class expressions). `<expr>` is judged when it is: a call of the core `NamedError` (a named import, also renamed, or `ns.NamedError` of a namespace import, from `@better-effect/core` or `@better-effect/kit/core`) in either heritage form `NamedError('T')<F>` or `NamedError('T')<F>()`, an identifier or member ending in `Error` (`Error`, `TypeError`, `RangeError`, `AggregateError`, `MyError`), or `Data.TaggedError(...)` / `Schema.TaggedError(...)` calls. Any other base (domain classes, mixins, `TimeoutLimitError`) is not judged.
+- Option `allowedBases` (string array, default exported constant `DEFAULT_ALLOWED_BASES = ['TimeoutLimitError', 'OpFailure']`): identifiers exempt from `extendsError`. Passing the option REPLACES the default list.
 - The string is a string literal or a template literal without substitutions. Any other first argument (identifier, template with substitutions, spread `...args`, no argument) cannot be compared: no report, no crash.
 - Only the heritage call is compared. Members of the class body (a `name` or legacy `_tag` property, computed keys such as `['name']`) are not judged here and are never changed by the suggestion (`no-underscore-tag` owns `_tag`).
 - Syntax only. `@typed` does not apply; with or without `parserServices.program` the output is identical, nothing crashes.
@@ -142,8 +142,8 @@ Scenario: valid, an allowed base is exempt by default
 ```
 ```ts
 import { NamedError } from '@better-effect/core';
-declare class Timeout {}
-class Slow extends Timeout {}
+declare class TimeoutLimitError {}
+class Slow extends TimeoutLimitError {}
 ```
 
 ```gherkin
@@ -494,8 +494,8 @@ const valid: ValidCase[] = [
     name: '[no-name-class-mismatch] valid, an allowed base is exempt by default',
     code: lines(
       "import { NamedError } from '@better-effect/core';",
-      'declare class Timeout {}',
-      'class Slow extends Timeout {}',
+      'declare class TimeoutLimitError {}',
+      'class Slow extends TimeoutLimitError {}',
     ),
   },
   {

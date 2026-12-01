@@ -268,7 +268,7 @@ const RETIRED_NAMES: readonly string[] = ['runOrThrow', 'fromPromise'];
 const WAVE_A_CORE_NAMES: readonly string[] = [
   'DEFAULT_RELEASE_DEADLINE_MS',
   'NamedError',
-  'Timeout',
+  'TimeoutLimitError',
   'airlock',
   'all',
   'allSettled',

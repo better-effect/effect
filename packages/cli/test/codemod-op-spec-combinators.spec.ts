@@ -92,7 +92,7 @@ const SITES: Readonly<Record<string, string>> = {
 };
 
 const CHECK = [
-  "import type { Deps, ErrorOf, Timeout } from '@better-effect/core';",
+  "import type { Deps, ErrorOf, TimeoutLimitError } from '@better-effect/core';",
   "import type { Bang, Boom } from './a.ts';",
   "import type { anyOf, combined, nested, provided, raced, settled, timed } from './a.ts';",
   '',
@@ -101,7 +101,7 @@ const CHECK = [
   '',
   'export const settledErrors: Same<ErrorOf<R<typeof settled>>, never> = true;',
   'export const settledDeps: Same<Deps<R<typeof settled>>, {}> = true;',
-  'export const timedErrors: Same<ErrorOf<R<typeof timed>>, Boom | Timeout> = true;',
+  'export const timedErrors: Same<ErrorOf<R<typeof timed>>, Boom | TimeoutLimitError> = true;',
   'export const timedDeps: Same<Deps<R<typeof timed>>, {}> = true;',
   'export const providedErrors: Same<ErrorOf<R<typeof provided>>, Boom> = true;',
   'export const providedDeps: Same<Deps<R<typeof provided>>, { b: string }> = true;',
@@ -110,7 +110,7 @@ const CHECK = [
   'export const racedErrors: Same<ErrorOf<R<typeof raced>>, Boom | Bang> = true;',
   'export const racedDeps: Same<Deps<R<typeof raced>>, { a: number; b: string; c: boolean }> = true;',
   'export const anyErrors: Same<ErrorOf<R<typeof anyOf>>, Boom | Bang> = true;',
-  'export const nestedErrors: Same<ErrorOf<R<typeof nested>>, Boom | Timeout> = true;',
+  'export const nestedErrors: Same<ErrorOf<R<typeof nested>>, Boom | TimeoutLimitError> = true;',
   'export const nestedDeps: Same<Deps<R<typeof nested>>, {}> = true;',
   '',
 ];

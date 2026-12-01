@@ -76,10 +76,10 @@ Scenario: a namespace import is rewritten at the member
 
 @rule:no-renamed-api @DL-123 @fix:code
 Scenario: other names in the same import are not touched
-  Given `import { Tagged, Timeout } from '@better-effect/core'` and `export const t = [Tagged, Timeout]`
+  Given `import { Tagged, op } from '@better-effect/core'` and `export const t = [Tagged, op]`
   When the rule runs
   Then it reports `renamedApi` at 1:10 and 2:19 only
-  And the fix gives `import { NamedError, Timeout }` and `[NamedError, Timeout]`
+  And the fix gives `import { NamedError, op }` and `[NamedError, op]`
 
 @rule:no-renamed-api @DL-123 @fix:code
 Scenario: a re-export from the core package is rewritten
@@ -102,10 +102,10 @@ Scenario: exceptional, the new name is already taken in the file
   And it offers no fix, so the source stays as written
 
 @rule:no-renamed-api @DL-123
-Scenario: the table holds the three DL-123 rows
+Scenario: the table holds the DL-123 rows and the DL-114 row
   Given the exported table RENAMED_API
-  Then it lists, in this order, Tagged to NamedError (value), TaggedError to NamedError (type) and TaggedConstructor to NamedErrorConstructor (type)
-  And every row has module `@better-effect/core` and decision `DL-123`
+  Then it lists, in this order, Tagged to NamedError (value), TaggedError to NamedError (type) TaggedConstructor to NamedErrorConstructor (type) and Timeout to TimeoutLimitError (value, DL-114, DL-144)
+  And every row has module `@better-effect/core`
 
 @rule:no-renamed-api @DL-123
 Scenario: the report text names both identifiers
@@ -213,14 +213,11 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[DL-123] other names in the same import are not touched',
-    code: lines(
-      `import { Tagged, Timeout } from '${CORE}';`,
-      'export const t = [Tagged, Timeout];',
-    ),
+    code: lines(`import { Tagged, op } from '${CORE}';`, 'export const t = [Tagged, op];'),
     errors: [value([1, 10]), value([2, 19])],
     output: lines(
-      `import { NamedError, Timeout } from '${CORE}';`,
-      'export const t = [NamedError, Timeout];',
+      `import { NamedError, op } from '${CORE}';`,
+      'export const t = [NamedError, op];',
     ),
   },
   {
@@ -263,15 +260,16 @@ runRuleCases(
 );
 
 describe('no-renamed-api table and text', () => {
-  it('[DL-123] the table holds the three DL-123 rows', () => {
+  it('[DL-123] the table holds the DL-123 rows and the DL-114 row', () => {
     expect(RENAMED_API.map((row) => [row.from, row.to, row.kind])).toEqual([
       ['Tagged', 'NamedError', 'value'],
       ['TaggedError', 'NamedError', 'type'],
       ['TaggedConstructor', 'NamedErrorConstructor', 'type'],
+      ['Timeout', 'TimeoutLimitError', 'value'],
     ]);
     for (const row of RENAMED_API) {
       expect(row.module).toBe(CORE);
-      expect(row.decision).toBe('DL-123');
+      expect(row.decision).toBe(row.from === 'Timeout' ? 'DL-114' : 'DL-123');
     }
   });
 

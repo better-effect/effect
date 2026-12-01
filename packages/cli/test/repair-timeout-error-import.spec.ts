@@ -15,7 +15,7 @@ Feature: cli/repair-timeout-error-import
   Scenario: the written spec names TimeoutLimitError and imports it (valid)
     When repair runs
     Then the written spec names `TimeoutLimitError` and no bare `Timeout`
-    And the core type imports of the file are exactly `Deps`, `ErrorOf` and `TimeoutLimitError`
+    And the core type imports of the file are exactly `Deps`, `ErrorOf`, `Op` and `TimeoutLimitError`
     And nothing remains and the exit code is 0
 
   Scenario: a second repair changes nothing (idempotent)
@@ -90,7 +90,7 @@ describe('cli/repair-timeout-error-import', () => {
     expect(text).toContain('op<{ errors:');
     expect(text).toContain('TimeoutLimitError');
     expect(text).not.toMatch(/\bTimeout\b/);
-    expect(typeImports(text)).toEqual(['Deps', 'ErrorOf', 'TimeoutLimitError']);
+    expect(typeImports(text)).toEqual(['Deps', 'ErrorOf', 'Op', 'TimeoutLimitError']);
     expect(result.remaining).toEqual([]);
     expect(result.exitCode).toBe(0);
   });

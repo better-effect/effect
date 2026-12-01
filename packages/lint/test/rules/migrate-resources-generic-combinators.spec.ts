@@ -1,7 +1,7 @@
 /*
 Feature: the op spec of a converted resource states the exact errors and deps of generic core combinators (T-1340)
   Source: ai-plans/bdd/lint/migrate-query-generic-combinators.feature.md. The query of a call is an op type built from
-  the query of its inner op(s): `settle` has no failures; `timeout` adds `Timeout`; `provide` drops the provided keys
+  the query of its inner op(s): `settle` has no failures; `timeout` adds `TimeoutLimitError`; `provide` drops the provided keys
   from the deps; `all`/`race`/`any` over a literal union the failures and intersect the deps; `map`/`tap`/`shield`
   keep the query of their op (nested too). Shapes the syntax cannot express fall back and keep their text. A callee is
   a core combinator when it is bound to an import of `@better-effect/core` (alias or namespace member); a name bound
@@ -80,9 +80,9 @@ const invalid: InvalidCase[] = [
     opOf('never', 'Deps<typeof x>'),
   ),
   rewrite(
-    'timeout adds Timeout to the failures of its op',
+    'timeout adds TimeoutLimitError to the failures of its op',
     'timeout(inner(1), 100)',
-    opOf('ErrorOf<ReturnType<typeof inner>> | Timeout', 'Deps<ReturnType<typeof inner>>'),
+    opOf('ErrorOf<ReturnType<typeof inner>> | TimeoutLimitError', 'Deps<ReturnType<typeof inner>>'),
   ),
   rewrite(
     'provide with an object literal drops the literal keys from the deps',
@@ -120,14 +120,14 @@ const invalid: InvalidCase[] = [
   rewrite(
     'map over timeout recurses into the synthesized op type',
     'map(timeout(x, 5), f)',
-    opOf('ErrorOf<typeof x> | Timeout', 'Deps<typeof x>'),
+    opOf('ErrorOf<typeof x> | TimeoutLimitError', 'Deps<typeof x>'),
   ),
   rewrite(
     'settle over a timeout of a call nests the op types',
     'settle(timeout(inner(1), 5))',
     opOf(
       'never',
-      `Deps<${opOf('ErrorOf<ReturnType<typeof inner>> | Timeout', 'Deps<ReturnType<typeof inner>>')}>`,
+      `Deps<${opOf('ErrorOf<ReturnType<typeof inner>> | TimeoutLimitError', 'Deps<ReturnType<typeof inner>>')}>`,
     ),
   ),
   rewrite('an aliased core import is a core combinator', 'm(x, f)', 'typeof x', [CORE, EFFECT]),

@@ -13,7 +13,7 @@ Message id and text (catalogue, "what is wrong. Fix: how"):
 Rule contract:
 - Judged: `class X extends NamedError(<literal>)` (declaration or class expression) where `NamedError` is imported from `@better-effect/core` (alias aware; kit failure-tag `taggedClasses`). The literal is a string literal or a template literal without substitutions. A `NamedError` of another library, a non-literal tag (`NamedError(name)`, a template with substitutions, a spread argument, a computed member read, no argument at all) and a class that only extends another judged class are not judged.
 - Only the `NamedError` argument counts. Members of the class body are not read: a legacy `_tag` member or a `name` member neither adds a second tag nor hides the `NamedError` one (a member that disagrees with the argument is the business of `no-name-class-mismatch`). A class that does not extend core `NamedError` is not judged, whatever `name` it declares. Reads such as `e.name === 'NotFound'` are never reports.
-- Reserved names (H7): a tag equal to a name that an error of the platform or of core already carries is reported on its first use, with `other` naming the owner. `platform`: `Error`, `EvalError`, `RangeError`, `ReferenceError`, `SyntaxError`, `TypeError`, `URIError`, `AggregateError` (the standard error classes) and `AbortError`, `TimeoutError` (the names of the reasons an aborted or timed-out signal carries). `@better-effect/core`: `Timeout` (the failure of `timeout`) and `AbandonedWork` (the defect of abandoned work). The match is exact and case-sensitive. Reserved names are not entered in the registry, so every class that uses one is reported.
+- Reserved names (H7): a tag equal to a name that an error of the platform or of core already carries is reported on its first use, with `other` naming the owner. `platform`: `Error`, `EvalError`, `RangeError`, `ReferenceError`, `SyntaxError`, `TypeError`, `URIError`, `AggregateError` (the standard error classes) and `AbortError`, `TimeoutError` (the names of the reasons an aborted or timed-out signal carries). `@better-effect/core`: `TimeoutLimitError` (the failure of `timeout`) and `AbandonedWork` (the defect of abandoned work). The match is exact and case-sensitive. Reserved names are not entered in the registry, so every class that uses one is reported.
 - Registration order: classes of a file are registered in source order, files in the order the process lints them. The first registered location of a tag is the owner; every later class with the same tag in the same registry key is reported, each with `other` pointing at the owner (three classes with one tag give two reports, both naming the first).
 - Re-linting a file (an editor re-run) first drops that file's previous entries, so a file never collides with its own earlier run and a renamed tag frees the old one.
 - Option `scope` (`'package' | 'workspace'`, default exported constant `DEFAULT_UNIQUE_TAG_SCOPE = 'package'`): the registry key is the directory of the nearest `package.json` above the file (`package`) or one key for everything (`workspace`). The lookup probes the directory tree and reads no file content (⚑ LB-20, a reading of S-lint-01); a file with no `package.json` above it shares the key of every other such file.
@@ -244,14 +244,14 @@ export class Aborted extends NamedError('AbortError')<{}> {}
 Scenario: H7, a tag equal to a core error name is reported on every use, naming core
   Given the source below
   When the rule runs
-  Then it reports `duplicateTag` at 2:38 covering "'Timeout'" with data `{ tag: 'Timeout', other: '@better-effect/core' }`
-  And it reports `duplicateTag` at 3:38 covering "'Timeout'" with data `{ tag: 'Timeout', other: '@better-effect/core' }`
+  Then it reports `duplicateTag` at 2:38 covering "'TimeoutLimitError'" with data `{ tag: 'TimeoutLimitError', other: '@better-effect/core' }`
+  And it reports `duplicateTag` at 3:38 covering "'TimeoutLimitError'" with data `{ tag: 'TimeoutLimitError', other: '@better-effect/core' }`
   And it reports `duplicateTag` at 4:39 covering "'AbandonedWork'" with data `{ tag: 'AbandonedWork', other: '@better-effect/core' }`
 ```
 ```ts
 import { NamedError } from '@better-effect/core';
-export class Slow extends NamedError('Timeout')<{ ms: number }> {}
-export class Late extends NamedError('Timeout')<{ ms: number }> {}
+export class Slow extends NamedError('TimeoutLimitError')<{ ms: number }> {}
+export class Late extends NamedError('TimeoutLimitError')<{ ms: number }> {}
 export class Stuck extends NamedError('AbandonedWork')<{}> {}
 ```
 
@@ -298,7 +298,7 @@ import { NamedError as Foreign } from 'some-other-library';
 export class Waited extends NamedError('TimeoutReached')<{}> {}
 export class Lower extends NamedError('typeerror')<{}> {}
 export class Wrapped extends NamedError('MyError')<{}> {}
-export class Alien extends Foreign('Timeout')<{}> {}
+export class Alien extends Foreign('TimeoutLimitError')<{}> {}
 ```
 
 ```gherkin
@@ -388,7 +388,7 @@ const valid: ValidCase[] = [
       "export class Waited extends NamedError('TimeoutReached')<{}> {}",
       "export class Lower extends NamedError('typeerror')<{}> {}",
       "export class Wrapped extends NamedError('MyError')<{}> {}",
-      "export class Alien extends Foreign('Timeout')<{}> {}",
+      "export class Alien extends Foreign('TimeoutLimitError')<{}> {}",
     ),
     filename: 'src/sample.ts',
   },
@@ -521,18 +521,18 @@ const invalid: InvalidCase[] = [
     name: '[no-duplicate-error-name] H7, a tag equal to a core error name is reported on every use, naming core',
     code: lines(
       "import { NamedError } from '@better-effect/core';",
-      "export class Slow extends NamedError('Timeout')<{ ms: number }> {}",
-      "export class Late extends NamedError('Timeout')<{ ms: number }> {}",
+      "export class Slow extends NamedError('TimeoutLimitError')<{ ms: number }> {}",
+      "export class Late extends NamedError('TimeoutLimitError')<{ ms: number }> {}",
       "export class Stuck extends NamedError('AbandonedWork')<{}> {}",
     ),
     filename: 'src/sample.ts',
     errors: [
       reportAt('duplicateTag', 2, 38, {
-        tag: 'Timeout',
+        tag: 'TimeoutLimitError',
         other: '@better-effect/core',
       }),
       reportAt('duplicateTag', 3, 38, {
-        tag: 'Timeout',
+        tag: 'TimeoutLimitError',
         other: '@better-effect/core',
       }),
       reportAt('duplicateTag', 4, 39, {

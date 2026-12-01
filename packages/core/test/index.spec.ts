@@ -4,7 +4,7 @@
 Source: T-148, rewritten by T-623 (phase 3, wave P3-A). No ledger rows. Driven by G2 5.1 (core row) minus the wave B items, REPLAN section 5 "core/index", `docs/architecture/phase2/core.examples.ts` (examples ex1 to ex6, re-stated for the phase 3 call shapes) and the PR 55 import shape.
 Tags used instead of `@B-...`: `@surface`, `@example:exN`, `@smoke`. Decisions: `@D-26` (flat named exports, `@core-A9` root `.` only; subpaths per package belong to the kit, DL-30), `@D-36` (types do not count), `@D-13` / DL-36 (Node 24 or newer, no polyfill), QG-01 (60 or fewer runtime exports), QG-08, CC-15 (named default constants), DL-27 (never throws, `runOrThrow` and `OpFailure` dropped), DL-29 (`fromPromise` dropped, `airlock` replaces it), DV-01. Flags: DV-10 and DV-11 names kept (`all` concurrent by default, `race` first to settle, `any` first success); D-02 `asResult` kept (beta); V-26 `DEFAULT_RELEASE_DEADLINE_MS` kept until the rename pass.
 Test support assumed (RED-SPEC): a manual clock, local fakes `Db`, `Payments`, `Conn`, a local op `decodeUser(row)` standing in for the schema package, a local identity wrapper `traced(name, op)` standing in for the tracing package, and a child-process helper that spawns `process.execPath`.
-The runtime name list (26, wave A plus `unwrap` from DL-62 plus `idempotent` from T-1324): DEFAULT_RELEASE_DEADLINE_MS, NamedError, Timeout, airlock, all, allSettled, any, asResult, err, idempotent, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unreachable, unwrap. (T-1525 adds unreachable, DL-122)
+The runtime name list (26, wave A plus `unwrap` from DL-62 plus `idempotent` from T-1324): DEFAULT_RELEASE_DEADLINE_MS, NamedError, TimeoutLimitError, airlock, all, allSettled, any, asResult, err, idempotent, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unreachable, unwrap. (T-1525 adds unreachable, DL-122)
 Left out on purpose (wave B, each unit extends this list in its own RED-SPEC): scope, yieldNow, liveOps, AbandonedWork, abandonAfter and the wave B `airlock` transient option. Removed for good: runOrThrow, OpFailure, fromPromise, TYPED_FAILURE_MESSAGE, and the internal START_SETTLE_TURNS.
 Every Then line about a run uses the outcome forms: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }`, `{ kind: 'aborted', reason }`; `run` never rejects.
 
@@ -20,7 +20,7 @@ Feature: core/index
   @surface @D-26 @core-A9 @QG-01 @phase3
   Scenario: the entry exports exactly the 26 runtime names
     When Object.keys of the namespace of "../src/index.ts" is read and sorted
-    Then it equals the sorted list: DEFAULT_RELEASE_DEADLINE_MS, NamedError, Timeout, airlock, all, allSettled, any, asResult, err, idempotent, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unwrap
+    Then it equals the sorted list: DEFAULT_RELEASE_DEADLINE_MS, NamedError, TimeoutLimitError, airlock, all, allSettled, any, asResult, err, idempotent, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unwrap
     And the list has length 26 and is at most 60 (QG-01)
 
   @surface @DL-27 @DL-29 @CF-02 @CF-03 @phase3
@@ -79,7 +79,7 @@ Feature: core/index
 
   @surface @D-36 @core-A12 @phase3
   Scenario: classes are real classes
-    Then Timeout and the result of NamedError("X") can be used with new, and instances are Error instances
+    Then TimeoutLimitError and the result of NamedError("X") can be used with new, and instances are Error instances
     And a NamedError subclass has name "X"
 
   @surface @D-36 @phase3
@@ -221,7 +221,7 @@ Feature: core/index
   Scenario: ex4 timeout is handled by tag with a fallback value
     Given loadUser(ids[0]) takes 5000 ms on the manual clock, honours its signal, and the deadline is 2000 ms
     When dashboard(ids) runs and the clock advances by 2000 ms
-    Then first is undefined (the Timeout handler returned undefined)
+    Then first is undefined (the TimeoutLimitError handler returned undefined)
     And the run ended only after the aborted loadUser had stopped
 
   @example:ex4 @D-04 @DL-15 @phase3
@@ -315,7 +315,7 @@ import { describe, expect, it } from '@rstest/core';
 import {
   DEFAULT_RELEASE_DEADLINE_MS,
   NamedError,
-  Timeout,
+  TimeoutLimitError,
   airlock,
   all,
   asResult,
@@ -339,7 +339,7 @@ const CHILD_TIMEOUT_MS = 30000;
 const WAVE_A_NAMES = [
   'DEFAULT_RELEASE_DEADLINE_MS',
   'NamedError',
-  'Timeout',
+  'TimeoutLimitError',
   'airlock',
   'all',
   'allSettled',
@@ -535,9 +535,9 @@ describe('core/index', () => {
   });
 
   it('[new] classes are real classes', () => {
-    const timeoutError = new Timeout({ ms: 5 });
+    const timeoutError = new TimeoutLimitError({ ms: 5 });
     expect(timeoutError).toBeInstanceOf(Error);
-    expect(timeoutError).toBeInstanceOf(Timeout);
+    expect(timeoutError).toBeInstanceOf(TimeoutLimitError);
     class X extends NamedError('X') {}
     const instance = new X();
     expect(instance).toBeInstanceOf(Error);
@@ -999,7 +999,7 @@ describe('core/index', () => {
             ),
           );
           const bounded = timeout(loadUser(ids[0] ?? '', firstDelay), 2000);
-          const guarded = recover(bounded, { Timeout: () => undefined });
+          const guarded = recover(bounded, { TimeoutLimitError: () => undefined });
           const first = await use(guarded);
           return { users, first };
         });

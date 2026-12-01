@@ -117,7 +117,7 @@ Feature: core/typetest
     And these are compile errors:
       | statement                                                            | why                                  |
       | recover(adminPage("42"), { Missing: () => 0 })                       | not a tag of the failures            |
-      | recover(adminPage("42"), { Forbidden: () => 0, Timeout: () => 0 })   | Timeout cannot occur here            |
+      | recover(adminPage("42"), { Forbidden: () => 0, TimeoutLimitError: () => 0 })   | TimeoutLimitError cannot occur here            |
       | use(recover(adminPage("42"), { Forbidden: () => 1, NotFound: () => 2 })) in an op that declares no errors | DbError still possible |
 
   @typetest:8 @D-36
@@ -165,10 +165,10 @@ Feature: core/typetest
     And use(allSettled([one, two])) in an op that declares no errors compiles
 
   @typetest:12 @D-03 @D-21 @D-11 @DL-25 @phase3
-  Scenario: timeout adds Timeout unless a fallback is given
-    Then timeout(loadUser("1"), 5000) has exactly Op<User, NotFound | DbError | Timeout, { db: Db }>
+  Scenario: timeout adds TimeoutLimitError unless a fallback is given
+    Then timeout(loadUser("1"), 5000) has exactly Op<User, NotFound | DbError | TimeoutLimitError, { db: Db }>
     And timeout(loadUser("1"), 5000, { orElse: () => undefined }) has exactly Op<User | undefined, NotFound | DbError, { db: Db }>
-    And recover(bare, { Timeout: (e) => ... }) gives e.ms the type number and removes Timeout again
+    And recover(bare, { TimeoutLimitError: (e) => ... }) gives e.ms the type number and removes TimeoutLimitError again
     And use(timeout(loadUser("1"), 5000)) in an op declaring only NotFound | DbError is a compile error
     And timeout(loadUser("1"), "5 seconds") is a compile error
     And the fallback is only accepted inside the trailing options object: timeout(loadUser("1"), 5000, () => undefined) is a compile error
@@ -198,16 +198,16 @@ Feature: core/typetest
   @typetest:14 @D-61
   Scenario: combinators nested inside use keep inference
     Given an op declaring NotFound | DbError with deps db
-    Then use(recover(timeout(loadUser("1"), 2000), { Timeout: () => undefined })) has value type exactly User | undefined
+    Then use(recover(timeout(loadUser("1"), 2000), { TimeoutLimitError: () => undefined })) has value type exactly User | undefined
     And use(timeout(loadUser("1"), 2000, { orElse: () => 1 })) has exactly User | number
     And use(map(all([loadUser("1"), loadUser("2")]), ([x, y]) => x.id + y.id)) has exactly string
-    And use(recover(race([loadUser("1"), timeout(loadUser("2"), 1)]), { Timeout: (e) => e.ms })) has exactly User | number
+    And use(recover(race([loadUser("1"), timeout(loadUser("2"), 1)]), { TimeoutLimitError: (e) => e.ms })) has exactly User | number
     And use(orElse(asResult(loadUser("1")), () => 1)) has exactly Result<User, NotFound | DbError> | number
     And use(shield(tap(provide(loadUser("1"), {}), () => {}))) has exactly User
     And use(orElse(loadUser("1"), async () => "later")) has exactly User | string
     And use(orElse(loadUser("1"), (cause) => { throw ... })) has exactly User and adds no deps and no failures
     And use(orElse(loadUser("1"), (e) => e.name === "NotFound" ? cachedOpNeedingCache : 0)) in a parent without cache is a compile error
-    And in an op that declares only db, use(settle(timeout(loadUser("1"), 1))) has exactly Result<User, NotFound | DbError | Timeout>
+    And in an op that declares only db, use(settle(timeout(loadUser("1"), 1))) has exactly Result<User, NotFound | DbError | TimeoutLimitError>
 
   @typetest:3 @DL-02 @QS-38 @phase3
   Scenario: use of a sub-op with an undeclared error or dep is a one-line type error that names it
@@ -223,8 +223,8 @@ Feature: core/typetest
     And recover(adminPage("42"), { Missing: () => 0 }) is a compile error naming "Missing"
 
   @typetest:12 @DL-25 @phase3
-  Scenario: timeout adds Timeout to the failures and the fallback form removes the need for it
-    Then use(timeout(loadUser("1"), 5000)) in an op declaring only NotFound | DbError is a compile error naming "Timeout"
+  Scenario: timeout adds TimeoutLimitError to the failures and the fallback form removes the need for it
+    Then use(timeout(loadUser("1"), 5000)) in an op declaring only NotFound | DbError is a compile error naming "TimeoutLimitError"
     And use(timeout(loadUser("1"), 5000, { orElse: () => undefined })) in the same op compiles and its value type is exactly User | undefined
 
   @typetest:0 @D-36
@@ -511,7 +511,7 @@ describe('core/typetest', () => {
   );
 
   it(
-    '[new] timeout adds Timeout unless a fallback is given',
+    '[new] timeout adds TimeoutLimitError unless a fallback is given',
     () => {
       expectRegionClean('timeout', 3);
     },
@@ -605,7 +605,7 @@ describe('core/typetest', () => {
   );
 
   it(
-    '[new] timeout adds Timeout to the failures and the fallback form removes the need for it',
+    '[new] timeout adds TimeoutLimitError to the failures and the fallback form removes the need for it',
     () => {
       expectRegionClean('timeout-failures', 1);
     },

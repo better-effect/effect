@@ -82,7 +82,7 @@ async function loadClass(): Promise<
 async function started<A, E>(target: Op<A, E>, ctx?: RunContext) {
   const pending = early(run(target, {}, ctx));
   await flushAll();
-  return pending;
+  return { pending };
 }
 
 describe('core/timeout-error', () => {
@@ -120,7 +120,9 @@ describe('core/timeout-error', () => {
   it('[DL-114] wire form', async () => {
     const TimeoutLimitError = await loadClass();
     const error = new TimeoutLimitError({ ms: 1500 });
-    expect(Reflect.apply(Reflect.get(error, 'toJSON'), error, [])).toEqual({
+    const toJSON: unknown = Reflect.get(error, 'toJSON');
+    expect(typeof toJSON).toBe('function');
+    expect(JSON.parse(JSON.stringify(error))).toEqual({
       name: 'TimeoutLimitError',
       ms: 1500,
     });
@@ -132,7 +134,7 @@ describe('core/timeout-error', () => {
     async () => {
       const TimeoutLimitError = await loadClass();
       const clock = manualClock();
-      const pending = await started(timeout(delayed(60_000, 'slow'), 20), {
+      const { pending } = await started(timeout(delayed(60_000, 'slow'), 20), {
         clock,
       });
       await clock.advance(20);
@@ -159,7 +161,7 @@ describe('core/timeout-error', () => {
           throw thrown;
         }
       });
-      const pending = await started(settle(timeout(watching, 50)), { clock });
+      const { pending } = await started(settle(timeout(watching, 50)), { clock });
       await clock.advance(50);
       await pending;
       expect(reasons[0]).toBeInstanceOf(TimeoutLimitError);
@@ -176,7 +178,7 @@ describe('core/timeout-error', () => {
       const recovered = recover(timeout(delayed(60_000, 'slow'), 20), {
         TimeoutLimitError: (error) => error.ms,
       });
-      const pending = await started(recovered, { clock });
+      const { pending } = await started(recovered, { clock });
       await clock.advance(20);
       expect(await pending).toEqual({ kind: 'ok', value: 20 });
     },

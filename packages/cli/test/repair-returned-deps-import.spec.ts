@@ -48,10 +48,10 @@ Feature: repair imports exactly the core type names a written op spec uses as ty
 
   @T-1388
   Scenario: a local value named like a core type, read only through `typeof`, is not imported (exceptional)
-    Given the file declares `const Timeout = (_error: Boom) => 'late'` and the site
-      `use(recover(deliver(target), { Boom: Timeout }))`
+    Given the file declares `const TimeoutLimitError = (_error: Boom) => 'late'` and the site
+      `use(recover(deliver(target), { Boom: TimeoutLimitError }))`
     When repair runs
-    Then the spec names `ReturnedDeps<ReturnType<typeof Timeout>>`, no import names `Timeout`
+    Then the spec names `ReturnedDeps<ReturnType<typeof TimeoutLimitError>>`, no import names `TimeoutLimitError`
     And there is no "Import declaration conflicts" diagnostic, nothing remains and the exit code is 0
 
 Unit tests are generated from this BDD description.
@@ -146,9 +146,9 @@ const INVALID = [
 const EXCEPTIONAL = [
   "import { op, recover } from '@better-effect/core';",
   ...SHARED,
-  "const Timeout = (_error: Boom) => 'late';",
+  "const TimeoutLimitError = (_error: Boom) => 'late';",
   'export const timed = (target: string) =>',
-  "  op('timed')(async ({ use }) => use(recover(deliver(target), { Boom: Timeout })));",
+  "  op('timed')(async ({ use }) => use(recover(deliver(target), { Boom: TimeoutLimitError })));",
   '',
 ].join('\n');
 
@@ -247,7 +247,7 @@ describe('repair imports the core type names a written op spec uses', () => {
 
   it('[T-1388] a local value named like a core type, read only through typeof, is not imported (exceptional)', async () => {
     const { result, text } = await exceptional();
-    expect(text).toContain('ReturnedDeps<ReturnType<typeof Timeout>>');
+    expect(text).toContain('ReturnedDeps<ReturnType<typeof TimeoutLimitError>>');
     expect(typeImports(text)).toEqual(['Deps', 'ErrorOf', 'ReturnedDeps']);
     expect(remainingMessages(result).join('\n')).not.toContain('Import declaration conflicts');
     expect(remainingMessages(result)).toEqual([]);

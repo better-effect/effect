@@ -67,13 +67,13 @@ Feature: core/idempotent
     Given a marked op
     When I wrap it with timeout(marked, 100)
     Then the result has idempotent equal to true
-    And its type is Op<A, E | Timeout, R> and Idempotent
+    And its type is Op<A, E | TimeoutLimitError, R> and Idempotent
 
   @DL-48
   Scenario: a marked op under timeout still times out as before
     Given a marked op that waits 60_000 ms on a manual clock
     When timeout(marked, 50) runs and the clock advances by 50 ms
-    Then the result is a failure whose error is a Timeout with ms 50
+    Then the result is a failure whose error is a TimeoutLimitError with ms 50
 
   @DL-48 @exceptional
   Scenario: a marked op under an invalid timeout still rejects
@@ -116,7 +116,7 @@ import type { Idempotent } from '../src/idempotent.ts';
 import { op } from '../src/op.ts';
 import { run } from '../src/run.ts';
 import { settle } from '../src/outcome.ts';
-import { Timeout } from '../src/named-error.ts';
+import { TimeoutLimitError } from '../src/named-error.ts';
 import { timeout } from '../src/timeout.ts';
 import { map, mapError, tap } from '../src/transform.ts';
 import type { Op, RunContext } from '../src/types.ts';
@@ -209,7 +209,7 @@ describe('core/idempotent', () => {
     const wrapped = timeout(idempotent(fetchRow), 100);
     expect(wrapped.idempotent).toBe(true);
     expectAssignable<Idempotent, typeof wrapped>();
-    expectAssignable<Op<number, Timeout>, typeof wrapped>();
+    expectAssignable<Op<number, TimeoutLimitError>, typeof wrapped>();
   });
 
   it('[DL-48] a marked op under timeout still times out as before', async () => {
@@ -227,8 +227,8 @@ describe('core/idempotent', () => {
     const result = outcome.kind === 'ok' ? outcome.value : undefined;
     expect(result?.kind).toBe('failure');
     const error = result?.kind === 'failure' ? result.error : undefined;
-    expect(error).toBeInstanceOf(Timeout);
-    expect(error instanceof Timeout ? error.ms : undefined).toBe(50);
+    expect(error).toBeInstanceOf(TimeoutLimitError);
+    expect(error instanceof TimeoutLimitError ? error.ms : undefined).toBe(50);
   });
 
   it('[DL-48] a marked op under an invalid timeout still rejects', async () => {

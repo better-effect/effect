@@ -1,8 +1,8 @@
 /*
 # core/timeout
 
-Source: T-139, rewritten by T-617 (phase 3, wave P3-A). Contract: docs/architecture/phase2/core.d.ts (`timeout`, `Timeout`), core.md S-core-06, S-core-44, S-core-45, S-core-46.
-Phase 3 rewrite (T-617): at the deadline the op's signal aborts and `timeout` WAITS until the op has stopped, then ends with `Timeout { ms }` or the `orElse` result (Effect parity, migration SP-04; CC-02 rule 3; DL-15 guarantee 3; DL-17; DV-06; QG-15; CF-06). Ledger rows B-Effect-coreconc01-02, -45 and -53 were re-based in the ledger to "returns at the deadline" (pre-propagation, D-03 / Q-API-core-06 premise); the scenarios below re-state them with the same row ids and the tag @phase3. Flags: D-03 `Timeout { ms }` typed failure kept; core-A18 RangeError for a negative or NaN limit (a misuse defect, reported by `run` as a defect outcome); core-A8 (late defect re-raise) is obsolete because nothing is abandoned. `run` never rejects (DL-27): the outcome forms are `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }`, `{ kind: 'aborted', reason }`. An op that ignores its signal keeps `timeout` pending; the bound for that lives in an enclosing `scope` with `abandonAfter` (wave B). Every scenario with such an op releases it through a gate it opens itself, so no spec can hang.
+Source: T-139, rewritten by T-617 (phase 3, wave P3-A). Contract: docs/architecture/phase2/core.d.ts (`timeout`, `TimeoutLimitError`), core.md S-core-06, S-core-44, S-core-45, S-core-46.
+Phase 3 rewrite (T-617): at the deadline the op's signal aborts and `timeout` WAITS until the op has stopped, then ends with `TimeoutLimitError { ms }` or the `orElse` result (Effect parity, migration SP-04; CC-02 rule 3; DL-15 guarantee 3; DL-17; DV-06; QG-15; CF-06). Ledger rows B-Effect-coreconc01-02, -45 and -53 were re-based in the ledger to "returns at the deadline" (pre-propagation, D-03 / Q-API-core-06 premise); the scenarios below re-state them with the same row ids and the tag @phase3. Flags: D-03 `TimeoutLimitError { ms }` typed failure kept; core-A18 RangeError for a negative or NaN limit (a misuse defect, reported by `run` as a defect outcome); core-A8 (late defect re-raise) is obsolete because nothing is abandoned. `run` never rejects (DL-27): the outcome forms are `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }`, `{ kind: 'aborted', reason }`. An op that ignores its signal keeps `timeout` pending; the bound for that lives in an enclosing `scope` with `abandonAfter` (wave B). Every scenario with such an op releases it through a gate it opens itself, so no spec can hang.
 Vocabulary: "neverOp" in a scenario below is an op that waits on its own signal and ends (rejecting with signal.reason) when that signal aborts; it is abort-aware, so `timeout` can finish. An op that does not look at its signal is always named "ignores its signal" and has a gate.
 Test support assumed (RED-SPEC): a manual clock implementing Clock (`advance(ms)`, `pending()` = number of timers not yet fired or cleared), a `deferred()`, a `gate()`, an unhandled-rejection probe (collects process-level `unhandledRejection` events), and a helper `watch(label)` op that records its own abort in a shared `log` array.
 
@@ -49,27 +49,27 @@ Feature: core/timeout
   # ------------------------------------------------------------ deadline first
 
   @B-Cause-coreconc01-06 @B-Effect-coreconc01-50 @upstream:Cause.test.ts:880 @upstream:Effect.test.ts:2434 @D-03 @D-11 @D-21 @phase3
-  Scenario: deadline passes first, no orElse: typed Timeout failure and the op is aborted
+  Scenario: deadline passes first, no orElse: typed TimeoutLimitError failure and the op is aborted
     Given a manual clock
     And "watch" is an op that waits on clock.sleep(60_000) with its own signal and records its abort reason
     When timeout(watch, 50) runs and the clock advances by 50 ms
-    Then the result is a failure outcome whose error is an instance of Timeout
-    And error.name is "Timeout" and error.ms is 50 and error instanceof Error is true
+    Then the result is a failure outcome whose error is an instance of TimeoutLimitError
+    And error.name is "TimeoutLimitError" and error.ms is 50 and error instanceof Error is true
     And error.message contains "50"
-    And the abort reason recorded by the op is a Timeout instance with ms 50
+    And the abort reason recorded by the op is a TimeoutLimitError instance with ms 50
     And clock.pending() is 0
 
   @B-Cause-coreconc01-06 @B-Effect-coreconc01-72 @upstream:Cause.test.ts:880 @D-03 @Q-C08-01
-  Scenario: the Timeout failure can be told apart from other failures by tag
+  Scenario: the TimeoutLimitError failure can be told apart from other failures by tag
     Given an op that can fail with "other" at 10 ms or time out at 20 ms
     When settle(timeout(op, 20)) runs once with a 10 ms failure and once with a 40 ms body
     Then the first outcome is { kind: "failure", error: "other" }
-    And the second outcome is a failure whose error has name "Timeout"
-    And JSON.stringify of the Timeout error equals {"name":"Timeout","ms":20}
+    And the second outcome is a failure whose error has name "TimeoutLimitError"
+    And JSON.stringify of the TimeoutLimitError error equals {"name":"TimeoutLimitError","ms":20}
 
   @B-Cause-coreconc01-06 @B-Effect-coreconc01-72 @D-03 @phase3
-  Scenario: the Timeout failure is a plain typed failure that recover can handle by tag
-    Given recover(timeout(slowOp, 20), { Timeout: (e) => e.ms }) with slowOp waiting 60_000 ms on the manual clock
+  Scenario: the TimeoutLimitError failure is a plain typed failure that recover can handle by tag
+    Given recover(timeout(slowOp, 20), { TimeoutLimitError: (e) => e.ms }) with slowOp waiting 60_000 ms on the manual clock
     When it runs and the clock advances by 20 ms
     Then the result is { kind: 'ok', value: 20 }
 
@@ -81,7 +81,7 @@ Feature: core/timeout
     When timeout(stubborn, 30) runs and the clock advances by 30 ms
     Then after ten event-loop turns the run is still pending
     When the test opens the gate
-    Then the result is { kind: 'failure', error: Timeout { ms: 30 } } and the value "late" was discarded
+    Then the result is { kind: 'failure', error: TimeoutLimitError { ms: 30 } } and the value "late" was discarded
 
   @B-Effect-coreconc01-02 @upstream:Effect.test.ts:106 @DL-15 @DV-06 @CC-02 @CF-06 @D-03 @phase3
   Scenario: timeout waits for the asynchronous abort cleanup of the op before it settles
@@ -91,48 +91,48 @@ Feature: core/timeout
     Then the run is still pending and "cleanup-done" is not yet recorded
     When the gate is opened
     Then "cleanup-done" is recorded before the run resolves
-    And the result is { kind: 'failure', error: Timeout { ms: 10 } }
+    And the result is { kind: 'failure', error: TimeoutLimitError { ms: 10 } }
     # the all and race parts of B-Effect-coreconc01-02 are covered in their own features
 
   @B-Effect-coreconc01-02 @CF-06 @D-03 @phase3
   Scenario: a late value of an op that was told to stop is discarded and nothing is left unhandled
     Given a gate, a manual clock and an op that ignores its signal, waits on the gate and returns ok "late"
     When timeout(op, 10) runs, the clock advances by 10 ms and then the gate opens
-    Then the result is { kind: 'failure', error: Timeout { ms: 10 } }
+    Then the result is { kind: 'failure', error: TimeoutLimitError { ms: 10 } }
     And the unhandled-rejection probe collected nothing
 
   @B-Effect-coreconc01-02 @CF-06 @DL-15 @D-03 @phase3
-  Scenario: an op that fails with its own typed failure after the deadline still ends as Timeout
+  Scenario: an op that fails with its own typed failure after the deadline still ends as TimeoutLimitError
     Given a gate, a manual clock and an op that ignores its signal, waits on the gate and then fails with "too late"
     When timeout(op, 10) runs, the clock advances by 10 ms and then the gate opens
-    Then the result is { kind: 'failure', error: Timeout { ms: 10 } }
+    Then the result is { kind: 'failure', error: TimeoutLimitError { ms: 10 } }
     # the deadline passed first: the late typed failure is discarded like a late value (Effect parity)
 
   @B-Effect-coreconc01-02 @CF-06 @DL-15 @QS-19 @D-03 @phase3
-  Scenario: a defect of an op that stops after the deadline is reported, with the Timeout kept as errors
-    # core-A8 (late defect re-raised as an unhandled rejection) is obsolete: nothing is abandoned any more; precedence defect > failure (DL-15, flagged: our proposal for the combination with Timeout)
+  Scenario: a defect of an op that stops after the deadline is reported, with the TimeoutLimitError kept as errors
+    # core-A8 (late defect re-raised as an unhandled rejection) is obsolete: nothing is abandoned any more; precedence defect > failure (DL-15, flagged: our proposal for the combination with TimeoutLimitError)
     Given a gate, a manual clock and an op that ignores its signal, waits on the gate and then throws Error("late-defect")
     When settle(timeout(op, 10)) runs, the clock advances by 10 ms and then the gate opens
     Then the outcome is { kind: 'defect', defect: that Error("late-defect") instance }
-    And errors holds one Timeout with ms 10
+    And errors holds one TimeoutLimitError with ms 10
     And the unhandled-rejection probe collected nothing
 
   @B-Effect-coreconc01-02 @CF-06 @D-03 @phase3
   Scenario: the abort rejection of a cooperative op is consumed by timeout and nothing is unhandled
     Given an op that waits on clock.sleep(60_000) with its signal
     When timeout(op, 10) runs and the clock advances by 10 ms
-    Then the result is the Timeout failure
+    Then the result is the TimeoutLimitError failure
     And the unhandled-rejection probe collected nothing
 
   @B-Effect-coreconc01-53 @upstream:Effect.test.ts:2469 @DL-15 @DV-06 @CF-06 @D-03 @Q-B-coreconc01-06 @Q-C08-01 @phase3
-  Scenario: timeout over a shielded op waits for the shielded source, then fails Timeout with the value discarded
+  Scenario: timeout over a shielded op waits for the shielded source, then fails TimeoutLimitError with the value discarded
     # ledger pre-propagation: the row was re-based to "settles at once at the deadline"
     Given a manual clock and a gate
     And "src" waits on the gate and returns ok "src-value"
     When timeout(shield(src), 10) runs and the clock advances by 10 ms
     Then the run is still pending (the shield hides the abort from src)
     When the gate is opened
-    Then the result is { kind: 'failure', error: Timeout { ms: 10 } }
+    Then the result is { kind: 'failure', error: TimeoutLimitError { ms: 10 } }
     And "src" has run to completion and its value "src-value" does not appear in the result
 
   # ------------------------------------------------------------ deadline 0
@@ -225,11 +225,11 @@ Feature: core/timeout
     Then the outcome is { kind: "defect", error: that same Error instance }
 
   @B-Effect-coreconc01-50 @upstream:Effect.test.ts:2434
-  Scenario: without orElse the source is aborted at the deadline and the result is the Timeout failure
+  Scenario: without orElse the source is aborted at the deadline and the result is the TimeoutLimitError failure
     Given a source that registers an abort listener and waits forever
     When timeout(source, 10) runs and the clock advances by 10 ms
     Then the abort listener ran exactly once
-    And the result is { kind: 'failure', error: Timeout { ms: 10 } }
+    And the result is { kind: 'failure', error: TimeoutLimitError { ms: 10 } }
 
   @B-Effect-coreconc01-45 @core-A8
   Scenario: orElse is called with no argument and this is undefined
@@ -245,17 +245,17 @@ Feature: core/timeout
     And fetchStub is a signal-aware async function that returns "chunk-1" and then waits until its signal aborts, recording the abort, and then rejects with signal.reason
     And read = airlock({ classify: (cause) => new NetFailed({ cause }) })((signal) => fetchStub(signal))
     When timeout(read, 50) runs and the clock advances by 50 ms
-    Then the result is a failure with error.name "Timeout" and ms 50 (not a NetFailed)
-    And fetchStub saw its signal abort and the signal's reason is a Timeout with ms 50
+    Then the result is a failure with error.name "TimeoutLimitError" and ms 50 (not a NetFailed)
+    And fetchStub saw its signal abort and the signal's reason is a TimeoutLimitError with ms 50
     And the unhandled-rejection probe collected nothing
     # no real waiting: the manual clock controls the deadline; the row says about 50 ms of real time, the fake clock version is the same behaviour
 
   @B-HttpClient-http01-20 @D-03 @DL-29 @CF-06 @phase3
-  Scenario: a send that never answers but honours the signal ends as Timeout { ms: 5000 } with the fetch signal aborted
+  Scenario: a send that never answers but honours the signal ends as TimeoutLimitError { ms: 5000 } with the fetch signal aborted
     Given a manual clock and send = airlock({ classify })((signal) => new Promise((resolve, reject) => { signal.addEventListener("abort", () => reject(signal.reason)) }))
     And a recorded copy of the signal that reached the send
     When settle(timeout(send, 5_000)) runs and the clock advances by 5_000 ms
-    Then the outcome is { kind: "failure", error: Timeout { ms: 5000 } } and not a classified network error
+    Then the outcome is { kind: "failure", error: TimeoutLimitError { ms: 5000 } } and not a classified network error
     And the signal that reached the send is aborted
 
   @B-HttpClient-http01-20 @DL-15 @DV-06 @CF-06 @phase3
@@ -264,7 +264,7 @@ Feature: core/timeout
     When timeout(send, 5_000) runs and the clock advances by 5_000 ms
     Then the run is still pending after ten event-loop turns
     When the test opens the gate
-    Then the result is { kind: 'failure', error: Timeout { ms: 5000 } }
+    Then the result is { kind: 'failure', error: TimeoutLimitError { ms: 5000 } }
     # an airlock waits for the call, then ends aborted; timeout then reports the deadline
 
   # ------------------------------------------------------------ stack safety
@@ -329,22 +329,22 @@ Feature: core/timeout
     When timeout(neverOp, 10) runs and 50 ms of real time pass
     Then the run is still pending
     When the manual clock advances by 10 ms
-    Then the run resolves with the Timeout failure
+    Then the run resolves with the TimeoutLimitError failure
 
   @B-Effect-coreconc01-45 @D-03
-  Scenario: Timeout error carries the configured ms and a readable message
-    Given a new Timeout({ ms: 250 })
-    Then name is "Timeout" and name is "Timeout" and ms is 250 and message mentions 250
+  Scenario: TimeoutLimitError error carries the configured ms and a readable message
+    Given a new TimeoutLimitError({ ms: 250 })
+    Then name is "TimeoutLimitError" and name is "TimeoutLimitError" and ms is 250 and message mentions 250
     And it is an instance of Error
 
   @B-Effect-coreconc01-45 @DL-15 @DV-06 @CF-06 @phase3
-  Scenario: caller abort while the aborted op is still stopping ends aborted, not Timeout
+  Scenario: caller abort while the aborted op is still stopping ends aborted, not TimeoutLimitError
     Given a gate, a manual clock, a controller and an op that waits on its signal and then awaits the gate in "finally"
     When timeout(op, 10) runs with the controller's signal, the clock advances by 10 ms and then the controller aborts with "halt"
     Then the run is still pending (the op has not stopped)
     When the gate opens
     Then the run resolves { kind: 'aborted', reason: "halt" }
-    And errors holds the Timeout with ms 10
+    And errors holds the TimeoutLimitError with ms 10
     # flagged: our proposal for a caller abort that arrives after the deadline (precedence abort is lowest, DL-15, but the caller's request wins as the reason)
 
   @B-Effect-coreconc01-46 @DL-25 @phase3
@@ -364,7 +364,7 @@ import { provide } from '../src/provide.ts';
 import { recover } from '../src/recover.ts';
 import { run } from '../src/run.ts';
 import { shield } from '../src/shield.ts';
-import { NamedError, Timeout } from '../src/named-error.ts';
+import { NamedError, TimeoutLimitError } from '../src/named-error.ts';
 import { timeout } from '../src/timeout.ts';
 import { map } from '../src/transform.ts';
 import type { Result } from '../src/result.ts';
@@ -467,12 +467,12 @@ function stoppingOnGate(gate: Deferred<undefined>): Op<void> {
 function expectTimeout(outcome: Result<unknown, unknown>, ms: number): void {
   expect(outcome.kind).toBe('failure');
   if (outcome.kind !== 'failure') return;
-  expect(outcome.error).toBeInstanceOf(Timeout);
-  expect(outcome.error).toMatchObject({ name: 'Timeout', ms });
+  expect(outcome.error).toBeInstanceOf(TimeoutLimitError);
+  expect(outcome.error).toMatchObject({ name: 'TimeoutLimitError', ms });
 }
 
 function timeoutMs(value: unknown): number | undefined {
-  return value instanceof Timeout ? value.ms : undefined;
+  return value instanceof TimeoutLimitError ? value.ms : undefined;
 }
 
 describe('core/timeout', () => {
@@ -521,7 +521,7 @@ describe('core/timeout', () => {
   // ------------------------------------------------------------------ deadline first
 
   it(
-    '[B-Cause-coreconc01-06] deadline passes first, no orElse: typed Timeout failure and the op is aborted',
+    '[B-Cause-coreconc01-06] deadline passes first, no orElse: typed TimeoutLimitError failure and the op is aborted',
     async () => {
       const clock = manualClock();
       const reasons: unknown[] = [];
@@ -533,7 +533,7 @@ describe('core/timeout', () => {
       expect(error).toBeInstanceOf(Error);
       expect(error instanceof Error ? error.message : '').toContain('50');
       expect(reasons).toHaveLength(1);
-      expect(reasons[0]).toBeInstanceOf(Timeout);
+      expect(reasons[0]).toBeInstanceOf(TimeoutLimitError);
       expect(timeoutMs(reasons[0])).toBe(50);
       expect(clock.pending()).toBe(0);
     },
@@ -541,7 +541,7 @@ describe('core/timeout', () => {
   );
 
   it(
-    '[B-Cause-coreconc01-06] the Timeout failure can be told apart from other failures by tag',
+    '[B-Cause-coreconc01-06] the TimeoutLimitError failure can be told apart from other failures by tag',
     async () => {
       const clock = manualClock();
       const fastFailure = await started(timeout(failAfter(10, 'other'), 20), {
@@ -562,17 +562,17 @@ describe('core/timeout', () => {
       if (settled.kind !== 'ok') return;
       expectTimeout(settled.value, 20);
       const error = settled.value.kind === 'failure' ? settled.value.error : undefined;
-      expect(JSON.stringify(error)).toBe('{"name":"Timeout","ms":20}');
+      expect(JSON.stringify(error)).toBe('{"name":"TimeoutLimitError","ms":20}');
     },
     SPEC_TIMEOUT_MS,
   );
 
   it(
-    '[B-Cause-coreconc01-06] the Timeout failure is a plain typed failure that recover can handle by tag',
+    '[B-Cause-coreconc01-06] the TimeoutLimitError failure is a plain typed failure that recover can handle by tag',
     async () => {
       const clock = manualClock();
       const recovered = recover(timeout(delayed(60_000, 'slow'), 20), {
-        Timeout: (error) => error.ms,
+        TimeoutLimitError: (error) => error.ms,
       });
       const { pending } = await started(recovered, { clock });
       await clock.advance(20);
@@ -655,7 +655,7 @@ describe('core/timeout', () => {
   );
 
   it(
-    '[B-Effect-coreconc01-02] an op that fails with its own typed failure after the deadline still ends as Timeout',
+    '[B-Effect-coreconc01-02] an op that fails with its own typed failure after the deadline still ends as TimeoutLimitError',
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock();
@@ -673,7 +673,7 @@ describe('core/timeout', () => {
   );
 
   it(
-    '[B-Effect-coreconc01-02] a defect of an op that stops after the deadline is reported, with the Timeout kept as errors',
+    '[B-Effect-coreconc01-02] a defect of an op that stops after the deadline is reported, with the TimeoutLimitError kept as errors',
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock();
@@ -695,7 +695,7 @@ describe('core/timeout', () => {
           expect(defectOf(outer.value)).toBe(late);
           const errors = suppressedOf(outer.value);
           expect(errors).toHaveLength(1);
-          expect(errors?.[0]).toBeInstanceOf(Timeout);
+          expect(errors?.[0]).toBeInstanceOf(TimeoutLimitError);
           expect(timeoutMs(errors?.[0])).toBe(10);
         });
         expect(seen).toEqual([]);
@@ -721,7 +721,7 @@ describe('core/timeout', () => {
   );
 
   it(
-    '[B-Effect-coreconc01-53] timeout over a shielded op waits for the shielded source, then fails Timeout with the value discarded',
+    '[B-Effect-coreconc01-53] timeout over a shielded op waits for the shielded source, then fails TimeoutLimitError with the value discarded',
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock();
@@ -1020,7 +1020,7 @@ describe('core/timeout', () => {
   );
 
   it(
-    '[B-Effect-coreconc01-50] without orElse the source is aborted at the deadline and the result is the Timeout failure',
+    '[B-Effect-coreconc01-50] without orElse the source is aborted at the deadline and the result is the TimeoutLimitError failure',
     async () => {
       const clock = manualClock();
       let listenerRuns = 0;
@@ -1092,7 +1092,7 @@ describe('core/timeout', () => {
       });
       expect(seen.chunk).toBe('chunk-1');
       expect(seen.aborted).toBe(true);
-      expect(seen.reason).toBeInstanceOf(Timeout);
+      expect(seen.reason).toBeInstanceOf(TimeoutLimitError);
       expect(timeoutMs(seen.reason)).toBe(50);
       expect(seenUnhandled).toEqual([]);
     },
@@ -1100,7 +1100,7 @@ describe('core/timeout', () => {
   );
 
   it(
-    '[B-HttpClient-http01-20] a send that never answers but honours the signal ends as Timeout { ms: 5000 } with the fetch signal aborted',
+    '[B-HttpClient-http01-20] a send that never answers but honours the signal ends as TimeoutLimitError { ms: 5000 } with the fetch signal aborted',
     async () => {
       const clock = manualClock();
       let reached: AbortSignal | undefined;
@@ -1198,7 +1198,7 @@ describe('core/timeout', () => {
         bodyCalls += 1;
         return Promise.resolve(1);
       });
-      let built: Op<number, Timeout> | undefined;
+      let built: Op<number, TimeoutLimitError> | undefined;
       expect(() => {
         built = timeout(body, ms);
       }).not.toThrow();
@@ -1280,11 +1280,11 @@ describe('core/timeout', () => {
   );
 
   it(
-    '[B-Effect-coreconc01-45] Timeout error carries the configured ms and a readable message',
+    '[B-Effect-coreconc01-45] TimeoutLimitError error carries the configured ms and a readable message',
     async () => {
-      const made = new Timeout({ ms: 250 });
-      expect(made.name).toBe('Timeout');
-      expect(made.name).toBe('Timeout');
+      const made = new TimeoutLimitError({ ms: 250 });
+      expect(made.name).toBe('TimeoutLimitError');
+      expect(made.name).toBe('TimeoutLimitError');
       expect(made.ms).toBe(250);
       expect(made.message).toContain('250');
       expect(made).toBeInstanceOf(Error);
@@ -1300,7 +1300,7 @@ describe('core/timeout', () => {
   );
 
   it(
-    '[B-Effect-coreconc01-45] caller abort while the aborted op is still stopping ends aborted, not Timeout',
+    '[B-Effect-coreconc01-45] caller abort while the aborted op is still stopping ends aborted, not TimeoutLimitError',
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock();
@@ -1321,7 +1321,7 @@ describe('core/timeout', () => {
         expect(reasonOf(outer.value)).toBe('halt');
         const errors = suppressedOf(outer.value);
         expect(errors).toHaveLength(1);
-        expect(errors?.[0]).toBeInstanceOf(Timeout);
+        expect(errors?.[0]).toBeInstanceOf(TimeoutLimitError);
         expect(timeoutMs(errors?.[0])).toBe(10);
       });
     },
