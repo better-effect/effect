@@ -2,7 +2,7 @@ import type { ESTree, Fixer, Node } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { defineYagniRule } from '../kit/create-rule.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import type { EffectBinding, EffectMember } from '../kit/effect-bindings.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
@@ -18,8 +18,25 @@ import {
   isProvenFailure,
 } from './migrate-tagged-error/reads.ts';
 import type { FailureScope } from './migrate-tagged-error/reads.ts';
+import {
+  closingInsertion,
+  EMPTY_UNIVERSE,
+  tagUniverse,
+} from './migrate-tagged-error/switch-default.ts';
+import type { TagUniverse } from './migrate-tagged-error/switch-default.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
+
+/** Options of `migrate-tagged-error`. */
+export interface MigrateTaggedErrorOptions {
+  /** Close a rewritten tag switch that covers every failure class of its union with `default: return x satisfies never;` (T-1598). */
+  readonly closeTagSwitch: boolean;
+}
+
+/** Default options: the rule alone leaves a switch as it is. */
+export const DEFAULT_MIGRATE_TAGGED_ERROR_OPTIONS: MigrateTaggedErrorOptions = {
+  closeTagSwitch: false,
+};
 
 function resolve(node: unknown, bindings: Bindings): EffectMember | undefined {
   if (!isRecord(node)) return undefined;
@@ -78,17 +95,30 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
   meta: {
     type: 'problem',
     fixable: 'code',
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: { closeTagSwitch: { type: 'boolean' } },
+        additionalProperties: false,
+      },
+    ],
     docs: {
       description: 'Replace Effect tagged error and data classes with Tagged and plain classes.',
       url: guideUrl('tagged-errors'),
     },
     messages: messagesOf('migrate-tagged-error'),
   },
-  defaultOptions: [],
+  defaultOptions: [DEFAULT_MIGRATE_TAGGED_ERROR_OPTIONS],
   createOnce: (context) => {
+    let closeTagSwitch = false;
+    let universe: TagUniverse = EMPTY_UNIVERSE;
     let bindings: Bindings = new Map();
-    let scope: FailureScope = { classes: new Set(), types: new Set(), bindings, names: new Map() };
+    let scope: FailureScope = {
+      classes: new Set(),
+      types: new Set(),
+      bindings,
+      names: new Map(),
+    };
     const replaceRange = (
       node: Node,
       messageId: string,
@@ -123,7 +153,10 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
       const tag =
         Array.isArray(args) && args.length === 1 && isRecord(args[0]) ? args[0] : undefined;
       if (tag === undefined) {
-        context.report({ node: asNode(superClass), messageId: 'fallbackDataFields' });
+        context.report({
+          node: asNode(superClass),
+          messageId: 'fallbackDataFields',
+        });
         return;
       }
       plainClass(klass, superClass, context.sourceCode.getText(asNode(tag)), 'autoTaggedClass');
@@ -143,7 +176,10 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
       } else if (isDataMember(used, 'TaggedClass')) {
         visitTaggedClass(klass, superClass);
       } else if (isSchemaTaggedError(callee, bindings)) {
-        context.report({ node: asNode(superClass), messageId: 'fallbackSchemaError' });
+        context.report({
+          node: asNode(superClass),
+          messageId: 'fallbackSchemaError',
+        });
       }
     };
     const visitBareHeritage = (klass: NodeRecord, superClass: NodeRecord): void => {
@@ -155,7 +191,10 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
       if (!isDataMember(used, 'Error')) return;
       const name = tagName(klass);
       if (name === undefined) {
-        context.report({ node: asNode(superClass), messageId: 'fallbackAnonymous' });
+        context.report({
+          node: asNode(superClass),
+          messageId: 'fallbackAnonymous',
+        });
         return;
       }
       const [start, end] = rangeOf(superClass);
@@ -175,6 +214,12 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
       else visitBareHeritage(klass, superClass);
     };
     return {
+      before(): void {
+        const [options] = readOptions<readonly [MigrateTaggedErrorOptions]>(context, [
+          DEFAULT_MIGRATE_TAGGED_ERROR_OPTIONS,
+        ]);
+        closeTagSwitch = options.closeTagSwitch;
+      },
       Program(program: Node): void {
         bindings = collectBindingsWithGlobals(
           context.sourceCode,
@@ -182,7 +227,13 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
         );
         const names = coreNames(program);
         const classes = failureClassNames(program, bindings, names);
-        scope = { classes, types: failureTypeNames(program, classes), bindings, names };
+        scope = {
+          classes,
+          types: failureTypeNames(program, classes),
+          bindings,
+          names,
+        };
+        universe = tagUniverse(program, classes);
       },
       MemberExpression(node: Node): void {
         const member = asRecord(node);
@@ -190,7 +241,21 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
         if (!isRecord(property) || !isTagKey(property, member['computed'])) return;
         if (!isComparedRead(member) || !isProvenFailure(member['object'], scope)) return;
         const [start, end, text] = renameTagRead(context.sourceCode.text, member, property);
-        replaceRange(asNode(property), 'autoErrorTagRead', start, end, text);
+        const close = closeTagSwitch
+          ? closingInsertion(member, universe, context.sourceCode.text)
+          : undefined;
+        if (close === undefined) {
+          replaceRange(asNode(property), 'autoErrorTagRead', start, end, text);
+          return;
+        }
+        context.report({
+          node: asNode(property),
+          messageId: 'autoErrorTagRead',
+          fix: (fixer: Fixer) => [
+            fixer.replaceTextRange([start, end], text),
+            fixer.insertTextAfterRange([close[0], close[0]], close[1]),
+          ],
+        });
       },
       CallExpression(node: Node): void {
         const call = asRecord(node);

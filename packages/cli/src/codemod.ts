@@ -68,11 +68,16 @@ export function hintRuleOptions(
   };
   for (const [file, hints] of scanImporters(sources)) {
     if (hints.providedDepsExports.length > 0) {
-      entry(file)[SERVICES_RULE] = { providedDepsExports: hints.providedDepsExports };
+      entry(file)[SERVICES_RULE] = {
+        providedDepsExports: hints.providedDepsExports,
+      };
     }
   }
   for (const [file, plainDepsImports] of scanPlainDepsImports(sources)) {
-    entry(file)[SERVICES_RULE] = { ...entry(file)[SERVICES_RULE], plainDepsImports };
+    entry(file)[SERVICES_RULE] = {
+      ...entry(file)[SERVICES_RULE],
+      plainDepsImports,
+    };
   }
   for (const [file, found] of scanServiceImports(sources)) {
     entry(file)[SERVICES_RULE] = {
@@ -85,7 +90,10 @@ export function hintRuleOptions(
   }
   const clockRuntime = scanClockRuntimeFactories(sources);
   for (const [file, names] of clockRuntime.exports) {
-    entry(file)[SERVICES_RULE] = { ...entry(file)[SERVICES_RULE], clockRuntimeExports: names };
+    entry(file)[SERVICES_RULE] = {
+      ...entry(file)[SERVICES_RULE],
+      clockRuntimeExports: names,
+    };
   }
   for (const [file, names] of clockRuntime.imports) {
     entry(file)[TIME_RULE] = { runtimeFactoryImports: names };
@@ -262,6 +270,11 @@ function draftOf(file: string, message: Linter.LintMessage, key?: string): SiteD
   };
 }
 
+/** Options the codemod gives a rule when the caller gives none: a rewritten tag switch is closed with an exhaustive default (T-1598). */
+const DEFAULT_RULE_OPTIONS: Readonly<Record<string, unknown>> = {
+  'migrate-tagged-error': { closeTagSwitch: true },
+};
+
 function buildRules(
   plugin: ESLint.Plugin,
   ruleOptions: Readonly<Record<string, unknown>>,
@@ -269,7 +282,7 @@ function buildRules(
   const rules: Linter.RulesRecord = {};
   for (const name of Object.keys(plugin.rules ?? {})) {
     if (!name.startsWith(MIGRATE_PREFIX)) continue;
-    const options = ruleOptions[name];
+    const options = ruleOptions[name] ?? DEFAULT_RULE_OPTIONS[name];
     rules[`${PLUGIN_NAMESPACE}/${name}`] = options === undefined ? 'error' : ['error', options];
   }
   return rules;
