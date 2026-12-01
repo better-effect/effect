@@ -93,7 +93,7 @@ export default defineConfig([
   // Tagged itself, the test assertion error, the CLI and repo scripts define plain Error subclasses.
   {
     files: [
-      'packages/core/src/tagged.ts',
+      'packages/core/src/named-error.ts',
       'packages/test/src/expect.ts',
       'packages/cli/src/**',
       'tools/scripts/**',

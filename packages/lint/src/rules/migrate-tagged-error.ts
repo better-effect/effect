@@ -76,7 +76,8 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
     fixable: 'code',
     schema: [],
     docs: {
-      description: 'Replace Effect tagged error and data classes with NamedError and plain classes.',
+      description:
+        'Replace Effect tagged error and data classes with NamedError and plain classes.',
       url: guideUrl('tagged-errors'),
     },
     messages: messagesOf('migrate-tagged-error'),

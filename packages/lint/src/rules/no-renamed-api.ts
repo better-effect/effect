@@ -102,6 +102,34 @@ export const noRenamedApiRule: YagniRule = defineYagniRule({
       }
     };
 
+    const checkReExport = (statement: NodeRecord, source: string): void => {
+      for (const specifier of specifiersOf(statement)) {
+        const local = specifier['local'];
+        const row = rowFor(source, nameOf(local));
+        if (row !== undefined && isRecord(local)) report(local, row, true);
+      }
+    };
+
+    const checkImport = (
+      statement: NodeRecord,
+      source: string,
+      moduleScope: Scope | undefined,
+      fixableFor: (row: RenamedApi) => boolean,
+    ): void => {
+      for (const specifier of specifiersOf(statement)) {
+        if (specifier['type'] === 'ImportNamespaceSpecifier') {
+          const namespace = nameOf(specifier['local']);
+          if (namespace !== undefined) checkNamespace(namespace, moduleScope, source, fixableFor);
+          continue;
+        }
+        const row =
+          specifier['type'] === 'ImportSpecifier'
+            ? rowFor(source, nameOf(specifier['imported']))
+            : undefined;
+        if (row !== undefined) checkNamedImport(specifier, row, fixableFor(row), moduleScope);
+      }
+    };
+
     return {
       Program(program: Node): void {
         const declared = declaredNames(context.sourceCode);
@@ -112,26 +140,9 @@ export const noRenamedApiRule: YagniRule = defineYagniRule({
         for (const statement of statementsOf(program)) {
           const source = sourceOf(statement);
           if (source === undefined || !RENAMED_API.some((row) => row.module === source)) continue;
-          if (statement['type'] === 'ExportNamedDeclaration') {
-            for (const specifier of specifiersOf(statement)) {
-              const local = specifier['local'];
-              const row = rowFor(source, nameOf(local));
-              if (row !== undefined && isRecord(local)) report(local, row, true);
-            }
-            continue;
-          }
-          if (statement['type'] !== 'ImportDeclaration') continue;
-          for (const specifier of specifiersOf(statement)) {
-            if (specifier['type'] === 'ImportNamespaceSpecifier') {
-              const namespace = nameOf(specifier['local']);
-              if (namespace !== undefined) {
-                checkNamespace(namespace, moduleScope, source, fixableFor);
-              }
-              continue;
-            }
-            if (specifier['type'] !== 'ImportSpecifier') continue;
-            const row = rowFor(source, nameOf(specifier['imported']));
-            if (row !== undefined) checkNamedImport(specifier, row, fixableFor(row), moduleScope);
+          if (statement['type'] === 'ExportNamedDeclaration') checkReExport(statement, source);
+          else if (statement['type'] === 'ImportDeclaration') {
+            checkImport(statement, source, moduleScope, fixableFor);
           }
         }
       },

@@ -52,7 +52,8 @@ export const noTagClassMismatchRule: YagniRule = defineYagniRule({
       },
     ],
     docs: {
-      description: 'Require failure classes to extend NamedError with a tag equal to the class name.',
+      description:
+        'Require failure classes to extend NamedError with a tag equal to the class name.',
     },
     messages: messagesOf('no-tag-class-mismatch'),
   },

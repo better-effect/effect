@@ -867,7 +867,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'Rewrite it to `NamedError(name)`',
       ],
       renameTag: [
-        'The string given to `Tagged` differs from the class name',
+        'The string given to `NamedError` differs from the class name',
         'Replace the string with the class name',
       ],
       extendTagged: [
