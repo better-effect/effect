@@ -17,10 +17,17 @@ async function readOr(ports: Ports, path: string, fallback: string): Promise<str
 }
 
 const TEST_FILE = /(?:\.(?:test|spec)\.[cm]?[jt]sx?$)|(?:(?:^|\/)(?:test|tests|__tests__)\/)/;
-const BETTER_EFFECT_IMPORT =
-  /(?:from|import)\s*\(?\s*['"]((?:@better-effect\/|zod(?=['"/]))[^'"]*)['"]/g;
+const TRACKED_IMPORT =
+  /(?:from|import|require)\s*\(?\s*['"]((?:@better-effect\/|zod(?=['"/]))[^'"]*)['"]/g;
+const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//g;
+const LINE_COMMENT = /(?<![:'"\\])\/\/[^\n]*/g;
 
-/** Every `@better-effect/*` specifier in the given files; `production` is false when only test files use it. */
+/** Source text without block and line comments, so a quoted package name in a comment is not an import. */
+function withoutComments(text: string): string {
+  return text.replace(BLOCK_COMMENT, '').replace(LINE_COMMENT, '');
+}
+
+/** Every `@better-effect/*` and `zod` specifier (import, export-from or `require`) in the given files, comments ignored; `production` is false when only test files use it. */
 export async function usedImports(
   cwd: string,
   files: readonly string[],
@@ -29,7 +36,7 @@ export async function usedImports(
   const production = new Map<string, boolean>();
   for (const file of files) {
     const text = await readOr(ports, join(cwd, file), '');
-    for (const match of text.matchAll(BETTER_EFFECT_IMPORT)) {
+    for (const match of withoutComments(text).matchAll(TRACKED_IMPORT)) {
       const specifier = match[1];
       if (specifier === undefined) continue;
       production.set(specifier, (production.get(specifier) ?? false) || !TEST_FILE.test(file));

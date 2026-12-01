@@ -27,7 +27,7 @@ export type DepSource =
   | { readonly kind: 'registry' }
   | { readonly kind: 'tarballs'; readonly dir: string; readonly files: readonly string[] };
 
-/** One import of a better-effect package in migrated code; `production` is false when only test files import it. */
+/** One import of a tracked package (a `@better-effect/*` package or `zod`) in migrated code; `production` is false when only test files import it. */
 export interface UsedImport {
   /** Module specifier, for example `@better-effect/core` or `@better-effect/kit/testing`. */
   readonly specifier: string;
@@ -42,6 +42,8 @@ export interface DependencyPlan {
   readonly install: boolean;
   /** Effect packages kept because migrated code still imports them (fallback residue); absent when none. */
   readonly kept?: readonly string[];
+  /** Notes for the report (for example an existing zod below v4); absent when none. */
+  readonly notes?: readonly string[];
 }
 
 /** Result of applying a plan. */
@@ -189,16 +191,42 @@ function additionChanges(
   ];
 }
 
-/** Adds `zod` when migrated code imports it and the manifest declares it nowhere (dependencies, devDependencies or peerDependencies). */
-function planZod(project: ProjectInfo, usedImports: readonly UsedImport[]): DependencyChange[] {
+const ZOD_DECLARING_FIELDS = [
+  'dependencies',
+  'devDependencies',
+  'peerDependencies',
+  'optionalDependencies',
+] as const;
+
+/** Major version of a plain semver spec (`^3.23.0`, `~3.1`, `3.x`); undefined for tags, ranges and protocols such as `catalog:`. */
+function majorOf(spec: string): number | undefined {
+  const match = /^[\^~=v]*(\d+)(?:\.|$)/.exec(spec.trim());
+  return match?.[1] === undefined ? undefined : Number(match[1]);
+}
+
+/** Adds `zod` when migrated code imports it and the manifest declares it nowhere; keeps an existing entry but notes when it is below v4. */
+function planZod(
+  project: ProjectInfo,
+  usedImports: readonly UsedImport[],
+): { readonly changes: DependencyChange[]; readonly notes: string[] } {
   const zodImports = usedImports.filter((used) => isZodSpecifier(used.specifier));
-  if (zodImports.length === 0) return [];
-  const declared = (['dependencies', 'devDependencies', 'peerDependencies'] as const).some(
-    (field) => entriesOf(project.packageJson, field).some(([name]) => name === 'zod'),
+  if (zodImports.length === 0) return { changes: [], notes: [] };
+  const existing = ZOD_DECLARING_FIELDS.flatMap((field) =>
+    entriesOf(project.packageJson, field).filter(([name]) => name === 'zod'),
   );
-  if (declared) return [];
+  const first = existing[0];
+  if (first !== undefined) {
+    const major = majorOf(first[1]);
+    const notes =
+      major !== undefined && major < 4
+        ? [
+            `deps: zod ${first[1]} is kept, but \`zod/mini\` needs zod >= 4.1; upgrade zod (the migrated schemas import \`zod/mini\`)`,
+          ]
+        : [];
+    return { changes: [], notes };
+  }
   const field = zodImports.some((used) => used.production) ? 'dependencies' : 'devDependencies';
-  return [{ name: 'zod', field, action: 'added', spec: ZOD_RANGE }];
+  return { changes: [{ name: 'zod', field, action: 'added', spec: ZOD_RANGE }], notes: [] };
 }
 
 /** Decides which `@better-effect/*` packages to add (from the imports of migrated code) and which Effect entries to remove; throws when a needed tarball is missing. */
@@ -219,12 +247,14 @@ export function planDependencies(
     const field = production.get(name) === true ? 'dependencies' : 'devDependencies';
     changes.push(...additionChanges(name, field, spec, current));
   }
-  changes.push(...planZod(project, usedImports));
+  const zod = planZod(project, usedImports);
+  changes.push(...zod.changes);
   return {
     packageJsonPath: PACKAGE_JSON,
     changes,
     install: options?.install ?? true,
     ...(kept.size === 0 ? {} : { kept: [...kept].sort() }),
+    ...(zod.notes.length === 0 ? {} : { notes: zod.notes }),
   };
 }
 

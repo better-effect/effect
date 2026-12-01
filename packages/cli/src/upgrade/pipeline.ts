@@ -108,6 +108,7 @@ async function depsStage(run: Run, project: ProjectInfo): Promise<DepsResult> {
   if (plan.kept !== undefined) {
     run.notes.push(`deps: kept ${plan.kept.join(', ')} because migrated sources still import it`);
   }
+  for (const note of plan.notes ?? []) run.notes.push(note);
   const outcome = await run.stages.applyDependencies(project, plan, ports);
   if (outcome.exitCode !== ExitCode.OK) {
     throw new StageFailure(ExitCode.INTERNAL, `install failed: ${outcome.installOutput}`);
