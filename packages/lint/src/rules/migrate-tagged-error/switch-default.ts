@@ -2,11 +2,7 @@ import type { Node } from '@oxlint/plugins';
 import { asRecord, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isFunctionNode } from '../../kit/core-ops.ts';
-import {
-  endsInExit,
-  isSideEffectFree,
-  newClauseText,
-} from '../no-nonexhaustive-switch/clauses.ts';
+import { endsInExit, isSideEffectFree, newClauseText } from '../no-nonexhaustive-switch/clauses.ts';
 
 /** What the exhaustive default needs to know about the file: which tag each failure class carries and what each alias stands for. */
 export interface TagUniverse {
