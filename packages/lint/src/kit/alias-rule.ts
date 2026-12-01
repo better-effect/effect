@@ -1,9 +1,9 @@
-import { defineRule } from "@oxlint/plugins";
-import type { Context, VisitorWithHooks } from "@oxlint/plugins";
-import type { YagniRule } from "./create-rule.ts";
+import { defineRule } from '@oxlint/plugins';
+import type { Context, VisitorWithHooks } from '@oxlint/plugins';
+import type { YagniRule } from './create-rule.ts';
 
 /** Message id of the notice an alias reports once per file. */
-export const RENAMED_RULE_MESSAGE_ID = "renamedRule";
+export const RENAMED_RULE_MESSAGE_ID = 'renamedRule';
 
 /**
  * Builds the deprecated alias of a renamed rule: it reports one `renamedRule` notice per file (at `Program`) and
@@ -17,8 +17,7 @@ export function aliasRule(
   plugin: string,
   target: YagniRule,
 ): YagniRule {
-  if (!("createOnce" in target))
-    throw new Error(`aliasRule: ${newName} has no createOnce`);
+  if (!('createOnce' in target)) throw new Error(`aliasRule: ${newName} has no createOnce`);
   const { createOnce } = target;
   return defineRule({
     meta: {
@@ -29,7 +28,7 @@ export function aliasRule(
       messages: {
         ...target.meta?.messages,
         [RENAMED_RULE_MESSAGE_ID]:
-          "`{{oldName}}` is now `{{newName}}`; rename the entry in your config.",
+          '`{{oldName}}` is now `{{newName}}`; rename the entry in your config. Fix: rename `{{oldName}}` to `{{newName}}` in your lint config.',
       },
     },
     createOnce: (context: Context): VisitorWithHooks => {
@@ -43,27 +42,20 @@ export function aliasRule(
         },
       };
       for (const [key, handler] of Object.entries(inner)) {
-        if (
-          key === "before" ||
-          key === "after" ||
-          typeof handler !== "function"
-        )
-          continue;
+        if (key === 'before' || key === 'after' || typeof handler !== 'function') continue;
         wrapped[key] = (...args: unknown[]): unknown => {
-          if (key === "Program") {
+          if (key === 'Program') {
             context.report({
               node: args[0] as never,
               messageId: RENAMED_RULE_MESSAGE_ID,
               data: { oldName, newName },
             });
           }
-          return skipped
-            ? undefined
-            : (handler as (...a: unknown[]) => unknown)(...args);
+          return skipped ? undefined : (handler as (...a: unknown[]) => unknown)(...args);
         };
       }
-      if (typeof wrapped["Program"] !== "function") {
-        wrapped["Program"] = (node: unknown): void => {
+      if (typeof wrapped['Program'] !== 'function') {
+        wrapped['Program'] = (node: unknown): void => {
           context.report({
             node: node as never,
             messageId: RENAMED_RULE_MESSAGE_ID,
@@ -71,7 +63,7 @@ export function aliasRule(
           });
         };
       }
-      wrapped["after"] = (): void => {
+      wrapped['after'] = (): void => {
         if (!skipped) inner.after?.();
       };
       return wrapped as VisitorWithHooks;

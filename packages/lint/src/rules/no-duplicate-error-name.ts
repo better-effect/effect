@@ -32,73 +32,84 @@ export interface DuplicateErrorNameOptions {
 export const DEFAULT_DUPLICATE_ERROR_NAME_SCOPE: DuplicateErrorNameScope = 'package';
 
 /** Default options. */
-export const DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS: DuplicateErrorNameOptions = { scope: DEFAULT_DUPLICATE_ERROR_NAME_SCOPE };
+export const DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS: DuplicateErrorNameOptions = {
+  scope: DEFAULT_DUPLICATE_ERROR_NAME_SCOPE,
+};
+
+/**
+ * Builds the rule over the registry `registryId`. The deprecated alias `unique-tag` gets its own registry, so an
+ * alias run and a new-id run never see each other's files.
+ */
+export function duplicateErrorNameRuleOver(registryId: string): YagniRule {
+  return defineYagniRule({
+    name: 'no-duplicate-error-name',
+    meta: {
+      type: 'problem',
+      schema: [
+        {
+          type: 'object',
+          properties: { scope: { enum: ['package', 'workspace'] } },
+          additionalProperties: false,
+        },
+      ],
+      docs: { description: 'Require every failure class to have its own name string.' },
+      messages: messagesOf('no-duplicate-error-name'),
+    },
+    defaultOptions: [DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS],
+    createOnce: (context) => {
+      let scope: DuplicateErrorNameScope = DEFAULT_DUPLICATE_ERROR_NAME_SCOPE;
+      let file = '';
+      let root = '';
+
+      return {
+        before(): void {
+          const [options] = readOptions<readonly [DuplicateErrorNameOptions]>(context, [
+            DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS,
+          ]);
+          scope = options.scope;
+          file = context.filename;
+          root = typeof context.cwd === 'string' ? context.cwd : process.cwd();
+        },
+        Program(program: Node): void {
+          const registry = registryFor<TagSite>(registryId);
+          const key = scope === 'workspace' ? WORKSPACE_REGISTRY_KEY : packageKeyOf(file);
+          const shown = relative(root, file).split('\\').join('/');
+          const source = context.sourceCode.text;
+          // Reserved names own their tag before any file; they are never entered in the registry.
+          const owners = new Map<string, string>(RESERVED_FAILURE_NAMES);
+          for (const entry of registry.others(key, file)) {
+            if (!owners.has(entry.value.tag)) owners.set(entry.value.tag, entry.value.where);
+          }
+          const mine: TagSite[] = [];
+          const classes = tagUses(
+            program,
+            betterEffectNames(program),
+            betterEffectNamespaces(program),
+          );
+          for (const found of classes) {
+            const { tag, tagNode } = found;
+            if (tag === undefined || tagNode === undefined) continue;
+            const owner = owners.get(tag);
+            if (owner !== undefined) {
+              context.report({
+                node: asNode(tagNode),
+                messageId: 'duplicateTag',
+                data: { tag, other: owner },
+              });
+              continue;
+            }
+            const line = source.slice(0, rangeOf(found.node)[0]).split('\n').length;
+            const where = `${shown}:${String(line)}`;
+            owners.set(tag, where);
+            mine.push({ tag, where });
+          }
+          registry.replaceFile(key, file, mine);
+        },
+      };
+    },
+  });
+}
 
 /** Reports a failure class whose tag (its `name`) an earlier class or a reserved platform/core error name already uses. */
-export const noDuplicateErrorNameRule: YagniRule = defineYagniRule({
-  name: 'no-duplicate-error-name',
-  meta: {
-    type: 'problem',
-    schema: [
-      {
-        type: 'object',
-        properties: { scope: { enum: ['package', 'workspace'] } },
-        additionalProperties: false,
-      },
-    ],
-    docs: { description: 'Require every failure class to have its own name string.' },
-    messages: messagesOf('no-duplicate-error-name'),
-  },
-  defaultOptions: [DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS],
-  createOnce: (context) => {
-    let scope: DuplicateErrorNameScope = DEFAULT_DUPLICATE_ERROR_NAME_SCOPE;
-    let file = '';
-    let root = '';
-
-    return {
-      before(): void {
-        const [options] = readOptions<readonly [DuplicateErrorNameOptions]>(context, [
-          DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS,
-        ]);
-        scope = options.scope;
-        file = context.filename;
-        root = typeof context.cwd === 'string' ? context.cwd : process.cwd();
-      },
-      Program(program: Node): void {
-        const registry = registryFor<TagSite>('no-duplicate-error-name');
-        const key = scope === 'workspace' ? WORKSPACE_REGISTRY_KEY : packageKeyOf(file);
-        const shown = relative(root, file).split('\\').join('/');
-        const source = context.sourceCode.text;
-        // Reserved names own their tag before any file; they are never entered in the registry.
-        const owners = new Map<string, string>(RESERVED_FAILURE_NAMES);
-        for (const entry of registry.others(key, file)) {
-          if (!owners.has(entry.value.tag)) owners.set(entry.value.tag, entry.value.where);
-        }
-        const mine: TagSite[] = [];
-        const classes = tagUses(
-          program,
-          betterEffectNames(program),
-          betterEffectNamespaces(program),
-        );
-        for (const found of classes) {
-          const { tag, tagNode } = found;
-          if (tag === undefined || tagNode === undefined) continue;
-          const owner = owners.get(tag);
-          if (owner !== undefined) {
-            context.report({
-              node: asNode(tagNode),
-              messageId: 'duplicateTag',
-              data: { tag, other: owner },
-            });
-            continue;
-          }
-          const line = source.slice(0, rangeOf(found.node)[0]).split('\n').length;
-          const where = `${shown}:${String(line)}`;
-          owners.set(tag, where);
-          mine.push({ tag, where });
-        }
-        registry.replaceFile(key, file, mine);
-      },
-    };
-  },
-});
+export const noDuplicateErrorNameRule: YagniRule =
+  duplicateErrorNameRuleOver('no-duplicate-error-name');

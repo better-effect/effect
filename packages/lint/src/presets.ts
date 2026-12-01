@@ -1,13 +1,14 @@
-import { eslintCompatPlugin } from "@oxlint/plugins";
-import { CATALOGUE, presetMembers } from "./catalogue.ts";
-import type { CatalogueRow, PresetName } from "./catalogue.ts";
-import type { YagniRule } from "./kit/create-rule.ts";
-import { aliasRule } from "./kit/alias-rule.ts";
-import { RULE_ALIASES } from "./kit/rule-aliases.ts";
-import { rules } from "./rules/index.ts";
+import { eslintCompatPlugin } from '@oxlint/plugins';
+import { CATALOGUE, presetMembers } from './catalogue.ts';
+import type { CatalogueRow, PresetName } from './catalogue.ts';
+import type { YagniRule } from './kit/create-rule.ts';
+import { aliasRule } from './kit/alias-rule.ts';
+import { RULE_ALIASES } from './kit/rule-aliases.ts';
+import { duplicateErrorNameRuleOver } from './rules/no-duplicate-error-name.ts';
+import { rules } from './rules/index.ts';
 
 /** Severity of one rule inside a preset. */
-export type RuleLevel = "error" | "warn" | "off";
+export type RuleLevel = 'error' | 'warn' | 'off';
 
 /** Rule settings of a preset keyed by the full rule id (`@better-effect/<name>`). */
 export type PresetRules = Readonly<Record<string, RuleLevel>>;
@@ -33,7 +34,7 @@ export interface Borrowed {
 }
 
 /** Presets that ship in the plugin `configs`; `internal` is exported separately as `repoConfigs`. */
-export type PluginPresetName = Exclude<PresetName, "internal">;
+export type PluginPresetName = Exclude<PresetName, 'internal'>;
 
 /** One flat-config object that ESLint and rslint accept. */
 export interface FlatConfigEntry {
@@ -46,36 +47,32 @@ export interface FlatConfigEntry {
 export interface YagniPlugin {
   readonly meta: { readonly name: string; readonly version: string };
   readonly rules: Readonly<Record<string, YagniRule>>;
-  readonly configs: Readonly<
-    Record<PluginPresetName, readonly FlatConfigEntry[]>
-  >;
+  readonly configs: Readonly<Record<PluginPresetName, readonly FlatConfigEntry[]>>;
   readonly borrowed: Borrowed;
 }
 
 /** Prefix of our rule ids in configs. */
-export const PLUGIN_PREFIX = "@better-effect";
+export const PLUGIN_PREFIX = '@better-effect';
 
-const PLUGIN_VERSION = "0.1.0";
+const PLUGIN_VERSION = '0.1.0';
 const PRESET_NAMES: readonly PresetName[] = [
-  "recommended",
-  "strict",
-  "migrate-from-effect",
-  "typed",
-  "internal",
+  'recommended',
+  'strict',
+  'migrate-from-effect',
+  'typed',
+  'internal',
 ];
 
 /** Rows kept out of every preset until PT-15 decides how return types are enforced. */
-const EXCLUDED_ROWS: ReadonlySet<string> = new Set(["explicit-return-type"]);
+const EXCLUDED_ROWS: ReadonlySet<string> = new Set(['explicit-return-type']);
 
 function isPresetName(value: string): value is PresetName {
   return PRESET_NAMES.some((name) => name === value);
 }
 
 function levelIn(preset: PresetName, row: CatalogueRow): RuleLevel {
-  return preset === "strict" ||
-    preset === "migrate-from-effect" ||
-    preset === "internal"
-    ? "error"
+  return preset === 'strict' || preset === 'migrate-from-effect' || preset === 'internal'
+    ? 'error'
     : row.severity;
 }
 
@@ -88,26 +85,18 @@ export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
   const out: Record<PresetName, Record<string, RuleLevel>> = {
     recommended: {},
     strict: {},
-    "migrate-from-effect": {},
+    'migrate-from-effect': {},
     typed: {},
     internal: {},
   };
   for (const row of catalogue) {
     for (const name of row.presets) {
       if (!isPresetName(name)) {
-        throw new Error(
-          `catalogue row "${row.id}" names unknown preset "${String(name)}"`,
-        );
+        throw new Error(`catalogue row "${row.id}" names unknown preset "${String(name)}"`);
       }
-      if (
-        row.status !== "built" ||
-        row.kind === "borrowed" ||
-        EXCLUDED_ROWS.has(row.id)
-      )
-        continue;
+      if (row.status !== 'built' || row.kind === 'borrowed' || EXCLUDED_ROWS.has(row.id)) continue;
       out[name][`${PLUGIN_PREFIX}/${row.id}`] = levelIn(name, row);
-      if (name === "strict")
-        out.internal[`${PLUGIN_PREFIX}/${row.id}`] = levelIn("internal", row);
+      if (name === 'strict') out.internal[`${PLUGIN_PREFIX}/${row.id}`] = levelIn('internal', row);
     }
   }
   return out;
@@ -120,91 +109,91 @@ export const presets: Presets = buildPresets(CATALOGUE);
 export const borrowed: Borrowed = {
   repo: [
     {
-      id: "no-restricted-syntax",
-      level: "error",
+      id: 'no-restricted-syntax',
+      level: 'error',
       options: [
         {
-          selector: "ExportAllDeclaration",
+          selector: 'ExportAllDeclaration',
           message: 'Use named re-exports instead of "export *".',
         },
         {
-          selector: "ImportNamespaceSpecifier",
+          selector: 'ImportNamespaceSpecifier',
           message: 'Use named imports instead of "import * as".',
         },
         {
-          selector: "TSEnumDeclaration",
-          message: "Use a literal union or a const object instead of an enum.",
+          selector: 'TSEnumDeclaration',
+          message: 'Use a literal union or a const object instead of an enum.',
         },
         {
-          selector: "TSModuleDeclaration:not([declare=true])",
-          message: "Use ES modules instead of non-ambient namespaces.",
+          selector: 'TSModuleDeclaration:not([declare=true])',
+          message: 'Use ES modules instead of non-ambient namespaces.',
         },
         {
-          selector: "TSParameterProperty",
-          message: "Declare the field and assign it in the constructor body.",
+          selector: 'TSParameterProperty',
+          message: 'Declare the field and assign it in the constructor body.',
         },
       ],
-      note: "Hard repo rules: no wildcard exports or imports, enums, namespaces or parameter properties (erasable syntax only).",
+      note: 'Hard repo rules: no wildcard exports or imports, enums, namespaces or parameter properties (erasable syntax only).',
     },
     {
-      id: "@typescript-eslint/consistent-type-imports",
-      level: "error",
-      options: [{ prefer: "type-imports", fixStyle: "separate-type-imports" }],
+      id: '@typescript-eslint/consistent-type-imports',
+      level: 'error',
+      options: [{ prefer: 'type-imports', fixStyle: 'separate-type-imports' }],
       note: 'Type-only names come from a top-level "import type" statement.',
     },
     {
-      id: "@typescript-eslint/no-import-type-side-effects",
-      level: "error",
+      id: '@typescript-eslint/no-import-type-side-effects',
+      level: 'error',
       options: [],
       note: 'Keeps "import type" statements free of inline type specifiers so they stay erasable.',
     },
     {
-      id: "no-restricted-imports",
-      level: "error",
+      id: 'no-restricted-imports',
+      level: 'error',
       options: [
         {
           patterns: [
             {
-              group: ["effect", "effect/*", "@effect/*"],
-              message: "Library code must not import effect or @effect/*.",
+              group: ['effect', 'effect/*', '@effect/*'],
+              message: 'Library code must not import effect or @effect/*.',
             },
           ],
         },
       ],
-      note: "Library sources never depend on effect or @effect/* packages.",
+      note: 'Library sources never depend on effect or @effect/* packages.',
     },
   ],
   recommended: [
     {
-      id: "@typescript-eslint/no-namespace",
-      level: "warn",
+      id: '@typescript-eslint/no-namespace',
+      level: 'warn',
       options: [],
-      note: "Only erasable syntax is allowed, so declare a module or a plain object instead of a namespace.",
+      note: 'Only erasable syntax is allowed, so declare a module or a plain object instead of a namespace.',
     },
   ],
   typed: [
     {
-      id: "@typescript-eslint/no-floating-promises",
-      level: "error",
+      id: '@typescript-eslint/no-floating-promises',
+      level: 'error',
       options: [{ ignoreVoid: false, ignoreIIFE: false }],
       note: 'Await, return or hand every promise to a scope; "void p" and an unawaited IIFE do not count as handled.',
     },
     {
-      id: "@typescript-eslint/no-misused-promises",
-      level: "error",
+      id: '@typescript-eslint/no-misused-promises',
+      level: 'error',
       options: [],
-      note: "Await a promise before using it where a plain value or a synchronous callback is expected.",
+      note: 'Await a promise before using it where a plain value or a synchronous callback is expected.',
     },
   ],
 };
 
 const aliases: Record<string, YagniRule> = {};
 for (const [oldName, newName] of Object.entries(RULE_ALIASES)) {
-  const target: YagniRule | undefined = Object.entries(rules).find(
-    ([name]) => name === newName,
-  )?.[1];
-  if (target === undefined)
-    throw new Error(`RULE_ALIASES: no rule named ${newName}`);
+  const target: YagniRule | undefined =
+    oldName === 'unique-tag'
+      ? duplicateErrorNameRuleOver(oldName)
+      : Object.entries(rules).find(([name]) => name === newName)?.[1];
+  if (target === undefined) throw new Error(`RULE_ALIASES: no rule named ${newName}`);
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- aliases are compat pieces (DL-66)
   aliases[oldName] = aliasRule(oldName, newName, PLUGIN_PREFIX, target);
 }
@@ -253,46 +242,37 @@ function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
 }
 
 /** Flat-config arrays per preset, usable in ESLint and rslint. */
-export const configs: Readonly<
-  Record<PluginPresetName, readonly FlatConfigEntry[]>
-> = {
-  recommended: flatConfigs("recommended"),
-  strict: flatConfigs("strict"),
-  "migrate-from-effect": flatConfigs("migrate-from-effect"),
-  typed: flatConfigs("typed"),
+export const configs: Readonly<Record<PluginPresetName, readonly FlatConfigEntry[]>> = {
+  recommended: flatConfigs('recommended'),
+  strict: flatConfigs('strict'),
+  'migrate-from-effect': flatConfigs('migrate-from-effect'),
+  typed: flatConfigs('typed'),
 };
 
 /** Repository-only flat configs (plan BP 18): not part of `plugin.configs`. */
 export const repoConfigs: { readonly internal: readonly FlatConfigEntry[] } = {
-  internal: flatConfigs("internal"),
+  internal: flatConfigs('internal'),
 };
 
 /** Rule levels of a preset without the rows that need a type program (oxlint jsPlugins have none). */
 function oxlintRules(name: PresetName): PresetRules {
   const typed = new Set(
-    CATALOGUE.filter((row) => row.needs === "types").map(
-      (row) => `${PLUGIN_PREFIX}/${row.id}`,
-    ),
+    CATALOGUE.filter((row) => row.needs === 'types').map((row) => `${PLUGIN_PREFIX}/${row.id}`),
   );
-  return Object.fromEntries(
-    Object.entries(presets[name]).filter(([id]) => !typed.has(id)),
-  );
+  return Object.fromEntries(Object.entries(presets[name]).filter(([id]) => !typed.has(id)));
 }
 
 /** Renders the oxlint JSON preset text of a preset: our plugin as a jsPlugin plus the rule levels (no `needs: types` rows). */
 export function renderOxlintPreset(name: PresetName): string {
   const json = {
-    jsPlugins: [{ name: PLUGIN_PREFIX, specifier: "@better-effect/lint" }],
+    jsPlugins: [{ name: PLUGIN_PREFIX, specifier: '@better-effect/lint' }],
     rules: oxlintRules(name),
   };
   return `${JSON.stringify(json, null, 2)}\n`;
 }
 
 /** Names of the presets that ship as oxlint JSON files. */
-export const OXLINT_PRESET_FILES: readonly PresetName[] = [
-  "recommended",
-  "migrate-from-effect",
-];
+export const OXLINT_PRESET_FILES: readonly PresetName[] = ['recommended', 'migrate-from-effect'];
 
 /** Ids of the built rows of a preset (catalogue order), for diagnostics. */
 export function presetRowIds(name: PresetName): readonly string[] {
