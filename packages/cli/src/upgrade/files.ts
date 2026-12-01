@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
+import ts from 'typescript';
 import type { DepSource, UsedImport } from '../deps.ts';
 import type { Ports } from '../ports.ts';
 import type { UpgradeOptions } from '../upgrade.ts';
@@ -17,15 +18,7 @@ async function readOr(ports: Ports, path: string, fallback: string): Promise<str
 }
 
 const TEST_FILE = /(?:\.(?:test|spec)\.[cm]?[jt]sx?$)|(?:(?:^|\/)(?:test|tests|__tests__)\/)/;
-const TRACKED_IMPORT =
-  /(?:from|import|require)\s*\(?\s*['"]((?:@better-effect\/|zod(?=['"/]))[^'"]*)['"]/g;
-const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//g;
-const LINE_COMMENT = /(?<![:'"\\])\/\/[^\n]*/g;
-
-/** Source text without block and line comments, so a quoted package name in a comment is not an import. */
-function withoutComments(text: string): string {
-  return text.replace(BLOCK_COMMENT, '').replace(LINE_COMMENT, '');
-}
+const TRACKED_SPECIFIER = /^(?:@better-effect\/|zod(?:\/|$))/;
 
 /** Every `@better-effect/*` and `zod` specifier (import, export-from or `require`) in the given files, comments ignored; `production` is false when only test files use it. */
 export async function usedImports(
@@ -36,9 +29,8 @@ export async function usedImports(
   const production = new Map<string, boolean>();
   for (const file of files) {
     const text = await readOr(ports, join(cwd, file), '');
-    for (const match of withoutComments(text).matchAll(TRACKED_IMPORT)) {
-      const specifier = match[1];
-      if (specifier === undefined) continue;
+    for (const { fileName: specifier } of ts.preProcessFile(text, true, true).importedFiles) {
+      if (!TRACKED_SPECIFIER.test(specifier)) continue;
       production.set(specifier, (production.get(specifier) ?? false) || !TEST_FILE.test(file));
     }
   }
