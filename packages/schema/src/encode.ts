@@ -24,67 +24,40 @@ export function codec<S extends StandardSchema>(
   return paired;
 }
 
-interface BackwardPayload {
-  readonly value: unknown;
-  readonly issues: readonly {
-    readonly path?: readonly PropertyKey[];
-    readonly message?: unknown;
-    readonly code?: unknown;
-  }[];
-}
-type BackwardRun = (
-  payload: { value: unknown; issues: never[] },
-  context: { direction: 'backward'; async: boolean },
-) => BackwardPayload | Promise<BackwardPayload>;
+const NO_ENCODE_HINT =
+  'encode needs a validator that can run backwards: wrap the schema in codec(schema, encodeFn)';
 
-// A zod schema runs its codecs backwards when asked through its own `_zod.run`; no import of zod is needed.
-function backwardRun(schema: StandardSchema): BackwardRun | undefined {
-  if (schema['~standard'].vendor !== 'zod') return undefined;
-  const internals: unknown = Reflect.get(schema, '_zod');
-  if (typeof internals !== 'object' || internals === null) return undefined;
-  const run: unknown = Reflect.get(internals, 'run');
-  return typeof run === 'function' ? (run.bind(internals) as BackwardRun) : undefined;
+// zod runs its codecs backwards through its public safeEncodeAsync; zod is an optional peer, loaded only when needed.
+async function encodeWithZod(schema: StandardSchema, value: unknown): Promise<Encoded> {
+  const zod = await import('zod/mini');
+  if (!(schema instanceof zod.core.$ZodType)) {
+    throw new TypeError('encode: a schema with vendor zod must be a zod/mini or zod schema');
+  }
+  const result = await zod.safeEncodeAsync(schema, value);
+  return result.success ? { value: result.data } : { issues: result.error.issues };
 }
 
-// Raw zod issues carry no final message yet: say what went wrong from the issue code.
-function readable(raw: BackwardPayload['issues']): StandardIssue[] {
-  return raw.map((issue) => ({
-    message:
-      typeof issue.message === 'string'
-        ? issue.message
-        : typeof issue.code === 'string'
-          ? `Invalid input (${issue.code})`
-          : 'Invalid input',
-    path: issue.path ?? [],
-  }));
-}
+type Encoded = { readonly value: unknown } | { readonly issues: readonly StandardIssue[] };
 
 export function encode<S extends StandardSchema>(
   schema: S,
 ): Encoder<InferInput<S>, InferOutput<S>> {
   assertStandard(schema, 'encode');
+  const own = encoders.get(schema);
+  const viaZod = own === undefined && schema['~standard'].vendor === 'zod';
+  if (own === undefined && !viaZod) {
+    // Validating the program's value against the wire-side schema would be wrong: refuse at once.
+    throw new TypeError(NO_ENCODE_HINT);
+  }
   return (value) =>
     op<{ errors: ParseError }>('encode')(async (ctx) => {
-      const own = encoders.get(schema);
       if (own !== undefined) {
         return await untilAborted(ctx.signal, own(value));
       }
-      const backward = backwardRun(schema);
-      if (backward !== undefined) {
-        const payload = await untilAborted(
-          ctx.signal,
-          backward({ value, issues: [] }, { direction: 'backward', async: true }),
-        );
-        if (payload.issues.length > 0) {
-          return ctx.fail(parseError(readable(payload.issues)));
-        }
-        return payload.value;
+      const done = await untilAborted(ctx.signal, encodeWithZod(schema, value));
+      if ('issues' in done) {
+        return ctx.fail(parseError(done.issues));
       }
-      // No encode and no codec: the value is validated and passed on unchanged (open question, see the task file).
-      const result = await untilAborted(ctx.signal, schema['~standard'].validate(value));
-      if (result.issues !== undefined) {
-        return ctx.fail(parseError(result.issues));
-      }
-      return value;
+      return done.value;
     });
 }
