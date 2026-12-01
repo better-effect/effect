@@ -150,7 +150,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-suspicious-duration': true,
   'no-name-class-mismatch': true,
   'no-tag-on-data': true,
-  'no-throw-failure': true,
+  'no-throw-in-op': true,
   'no-throwing-parse': true,
   'no-top-level-await': true,
   'no-unannotated-factory': true,

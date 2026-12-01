@@ -29,7 +29,7 @@ Feature: Rule catalogue
 
   Scenario: renames are recorded
     Given the rename table
-    Then no-tag-class-mismatch (the earlier error-extends-tagged was never published), no-throw-in-op, migrate-resources-logging, the four voice renames and the five DL-95 renames (T-1523) appear as renamedFrom
+    Then no-tag-class-mismatch (the earlier error-extends-tagged was never published), no-throw-in-op (DL-122, from no-throw-failure), migrate-resources-logging, the four voice renames and the five DL-95 renames (T-1523) appear as renamedFrom
 
   Scenario: the plan ids all have a row
     Given the 55 plan ids, the router rules and the proposed or D1 rules (race-semantics, unwrap-at-edges, no-underscore-tag, no-conflicting-dep-names)
@@ -299,7 +299,7 @@ const PLAN_IDS: readonly string[] = [
   'no-nonexhaustive-switch',
   'no-duplicate-error-name',
   'no-fail-without-return',
-  'no-throw-failure',
+  'no-throw-in-op',
   'no-nested-run',
   'no-instanceof-failure',
   'no-name-class-mismatch',
@@ -380,6 +380,7 @@ const FAILURE_NAME_IDS: readonly string[] = [
 
 /** Row id to the plan citation its docRow must carry. */
 const DOC_ROWS: Readonly<Record<string, string>> = {
+  'no-throw-in-op': 'lint-and-tooling-plan §3.1 #6',
   'no-nonexhaustive-switch': 'lint-and-tooling-plan §3.1 #3',
   'no-duplicate-error-name': 'lint-and-tooling-plan §3.1 #4',
   'no-instanceof-failure': 'lint-and-tooling-plan §3.1 #8',
@@ -648,6 +649,20 @@ const MESSAGE_CONTRACTS: MessageTable = {
       'use a `kind` field for data unions',
     ],
   },
+  'no-throw-in-op': {
+    throwInOp: [
+      'A `throw` inside an op body turns an expected failure into a defect, so `recover` and `retryOnError` never see it',
+      'Return it with `return fail(new X(...))` for an expected failure; for a branch that cannot happen call `unreachable()`',
+    ],
+    returnFail: [
+      'The failure is thrown, not returned',
+      'Return the failure with `return fail(...)`',
+    ],
+    callUnreachable: [
+      'A thrown `Error` marks a branch that cannot happen',
+      'Call `return unreachable(...)` to end it as a defect on purpose',
+    ],
+  },
   'no-throwing-parse': {
     throwingParse: [
       '`v.parse` throws, so bad input becomes a defect',
@@ -811,6 +826,14 @@ interface Attributes {
 
 /** Rows the re-plan changes or adds (REPLAN-lint-backlog §1.2 and §1.3). */
 const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
+  'no-throw-in-op': {
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'suggestion',
+    engine: 'L1',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+  },
   'no-instant-network-retry': { needs: 'syntax-subset' },
   'name-your-ops': { severity: 'error' },
   'no-catch-all-in-op': { fix: 'suggestion' },
@@ -885,7 +908,7 @@ const RENAMES: ReadonlyArray<readonly [string, string]> = [
   ['no-nonexhaustive-switch', 'no-nonexhaustive-tag-switch'],
   ['no-unsafe-transient', 'airlock-transient-safe'],
   ['no-conflicting-dep-names', 'consistent-dep-names'],
-  ['no-throw-failure', 'no-throw-in-op'],
+  ['no-throw-in-op', 'no-throw-failure'],
   ['migrate-resources', 'migrate-resources-logging'],
   ['migrate-logging', 'migrate-resources-logging'],
   ['forward-signal', 'no-dropped-signal'],

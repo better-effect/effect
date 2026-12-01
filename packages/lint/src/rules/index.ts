@@ -57,7 +57,7 @@ import { noSignalSwallowRule } from './no-signal-swallow.ts';
 import { noSuspiciousDurationRule } from './no-suspicious-duration.ts';
 import { noNameClassMismatchRule } from './no-name-class-mismatch.ts';
 import { noTagOnDataRule } from './no-tag-on-data.ts';
-import { noThrowFailureRule } from './no-throw-failure.ts';
+import { noThrowInOpRule } from './no-throw-in-op.ts';
 import { noThrowingParseRule } from './no-throwing-parse.ts';
 import { noTopLevelAwaitRule } from './no-top-level-await.ts';
 import { noUnannotatedFactoryRule } from './no-unannotated-factory.ts';
@@ -136,7 +136,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-suspicious-duration': noSuspiciousDurationRule,
   'no-name-class-mismatch': noNameClassMismatchRule,
   'no-tag-on-data': noTagOnDataRule,
-  'no-throw-failure': noThrowFailureRule,
+  'no-throw-in-op': noThrowInOpRule,
   'no-throwing-parse': noThrowingParseRule,
   'no-top-level-await': noTopLevelAwaitRule,
   'no-unannotated-factory': noUnannotatedFactoryRule,

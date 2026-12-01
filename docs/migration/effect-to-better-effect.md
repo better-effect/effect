@@ -414,7 +414,7 @@ The built rules of the preset migrate-from-effect.
 | `no-shared-op-state` | An op writes to state that outlives one run, so a retry or a memo re-run sees half-finished data | keep the state inside the op body, or put it in a handle created in a `wire` factory | warn | recommended, strict, migrate-from-effect |
 | `no-signal-swallow` | This catch or ignored result eats an abort, so a cancelled run carries on as if nothing happened<br>Rethrow the abort before the catch block handles the error | Rethrow the abort, or move the recovery into `recover` or `orElse`<br>Add a check of the run signal that rethrows the error as the first statement of the catch block | warn | recommended, strict, migrate-from-effect |
 | `no-suspicious-duration` | A number under 50 is passed as milliseconds, which is almost always seconds<br>The number reads as seconds<br>The number is meant in milliseconds | Write the value in ms, for example `30_000`<br>Replace it with the value in milliseconds, for example `30_000`<br>Add the unit comment `/* ms */` right after the number | warn | recommended, strict, migrate-from-effect |
-| `no-throw-failure` | A tagged failure is thrown, so it becomes a defect and `recover` and `retryOnError` never see it<br>The failure is thrown, not returned | Return it with `return fail(new X(...))`<br>Return the failure with `return fail(...)` | error | recommended, strict, migrate-from-effect |
+| `no-throw-in-op` | A `throw` inside an op body turns an expected failure into a defect, so `recover` and `retryOnError` never see it<br>The failure is thrown, not returned<br>A thrown `Error` marks a branch that cannot happen | Return it with `return fail(new X(...))` for an expected failure; for a branch that cannot happen call `unreachable()`<br>Return the failure with `return fail(...)`<br>Call `return unreachable(...)` to end it as a defect on purpose | error | recommended, strict, migrate-from-effect |
 | `no-throwing-parse` | `v.parse` throws, so bad input becomes a defect<br>A typed `ParseError` replaces the thrown library error | Use `await use(decode(schema)(input))` to get a typed `ParseError`<br>Use `await use(decode(schema)(input))` | warn | recommended, strict, migrate-from-effect |
 | `no-unannotated-factory` | A `wire` factory reads its deps without a type annotation, so the compiler cannot infer the chain<br>The map has no type that anchors inference of its factories | Add `satisfies Factories<AppDeps>` to the map<br>Add `satisfies Factories<AppDeps>` after the map | error | recommended, strict, migrate-from-effect |
 | `no-unbounded-repeat` | `repeat` has no `times` and no `until`, so only the signal can end it | Add a bound, or run it with a signal | warn | recommended, strict, migrate-from-effect |
@@ -1299,9 +1299,9 @@ Durations are written in milliseconds (QG-14). Severity: warn. Fix: Write the va
 
 A failure class and its tag agree (G1, QG-02). Severity: error. Fix: make the two equal.
 
-### rule-no-throw-failure
+### rule-no-throw-in-op
 
-Tagged failures are returned, not thrown (G1). Severity: error. Fix: Return it with `return fail(new X(...))`.
+A throw in an op body is returned with `fail`, or ended with `unreachable()` (G1, DL-122). Severity: error. Fix: Return it with `return fail(new X(...))` for an expected failure; for a branch that cannot happen call `unreachable()`.
 
 ### rule-no-throwing-parse
 

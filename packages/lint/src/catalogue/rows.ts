@@ -791,22 +791,27 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     },
   }),
   plan({
-    id: 'no-throw-failure',
-    goal: 'NamedError failures are returned, not thrown (G1)',
+    id: 'no-throw-in-op',
+    goal: 'A throw in an op body is returned with fail, or ended with unreachable (G1, DL-122)',
     severity: 'error',
     needs: 'syntax-subset',
     fix: 'suggestion',
     letter: 'R',
-    renamedFrom: 'no-throw-in-op',
+    renamedFrom: 'no-throw-failure',
     status: 'built',
+    docRow: 'lint-and-tooling-plan §3.1 #6',
     messages: {
-      throwFailure: [
-        'A tagged failure is thrown, so it becomes a defect and `recover` and `retryOnError` never see it',
-        'Return it with `return fail(new X(...))`',
+      throwInOp: [
+        'A `throw` inside an op body turns an expected failure into a defect, so `recover` and `retryOnError` never see it',
+        'Return it with `return fail(new X(...))` for an expected failure; for a branch that cannot happen call `unreachable()`',
       ],
       returnFail: [
         'The failure is thrown, not returned',
         'Return the failure with `return fail(...)`',
+      ],
+      callUnreachable: [
+        'A thrown `Error` marks a branch that cannot happen',
+        'Call `return unreachable(...)` to end it as a defect on purpose',
       ],
     },
   }),

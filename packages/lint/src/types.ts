@@ -65,7 +65,7 @@ export type RuleName =
   | 'no-suspicious-duration'
   | 'no-name-class-mismatch'
   | 'no-tag-on-data'
-  | 'no-throw-failure'
+  | 'no-throw-in-op'
   | 'no-throwing-parse'
   | 'no-top-level-await'
   | 'no-unannotated-factory'

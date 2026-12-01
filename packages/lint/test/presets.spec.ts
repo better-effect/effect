@@ -249,7 +249,7 @@ describe('[presets] generated presets', () => {
     const built = row('no-pipe-chains');
     const migrate = row('migrate-gen');
     const backlog: CatalogueRow = {
-      ...row('no-throw-failure'),
+      ...row('no-throw-in-op'),
       id: 'future-rule',
       status: 'backlog',
     };
@@ -406,7 +406,7 @@ const RECOMMENDED_IDS: readonly string[] = [
   'no-signal-swallow',
   'no-suspicious-duration',
   'no-name-class-mismatch',
-  'no-throw-failure',
+  'no-throw-in-op',
   'no-throwing-parse',
   'no-unannotated-factory',
   'no-unbounded-repeat',
