@@ -139,6 +139,22 @@ function entryEnd(text: string, itemEnd: number, hasComma: boolean): number {
   return comment === null ? end : end + comment[0].length;
 }
 
+/** Span that holds the entry on its own line(s), or on the line it shares: its comma and trailing `//` comment go with it, other entries' text stays. */
+function entrySpan(
+  text: string,
+  item: { readonly start: number; readonly end: number },
+  hasComma: boolean,
+  nextStart: number | undefined,
+): Span {
+  const end = entryEnd(text, item.end, hasComma);
+  const before = text.slice(lineStart(text, item.start), item.start);
+  const after = /^[ \t]*(?:\r?\n|$)/.exec(text.slice(end));
+  if (after !== null && /^[ \t]*$/.test(before)) {
+    return { start: lineStart(text, item.start), end: end + after[0].length };
+  }
+  return sameLineSpan(text, item.start, end, nextStart);
+}
+
 /** Spans to delete so that item `index` of a comma list disappears; the text around it, comments included, stays. */
 function spansOfItem(
   source: SourceFile,
@@ -147,21 +163,17 @@ function spansOfItem(
 ): readonly Span[] | undefined {
   const item = items[index];
   if (item === undefined) return undefined;
-  const text = source.text;
   const previous = items[index - 1];
   const next = items[index + 1];
-  const start = item.getStart(source);
   const hasComma = next !== undefined || items.hasTrailingComma;
-  const end = entryEnd(text, item.end, hasComma);
-  const before = text.slice(lineStart(text, start), start);
-  const after = /^[ \t]*(?:\r?\n|$)/.exec(text.slice(end));
-  const ownLine = /^[ \t]*$/.test(before) && after !== null;
-  const own: Span =
-    ownLine && after !== null
-      ? { start: lineStart(text, start), end: end + after[0].length }
-      : sameLineSpan(text, start, end, next?.getStart(source));
-  const lastWithoutComma = next === undefined && !items.hasTrailingComma && previous !== undefined;
-  const comma = lastWithoutComma ? commaFrom(text, previous.end) : undefined;
+  const own = entrySpan(
+    source.text,
+    { start: item.getStart(source), end: item.end },
+    hasComma,
+    next?.getStart(source),
+  );
+  const comma =
+    hasComma || previous === undefined ? undefined : commaFrom(source.text, previous.end);
   return comma === undefined ? [own] : [{ start: comma, end: comma + 1 }, own];
 }
 
