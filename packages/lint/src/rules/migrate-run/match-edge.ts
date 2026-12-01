@@ -3,6 +3,7 @@ import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { descendantsOf, identifierName } from '../migrate-services/edits.ts';
 import type { Rewrite } from './enclosing-spec.ts';
+import { isFunctionNode } from '../../kit/core-ops.ts';
 import { enclosingFunction } from './run-sync.ts';
 
 /** What the rewrite needs from the rule: the run call text and the source text of a node. */
@@ -84,9 +85,29 @@ function edgeReturn(call: NodeRecord): NodeRecord | undefined {
   if (statement?.['type'] !== 'ReturnStatement' || statement['argument'] !== outer)
     return undefined;
   const fn = enclosingFunction(call);
-  return parentOf(statement)?.['type'] === 'BlockStatement' && fn?.['async'] === true
-    ? statement
-    : undefined;
+  if (parentOf(statement)?.['type'] !== 'BlockStatement') return undefined;
+  if (fn?.['async'] !== true || fn['generator'] === true) return undefined;
+  // Without `await` the run settles after a `catch` or `finally` of the function has left; the rewrite would not.
+  return outer === call && insideTry(statement) ? undefined : statement;
+}
+
+/** True when a `try` statement (its block, handler or finalizer) of the same function encloses `node`. */
+function insideTry(node: NodeRecord): boolean {
+  let ancestor = parentOf(node);
+  while (ancestor !== undefined && !isFunctionNode(ancestor)) {
+    if (ancestor['type'] === 'TryStatement') return true;
+    ancestor = parentOf(ancestor);
+  }
+  return false;
+}
+
+/** True when the program assigns to or updates an identifier called `name` anywhere. */
+function isReassigned(sourceCode: SourceCode, name: string): boolean {
+  return descendantsOf(asNode(sourceCode.ast)).some((node) => {
+    const target = node['type'] === 'AssignmentExpression' ? node['left'] : node['argument'];
+    const writes = node['type'] === 'AssignmentExpression' || node['type'] === 'UpdateExpression';
+    return writes && isRecord(target) && identifierName(target) === name;
+  });
 }
 
 /** `result`, or the first of `result2`, `result3`, ... that no identifier of the function uses. */
@@ -149,6 +170,12 @@ export function matchEdgeRewrite(
     return undefined;
   }
   if ([program, ...runArgs].some((node) => node['type'] === 'SpreadElement')) return undefined;
+  // A comment inside the statement would be lost, and a handler read after the await may not be the one read before.
+  if (env.sourceCode.getCommentsInside(asNode(statement)).length > 0) return undefined;
+  const references = [handlers.ok, handlers.failure].flatMap((h) =>
+    h.kind === 'reference' ? [h.callee] : [],
+  );
+  if (references.some((name) => isReassigned(env.sourceCode, name))) return undefined;
   const result = resultName(fn);
   const inner = `${indent}${INDENT}`;
   const text = [

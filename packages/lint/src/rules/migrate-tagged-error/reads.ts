@@ -227,10 +227,41 @@ export function failureTypeNames(program: Node, classes: ReadonlySet<string>): R
   return types;
 }
 
-/** True when the type annotation of `param` is a failure type of the file. */
+/** Type names declared below the top level of the file (local aliases, interfaces, type parameters) that enclose `node`. */
+function localTypeNames(node: NodeRecord): ReadonlySet<string> {
+  const names = new Set<string>();
+  const add = (id: unknown): void => {
+    if (isRecord(id) && typeof id['name'] === 'string') names.add(id['name']);
+  };
+  let ancestor = parentOf(node);
+  while (ancestor !== undefined && ancestor['type'] !== 'Program') {
+    const typeParameters = ancestor['typeParameters'];
+    const params = isRecord(typeParameters) ? typeParameters['params'] : undefined;
+    if (Array.isArray(params)) {
+      for (const param of params as readonly unknown[]) {
+        add(isRecord(param) ? (param['name'] ?? param['id']) : undefined);
+      }
+    }
+    const body = ancestor['type'] === 'BlockStatement' ? ancestor['body'] : undefined;
+    for (const statement of Array.isArray(body) ? (body as readonly unknown[]) : []) {
+      if (!isRecord(statement)) continue;
+      const type = statement['type'];
+      if (type === 'TSTypeAliasDeclaration' || type === 'TSInterfaceDeclaration') {
+        add(statement['id']);
+      }
+    }
+    ancestor = parentOf(ancestor);
+  }
+  return names;
+}
+
+/** True when the type annotation of `param` is a failure type of the file; a local type of the same name hides it. */
 function isAnnotatedFailure(param: NodeRecord, scope: FailureScope): boolean {
   const annotation = param['typeAnnotation'];
-  return isRecord(annotation) && isFailureType(annotation['typeAnnotation'], scope.types);
+  if (!isRecord(annotation)) return false;
+  const hidden = localTypeNames(param);
+  const known = new Set([...scope.types].filter((name) => !hidden.has(name)));
+  return isFailureType(annotation['typeAnnotation'], known);
 }
 
 /** True when the first parameter named `name` that encloses `node` is annotated with a failure class, a union of them or an alias of one (T-1596). */
