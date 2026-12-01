@@ -117,13 +117,37 @@ async function depsStage(run: Run, project: ProjectInfo): Promise<DepsResult> {
   return { project: reloaded, used, plan, outcome };
 }
 
+/**
+ * Repair can add an import of a generated module (the UnknownFailure rewrite adds `airlocks/unknown.ts`) after the
+ * generate stage ran; generating again over the repaired files writes it. Never overwrites; a module written by the
+ * first pass stays 'written' (T-1599).
+ */
+async function regenerateAfterRepair(
+  run: Run,
+  project: ProjectInfo,
+  repaired: Awaited<ReturnType<UpgradeStages['repair']>>,
+  first: Awaited<ReturnType<UpgradeStages['generate']>>,
+): Promise<Awaited<ReturnType<UpgradeStages['generate']>>> {
+  if (repaired.unknownFailureSites.length === 0) return first;
+  const again = await run.stages.generate(project, [...repaired.changedFiles], run.ports);
+  const known = new Set(first.map((file) => file.module));
+  for (const file of again) if (file.status === 'written') run.changed.add(file.path);
+  return [...first, ...again.filter((file) => !known.has(file.module))];
+}
+
 /** Says why repair ran no round while problems remain: repair reads compiler diagnostics only (T-1599). */
 function noteIdleRepair(
   run: Run,
   repaired: Awaited<ReturnType<UpgradeStages['repair']>>,
   checked: CheckResult,
 ): void {
-  if (repaired.rounds !== 0) return;
+  // a rewrite to UnknownFailure is a repair that ran, even with 0 widening rounds
+  if (
+    repaired.rounds !== 0 ||
+    repaired.changedFiles.length > 0 ||
+    repaired.unknownFailureSites.length > 0
+  )
+    return;
   const errors = String(repaired.remaining.length);
   const findings = String(checked.findings.length);
   if (repaired.remaining.length > 0) {
@@ -132,7 +156,7 @@ function noteIdleRepair(
     );
   } else if (checked.findings.length > 0) {
     run.notes.push(
-      `repair: 0 rounds; the type-check was clean and repair widens failures from compiler diagnostics only; ${findings} check findings left for the polish loop or by hand`,
+      `repair: 0 rounds; the type-check was clean and repair widens failures from compiler diagnostics only; ${findings} check findings left ${run.polished === undefined ? 'for the polish loop or by hand' : 'after the polish loop'}`,
     );
   }
 }
@@ -239,9 +263,10 @@ export async function runPipeline(run: Run): Promise<ExitCode> {
   const hashBefore = await hashes(cwd, sourceBefore, ports);
   const codemod = await codemodStage(run, sourceBefore);
   await composeStage(run, preflighted.project);
-  const generated = await generateStage(run, preflighted.project);
+  const firstGenerated = await generateStage(run, preflighted.project);
   const deps = await depsStage(run, preflighted.project);
   const repaired = await repairStage(run, deps.project);
+  const generated = await regenerateAfterRepair(run, deps.project, repaired, firstGenerated);
   await formatChanged(run);
   const checked = await checkStage(run, deps.project);
   noteIdleRepair(run, repaired, checked);
