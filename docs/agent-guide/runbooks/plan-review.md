@@ -1,0 +1,35 @@
+# Runbook: Plan review
+
+Plan review decides whether a plan is good enough to write tests from. The reviewer's vendor differs from the planner's (`model=` in the `PLAN READY` comment). If it does not, stop and tell the supervisor.
+
+## Trigger
+
+An open issue labelled `stage:plan-review`.
+
+## Pick and claim
+
+Pick as in the runbooks README. Claim `claim/plan-review-<n>`. The round is the number of earlier plan verdicts on the issue plus one.
+
+## Steps
+
+Check, in this order, and stop collecting after ten findings:
+
+1. **Spec match.** Every statement in What, Why and the criteria agrees with the `docs/architecture` sections and `DL-<n>` rows it cites. Read them; do not trust the citation.
+2. **Criteria.** Given/When/Then, testable, cover valid, invalid and exceptional paths, include unchanged callers.
+3. **File list.** Complete for the criteria; every file has a full 5W1H block; RED files and GREEN files are separate; nothing under `docs/architecture/**`.
+4. **Standards.** Open G8 and look for rows the plan missed for the surfaces it touches. A missed mandatory row is a finding.
+5. **Shape.** One concern, at most 400 changed lines, dependencies named and not circular, risk paths labelled `risk-path`.
+
+Write each finding with the section of the issue, the row or doc it breaks, and a 5W1H fix.
+
+## Done
+
+One verdict comment in the format of `docs/process.md`, section "Reviews and verdicts", with `stage=plan-review`.
+
+## Handoff
+
+- `APPROVED`: move `stage:plan-review` → `stage:red`.
+- `CHANGES_REQUESTED`, round 1: move back to `stage:plan`.
+- `CHANGES_REQUESTED`, round 2: add `needs-human`, leave the stage label.
+
+Release the claim.
