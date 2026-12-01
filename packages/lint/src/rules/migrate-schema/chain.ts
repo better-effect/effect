@@ -92,9 +92,16 @@ export function planChain(text: string, chain: Chain): ChainPlan {
   return annotation === undefined ? { kind: 'fallback' } : { kind: 'annotate', annotation };
 }
 
+/** Value of a plain quoted literal, else the text as written; equal values need no callback. */
+function sameText(a: string, b: string | undefined): boolean {
+  const plain = (value: string): string => /^(['"])([^\\'"]*)\1$/.exec(value)?.[2] ?? value;
+  return b !== undefined && plain(a) === plain(b);
+}
+
 /** The `error` parameter text of a primitive schema for an annotation. */
 export function errorOption(annotation: Annotation): string {
-  if (annotation.missing === undefined) return `{ error: ${String(annotation.message)} }`;
+  if (annotation.missing === undefined || sameText(annotation.missing, annotation.message))
+    return `{ error: ${String(annotation.message)} }`;
   const otherwise = annotation.message ?? 'undefined';
   return `{ error: (issue) => (issue.input === undefined ? ${annotation.missing} : ${otherwise}) }`;
 }

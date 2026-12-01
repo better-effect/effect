@@ -104,7 +104,10 @@ function fullRemovalEdit(
 ): Edit {
   if (entry.declaration === placed && placeEdit !== undefined) return placeEdit;
   const [start, end] = rangeOf(entry.declaration);
-  return { start, end: withLineBreak(text, end), text: '' };
+  const lineEnd = withLineBreak(text, end);
+  // A removed import at the top of the file takes the blank lines that separated it from the code (T-1597).
+  const rest = start === 0 ? (/^(?:[ \t]*\r?\n)*/.exec(text.slice(lineEnd))?.[0].length ?? 0) : 0;
+  return { start, end: lineEnd + rest, text: '' };
 }
 
 function partialRemovalEdit(sourceCode: SourceCode, entry: DeadDeclaration): Edit | undefined {

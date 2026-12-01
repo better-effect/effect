@@ -10,7 +10,7 @@ import { messagesOf } from '../catalogue.ts';
 import { withLineBreak } from './migrate-imports/support.ts';
 import { annotatedRange, chainOf, errorOption, planChain } from './migrate-schema/chain.ts';
 import type { Annotation, Chain } from './migrate-schema/chain.ts';
-import { filterParts } from './migrate-schema/filter.ts';
+import { filterCheck, filterParts } from './migrate-schema/filter.ts';
 import { collectFormatters, isIssueRead } from './migrate-schema/formatter.ts';
 import type { Formatter } from './migrate-schema/formatter.ts';
 import {
@@ -126,7 +126,9 @@ export const migrateSchemaRule: YagniRule = defineYagniRule({
       const [first] = args;
       const parts = args.length === 1 ? filterParts(source(), first) : undefined;
       if (first === undefined || parts === undefined) {
-        note(call, 'fallbackFilter');
+        const check = filterCheck(source(), call);
+        if (check === undefined) note(call, 'fallbackFilter');
+        else fixRange(call, 'autoFilterCheck', rangeOf(call), check);
         return;
       }
       const calleeEnd = rangeOf(call['callee'] as NodeRecord)[1];

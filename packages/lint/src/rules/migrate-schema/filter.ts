@@ -1,11 +1,17 @@
-import { isRecord, rangeOf } from '../../kit/ast.ts';
+import { childNodes, isRecord, rangeOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { literalText } from './model.ts';
 
 /** A `makeFilter` call that maps onto `z.refine`: the rewritten function text and the message literal. */
 export interface FilterParts {
   readonly fn: string;
   readonly message: string;
+}
+
+/** Source text of a message that holds no substitution (a string literal), else undefined: it can move into `error`. */
+function literalText(text: string, node: unknown): string | undefined {
+  if (!isRecord(node) || stringTextOf(node) === undefined) return undefined;
+  const [start, end] = rangeOf(node);
+  return text.slice(start, end);
 }
 
 interface Condition {
@@ -50,5 +56,116 @@ export function filterParts(text: string, fn: unknown): FilterParts | undefined 
   const [bodyStart] = rangeOf(body);
   const [testStart, testEnd] = rangeOf(parts.test);
   const head = text.slice(fnStart, bodyStart).replace(/\(\s*$/, '');
-  return { fn: `${head}${text.slice(testStart, testEnd)}`, message: parts.message };
+  return {
+    fn: `${head}${text.slice(testStart, testEnd)}`,
+    message: parts.message,
+  };
+}
+
+const FUNCTION_TYPES: ReadonlySet<string> = new Set([
+  'ArrowFunctionExpression',
+  'FunctionExpression',
+  'FunctionDeclaration',
+]);
+const SHORT_CIRCUIT = '||';
+
+/** A string literal, a template literal, or a `+` with such an operand (a string whatever the other side is). */
+function isMessage(node: unknown): boolean {
+  if (!isRecord(node)) return false;
+  if (node['type'] === 'TemplateLiteral') return true;
+  if (node['type'] === 'Literal') return typeof node['value'] === 'string';
+  return node['type'] === 'BinaryExpression' && node['operator'] === '+'
+    ? isMessage(node['left']) || isMessage(node['right'])
+    : false;
+}
+
+/**
+ * True when every value of the expression is `true` or a message: `true`, a message, `test || message` or a
+ * conditional of such results. The test of `||` is taken as a boolean, as the single-expression form already does.
+ */
+function isTrueOrMessage(node: unknown): boolean {
+  if (!isRecord(node)) return false;
+  if (node['type'] === 'Literal' && node['value'] === true) return true;
+  if (isMessage(node)) return true;
+  if (node['type'] === 'LogicalExpression' && node['operator'] === SHORT_CIRCUIT) {
+    return isMessage(node['right']);
+  }
+  return (
+    node['type'] === 'ConditionalExpression' &&
+    isTrueOrMessage(node['consequent']) &&
+    isTrueOrMessage(node['alternate'])
+  );
+}
+
+/** Every `return` of the body, not looking into nested functions. */
+function returnsOf(node: NodeRecord, found: NodeRecord[] = []): readonly NodeRecord[] {
+  for (const child of childNodes(node)) {
+    if (FUNCTION_TYPES.has(String(child['type']))) continue;
+    if (child['type'] === 'ReturnStatement') found.push(child);
+    returnsOf(child, found);
+  }
+  return found;
+}
+
+function everyResultIsProvable(body: NodeRecord): boolean {
+  if (body['type'] !== 'BlockStatement') return isTrueOrMessage(body);
+  const statements = body['body'] as readonly NodeRecord[];
+  const last = statements[statements.length - 1];
+  return (
+    last !== undefined &&
+    last['type'] === 'ReturnStatement' &&
+    returnsOf(body).every((statement) => isTrueOrMessage(statement['argument']))
+  );
+}
+
+/** The function text with its single parameter typed (`: T`) and parenthesised, or undefined when it cannot be typed. */
+function typedFunction(text: string, fn: NodeRecord, type: string | undefined): string | undefined {
+  const params = fn['params'] as readonly NodeRecord[];
+  const [param] = params;
+  if (params.length !== 1 || param === undefined) return undefined;
+  const [start, end] = rangeOf(fn);
+  if (param['typeAnnotation'] != null) return text.slice(start, end);
+  if (param['type'] !== 'Identifier' || type === undefined) return undefined;
+  const [paramStart, paramEnd] = rangeOf(param);
+  const parenthesised = text.slice(start, paramStart).includes('(');
+  const typed = `${text.slice(paramStart, paramEnd)}: ${type}`;
+  const open = parenthesised ? text.slice(start, paramStart) : '(';
+  const close = parenthesised ? text.slice(paramEnd, end) : `)${text.slice(paramEnd, end)}`;
+  return `${open}${typed}${close}`;
+}
+
+/** Text of the type argument of `makeFilter<T>`, when there is exactly one. */
+function typeArgumentText(text: string, call: NodeRecord): string | undefined {
+  const holder = call['typeArguments'] ?? call['typeParameters'];
+  const params = isRecord(holder) ? holder['params'] : undefined;
+  const [only] = Array.isArray(params) ? (params as readonly unknown[]) : [];
+  if (!Array.isArray(params) || params.length !== 1 || !isRecord(only)) return undefined;
+  return text.slice(...rangeOf(only));
+}
+
+/**
+ * Reads a `makeFilter` call whose function only returns `true` or a message, and writes the `z.check` that keeps the
+ * function and turns a returned message into an issue; undefined for any other call.
+ */
+export function filterCheck(text: string, call: NodeRecord): string | undefined {
+  const args = call['arguments'] as readonly NodeRecord[];
+  const [fn] = args;
+  const isFunction = fn !== undefined && FUNCTION_TYPES.has(String(fn['type']));
+  if (args.length !== 1 || !isFunction || fn['type'] === 'FunctionDeclaration') return undefined;
+  if (!everyResultIsProvable(fn['body'] as NodeRecord)) return undefined;
+  const type = typeArgumentText(text, call);
+  const typed = typedFunction(text, fn, type);
+  if (typed === undefined) return undefined;
+  const [callStart] = rangeOf(call);
+  const lineStart = text.lastIndexOf('\n', callStart - 1) + 1;
+  const indent = /^[ \t]*/.exec(text.slice(lineStart))?.[0] ?? '';
+  const generic = type === undefined ? '' : `<${type}>`;
+  return [
+    `z.check${generic}((ctx) => {`,
+    `${indent}  const message = (${typed})(ctx.value);`,
+    `${indent}  if (typeof message === 'string') {`,
+    `${indent}    ctx.issues.push({ code: 'custom', input: ctx.value, message });`,
+    `${indent}  }`,
+    `${indent}})`,
+  ].join('\n');
 }
