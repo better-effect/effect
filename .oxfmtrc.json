@@ -8,6 +8,7 @@
     "pnpm-lock.yaml",
     "docs/architecture/**",
     "docs/migration/effect-to-better-effect.md",
-    "tools/lint-fixtures/violations/**"
+    "tools/lint-fixtures/violations/**",
+    "ai-plans/**"
   ]
 }
