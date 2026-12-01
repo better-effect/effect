@@ -106,5 +106,6 @@ export function newClauseText(
     clauseIndent.length > outer.length && clauseIndent.startsWith(outer)
       ? clauseIndent.slice(outer.length)
       : DEFAULT_INDENT_STEP;
-  return `\n${clauseIndent}default:\n${clauseIndent}${step}return ${objectText} satisfies never;`;
+  const eol = /\r?\n/.exec(source.slice(rangeOf(statement)[0]))?.[0] ?? '\n';
+  return `${eol}${clauseIndent}default:${eol}${clauseIndent}${step}return ${objectText} satisfies never;`;
 }

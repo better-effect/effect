@@ -113,12 +113,7 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
     let closeTagSwitch = false;
     let universe: TagUniverse = EMPTY_UNIVERSE;
     let bindings: Bindings = new Map();
-    let scope: FailureScope = {
-      classes: new Set(),
-      types: new Set(),
-      bindings,
-      names: new Map(),
-    };
+    let scope: FailureScope = { classes: new Set(), types: new Set(), bindings, names: new Map() };
     const replaceRange = (
       node: Node,
       messageId: string,
@@ -153,10 +148,7 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
       const tag =
         Array.isArray(args) && args.length === 1 && isRecord(args[0]) ? args[0] : undefined;
       if (tag === undefined) {
-        context.report({
-          node: asNode(superClass),
-          messageId: 'fallbackDataFields',
-        });
+        context.report({ node: asNode(superClass), messageId: 'fallbackDataFields' });
         return;
       }
       plainClass(klass, superClass, context.sourceCode.getText(asNode(tag)), 'autoTaggedClass');
@@ -176,10 +168,7 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
       } else if (isDataMember(used, 'TaggedClass')) {
         visitTaggedClass(klass, superClass);
       } else if (isSchemaTaggedError(callee, bindings)) {
-        context.report({
-          node: asNode(superClass),
-          messageId: 'fallbackSchemaError',
-        });
+        context.report({ node: asNode(superClass), messageId: 'fallbackSchemaError' });
       }
     };
     const visitBareHeritage = (klass: NodeRecord, superClass: NodeRecord): void => {
@@ -191,10 +180,7 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
       if (!isDataMember(used, 'Error')) return;
       const name = tagName(klass);
       if (name === undefined) {
-        context.report({
-          node: asNode(superClass),
-          messageId: 'fallbackAnonymous',
-        });
+        context.report({ node: asNode(superClass), messageId: 'fallbackAnonymous' });
         return;
       }
       const [start, end] = rangeOf(superClass);
@@ -227,12 +213,7 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
         );
         const names = coreNames(program);
         const classes = failureClassNames(program, bindings, names);
-        scope = {
-          classes,
-          types: failureTypeNames(program, classes),
-          bindings,
-          names,
-        };
+        scope = { classes, types: failureTypeNames(program, classes), bindings, names };
         universe = tagUniverse(program, classes);
       },
       MemberExpression(node: Node): void {

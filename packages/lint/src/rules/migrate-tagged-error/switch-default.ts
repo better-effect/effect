@@ -1,7 +1,7 @@
 import type { Node } from '@oxlint/plugins';
 import { asRecord, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { enclosingFunction, isFunctionNode } from '../../kit/core-ops.ts';
+import { isFunctionNode } from '../../kit/core-ops.ts';
 import {
   endsInExit,
   isSideEffectFree,
@@ -136,11 +136,72 @@ function annotationIn(fn: NodeRecord, name: string): unknown {
   return isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
 }
 
-/** The annotation of the nearest enclosing parameter called `name`. */
+/** Every name a binding pattern (`x`, `{ a, b: c }`, `[d, ...e]`, `f = 1`) introduces. */
+function patternNames(pattern: unknown): readonly string[] {
+  if (!isRecord(pattern)) return [];
+  switch (pattern['type']) {
+    case 'Identifier':
+      return [String(pattern['name'])];
+    case 'ObjectPattern':
+      return listOf(pattern['properties']).flatMap((item) =>
+        isRecord(item) && item['type'] === 'Property'
+          ? patternNames(item['value'])
+          : patternNames(item),
+      );
+    case 'ArrayPattern':
+      return listOf(pattern['elements']).flatMap(patternNames);
+    case 'AssignmentPattern':
+      return patternNames(pattern['left']);
+    case 'RestElement':
+      return patternNames(pattern['argument']);
+    default:
+      return [];
+  }
+}
+
+/** Names a statement declares in its own scope: `const`/`let`/`var`, functions and classes. */
+function declaredNames(statement: unknown): readonly string[] {
+  const inner = declared(statement);
+  if (inner === undefined) return [];
+  if (inner['type'] === 'VariableDeclaration') {
+    return listOf(inner['declarations']).flatMap((item) =>
+      isRecord(item) ? patternNames(item['id']) : [],
+    );
+  }
+  return inner['type'] === 'FunctionDeclaration' || inner['type'] === 'ClassDeclaration'
+    ? patternNames(inner['id'])
+    : [];
+}
+
+/** Value names that `scope` (a block, switch, catch clause or loop) binds for the code inside it. */
+function scopeBinds(scope: NodeRecord): readonly string[] {
+  switch (scope['type']) {
+    case 'BlockStatement':
+    case 'StaticBlock':
+    case 'Program':
+      return listOf(scope['body']).flatMap(declaredNames);
+    case 'SwitchStatement':
+      return listOf(scope['cases']).flatMap((clause) =>
+        isRecord(clause) ? listOf(clause['consequent']).flatMap(declaredNames) : [],
+      );
+    case 'CatchClause':
+      return patternNames(scope['param']);
+    case 'ForStatement':
+      return declaredNames(scope['init']);
+    case 'ForInStatement':
+    case 'ForOfStatement':
+      return declaredNames(scope['left']);
+    default:
+      return [];
+  }
+}
+
+/** The annotation of the nearest enclosing parameter called `name`; undefined when a local binding of that name comes first. */
 function paramAnnotation(node: NodeRecord, name: string): unknown {
   for (let up = parentOf(node); up !== undefined; up = parentOf(up)) {
     const found = isFunctionNode(up) ? annotationIn(up, name) : null;
     if (found !== null) return found;
+    if (scopeBinds(up).includes(name)) return undefined;
   }
   return undefined;
 }
@@ -185,6 +246,25 @@ function switchOf(member: NodeRecord): { statement: NodeRecord; object: NodeReco
     : undefined;
 }
 
+/** True when `fn` is the value of a setter (`set v(x) {}`, in a class or an object literal), which cannot return a value. */
+function isSetter(fn: NodeRecord): boolean {
+  const owner = parentOf(fn);
+  return (
+    owner !== undefined &&
+    (owner['type'] === 'MethodDefinition' || owner['type'] === 'Property') &&
+    owner['kind'] === 'set'
+  );
+}
+
+/** True when a `return <value>` placed at `node` is legal: inside a function that is not a setter, with no `static { }` block in between. */
+function canReturnValue(node: NodeRecord): boolean {
+  for (let up = parentOf(node); up !== undefined; up = parentOf(up)) {
+    if (up['type'] === 'StaticBlock') return false;
+    if (isFunctionNode(up)) return !isSetter(up);
+  }
+  return false;
+}
+
 /** True when every tag of the union has a label and the last clause exits inside a function. */
 function closable(
   switched: { statement: NodeRecord; object: NodeRecord },
@@ -194,11 +274,19 @@ function closable(
 ): boolean {
   const { statement, object } = switched;
   return (
-    enclosingFunction(statement) !== undefined &&
+    canReturnValue(statement) &&
     isSideEffectFree(object) &&
     endsInExit(last) &&
     [...tags].every((tag) => labels.has(tag))
   );
+}
+
+/** The offset after the last clause and a comment that trails it on the same line (`return 3; // last`), so the comment stays on its line. */
+function afterTrailingComment(source: string, end: number): number {
+  const newline = source.indexOf('\n', end);
+  const lineEnd = newline === -1 ? source.length : newline;
+  const rest = source.slice(end, lineEnd).replace(/\r$/, '');
+  return /^[ \t]*(?:\/\/.*|\/\*.*\*\/[ \t]*)$/.test(rest) ? end + rest.length : end;
 }
 
 /**
@@ -221,5 +309,8 @@ export function closingInsertion(
   if (last === undefined || labels === undefined || tags === undefined) return undefined;
   if (!closable(switched, last, tags, labels)) return undefined;
   const text = source.slice(...rangeOf(object));
-  return [rangeOf(last)[1], newClauseText(source, statement, clauses, text)];
+  return [
+    afterTrailingComment(source, rangeOf(last)[1]),
+    newClauseText(source, statement, clauses, text),
+  ];
 }
