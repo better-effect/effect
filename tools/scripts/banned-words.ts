@@ -82,6 +82,13 @@ export const DOC_DIRECTORIES: readonly string[] = [
   'docs/rules',
 ];
 
+/**
+ * Generated pages whose wording is the Drive master's (per-export pages built from the mirrored
+ * conversion bundles, which quote Effect names such as ChatAdapter); docs/architecture is not scanned either.
+ * The words are fixed in the Drive document, then the pages are regenerated.
+ */
+export const GENERATED_FROM_DRIVE: readonly string[] = ['docs/migration/exports'];
+
 /** Source folder whose string texts are agent-facing docs (replacement texts of the mapping). */
 export const MAPPING_DIRECTORY = 'packages/lint/src/mapping';
 
@@ -133,7 +140,7 @@ function listFiles(root: string, directory: string, extensions: readonly string[
   for (const entry of readdirSync(absolute, { withFileTypes: true })) {
     const relative = `${directory}/${entry.name}`;
     if (entry.isDirectory()) {
-      if (!SKIPPED_DIRECTORIES.includes(entry.name)) {
+      if (!SKIPPED_DIRECTORIES.includes(entry.name) && !GENERATED_FROM_DRIVE.includes(relative)) {
         out.push(...listFiles(root, relative, extensions));
       }
     } else if (extensions.some((extension) => entry.name.endsWith(extension))) {
