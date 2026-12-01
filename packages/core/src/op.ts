@@ -84,10 +84,7 @@ export function op<Spec extends OpSpec = {}>(
       if (resolved.signal.aborted) {
         throw resolved.signal.reason;
       }
-      const { attempt = 1 } = resolved;
-      if (!Number.isInteger(attempt) || attempt < 1) {
-        throw new RangeError('attempt must be a whole number of 1 or more');
-      }
+      const { attempt } = resolved;
       let failed: FailSignal | undefined;
       const bodyCtx: OpContext<E, R> = {
         deps,
