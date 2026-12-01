@@ -44,6 +44,10 @@ Feature: API map per package (T-1602, tools/scripts/api-map.ts)
   Scenario: [AM-10] a missing specs folder or an unmapped spec file is an error (exceptional)
     Then generate throws, and main exits 2; an adapter-* file is accepted as a recipe draft
 
+  Scenario: [AM-12] a package page has one table per kind (valid, edge)
+    Given exports of several kinds, or none at all
+    Then the page has a count per kind and a table per non-empty kind (functions, classes, constants, enums, namespaces, interfaces, types), each sorted missing, extra, built; no empty tables
+
   Scenario: [AM-11] the output is deterministic and main writes the files
     When it runs twice Then the files are identical, and main writes README.md and one file per spec
 */
@@ -204,9 +208,29 @@ describe('generate', () => {
     const alpha = out.get('alpha.md') ?? '';
     expect(alpha).toContain('Built 2, missing 1, extra 1.');
     expect(alpha.indexOf('| gone |')).toBeLessThan(alpha.indexOf('| added |'));
-    expect(alpha.indexOf('| added |')).toBeLessThan(alpha.indexOf('| run |'));
     expect(alpha).toContain('kind differs: spec type, main const');
     expect(out.get('beta.md')).toContain('Built 0, missing 1, extra 0.');
+  });
+
+  it('[AM-12] a package page has one table per kind, with counts, and no empty table', () => {
+    workspace();
+    const alpha = generate(root, map).get('alpha.md') ?? '';
+    const heads = [...alpha.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+    expect(heads).toEqual(['Functions', 'Constants', 'Types']);
+    expect(alpha).toContain('| [Constants](#constants) | 2 | 0 | 1 | 1 |');
+    expect(alpha).toContain('2 exports: built 0, missing 1, extra 1.');
+    const constants = alpha.slice(alpha.indexOf('## Constants'), alpha.indexOf('## Types'));
+    expect(constants).toContain('| gone |');
+    expect(constants).not.toContain('| run |');
+    expect(alpha).not.toContain('## Classes');
+  });
+
+  it('[AM-12] a spec with no exports has no kind tables (edge)', () => {
+    workspace();
+    write(`${SPECS}/beta.d.ts`, 'export {};\n');
+    const beta = generate(root, map).get('beta.md') ?? '';
+    expect(beta).toContain('Built 0, missing 0, extra 0.');
+    expect(beta).not.toContain('## ');
   });
 
   it('[AM-09] a spec without a package is "no package yet"; adapters are recipe drafts', () => {
