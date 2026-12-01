@@ -17,12 +17,10 @@ export type StandardResult<Out> =
 
 /** Any Standard Schema v1 validator. */
 export interface StandardSchema<In = unknown, Out = In> {
-  readonly "~standard": {
+  readonly '~standard': {
     readonly version: 1;
     readonly vendor: string;
-    readonly validate: (
-      value: unknown,
-    ) => StandardResult<Out> | Promise<StandardResult<Out>>;
+    readonly validate: (value: unknown) => StandardResult<Out> | Promise<StandardResult<Out>>;
     readonly types?: { readonly input: In; readonly output: Out } | undefined;
   };
 }
@@ -35,28 +33,26 @@ export interface StandardJsonSchemaOptions {
 
 /** A validator that also implements the Standard JSON Schema v1 interface. */
 export interface StandardJsonSchema<In = unknown, Out = In> {
-  readonly "~standard": {
+  readonly '~standard': {
     readonly version: 1;
     readonly vendor: string;
     readonly types?: { readonly input: In; readonly output: Out } | undefined;
     readonly jsonSchema: {
-      readonly input: (
-        options: StandardJsonSchemaOptions,
-      ) => Record<string, unknown>;
-      readonly output: (
-        options: StandardJsonSchemaOptions,
-      ) => Record<string, unknown>;
+      readonly input: (options: StandardJsonSchemaOptions) => Record<string, unknown>;
+      readonly output: (options: StandardJsonSchemaOptions) => Record<string, unknown>;
     };
   };
 }
 
 /** Input type of a validator. */
-export type InferInput<S extends StandardSchema | StandardJsonSchema> =
-  NonNullable<S["~standard"]["types"]>["input"];
+export type InferInput<S extends StandardSchema | StandardJsonSchema> = NonNullable<
+  S['~standard']['types']
+>['input'];
 
 /** Output type of a validator. */
-export type InferOutput<S extends StandardSchema | StandardJsonSchema> =
-  NonNullable<S["~standard"]["types"]>["output"];
+export type InferOutput<S extends StandardSchema | StandardJsonSchema> = NonNullable<
+  S['~standard']['types']
+>['output'];
 
 /** One problem in a ParseError: the validator's message and the key path from the root. */
 export interface Issue {
@@ -70,7 +66,7 @@ export type FormatIssuesOptions =
   | { readonly includeInput: true; readonly input: unknown };
 
 /** JSON Schema dialects this package promises. */
-export type JsonSchemaTarget = "draft-2020-12" | "draft-07";
+export type JsonSchemaTarget = 'draft-2020-12' | 'draft-07';
 
 /** Options of `jsonSchema`. */
 export interface JsonSchemaOptions {
