@@ -34,6 +34,12 @@ Feature: Every fixable migrate report resolves to a MAPPING row (T-1293)
     Then the lookup gives no key
     And a message key that names no MAPPING row gives no key either
 
+  Scenario: a message that wins over its source text is keyed by the message (T-1415)
+    Given a report of `migrate-run/autoRunProvide` on `Effect.provide(p, deps)`
+    When the key is looked up
+    Then the key of the message is taken, not the key of the source text
+    And a message outside MESSAGE_KEY_WINS still takes the key of the source text
+
   Scenario: a report without a fix is out of scope
     Given a fallback message that only reports
     Then the guard does not look at its key
@@ -47,7 +53,7 @@ import tseslint from 'typescript-eslint';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import { MAPPING } from '../src/mapping.ts';
-import { MESSAGE_KEYS } from '../src/mapping/site-keys.ts';
+import { MESSAGE_KEYS, MESSAGE_KEY_WINS } from '../src/mapping/site-keys.ts';
 import { plugin } from '../src/presets.ts';
 import { SITE_CASES } from './support/site-cases.ts';
 import type { SiteCase } from './support/site-cases.ts';
@@ -86,18 +92,25 @@ function offsetOf(text: string, line: number, column: number): number {
     .reduce((sum, row) => sum + row.length + 1, column - 1);
 }
 
-/** Mapping key of a site: the member at its location, else the key of its message; `undefined` when no row is behind it. */
+/** The `Module.member` at the report location when it is the key of a MAPPING row. */
+function keyFromSource(text: string, site: Site): string | undefined {
+  const start = offsetOf(text, site.line, site.column);
+  const match = LEADING_MEMBER.exec(text.slice(start, start + 120));
+  const key = match === null ? undefined : `${match[1] ?? ''}.${match[2] ?? ''}`;
+  return key !== undefined && ROW_KEYS.has(key) ? key : undefined;
+}
+
+/** Mapping key of a site: the key of its message where the message wins, else the member at its location, else the key of its message; `undefined` when no row is behind it. */
 function resolveKey(
   text: string,
   site: Site,
   messageKeys: Readonly<Record<string, string>>,
 ): string | undefined {
-  const start = offsetOf(text, site.line, site.column);
-  const match = LEADING_MEMBER.exec(text.slice(start, start + 120));
-  const fromSource = match === null ? undefined : `${match[1] ?? ''}.${match[2] ?? ''}`;
-  if (fromSource !== undefined && ROW_KEYS.has(fromSource)) return fromSource;
-  const viaMessage = messageKeys[`${site.rule}/${site.messageId}`];
-  return viaMessage !== undefined && ROW_KEYS.has(viaMessage) ? viaMessage : undefined;
+  const id = `${site.rule}/${site.messageId}`;
+  const viaMessage = messageKeys[id];
+  const messageRow = viaMessage !== undefined && ROW_KEYS.has(viaMessage) ? viaMessage : undefined;
+  if (MESSAGE_KEY_WINS.has(id)) return messageRow;
+  return keyFromSource(text, site) ?? messageRow;
 }
 
 function sitesOf(entry: SiteCase): readonly Site[] {
@@ -210,6 +223,21 @@ describe('site-key guard (T-1293)', () => {
     );
     expect(resolveKey('Cache.get(c, k);', site, {})).toBe('Cache.get');
     expect(resolveKey('', site, {})).toBe(undefined);
+  });
+
+  it('[site-key-guard] a message that wins over its source text is keyed by the message (T-1415)', () => {
+    const site: Site = {
+      rule: 'migrate-run',
+      messageId: 'autoRunProvide',
+      line: 1,
+      column: 1,
+      hasFix: true,
+    };
+    const winning = MESSAGE_KEYS['migrate-run/autoRunProvide'];
+    expect(winning).not.toBe('Effect.provide');
+    expect(resolveKey('Effect.provide(p, deps);', site, MESSAGE_KEYS)).toBe(winning);
+    const other: Site = { ...site, messageId: 'autoRun' };
+    expect(resolveKey('Effect.provide(p, deps);', other, MESSAGE_KEYS)).toBe('Effect.provide');
   });
 
   it('[site-key-guard] a report without a fix is not looked at', () => {
