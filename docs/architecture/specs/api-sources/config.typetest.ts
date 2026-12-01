@@ -4,13 +4,13 @@ import { op } from "./core.js";
 import type { Op } from "./core.js";
 import { config, envSource, redacted, reveal, isRedacted, secret, ConfigError } from "./config.js";
 import type { Redacted, SourceFunction } from "./config.js";
-import * as v from "valibot";
+import * as z from 'zod/mini';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 const assert = <T extends true>(_: T): void => {};
 
-const Port = v.pipe(v.string(), v.transform(Number), v.integer(), v.minValue(1), v.maxValue(65_535));
-const AppConfig = v.object({ PORT: Port, DATABASE_URL: v.pipe(v.string(), v.url(), v.transform((s) => redacted(s))) });
+const Port = z.pipe(z.pipe(z.string(), z.transform(Number)), z.int()).check(z.gte(1), z.lte(65_535));
+const AppConfig = z.object({ PORT: Port, DATABASE_URL: z.pipe(z.url(), z.transform((s) => redacted(s))) });
 
 // 1. The op's value is the validator's output; the only failure is ConfigError; no deps.
 const load = config(AppConfig, envSource({ PORT: "8080", DATABASE_URL: "postgres://x" }), { secrets: [["DATABASE_URL"]] });
@@ -46,12 +46,12 @@ export const bad = op("bad")(async ({ use }) => {
 const custom: SourceFunction = Object.assign(async (signal: AbortSignal) => ({ PORT: signal.aborted ? "1" : "2" }), {
   keyOf: (path: readonly PropertyKey[]) => path.join("."),
 });
-const fromCustom = config(v.object({ PORT: Port }), custom);
+const fromCustom = config(z.object({ PORT: Port }), custom);
 assert<Equal<typeof fromCustom, Op<{ PORT: number }, ConfigError, {}>>>(true);
 
 // 7. secret(schema) is a Standard Schema whose output is Redacted (top level, or under validators that nest Standard Schemas).
-const Token = secret(v.pipe(v.string(), v.minLength(20)), { label: "token" });
-const loadToken = config(v.object({}), {}); void loadToken;
+const Token = secret(z.string().check(z.minLength(20)), { label: "token" });
+const loadToken = config(z.object({}), {}); void loadToken;
 assert<Equal<NonNullable<(typeof Token)["~standard"]["types"]>["output"], Redacted<string>>>(true);
 
 // 8. A record source must be an object, not a string.

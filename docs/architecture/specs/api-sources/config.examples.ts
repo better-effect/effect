@@ -6,17 +6,17 @@
 import { op, orElse, recover, run } from "./core.js";
 import { config, envSource, dirSource, jsonSource, redacted, reveal, secret, ConfigError } from "./config.js";
 import type { EnvRecord, Redacted, SourceFunction } from "./config.js";
-import * as v from "valibot";
+import * as z from 'zod/mini';
 
 // #region ex1
 // 1. Typed config from the environment, loaded once at the composition root.
-const Port = v.pipe(v.string(), v.transform(Number), v.integer(), v.minValue(1), v.maxValue(65_535));
-const AppConfig = v.object({
-  port: v.optional(Port, "8080"),
-  database: v.object({ url: v.pipe(v.string(), v.url(), v.transform((s) => redacted(s, { label: "database.url" }))), poolMax: v.optional(v.pipe(v.string(), v.transform(Number), v.integer()), "10") }),
-  logLevel: v.optional(v.picklist(["debug", "info", "warn", "error"]), "info"),
+const Port = z.pipe(z.pipe(z.string(), z.transform(Number)), z.int()).check(z.gte(1), z.lte(65_535));
+const AppConfig = z.object({
+  port: z.prefault(Port, "8080"),
+  database: z.object({ url: z.pipe(z.url(), z.transform((s) => redacted(s, { label: "database.url" }))), poolMax: z.prefault(z.pipe(z.pipe(z.string(), z.transform(Number)), z.int()), "10") }),
+  logLevel: z.prefault(z.enum(["debug", "info", "warn", "error"]), "info"),
 });
-export type AppConfig = v.InferOutput<typeof AppConfig>;
+export type AppConfig = z.output<typeof AppConfig>;
 
 // APP__PORT, APP__DATABASE__URL, APP__DATABASE__POOL_MAX, APP__LOG_LEVEL
 export const loadAppConfig = (env: EnvRecord) =>
@@ -45,7 +45,7 @@ export const loadLayered = (env: EnvRecord) => config(AppConfig, layered(env));
 
 // #region ex3
 // 3. Mounted secrets (one file per value) next to plain env values.
-const Mounted = v.object({ apiKey: v.pipe(v.string(), v.minLength(20), v.transform((s) => redacted(s, { label: "apiKey" }))), region: v.string() });
+const Mounted = z.object({ apiKey: z.pipe(z.string().check(z.minLength(20)), z.transform((s) => redacted(s, { label: "apiKey" }))), region: z.string() });
 export const loadMounted = (env: EnvRecord) =>
   config(Mounted, async (signal) => ({
     ...(await dirSource("/var/run/secrets/app", { include: ["apiKey"] })(signal)),
@@ -53,12 +53,12 @@ export const loadMounted = (env: EnvRecord) =>
   }), { secrets: [["apiKey"]] });
 
 // A standalone secret (top level): validate one token with any validator.
-export const ApiToken = secret(v.pipe(v.string(), v.minLength(20)), { label: "api token" });
+export const ApiToken = secret(z.string().check(z.minLength(20)), { label: "api token" });
 // #endregion ex3
 
 // #region ex4
 // 4. Recovering: fall back to defaults only when the whole source is unusable; report everything else.
-const Flags = v.object({ beta: v.optional(v.picklist(["on", "off"]), "off") });
+const Flags = z.object({ beta: z.prefault(z.enum(["on", "off"]), "off") });
 export const loadFlags = (flagsUrl: string) => {
   const remote: SourceFunction = async (signal) => (await fetch(flagsUrl, { signal })).json() as Promise<Record<string, unknown>>;
   return orElse(config(Flags, remote), (e) =>
@@ -82,14 +82,9 @@ export const callApi = (token: Redacted, url: string) =>
 
 // #region ex6
 // 6. Coercion is the validator's job: a boolean-from-text recipe (docs recipe, not an export; ⚑ D-51).
-const BoolText = v.pipe(
-  v.string(),
-  v.toLowerCase(),
-  v.picklist(["true", "yes", "on", "1", "y", "false", "no", "off", "0", "n"], "expected one of true/yes/on/1/y or false/no/off/0/n"),
-  v.transform((s) => ["true", "yes", "on", "1", "y"].includes(s)),
-);
+const BoolText = z.pipe(z.pipe(z.string().check(z.toLowerCase()), z.enum(["true", "yes", "on", "1", "y", "false", "no", "off", "0", "n"], "expected one of true/yes/on/1/y or false/no/off/0/n")), z.transform((s) => ["true", "yes", "on", "1", "y"].includes(s)));
 export const loadDebug = (env: EnvRecord) =>
-  recover(config(v.object({ DEBUG: v.optional(BoolText, "false") }), envSource(env)), {
+  recover(config(z.object({ DEBUG: z.prefault(BoolText, "false") }), envSource(env)), {
     ConfigError: (e) => {
       console.error(e.message); // path and expectation; never the rejected text (⚑ D-32)
       return { DEBUG: false };

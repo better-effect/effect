@@ -6,9 +6,8 @@
  */
 import { Output, isStepCount, jsonSchema, type LanguageModel, type EmbeddingModel } from "ai";
 import { McpServer, type CallToolResult, type ServerContext } from "@modelcontextprotocol/server";
-import { toStandardJsonSchema } from "@valibot/to-json-schema";
-import * as v from "valibot";
-import { Tagged, op, recover, run, settle, type Op, type Result } from "./core.js";
+import * as z from 'zod/mini';
+import { NamedError, op, recover, run, settle, type Op, type Result } from "./core.js";
 import { retry } from "./schedule.js";
 import {
   embed,
@@ -22,8 +21,8 @@ import {
 } from "./adapter-ai.js";
 import { elicit, mcpTool, toMcpFailure, type McpFailure } from "./adapter-ai.mcp.js";
 
-class InvoiceNotFound extends Tagged("InvoiceNotFound")<{ id: string }> {}
-class RateLimited extends Tagged("RateLimited")<{ retryAfterMs: number }> {}
+class InvoiceNotFound extends NamedError("InvoiceNotFound")<{ id: string }> {}
+class RateLimited extends NamedError("RateLimited")<{ retryAfterMs: number }> {}
 type Db = { invoice(id: string, signal: AbortSignal): Promise<{ id: string; total: number } | undefined> };
 
 const getInvoice = (id: string) =>
@@ -36,7 +35,7 @@ const getInvoice = (id: string) =>
 declare const db: Db;
 declare const model: LanguageModel;
 declare const embedder: EmbeddingModel;
-const Input = toStandardJsonSchema(v.object({ id: v.string() }));
+const Input = z.toJSONSchema(z.object({ id: z.string() }));
 
 // ── T1 generate: value, failure union and deps are inferred ─────────────────
 const g1 = generate({ prompt: "Summarise" });
@@ -51,7 +50,7 @@ generate({ prompt: "x", abortSignal: new AbortController().signal });
 generate({ prompt: "x", timeout: 1000 });
 
 // ── T2 structured output keeps its type ─────────────────────────────────────
-const Answer = toStandardJsonSchema(v.object({ verdict: v.picklist(["yes", "no"]), score: v.number() }));
+const Answer = z.toJSONSchema(z.object({ verdict: z.enum(["yes", "no"]), score: z.number() }));
 const g2 = generate({ prompt: "Judge", output: Output.object({ schema: Answer }) });
 const useG2 = op<{ errors: AiFailure; deps: ModelDeps }>("useG2")(async ({ use }) => {
   const r = await use(g2);
@@ -164,7 +163,7 @@ const callRemote = (ctxSignalUser: (signal: AbortSignal) => Promise<CallToolResu
     const r = await use(airlock({ classify: toMcpFailure })(() => ctxSignalUser(signal)));
     return r.isError === true;
   });
-const Contact = toStandardJsonSchema(v.object({ name: v.string() }));
+const Contact = z.toJSONSchema(z.object({ name: z.string() }));
 const askName = (ctx: ServerContext) => elicit(ctx, { message: "Who are you?", schema: Contact });
 const askNameCheck: Op<{ name: string }, import("./adapter-ai.mcp.js").ElicitationDeclined | McpFailure, {}> = askName(null as unknown as ServerContext);
 

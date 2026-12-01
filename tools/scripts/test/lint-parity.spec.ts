@@ -38,7 +38,7 @@ Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/f
   that yields `error` on a failure result and unwraps any other result) and the `runSync` stays as it is, identical in the three hosts.
 
   T-990 (integration RED step): the `recommended` fixture also holds one source and expected pair per autofix rule of the backlog
-  (`no-nonexhaustive-tag-switch`, `no-instanceof-failure`, `no-use-in-stream-callback`, `no-platform-duplicate`; text from the rule
+  (`no-nonexhaustive-switch`, `no-instanceof-failure`, `no-use-in-stream-callback`, `no-platform-duplicate`; text from the rule
   features' first invalid scenario) and report-only sources (expected equals source) for `no-shared-op-state`
   and `no-signal-swallow`. The same scenarios above cover them; EXPECTED lists their findings.
 

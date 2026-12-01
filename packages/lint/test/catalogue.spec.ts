@@ -29,10 +29,10 @@ Feature: Rule catalogue
 
   Scenario: renames are recorded
     Given the rename table
-    Then error-extends-tagged, no-throw-in-op, migrate-resources-logging and the four voice renames appear as renamedFrom
+    Then no-tag-class-mismatch (the earlier error-extends-tagged was never published), no-throw-in-op, migrate-resources-logging, the four voice renames and the five DL-95 renames (T-1523) appear as renamedFrom
 
   Scenario: the plan ids all have a row
-    Given the 55 plan ids, the router rules and the proposed or D1 rules (race-semantics, unwrap-at-edges, no-underscore-tag, consistent-dep-names)
+    Given the 55 plan ids, the router rules and the proposed or D1 rules (race-semantics, unwrap-at-edges, no-underscore-tag, no-conflicting-dep-names)
     Then each has a row
 
   Scenario: formatting a finding
@@ -64,17 +64,17 @@ Feature: Rule catalogue
   Scenario: row attributes follow the plan
     Given a literal table of the rows the re-plan changes or adds
     Then no-instant-network-retry needs syntax-subset, name-your-ops is an error, no-catch-all-in-op offers no fix
-    And core-mcwa-only, no-top-level-await, race-semantics, unwrap-at-edges, no-underscore-tag and consistent-dep-names have their listed severity, needs, fix and engine; the first five are status built since T-990 (registered), consistent-dep-names stays backlog
+    And core-mcwa-only, no-top-level-await, race-semantics, unwrap-at-edges, no-underscore-tag and no-conflicting-dep-names have their listed severity, needs, fix and engine; the first five are status built since T-990 (registered), no-conflicting-dep-names stays backlog
 
   Scenario: repo-only rows
     Given core-mcwa-only and no-top-level-await
     Then they are in the internal preset only, never in recommended, strict or migrate-from-effect
 
   Scenario: promoted rows (T-1139)
-    Given race-semantics, unwrap-at-edges, no-underscore-tag, no-unused-deps and consistent-dep-names
+    Given race-semantics, unwrap-at-edges, no-underscore-tag, no-unused-deps and no-conflicting-dep-names
     Then race-semantics is in migrate-from-effect only (letter M, warn)
     And unwrap-at-edges, no-underscore-tag and no-unused-deps are in recommended, strict and migrate-from-effect (letter R); unwrap-at-edges and no-underscore-tag are errors, no-unused-deps is a warning
-    And consistent-dep-names is letter R at error with engine L1+L3 and needs types, so it lists recommended, strict, migrate-from-effect and typed, and it stays backlog
+    And no-conflicting-dep-names is letter R at error with engine L1+L3 and needs types, so it lists recommended, strict, migrate-from-effect and typed, and it stays backlog
 
   Scenario: borrowed rows
     Given the borrowed rows no-floating-promises, no-misused-promises and no-namespace
@@ -83,7 +83,7 @@ Feature: Rule catalogue
 
   @DL-58 @DL-49
   Scenario: failure rows tell errors apart by name
-    Given the rows no-nonexhaustive-tag-switch, unique-tag, no-instanceof-failure, no-tag-class-mismatch, no-tag-on-data, no-unfiltered-retry, no-empty and no-catch-all-in-op
+    Given the rows no-nonexhaustive-switch, no-duplicate-error-name, no-instanceof-failure, no-name-class-mismatch, no-tag-on-data, no-unfiltered-retry, no-empty and no-catch-all-in-op
     Then their message texts say `name` and kind, where they used to say tag
     And the fix of no-instanceof-failure tells the user to compare `e.name === 'Name'`
     And none of these messages contains `_tag`, except those of no-tag-on-data
@@ -129,8 +129,8 @@ Feature: Rule catalogue
     And the what part says the span, the stack frame and `liveOps` cannot tell which op it is
 
   @DL-54
-  Scenario: airlock-transient-safe names the flag and the statement-level deadlock
-    Given the row airlock-transient-safe
+  Scenario: no-unsafe-transient names the flag and the statement-level deadlock
+    Given the row no-unsafe-transient
     Then the what part says the list names a class without the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement
     And the fix says to list only classes declared with the `transient` flag, or to list a deadlock on the airlock that wraps the whole transaction, or to remove the entry
     And the message ids stay as they are
@@ -188,7 +188,7 @@ Feature: Rule catalogue
 
   @DL-58 @G8-EA-07
   Scenario: the plan ids are counted again
-    Given the 55 plan ids and the flagged rows race-semantics, unwrap-at-edges, no-underscore-tag, consistent-dep-names and no-unused-deps
+    Given the 55 plan ids and the flagged rows race-semantics, unwrap-at-edges, no-underscore-tag, no-conflicting-dep-names and no-unused-deps
     Then there are 60 plan ids with a row
     And explicit-concurrency has no row (dropped by DL-59, T-1136)
 
@@ -289,13 +289,13 @@ const IMPERATIVE_VERBS: readonly string[] = [
 const PLAN_IDS: readonly string[] = [
   'no-floating-op',
   'forward-signal',
-  'no-nonexhaustive-tag-switch',
-  'unique-tag',
+  'no-nonexhaustive-switch',
+  'no-duplicate-error-name',
   'no-fail-without-return',
   'no-throw-failure',
   'no-nested-run',
   'no-instanceof-failure',
-  'no-tag-class-mismatch',
+  'no-name-class-mismatch',
   'no-tag-on-data',
   'no-ignored-outcome',
   'no-signal-swallow',
@@ -334,7 +334,7 @@ const PLAN_IDS: readonly string[] = [
   'max-wrapper-depth',
   'suggest-extract',
   'no-platform-duplicate',
-  'airlock-transient-safe',
+  'no-unsafe-transient',
   'no-raw-throwing-call',
   'no-effect-import',
   'no-effect-construct',
@@ -355,16 +355,16 @@ const H7_IDS: readonly string[] = [
   'race-semantics',
   'unwrap-at-edges',
   'no-underscore-tag',
-  'consistent-dep-names',
+  'no-conflicting-dep-names',
   'no-unused-deps',
 ];
 
 /** Rows whose texts the H7 pass changed. */
 const FAILURE_NAME_IDS: readonly string[] = [
-  'no-nonexhaustive-tag-switch',
-  'unique-tag',
+  'no-nonexhaustive-switch',
+  'no-duplicate-error-name',
   'no-instanceof-failure',
-  'no-tag-class-mismatch',
+  'no-name-class-mismatch',
   'no-tag-on-data',
   'no-unfiltered-retry',
   'no-empty',
@@ -373,16 +373,16 @@ const FAILURE_NAME_IDS: readonly string[] = [
 
 /** Row id to the plan citation its docRow must carry. */
 const DOC_ROWS: Readonly<Record<string, string>> = {
-  'no-nonexhaustive-tag-switch': 'lint-and-tooling-plan §3.1 #3',
-  'unique-tag': 'lint-and-tooling-plan §3.1 #4',
+  'no-nonexhaustive-switch': 'lint-and-tooling-plan §3.1 #3',
+  'no-duplicate-error-name': 'lint-and-tooling-plan §3.1 #4',
   'no-instanceof-failure': 'lint-and-tooling-plan §3.1 #8',
-  'no-tag-class-mismatch': 'lint-and-tooling-plan §3.1 #9',
+  'no-name-class-mismatch': 'lint-and-tooling-plan §3.1 #9',
   'no-tag-on-data': 'lint-and-tooling-plan §3.1 #10',
   'no-unfiltered-retry': 'lint-and-tooling-plan §3.1 #22',
   'no-empty': 'lint-and-tooling-plan §4.1',
   'no-catch-all-in-op': 'lint-and-tooling-plan §3.2 #40',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
-  'airlock-transient-safe': 'lint-and-tooling-plan §3.2 #48',
+  'no-unsafe-transient': 'lint-and-tooling-plan §3.2 #48',
   'unwrap-at-edges': 'lint-and-tooling-plan §3.2c #57',
   'no-underscore-tag': 'lint-and-tooling-plan §3.2c #58',
   'no-unused-deps': 'lint-and-tooling-plan §3.2c #59',
@@ -407,7 +407,7 @@ type MessageTable = Readonly<Record<string, Readonly<Record<string, readonly [st
 
 /** Rule id to message id to [what, fix]; copied from the BDD feature contracts and the committed rule stubs. */
 const MESSAGE_CONTRACTS: MessageTable = {
-  'consistent-dep-names': {
+  'no-conflicting-dep-names': {
     inconsistentDepName: [
       'The same dependency is read under different names in different ops, so a reader cannot tell it is one thing',
       'Use one name for the dependency in every op',
@@ -564,7 +564,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
       'Delete the manual call',
     ],
   },
-  'no-nonexhaustive-tag-switch': {
+  'no-nonexhaustive-switch': {
     nonExhaustiveSwitch: [
       "A `switch` on an error's `name` or on `kind` has no exhaustive default, so a new failure falls through silently",
       'add `default: return x satisfies never;`',
@@ -739,7 +739,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
       'create an airlock for the library in `airlocks/` and call that',
     ],
   },
-  'unique-tag': {
+  'no-duplicate-error-name': {
     duplicateTag: [
       'Two failure classes carry the same `name` string, so they merge in `recover` and on the wire',
       'rename one class; the `name` equals the class name',
@@ -758,7 +758,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
       'remove the dep from the spec, or read it from `deps`',
     ],
   },
-  'no-tag-class-mismatch': {
+  'no-name-class-mismatch': {
     tagMismatch: [
       'The class name and the string given to `Tagged` differ, so logs and `name` disagree',
       'make the two equal',
@@ -777,7 +777,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
       "Use `Tagged('<ClassName>')<{}>` as the base class",
     ],
   },
-  'airlock-transient-safe': {
+  'no-unsafe-transient': {
     transientUnjustified: [
       'The `transient` list names an error class that does not carry the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement, so a retry could repeat a side effect or one statement of a lost transaction',
       'list only classes declared with the `transient` flag; retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry',
@@ -843,7 +843,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: ['recommended', 'strict', 'migrate-from-effect'],
   },
-  'consistent-dep-names': {
+  'no-conflicting-dep-names': {
     severity: 'error',
     needs: 'types',
     fix: 'none',
@@ -869,7 +869,11 @@ const CK05_IDS: readonly string[] = [
 ];
 
 const RENAMES: ReadonlyArray<readonly [string, string]> = [
-  ['no-tag-class-mismatch', 'error-extends-tagged'],
+  ['no-name-class-mismatch', 'no-tag-class-mismatch'],
+  ['no-duplicate-error-name', 'unique-tag'],
+  ['no-nonexhaustive-switch', 'no-nonexhaustive-tag-switch'],
+  ['no-unsafe-transient', 'airlock-transient-safe'],
+  ['no-conflicting-dep-names', 'consistent-dep-names'],
   ['no-throw-failure', 'no-throw-in-op'],
   ['migrate-resources', 'migrate-resources-logging'],
   ['migrate-logging', 'migrate-resources-logging'],
@@ -1087,9 +1091,9 @@ describe('catalogue H7 texts', () => {
       if (id === 'no-tag-on-data') continue;
       for (const text of textsOf(id)) expect(text.includes('_tag'), `${id}: ${text}`).toBe(false);
     }
-    expect(whatOf('no-nonexhaustive-tag-switch', 'nonExhaustiveSwitch')).toContain('`name`');
-    expect(whatOf('unique-tag', 'duplicateTag')).toContain('`name`');
-    expect(whatOf('no-tag-class-mismatch', 'tagMismatch')).toContain('`name`');
+    expect(whatOf('no-nonexhaustive-switch', 'nonExhaustiveSwitch')).toContain('`name`');
+    expect(whatOf('no-duplicate-error-name', 'duplicateTag')).toContain('`name`');
+    expect(whatOf('no-name-class-mismatch', 'tagMismatch')).toContain('`name`');
     expect(fixOf('no-empty', 'found')).toContain('`name`');
     expect(fixOf('no-catch-all-in-op', 'catchAllToFailure')).toContain('error names');
   });
@@ -1197,15 +1201,15 @@ describe('catalogue H7 texts', () => {
     expect(fix).not.toContain("op('chargeCard')");
   });
 
-  it('[DL-54] airlock-transient-safe names the flag and the statement-level deadlock', () => {
-    const row = rowOf('airlock-transient-safe');
+  it('[DL-54] no-unsafe-transient names the flag and the statement-level deadlock', () => {
+    const row = rowOf('no-unsafe-transient');
     expect(Object.keys(row?.messages ?? {}).sort()).toEqual([
       'transientNotLiteral',
       'transientUnjustified',
     ]);
-    expect(whatOf('airlock-transient-safe', 'transientUnjustified')).toContain('`transient` flag');
-    expect(whatOf('airlock-transient-safe', 'transientUnjustified')).toContain('one SQL statement');
-    expect(fixOf('airlock-transient-safe', 'transientUnjustified')).toContain('whole transaction');
+    expect(whatOf('no-unsafe-transient', 'transientUnjustified')).toContain('`transient` flag');
+    expect(whatOf('no-unsafe-transient', 'transientUnjustified')).toContain('one SQL statement');
+    expect(fixOf('no-unsafe-transient', 'transientUnjustified')).toContain('whole transaction');
   });
 
   it('[DL-62] unwrap-at-edges says what to type inside an op and at an edge', () => {
@@ -1236,15 +1240,15 @@ describe('catalogue H7 texts', () => {
 
   it('[texts-only] severity, needs, fix, engine and letter of the other touched rows stay as before (exceptional)', () => {
     const before: Readonly<Record<string, readonly [string, string, string, string]>> = {
-      'no-nonexhaustive-tag-switch': ['warn', 'syntax', 'fix', 'L1'],
-      'unique-tag': ['error', 'syntax', 'none', 'L1+L3'],
+      'no-nonexhaustive-switch': ['warn', 'syntax', 'fix', 'L1'],
+      'no-duplicate-error-name': ['error', 'syntax', 'none', 'L1+L3'],
       'no-instanceof-failure': ['error', 'syntax-subset', 'fix', 'L1'],
-      'no-tag-class-mismatch': ['error', 'syntax', 'suggestion', 'L1'],
+      'no-name-class-mismatch': ['error', 'syntax', 'suggestion', 'L1'],
       'no-tag-on-data': ['warn', 'types', 'none', 'L2'],
       'no-unfiltered-retry': ['warn', 'syntax', 'none', 'L1'],
       'no-catch-all-in-op': ['error', 'syntax-subset', 'suggestion', 'L1'],
       'name-your-ops': ['error', 'syntax', 'suggestion', 'L1'],
-      'airlock-transient-safe': ['error', 'syntax-subset', 'none', 'L1'],
+      'no-unsafe-transient': ['error', 'syntax-subset', 'none', 'L1'],
       'unwrap-at-edges': ['error', 'syntax-subset', 'suggestion', 'L1'],
       'no-underscore-tag': ['error', 'syntax', 'fix', 'L1'],
     };
@@ -1322,7 +1326,7 @@ describe('catalogue row attributes', () => {
     expect(rowOf('unwrap-at-edges')?.presets).toEqual(recommended);
     expect(rowOf('no-underscore-tag')?.presets).toEqual(recommended);
     expect(rowOf('no-unused-deps')?.presets).toEqual(recommended);
-    expect(rowOf('consistent-dep-names')?.presets).toEqual([...recommended, 'typed']);
+    expect(rowOf('no-conflicting-dep-names')?.presets).toEqual([...recommended, 'typed']);
   });
 
   it('[catalogue] borrowed rows are built config-only rows and keep their kind', () => {

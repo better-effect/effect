@@ -305,7 +305,7 @@ Package fate: see package summary
 | `FiberRuntimeMetricsService` | interface | `not-needed` | Nothing to write; there are no fibers to count (DL-01) | Same |
 | `FiberRuntimeMetrics` | const | `not-needed` | Nothing to write; there are no fibers to count (DL-01) | Same |
 | `FiberRuntimeMetricsImpl` | const | `not-needed` | Nothing to write; there are no fibers to count (DL-01) | Same |
-| `enableRuntimeMetricsLayer` | const | `open` | Today: nothing to enable; spans from `traced` are the per-op signal. Q-C10-01 | Should `@better-effect/otel` emit per-op metrics (duration, failures by tag) automatically? R6: becomes `not-needed / standard` once ⚑ D-43 (recommended, not decided) is confirmed. |
+| `enableRuntimeMetricsLayer` | const | `open` | Today: nothing to enable; spans from `traced` are the per-op signal. Q-C10-01 | Should `@better-effect/opentelemetry` emit per-op metrics (duration, failures by tag) automatically? R6: becomes `not-needed / standard` once ⚑ D-43 (recommended, not decided) is confirmed. |
 | `disableRuntimeMetricsLayer` | const | `not-needed` | Nothing to write; nothing is collected unless you register an OTel SDK | Off is the default |
 | `enableRuntimeMetrics` | const | `open` | Today: `latency.record(now() - t0, { op: 'charge' })` by hand, or spanmetrics in the collector. Q-C10-01 | Same question, per-op form (`traced(name, op, { metrics: true })`?) R6: becomes `not-needed / standard` once ⚑ D-43 (recommended, not decided) is confirmed. |
 | `disableRuntimeMetrics` | const | `not-needed` | Nothing to write; nothing is collected unless you register an OTel SDK | Off is the default |
@@ -373,7 +373,7 @@ A metrics registry that has to be exported to the real metrics registry before a
 
 `Metric.counter`, for teams who wanted a second place to define the counter before OpenTelemetry sees it.
 
-- [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api): the Metrics API: meters, counters, histograms, gauges, attributes. Fits because: it is the contract `@better-effect/otel` already targets; a no-op until an SDK is registered, so libraries can call it freely
+- [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api): the Metrics API: meters, counters, histograms, gauges, attributes. Fits because: it is the contract `@better-effect/opentelemetry` already targets; a no-op until an SDK is registered, so libraries can call it freely
 - [@opentelemetry/sdk-metrics](https://www.npmjs.com/package/@opentelemetry/sdk-metrics): the SDK: readers, views, bucket boundaries, exporters. Fits because: configured once at the composition root, outside op code
 - [@prometheus-io/client](https://www.npmjs.com/package/@prometheus-io/client): Prometheus-native metrics with a scrape endpoint. Fits because: for services that expose `/metrics` and have no OTel collector; plain objects you put in deps
 
@@ -383,7 +383,7 @@ A metrics registry that has to be exported to the real metrics registry before a
 - Attributes are an argument of each recording call (or a small wrapper closure). Upstream's "current metric attributes" reference is ambient fiber state, which does not exist here (G2 5.2 lists the ambient values: `signal`, `now`, `sleep`).
 - Reading values back (`value`, `snapshot`, `dump`) is the SDK's job: a `MetricReader` or exporter. In tests use the SDK's in-memory exporter, or pass a fake meter in deps.
 - Summaries (client-side quantiles) have no OTel instrument in the stable API; the OTel answer is a histogram with suitable buckets and quantiles computed by the backend. `@prometheus-io/client` has a real `Summary` if one is required.
-- Open question Q-C10-01: should `@better-effect/otel` record metrics for named ops automatically (a duration histogram and a failure counter keyed by op name and error `name`), the way it creates spans automatically (CC-07)? Upstream's nearest feature is its fiber runtime metrics, which has no meaning without fibers, but "how many ops ran, how long, how many failed with which tag" is the same need. Options: (a) spans only, derive metrics in the collector (spanmetrics); (b) opt-in `traced(name, op, { metrics: true })`; (c) on by default when a meter provider is registered.
+- Open question Q-C10-01: should `@better-effect/opentelemetry` record metrics for named ops automatically (a duration histogram and a failure counter keyed by op name and error `name`), the way it creates spans automatically (CC-07)? Upstream's nearest feature is its fiber runtime metrics, which has no meaning without fibers, but "how many ops ran, how long, how many failed with which tag" is the same need. Options: (a) spans only, derive metrics in the collector (spanmetrics); (b) opt-in `traced(name, op, { metrics: true })`; (c) on by default when a meter provider is registered.
 
 ---
 <!-- file: api/packages/effect/MutableHashMap.md -->
@@ -1479,7 +1479,7 @@ Optional. Function application is `f(x)`.
 
 Upstream purpose: The shared error type of upstream's platform services (file system, path, process): a tagged error whose reason is either a bad argument or a system failure normalised into categories such as NotFound, PermissionDenied or AlreadyExists, with the module, method and path that failed.
 
-Module disposition: core → application-defined `Tagged` errors created in the `mapError` argument of `airlock`, from the native error's `code` (linked to Q-C09-03)
+Module disposition: core → application-defined `NamedError` errors created in the `mapError` argument of `airlock`, from the native error's `code` (linked to Q-C09-03)
 
 Package fate: see package summary
 
@@ -1489,9 +1489,9 @@ Package fate: see package summary
 |---|---|---|---|---|
 | `BadArgument` | class | `platform` | `throw new TypeError('path must be absolute')` | A wrong argument is a programming error, so a defect (DL-27), not a value in `E` |
 | `SystemErrorTag` | type | `platform` | Node's `err.code` strings (`'ENOENT'`, `'EEXIST'`, `'EACCES'`, …) | The platform's own taxonomy; no second one |
-| `SystemError` | class | `open` | Today: `class FsError extends Tagged('FsError')<{ code: string; path?: string; cause: unknown }> {}` in your project. Q-C09-03 | Does the process-main recipe (`airlocks/main.ts`) ship one tagged `FsError`, or does each project define its own? |
-| `PlatformError` | class | `core` | `class FsError extends Tagged('FsError')<{ code: string; path?: string; cause: unknown }> {}` | `Tagged` from `@better-effect/core`; one flat class instead of a wrapper with a `reason` inside |
-| `isPlatformError` | const | `platform` | `e instanceof FsError`, or `e.name === 'FsError'` | `Tagged` classes are plain classes |
+| `SystemError` | class | `open` | Today: `class FsError extends NamedError('FsError')<{ code: string; path?: string; cause: unknown }> {}` in your project. Q-C09-03 | Does the process-main recipe (`airlocks/main.ts`) ship one tagged `FsError`, or does each project define its own? |
+| `PlatformError` | class | `core` | `class FsError extends NamedError('FsError')<{ code: string; path?: string; cause: unknown }> {}` | `NamedError` from `@better-effect/core`; one flat class instead of a wrapper with a `reason` inside |
+| `isPlatformError` | const | `platform` | `e instanceof FsError`, or `e.name === 'FsError'` | `NamedError` classes are plain classes |
 | `systemError` | const | `open` | Today: `airlock({ classify: (e) => new FsError({ code: (e as NodeJS.ErrnoException).code ?? 'UNKNOWN', path: p, cause: e }) })((signal) => readFile(p, { signal }))`. Q-C09-03 | Same question: a shared `toFsError` mapper in the process-main recipe (`airlocks/main.ts`)? |
 | `badArgument` | const | `platform` | `throw new TypeError('invalid file URL: ' + url)` | Defect |
 
@@ -1511,7 +1511,7 @@ Package fate: see package summary
 - Platform calls reject with native errors that already carry what is needed: Node's `ErrnoException` has `code`, `syscall`, `path`; `fetch` rejects with `TypeError` or an `AbortError` `DOMException`. The lift is `airlock({ classify: (e) => new FsError({ code: (e as NodeJS.ErrnoException).code ?? 'UNKNOWN', path: p, cause: e }) })((signal) => readFile(p, { signal }))`.
 - Which failures are expected is the application's call (CC-01). A missing config file may be `ConfigMissing` in `E`; a missing template shipped with the build is a defect and should just throw. A single library-wide error type cannot make that distinction, which is why none is in `@better-effect/core`.
 - Q-C09-03 (raised in batch C09 at FileSystem) asks whether an the process-main recipe (`airlocks/main.ts`) should pre-lift `node:fs/promises` with one tagged `FsError { code, path, syscall }`. If yes, `SystemError`, `SystemErrorTag` and `systemError` map to that type; rows marked with the question follow the answer. Until then every project writes the five-line class below.
-- Sketch (example only): `class FsError extends Tagged('FsError')<{ code: string; path?: string; cause: unknown }> {}` and `recover(readConfig(path), { FsError: (e) => (e.code === 'ENOENT' ? defaults : fail(e)) })`.
+- Sketch (example only): `class FsError extends NamedError('FsError')<{ code: string; path?: string; cause: unknown }> {}` and `recover(readConfig(path), { FsError: (e) => (e.code === 'ENOENT' ? defaults : fail(e)) })`.
 - Suggested mapping from upstream's categories to Node codes, for the codemod notes: NotFound `ENOENT`, AlreadyExists `EEXIST`, PermissionDenied `EACCES`/`EPERM`, Busy `EBUSY`, TimedOut `ETIMEDOUT`, BadResource `EBADF`, WouldBlock `EAGAIN`.
 
 ---
@@ -1626,8 +1626,8 @@ Package fate: see package summary
 | `isPromiseLike` | function | `platform` | `typeof (x as any)?.then === 'function'` | Thenable check |
 | `isRegExp` | function | `platform` | `x instanceof RegExp` | `instanceof` |
 | `compose` | const | `platform` | `(x: unknown): x is Admin => isUser(x) && isAdmin(x)` | `&&` narrows left to right |
-| `Tuple` | function | `standard` | `v.is(v.tuple([v.string(), v.number()]), x)` with a Standard Schema validator; by hand: `Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'number'` | Shape checks are validation |
-| `Struct` | function | `standard` | `v.is(v.object({ id: v.string(), age: v.number() }), x)`; by hand: a named guard with `in` and `typeof` | Shape checks are validation |
+| `Tuple` | function | `standard` | `z.safeParse(z.tuple([z.string(), z.number()]), x).success` with a Standard Schema validator; by hand: `Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'number'` | Shape checks are validation |
+| `Struct` | function | `standard` | `z.safeParse(z.object({ id: z.string(), age: z.number() }), x).success`; by hand: a named guard with `in` and `typeof` | Shape checks are validation |
 | `not` | function | `platform` | `(x) => !pred(x)` | Operator |
 | `or` | const | `platform` | `(x) => p(x) \|\| q(x)` | Operator |
 | `and` | const | `platform` | `(x) => p(x) && q(x)` | Operator |
@@ -1697,8 +1697,8 @@ Package fate: see package summary
 
 **A standard already covers it** (`standard`, 2)
 
-- `Predicate.Tuple` → `v.is(v.tuple([v.string(), v.number()]), x)` with a Standard Schema validator; by hand: `Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'number'`
-- `Predicate.Struct` → `v.is(v.object({ id: v.string(), age: v.number() }), x)`; by hand: a named guard with `in` and `typeof`
+- `Predicate.Tuple` → `z.safeParse(z.tuple([z.string(), z.number()]), x).success` with a Standard Schema validator; by hand: `Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'number'`
+- `Predicate.Struct` → `z.safeParse(z.object({ id: z.string(), age: z.number() }), x).success`; by hand: a named guard with `in` and `typeof`
 
 **The concept is gone; write this instead** (`not-needed`, 1)
 
@@ -1710,7 +1710,7 @@ Optional. `typeof` and `instanceof` narrow by themselves; shapes belong to a val
 
 - Nothing to install: `typeof`, `instanceof`, `Array.isArray`, `in`, `x is T` guards, `&&`, `||`, `!`
 - [es-toolkit](https://www.npmjs.com/package/es-toolkit): `isPlainObject`, `isNil`, `isNotNil`, `isError`, `isPromise` and other guards. Fits because: tree-shakable plain functions for the few checks that are tedious to write
-- [valibot](https://www.npmjs.com/package/valibot): schema validators with `v.is(schema, x)` guards. Fits because: Standard Schema compliant; object and tuple shapes are checked once at the boundary through `@better-effect/schema`
+- [valibot](https://www.npmjs.com/package/valibot): schema validators with `z.safeParse(schema, x).success` guards. Fits because: Standard Schema compliant; object and tuple shapes are checked once at the boundary through `@better-effect/schema`
 
 ## Notes and gaps
 
@@ -1976,7 +1976,7 @@ Package fate: see package summary
 | `isFull` | const | `package` | `ch.size >= ch.capacity` | Expression over two getters |
 | `sizeUnsafe` | const | `package` | `ch.size` | One accessor, no safe/unsafe pair |
 | `isFullUnsafe` | const | `package` | `ch.size >= ch.capacity` | Same |
-| `into` | const | `package` | `s.spawn(op<{}>('name')(async ({ use }) => { try { await use(producer(ch)); } finally { ch.close(); } }))` | Run the producer as a child of the scope and close the channel when it finishes; failure signalling depends on Q-C10-03 |
+| `into` | const | `package` | `group.spawn(op<{}>('pumpToChannel')(async ({ use }) => { try { await use(producer(ch)); } finally { ch.close(); } }))` | Run the producer as a child of the scope and close the channel when it finishes; failure signalling depends on Q-C10-03 |
 
 ## You already have this
 
@@ -2205,7 +2205,7 @@ Package fate: see package summary
 | `State` | type | `not-needed` | Nothing to write; `Keyed` internals are not exported | Upstream exports its internal open/closed state |
 | `State` | namespace | `not-needed` | Nothing to write; `Keyed` internals are not exported | Same |
 | `make` | const | `new-in-be` | `const conns = keyed((tenantId: string) => openTenantDb(tenantId), { idleTtl: 60_000, capacity: 100 })` | N-C09-04; `idleTtl` may be a function of the key |
-| `get` | const | `new-in-be` | `await using lease = await use(conns.get(tenantId)); lease.value.query(…)` | N-C09-04; the `using` block is the scope that holds the reference |
+| `get` | const | `new-in-be` | `await using lease = scope(); const conn = await use(lease.adopt(conns.get(tenantId))); conn.query(…)` | N-C09-04; the `using` block is the scope that holds the reference |
 | `getOption` | const | `new-in-be` | `await using lease = conns.peek(tenantId); if (lease === undefined) return …` | N-C10-03; leases an existing entry, never builds |
 | `keys` | const | `new-in-be` | `conns.keys()` | N-C10-03; iterator over current keys |
 | `invalidate` | const | `new-in-be` | `conns.invalidate(tenantId)` | N-C09-04; disposed after the last lease returns |
@@ -2224,7 +2224,7 @@ A `Map` that counts who is looking. That part is worth having.
 ## Notes and gaps
 
 - Reuses proposal N-C09-04 from batch C09 (LayerMap): `const conns = keyed((tenantId: string) => openTenantDb(tenantId), { idleTtl: 60_000, capacity: 100 })`; `await using lease = await conns.get(tenantId, signal)`; disposal of the lease decrements the count; an entry with no leases is disposed after `idleTtl`; in-flight builds for one key are shared; a failed build is not cached.
-- Refinement of N-C09-04 needed for this module (recorded as N-C10-03): (1) the factory may return any value or `AsyncDisposable`, not only a `wire` result, and the lease exposes it under a neutral name. N-C09-04 wrote `lease.deps`; this file uses `lease.value`. One of the two names must be chosen. (2) Inspection and control beyond `get` and `invalidate`: `conns.has(key)`, `conns.keys()`, `conns.peek(key)` (lease an existing entry without building) and `conns.touch(key)` (restart the idle timer). Rationale: upstream exposes all four, and connection-per-tenant code uses `touch` for keep-alive and `peek` for "use it only if already open".
+- Refinement of N-C09-04 needed for this module (recorded as N-C10-03): (1) the factory may return any value or `AsyncDisposable`, not only a `wire` result, and the lease exposes it under a neutral name. N-C09-04 wrote `lease.deps` and this file wrote `lease.value`; DL-110 (1 Dec) chose neither: the lease hands back the resource itself (`lease.adopt(…)`). (2) Inspection and control beyond `get` and `invalidate`: `conns.has(key)`, `conns.keys()`, `conns.peek(key)` (lease an existing entry without building) and `conns.touch(key)` (restart the idle timer). Rationale: upstream exposes all four, and connection-per-tenant code uses `touch` for keep-alive and `peek` for "use it only if already open".
 - Capacity: upstream fails `get` with a capacity error when the map is full. Under N-C09-04 the behaviour at capacity was not specified. Proposed: `get` fails with a typed `KeyedAtCapacity` error in `E` (expected, `recover`-able), because silently evicting a leased resource would break the lease.
 - Typed lookup failure (`E` on the upstream type) follows Q-C09-04 (can factories fail with typed errors). Rows show the lease form, which is the same under either answer.
 - `keyed` sits in `@better-effect/wire` because that is where N-C09-04 put it. With the refinement above it is a general resource primitive; whether it should live in `@better-effect/sync` or `@better-effect/cache` instead is worth one line in the N-C09-04 discussion.
@@ -2247,7 +2247,7 @@ Package fate: see package summary
 | `RcRef` | interface | `new-in-be` | The handle returned by `lazy(factory, { idleTtl })` in `@better-effect/wire` | N-C09-05, with the `idleTtl` refinement N-C10-04 |
 | `RcRef` | namespace | `not-needed` | Nothing to write; `Awaited<ReturnType<typeof getDb>>` gives the value type | Variance helpers |
 | `make` | const | `new-in-be` | `const getDb = lazy(() => openDb(url), { idleTtl: 30_000 })` | N-C09-05 + N-C10-04; acquire on first use, dispose when idle |
-| `get` | const | `new-in-be` | `await using lease = await getDb.lease(); lease.value.query(…)` | N-C09-05; plain `await getDb()` when the value never needs to be released |
+| `get` | const | `new-in-be` | `await using lease = scope(); const db = await use(lease.adopt(getDb.lease)); db.query(…)` | N-C09-05; plain `await getDb()` when the value never needs to be released |
 | `invalidate` | const | `new-in-be` | `getDb.invalidate()` | N-C09-05; next call rebuilds, old value disposed after its users finish |
 
 ## You already have this
@@ -2264,3 +2264,5 @@ Package fate: see package summary
 - One behavioural difference to settle (recorded as N-C10-04, a refinement of N-C09-05): upstream releases the resource when the reference count drops to zero (after an optional idle time), and re-acquires on the next `get`. `lazy()` as described in RT-04 keeps the value for the life of the warm container. Proposed: an `idleTtl` option, `lazy(factory, { idleTtl: 30_000 })`: when set, the value is disposed once no lease has been held for that long; when omitted, behaviour stays as in RT-04. Rationale: an expensive, rarely used client (a browser instance, a reporting connection) should not stay open forever, and the lease counting needed for this already exists in N-C09-05.
 - Without `idleTtl`, exact upstream semantics are available today through the keyed proposal with a constant key: `keyed(() => openDb(), { idleTtl })` and `get('db')`. The refinement removes that workaround.
 - Typed acquire failure follows Q-C09-04.
+
+> Synced from Google Drive (master) at H12, 2026-12-01; do not edit here — edit on Drive. (Placed at the end, not the top: lint mapping provenance tests refer to line numbers of these files.)

@@ -737,7 +737,8 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     },
   }),
   plan({
-    id: 'no-nonexhaustive-tag-switch',
+    id: 'no-nonexhaustive-switch',
+    renamedFrom: 'no-nonexhaustive-tag-switch',
     docRow: 'lint-and-tooling-plan §3.1 #3',
     goal: 'New failures never fall through a tag switch (G1)',
     severity: 'warn',
@@ -753,7 +754,8 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
-    id: 'unique-tag',
+    id: 'no-duplicate-error-name',
+    renamedFrom: 'unique-tag',
     docRow: 'lint-and-tooling-plan §3.1 #4',
     goal: 'Failure tags identify one class (G1)',
     severity: 'error',
@@ -844,14 +846,14 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
-    id: 'no-tag-class-mismatch',
+    id: 'no-name-class-mismatch',
     docRow: 'lint-and-tooling-plan §3.1 #9',
     goal: 'A failure class and its tag agree (G1, QG-02)',
     severity: 'error',
     needs: 'syntax',
     fix: 'suggestion',
     letter: 'R',
-    renamedFrom: 'error-extends-tagged',
+    renamedFrom: 'no-tag-class-mismatch',
     status: 'built',
     messages: {
       tagMismatch: [
@@ -1519,7 +1521,8 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
-    id: 'airlock-transient-safe',
+    id: 'no-unsafe-transient',
+    renamedFrom: 'airlock-transient-safe',
     docRow: 'lint-and-tooling-plan §3.2 #48',
     goal: 'Transient lists contain only repeat-safe errors (G7)',
     severity: 'error',
@@ -1760,7 +1763,8 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
-    id: 'consistent-dep-names',
+    id: 'no-conflicting-dep-names',
+    renamedFrom: 'consistent-dep-names',
     goal: 'One dependency has one name in every op (DL-47, whole-program, L3 pass reserved T-993)',
     severity: 'error',
     needs: 'types',
