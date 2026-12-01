@@ -1186,9 +1186,11 @@ Plain data replaces Effect data shapes (CK-05, MR-04). Severity: error. Fix: Use
 
 Migration is done when no Effect import remains (QG-03). Severity: error. Fix: Run the migration codemod, or rewrite it with the Effect to better-effect table in the agent guide.
 
-### rule-no-empty-catch
+### rule-no-empty
 
-Errors are handled, not dropped (G6). Severity: error. Fix: handle the error (convert it with `recover`, keyed by error `name`), or rethrow it.
+Borrowed: errors are handled, not dropped (G6). Severity: error. Fix: Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled.
+
+The old rule `no-empty-catch` stays registered as a deprecated alias that only reports its removal.
 
 ### rule-no-escaping-lease-value
 
