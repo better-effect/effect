@@ -402,21 +402,80 @@ function upgradeTable(rows: readonly UpgradeRow[]): string[] {
 
 const byKey = (a: UpgradeRow, b: UpgradeRow): number => byName(a.key, b.key);
 
+interface KindGroup {
+  readonly title: string;
+  readonly rows: readonly Row[];
+}
+
+function kindGroups(report: PackageReport): readonly KindGroup[] {
+  return KIND_GROUPS.map(([kind, title]) => ({
+    title,
+    rows: report.rows.filter((r) => groupOf(r) === kind),
+  })).filter((g) => g.rows.length > 0);
+}
+
+function kindSummary(report: PackageReport, groups: readonly KindGroup[]): string[] {
+  return groups.length === 0
+    ? []
+    : [
+        '',
+        '| Kind | Exports | Built | Missing | Extra |',
+        '| --- | --- | --- | --- | --- |',
+        ...groups.map((g) => {
+          const k = counts({ ...report, rows: g.rows });
+          return `| ${link(g.title, `#${g.title.toLowerCase()}`)} | ${String(g.rows.length)} | ${String(k.built)} | ${String(k.missing)} | ${String(k.extra)} |`;
+        }),
+      ];
+}
+
+function kindTable(
+  g: KindGroup,
+  report: PackageReport,
+  root: string,
+  migration: Migration,
+): string[] {
+  const withReplaces = migration.upgrade.length > 0;
+  return [
+    '',
+    `## ${g.title}`,
+    '',
+    `${String(g.rows.length)} exports: ${statusCounts(g.rows)}.`,
+    '',
+    `| Export | Kind | Spec | On main |${withReplaces ? ' From Effect |' : ''} Issues | Decisions | Notes |`,
+    `| --- | --- | --- | --- |${withReplaces ? ' --- |' : ''} --- | --- | --- |`,
+    ...g.rows.map((r) => renderRow(r, report, root, migration.upgrade, withReplaces)),
+  ];
+}
+
+/** Upgrade rows shown on a page: those that target its package, on the page of the package root only. */
+function upgradeRowsOf(report: PackageReport, migration: Migration): readonly UpgradeRow[] {
+  const { pkg, subpath = '.' } = report.entry;
+  return pkg === undefined || subpath !== '.'
+    ? []
+    : migration.upgrade.filter((u) => u.target === pkg).sort(byKey);
+}
+
+function upgradeSection(upgrade: readonly UpgradeRow[]): string[] {
+  return upgrade.length === 0
+    ? []
+    : [
+        '',
+        '## Upgrade from Effect',
+        '',
+        `${String(upgrade.length)} Effect APIs are rewritten into this package by \`better-effect upgrade\` (${outcomeCounts(upgrade)}). Source: \`${MAPPING_SOURCE}\`. Full list across packages: ${link('upgrade.md', 'upgrade.md')}.`,
+        '',
+        ...upgradeTable(upgrade),
+      ];
+}
+
 export function renderPackage(
   report: PackageReport,
   root: string,
   migration: Migration = NO_MIGRATION,
 ): string {
   const c = counts(report);
-  const withReplaces = migration.upgrade.length > 0;
-  const upgrade =
-    report.entry.pkg === undefined || (report.entry.subpath ?? '.') !== '.'
-      ? []
-      : migration.upgrade.filter((u) => u.target === report.entry.pkg).sort(byKey);
-  const groups = KIND_GROUPS.map(([kind, title]) => ({
-    title,
-    rows: report.rows.filter((r) => groupOf(r) === kind),
-  })).filter((g) => g.rows.length > 0);
+  const upgrade = upgradeRowsOf(report, migration);
+  const groups = kindGroups(report);
   const lines = [
     `# ${report.entry.key}`,
     '',
@@ -426,52 +485,22 @@ export function renderPackage(
       report.absent === undefined ? '' : ` (${report.absent})`
     }.`,
     `Built ${String(c.built)}, missing ${String(c.missing)}, extra ${String(c.extra)}.`,
+    ...kindSummary(report, groups),
+    ...(upgrade.length === 0
+      ? []
+      : [
+          '',
+          `Upgrade from Effect: ${String(upgrade.length)} APIs, see ${link('Upgrade from Effect', '#upgrade-from-effect')}.`,
+        ]),
+    ...groups.flatMap((g) => kindTable(g, report, root, migration)),
+    ...upgradeSection(upgrade),
+    ...(report.unknownTracking.length === 0
+      ? []
+      : [
+          '',
+          `Tracking entries without an export: ${report.unknownTracking.map((n) => `\`${n}\``).join(', ')}`,
+        ]),
   ];
-  if (groups.length > 0) {
-    lines.push(
-      '',
-      '| Kind | Exports | Built | Missing | Extra |',
-      '| --- | --- | --- | --- | --- |',
-      ...groups.map((g) => {
-        const k = counts({ ...report, rows: g.rows });
-        return `| ${link(g.title, `#${g.title.toLowerCase()}`)} | ${String(g.rows.length)} | ${String(k.built)} | ${String(k.missing)} | ${String(k.extra)} |`;
-      }),
-    );
-  }
-  if (upgrade.length > 0) {
-    lines.push(
-      '',
-      `Upgrade from Effect: ${String(upgrade.length)} APIs, see ${link('Upgrade from Effect', '#upgrade-from-effect')}.`,
-    );
-  }
-  for (const g of groups) {
-    lines.push(
-      '',
-      `## ${g.title}`,
-      '',
-      `${String(g.rows.length)} exports: ${statusCounts(g.rows)}.`,
-      '',
-      `| Export | Kind | Spec | On main |${withReplaces ? ' From Effect |' : ''} Issues | Decisions | Notes |`,
-      `| --- | --- | --- | --- |${withReplaces ? ' --- |' : ''} --- | --- | --- |`,
-      ...g.rows.map((r) => renderRow(r, report, root, migration.upgrade, withReplaces)),
-    );
-  }
-  if (upgrade.length > 0) {
-    lines.push(
-      '',
-      '## Upgrade from Effect',
-      '',
-      `${String(upgrade.length)} Effect APIs are rewritten into this package by \`better-effect upgrade\` (${outcomeCounts(upgrade)}). Source: \`${MAPPING_SOURCE}\`. Full list across packages: ${link('upgrade.md', 'upgrade.md')}.`,
-      '',
-      ...upgradeTable(upgrade),
-    );
-  }
-  if (report.unknownTracking.length > 0) {
-    lines.push(
-      '',
-      `Tracking entries without an export: ${report.unknownTracking.map((n) => `\`${n}\``).join(', ')}`,
-    );
-  }
   return `${lines.join('\n')}\n`;
 }
 
