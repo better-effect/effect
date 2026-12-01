@@ -12,7 +12,11 @@ import { messagesOf } from '../catalogue.ts';
 import { coreNames } from '../kit/core-ops.ts';
 import { isComparedRead, isTagKey, renameTagRead } from '../kit/failure-provenance.ts';
 import { plainClassRewrite } from './migrate-tagged-error/data-class.ts';
-import { failureClassNames, isProvenFailure } from './migrate-tagged-error/reads.ts';
+import {
+  failureClassNames,
+  failureTypeNames,
+  isProvenFailure,
+} from './migrate-tagged-error/reads.ts';
 import type { FailureScope } from './migrate-tagged-error/reads.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -84,7 +88,7 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
   defaultOptions: [],
   createOnce: (context) => {
     let bindings: Bindings = new Map();
-    let scope: FailureScope = { classes: new Set(), bindings, names: new Map() };
+    let scope: FailureScope = { classes: new Set(), types: new Set(), bindings, names: new Map() };
     const replaceRange = (
       node: Node,
       messageId: string,
@@ -177,7 +181,8 @@ export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
           program as unknown as ESTree.Program,
         );
         const names = coreNames(program);
-        scope = { classes: failureClassNames(program, bindings, names), bindings, names };
+        const classes = failureClassNames(program, bindings, names);
+        scope = { classes, types: failureTypeNames(program, classes), bindings, names };
       },
       MemberExpression(node: Node): void {
         const member = asRecord(node);
