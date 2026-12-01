@@ -267,7 +267,7 @@ const IMPORT_LEVEL = 'IL';
 const RETIRED_NAMES: readonly string[] = ['runOrThrow', 'fromPromise'];
 const WAVE_A_CORE_NAMES: readonly string[] = [
   'DEFAULT_RELEASE_DEADLINE_MS',
-  'Tagged',
+  'NamedError',
   'Timeout',
   'airlock',
   'all',
@@ -724,7 +724,11 @@ function parseSource(source: string): readonly CitedLine[] {
     }
     bundle = match[1] ?? bundle;
     const from = Number(match[2]);
-    cited.push({ bundle, from, to: match[3] === undefined ? from : Number(match[3]) });
+    cited.push({
+      bundle,
+      from,
+      to: match[3] === undefined ? from : Number(match[3]),
+    });
   }
   return cited;
 }

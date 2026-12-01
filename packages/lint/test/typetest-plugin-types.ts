@@ -120,7 +120,7 @@ assertType<Equal<keyof RuleOptions extends RuleName ? true : false, true>>();
 export const clockOptions: RuleOptions['no-ambient-clock'] = {
   sources: ['Date.now', 'Math.random'],
 };
-export const scopeOptions: RuleOptions['unique-tag'] = { scope: 'workspace' };
+export const scopeOptions: RuleOptions['no-duplicate-error-name'] = { scope: 'workspace' };
 // @ts-expect-error not a rule with options
 export type NoSuchOptions = RuleOptions['no-such-rule'];
 // @ts-expect-error unknown field

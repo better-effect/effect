@@ -8,7 +8,7 @@ Feature: consistent dep names (one dep name, one type per package)
     Given a project in a temp directory with real files and a tsconfig that includes every .ts file
     And the step reads the op specs (`op<{ deps: { name: Type } }>()`) of every source file of the compiler program
     And the table dep name to declared types is kept per package, the folder of the nearest package.json (Q-LT-26)
-    And the finding id is `@better-effect/consistent-dep-names`
+    And the finding id is `@better-effect/no-conflicting-dep-names`
 
   @DL-47 @G3-CC-03 @G8-EA-08 @SP-56
   Scenario: the same name with two types in one package is one finding with both places

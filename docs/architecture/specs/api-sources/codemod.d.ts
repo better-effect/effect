@@ -4,7 +4,7 @@
 // the platform shim import (DL-62) and the React edge (DL-45).
 // Erasable syntax only. Self-contained (no import of ts-morph types): the project handle is opaque.
 // Spec: phase2/api/codemod.md. Decisions: DL-31 (CLI), DL-24 (automatic, never asks), DL-35 / QG-03.4 (incremental bridge),
-// DL-05 (airlock recipes instead of adapter packages), DL-30 (umbrella package @better-effect/kit), D-60 (the ledger is the
+// DL-05 (airlock recipes instead of packages that depend on a library), DL-30 (umbrella package @better-effect/kit), D-60 (the ledger is the
 // source of the mapping table). The report, bridge and polish types are specified in full in phase3/migration-automatic.md §4, §5.
 
 /** How much human work a mapping needs. */
@@ -66,7 +66,7 @@ export type TransformName =
   | "tagged-errors"
   | "service-to-deps"
   | "layer-to-wire"
-  | "schema-to-valibot"
+  | "schema-to-zod"
   | "decode-calls"
   | "schedule-to-policy"
   | "fork-to-scope"

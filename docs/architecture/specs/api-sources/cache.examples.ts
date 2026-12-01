@@ -1,18 +1,18 @@
 // Examples of the @better-effect/cache API spec (§6). Type-checked with the same tsc command as cache.d.ts.
 // In the spec the imports read "@better-effect/core", "@better-effect/cache", "@better-effect/schema",
-// "@better-effect/otel" and "valibot" (any Standard Schema validator works).
-import { Tagged, op, ok, err, run, airlock } from "./core.js";
+// "@better-effect/opentelemetry" and "valibot" (any Standard Schema validator works).
+import { NamedError, op, ok, err, run, airlock } from "./core.js";
 import type { Op, Result } from "./core.js";
 import { memo, batch } from "./cache.js";
 import type { Kv, StoredEntry } from "./cache.js";
 import { decode } from "./schema.js";
 import { traced } from "./otel.js";
-import * as v from "valibot";
+import * as z from 'zod/mini';
 
-const User = v.object({ id: v.string(), name: v.string() });
-type User = v.InferOutput<typeof User>;
-class NotFound extends Tagged("NotFound")<{ id: string }> {}
-class DbError extends Tagged("DbError")<{ cause: unknown }> {}
+const User = z.object({ id: z.string(), name: z.string() });
+type User = z.output<typeof User>;
+class NotFound extends NamedError("NotFound")<{ id: string }> {}
+class DbError extends NamedError("DbError")<{ cause: unknown }> {}
 type Db = { selectUsers(ids: readonly string[], o: { signal: AbortSignal }): Promise<unknown[]> };
 
 // #region ex1
@@ -27,7 +27,7 @@ export const getUser = memo(loadUser, {
 
 // #region ex2
 // 2. A token cache that drops a rejected token only if it is still the cached one (Q-B-ai04-10)
-class TokenExchangeFailed extends Tagged("TokenExchangeFailed")<{ status: number | undefined }> {}
+class TokenExchangeFailed extends NamedError("TokenExchangeFailed")<{ status: number | undefined }> {}
 type Token = { accessToken: string; expiresInMs: number };
 declare const exchange: Op<Token, TokenExchangeFailed, {}>;
 
@@ -89,7 +89,7 @@ export const inTests = makeProfileCache(new Map<string, StoredEntry>());
 // 6. A plain async lookup brought in through an inline airlock (no transient list: no retry) and cached once per process
 type Flags = Record<string, boolean>;
 declare const fetchFlags: (signal: AbortSignal) => Promise<Flags>;
-class FlagsUnavailable extends Tagged("FlagsUnavailable")<{ cause: unknown }> {}
+class FlagsUnavailable extends NamedError("FlagsUnavailable")<{ cause: unknown }> {}
 export const flags = memo(() => airlock({ classify: (cause) => new FlagsUnavailable({ cause }) })(fetchFlags), {
   ttl: (r) => (r.kind === "ok" ? 30_000 : 1_000),
 });

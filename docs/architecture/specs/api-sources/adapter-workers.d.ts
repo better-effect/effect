@@ -19,7 +19,7 @@
  * ⚑ D-44 / Q-C24-02): see adapter-workers.md §6 and §8.
  *
  * Runtime exports: 2 (`workerHandler`, `WORKER_DEFAULTS`). Budget: 1 function + 1 named-defaults
- * constant (⚑ Q-API-adapter-node-02, same rule for every runtime adapter). Type-only: 9.
+ * constant (⚑ Q-API-adapter-node-02, same rule for every runtime integration). Type-only: 9.
  *
  * Host types are written structurally (a subset of `@cloudflare/workers-types` 5.20261129.1,
  * checked in adapter-workers.typetest.ts), so the declarations do not depend on that package
@@ -127,7 +127,7 @@ export interface WorkerOptions<Env, D, Body, QE, SE> {
   /**
    * HTTP entry. A plain function, so any fetch-style router fits (`app.fetch` of Hono,
    * with `@better-effect/adapter-hono` routes inside); typed-failure → `Response` mapping is the
-   * router adapter's job (⚑ D-54). Receives the per-invocation deps view (S-workers-04).
+   * router integration's job (⚑ D-54). Receives the per-invocation deps view (S-workers-04).
    */
   readonly fetch?: (request: Request, deps: NoInfer<D>, inv: WorkerInvocation<Env>) => Response | PromiseLike<Response>;
   /** Cron Trigger entry: an op run with the deps view. A typed failure or defect fails the invocation. */
@@ -171,7 +171,7 @@ export interface WorkerHandler<Env, Body> {
  *
  * Per invocation (S-workers-01 … S-workers-11):
  * - Deps: the isolate's deps (built on first use), seen through a per-invocation view whose
- *   `background.spawn` hands every task's `done` to `ctx.waitUntil` (⚑ D-05 / Q-C08-04).
+ *   `waitUntil` hands every task's `done` to `ctx.waitUntil` (⚑ D-05 / Q-C08-04).
  * - `fetch`: the callback's response is returned as is; a throw rejects the handler (the
  *   platform answers with its error page unless `passThroughOnException` was called).
  * - `scheduled`: `ok` resolves; a typed failure rejects with the failure itself (thrown by the recipe through `unwrap`, DL-62; `run` never rejects, DL-27),

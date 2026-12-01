@@ -1,5 +1,5 @@
 import type { YagniRule } from '../kit/create-rule.ts';
-import { airlockTransientSafeRule } from './airlock-transient-safe.ts';
+import { noUnsafeTransientRule } from './no-unsafe-transient.ts';
 import { coreMcwaOnlyRule } from './core-mcwa-only.ts';
 import { explicitReturnTypeRule } from './explicit-return-type.ts';
 import { explicitScopeExitRule } from './explicit-scope-exit.ts';
@@ -31,7 +31,6 @@ import { noDurationStringRule } from './no-duration-string.ts';
 import { noDynamicSpanNameRule } from './no-dynamic-span-name.ts';
 import { noEffectDataShapeRule } from './no-effect-data-shape.ts';
 import { noEffectImportRule } from './no-effect-import.ts';
-import { noEmptyCatchRule } from './no-empty-catch.ts';
 import { noEscapingLeaseValueRule } from './no-escaping-lease-value.ts';
 import { noFailWithoutReturnRule } from './no-fail-without-return.ts';
 import { noFloatingOpRule } from './no-floating-op.ts';
@@ -45,19 +44,20 @@ import { noLeakedSecretRule } from './no-leaked-secret.ts';
 import { noLeakyFailureBodyRule } from './no-leaky-failure-body.ts';
 import { noManualReleaseRule } from './no-manual-release.ts';
 import { noNestedRunRule } from './no-nested-run.ts';
-import { noNonexhaustiveTagSwitchRule } from './no-nonexhaustive-tag-switch.ts';
+import { noNonexhaustiveSwitchRule } from './no-nonexhaustive-switch.ts';
 import { noOrphanPromiseRule } from './no-orphan-promise.ts';
 import { noPipeChainsRule } from './no-pipe-chains.ts';
 import { noPlatformDuplicateRule } from './no-platform-duplicate.ts';
 import { noPromiseAllInOpRule } from './no-promise-all-in-op.ts';
 import { noRawThrowingCallRule } from './no-raw-throwing-call.ts';
+import { noRenamedApiRule } from './no-renamed-api.ts';
 import { noResultInFactoryRule } from './no-result-in-factory.ts';
 import { noSharedOpStateRule } from './no-shared-op-state.ts';
 import { noSignalSwallowRule } from './no-signal-swallow.ts';
 import { noSuspiciousDurationRule } from './no-suspicious-duration.ts';
-import { noTagClassMismatchRule } from './no-tag-class-mismatch.ts';
+import { noNameClassMismatchRule } from './no-name-class-mismatch.ts';
 import { noTagOnDataRule } from './no-tag-on-data.ts';
-import { noThrowFailureRule } from './no-throw-failure.ts';
+import { noThrowInOpRule } from './no-throw-in-op.ts';
 import { noThrowingParseRule } from './no-throwing-parse.ts';
 import { noTopLevelAwaitRule } from './no-top-level-await.ts';
 import { noUnannotatedFactoryRule } from './no-unannotated-factory.ts';
@@ -73,12 +73,12 @@ import { raceSemanticsRule } from './race-semantics.ts';
 import { requireAbandonAfterRule } from './require-abandon-after.ts';
 import { requireUsingRule } from './require-using.ts';
 import { suggestExtractRule } from './suggest-extract.ts';
-import { uniqueTagRule } from './unique-tag.ts';
+import { noDuplicateErrorNameRule } from './no-duplicate-error-name.ts';
 import { unwrapAtEdgesRule } from './unwrap-at-edges.ts';
 
 /** All rules of the plugin by name, alphabetical; each rule RED-SPEC adds one entry. */
 export const rules: Readonly<Record<string, YagniRule>> = {
-  'airlock-transient-safe': airlockTransientSafeRule,
+  'no-unsafe-transient': noUnsafeTransientRule,
   'core-mcwa-only': coreMcwaOnlyRule,
   'explicit-return-type': explicitReturnTypeRule,
   'explicit-scope-exit': explicitScopeExitRule,
@@ -110,7 +110,6 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-dynamic-span-name': noDynamicSpanNameRule,
   'no-effect-data-shape': noEffectDataShapeRule,
   'no-effect-import': noEffectImportRule,
-  'no-empty-catch': noEmptyCatchRule,
   'no-escaping-lease-value': noEscapingLeaseValueRule,
   'no-fail-without-return': noFailWithoutReturnRule,
   'no-floating-op': noFloatingOpRule,
@@ -124,19 +123,20 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-leaky-failure-body': noLeakyFailureBodyRule,
   'no-manual-release': noManualReleaseRule,
   'no-nested-run': noNestedRunRule,
-  'no-nonexhaustive-tag-switch': noNonexhaustiveTagSwitchRule,
+  'no-nonexhaustive-switch': noNonexhaustiveSwitchRule,
   'no-orphan-promise': noOrphanPromiseRule,
   'no-pipe-chains': noPipeChainsRule,
   'no-platform-duplicate': noPlatformDuplicateRule,
   'no-promise-all-in-op': noPromiseAllInOpRule,
   'no-raw-throwing-call': noRawThrowingCallRule,
+  'no-renamed-api': noRenamedApiRule,
   'no-result-in-factory': noResultInFactoryRule,
   'no-shared-op-state': noSharedOpStateRule,
   'no-signal-swallow': noSignalSwallowRule,
   'no-suspicious-duration': noSuspiciousDurationRule,
-  'no-tag-class-mismatch': noTagClassMismatchRule,
+  'no-name-class-mismatch': noNameClassMismatchRule,
   'no-tag-on-data': noTagOnDataRule,
-  'no-throw-failure': noThrowFailureRule,
+  'no-throw-in-op': noThrowInOpRule,
   'no-throwing-parse': noThrowingParseRule,
   'no-top-level-await': noTopLevelAwaitRule,
   'no-unannotated-factory': noUnannotatedFactoryRule,
@@ -152,6 +152,6 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'require-abandon-after': requireAbandonAfterRule,
   'require-using': requireUsingRule,
   'suggest-extract': suggestExtractRule,
-  'unique-tag': uniqueTagRule,
+  'no-duplicate-error-name': noDuplicateErrorNameRule,
   'unwrap-at-edges': unwrapAtEdgesRule,
 };

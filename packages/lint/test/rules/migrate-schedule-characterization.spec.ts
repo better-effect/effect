@@ -352,7 +352,7 @@ const invalid: InvalidCase[] = [
     name: '[migrate-schedule] the local fake error class is deleted with the rewrite',
     code: withHeader(
       lines(
-        "class Retryable extends Tagged('Retryable') {}",
+        "class Retryable extends NamedError('Retryable') {}",
         'const attempt = op<{ errors: Retryable }>()(async ({ fail }) => {',
         '  const last = await send();',
         '  if (isRetryable(last)) return fail(new Retryable({ outcome: last }));',
@@ -384,7 +384,7 @@ const invalid: InvalidCase[] = [
     name: '[migrate-schedule] the local class stays when a type outside the op names it',
     code: withHeader(
       lines(
-        "class Retryable extends Tagged('Retryable') {}",
+        "class Retryable extends NamedError('Retryable') {}",
         'let seen: Retryable | undefined;',
         'const attempt = op<{ errors: Retryable }>()(async ({ fail }) => {',
         '  const last = await send();',
@@ -401,7 +401,7 @@ const invalid: InvalidCase[] = [
           messageId: 'retryOnValue',
           output: withHeader(
             lines(
-              "class Retryable extends Tagged('Retryable') {}",
+              "class Retryable extends NamedError('Retryable') {}",
               'let seen: Retryable | undefined;',
               "const attempt = op('attempt')(async () => {",
               '  const last = await send();',
@@ -419,7 +419,7 @@ const invalid: InvalidCase[] = [
     name: '[migrate-schedule] an exported class is not rewritten',
     code: withHeader(
       lines(
-        "export class Retryable extends Tagged('Retryable') {}",
+        "export class Retryable extends NamedError('Retryable') {}",
         'const attempt = op<{ errors: Retryable }>()(async ({ fail }) => {',
         '  const last = await send();',
         '  if (isRetryable(last)) return fail(new Retryable({ outcome: last }));',
@@ -436,7 +436,7 @@ const invalid: InvalidCase[] = [
     name: '[migrate-schedule] a default-exported class is not rewritten',
     code: withHeader(
       lines(
-        "export default class Retryable extends Tagged('Retryable') {}",
+        "export default class Retryable extends NamedError('Retryable') {}",
         'const attempt = op<{ errors: Retryable }>()(async ({ fail }) => {',
         '  const last = await send();',
         '  if (isRetryable(last)) return fail(new Retryable({ outcome: last }));',

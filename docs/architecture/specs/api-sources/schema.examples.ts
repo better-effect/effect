@@ -1,23 +1,22 @@
 // Examples of the @better-effect/schema API spec (§6). Type-checked against real valibot 1.5.0 and
 // @valibot/to-json-schema 1.8.0 (scripts/api-schema/tc/tsconfig.json; --strict --erasableSyntaxOnly).
-// In the spec the imports read "@better-effect/core", "@better-effect/schema", "@better-effect/otel",
+// In the spec the imports read "@better-effect/core", "@better-effect/schema", "@better-effect/opentelemetry",
 // "valibot" and "@valibot/to-json-schema". Any Standard Schema validator works; valibot is the example.
 
-import { Tagged, op, run, asResult, recover, all } from "./core.js";
-import { decode, formatIssues, toJsonSchema, ParseError } from "./schema.js";
+import { NamedError, op, run, settle, recover, all } from "./core.js";
+import { decode, formatIssues, jsonSchema, ParseError } from "./schema.js";
 import { traced } from "./otel.js";
-import * as v from "valibot";
-import { toStandardJsonSchema } from "@valibot/to-json-schema";
+import * as z from 'zod/mini';
 
 // #region ex1
 // 1. Decode at the edge; the parent declares ParseError; the edge reads one outcome by `kind`
-const CreateUser = v.object({
-  email: v.pipe(v.string(), v.email()),
-  age: v.pipe(v.string(), v.transform(Number), v.number(), v.integer(), v.minValue(0)), // form text → number
+const CreateUser = z.object({
+  email: z.email(),
+  age: z.pipe(z.pipe(z.pipe(z.string(), z.transform(Number)), z.number()), z.int()).check(z.gte(0)), // form text → number
 });
-type CreateUser = v.InferOutput<typeof CreateUser>;
+type CreateUser = z.output<typeof CreateUser>;
 
-class EmailTaken extends Tagged("EmailTaken")<{ email: string }> {}
+class EmailTaken extends NamedError("EmailTaken")<{ email: string }> {}
 type Db = { insertUser(u: CreateUser, o: { signal: AbortSignal }): Promise<{ id: string } | undefined> };
 
 const createUser = (body: unknown) =>
@@ -45,12 +44,12 @@ export async function handleCreateUser(req: Request, db: Db): Promise<Response> 
 
 // #region ex2
 // 2. `decode(schema)` is a reusable function from input to op: map it over rows, run them with `all`
-const Row = v.object({ id: v.pipe(v.string(), v.uuid()), name: v.string() });
+const Row = z.object({ id: z.uuid(), name: z.string() });
 
 const parseRows = (rows: readonly unknown[]) => all(rows.map(decode(Row))); // Op<Row[], ParseError, {}>
 
 // A bad optional block falls back to defaults instead of failing the request (recover removes ParseError)
-const Prefs = v.object({ theme: v.picklist(["light", "dark"]) });
+const Prefs = z.object({ theme: z.enum(["light", "dark"]) });
 const prefsOrDefault = (raw: unknown) => recover(decode(Prefs)(raw), { ParseError: () => ({ theme: "light" as const }) });
 
 async function report(raw: unknown[]): Promise<string> {
@@ -73,18 +72,18 @@ void debugLine;
 // #endregion ex3
 
 // #region ex4
-// 4. JSON Schema for an OpenAPI body, an AI tool or an MCP tool: one object for decode and toJsonSchema
-const SearchInput = toStandardJsonSchema(
-  v.object({
-    query: v.pipe(v.string(), v.minLength(1), v.description("Free text")),
-    limit: v.optional(v.pipe(v.number(), v.integer(), v.maxValue(50))),
+// 4. JSON Schema for an OpenAPI body, an AI tool or an MCP tool: one object for decode and jsonSchema
+const SearchInput = z.toJSONSchema(
+  z.object({
+    query: z.string().check(z.minLength(1), z.describe("Free text")),
+    limit: z.optional(z.int().check(z.lte(50))),
   }),
 );
 const searchArgs = (raw: unknown) => decode(SearchInput)(raw); // same object, validate side
 
-export const searchToolSchema = toJsonSchema(SearchInput); // draft-2020-12, wire (input) side, permissive
-export const searchToolSchemaClosed = toJsonSchema(SearchInput, { target: "draft-07", strict: true }); // closed objects; converter errors thrown
-export const withDates = toJsonSchema(toStandardJsonSchema(v.object({ at: v.date() })), {
+export const searchToolSchema = jsonSchema(SearchInput); // draft-2020-12, wire (input) side, permissive
+export const searchToolSchemaClosed = jsonSchema(SearchInput, { target: "draft-07", strict: true }); // closed objects; converter errors thrown
+export const withDates = jsonSchema(z.toJSONSchema(z.object({ at: z.date() })), {
   onDegrade: (cause) => console.warn("JSON Schema degraded to permissive", cause), // v.date() has no JSON form
 });
 void searchArgs;
@@ -93,7 +92,7 @@ void searchArgs;
 // #region ex5
 // 5. No encode direction (⚑ D-07): the way out is a plain function next to the schema, pinned by a round-trip test
 const Timestamp = {
-  schema: v.pipe(v.string(), v.isoTimestamp(), v.transform((s) => new Date(s))),
+  schema: z.pipe(z.iso.datetime(), z.transform((s) => new Date(s))),
   encode: (d: Date): string => d.toISOString(),
 };
 
@@ -106,12 +105,12 @@ void roundTripHolds;
 
 // #region ex6
 // 6. Model variants are sibling schemas (⚑ D-34); a failure crossing a process is rebuilt from its wire shape (⚑ D-24)
-const User = v.object({ id: v.pipe(v.string(), v.uuid()), email: v.pipe(v.string(), v.email()), passwordHash: v.string() });
-const UserInsert = v.omit(User, ["id"]);
-const UserJson = v.omit(User, ["passwordHash"]);
+const User = z.object({ id: z.uuid(), email: z.email(), passwordHash: z.string() });
+const UserInsert = z.omit(User, { "id": true });
+const UserJson = z.omit(User, { "passwordHash": true });
 
-class UserNotFound extends Tagged("UserNotFound")<{ id: string }> {}
-const UserNotFoundWire = v.object({ name: v.literal("UserNotFound"), id: v.string() });
+class UserNotFound extends NamedError("UserNotFound")<{ id: string }> {}
+const UserNotFoundWire = z.object({ name: z.literal("UserNotFound"), id: z.string() });
 
 const readRemoteFailure = (json: unknown) =>
   op<{ errors: ParseError }>("readRemoteFailure")(async ({ use }) => {

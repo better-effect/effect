@@ -1,9 +1,9 @@
 // @better-effect/adapter-lambda — compile-time fixtures, checked against @types/aws-lambda.
 import type { Handler, Context } from "aws-lambda";
-import { Tagged, type Op } from "./core.js";
+import { NamedError, type Op } from "./core.js";
 import { lambdaHandler, LAMBDA_DEFAULTS, type LambdaContext } from "./adapter-lambda.js";
 
-class Gone extends Tagged("Gone")<{ id: string }> {}
+class Gone extends NamedError("Gone")<{ id: string }> {}
 type Deps = { url: string };
 declare const work: (n: number) => Op<string, Gone, Deps>;
 declare const needsOther: Op<string, never, { db: string }>;

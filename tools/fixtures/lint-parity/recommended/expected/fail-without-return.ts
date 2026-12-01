@@ -1,6 +1,6 @@
-import { Tagged, op } from '@better-effect/core';
+import { NamedError, op } from '@better-effect/core';
 
-class Missing extends Tagged('Missing')<{ id: string }> {}
+class Missing extends NamedError('Missing')<{ id: string }> {}
 
 export const lookup = (id: string) =>
   op<{ errors: Missing }>('lookup')(async ({ fail }) => {

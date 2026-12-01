@@ -184,7 +184,7 @@ export const KNOWN_NAMES: readonly KnownName[] = [
     'op',
     'run',
     'airlock',
-    'Tagged',
+    'NamedError',
     'Timeout',
     'map',
     'mapError',

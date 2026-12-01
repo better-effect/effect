@@ -494,7 +494,7 @@ export const SITE_CASES: readonly SiteCase[] = [
   {
     rule: 'migrate-tagged-error',
     messageId: 'autoErrorTagRead',
-    code: "class Gone extends Tagged('Gone') {}\nconst is = (e: Gone) => e._tag === 'Gone';",
+    code: "class Gone extends NamedError('Gone') {}\nconst is = (e: Gone) => e._tag === 'Gone';",
   },
   {
     rule: 'migrate-tagged-error',
@@ -514,7 +514,7 @@ export const SITE_CASES: readonly SiteCase[] = [
   {
     rule: 'migrate-tagged-error',
     messageId: 'noteErrorWire',
-    code: "class Gone extends Tagged('Gone') {}\nconst wire = (e: unknown) => (e instanceof Gone ? JSON.stringify(e) : '');",
+    code: "class Gone extends NamedError('Gone') {}\nconst wire = (e: unknown) => (e instanceof Gone ? JSON.stringify(e) : '');",
   },
   {
     rule: 'migrate-tagged-error',

@@ -368,7 +368,6 @@ The built rules of the preset migrate-from-effect.
 <!-- generated:rules -->
 | Rule | What | Fix | Severity | Presets |
 |---|---|---|---|---|
-| `airlock-transient-safe` | The `transient` list names an error class that does not carry the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement, so a retry could repeat a side effect or one statement of a lost transaction<br>`transient` is not a literal list, so the rule cannot check each error | list only classes declared with the `transient` flag; retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry<br>Write the errors out in an array literal of classes declared with the `transient` flag | error | recommended, strict, migrate-from-effect |
 | `explicit-return-type` | An exported function has no declared return type<br>The return type is inferred only | Declare the return type of this exported function<br>Add the inferred return type | warn | recommended, strict, migrate-from-effect |
 | `explicit-scope-exit` | A `scope(...)` call does not state how it ends its children, so that is a silent default<br>This scope aborts the children still running when its body returns, then waits for them<br>This scope waits for the children still running when its body returns | Pass `scope(fn, { onExit: 'abort' })` (aborts children still running, then waits, like Effect) or `scope(fn, { onExit: 'join' })` (waits for them)<br>State `scope(fn, { onExit: 'abort' })`<br>State `scope(fn, { onExit: 'join' })` | error | recommended, strict, migrate-from-effect |
 | `forward-signal` | This call can be cancelled but the run signal is not passed, so cancelling will not stop it<br>The run signal is not passed | Add `{ signal }` to the call options (options go last)<br>Pass the run signal in the call options | error | recommended, strict, migrate-from-effect |
@@ -378,7 +377,7 @@ The built rules of the preset migrate-from-effect.
 | `migrate-combinators` | This Effect combinator has a direct counterpart<br>A callback that returns an effect becomes an op body<br>A standalone value, failure or defect is an op<br>`flip` has no core counterpart<br>This combinator has a shape without an automatic rewrite<br>An argument still holds an Effect call that another migration rule rewrites first | Use the data-first function (`map`, `tap`, `provide`, `orElse`); see `#combinators`<br>Write `op<Spec>('name')(async ({ use, fail }) => { ... })` with `await use(...)`; see `#combinators`<br>Write `op('name')(async ({ fail }) => fail(e))` or `op('name')(async () => { throw e; })`; see `#combinators`<br>Import the generated `flip` helper; see `#flip`<br>Write an op body with `use` by hand; see `#combinators`<br>Keep this call as it is, because the inner rule converts it first, then run this rule again | error | migrate-from-effect |
 | `migrate-concurrency` | Effect runs this one at a time unless told otherwise, while `all` is concurrent by default<br>Effect's `race` returns the first success, which is `any` here, while our `race` returns the first to settle<br>`timeout` takes milliseconds and waits for the aborted operation to stop<br>A forked fiber is a child of a `scope`<br>The `orElse` fallback is not a plain value<br>This timeout has a shape without an automatic rewrite<br>The fiber escapes this block (stored, returned or passed on)<br>This option has no direct counterpart<br>An argument still holds an Effect call that another migration rule rewrites first | Pass `concurrency` explicitly, where `1` keeps the old behaviour; see `#concurrency`<br>Use `any([...])`; see `#concurrency`<br>Pass a number and, for a fallback, `{ orElse }`; see `#timeout`<br>Spawn it with `s.spawn` inside `scope(..., { onExit: 'abort' })`; see `#concurrency`<br>Rewrite it by hand as `() => value` or an op; see `#timeout`<br>Write `timeout(op, ms, { orElse })` by hand with the duration in milliseconds; see `#timeout`<br>Write the child with `scope` and `s.spawn` yourself; see `#concurrency`<br>Write the concurrency by hand, because `allSettled` has a different result shape; see `#concurrency`<br>Keep this call as it is, because the inner rule converts it first, then run this rule again | error | migrate-from-effect |
 | `migrate-error-handling` | Effect's error combinator has a direct counterpart<br>An Effect fallback has a direct better-effect form<br>An Effect error mapping has a direct better-effect form<br>An Effect either has a direct better-effect form<br>A handler that fails again needs an op<br>Effect's cause handler becomes a settle body<br>`Effect.exit` is `settle`<br>`catchIf` is a handler that fails again when the predicate is false<br>This use of the exit value has no automatic rewrite<br>This handler reads the cause structure, which is flat here<br>An argument still holds an Effect call that another migration rule rewrites first | Use `recover`, `orElse`, `mapError` or `asResult`; see `#error-handling`<br>Replace it with `orElse`; see `#error-handling`<br>Replace it with `mapError`; see `#error-handling`<br>Replace it with `asResult`; see `#error-handling`<br>Return a failing op from the handler; see `#error-handling`<br>Use `use(settle(op))`, then branch on `kind` (`ok`, `failure`, `defect`, `aborted`); see `#compensation-settle`<br>Use `use(settle(op))` and read `kind`; see `#error-handling`<br>Write `orElse` with that branch; see `#error-handling`<br>Switch on `kind` (`ok`, `failure`, `defect`, `aborted`) instead; see `#error-handling`<br>Switch on `kind` of the result and read `error`, `defect`, `reason` or `errors` yourself; see `#compensation-settle`<br>Keep this call as it is, because the inner rule converts it first, then run this rule again | error | migrate-from-effect |
-| `migrate-gen` | A generator is an Effect-style op body<br>This generator only runs synchronously and has no async step<br>The Effect type has a counterpart<br>The spec is written with type queries<br>This `yield` position has no automatic rewrite<br>This generator call has extra arguments or options with no automatic rewrite<br>An inner generator or pipeline is not converted yet<br>The op context destructures a member the body never reads, or a member that hides a name of an enclosing scope | Write `op<Spec>('name')(async ({ use }) => ...)` with `await use(...)`, a named `Effect.fn` keeps its span string as the op name; see `#generators`<br>Write a plain function that throws the tagged error; see `#generators`<br>Use `Op<A, E, R>`, `ValueOf`, `ErrorOf` or `Deps`; see `#generators`<br>Replace the type queries with the resolved types<br>Write `await use(x)` by hand; see `#generators`<br>Convert the generator by hand and apply the extra step to the resulting op; see `#generators`<br>Keep this call as it is, because the inner one is rewritten first, then run this rule again<br>Drop the members the body never reads, and give a member that hides an outer name (a nested op inside an op) a fresh name such as `use2`; see `#generators` | error | migrate-from-effect |
+| `migrate-gen` | A generator is an Effect-style op body<br>This generator only runs synchronously and has no async step<br>The Effect type has a counterpart<br>The spec is written with type queries<br>This `yield` position has no automatic rewrite<br>This generator call has extra arguments or options with no automatic rewrite<br>An inner generator or pipeline is not converted yet<br>The spec of this op depends on a callee that is not an op yet<br>The op context destructures a member the body never reads, or a member that hides a name of an enclosing scope | Write `op<Spec>('name')(async ({ use }) => ...)` with `await use(...)`, a named `Effect.fn` keeps its span string as the op name; see `#generators`<br>Write a plain function that throws the tagged error; see `#generators`<br>Use `Op<A, E, R>`, `ValueOf`, `ErrorOf` or `Deps`; see `#generators`<br>Replace the type queries with the resolved types<br>Write `await use(x)` by hand; see `#generators`<br>Convert the generator by hand and apply the extra step to the resulting op; see `#generators`<br>Keep this call as it is, because the inner one is rewritten first, then run this rule again<br>Convert the callee first (or add its error type), then run this rule again; see `#generators`<br>Drop the members the body never reads, and give a member that hides an outer name (a nested op inside an op) a fresh name such as `use2`; see `#generators` | error | migrate-from-effect |
 | `migrate-imports` | A better-effect name is used but not imported<br>The effect import `{{name}}` has no references left<br>`{{api}}` has no automatic migration<br>The effect module `{{module}}` has no automatic path ({{fate}})<br>A default import of effect cannot be migrated automatically<br>A re-export from effect cannot be migrated automatically<br>The name `{{name}}` is retired and has no better-effect import | Import `{{name}}` from `{{source}}`<br>Remove the specifier<br>Rewrite it by hand; see the guide section `#{{anchor}}`<br>Rewrite it by hand; see `#not-yet-covered`<br>Rewrite it by hand; see `#imports`<br>Write the re-export from the better-effect package by hand; see `#imports`<br>Use `run`, an inline `airlock` or `wire` instead; see `#imports` | error | migrate-from-effect |
 | `migrate-logging` | Effect's logger is an ambient service<br>A custom Effect logger is a factory entry<br>Log annotations are attributes of a child logger<br>This logger reads more than the message<br>Log spans and computed annotations have no counterpart<br>This log call has a shape with no automatic rewrite<br>An argument still holds an Effect call that another migration rule rewrites first | Use the declared dependency `deps.log.info(message, fields)` of type `MigratedLogger`; see `#logging`<br>Use `{ log: () => logger }` as the factory entry, where `logger` implements `MigratedLogger`; see `#logging`<br>Use `deps.log.child({ ... })` provided to the body; see `#logging`<br>Write a `MigratedLogger` by hand, one method per level; see `#logging`<br>Use `traced('name', op)` for spans or `deps.log.child(attributes)` by hand; see `#logging`<br>Write `deps.log.info(message)` by hand; see `#logging`<br>Keep this call as it is, because the inner rule converts it first, then run this rule again | error | migrate-from-effect |
 | `migrate-pipe` | A pipe chain has a direct form as nested data-first calls<br>This pipeline argument is not an Effect member and cannot be nested<br>This pipeline shape (spread or optional call) cannot be rewritten | Write this pipeline as nested data-first calls; see `#pipe`<br>Rewrite it by hand; see `#pipe`<br>Rewrite it by hand; see `#pipe` | error | migrate-from-effect |
@@ -388,17 +387,18 @@ The built rules of the preset migrate-from-effect.
 | `migrate-schedule` | Effect's schedule options map to explicit `retry` options<br>A retry around a deadline needs the `idempotent` mark<br>Effect's `repeat` options map to `repeat(op, { times, delay })`<br>A fake error forces this retry<br>The check retries through an error<br>This schedule has no `retry` counterpart yet<br>This duration is not a constant | Write `times`, `delay` or `policy`, and `retryOnError`; see `#retry`<br>Check that the call is safe to repeat, or remove the retry; see `#retry`<br>Write the count and the wait explicitly; see `#retry`<br>Use `retryIf` on the value and delete the fake error; see `#retry-on-value`<br>Rewrite the check into `retryIf` on the value<br>Write `times`, `delay` or a `policy` function by hand; see `#retry`<br>Pass the number of milliseconds, computed by hand; see `#retry` | error | migrate-from-effect |
 | `migrate-schema` | An Effect struct schema has a direct counterpart<br>An Effect string schema has a direct counterpart<br>An optional key is an optional schema in the shape<br>A custom message is the `error` parameter of the schema<br>A message for a missing key is an `error` callback that looks at the input<br>This annotation has no counterpart<br>A non-empty check is a minimum length of one<br>A filter that returns `true` or a message is a refinement<br>This filter builds its message at run time<br>The decoded and encoded types come from the zod types<br>Decoding unknown input is an op that fails with `ParseError`<br>A parse that throws has no counterpart<br>The schema error is `ParseError`<br>The parse error carries a flat list `issues`<br>The standard-schema formatter is not needed, the issues are already flat<br>The first issue message is read from `issues` directly<br>Formatting the whole issue list can expose the rejected input<br>This formatter is used as a value<br>A transformation, class, brand or tagged struct has no automatic rewrite | Write `z.object({ ... })` from `zod/mini`; see `#rule-migrate-schema`<br>Write `z.string()`; see `#rule-migrate-schema`<br>Write `z.optional(schema)`; see `#rule-migrate-schema`<br>Write `z.string({ error: 'message' })`, or `z.object(shape, { error: 'message' })`; see `#rule-migrate-schema`<br>Write `z.string({ error: (issue) => (issue.input === undefined ? 'missing key message' : 'type message') })`; see `#rule-migrate-schema`<br>Keep the text in a comment, or write the schema by hand; see `#rule-migrate-schema`<br>Write `z.minLength(1, { error: 'message' })`; see `#rule-migrate-schema`<br>Write `z.refine<T>(test, { error: 'message' })`; see `#rule-migrate-schema`<br>Write a `z.check` that pushes the issue by hand; see `#rule-migrate-schema`<br>Write `z.infer<typeof S>` and `z.input<typeof S>`; see `#rule-migrate-schema`<br>Write `decode(schema)(input)` from `@better-effect/schema`; see `#rule-migrate-schema`<br>Write `decode(schema)(input)` inside an op, then handle `ParseError`; see `#rule-migrate-schema`<br>Write `ParseError` from `@better-effect/schema`; see `#rule-migrate-schema`<br>Read `error.issues`; see `#rule-migrate-schema`<br>Delete the formatter; see `#rule-migrate-schema`<br>Write `error.issues[0]?.message`; see `#rule-migrate-schema`<br>Write `formatIssues(error.issues, { includeInput: true })` and check that the input is not secret; see `#rule-migrate-schema`<br>Call `formatIssues(issues)` by hand; see `#rule-migrate-schema`<br>Write a `z.codec` or keep a stub, and read the report entry; see `#rule-migrate-schema` | error | migrate-from-effect |
 | `migrate-services` | A service class is a plain interface in the deps object<br>The static layer becomes a factory entry<br>A layer becomes a factory entry<br>Merged layers are merged factory maps<br>The service named as the R of an effect type is a key of the deps object<br>A `Layer.Layer<X>` return type is the factory map of the entry<br>A `Layer.Layer<X, E>` return type has no factory map counterpart, because the error comes from the factory<br>A `Layer.Layer<...>` parameter holds a factory map now, and a map has no error or requirement arguments<br>A managed runtime is a `wire` handle, built lazily on first use<br>A static layer of a service class is an exported factory constant<br>An imported service class is only a type now<br>This layer use has no per-file rewrite<br>This service member has no counterpart on an interface<br>An argument still holds an Effect call that another migration rule rewrites first | Declare an interface and read it as `deps.<key>`; see `#services-wire`<br>Write an exported map entry `{ key: factory }` for `wire`; see `#services-wire`<br>Write `{ key: () => value }` and pass the map to `wire`; see `#services-wire`<br>Put the maps into one object with spreads; see `#services-wire`<br>Write `{ <key>: X }` and import `X` as a type; see `#services-wire`<br>Write `{ <key>: () => X }`; see `#services-wire`<br>Drop the annotation and let the type be inferred; see `#services-wire`<br>Write `Record<string, (deps: never) => unknown>` as the parameter type; see `#services-wire`<br>Use `wire(factories, { retryFailedBuild: false })` and `unwrap(await run(op, deps))`; see `#services-wire`<br>Use the constant named after the service and the member, and import it; see `#services-wire`<br>Import it with a `type` specifier, and add the factory constants that the file uses; see `#services-wire`<br>Write the dependency by hand as a factory function; see `#services-wire`<br>Move it to a plain function or constant by hand; see `#services-wire`<br>Keep this call as it is, because the inner rule converts it first, then run this rule again | error | migrate-from-effect |
-| `migrate-tagged-error` | This failure class extends Effect's tagged error<br>This class extends Effect's untagged error<br>A tagged data class has no counterpart<br>A data class has no counterpart<br>The old class compared by structure, the plain class compares by reference<br>An anonymous class has no name to use as the tag<br>The fields of this data class are not an object type literal<br>A schema-backed error has no automatic rewrite<br>A failure is told apart by `name`, not by the old `_tag` field<br>This failure is serialised as a whole, and the new failure has `name` where the old one had `_tag` | Write `class X extends Tagged('X')<Fields> {}` from `@better-effect/core`; see `#tagged-errors`<br>Write `class X extends Tagged('X')<Fields> {}` with the class name as tag; see `#tagged-errors`<br>Write a plain class with `readonly kind = 'T'` and readonly fields set in the constructor; see `#tagged-errors`<br>Write a plain class with readonly fields set in the constructor; see `#tagged-errors`<br>Compare the fields yourself where equality matters; see `#tagged-errors`<br>Name the class, then write `Tagged('Name')`; see `#tagged-errors`<br>Write the fields as readonly properties and a constructor by hand; see `#tagged-errors`<br>Write a `Tagged` class plus a plain decoder; see `#tagged-errors`<br>Compare `e.name === 'Name'` or `switch (e.name)`; see `#tagged-errors`<br>Check the wire format and write the encoder for the fields it needs by hand; see `#tagged-errors` | error | migrate-from-effect |
+| `migrate-tagged-error` | This failure class extends Effect's tagged error<br>This class extends Effect's untagged error<br>A tagged data class has no counterpart<br>A data class has no counterpart<br>The old class compared by structure, the plain class compares by reference<br>An anonymous class has no name to use as the tag<br>The fields of this data class are not an object type literal<br>A schema-backed error has no automatic rewrite<br>A failure is told apart by `name`, not by the old `_tag` field<br>This failure is serialised as a whole, and the new failure has `name` where the old one had `_tag` | Write `class X extends NamedError('X')<Fields> {}` from `@better-effect/core`; see `#tagged-errors`<br>Write `class X extends NamedError('X')<Fields> {}` with the class name as tag; see `#tagged-errors`<br>Write a plain class with `readonly kind = 'T'` and readonly fields set in the constructor; see `#tagged-errors`<br>Write a plain class with readonly fields set in the constructor; see `#tagged-errors`<br>Compare the fields yourself where equality matters; see `#tagged-errors`<br>Name the class, then write `NamedError('Name')`; see `#tagged-errors`<br>Write the fields as readonly properties and a constructor by hand; see `#tagged-errors`<br>Write a `NamedError` class plus a plain decoder; see `#tagged-errors`<br>Compare `e.name === 'Name'` or `switch (e.name)`; see `#tagged-errors`<br>Check the wire format and write the encoder for the fields it needs by hand; see `#tagged-errors` | error | migrate-from-effect |
 | `migrate-time` | A duration is a number of milliseconds, not an Effect value<br>The ambient clock is `now()` in the op context<br>A pinned clock layer is a fake clock passed to the run<br>TestClock moves with async mover calls<br>This duration text is not a plain literal of the duration grammar<br>This duration has no automatic rewrite<br>This clock use has no automatic rewrite<br>The clock is provided to a runner that is not migrated yet | Write the millisecond value, e.g. `5_000`; see `#time`<br>Use `now()` instead of `Clock.currentTimeMillis`; see `#time`<br>Use `fakeClock({ now, sleep: 'real' })` and `run(op, deps, { clock })`; see `#time`<br>Write `await clock.advance(ms)` or `await clock.set(time)`; see `#time`<br>Wrap it in `parseDurationMs(text)` from the generated duration helper; see `#time`<br>Write the number of milliseconds by hand, e.g. `5_000`; see `#time`<br>Create `const clock = fakeClock({ now, sleep })` and pass `{ clock }` as the third argument of `run`; see `#time`<br>Keep this call as it is, because `migrate-run` converts the runner first, then run this rule again | error | migrate-from-effect |
 | `name-your-ops` | An op is defined without a name, so its span, its stack frame and `liveOps` cannot say which op it is<br>The constant that holds the op already has a good name | name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span<br>use `{{name}}` as the name of the op | error | recommended, strict, migrate-from-effect |
 | `no-ambient-clock` | `Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests<br>The op context has a clock that tests can control<br>The op context has a random source that tests can seed | Use `now()`, `await sleep(ms)` or `random()` from the op context<br>Use `now()` from the op context<br>Use `random()` from the op context | warn | recommended, strict, migrate-from-effect |
 | `no-ambient-deps` | An op reads `{{name}}`, a global or module-level singleton, instead of its deps, so the compiler cannot see the dependency | add it to the deps of the op and read it from `deps` | warn | recommended, strict, migrate-from-effect |
 | `no-catch-all-in-op` | A bare `catch` turns every error, including defects, into a typed failure<br>This catch handles every error | use `recover` and list the error names you handle; let defects pass through<br>add a check on `name` and rethrow the rest | error | recommended, strict, migrate-from-effect |
 | `no-detached-work` | Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it | Use `s.spawn` inside a scope | error | recommended, strict, migrate-from-effect |
+| `no-duplicate-error-name` | Two failure classes carry the same `name` string, so they merge in `recover` and on the wire | rename one class; the `name` equals the class name | error | recommended, strict, migrate-from-effect |
 | `no-duration-string` | A duration is written as a string such as `"5 seconds"`, but durations are plain milliseconds | Write the number of milliseconds, for example `5_000` | error | recommended, strict, migrate-from-effect |
 | `no-effect-data-shape` | An object or comparison uses an Effect data shape (`_tag` of `'Some'`, `'None'`, `'Left'`, `'Right'`, `'Success'` or `'Failure'`), but better-effect uses plain data | Use `T \| undefined` for a missing value, a `Result` (`ok` / `err`) for success or failure, or `{ kind }` for your own variants | error | recommended, strict, migrate-from-effect |
 | `no-effect-import` | This file still imports Effect (`effect`, `@effect/*`) | Run the migration codemod, or rewrite it with the Effect to better-effect table in the agent guide | error | migrate-from-effect |
-| `no-empty-catch` | A `catch` block is empty or swallows the error, so the outcome is lost<br>The caught error is dropped | handle the error (convert it with `recover`, keyed by error `name`), or rethrow it<br>rethrow it with `throw` and the caught name | error | recommended, strict, migrate-from-effect |
+| `no-empty` | A block is empty; an empty `catch` swallows the error and the outcome is lost | Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled | error | recommended, strict, migrate-from-effect |
 | `no-escaping-lease-value` | `lease.value` is stored or returned past the lease block, so it may be disposed when used | Keep every use inside the lease block | warn | recommended, strict, migrate-from-effect |
 | `no-fail-without-return` | `fail(...)` is not returned, so the code below it still runs and the op may end ok | Write `return fail(...)` | error | recommended, strict, migrate-from-effect |
 | `no-floating-op` | The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost<br>The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost<br>This op is built but never run | Put `await` (or `return`) in front of it<br>Put `await` (or `return`) in front of it<br>Wrap it as `await use(<expr>)` | error | recommended, strict, migrate-from-effect |
@@ -412,32 +412,33 @@ The built rules of the preset migrate-from-effect.
 | `no-leaked-secret` | `reveal(x)` is used in a log, template string, `JSON.stringify`, span attribute or failure, which would print the secret<br>`reveal(...)` is called in a file that is not listed in `allowRevealIn` | call `reveal` only at the last step, at the boundary that needs the raw value<br>move the call into one of the boundary modules | error | recommended, strict, migrate-from-effect |
 | `no-manual-release` | `release()`, `dispose()` or `[Symbol.dispose]()` is called by hand on a lease, permit or resource, so cleanup may run twice or be skipped<br>The block that declares the binding already releases it | Declare it with `using` or `await using` and let the scope release it<br>Delete the manual call | warn | recommended, strict, migrate-from-effect |
 | `no-misused-promises` | A promise is passed where a plain value or a synchronous callback is expected | Await the promise first, or pass a synchronous callback | error | recommended, strict, migrate-from-effect, typed |
+| `no-name-class-mismatch` | The class name and the string given to `NamedError` differ, so logs and `name` disagree<br>A failure class extends an error class directly<br>This class still extends an Effect tagged error<br>The string given to `NamedError` differs from the class name<br>The class does not extend `NamedError` | make the two equal<br>Use `NamedError(name)` as the base class instead of the error class<br>Rewrite it to `NamedError(name)`<br>Replace the string with the class name<br>Use `NamedError('<ClassName>')<{}>` as the base class | error | recommended, strict, migrate-from-effect |
 | `no-namespace` | A namespace is declared, but only erasable syntax is allowed | Replace it with a module or a plain object | warn | recommended, strict, migrate-from-effect |
 | `no-nested-run` | `run(...)` inside an op starts a fresh call that loses the signal, clock and deps<br>The deps and options of this `run` call are inherited by `use`<br>The op context does not destructure `use` yet | Call the sub-op with `await use(sub)`<br>Call the sub-op with `use(sub)`<br>Call the sub-op with `use(sub)` and add `use` to the destructured context parameter | error | recommended, strict, migrate-from-effect |
-| `no-nonexhaustive-tag-switch` | A `switch` on an error's `name` or on `kind` has no exhaustive default, so a new failure falls through silently | add `default: return x satisfies never;` | warn | recommended, strict, migrate-from-effect |
+| `no-nonexhaustive-switch` | A `switch` on an error's `name` or on `kind` has no exhaustive default, so a new failure falls through silently | add `default: return x satisfies never;` | warn | recommended, strict, migrate-from-effect |
 | `no-orphan-promise` | A promise is started inside an op and not awaited, returned or given to a scope, so cancel cannot reach it (`void p` and `.catch(() => {})` do not count) | Await it, or wrap it in an airlock op and give that op to `s.spawn(...)` so the scope waits for it | error | recommended, strict, migrate-from-effect, typed |
 | `no-pipe-chains` | A `pipe(...)` or `flow(...)` chain is used to build an op | Write the steps as named `const`s and plain `await` calls | error | recommended, strict, migrate-from-effect |
 | `no-platform-duplicate` | `{{name}}` from `{{module}}` duplicates a function the platform already has | use `{{platform}}` | error | recommended, strict, migrate-from-effect |
 | `no-promise-all-in-op` | `Promise.all`, `allSettled`, `race` or `any` inside an op leaves losers running and loses typed failures<br>Run the ops through the core combinator instead of the `Promise` one | Use `await use(all([...]))` (or `allSettled`, `race`, `any`)<br>Replace the call with `use(<combinator>([...]))` of the matching core combinator | warn | recommended, strict, migrate-from-effect |
 | `no-raw-throwing-call` | A third-party call inside an op does not go through an airlock, so its errors arrive untyped | Wrap it with the library's airlock, or create `airlocks/<lib>.ts` | warn | recommended, strict, migrate-from-effect |
+| `no-renamed-api` | `{{from}}` is the old name of `{{to}}` | Write `{{to}}` | error | recommended, strict, migrate-from-effect |
 | `no-result-in-factory` | A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself | Return the value, or raise a typed failure through the factory context `fail` | error | recommended, strict, migrate-from-effect |
 | `no-shared-op-state` | An op writes to state that outlives one run, so a retry or a memo re-run sees half-finished data | keep the state inside the op body, or put it in a handle created in a `wire` factory | warn | recommended, strict, migrate-from-effect |
 | `no-signal-swallow` | This catch or ignored result eats an abort, so a cancelled run carries on as if nothing happened<br>Rethrow the abort before the catch block handles the error | Rethrow the abort, or move the recovery into `recover` or `orElse`<br>Add a check of the run signal that rethrows the error as the first statement of the catch block | warn | recommended, strict, migrate-from-effect |
 | `no-suspicious-duration` | A number under 50 is passed as milliseconds, which is almost always seconds<br>The number reads as seconds<br>The number is meant in milliseconds | Write the value in ms, for example `30_000`<br>Replace it with the value in milliseconds, for example `30_000`<br>Add the unit comment `/* ms */` right after the number | warn | recommended, strict, migrate-from-effect |
-| `no-tag-class-mismatch` | The class name and the string given to `Tagged` differ, so logs and `name` disagree<br>A failure class extends an error class directly<br>This class still extends an Effect tagged error<br>The string given to `Tagged` differs from the class name<br>The class does not extend `Tagged` | make the two equal<br>Use `Tagged(name)` as the base class instead of the error class<br>Rewrite it to `Tagged(name)`<br>Replace the string with the class name<br>Use `Tagged('<ClassName>')<{}>` as the base class | error | recommended, strict, migrate-from-effect |
-| `no-throw-failure` | A tagged failure is thrown, so it becomes a defect and `recover` and `retryOnError` never see it<br>The failure is thrown, not returned | Return it with `return fail(new X(...))`<br>Return the failure with `return fail(...)` | error | recommended, strict, migrate-from-effect |
+| `no-throw-in-op` | A `throw` inside an op body turns an expected failure into a defect, so `recover` and `retryOnError` never see it<br>The failure is thrown, not returned<br>A thrown `Error` marks a branch that cannot happen | Return it with `return fail(new X(...))` for an expected failure; for a branch that cannot happen call `unreachable()`<br>Return the failure with `return fail(...)`<br>Call `return unreachable(...)` to end it as a defect on purpose | error | recommended, strict, migrate-from-effect |
 | `no-throwing-parse` | `v.parse` throws, so bad input becomes a defect<br>A typed `ParseError` replaces the thrown library error | Use `await use(decode(schema)(input))` to get a typed `ParseError`<br>Use `await use(decode(schema)(input))` | warn | recommended, strict, migrate-from-effect |
 | `no-unannotated-factory` | A `wire` factory reads its deps without a type annotation, so the compiler cannot infer the chain<br>The map has no type that anchors inference of its factories | Add `satisfies Factories<AppDeps>` to the map<br>Add `satisfies Factories<AppDeps>` after the map | error | recommended, strict, migrate-from-effect |
 | `no-unbounded-repeat` | `repeat` has no `times` and no `until`, so only the signal can end it | Add a bound, or run it with a signal | warn | recommended, strict, migrate-from-effect |
-| `no-underscore-tag` | A `_tag` field is declared on an error class or read from an error, but errors here are told apart by the platform `name` field<br>This reads `_tag` | declare the class with `class NotFound extends Tagged('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`<br>read `name` instead | error | recommended, strict, migrate-from-effect |
+| `no-underscore-tag` | A `_tag` field is declared on an error class or read from an error, but errors here are told apart by the platform `name` field<br>This reads `_tag` | declare the class with `class NotFound extends NamedError('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`<br>read `name` instead | error | recommended, strict, migrate-from-effect |
 | `no-unfiltered-retry` | `retry` without `retryOnError` retries permanent failures such as `NotFound` | Add `retryOnError` with the names of the transient errors | warn | recommended, strict, migrate-from-effect |
 | `no-unmapped-failure` | `failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check | remove the cast and add the missing tag entry | error | recommended, strict, migrate-from-effect, typed |
+| `no-unsafe-transient` | The `transient` list names an error class that does not carry the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement, so a retry could repeat a side effect or one statement of a lost transaction<br>`transient` is not a literal list, so the rule cannot check each error | list only classes declared with the `transient` flag; retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry<br>Write the errors out in an array literal of classes declared with the `transient` flag | error | recommended, strict, migrate-from-effect |
 | `no-unused-deps` | The spec of this op declares a dep that its body never reads, so every caller has to provide something the op does not use | remove the dep from the spec, or read it from `deps` | warn | recommended, strict, migrate-from-effect |
 | `no-use-in-stream-callback` | `use(...)` inside a stream element callback ties the element to the body and loses the per-element signal | return the op instead of calling `use` | warn | recommended, strict, migrate-from-effect |
 | `race-semantics` | `race` here means the first to settle; in code that came from Effect it meant the first to succeed | Use `any` for the first success; keep `race` only where the first to settle is meant | warn | migrate-from-effect |
 | `require-abandon-after` | A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it<br>Bound the wait of this scope | Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does<br>Add `abandonAfter` with the suggested milliseconds to the scope options | error | recommended, strict, migrate-from-effect |
 | `require-using` | A resource, lease or permit is bound with `const`, so it is never released | Use `await using x = ...` (resource, lease) or `using x = ...` (permit) | error | recommended, strict, migrate-from-effect |
-| `unique-tag` | Two failure classes carry the same `name` string, so they merge in `recover` and on the wire | rename one class; the `name` equals the class name | error | recommended, strict, migrate-from-effect |
 | `unwrap-at-edges` | `unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost<br>This `unwrap` wraps `await run(...)` inside an op | write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test<br>write `await use(sub)` instead | error | recommended, strict, migrate-from-effect |
 <!-- /generated:rules -->
 
@@ -459,7 +460,7 @@ The deviation table below lists every default where better-effect differs from E
 | DV-13 | Generators and `pipe` chains | Plain `async`/`await` | Rewrites |
 | DV-14 | The promise-wrapping helpers bring one promise in, with an error mapper per call, and **no retry** | `airlock({ classify, transient })` is the only way in (DL-29). **Decided 30 Nov (DL-54):** errors flagged `transient` are retried by default in new code: 3 extra tries, 100 ms base, ×2 + jitter, cap 2 s; `retry: false` opts out | Inline airlock with `retry: false` (Effect behaviour kept) |
 | DV-15 | `times` counts extra tries; no wait between tries unless a schedule is given | **Same** (DL-33) | — |
-| DV-17 | A combinator algebra builds schedules | Policy objects and options (`exponential({ base, factor, max })`, `retryIf`, `retryOnError`) | Common combinations map one to one; others are reported (cron, breaker, limiter: D-22 open) |
+| DV-17 | A combinator algebra builds schedules | Policy objects and options (`exponential({ base, factor, max })`, `retryIf`, `retryOnError`) | Common combinations map one to one; others are reported (breaker DL-73 and limiter DL-81 map to ours with Effect's options written out; cron: platform scheduler plus a cron library) |
 | DV-18 | Layers: built once and shared, independent ones in parallel, typed build failures, released in reverse order, built when the program first runs | **Same** (DL-32, `wire` lazy by default) | Layer graphs → `wire({...})` |
 | DV-19 | Service tags, layers, provide, merge and a managed runtime (several concepts) | One function `wire` plus a plain object | Rewrites |
 | DV-20 | Default clock service, swapped in tests | **Same** (DL-08: ambient `now()` / `sleep()`, fake clock per run) | — |
@@ -510,10 +511,10 @@ const bad = await Effect.runPromiseExit(lookup(0));    // Exit.isFailure(bad) ->
 After (real code, type-checked and run by the test suite; the example is `docs/migration/examples/runners/after.ts`):
 
 ```ts
-import { Tagged, op, run } from '@better-effect/core';
+import { NamedError, op, run } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 
-class NotFound extends Tagged('not-found')<{ readonly id: number }> {}
+class NotFound extends NamedError('not-found')<{ readonly id: number }> {}
 
 // A body is a native async function; a typed failure is raised through the context.
 const lookup = (id: number) =>
@@ -553,9 +554,9 @@ const read = (key: string) =>
 After (real code, type-checked and run by the test suite; the example is `docs/migration/examples/promise-interop/after.ts`):
 
 ```ts
-import { Tagged, airlock, run } from '@better-effect/core';
+import { NamedError, airlock, run } from '@better-effect/core';
 
-class StoreError extends Tagged('store-error')<{ readonly cause: unknown }> {}
+class StoreError extends NamedError('store-error')<{ readonly cause: unknown }> {}
 
 // One airlock per boundary: it maps whatever the promise API throws to a typed error.
 const fromStore = airlock({ classify: (thrown) => new StoreError({ cause: thrown }) });
@@ -616,9 +617,9 @@ const firstGood = Effect.firstSuccessOf([failingMirror, goodMirror]);
 After (real code, type-checked and run by the test suite; the example is `docs/migration/examples/race-any/after.ts`):
 
 ```ts
-import { Tagged, any, op, race, run } from '@better-effect/core';
+import { NamedError, any, op, race, run } from '@better-effect/core';
 
-class MirrorDown extends Tagged('mirror-down') {}
+class MirrorDown extends NamedError('mirror-down') {}
 
 // An op that never finishes on its own: it only ends when the run aborts it.
 function hang(name: string, aborted: string[]) {
@@ -767,10 +768,10 @@ const resilient = Effect.retry(flakyCall, Schedule.recurs(2));
 After (real code, type-checked and run by the test suite; the example is `docs/migration/examples/retry/after.ts`):
 
 ```ts
-import { Tagged, op, run } from '@better-effect/core';
+import { NamedError, op, run } from '@better-effect/core';
 import { retry } from '@better-effect/schedule';
 
-class Flaky extends Tagged('flaky')<{ readonly message: string }> {}
+class Flaky extends NamedError('flaky')<{ readonly message: string }> {}
 
 /** Observable log of the retry with a limit example, one line per step. */
 export async function scenario(): Promise<readonly string[]> {
@@ -916,10 +917,10 @@ const outcome = await Effect.runPromise(Effect.exit(risky));
 After (real code, type-checked and run by the test suite; the example is `docs/migration/examples/cause-settle/after.ts`):
 
 ```ts
-import { Tagged, op, run, settle } from '@better-effect/core';
+import { NamedError, op, run, settle } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
 
-class Bad extends Tagged('bad') {}
+class Bad extends NamedError('bad') {}
 
 const failing = op<{ errors: Bad }>('failing')(async (c) => c.fail(new Bad()));
 const fine = op('fine')(async () => 1);
@@ -1010,7 +1011,7 @@ const task = Effect.logInfo('started').pipe(Effect.zipRight(Effect.logError('fai
 After (real code, type-checked and run by the test suite; the example is `docs/migration/examples/logging/after.ts`):
 
 ```ts
-import { Tagged, op, run } from '@better-effect/core';
+import { NamedError, op, run } from '@better-effect/core';
 
 // There is no logger package: the op asks for a small log port as a dep.
 interface LogPort {
@@ -1018,7 +1019,7 @@ interface LogPort {
   error(message: string, cause: Error): void;
 }
 
-class Boom extends Tagged('boom')<{ readonly message: string }> {}
+class Boom extends NamedError('boom')<{ readonly message: string }> {}
 
 const risky = op<{ errors: Boom }>('risky')(async (c) => c.fail(new Boom({ message: 'boom' })));
 
@@ -1064,7 +1065,7 @@ Recovering by name. Handlers picked by tag become `recover(op, { NotFound: handl
 
 ## tagged-errors
 
-Tagged errors. Error classes become `class NotFound extends Tagged('not-found')<{ id: number }> {}`; the tag is the error's `name`. A switch over `_tag` becomes a switch over `name`. Bytes that leave the process keep the old `_tag` key where a client depends on it (SP-16).
+Named errors. Error classes become `class NotFound extends NamedError('not-found')<{ id: number }> {}`; the tag is the error's `name`. A switch over `_tag` becomes a switch over `name`. Bytes that leave the process keep the old `_tag` key where a client depends on it (SP-16).
 
 ## runtime-lazy
 
@@ -1082,7 +1083,7 @@ Not yet covered. Names in this group have no counterpart yet. The tool leaves a 
 
 One heading per built rule of the preset migrate-from-effect, so the link in a finding resolves.
 
-### rule-airlock-transient-safe
+### rule-no-unsafe-transient
 
 Transient lists contain only repeat-safe errors (G7). Severity: error. Fix: list only classes declared with the `transient` flag; retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry.
 
@@ -1164,7 +1165,7 @@ Service classes, layers and runtimes become interfaces, factories and wire. Seve
 
 ### rule-migrate-tagged-error
 
-Tagged error and data classes become Tagged(tag) and plain classes. Severity: error. Fix: Write `class X extends Tagged('X')<Fields> {}` from `@better-effect/core`; see `#tagged-errors`.
+Tagged error and data classes become NamedError(tag) and plain classes. Severity: error. Fix: Write `class X extends NamedError('X')<Fields> {}` from `@better-effect/core`; see `#tagged-errors`.
 
 ### rule-migrate-time
 
@@ -1202,9 +1203,11 @@ Plain data replaces Effect data shapes (CK-05, MR-04). Severity: error. Fix: Use
 
 Migration is done when no Effect import remains (QG-03). Severity: error. Fix: Run the migration codemod, or rewrite it with the Effect to better-effect table in the agent guide.
 
-### rule-no-empty-catch
+### rule-no-empty
 
-Errors are handled, not dropped (G6). Severity: error. Fix: handle the error (convert it with `recover`, keyed by error `name`), or rethrow it.
+Borrowed: errors are handled, not dropped (G6). Severity: error. Fix: Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled.
+
+The old rule `no-empty-catch` stays registered as a deprecated alias that only reports its removal.
 
 ### rule-no-escaping-lease-value
 
@@ -1266,7 +1269,7 @@ Borrowed: namespaces are not erasable syntax. Severity: warn. Fix: Replace it wi
 
 Sub-ops are called with use, not run (G2). Severity: error. Fix: Call the sub-op with `await use(sub)`.
 
-### rule-no-nonexhaustive-tag-switch
+### rule-no-nonexhaustive-switch
 
 New failures never fall through a tag switch (G1). Severity: warn. Fix: add `default: return x satisfies never;`.
 
@@ -1290,6 +1293,10 @@ Concurrency inside ops uses typed combinators (G5). Severity: warn. Fix: Use `aw
 
 Third-party calls go through an airlock (G1). Severity: warn. Fix: Wrap it with the library's airlock, or create `airlocks/<lib>.ts`.
 
+### rule-no-renamed-api
+
+A public name that core has renamed is rewritten to its new name (DL-123). Severity: error. Fix: Write `{{to}}`.
+
 ### rule-no-result-in-factory
 
 Factories return the dependency itself (G2). Severity: error. Fix: Return the value, or raise a typed failure through the factory context `fail`.
@@ -1306,13 +1313,13 @@ Aborts are not swallowed (G3). Severity: warn. Fix: Rethrow the abort, or move t
 
 Durations are written in milliseconds (QG-14). Severity: warn. Fix: Write the value in ms, for example `30_000`.
 
-### rule-no-tag-class-mismatch
+### rule-no-name-class-mismatch
 
 A failure class and its tag agree (G1, QG-02). Severity: error. Fix: make the two equal.
 
-### rule-no-throw-failure
+### rule-no-throw-in-op
 
-Tagged failures are returned, not thrown (G1). Severity: error. Fix: Return it with `return fail(new X(...))`.
+A throw in an op body is returned with `fail`, or ended with `unreachable()` (G1, DL-122). Severity: error. Fix: Return it with `return fail(new X(...))` for an expected failure; for a branch that cannot happen call `unreachable()`.
 
 ### rule-no-throwing-parse
 
@@ -1358,7 +1365,7 @@ Hard-deadline edges cannot hang (G3). Severity: error. Fix: Pass `{ abandonAfter
 
 Resources, leases and permits are released (G4). Severity: error. Fix: Use `await using x = ...` (resource, lease) or `using x = ...` (permit).
 
-### rule-unique-tag
+### rule-no-duplicate-error-name
 
 Failure tags identify one class (G1). Severity: error. Fix: rename one class; the `name` equals the class name.
 

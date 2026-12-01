@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { writeAtomic } from './atomic-write.ts';
 import type { Ports } from './ports.ts';
 import type { PolishResult, TestRewrite } from './polish.ts';
-import type { CheckResult, IdempotentMark } from './types.ts';
+import type { CheckResult, IdempotentMark, ToolingChange } from './types.ts';
 
 /** How a site was decided. */
 export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';
@@ -47,11 +47,18 @@ export interface SiteInput {
   readonly line: number;
   readonly column: number;
   readonly from: { readonly module: string; readonly name: string };
-  readonly to: { readonly kind: TargetKind; readonly module?: string; readonly name?: string };
+  readonly to: {
+    readonly kind: TargetKind;
+    readonly module?: string;
+    readonly name?: string;
+  };
   /** Mapping key, for example `Effect.sleep`. */
   readonly key: string;
   /** Set when the site could only be handled by a fallback. */
-  readonly fallback?: { readonly kind: 'F1' | 'F2' | 'F3'; readonly reason: string };
+  readonly fallback?: {
+    readonly kind: 'F1' | 'F2' | 'F3';
+    readonly reason: string;
+  };
 }
 
 /** One site of the report (migration-automatic section 5.1). */
@@ -61,14 +68,21 @@ export interface SiteRecord {
   readonly line: number;
   readonly column: number;
   readonly from: { readonly module: string; readonly name: string };
-  readonly to: { readonly kind: TargetKind; readonly module?: string; readonly name?: string };
+  readonly to: {
+    readonly kind: TargetKind;
+    readonly module?: string;
+    readonly name?: string;
+  };
   readonly row: { readonly id: string; readonly ref: string };
   readonly group: string;
   readonly outcome: SiteOutcome;
   readonly confidence: Confidence;
   readonly semantics: readonly string[];
   readonly decisions: readonly string[];
-  readonly fallback?: { readonly kind: 'F1' | 'F2' | 'F3'; readonly reason: string };
+  readonly fallback?: {
+    readonly kind: 'F1' | 'F2' | 'F3';
+    readonly reason: string;
+  };
 }
 
 /** One file of the report. */
@@ -125,9 +139,20 @@ export interface MigrationReport {
   };
   readonly dependencies: {
     readonly added: readonly DependencyRecord[];
-    readonly removed: readonly { readonly name: string; readonly version: string }[];
+    readonly removed: readonly {
+      readonly name: string;
+      readonly version: string;
+    }[];
+    /** Packages moved between dependencies and devDependencies (spec unchanged); absent when none. */
+    readonly moved?: readonly {
+      readonly name: string;
+      readonly from: string;
+      readonly to: string;
+    }[];
     /** Effect packages kept because migrated sources still import them; absent when none. */
     readonly kept?: readonly string[];
+    /** Scripts and tsconfig plugin entries changed or left because their Effect tooling package was removed (T-1590); absent when none. */
+    readonly tooling?: readonly ToolingChange[];
   };
   readonly generated: {
     readonly airlocks: readonly string[];
@@ -140,6 +165,8 @@ export interface MigrationReport {
   readonly harness?: Readonly<Record<string, unknown>>;
   /** The polish loop result; present only when the loop ran. */
   readonly polish?: PolishResult;
+  /** Why repair ran no widening round while problems remain; present only then (T-1599). */
+  readonly repairNote?: string;
   /** Tests the polish loop rewrote because they were tied to old internals; present with `polish`. */
   readonly testsRewritten?: readonly TestRewrite[];
   /** Every `idempotent(...)` the codemod wrote, ordered by file then line (SP-17). */
@@ -173,6 +200,7 @@ export interface ReportParts {
   readonly check: CheckResult;
   readonly harness?: Readonly<Record<string, unknown>>;
   readonly polish?: PolishResult;
+  readonly repairNote?: string;
   readonly testsRewritten?: readonly TestRewrite[];
   /** Marks the codemod wrote; absent means none. */
   readonly idempotentMarks?: readonly IdempotentMark[];
@@ -297,6 +325,7 @@ function summaryOf(
 function optionalSections(parts: ReportParts): Partial<MigrationReport> {
   return {
     ...(parts.harness === undefined ? {} : { harness: parts.harness }),
+    ...(parts.repairNote === undefined ? {} : { repairNote: parts.repairNote }),
     ...(parts.polish === undefined
       ? {}
       : { polish: parts.polish, testsRewritten: parts.testsRewritten ?? [] }),
@@ -418,18 +447,40 @@ function summaryLines(report: MigrationReport): string[] {
     countsLine('Target', summary.byTarget, TARGETS),
     `Semantic rules applied ${listOrDash(semantics)}`,
     `Check ${report.check.clean ? 'clean' : 'not clean'} (${plural(report.check.findings.length, 'finding', 'findings')}) · repair rounds ${String(summary.repairRounds)}`,
+    ...(report.repairNote === undefined ? [] : [report.repairNote]),
     ...polishLines(report),
     '',
   ];
 }
 
+const TOOLING_LABELS: Readonly<Record<ToolingChange['kind'], string>> = {
+  'script-removed': 'script removed',
+  'script-changed': 'script changed',
+  'script-left': 'script left for review',
+  'tsconfig-plugin-removed': 'tsconfig plugin removed',
+};
+
+function toolingLines(tooling: readonly ToolingChange[]): string[] {
+  if (tooling.length === 0) return [];
+  return [
+    'Tooling:',
+    ...tooling.map((entry) => {
+      const detail = entry.after === undefined ? entry.before : `${entry.before} -> ${entry.after}`;
+      return `- ${TOOLING_LABELS[entry.kind]}: ${entry.file} ${entry.name} (${detail}): ${entry.reason}`;
+    }),
+  ];
+}
+
 function dependencyLines({ dependencies }: MigrationReport): string[] {
   const kept = dependencies.kept ?? [];
+  const moved = dependencies.moved ?? [];
   return [
     '## Dependencies',
     `Added: ${listOrDash(dependencies.added.map((dep) => `${dep.name} ${dep.version}`))}`,
     `Removed: ${listOrDash(dependencies.removed.map((dep) => `${dep.name} ${dep.version}`))}`,
+    ...moved.map((dep) => `Moved: ${dep.name} ${dep.from} → ${dep.to}`),
     ...(kept.length === 0 ? [] : [`Kept (still imported): ${kept.join(', ')}`]),
+    ...toolingLines(dependencies.tooling ?? []),
     '',
   ];
 }

@@ -7,7 +7,7 @@
 
 import {
   DEFAULT_RELEASE_DEADLINE_MS,
-  Tagged,
+  NamedError,
   airlock,
   all,
   allSettled,
@@ -59,9 +59,9 @@ type Db = {
 };
 type Cache = { get(key: string): string | undefined };
 
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
-class DbError extends Tagged('DbError')<{ cause: unknown }> {}
-class Forbidden extends Tagged('Forbidden') {}
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
+class DbError extends NamedError('DbError')<{ cause: unknown }> {}
+class Forbidden extends NamedError('Forbidden') {}
 
 const loadUser = (id: string) =>
   op<{ errors: NotFound | DbError; deps: { db: Db } }>('loadUser')(
@@ -105,7 +105,7 @@ declare const cache: Cache;
   // @ts-expect-error fields are read-only
   e.id = '43';
   // @ts-expect-error tags tell classes apart even when fields match
-  const wrong: Forbidden = new (class Other extends Tagged('Other') {})();
+  const wrong: Forbidden = new (class Other extends NamedError('Other') {})();
   void wrong;
 }
 
@@ -229,7 +229,11 @@ async function running() {
   const wide = { db, cache };
   await run(adminPage('42'), wide);
 
-  const clock: Clock = { now: () => 0, sleep: () => Promise.resolve(), monotonic: () => 0 };
+  const clock: Clock = {
+    now: () => 0,
+    sleep: () => Promise.resolve(),
+    monotonic: () => 0,
+  };
   const ctx: RunContext = { clock, random: () => 0.25 };
   await run(adminPage('42'), { db }, ctx);
 }
@@ -463,7 +467,9 @@ async function observing() {
 {
   const bare = timeout(loadUser('1'), 5000);
   expectType<Op<User, NotFound | DbError | Timeout, { db: Db }>>()(bare);
-  const withFallback = timeout(loadUser('1'), 5000, { orElse: () => undefined });
+  const withFallback = timeout(loadUser('1'), 5000, {
+    orElse: () => undefined,
+  });
   expectType<Op<User | undefined, NotFound | DbError, { db: Db }>>()(withFallback);
   const handled = recover(bare, {
     Timeout: (e) => {
@@ -485,10 +491,10 @@ async function observing() {
 
 // @scenario resource-airlock
 {
-  class ConnectFailed extends Tagged('ConnectFailed')<{ cause: unknown }> {}
-  const connect = airlock({ classify: (cause) => new ConnectFailed({ cause }) })((signal) =>
-    dial('db://', { signal }),
-  );
+  class ConnectFailed extends NamedError('ConnectFailed')<{ cause: unknown }> {}
+  const connect = airlock({
+    classify: (cause) => new ConnectFailed({ cause }),
+  })((signal) => dial('db://', { signal }));
   expectType<Op<Conn, ConnectFailed, {}>>()(connect);
 
   const conn = resource(connect, (c) => c.close(), {
@@ -518,9 +524,11 @@ async function observing() {
 
 // @scenario airlock-union
 {
-  class ConnectionLost extends Tagged('ConnectionLost')<{ cause: unknown }> {}
-  class QueryFailed extends Tagged('QueryFailed')<{ cause: unknown }> {}
-  class Unrelated extends Tagged('Unrelated') {}
+  class ConnectionLost extends NamedError('ConnectionLost')<{
+    cause: unknown;
+  }> {}
+  class QueryFailed extends NamedError('QueryFailed')<{ cause: unknown }> {}
+  class Unrelated extends NamedError('Unrelated') {}
   type PgError = ConnectionLost | QueryFailed;
 
   const pg: Airlock<PgError> = airlock({
@@ -560,7 +568,9 @@ async function observing() {
     const c = await use(map(all([loadUser('1'), loadUser('2')]), ([x, y]) => x.id + y.id));
     expectType<string>()(c);
     const d = await use(
-      recover(race([loadUser('1'), timeout(loadUser('2'), 1)]), { Timeout: (e) => e.ms }),
+      recover(race([loadUser('1'), timeout(loadUser('2'), 1)]), {
+        Timeout: (e) => e.ms,
+      }),
     );
     expectType<User | number>()(d);
     const f = await use(orElse(asResult(loadUser('1')), () => 1));
