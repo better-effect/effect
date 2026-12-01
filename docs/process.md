@@ -78,7 +78,7 @@ One issue runs through these steps. Each author step is followed by a review fro
 5. **RED review** checks that the tests state the acceptance criteria and nothing else, fail for the right reason, and cover valid, invalid and exceptional paths. On approval it writes `RED-SHA: <sha>` into the PR body. From then on the frozen paths are locked.
 6. **GREEN** makes the spec pass with changes under `packages/**/src` and docs only, runs the preflight, marks the PR ready.
 7. **Code review** reviews whole files against G8, sets `review/verdict`, and on approval adds the PR to the merge queue.
-8. **Merge queue** runs the full `pnpm check` on main plus the PR and merges with a merge commit, so the RED and GREEN commits stay visible.
+8. **Merge queue** runs the full `pnpm check` on main plus the PR and squash-merges (the repository allows squash merges only). The RED and GREEN commits stay visible in the PR.
 
 | Stage      | Concern                                               | Reads                                                                                         | Writes                                                                                                                                                                                                                                                                                                      | Must not touch                             |
 | ---------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
@@ -159,7 +159,7 @@ Known load flakes when several preflights run on one machine: `cache:test` "very
 3. Commit with explicit paths. RED: one `test(...)` commit. GREEN: one or more `feat(...)` / `fix(...)` commits. No amend, no force push.
 4. Preflight, then `git push origin issue-<n>`.
 5. RED opens the PR as a draft: title = issue title, body = `Closes #<n>`, the gate results, and later the `RED-SHA:` line. GREEN marks it ready.
-6. After `VERDICT: APPROVED` the code reviewer runs `gh pr merge <pr> --merge --auto`, unless the PR is `risk-path`.
+6. After `VERDICT: APPROVED` the code reviewer runs `gh pr merge <pr> --squash --auto`, unless the PR is `risk-path`.
 7. The worker removes its worktree after the merge (`git worktree remove`).
 
 Gate inputs under `ai-plans/`:
@@ -173,19 +173,9 @@ Gate inputs under `ai-plans/`:
 
 - Everything else in `ai-plans/` stays git-ignored. `ai-plans/.frozen` (hash manifests from the time the BDD text was ignored) is no longer needed: git tracks the feature files. The old task files, plans and handoffs are archived on Drive (`ai-plans-2026-12-01-final.tgz`, job-state folder); each issue names the task ids it replaces.
 
-## Set-up work this process needs
+## Set-up
 
-None of this exists yet. Each is its own issue, and each is a risk path that the owner merges. Until an item lands, the fallback applies.
-
-| #   | Set-up item                                                                                                                                                                                                                                                                          | Fallback until then                                                                                        |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| S-1 | Labels: the seven `stage:*` labels and `blocked`, `red-dispute`, `needs-human`, `risk-path` (commands in `docs/agent-guide/start-here.md`)                                                                                                                                           | none; create them first                                                                                    |
-| S-2 | CI workflow on `pull_request`: `nx affected` over the gate targets with `--base=origin/main`, a step that fetches the clean-room reference at its pinned commit, plus a `frozen-tests` job that reads `RED-SHA` from the PR body                                                     | the code reviewer runs the preflight itself before its verdict                                             |
-| S-3 | Merge queue on `main` (merge commits) with a workflow on `merge_group` that runs the full `pnpm check`. Required checks must not be path-filtered. The queue also needs a `review/verdict` result on the `merge_group` commit: a job of that name in the `merge_group`-only workflow | the code reviewer merges with `gh pr merge --merge` after a local full check on main + PR                  |
-| S-4 | Branch protection on `main`: PR required, required checks (CI, `frozen-tests`, `review/verdict`), no force push, delete head branches on merge                                                                                                                                       | the runbooks alone                                                                                         |
-| S-5 | A Claude Code `PreToolUse` hook that refuses edits to frozen paths when the session runs the GREEN activity (reuse `isFrozenPath` from `tools/scripts/check-tests-frozen.ts`)                                                                                                        | the CI and preflight checks catch the edit after the fact                                                  |
-| S-6 | Hot-spot files (lint catalogue, migration guide, `llms-migration.txt`) become one fragment file per entry, assembled by a build script and never committed                                                                                                                           | on a conflict, rebase onto main by merging main into the branch; never resolve by dropping the other entry |
-| S-7 | Releases with release-please (deferred). It needs a personal access token as a repository secret, because pull requests opened with the default workflow token do not start CI                                                                                                       | no releases; versions stay 0.1.0                                                                           |
+One-time set-up (labels, the status issue, connecting T3 Code over MCP, per-machine tools) and the items still to do (S-2 to S-7: CI, merge queue, branch protection, the GREEN hook, fragments, releases) are in `docs/agent-guide/prerequisites.md`. This document assumes the labels exist. Each S-item there names the fallback that applies until it lands.
 
 ## Open items (owner decides)
 

@@ -26,7 +26,7 @@ The verdict comment and the `review/verdict` status exist for the current head s
 
 ## Handoff
 
-- `APPROVED`, no `risk-path`: `gh pr merge <pr> -R $R --merge --auto`, move `stage:code-review` → `stage:merge`. If the queue later ejects the PR, move the issue back to `stage:green` with the comment `QUEUE EJECTED <failing job>`.
+- `APPROVED`, no `risk-path`: `gh pr merge <pr> -R $R --squash --auto`, move `stage:code-review` → `stage:merge`. If the queue later ejects the PR, move the issue back to `stage:green` with the comment `QUEUE EJECTED <failing job>`.
 - `APPROVED`, `risk-path`: move to `stage:merge` and comment `READY FOR OWNER MERGE`. Do not enqueue.
 - `CHANGES_REQUESTED`, round 1: move back to `stage:green`.
 - `CHANGES_REQUESTED`, round 2: add `needs-human`.
