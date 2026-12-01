@@ -234,6 +234,19 @@ export const KNOWN_NAMES: readonly KnownName[] = [
   { name: 'WireErrors', from: '@better-effect/wire', typeOnly: true },
 ];
 
+/**
+ * Names that `migrate-schema` writes and `migrate-imports` imports from `@better-effect/schema`. Kept apart from
+ * `KNOWN_NAMES`: the frozen T-1505 `mapping.spec.ts` allows only the core, test and the listed other-package names there.
+ */
+export const SCHEMA_NAMES: readonly KnownName[] = [
+  ...['decode', 'encode', 'formatIssues'].map((name): KnownName => ({
+    name,
+    from: '@better-effect/schema',
+    typeOnly: false,
+  })),
+  { name: 'ParseError', from: '@better-effect/schema', typeOnly: true },
+];
+
 /** Names that no better-effect package exports any more: an unbound use is reported, never imported. */
 export const RETIRED_NAMES: readonly string[] = [
   'runOrThrow',
