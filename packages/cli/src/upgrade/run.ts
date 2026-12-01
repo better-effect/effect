@@ -5,6 +5,8 @@ import type { HarnessResult } from '../harness.ts';
 import type { PolishOutcome } from '../polish.ts';
 import type { Ports } from '../ports.ts';
 import type { BeforeWorktree } from '../worktree.ts';
+import { portableOf } from './portable.ts';
+import type { Portable } from './portable.ts';
 import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../upgrade.ts';
 
 /** Version of this CLI as written into reports. */
@@ -72,6 +74,11 @@ export function newRun(options: UpgradeOptions, ports: Ports, stages: UpgradeSta
   };
 }
 
+/** How this run's written files name the project (T-1418): relative to the git root, and with no absolute path of this machine. */
+export function portableFor(run: Run): Promise<Portable> {
+  return portableOf(run.cwd, run.ports, run.before);
+}
+
 /** Writes `<reportDir>/upgrade.json`. */
 export async function writeRecord(run: Run, code: ExitCode): Promise<void> {
   const filesRewritten = run.changed.size > 0 && code !== ExitCode.OK;
@@ -89,9 +96,10 @@ export async function writeRecord(run: Run, code: ExitCode): Promise<void> {
     ...(run.harness === undefined ? {} : { harness: run.harness }),
     ...(run.polished === undefined ? {} : { polish: run.polished.result }),
   };
+  const portable = await portableFor(run);
   await writeAtomic(
     run.ports,
     join(run.reportRoot, 'upgrade.json'),
-    `${JSON.stringify(record, null, 2)}\n`,
+    `${JSON.stringify(portable.scrub(record), null, 2)}\n`,
   );
 }
