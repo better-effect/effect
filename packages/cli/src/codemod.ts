@@ -104,6 +104,30 @@ export function hintRuleOptions(
 }
 
 /**
+ * The hints of the pass per listed file: the run rule keeps what the scans found, and migrate-gen is told the ops each
+ * file imports (also none) over the start hints, so an imported callee that is not among them is not an op yet and its
+ * site waits (T-1580).
+ */
+function withGenOpImports(
+  cwd: string,
+  listed: readonly string[],
+  found: ReadonlyMap<string, Record<string, readonly string[]>>,
+  ops: ReadonlyMap<string, readonly string[]>,
+  base: ReadonlyMap<string, FileHintOptions>,
+): ReadonlyMap<string, FileHintOptions> {
+  const entries = new Map<string, FileHintOptions>();
+  for (const absolute of listed) {
+    const file = toRelative(cwd, absolute);
+    const run = found.get(file);
+    entries.set(file, {
+      ...(run === undefined ? {} : { [RUN_RULE]: run }),
+      [GEN_RULE]: { ...base.get(file)?.[GEN_RULE], opImports: ops.get(absolute) ?? [] },
+    });
+  }
+  return entries;
+}
+
+/**
  * The hints that are read again before every pass, of every listed file as its current text reads, keyed by relative
  * path: the factory map hint (T-1361) and the op hint (T-1410). Both depend on what earlier passes made of the exporting
  * module: a layer becomes a factory map, a generator becomes `op(...)`.
@@ -129,18 +153,7 @@ async function readFactoryHints(
     add(absolute, 'factoryMapImports', names);
   const ops = scanOpImports(texts);
   for (const [absolute, names] of ops) add(absolute, 'opImports', names);
-  // The scan knows every listed file, so migrate-gen is told the ops of each (also none): an imported callee that is
-  // not among them is not an op yet and its site waits (T-1580).
-  const entries = new Map<string, FileHintOptions>();
-  for (const absolute of texts.keys()) {
-    const file = toRelative(cwd, absolute);
-    const names = ops.get(absolute) ?? [];
-    entries.set(file, {
-      ...(found.has(file) ? { [RUN_RULE]: found.get(file) ?? {} } : {}),
-      [GEN_RULE]: { ...base.get(file)?.[GEN_RULE], opImports: names },
-    });
-  }
-  return entries;
+  return withGenOpImports(cwd, [...texts.keys()], found, ops, base);
 }
 
 /** A file the codemod could not read, parse or write. */

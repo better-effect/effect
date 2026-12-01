@@ -556,7 +556,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
     ],
     pendingCalleeSpec: [
       'The spec of this op depends on a callee that is not an op yet',
-      'None needed here: convert the callee first (or add its error type), then run this rule again; see `#generators`',
+      'Convert the callee first (or add its error type), then run this rule again; see `#generators`',
     ],
     autoOpContext: [
       'The op context destructures a member the body never reads, or a member that hides a name of an enclosing scope',

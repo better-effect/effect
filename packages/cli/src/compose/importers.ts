@@ -5,6 +5,7 @@ import {
   forEachChild,
   isAwaitExpression,
   isCallExpression,
+  isConditionalExpression,
   isClassDeclaration,
   isExportDeclaration,
   isArrowFunction,
@@ -936,9 +937,12 @@ function opBuilderNames(module: ModuleInfo): ReadonlySet<string> {
   return new Set([OP_BUILDER, ...module.source.statements.flatMap(opNamesOf)]);
 }
 
-/** True when `node` is `op(...)(...)`: a call of a call of the core `op` builder. */
+/** True when `node` is `op(...)(...)`: a call of a call of the core `op` builder, or a conditional whose branches both are. */
 function isOpCall(builders: ReadonlySet<string>, node: Expression): boolean {
   const value = unwrap(node);
+  if (isConditionalExpression(value)) {
+    return isOpCall(builders, value.whenTrue) && isOpCall(builders, value.whenFalse);
+  }
   if (!isCallExpression(value) || !isCallExpression(value.expression)) return false;
   const builder = value.expression.expression;
   return isIdentifier(builder) && builders.has(builder.text);
