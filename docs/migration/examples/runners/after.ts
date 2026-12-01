@@ -1,7 +1,7 @@
-import { Tagged, op, run } from '@better-effect/core';
+import { NamedError, op, run } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 
-class NotFound extends Tagged('not-found')<{ readonly id: number }> {}
+class NotFound extends NamedError('not-found')<{ readonly id: number }> {}
 
 // A body is a native async function; a typed failure is raised through the context.
 const lookup = (id: number) =>

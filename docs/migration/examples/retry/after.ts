@@ -1,7 +1,7 @@
-import { Tagged, op, run } from '@better-effect/core';
+import { NamedError, op, run } from '@better-effect/core';
 import { retry } from '@better-effect/schedule';
 
-class Flaky extends Tagged('flaky')<{ readonly message: string }> {}
+class Flaky extends NamedError('flaky')<{ readonly message: string }> {}
 
 /** Observable log of the retry with a limit example, one line per step. */
 export async function scenario(): Promise<readonly string[]> {

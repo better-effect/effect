@@ -1,5 +1,19 @@
-// Tagged: factory of tagged failure base classes, and Timeout.
-import type { TaggedConstructor } from './types.ts';
+/* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` is the intended "no fields" default of the constructor type; `{} extends Fields` detects it */
+// NamedError: factory of named failure base classes (DL-123), and Timeout.
+
+export interface NamedError<Tag extends string> extends Error {
+  readonly name: Tag;
+  toJSON(): { readonly name: Tag; readonly [field: string]: unknown };
+}
+export interface NamedErrorConstructor<Tag extends string> {
+  new <Fields extends object = {}>(
+    ...args: 'name' extends keyof Fields
+      ? [fieldsCannotDeclareName: never]
+      : {} extends Fields
+        ? [fields?: Fields]
+        : [fields: Fields]
+  ): NamedError<Tag> & Readonly<Fields>;
+}
 
 type Fields = Readonly<Record<PropertyKey, unknown>>;
 type MessageHook = (fields: Fields) => string;
@@ -8,8 +22,8 @@ type MessageHook = (fields: Fields) => string;
 // through `new.target` before `super` captures the stack, so the stack header is right.
 const messageHooks = new WeakMap<object, MessageHook>();
 
-export function Tagged<Tag extends string>(tag: Tag): TaggedConstructor<Tag> {
-  class TaggedBase extends Error {
+export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag> {
+  class NamedBase extends Error {
     constructor(fields: Fields = {}) {
       const own = Reflect.get(fields, 'message');
       const hook = messageHooks.get(new.target);
@@ -33,17 +47,17 @@ export function Tagged<Tag extends string>(tag: Tag): TaggedConstructor<Tag> {
     }
   }
   // The discriminant is the platform `name`: read-only prototype data, no `_tag`.
-  Object.defineProperty(TaggedBase.prototype, 'name', {
+  Object.defineProperty(NamedBase.prototype, 'name', {
     value: tag,
     enumerable: false,
     writable: false,
     configurable: true,
   });
-  // The class expression cannot express the conditional-rest constructor of TaggedConstructor.
-  return TaggedBase as unknown as TaggedConstructor<Tag>;
+  // The class expression cannot express the conditional-rest constructor of NamedErrorConstructor.
+  return NamedBase as unknown as NamedErrorConstructor<Tag>;
 }
 
-const TimeoutBase: TaggedConstructor<'Timeout'> = Tagged('Timeout');
+const TimeoutBase: NamedErrorConstructor<'Timeout'> = NamedError('Timeout');
 
 export class Timeout extends TimeoutBase<{ readonly ms: number }> {}
 

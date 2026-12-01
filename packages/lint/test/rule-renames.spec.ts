@@ -12,6 +12,7 @@ Feature: Lint rules renamed by DL-95 keep a deprecated alias, and the severities
       | no-tag-class-mismatch       | no-name-class-mismatch    |
       | airlock-transient-safe      | no-unsafe-transient       |
       | consistent-dep-names        | no-conflicting-dep-names  |
+    And DL-122 (T-1525) turned the sixth pair, `no-throw-failure` to `no-throw-in-op`, back into an alias of the same kind
     And the first four are built plugin rules; the fifth is a backlog row whose finding comes from `better-effect check`
 
   @DL-95 @Q-LT-23 @Q-LT-31 @Q-LT-25
@@ -19,7 +20,7 @@ Feature: Lint rules renamed by DL-95 keep a deprecated alias, and the severities
     When the catalogue is read
     Then a row has the new id and its `renamedFrom` is the old id
     And no row has the old id as its own id
-    And the four built new ids are registered rules, and the four old ids are not registered rules
+    And the five built new ids are registered rules, and the five old ids are not registered rules
 
   @DL-95
   Scenario: [RN-02] presets name only the new ids, at the severity the rule had before
@@ -32,7 +33,7 @@ Feature: Lint rules renamed by DL-95 keep a deprecated alias, and the severities
   @DL-95 @DL-66
   Scenario: [RN-03] every old id of a built rule is kept as a deprecated alias in the plugin
     When the plugin object is read
-    Then `RULE_ALIASES` maps exactly the four old built ids to their new ids
+    Then `RULE_ALIASES` maps exactly the five old built ids to their new ids
     And each old id is in `plugin.rules`, its meta says `deprecated: true` and `replacedBy` is the one full new id `@better-effect/<new id>`
     And no new id is marked deprecated
     And `consistent-dep-names` is not an alias, because it was never a registered rule
@@ -89,6 +90,7 @@ const BUILT_RENAMES: ReadonlyArray<readonly [string, string]> = [
   ['no-nonexhaustive-tag-switch', 'no-nonexhaustive-switch'],
   ['no-tag-class-mismatch', 'no-name-class-mismatch'],
   ['airlock-transient-safe', 'no-unsafe-transient'],
+  ['no-throw-failure', 'no-throw-in-op'],
 ];
 const ALL_RENAMES: ReadonlyArray<readonly [string, string]> = [
   ...BUILT_RENAMES,
@@ -106,7 +108,7 @@ describe('DL-95 rule renames', () => {
     });
   }
 
-  it('[RN-01] the four built new ids are registered and the four old ids are not', () => {
+  it('[RN-01] the five built new ids are registered and the five old ids are not', () => {
     const registered = Object.keys(rules);
     for (const [oldId, newId] of BUILT_RENAMES) {
       expect(registered).toContain(newId);
@@ -145,7 +147,7 @@ function metaOf(id: string): AliasMeta {
 }
 
 describe('DL-95 deprecated aliases', () => {
-  it('[RN-03] RULE_ALIASES maps exactly the four old built ids to their new ids', () => {
+  it('[RN-03] RULE_ALIASES maps exactly the five old built ids to their new ids', () => {
     expect(RULE_ALIASES).toEqual(Object.fromEntries(BUILT_RENAMES));
   });
 

@@ -26,7 +26,7 @@
     "@better-effect/no-nonexhaustive-switch": "error",
     "@better-effect/no-duplicate-error-name": "error",
     "@better-effect/no-fail-without-return": "error",
-    "@better-effect/no-throw-failure": "error",
+    "@better-effect/no-throw-in-op": "error",
     "@better-effect/no-nested-run": "error",
     "@better-effect/no-instanceof-failure": "error",
     "@better-effect/no-name-class-mismatch": "error",
@@ -67,6 +67,7 @@
     "@better-effect/no-effect-data-shape": "error",
     "@better-effect/race-semantics": "error",
     "@better-effect/unwrap-at-edges": "error",
+    "@better-effect/no-renamed-api": "error",
     "@better-effect/no-underscore-tag": "error",
     "@better-effect/no-unused-deps": "error",
     "no-empty": [

@@ -29,7 +29,7 @@ Feature: Rule catalogue
 
   Scenario: renames are recorded
     Given the rename table
-    Then no-tag-class-mismatch (the earlier error-extends-tagged was never published), no-throw-in-op, migrate-resources-logging, the four voice renames and the five DL-95 renames (T-1523) appear as renamedFrom
+    Then no-tag-class-mismatch (the earlier error-extends-tagged was never published), no-throw-in-op (DL-122, from no-throw-failure), migrate-resources-logging, the four voice renames and the five DL-95 renames (T-1523) appear as renamedFrom
 
   Scenario: the plan ids all have a row
     Given the 55 plan ids, the router rules and the proposed or D1 rules (race-semantics, unwrap-at-edges, no-underscore-tag, no-conflicting-dep-names)
@@ -177,7 +177,7 @@ Feature: Rule catalogue
   @DL-58 @DL-49
   Scenario: no-underscore-tag says what to type
     Given the row no-underscore-tag
-    Then the fix shows `class NotFound extends Tagged('NotFound')<{ id: string }> {}`, `e.name === 'NotFound'` and keying `recover` by `name`
+    Then the fix shows `class NotFound extends NamedError('NotFound')<{ id: string }> {}`, `e.name === 'NotFound'` and keying `recover` by `name`
 
   @G8-EA-07
   Scenario: no-unused-deps is a built row in recommended, strict and migrate-from-effect (T-1139)
@@ -185,6 +185,13 @@ Feature: Rule catalogue
     Then it is a warning of kind enforce that needs syntax-subset, offers a suggestion, runs in L1 and has status built
     And it is in recommended, strict and migrate-from-effect, is registered, and has no placeholder message id found
     And its message says an op spec declares a dep that the body never reads, and the fix says to remove it from the spec or read it from `deps`
+
+  @DL-123
+  Scenario: no-renamed-api is a built row in recommended, strict and migrate-from-effect (T-1503)
+    Given the row no-renamed-api
+    Then it is an error of kind enforce that needs syntax, offers a fix, runs in L1 and has status built
+    And it is in recommended, strict and migrate-from-effect and is registered
+    And its message id is renamedApi, and the fix says to write the new name
 
   @DL-58 @G8-EA-07
   Scenario: the plan ids are counted again
@@ -292,7 +299,7 @@ const PLAN_IDS: readonly string[] = [
   'no-nonexhaustive-switch',
   'no-duplicate-error-name',
   'no-fail-without-return',
-  'no-throw-failure',
+  'no-throw-in-op',
   'no-nested-run',
   'no-instanceof-failure',
   'no-name-class-mismatch',
@@ -373,6 +380,7 @@ const FAILURE_NAME_IDS: readonly string[] = [
 
 /** Row id to the plan citation its docRow must carry. */
 const DOC_ROWS: Readonly<Record<string, string>> = {
+  'no-throw-in-op': 'lint-and-tooling-plan §3.1 #6',
   'no-nonexhaustive-switch': 'lint-and-tooling-plan §3.1 #3',
   'no-duplicate-error-name': 'lint-and-tooling-plan §3.1 #4',
   'no-instanceof-failure': 'lint-and-tooling-plan §3.1 #8',
@@ -640,6 +648,20 @@ const MESSAGE_CONTRACTS: MessageTable = {
       'use a `kind` field for data unions',
     ],
   },
+  'no-throw-in-op': {
+    throwInOp: [
+      'A `throw` inside an op body turns an expected failure into a defect, so `recover` and `retryOnError` never see it',
+      'Return it with `return fail(new X(...))` for an expected failure; for a branch that cannot happen call `unreachable()`',
+    ],
+    returnFail: [
+      'The failure is thrown, not returned',
+      'Return the failure with `return fail(...)`',
+    ],
+    callUnreachable: [
+      'A thrown `Error` marks a branch that cannot happen',
+      'Call `return unreachable(...)` to end it as a defect on purpose',
+    ],
+  },
   'no-throwing-parse': {
     throwingParse: [
       '`v.parse` throws, so bad input becomes a defect',
@@ -681,7 +703,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
   'no-underscore-tag': {
     underscoreTag: [
       'A `_tag` field is declared on an error class or read from an error, but errors here are told apart by the platform `name` field',
-      "declare the class with `class NotFound extends Tagged('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`",
+      "declare the class with `class NotFound extends NamedError('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`",
     ],
     useName: ['This reads `_tag`', 'read `name` instead'],
   },
@@ -760,21 +782,24 @@ const MESSAGE_CONTRACTS: MessageTable = {
   },
   'no-name-class-mismatch': {
     tagMismatch: [
-      'The class name and the string given to `Tagged` differ, so logs and `name` disagree',
+      'The class name and the string given to `NamedError` differ, so logs and `name` disagree',
       'make the two equal',
     ],
     extendsError: [
       'A failure class extends an error class directly',
-      'Use `Tagged(name)` as the base class instead of the error class',
+      'Use `NamedError(name)` as the base class instead of the error class',
     ],
-    notTagged: ['This class still extends an Effect tagged error', 'Rewrite it to `Tagged(name)`'],
+    notTagged: [
+      'This class still extends an Effect tagged error',
+      'Rewrite it to `NamedError(name)`',
+    ],
     renameTag: [
-      'The string given to `Tagged` differs from the class name',
+      'The string given to `NamedError` differs from the class name',
       'Replace the string with the class name',
     ],
     extendTagged: [
-      'The class does not extend `Tagged`',
-      "Use `Tagged('<ClassName>')<{}>` as the base class",
+      'The class does not extend `NamedError`',
+      "Use `NamedError('<ClassName>')<{}>` as the base class",
     ],
   },
   'no-unsafe-transient': {
@@ -800,6 +825,14 @@ interface Attributes {
 
 /** Rows the re-plan changes or adds (REPLAN-lint-backlog §1.2 and §1.3). */
 const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
+  'no-throw-in-op': {
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'suggestion',
+    engine: 'L1',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+  },
   'no-instant-network-retry': { needs: 'syntax-subset' },
   'name-your-ops': { severity: 'error' },
   'no-catch-all-in-op': { fix: 'suggestion' },
@@ -874,7 +907,7 @@ const RENAMES: ReadonlyArray<readonly [string, string]> = [
   ['no-nonexhaustive-switch', 'no-nonexhaustive-tag-switch'],
   ['no-unsafe-transient', 'airlock-transient-safe'],
   ['no-conflicting-dep-names', 'consistent-dep-names'],
-  ['no-throw-failure', 'no-throw-in-op'],
+  ['no-throw-in-op', 'no-throw-failure'],
   ['migrate-resources', 'migrate-resources-logging'],
   ['migrate-logging', 'migrate-resources-logging'],
   ['forward-signal', 'no-dropped-signal'],
@@ -1221,7 +1254,7 @@ describe('catalogue H7 texts', () => {
 
   it('[DL-58] no-underscore-tag shows the class, the comparison and the recover key', () => {
     const fix = fixOf('no-underscore-tag', 'underscoreTag');
-    expect(fix).toContain("class NotFound extends Tagged('NotFound')<{ id: string }> {}");
+    expect(fix).toContain("class NotFound extends NamedError('NotFound')<{ id: string }> {}");
     expect(fix).toContain("`e.name === 'NotFound'`");
     expect(fix).toContain('key `recover` by `name`');
   });
@@ -1236,6 +1269,25 @@ describe('catalogue H7 texts', () => {
       expect(membersOf(preset)).toContain('no-unused-deps');
     }
     expect(registeredNames).toContain('no-unused-deps');
+  });
+
+  it('[DL-123] no-renamed-api is a built row in recommended, strict and migrate-from-effect with the renamedApi message', () => {
+    const row = rowOf('no-renamed-api');
+    expect(row).toMatchObject({
+      status: 'built',
+      kind: 'enforce',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'fix',
+      engine: 'L1',
+      presets: ['recommended', 'strict', 'migrate-from-effect'],
+    });
+    expect(Object.keys(row?.messages ?? {})).toEqual(['renamedApi']);
+    expect(row?.messages['renamedApi']?.fix).toMatch(/^Write /);
+    for (const preset of ['recommended', 'strict', 'migrate-from-effect'] as const) {
+      expect(membersOf(preset)).toContain('no-renamed-api');
+    }
+    expect(registeredNames).toContain('no-renamed-api');
   });
 
   it('[texts-only] severity, needs, fix, engine and letter of the other touched rows stay as before (exceptional)', () => {
@@ -1274,7 +1326,10 @@ describe('catalogue message contracts', () => {
       const expected = MESSAGE_CONTRACTS[id] ?? {};
       expect(Object.keys(found?.messages ?? {}).sort(), id).toEqual(Object.keys(expected).sort());
       for (const [messageId, [what, fix]] of Object.entries(expected)) {
-        expect(found?.messages[messageId], `${id}.${messageId}`).toEqual({ what, fix });
+        expect(found?.messages[messageId], `${id}.${messageId}`).toEqual({
+          what,
+          fix,
+        });
       }
     }
   });

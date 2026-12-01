@@ -1,7 +1,8 @@
 import type { Node } from '@oxlint/plugins';
 import { childNodes, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { beCallee, isBeCall } from '../../kit/better-effect-imports.ts';
+import { beCallee } from '../../kit/better-effect-imports.ts';
+import { isNamedErrorCall } from '../../kit/failure-tag.ts';
 import type { BeName } from '../../kit/better-effect-imports.ts';
 import { propertyKeyName } from '../../kit/options.ts';
 
@@ -122,13 +123,13 @@ function extendsTagged(
 ): boolean {
   let current: unknown = cls['superClass'];
   while (isRecord(current) && current['type'] === 'CallExpression') {
-    if (isBeCall(current, context.names, context.namespaces, 'core', 'Tagged')) return true;
+    if (isNamedErrorCall(current, context.names, context.namespaces)) return true;
     current = current['callee'];
   }
   return false;
 }
 
-/** Names of the classes of the file that extend core `Tagged(...)` (in either call shape). */
+/** Names of the classes of the file that extend core `NamedError(...)` (in either call shape). */
 export function taggedClassNames(
   program: Node,
   names: ReadonlyMap<string, BeName>,
