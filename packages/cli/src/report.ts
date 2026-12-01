@@ -47,11 +47,18 @@ export interface SiteInput {
   readonly line: number;
   readonly column: number;
   readonly from: { readonly module: string; readonly name: string };
-  readonly to: { readonly kind: TargetKind; readonly module?: string; readonly name?: string };
+  readonly to: {
+    readonly kind: TargetKind;
+    readonly module?: string;
+    readonly name?: string;
+  };
   /** Mapping key, for example `Effect.sleep`. */
   readonly key: string;
   /** Set when the site could only be handled by a fallback. */
-  readonly fallback?: { readonly kind: 'F1' | 'F2' | 'F3'; readonly reason: string };
+  readonly fallback?: {
+    readonly kind: 'F1' | 'F2' | 'F3';
+    readonly reason: string;
+  };
 }
 
 /** One site of the report (migration-automatic section 5.1). */
@@ -61,14 +68,21 @@ export interface SiteRecord {
   readonly line: number;
   readonly column: number;
   readonly from: { readonly module: string; readonly name: string };
-  readonly to: { readonly kind: TargetKind; readonly module?: string; readonly name?: string };
+  readonly to: {
+    readonly kind: TargetKind;
+    readonly module?: string;
+    readonly name?: string;
+  };
   readonly row: { readonly id: string; readonly ref: string };
   readonly group: string;
   readonly outcome: SiteOutcome;
   readonly confidence: Confidence;
   readonly semantics: readonly string[];
   readonly decisions: readonly string[];
-  readonly fallback?: { readonly kind: 'F1' | 'F2' | 'F3'; readonly reason: string };
+  readonly fallback?: {
+    readonly kind: 'F1' | 'F2' | 'F3';
+    readonly reason: string;
+  };
 }
 
 /** One file of the report. */
@@ -125,7 +139,16 @@ export interface MigrationReport {
   };
   readonly dependencies: {
     readonly added: readonly DependencyRecord[];
-    readonly removed: readonly { readonly name: string; readonly version: string }[];
+    readonly removed: readonly {
+      readonly name: string;
+      readonly version: string;
+    }[];
+    /** Packages moved between dependencies and devDependencies (spec unchanged); absent when none. */
+    readonly moved?: readonly {
+      readonly name: string;
+      readonly from: string;
+      readonly to: string;
+    }[];
     /** Effect packages kept because migrated sources still import them; absent when none. */
     readonly kept?: readonly string[];
   };
@@ -425,10 +448,12 @@ function summaryLines(report: MigrationReport): string[] {
 
 function dependencyLines({ dependencies }: MigrationReport): string[] {
   const kept = dependencies.kept ?? [];
+  const moved = dependencies.moved ?? [];
   return [
     '## Dependencies',
     `Added: ${listOrDash(dependencies.added.map((dep) => `${dep.name} ${dep.version}`))}`,
     `Removed: ${listOrDash(dependencies.removed.map((dep) => `${dep.name} ${dep.version}`))}`,
+    ...moved.map((dep) => `Moved: ${dep.name} ${dep.from} → ${dep.to}`),
     ...(kept.length === 0 ? [] : [`Kept (still imported): ${kept.join(', ')}`]),
     '',
   ];

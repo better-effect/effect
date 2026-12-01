@@ -100,10 +100,12 @@ async function depsStage(run: Run, project: ProjectInfo): Promise<DepsResult> {
   const { cwd, ports, options } = run;
   run.ran.push('deps');
   const used = await usedImports(cwd, [...run.changed], ports);
-  const residue = await effectStillImported(cwd, await listSourceFiles(cwd, ports), ports);
+  const sourceFiles = await listSourceFiles(cwd, ports);
+  const residue = await effectStillImported(cwd, sourceFiles, ports);
   const plan = run.stages.planDependencies(project, used, await depSource(options, ports), {
     install: options.install,
     stillImported: residue,
+    projectImports: await usedImports(cwd, sourceFiles, ports),
   });
   if (plan.kept !== undefined) {
     run.notes.push(`deps: kept ${plan.kept.join(', ')} because migrated sources still import it`);
