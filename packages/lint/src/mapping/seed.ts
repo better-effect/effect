@@ -648,7 +648,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-error-handling',
     anchor: 'error-handling',
-    source: 'C08:991',
+    source: 'C08:943',
   }),
   ...many('Cause', ['squash', 'hasInterruptsOnly'], {
     replacement: 'settle(op) and check the outcome kind',

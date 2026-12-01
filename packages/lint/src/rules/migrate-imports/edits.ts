@@ -105,8 +105,9 @@ function fullRemovalEdit(
   if (entry.declaration === placed && placeEdit !== undefined) return placeEdit;
   const [start, end] = rangeOf(entry.declaration);
   const lineEnd = withLineBreak(text, end);
-  // A removed import at the top of the file takes the blank lines that separated it from the code (T-1597).
-  const rest = start === 0 ? (/^(?:[ \t]*\r?\n)*/.exec(text.slice(lineEnd))?.[0].length ?? 0) : 0;
+  // A removed import at the top of the file, or after a blank line, takes the blank lines that follow it, so no double gap (T-1597).
+  const afterBlank = start === 0 || /\n[ \t]*\r?\n$/.test(text.slice(0, start));
+  const rest = afterBlank ? (/^(?:[ \t]*\r?\n)*/.exec(text.slice(lineEnd))?.[0].length ?? 0) : 0;
   return { start, end: lineEnd + rest, text: '' };
 }
 

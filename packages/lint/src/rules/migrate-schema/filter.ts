@@ -124,7 +124,8 @@ function typedFunction(text: string, fn: NodeRecord, type: string | undefined): 
   const [param] = params;
   if (params.length !== 1 || param === undefined) return undefined;
   const [start, end] = rangeOf(fn);
-  if (param['typeAnnotation'] != null) return text.slice(start, end);
+  if (param['typeAnnotation'] != null)
+    return type === undefined ? undefined : text.slice(start, end);
   if (param['type'] !== 'Identifier' || type === undefined) return undefined;
   const [paramStart, paramEnd] = rangeOf(param);
   const parenthesised = text.slice(start, paramStart).includes('(');
@@ -143,6 +144,41 @@ function typeArgumentText(text: string, call: NodeRecord): string | undefined {
   return text.slice(...rangeOf(only));
 }
 
+/** The wanted name, or the first numbered variant of it that the function text does not mention at all. */
+function freshName(wanted: string, fnText: string): string {
+  const used = (name: string): boolean => new RegExp(`(?<![\\w$])${name}(?![\\w$])`).test(fnText);
+  let name = wanted;
+  for (let n = 2; used(name); n += 1) name = wanted + String(n);
+  return name;
+}
+
+/** True for a function expression the check can wrap: not a declaration, not async, not a generator. */
+function isWrappable(fn: NodeRecord | undefined): fn is NodeRecord {
+  if (
+    fn === undefined ||
+    !FUNCTION_TYPES.has(String(fn['type'])) ||
+    fn['type'] === 'FunctionDeclaration'
+  )
+    return false;
+  // An async or generator function returns a promise or an iterator, never the message itself.
+  return fn['async'] !== true && fn['generator'] !== true;
+}
+
+/** The `z.check` wrapper lines around the typed function; names are fresh so they never capture a name the function reads. */
+function wrapper(typed: string, fnText: string, type: string | undefined, indent: string): string {
+  const ctx = freshName('ctx', fnText);
+  const message = freshName('message', fnText);
+  const field = message === 'message' ? 'message' : `message: ${message}`;
+  return [
+    `z.check${type === undefined ? '' : `<${type}>`}((${ctx}) => {`,
+    `${indent}  const ${message} = (${typed})(${ctx}.value);`,
+    `${indent}  if (typeof ${message} === 'string') {`,
+    `${indent}    ${ctx}.issues.push({ code: 'custom', input: ${ctx}.value, ${field} });`,
+    `${indent}  }`,
+    `${indent}})`,
+  ].join('\n');
+}
+
 /**
  * Reads a `makeFilter` call whose function only returns `true` or a message, and writes the `z.check` that keeps the
  * function and turns a returned message into an issue; undefined for any other call.
@@ -150,22 +186,12 @@ function typeArgumentText(text: string, call: NodeRecord): string | undefined {
 export function filterCheck(text: string, call: NodeRecord): string | undefined {
   const args = call['arguments'] as readonly NodeRecord[];
   const [fn] = args;
-  const isFunction = fn !== undefined && FUNCTION_TYPES.has(String(fn['type']));
-  if (args.length !== 1 || !isFunction || fn['type'] === 'FunctionDeclaration') return undefined;
-  if (!everyResultIsProvable(fn['body'] as NodeRecord)) return undefined;
+  if (args.length !== 1 || !isWrappable(fn) || !everyResultIsProvable(fn['body'] as NodeRecord))
+    return undefined;
   const type = typeArgumentText(text, call);
   const typed = typedFunction(text, fn, type);
   if (typed === undefined) return undefined;
-  const [callStart] = rangeOf(call);
-  const lineStart = text.lastIndexOf('\n', callStart - 1) + 1;
+  const lineStart = text.lastIndexOf('\n', rangeOf(call)[0] - 1) + 1;
   const indent = /^[ \t]*/.exec(text.slice(lineStart))?.[0] ?? '';
-  const generic = type === undefined ? '' : `<${type}>`;
-  return [
-    `z.check${generic}((ctx) => {`,
-    `${indent}  const message = (${typed})(ctx.value);`,
-    `${indent}  if (typeof message === 'string') {`,
-    `${indent}    ctx.issues.push({ code: 'custom', input: ctx.value, message });`,
-    `${indent}  }`,
-    `${indent}})`,
-  ].join('\n');
+  return wrapper(typed, text.slice(...rangeOf(fn)), type, indent);
 }
