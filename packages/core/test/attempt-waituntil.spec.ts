@@ -11,7 +11,8 @@ Feature: core/attempt-waituntil
   - The sink is the field `waitUntil` of the run context: `waitUntil?: (work: Promise<Result<unknown, unknown>>) => void`. The Workers recipe passes the platform's own `ctx.waitUntil`. The `work` promise starts at once and NEVER rejects: it resolves to the Result of the detached op (ok, failure, defect or aborted).
   - Without a sink, `run` installs a joining sink: the run resolves with the parent's result only after all detached work has settled. Nothing is left unowned.
   - The join list belongs to the caller's own context object (the object is kept, as the frozen run spec [B-Effect-coreconc01-06] requires); `run` does not hand the op a copy.
-  - Pending user points, NOT pinned here (see ⚑ S4-15-1, S4-15-2 and the Opus review): the signal that detached work gets (fresh or the owner's shutdown signal; only "not aborted by the parent" is pinned), whether the abort of a `run` that has no sink stops detached work, a direct call without any sink (TypeError or not), and `waitUntil` after the op has settled (throw or not).
+  - Owner (user decision S4-15, 2026-12-01): detached work gets the OWNER's signal. The owner is the sink owner: a host sink passes `shutdown` (an AbortSignal) in the run context and owns the grace period (platform limits for Workers or Vercel; wire: 30 s). A `run` without a sink owns the work itself: when the run's own signal aborts (cancelled or timed out), detached work gets `detachGraceMs` (default 30_000, `Infinity` allowed) and then its signal aborts; its Result is `aborted` and is never lost. Nothing cancelled means no deadline. The migration option that keeps Effect's daemon behaviour is a follow-up, not core.
+  - `waitUntil` with no sink and no run, or after the op has settled, throws a TypeError (programming error).
   - Capacity and the shutdown deadline are named defaults of the sink owner (the wire background scope, a later task), not of core. Core only passes a refusal from the sink through.
   - Spans: core has no span mechanism; "attempt in spans" belongs to the otel/schedule tasks (T-1516). Not covered here.
   - Fixtures: class Boom extends NamedError-like Error; deferred, gate helpers from test/support.
@@ -171,6 +172,47 @@ Feature: core/attempt-waituntil
     Then the recorded context is that very object
     And the run still waits for the detached work
 
+  @DL-102
+  Scenario: detached work gets the owner's signal, not a fresh one
+    Given a host sink and a run context { waitUntil: sink, shutdown: ownerSignal }
+    And a body that detaches an op which records its signal and waits for it to abort
+    When the run ends and later the owner aborts ownerSignal with reason 'bye'
+    Then the detached op saw ownerSignal itself (it was not aborted when the parent ended)
+    And its work promise resolves { kind: 'aborted', reason: 'bye' }, never lost
+
+  @DL-102
+  Scenario: with no sink and the owner cancelled, detached work gets a grace period and is then aborted
+    Given a fake clock, a run with no waitUntil and a detached op that waits for its signal
+    When the run's signal aborts at time 0
+    Then at 29_999 ms the detached signal is not aborted and the run is still pending
+    And at 30_000 ms the detached signal aborts, the detached op ends aborted, and the run resolves with the parent's result
+
+  @DL-102
+  Scenario: the grace period is configurable and Infinity waits
+    Given the same setup with { detachGraceMs: 100 }
+    When the run's signal aborts
+    Then the detached signal aborts at 100 ms
+    And with { detachGraceMs: Infinity } it is still not aborted after 1_000_000_000 ms and the run is still pending
+
+  @DL-102
+  Scenario: nothing cancelled means no deadline
+    Given a run with no sink and detached work that is still running, and a fake clock
+    When ten hours pass and nobody aborts
+    Then the detached signal is not aborted and the run is still pending
+    And after the work ends the run resolves
+
+  @DL-102 @invalid
+  Scenario: waitUntil with no sink and no run is a programming error
+    Given an op called directly, with no run context and no sink
+    When its body calls ctx.waitUntil(detached)
+    Then the call throws a TypeError and the detached op never started
+
+  @DL-102 @invalid
+  Scenario: waitUntil after the op has settled is a defect
+    Given a body that keeps its ctx.waitUntil, and the op has settled (with a sink, and also after a joining run resolved)
+    When the kept function is called with an op
+    Then it throws a TypeError and nothing reaches the sink
+
   @DL-102 @compile-time
   Scenario: only an op is accepted
     When I pass a Promise or a plain function to ctx.waitUntil
@@ -189,7 +231,7 @@ import type { Result } from '../src/result.ts';
 import type { Op, RunContext } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import { manualClock } from './support/manual-clock.ts';
-import { flushAll } from './support/ops.ts';
+import { flushAll, untilAborted } from './support/ops.ts';
 import { collectUnhandled, settledProbe } from './support/unhandled.ts';
 
 class NotFound extends Tagged('NotFound')<{ id: string }> {}
@@ -213,6 +255,8 @@ function recordingSink(): {
 type Ctx = RunContext & {
   readonly attempt?: number;
   readonly waitUntil?: Sink;
+  readonly shutdown?: AbortSignal;
+  readonly detachGraceMs?: number;
 };
 
 const readAttempt = op('readAttempt')(({ attempt }) => Promise.resolve(attempt));
@@ -674,5 +718,139 @@ describe('core/attempt-waituntil', () => {
     expect(typeof declaredDeps).toBe('function');
     await parent({}, { waitUntil: sink });
     expect(seen.length).toBe(1);
+  });
+  // ---------------------------------------------------------------- owner signal and grace (user decision S4-15)
+
+  it('[DL-102] detached work gets the owner’s signal, not a fresh one', async () => {
+    const { sink, seen } = recordingSink();
+    const owner = new AbortController();
+    const started = deferred<undefined>();
+    let detachedSignal: AbortSignal | undefined;
+    const detached = op('detached')(async ({ signal }) => {
+      detachedSignal = signal;
+      started.resolve(undefined);
+      return await untilAborted(signal);
+    });
+    const parent = op('parent')(({ waitUntil }) => {
+      waitUntil(detached);
+      return Promise.resolve(1);
+    });
+    const ctx: Ctx = { waitUntil: sink, shutdown: owner.signal };
+    expect(await run(parent, {}, ctx)).toEqual({ kind: 'ok', value: 1 });
+    await started.promise;
+    expect(detachedSignal).toBe(owner.signal);
+    expect(detachedSignal?.aborted).toBe(false);
+    owner.abort('bye');
+    expect(await seen[0]).toEqual({ kind: 'aborted', reason: 'bye' });
+  });
+
+  async function cancelledRun(options: { readonly detachGraceMs?: number }) {
+    const clock = manualClock();
+    const controller = new AbortController();
+    const started = deferred<undefined>();
+    let detachedSignal: AbortSignal | undefined;
+    const detached = op('detached')(async ({ signal }) => {
+      detachedSignal = signal;
+      started.resolve(undefined);
+      return await untilAborted(signal);
+    });
+    const parent = op('parent')(({ waitUntil }) => {
+      waitUntil(detached);
+      return Promise.resolve('parent');
+    });
+    const ctx: Ctx = { clock, signal: controller.signal, ...options };
+    const running = run(parent, {}, ctx);
+    await started.promise;
+    return {
+      clock,
+      controller,
+      running,
+      probe: settledProbe(running),
+      aborted: () => detachedSignal?.aborted,
+    };
+  }
+
+  it('[DL-102] with no sink and the owner cancelled, detached work gets a grace period and is then aborted', async () => {
+    const t = await cancelledRun({});
+    t.controller.abort('stop');
+    await t.clock.advance(29_999);
+    expect(t.aborted()).toBe(false);
+    expect(t.probe.isDone()).toBe(false);
+    await t.clock.advance(1);
+    expect(t.aborted()).toBe(true);
+    expect(await t.running).toEqual({ kind: 'ok', value: 'parent' });
+  });
+
+  it('[DL-102] the grace period is configurable and Infinity waits', async () => {
+    const short = await cancelledRun({ detachGraceMs: 100 });
+    short.controller.abort('stop');
+    await short.clock.advance(99);
+    expect(short.aborted()).toBe(false);
+    await short.clock.advance(1);
+    expect(short.aborted()).toBe(true);
+    await short.running;
+
+    const forever = await cancelledRun({ detachGraceMs: Infinity });
+    forever.controller.abort('stop');
+    await forever.clock.advance(1_000_000_000);
+    expect(forever.aborted()).toBe(false);
+    expect(forever.probe.isDone()).toBe(false);
+  });
+
+  it('[DL-102] nothing cancelled means no deadline', async () => {
+    const clock = manualClock();
+    const gate = deferred<undefined>();
+    let detachedSignal: AbortSignal | undefined;
+    const detached = op('detached')(async ({ signal }) => {
+      detachedSignal = signal;
+      await gate.promise;
+    });
+    const parent = op('parent')(({ waitUntil }) => {
+      waitUntil(detached);
+      return Promise.resolve(1);
+    });
+    const running = run(parent, {}, { clock });
+    const probe = settledProbe(running);
+    await clock.advance(10 * 3_600_000);
+    expect(detachedSignal?.aborted).toBe(false);
+    expect(probe.isDone()).toBe(false);
+    gate.resolve(undefined);
+    expect(await running).toEqual({ kind: 'ok', value: 1 });
+  });
+
+  it('[DL-102] waitUntil with no sink and no run is a programming error', async () => {
+    let started = false;
+    const detached = op('detached')(() => {
+      started = true;
+      return Promise.resolve(1);
+    });
+    let thrown: unknown;
+    const parent = op('parent')(({ waitUntil }) => {
+      try {
+        waitUntil(detached);
+      } catch (caught) {
+        thrown = caught;
+      }
+      return Promise.resolve(1);
+    });
+    await parent({});
+    expect(thrown).toBeInstanceOf(TypeError);
+    expect(started).toBe(false);
+  });
+
+  it('[DL-102] waitUntil after the op has settled is a defect', async () => {
+    const detached = op('detached')(() => Promise.resolve(1));
+    const kept: { fn?: (sub: Op<unknown, unknown, {}>) => void } = {};
+    const parent = op('parent')(({ waitUntil }) => {
+      kept.fn = waitUntil;
+      return Promise.resolve(1);
+    });
+    const { sink, seen } = recordingSink();
+    await run(parent, {}, { waitUntil: sink });
+    expect(() => kept.fn?.(detached)).toThrow(TypeError);
+    expect(seen.length).toBe(0);
+    // A joining run: the list is gone once the run resolved.
+    await run(parent, {});
+    expect(() => kept.fn?.(detached)).toThrow(TypeError);
   });
 });
