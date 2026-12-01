@@ -294,7 +294,8 @@ const cache = header(
   "import { Cache, Duration, Effect, Exit } from 'effect';\nimport { op } from '@better-effect/core';",
 );
 const MAKE = 'Cache.make({ lookup: fetchItem, capacity: 10 })';
-const MEMO = 'memo((k) => fetchItem(k), { key: (k) => k, capacity: 10 })';
+const MEMO =
+  'memo((k: Parameters<typeof fetchItem>[0]) => fetchItem(k), { key: (k) => k, capacity: 10 })';
 
 const cacheCases: InvalidCase[] = [
   {

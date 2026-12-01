@@ -328,6 +328,23 @@ const importSiteEntries: readonly MappingEntry[] = [
   }),
 ];
 
+/**
+ * Run-level sites of `migrate-run`: a rewritten `provide(op, deps)` or `provide(op, factoryMap)` reports on a call that
+ * names no mapped member (`run(...)`, `provide(...)`) or on `Effect.provide`, the manual row of the import rule, so the
+ * report keys it through MESSAGE_KEYS to this row and lists the rewrite with the outcome of `migrate-run` (T-1415).
+ */
+const runSiteEntries: readonly MappingEntry[] = [
+  build('Run', 'provide', {
+    replacement:
+      '`provide(op, deps)`, or `provide(op, factoryMap)` rewritten to a wrapper op that builds the map with `wire(map).deps`',
+    introduces: ['provide', 'wire'],
+    fix: 'auto',
+    rule: 'migrate-run',
+    anchor: 'running',
+    source: 'C08:2595',
+  }),
+];
+
 /** Modules of the bare-import rows: they are no Effect module, so `migrate-imports` still reports an import of them. */
 export const BARE_IMPORT_MODULES: ReadonlySet<string> = new Set(
   bareImportEntries.map((entry) => entry.module),
@@ -339,6 +356,7 @@ export const MAPPING: readonly MappingEntry[] = [
   ...effectEntries,
   ...bareImportEntries,
   ...importSiteEntries,
+  ...runSiteEntries,
 ];
 
 /** Lowercase hex SHA-256 of the canonical JSON of {@link MAPPING}; changes whenever any entry changes. */

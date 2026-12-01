@@ -13,7 +13,7 @@ import {
   scanServiceImports,
 } from './compose/importers.ts';
 import { idempotentCalls, retryCalls } from './idempotent-marks.ts';
-import { loadMappingTable, loadMessageKeys } from './mapping-table.ts';
+import { loadMappingTable, loadMessageKeyWins, loadMessageKeys } from './mapping-table.ts';
 import type { Ports } from './ports.ts';
 import { formatFiles, mergeImports } from './tidy.ts';
 import type { FormatOutcome, FormatterName } from './tidy.ts';
@@ -227,20 +227,22 @@ interface KeyChannel {
   readonly rows: ReadonlyMap<string, unknown>;
   /** `<rule>/<messageId>` to key, for reports that sit on no `Module.member` text. */
   readonly messageKeys: ReadonlyMap<string, string>;
+  /** `<rule>/<messageId>` whose key is taken from `messageKeys` even where the source text names another row (T-1415). */
+  readonly messageKeyWins: ReadonlySet<string>;
 }
 
-/** Mapping key of a diagnostic: the member at its location, else the key of its rule message; `undefined` when no mapping row is behind it (message text is never read). */
+/** Mapping key of a diagnostic: the key of its rule message where the message wins, else the member at its location, else the key of its message; `undefined` when no mapping row is behind it (message text is never read). */
 function siteKey(
   text: string,
   message: Linter.LintMessage,
   channel: KeyChannel,
 ): string | undefined {
-  const fromSource = keyFromSource(text, message, channel.rows);
-  if (fromSource !== undefined) return fromSource;
-  const viaMessage = channel.messageKeys.get(
-    `${ruleName(message.ruleId ?? '')}/${message.messageId ?? ''}`,
-  );
-  return viaMessage !== undefined && channel.rows.has(viaMessage) ? viaMessage : undefined;
+  const id = `${ruleName(message.ruleId ?? '')}/${message.messageId ?? ''}`;
+  const viaMessage = channel.messageKeys.get(id);
+  const messageRow =
+    viaMessage !== undefined && channel.rows.has(viaMessage) ? viaMessage : undefined;
+  if (messageRow !== undefined && channel.messageKeyWins.has(id)) return messageRow;
+  return keyFromSource(text, message, channel.rows) ?? messageRow;
 }
 
 function ruleName(ruleId: string): string {
@@ -618,6 +620,7 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
   const channel: KeyChannel = {
     rows: (await loadMappingTable()).rows,
     messageKeys: await loadMessageKeys(),
+    messageKeyWins: await loadMessageKeyWins(),
   };
   const run: CodemodRun = {
     cwd,

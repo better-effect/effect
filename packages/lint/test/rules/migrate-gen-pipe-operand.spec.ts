@@ -66,9 +66,9 @@ const IMPORTS = "import { Effect, pipe } from 'effect';";
 const generator = (...body: string[]): string =>
   lines(IMPORTS, 'const main = Effect.gen(function* () {', ...body, '});');
 
-/** The same generator after the rewrite: an op with no spec, the body rows already as `await use(...)`. */
-const rewritten = (...body: string[]): string =>
-  lines(IMPORTS, "const main = op('main')(async ({ use }) => {", ...body, '});');
+/** The same generator after the rewrite: an op with the given spec, the body rows already as `await use(...)`. */
+const rewrittenWith = (spec: string, ...body: string[]): string =>
+  lines(IMPORTS, `const main = op${spec}('main')(async ({ use }) => {`, ...body, '});');
 
 /** A generator the rule leaves for the pipe rule: one `pendingInner` report, no fix. */
 function pendingCase(name: string, ...body: string[]): InvalidCase {
@@ -93,13 +93,13 @@ function fallbackCase(name: string, ...body: string[]): InvalidCase {
 }
 
 /** A generator the rule converts in this pass. */
-function convertedCase(name: string, before: string[], after: string[]): InvalidCase {
+function convertedCase(name: string, before: string[], after: string[], spec = ''): InvalidCase {
   return {
     name: `[migrate-gen] ${name}`,
     filename: 'src/sample.ts',
     code: generator(...before),
     errors: [report('autoGen')],
-    output: rewritten(...after),
+    output: rewrittenWith(spec, ...after),
   };
 }
 
@@ -149,6 +149,7 @@ const unfolded: InvalidCase[] = [
     'the unfolded form of a pipeline is converted with no entry naming pipe',
     ['  const n = yield* Effect.map(job, (x) => x + 1);', '  return n;'],
     ['  const n = await use(Effect.map(job, (x) => x + 1));', '  return n;'],
+    '<{ errors: ErrorOf<typeof job>; deps: Deps<typeof job> }>',
   ),
   convertedCase(
     'a pipeline that is not a yield operand does not hold the generator back',

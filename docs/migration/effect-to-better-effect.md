@@ -341,6 +341,7 @@ How each Effect name is rewritten, with the outcome and the confidence of the re
 | `Logger.layer` | @better-effect/core | defaulted | medium | MG-16 | DV-24 |
 | `Logger.make` | @better-effect/core | defaulted | medium | MG-16 | DV-24 |
 | `ManagedRuntime.make` | @better-effect/wire | inferred | medium | MG-07 | DV-18, DV-19 |
+| `Run.provide` | @better-effect/core | exact | high | MG-01 | DV-01, DV-03 |
 | `Schedule.exponential` | @better-effect/schedule | defaulted | high | MG-13 | DV-15, DV-17 |
 | `Schedule.fixed` | @better-effect/schedule | inferred | medium | MG-13 | DV-15, DV-17 |
 | `Schedule.recurs` | @better-effect/schedule | defaulted | high | MG-13 | DV-15, DV-17 |

@@ -73,6 +73,7 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'MAPPING',
   'MAPPING_HASH',
   'MESSAGE_KEYS',
+  'MESSAGE_KEY_WINS',
   'OXLINT_PRESET_FILES',
   'PLUGIN_PREFIX',
   'borrowed',
