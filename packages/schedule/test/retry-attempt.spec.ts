@@ -19,6 +19,8 @@ Feature: schedule/retry-attempt
 Unit tests are generated from this BDD description.
 */
 
+/* eslint-disable @typescript-eslint/unbound-method -- OpContext members are methods meant to be destructured by bodies */
+
 import { NamedError, op, run } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { retry } from '../src/index.ts';
@@ -30,7 +32,7 @@ describe('schedule/retry-attempt', () => {
     const seen: number[] = [];
     const flaky = op<{ errors: Flaky }>('flaky')(({ attempt, fail }) => {
       seen.push(attempt);
-      if (attempt < 3) fail(new Flaky({ n: attempt }));
+      if (attempt < 3) return fail(new Flaky({ n: attempt }));
       return Promise.resolve('done');
     });
     expect(await run(retry(flaky, { times: 5, delay: 0 }))).toEqual({ kind: 'ok', value: 'done' });

@@ -226,7 +226,7 @@ Unit tests are generated from this BDD description.
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../src/op.ts';
 import { run } from '../src/run.ts';
-import { Tagged } from '../src/tagged.ts';
+import { NamedError } from '../src/named-error.ts';
 import type { Result } from '../src/result.ts';
 import type { Op, RunContext } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
@@ -234,7 +234,7 @@ import { manualClock } from './support/manual-clock.ts';
 import { flushAll, untilAborted } from './support/ops.ts';
 import { collectUnhandled, settledProbe } from './support/unhandled.ts';
 
-class NotFound extends Tagged('NotFound')<{ id: string }> {}
+class NotFound extends NamedError('NotFound')<{ id: string }> {}
 
 type Work = Promise<Result<unknown, unknown>>;
 type Sink = (work: Work) => void;
@@ -840,7 +840,7 @@ describe('core/attempt-waituntil', () => {
 
   it('[DL-102] waitUntil after the op has settled is a defect', async () => {
     const detached = op('detached')(() => Promise.resolve(1));
-    const kept: { fn?: (sub: Op<unknown, unknown, {}>) => void } = {};
+    const kept: { fn?: (sub: Op<unknown, unknown>) => void } = {};
     const parent = op('parent')(({ waitUntil }) => {
       kept.fn = waitUntil;
       return Promise.resolve(1);
