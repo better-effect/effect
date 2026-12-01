@@ -12,6 +12,7 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
 import {
   hoistEdits,
+  isProvidedOp,
   planHoist,
   programOf,
   reachesRunner,
@@ -20,6 +21,7 @@ import {
 import type { HoistPlan } from './migrate-cache/hoist.ts';
 import { effectCombinatorOf } from './migrate-cache/combinator.ts';
 import type { CombinatorSite } from './migrate-cache/combinator.ts';
+import { lookupKeyType } from './migrate-cache/lookup-key.ts';
 import { effectRunnerOf } from './migrate-cache/runner.ts';
 import { ttlText } from './migrate-cache/ttl.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
@@ -78,7 +80,7 @@ function isFunctionExpression(node: NodeRecord): boolean {
   return node['type'] === 'ArrowFunctionExpression' || node['type'] === 'FunctionExpression';
 }
 
-/** Lookup text for `memo` (function references are wrapped) and its key option, or undefined when no key can be built. */
+/** Lookup text for `memo` (function references are wrapped, their key typed from the referenced function) and its key option, or undefined when no key can be built. */
 function lookupParts(
   lookup: NodeRecord,
   file: CacheFile,
@@ -91,9 +93,10 @@ function lookupParts(
     const name = String(only['name']);
     return { lookup: textOf(file, lookup), key: `(${name}) => ${name}` };
   }
-  if (lookup['type'] !== 'Identifier' && lookup['type'] !== 'MemberExpression') return undefined;
+  const type = lookupKeyType(lookup, DEFAULT_KEY_PARAM);
+  if (type === undefined) return undefined;
   return {
-    lookup: `(${DEFAULT_KEY_PARAM}) => ${textOf(file, lookup)}(${DEFAULT_KEY_PARAM})`,
+    lookup: `(${DEFAULT_KEY_PARAM}: ${type}) => ${textOf(file, lookup)}(${DEFAULT_KEY_PARAM})`,
     key: `(${DEFAULT_KEY_PARAM}) => ${DEFAULT_KEY_PARAM}`,
   };
 }
@@ -251,12 +254,13 @@ function mappedSite(
   return replaced === undefined ? undefined : { replaced, around, hoist: hoistOf(call, wrapper) };
 }
 
-/** True when `call` is run right where it is written: by `yield*`, `use`, an Effect runner or core `run`. */
+/** True when `call` is run right where it is written: by `yield*`, `use`, an Effect runner, core `run` or `provide`. */
 function runsInPlace(call: NodeRecord, bindings: Bindings): boolean {
   return (
     delegatedYield(call) !== undefined ||
     useWrapperOf(call) !== undefined ||
     reachesRunner(call) ||
+    isProvidedOp(call) ||
     effectRunnerOf(call, bindings) !== undefined
   );
 }

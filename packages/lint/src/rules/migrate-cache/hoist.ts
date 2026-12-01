@@ -110,14 +110,18 @@ function reachesUse(call: NodeRecord): boolean {
 }
 
 /**
- * True for a callee that names core `run`: imported from core under any local name, or, before the import is added,
- * spelled `run` or the alias `runOp<N>` that the codemod writes when the file declares its own `run`.
+ * True for a callee that names core `member` (`run`, `provide`): imported from core under any local name, or, before the
+ * import is added, spelled `member` or the alias the codemod writes when the file declares its own.
  */
-function isCoreRun(callee: NodeRecord, program: NodeRecord | undefined): boolean {
+function isCoreMember(
+  callee: NodeRecord,
+  program: NodeRecord | undefined,
+  member: string,
+): boolean {
   if (callee['type'] !== 'Identifier' || program === undefined) return false;
   const local = String(callee['name']);
   const names = coreNames(asNode(program));
-  return names.get(local) === 'run' || (!names.has(local) && isEmitted(local, 'run'));
+  return names.get(local) === member || (!names.has(local) && isEmitted(local, member));
 }
 
 /** True when `call` is an argument of a core `run` call (T-1386): `run` would then receive a plain function. */
@@ -126,7 +130,19 @@ function reachesRun(call: NodeRecord): boolean {
   const callee = outer?.['callee'];
   if (outer?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
   const args = outer['arguments'] as readonly NodeRecord[];
-  return args.includes(call) && isCoreRun(callee, programOf(call));
+  return args.includes(call) && isCoreMember(callee, programOf(call), 'run');
+}
+
+/**
+ * True when `call` is the op argument of a core `provide(call, deps)` (T-1414): the wrapper that migrate-services writes
+ * around `rt.runPromise(call)`. `provide` takes an op, so an effect `f(memo)` standing in for `call` is what it expects.
+ */
+export function isProvidedOp(call: NodeRecord): boolean {
+  const outer = parentOf(call);
+  const callee = outer?.['callee'];
+  if (outer?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
+  const first = (outer['arguments'] as readonly unknown[])[0];
+  return first === call && isCoreMember(callee, programOf(call), 'provide');
 }
 
 /**
