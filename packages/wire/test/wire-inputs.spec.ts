@@ -8,7 +8,7 @@ Feature: wire/wire-inputs
   So that a missing or mistyped dep never reaches a run
 
   Background: how it is checked
-    Given two consumer files, accepted.ts and refused.ts, that import the public entry of the package
+    Given the consumer files accepted.ts, refused.ts and unions.ts, that import the public entry of the package
     And each is compiled by `tsc` with the strict flags of the repository, from a scratch folder inside the test folder
     And every refused use stands on its own line of refused.ts, ending in the marker comment `// refuse:<id>`
     And a diagnostic that names `WireInputError<…>` is accepted only when the key argument holds exactly the keys the scenario names, and no other
@@ -74,6 +74,36 @@ Feature: wire/wire-inputs
     When the wiring is run
     Then the result is ok, `db` is that same object and `users` is 1
 
+  Scenario: a union of factory maps with a missing dep is refused where the wiring is used
+    Given refused.ts wires a map typed as either a map whose `users` factory reads `db`, with no `db` key, or a sound map
+    When it is compiled
+    Then the `wire` call line has no diagnostic
+    And the line that reads `.deps` has exactly one TS2339 naming `WireInputError<"users">`
+
+  Scenario: a union of factory maps with the reserved key is refused where the wiring is used
+    Given refused.ts wires a map typed as either a map with the key `background` or a sound map
+    When it is compiled
+    Then the `wire` call line has no diagnostic
+    And the line that reads `.deps` has exactly one TS2339 naming `WireInputError<"background">`
+
+  Scenario: a factory typed as a union is refused when one of its signatures reads a missing dep
+    Given refused.ts wires `db` and a `users` factory typed as either a factory that reads `db` or one that reads `clock`, with no `clock` key
+    When it is compiled
+    Then the `wire` call line has no diagnostic
+    And the line that reads `.deps` has exactly one TS2339 naming `WireInputError<"users">`
+
+  Scenario: a factory that may return an op needing a missing dep is refused where the wiring is used
+    Given refused.ts wires a `client` factory typed as either returning a number or returning an op that needs `clock`, with no `clock` key
+    When it is compiled
+    Then the `wire` call line has no diagnostic
+    And the line that reads `.deps` has exactly one TS2339 naming `WireInputError<"client">`
+
+  Scenario: [regression] unions that every branch satisfies compile clean
+    Given unions.ts wires `db`, `clock` and a `users` factory typed as either of the two reading factories, and runs the wiring
+    And it wires a map typed as either of two sound maps, and runs the wiring
+    When it is compiled
+    Then it has no diagnostics
+
 Unit tests are generated from this BDD description.
 */
 import { spawnSync } from 'node:child_process';
@@ -91,6 +121,7 @@ const TSC_PATH = join(TEST_DIR, '..', '..', '..', 'node_modules', 'typescript', 
 const COMPILE_TIMEOUT_MS = 120_000;
 const ACCEPTED_NAME = 'accepted.ts';
 const REFUSED_NAME = 'refused.ts';
+const UNIONS_NAME = 'unions.ts';
 const SENTENCE =
   "wire: these factories read a missing dep, a dep of the wrong type, or the reserved key 'background'";
 
@@ -154,6 +185,36 @@ export const untyped = wire({
   db: (): Db => ({ query: () => 1 }),
   users: (deps) => deps.db, // refuse:unannotated
 });
+
+declare const eitherMap: { users: (deps: { db: Db }) => number } | { ping: () => number };
+const missingInOne = wire(eitherMap);
+export const um = missingInOne.deps; // refuse:union-map
+
+declare const eitherReserved: { background: () => number } | { ping: () => number };
+const reservedInOne = wire(eitherReserved);
+export const ub = reservedInOne.deps; // refuse:union-background
+
+declare const eitherUsers: ((deps: { db: Db }) => number) | ((deps: { clock: number }) => number);
+const oneSignature = wire({ db: (): Db => ({ query: () => 1 }), users: eitherUsers });
+export const uf = oneSignature.deps; // refuse:union-factory
+
+declare const eitherClient: (() => number) | (() => typeof needsClock);
+const oneReturn = wire({ client: eitherClient });
+export const uo = oneReturn.deps; // refuse:union-op
+`;
+
+const UNIONS_SOURCE = `import { run } from '@better-effect/core';
+import { wire } from '../../src/index.ts';
+
+interface Db {
+  query(sql: string): number;
+}
+declare const eitherUsers: ((deps: { db: Db }) => number) | ((deps: { clock: number }) => number);
+const both = wire({ db: (): Db => ({ query: () => 1 }), clock: () => 7, users: eitherUsers });
+export const builtBoth = run(both.deps);
+
+declare const eitherMap: { ping: () => number } | { pong: () => number };
+export const builtEither = run(wire(eitherMap).deps);
 `;
 
 interface Diagnostic {
@@ -244,6 +305,7 @@ function compileOnce(name: string, source: string): Compiled {
 }
 const accepted = (): Compiled => compileOnce(ACCEPTED_NAME, ACCEPTED_SOURCE);
 const refused = (): Compiled => compileOnce(REFUSED_NAME, REFUSED_SOURCE);
+const unions = (): Compiled => compileOnce(UNIONS_NAME, UNIONS_SOURCE);
 
 /** The 1-based line of the first line of `source` that ends with `ending`. */
 function lineEnding(source: string, ending: string): number {
@@ -401,4 +463,51 @@ describe('wire/wire-inputs', () => {
     expect(outcome).toEqual({ kind: 'ok', value: { db, users: 1 } });
     expect(valueOf(outcome).db).toBe(db);
   });
+
+  it(
+    '[wire-inputs:11] a union of factory maps with a missing dep is refused where the wiring is used',
+    () => {
+      expectCleanCall('union-map');
+      expectRefusedUse('union-map', 'users');
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[wire-inputs:12] a union of factory maps with the reserved key is refused where the wiring is used',
+    () => {
+      expectCleanCall('union-background');
+      expectRefusedUse('union-background', 'background');
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[wire-inputs:13] a factory typed as a union is refused when one of its signatures reads a missing dep',
+    () => {
+      expectCleanCall('union-factory');
+      expectRefusedUse('union-factory', 'users');
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[wire-inputs:14] a factory that may return an op needing a missing dep is refused where the wiring is used',
+    () => {
+      expectCleanCall('union-op');
+      expectRefusedUse('union-op', 'client');
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[wire-inputs:15] [regression] unions that every branch satisfies compile clean',
+    () => {
+      expect(unions().diagnostics).toEqual([]);
+      expect(unions().unlocated).toEqual([]);
+      expect(unions().stderr).toBe('');
+      expect(unions().status).toBe(0);
+    },
+    COMPILE_TIMEOUT_MS,
+  );
 });
