@@ -12,5 +12,13 @@
     "docs/migration/exports/**",
     "tools/lint-fixtures/violations/**",
     "ai-plans/**"
+  ],
+  "overrides": [
+    {
+      "files": ["docs/naming-audit/**"],
+      "options": {
+        "proseWrap": "never"
+      }
+    }
   ]
 }
