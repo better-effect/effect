@@ -28,6 +28,7 @@ Never label an epic (label `epic`), a tracking note with no pull request of its 
 
 4. **Free stale claims.** List refs under `claim/` and the open `issue-<n>` branches without a merged PR. For each, read the newest `CLAIM` comment of that stage on the issue. If `lease-until` is in the past: delete the claim ref (never delete `issue-<n>`), post `RELEASED stage=<stage> worker=<id> reason=lease-expired`. If this is the second release for the same issue and stage, add `needs-human`.
    `gh api repos/$R/git/matching-refs/heads/claim/ --jq '.[].ref'`
+   **Merge lock** (`claim/merge-0`, S-3 fallback in the code-review runbook): the ref points at the head sha of the PR that holds it. Find that PR (`gh api repos/$R/commits/<sha>/pulls --jq '.[].number'`) and its issue. If the PR has `risk-path`, the owner holds the lock: never delete it, report it in the status. Otherwise read the newest `CLAIM stage=code-review` comment on the issue. Delete the lock only when that lease is past and the holder's thread is dead, or stuck and already interrupted (step 4a), so it can no longer squash; release `claim/code-review-<n>` with it and post `RELEASED stage=merge-lock worker=<id> reason=lease-expired` on the issue. If the PR merged meanwhile, the holder died after step 5: check the landed commit's parent as in step 5 of that runbook.
 
 4a. **Liveness** (owner decision Q47; table in `docs/process.md`, section "Worker loop and liveness"). Check every worker thread you started (`t3_thread_list`, then `t3_thread_read` for its state and last activity):
 
