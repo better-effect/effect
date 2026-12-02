@@ -36,6 +36,7 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | Q66 | 2026-12-02 | The method that waits until a `taskMap` / `taskSlot` has no running tasks is `whenEmpty()`. It keeps the live "empty" meaning of Effect's `FiberMap.awaitEmpty`: it resolves the first moment zero tasks are running, including tasks spawned after the call. Platform precedent: `customElements.whenDefined()`. Rejected: `awaitEmpty` (double "await"), `settled` (a snapshot plus results, like `Promise.allSettled`), `untilEmpty` (no precedent), an `empty` getter, `wait`, `drain`. Follow-ups: rename `idle()` → `whenEmpty()` on `TaskMap` / `TaskSlot`, no alias (Q23), and update the docs and tests that use it: [#716](https://github.com/better-effect/effect/issues/716). | 2 rows: FIB-014, FIB-026 |
 | Q67 | 2026-12-02 | Effect's `FiberMap.remove` becomes `TaskMap.delete(key, reason?)`, named like `Map.prototype.delete`. It aborts the signal of the task under `key` with `reason` (the default reason when omitted) and returns `true` if the key existed, synchronously, not a promise. Rejected: `remove`, `abort(key, reason)`, a `delete` + `abort` pair, a promise-returning `delete`. Follow-ups: add `delete(key, reason?)` to `TaskMap` (spec, docs, tests), no alias (Q23): [#717](https://github.com/better-effect/effect/issues/717). | 1 row: FIB-021 |
 | Q68 | 2026-12-02 | Effect's `RcMap`, `ScopedCache` and `LayerMap` become `leaseMap(...)` with the method `lease(key)`, replacing the audit's `keyed`. One resource per key, opened once and shared; each caller takes a lease (`using x = await pools.lease(key)`); the resource closes when the last lease ends and the idle time passes. The differences between the three Effect types are options (idle time, capacity), not separate types. Rejected: `keyed`, `resourcePool`, `sharedMap`, `rcMap`, `resourceMap`, `refCountedMap`, `perKey`. Follow-ups: rename `keyed` → `leaseMap` and `get(key)` → `lease(key)` in `@better-effect/wire`, no alias (Q23), docs and tests: [#718](https://github.com/better-effect/effect/issues/718). Open questions for the owner in [#718](https://github.com/better-effect/effect/issues/718): the word "lease" already names the core `Lease` holder (`scope()`, `lease.adopt`), the wire `Lease<T>` acquisition and `lazy(…).lease`; and the spec's `get` returns an op to adopt, not a promise for `using`. | 21 rows: FIB-035..FIB-042, CAC-035..CAC-041, LAY-033..LAY-035, MOD-014, MOD-021, MOD-030 |
+| Q69 | 2026-12-02 | The key-value storage type is `KeyValueStore`, Effect's name; `Kv` is reverted. Rejected: `Kv`, `KvStore`, `Storage`. Follow-ups: rename the `@better-effect/cache` port type `Kv` → `KeyValueStore`, no alias (Q23), docs and tests: [#719](https://github.com/better-effect/effect/issues/719). Open in [#719](https://github.com/better-effect/effect/issues/719): the `kv` field of memo's `store` option and the `memoryKv` / `storageKv` / `idbKv` recipe helpers. | 1 row: AI-025 (DAT-021 stays under Q51) |
 
 ## Scope and sources
 
@@ -58,9 +59,9 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | ----------------------------- | ---- |
 | keep                          | 1076 |
 | keep (decided by the owner)   | 16   |
-| revert-candidate              | 10   |
+| revert-candidate              | 9    |
 | revert (decided by the owner) | 66   |
-| other owner decision          | 28   |
+| other owner decision          | 29   |
 | unclear                       | 9    |
 | **total**                     | 1205 |
 
@@ -72,7 +73,7 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | merged       | 243  |
 | split        | 17   |
 
-Rule that justifies the name, for the 1104 rows that are not `same-name`: rule 1 (platform) 208, rule 2 (Effect name kept for the surviving API) 236, rule 3 (Rust) 96, rule 4 (new name with a reason) 555, none (unclear rows) 9. Of the 168 one-to-one renames, 95 are keep, 3 revert-candidate and 0 unclear. 3 of the 10 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
+Rule that justifies the name, for the 1104 rows that are not `same-name`: rule 1 (platform) 208, rule 2 (Effect name kept for the surviving API) 236, rule 3 (Rust) 96, rule 4 (new name with a reason) 555, none (unclear rows) 9. Of the 168 one-to-one renames, 95 are keep, 3 revert-candidate and 0 unclear. 3 of the 9 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
 
 ## Files
 
@@ -92,20 +93,19 @@ Rule that justifies the name, for the 1104 rows that are not `same-name`: rule 1
 | [cache.md](cache.md) | Cache, ScopedCache, Request and RequestResolver | 46 | 38 | 0 | 0 | 1 | 7 | 0 |
 | [schema.md](schema.md) | Schema and related modules | 44 | 44 | 0 | 0 | 0 | 0 | 0 |
 | [time-console-testing.md](time-console-testing.md) | Time, console, logging, files and testing | 32 | 29 | 0 | 0 | 1 | 2 | 0 |
-| [ai-and-chat.md](ai-and-chat.md) | AI, MCP and chat | 57 | 33 | 0 | 3 | 12 | 0 | 9 |
+| [ai-and-chat.md](ai-and-chat.md) | AI, MCP and chat | 57 | 33 | 0 | 2 | 12 | 1 | 9 |
 | [cli.md](cli.md) | CLI | 56 | 55 | 0 | 0 | 1 | 0 | 0 |
 | [http-and-api.md](http-and-api.md) | HTTP and HttpApi | 77 | 70 | 0 | 0 | 7 | 0 | 0 |
 | [rpc-socket-encoding.md](rpc-socket-encoding.md) | RPC, sockets, encodings, GraphQL, workers | 82 | 61 | 0 | 2 | 19 | 0 | 0 |
 | [data-and-persistence.md](data-and-persistence.md) | SQL, persistence, event log, reactivity, cluster | 66 | 56 | 0 | 0 | 10 | 0 | 0 |
 | [platform-and-security.md](platform-and-security.md) | Platform packages, JOSE, crypto, tools | 58 | 46 | 0 | 5 | 7 | 0 | 0 |
 
-## Open revert-candidates (all 10)
+## Open revert-candidates (all 9)
 
 Ordered by impact, then by file. The full list is the rows tagged **revert-candidate** in the files above.
 
 | ID | Effect export | better-effect today | Impact | Proposal |
 | --- | --- | --- | --- | --- |
-| [AI-025](ai-and-chat.md) | `Chat.makePersisted` | `wire({ kv: … })` + `Kv` dep type (`@better-effect/cache`) | 2 | rename the port type `Kv` → `KeyValueStore` |
 | [AI-004](ai-and-chat.md) | `OpenRouterWorkloadIdentity.Options` | app-owned `Wif` options type | 1 | use `WorkloadIdentityOptions` (same as the Anthropic page), field `identityToken` |
 | [AI-032](ai-and-chat.md) | `LanguageModel.streamText` | `stream(options)` op returning `ReadableStream` | 1 | use `streamText` |
 | [RPC-058](rpc-socket-encoding.md) | `DatagramSocket.IoErrorKind` | app type `IoKind` (field on the failure) | 1 | name the app type `IoErrorKind` |
@@ -149,7 +149,7 @@ Ordered by impact, then by file. The full list is the rows tagged **revert-candi
 - **Stream grouping.** The spec says `chunk`, while G2 and the Sink and Stream pages say `batch` (with two argument shapes).
 - **One word, two meanings:** `scope` (region vs lease holder, Q-P3-50), `Lease` (core vs wire), `drain` (stream vs receiver, G8 V-28), `onExit` (Effect callback vs our `scope` option), `Resource` (core value+release vs refreshable handle), `StoreError` (two example meanings).
 - **Two names for one concept:** `Err`/`err()` vs kind `'failure'` (accepted by Q58); `Memoised` (spec) vs `Memoized` (code); `Memoised.invalidateAll()` vs `Keyed.clear()`; `max` vs `maxDelay` for the exponential cap; the uneven `Ms` suffix (`windowMs`, `openMs`, `retryAfterMs`); `ValueOf`/`ErrorOf` vs `Deps`.
-- **Names not yet settled by a decision:** `lazy` (adjective, G8 V-35; `keyed` became `leaseMap` by Q68); `opTool` and `mcpTool` (CC-08 rule 7); `Kv` (abbreviation, V-25 recommends `KeyValueStore`); `semaphore(n)` vs `semaphore({ capacity })` (V-15).
+- **Names not yet settled by a decision:** `lazy` (adjective, G8 V-35; `keyed` became `leaseMap` by Q68); `opTool` and `mcpTool` (CC-08 rule 7); `semaphore(n)` vs `semaphore({ capacity })` (V-15).
 - **Stale snippets on the pages:** `isTransient` (dropped, DL-92); the old `{ ok: true/false }` result shape (DL-62); a `Settled` type that does not exist; `lazy(() => wire())` and handles called like promise getters (DL-32, DL-110); non-null `!` in snippets; `Date` timestamps (C3 says epoch ms).
 
 ## Changing this audit

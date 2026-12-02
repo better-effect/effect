@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-57 rows: keep 33, keep (decided by the owner) 0, revert-candidate 3, revert (decided by the owner) 12, other owner decision 0, unclear 9. Kinds: same-name 2, rename 10, shape-change 28, merged 15, split 2.
+57 rows: keep 33, keep (decided by the owner) 0, revert-candidate 2, revert (decided by the owner) 12, other owner decision 1, unclear 9. Kinds: same-name 2, rename 10, shape-change 28, merged 15, split 2.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -69,7 +69,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | AI-022 | [`Chat.fromExport`](../migration/exports/effect/ai/Chat.md#fromExport) | `decode(z.array(modelMessageSchema))(data)` (`@better-effect/schema`) | shape-change | 2 | no chat-specific restore; `decode` is Effect Schema's name | DL-106 | keep |  |
 | AI-023 | [`Chat.fromJson`](../migration/exports/effect/ai/Chat.md#fromJson) | `JSON.parse` + `decode(schema)(…)` | shape-change | 1 | platform `JSON.parse` plus Effect's `decode` | DL-106 | keep |  |
 | AI-024 | [`Chat.ChatNotFoundError`](../migration/exports/effect/ai/Chat.md#ChatNotFoundError) | app-declared `ConversationNotFound` NamedError | shape-change | 4 | app-owned class is fine, but the snippet renamed a readable Effect name for no reason | CC-01 | **revert (decided Q51)** | name the snippet class `ChatNotFoundError` |
-| AI-025 | [`Chat.makePersisted`](../migration/exports/effect/ai/Chat.md#makePersisted) | `wire({ kv: … })` + `Kv` dep type (`@better-effect/cache`) | shape-change | 4 | persistence becomes a dep (no chat-store wrapper); but `Kv` is an abbreviation where Effect's readable `KeyValueStore` exists (V-25 recommends it) | DV-19, V-25, Q-C25-01 | **revert-candidate** | rename the port type `Kv` → `KeyValueStore` |
+| AI-025 | [`Chat.makePersisted`](../migration/exports/effect/ai/Chat.md#makePersisted) | `wire({ kv: … })` + `KeyValueStore` dep type (`@better-effect/cache`) | shape-change | 4 | persistence becomes a dep (no chat-store wrapper); owner Q69: the port type keeps Effect's readable `KeyValueStore`, not the abbreviation `Kv` | DV-19, V-25, Q-C25-01, Q69 | **revert to KeyValueStore (decided Q69)** | rename the port type `Kv` → `KeyValueStore`, no alias (Q23); follow-up [#719](https://github.com/better-effect/effect/issues/719) |
 
 ## effect/ai/EmbeddingModel
 

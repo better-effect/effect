@@ -449,7 +449,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | # | Module | Effect name | Our name | Verdict | Note |
 | --- | --- | --- | --- | --- | --- |
 | 401 | ai/Chat | `ChatNotFoundError` | app-declared `ConversationNotFound` NamedError | revert (Q51) | app-owned class is fine, but the snippet renamed a readable Effect name … |
-| 402 | ai/Chat | `makePersisted` | `wire({ kv: … })` + `Kv` dep type (`@better-effect/cache`) | revert-candidate | persistence becomes a dep (no chat-store wrapper) |
+| 402 | ai/Chat | `makePersisted` | `wire({ kv: … })` + `KeyValueStore` dep type (`@better-effect/cache`) | revert to KeyValueStore (decided Q69) | persistence becomes a dep (no chat-store wrapper) |
 | 403 | ai/EmbeddingModel | `EmbeddingModel` | `deps: { embedder: EmbeddingModel }` (AI SDK type) | keep | service tag becomes a deps field |
 | 404 | ai/EmbeddingModel | `EmbeddingRequest` | `batch(loader, …)` (`@better-effect/cache`) | keep | request classes replaced by a DataLoader-style batched function for any op |
 | 405 | ai/EmbeddingModel | `EmbeddingModel` | `embed(values)` op | keep | service methods `embed`/`embedMany` become one `embed` over an array (one way per … |
