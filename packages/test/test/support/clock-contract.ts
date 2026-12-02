@@ -46,11 +46,21 @@ async function clockSeenBy(context: RunContext): Promise<SeenClock> {
   return seen.value;
 }
 
-/** A sleep with its outcome: the text 'resolved', or the rejection reason itself. */
+/** What a sleep did. The tag keeps a rejection apart from a fulfilment whatever its reason is. */
+export interface SleepOutcome {
+  readonly rejected: boolean;
+  /** The rejection reason itself; `undefined` for a sleep that resolved. */
+  readonly reason: unknown;
+}
+
+/** The outcome of a sleep that resolved. */
+export const RESOLVED: SleepOutcome = { rejected: false, reason: undefined };
+
+/** A sleep with its outcome. */
 export function observe(sleeping: Promise<void>) {
-  const outcome: Promise<unknown> = sleeping.then(
-    () => 'resolved',
-    (reason: unknown) => reason,
+  const outcome: Promise<SleepOutcome> = sleeping.then(
+    () => RESOLVED,
+    (reason: unknown): SleepOutcome => ({ rejected: true, reason }),
   );
   return { outcome, isDone: watch(outcome).isDone };
 }
@@ -99,7 +109,7 @@ export function clockContract(driver: ClockDriver): void {
       await driver.pass(80);
       await driver.idle();
       expect(sleeping.isDone()).toBe(true);
-      expect(await sleeping.outcome).toBe('resolved');
+      expect(await sleeping.outcome).toEqual(RESOLVED);
     });
 
     it(
@@ -113,8 +123,10 @@ export function clockContract(driver: ClockDriver): void {
         const zero = observe(clock.sleep(0, { signal: controller.signal }));
         await microtasks();
         expect([long.isDone(), zero.isDone()]).toEqual([true, true]);
-        expect(await long.outcome).toBe(reason);
-        expect(await zero.outcome).toBe(reason);
+        const [longOutcome, zeroOutcome] = await Promise.all([long.outcome, zero.outcome]);
+        expect([longOutcome.rejected, zeroOutcome.rejected]).toEqual([true, true]);
+        expect(longOutcome.reason).toBe(reason);
+        expect(zeroOutcome.reason).toBe(reason);
       },
     );
 
@@ -142,7 +154,7 @@ export function clockContract(driver: ClockDriver): void {
         await hostTimerTurn();
         expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual([true, true, true]);
         const outcomes = await Promise.all(sleeps.map((sleeping) => sleeping.outcome));
-        expect(outcomes).toEqual(['resolved', 'resolved', 'resolved']);
+        expect(outcomes).toEqual([RESOLVED, RESOLVED, RESOLVED]);
       },
     );
 
@@ -163,7 +175,9 @@ export function clockContract(driver: ClockDriver): void {
       expect(cleared).toContain(started[0]);
       await hostTimerTurn();
       expect(sleeping.isDone()).toBe(true);
-      expect(await sleeping.outcome).toBe(reason);
+      const outcome = await sleeping.outcome;
+      expect(outcome.rejected).toBe(true);
+      expect(outcome.reason).toBe(reason);
     });
   });
 }

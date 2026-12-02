@@ -227,7 +227,7 @@ import type { Result } from '@better-effect/core';
 import { fakeClock } from '../src/index.ts';
 import type { FakeClockOptions } from '../src/index.ts';
 import { early, flush, flushAll, untilAborted, watch } from './support/async.ts';
-import { hostTimerTurn, microtasks, observe } from './support/clock-contract.ts';
+import { RESOLVED, hostTimerTurn, microtasks, observe } from './support/clock-contract.ts';
 
 const HOUR = 3_600_000;
 
@@ -759,7 +759,7 @@ describe('test/fake-clock', () => {
       Array.from({ length: 6 }, () => true),
     );
     const outcomes = await Promise.all(sleeps.map((sleeping) => sleeping.outcome));
-    expect(outcomes).toEqual(Array.from({ length: 6 }, () => 'resolved'));
+    expect(outcomes).toEqual(Array.from({ length: 6 }, () => RESOLVED));
   });
 
   it('[CF-18] invalid advance values', () => {
