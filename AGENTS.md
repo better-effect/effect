@@ -16,7 +16,7 @@ This is the single rules file. `CLAUDE.md` and `.gemini/settings.json` only poin
 
 ## 2. Hard rules for code
 
-- **Clean room (ST-46, C-05).** Never copy code, identifiers, comments or doc text from upstream Effect. Describe behaviour in our own words. `tools/scripts/clean-room-check.ts` fails on any normalised line of 40 or more characters shared with upstream.
+- **Clean room (ST-46, C-05).** Never copy code, comments or doc text from upstream Effect. Describe behaviour in our own words. Familiar public names for the same concept are fine. `tools/scripts/clean-room-check.ts` fails on any normalised line of 40 or more characters shared with upstream. Never rename an export or rewrite a generic idiom only to dodge that check: post a `QUESTION` (section 6) and the owner decides an allow entry.
 - TypeScript only, ESM, erasable syntax only (no enums, namespaces or parameter properties). Libraries have zero runtime dependencies. Never Python.
 - Strict TypeScript (all flags in `tsconfig.base.json`): no `any`, no non-null `!`, `import type` for type-only imports, no `import * as`, no `export *` (named re-exports only).
 - `AnyOp = Op<unknown, unknown, never>`.
