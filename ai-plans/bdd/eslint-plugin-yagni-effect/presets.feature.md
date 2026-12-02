@@ -43,8 +43,9 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: internal holds strict plus core-mcwa-only and no-top-level-await (58), all at error
   Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (48 and 65) with the preset levels, and nothing else
   Scenario: the dropped explicit-concurrency is not registered, has no row and is in no preset
+  Scenario: the dropped no-effect-construct (owner decision Q22) is not registered, has no row and is in no preset
 
-  Scenario: the three backlog rows (no-conflicting-dep-names, no-retry-if, no-effect-construct) are not registered and in no preset
+  Scenario: the two backlog rows (no-conflicting-dep-names, no-retry-if) are not registered and in no preset
   Scenario: explicit-return-type stays registered and in no preset (PT-15)
   Scenario: every built plugin row is registered and every registered rule has a built row (no unregistered drift)
 

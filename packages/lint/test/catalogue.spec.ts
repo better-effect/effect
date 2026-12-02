@@ -32,7 +32,7 @@ Feature: Rule catalogue
     Then no-tag-class-mismatch (the earlier error-extends-tagged was never published), no-throw-in-op (DL-122, from no-throw-failure), migrate-resources-logging, the four voice renames and the five DL-95 renames (T-1523) appear as renamedFrom
 
   Scenario: the plan ids all have a row
-    Given the 55 plan ids, the router rules and the proposed or D1 rules (race-semantics, unwrap-at-edges, no-underscore-tag, no-conflicting-dep-names)
+    Given the 54 plan ids, the router rules and the proposed or D1 rules (race-semantics, unwrap-at-edges, no-underscore-tag, no-conflicting-dep-names)
     Then each has a row
 
   Scenario: formatting a finding
@@ -195,9 +195,14 @@ Feature: Rule catalogue
 
   @DL-58 @G8-EA-07
   Scenario: the plan ids are counted again
-    Given the 55 plan ids and the flagged rows race-semantics, unwrap-at-edges, no-underscore-tag, no-conflicting-dep-names and no-unused-deps
-    Then there are 60 plan ids with a row
-    And explicit-concurrency has no row (dropped by DL-59, T-1136)
+    Given the 54 plan ids and the flagged rows race-semantics, unwrap-at-edges, no-underscore-tag, no-conflicting-dep-names and no-unused-deps
+    Then there are 59 plan ids with a row
+    And explicit-concurrency has no row (dropped by DL-59)
+
+  @Q22
+  Scenario: the dropped no-effect-construct is unknown to the catalogue (owner decision Q22)
+    Given the id no-effect-construct
+    Then rowOf finds no row and messagesOf fails with a message naming the id
 
   Scenario: rows cite the plan section and row number
     Given the touched rows
@@ -344,7 +349,6 @@ const PLAN_IDS: readonly string[] = [
   'no-unsafe-transient',
   'no-raw-throwing-call',
   'no-effect-import',
-  'no-effect-construct',
   'explicit-scope-exit',
   'no-instant-network-retry',
   'core-mcwa-only',
@@ -501,12 +505,6 @@ const MESSAGE_CONTRACTS: MessageTable = {
     dynamicSpanName: [
       'A span name is built at run time, so cardinality explodes in the tracing backend',
       'use a literal name and put ids in `attributes`',
-    ],
-  },
-  'no-effect-construct': {
-    effectConstruct: [
-      'Effect-style code remains (`Effect.gen`, `yield*` in an op, `Layer`, `Context.Tag`, `Effect.runPromise`, `pipe(Effect...)`)',
-      'Replace it with the matching better-effect function listed in the migration report',
     ],
   },
   'no-empty': {
@@ -969,16 +967,16 @@ describe('catalogue rows', () => {
     }
   });
 
-  it('[catalogue] has a row for each of the 55 plan ids, the router rules and the flagged rules', () => {
-    expect(PLAN_IDS).toHaveLength(55);
+  it('[catalogue] has a row for each of the 54 plan ids, the router rules and the flagged rules', () => {
+    expect(PLAN_IDS).toHaveLength(54);
     for (const id of [...PLAN_IDS, ...ROUTER_IDS, ...H7_IDS]) {
       expect(rowOf(id)?.id).toBe(id);
     }
   });
 
-  it('[DL-58] [G8-EA-07] counts 60 plan ids and has no explicit-concurrency row', () => {
+  it('[DL-58] [G8-EA-07] counts 59 plan ids and has no explicit-concurrency row', () => {
     const counted = [...PLAN_IDS, ...H7_IDS];
-    expect(counted).toHaveLength(60);
+    expect(counted).toHaveLength(59);
     for (const id of counted) expect(rowOf(id)?.id, id).toBe(id);
     expect(rowOf('explicit-concurrency')).toBeUndefined();
   });
@@ -1015,6 +1013,11 @@ describe('catalogue rows', () => {
     expect(CATALOGUE.length).toBeGreaterThan(0);
     expect(rowOf('no-such-rule-anywhere')).toBeUndefined();
     expect(() => messagesOf('no-such-rule-anywhere')).toThrow(/no-such-rule-anywhere/);
+  });
+
+  it('[Q22] the dropped no-effect-construct is unknown to rowOf and messagesOf (exceptional)', () => {
+    expect(rowOf('no-effect-construct')).toBeUndefined();
+    expect(() => messagesOf('no-effect-construct')).toThrow(/no-effect-construct/);
   });
 });
 

@@ -34,7 +34,7 @@ Feature: Rule catalogue
     Then no-tag-class-mismatch (the earlier error-extends-tagged was never published), no-throw-in-op, migrate-resources-logging, the four voice renames and the five DL-95 renames (T-1523) appear as renamedFrom
 
   Scenario: the plan ids all have a row
-    Given the 55 plan ids, the router rules and the proposed or D1 rules (explicit-concurrency, race-semantics, unwrap-at-edges, no-underscore-tag, no-conflicting-dep-names)
+    Given the 54 plan ids, the router rules and the proposed or D1 rules (race-semantics, unwrap-at-edges, no-underscore-tag, no-conflicting-dep-names)
     Then each has a row
 
   Scenario: formatting a finding
@@ -150,9 +150,14 @@ Feature: Rule catalogue
 
   @DL-58 @G8-EA-07
   Scenario: the plan ids are counted again
-    Given the 55 plan ids and the flagged rows race-semantics, unwrap-at-edges, no-underscore-tag, no-conflicting-dep-names and no-unused-deps
-    Then there are 60 plan ids with a row
-    And explicit-concurrency still has its row until its removal task lands
+    Given the 54 plan ids and the flagged rows race-semantics, unwrap-at-edges, no-underscore-tag, no-conflicting-dep-names and no-unused-deps
+    Then there are 59 plan ids with a row
+    And explicit-concurrency has no row (dropped by DL-59)
+
+  @Q22
+  Scenario: the dropped no-effect-construct is unknown to the catalogue (owner decision Q22)
+    Given the id no-effect-construct
+    Then rowOf finds no row and messagesOf fails with a message naming the id
 
   Scenario: rows cite the plan section and row number
     Given the touched rows
