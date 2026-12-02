@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-64 rows: keep 61, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 0, other owner decision 2, unclear 1. Kinds: same-name 13, rename 14, shape-change 24, merged 12, split 1.
+64 rows: keep 61, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 0, other owner decision 3, unclear 0. Kinds: same-name 13, rename 14, shape-change 24, merged 12, split 1.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -40,7 +40,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | FIB-018 | [`FiberMap.get`](../migration/exports/effect/FiberMap.md#get) | `tasks.get(key)` | same-name | 1 | same name and meaning; also Map.get | N-C09-02 | keep |  |
 | FIB-019 | [`FiberMap.hasUnsafe`](../migration/exports/effect/FiberMap.md#hasUnsafe) | `tasks.has(key)` | merged | 1 | one synchronous accessor; Map.has name | N-C09-02, DL-21 | keep |  |
 | FIB-020 | [`FiberMap.has`](../migration/exports/effect/FiberMap.md#has) | `tasks.has(key)` | same-name | 1 | same name and meaning; also Map.has | N-C09-02 | keep |  |
-| FIB-021 | [`FiberMap.remove`](../migration/exports/effect/FiberMap.md#remove) | none in spec (migration text: `tasks.abort(key, reason)`) | rename |  | spec TaskMap has no per-key abort; its `abort(reason)` aborts every child | N-C09-02 | _unclear_ | Add a per-key abort to TaskMap (spec: only `abort(reason)` for all) and choose its name: `abort(key, reason)` (platform verb) or keep `remove` |
+| FIB-021 | [`FiberMap.remove`](../migration/exports/effect/FiberMap.md#remove) | `tasks.delete(key, reason?)` → `boolean`, synchronous | rename | 1 | owner Q67: Map naming (`Map.prototype.delete`); aborts the task signal with `reason`, returns whether the key existed | N-C09-02, Q67 | **rename to delete(key, reason?) (decided Q67)** | add `delete(key, reason?)` to TaskMap, no alias (Q23); follow-up [#717](https://github.com/better-effect/effect/issues/717) |
 | FIB-022 | [`FiberMap.clear`](../migration/exports/effect/FiberMap.md#clear) | `tasks.abort(reason)` (aborts every child) | rename | 1 | interrupt became a cooperative AbortSignal abort (different semantics); platform verb | N-C09-02, DV-06 | keep |  |
 | FIB-023 | [`FiberMap.run`](../migration/exports/effect/FiberMap.md#run) | `tasks.run(key, op, { ifBusy: 'replace' \| 'skip' })` | same-name | 2 | same name and meaning | N-C09-02 | keep |  |
 | FIB-024 | [`FiberMap.size`](../migration/exports/effect/FiberMap.md#size) | `tasks.size` | same-name | 1 | same name and meaning; also Map.size | N-C09-02 | keep |  |

@@ -815,7 +815,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 735 | FiberMap | `get` | = | keep | same name and meaning |
 | 736 | FiberMap | `hasUnsafe` | `tasks.has(key)` | keep | one synchronous accessor |
 | 737 | FiberMap | `has` | = | keep | same name and meaning |
-| 738 | FiberMap | `remove` | none in spec (migration text: `tasks.abort(key, reason)`) | unclear | spec TaskMap has no per-key abort |
+| 738 | FiberMap | `remove` | `tasks.delete(key, reason?)` → `boolean`, synchronous | rename to delete(key, reason?) (decided Q67) | owner Q67: Map naming (`Map.prototype.delete`) |
 | 739 | FiberMap | `clear` | `tasks.abort(reason)` (aborts every child) | keep | interrupt became a cooperative AbortSignal abort (different semantics) |
 | 740 | FiberMap | `run` | = | keep | same name and meaning |
 | 741 | FiberMap | `size` | = | keep | same name and meaning |

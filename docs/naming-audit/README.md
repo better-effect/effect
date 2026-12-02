@@ -34,6 +34,7 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | Q64 | 2026-12-02 | Test helpers are `assertOk` / `assertFailure`. Follow-ups: rename `expectOk` / `expectFailure` in `@better-effect/test`; no alias. | 2 rows: TIM-031, TIM-032 |
 | Q65 | 2026-12-02 | Revert to Effect's `setTime` on the fake clock: `clock.setTime`. Follow-ups: rename `clock.set` → `clock.setTime` in `@better-effect/test`; no alias. | 1 row: TIM-027 |
 | Q66 | 2026-12-02 | The method that waits until a `taskMap` / `taskSlot` has no running tasks is `whenEmpty()`. It keeps the live "empty" meaning of Effect's `FiberMap.awaitEmpty`: it resolves the first moment zero tasks are running, including tasks spawned after the call. Platform precedent: `customElements.whenDefined()`. Rejected: `awaitEmpty` (double "await"), `settled` (a snapshot plus results, like `Promise.allSettled`), `untilEmpty` (no precedent), an `empty` getter, `wait`, `drain`. Follow-ups: rename `idle()` → `whenEmpty()` on `TaskMap` / `TaskSlot`, no alias (Q23), and update the docs and tests that use it: [#716](https://github.com/better-effect/effect/issues/716). | 2 rows: FIB-014, FIB-026 |
+| Q67 | 2026-12-02 | Effect's `FiberMap.remove` becomes `TaskMap.delete(key, reason?)`, named like `Map.prototype.delete`. It aborts the signal of the task under `key` with `reason` (the default reason when omitted) and returns `true` if the key existed, synchronously, not a promise. Rejected: `remove`, `abort(key, reason)`, a `delete` + `abort` pair, a promise-returning `delete`. Follow-ups: add `delete(key, reason?)` to `TaskMap` (spec, docs, tests), no alias (Q23): [#717](https://github.com/better-effect/effect/issues/717). | 1 row: FIB-021 |
 
 ## Scope and sources
 
@@ -58,8 +59,8 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | keep (decided by the owner)   | 16   |
 | revert-candidate              | 10   |
 | revert (decided by the owner) | 66   |
-| other owner decision          | 6    |
-| unclear                       | 13   |
+| other owner decision          | 7    |
+| unclear                       | 12   |
 | **total**                     | 1205 |
 
 | Kind         | Rows |
@@ -70,7 +71,7 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | merged       | 243  |
 | split        | 17   |
 
-Rule that justifies the name, for the 1102 rows that are not `same-name`: rule 1 (platform) 207, rule 2 (Effect name kept for the surviving API) 236, rule 3 (Rust) 96, rule 4 (new name with a reason) 553, none (unclear rows) 10. Of the 166 one-to-one renames, 98 are keep, 3 revert-candidate and 2 unclear. 3 of the 10 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
+Rule that justifies the name, for the 1102 rows that are not `same-name`: rule 1 (platform) 208, rule 2 (Effect name kept for the surviving API) 236, rule 3 (Rust) 96, rule 4 (new name with a reason) 553, none (unclear rows) 9. Of the 166 one-to-one renames, 98 are keep, 3 revert-candidate and 1 unclear. 3 of the 10 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
 
 ## Files
 
@@ -84,7 +85,7 @@ Rule that justifies the name, for the 1102 rows that are not `same-name`: rule 1
 | [queue-and-pubsub.md](queue-and-pubsub.md) | Queue, TxQueue, PubSub, TxPubSub | 99 | 93 | 6 | 0 | 0 | 0 | 0 |
 | [sync.md](sync.md) | Semaphores, latches, locks and refs | 93 | 92 | 1 | 0 | 0 | 0 | 0 |
 | [errors-and-results.md](errors-and-results.md) | Cause, Exit, Result and other error and data modules | 55 | 53 | 2 | 0 | 0 | 0 | 0 |
-| [fibers-and-resources.md](fibers-and-resources.md) | Fibers, scopes, resources and runtimes | 64 | 61 | 0 | 0 | 0 | 2 | 1 |
+| [fibers-and-resources.md](fibers-and-resources.md) | Fibers, scopes, resources and runtimes | 64 | 61 | 0 | 0 | 0 | 3 | 0 |
 | [layer-and-context.md](layer-and-context.md) | Layer, Context and Config | 37 | 37 | 0 | 0 | 0 | 0 | 0 |
 | [schedule.md](schedule.md) | Schedule, ExecutionPlan and RateLimiter | 33 | 30 | 1 | 0 | 2 | 0 | 0 |
 | [cache.md](cache.md) | Cache, ScopedCache, Request and RequestResolver | 46 | 43 | 0 | 0 | 1 | 0 | 2 |
@@ -122,12 +123,11 @@ Ordered by impact, then by file. The full list is the rows tagged **revert-candi
 - **Concurrency primitives**: `PubSub` → `topic` is decided by Q55 (keep). `Latch` → `gate` is decided by Q57 (keep). `Queue` → `channel` is decided by Q56 (keep).
 - **Small synonyms** (decided: `Schedule.jittered` → `jitter` keep by Q62; `RateLimiter` revert by Q63; test helpers `assertOk` / `assertFailure` by Q64; `clock.setTime` revert by Q65; `awaitEmpty` → `whenEmpty` by Q66). None left open.
 
-## Unclear rows: decisions needed (13)
+## Unclear rows: decisions needed (12)
 
 | ID | Effect export | better-effect today | Question |
 | --- | --- | --- | --- |
 | [MOD-030](effect-modules.md) | `index.ScopedCache` | `@better-effect/wire` `keyed` (leases, dispose on eviction) | same question as CAC-035: is `keyed` (an adjective, G8 V-35) the factory name? It also names the targets of LayerMap and RcMap |
-| [FIB-021](fibers-and-resources.md) | `FiberMap.remove` | none in spec (migration text: `tasks.abort(key, reason)`) | Add a per-key abort to TaskMap (spec: only `abort(reason)` for all) and choose its name: `abort(key, reason)` (platform verb) or keep `remove` |
 | [CAC-035](cache.md) | `ScopedCache.ScopedCache` | `Keyed` handle from `@better-effect/wire` `keyed(factory, options)` | owner: keep `keyed` (record a PC-103 exception), take V-35's `resourcePool`, or keep Effect's `scopedCache`? |
 | [CAC-036](cache.md) | `ScopedCache.make` | `keyed(factory, { idleTtl, capacity })` | same question as `ScopedCache`: the factory name |
 | [AI-030](ai-and-chat.md) | `LanguageModel.generateText` | `generate(options)` (merged with generateObject) | owner: keep `generate` (avoids shadowing the AI SDK `generateText` in the same file; reason not written) or revert to `generateText`? |
