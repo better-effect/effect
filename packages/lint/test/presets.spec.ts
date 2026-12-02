@@ -15,7 +15,17 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: strict raises every warn to error
   Scenario: typed contains only needs:types rows (empty today)
   Scenario: borrowed.repo contains the wildcard and type-import rules with their agent notes (catalogue kind borrowed)
-  Scenario: oxlint JSON presets parse and reference only rule ids that oxlint or the plugin provides (integration: `oxlint --print-config` style check through tools:lint-hosts fixtures)
+  Scenario: oxlint JSON presets parse and reference only rule ids that oxlint or the plugin provides (oxlint's own ids are read from its JSON rule list)
+  Scenario: exceptional: oxlint's rule list does not depend on who runs it
+    Given the environments of an AI agent shell (AI_AGENT=1), a person's shell (no agent or Actions variables) and GitHub Actions (GITHUB_ACTIONS=true)
+    When oxlint's rule list is read in each
+    Then the three lists are equal and hold the core rule no-empty
+  Scenario: exceptional: a rule-list command that could not start, was stopped or exited non-zero is never trusted
+    Given a run of the rule-list command that could not start, one stopped by SIGTERM, and one that printed a valid list but exited with status 2
+    Then reading each fails with "could not start", "was stopped by signal SIGTERM" or "exited with status 2" and the command
+  Scenario: an empty or unreadable oxlint rule list fails with a message naming the command (invalid)
+    Given a clean run whose output is missing, blank, not JSON, an empty array, or an array without a rule object
+    Then reading it fails with "printed nothing", "did not print JSON" or "listed no rules" and the command
   Scenario: exceptional: a catalogue row naming an unknown preset fails buildPresets with a message naming the row
 
   Added scenarios (same feature, our words):
@@ -80,6 +90,15 @@ const PRESET_NAMES: readonly PluginPresetName[] = [
 ];
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
+/** Variables by which a tool tells an agent shell or GitHub Actions from a person's shell. */
+const AGENT_ENV_KEYS: readonly string[] = [
+  'AI_AGENT',
+  'CLAUDECODE',
+  'CLAUDE_CODE_ENTRYPOINT',
+  'GITHUB_ACTIONS',
+];
+/** Time for the case that runs oxlint three times; the default is too tight for a slow runner. */
+const OXLINT_LIST_TIMEOUT_MS = 30_000;
 
 function fullId(id: string): string {
   return `${PLUGIN_PREFIX}/${id}`;
@@ -114,10 +133,11 @@ function oxlintJson(name: string): {
   return { jsPlugins, rules: { ...ruleMap } };
 }
 
-function oxlintBuiltinIds(): ReadonlySet<string> {
+function oxlintBuiltinIds(env: NodeJS.ProcessEnv = process.env): ReadonlySet<string> {
   const run = spawnSync('pnpm', ['oxlint', '--rules'], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
+    env,
   });
   const ids = new Set<string>();
   for (const line of run.stdout.split('\n')) {
@@ -226,6 +246,22 @@ describe('[presets] generated presets', () => {
         expect(ours.has(id) || builtins.has(id), `${name}: ${id}`).toBe(true);
     }
   });
+
+  it(
+    "[presets] exceptional: oxlint's rule list does not depend on who runs it",
+    () => {
+      const person: NodeJS.ProcessEnv = Object.fromEntries(
+        Object.entries(process.env).filter(([key]) => !AGENT_ENV_KEYS.includes(key)),
+      );
+      const idsIn = (env: NodeJS.ProcessEnv): readonly string[] =>
+        sorted([...oxlintBuiltinIds(env)]);
+      const agent = idsIn({ ...person, AI_AGENT: '1' });
+      expect(agent).toContain('no-empty');
+      expect(idsIn(person)).toEqual(agent);
+      expect(idsIn({ ...person, GITHUB_ACTIONS: 'true' })).toEqual(agent);
+    },
+    OXLINT_LIST_TIMEOUT_MS,
+  );
 
   it('[presets] oxlint JSON presets equal the generated presets (no drift)', () => {
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
