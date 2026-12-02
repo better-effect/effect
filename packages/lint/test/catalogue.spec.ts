@@ -390,6 +390,8 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-empty': 'lint-and-tooling-plan §4.1',
   'no-catch-all-in-op': 'lint-and-tooling-plan §3.2 #40',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
+  'suggest-extract': 'lint-and-tooling-plan §3.2 #46',
+  'no-raw-throwing-call': 'lint-and-tooling-plan §3.2 #49',
   'no-unsafe-transient': 'lint-and-tooling-plan §3.2 #48',
   'unwrap-at-edges': 'lint-and-tooling-plan §3.2c #57',
   'no-underscore-tag': 'lint-and-tooling-plan §3.2c #58',
@@ -751,6 +753,12 @@ const MESSAGE_CONTRACTS: MessageTable = {
       'Add `abandonAfter` with the suggested milliseconds to the scope options',
     ],
   },
+  'no-raw-throwing-call': {
+    rawThrowingCall: [
+      'A third-party call inside an op does not go through an airlock, so its errors arrive untyped',
+      "Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
+    ],
+  },
   'suggest-extract': {
     repeatedPolicy: [
       'The wrapper combination `{{combination}}` appears {{count}} times',
@@ -758,7 +766,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
     ],
     repeatedRawCall: [
       'The library call `{{callee}}` appears {{count}} times outside an airlock',
-      'create an airlock for the library in `airlocks/` and call that',
+      'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock',
     ],
   },
   'no-duplicate-error-name': {
