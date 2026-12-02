@@ -6,7 +6,7 @@ Task T-942 (lint backlog batch C, REPLAN-lint-backlog-2026-11-30). Catalogue row
 An op says what it needs through its deps, so the compiler can check that a caller provides them and a test can swap them. An op that reads a client built at module level, `process.env` or `console` has a dependency the compiler cannot see. The rule finds those reads inside op bodies.
 
 Rule contract:
-- Message `ambientDep` (report): "An op reads `{{name}}`, a global or module-level singleton, instead of its deps, so the compiler cannot see the dependency. Fix: add it to the deps of the op and read it from `deps`."
+- Message `ambientDep` (report): "An op reads `{{name}}`, a global or module-level singleton, instead of its deps, so the compiler cannot see the dependency. Fix: add it to the app's `deps.ts` and to the op's declared deps and read it from `deps`."
 - Options: `allow: string[]` (default `DEFAULT_ALLOW = []`): names that may be read; `globals: string[]` (default `DEFAULT_GLOBALS = ['process', 'console']`): global names that count as ambient. A given list replaces the default. Schema: an object with the optional properties `allow` and `globals`, arrays of non-empty strings, no other properties.
 - Scope: the body function of `op(...)(body)` with `op` imported from `@better-effect/core` (alias aware), including functions nested in it. Airlock callbacks are not judged (an airlock is where raw library values legitimately live).
 - Each read of one of these, reported on the identifier (`{{name}}` is its text), covering the identifier:

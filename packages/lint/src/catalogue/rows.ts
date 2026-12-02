@@ -1287,10 +1287,11 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     needs: 'syntax-subset',
     fix: 'none',
     letter: 'R',
+    docRow: 'lint-and-tooling-plan §3.2 #32',
     messages: {
       ambientDep: [
         'An op reads `{{name}}`, a global or module-level singleton, instead of its deps, so the compiler cannot see the dependency',
-        'add it to the deps of the op and read it from `deps`',
+        "add it to the app's `deps.ts` and to the op's declared deps and read it from `deps`",
       ],
     },
     status: 'built',
