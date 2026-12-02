@@ -92,7 +92,7 @@ Merged 30 Nov 2026 (evening): the base glossary of 28 Nov and every entry of "G4
 
 ## Vocabulary
 
-Added 2 Dec 2026 on the owner's request, from owner decisions Q23, Q51–Q73e and the naming rule (PR #705). One meaning per word, as in the rule at the top of this file.
+Added 2 Dec 2026 on the owner's request, from owner decisions Q23, Q51–Q74 and the naming rule (PR #705). One meaning per word, as in the rule at the top of this file. Repo copy: PR #727.
 
 ### Error words (Q73a)
 
@@ -103,9 +103,9 @@ Each word keeps the meaning it has in the platform or in the language it comes f
 | `name` | Which error class it is (`Error.name`). Errors are told apart by `name`. | `'NotFound'`, `'DnsError'` | a category or a code |
 | `code` | A raw identifier from an outside system, kept exactly as received. | `'ENOENT'`, JSON-RPC `-32602`, an HTTP provider's code | a category we invent |
 | `kind` | A portable category we define, and map raw codes into (like Rust `io::ErrorKind`). Also the tag of a data union. | `kind: IoErrorKind` | a raw value from outside |
-| `reason` | Why something was aborted or rejected, as in `AbortSignal.reason` and a promise rejection reason. | `controller.abort(reason)` | a category field |
+| `reason` | Why something was aborted or rejected, as in `AbortSignal.reason`, a promise rejection reason, or a WebSocket close reason. | `controller.abort(reason)` | a category field |
 | `cause` | The underlying error (`Error.cause`). | `new Error('read failed', { cause: err })` | a category or a message |
-| failure, `XxxFailure` | An expected error, the one `fail()` returns. `XxxFailure` names a union of expected error classes. | `type DatagramSocketFailure = DatagramSocketReadError \| DatagramSocketWriteError` | an unexpected error (that is a defect) |
+| failure, `XxxFailure` | An expected error, the one `fail()` returns. `XxxFailure` names a union of expected error classes, never a single class. | `type DatagramSocketFailure = DatagramSocketReadError \| DatagramSocketWriteError` | an unexpected error (that is a defect) |
 | `toXxxFailure`, `toXxxError` | A classifier: turns a raw thrown value into our failure union or error class. | `toGeolocationFailure`, `toDnsError` | — |
 
 Result words: an op run ends in one of four outcomes, `ok | failure | defect | aborted`. `ok` is success. `failure` is an expected error. `defect` is an unexpected thrown error. `aborted` means the signal stopped the run.
@@ -117,13 +117,13 @@ Examples:
 
 ### Naming rule (PR #705)
 
-Use the platform or JS name first. Else use Effect's name, if a JS developer reads it correctly and the meaning is the same. Else use Rust's name. A new name needs a written reason.
+Use the platform or JS name first. Else use Effect's name, if a JS developer reads it correctly and the meaning is the same. Else use Rust's name. A new name needs a written reason. Never shadow a platform global (`Storage`, `Algorithm`).
 
 No aliases before v1 (Q23): a rename replaces the old name.
 
 ### Decided names from the naming audit
 
-In progress: audit #674 is open, and this list may lag behind its README "Owner decisions" table.
+In progress: audit #674 is open; its README "Owner decisions" table is the source.
 
 | Effect name | Ours | Decision |
 |---|---|---|
@@ -152,6 +152,7 @@ In progress: audit #674 is open, and this list may lag behind its README "Owner 
 | datagram socket error union | `DatagramSocketFailure` (was `UdpFailure`) | Q73c |
 | geolocation errors | `GeolocationFailure`, `toGeolocationFailure` (were `GeoFailure`, `toGeoFailure`) | Q73d |
 | DNS errors | `DnsError`, `toDnsError`, with `kind: DnsErrorKind` plus the raw `code` (were `DnsFailed`, `toDnsFailed`) | Q73e |
+| `Jwk.AsymmetricAlgorithm`, `Jwk.Algorithm`, `Jwt.RegisteredClaims`, workload identity `Options` | `AsymmetricAlgorithm`, `JwsAlgorithm` (not `Algorithm`: DOM global), `RegisteredClaims`, `WorkloadIdentityOptions` (were `SigAlg`, `Alg`, `Registered`, `Wif`) | Q74 |
 
 ## Best practices and caveats (to discuss)
 
