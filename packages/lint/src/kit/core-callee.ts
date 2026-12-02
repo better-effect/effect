@@ -10,7 +10,10 @@ export type CoreCallee = (callee: unknown) => string | undefined;
 type DefinitionOf = { readonly type?: unknown };
 
 /** The nearest variable of that name visible from `scope`; a global has none, or one without definitions. */
-export function lookupVariable(scope: Scope | null, name: string): Scope['variables'][number] | undefined {
+export function lookupVariable(
+  scope: Scope | null,
+  name: string,
+): Scope['variables'][number] | undefined {
   let current = scope;
   while (current !== null) {
     const variable = current.set.get(name);

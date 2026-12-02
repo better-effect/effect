@@ -1,4 +1,4 @@
-import type { Node } from '@oxlint/plugins';
+import type { Node, SourceCode } from '@oxlint/plugins';
 import { messagesOf } from '../catalogue.ts';
 import { asNode, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -30,7 +30,9 @@ export const noGenericErrorRule: YagniRule = defineYagniRule({
     const isGlobalError = (callee: unknown): callee is NodeRecord => {
       if (!isRecord(callee) || callee['type'] !== 'Identifier') return false;
       if (callee['name'] !== GENERIC_ERROR_NAME) return false;
-      const scope = context.sourceCode.getScope(asNode(callee));
+      const scope = context.sourceCode.getScope(
+        asNode(callee) as Parameters<SourceCode['getScope']>[0],
+      );
       const variable = lookupVariable(scope, GENERIC_ERROR_NAME);
       return variable === undefined || variable.defs.length === 0;
     };
