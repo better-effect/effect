@@ -21,7 +21,7 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Added scenarios (same feature, our words):
   Scenario: the plugin object carries meta, rules, flat configs and the borrowed lists
     Given the exported plugin
-    Then meta has a name and a version, rules equal the registered rules plus the deprecated aliases of RULE_ALIASES and RULE_REMOVALS
+    Then meta has a name and a version, rules equal the registered rules plus the deprecated aliases of RULE_ALIASES
     And configs has the four presets, each a non-empty array of flat-config objects for the non-typed presets, registering the plugin under its prefix
   Scenario: presets are generated from the rows given to buildPresets
     Given a catalogue of two built rows and one backlog row
@@ -67,7 +67,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import type { CatalogueRow } from '../src/catalogue.ts';
-import { RULE_ALIASES, RULE_REMOVALS } from '../src/kit/rule-aliases.ts';
+import { RULE_ALIASES } from '../src/kit/rule-aliases.ts';
 import { rules } from '../src/rules/index.ts';
 import { PLUGIN_PREFIX, borrowed, buildPresets, configs, plugin, presets } from '../src/presets.ts';
 import type { BorrowedRule, PluginPresetName, PresetRules } from '../src/presets.ts';
@@ -270,7 +270,7 @@ describe('[presets] generated presets', () => {
     expect(plugin.meta.name.length).toBeGreaterThan(0);
     expect(plugin.meta.version).toMatch(/^\d+\.\d+\.\d+/);
     expect(Object.keys(plugin.rules).sort()).toEqual(
-      [...Object.keys(rules), ...Object.keys(RULE_ALIASES), ...Object.keys(RULE_REMOVALS)].sort(),
+      [...Object.keys(rules), ...Object.keys(RULE_ALIASES)].sort(),
     );
     expect(plugin.borrowed).toBe(borrowed);
     for (const name of PRESET_NAMES) {
@@ -639,7 +639,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     const built = CATALOGUE.filter((r) => r.status === 'built' && r.kind !== 'borrowed').map(
       (r) => r.id,
     );
-    // The removed rule `no-empty-catch` is a deprecated stand-in from RULE_REMOVALS (DL-85), not in `rules`.
+    // The removed rule `no-empty-catch` has no stand-in (Q23) and is not in `rules`.
     expect(Object.keys(rules)).not.toContain('no-empty-catch');
     expect(sorted(Object.keys(rules))).toEqual(sorted(built));
     expect(built).toHaveLength(Object.keys(rules).length);

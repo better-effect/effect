@@ -35,7 +35,7 @@ Feature: public entry of @better-effect/lint
 
   Scenario: RuleName is the union of the registered rule names
     Given the rule names listed in the spec as a record keyed by RuleName
-    Then the registered rules of the plugin have exactly those names plus the deprecated aliases of RULE_ALIASES and RULE_REMOVALS
+    Then the registered rules of the plugin have exactly those names plus the deprecated aliases of RULE_ALIASES
 
 Unit tests are generated from this BDD description.
 */
@@ -43,7 +43,6 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from '@rstest/core';
 import type { RuleName } from '../src/index.ts';
 import plugin, { RULE_ALIASES } from '../src/index.ts';
-import { RULE_REMOVALS } from '../src/kit/rule-aliases.ts';
 import { MAPPING as TABLE } from '../src/mapping.ts';
 
 const ENTRY = '../src/index.ts';
@@ -226,11 +225,7 @@ describe('lint public entry', () => {
 
   it('[names] RuleName is the union of the registered rule names', () => {
     expect(Object.keys(plugin.rules).sort()).toEqual(
-      [
-        ...Object.keys(REGISTERED),
-        ...Object.keys(RULE_ALIASES),
-        ...Object.keys(RULE_REMOVALS),
-      ].sort(),
+      [...Object.keys(REGISTERED), ...Object.keys(RULE_ALIASES)].sort(),
     );
   });
 });

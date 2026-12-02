@@ -3,8 +3,7 @@ import { CATALOGUE, presetMembers } from './catalogue.ts';
 import type { CatalogueRow, PresetName } from './catalogue.ts';
 import type { YagniRule } from './kit/create-rule.ts';
 import { aliasRule } from './kit/alias-rule.ts';
-import { removedRule } from './kit/removed-rule.ts';
-import { RULE_ALIASES, RULE_REMOVALS } from './kit/rule-aliases.ts';
+import { RULE_ALIASES } from './kit/rule-aliases.ts';
 import { duplicateErrorNameRuleOver } from './rules/no-duplicate-error-name.ts';
 import { rules } from './rules/index.ts';
 
@@ -208,15 +207,9 @@ for (const [oldName, newName] of Object.entries(RULE_ALIASES)) {
   aliases[oldName] = aliasRule(oldName, newName, PLUGIN_PREFIX, target);
 }
 
-const removals: Record<string, YagniRule> = {};
-for (const [oldName, { replacement, fix }] of Object.entries(RULE_REMOVALS)) {
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- removed rules are compat pieces (DL-66)
-  removals[oldName] = removedRule(oldName, replacement, { fix });
-}
-
 const base = eslintCompatPlugin({
   meta: { name: PLUGIN_PREFIX },
-  rules: { ...rules, ...aliases, ...removals },
+  rules: { ...rules, ...aliases },
 });
 
 /**
