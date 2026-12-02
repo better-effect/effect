@@ -1508,6 +1508,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
   plan({
     id: 'suggest-extract',
+    docRow: 'lint-and-tooling-plan §3.2 #46',
     goal: 'Repeated policies are named (QG-11)',
     severity: 'warn',
     needs: 'syntax-subset',
@@ -1521,7 +1522,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
       ],
       repeatedRawCall: [
         'The library call `{{callee}}` appears {{count}} times outside an airlock',
-        'create an airlock for the library in `airlocks/` and call that',
+        'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock',
       ],
     },
     status: 'built',
@@ -1564,6 +1565,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
   plan({
     id: 'no-raw-throwing-call',
+    docRow: 'lint-and-tooling-plan §3.2 #49',
     goal: 'Third-party calls go through an airlock (G1)',
     severity: 'warn',
     needs: 'syntax-subset',
@@ -1573,7 +1575,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     messages: {
       rawThrowingCall: [
         'A third-party call inside an op does not go through an airlock, so its errors arrive untyped',
-        "Wrap it with the library's airlock, or create `airlocks/<lib>.ts`",
+        "Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
       ],
     },
   }),
