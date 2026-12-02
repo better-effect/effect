@@ -4,7 +4,7 @@
 
 ## The naming rule
 
-Owner decision, 2 Dec 2026 (recorded in `AGENTS.md` section 2). A public better-effect name is chosen in this order:
+Owner decision, 2 Dec 2026 (added to `AGENTS.md` section 2 by #705). A public better-effect name is chosen in this order:
 
 1. The platform or JS standard name, when the concept is the same.
 2. Else Effect's name, when a JS developer without an FP background reads it correctly and the meaning is the same. Keeping it helps migration.
