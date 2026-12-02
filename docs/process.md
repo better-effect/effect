@@ -24,9 +24,10 @@ Work is split into eight activities. Any session can take an activity when it is
 | RED         | `red.md`         | BDD text, failing spec, RED commit, draft PR         | `claude-sonnet-5-5` (Claude) | 2                 |
 | RED review  | `red-review.md`  | RED verdict, the frozen RED sha                      | `gpt-6.2-sol` (OpenAI)       | 1                 |
 | GREEN       | `green.md`       | implementation commits, fixes for review findings    | `claude-sonnet-5-5` (Claude) | 2                 |
-| Code review | `code-review.md` | code verdict, `review/verdict` status, queue entry   | `gemini-4-hydrogen` (Google) | 1                 |
+| Code review | `code-review.md` | code verdict, `review/verdict` status, queue entry   | `gpt-6.2-sol` (OpenAI)       | 1                 |
 
 - The reviewer of an artifact is always a model from a different vendor than its author. The supervisor may change any model in the table, but never breaks this rule.
+- Codex (`gpt-6.2-sol`, OpenAI) is the permanent code reviewer; the team no longer uses Gemini (owner decision Q3, 2 Dec 2026).
 - Every runbook has the same five parts: Trigger, Pick and claim, Steps, Done, Handoff.
 - A delegated T3 session receives only its prompt. That is why each runbook is complete on its own and a brief is one line: the activity, the worker id, and "read `AGENTS.md` and `docs/agent-guide/runbooks/<activity>.md`".
 - Start small. Multi-agent runs cost many times the tokens of one session. The supervisor recommends another worker only for a stage where issues pile up.
