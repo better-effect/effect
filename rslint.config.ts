@@ -23,6 +23,10 @@ export default defineConfig([
       ],
       'import/consistent-type-specifier-style': ['error', 'prefer-top-level'],
       'import/no-namespace': 'error',
+      // QG-02.2 (DL-20): no string evaluation in our source, lint plan §3.4.
+      'no-eval': 'error',
+      'no-new-func': 'error',
+      '@typescript-eslint/no-implied-eval': 'error',
       'no-restricted-syntax': [
         'error',
         {
