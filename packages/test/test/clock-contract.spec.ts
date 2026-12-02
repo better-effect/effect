@@ -59,12 +59,19 @@ Scenario: a zero sleep aborted before its timer turn rejects with the reason
   When one host timer turn follows
   Then the sleep rejects with exactly R and does not resolve
 
+@EA-06 @PC-053
+Scenario: a sleep that rejects with the text 'resolved' is not seen as resolved
+  Given the observer the suite puts on each sleep, judged on its own, so this scenario runs once and with no implementation
+  When it observes one sleep that resolves and one that rejects with the text `resolved`
+  Then it reports different outcomes for the two
+
 Unit tests are generated from this BDD description.
 */
+import { describe, expect, it } from '@rstest/core';
 import { fakeClock } from '../src/fake-clock.ts';
 import type { FakeClock } from '../src/fake-clock.ts';
 import { flush } from './support/async.ts';
-import { clockContract } from './support/clock-contract.ts';
+import { clockContract, observe } from './support/clock-contract.ts';
 
 function realWait(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -90,4 +97,12 @@ clockContract({
   },
   pass: (ms) => current.advance(ms),
   idle: flush,
+});
+
+describe('clock contract observer', () => {
+  it("[clock-contract:observer] a sleep that rejects with the text 'resolved' is not seen as resolved", async () => {
+    const resolving = observe(Promise.resolve());
+    const rejecting = observe(fakeClock().sleep(1, { signal: AbortSignal.abort('resolved') }));
+    expect(await rejecting.outcome).not.toEqual(await resolving.outcome);
+  });
 });

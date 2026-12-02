@@ -58,4 +58,10 @@ Scenario: a zero sleep aborted before its timer turn rejects with the reason
   When one host timer turn follows
   Then the sleep rejects with exactly R and does not resolve
 
+@EA-06 @PC-053
+Scenario: a sleep that rejects with the text 'resolved' is not seen as resolved
+  Given the observer the suite puts on each sleep, judged on its own, so this scenario runs once and with no implementation
+  When it observes one sleep that resolves and one that rejects with the text `resolved`
+  Then it reports different outcomes for the two
+
 Unit tests are generated from this BDD description.
