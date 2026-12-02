@@ -51,8 +51,6 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
   function sleep(ms: number, sleepOptions?: SleepOptions): Promise<void> {
     const signal = sleepOptions?.signal;
     if (signal?.aborted === true) return Promise.reject(signal.reason);
-    if (Number.isNaN(ms) || ms < 0)
-      return Promise.reject(new RangeError(`sleep: invalid duration ${String(ms)}`));
     return new Promise<void>((resolve, reject) => {
       let release: () => void = () => {};
       const onAbort = (): void => {
@@ -63,8 +61,9 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
         signal?.removeEventListener('abort', onAbort);
         resolve();
       };
-      if (real) {
-        const handle = setTimeout(finish, ms);
+      // Q5b, DL-66: like setTimeout, a duration of 0, below 0 or NaN waits one host timer turn, never a virtual move.
+      if (real || !(ms > 0)) {
+        const handle = setTimeout(finish, ms > 0 ? ms : 0);
         release = () => {
           clearTimeout(handle);
         };
