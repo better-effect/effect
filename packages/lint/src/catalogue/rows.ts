@@ -1704,6 +1704,22 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
+    id: 'no-runtime-sniffing',
+    goal: 'Our library source detects platform features by presence, never by runtime name or version (PC-011)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'I',
+    docRow: 'G8-platform-conventions PC-011',
+    messages: {
+      runtimeSniffing: [
+        '`{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do',
+        "check for the feature itself, for example `typeof Uint8Array.fromBase64 === 'function'`, or import the entry point that provides it",
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
     id: 'race-semantics',
     goal: 'Every `race` is confirmed as first-to-settle (⚑ LB-01, DV-11)',
     severity: 'warn',
