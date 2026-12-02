@@ -73,7 +73,7 @@ All agents may share one GitHub account, so an assignee or a comment cannot be a
 One issue runs through these steps. Each author step is followed by a review from another vendor.
 
 1. **Sync** keeps `docs/architecture` equal to Drive and tells the planner which issues a changed doc touches.
-2. **Planning** fills the issue template: acceptance criteria as Given/When/Then, the list of every file the PR will touch with a 5W1H block per file, the G8 rows that apply and how, the review focus. It splits anything above 400 changed lines into more issues.
+2. **Planning** fills the issue template: acceptance criteria as Given/When/Then, the list of every file the PR will touch with a 5W1H block per file, the G8 rows that apply and how, the review focus. It aims for at most 1000 changed lines per PR (hard limit 2000, generated code excluded) and splits into more issues only above 2000 or when there is more than one concern.
 3. **Plan review** checks the plan against the Drive mirror and G8: criteria testable, file list complete, rows complete, one concern, dependencies named.
 4. **RED** writes the BDD text and the failing spec (table below), commits `test(<pkg>): <module> red`, opens the draft PR.
 5. **RED review** checks that the tests state the acceptance criteria and nothing else, fail for the right reason, and cover valid, invalid and exceptional paths. On approval it writes `RED-SHA: <sha>` into the PR body. From then on the frozen paths are locked.

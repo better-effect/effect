@@ -18,7 +18,7 @@ Check, in this order, and stop collecting after ten findings:
 2. **Criteria.** Given/When/Then, testable, cover valid, invalid and exceptional paths, include unchanged callers.
 3. **File list.** Complete for the criteria; the plan lists every file with a full 5W1H block, including non-`src` files (`tools/scripts/**`, root configs, `package.json`, `project.json`, `.github/**`, docs); RED files and GREEN files are separate; nothing under `docs/architecture/**`.
 4. **Standards.** Open G8 and look for rows the plan missed for the surfaces it touches. A missed mandatory row is a finding.
-5. **Shape.** One concern, at most 400 changed lines, dependencies named and not circular, risk paths labelled `risk-path`.
+5. **Shape.** One concern, aim for at most 1000 changed lines and never more than the hard limit of 2000 (generated code excluded; a split is needed only above 2000 or for a second concern), dependencies named and not circular, risk paths labelled `risk-path`.
 
 Write each finding with the section of the issue, the row or doc it breaks, and a 5W1H fix.
 

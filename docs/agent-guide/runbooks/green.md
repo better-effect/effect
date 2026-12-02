@@ -29,7 +29,7 @@ Claim `claim/green-<n>`. If the claim fails, take the next issue; do not wait fo
 
 ## Done
 
-All spec cases pass, the preflight is green, no frozen path differs from `RED-SHA`, the PR is within 400 changed lines, every finding has an answer.
+All spec cases pass, the preflight is green, no frozen path differs from `RED-SHA`, the PR is within the hard limit of 2000 changed lines (aim for at most 1000, generated code excluded), every finding has an answer.
 
 ## Handoff
 
