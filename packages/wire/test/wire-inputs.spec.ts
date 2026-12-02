@@ -1,0 +1,396 @@
+/*
+# Feature: wire/wire-inputs (packages/wire, src/wire.ts)
+
+@wire @EA-11 @PC-050 @DL-102
+Feature: wire/wire-inputs
+  As an author of a factory map
+  I want a bad map refused by the compiler where its wiring is used, naming the bad keys
+  So that a missing or mistyped dep never reaches a run
+
+  Background: how it is checked
+    Given two consumer files, accepted.ts and refused.ts, that import the public entry of the package
+    And each is compiled by `tsc` with the strict flags of the repository, from a scratch folder inside the test folder
+    And every refused use stands on its own line of refused.ts, ending in the marker comment `// refuse:<id>`
+    And `Db` is an object with a `query(sql)` method that returns a number
+
+  Scenario: a sound map and its exported check types compile clean
+    Given accepted.ts wires `db` and a `users` factory that declares it reads `db`, and runs the wiring
+    And it wires a returned op that needs `clock` together with a `clock` factory, and runs the wiring
+    And it types a whole map with `satisfies Factories<AppDeps>`, where `users` reads `db` with no annotation of its own
+    And it checks that `WireInputError<'users'>` has exactly one key, the sentence "wire: these factories read a missing dep, a dep of the wrong type, or the reserved key 'background'", holding `'users'`
+    And it checks that `InputOf` of a factory reading `{ db: Db }` is `{ db: Db }`, and that `BadInputs` of a map holding only that factory under `users` is `'users'`
+    And it names `FactoryRecord` and `WireResult` in an exported type
+    When it is compiled
+    Then it has no diagnostics
+
+  Scenario: a factory that reads a missing dep is refused where the wiring is used
+    Given refused.ts wires a `users` factory that reads `db`, with no `db` key
+    When it is compiled
+    Then the `wire` call line has no diagnostic
+    And the line that reads `.deps` of that result has exactly one TS2339 naming `WireInputError<"users">`
+
+  Scenario: a factory that reads a dep of the wrong type is refused
+    Given refused.ts wires `db` as a number and a `users` factory that reads `db` as a `Db`
+    When it is compiled
+    Then the line that reads `.deps` has exactly one TS2339 naming `WireInputError<"users">`
+
+  Scenario: the reserved key background is refused
+    Given refused.ts wires a factory under the key `background`
+    When it is compiled
+    Then the line that reads `.deps` has exactly one TS2339 naming `WireInputError<"background">`
+
+  Scenario: every bad key is named
+    Given refused.ts wires `users` and `orders` factories that both read `db`, with no `db` key
+    When it is compiled
+    Then the line that reads `.deps` has exactly one TS2339 naming `WireInputError` with both `"users"` and `"orders"`, in either order
+
+  Scenario: a returned op that needs a missing dep is refused where the wiring is used
+    Given refused.ts wires a `client` factory that returns an op needing `clock`, with no `clock` key
+    When it is compiled
+    Then the `wire` call line has no diagnostic
+    And the line that reads `.deps` has exactly one TS2339 naming `WireInputError<"client">`
+
+  Scenario: the retired helper names are not exported
+    Given refused.ts imports the types `AnyFactory` and `CheckedFactories` and uses both in an exported type
+    When it is compiled
+    Then each of the two import lines has exactly one diagnostic, TS2305 or TS2724, naming that type
+
+  Scenario: only the marked uses are refused, every diagnostic is in the refused file, and the compiler ran
+    When both files are compiled
+    Then `tsc` exits with 0 for accepted.ts and with a non-zero number for refused.ts, with an empty error stream both times
+    And accepted.ts has no diagnostic
+    And every diagnostic of the refused compile is in refused.ts, on a marked line
+    And neither compile prints an error without a file location or any other unrecognised line
+
+  Scenario: [regression] an unannotated dependency read is refused on the read
+    Given refused.ts wires `db` and a `users` factory that reads `deps.db`, with no annotation on `deps` and no contextual map type
+    When it is compiled
+    Then the read line has exactly one diagnostic, in refused.ts, TS2339 saying that property `db` does not exist on type `never`
+    And the `wire` call line has no diagnostic
+
+  Scenario: [regression] a map typed with satisfies Factories<D> wires and runs
+    Given a `db` factory that returns one object and a `users` factory that reads it, typed with `satisfies Factories<AppDeps>`
+    When the wiring is run
+    Then the result is ok, `db` is that same object and `users` is 1
+
+Unit tests are generated from this BDD description.
+*/
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from '@rstest/core';
+import { run } from '@better-effect/core';
+import { wire } from '../src/index.ts';
+import type { Factories } from '../src/index.ts';
+import { valueOf } from './support/outcomes.ts';
+
+const TEST_DIR = fileURLToPath(new URL('.', import.meta.url));
+const TSC_PATH = join(TEST_DIR, '..', '..', '..', 'node_modules', 'typescript', 'lib', 'tsc.js');
+const COMPILE_TIMEOUT_MS = 120_000;
+const ACCEPTED_NAME = 'accepted.ts';
+const REFUSED_NAME = 'refused.ts';
+const SENTENCE =
+  "wire: these factories read a missing dep, a dep of the wrong type, or the reserved key 'background'";
+
+const ACCEPTED_SOURCE = `import { op, run } from '@better-effect/core';
+import { wire } from '../../src/index.ts';
+import type { BadInputs, Factories, FactoryRecord, InputOf } from '../../src/index.ts';
+import type { WireInputError, WireResult } from '../../src/index.ts';
+import { expectMutual } from '../support/types.ts';
+
+interface Db {
+  query(sql: string): number;
+}
+const app = wire({ db: (): Db => ({ query: () => 1 }), users: (deps: { db: Db }) => deps.db.query('x') });
+export const built = run(app.deps);
+
+const needsClock = op<{ deps: { clock: number } }>('needsClock')((ctx) => Promise.resolve(ctx.deps.clock));
+const complete = wire({ clock: () => 7, client: () => needsClock });
+export const builtComplete = run(complete.deps);
+
+interface AppDeps {
+  readonly db: Db;
+  readonly users: number;
+}
+const typed = wire({ db: (): Db => ({ query: () => 1 }), users: (deps) => deps.db.query('x') } satisfies Factories<AppDeps>);
+export const builtTyped = run(typed.deps);
+
+type Sentence = "${SENTENCE}";
+expectMutual<keyof WireInputError<'users'>, Sentence>();
+expectMutual<WireInputError<'users'>[Sentence], 'users'>();
+expectMutual<InputOf<(deps: { db: Db }) => number>, { db: Db }>();
+expectMutual<BadInputs<{ users: (deps: { db: Db }) => number }>, 'users'>();
+export type Named = [FactoryRecord, WireResult<{ a: () => number }>];
+`;
+
+const REFUSED_SOURCE = `import { op } from '@better-effect/core';
+import { wire } from '../../src/index.ts';
+import type { AnyFactory } from '../../src/index.ts'; // refuse:retired-any
+import type { CheckedFactories } from '../../src/index.ts'; // refuse:retired-checked
+export type Retired = [AnyFactory, CheckedFactories<object>];
+
+interface Db {
+  query(sql: string): number;
+}
+const missing = wire({ users: (deps: { db: Db }) => deps.db.query('x') });
+export const m = missing.deps; // refuse:missing
+
+const wrong = wire({ db: () => 5, users: (deps: { db: Db }) => deps.db.query('x') });
+export const w = wrong.deps; // refuse:wrong
+
+const reserved = wire({ background: () => 1 });
+export const b = reserved.deps; // refuse:background
+
+const two = wire({ users: (deps: { db: Db }) => deps.db.query('u'), orders: (deps: { db: Db }) => deps.db.query('o') });
+export const t = two.deps; // refuse:two
+
+const needsClock = op<{ deps: { clock: number } }>('needsClock')((ctx) => Promise.resolve(ctx.deps.clock));
+const noClock = wire({ client: () => needsClock });
+export const o = noClock.deps; // refuse:op
+
+export const untyped = wire({
+  db: (): Db => ({ query: () => 1 }),
+  users: (deps) => deps.db, // refuse:unannotated
+});
+`;
+
+interface Diagnostic {
+  readonly file: string;
+  readonly line: number;
+  readonly code: string;
+  readonly message: string;
+}
+
+interface Compiled {
+  readonly status: number | null;
+  readonly stderr: string;
+  readonly diagnostics: readonly Diagnostic[];
+  readonly unlocated: readonly string[];
+}
+
+function parseLocated(text: string): Diagnostic | undefined {
+  const match = /^(.+?)\((\d+),\d+\): error (TS\d+): (.*)$/.exec(text);
+  if (match === null) return undefined;
+  const [, file = '', line = '', code = '', message = ''] = match;
+  return { file, line: Number(line), code, message };
+}
+
+/** Every non-empty line ends up in a diagnostic or in `unlocated`, so nothing the compiler says is dropped. */
+function parseOutput(output: string): Pick<Compiled, 'diagnostics' | 'unlocated'> {
+  const diagnostics: Diagnostic[] = [];
+  const unlocated: string[] = [];
+  let open = false;
+  for (const text of output.split('\n').filter((line) => line.trim() !== '')) {
+    const located = parseLocated(text);
+    const previous = diagnostics.at(-1);
+    if (located !== undefined) {
+      diagnostics.push(located);
+      open = true;
+    } else if (open && previous !== undefined && /^\s/.test(text)) {
+      diagnostics[diagnostics.length - 1] = {
+        ...previous,
+        message: `${previous.message}\n${text}`,
+      };
+    } else {
+      unlocated.push(text);
+      open = false;
+    }
+  }
+  return { diagnostics, unlocated };
+}
+
+/** Compiles one source text as a file of a scratch folder inside the test folder (hidden from the project globs). */
+function compileScratch(name: string, source: string): Compiled {
+  const dir = mkdtempSync(join(TEST_DIR, '.work-'));
+  try {
+    writeFileSync(join(dir, name), source);
+    const config = {
+      extends: '../../../../tsconfig.base.json',
+      compilerOptions: {
+        noEmit: true,
+        emitDeclarationOnly: false,
+        composite: false,
+        incremental: false,
+        declaration: false,
+        isolatedDeclarations: false,
+        rewriteRelativeImportExtensions: false,
+        types: ['node'],
+      },
+      files: [name],
+    };
+    writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify(config));
+    const child = spawnSync(
+      process.execPath,
+      [TSC_PATH, '-p', 'tsconfig.json', '--pretty', 'false'],
+      {
+        cwd: dir,
+        encoding: 'utf8',
+        timeout: COMPILE_TIMEOUT_MS,
+      },
+    );
+    return { status: child.status, stderr: child.stderr, ...parseOutput(child.stdout) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const compiles = new Map<string, Compiled>();
+function compileOnce(name: string, source: string): Compiled {
+  const compiled = compiles.get(name) ?? compileScratch(name, source);
+  compiles.set(name, compiled);
+  return compiled;
+}
+const accepted = (): Compiled => compileOnce(ACCEPTED_NAME, ACCEPTED_SOURCE);
+const refused = (): Compiled => compileOnce(REFUSED_NAME, REFUSED_SOURCE);
+
+/** The 1-based line of the first line of `source` that ends with `ending`. */
+function lineEnding(source: string, ending: string): number {
+  const index = source.split('\n').findIndex((line) => line.endsWith(ending));
+  if (index === -1) throw new Error(`no line ends with ${ending}`);
+  return index + 1;
+}
+const markedLine = (source: string, id: string): number => lineEnding(source, `// refuse:${id}`);
+
+function refusedAt(line: number): readonly Diagnostic[] {
+  return refused().diagnostics.filter(
+    (found) => found.file === REFUSED_NAME && found.line === line,
+  );
+}
+
+/** The marked line has exactly one diagnostic, a TS2339 naming WireInputError with every given key. */
+function expectRefusedUse(id: string, ...keys: readonly string[]): void {
+  const found = refusedAt(markedLine(REFUSED_SOURCE, id));
+  expect(found.map((diagnostic) => diagnostic.code)).toEqual(['TS2339']);
+  const message = found[0]?.message ?? '';
+  expect(message).toContain('WireInputError<');
+  for (const key of keys) expect(message).toContain(`"${key}"`);
+}
+
+/** The line above the marked one holds the `wire` call, which must compile. */
+function expectCleanCall(id: string): void {
+  expect(refusedAt(markedLine(REFUSED_SOURCE, id) - 1)).toEqual([]);
+}
+
+function expectRetired(id: string, name: string): void {
+  const found = refusedAt(markedLine(REFUSED_SOURCE, id));
+  expect(found).toHaveLength(1);
+  expect(['TS2305', 'TS2724']).toContain(found[0]?.code);
+  expect(found[0]?.message).toContain(name);
+}
+
+interface Db {
+  query(sql: string): number;
+}
+
+interface AppDeps {
+  readonly db: Db;
+  readonly users: number;
+}
+
+describe('wire/wire-inputs', () => {
+  it(
+    '[wire-inputs:1] a sound map and its exported check types compile clean',
+    () => {
+      expect(accepted().diagnostics).toEqual([]);
+      expect(accepted().unlocated).toEqual([]);
+      expect(accepted().status).toBe(0);
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[wire-inputs:2] a factory that reads a missing dep is refused where the wiring is used',
+    () => {
+      expectCleanCall('missing');
+      expectRefusedUse('missing', 'users');
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[wire-inputs:3] a factory that reads a dep of the wrong type is refused',
+    () => {
+      expectRefusedUse('wrong', 'users');
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[wire-inputs:4] the reserved key background is refused',
+    () => {
+      expectRefusedUse('background', 'background');
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[wire-inputs:5] every bad key is named',
+    () => {
+      expectRefusedUse('two', 'users', 'orders');
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[wire-inputs:6] a returned op that needs a missing dep is refused where the wiring is used',
+    () => {
+      expectCleanCall('op');
+      expectRefusedUse('op', 'client');
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[wire-inputs:7] the retired helper names are not exported',
+    () => {
+      expectRetired('retired-any', 'AnyFactory');
+      expectRetired('retired-checked', 'CheckedFactories');
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[wire-inputs:8] only the marked uses are refused, every diagnostic is in the refused file, and the compiler ran',
+    () => {
+      expect(accepted().status).toBe(0);
+      expect(accepted().diagnostics).toEqual([]);
+      expect(refused().status).toEqual(expect.any(Number));
+      expect(refused().status).not.toBe(0);
+      for (const compiled of [accepted(), refused()]) {
+        expect(compiled.stderr).toBe('');
+        expect(compiled.unlocated).toEqual([]);
+      }
+      const marked = REFUSED_SOURCE.split('\n').flatMap((text, index) =>
+        text.includes('// refuse:') ? [index + 1] : [],
+      );
+      const stray = refused().diagnostics.filter(
+        (found) => found.file !== REFUSED_NAME || !marked.includes(found.line),
+      );
+      expect(stray).toEqual([]);
+    },
+    COMPILE_TIMEOUT_MS * 2,
+  );
+
+  it(
+    '[wire-inputs:9] [regression] an unannotated dependency read is refused on the read',
+    () => {
+      const found = refusedAt(markedLine(REFUSED_SOURCE, 'unannotated'));
+      expect(found.map((diagnostic) => diagnostic.code)).toEqual(['TS2339']);
+      expect(found[0]?.message).toContain("Property 'db' does not exist on type 'never'");
+      expect(refusedAt(lineEnding(REFUSED_SOURCE, 'export const untyped = wire({'))).toEqual([]);
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it('[wire-inputs:10] [regression] a map typed with satisfies Factories<D> wires and runs', async () => {
+    const db: Db = { query: () => 1 };
+    const typed = wire({
+      db: (): Db => db,
+      users: (deps) => deps.db.query('x'),
+    } satisfies Factories<AppDeps>);
+    const outcome = await run(typed.deps);
+    expect(outcome).toEqual({ kind: 'ok', value: { db, users: 1 } });
+    expect(valueOf(outcome).db).toBe(db);
+  });
+});

@@ -214,4 +214,4 @@ Scenario: no eager option; a server fails fast by running deps at start
 Scenario: invalid input
   When `wire` is given a non-function factory (a plain value) or `null`
   Then it throws TypeError when the handle is defined
-  And a factory map with a key whose declared input is missing does not compile (type test), and `wire<D>(map)` requires a factory for every key of D with a matching value type
+  And a factory map whose factory declares an input the map does not provide compiles at the call, but its wiring cannot be used (checked by wire-inputs); and `Factories<D>` still requires a factory for every key of D with a matching value type (type test)
