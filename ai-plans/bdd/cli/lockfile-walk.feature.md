@@ -24,6 +24,9 @@ Feature: lockfile walk finds every installed Effect package
     And each document has its own packages
     When the walk reads them as `pnpm-lock.yaml`
     Then it returns exactly `@effect/platform@0.70.0` and `effect@3.10.0`
+    Given document 1 with only `effect@3.10.0` as a direct dependency of importer `.`, and the same document 2
+    When the walk reads them as `pnpm-lock.yaml`
+    Then it returns the same two chains in the same order, although the walk meets `effect` first
 
   @LW-03
   Scenario: aliases in an npm v3 lockfile are reported under the real package name
