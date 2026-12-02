@@ -13,11 +13,11 @@ This version replaces the single-orchestrator process of 30 Nov 2026. It records
 
 ## The team: activities, not fixed agents
 
-Work is split into eight activities. Any session can take an activity when it is given that activity's runbook. Sessions run on several machines (T3 Code threads, Claude Code in VS Code, the owner's and teammates' computers) and coordinate only through GitHub. There is no central dispatcher.
+Work is split into eight activities. Any session can take an activity when it is given that activity's runbook. Sessions run on several machines (T3 Code threads, Claude Code in VS Code, the owner's and teammates' computers) and coordinate only through GitHub. There is no central dispatcher: the supervisor only puts ready issues into the queue (intake), and each worker picks and claims its own.
 
 | Activity    | Runbook          | Produces                                             | Default model (vendor)       | Sessions at start |
 | ----------- | ---------------- | ---------------------------------------------------- | ---------------------------- | ----------------- |
-| Supervisor  | `supervisor.md`  | model assignment, stage counts, freed stale claims   | `claude-opus-5-5` (Claude)   | 1                 |
+| Supervisor  | `supervisor.md`  | intake, models, stage counts, freed stale claims     | `claude-opus-5-5` (Claude)   | 1                 |
 | Sync        | `sync.md`        | `docs/architecture` sync PR, refreshed issue sources | `claude-sonnet-5-5` (Claude) | 1                 |
 | Planning    | `planning.md`    | the plan in the issue: files, 5W1H per file, G8 rows | `claude-opus-5-5` (Claude)   | 1                 |
 | Plan review | `plan-review.md` | plan verdict                                         | `gpt-6.2-sol` (OpenAI)       | 1                 |
@@ -45,6 +45,8 @@ The stage of an issue is one `stage:*` label. Exactly one is set at any time. On
 | `stage:green`       | tests frozen, implementation missing      | GREEN       | GREEN → `stage:code-review`                           |
 | `stage:code-review` | PR waits for its review                   | Code review | Code review → `stage:merge`, or back to `stage:green` |
 | `stage:merge`       | approved; in the merge queue or risk-path | nobody      | the merge closes the issue                            |
+
+An open issue without a stage label is not in the queue yet. It enters through the supervisor's intake (`docs/agent-guide/runbooks/supervisor.md`, step 3a), unless it was created with `stage:plan`.
 
 Flags that sit next to the stage label:
 
