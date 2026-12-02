@@ -4,7 +4,7 @@ Code review is the last check before the merge queue. The reviewer's vendor diff
 
 ## Trigger
 
-An open issue labelled `stage:code-review` whose PR is ready and whose CI is green. A PR with red CI is not reviewed: move the issue back to `stage:green` with the comment `CI RED <job>`.
+An open issue labelled `stage:code-review` whose PR is ready and whose CI is green. A PR with red CI is not reviewed: move the issue back to `stage:green` with the comment `CI RED <job>`. A PR whose merge state is `DIRTY` (`gh pr view <pr> -R $R --json mergeStateStatus`) has a conflict with `main` and is not reviewed either: move the issue back to `stage:green` with the comment `MERGE CONFLICT`.
 
 ## Pick and claim
 
