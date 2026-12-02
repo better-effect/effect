@@ -18,6 +18,7 @@ export { NamedError, TimeoutLimitError } from './named-error.ts';
 export type { NamedErrorConstructor } from './named-error.ts';
 export { timeout } from './timeout.ts';
 export { unreachable } from './unreachable.ts';
+export { yieldNow } from './yield-now.ts';
 export { map, mapError, tap, orElse } from './transform.ts';
 export type {
   AllOptions,
