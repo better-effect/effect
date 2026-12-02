@@ -77,6 +77,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import type { CatalogueRow } from '../src/catalogue.ts';
+import { isRecord } from '../src/kit/ast.ts';
 import { RULE_ALIASES } from '../src/kit/rule-aliases.ts';
 import { rules } from '../src/rules/index.ts';
 import { PLUGIN_PREFIX, borrowed, buildPresets, configs, plugin, presets } from '../src/presets.ts';
@@ -133,20 +134,73 @@ function oxlintJson(name: string): {
   return { jsPlugins, rules: { ...ruleMap } };
 }
 
-function oxlintBuiltinIds(env: NodeJS.ProcessEnv = process.env): ReadonlySet<string> {
-  const run = spawnSync('pnpm', ['oxlint', '--rules'], {
-    cwd: REPO_ROOT,
-    encoding: 'utf8',
-    env,
-  });
+/** The parts of a `spawnSync` result that decide whether the rule list can be trusted. */
+interface CommandRun {
+  readonly error?: Error | undefined;
+  readonly signal: string | null;
+  readonly status: number | null;
+  readonly stdout: string | null;
+}
+
+const OXLINT_RULES_COMMAND = 'oxlint --rules --format=json';
+
+function failure(reason: string, cause?: unknown): Error {
+  return new Error(`${OXLINT_RULES_COMMAND} ${reason}`, { cause });
+}
+
+function trustedStdout(run: CommandRun): string {
+  if (run.error !== undefined) throw failure(`could not start: ${run.error.message}`, run.error);
+  if (run.signal !== null) throw failure(`was stopped by signal ${run.signal}`);
+  if (run.status !== 0) throw failure(`exited with status ${String(run.status)}`);
+  const stdout = run.stdout ?? '';
+  if (stdout.trim() === '') throw failure('printed nothing');
+  return stdout;
+}
+
+/** Rule ids as configs spell them: bare for the core `eslint` scope, `scope/value` for the rest. */
+function ruleIdsOf(parsed: unknown): Set<string> {
   const ids = new Set<string>();
-  for (const line of run.stdout.split('\n')) {
-    const match = /^\S+\s+(\S+)\s+(\S+)$/.exec(line.trim());
-    if (match === null) continue;
-    const [, scope, name] = match;
-    ids.add(scope === 'eslint' ? String(name) : `${String(scope)}/${String(name)}`);
+  const entries: readonly unknown[] = Array.isArray(parsed) ? parsed : [];
+  for (const entry of entries) {
+    if (!isRecord(entry)) continue;
+    const scope = entry['scope'];
+    const value = entry['value'];
+    if (typeof scope !== 'string' || typeof value !== 'string') continue;
+    ids.add(scope === 'eslint' ? value : `${scope}/${value}`);
   }
   return ids;
+}
+
+function oxlintRuleIds(run: CommandRun): ReadonlySet<string> {
+  const stdout = trustedStdout(run);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch (error) {
+    throw failure('did not print JSON', error);
+  }
+  const ids = ruleIdsOf(parsed);
+  if (ids.size === 0) throw failure('listed no rules');
+  return ids;
+}
+
+function oxlintBuiltinIds(env: NodeJS.ProcessEnv = process.env): ReadonlySet<string> {
+  return oxlintRuleIds(
+    spawnSync('pnpm', ['oxlint', '--rules', '--format=json'], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      env,
+    }),
+  );
+}
+
+function thrownBy(read: () => unknown): unknown {
+  try {
+    read();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
 }
 
 describe('[presets] generated presets', () => {
@@ -262,6 +316,37 @@ describe('[presets] generated presets', () => {
     },
     OXLINT_LIST_TIMEOUT_MS,
   );
+
+  it('[presets] exceptional: a rule-list command that could not start, was stopped or exited non-zero is never trusted', () => {
+    const missing = spawnSync('be-no-such-command-712', [], { encoding: 'utf8' });
+    expect(() => oxlintRuleIds(missing)).toThrow(
+      /^oxlint --rules --format=json could not start: spawnSync be-no-such-command-712 ENOENT$/,
+    );
+    expect(thrownBy(() => oxlintRuleIds(missing))).toHaveProperty('cause', missing.error);
+    expect(() => oxlintRuleIds({ signal: 'SIGTERM', status: null, stdout: '' })).toThrow(
+      'oxlint --rules --format=json was stopped by signal SIGTERM',
+    );
+    const validList = '[{"scope":"eslint","value":"no-empty"}]';
+    expect(() => oxlintRuleIds({ signal: null, status: 2, stdout: validList })).toThrow(
+      'oxlint --rules --format=json exited with status 2',
+    );
+  });
+
+  it('[presets] an empty or unreadable oxlint rule list fails with a message naming the command (invalid)', () => {
+    const reading = (stdout: string | null) => (): ReadonlySet<string> =>
+      oxlintRuleIds({ signal: null, status: 0, stdout });
+    for (const stdout of [null, ' ']) {
+      expect(reading(stdout), String(stdout)).toThrow(
+        'oxlint --rules --format=json printed nothing',
+      );
+    }
+    const text = reading('| no-empty | eslint |');
+    expect(text).toThrow('oxlint --rules --format=json did not print JSON');
+    expect(thrownBy(text)).toMatchObject({ cause: { name: 'SyntaxError' } });
+    for (const stdout of ['[]', '[{"scope":1}]']) {
+      expect(reading(stdout), stdout).toThrow('oxlint --rules --format=json listed no rules');
+    }
+  });
 
   it('[presets] oxlint JSON presets equal the generated presets (no drift)', () => {
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
