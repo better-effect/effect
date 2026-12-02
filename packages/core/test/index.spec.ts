@@ -4,8 +4,8 @@
 Source: T-148, rewritten by T-623 (phase 3, wave P3-A). No ledger rows. Driven by G2 5.1 (core row) minus the wave B items, REPLAN section 5 "core/index", `docs/architecture/phase2/core.examples.ts` (examples ex1 to ex6, re-stated for the phase 3 call shapes) and the PR 55 import shape.
 Tags used instead of `@B-...`: `@surface`, `@example:exN`, `@smoke`. Decisions: `@D-26` (flat named exports, `@core-A9` root `.` only; subpaths per package belong to the kit, DL-30), `@D-36` (types do not count), `@D-13` / DL-36 (Node 24 or newer, no polyfill), QG-08, CC-15 (named default constants), DL-27 (never throws, `runOrThrow` and `OpFailure` dropped), DL-29 (`fromPromise` dropped, `airlock` replaces it), DV-01. Flags: DV-10 and DV-11 names kept (`all` concurrent by default, `race` first to settle, `any` first success); D-02 `asResult` kept (beta); V-26 `DEFAULT_RELEASE_DEADLINE_MS` kept until the rename pass.
 Test support assumed (RED-SPEC): a manual clock, local fakes `Db`, `Payments`, `Conn`, a local op `decodeUser(row)` standing in for the schema package, a local identity wrapper `traced(name, op)` standing in for the tracing package, and a child-process helper that spawns `process.execPath`.
-The runtime name list (26, wave A plus `unwrap` from DL-62 plus `idempotent` from T-1324): DEFAULT_RELEASE_DEADLINE_MS, NamedError, TimeoutLimitError, airlock, all, allSettled, any, asResult, err, idempotent, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unreachable, unwrap. (T-1525 adds unreachable, DL-122)
-Left out on purpose (wave B, each unit extends this list in its own RED-SPEC): scope, yieldNow, liveOps, AbandonedWork, abandonAfter and the wave B `airlock` transient option. Removed for good: runOrThrow, OpFailure, fromPromise, TYPED_FAILURE_MESSAGE, and the internal START_SETTLE_TURNS.
+The runtime name list (27, wave A plus `unwrap` from DL-62 plus `idempotent` from T-1324): DEFAULT_RELEASE_DEADLINE_MS, NamedError, TimeoutLimitError, airlock, all, allSettled, any, asResult, err, idempotent, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unreachable, unwrap, yieldNow. (T-1525 adds unreachable, DL-122; #465 adds yieldNow, DL-19)
+Left out on purpose (wave B, each unit extends this list in its own RED-SPEC): scope, liveOps, AbandonedWork, abandonAfter and the wave B `airlock` transient option. Removed for good: runOrThrow, OpFailure, fromPromise, TYPED_FAILURE_MESSAGE, and the internal START_SETTLE_TURNS.
 Every Then line about a run uses the outcome forms: `{ kind: 'ok', value }`, `{ kind: 'failure', error }`, `{ kind: 'defect', defect }`, `{ kind: 'aborted', reason }`; `run` never rejects.
 
 ```gherkin
@@ -18,10 +18,10 @@ Feature: core/index
   # ------------------------------------------------------------ surface
 
   @surface @D-26 @core-A9 @phase3
-  Scenario: the entry exports exactly the 26 runtime names
+  Scenario: the entry exports exactly the 27 runtime names
     When Object.keys of the namespace of "../src/index.ts" is read and sorted
-    Then it equals the sorted list: DEFAULT_RELEASE_DEADLINE_MS, NamedError, TimeoutLimitError, airlock, all, allSettled, any, asResult, err, idempotent, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unwrap
-    And the list has length 26
+    Then it equals the sorted list: DEFAULT_RELEASE_DEADLINE_MS, NamedError, TimeoutLimitError, airlock, all, allSettled, any, asResult, err, idempotent, map, mapError, ok, op, orElse, provide, race, recover, resource, run, settle, shield, tap, timeout, unreachable, unwrap, yieldNow
+    And the list has length 27
 
   @surface @DL-27 @DL-29 @CF-02 @CF-03 @phase3
   Scenario Outline: removed names are not exported
@@ -292,7 +292,6 @@ Feature: core/index
     Then the package declares engines node ">=24" and the source contains no polyfill of Symbol.asyncDispose
     # static check of package.json and the src tree
 ```
-
 Unit tests are generated from this BDD description.
 */
 
@@ -357,6 +356,7 @@ const WAVE_A_NAMES = [
   'timeout',
   'unreachable',
   'unwrap',
+  'yieldNow',
 ];
 
 async function namespace(): Promise<Record<string, unknown>> {
@@ -464,10 +464,10 @@ function userFixtures() {
 describe('core/index', () => {
   // ------------------------------------------------------------ surface
 
-  it('[new] the entry exports exactly the 26 runtime names', async () => {
+  it('[new] the entry exports exactly the 27 runtime names', async () => {
     const keys = Object.keys(await namespace()).sort();
     expect(keys).toEqual([...WAVE_A_NAMES].sort());
-    expect(keys).toHaveLength(26);
+    expect(keys).toHaveLength(27);
   });
 
   it.each([
@@ -579,7 +579,7 @@ describe('core/index', () => {
       '-e',
       `const ns = await import(${JSON.stringify(pathToFileURL(ENTRY_PATH).href)}); process.stdout.write(Object.keys(ns).length.toString());`,
     ]);
-    expect(listed.stdout).toBe('26');
+    expect(listed.stdout).toBe('27');
   });
 
   it('[new] the built entry has no side effects either', () => {
