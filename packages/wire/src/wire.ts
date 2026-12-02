@@ -49,19 +49,32 @@ export type BadInputs<F> = {
   [K in keyof F]: WiredDeps<F> extends InputOf<F[K]> ? never : K;
 }[keyof F];
 
-// The keys whose factory returns an op that needs deps the map does not provide.
-type BadOpInputs<F> = {
-  [K in keyof F]: F[K] extends (...args: never[]) => infer R
-    ? [R] extends [AnyOp]
-      ? [WiredDeps<F>] extends [Deps<R>]
-        ? never
-        : K
-      : never
-    : never;
-}[keyof F];
+// True when the deps `D` do not satisfy the input of one of the signatures a factory `Fn` may have.
+type RejectsInput<D, Fn> = Fn extends unknown ? ([D] extends [InputOf<Fn>] ? never : true) : never;
 
-// Every key the compiler refuses. `background` is reserved for the wiring's own scope (DL-102).
-type WireProblems<F> = BadInputs<F> | BadOpInputs<F> | Extract<keyof F, 'background'>;
+// True when one of those signatures may return an op that needs deps `D` does not provide.
+type RejectsOp<D, Fn> = Fn extends (...args: never[]) => infer R
+  ? R extends AnyOp
+    ? [D] extends [Deps<R>]
+      ? never
+      : true
+    : never
+  : never;
+
+// Every key one shape of the map is refused for. `background` is reserved for the wiring's own scope (DL-102).
+type MapProblems<F> =
+  | {
+      [K in keyof F]: true extends RejectsInput<WiredDeps<F>, F[K]> | RejectsOp<WiredDeps<F>, F[K]>
+        ? K
+        : never;
+    }[keyof F]
+  | Extract<keyof F, 'background'>;
+
+// A union of maps is judged shape by shape, so a key that only one of them holds is not lost.
+// The remapped keys make the compiler print every bad key instead of the name of an alias.
+type WireProblems<F> = F extends unknown
+  ? keyof { [K in keyof F as K extends MapProblems<F> ? K : never]: K }
+  : never;
 
 /** What `wire` returns for a map it refuses; using it is a type error that names the bad keys `K`. */
 export interface WireInputError<K> {
@@ -71,10 +84,7 @@ export interface WireInputError<K> {
 /** The result of `wire`: the wiring of a sound map, or a `WireInputError` that names the bad keys. */
 export type WireResult<F> = [WireProblems<F>] extends [never]
   ? Wired<WiredDeps<F>, WireErrors<F>>
-  : WireInputError<
-      // The remapped keys make the compiler print every bad key instead of the alias `WireProblems`.
-      keyof { [K in keyof F as K extends WireProblems<F> ? K : never]: K }
-    >;
+  : WireInputError<WireProblems<F>>;
 
 export interface WireOptions {
   readonly signal?: AbortSignal;
