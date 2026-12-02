@@ -66,6 +66,7 @@ gh api -X DELETE repos/better-effect/effect/git/refs/heads/<claim-ref>
 - **Before every push:** the full local preflight from `docs/process.md`, section "Gates". Do not push a branch that fails it.
 - **On the PR:** CI runs the affected projects.
 - **In the merge queue:** CI runs the full `pnpm check`. A PR merges only from the queue.
+- **Until the merge queue exists (S-3, #668):** the code reviewer merges an approved PR that is not `risk-path` itself: full `pnpm check` on current main + the PR, then `gh pr merge --squash` (fallback in `docs/agent-guide/prerequisites.md`). `owner-merge` is only for PRs agents may not merge. Every merge into `main`, the owner's too, first takes the merge lock `claim/merge-0` (code-review runbook, Handoff).
 - Never weaken a gate, an allow-list, a budget or a lint rule to get green. That is a question (section 6).
 
 ## 6. Blocked, disputes and escalation
