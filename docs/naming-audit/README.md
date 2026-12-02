@@ -44,6 +44,7 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | Q73b | 2026-12-02 | Datagram socket I/O category: field `kind: IoErrorKind` (Effect's name; today `IoKind`, values unchanged: `MessageTooLarge \| Unreachable \| ConnectionRefused \| PermissionDenied \| Unknown`) plus the raw errno kept as `code: string` (as received, e.g. `'EHOSTUNREACH'`) on `DatagramSocketReadError` / `DatagramSocketWriteError`, per the Q73a vocabulary rule. Follow-ups: C30 and `DatagramSocket.md` conversion snippets: [#723](https://github.com/better-effect/effect/issues/723). Open in [#723](https://github.com/better-effect/effect/issues/723): `code` when the error carries no errno. | 1 row: RPC-058 |
 | Q73c | 2026-12-02 | The datagram socket error union is `type DatagramSocketFailure = DatagramSocketReadError \| DatagramSocketWriteError` (today `UdpFailure`; no `reason` field). Rejected: one class with an `operation` field, `DatagramFailure`, keep `UdpFailure`. Follow-ups: C30 and `DatagramSocket.md` snippets, with Q73b: [#723](https://github.com/better-effect/effect/issues/723). Open in [#723](https://github.com/better-effect/effect/issues/723): the open and closed errors (RPC-059, RPC-062) are no longer in the union. | 1 row: RPC-063 |
 | Q73d | 2026-12-02 | Geolocation union `GeolocationFailure` and classifier `toGeolocationFailure` (today `GeoFailure` / `toGeoFailure`); the classes `PermissionDenied \| PositionUnavailable \| PositionTimeout` stay; no raw `code` field. Rejected: a raw `code` per class, one `GeolocationError` with `kind`, keep `GeoFailure`. Follow-ups: C32 and `Geolocation.md` snippets: [#725](https://github.com/better-effect/effect/issues/725). | 1 row: PLT-026 |
+| Q73e | 2026-12-02 | The DNS error is `DnsError` with classifier `toDnsError` (today `DnsFailed` / `toDnsFailed`), carrying `kind: DnsErrorKind` (our category, e.g. `'NotFound' \| 'Timeout' \| 'Refused' \| 'Unknown'`, mapped from Node's codes) and the raw `code: string` as received (e.g. `'ENOTFOUND'`), plus `hostname` and `cause`. Rejected: without `kind`, `dnsErrorFromCause`, keep `DnsFailed`. Audit item 21 is complete (Q73a–Q73e). Follow-ups: NodeDns and the other DNS migration snippets (C23, C32–C35), with the proposed code → kind map: [#726](https://github.com/better-effect/effect/issues/726). Open in [#726](https://github.com/better-effect/effect/issues/726): `Temporary` / `ServerFailure` kinds, a missing code, `code` on Deno, `ECANCELLED`. | 1 row: PLT-047 (RPC-036 keeps its Q51 class name) |
 
 ## Scope and sources
 
@@ -66,9 +67,9 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | ----------------------------- | ---- |
 | keep                          | 1075 |
 | keep (decided by the owner)   | 16   |
-| revert-candidate              | 5    |
+| revert-candidate              | 4    |
 | revert (decided by the owner) | 66   |
-| other owner decision          | 42   |
+| other owner decision          | 43   |
 | unclear                       | 1    |
 | **total**                     | 1205 |
 
@@ -80,7 +81,7 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | merged       | 239  |
 | split        | 17   |
 
-Rule that justifies the name, for the 1100 rows that are not `same-name`: rule 1 (platform) 208, rule 2 (Effect name kept for the surviving API) 239, rule 3 (Rust) 96, rule 4 (new name with a reason) 556, none (unclear rows) 1. Of the 168 one-to-one renames, 95 are keep, 1 revert-candidate and 0 unclear. 1 of the 5 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
+Rule that justifies the name, for the 1100 rows that are not `same-name`: rule 1 (platform) 208, rule 2 (Effect name kept for the surviving API) 240, rule 3 (Rust) 96, rule 4 (new name with a reason) 555, none (unclear rows) 1. Of the 168 one-to-one renames, 95 are keep, 1 revert-candidate and 0 unclear. 1 of the 4 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
 
 ## Files
 
@@ -105,9 +106,9 @@ Rule that justifies the name, for the 1100 rows that are not `same-name`: rule 1
 | [http-and-api.md](http-and-api.md) | HTTP and HttpApi | 77 | 70 | 0 | 0 | 7 | 0 | 0 |
 | [rpc-socket-encoding.md](rpc-socket-encoding.md) | RPC, sockets, encodings, GraphQL, workers | 82 | 61 | 0 | 0 | 19 | 2 | 0 |
 | [data-and-persistence.md](data-and-persistence.md) | SQL, persistence, event log, reactivity, cluster | 66 | 56 | 0 | 0 | 10 | 0 | 0 |
-| [platform-and-security.md](platform-and-security.md) | Platform packages, JOSE, crypto, tools | 58 | 46 | 0 | 4 | 7 | 1 | 0 |
+| [platform-and-security.md](platform-and-security.md) | Platform packages, JOSE, crypto, tools | 58 | 46 | 0 | 3 | 7 | 2 | 0 |
 
-## Open revert-candidates (all 5)
+## Open revert-candidates (all 4)
 
 Ordered by impact, then by file. The full list is the rows tagged **revert-candidate** in the files above.
 
@@ -117,7 +118,6 @@ Ordered by impact, then by file. The full list is the rows tagged **revert-candi
 | [PLT-015](platform-and-security.md) | `Jwk.AsymmetricAlgorithm` | app-defined schema `SigAlg` (`z.enum`) | 1 | name the example schema `AsymmetricAlgorithm` |
 | [PLT-016](platform-and-security.md) | `Jwk.Algorithm` | app-defined schema `Alg` (`z.enum`) | 1 | name the example schema `Algorithm` |
 | [PLT-018](platform-and-security.md) | `Jwt.RegisteredClaims` | app-defined schema `Registered` (`z.object`) | 1 | name the example schema `RegisteredClaims` |
-| [PLT-047](platform-and-security.md) | `NodeDns.dnsErrorFromCause` | app-defined classifier `toDnsFailed` + class `DnsFailed` | 1 | name the example class `DnsError` and the classifier `toDnsError` |
 
 ### Patterns behind the revert-candidates
 

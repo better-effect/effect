@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-58 rows: keep 46, keep (decided by the owner) 0, revert-candidate 4, revert (decided by the owner) 7, other owner decision 1, unclear 0. Kinds: same-name 7, rename 7, shape-change 35, merged 9, split 0.
+58 rows: keep 46, keep (decided by the owner) 0, revert-candidate 3, revert (decided by the owner) 7, other owner decision 2, unclear 0. Kinds: same-name 7, rename 7, shape-change 35, merged 9, split 0.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -191,7 +191,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PLT-047 | [`NodeDns.dnsErrorFromCause`](../migration/exports/platform/node-shared/NodeDns.md#dnsErrorFromCause) | app-defined classifier `toDnsFailed` + class `DnsFailed` | shape-change | 4 | classifier shape is fine, but Effect's `DnsError` is readable; no reason for the `Failed` form |  | **revert-candidate** | name the example class `DnsError` and the classifier `toDnsError` |
+| PLT-047 | [`NodeDns.dnsErrorFromCause`](../migration/exports/platform/node-shared/NodeDns.md#dnsErrorFromCause) | app-defined classifier `toDnsError` + class `DnsError { kind: DnsErrorKind, code, hostname, cause }` | shape-change | 2 | owner Q73e: Effect's class name, `to` + class for the classifier (as `toAiFailure`); `kind` is our category and `code` the raw Node code (Q73a) | Q73e | **decided Q73e: DnsError / toDnsError with kind + raw code** | rename `DnsFailed` / `toDnsFailed`, add `kind`, no alias (Q23); follow-up [#726](https://github.com/better-effect/effect/issues/726) |
 | PLT-048 | [`NodeDns.layerConfig`](../migration/exports/platform/node-shared/NodeDns.md#layerConfig) | `config(schema, envSource())` read once, passed as plain arguments | shape-change | 4 | Layer is banned vocabulary; settings are validated once at the entry point and become plain arguments | CC-08 | keep |  |
 
 ## platform/node-shared/NodeRuntime

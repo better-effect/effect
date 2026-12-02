@@ -625,7 +625,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 560 | platform/deno/DenoWorker | `layer` | `resource(open, close)` inside `wire({ … })` | keep | Layer is banned |
 | 561 | platform/deno/index | `DenoRuntime` | `runMain(main, deps)` (process-main recipe) | keep | the runtime module becomes one function that keeps Effect's name `runMain` |
 | 562 | platform/node-shared/NodeDatagramSocket | `layer` | `resource(open, close)` inside `wire({ … })` | keep | Layer is banned |
-| 563 | platform/node-shared/NodeDns | `dnsErrorFromCause` | app-defined classifier `toDnsFailed` + class `DnsFailed` | revert-candidate | classifier shape is fine, but Effect's `DnsError` is readable |
+| 563 | platform/node-shared/NodeDns | `dnsErrorFromCause` | app-defined classifier `toDnsError` + class `DnsError { kind: DnsErrorKind, code, hostname, cause }` | decided Q73e: DnsError / toDnsError with kind + raw code | owner Q73e: Effect's class name, `to` + class for the classifier (as … |
 | 564 | platform/node-shared/NodeDns | `layerConfig` | `config(schema, envSource())` read once, passed as plain arguments | keep | Layer is banned vocabulary |
 | 565 | platform/node-shared/NodeRuntime | `runMain` | = | keep | same name and meaning |
 | 566 | platform/node-shared/index | `NodeRuntime` | `runMain(main, deps)` (process-main recipe) | keep | the runtime module becomes one function that keeps Effect's name `runMain` |
