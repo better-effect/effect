@@ -20,7 +20,7 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Added scenarios (same feature, our words):
   Scenario: the plugin object carries meta, rules, flat configs and the borrowed lists
     Given the exported plugin
-    Then meta has a name and a version, rules equal the registered rules plus the deprecated aliases of RULE_ALIASES
+    Then meta has a name and a version, rules equal the registered rules plus the deprecated aliases of RULE_ALIASES and RULE_REMOVALS
     And configs has the four presets, each a non-empty array of flat-config objects for the non-typed presets, registering the plugin under its prefix
   Scenario: presets are generated from the rows given to buildPresets
     Given a catalogue of two built rows and one backlog row
@@ -36,11 +36,11 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: every borrowed rule of every list has a non-empty agent note
 
   T-990 (integration, RED step): the 43 backlog rules are registered, so the members are pinned LITERALLY (a count alone hides a swap):
-  Scenario: recommended holds exactly the 50 listed rules, with the listed 19 at warn and the rest at error (T-1139: plus unwrap-at-edges and no-underscore-tag at error and no-unused-deps at warn; T-1503: plus no-renamed-api at error)
-  Scenario: strict holds recommended plus no-dynamic-span-name, no-leaky-failure-body, no-tag-on-data, no-unbounded-capacity, no-unlisted-secret, suggest-extract (56), all at error
-  Scenario: migrate-from-effect holds recommended plus race-semantics (T-1139), no-effect-import and the 15 migrate-* rules (67), all at error
+  Scenario: recommended holds exactly the 49 listed rules, with the listed 19 at warn and the rest at error (T-1139: plus unwrap-at-edges and no-underscore-tag at error and no-unused-deps at warn; T-1503: plus no-renamed-api at error)
+  Scenario: strict holds recommended plus no-dynamic-span-name, no-leaky-failure-body, no-tag-on-data, no-unbounded-capacity, no-unlisted-secret, suggest-extract (55), all at error
+  Scenario: migrate-from-effect holds recommended plus race-semantics (T-1139), no-effect-import and the 16 migrate-* rules (67), all at error
   Scenario: typed holds exactly the four needs-types rows
-  Scenario: internal holds strict plus core-mcwa-only and no-top-level-await (58), all at error
+  Scenario: internal holds strict plus core-mcwa-only and no-top-level-await (57), all at error
   Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (47 and 65 plugin rows) plus the core borrowed entries (no-empty in both; no-eval and no-new-func in recommended only) (50 and 66) with the preset levels, and nothing else
   Scenario: the dropped explicit-concurrency is not registered, has no row and is in no preset
   Scenario: the dropped no-effect-construct (owner decision Q22) is not registered, has no row and is in no preset
