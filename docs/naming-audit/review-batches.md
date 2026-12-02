@@ -808,7 +808,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 728 | FiberHandle | `clear` | `slot.abort(reason)` | keep | interrupt became a cooperative AbortSignal abort (different semantics) |
 | 729 | FiberHandle | `run` | = | keep | same name and meaning |
 | 730 | FiberHandle | `join` | child failure fails the owning `scope` | keep | structured concurrency propagates the failure |
-| 731 | FiberHandle | `awaitEmpty` | `slot.idle(signal)` | revert-candidate | synonym chosen without a written reason (a possible one: no `await` word … |
+| 731 | FiberHandle | `awaitEmpty` | `slot.whenEmpty(signal)` | rename to whenEmpty (decided Q66) | owner Q66: live emptiness (resolves when zero tasks run, including ones spawned … |
 | 732 | FiberMap | `FiberMap` | `TaskMap<E, R>` (`@better-effect/sync`) | keep | `Fiber` is banned |
 | 733 | FiberMap | `make` | `taskMap(group)` | keep | bare-noun factory over a scope (C1) instead of `make` |
 | 734 | FiberMap | `getUnsafe` | `tasks.get(key)` | keep | one synchronous accessor |
@@ -820,7 +820,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 740 | FiberMap | `run` | = | keep | same name and meaning |
 | 741 | FiberMap | `size` | = | keep | same name and meaning |
 | 742 | FiberMap | `join` | child failure fails the owning `scope` | keep | structured concurrency propagates the first failure |
-| 743 | FiberMap | `awaitEmpty` | `tasks.idle(signal)` | revert-candidate | synonym chosen without a written reason (a possible one: no `await` word … |
+| 743 | FiberMap | `awaitEmpty` | `tasks.whenEmpty(signal)` | rename to whenEmpty (decided Q66) | owner Q66: live emptiness (resolves when zero tasks run, including ones spawned … |
 | 744 | FiberSet | `FiberSet` | `Scope<E, R>` handle (`group`) of `scope(…)` | keep | a set of children is the scope itself |
 | 745 | FiberSet | `make` | `scope(body, { onExit: 'abort' })` | keep | lifetime is the callback |
 | 746 | FiberSet | `run` | `group.spawn(op)` | keep | `run` is the one runner (`run(op, deps)`) |

@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-64 rows: keep 61, keep (decided by the owner) 0, revert-candidate 2, revert (decided by the owner) 0, other owner decision 0, unclear 1. Kinds: same-name 13, rename 14, shape-change 24, merged 12, split 1.
+64 rows: keep 61, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 0, other owner decision 2, unclear 1. Kinds: same-name 13, rename 14, shape-change 24, merged 12, split 1.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -28,7 +28,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | FIB-011 | [`FiberHandle.clear`](../migration/exports/effect/FiberHandle.md#clear) | `slot.abort(reason)` | rename | 1 | interrupt became a cooperative AbortSignal abort (different semantics); platform verb | N-C09-02, DV-06 | keep |  |
 | FIB-012 | [`FiberHandle.run`](../migration/exports/effect/FiberHandle.md#run) | `slot.run(op, { ifBusy })` | same-name | 2 | same name and meaning; `ifBusy: 'skip'` replaces the only-if-missing flag | N-C09-02 | keep |  |
 | FIB-013 | [`FiberHandle.join`](../migration/exports/effect/FiberHandle.md#join) | child failure fails the owning `scope` | shape-change | 4 | structured concurrency propagates the failure; no join | RT-02 | keep |  |
-| FIB-014 | [`FiberHandle.awaitEmpty`](../migration/exports/effect/FiberHandle.md#awaitEmpty) | `slot.idle(signal)` | rename | 4 | synonym chosen without a written reason (a possible one: no `await` word in names of async methods) | N-C09-02 | **revert-candidate** | use `awaitEmpty(signal)`, or record the reason for `idle` in N-C09-02 |
+| FIB-014 | [`FiberHandle.awaitEmpty`](../migration/exports/effect/FiberHandle.md#awaitEmpty) | `slot.whenEmpty(signal)` | rename | 4 | owner Q66: live emptiness (resolves when zero tasks run, including ones spawned later), as customElements.whenDefined() | N-C09-02, Q66 | **rename to whenEmpty (decided Q66)** | rename `idle()` → `whenEmpty()`, no alias (Q23); follow-up [#716](https://github.com/better-effect/effect/issues/716) |
 
 ## effect/FiberMap
 
@@ -45,7 +45,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | FIB-023 | [`FiberMap.run`](../migration/exports/effect/FiberMap.md#run) | `tasks.run(key, op, { ifBusy: 'replace' \| 'skip' })` | same-name | 2 | same name and meaning | N-C09-02 | keep |  |
 | FIB-024 | [`FiberMap.size`](../migration/exports/effect/FiberMap.md#size) | `tasks.size` | same-name | 1 | same name and meaning; also Map.size | N-C09-02 | keep |  |
 | FIB-025 | [`FiberMap.join`](../migration/exports/effect/FiberMap.md#join) | child failure fails the owning `scope` | shape-change | 4 | structured concurrency propagates the first failure; no join | RT-02 | keep |  |
-| FIB-026 | [`FiberMap.awaitEmpty`](../migration/exports/effect/FiberMap.md#awaitEmpty) | `tasks.idle(signal)` | rename | 4 | synonym chosen without a written reason (a possible one: no `await` word in names of async methods) | N-C09-02 | **revert-candidate** | use `awaitEmpty(signal)`, or record the reason for `idle` in N-C09-02 |
+| FIB-026 | [`FiberMap.awaitEmpty`](../migration/exports/effect/FiberMap.md#awaitEmpty) | `tasks.whenEmpty(signal)` | rename | 4 | owner Q66: live emptiness (resolves when zero tasks run, including ones spawned later), as customElements.whenDefined() | N-C09-02, Q66 | **rename to whenEmpty (decided Q66)** | rename `idle()` → `whenEmpty()`, no alias (Q23); follow-up [#716](https://github.com/better-effect/effect/issues/716) |
 
 ## effect/FiberSet
 

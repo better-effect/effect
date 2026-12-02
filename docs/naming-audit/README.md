@@ -33,6 +33,7 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | Q63 | 2026-12-02 | Revert to Effect's `rateLimiter()` / `RateLimiter`. Follow-ups: rename `limiter` → `rateLimiter` in `schedule.d.ts`; no alias. | 2 rows: SCH-024, SCH-025 |
 | Q64 | 2026-12-02 | Test helpers are `assertOk` / `assertFailure`. Follow-ups: rename `expectOk` / `expectFailure` in `@better-effect/test`; no alias. | 2 rows: TIM-031, TIM-032 |
 | Q65 | 2026-12-02 | Revert to Effect's `setTime` on the fake clock: `clock.setTime`. Follow-ups: rename `clock.set` → `clock.setTime` in `@better-effect/test`; no alias. | 1 row: TIM-027 |
+| Q66 | 2026-12-02 | The method that waits until a `taskMap` / `taskSlot` has no running tasks is `whenEmpty()`. It keeps the live "empty" meaning of Effect's `FiberMap.awaitEmpty`: it resolves the first moment zero tasks are running, including tasks spawned after the call. Platform precedent: `customElements.whenDefined()`. Rejected: `awaitEmpty` (double "await"), `settled` (a snapshot plus results, like `Promise.allSettled`), `untilEmpty` (no precedent), an `empty` getter, `wait`, `drain`. Follow-ups: rename `idle()` → `whenEmpty()` on `TaskMap` / `TaskSlot`, no alias (Q23), and update the docs and tests that use it: [#716](https://github.com/better-effect/effect/issues/716). | 2 rows: FIB-014, FIB-026 |
 
 ## Scope and sources
 
@@ -55,9 +56,9 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | ----------------------------- | ---- |
 | keep                          | 1094 |
 | keep (decided by the owner)   | 16   |
-| revert-candidate              | 12   |
+| revert-candidate              | 10   |
 | revert (decided by the owner) | 66   |
-| other owner decision          | 4    |
+| other owner decision          | 6    |
 | unclear                       | 13   |
 | **total**                     | 1205 |
 
@@ -69,7 +70,7 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | merged       | 243  |
 | split        | 17   |
 
-Rule that justifies the name, for the 1102 rows that are not `same-name`: rule 1 (platform) 207, rule 2 (Effect name kept for the surviving API) 236, rule 3 (Rust) 96, rule 4 (new name with a reason) 553, none (unclear rows) 10. Of the 166 one-to-one renames, 98 are keep, 5 revert-candidate and 2 unclear. 5 of the 12 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
+Rule that justifies the name, for the 1102 rows that are not `same-name`: rule 1 (platform) 207, rule 2 (Effect name kept for the surviving API) 236, rule 3 (Rust) 96, rule 4 (new name with a reason) 553, none (unclear rows) 10. Of the 166 one-to-one renames, 98 are keep, 3 revert-candidate and 2 unclear. 3 of the 10 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
 
 ## Files
 
@@ -83,7 +84,7 @@ Rule that justifies the name, for the 1102 rows that are not `same-name`: rule 1
 | [queue-and-pubsub.md](queue-and-pubsub.md) | Queue, TxQueue, PubSub, TxPubSub | 99 | 93 | 6 | 0 | 0 | 0 | 0 |
 | [sync.md](sync.md) | Semaphores, latches, locks and refs | 93 | 92 | 1 | 0 | 0 | 0 | 0 |
 | [errors-and-results.md](errors-and-results.md) | Cause, Exit, Result and other error and data modules | 55 | 53 | 2 | 0 | 0 | 0 | 0 |
-| [fibers-and-resources.md](fibers-and-resources.md) | Fibers, scopes, resources and runtimes | 64 | 61 | 0 | 2 | 0 | 0 | 1 |
+| [fibers-and-resources.md](fibers-and-resources.md) | Fibers, scopes, resources and runtimes | 64 | 61 | 0 | 0 | 0 | 2 | 1 |
 | [layer-and-context.md](layer-and-context.md) | Layer, Context and Config | 37 | 37 | 0 | 0 | 0 | 0 | 0 |
 | [schedule.md](schedule.md) | Schedule, ExecutionPlan and RateLimiter | 33 | 30 | 1 | 0 | 2 | 0 | 0 |
 | [cache.md](cache.md) | Cache, ScopedCache, Request and RequestResolver | 46 | 43 | 0 | 0 | 1 | 0 | 2 |
@@ -96,15 +97,13 @@ Rule that justifies the name, for the 1102 rows that are not `same-name`: rule 1
 | [data-and-persistence.md](data-and-persistence.md) | SQL, persistence, event log, reactivity, cluster | 66 | 56 | 0 | 0 | 10 | 0 | 0 |
 | [platform-and-security.md](platform-and-security.md) | Platform packages, JOSE, crypto, tools | 58 | 46 | 0 | 5 | 7 | 0 | 0 |
 
-## Open revert-candidates (all 12)
+## Open revert-candidates (all 10)
 
 Ordered by impact, then by file. The full list is the rows tagged **revert-candidate** in the files above.
 
 | ID | Effect export | better-effect today | Impact | Proposal |
 | --- | --- | --- | --- | --- |
 | [AI-025](ai-and-chat.md) | `Chat.makePersisted` | `wire({ kv: … })` + `Kv` dep type (`@better-effect/cache`) | 2 | rename the port type `Kv` → `KeyValueStore` |
-| [FIB-014](fibers-and-resources.md) | `FiberHandle.awaitEmpty` | `slot.idle(signal)` | 1 | use `awaitEmpty(signal)`, or record the reason for `idle` in N-C09-02 |
-| [FIB-026](fibers-and-resources.md) | `FiberMap.awaitEmpty` | `tasks.idle(signal)` | 1 | use `awaitEmpty(signal)`, or record the reason for `idle` in N-C09-02 |
 | [AI-004](ai-and-chat.md) | `OpenRouterWorkloadIdentity.Options` | app-owned `Wif` options type | 1 | use `WorkloadIdentityOptions` (same as the Anthropic page), field `identityToken` |
 | [AI-032](ai-and-chat.md) | `LanguageModel.streamText` | `stream(options)` op returning `ReadableStream` | 1 | use `streamText` |
 | [RPC-058](rpc-socket-encoding.md) | `DatagramSocket.IoErrorKind` | app type `IoKind` (field on the failure) | 1 | name the app type `IoErrorKind` |
@@ -121,7 +120,7 @@ Ordered by impact, then by file. The full list is the rows tagged **revert-candi
 - **Tracing**: decided by Q53 (revert to `withSpan`, six rows); no longer in this list.
 - **Caching**: decided by Q54 (keep `memo`, three rows); no longer in this list.
 - **Concurrency primitives**: `PubSub` → `topic` is decided by Q55 (keep). `Latch` → `gate` is decided by Q57 (keep). `Queue` → `channel` is decided by Q56 (keep).
-- **Small synonyms** (decided: `Schedule.jittered` → `jitter` keep by Q62; `RateLimiter` revert by Q63; test helpers `assertOk` / `assertFailure` by Q64; `clock.setTime` revert by Q65): `awaitEmpty` → `idle`.
+- **Small synonyms** (decided: `Schedule.jittered` → `jitter` keep by Q62; `RateLimiter` revert by Q63; test helpers `assertOk` / `assertFailure` by Q64; `clock.setTime` revert by Q65; `awaitEmpty` → `whenEmpty` by Q66). None left open.
 
 ## Unclear rows: decisions needed (13)
 
