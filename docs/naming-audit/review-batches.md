@@ -468,7 +468,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 418 | ai/McpClientError | `ToolError` | `McpToolError` | keep | Effect word kept |
 | 419 | ai/McpClientError | `McpClientErrorReason` | `McpFailure` union type | keep | no wrapper with a reason: the flat union is the error type … |
 | 420 | ai/McpSchema | `ElicitationDeclined` | = | keep | same name and meaning |
-| 421 | ai/McpSchema | `McpReverseOperationUnsupported` | `McpUnavailable { code: 'CAPABILITY_NOT_SUPPORTED' }` from `elicit` (spec) | unclear | spec folds it into `McpFailure` |
+| 421 | ai/McpSchema | `McpReverseOperationUnsupported` | `elicit` fails with `McpUnsupportedError { capability: 'elicitation' }`; check first with `canElicit(ctx)` | decided Q77: McpUnsupportedError { capability } + canElicit(ctx) | owner Q77: one Q71 class for every unsupported client capability, told apart … |
 | 422 | ai/McpSchema | `McpReverseOperationError` | `toMcpFailure(cause)` → `McpFailure` | keep | server-to-client requests fail the same ways as client calls, so one classifier … |
 | 423 | ai/McpServer | `registerToolkit` | `toMcpTool(op, { deps, failures })` per tool, SDK `registerTool` | rename to toMcpTool (decided Q72) | registration stays the SDK's (DL-05) |
 | 424 | ai/Tool | `Tool` | AI SDK `Tool`, built by `toTool(…)` | keep `Tool`, built by toTool (decided Q72) | own Tool interface replaced by the AI SDK's `Tool` type (same name) |

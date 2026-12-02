@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-57 rows: keep 32, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 12, other owner decision 12, unclear 1. Kinds: same-name 5, rename 11, shape-change 28, merged 11, split 2.
+57 rows: keep 32, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 12, other owner decision 13, unclear 0. Kinds: same-name 5, rename 11, shape-change 29, merged 10, split 2.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -108,7 +108,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | AI-043 | [`McpSchema.ElicitationDeclined`](../migration/exports/effect/ai/McpSchema.md#ElicitationDeclined) | `ElicitationDeclined` (MCP recipe class) | same-name | 2 | same name and meaning | N-C07-06 | keep |  |
-| AI-044 | [`McpSchema.McpReverseOperationUnsupported`](../migration/exports/effect/ai/McpSchema.md#McpReverseOperationUnsupported) | `McpUnavailable { code: 'CAPABILITY_NOT_SUPPORTED' }` from `elicit` (spec) | merged |  | spec folds it into `McpFailure`; migration page instead shows an app-declared `ClientCannotElicit` | N-C07-06 | _unclear_ | owner: one answer for "client cannot do this": spec's `McpFailure` via `elicit`, or a named class; if a class, keep Effect's readable word (e.g. `McpUnsupportedError`) |
+| AI-044 | [`McpSchema.McpReverseOperationUnsupported`](../migration/exports/effect/ai/McpSchema.md#McpReverseOperationUnsupported) | `elicit` fails with `McpUnsupportedError { capability: 'elicitation' }`; check first with `canElicit(ctx)` | shape-change | 4 | owner Q77: one Q71 class for every unsupported client capability, told apart by `capability`; a capability check before the call, as the SDK does | N-C07-06, Q77 | **decided Q77: McpUnsupportedError { capability } + canElicit(ctx)** | replace the app-declared `ClientCannotElicit` with `McpUnsupportedError` + `canElicit(ctx)`; follow-up [#721](https://github.com/better-effect/effect/issues/721) |
 | AI-045 | [`McpSchema.McpReverseOperationError`](../migration/exports/effect/ai/McpSchema.md#McpReverseOperationError) | `toMcpFailure(cause)` → `McpFailure` | merged | 4 | server-to-client requests fail the same ways as client calls, so one classifier and union; "reverse operation" distinction dropped | N-C07-06 | keep |  |
 
 ## effect/ai/McpServer

@@ -47,6 +47,7 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | Q73e | 2026-12-02 | The DNS error is `DnsError` with classifier `toDnsError` (today `DnsFailed` / `toDnsFailed`), carrying `kind: DnsErrorKind` (our category, e.g. `'NotFound' \| 'Timeout' \| 'Refused' \| 'Unknown'`, mapped from Node's codes) and the raw `code: string` as received (e.g. `'ENOTFOUND'`), plus `hostname` and `cause`. Rejected: without `kind`, `dnsErrorFromCause`, keep `DnsFailed`. Audit item 21 is complete (Q73a–Q73e). Follow-ups: NodeDns and the other DNS migration snippets (C23, C32–C35), with the proposed code → kind map: [#726](https://github.com/better-effect/effect/issues/726). Open in [#726](https://github.com/better-effect/effect/issues/726): `Temporary` / `ServerFailure` kinds, a missing code, `code` on Deno, `ECANCELLED`. | 1 row: PLT-047 (RPC-036 keeps its Q51 class name) |
 | Q74 | 2026-12-02 | Revert the example abbreviations: `Wif` → `WorkloadIdentityOptions` (field `identityToken`); `SigAlg` → `AsymmetricAlgorithm`; `Registered` → `RegisteredClaims`; `Alg` → `JwsAlgorithm`, not `Algorithm`, which would shadow the DOM / WebCrypto global type `Algorithm` (JWS algorithm is the JOSE spec's own term). Rejected: a plain revert including `Algorithm`, a general no-abbreviation rule (not decided now), keeping the short names. With Q74 all 22 audit items are decided. Follow-ups: migration snippets in C04 and C23: [#728](https://github.com/better-effect/effect/issues/728). | 4 rows: AI-004, PLT-015, PLT-016, PLT-018 |
 | Q76 | 2026-12-02 | `SerializationFailure` → `SerializationError` (Effect's name; Q51 class pattern; "Failure" only names unions, Q73a), carrying the raw SQLSTATE as `code: '40001'` and `cause`. Rejected: keep `SerializationFailure`, a general `SqlError` with `kind`, an exception to the rule. Follow-ups: SQL recipe spec, examples, plans, C29, migration pages and the frozen lint test `no-unsafe-transient.spec.ts` (RED): [#732](https://github.com/better-effect/effect/issues/732). | 1 row: DAT-045 |
+| Q77 | 2026-12-02 | When the MCP client cannot elicit, `elicit` fails with the Q71 class `McpUnsupportedError { capability: 'elicitation' }` (expected failure, typed in the op spec), and a `canElicit(ctx)` check lets code branch without a failure (the SDK / platform pattern: check capabilities first). The same pattern applies to other client capabilities when needed. Rejected: failure only, a per-capability class (`McpElicitUnsupportedError` / `ClientCannotElicit`), an invented `{ action: 'unsupported' }` result. Follow-ups: C07 / `McpSchema.md` snippet and the MCP recipe sketch, as a comment on [#721](https://github.com/better-effect/effect/issues/721). | 1 row: AI-044 |
 
 ## Scope and sources
 
@@ -71,19 +72,19 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | keep (decided by the owner)   | 16   |
 | revert-candidate              | 0    |
 | revert (decided by the owner) | 67   |
-| other owner decision          | 47   |
-| unclear                       | 1    |
+| other owner decision          | 48   |
+| unclear                       | 0    |
 | **total**                     | 1205 |
 
 | Kind         | Rows |
 | ------------ | ---- |
 | same-name    | 106  |
 | rename       | 167  |
-| shape-change | 676  |
-| merged       | 239  |
+| shape-change | 677  |
+| merged       | 238  |
 | split        | 17   |
 
-Rule that justifies the name, for the 1099 rows that are not `same-name`: rule 1 (platform) 207, rule 2 (Effect name kept for the surviving API) 243, rule 3 (Rust) 96, rule 4 (new name with a reason) 552, none (unclear rows) 1. Of the 167 one-to-one renames, 94 are keep, 0 revert-candidate and 0 unclear. 0 of the 0 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
+Rule that justifies the name, for the 1099 rows that are not `same-name`: rule 1 (platform) 207, rule 2 (Effect name kept for the surviving API) 243, rule 3 (Rust) 96, rule 4 (new name with a reason) 553, none (unclear rows) 0. Of the 167 one-to-one renames, 94 are keep, 0 revert-candidate and 0 unclear. 0 of the 0 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
 
 ## Files
 
@@ -103,7 +104,7 @@ Rule that justifies the name, for the 1099 rows that are not `same-name`: rule 1
 | [cache.md](cache.md) | Cache, ScopedCache, Request and RequestResolver | 46 | 38 | 0 | 0 | 1 | 7 | 0 |
 | [schema.md](schema.md) | Schema and related modules | 44 | 44 | 0 | 0 | 0 | 0 | 0 |
 | [time-console-testing.md](time-console-testing.md) | Time, console, logging, files and testing | 32 | 29 | 0 | 0 | 1 | 2 | 0 |
-| [ai-and-chat.md](ai-and-chat.md) | AI, MCP and chat | 57 | 32 | 0 | 0 | 12 | 12 | 1 |
+| [ai-and-chat.md](ai-and-chat.md) | AI, MCP and chat | 57 | 32 | 0 | 0 | 12 | 13 | 0 |
 | [cli.md](cli.md) | CLI | 56 | 55 | 0 | 0 | 1 | 0 | 0 |
 | [http-and-api.md](http-and-api.md) | HTTP and HttpApi | 77 | 70 | 0 | 0 | 7 | 0 | 0 |
 | [rpc-socket-encoding.md](rpc-socket-encoding.md) | RPC, sockets, encodings, GraphQL, workers | 82 | 61 | 0 | 0 | 19 | 2 | 0 |
@@ -123,11 +124,9 @@ None. Every revert-candidate has an owner decision (Q51–Q74, see Owner decisio
 - **Small synonyms** (decided: `Schedule.jittered` → `jitter` keep by Q62; `RateLimiter` revert by Q63; test helpers `assertOk` / `assertFailure` by Q64; `clock.setTime` revert by Q65; `awaitEmpty` → `whenEmpty` by Q66).
 - **Example abbreviations**: decided by Q74 (`WorkloadIdentityOptions`, `AsymmetricAlgorithm`, `JwsAlgorithm`, `RegisteredClaims`). None left open.
 
-## Unclear rows: decisions needed (1)
+## Unclear rows: decisions needed (0)
 
-| ID | Effect export | better-effect today | Question |
-| --- | --- | --- | --- |
-| [AI-044](ai-and-chat.md) | `McpSchema.McpReverseOperationUnsupported` | `McpUnavailable { code: 'CAPABILITY_NOT_SUPPORTED' }` from `elicit` (spec) | owner: one answer for "client cannot do this": spec's `McpFailure` via `elicit`, or a named class; if a class, keep Effect's readable word (e.g. `McpUnsupportedError`) |
+None. Every unclear row has an owner decision (see Owner decisions).
 
 ## Inconsistencies
 
