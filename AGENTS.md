@@ -16,7 +16,7 @@ This is the single rules file. `CLAUDE.md` and `.gemini/settings.json` only poin
 
 ## 2. Hard rules for code
 
-- **Clean room (ST-46, C-05).** Never copy code, identifiers, comments or doc text from upstream Effect. Describe behaviour in our own words. `tools/scripts/clean-room-check.ts` fails on any normalised line of 40 or more characters shared with upstream.
+- **Clean room (ST-46, C-05).** Never copy code, comments or doc text from upstream Effect. Describe behaviour in our own words. Familiar public names for the same concept are fine. `tools/scripts/clean-room-check.ts` fails on any normalised line of 40 or more characters shared with upstream. Never rename an export or rewrite a generic idiom only to dodge that check: post a `QUESTION` (section 6) and the owner decides an allow entry.
 - TypeScript only, ESM, erasable syntax only (no enums, namespaces or parameter properties). Libraries have zero runtime dependencies. Never Python.
 - Strict TypeScript (all flags in `tsconfig.base.json`): no `any`, no non-null `!`, `import type` for type-only imports, no `import * as`, no `export *` (named re-exports only).
 - `AnyOp = Op<unknown, unknown, never>`.
@@ -28,9 +28,10 @@ This is the single rules file. `CLAUDE.md` and `.gemini/settings.json` only poin
 
 ## 3. One issue, one branch, one pull request
 
-- One issue is one concern and is closed by one PR of at most 400 changed lines (generated code excluded).
+- One issue is one concern and is closed by one PR. Aim for at most 1000 changed lines; the hard limit is 2000 (generated code excluded).
 - The branch is always `issue-<n>`. The PR title is the issue title (Conventional Commits, ST-22). The PR body starts with `Closes #<n>`.
-- Tests first: a RED commit (`test(...)`, test files only), then GREEN commits (`packages/**/src` and docs). RED and GREEN are written by different workers.
+- Tests first: a RED commit (`test(...)`, test files only), then GREEN commits. RED and GREEN are written by different workers.
+- **GREEN scope:** any non-frozen path, including `tools/scripts/**`, root configs, `package.json` scripts, `packages/*/rslib.config.ts` and `project.json`, but only files listed in the approved plan's per-file list, each with its 5W1H block. A file not in the list needs a `QUESTION` first (section 6). Risk-path files (section 8) still get the `risk-path` label, and the owner merges.
 - **GREEN never edits frozen paths**: `test/`, `fixtures/`, `__snapshots__/`, `*.spec.ts`, `*.feature.md`, `tools/lint-fixtures/`. CI fails the PR when a frozen path differs from the RED commit. A wrong test is a `red-dispute` (section 6), never an edit.
 - Each worker runs in its own git worktree. Never use `git stash`, `git reset`, `git commit --amend`, `git add -A` or a force push. Stage explicit paths and fix mistakes with a new commit.
 - Versions stay `0.1.0`. Never bump a version.
@@ -82,7 +83,7 @@ After two review rounds without an `APPROVED` verdict, the reviewer adds `needs-
 
 ## Code Review Rules
 
-(Codex reads this heading by name.) Follow section 7. Report every finding against a G8 row or an acceptance criterion of the issue. Give each finding as `path:line`, the row id, and a 5W1H fix. Check first: clean room, frozen paths untouched by GREEN, the 400-line limit, one concern only.
+(Codex reads this heading by name.) Follow section 7. Report every finding against a G8 row or an acceptance criterion of the issue. Give each finding as `path:line`, the row id, and a 5W1H fix. Check first: clean room, frozen paths untouched by GREEN, the 2000-line hard limit (aim for at most 1000), one concern only.
 
 ## 8. Risk paths
 

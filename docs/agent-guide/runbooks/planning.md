@@ -19,7 +19,7 @@ Pick as in the runbooks README. Issues sent back by Plan review (a `VERDICT: CHA
    - **Standards and patterns**: every G8 row that applies (PC-xx, EA-xx, ST-xx) and how. Always ST-21, ST-22, ST-46, EA-01, PC-121. A deviation is stated with its reason and end condition.
    - **Code review**: the riskiest part for this issue.
    - **Dependencies**: `Depends on` and `Blocks` with issue numbers; the spec and decision ids.
-3. Size check. Estimate the changed lines. Above 400 (generated code excluded), or more than one concern: split into several issues, link them, and plan each.
+3. Size check. Estimate the changed lines (generated code excluded). Aim for at most 1000; the hard limit is 2000. Only above 2000, or with more than one concern: split into several issues, link them, and plan each.
 4. If a reviewer sent the plan back, answer each finding in a comment (done, or a 5W1H counter-proposal) and fix the body.
 5. If the spec is unclear, contradicts itself, or a decision is missing: `QUESTION` + `blocked` (`AGENTS.md`, section 6). Do not invent the answer.
 

@@ -19,7 +19,7 @@ Claim `claim/green-<n>`. If the claim fails, take the next issue; do not wait fo
 ## Steps
 
 1. Worktree for `issue-<n>` and set-up as in `docs/process.md`. Read the plan, the `RED-SHA` line of the PR, and the spec.
-2. Implement under `packages/**/src` and the docs the plan lists. Follow the plan's 5W1H per file. A file outside the plan's list needs a `QUESTION` first.
+2. Implement in the files the approved plan lists. You may write any non-frozen path, including `tools/scripts/**`, root configs, `package.json` scripts, `packages/*/rslib.config.ts` and `project.json`, but only files in the plan's per-file list, and every listed file must have its 5W1H block. Follow that 5W1H. A file not in the list needs a `QUESTION` first. Risk-path files still get `risk-path`, and the owner merges.
 3. **Frozen paths are read-only** (`AGENTS.md`, section 3). If you believe a test is wrong: do not touch it. Post a `QUESTION` with the test name, why it contradicts the acceptance criterion or spec, and a 5W1H of the test change you propose. Add `red-dispute`, move the issue to `stage:red`, push your work, release, take another issue.
 4. No special-casing of test inputs, no reading test state from `src`, no weakening of a gate, budget or allow-list. Reviewers look for exactly these.
 5. Boy scout rule: bring every file you touch up to G8. A bigger clean-up is a new issue, not this PR.
@@ -29,7 +29,7 @@ Claim `claim/green-<n>`. If the claim fails, take the next issue; do not wait fo
 
 ## Done
 
-All spec cases pass, the preflight is green, no frozen path differs from `RED-SHA`, the PR is within 400 changed lines, every finding has an answer.
+All spec cases pass, the preflight is green, no frozen path differs from `RED-SHA`, the PR is within the hard limit of 2000 changed lines (aim for at most 1000, generated code excluded), every finding has an answer.
 
 ## Handoff
 
