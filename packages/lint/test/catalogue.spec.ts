@@ -388,6 +388,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-tag-on-data': 'lint-and-tooling-plan §3.1 #10',
   'no-unfiltered-retry': 'lint-and-tooling-plan §3.1 #22',
   'no-empty': 'lint-and-tooling-plan §4.1',
+  'no-ambient-deps': 'lint-and-tooling-plan §3.2 #32',
   'no-catch-all-in-op': 'lint-and-tooling-plan §3.2 #40',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
   'suggest-extract': 'lint-and-tooling-plan §3.2 #46',
@@ -480,7 +481,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
   'no-ambient-deps': {
     ambientDep: [
       'An op reads `{{name}}`, a global or module-level singleton, instead of its deps, so the compiler cannot see the dependency',
-      'add it to the deps of the op and read it from `deps`',
+      "add it to the app's `deps.ts` and to the op's declared deps and read it from `deps`",
     ],
   },
   'no-catch-all-in-op': {
