@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-56 rows: keep 55, revert-candidate 1, unclear 0. Kinds: same-name 0, rename 0, shape-change 55, merged 1, split 0.
+56 rows: keep 55, revert-candidate 0, revert (decided by the owner) 1, unclear 0. Kinds: same-name 0, rename 0, shape-change 55, merged 1, split 0.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -31,7 +31,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | CLI-016 | [`CliError.InvalidValue`](../migration/exports/effect/cli/CliError.md#InvalidValue) | `ParseError` (`@better-effect/schema`) | merged | 2 | every conversion failure is the schema's `ParseError`, Effect Schema's own name | DL-132 | keep |  |
-| CLI-017 | [`CliError.ValidationError`](../migration/exports/effect/cli/CliError.md#ValidationError) | app-declared `BadInput` NamedError | shape-change | 4 | app-owned class is fine, but the snippet swapped a readable Effect name for a synonym | CC-01, DL-58 | **revert-candidate** | name the snippet class `ValidationError` (app-declared `NamedError`) |
+| CLI-017 | [`CliError.ValidationError`](../migration/exports/effect/cli/CliError.md#ValidationError) | app-declared `BadInput` NamedError | shape-change | 4 | app-owned class is fine, but the snippet swapped a readable Effect name for a synonym | CC-01, DL-58 | **revert (decided Q51)** | name the snippet class `ValidationError` (app-declared `NamedError`) |
 
 ## effect/cli/Command
 

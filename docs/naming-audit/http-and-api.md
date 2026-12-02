@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-77 rows: keep 70, revert-candidate 7, unclear 0. Kinds: same-name 3, rename 8, shape-change 54, merged 11, split 1.
+77 rows: keep 70, revert-candidate 0, revert (decided by the owner) 7, unclear 0. Kinds: same-name 3, rename 8, shape-change 54, merged 11, split 1.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -62,7 +62,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| HTP-023 | [`Cookies.CookiesError`](../migration/exports/effect/http/Cookies.md#CookiesError) | app `NamedError` `InvalidCookie { field }` | rename | 4 | flat app class with a `field`; nothing forces the new name, `CookiesError` reads fine and does not clash | DL-27 | **revert-candidate** | name the recipe class `CookiesError` (flat, with `field`) |
+| HTP-023 | [`Cookies.CookiesError`](../migration/exports/effect/http/Cookies.md#CookiesError) | app `NamedError` `InvalidCookie { field }` | rename | 4 | flat app class with a `field`; nothing forces the new name, `CookiesError` reads fine and does not clash | DL-27 | **revert (decided Q51)** | name the recipe class `CookiesError` (flat, with `field`) |
 | HTP-024 | [`Cookies.makeCookie`](../migration/exports/effect/http/Cookies.md#makeCookie) | object literal of type `SetCookie` (cookie library) | shape-change | 4 | constructor dropped: a literal plus validation only for untrusted parts |  | keep |  |
 
 ## effect/http/Headers
@@ -70,7 +70,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | HTP-025 | [`Headers.redact`](../migration/exports/effect/http/Headers.md#redact) | `redacted(v)` per value (@better-effect/config) | shape-change | 2 | header-specific helper replaced by Effect's readable `Redacted` concept applied per value |  | keep |  |
-| HTP-026 | [`Headers.HeaderParseError`](../migration/exports/effect/http/Headers.md#HeaderParseError) | app `NamedError` `BadHeader { name, value }` | rename | 4 | usually no failure at all (absent header); when needed the app class got a synonym name with no rule-4 reason |  | **revert-candidate** | name the optional recipe class `HeaderParseError` |
+| HTP-026 | [`Headers.HeaderParseError`](../migration/exports/effect/http/Headers.md#HeaderParseError) | app `NamedError` `BadHeader { name, value }` | rename | 4 | usually no failure at all (absent header); when needed the app class got a synonym name with no rule-4 reason |  | **revert (decided Q51)** | name the optional recipe class `HeaderParseError` |
 | HTP-027 | [`Headers.retryAfterDelay`](../migration/exports/effect/http/Headers.md#retryAfterDelay) | recipe helper `parseRetryAfter(value, now())` | merged | 2 | merges into the other Effect name `parseRetryAfter`; clock comes from the op (`now()`) | DL-08 | keep |  |
 
 ## effect/http/HttpBody
@@ -101,10 +101,10 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| HTP-042 | [`HttpClientError.TransportError`](../migration/exports/effect/http/HttpClientError.md#TransportError) | app `NamedError` `NetworkError { url, cause }` | rename | 4 | `NetworkError` is a DOMException name, so the rename creates the platform clash DL-144 forbids; `TransportError` reads fine | Q-C22-01, D-55, DL-144 | **revert-candidate** | name the recipe class `TransportError` (DL-144: `NetworkError` is a DOMException name) |
-| HTP-043 | [`HttpClientError.StatusCodeError`](../migration/exports/effect/http/HttpClientError.md#StatusCodeError) | app `NamedError` `HttpStatusError { status, url, retryAfterMs? }` | rename | 4 | same concept, flat class; no reason written for leaving the readable Effect name | D-55, DL-92 | **revert-candidate** | name the recipe class `StatusCodeError` (and its transient twin after it), or record the reason in D-55 |
+| HTP-042 | [`HttpClientError.TransportError`](../migration/exports/effect/http/HttpClientError.md#TransportError) | app `NamedError` `NetworkError { url, cause }` | rename | 4 | `NetworkError` is a DOMException name, so the rename creates the platform clash DL-144 forbids; `TransportError` reads fine | Q-C22-01, D-55, DL-144 | **revert (decided Q51)** | use `TransportError` (the current `NetworkError` is itself a DOMException name, DL-144) |
+| HTP-043 | [`HttpClientError.StatusCodeError`](../migration/exports/effect/http/HttpClientError.md#StatusCodeError) | app `NamedError` `HttpStatusError { status, url, retryAfterMs? }` | rename | 4 | same concept, flat class; no reason written for leaving the readable Effect name | D-55, DL-92 | **revert (decided Q51)** | name the recipe class `StatusCodeError` (and its transient twin after it), or record the reason in D-55 |
 | HTP-044 | [`HttpClientError.DecodeError`](../migration/exports/effect/http/HttpClientError.md#DecodeError) | app `BadBody` (not JSON) + `ParseError` (wrong shape) | split | 4 | one Effect failure splits into two distinct failures: unparsable body vs wrong shape |  | keep |  |
-| HTP-045 | [`HttpClientError.EmptyBodyError`](../migration/exports/effect/http/HttpClientError.md#EmptyBodyError) | app `BadBody { cause: 'empty' }` (or `undefined` value) | merged | 4 | merged into the new `BadBody`; the surviving name could have been a readable Effect name |  | **revert-candidate** | keep `EmptyBodyError` as the app class, or name the merged body failure `DecodeError` |
+| HTP-045 | [`HttpClientError.EmptyBodyError`](../migration/exports/effect/http/HttpClientError.md#EmptyBodyError) | app `BadBody { cause: 'empty' }` (or `undefined` value) | merged | 4 | merged into the new `BadBody`; the surviving name could have been a readable Effect name |  | **revert (decided Q51)** | keep `EmptyBodyError` as the app class, or name the merged body failure `DecodeError` |
 
 ## effect/http/HttpClientResponse
 
@@ -168,7 +168,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| HTP-069 | [`Multipart.MultipartError`](../migration/exports/effect/http/Multipart.md#MultipartError) | app `NamedError` `BadUpload { reason }` via `airlock` | rename | 4 | flat app class for untrusted uploads; the synonym name has no rule-4 reason |  | **revert-candidate** | name the recipe class `MultipartError` (flat, with `reason`) |
+| HTP-069 | [`Multipart.MultipartError`](../migration/exports/effect/http/Multipart.md#MultipartError) | app `NamedError` `BadUpload { reason }` via `airlock` | rename | 4 | flat app class for untrusted uploads; the synonym name has no rule-4 reason |  | **revert (decided Q51)** | name the recipe class `MultipartError` (flat, with `reason`) |
 | HTP-070 | [`Multipart.schemaPersisted`](../migration/exports/effect/http/Multipart.md#schemaPersisted) | `decode(schema)` on `Object.fromEntries(form)` | shape-change | 2 | body/header reading is platform code; validation is Effect's readable `decode` name, curried, failing with `ParseError` | N-C08-03 | keep |  |
 | HTP-071 | [`Multipart.schemaJson`](../migration/exports/effect/http/Multipart.md#schemaJson) | `decode(schema)` on `JSON.parse` of a form field | shape-change | 2 | body/header reading is platform code; validation is Effect's readable `decode` name, curried, failing with `ParseError` | N-C08-03 | keep |  |
 
@@ -190,7 +190,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| HTP-076 | [`Url.UrlError`](../migration/exports/effect/http/Url.md#UrlError) | app `NamedError` `BadUrl { input }` | rename | 4 | only needed for outside input; the synonym name has no rule-4 reason (`UrlError` is not a platform name) | Q-C22-01 | **revert-candidate** | name the recipe class `UrlError` |
+| HTP-076 | [`Url.UrlError`](../migration/exports/effect/http/Url.md#UrlError) | app `NamedError` `BadUrl { input }` | rename | 4 | only needed for outside input; the synonym name has no rule-4 reason (`UrlError` is not a platform name) | Q-C22-01 | **revert (decided Q51)** | name the recipe class `UrlError` |
 
 ## effect/http/UrlParams
 

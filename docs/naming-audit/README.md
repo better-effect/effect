@@ -13,6 +13,14 @@ Owner decision, 2 Dec 2026 (added to `AGENTS.md` section 2 by #705). A public be
 
 Every rename carries its reason. Owner decision Q17 (2 Dec 2026): in `retry`, `retryOnError` filters on errors and `retryIf` filters on values.
 
+## Owner decisions
+
+Decisions the owner took during the row-by-row review of this audit. A decided row shows the verdict **revert (decided Qnn)** in its Tag column.
+
+| ID | Date | Decision | Rows |
+| --- | --- | --- | --- |
+| Q51 | 2026-12-02 | Error classes in recipes and integrations keep Effect's `XError` names: they match JS and Rust, and the naming rule puts platform and JS names first. One exception (DL-144): never reuse a platform name (`TimeoutError`, `AbortError`, `TypeError`, `UnknownError`, `NetworkError`, …); those keep a distinct name such as `TimeoutLimitError` or a prefixed `McpTimeoutError`. | 56 rows, every `XError` → `XFailed` / `BadX` / shortened-noun revert-candidate |
+
 ## Scope and sources
 
 - Rows: every Effect export whose disposition is `core`, `package` or `new-in-be` in the conversion bundles (`docs/architecture/conversion`, rendered as [docs/migration/exports](../migration/exports/README.md)): **1205 rows** in 222 modules. These are the places where better-effect has its own API in place of an Effect export.
@@ -24,18 +32,19 @@ Every rename carries its reason. Owner decision Q17 (2 Dec 2026): in `retry`, `r
 1. The rows were read from the conversion bundles with the parser of `tools/scripts/render-export-migration.ts`, so the row set equals the migration pages.
 2. The rows were split into 20 module groups. Eight auditor agents (Claude Opus 5.5, one per two or three groups) classified every row against the rule. They used one shared brief, and each checked the better-effect name against the spec, the code and the decisions. Where the migration page, the spec and the code disagree, the row uses the spec name and the disagreement is listed as an inconsistency.
 3. Per row: the Effect export; the better-effect name or shape; the kind (`same-name`, `rename`, `shape-change`, `merged`, `split`); the rule (1–4) that justifies the chosen name; a one-line reason; the decision ids; a tag; and a proposal or a question.
-4. Tags: **keep**: the same name, or a rename justified by rule 1, 3 or 4 with a real reason. **revert-candidate**: a readable Effect name with the same meaning was replaced without a rule-4 reason, and the proposal is to use the Effect name. **unclear**: the owner must decide something first, and the row says what.
+4. Tags: **keep**: the same name, or a rename justified by rule 1, 3 or 4 with a real reason. **revert-candidate**: a readable Effect name with the same meaning was replaced without a rule-4 reason, and the proposal is to use the Effect name. **unclear**: the owner must decide something first, and the row says what. **revert (decided Qnn)**: the owner decided to use the Effect name (see Owner decisions).
 5. The supervisor pass reconciled tags where two groups judged the same concept differently: `Latch` → `gate` became revert-candidate in both places, `Queue` → `channel` became unclear (it was rule 3 over a readable Effect name), and `index.ScopedCache` follows CAC-035. The pass also spot-checked every `rename` row and the `Effect` module shape changes.
 6. Limits: the tags are an auditor's judgment, and the owner decides. The audit was written by one vendor; under AGENTS.md section 7, the owner's row-by-row review is the cross-check. Each "impact" score (3 = everyday core API, 1 = rare or an example class) only orders the list below.
 
 ## Totals
 
-| Tag              | Rows |
-| ---------------- | ---- |
-| keep             | 1094 |
-| revert-candidate | 90   |
-| unclear          | 21   |
-| **total**        | 1205 |
+| Tag                           | Rows |
+| ----------------------------- | ---- |
+| keep                          | 1094 |
+| revert-candidate              | 34   |
+| revert (decided by the owner) | 56   |
+| unclear                       | 21   |
+| **total**                     | 1205 |
 
 | Kind         | Rows |
 | ------------ | ---- |
@@ -45,34 +54,34 @@ Every rename carries its reason. Owner decision Q17 (2 Dec 2026): in `retry`, `r
 | merged       | 243  |
 | split        | 17   |
 
-Rule that justifies the name, for the 1102 rows that are not `same-name`: rule 1 (platform) 205, rule 2 (Effect name kept for the surviving API) 236, rule 3 (Rust) 96, rule 4 (new name with a reason) 555, none (unclear rows) 10. Of the 166 one-to-one renames, 98 are keep, 59 revert-candidate and 9 unclear. 59 of the 90 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
+Rule that justifies the name, for the 1102 rows that are not `same-name`: rule 1 (platform) 205, rule 2 (Effect name kept for the surviving API) 236, rule 3 (Rust) 96, rule 4 (new name with a reason) 555, none (unclear rows) 10. Of the 166 one-to-one renames, 98 are keep, 16 revert-candidate and 9 unclear. 16 of the 34 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
 
 ## Files
 
-| File | Modules | Rows | keep | revert-candidate | unclear |
-| --- | --- | --- | --- | --- | --- |
-| [effect-core-a-l.md](effect-core-a-l.md) | Effect module, exports a–l | 42 | 39 | 3 | 0 |
-| [effect-core-m-z.md](effect-core-m-z.md) | Effect module, exports m–z | 80 | 76 | 4 | 0 |
-| [effect-modules.md](effect-modules.md) | Module-level rows of the `effect` barrel | 36 | 32 | 2 | 2 |
-| [stream.md](stream.md) | Stream | 84 | 82 | 1 | 1 |
-| [channel-and-sink.md](channel-and-sink.md) | Channel, Sink and ChannelSchema | 64 | 62 | 1 | 1 |
-| [queue-and-pubsub.md](queue-and-pubsub.md) | Queue, TxQueue, PubSub, TxPubSub | 99 | 93 | 2 | 4 |
-| [sync.md](sync.md) | Semaphores, latches, locks and refs | 93 | 92 | 1 | 0 |
-| [errors-and-results.md](errors-and-results.md) | Cause, Exit, Result and other error and data modules | 55 | 53 | 1 | 1 |
-| [fibers-and-resources.md](fibers-and-resources.md) | Fibers, scopes, resources and runtimes | 64 | 61 | 2 | 1 |
-| [layer-and-context.md](layer-and-context.md) | Layer, Context and Config | 37 | 37 | 0 | 0 |
-| [schedule.md](schedule.md) | Schedule, ExecutionPlan and RateLimiter | 33 | 30 | 3 | 0 |
-| [cache.md](cache.md) | Cache, ScopedCache, Request and RequestResolver | 46 | 43 | 1 | 2 |
-| [schema.md](schema.md) | Schema and related modules | 44 | 44 | 0 | 0 |
-| [time-console-testing.md](time-console-testing.md) | Time, console, logging, files and testing | 32 | 29 | 3 | 0 |
-| [ai-and-chat.md](ai-and-chat.md) | AI, MCP and chat | 57 | 33 | 15 | 9 |
-| [cli.md](cli.md) | CLI | 56 | 55 | 1 | 0 |
-| [http-and-api.md](http-and-api.md) | HTTP and HttpApi | 77 | 70 | 7 | 0 |
-| [rpc-socket-encoding.md](rpc-socket-encoding.md) | RPC, sockets, encodings, GraphQL, workers | 82 | 61 | 21 | 0 |
-| [data-and-persistence.md](data-and-persistence.md) | SQL, persistence, event log, reactivity, cluster | 66 | 56 | 10 | 0 |
-| [platform-and-security.md](platform-and-security.md) | Platform packages, JOSE, crypto, tools | 58 | 46 | 12 | 0 |
+| File | Modules | Rows | keep | revert-candidate | revert (decided) | unclear |
+| --- | --- | --- | --- | --- | --- | --- |
+| [effect-core-a-l.md](effect-core-a-l.md) | Effect module, exports a–l | 42 | 39 | 3 | 0 | 0 |
+| [effect-core-m-z.md](effect-core-m-z.md) | Effect module, exports m–z | 80 | 76 | 4 | 0 | 0 |
+| [effect-modules.md](effect-modules.md) | Module-level rows of the `effect` barrel | 36 | 32 | 2 | 0 | 2 |
+| [stream.md](stream.md) | Stream | 84 | 82 | 1 | 0 | 1 |
+| [channel-and-sink.md](channel-and-sink.md) | Channel, Sink and ChannelSchema | 64 | 62 | 1 | 0 | 1 |
+| [queue-and-pubsub.md](queue-and-pubsub.md) | Queue, TxQueue, PubSub, TxPubSub | 99 | 93 | 2 | 0 | 4 |
+| [sync.md](sync.md) | Semaphores, latches, locks and refs | 93 | 92 | 1 | 0 | 0 |
+| [errors-and-results.md](errors-and-results.md) | Cause, Exit, Result and other error and data modules | 55 | 53 | 1 | 0 | 1 |
+| [fibers-and-resources.md](fibers-and-resources.md) | Fibers, scopes, resources and runtimes | 64 | 61 | 2 | 0 | 1 |
+| [layer-and-context.md](layer-and-context.md) | Layer, Context and Config | 37 | 37 | 0 | 0 | 0 |
+| [schedule.md](schedule.md) | Schedule, ExecutionPlan and RateLimiter | 33 | 30 | 3 | 0 | 0 |
+| [cache.md](cache.md) | Cache, ScopedCache, Request and RequestResolver | 46 | 43 | 1 | 0 | 2 |
+| [schema.md](schema.md) | Schema and related modules | 44 | 44 | 0 | 0 | 0 |
+| [time-console-testing.md](time-console-testing.md) | Time, console, logging, files and testing | 32 | 29 | 3 | 0 | 0 |
+| [ai-and-chat.md](ai-and-chat.md) | AI, MCP and chat | 57 | 33 | 3 | 12 | 9 |
+| [cli.md](cli.md) | CLI | 56 | 55 | 0 | 1 | 0 |
+| [http-and-api.md](http-and-api.md) | HTTP and HttpApi | 77 | 70 | 0 | 7 | 0 |
+| [rpc-socket-encoding.md](rpc-socket-encoding.md) | RPC, sockets, encodings, GraphQL, workers | 82 | 61 | 2 | 19 | 0 |
+| [data-and-persistence.md](data-and-persistence.md) | SQL, persistence, event log, reactivity, cluster | 66 | 56 | 0 | 10 | 0 |
+| [platform-and-security.md](platform-and-security.md) | Platform packages, JOSE, crypto, tools | 58 | 46 | 5 | 7 | 0 |
 
-## Top 30 revert-candidates (of 90)
+## Top 30 revert-candidates (of 34)
 
 Ordered by impact, then by file. The full list is the rows tagged **revert-candidate** in the files above.
 
@@ -88,10 +97,7 @@ Ordered by impact, then by file. The full list is the rows tagged **revert-candi
 | [SCH-025](schedule.md) | `RateLimiter.make` | `limiter({ limit, windowMs, key })` | 2 | use `rateLimiter({ limit, windowMs, key })` |
 | [TIM-031](time-console-testing.md) | `utils.assertSuccess` | `expectOk(result)` → value | 2 | use `assertOk(result)` |
 | [TIM-032](time-console-testing.md) | `utils.assertFailure` | `expectFailure(result, name)` → error | 2 | use `assertFailure(result, name)` |
-| [AI-008](ai-and-chat.md) | `AiError.RateLimitError` | `AiRateLimited` class | 2 | use `AiRateLimitError` |
 | [AI-025](ai-and-chat.md) | `Chat.makePersisted` | `wire({ kv: … })` + `Kv` dep type (`@better-effect/cache`) | 2 | rename the port type `Kv` → `KeyValueStore` |
-| [HTP-042](http-and-api.md) | `HttpClientError.TransportError` | app `NamedError` `NetworkError { url, cause }` | 2 | name the recipe class `TransportError` (DL-144: `NetworkError` is a DOMException name) |
-| [HTP-043](http-and-api.md) | `HttpClientError.StatusCodeError` | app `NamedError` `HttpStatusError { status, url, retryAfterMs? }` | 2 | name the recipe class `StatusCodeError` (and its transient twin after it), or record the reason in D-55 |
 | [EFA-034](effect-core-a-l.md) | `Effect.cachedWithTTL` | `memo(() => sub, { ttl })` | 1 | keep the `ttl` option, name the function `cached` |
 | [EFA-035](effect-core-a-l.md) | `Effect.cachedInvalidateWithTTL` | `memo(...)` handle `.invalidate()` | 1 | keep `.invalidate()`, name the function `cached` |
 | [EFM-067](effect-core-m-z.md) | `Effect.withSpanScoped` | `traced(name, sub)` | 1 | merge into `withSpan` |
@@ -107,11 +113,14 @@ Ordered by impact, then by file. The full list is the rows tagged **revert-candi
 | [CAC-032](cache.md) | `RequestResolver.withSpan` | `traced(name, op)` inside the loader | 1 | use `withSpan(name, op)` (decide with the `Effect.withSpan` row) |
 | [TIM-027](time-console-testing.md) | `TestClock.setTime` | `clock.set(time)` | 1 | use `clock.setTime(time)` |
 | [AI-004](ai-and-chat.md) | `OpenRouterWorkloadIdentity.Options` | app-owned `Wif` options type | 1 | use `WorkloadIdentityOptions` (same as the Anthropic page), field `identityToken` |
-| [AI-009](ai-and-chat.md) | `AiError.QuotaExhaustedError` | `AiQuotaExceeded` class | 1 | use `AiQuotaExhaustedError` |
+| [AI-032](ai-and-chat.md) | `LanguageModel.streamText` | `stream(options)` op returning `ReadableStream` | 1 | use `streamText` |
+| [RPC-058](rpc-socket-encoding.md) | `DatagramSocket.IoErrorKind` | app type `IoKind` (field on the failure) | 1 | name the app type `IoErrorKind` |
+| [RPC-063](rpc-socket-encoding.md) | `DatagramSocket.DatagramSocketErrorReason` | app union type `UdpFailure` | 1 | name the union `DatagramSocketFailure` (follows the class names) |
+| [PLT-015](platform-and-security.md) | `Jwk.AsymmetricAlgorithm` | app-defined schema `SigAlg` (`z.enum`) | 1 | name the example schema `AsymmetricAlgorithm` |
 
 ### Patterns behind the revert-candidates
 
-- **Error classes in recipes and examples** (about 53 rows: AI, MCP, HTTP client, sockets, workers, DNS, event log, SQL, JOSE, browser): Effect's `XError` became `XFailed`, `BadX` or a shortened noun. No written rule covers how failure classes are named (G8 has none; DL-144 covers only platform clashes). Proposal: one rule, "keep Effect's class name unless it clashes with a platform name (DL-144) or uses a banned word", then fix the examples in one pass.
+- **Error classes in recipes and examples**: decided by Q51 (56 rows, see Owner decisions); they are no longer in this list. The error-related types and helpers that follow the class names (`IoErrorKind`, `DatagramSocketErrorReason`, `GeolocationErrorReason`, `dnsErrorFromCause`) are still revert-candidates.
 - **Tracing**: `Effect.withSpan`, `withSpanScoped`, `withLogSpan`, `Stream.withSpan`, `Channel.withSpan` and `RequestResolver.withSpan` → `traced`. The only written basis is the PC-103 word-class rule, and `withSpan` reads correctly.
 - **Caching**: `Effect.cached*` → `memo`, with no written reason; `cached` is a participle wrapper that PC-103 allows.
 - **Concurrency primitives**: `PubSub` → `topic` and `Latch` → `gate` have no written reason. `Queue` → `channel` is a Rust name over a readable Effect name (unclear).

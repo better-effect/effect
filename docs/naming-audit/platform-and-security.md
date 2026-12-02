@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-58 rows: keep 46, revert-candidate 12, unclear 0. Kinds: same-name 7, rename 7, shape-change 35, merged 9, split 0.
+58 rows: keep 46, revert-candidate 5, revert (decided by the owner) 7, unclear 0. Kinds: same-name 7, rename 7, shape-change 35, merged 9, split 0.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -11,7 +11,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PLT-001 | [`CryptoError.InvalidKey`](../migration/exports/effect/crypto/CryptoError.md#InvalidKey) | app-defined `InvalidKey` (`NamedError`) | same-name | 2 | same name and meaning; `name` replaces `_tag` (C4) | DL-58 | keep |  |
-| PLT-002 | [`CryptoError.DecryptionFailed`](../migration/exports/effect/crypto/CryptoError.md#DecryptionFailed) | app-defined `DecryptFailed` (`NamedError`) | rename | 4 | Effect's `DecryptionFailed` is readable and means the same; only the noun was shortened |  | **revert-candidate** | name the example class `DecryptionFailed` |
+| PLT-002 | [`CryptoError.DecryptionFailed`](../migration/exports/effect/crypto/CryptoError.md#DecryptionFailed) | app-defined `DecryptFailed` (`NamedError`) | rename | 4 | Effect's `DecryptionFailed` is readable and means the same; only the noun was shortened |  | **revert (decided Q51)** | name the example class `DecryptionFailed` |
 | PLT-003 | [`CryptoError.CryptoErrorReason`](../migration/exports/effect/crypto/CryptoError.md#CryptoErrorReason) | app-defined union type `CryptoFailure` | shape-change | 4 | reason-inside-wrapper becomes a flat union; unions are named `<Area>Failure` as in the specs (`DbFailure`, `AiFailure`) |  | keep |  |
 
 ## effect/crypto/index
@@ -30,7 +30,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | PLT-008 | [`JoseError.DecryptionFailed`](../migration/exports/effect/jose/JoseError.md#DecryptionFailed) | app-defined `TokenRejected { code }` (`NamedError`) | merged | 4 | one rejection class carrying jose's `code`; a separate tag only where the app branches |  | keep |  |
 | PLT-009 | [`JoseError.KeyNotFound`](../migration/exports/effect/jose/JoseError.md#KeyNotFound) | app-defined `TokenRejected { code }` (`NamedError`) | merged | 4 | one rejection class carrying jose's `code`; a separate tag only where the app branches |  | keep |  |
 | PLT-010 | [`JoseError.AmbiguousKey`](../migration/exports/effect/jose/JoseError.md#AmbiguousKey) | app-defined `TokenRejected { code }` (`NamedError`) | merged | 4 | one rejection class carrying jose's `code`; a separate tag only where the app branches |  | keep |  |
-| PLT-011 | [`JoseError.KeySetUnavailable`](../migration/exports/effect/jose/JoseError.md#KeySetUnavailable) | app-defined `KeysUnavailable` (`NamedError`) | rename | 4 | Effect's `KeySetUnavailable` is readable and means the same (JWKS fetch failed); no stated reason |  | **revert-candidate** | name the example class `KeySetUnavailable` |
+| PLT-011 | [`JoseError.KeySetUnavailable`](../migration/exports/effect/jose/JoseError.md#KeySetUnavailable) | app-defined `KeysUnavailable` (`NamedError`) | rename | 4 | Effect's `KeySetUnavailable` is readable and means the same (JWKS fetch failed); no stated reason |  | **revert (decided Q51)** | name the example class `KeySetUnavailable` |
 | PLT-012 | [`JoseError.ClaimValidationFailed`](../migration/exports/effect/jose/JoseError.md#ClaimValidationFailed) | app-defined `TokenRejected { code }` (`NamedError`) | merged | 4 | claim failures join the one rejection class; `claim` field keeps which claim failed |  | keep |  |
 | PLT-013 | [`JoseError.JoseErrorReason`](../migration/exports/effect/jose/JoseError.md#JoseErrorReason) | app-defined union type `TokenFailure` | shape-change | 4 | reason-inside-wrapper becomes a flat union named `<Area>Failure` as in the specs |  | keep |  |
 | PLT-014 | [`JoseError.JoseError`](../migration/exports/effect/jose/JoseError.md#JoseError) | app-defined classifier `toTokenFailure` for `airlock({ classify })` | shape-change | 4 | the base class becomes a classifier; `to<Union>` follows the spec's `toDbFailure` / `toAiFailure` | DL-16 | keep |  |
@@ -71,7 +71,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PLT-022 | [`Clipboard.ClipboardError`](../migration/exports/platform/browser/Clipboard.md#ClipboardError) | app-defined `ClipboardFailed` (`NamedError`) | rename | 4 | Effect's `ClipboardError` is readable and means the same; no stated reason for the `Failed` form |  | **revert-candidate** | name the example class `ClipboardError` |
+| PLT-022 | [`Clipboard.ClipboardError`](../migration/exports/platform/browser/Clipboard.md#ClipboardError) | app-defined `ClipboardFailed` (`NamedError`) | rename | 4 | Effect's `ClipboardError` is readable and means the same; no stated reason for the `Failed` form |  | **revert (decided Q51)** | name the example class `ClipboardError` |
 
 ## platform/browser/Geolocation
 
@@ -86,19 +86,19 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PLT-027 | [`IndexedDbDatabase.IndexedDbDatabaseError`](../migration/exports/platform/browser/IndexedDbDatabase.md#IndexedDbDatabaseError) | app-defined `IdbFailed` (`NamedError`), shared with query errors | merged | 4 | merge is fine; `Idb` abbreviates and the `Failed` form has no reason; Effect's `IndexedDb…Error` is readable | DL-58 | **revert-candidate** | name the merged example class `IndexedDBError` (PC-063 casing) |
+| PLT-027 | [`IndexedDbDatabase.IndexedDbDatabaseError`](../migration/exports/platform/browser/IndexedDbDatabase.md#IndexedDbDatabaseError) | app-defined `IdbFailed` (`NamedError`), shared with query errors | merged | 4 | merge is fine; `Idb` abbreviates and the `Failed` form has no reason; Effect's `IndexedDb…Error` is readable | DL-58 | **revert (decided Q51)** | name the merged example class `IndexedDBError` (PC-063 casing) |
 
 ## platform/browser/IndexedDbQueryBuilder
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PLT-028 | [`IndexedDbQueryBuilder.IndexedDbQueryError`](../migration/exports/platform/browser/IndexedDbQueryBuilder.md#IndexedDbQueryError) | app-defined `IdbFailed` (`NamedError`), shared with database errors | merged | 4 | merge is fine; `Idb` abbreviates and the `Failed` form has no reason; Effect's `IndexedDb…Error` is readable | DL-58 | **revert-candidate** | name the merged example class `IndexedDBError` (PC-063 casing) |
+| PLT-028 | [`IndexedDbQueryBuilder.IndexedDbQueryError`](../migration/exports/platform/browser/IndexedDbQueryBuilder.md#IndexedDbQueryError) | app-defined `IdbFailed` (`NamedError`), shared with database errors | merged | 4 | merge is fine; `Idb` abbreviates and the `Failed` form has no reason; Effect's `IndexedDb…Error` is readable | DL-58 | **revert (decided Q51)** | name the merged example class `IndexedDBError` (PC-063 casing) |
 
 ## platform/browser/Permissions
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PLT-029 | [`Permissions.PermissionsInvalidStateError`](../migration/exports/platform/browser/Permissions.md#PermissionsInvalidStateError) | app-defined `PermissionQueryFailed` (`NamedError`) | rename | 4 | same meaning (query rejected, document not active); Effect's name is readable |  | **revert-candidate** | name the example class `PermissionsInvalidStateError` |
+| PLT-029 | [`Permissions.PermissionsInvalidStateError`](../migration/exports/platform/browser/Permissions.md#PermissionsInvalidStateError) | app-defined `PermissionQueryFailed` (`NamedError`) | rename | 4 | same meaning (query rejected, document not active); Effect's name is readable |  | **revert (decided Q51)** | name the example class `PermissionsInvalidStateError` |
 | PLT-030 | [`Permissions.PermissionsTypeError`](../migration/exports/platform/browser/Permissions.md#PermissionsTypeError) | app-defined `PermissionUnsupported` (`NamedError`) | rename | 4 | different semantics: an unknown permission name is an expected outcome, `TypeError` reads as a bug |  | keep |  |
 | PLT-031 | [`Permissions.PermissionsErrorReason`](../migration/exports/platform/browser/Permissions.md#PermissionsErrorReason) | app-defined union type `PermissionFailure` | shape-change | 4 | reason-inside-wrapper becomes a flat union named `<Area>Failure` |  | keep |  |
 
@@ -210,7 +210,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PLT-051 | [`NodeStream.MaxBytesError`](../migration/exports/platform/node-shared/NodeStream.md#MaxBytesError) | app-defined `BodyTooLarge { maxBytes }` (`NamedError`) | rename | 4 | Effect's `MaxBytesError` is readable, means the same and matches the `maxBytes` field | CC-01 | **revert-candidate** | name the example class `MaxBytesError` |
+| PLT-051 | [`NodeStream.MaxBytesError`](../migration/exports/platform/node-shared/NodeStream.md#MaxBytesError) | app-defined `BodyTooLarge { maxBytes }` (`NamedError`) | rename | 4 | Effect's `MaxBytesError` is readable, means the same and matches the `maxBytes` field | CC-01 | **revert (decided Q51)** | name the example class `MaxBytesError` |
 
 ## platform/node/NodeDns
 

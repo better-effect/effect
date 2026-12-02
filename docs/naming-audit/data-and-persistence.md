@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-66 rows: keep 56, revert-candidate 10, unclear 0. Kinds: same-name 4, rename 14, shape-change 32, merged 13, split 3.
+66 rows: keep 56, revert-candidate 0, revert (decided by the owner) 10, unclear 0. Kinds: same-name 4, rename 14, shape-change 32, merged 13, split 3.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -46,19 +46,19 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| DAT-012 | [`EventJournal.EventJournalError`](../migration/exports/effect/eventlog/EventJournal.md#EventJournalError) | app-defined `JournalError` (`NamedError`) | rename | 4 | example drops the `Event` prefix with no stated reason; Effect's name is readable and means the same | DL-58 | **revert-candidate** | name the example class `EventJournalError` |
+| DAT-012 | [`EventJournal.EventJournalError`](../migration/exports/effect/eventlog/EventJournal.md#EventJournalError) | app-defined `JournalError` (`NamedError`) | rename | 4 | example drops the `Event` prefix with no stated reason; Effect's name is readable and means the same | DL-58 | **revert (decided Q51)** | name the example class `EventJournalError` |
 
 ## effect/eventlog/EventLogMessage
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| DAT-013 | [`EventLogMessage.EventLogProtocolError`](../migration/exports/effect/eventlog/EventLogMessage.md#EventLogProtocolError) | app-defined `ProtocolError` (`NamedError`) | rename | 4 | prefix dropped with no reason; bare `ProtocolError` is vaguer than Effect's name | Q-C11-09 | **revert-candidate** | name the example class `EventLogProtocolError` |
+| DAT-013 | [`EventLogMessage.EventLogProtocolError`](../migration/exports/effect/eventlog/EventLogMessage.md#EventLogProtocolError) | app-defined `ProtocolError` (`NamedError`) | rename | 4 | prefix dropped with no reason; bare `ProtocolError` is vaguer than Effect's name | Q-C11-09 | **revert (decided Q51)** | name the example class `EventLogProtocolError` |
 
 ## effect/eventlog/EventLogRemote
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| DAT-014 | [`EventLogRemote.EventLogRemoteError`](../migration/exports/effect/eventlog/EventLogRemote.md#EventLogRemoteError) | app-defined `RemoteError` (`NamedError`) | rename | 4 | prefix dropped with no reason; Effect's name is readable and means the same |  | **revert-candidate** | name the example class `EventLogRemoteError` |
+| DAT-014 | [`EventLogRemote.EventLogRemoteError`](../migration/exports/effect/eventlog/EventLogRemote.md#EventLogRemoteError) | app-defined `RemoteError` (`NamedError`) | rename | 4 | prefix dropped with no reason; Effect's name is readable and means the same |  | **revert (decided Q51)** | name the example class `EventLogRemoteError` |
 
 ## effect/eventlog/EventLogServerEncrypted
 
@@ -72,20 +72,20 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| DAT-018 | [`EventLogServerUnencrypted.EventLogServerStoreError`](../migration/exports/effect/eventlog/EventLogServerUnencrypted.md#EventLogServerStoreError) | app-defined `StoreError` (`NamedError`) | rename | 4 | prefix dropped with no reason; `StoreError` is also the example name for `PersistenceError` with other fields |  | **revert-candidate** | name the example class `EventLogServerStoreError` |
-| DAT-019 | [`EventLogServerUnencrypted.EventLogServerAuthError`](../migration/exports/effect/eventlog/EventLogServerUnencrypted.md#EventLogServerAuthError) | app-defined `AuthError` (`NamedError`) | rename | 4 | prefix dropped with no reason; Effect's name is readable and means the same |  | **revert-candidate** | name the example class `EventLogServerAuthError` |
+| DAT-018 | [`EventLogServerUnencrypted.EventLogServerStoreError`](../migration/exports/effect/eventlog/EventLogServerUnencrypted.md#EventLogServerStoreError) | app-defined `StoreError` (`NamedError`) | rename | 4 | prefix dropped with no reason; `StoreError` is also the example name for `PersistenceError` with other fields |  | **revert (decided Q51)** | name the example class `EventLogServerStoreError` |
+| DAT-019 | [`EventLogServerUnencrypted.EventLogServerAuthError`](../migration/exports/effect/eventlog/EventLogServerUnencrypted.md#EventLogServerAuthError) | app-defined `AuthError` (`NamedError`) | rename | 4 | prefix dropped with no reason; Effect's name is readable and means the same |  | **revert (decided Q51)** | name the example class `EventLogServerAuthError` |
 
 ## effect/eventlog/EventLogSessionAuth
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| DAT-020 | [`EventLogSessionAuth.EventLogSessionAuthError`](../migration/exports/effect/eventlog/EventLogSessionAuth.md#EventLogSessionAuthError) | app-defined `SessionAuthError` (`NamedError`) | rename | 4 | prefix dropped with no reason; Effect's name is readable and means the same |  | **revert-candidate** | name the example class `EventLogSessionAuthError` |
+| DAT-020 | [`EventLogSessionAuth.EventLogSessionAuthError`](../migration/exports/effect/eventlog/EventLogSessionAuth.md#EventLogSessionAuthError) | app-defined `SessionAuthError` (`NamedError`) | rename | 4 | prefix dropped with no reason; Effect's name is readable and means the same |  | **revert (decided Q51)** | name the example class `EventLogSessionAuthError` |
 
 ## effect/persistence/KeyValueStore
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| DAT-021 | [`KeyValueStore.KeyValueStoreError`](../migration/exports/effect/persistence/KeyValueStore.md#KeyValueStoreError) | app-defined `KvError` (`NamedError`) via `airlock({ classify })` | rename | 4 | `Kv` is an abbreviation outside the C2 list (ms, op, deps, db); Effect's name is readable | DL-58, CC-08 | **revert-candidate** | name the example class `KeyValueStoreError` |
+| DAT-021 | [`KeyValueStore.KeyValueStoreError`](../migration/exports/effect/persistence/KeyValueStore.md#KeyValueStoreError) | app-defined `KvError` (`NamedError`) via `airlock({ classify })` | rename | 4 | `Kv` is an abbreviation outside the C2 list (ms, op, deps, db); Effect's name is readable | DL-58, CC-08 | **revert (decided Q51)** | name the example class `KeyValueStoreError` |
 | DAT-022 | [`KeyValueStore.SchemaStore`](../migration/exports/effect/persistence/KeyValueStore.md#SchemaStore) | plain port + `decode(schema)` (@better-effect/schema) | shape-change | 2 | no store wrapper; the op decodes what the port returns, keeping Effect Schema's verb `decode` |  | keep |  |
 | DAT-023 | [`KeyValueStore.toSchemaStore`](../migration/exports/effect/persistence/KeyValueStore.md#toSchemaStore) | `decode(schema)` with `JSON.parse` / `JSON.stringify` | shape-change | 1 | no conversion function; platform JSON plus a Standard Schema decode | Q-C08-11 | keep |  |
 
@@ -107,7 +107,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| DAT-028 | [`Persistence.PersistenceError`](../migration/exports/effect/persistence/Persistence.md#PersistenceError) | app-defined `StoreError` (`NamedError`) via `airlock({ classify })` | rename | 4 | Effect's name is readable and means the same; `StoreError` also names another example |  | **revert-candidate** | name the example class `PersistenceError` |
+| DAT-028 | [`Persistence.PersistenceError`](../migration/exports/effect/persistence/Persistence.md#PersistenceError) | app-defined `StoreError` (`NamedError`) via `airlock({ classify })` | rename | 4 | Effect's name is readable and means the same; `StoreError` also names another example |  | **revert (decided Q51)** | name the example class `PersistenceError` |
 | DAT-029 | [`Persistence.PersistenceStore`](../migration/exports/effect/persistence/Persistence.md#PersistenceStore) | plain `deps` port (`get` / `set` / `getMany`) + `decode` | shape-change | 4 | no store service; the app owns a port keyed by string |  | keep |  |
 
 ## effect/reactivity/AsyncResult
@@ -131,7 +131,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| DAT-037 | [`Migrator.MigrationError`](../migration/exports/effect/sql/Migrator.md#MigrationError) | app-defined `MigrationFailed` (`NamedError`) | rename | 4 | Effect's name is readable and means the same; no stated reason for the `Failed` form |  | **revert-candidate** | name the example class `MigrationError` |
+| DAT-037 | [`Migrator.MigrationError`](../migration/exports/effect/sql/Migrator.md#MigrationError) | app-defined `MigrationFailed` (`NamedError`) | rename | 4 | Effect's name is readable and means the same; no stated reason for the `Failed` form |  | **revert (decided Q51)** | name the example class `MigrationError` |
 
 ## effect/sql/SqlError
 
@@ -143,7 +143,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | DAT-041 | [`SqlError.SqlSyntaxError`](../migration/exports/effect/sql/SqlError.md#SqlSyntaxError) | catch-all `DbError` (SQL recipe) | merged | 4 | syntax errors are typed failures in the catch-all, no separate tag | D-57 | keep |  |
 | DAT-042 | [`SqlError.UniqueViolation`](../migration/exports/effect/sql/SqlError.md#UniqueViolation) | `UniqueViolation` (SQL recipe) | same-name | 2 | same name and meaning (also the Postgres condition name) | D-57 | keep |  |
 | DAT-043 | [`SqlError.ConstraintError`](../migration/exports/effect/sql/SqlError.md#ConstraintError) | `ConstraintViolation` (SQL recipe) | rename | 4 | `ConstraintError` is a DOMException name (IndexedDB); pairs with `UniqueViolation` | D-57 | keep |  |
-| DAT-044 | [`SqlError.DeadlockError`](../migration/exports/effect/sql/SqlError.md#DeadlockError) | `Deadlock` (SQL recipe) | rename | 4 | only the `Error` suffix dropped, no stated reason; Effect's name is readable and means the same | D-57 | **revert-candidate** | use `DeadlockError` in the SQL recipe |
+| DAT-044 | [`SqlError.DeadlockError`](../migration/exports/effect/sql/SqlError.md#DeadlockError) | `Deadlock` (SQL recipe) | rename | 4 | only the `Error` suffix dropped, no stated reason; Effect's name is readable and means the same | D-57 | **revert (decided Q51)** | use `DeadlockError` in the SQL recipe |
 | DAT-045 | [`SqlError.SerializationError`](../migration/exports/effect/sql/SqlError.md#SerializationError) | `SerializationFailure` (SQL recipe) | rename | 1 | the database's own condition name (`serialization_failure`, SQLSTATE 40001) | D-57 | keep |  |
 | DAT-046 | [`SqlError.LockTimeoutError`](../migration/exports/effect/sql/SqlError.md#LockTimeoutError) | `DbTimeout` (SQL recipe) | merged | 4 | lock and statement timeouts share one tag; `TimeoutError` is taken by DOMException and core | D-57, CC-06 | keep |  |
 | DAT-047 | [`SqlError.StatementTimeoutError`](../migration/exports/effect/sql/SqlError.md#StatementTimeoutError) | `DbTimeout` (SQL recipe) | merged | 4 | lock and statement timeouts share one tag; `TimeoutError` is taken by DOMException and core | D-57, CC-06, Q-C08-01 | keep |  |
