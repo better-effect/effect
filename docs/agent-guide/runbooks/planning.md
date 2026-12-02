@@ -23,6 +23,10 @@ Pick as in the runbooks README. Issues sent back by Plan review (a `VERDICT: CHA
 4. If a reviewer sent the plan back, answer each finding in a comment (done, or a 5W1H counter-proposal) and fix the body.
 5. If the spec is unclear, contradicts itself, or a decision is missing: `QUESTION` + `blocked` (`AGENTS.md`, section 6). Do not invent the answer.
 
+## No work
+
+Follow the worker loop in the runbooks README and `docs/process.md`, section "Worker loop and liveness" (Q47). Start every pass with `git fetch origin`. When nothing can be picked: hold no claim, `sleep 180`, fetch, pick again. After 30 minutes in a row with no work, end your turn with `IDLE planning <worker id> since <UTC time>`.
+
 ## Done
 
 No template placeholder (`…`, `<!-- -->` prompts, `PC-xx`) is left. Every acceptance criterion maps to at least one RED file. Every file has a 5W1H block.

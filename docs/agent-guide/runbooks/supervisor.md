@@ -28,15 +28,25 @@ Never label an epic (label `epic`), a tracking note with no pull request of its 
 
 4. **Free stale claims.** List refs under `claim/` and the open `issue-<n>` branches without a merged PR. For each, read the newest `CLAIM` comment of that stage on the issue. If `lease-until` is in the past: delete the claim ref (never delete `issue-<n>`), post `RELEASED stage=<stage> worker=<id> reason=lease-expired`. If this is the second release for the same issue and stage, add `needs-human`.
    `gh api repos/$R/git/matching-refs/heads/claim/ --jq '.[].ref'`
+
+4a. **Liveness** (owner decision Q47; table in `docs/process.md`, section "Worker loop and liveness"). Check every worker thread you started (`t3_thread_list`, then `t3_thread_read` for its state and last activity):
+
+- **alive:** running, last activity 15 minutes ago or less. Leave it alone.
+- **stuck:** running, last activity more than 15 minutes ago. Interrupt it (`t3_thread_interrupt`), restart it with `freshContext` and the brief of step 5, and free its claims whose lease has expired (step 4).
+- **idle:** completed, and its last message has an `IDLE <activity> <worker id> since <UTC time>` line. Wake it with `freshContext` only when its stage has pickable work (step 5).
+- **dead:** failed, interrupted, or completed without an `IDLE` line. Free its claims (delete the claim refs and post `RELEASED stage=<stage> worker=<id> reason=worker-dead`), then restart it with `freshContext`.
+
+Never stop or archive an idle thread. Record the state of each worker in the status (step 7).
+
 5. **Staff the stages.** Target: 2 RED, 2 GREEN, 1 of each other activity. Start a session for an activity only when its stage has pickable issues and fewer sessions than the target are running. Start each session with the assigned provider and model, in its own git worktree for RED and GREEN, and this brief, nothing more. If you run inside a T3 Code thread, use `delegate_task` (`isolation: "worktree"`). If you run outside T3 (VS Code, a terminal, the phone), use `t3_thread_launch`, which is what the T3 MCP server offers an outside driver; read its schema for the parameters before the first launch, then follow the thread with `t3_thread_wait` and `t3_thread_read`. Never use a tool you cannot see.
    `You are worker <login>/<machine>/<activity>-<slot>, model <model id>. Activity: <activity>. Read AGENTS.md and docs/agent-guide/runbooks/<activity>.md in better-effect/effect and run passes until you print IDLE.`
    GREEN sessions that people run in VS Code are not started by you; count them from their `CLAIM` comments.
    - Launch workers with `runtimeMode: full-access`, so their `gh` calls do not wait for an approval.
    - A re-review is always a fresh session: a new thread, or `t3_thread_send` with `freshContext`.
-   - Wake an `IDLE` worker only when work was handed to its stage: by the stage before it, or sent back by its review.
+   - Wake an `IDLE` worker only when work was handed to its stage: by the stage before it, or sent back by its review. Wake it with `freshContext`; a woken worker resumes its loop.
    - You may run outside T3 and use T3 helper threads for GitHub reads and writes.
 6. **Watch for pile-ups.** If a stage has held more than 5 pickable issues for three passes in a row, recommend one more session for it in the status. Do not exceed the target yourself.
-7. **Write the status.** Edit the body of the issue titled "Agent team status" (it exists, #534; find it by title): heartbeat time and your worker id, the model per activity, sessions running per activity, the counts table from step 3, claims freed this pass, recommendations, and the list of `blocked`, `red-dispute` and `needs-human` issues for the owner.
+7. **Write the status.** Edit the body of the issue titled "Agent team status" (it exists, #534; find it by title): heartbeat time and your worker id, the model per activity, sessions running per activity, the liveness state of each worker (alive, idle since, stuck or dead, and what you did), the counts table from step 3, claims freed this pass, recommendations, and the list of `blocked`, `red-dispute` and `needs-human` issues for the owner.
 
 ## Done
 

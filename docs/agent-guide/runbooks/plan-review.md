@@ -22,6 +22,10 @@ Check, in this order, and stop collecting after ten findings:
 
 Write each finding with the section of the issue, the row or doc it breaks, and a 5W1H fix.
 
+## No work
+
+Follow the worker loop in the runbooks README and `docs/process.md`, section "Worker loop and liveness" (Q47). Start every pass with `git fetch origin`. When nothing can be picked: hold no claim, `sleep 180`, fetch, pick again. After 30 minutes in a row with no work, end your turn with `IDLE plan-review <worker id> since <UTC time>`.
+
 ## Done
 
 One verdict comment in the format of `docs/process.md`, section "Reviews and verdicts", with `stage=plan-review`.

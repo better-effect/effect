@@ -28,6 +28,10 @@ Claim `claim/green-<n>`. If the claim fails, take the next issue; do not wait fo
 8. Run the full local preflight, including `check-tests-frozen.ts <RED-SHA> --committed`. Fix until green. A flake listed in `docs/process.md` is re-run alone before you report it.
 9. Commit with explicit paths (`feat(<pkg>): …` or `fix(...)`), push, mark the PR ready, and add the preflight results to the PR body. If the PR touches a risk path, add `risk-path` to the PR and the issue.
 
+## No work
+
+Follow the worker loop in the runbooks README and `docs/process.md`, section "Worker loop and liveness" (Q47). Start every pass with `git fetch origin`. When nothing can be picked: hold no claim, `sleep 180`, fetch, pick again. After 30 minutes in a row with no work, end your turn with `IDLE green <worker id> since <UTC time>`.
+
 ## Done
 
 All spec cases pass, no `notImplemented()` stub remains in `packages/*/src` or `tools/scripts`, the preflight is green, no frozen path differs from `RED-SHA`, the PR is within the hard limit of 2000 changed lines (aim for at most 1000, generated code excluded), every finding has an answer.

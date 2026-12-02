@@ -22,4 +22,5 @@ Shared conventions used by every runbook:
 - **Move** means: swap the stage label in one command.
   `gh issue edit <n> -R $R --remove-label "<old>" --add-label "<new>"`
 - **Blocked**: `AGENTS.md`, section 6. Never wait; take the next issue.
-- **A pass** is one run of Trigger → Handoff. When nothing can be picked, end the session with the line `IDLE <activity> <worker id>`; the supervisor restarts you when work arrives.
+- **A pass** is one run of Trigger → Handoff. Every pass starts with `git fetch origin`.
+- **Worker loop** (`docs/process.md`, section "Worker loop and liveness"; owner decision Q47): when a pass finds nothing to pick, do not end. Wait 3 minutes (`sleep 180`), fetch, and check your queue again. After 30 minutes in a row with no work, end your turn with the line `IDLE <activity> <worker id> since <UTC time>`. The supervisor wakes you when your stage has work. While you wait you hold no claim.
