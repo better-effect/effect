@@ -13,6 +13,14 @@ export const SNIFFED_MEMBERS: ReadonlyMap<string, readonly string[]> = new Map([
   ['Bun', ['version']],
 ]);
 
+/** TypeScript syntax that is erased and leaves its operand the same place to read, write or delete. */
+const ERASED_WRAPPERS: ReadonlySet<string> = new Set([
+  'TSAsExpression',
+  'TSNonNullExpression',
+  'TSSatisfiesExpression',
+  'TSTypeAssertion',
+]);
+
 type GlobalScope = NonNullable<Context['sourceCode']['scopeManager']['globalScope']>;
 
 /** A plain dotted access to a sniffed member, with the `global.member` text that names it. */
@@ -54,18 +62,30 @@ function sniffedAccess(root: NodeRecord): SniffedAccess | undefined {
     : undefined;
 }
 
+/** The outermost expression that is still `member` once the types around it are erased. */
+function unwrapped(member: NodeRecord): NodeRecord {
+  let current = member;
+  let parent = parentOf(current);
+  while (parent !== undefined && ERASED_WRAPPERS.has(String(parent['type']))) {
+    current = parent;
+    parent = parentOf(current);
+  }
+  return current;
+}
+
 /** True when the access only writes or removes the member, so its value is never read. */
 function isWriteOnly(member: NodeRecord): boolean {
-  const parent = parentOf(member);
+  const operand = unwrapped(member);
+  const parent = parentOf(operand);
   if (parent === undefined) return false;
   switch (parent['type']) {
     case 'AssignmentExpression':
-      return parent['operator'] === '=' && parent['left'] === member;
+      return parent['operator'] === '=' && parent['left'] === operand;
     case 'ForOfStatement':
     case 'ForInStatement':
-      return parent['left'] === member;
+      return parent['left'] === operand;
     case 'UnaryExpression':
-      return parent['operator'] === 'delete' && parent['argument'] === member;
+      return parent['operator'] === 'delete' && parent['argument'] === operand;
     default:
       return false;
   }
