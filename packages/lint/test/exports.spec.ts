@@ -31,18 +31,18 @@ Feature: public entry of @better-effect/lint
 
   Scenario: the public types add no runtime export
     When the package entry is loaded
-    Then its runtime export names are exactly the ones listed in the spec
+    Then its runtime export names are exactly the ones listed in the spec, and RULE_ALIASES is not one of them
 
   Scenario: RuleName is the union of the registered rule names
     Given the rule names listed in the spec as a record keyed by RuleName
-    Then the registered rules of the plugin have exactly those names plus the deprecated aliases of RULE_ALIASES
+    Then the registered rules of the plugin have exactly those names, with no alias (owner decision Q23)
 
 Unit tests are generated from this BDD description.
 */
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from '@rstest/core';
 import type { RuleName } from '../src/index.ts';
-import plugin, { RULE_ALIASES } from '../src/index.ts';
+import plugin from '../src/index.ts';
 import { MAPPING as TABLE } from '../src/mapping.ts';
 
 const ENTRY = '../src/index.ts';
@@ -76,7 +76,6 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'MESSAGE_KEY_WINS',
   'OXLINT_PRESET_FILES',
   'PLUGIN_PREFIX',
-  'RULE_ALIASES',
   'borrowed',
   'buildPresets',
   'callSpecOf',
@@ -224,8 +223,6 @@ describe('lint public entry', () => {
   });
 
   it('[names] RuleName is the union of the registered rule names', () => {
-    expect(Object.keys(plugin.rules).sort()).toEqual(
-      [...Object.keys(REGISTERED), ...Object.keys(RULE_ALIASES)].sort(),
-    );
+    expect(Object.keys(plugin.rules).sort()).toEqual(Object.keys(REGISTERED).sort());
   });
 });
