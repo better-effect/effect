@@ -8,7 +8,7 @@ Feature: wire/wire-inputs
 
   Background: how it is checked
     Given the consumer files accepted.ts, refused.ts and unions.ts, that import the public entry of the package
-    And each is compiled by `tsc` with the strict flags of the repository, from a scratch folder inside the test folder
+    And each is compiled by `tsc` with the strict flags of the repository, from a scratch folder inside the package's `node_modules`, which repository-wide scans such as the formatter skip
     And every refused use stands on its own line of refused.ts, ending in the marker comment `// refuse:<id>`
     And a diagnostic that names `WireInputError<…>` is accepted only when the key argument holds exactly the keys the scenario names, and no other
     And `Db` is an object with a `query(sql)` method that returns a number

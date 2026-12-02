@@ -9,7 +9,7 @@ Feature: wire/wire-inputs
 
   Background: how it is checked
     Given the consumer files accepted.ts, refused.ts and unions.ts, that import the public entry of the package
-    And each is compiled by `tsc` with the strict flags of the repository, from a scratch folder inside the test folder
+    And each is compiled by `tsc` with the strict flags of the repository, from a scratch folder inside the package's `node_modules`, which repository-wide scans such as the formatter skip
     And every refused use stands on its own line of refused.ts, ending in the marker comment `// refuse:<id>`
     And a diagnostic that names `WireInputError<…>` is accepted only when the key argument holds exactly the keys the scenario names, and no other
     And `Db` is an object with a `query(sql)` method that returns a number
@@ -118,6 +118,8 @@ import { valueOf } from './support/outcomes.ts';
 
 const TEST_DIR = fileURLToPath(new URL('.', import.meta.url));
 const TSC_PATH = join(TEST_DIR, '..', '..', '..', 'node_modules', 'typescript', 'lib', 'tsc.js');
+// Outside the folders that repository-wide scans walk, so a scan running beside the tests never sees a vanishing file.
+const SCRATCH_ROOT = join(TEST_DIR, '..', 'node_modules');
 const COMPILE_TIMEOUT_MS = 120_000;
 const ACCEPTED_NAME = 'accepted.ts';
 const REFUSED_NAME = 'refused.ts';
@@ -129,7 +131,7 @@ const ACCEPTED_SOURCE = `import { op, run } from '@better-effect/core';
 import { wire } from '../../src/index.ts';
 import type { BadInputs, Factories, FactoryRecord, InputOf } from '../../src/index.ts';
 import type { WireInputError, WireResult } from '../../src/index.ts';
-import { expectMutual } from '../support/types.ts';
+import { expectMutual } from '../../test/support/types.ts';
 
 interface Db {
   query(sql: string): number;
@@ -262,9 +264,9 @@ function parseOutput(output: string): Pick<Compiled, 'diagnostics' | 'unlocated'
   return { diagnostics, unlocated };
 }
 
-/** Compiles one source text as a file of a scratch folder inside the test folder (hidden from the project globs). */
+/** Compiles one source text as a file of a scratch folder under `SCRATCH_ROOT`. */
 function compileScratch(name: string, source: string): Compiled {
-  const dir = mkdtempSync(join(TEST_DIR, '.work-'));
+  const dir = mkdtempSync(join(SCRATCH_ROOT, '.work-'));
   try {
     writeFileSync(join(dir, name), source);
     const config = {
