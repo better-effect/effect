@@ -33,7 +33,7 @@ The verdict comment and the `review/verdict` status exist for the current head s
 ## Handoff
 
 - `APPROVED`, no `risk-path`: `gh pr merge <pr> -R $R --squash --auto`, move `stage:code-review` → `stage:merge`. If the queue later ejects the PR, move the issue back to `stage:green` with the comment `QUEUE EJECTED <failing job>`.
-- `APPROVED`, `risk-path`: the PR is ready only when it is not a draft and its CI is green. Add the label `owner-merge` to the PR (`gh pr edit <pr> -R $R --add-label owner-merge`), comment `READY FOR OWNER MERGE sha=<head sha>`, and move the issue to `stage:merge`. Do not enqueue; only the owner merges. The label means "approved at the current head, gates passed". It is removed when a new commit lands (see "Pick and claim").
+- `APPROVED`, but the AI team may not merge it on its own (a `risk-path` PR, or any PR the rules forbid agents to merge): do not enqueue. The owner merges it by hand. When it is ready to merge, add the label `owner-merge` (`gh pr edit <pr> -R $R --add-label owner-merge`), comment `READY FOR OWNER MERGE sha=<head sha>`, and move the issue to `stage:merge`. Ready means: approved at the current head, not a draft, and checks green, or failing only with known failures the owner accepted. The label shows the owner exactly which PRs wait for his manual merge. A PR that agents may merge themselves never gets it. The label is removed when a new commit lands (see "Pick and claim").
 - `CHANGES_REQUESTED`, round 1: move back to `stage:green`.
 - `CHANGES_REQUESTED`, round 2: add `needs-human`.
 
