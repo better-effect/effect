@@ -44,8 +44,9 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: internal holds strict plus core-mcwa-only and no-top-level-await (57), all at error
   Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (47 and 65 plugin rows) plus the core borrowed entry no-empty (48 and 66) with the preset levels, and nothing else
   Scenario: the dropped explicit-concurrency is not registered, has no row and is in no preset
+  Scenario: the dropped no-effect-construct (owner decision Q22) is not registered, has no row and is in no preset
 
-  Scenario: the three backlog rows (no-conflicting-dep-names, no-retry-if, no-effect-construct) are not registered and in no preset
+  Scenario: the two backlog rows (no-conflicting-dep-names, no-retry-if) are not registered and in no preset
   Scenario: explicit-return-type stays registered and in no preset (PT-15)
   Scenario: every built plugin row is registered and every registered rule has a built row (no unregistered drift)
 
@@ -490,11 +491,7 @@ const TYPES_ROWS: readonly string[] = [
   'no-unmapped-failure',
 ];
 
-const BACKLOG_IDS: readonly string[] = [
-  'no-conflicting-dep-names',
-  'no-retry-if',
-  'no-effect-construct',
-];
+const BACKLOG_IDS: readonly string[] = ['no-conflicting-dep-names', 'no-retry-if'];
 
 function sorted(ids: readonly string[]): string[] {
   return [...ids].sort();
@@ -601,6 +598,14 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(() => row('explicit-concurrency')).toThrow();
     for (const name of [...PRESET_NAMES, 'internal'] as const) {
       expect(Object.keys(presets[name])).not.toContain(fullId('explicit-concurrency'));
+    }
+  });
+
+  it('[Q22] the dropped no-effect-construct is not registered, has no row and is in no preset (exceptional)', () => {
+    expect(Object.keys(rules)).not.toContain('no-effect-construct');
+    expect(() => row('no-effect-construct')).toThrow(/no-effect-construct/);
+    for (const name of [...PRESET_NAMES, 'internal'] as const) {
+      expect(Object.keys(presets[name]), name).not.toContain(fullId('no-effect-construct'));
     }
   });
 
