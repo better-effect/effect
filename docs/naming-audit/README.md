@@ -53,6 +53,13 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | Q80 | 2026-12-02 | `code` holds whatever raw identifier the runtime gives: Node's `err.code` (`'ENOTFOUND'`), Deno's error name (`'NotFound'` from `Deno.errors.NotFound`). It is platform-specific and meant for logs; portable code branches on `kind` (as Rust's `raw_os_error()` vs `kind()`). Rejected: no `code` on Deno, translating Deno names to Node codes, an extra `source` field. Answers question 3 of #726. Follow-ups: Deno table and raw-identifier reader in the `toDnsError` snippet: [#726](https://github.com/better-effect/effect/issues/726) (comment and issue body). | 1 row: PLT-047 (refines Q73e, Q79) |
 | Q81 | 2026-12-02 | A cancelled DNS lookup (`ECANCELLED`) settles as `aborted` with the signal's reason when our op signal aborted and we called `resolver.cancel()`; an `ECANCELLED` that arrives without our signal aborting (e.g. a shared resolver cancelled elsewhere) is `DnsError { kind: 'Unknown', code: 'ECANCELLED' }`. No `'Cancelled'` kind; never a defect. Pattern: `classify: (e) => signal.aborted ? signal.reason : toDnsError(e, hostname)`. Answers question 4 of #726; all four #726 questions are answered (Q78–Q81). Follow-ups: resolver snippet in [#726](https://github.com/better-effect/effect/issues/726) (comment and issue body). | 1 row: PLT-047 (refines Q73e) |
 
+## Vocabulary and full sweep (Q90, DL-170)
+
+Owner decision Q90 / DL-170 (2 Dec 2026): one name per meaning, checked by a vocabulary file with a strict check and by a background agent pass. Before those, one full sweep of every API export and every option and property name, not only the Effect → better-effect rows above.
+
+- [vocabulary.json](vocabulary.json): 122 entries `{ meaning, name, banned, decision }`, seeded from Q51–Q90 and DL-144..170. `banned` lists only names a decision replaced or rejected.
+- [exports-sweep.md](exports-sweep.md): 827 export sites (684 names) and 1683 option / property sites (618 names) swept; 58 groups, 40 of them for the owner, ordered by the sites they touch. Nothing in it is decided.
+
 ## Scope and sources
 
 - Rows: every Effect export whose disposition is `core`, `package` or `new-in-be` in the conversion bundles (`docs/architecture/conversion`, rendered as [docs/migration/exports](../migration/exports/README.md)): **1205 rows** in 222 modules. These are the places where better-effect has its own API in place of an Effect export.
