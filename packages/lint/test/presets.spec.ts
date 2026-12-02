@@ -91,13 +91,11 @@ const PRESET_NAMES: readonly PluginPresetName[] = [
 ];
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
-/** Variables by which a tool tells an agent shell or GitHub Actions from a person's shell. */
-const AGENT_ENV_KEYS: readonly string[] = [
-  'AI_AGENT',
-  'CLAUDECODE',
-  'CLAUDE_CODE_ENTRYPOINT',
-  'GITHUB_ACTIONS',
-];
+/**
+ * The only variables of the parent shell that the child shells get: enough to run the pinned pnpm.
+ * An allow-list, because every agent tool marks its shell with variables of its own.
+ */
+const PNPM_ENV_KEYS: readonly string[] = ['PATH', 'HOME'];
 /** Time for the case that runs oxlint three times; the default is too tight for a slow runner. */
 const OXLINT_LIST_TIMEOUT_MS = 30_000;
 
@@ -305,7 +303,7 @@ describe('[presets] generated presets', () => {
     "[presets] exceptional: oxlint's rule list does not depend on who runs it",
     () => {
       const person: NodeJS.ProcessEnv = Object.fromEntries(
-        Object.entries(process.env).filter(([key]) => !AGENT_ENV_KEYS.includes(key)),
+        Object.entries(process.env).filter(([key]) => PNPM_ENV_KEYS.includes(key)),
       );
       const idsIn = (env: NodeJS.ProcessEnv): readonly string[] =>
         sorted([...oxlintBuiltinIds(env)]);
