@@ -421,7 +421,7 @@ The built rules of the preset migrate-from-effect.
 | `no-pipe-chains` | A `pipe(...)` or `flow(...)` chain is used to build an op | Write the steps as named `const`s and plain `await` calls | error | recommended, strict, migrate-from-effect |
 | `no-platform-duplicate` | `{{name}}` from `{{module}}` duplicates a function the platform already has | use `{{platform}}` | error | recommended, strict, migrate-from-effect |
 | `no-promise-all-in-op` | `Promise.all`, `allSettled`, `race` or `any` inside an op leaves losers running and loses typed failures<br>Run the ops through the core combinator instead of the `Promise` one | Use `await use(all([...]))` (or `allSettled`, `race`, `any`)<br>Replace the call with `use(<combinator>([...]))` of the matching core combinator | warn | recommended, strict, migrate-from-effect |
-| `no-raw-throwing-call` | A third-party call inside an op does not go through an airlock, so its errors arrive untyped | Wrap it with the library's airlock, or create `airlocks/<lib>.ts` | warn | recommended, strict, migrate-from-effect |
+| `no-raw-throwing-call` | A third-party call inside an op does not go through an airlock, so its errors arrive untyped | Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))` | warn | recommended, strict, migrate-from-effect |
 | `no-renamed-api` | `{{from}}` is the old name of `{{to}}` | Write `{{to}}` | error | recommended, strict, migrate-from-effect |
 | `no-result-in-factory` | A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself | Return the value, or raise a typed failure through the factory context `fail` | error | recommended, strict, migrate-from-effect |
 | `no-shared-op-state` | An op writes to state that outlives one run, so a retry or a memo re-run sees half-finished data | keep the state inside the op body, or put it in a handle created in a `wire` factory | warn | recommended, strict, migrate-from-effect |
@@ -1292,7 +1292,7 @@ Concurrency inside ops uses typed combinators (G5). Severity: warn. Fix: Use `aw
 
 ### rule-no-raw-throwing-call
 
-Third-party calls go through an airlock (G1). Severity: warn. Fix: Wrap it with the library's airlock, or create `airlocks/<lib>.ts`.
+Third-party calls go through an airlock (G1). Severity: warn. Fix: Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`.
 
 ### rule-no-renamed-api
 
