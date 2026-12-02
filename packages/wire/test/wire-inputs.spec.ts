@@ -11,6 +11,7 @@ Feature: wire/wire-inputs
     Given two consumer files, accepted.ts and refused.ts, that import the public entry of the package
     And each is compiled by `tsc` with the strict flags of the repository, from a scratch folder inside the test folder
     And every refused use stands on its own line of refused.ts, ending in the marker comment `// refuse:<id>`
+    And a diagnostic that names `WireInputError<…>` is accepted only when the key argument holds exactly the keys the scenario names, and no other
     And `Db` is an object with a `query(sql)` method that returns a number
 
   Scenario: a sound map and its exported check types compile clean
@@ -42,7 +43,7 @@ Feature: wire/wire-inputs
   Scenario: every bad key is named
     Given refused.ts wires `users` and `orders` factories that both read `db`, with no `db` key
     When it is compiled
-    Then the line that reads `.deps` has exactly one TS2339 naming `WireInputError` with both `"users"` and `"orders"`, in either order
+    Then the line that reads `.deps` has exactly one TS2339 naming `WireInputError` whose key argument is `"users"` and `"orders"`, in either order
 
   Scenario: a returned op that needs a missing dep is refused where the wiring is used
     Given refused.ts wires a `client` factory that returns an op needing `clock`, with no `clock` key
@@ -258,13 +259,20 @@ function refusedAt(line: number): readonly Diagnostic[] {
   );
 }
 
-/** The marked line has exactly one diagnostic, a TS2339 naming WireInputError with every given key. */
+/** The union members of the key argument of the `WireInputError` type a message names, sorted. */
+function namedKeys(message: string): readonly string[] {
+  const argument = /on type 'WireInputError<([^<>]*)>'/.exec(message)?.[1] ?? '';
+  return argument.split(' | ').toSorted((left, right) => left.localeCompare(right));
+}
+
+/** The marked line has exactly one diagnostic, a TS2339 on `WireInputError` of exactly the given keys. */
 function expectRefusedUse(id: string, ...keys: readonly string[]): void {
   const found = refusedAt(markedLine(REFUSED_SOURCE, id));
   expect(found.map((diagnostic) => diagnostic.code)).toEqual(['TS2339']);
-  const message = found[0]?.message ?? '';
-  expect(message).toContain('WireInputError<');
-  for (const key of keys) expect(message).toContain(`"${key}"`);
+  const expected = keys
+    .map((key) => `"${key}"`)
+    .toSorted((left, right) => left.localeCompare(right));
+  expect(namedKeys(found[0]?.message ?? '')).toEqual(expected);
 }
 
 /** The line above the marked one holds the `wire` call, which must compile. */

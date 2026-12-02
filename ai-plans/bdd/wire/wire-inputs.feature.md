@@ -10,6 +10,7 @@ Feature: wire/wire-inputs
     Given two consumer files, accepted.ts and refused.ts, that import the public entry of the package
     And each is compiled by `tsc` with the strict flags of the repository, from a scratch folder inside the test folder
     And every refused use stands on its own line of refused.ts, ending in the marker comment `// refuse:<id>`
+    And a diagnostic that names `WireInputError<…>` is accepted only when the key argument holds exactly the keys the scenario names, and no other
     And `Db` is an object with a `query(sql)` method that returns a number
 
   Scenario: a sound map and its exported check types compile clean
@@ -41,7 +42,7 @@ Feature: wire/wire-inputs
   Scenario: every bad key is named
     Given refused.ts wires `users` and `orders` factories that both read `db`, with no `db` key
     When it is compiled
-    Then the line that reads `.deps` has exactly one TS2339 naming `WireInputError` with both `"users"` and `"orders"`, in either order
+    Then the line that reads `.deps` has exactly one TS2339 naming `WireInputError` whose key argument is `"users"` and `"orders"`, in either order
 
   Scenario: a returned op that needs a missing dep is refused where the wiring is used
     Given refused.ts wires a `client` factory that returns an op needing `clock`, with no `clock` key
