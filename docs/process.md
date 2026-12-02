@@ -48,6 +48,41 @@ The stage of an issue is one `stage:*` label. Exactly one is set at any time. On
 
 An open issue without a stage label is not in the queue yet. It enters through the supervisor's intake (`docs/agent-guide/runbooks/supervisor.md`, step 3a), unless it was created with `stage:plan`.
 
+**Every open PR closes an issue that has a stage label.** A worker only finds work through a stage label, so a PR without one has no worker to finish it. A PR made outside the pipeline (a helper, an owner request, a sync) gets its own issue, which enters at `stage:code-review`. The supervisor checks this on every pass (step 5b).
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> plan: supervisor intake (3a)
+    plan --> plan_review: Planning · claude-opus-5-5
+    plan_review --> red: Plan review · gpt-6.2-sol APPROVED
+    plan_review --> plan: CHANGES_REQUESTED
+    red --> red_review: RED · claude-sonnet-5-5
+    red_review --> green: RED review · gpt-6.2-sol APPROVED
+    red_review --> red: CHANGES_REQUESTED
+    green --> code_review: GREEN · claude-sonnet-5-5
+    code_review --> green: CHANGES_REQUESTED, CI RED, MERGE CONFLICT
+    code_review --> merge: Code review · gpt-6.2-sol APPROVED
+    merge --> [*]: not risk-path, code review merges (S-3 fallback)
+    merge --> [*]: risk-path, owner-merge label, owner merges
+    merge --> code_review: new commit after approval
+    plan: stage plan
+    plan_review: stage plan-review
+    red: stage red
+    red_review: stage red-review
+    green: stage green
+    code_review: stage code-review
+    merge: stage merge
+    note right of code_review
+        Flags stop any stage. blocked: owner ANSWER.
+        needs-human: two failed rounds or two freed claims.
+        red-dispute: GREEN stops and RED answers.
+        A stage is pickable only when every Depends-on issue is closed.
+    end note
+```
+
+The arrow labels name the activity and its default model (table above). The rule is a different vendor for each author/reviewer pair, so the supervisor may swap models as long as that holds.
+
 Flags that sit next to the stage label:
 
 | Label         | Set by                 | Effect                                                                     |
