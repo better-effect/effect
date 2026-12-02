@@ -90,6 +90,70 @@ Merged 30 Nov 2026 (evening): the base glossary of 28 Nov and every entry of "G4
 | yieldNow | Verb. `await yieldNow()` gives the event loop a turn inside a long CPU loop so an abort and other work can get through; the lint rule `check-signal-in-loops` points to it. Not preemption (G3 BP-08) | the runtime's automatic yielding | DL-19 |
 | `zod/mini` | The default validator (Zod 4, mini form): functions instead of method chains (`z.string().check(z.minLength(1))`); full `zod` only if a project already uses it | the schema module | DL-104 |
 
+## Vocabulary
+
+Added 2 Dec 2026 on the owner's request, from owner decisions Q23, Q51–Q74 and the naming rule (PR #705). One meaning per word, as in the rule at the top of this file. Repo copy: PR #727.
+
+### Error words (Q73a)
+
+Each word keeps the meaning it has in the platform or in the language it comes from.
+
+| Word | Meaning | Example | Never |
+|---|---|---|---|
+| `name` | Which error class it is (`Error.name`). Errors are told apart by `name`. | `'NotFound'`, `'DnsError'` | a category or a code |
+| `code` | A raw identifier from an outside system, kept exactly as received. | `'ENOENT'`, JSON-RPC `-32602`, an HTTP provider's code | a category we invent |
+| `kind` | A portable category we define, and map raw codes into (like Rust `io::ErrorKind`). Also the tag of a data union. | `kind: IoErrorKind` | a raw value from outside |
+| `reason` | Why something was aborted or rejected, as in `AbortSignal.reason`, a promise rejection reason, or a WebSocket close reason. | `controller.abort(reason)` | a category field |
+| `cause` | The underlying error (`Error.cause`). | `new Error('read failed', { cause: err })` | a category or a message |
+| failure, `XxxFailure` | An expected error, the one `fail()` returns. `XxxFailure` names a union of expected error classes, never a single class. | `type DatagramSocketFailure = DatagramSocketReadError \| DatagramSocketWriteError` | an unexpected error (that is a defect) |
+| `toXxxFailure`, `toXxxError` | A classifier: turns a raw thrown value into our failure union or error class. | `toGeolocationFailure`, `toDnsError` | — |
+
+Result words: an op run ends in one of four outcomes, `ok | failure | defect | aborted`. `ok` is success. `failure` is an expected error. `defect` is an unexpected thrown error. `aborted` means the signal stopped the run.
+
+Examples:
+
+- Q73b: a datagram socket read or write error carries `kind: IoErrorKind` (our category) and the raw errno as `code` (for example `'EHOSTUNREACH'`).
+- Q73e: `DnsError` carries `kind: DnsErrorKind` (our category) and the resolver's raw `code`. Its classifier is `toDnsError`.
+
+### Naming rule (PR #705)
+
+Use the platform or JS name first. Else use Effect's name, if a JS developer reads it correctly and the meaning is the same. Else use Rust's name. A new name needs a written reason. Never shadow a platform global (`Storage`, `Algorithm`).
+
+No aliases before v1 (Q23): a rename replaces the old name.
+
+### Decided names from the naming audit
+
+In progress: audit #674 is open; its README "Owner decisions" table is the source.
+
+| Effect name | Ours | Decision |
+|---|---|---|
+| `XError` classes in recipes and integrations | keep `XError`; never reuse a platform name (`TimeoutError` → `TimeoutLimitError`, `McpTimeoutError`) | Q51 |
+| `Result.getOrThrow` | `unwrap` | Q52 |
+| `withSpan` (`withSpanScoped`, `withLogSpan` merged in) | `withSpan` (was `traced`) | Q53 |
+| `cached*`, keyed `Cache` | `memo` | Q54 |
+| `PubSub` | `topic`, `Topic<T>` | Q55 |
+| `Queue` | `channel`, `send`, `receive` | Q56 |
+| `Latch` | `gate` | Q57 |
+| result builders | `Ok`, `Err`, `ok()`, `err()`; outcome value `'failure'` | Q58 |
+| `RunOptions` | `RunOptions` (was `RunContext`) | Q59 |
+| stream mapping (audit name `mapOp`) | only `map(fn, { concurrency })` | Q60 |
+| `Schedule.jittered` | `jitter` | Q62 |
+| `RateLimiter` | `rateLimiter()`, `RateLimiter` (was `limiter`) | Q63 |
+| test assertions | `assertOk`, `assertFailure` (was `expectOk`, `expectFailure`) | Q64 |
+| `setTime` on the test clock | `clock.setTime` (was `clock.set`) | Q65 |
+| `FiberMap.awaitEmpty` | `whenEmpty()` on `TaskMap` / `TaskSlot` | Q66 |
+| `FiberMap.remove` | `TaskMap.delete(key, reason?)` | Q67 |
+| `RcMap`, `ScopedCache`, `LayerMap` | `leaseMap(...)` with `lease(key)` | Q68 |
+| `KeyValueStore` | `KeyValueStore` (was `Kv`) | Q69 |
+| `generateText`, `generateObject`, `streamText` | the same names | Q70 |
+| MCP `UnsupportedError`, `LimitError`, `ValidationError` | `McpUnsupportedError`, `McpLimitError`, `McpValidationError` | Q71 |
+| op-to-tool converters | `toTool`, `toMcpTool` (were `opTool`, `mcpTool`) | Q72 |
+| `IoErrorKind` | `kind: IoErrorKind` plus the raw `code` (was `IoKind`) | Q73b |
+| datagram socket error union | `DatagramSocketFailure` (was `UdpFailure`) | Q73c |
+| geolocation errors | `GeolocationFailure`, `toGeolocationFailure` (were `GeoFailure`, `toGeoFailure`) | Q73d |
+| DNS errors | `DnsError`, `toDnsError`, with `kind: DnsErrorKind` plus the raw `code` (were `DnsFailed`, `toDnsFailed`) | Q73e |
+| `Jwk.AsymmetricAlgorithm`, `Jwk.Algorithm`, `Jwt.RegisteredClaims`, workload identity `Options` | `AsymmetricAlgorithm`, `JwsAlgorithm` (not `Algorithm`: DOM global), `RegisteredClaims`, `WorkloadIdentityOptions` (were `SigAlg`, `Alg`, `Registered`, `Wif`) | Q74 |
+
 ## Best practices and caveats (to discuss)
 
 - BP-01 One word, one direction. Source type: own design rule (Zephyr G4 one meaning per term). Caveat: "airlock" names both directions and a core function. The qualifiers "inbound" and "outbound" carry the difference; the agent guide should never say "airlock" alone where the direction matters.

@@ -8,6 +8,8 @@ An open issue labelled `stage:code-review` whose PR is ready and whose CI is gre
 
 ## Pick and claim
 
+**First, every pass: stale `owner-merge` labels.** List the open PRs labelled `owner-merge` (`gh pr list -R $R --state open --label owner-merge --json number,headRefOid`). If a PR's head has no `review/verdict` success, because a new commit landed after the approval, remove the label (`gh pr edit <pr> -R $R --remove-label owner-merge`), comment `OWNER MERGE WITHDRAWN: new commit <sha> after approval`, and move the issue back to `stage:code-review`. The new head needs a fresh review.
+
 Pick as in the runbooks README. Claim `claim/code-review-<n>`. The round is the number of earlier code verdicts on the PR plus one. Round 2 is a fresh session: read the round-1 findings and the author's answers first.
 
 ## Steps
@@ -31,7 +33,7 @@ The verdict comment and the `review/verdict` status exist for the current head s
 ## Handoff
 
 - `APPROVED`, no `risk-path`: `gh pr merge <pr> -R $R --squash --auto`, move `stage:code-review` → `stage:merge`. If the queue later ejects the PR, move the issue back to `stage:green` with the comment `QUEUE EJECTED <failing job>`.
-- `APPROVED`, `risk-path`: move to `stage:merge` and comment `READY FOR OWNER MERGE`. Do not enqueue.
+- `APPROVED`, but the AI team may not merge it on its own (a `risk-path` PR, or any PR the rules forbid agents to merge): do not enqueue. The owner merges it by hand. When it is ready to merge, add the label `owner-merge` (`gh pr edit <pr> -R $R --add-label owner-merge`), comment `READY FOR OWNER MERGE sha=<head sha>`, and move the issue to `stage:merge`. Ready means: approved at the current head, not a draft, and checks green, or failing only with known failures the owner accepted. The label shows the owner exactly which PRs wait for his manual merge. A PR that agents may merge themselves never gets it. The label is removed when a new commit lands (see "Pick and claim").
 - `CHANGES_REQUESTED`, round 1: move back to `stage:green`.
 - `CHANGES_REQUESTED`, round 2: add `needs-human`.
 

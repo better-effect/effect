@@ -45,8 +45,11 @@ Never stop or archive an idle thread. Record the state of each worker in the sta
    - A re-review is always a fresh session: a new thread, or `t3_thread_send` with `freshContext`.
    - Wake an `IDLE` worker only when work was handed to its stage: by the stage before it, or sent back by its review. Wake it with `freshContext`; a woken worker resumes its loop.
    - You may run outside T3 and use T3 helper threads for GitHub reads and writes.
+
+5a. **Owner merges.** `owner-merge` marks the PRs the AI team cannot merge on its own (for example `risk-path` PRs) that are ready to merge: approved, and checks green or failing only with known failures the owner accepted. The owner merges them by hand. A PR that agents may merge themselves never gets the label. List the open PRs labelled `owner-merge` (`gh pr list -R $R --state open --label owner-merge --json number,headRefOid`). For each, check that the head sha still has a `review/verdict` success. If a new commit landed after the approval, remove `owner-merge`, comment `OWNER MERGE WITHDRAWN: new commit <sha> after approval`, and move the issue back to `stage:code-review`. Report the PRs that keep the label to the owner in the status (step 7) every pass.
+
 6. **Watch for pile-ups.** If a stage has held more than 5 pickable issues for three passes in a row, recommend one more session for it in the status. Do not exceed the target yourself.
-7. **Write the status.** Edit the body of the issue titled "Agent team status" (it exists, #534; find it by title): heartbeat time and your worker id, the model per activity, sessions running per activity, the liveness state of each worker (alive, idle since, stuck or dead, and what you did), the counts table from step 3, claims freed this pass, recommendations, and the list of `blocked`, `red-dispute` and `needs-human` issues for the owner.
+7. **Write the status.** Edit the body of the issue titled "Agent team status" (it exists, #534; find it by title): heartbeat time and your worker id, the model per activity, sessions running per activity, the liveness state of each worker (alive, idle since, stuck or dead, and what you did), the counts table from step 3, claims freed this pass, recommendations, the list of `blocked`, `red-dispute` and `needs-human` issues for the owner, and a section **"Ready for owner merge"** listing every `owner-merge` PR (number, title, approved head sha, since when), or "none".
 
 ## Done
 

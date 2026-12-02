@@ -14,7 +14,17 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: strict raises every warn to error
   Scenario: typed contains only needs:types rows (empty today)
   Scenario: borrowed.repo contains the wildcard and type-import rules with their agent notes (catalogue kind borrowed)
-  Scenario: oxlint JSON presets parse and reference only rule ids that oxlint or the plugin provides (integration: `oxlint --print-config` style check through tools:lint-hosts fixtures)
+  Scenario: oxlint JSON presets parse and reference only rule ids that oxlint or the plugin provides (oxlint's own ids are read from its JSON rule list)
+  Scenario: exceptional: oxlint's rule list does not depend on who runs it
+    Given the environments of an AI agent shell (AI_AGENT=1), a person's shell (no agent or Actions variables) and GitHub Actions (GITHUB_ACTIONS=true)
+    When oxlint's rule list is read in each
+    Then the three lists are equal and hold the core rule no-empty
+  Scenario: exceptional: a rule-list command that could not start, was stopped or exited non-zero is never trusted
+    Given a run of the rule-list command that could not start, one stopped by SIGTERM, and one that printed a valid list but exited with status 2
+    Then reading each fails with "could not start", "was stopped by signal SIGTERM" or "exited with status 2" and the command
+  Scenario: an empty or unreadable oxlint rule list fails with a message naming the command (invalid)
+    Given a clean run whose output is missing, blank, not JSON, an empty array, or an array without a rule object
+    Then reading it fails with "printed nothing", "did not print JSON" or "listed no rules" and the command
   Scenario: exceptional: a catalogue row naming an unknown preset fails buildPresets with a message naming the row
 
   Added scenarios (same feature, our words):
