@@ -17,7 +17,8 @@ Feature: CI workflow runs the pnpm check gates
     Given the workflow .github/workflows/ci.yml and scripts.check in package.json
     When the "-t" lists of its "pnpm nx affected" and "pnpm nx run-many ... -p tools" commands are joined
     Then they hold exactly the targets of the "-t" list of scripts.check
-    And each of these commands runs in a separate named step:
+    And each of these commands is the whole script of a separate named step, followed by at most an
+      "--output-style" flag, in a step and a job without "if:" or "continue-on-error:":
       "pnpm nx sync:check"
       "pnpm nx run-many -t build -p lint"
       "pnpm nx affected -t lint,typecheck,test,build,size --base=origin/main"
@@ -27,6 +28,9 @@ Feature: CI workflow runs the pnpm check gates
     Given a copy of .github/workflows/ci.yml without the "banned-words" target
     When the copy is compared with the targets of scripts.check
     Then exactly "banned-words" is reported missing
+    But a step that only prints the tools command, in quotes or in a here-document, runs none of its targets
+    And neither does a step that ignores the command's failure with "|| true"
+    And neither does a step or a job with "if:" or "continue-on-error:"
 
   Scenario: [CI-04] pnpm check runs banned-words and leaves frozen-tests out (valid)
     Given scripts.check in package.json
@@ -38,7 +42,12 @@ Feature: CI workflow runs the pnpm check gates
     Given the workflow .github/workflows/ci.yml and docs/process.md
     When the commit after "git -C ai-plans/upstream/effect-src checkout" is read from each
     Then both name the same commit of 40 hex characters
-    And the reference is cloned into ai-plans/upstream/effect-src and checked out before the step that runs the clean-room target
+    And the commands run in this order: clone into ai-plans/upstream/effect-src, checkout of that
+      commit, then the step that runs the clean-room target
+    And clone and checkout may share one step, joined by "&&", when that step runs nothing else
+    But a step that checks out before it clones is out of order
+    And a fetch that comes after the clean-room step is out of order
+    And a clone and checkout that are only printed do not count
     But a copy of the workflow that checks out another commit does not match the pin of docs/process.md
     And a command text without that checkout has no pin
 
@@ -65,4 +74,7 @@ Feature: CI workflow runs the pnpm check gates
   Scenario: [CI-09] the name of a failing step says how to reproduce it (valid)
     Given the workflow .github/workflows/ci.yml
     When the steps that have "run:" are read
-    Then each of them has a "name:" that contains "pnpm", "git" or "npm"
+    Then the name of a step that runs a gate command of CI-02 contains that whole command, where the
+      CI-only "--output-style" flag may be left out
+    And the name of every other such step contains the first two words of its script, such as "pnpm install"
+    But a name that holds only a tool name, such as "pnpm checks" or "pnpm", is reported

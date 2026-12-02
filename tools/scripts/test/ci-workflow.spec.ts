@@ -18,7 +18,8 @@ Feature: CI workflow runs the pnpm check gates
     Given the workflow .github/workflows/ci.yml and scripts.check in package.json
     When the "-t" lists of its "pnpm nx affected" and "pnpm nx run-many ... -p tools" commands are joined
     Then they hold exactly the targets of the "-t" list of scripts.check
-    And each of these commands runs in a separate named step:
+    And each of these commands is the whole script of a separate named step, followed by at most an
+      "--output-style" flag, in a step and a job without "if:" or "continue-on-error:":
       "pnpm nx sync:check"
       "pnpm nx run-many -t build -p lint"
       "pnpm nx affected -t lint,typecheck,test,build,size --base=origin/main"
@@ -28,6 +29,9 @@ Feature: CI workflow runs the pnpm check gates
     Given a copy of .github/workflows/ci.yml without the "banned-words" target
     When the copy is compared with the targets of scripts.check
     Then exactly "banned-words" is reported missing
+    But a step that only prints the tools command, in quotes or in a here-document, runs none of its targets
+    And neither does a step that ignores the command's failure with "|| true"
+    And neither does a step or a job with "if:" or "continue-on-error:"
 
   Scenario: [CI-04] pnpm check runs banned-words and leaves frozen-tests out (valid)
     Given scripts.check in package.json
@@ -39,7 +43,12 @@ Feature: CI workflow runs the pnpm check gates
     Given the workflow .github/workflows/ci.yml and docs/process.md
     When the commit after "git -C ai-plans/upstream/effect-src checkout" is read from each
     Then both name the same commit of 40 hex characters
-    And the reference is cloned into ai-plans/upstream/effect-src and checked out before the step that runs the clean-room target
+    And the commands run in this order: clone into ai-plans/upstream/effect-src, checkout of that
+      commit, then the step that runs the clean-room target
+    And clone and checkout may share one step, joined by "&&", when that step runs nothing else
+    But a step that checks out before it clones is out of order
+    And a fetch that comes after the clean-room step is out of order
+    And a clone and checkout that are only printed do not count
     But a copy of the workflow that checks out another commit does not match the pin of docs/process.md
     And a command text without that checkout has no pin
 
@@ -66,7 +75,10 @@ Feature: CI workflow runs the pnpm check gates
   Scenario: [CI-09] the name of a failing step says how to reproduce it (valid)
     Given the workflow .github/workflows/ci.yml
     When the steps that have "run:" are read
-    Then each of them has a "name:" that contains "pnpm", "git" or "npm"
+    Then the name of a step that runs a gate command of CI-02 contains that whole command, where the
+      CI-only "--output-style" flag may be left out
+    And the name of every other such step contains the first two words of its script, such as "pnpm install"
+    But a name that holds only a tool name, such as "pnpm checks" or "pnpm", is reported
 
 Unit tests are generated from this BDD description.
 */
@@ -78,16 +90,24 @@ import { describe, expect, it } from '@rstest/core';
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const WORKFLOW_FILE = '.github/workflows/ci.yml';
 const PROCESS_FILE = 'docs/process.md';
+const SYNC_COMMAND = 'pnpm nx sync:check';
+const TOOLS_COMMAND =
+  'pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words -p tools';
 const GATE_COMMANDS: readonly string[] = [
-  'pnpm nx sync:check',
+  SYNC_COMMAND,
   'pnpm nx run-many -t build -p lint',
   'pnpm nx affected -t lint,typecheck,test,build,size --base=origin/main',
-  'pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words -p tools',
+  TOOLS_COMMAND,
 ];
-/** The `-t` list of an affected command, or of a run-many command on the tools project. */
-const GATE_TARGETS = /pnpm nx (?:affected -t ([\w,:-]+)|run-many -t ([\w,:-]+) -p tools\b)/g;
+/** The `-t` list of a whole affected command, or of a whole run-many command on the tools project. */
+const GATE_TARGETS =
+  /^pnpm nx (?:affected -t ([\w,:-]+) --base=origin\/main|run-many -t ([\w,:-]+) -p tools)$/;
+const CI_ONLY_FLAGS = /(?: --output-style=[\w-]+)+$/;
+const CONDITIONS: readonly string[] = ['if', 'continue-on-error'];
 const CHECK_TARGETS = /\bnx run-many -t ([\w,:-]+)/;
-const CLONE = /git clone [^\n]*ai-plans\/upstream\/effect-src\b/;
+const CLONE = /^git clone [^;|]* ai-plans\/upstream\/effect-src$/;
+const CHECKOUT = /^git -C ai-plans\/upstream\/effect-src checkout ([0-9a-f]{40})$/;
+const FETCH_ORDER: readonly string[] = ['clone', 'checkout', 'clean-room'];
 const PIN = /git -C ai-plans\/upstream\/effect-src checkout\s+([0-9a-f]{40})\b/;
 const USES = /^\s*(?:-\s+)?uses:\s*(.+)$/;
 const PINNED = /^[\w./-]+@[0-9a-f]{40} # v\d/;
@@ -104,6 +124,8 @@ interface Step {
   readonly name: string;
   readonly uses: string;
   readonly run: string;
+  /** Neither the step nor its job can be skipped or have its failure ignored. */
+  readonly enforced: boolean;
 }
 
 function readRepoFile(relative: string): string {
@@ -171,12 +193,17 @@ function runOf(lines: readonly string[]): string {
     .replace(/\s*\\\n/g, ' ');
 }
 
-function toStep(lines: readonly string[]): Step {
+function isUnconditional(lines: readonly string[]): boolean {
+  return ownKeys(lines).every((key) => !CONDITIONS.includes(key));
+}
+
+function toStep(lines: readonly string[], jobEnforced: boolean): Step {
   return {
     lines,
     name: valueOf(lines, 'name'),
     uses: valueOf(lines, 'uses'),
     run: runOf(lines),
+    enforced: jobEnforced && isUnconditional(lines),
   };
 }
 
@@ -199,21 +226,25 @@ function jobsOf(text: string): readonly string[] {
 
 function stepsOf(text: string): readonly Step[] {
   const jobs = jobsOf(text);
-  return ownKeys(jobs).flatMap((job) => stepChunks(under(under(jobs, job), 'steps')).map(toStep));
+  return ownKeys(jobs).flatMap((job) => {
+    const body = under(jobs, job);
+    const enforced = isUnconditional(body);
+    return stepChunks(under(body, 'steps')).map((lines) => toStep(lines, enforced));
+  });
 }
 
-/** Only what the steps execute: a command quoted in a step name or a comment does not count. */
-function commandsOf(text: string): string {
-  return stepsOf(text)
-    .map((step) => step.run)
-    .join('\n');
+/** The one command a step is sure to run as a gate: its whole script, without CI-only flags. */
+function gateScript(step: Step): string {
+  return step.enforced ? step.run.trim().replace(CI_ONLY_FLAGS, '') : '';
 }
 
-function targetsIn(commands: string): readonly string[] {
-  const found = [...commands.matchAll(GATE_TARGETS)].flatMap((match) =>
-    (match[1] ?? match[2] ?? '').split(','),
-  );
-  return [...new Set(found.filter((target) => target !== ''))].sort();
+function targetsOfStep(step: Step): readonly string[] {
+  const match = GATE_TARGETS.exec(gateScript(step));
+  return (match?.[1] ?? match?.[2] ?? '').split(',').filter((target) => target !== '');
+}
+
+function targetsIn(text: string): readonly string[] {
+  return [...new Set(stepsOf(text).flatMap(targetsOfStep))].sort();
 }
 
 function checkScript(): string {
@@ -229,12 +260,78 @@ function checkTargets(): readonly string[] {
 }
 
 function missingTargets(targets: readonly string[], workflowText: string): readonly string[] {
-  const covered = targetsIn(commandsOf(workflowText));
+  const covered = targetsIn(workflowText);
   return targets.filter((target) => !covered.includes(target));
 }
 
 function pinOf(text: string): string | undefined {
   return PIN.exec(text)?.[1];
+}
+
+function commandList(script: string): readonly string[] {
+  return script
+    .split(/\n|&&/)
+    .map((command) => command.trim())
+    .filter((command) => command !== '');
+}
+
+function fetchKind(command: string): string {
+  if (CLONE.test(command)) return 'clone';
+  return CHECKOUT.test(command) ? 'checkout' : '';
+}
+
+/** A fetch step counts only when every command in it is the clone or the checkout. */
+function fetchEvents(step: Step): readonly string[] {
+  if (targetsOfStep(step).includes('clean-room')) return ['clean-room'];
+  const kinds = step.enforced ? commandList(step.run).map(fetchKind) : [];
+  return kinds.includes('') ? [] : kinds;
+}
+
+/** The fetch commands and the clean-room gate, in the order the job runs them. */
+function fetchTimeline(text: string): readonly string[] {
+  return stepsOf(text).flatMap(fetchEvents);
+}
+
+/** The commits that the counted fetch steps check out. */
+function fetchedPins(text: string): readonly string[] {
+  return stepsOf(text)
+    .filter((step) => fetchEvents(step).includes('checkout'))
+    .flatMap((step) => commandList(step.run))
+    .flatMap((command) => CHECKOUT.exec(command)?.[1] ?? []);
+}
+
+/** The text a step name must hold so that a developer can repeat the step locally. */
+function reproductionOf(step: Step): string {
+  const gate = gateScript(step);
+  if (GATE_COMMANDS.includes(gate)) return gate;
+  return (commandList(step.run)[0] ?? '').split(/\s+/).slice(0, 2).join(' ');
+}
+
+function unreproducible(text: string): readonly string[] {
+  return stepsOf(text)
+    .filter((step) => step.run !== '')
+    .filter((step) => !/pnpm|git|npm/.test(step.name) || !step.name.includes(reproductionOf(step)))
+    .map((step) => step.name);
+}
+
+/** A step of a sample workflow, with its script as a literal block. */
+function sampleStep(
+  name: string,
+  script: readonly string[],
+  keys: readonly string[] = [],
+): readonly string[] {
+  return [
+    `      - name: ${name}`,
+    ...keys.map((key) => `        ${key}`),
+    '        run: |',
+    ...script.map((line) => `          ${line}`),
+  ];
+}
+
+function sampleJob(steps: readonly (readonly string[])[], keys: readonly string[] = []): string {
+  return ['jobs:', '  ci:', ...keys.map((key) => `    ${key}`), '    steps:', ...steps.flat()].join(
+    '\n',
+  );
 }
 
 function usesOf(text: string): readonly string[] {
@@ -257,10 +354,10 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
 
   it('[CI-02] the workflow runs the same gate targets as pnpm check', () => {
     const text = workflow();
-    expect(targetsIn(commandsOf(text))).toEqual([...checkTargets()].sort());
+    expect(targetsIn(text)).toEqual([...checkTargets()].sort());
     const steps = stepsOf(text);
     const owners = GATE_COMMANDS.map((command) =>
-      steps.findIndex((step) => step.run.includes(command)),
+      steps.findIndex((step) => gateScript(step) === command),
     );
     expect(owners).not.toContain(-1);
     expect(new Set(owners).size).toBe(GATE_COMMANDS.length);
@@ -270,6 +367,19 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
   it('[CI-03] a gate dropped from the workflow is reported', () => {
     const dropped = workflow().replaceAll('banned-words', '');
     expect(missingTargets(checkTargets(), dropped)).toEqual(['banned-words']);
+
+    const toolsTargets = ['banned-words', 'clean-room'];
+    const real = sampleJob([sampleStep('tools', [`${TOOLS_COMMAND} --output-style=static`])]);
+    expect(missingTargets(toolsTargets, real)).toEqual([]);
+    const idle = [
+      sampleJob([sampleStep('quoted', [`echo "${TOOLS_COMMAND}"`])]),
+      sampleJob([sampleStep('here-document', ['cat <<TEXT', TOOLS_COMMAND, 'TEXT'])]),
+      sampleJob([sampleStep('ignored', [`${TOOLS_COMMAND} || true`])]),
+      sampleJob([sampleStep('skipped', [TOOLS_COMMAND], ['if: false'])]),
+      sampleJob([sampleStep('tolerated', [TOOLS_COMMAND], ['continue-on-error: true'])]),
+      sampleJob([sampleStep('skipped job', [TOOLS_COMMAND])], ['if: false']),
+    ];
+    expect(idle.map(targetsIn)).toEqual(idle.map(() => []));
   });
 
   it('[CI-04] pnpm check runs banned-words and leaves frozen-tests out', () => {
@@ -281,19 +391,33 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
     const text = workflow();
     const pin = pinOf(readRepoFile(PROCESS_FILE)) ?? '';
     expect(pin).toMatch(FULL_SHA);
-    expect(pinOf(commandsOf(text))).toBe(pin);
+    expect(fetchedPins(text)).toEqual([pin]);
 
-    const steps = stepsOf(text);
-    const clone = steps.findIndex((step) => CLONE.test(step.run));
-    const checkout = steps.findIndex((step) => PIN.test(step.run));
-    const gate = steps.findIndex((step) => targetsIn(step.run).includes('clean-room'));
-    expect(clone).toBeGreaterThanOrEqual(0);
-    expect(checkout).toBeGreaterThanOrEqual(clone);
-    expect(gate).toBeGreaterThan(checkout);
+    expect(fetchTimeline(text)).toEqual(FETCH_ORDER);
 
-    const drifted = commandsOf(text.replaceAll(pin, OTHER_SHA));
-    expect(pinOf(drifted)).toBe(OTHER_SHA);
-    expect(pinOf(drifted)).not.toBe(pin);
+    const clone = 'git clone https://example.invalid/reference.git ai-plans/upstream/effect-src';
+    const checkout = `git -C ai-plans/upstream/effect-src checkout ${OTHER_SHA}`;
+    const gate = sampleStep('gate', [TOOLS_COMMAND]);
+    const timelineOf = (...steps: readonly (readonly string[])[]): readonly string[] =>
+      fetchTimeline(sampleJob(steps));
+    expect(timelineOf(sampleStep('fetch', [`${clone} && ${checkout}`]), gate)).toEqual(FETCH_ORDER);
+    expect(timelineOf(sampleStep('fetch', [`${checkout} && ${clone}`]), gate)).toEqual([
+      'checkout',
+      'clone',
+      'clean-room',
+    ]);
+    expect(timelineOf(gate, sampleStep('fetch', [clone, checkout]))).toEqual([
+      'clean-room',
+      'clone',
+      'checkout',
+    ]);
+    expect(timelineOf(sampleStep('print', [`echo "${clone} && ${checkout}"`]), gate)).toEqual([
+      'clean-room',
+    ]);
+
+    const drifted = fetchedPins(text.replaceAll(pin, OTHER_SHA));
+    expect(drifted).toEqual([OTHER_SHA]);
+    expect(drifted).not.toContain(pin);
     expect(pinOf('git clone https://example.invalid/reference.git')).toBeUndefined();
   });
 
@@ -328,9 +452,20 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
   });
 
   it('[CI-09] the name of a failing step says how to reproduce it', () => {
-    const running = stepsOf(workflow()).filter((step) => step.run !== '');
-    expect(running.length).toBeGreaterThan(0);
-    const unnamed = running.filter((step) => !/pnpm|git|npm/.test(step.name));
-    expect(unnamed.map((step) => step.run)).toEqual([]);
+    const text = workflow();
+    expect(stepsOf(text).filter((step) => step.run !== '').length).toBeGreaterThan(0);
+    expect(unreproducible(text)).toEqual([]);
+
+    const install = 'pnpm install --frozen-lockfile';
+    const named = sampleJob([
+      sampleStep(`Sync (${SYNC_COMMAND})`, [`${SYNC_COMMAND} --output-style=static`]),
+      sampleStep(`Install (${install})`, [install]),
+    ]);
+    expect(unreproducible(named)).toEqual([]);
+    const vague = sampleJob([
+      sampleStep('pnpm checks', [SYNC_COMMAND]),
+      sampleStep('pnpm', [install]),
+    ]);
+    expect(unreproducible(vague)).toEqual(['pnpm checks', 'pnpm']);
   });
 });
