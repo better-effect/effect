@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-66 rows: keep 56, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 10, other owner decision 0, unclear 0. Kinds: same-name 4, rename 14, shape-change 32, merged 13, split 3.
+66 rows: keep 55, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 11, other owner decision 0, unclear 0. Kinds: same-name 5, rename 13, shape-change 32, merged 13, split 3.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -144,7 +144,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | DAT-042 | [`SqlError.UniqueViolation`](../migration/exports/effect/sql/SqlError.md#UniqueViolation) | `UniqueViolation` (SQL recipe) | same-name | 2 | same name and meaning (also the Postgres condition name) | D-57 | keep |  |
 | DAT-043 | [`SqlError.ConstraintError`](../migration/exports/effect/sql/SqlError.md#ConstraintError) | `ConstraintViolation` (SQL recipe) | rename | 4 | `ConstraintError` is a DOMException name (IndexedDB); pairs with `UniqueViolation` | D-57 | keep |  |
 | DAT-044 | [`SqlError.DeadlockError`](../migration/exports/effect/sql/SqlError.md#DeadlockError) | `Deadlock` (SQL recipe) | rename | 4 | only the `Error` suffix dropped, no stated reason; Effect's name is readable and means the same | D-57 | **revert (decided Q51)** | use `DeadlockError` in the SQL recipe |
-| DAT-045 | [`SqlError.SerializationError`](../migration/exports/effect/sql/SqlError.md#SerializationError) | `SerializationFailure` (SQL recipe) | rename | 1 | the database's own condition name (`serialization_failure`, SQLSTATE 40001) | D-57 | keep |  |
+| DAT-045 | [`SqlError.SerializationError`](../migration/exports/effect/sql/SqlError.md#SerializationError) | `SerializationError` (SQL recipe) with `code: '40001'` and `cause` | same-name | 2 | owner Q76: Effect's class name (Q51 pattern); `XxxFailure` names only unions (Q73a); the SQLSTATE stays as the raw `code` | D-57, Q76 | **revert to SerializationError (decided Q76)** | rename `SerializationFailure` → `SerializationError`, no alias (Q23); follow-up [#732](https://github.com/better-effect/effect/issues/732) |
 | DAT-046 | [`SqlError.LockTimeoutError`](../migration/exports/effect/sql/SqlError.md#LockTimeoutError) | `DbTimeout` (SQL recipe) | merged | 4 | lock and statement timeouts share one tag; `TimeoutError` is taken by DOMException and core | D-57, CC-06 | keep |  |
 | DAT-047 | [`SqlError.StatementTimeoutError`](../migration/exports/effect/sql/SqlError.md#StatementTimeoutError) | `DbTimeout` (SQL recipe) | merged | 4 | lock and statement timeouts share one tag; `TimeoutError` is taken by DOMException and core | D-57, CC-06, Q-C08-01 | keep |  |
 | DAT-048 | [`SqlError.UnknownError`](../migration/exports/effect/sql/SqlError.md#UnknownError) | catch-all `DbError` (SQL recipe) | rename | 4 | `UnknownError` is a DOMException name; the classifier's catch-all | D-57 | keep |  |

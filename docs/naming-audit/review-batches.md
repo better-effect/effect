@@ -561,7 +561,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 501 | socket/Socket | `SocketWriteError` | app `NamedError` `SocketWriteFailed { cause }` via `airlock` | revert (Q51) | flat app class with the same meaning |
 | 502 | socket/Socket | `SocketOpenError` | app `NamedError` `SocketOpenFailed { kind, cause }` | revert (Q51) | flat app class with the same meaning |
 | 503 | socket/Socket | `SocketUpgradeError` | app `NamedError` `TlsUpgradeFailed { cause }` | revert (Q51) | flat app class with the same meaning |
-| 504 | socket/Socket | `SocketCloseError` | app `NamedError` `SocketClosed { code, reason }` | revert (Q51) | close code 1000 now ends the stream instead of failing, but abnormal … |
+| 504 | socket/Socket | `SocketCloseError` | app `NamedError` `SocketCloseError { code, reason }` (close code from the wire, peer's close text) | revert (decided Q51); fields comply with Q73a | close code 1000 now ends the stream instead of failing, but abnormal … |
 | 505 | socket/Socket | `SocketErrorReason` | app union type `SocketFailure` | keep | reason field becomes a flat union of classes |
 | 506 | socket/Socket | `layerWebSocket` | `wire({ ws: … })` + `resource(open, close)` | keep | `Layer` is banned |
 | 507 | socket/SocketServer | `SocketServerOpenError` | app `NamedError` `ListenFailed { code, cause }` | revert (Q51) | flat app class with the same meaning |
@@ -686,7 +686,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 616 | sql/SqlError | `UniqueViolation` | = | keep | same name and meaning (also the Postgres condition name) |
 | 617 | sql/SqlError | `ConstraintError` | `ConstraintViolation` (SQL recipe) | keep | `ConstraintError` is a DOMException name (IndexedDB) |
 | 618 | sql/SqlError | `DeadlockError` | `Deadlock` (SQL recipe) | revert (Q51) | only the `Error` suffix dropped, no stated reason |
-| 619 | sql/SqlError | `SerializationError` | `SerializationFailure` (SQL recipe) | keep | the database's own condition name (`serialization_failure`, SQLSTATE 40001) |
+| 619 | sql/SqlError | `SerializationError` | = | revert to SerializationError (decided Q76) | owner Q76: Effect's class name (Q51 pattern) |
 | 620 | sql/SqlError | `LockTimeoutError` | `DbTimeout` (SQL recipe) | keep | lock and statement timeouts share one tag |
 | 621 | sql/SqlError | `StatementTimeoutError` | `DbTimeout` (SQL recipe) | keep | lock and statement timeouts share one tag |
 | 622 | sql/SqlError | `UnknownError` | catch-all `DbError` (SQL recipe) | keep | `UnknownError` is a DOMException name |
@@ -757,7 +757,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 682 | http/HttpClientError | `TransportError` | app `NamedError` `NetworkError { url, cause }` | revert (Q51) | `NetworkError` is a DOMException name, so the rename creates the platform clash … |
 | 683 | http/HttpClientError | `StatusCodeError` | app `NamedError` `HttpStatusError { status, url, retryAfterMs? }` | revert (Q51) | same concept, flat class |
 | 684 | http/HttpClientError | `DecodeError` | app `BadBody` (not JSON) + `ParseError` (wrong shape) | keep | one Effect failure splits into two distinct failures: unparsable body vs wrong … |
-| 685 | http/HttpClientError | `EmptyBodyError` | app `BadBody { cause: 'empty' }` (or `undefined` value) | revert (Q51) | merged into the new `BadBody` |
+| 685 | http/HttpClientError | `EmptyBodyError` | app `NamedError` `EmptyBodyError { url }` (own class; `cause` only for an underlying error) | revert (decided Q51); own class, no cause category (Q73a) | merged into the new `BadBody` |
 | 686 | http/HttpClientResponse | `schemaBodyJson` | `decode(schema)` on `await res.json()` | keep | body/header reading is platform code |
 | 687 | http/HttpClientResponse | `schemaBodyUrlParams` | `decode(schema)` on `URLSearchParams` of the body text | keep | body/header reading is platform code |
 | 688 | http/HttpClientResponse | `schemaHeaders` | `decode(schema)` on `Object.fromEntries(res.headers)` | keep | body/header reading is platform code |
@@ -786,7 +786,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 706 | http/HttpServerRequest | `schemaBodyForm` | `decode(schema)` on `await req.formData()` | keep | body/header reading is platform code |
 | 707 | http/HttpServerRequest | `schemaBodyUrlParams` | `decode(schema)` on `URLSearchParams` of `req.text()` | keep | body/header reading is platform code |
 | 708 | http/HttpServerRequest | `schemaBodyFormJson` | `decode(schema)` on `JSON.parse` of a form field | keep | body/header reading is platform code |
-| 709 | http/Multipart | `MultipartError` | app `NamedError` `BadUpload { reason }` via `airlock` | revert (Q51) | flat app class for untrusted uploads |
+| 709 | http/Multipart | `MultipartError` | app `NamedError` `MultipartError { kind, cause? }` via `airlock` | revert (decided Q51); field kind, not reason (Q73a) | flat app class for untrusted uploads |
 | 710 | http/Multipart | `schemaPersisted` | `decode(schema)` on `Object.fromEntries(form)` | keep | body/header reading is platform code |
 | 711 | http/Multipart | `schemaJson` | `decode(schema)` on `JSON.parse` of a form field | keep | body/header reading is platform code |
 | 712 | http/index | `HttpClientError` | flat union of app `NamedError` classes | keep | no namespace or `reason` wrapper |
