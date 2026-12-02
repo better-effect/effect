@@ -6,7 +6,7 @@ It offers `now()`, `sleep(ms, options)`, `monotonic()`, `advance(ms)`, `set(time
 - `advance` and `set` are async. In virtual mode they wake due sleepers in deadline order, stepping to each deadline and letting woken code reach its next await (one real macrotask) before continuing.
 - `pending` lists absolute deadlines in milliseconds. Default start is DEFAULT_FAKE_CLOCK_START (epoch 0); default mode is virtual (D-s2-18).
 - In real mode `now()` stays fixed unless moved, while `sleep` and `monotonic` are real.
-- Methods are closures, so they work detached. Invalid durations throw RangeError. No stall warnings.
+- Methods are closures, so they work detached. Invalid moves (`advance`, `set`) throw RangeError; `sleep` with 0, a negative or NaN ms waits for the next host timer turn, like `setTimeout`, and is not a virtual timer (Q5b). No stall warnings.
 Unless stated otherwise `start` is the clock's initial reading and sleeps are virtual.
 
 @B-DateTime-coreother02-02 @upstream:DateTime.test.ts:269 @D-s2-18
@@ -197,10 +197,19 @@ Scenario: a timer scheduled by a fired timer inside the window is fired
   Then the second timer fired at 1500 and the record shows the time 1500, and the clock reads 2000 when advance resolves
 
 @phase3 @new @CF-18
-Scenario: advance(0) fires only timers already due
+Scenario: advance(0) wakes no virtual timer that is not due; a 0 ms sleep resolves on the host timer
   Given a sleep of 0 ms and a sleep of 10 ms
   When `advance(0)` runs
-  Then the 0 ms sleeper woke and the 10 ms sleeper is still pending
+  Then the 10 ms sleeper has not woken and `pending` is [10]
+  And the 0 ms sleeper resolves without a move
+  And `advance(10)` wakes the 10 ms sleeper
+
+@new @DL-66
+Scenario: a sleep of 0, a negative or NaN ms is never a virtual timer, also in real mode
+  Given a virtual clock and a clock in real mode, and owner decision Q5b (#269)
+  When `sleep(0)`, `sleep(-5)` and `sleep(NaN)` are called on each
+  Then `pending` of both clocks is empty
+  And all six sleeps resolve without a move and none rejects
 
 @phase3 @CF-18
 Scenario: invalid advance values (new name of the rejected mover inputs)
@@ -709,7 +718,7 @@ describe('test/fake-clock', () => {
     await chain;
   });
 
-  it('[new] advance(0) fires only timers already due', async () => {
+  it('[new] advance(0) wakes no virtual timer that is not due; a 0 ms sleep resolves on the host timer', async () => {
     const clock = fakeClock();
     const woke: string[] = [];
     const zero = early(
@@ -723,11 +732,27 @@ describe('test/fake-clock', () => {
       }),
     );
     await clock.advance(0);
-    expect(woke).toEqual(['zero']);
+    expect(woke).not.toContain('ten');
     expect(clock.pending).toEqual([10]);
     await zero;
+    expect(woke).toContain('zero');
     await clock.advance(10);
     await ten;
+    expect(woke).toContain('ten');
+  });
+
+  it('[new] a sleep of 0, a negative or NaN ms is never a virtual timer, also in real mode', async () => {
+    const clocks = [fakeClock(), fakeClock({ sleep: 'real' })];
+    const outcomes = clocks.flatMap((clock) =>
+      [0, -5, Number.NaN].map((ms) =>
+        clock.sleep(ms).then(
+          () => 'resolved',
+          (reason: unknown) => reason,
+        ),
+      ),
+    );
+    expect(clocks.map((clock) => clock.pending)).toEqual([[], []]);
+    expect(await Promise.all(outcomes)).toEqual(Array.from({ length: 6 }, () => 'resolved'));
   });
 
   it('[CF-18] invalid advance values', () => {
