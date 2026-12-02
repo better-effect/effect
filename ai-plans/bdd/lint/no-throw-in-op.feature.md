@@ -7,7 +7,7 @@ Feature: @better-effect/no-throw-in-op (folds no-throw-failure)
   Judged: every `throw` statement that belongs to the body function of an `op()(...)` call imported from `@better-effect/core` (direct, or inside blocks, `if`, `switch`, loops, `try`, `catch`, `finally`). Not judged: a throw in a nested function (callback, method), in an `airlock(...)` callback (its `classify` decides), outside any op body, and the rethrow of the parameter of the `catch` that encloses it.
   Report: message id `throwInOp`, data `{ name }` = the class of `throw new X(...)`, else the text `value`; reported on the `throw` statement.
   Suggestions: `returnFail` for a Tagged class (same-file `Tagged(...)` heritage, or a module listed in option `taggedModules`): `return fail(new X(...))`, adding `fail` to the context parameter as before. `callUnreachable` for `throw new Error()` and `throw new Error(message)` (at most one argument, the class `Error` itself): `return unreachable(message);`, adding `unreachable` to the existing named import of `@better-effect/core`; none when there is no such import. No autofix.
-  Old name: the rule `no-throw-failure` stays registered for one release; it judges the same way and adds one `renamedRule` report at 1:1 of the file ("old name; use `no-throw-in-op`").
+  Old name: `no-throw-failure` is not registered (owner decision Q23: no aliases before v1).
 
   Background:
     Given the rule `no-throw-in-op` is enabled at severity error
@@ -74,13 +74,13 @@ Feature: @better-effect/no-throw-in-op (folds no-throw-failure)
     Given `return fail(new X())`, `return ctx.fail(new X())` and `return unreachable('x')`
     Then nothing is reported (idempotent second pass)
 
-  @DL-122 @fix:none
-  Scenario: the old name is a deprecated alias
-    Given the rule registered as `no-throw-failure` and a file with one thrown Tagged class in an op body
-    Then it reports `renamedRule` at 1:1 and `throwInOp` for the throw
-    And a file with no throw still gets the one `renamedRule` report
+  @DL-122 @Q23 @fix:none
+  Scenario: exceptional: the old name is not registered
+    Given `plugin.rules`
+    Then it has no `no-throw-failure`
+    And a config naming `@better-effect/no-throw-failure` finds no rule
 
   @DL-122
   Scenario: the catalogue and registry
-    Then the registry has `no-throw-in-op` (row id, `renamedFrom: 'no-throw-failure'`) and the alias `no-throw-failure`
-    And the row keeps severity error, needs syntax-subset, fix suggestion, letter R, and its messages are `throwInOp`, `returnFail`, `callUnreachable`, `renamedRule` in the form "what is wrong. Fix: how"
+    Then the registry has `no-throw-in-op` (row id, `renamedFrom: 'no-throw-failure'`)
+    And the row keeps severity error, needs syntax-subset, fix suggestion, letter R, and its messages are `throwInOp`, `returnFail`, `callUnreachable` in the form "what is wrong. Fix: how"

@@ -12,7 +12,7 @@ Feature: @better-effect/no-throw-in-op (folds no-throw-failure)
   Judged: every `throw` statement that belongs to the body function of an `op()(...)` call imported from `@better-effect/core` (direct, or inside blocks, `if`, `switch`, loops, `try`, `catch`, `finally`). Not judged: a throw in a nested function (callback, method), in an `airlock(...)` callback (its `classify` decides), outside any op body, and the rethrow of the parameter of the `catch` that encloses it.
   Report: message id `throwInOp`, data `{ name }` = the class of `throw new X(...)`, else the text `value`; reported on the `throw` statement.
   Suggestions: `returnFail` for a Tagged class (same-file `Tagged(...)` heritage, or a module listed in option `taggedModules`): `return fail(new X(...))`, adding `fail` to the context parameter as before. `callUnreachable` for `throw new Error()` and `throw new Error(message)` (at most one argument, the class `Error` itself): `return unreachable(message);`, adding `unreachable` to the existing named import of `@better-effect/core`; none when there is no such import. No autofix.
-  Old name: the rule `no-throw-failure` stays as a deprecated alias (`RULE_ALIASES`); it judges the same way and adds one `renamedRule` report at 1:1 of the file ("old name; use `no-throw-in-op`").
+  Old name: `no-throw-failure` is not registered (owner decision Q23: no aliases before v1).
 
   Background:
     Given the rule `no-throw-in-op` is enabled at severity error
@@ -79,21 +79,23 @@ Feature: @better-effect/no-throw-in-op (folds no-throw-failure)
     Given `return fail(new X())`, `return ctx.fail(new X())` and `return unreachable('x')`
     Then nothing is reported (idempotent second pass)
 
-  @DL-122 @fix:none
-  Scenario: the old name is a deprecated alias
-    Given the rule registered as `no-throw-failure` and a file with one thrown Tagged class in an op body
-    Then it reports `renamedRule` at 1:1 and `throwInOp` for the throw
-    And a file with no throw still gets the one `renamedRule` report
+  @DL-122 @Q23 @fix:none
+  Scenario: exceptional: the old name is not registered
+    Given `plugin.rules`
+    Then it has no `no-throw-failure`
+    And a config naming `@better-effect/no-throw-failure` finds no rule
 
   @DL-122
   Scenario: the catalogue and registry
-    Then the registry has `no-throw-in-op` (row id, `renamedFrom: 'no-throw-failure'`) and the alias `no-throw-failure` (an entry of `RULE_ALIASES`, built by `aliasRule`; its `renamedRule` message comes from the alias)
+    Then the registry has `no-throw-in-op` (row id, `renamedFrom: 'no-throw-failure'`)
     And the row keeps severity error, needs syntax-subset, fix suggestion, letter R, and its messages are `throwInOp`, `returnFail`, `callUnreachable` in the form "what is wrong. Fix: how"
 
 Unit tests are generated from this BDD description.
 */
 
 import { describe, expect, it } from '@rstest/core';
+import { Linter } from 'eslint';
+import type { ESLint } from 'eslint';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
@@ -102,8 +104,7 @@ import { rules } from '../../src/rules/index.ts';
 
 // The rule has no autofix (`output: null`): the fixes are the editor suggestions `returnFail` and `callUnreachable`,
 // whose outputs are checked per report. Syntax only, so there is no typed table. The spec reads the rule from the
-// registry: before the rename `no-throw-in-op` is not registered, and the old rule object stands in, so the missing
-// registration and the new behaviour are what fail (not a missing module).
+// registry, so a missing registration fails here.
 const lines = (...rows: string[]): string => rows.join('\n');
 
 /** Expected `throwInOp` report of the class `name` at a 1-based position, with the `returnFail` suggestion. */
@@ -126,7 +127,6 @@ function pluginRule(name: string): NonNullable<(typeof plugin.rules)[string]> {
 
 const registered = rules['no-throw-in-op'];
 const rule = pluginRule('no-throw-in-op');
-const alias = pluginRule('no-throw-failure');
 
 /** Expected `throwInOp` report with no suggestion offered. */
 function plain(line: number, column: number, name: string): ExpectedReport {
@@ -593,58 +593,23 @@ const extraInvalid: InvalidCase[] = [
   },
 ];
 
-const aliasValid: ValidCase[] = [];
-const aliasInvalid: InvalidCase[] = [
-  {
-    name: '[no-throw-failure] the old name reports renamedRule once per file and judges like the new rule',
-    code: lines(
-      "import { Tagged, op } from '@better-effect/core';",
-      "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-      'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
-      "  if (id === '') {",
-      '    throw new NotFound({ id });',
-      '  }',
-      '  return id;',
-      '});',
-    ),
-    errors: [
-      { messageId: 'renamedRule', line: 1, column: 1 },
-      thrown(
-        5,
-        5,
-        'NotFound',
-        lines(
-          "import { Tagged, op } from '@better-effect/core';",
-          "class NotFound extends Tagged('NotFound')<{ id: string }> {}",
-          'export const find = (id: string) => op<{ errors: NotFound }>()(async ({ fail }) => {',
-          "  if (id === '') {",
-          '    return fail(new NotFound({ id }));',
-          '  }',
-          '  return id;',
-          '});',
-        ),
-      ),
-    ],
-    output: null,
-  },
-  {
-    name: '[no-throw-failure] the old name still reports renamedRule in a file with no throw',
-    code: lines(
-      "import { op } from '@better-effect/core';",
-      'export const fine = op()(async () => 1);',
-    ),
-    errors: [{ messageId: 'renamedRule', line: 1, column: 1 }],
-    output: null,
-  },
-];
-
 describe('[no-throw-in-op] registry', () => {
   it('[no-throw-in-op] the rule is registered under its decided name', () => {
     expect(registered).toBeDefined();
   });
 
-  it('[no-throw-in-op] the old name stays registered as a deprecated alias', () => {
-    expect(alias).toBeDefined();
+  it('[no-throw-in-op] the old name is not registered', () => {
+    expect(plugin.rules['no-throw-failure']).toBeUndefined();
+  });
+
+  it('[no-throw-in-op] a config that names the old id finds no rule (exceptional)', () => {
+    const config: Linter.Config[] = [
+      {
+        plugins: { '@better-effect': plugin as unknown as ESLint.Plugin },
+        rules: { '@better-effect/no-throw-failure': 'error' },
+      },
+    ];
+    expect(() => new Linter().verify('export const a = 1;', config)).toThrow(/no-throw-failure/);
   });
 });
 
@@ -652,12 +617,5 @@ runRuleCases(
   'no-throw-in-op',
   rule,
   { valid, invalid: [...invalid, ...extraInvalid] },
-  { hosts: ['eslint', 'oxlint'] },
-);
-
-runRuleCases(
-  'no-throw-failure',
-  alias,
-  { valid: aliasValid, invalid: aliasInvalid },
   { hosts: ['eslint', 'oxlint'] },
 );
