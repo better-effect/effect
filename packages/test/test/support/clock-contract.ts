@@ -18,13 +18,15 @@ type SeenClock = Pick<Clock, 'now' | 'sleep'>;
 
 const TIMER_SLACK_MS = 5;
 
-async function microtasks(): Promise<void> {
+/** A microtask checkpoint: no timer and no `setImmediate`, so no macrotask runs. */
+export async function microtasks(): Promise<void> {
   for (let turn = 0; turn < 10; turn += 1) {
     await Promise.resolve();
   }
 }
 
-function hostTimerTurn(): Promise<void> {
+/** A wait on a host timer, which never moves a fake clock. */
+export function hostTimerTurn(): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, TIMER_SLACK_MS);
   });
@@ -45,7 +47,7 @@ async function clockSeenBy(context: RunContext): Promise<SeenClock> {
 }
 
 /** A sleep with its outcome: the text 'resolved', or the rejection reason itself. */
-function observe(sleeping: Promise<void>) {
+export function observe(sleeping: Promise<void>) {
   const outcome: Promise<unknown> = sleeping.then(
     () => 'resolved',
     (reason: unknown) => reason,
@@ -53,9 +55,32 @@ function observe(sleeping: Promise<void>) {
   return { outcome, isDone: watch(outcome).isDone };
 }
 
+/** Runs the synchronous `act` and records the host timers it started and cleared. */
+function recordHostTimers<T>(act: () => T) {
+  const realSet = globalThis.setTimeout;
+  const realClear = globalThis.clearTimeout;
+  const started: unknown[] = [];
+  const cleared: unknown[] = [];
+  globalThis.setTimeout = ((handler: () => void, ms?: number) => {
+    const handle = realSet(handler, ms);
+    started.push(handle);
+    return handle;
+  }) as typeof setTimeout;
+  globalThis.clearTimeout = (handle: Parameters<typeof clearTimeout>[0]) => {
+    cleared.push(handle);
+    realClear(handle);
+  };
+  try {
+    return { result: act(), started, cleared };
+  } finally {
+    globalThis.setTimeout = realSet;
+    globalThis.clearTimeout = realClear;
+  }
+}
+
 export function clockContract(driver: ClockDriver): void {
-  const title = (n: number, behaviour: string): string =>
-    `[clock-contract:${String(n)}] ${driver.name}: ${behaviour}`;
+  const title = (scenarioNumber: number, behaviour: string): string =>
+    `[clock-contract:${String(scenarioNumber)}] ${driver.name}: ${behaviour}`;
 
   describe(`clock contract: ${driver.name}`, () => {
     it(title(1, 'now() grows by the time that passed'), async () => {
@@ -125,8 +150,17 @@ export function clockContract(driver: ClockDriver): void {
       const clock = await clockSeenBy(driver.context());
       const controller = new AbortController();
       const reason = new Error('stopped before the timer turn');
-      const sleeping = observe(clock.sleep(0, { signal: controller.signal }));
-      controller.abort(reason);
+      const {
+        result: sleeping,
+        started,
+        cleared,
+      } = recordHostTimers(() => {
+        const zero = observe(clock.sleep(0, { signal: controller.signal }));
+        controller.abort(reason);
+        return zero;
+      });
+      expect(started).toHaveLength(1);
+      expect(cleared).toContain(started[0]);
       await hostTimerTurn();
       expect(sleeping.isDone()).toBe(true);
       expect(await sleeping.outcome).toBe(reason);

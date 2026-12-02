@@ -206,9 +206,11 @@ Scenario: advance(0) wakes no virtual timer that is not due; a 0 ms sleep resolv
 @new @DL-66
 Scenario: a sleep of 0, a negative or NaN ms is never a virtual timer, also in real mode
   Given a virtual clock and a clock in real mode, and owner decision Q5b (#269)
-  When `sleep(0)`, `sleep(-5)` and `sleep(NaN)` are called on each
-  Then `pending` of both clocks is empty
-  And all six sleeps resolve without a move and none rejects
+  When `sleep(0)`, `sleep(-5)` and `sleep(NaN)` are called on each, and only a microtask checkpoint of 10 chained awaits runs
+  Then none of the six has settled
+  And `pending` of both clocks is empty
+  When one host timer turn, a wait on a host `setTimeout` of 5 ms, follows without a move
+  Then all six have resolved and none rejected
 
 @phase3 @CF-18
 Scenario: invalid advance values (new name of the rejected mover inputs)

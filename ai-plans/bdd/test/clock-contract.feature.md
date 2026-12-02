@@ -53,7 +53,9 @@ Scenario: sleep of 0, a negative or NaN ms resolves on the next host timer turn 
 @EA-06 @PC-010 @DL-66
 Scenario: a zero sleep aborted before its timer turn rejects with the reason
   Given a `sleep(0, { signal })` on a signal that is not aborted, a wait that owner decision Q5b (#269) puts on a timer
-  When the signal aborts with reason R before any macrotask runs, and one host timer turn follows
+  When the signal aborts with reason R before any macrotask runs
+  Then the one host timer that the sleep started has been cleared
+  When one host timer turn follows
   Then the sleep rejects with exactly R and does not resolve
 
 Unit tests are generated from this BDD description.
