@@ -63,7 +63,7 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   T-1139 (H7 presets, RED step): the flagged rows are promoted and `no-unused-deps` is registered. The members stay pinned LITERALLY:
   Scenario: race-semantics is in migrate-from-effect only, never in recommended, strict or internal
   Scenario: no-unused-deps is registered, built, and in recommended, strict and migrate-from-effect
-  Scenario: every built plugin row is in a preset, except explicit-return-type (PT-15)
+  Scenario: every built plugin row is in a preset, except explicit-return-type (PT-15) and the flagged no-generic-error (until #611)
   Scenario: exceptional: no-conflicting-dep-names is letter R in the catalogue but stays backlog, so it is registered nowhere and in no preset
 
   Plan 2026-11-30 (T-991, REPLAN-lint-backlog §2.1, §4.1, §5): the new cases use synthetic rows only, so they stay valid when rows are built.
@@ -702,14 +702,14 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(Object.keys(presets.typed)).not.toContain(fullId('no-unused-deps'));
   });
 
-  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15)', () => {
+  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15) and the flagged no-generic-error (until #611)', () => {
     const inSome = new Set(
       [...PRESET_NAMES, 'internal' as const].flatMap((name) => Object.keys(presets[name])),
     );
     const left = CATALOGUE.filter(
       (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
     ).map((r) => r.id);
-    expect(left).toEqual(['explicit-return-type']);
+    expect(left).toEqual(['explicit-return-type', 'no-generic-error']);
   });
 
   it('[presets] the dropped explicit-concurrency (DL-59) is not registered and in no preset (exceptional)', () => {

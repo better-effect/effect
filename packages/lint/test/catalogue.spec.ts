@@ -394,6 +394,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-empty': 'lint-and-tooling-plan §4.1',
   'no-ambient-deps': 'lint-and-tooling-plan §3.2 #32',
   'no-catch-all-in-op': 'lint-and-tooling-plan §3.2 #40',
+  'no-generic-error': 'lint-and-tooling-plan §3.2 #39',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
   'suggest-extract': 'lint-and-tooling-plan §3.2 #46',
   'no-raw-throwing-call': 'lint-and-tooling-plan §3.2 #49',
@@ -523,6 +524,12 @@ const MESSAGE_CONTRACTS: MessageTable = {
     escapingScope: [
       '`s.spawn(...)` is used on a scope handle that outlives the scope body (stored, returned, used in a timer or callback), so the child has no owner to wait for it',
       'Spawn only inside the `scope` callback and keep `s` local',
+    ],
+  },
+  'no-generic-error': {
+    genericError: [
+      'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
+      "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt",
     ],
   },
   'no-handle-in-op-body': {
@@ -843,6 +850,14 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
   'no-instant-network-retry': { needs: 'syntax-subset' },
   'name-your-ops': { severity: 'error' },
   'no-catch-all-in-op': { fix: 'suggestion' },
+  'no-generic-error': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+  },
   'core-mcwa-only': {
     severity: 'error',
     needs: 'syntax',

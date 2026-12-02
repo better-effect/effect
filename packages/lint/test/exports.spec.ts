@@ -129,6 +129,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-floating-op': true,
   'no-floating-spawn': true,
   'no-generator-ops': true,
+  'no-generic-error': true,
   'no-handle-in-op-body': true,
   'no-ignored-outcome': true,
   'no-instanceof-failure': true,
