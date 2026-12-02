@@ -43,6 +43,7 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | Q73a | 2026-12-02 | Error vocabulary: one meaning per word, close to its original usage. `name`: which error class it is (`Error.name`); errors are told apart by `name`. `code`: a raw identifier assigned by an outside system, kept as received (`ENOENT`, JSON-RPC `-32602`, HTTP-provider codes); never a category we invent. `kind`: a portable category we define and map raw codes into (as Rust `io::ErrorKind`); also the tag of data unions. `reason`: only as `AbortSignal.reason` / a promise rejection reason, the value saying why something was aborted or rejected; never a category field. `cause`: the underlying error (`Error.cause`). `failure` / `XxxFailure`: an expected error (`fail()`); `XxxFailure` names a union of expected error classes. Audit item 21 is split: Q73b–Q73e decide `IoKind` (RPC-058), `UdpFailure` (RPC-063), `GeoFailure` (PLT-026) and `DnsFailed` / `toDnsFailed` (RPC-036, PLT-047) one by one. Follow-ups: other rows whose proposed names use these words against the rule, for the owner to decide: HTP-045 (`cause: 'empty'` as a category), HTP-069 (`reason` as a category field), DAT-045 (`SerializationFailure` is one class, not a union), RPC-070 (`reason` from `CloseEvent.reason`). | 0 rows: rule only; no row changed yet |
 | Q73b | 2026-12-02 | Datagram socket I/O category: field `kind: IoErrorKind` (Effect's name; today `IoKind`, values unchanged: `MessageTooLarge \| Unreachable \| ConnectionRefused \| PermissionDenied \| Unknown`) plus the raw errno kept as `code: string` (as received, e.g. `'EHOSTUNREACH'`) on `DatagramSocketReadError` / `DatagramSocketWriteError`, per the Q73a vocabulary rule. Follow-ups: C30 and `DatagramSocket.md` conversion snippets: [#723](https://github.com/better-effect/effect/issues/723). Open in [#723](https://github.com/better-effect/effect/issues/723): `code` when the error carries no errno. | 1 row: RPC-058 |
 | Q73c | 2026-12-02 | The datagram socket error union is `type DatagramSocketFailure = DatagramSocketReadError \| DatagramSocketWriteError` (today `UdpFailure`; no `reason` field). Rejected: one class with an `operation` field, `DatagramFailure`, keep `UdpFailure`. Follow-ups: C30 and `DatagramSocket.md` snippets, with Q73b: [#723](https://github.com/better-effect/effect/issues/723). Open in [#723](https://github.com/better-effect/effect/issues/723): the open and closed errors (RPC-059, RPC-062) are no longer in the union. | 1 row: RPC-063 |
+| Q73d | 2026-12-02 | Geolocation union `GeolocationFailure` and classifier `toGeolocationFailure` (today `GeoFailure` / `toGeoFailure`); the classes `PermissionDenied \| PositionUnavailable \| PositionTimeout` stay; no raw `code` field. Rejected: a raw `code` per class, one `GeolocationError` with `kind`, keep `GeoFailure`. Follow-ups: C32 and `Geolocation.md` snippets: [#725](https://github.com/better-effect/effect/issues/725). | 1 row: PLT-026 |
 
 ## Scope and sources
 
@@ -65,9 +66,9 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | ----------------------------- | ---- |
 | keep                          | 1075 |
 | keep (decided by the owner)   | 16   |
-| revert-candidate              | 6    |
+| revert-candidate              | 5    |
 | revert (decided by the owner) | 66   |
-| other owner decision          | 41   |
+| other owner decision          | 42   |
 | unclear                       | 1    |
 | **total**                     | 1205 |
 
@@ -79,7 +80,7 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | merged       | 239  |
 | split        | 17   |
 
-Rule that justifies the name, for the 1100 rows that are not `same-name`: rule 1 (platform) 208, rule 2 (Effect name kept for the surviving API) 239, rule 3 (Rust) 96, rule 4 (new name with a reason) 556, none (unclear rows) 1. Of the 168 one-to-one renames, 95 are keep, 1 revert-candidate and 0 unclear. 1 of the 6 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
+Rule that justifies the name, for the 1100 rows that are not `same-name`: rule 1 (platform) 208, rule 2 (Effect name kept for the surviving API) 239, rule 3 (Rust) 96, rule 4 (new name with a reason) 556, none (unclear rows) 1. Of the 168 one-to-one renames, 95 are keep, 1 revert-candidate and 0 unclear. 1 of the 5 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
 
 ## Files
 
@@ -104,9 +105,9 @@ Rule that justifies the name, for the 1100 rows that are not `same-name`: rule 1
 | [http-and-api.md](http-and-api.md) | HTTP and HttpApi | 77 | 70 | 0 | 0 | 7 | 0 | 0 |
 | [rpc-socket-encoding.md](rpc-socket-encoding.md) | RPC, sockets, encodings, GraphQL, workers | 82 | 61 | 0 | 0 | 19 | 2 | 0 |
 | [data-and-persistence.md](data-and-persistence.md) | SQL, persistence, event log, reactivity, cluster | 66 | 56 | 0 | 0 | 10 | 0 | 0 |
-| [platform-and-security.md](platform-and-security.md) | Platform packages, JOSE, crypto, tools | 58 | 46 | 0 | 5 | 7 | 0 | 0 |
+| [platform-and-security.md](platform-and-security.md) | Platform packages, JOSE, crypto, tools | 58 | 46 | 0 | 4 | 7 | 1 | 0 |
 
-## Open revert-candidates (all 6)
+## Open revert-candidates (all 5)
 
 Ordered by impact, then by file. The full list is the rows tagged **revert-candidate** in the files above.
 
@@ -116,7 +117,6 @@ Ordered by impact, then by file. The full list is the rows tagged **revert-candi
 | [PLT-015](platform-and-security.md) | `Jwk.AsymmetricAlgorithm` | app-defined schema `SigAlg` (`z.enum`) | 1 | name the example schema `AsymmetricAlgorithm` |
 | [PLT-016](platform-and-security.md) | `Jwk.Algorithm` | app-defined schema `Alg` (`z.enum`) | 1 | name the example schema `Algorithm` |
 | [PLT-018](platform-and-security.md) | `Jwt.RegisteredClaims` | app-defined schema `Registered` (`z.object`) | 1 | name the example schema `RegisteredClaims` |
-| [PLT-026](platform-and-security.md) | `Geolocation.GeolocationErrorReason` | app-defined union type `GeoFailure` | 1 | name the example union `GeolocationFailure` |
 | [PLT-047](platform-and-security.md) | `NodeDns.dnsErrorFromCause` | app-defined classifier `toDnsFailed` + class `DnsFailed` | 1 | name the example class `DnsError` and the classifier `toDnsError` |
 
 ### Patterns behind the revert-candidates

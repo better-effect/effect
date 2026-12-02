@@ -599,7 +599,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 539 | platform/browser/Geolocation | `PositionUnavailable` | = | keep | same name |
 | 540 | platform/browser/Geolocation | `PermissionDenied` | = | keep | same name |
 | 541 | platform/browser/Geolocation | `TimeoutError` | app-defined `PositionTimeout` (`NamedError`) | keep | `TimeoutError` clashes with the DOMException name and the core timeout failure |
-| 542 | platform/browser/Geolocation | `GeolocationErrorReason` | app-defined union type `GeoFailure` | revert-candidate | flat union is fine, but `Geo` abbreviates (C2) where Effect's word `Geolocation` … |
+| 542 | platform/browser/Geolocation | `GeolocationErrorReason` | app-defined union type `GeolocationFailure` + classifier `toGeolocationFailure` | decided Q73d: GeolocationFailure / toGeolocationFailure | owner Q73d: flat union of the three classes (no `reason` wrapper) |
 | 543 | platform/browser/IndexedDbDatabase | `IndexedDbDatabaseError` | app-defined `IdbFailed` (`NamedError`), shared with query errors | revert (Q51) | merge is fine |
 | 544 | platform/browser/IndexedDbQueryBuilder | `IndexedDbQueryError` | app-defined `IdbFailed` (`NamedError`), shared with database errors | revert (Q51) | merge is fine |
 | 545 | platform/browser/Permissions | `PermissionsInvalidStateError` | app-defined `PermissionQueryFailed` (`NamedError`) | revert (Q51) | same meaning (query rejected, document not active) |

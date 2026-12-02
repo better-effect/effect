@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-58 rows: keep 46, keep (decided by the owner) 0, revert-candidate 5, revert (decided by the owner) 7, other owner decision 0, unclear 0. Kinds: same-name 7, rename 7, shape-change 35, merged 9, split 0.
+58 rows: keep 46, keep (decided by the owner) 0, revert-candidate 4, revert (decided by the owner) 7, other owner decision 1, unclear 0. Kinds: same-name 7, rename 7, shape-change 35, merged 9, split 0.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -80,7 +80,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | PLT-023 | [`Geolocation.PositionUnavailable`](../migration/exports/platform/browser/Geolocation.md#PositionUnavailable) | app-defined `PositionUnavailable` (`NamedError`) | same-name | 1 | same name; also the platform code `POSITION_UNAVAILABLE` |  | keep |  |
 | PLT-024 | [`Geolocation.PermissionDenied`](../migration/exports/platform/browser/Geolocation.md#PermissionDenied) | app-defined `PermissionDenied` (`NamedError`) | same-name | 1 | same name; also the platform code `PERMISSION_DENIED` |  | keep |  |
 | PLT-025 | [`Geolocation.TimeoutError`](../migration/exports/platform/browser/Geolocation.md#TimeoutError) | app-defined `PositionTimeout` (`NamedError`) | rename | 4 | `TimeoutError` clashes with the DOMException name and the core timeout failure | Q-C08-01 | keep |  |
-| PLT-026 | [`Geolocation.GeolocationErrorReason`](../migration/exports/platform/browser/Geolocation.md#GeolocationErrorReason) | app-defined union type `GeoFailure` | shape-change | 4 | flat union is fine, but `Geo` abbreviates (C2) where Effect's word `Geolocation` fits | DL-58 | **revert-candidate** | name the example union `GeolocationFailure` |
+| PLT-026 | [`Geolocation.GeolocationErrorReason`](../migration/exports/platform/browser/Geolocation.md#GeolocationErrorReason) | app-defined union type `GeolocationFailure` + classifier `toGeolocationFailure` | shape-change | 4 | owner Q73d: flat union of the three classes (no `reason` wrapper); `XxxFailure` names a union of expected errors (Q73a); Effect's word `Geolocation`, not the abbreviation `Geo` | DL-58, Q73d | **decided Q73d: GeolocationFailure / toGeolocationFailure** | rename `GeoFailure` / `toGeoFailure`, no alias (Q23); follow-up [#725](https://github.com/better-effect/effect/issues/725) |
 
 ## platform/browser/IndexedDbDatabase
 
