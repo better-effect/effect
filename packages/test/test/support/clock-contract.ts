@@ -55,7 +55,7 @@ function observe(sleeping: Promise<void>) {
 
 export function clockContract(driver: ClockDriver): void {
   const title = (n: number, behaviour: string): string =>
-    `[clock-contract:${n}] ${driver.name}: ${behaviour}`;
+    `[clock-contract:${String(n)}] ${driver.name}: ${behaviour}`;
 
   describe(`clock contract: ${driver.name}`, () => {
     it(title(1, 'now() grows by the time that passed'), async () => {
