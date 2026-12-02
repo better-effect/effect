@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-37 rows: keep 37, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 0, other owner decision 0, unclear 0. Kinds: same-name 1, rename 3, shape-change 18, merged 15, split 0.
+37 rows: keep 34, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 0, other owner decision 3, unclear 0. Kinds: same-name 1, rename 3, shape-change 18, merged 15, split 0.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -62,9 +62,9 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| LAY-033 | [`LayerMap.LayerMap`](../migration/exports/effect/LayerMap.md#LayerMap) | `Keyed<K, V, E>` from `keyed(…)` | merged | 4 | `Layer` is banned; same keyed handle as RcMap | N-C09-04, CC-08 | keep |  |
-| LAY-034 | [`LayerMap.make`](../migration/exports/effect/LayerMap.md#make) | `keyed((key) => wire({…}), { idleTtl, capacity })` | shape-change | 4 | bare factory (C1) instead of `make` | N-C09-04, DL-58 | keep |  |
-| LAY-035 | [`LayerMap.fromRecord`](../migration/exports/effect/LayerMap.md#fromRecord) | `keyed((key) => table[key]())` | merged | 4 | a typed lookup inside the factory; no extra constructor | N-C09-04 | keep |  |
+| LAY-033 | [`LayerMap.LayerMap`](../migration/exports/effect/LayerMap.md#LayerMap) | `LeaseMap<K, V, E>` from `leaseMap(…)` | merged | 4 | owner Q68: one resource per key, opened once, shared through leases; closes when the last lease ends and the idle time passes; RcMap, ScopedCache and LayerMap differ only in options | N-C09-04, CC-08, Q68 | **leaseMap / lease(key) (decided Q68)** | rename `keyed` → `leaseMap`, `get` → `lease`, no alias (Q23); follow-up [#718](https://github.com/better-effect/effect/issues/718) |
+| LAY-034 | [`LayerMap.make`](../migration/exports/effect/LayerMap.md#make) | `leaseMap((key) => wire({…}), { idleTtl, capacity })` | shape-change | 4 | owner Q68: one resource per key, opened once, shared through leases; closes when the last lease ends and the idle time passes; RcMap, ScopedCache and LayerMap differ only in options | N-C09-04, DL-58, Q68 | **leaseMap / lease(key) (decided Q68)** | rename `keyed` → `leaseMap`, `get` → `lease`, no alias (Q23); follow-up [#718](https://github.com/better-effect/effect/issues/718) |
+| LAY-035 | [`LayerMap.fromRecord`](../migration/exports/effect/LayerMap.md#fromRecord) | `leaseMap((key) => table[key]())` | merged | 4 | owner Q68: one resource per key, opened once, shared through leases; closes when the last lease ends and the idle time passes; RcMap, ScopedCache and LayerMap differ only in options | N-C09-04, Q68 | **leaseMap / lease(key) (decided Q68)** | rename `keyed` → `leaseMap`, `get` → `lease`, no alias (Q23); follow-up [#718](https://github.com/better-effect/effect/issues/718) |
 
 ## effect/LayerRef
 

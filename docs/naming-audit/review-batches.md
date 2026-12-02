@@ -213,14 +213,14 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 188 | index | `FiberSet` | `scope` + `group.spawn` | keep | `Fiber` is banned |
 | 189 | index | `Latch` | `@better-effect/sync` `gate({ open })` | keep (Q57) | owner Q57: it opens and closes repeatedly, and it avoids Java's one-shot … |
 | 190 | index | `Layer` | `@better-effect/wire` `wire({ …factories })` | keep | `Layer` is banned |
-| 191 | index | `LayerMap` | `@better-effect/wire` `keyed(factory, { idleTtl })` | keep | `Layer` is banned |
+| 191 | index | `LayerMap` | `@better-effect/wire` `leaseMap(factory, { idleTtl })` | leaseMap / lease(key) (decided Q68) | owner Q68: one resource per key, opened once, shared through leases |
 | 192 | index | `LayerRef` | `@better-effect/wire` `lazy()` handle with `refresh()` / `invalidate()` | keep | `Layer` is banned |
 | 193 | index | `ManagedRuntime` | `lazy(() => wire({…}))` + `run(op, await getDeps())` | keep | no runtime object: a lazily built deps object plus the one runner |
 | 194 | index | `PartitionedSemaphore` | `semaphore(n)` + `acquire({ partition })` | keep | separate type becomes an `acquire` option |
 | 195 | index | `PlatformError` | app `NamedError` classes made in `airlock({ classify })` | keep | no platform packages |
 | 196 | index | `PubSub` | `@better-effect/sync` `topic({ replay })` | keep (Q55) | owner Q55: owner's choice, a short word from message-broker vocabulary |
 | 197 | index | `Queue` | `@better-effect/sync` `channel` | keep (Q56) | owner Q56: waiting, closing and backpressure are channel semantics (Rust mpsc, Go), … |
-| 198 | index | `RcMap` | `@better-effect/wire` `keyed` | keep | `Rc` is an abbreviation (C2) |
+| 198 | index | `RcMap` | `@better-effect/wire` `leaseMap` | leaseMap / lease(key) (decided Q68) | owner Q68: one resource per key, opened once, shared through leases |
 | 199 | index | `RcRef` | `@better-effect/wire` `lazy()` handle | keep | `Rc` is an abbreviation (C2) |
 | 200 | index | `Request` | `@better-effect/cache` `batch(loader)` | keep | platform clash (global `Request`) |
 
@@ -234,7 +234,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 204 | index | `Schedule` | `@better-effect/schedule` policies (`exponential`, `jitter`, `maxElapsed`) | keep | package keeps Effect's name |
 | 205 | index | `SchemaParser` | `@better-effect/schema` `decode(schema)` | keep | parser module becomes Standard Schema `decode` (Effect Schema's own verb) |
 | 206 | index | `Scope` | `scope`, `resource`, `using` / `await using` | keep | keeps `scope` |
-| 207 | index | `ScopedCache` | `@better-effect/wire` `keyed` (leases, dispose on eviction) | unclear | a lease-counted keyed cache |
+| 207 | index | `ScopedCache` | `@better-effect/wire` `leaseMap` (leases, dispose on eviction) | leaseMap / lease(key) (decided Q68) | owner Q68: one resource per key, opened once, shared through leases |
 | 208 | index | `ScopedRef` | `@better-effect/wire` `lazy()` handle with `refresh()` | keep | merged into the `lazy` handle |
 | 209 | index | `Semaphore` | = | keep | same name (also Rust's) |
 | 210 | index | `Sink` | `@better-effect/stream` terminal operators; `WritableStream` | keep | platform `WritableStream` and plain terminal operators |
@@ -834,14 +834,14 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | # | Module | Effect name | Our name | Verdict | Note |
 | --- | --- | --- | --- | --- | --- |
 | 751 | ManagedRuntime | `make` | `wire({…})` (lazy by default) | keep | built on first use, shared, rebuilt after a failed build |
-| 752 | RcMap | `RcMap` | `Keyed<K, V, E>` from `keyed(…)` (`@better-effect/wire`) | keep | `Rc` is an abbreviation (C2) and Rust-internal |
-| 753 | RcMap | `make` | `keyed(factory, { idleTtl, capacity })` | keep | bare factory (C1) instead of `make` |
-| 754 | RcMap | `get` | = | keep | same name |
-| 755 | RcMap | `getOption` | `conns.peek(key)` | keep | `Option` is banned FP vocabulary |
-| 756 | RcMap | `keys` | = | keep | same name and meaning |
-| 757 | RcMap | `invalidate` | = | keep | same name and meaning |
-| 758 | RcMap | `has` | = | keep | same name and meaning |
-| 759 | RcMap | `touch` | = | keep | same name and meaning |
+| 752 | RcMap | `RcMap` | `LeaseMap<K, V, E>` from `leaseMap(…)` (`@better-effect/wire`) | leaseMap / lease(key) (decided Q68) | owner Q68: one resource per key, opened once, shared through leases |
+| 753 | RcMap | `make` | `leaseMap(factory, { idleTtl, capacity })` | leaseMap / lease(key) (decided Q68) | owner Q68: one resource per key, opened once, shared through leases |
+| 754 | RcMap | `get` | `conns.lease(key)` | leaseMap / lease(key) (decided Q68) | owner Q68: one resource per key, opened once, shared through leases |
+| 755 | RcMap | `getOption` | `conns.peek(key)` | keep on leaseMap (decided Q68) | `Option` is banned FP vocabulary |
+| 756 | RcMap | `keys` | = | keep on leaseMap (decided Q68) | same name and meaning |
+| 757 | RcMap | `invalidate` | = | keep on leaseMap (decided Q68) | same name and meaning |
+| 758 | RcMap | `has` | = | keep on leaseMap (decided Q68) | same name and meaning |
+| 759 | RcMap | `touch` | = | keep on leaseMap (decided Q68) | same name and meaning |
 | 760 | RcRef | `RcRef` | `Lazy<T, E>` handle from `lazy(…)` (`@better-effect/wire`) | keep | `Rc` is an abbreviation and `Ref` is FP cell vocabulary |
 | 761 | RcRef | `make` | `lazy(build, { idleTtl })` | keep | bare factory (C1) instead of `make` |
 | 762 | RcRef | `get` | `handle.lease` (op giving a lease to adopt) | keep | taking the counted reference is an explicit lease (shape change, DL-110) |
@@ -903,13 +903,13 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 813 | RequestResolver | `withSpan` | `withSpan(name, op)` inside the loader | revert (Q53) | owner Q53: Effect name kept, readable OpenTelemetry wording with the same meaning |
 | 814 | RequestResolver | `asCache` | `memo(batch(loader), { key, ttl, capacity })` | keep | two wrappers compose |
 | 815 | RequestResolver | `withCache` | `memo(batch(loader), { key, ttl: () => Infinity, capacity })` | keep | two wrappers compose |
-| 816 | ScopedCache | `ScopedCache` | `Keyed` handle from `@better-effect/wire` `keyed(factory, options)` | unclear | lease model (`await using`, idle TTL) differs from Effect's scope |
-| 817 | ScopedCache | `make` | `keyed(factory, { idleTtl, capacity })` | unclear | bare factory replaces `make` |
-| 818 | ScopedCache | `get` | = | keep | same name |
-| 819 | ScopedCache | `invalidate` | = | keep | same name and meaning |
-| 820 | ScopedCache | `invalidateWhen` | `get` + `if` + `invalidate` | keep | a predicate is an `if` around two handle calls |
-| 821 | ScopedCache | `refresh` | = | keep | spec has `refresh(key)` |
-| 822 | ScopedCache | `invalidateAll` | `pools.clear()` | keep | `Map.prototype.clear` meaning |
+| 816 | ScopedCache | `ScopedCache` | `LeaseMap<K, V, E>` from `leaseMap(…)` (`@better-effect/wire`) | leaseMap / lease(key) (decided Q68) | owner Q68: one resource per key, opened once, shared through leases |
+| 817 | ScopedCache | `make` | `leaseMap(factory, { idleTtl, capacity })` | leaseMap / lease(key) (decided Q68) | owner Q68: one resource per key, opened once, shared through leases |
+| 818 | ScopedCache | `get` | `pools.lease(key)` | leaseMap / lease(key) (decided Q68) | owner Q68: one resource per key, opened once, shared through leases |
+| 819 | ScopedCache | `invalidate` | = | keep on leaseMap (decided Q68) | same name and meaning |
+| 820 | ScopedCache | `invalidateWhen` | `peek` + `if` + `invalidate` | keep on leaseMap (decided Q68) | a predicate is an `if` around two handle calls |
+| 821 | ScopedCache | `refresh` | = | keep on leaseMap (decided Q68) | spec has `refresh(key)` |
+| 822 | ScopedCache | `invalidateAll` | `pools.clear()` | keep on leaseMap (decided Q68) | `Map.prototype.clear` meaning |
 | 823 | sql/SqlResolver | `request` | call the batched loader: `use(loadUser(id))` | keep | calling the batched function is the request |
 | 824 | sql/SqlResolver | `ordered` | `batch` with positional results | keep | all SQL resolver kinds collapse into `batch` |
 | 825 | sql/SqlResolver | `grouped` | `batch` + `Map.groupBy` | keep | grouping is the platform `Map.groupBy` |
@@ -1279,9 +1279,9 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 1154 | Layer | `launch` | run the wiring, then wait on the process signal (or `runMain`) | keep | keep-alive is waiting on a signal |
 | 1155 | Layer | `PartialEffectful` | `Partial<Port>` input of `fakeDeps` | keep | TypeScript `Partial` |
 | 1156 | Layer | `mock` | `fakeDeps(…)` (`@better-effect/test`) | keep | 'mock' reads as call-recording to JS testers (vi.fn) |
-| 1157 | LayerMap | `LayerMap` | `Keyed<K, V, E>` from `keyed(…)` | keep | `Layer` is banned |
-| 1158 | LayerMap | `make` | `keyed((key) => wire({…}), { idleTtl, capacity })` | keep | bare factory (C1) instead of `make` |
-| 1159 | LayerMap | `fromRecord` | `keyed((key) => table[key]())` | keep | a typed lookup inside the factory |
+| 1157 | LayerMap | `LayerMap` | `LeaseMap<K, V, E>` from `leaseMap(…)` | leaseMap / lease(key) (decided Q68) | owner Q68: one resource per key, opened once, shared through leases |
+| 1158 | LayerMap | `make` | `leaseMap((key) => wire({…}), { idleTtl, capacity })` | leaseMap / lease(key) (decided Q68) | owner Q68: one resource per key, opened once, shared through leases |
+| 1159 | LayerMap | `fromRecord` | `leaseMap((key) => table[key]())` | leaseMap / lease(key) (decided Q68) | owner Q68: one resource per key, opened once, shared through leases |
 | 1160 | LayerRef | `LayerRef` | `Lazy<T, E>` handle from `lazy(…)` | keep | `Layer` is banned and `Ref` is FP vocabulary |
 | 1161 | LayerRef | `make` | `lazy(…)` with `refresh` / `invalidate` / `lease` on the handle | keep | bare factory (C1) instead of `make` |
 | 1162 | Schema | `SchemaError` | `ParseError` (`NamedError` with `{ issues, message }`) | keep | Effect 3's own name for this failure |

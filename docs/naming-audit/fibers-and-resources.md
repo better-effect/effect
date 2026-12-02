@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-64 rows: keep 61, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 0, other owner decision 3, unclear 0. Kinds: same-name 13, rename 14, shape-change 24, merged 12, split 1.
+64 rows: keep 53, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 0, other owner decision 11, unclear 0. Kinds: same-name 12, rename 15, shape-change 24, merged 12, split 1.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -69,14 +69,14 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| FIB-035 | [`RcMap.RcMap`](../migration/exports/effect/RcMap.md#RcMap) | `Keyed<K, V, E>` from `keyed(…)` (`@better-effect/wire`) | merged | 4 | `Rc` is an abbreviation (C2) and Rust-internal; RcMap, ScopedCache and LayerMap collapse into one keyed handle | N-C09-04, DL-58 | keep |  |
-| FIB-036 | [`RcMap.make`](../migration/exports/effect/RcMap.md#make) | `keyed(factory, { idleTtl, capacity })` | shape-change | 4 | bare factory (C1) instead of `make` | N-C09-04, DL-58 | keep |  |
-| FIB-037 | [`RcMap.get`](../migration/exports/effect/RcMap.md#get) | `conns.get(key)`: an op giving a lease to adopt | same-name | 2 | same name; the reference is an explicit lease | N-C09-04, DL-110 | keep |  |
-| FIB-038 | [`RcMap.getOption`](../migration/exports/effect/RcMap.md#getOption) | `conns.peek(key)` | rename | 4 | `Option` is banned FP vocabulary; `peek` never builds (same word as memo's `peek`) | N-C10-03, CC-08 | keep |  |
-| FIB-039 | [`RcMap.keys`](../migration/exports/effect/RcMap.md#keys) | `conns.keys()` | same-name | 1 | same name and meaning; also Map.keys | N-C10-03 | keep |  |
-| FIB-040 | [`RcMap.invalidate`](../migration/exports/effect/RcMap.md#invalidate) | `conns.invalidate(key)` | same-name | 2 | same name and meaning | N-C09-04 | keep |  |
-| FIB-041 | [`RcMap.has`](../migration/exports/effect/RcMap.md#has) | `conns.has(key)` | same-name | 1 | same name and meaning; also Map.has | N-C10-03 | keep |  |
-| FIB-042 | [`RcMap.touch`](../migration/exports/effect/RcMap.md#touch) | `conns.touch(key)` | same-name | 2 | same name and meaning | N-C10-03 | keep |  |
+| FIB-035 | [`RcMap.RcMap`](../migration/exports/effect/RcMap.md#RcMap) | `LeaseMap<K, V, E>` from `leaseMap(…)` (`@better-effect/wire`) | merged | 4 | owner Q68: one resource per key, opened once, shared through leases; closes when the last lease ends and the idle time passes; RcMap, ScopedCache and LayerMap differ only in options | N-C09-04, DL-58, Q68 | **leaseMap / lease(key) (decided Q68)** | rename `keyed` → `leaseMap`, `get` → `lease`, no alias (Q23); follow-up [#718](https://github.com/better-effect/effect/issues/718) |
+| FIB-036 | [`RcMap.make`](../migration/exports/effect/RcMap.md#make) | `leaseMap(factory, { idleTtl, capacity })` | shape-change | 4 | owner Q68: one resource per key, opened once, shared through leases; closes when the last lease ends and the idle time passes; RcMap, ScopedCache and LayerMap differ only in options | N-C09-04, DL-58, Q68 | **leaseMap / lease(key) (decided Q68)** | rename `keyed` → `leaseMap`, `get` → `lease`, no alias (Q23); follow-up [#718](https://github.com/better-effect/effect/issues/718) |
+| FIB-037 | [`RcMap.get`](../migration/exports/effect/RcMap.md#get) | `conns.lease(key)` | rename | 4 | owner Q68: one resource per key, opened once, shared through leases; closes when the last lease ends and the idle time passes; the caller takes a lease, so the method is `lease` | N-C09-04, DL-110, Q68 | **leaseMap / lease(key) (decided Q68)** | rename `keyed` → `leaseMap`, `get` → `lease`, no alias (Q23); follow-up [#718](https://github.com/better-effect/effect/issues/718) |
+| FIB-038 | [`RcMap.getOption`](../migration/exports/effect/RcMap.md#getOption) | `conns.peek(key)` | rename | 4 | `Option` is banned FP vocabulary; `peek` never builds (same word as memo's `peek`) | N-C10-03, CC-08, Q68 | **keep on leaseMap (decided Q68)** | member of the `leaseMap` handle; follow-up [#718](https://github.com/better-effect/effect/issues/718) |
+| FIB-039 | [`RcMap.keys`](../migration/exports/effect/RcMap.md#keys) | `conns.keys()` | same-name | 1 | same name and meaning; also Map.keys | N-C10-03, Q68 | **keep on leaseMap (decided Q68)** | member of the `leaseMap` handle; follow-up [#718](https://github.com/better-effect/effect/issues/718) |
+| FIB-040 | [`RcMap.invalidate`](../migration/exports/effect/RcMap.md#invalidate) | `conns.invalidate(key)` | same-name | 2 | same name and meaning | N-C09-04, Q68 | **keep on leaseMap (decided Q68)** | member of the `leaseMap` handle; follow-up [#718](https://github.com/better-effect/effect/issues/718) |
+| FIB-041 | [`RcMap.has`](../migration/exports/effect/RcMap.md#has) | `conns.has(key)` | same-name | 1 | same name and meaning; also Map.has | N-C10-03, Q68 | **keep on leaseMap (decided Q68)** | member of the `leaseMap` handle; follow-up [#718](https://github.com/better-effect/effect/issues/718) |
+| FIB-042 | [`RcMap.touch`](../migration/exports/effect/RcMap.md#touch) | `conns.touch(key)` | same-name | 2 | same name and meaning | N-C10-03, Q68 | **keep on leaseMap (decided Q68)** | member of the `leaseMap` handle; follow-up [#718](https://github.com/better-effect/effect/issues/718) |
 
 ## effect/RcRef
 
