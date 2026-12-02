@@ -19,7 +19,15 @@ export const load = op()(async () => {
 });
 ```
 
-`VIA_DEPS`, file `src/load.js`: `AMBIENT` with line 4 replaced by `export const load = op()(async ({ deps }) => {` and line 5 by `  return deps.client.get('/users');`. The same imports and the same module-level client are still there; only the place the op reads the client from differs.
+`VIA_DEPS`, file `src/load.js` (the same imports and the same module-level client as `AMBIENT`; only the place the op reads the client from differs):
+```js
+import { op } from '@better-effect/core';
+import { createClient } from 'http-kit';
+const client = createClient();
+export const load = op()(async ({ deps }) => {
+  return deps.client.get('/users');
+});
+```
 
 `ENV`, file `src/db-url.js`:
 ```js
