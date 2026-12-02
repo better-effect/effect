@@ -423,7 +423,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 378 | ai/anthropic/AnthropicWorkloadIdentity | `Options` | = | keep | namespace member `Options` folded into one identifier (no namespaces, erasable TS) |
 | 379 | ai/openai/OpenAiWorkloadIdentity | `make` | `workloadToken(…)` on `lazy()` (AI recipe package) | keep | factory named for what it returns, a refreshed access token (PC-103, C1 … |
 | 380 | ai/openrouter/OpenRouterClient | `layerConfig` | `config(schema, envSource())` (`@better-effect/config`) + SDK client | keep | `Layer` is banned FP vocabulary |
-| 381 | ai/openrouter/OpenRouterWorkloadIdentity | `Options` | app-owned `Wif` options type | revert-candidate | no reason given |
+| 381 | ai/openrouter/OpenRouterWorkloadIdentity | `Options` | app-owned `WorkloadIdentityOptions` options type (field `identityToken`) | revert to WorkloadIdentityOptions (decided Q74) | owner Q74: the readable name of the Anthropic sibling page instead of … |
 | 382 | ai/openrouter/index | `OpenRouterWorkloadIdentity` | `workloadToken(…)` on `lazy()` (AI recipe package) | keep | factory named for what it returns, a refreshed access token (PC-103, C1 … |
 | 383 | ai/typesafe/TypeSafeClient | `layerConfig` | `config(schema, envSource())` (`@better-effect/config`) + SDK client | keep | `Layer` is banned FP vocabulary |
 | 384 | ai/AiError | `NetworkError` | `AiUnavailable { status: undefined }` | keep | `NetworkError` is a DOMException name (DL-144) and the merged tag also covers … |
@@ -588,10 +588,10 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 528 | jose/JoseError | `ClaimValidationFailed` | app-defined `TokenRejected { code }` (`NamedError`) | keep | claim failures join the one rejection class |
 | 529 | jose/JoseError | `JoseErrorReason` | app-defined union type `TokenFailure` | keep | reason-inside-wrapper becomes a flat union named `<Area>Failure` as in the specs |
 | 530 | jose/JoseError | `JoseError` | app-defined classifier `toTokenFailure` for `airlock({ classify })` | keep | the base class becomes a classifier |
-| 531 | jose/Jwk | `AsymmetricAlgorithm` | app-defined schema `SigAlg` (`z.enum`) | revert-candidate | shipping no constant is fine, but `SigAlg` abbreviates (C2) where Effect's readable … |
-| 532 | jose/Jwk | `Algorithm` | app-defined schema `Alg` (`z.enum`) | revert-candidate | shipping no constant is fine, but `Alg` abbreviates (C2) where Effect's readable … |
+| 531 | jose/Jwk | `AsymmetricAlgorithm` | app-defined schema `AsymmetricAlgorithm` (`z.enum`) | revert to AsymmetricAlgorithm (decided Q74) | owner Q74: Effect's readable name instead of the abbreviation `SigAlg` |
+| 532 | jose/Jwk | `Algorithm` | app-defined schema `JwsAlgorithm` (`z.enum`) | rename to JwsAlgorithm (decided Q74) | owner Q74: `Algorithm` would shadow the DOM / WebCrypto global type `Algorithm` |
 | 533 | jose/Jwks | `Jwks` | `jwks` field in `deps` (jose `createRemoteJWKSet`) | keep | a dep is a typed field, not a tagged service |
-| 534 | jose/Jwt | `RegisteredClaims` | app-defined schema `Registered` (`z.object`) | revert-candidate | shipping no constant is fine, but the example truncates Effect's readable `RegisteredClaims` |
+| 534 | jose/Jwt | `RegisteredClaims` | app-defined schema `RegisteredClaims` (`z.object`) | revert to RegisteredClaims (decided Q74) | owner Q74: Effect's readable name instead of the truncated `Registered` |
 | 535 | jose/Jwt | `JwtError` | union `TokenRejected \| KeysUnavailable \| ParseError` in op `errors` | keep | no named error type |
 | 536 | jose/index | `JoseError` | app-defined union type `TokenFailure` + `toTokenFailure` | keep | no error namespace |
 | 537 | platform/browser/BrowserRuntime | `runMain` | `run(main, deps, { signal })` + `AbortController` on `pagehide` | keep | a browser has no process main |

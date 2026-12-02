@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-58 rows: keep 46, keep (decided by the owner) 0, revert-candidate 3, revert (decided by the owner) 7, other owner decision 2, unclear 0. Kinds: same-name 7, rename 7, shape-change 35, merged 9, split 0.
+58 rows: keep 46, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 7, other owner decision 5, unclear 0. Kinds: same-name 7, rename 7, shape-change 35, merged 9, split 0.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -39,8 +39,8 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PLT-015 | [`Jwk.AsymmetricAlgorithm`](../migration/exports/effect/jose/Jwk.md#AsymmetricAlgorithm) | app-defined schema `SigAlg` (`z.enum`) | shape-change | 4 | shipping no constant is fine, but `SigAlg` abbreviates (C2) where Effect's readable name fits | DL-58 | **revert-candidate** | name the example schema `AsymmetricAlgorithm` |
-| PLT-016 | [`Jwk.Algorithm`](../migration/exports/effect/jose/Jwk.md#Algorithm) | app-defined schema `Alg` (`z.enum`) | shape-change | 4 | shipping no constant is fine, but `Alg` abbreviates (C2) where Effect's readable name fits | DL-58 | **revert-candidate** | name the example schema `Algorithm` |
+| PLT-015 | [`Jwk.AsymmetricAlgorithm`](../migration/exports/effect/jose/Jwk.md#AsymmetricAlgorithm) | app-defined schema `AsymmetricAlgorithm` (`z.enum`) | shape-change | 2 | owner Q74: Effect's readable name instead of the abbreviation `SigAlg` | DL-58, Q74 | **revert to AsymmetricAlgorithm (decided Q74)** | rename `SigAlg` → `AsymmetricAlgorithm`, no alias (Q23); follow-up [#728](https://github.com/better-effect/effect/issues/728) |
+| PLT-016 | [`Jwk.Algorithm`](../migration/exports/effect/jose/Jwk.md#Algorithm) | app-defined schema `JwsAlgorithm` (`z.enum`) | shape-change | 4 | owner Q74: `Algorithm` would shadow the DOM / WebCrypto global type `Algorithm`; "JWS algorithm" is the JOSE spec's term | DL-58, Q74 | **rename to JwsAlgorithm (decided Q74)** | rename `Alg` → `JwsAlgorithm`, no alias (Q23); follow-up [#728](https://github.com/better-effect/effect/issues/728) |
 
 ## effect/jose/Jwks
 
@@ -52,7 +52,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PLT-018 | [`Jwt.RegisteredClaims`](../migration/exports/effect/jose/Jwt.md#RegisteredClaims) | app-defined schema `Registered` (`z.object`) | shape-change | 4 | shipping no constant is fine, but the example truncates Effect's readable `RegisteredClaims` |  | **revert-candidate** | name the example schema `RegisteredClaims` |
+| PLT-018 | [`Jwt.RegisteredClaims`](../migration/exports/effect/jose/Jwt.md#RegisteredClaims) | app-defined schema `RegisteredClaims` (`z.object`) | shape-change | 2 | owner Q74: Effect's readable name instead of the truncated `Registered` | Q74 | **revert to RegisteredClaims (decided Q74)** | rename `Registered` → `RegisteredClaims`, no alias (Q23); follow-up [#728](https://github.com/better-effect/effect/issues/728) |
 | PLT-019 | [`Jwt.JwtError`](../migration/exports/effect/jose/Jwt.md#JwtError) | union `TokenRejected \| KeysUnavailable \| ParseError` in op `errors` | shape-change | 4 | no named error type; the op declares the flat union |  | keep |  |
 
 ## effect/jose/index

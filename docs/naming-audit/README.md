@@ -45,6 +45,7 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | Q73c | 2026-12-02 | The datagram socket error union is `type DatagramSocketFailure = DatagramSocketReadError \| DatagramSocketWriteError` (today `UdpFailure`; no `reason` field). Rejected: one class with an `operation` field, `DatagramFailure`, keep `UdpFailure`. Follow-ups: C30 and `DatagramSocket.md` snippets, with Q73b: [#723](https://github.com/better-effect/effect/issues/723). Open in [#723](https://github.com/better-effect/effect/issues/723): the open and closed errors (RPC-059, RPC-062) are no longer in the union. | 1 row: RPC-063 |
 | Q73d | 2026-12-02 | Geolocation union `GeolocationFailure` and classifier `toGeolocationFailure` (today `GeoFailure` / `toGeoFailure`); the classes `PermissionDenied \| PositionUnavailable \| PositionTimeout` stay; no raw `code` field. Rejected: a raw `code` per class, one `GeolocationError` with `kind`, keep `GeoFailure`. Follow-ups: C32 and `Geolocation.md` snippets: [#725](https://github.com/better-effect/effect/issues/725). | 1 row: PLT-026 |
 | Q73e | 2026-12-02 | The DNS error is `DnsError` with classifier `toDnsError` (today `DnsFailed` / `toDnsFailed`), carrying `kind: DnsErrorKind` (our category, e.g. `'NotFound' \| 'Timeout' \| 'Refused' \| 'Unknown'`, mapped from Node's codes) and the raw `code: string` as received (e.g. `'ENOTFOUND'`), plus `hostname` and `cause`. Rejected: without `kind`, `dnsErrorFromCause`, keep `DnsFailed`. Audit item 21 is complete (Q73a–Q73e). Follow-ups: NodeDns and the other DNS migration snippets (C23, C32–C35), with the proposed code → kind map: [#726](https://github.com/better-effect/effect/issues/726). Open in [#726](https://github.com/better-effect/effect/issues/726): `Temporary` / `ServerFailure` kinds, a missing code, `code` on Deno, `ECANCELLED`. | 1 row: PLT-047 (RPC-036 keeps its Q51 class name) |
+| Q74 | 2026-12-02 | Revert the example abbreviations: `Wif` → `WorkloadIdentityOptions` (field `identityToken`); `SigAlg` → `AsymmetricAlgorithm`; `Registered` → `RegisteredClaims`; `Alg` → `JwsAlgorithm`, not `Algorithm`, which would shadow the DOM / WebCrypto global type `Algorithm` (JWS algorithm is the JOSE spec's own term). Rejected: a plain revert including `Algorithm`, a general no-abbreviation rule (not decided now), keeping the short names. With Q74 all 22 audit items are decided. Follow-ups: migration snippets in C04 and C23: [#728](https://github.com/better-effect/effect/issues/728). | 4 rows: AI-004, PLT-015, PLT-016, PLT-018 |
 
 ## Scope and sources
 
@@ -67,9 +68,9 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | ----------------------------- | ---- |
 | keep                          | 1075 |
 | keep (decided by the owner)   | 16   |
-| revert-candidate              | 4    |
+| revert-candidate              | 0    |
 | revert (decided by the owner) | 66   |
-| other owner decision          | 43   |
+| other owner decision          | 47   |
 | unclear                       | 1    |
 | **total**                     | 1205 |
 
@@ -81,7 +82,7 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | merged       | 239  |
 | split        | 17   |
 
-Rule that justifies the name, for the 1100 rows that are not `same-name`: rule 1 (platform) 208, rule 2 (Effect name kept for the surviving API) 240, rule 3 (Rust) 96, rule 4 (new name with a reason) 555, none (unclear rows) 1. Of the 168 one-to-one renames, 95 are keep, 1 revert-candidate and 0 unclear. 1 of the 4 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
+Rule that justifies the name, for the 1100 rows that are not `same-name`: rule 1 (platform) 208, rule 2 (Effect name kept for the surviving API) 243, rule 3 (Rust) 96, rule 4 (new name with a reason) 552, none (unclear rows) 1. Of the 168 one-to-one renames, 95 are keep, 0 revert-candidate and 0 unclear. 0 of the 0 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
 
 ## Files
 
@@ -101,31 +102,25 @@ Rule that justifies the name, for the 1100 rows that are not `same-name`: rule 1
 | [cache.md](cache.md) | Cache, ScopedCache, Request and RequestResolver | 46 | 38 | 0 | 0 | 1 | 7 | 0 |
 | [schema.md](schema.md) | Schema and related modules | 44 | 44 | 0 | 0 | 0 | 0 | 0 |
 | [time-console-testing.md](time-console-testing.md) | Time, console, logging, files and testing | 32 | 29 | 0 | 0 | 1 | 2 | 0 |
-| [ai-and-chat.md](ai-and-chat.md) | AI, MCP and chat | 57 | 32 | 0 | 1 | 12 | 11 | 1 |
+| [ai-and-chat.md](ai-and-chat.md) | AI, MCP and chat | 57 | 32 | 0 | 0 | 12 | 12 | 1 |
 | [cli.md](cli.md) | CLI | 56 | 55 | 0 | 0 | 1 | 0 | 0 |
 | [http-and-api.md](http-and-api.md) | HTTP and HttpApi | 77 | 70 | 0 | 0 | 7 | 0 | 0 |
 | [rpc-socket-encoding.md](rpc-socket-encoding.md) | RPC, sockets, encodings, GraphQL, workers | 82 | 61 | 0 | 0 | 19 | 2 | 0 |
 | [data-and-persistence.md](data-and-persistence.md) | SQL, persistence, event log, reactivity, cluster | 66 | 56 | 0 | 0 | 10 | 0 | 0 |
-| [platform-and-security.md](platform-and-security.md) | Platform packages, JOSE, crypto, tools | 58 | 46 | 0 | 3 | 7 | 2 | 0 |
+| [platform-and-security.md](platform-and-security.md) | Platform packages, JOSE, crypto, tools | 58 | 46 | 0 | 0 | 7 | 5 | 0 |
 
-## Open revert-candidates (all 4)
+## Open revert-candidates (all 0)
 
-Ordered by impact, then by file. The full list is the rows tagged **revert-candidate** in the files above.
-
-| ID | Effect export | better-effect today | Impact | Proposal |
-| --- | --- | --- | --- | --- |
-| [AI-004](ai-and-chat.md) | `OpenRouterWorkloadIdentity.Options` | app-owned `Wif` options type | 1 | use `WorkloadIdentityOptions` (same as the Anthropic page), field `identityToken` |
-| [PLT-015](platform-and-security.md) | `Jwk.AsymmetricAlgorithm` | app-defined schema `SigAlg` (`z.enum`) | 1 | name the example schema `AsymmetricAlgorithm` |
-| [PLT-016](platform-and-security.md) | `Jwk.Algorithm` | app-defined schema `Alg` (`z.enum`) | 1 | name the example schema `Algorithm` |
-| [PLT-018](platform-and-security.md) | `Jwt.RegisteredClaims` | app-defined schema `Registered` (`z.object`) | 1 | name the example schema `RegisteredClaims` |
+None. Every revert-candidate has an owner decision (Q51–Q74, see Owner decisions).
 
 ### Patterns behind the revert-candidates
 
-- **Error classes in recipes and examples**: decided by Q51 (56 rows, see Owner decisions); they are no longer in this list. The error-related types and helpers that follow the class names (`IoErrorKind`, `DatagramSocketErrorReason`, `GeolocationErrorReason`, `dnsErrorFromCause`) are still revert-candidates.
+- **Error classes in recipes and examples**: decided by Q51 (56 rows, see Owner decisions); they are no longer in this list. The error-related types and helpers that follow the class names are decided by Q73b–Q73e (`IoErrorKind`, `DatagramSocketFailure`, `GeolocationFailure`, `DnsError` / `toDnsError`), under the Q73a error vocabulary.
 - **Tracing**: decided by Q53 (revert to `withSpan`, six rows); no longer in this list.
 - **Caching**: decided by Q54 (keep `memo`, three rows); no longer in this list.
 - **Concurrency primitives**: `PubSub` → `topic` is decided by Q55 (keep). `Latch` → `gate` is decided by Q57 (keep). `Queue` → `channel` is decided by Q56 (keep).
-- **Small synonyms** (decided: `Schedule.jittered` → `jitter` keep by Q62; `RateLimiter` revert by Q63; test helpers `assertOk` / `assertFailure` by Q64; `clock.setTime` revert by Q65; `awaitEmpty` → `whenEmpty` by Q66). None left open.
+- **Small synonyms** (decided: `Schedule.jittered` → `jitter` keep by Q62; `RateLimiter` revert by Q63; test helpers `assertOk` / `assertFailure` by Q64; `clock.setTime` revert by Q65; `awaitEmpty` → `whenEmpty` by Q66).
+- **Example abbreviations**: decided by Q74 (`WorkloadIdentityOptions`, `AsymmetricAlgorithm`, `JwsAlgorithm`, `RegisteredClaims`). None left open.
 
 ## Unclear rows: decisions needed (1)
 

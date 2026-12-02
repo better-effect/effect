@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-57 rows: keep 32, keep (decided by the owner) 0, revert-candidate 1, revert (decided by the owner) 12, other owner decision 11, unclear 1. Kinds: same-name 5, rename 11, shape-change 28, merged 11, split 2.
+57 rows: keep 32, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 12, other owner decision 12, unclear 1. Kinds: same-name 5, rename 11, shape-change 28, merged 11, split 2.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -28,7 +28,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AI-004 | [`OpenRouterWorkloadIdentity.Options`](../migration/exports/ai/openrouter/OpenRouterWorkloadIdentity.md#Options) | app-owned `Wif` options type | rename | 4 | no reason given; `Wif` is an abbreviation (C2 allows only ms/op/deps/db) and differs from the Anthropic sibling | DL-58 | **revert-candidate** | use `WorkloadIdentityOptions` (same as the Anthropic page), field `identityToken` |
+| AI-004 | [`OpenRouterWorkloadIdentity.Options`](../migration/exports/ai/openrouter/OpenRouterWorkloadIdentity.md#Options) | app-owned `WorkloadIdentityOptions` options type (field `identityToken`) | rename | 2 | owner Q74: the readable name of the Anthropic sibling page instead of the abbreviation `Wif` | DL-58, Q74 | **revert to WorkloadIdentityOptions (decided Q74)** | rename `Wif` → `WorkloadIdentityOptions`, `readIdentityToken` → `identityToken`, no alias (Q23); follow-up [#728](https://github.com/better-effect/effect/issues/728) |
 
 ## ai/openrouter/index
 
