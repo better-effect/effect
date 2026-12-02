@@ -15,9 +15,13 @@ Pick as in the runbooks README. Claim `claim/red-review-<n>`. The round is the n
 1. Check out `issue-<n>` in a worktree. Review the commit named in `RED READY`.
 2. **Coverage.** Each acceptance criterion has at least one case; valid, invalid and exceptional paths are present; nothing is tested that the issue does not ask for.
 3. **Honest failure.** Run the spec. Each new case fails because the stub throws, not through a typo, a wrong import or an assertion that can never pass. No case passes already.
-4. **Form.** Header equals the feature text; `[B-id]` tags match the Scenarios; stubs carry the planned signatures and no logic; only files from the plan's RED list changed.
+4. **Form.** Header equals the feature text; `[B-id]` tags match the Scenarios; stubs carry the planned signatures and no logic (a body only throws `notImplemented()`); type declarations under `src/` or in `tools/scripts/*.ts` match the plan; only files from the plan's RED list changed. A `src` or `tools/scripts/*.ts` change in a RED-listed file is allowed by Q42 and Q43 and is not a finding by itself; real logic in RED is.
 5. **Rules.** Clean room (run `node tools/scripts/clean-room-check.ts`), G8 rows of the issue for test code, whole files, not only the diff.
 6. Write findings with `path:line`, the criterion or row, and a 5W1H fix.
+
+## No work
+
+Follow the worker loop in the runbooks README and `docs/process.md`, section "Worker loop and liveness" (Q47). Start every pass with `git fetch origin`. When nothing can be picked: hold no claim, `sleep 180`, fetch, pick again. After 30 minutes in a row with no work, end your turn with `IDLE red-review <worker id> since <UTC time>`.
 
 ## Done
 

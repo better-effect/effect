@@ -12,7 +12,7 @@ Feature: Lint rules renamed by DL-95 keep a deprecated alias, and the severities
       | no-tag-class-mismatch       | no-name-class-mismatch    |
       | airlock-transient-safe      | no-unsafe-transient       |
       | consistent-dep-names        | no-conflicting-dep-names  |
-    And DL-122 (T-1525) turned the sixth pair, `no-throw-failure` to `no-throw-in-op`, back into an alias of the same kind
+    And the sixth pair, `no-throw-failure` to `no-throw-in-op` (DL-122), has no alias since owner decision Q23
     And the first four are built plugin rules; the fifth is a backlog row whose finding comes from `better-effect check`
 
   @DL-95 @Q-LT-23 @Q-LT-31 @Q-LT-25
@@ -30,13 +30,14 @@ Feature: Lint rules renamed by DL-95 keep a deprecated alias, and the severities
     And `no-nonexhaustive-switch` is a warning in recommended and an error in strict and migrate-from-effect
     And the internal preset holds the four new ids at error
 
-  @DL-95 @DL-66
-  Scenario: [RN-03] every old id of a built rule is kept as a deprecated alias in the plugin
+  @DL-95 @DL-66 @Q23
+  Scenario: [RN-03] every old built DL-95 id is kept as a deprecated alias in the plugin
     When the plugin object is read
-    Then `RULE_ALIASES` maps exactly the five old built ids to their new ids
-    And each old id is in `plugin.rules`, its meta says `deprecated: true` and `replacedBy` is the one full new id `@better-effect/<new id>`
+    Then `RULE_ALIASES` maps exactly the four old built DL-95 ids to their new ids
+    And each of those old ids is in `plugin.rules`, its meta says `deprecated: true` and `replacedBy` is the one full new id `@better-effect/<new id>`
     And no new id is marked deprecated
     And `consistent-dep-names` is not an alias, because it was never a registered rule
+    And `no-throw-failure` is not in `plugin.rules`
 
   @DL-95 @DL-66
   Scenario: [RN-04] an alias warns once per file that its id is renamed
@@ -57,7 +58,7 @@ Feature: Lint rules renamed by DL-95 keep a deprecated alias, and the severities
   @DL-95
   Scenario: [RN-06] the repository configs name only the new ids
     When `eslint.config.ts`, `rslint.config.ts` and `.oxlintrc.json` are read as text
-    Then none of the five old ids appears in any of the three files
+    Then none of the six old ids appears in any of the three files
 
   @DL-95 @Q-LT-25
   Scenario: [RN-07] dependency-name conflicts are an error, underscore tags are an error, unused deps are a warning
@@ -85,11 +86,15 @@ import { resetRegistries } from '../src/kit/program-registry.ts';
 import { PLUGIN_PREFIX, plugin, presets } from '../src/presets.ts';
 import { rules } from '../src/rules/index.ts';
 
-const BUILT_RENAMES: ReadonlyArray<readonly [string, string]> = [
+/** DL-95 renames of built rules; each old id is still a deprecated alias. */
+const ALIASED_RENAMES: ReadonlyArray<readonly [string, string]> = [
   ['unique-tag', 'no-duplicate-error-name'],
   ['no-nonexhaustive-tag-switch', 'no-nonexhaustive-switch'],
   ['no-tag-class-mismatch', 'no-name-class-mismatch'],
   ['airlock-transient-safe', 'no-unsafe-transient'],
+];
+const BUILT_RENAMES: ReadonlyArray<readonly [string, string]> = [
+  ...ALIASED_RENAMES,
   ['no-throw-failure', 'no-throw-in-op'],
 ];
 const ALL_RENAMES: ReadonlyArray<readonly [string, string]> = [
@@ -147,11 +152,15 @@ function metaOf(id: string): AliasMeta {
 }
 
 describe('DL-95 deprecated aliases', () => {
-  it('[RN-03] RULE_ALIASES maps exactly the five old built ids to their new ids', () => {
-    expect(RULE_ALIASES).toEqual(Object.fromEntries(BUILT_RENAMES));
+  it('[RN-03] RULE_ALIASES maps exactly the four old built DL-95 ids to their new ids', () => {
+    expect(RULE_ALIASES).toEqual(Object.fromEntries(ALIASED_RENAMES));
   });
 
-  for (const [oldId, newId] of BUILT_RENAMES) {
+  it('[RN-03] no-throw-failure is not in plugin.rules (Q23)', () => {
+    expect(Object.keys(plugin.rules)).not.toContain('no-throw-failure');
+  });
+
+  for (const [oldId, newId] of ALIASED_RENAMES) {
     it(`[RN-03] ${oldId} is a deprecated alias of ${newId} in the plugin`, () => {
       expect(Object.keys(plugin.rules)).toContain(oldId);
       expect(metaOf(oldId).deprecated).toBe(true);

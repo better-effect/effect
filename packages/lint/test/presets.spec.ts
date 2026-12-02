@@ -15,13 +15,23 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: strict raises every warn to error
   Scenario: typed contains only needs:types rows (empty today)
   Scenario: borrowed.repo contains the wildcard and type-import rules with their agent notes (catalogue kind borrowed)
-  Scenario: oxlint JSON presets parse and reference only rule ids that oxlint or the plugin provides (integration: `oxlint --print-config` style check through tools:lint-hosts fixtures)
+  Scenario: oxlint JSON presets parse and reference only rule ids that oxlint or the plugin provides (oxlint's own ids are read from its JSON rule list)
+  Scenario: exceptional: oxlint's rule list does not depend on who runs it
+    Given the environments of an AI agent shell (AI_AGENT=1), a person's shell (no agent or Actions variables) and GitHub Actions (GITHUB_ACTIONS=true)
+    When oxlint's rule list is read in each
+    Then the three lists are equal and hold the core rule no-empty
+  Scenario: exceptional: a rule-list command that could not start, was stopped or exited non-zero is never trusted
+    Given a run of the rule-list command that could not start, one stopped by SIGTERM, and one that printed a valid list but exited with status 2
+    Then reading each fails with "could not start", "was stopped by signal SIGTERM" or "exited with status 2" and the command
+  Scenario: an empty or unreadable oxlint rule list fails with a message naming the command (invalid)
+    Given a clean run whose output is missing, blank, not JSON, an empty array, or an array without a rule object
+    Then reading it fails with "printed nothing", "did not print JSON" or "listed no rules" and the command
   Scenario: exceptional: a catalogue row naming an unknown preset fails buildPresets with a message naming the row
 
   Added scenarios (same feature, our words):
   Scenario: the plugin object carries meta, rules, flat configs and the borrowed lists
     Given the exported plugin
-    Then meta has a name and a version, rules equal the registered rules plus the deprecated aliases of RULE_ALIASES and RULE_REMOVALS
+    Then meta has a name and a version, rules equal the registered rules plus the deprecated aliases of RULE_ALIASES
     And configs has the four presets, each a non-empty array of flat-config objects for the non-typed presets, registering the plugin under its prefix
   Scenario: presets are generated from the rows given to buildPresets
     Given a catalogue of two built rows and one backlog row
@@ -44,8 +54,9 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: internal holds strict plus core-mcwa-only and no-top-level-await (57), all at error
   Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (47 and 65 plugin rows) plus the core borrowed entry no-empty (48 and 66) with the preset levels, and nothing else
   Scenario: the dropped explicit-concurrency is not registered, has no row and is in no preset
+  Scenario: the dropped no-effect-construct (owner decision Q22) is not registered, has no row and is in no preset
 
-  Scenario: the three backlog rows (no-conflicting-dep-names, no-retry-if, no-effect-construct) are not registered and in no preset
+  Scenario: the two backlog rows (no-conflicting-dep-names, no-retry-if) are not registered and in no preset
   Scenario: explicit-return-type stays registered and in no preset (PT-15)
   Scenario: every built plugin row is registered and every registered rule has a built row (no unregistered drift)
 
@@ -66,7 +77,8 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import type { CatalogueRow } from '../src/catalogue.ts';
-import { RULE_ALIASES, RULE_REMOVALS } from '../src/kit/rule-aliases.ts';
+import { isRecord } from '../src/kit/ast.ts';
+import { RULE_ALIASES } from '../src/kit/rule-aliases.ts';
 import { rules } from '../src/rules/index.ts';
 import { PLUGIN_PREFIX, borrowed, buildPresets, configs, plugin, presets } from '../src/presets.ts';
 import type { BorrowedRule, PluginPresetName, PresetRules } from '../src/presets.ts';
@@ -79,6 +91,13 @@ const PRESET_NAMES: readonly PluginPresetName[] = [
 ];
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
+/**
+ * The only variables of the parent shell that the child shells get: enough to run the pinned pnpm.
+ * An allow-list, because every agent tool marks its shell with variables of its own.
+ */
+const PNPM_ENV_KEYS: readonly string[] = ['PATH', 'HOME'];
+/** Time for the case that runs oxlint three times; the default is too tight for a slow runner. */
+const OXLINT_LIST_TIMEOUT_MS = 30_000;
 
 function fullId(id: string): string {
   return `${PLUGIN_PREFIX}/${id}`;
@@ -113,19 +132,73 @@ function oxlintJson(name: string): {
   return { jsPlugins, rules: { ...ruleMap } };
 }
 
-function oxlintBuiltinIds(): ReadonlySet<string> {
-  const run = spawnSync('pnpm', ['oxlint', '--rules'], {
-    cwd: REPO_ROOT,
-    encoding: 'utf8',
-  });
+/** The parts of a `spawnSync` result that decide whether the rule list can be trusted. */
+interface CommandRun {
+  readonly error?: Error | undefined;
+  readonly signal: string | null;
+  readonly status: number | null;
+  readonly stdout: string | null;
+}
+
+const OXLINT_RULES_COMMAND = 'oxlint --rules --format=json';
+
+function failure(reason: string, cause?: unknown): Error {
+  return new Error(`${OXLINT_RULES_COMMAND} ${reason}`, { cause });
+}
+
+function trustedStdout(run: CommandRun): string {
+  if (run.error !== undefined) throw failure(`could not start: ${run.error.message}`, run.error);
+  if (run.signal !== null) throw failure(`was stopped by signal ${run.signal}`);
+  if (run.status !== 0) throw failure(`exited with status ${String(run.status)}`);
+  const stdout = run.stdout ?? '';
+  if (stdout.trim() === '') throw failure('printed nothing');
+  return stdout;
+}
+
+/** Rule ids as configs spell them: bare for the core `eslint` scope, `scope/value` for the rest. */
+function ruleIdsOf(parsed: unknown): Set<string> {
   const ids = new Set<string>();
-  for (const line of run.stdout.split('\n')) {
-    const match = /^\S+\s+(\S+)\s+(\S+)$/.exec(line.trim());
-    if (match === null) continue;
-    const [, scope, name] = match;
-    ids.add(scope === 'eslint' ? String(name) : `${String(scope)}/${String(name)}`);
+  const entries: readonly unknown[] = Array.isArray(parsed) ? parsed : [];
+  for (const entry of entries) {
+    if (!isRecord(entry)) continue;
+    const scope = entry['scope'];
+    const value = entry['value'];
+    if (typeof scope !== 'string' || typeof value !== 'string') continue;
+    ids.add(scope === 'eslint' ? value : `${scope}/${value}`);
   }
   return ids;
+}
+
+function oxlintRuleIds(run: CommandRun): ReadonlySet<string> {
+  const stdout = trustedStdout(run);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch (error) {
+    throw failure('did not print JSON', error);
+  }
+  const ids = ruleIdsOf(parsed);
+  if (ids.size === 0) throw failure('listed no rules');
+  return ids;
+}
+
+function oxlintBuiltinIds(env: NodeJS.ProcessEnv = process.env): ReadonlySet<string> {
+  return oxlintRuleIds(
+    spawnSync('pnpm', ['oxlint', '--rules', '--format=json'], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      env,
+    }),
+  );
+}
+
+function thrownBy(read: () => unknown): unknown {
+  try {
+    read();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
 }
 
 describe('[presets] generated presets', () => {
@@ -226,6 +299,53 @@ describe('[presets] generated presets', () => {
     }
   });
 
+  it(
+    "[presets] exceptional: oxlint's rule list does not depend on who runs it",
+    () => {
+      const person: NodeJS.ProcessEnv = Object.fromEntries(
+        Object.entries(process.env).filter(([key]) => PNPM_ENV_KEYS.includes(key)),
+      );
+      const idsIn = (env: NodeJS.ProcessEnv): readonly string[] =>
+        sorted([...oxlintBuiltinIds(env)]);
+      const agent = idsIn({ ...person, AI_AGENT: '1' });
+      expect(agent).toContain('no-empty');
+      expect(idsIn(person)).toEqual(agent);
+      expect(idsIn({ ...person, GITHUB_ACTIONS: 'true' })).toEqual(agent);
+    },
+    OXLINT_LIST_TIMEOUT_MS,
+  );
+
+  it('[presets] exceptional: a rule-list command that could not start, was stopped or exited non-zero is never trusted', () => {
+    const missing = spawnSync('be-no-such-command-712', [], { encoding: 'utf8' });
+    expect(() => oxlintRuleIds(missing)).toThrow(
+      /^oxlint --rules --format=json could not start: spawnSync be-no-such-command-712 ENOENT$/,
+    );
+    expect(thrownBy(() => oxlintRuleIds(missing))).toHaveProperty('cause', missing.error);
+    expect(() => oxlintRuleIds({ signal: 'SIGTERM', status: null, stdout: '' })).toThrow(
+      'oxlint --rules --format=json was stopped by signal SIGTERM',
+    );
+    const validList = '[{"scope":"eslint","value":"no-empty"}]';
+    expect(() => oxlintRuleIds({ signal: null, status: 2, stdout: validList })).toThrow(
+      'oxlint --rules --format=json exited with status 2',
+    );
+  });
+
+  it('[presets] an empty or unreadable oxlint rule list fails with a message naming the command (invalid)', () => {
+    const reading = (stdout: string | null) => (): ReadonlySet<string> =>
+      oxlintRuleIds({ signal: null, status: 0, stdout });
+    for (const stdout of [null, ' ']) {
+      expect(reading(stdout), String(stdout)).toThrow(
+        'oxlint --rules --format=json printed nothing',
+      );
+    }
+    const text = reading('| no-empty | eslint |');
+    expect(text).toThrow('oxlint --rules --format=json did not print JSON');
+    expect(thrownBy(text)).toMatchObject({ cause: { name: 'SyntaxError' } });
+    for (const stdout of ['[]', '[{"scope":1}]']) {
+      expect(reading(stdout), stdout).toThrow('oxlint --rules --format=json listed no rules');
+    }
+  });
+
   it('[presets] oxlint JSON presets equal the generated presets (no drift)', () => {
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       const generated: PresetRules = presets[name];
@@ -269,7 +389,7 @@ describe('[presets] generated presets', () => {
     expect(plugin.meta.name.length).toBeGreaterThan(0);
     expect(plugin.meta.version).toMatch(/^\d+\.\d+\.\d+/);
     expect(Object.keys(plugin.rules).sort()).toEqual(
-      [...Object.keys(rules), ...Object.keys(RULE_ALIASES), ...Object.keys(RULE_REMOVALS)].sort(),
+      [...Object.keys(rules), ...Object.keys(RULE_ALIASES)].sort(),
     );
     expect(plugin.borrowed).toBe(borrowed);
     for (const name of PRESET_NAMES) {
@@ -490,11 +610,7 @@ const TYPES_ROWS: readonly string[] = [
   'no-unmapped-failure',
 ];
 
-const BACKLOG_IDS: readonly string[] = [
-  'no-conflicting-dep-names',
-  'no-retry-if',
-  'no-effect-construct',
-];
+const BACKLOG_IDS: readonly string[] = ['no-conflicting-dep-names', 'no-retry-if'];
 
 function sorted(ids: readonly string[]): string[] {
   return [...ids].sort();
@@ -604,6 +720,14 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
+  it('[Q22] the dropped no-effect-construct is not registered, has no row and is in no preset (exceptional)', () => {
+    expect(Object.keys(rules)).not.toContain('no-effect-construct');
+    expect(() => row('no-effect-construct')).toThrow(/no-effect-construct/);
+    for (const name of [...PRESET_NAMES, 'internal'] as const) {
+      expect(Object.keys(presets[name]), name).not.toContain(fullId('no-effect-construct'));
+    }
+  });
+
   it('[presets] no-conflicting-dep-names is letter R but stays backlog, so it is registered nowhere and in no preset (exceptional)', () => {
     expect(row('no-conflicting-dep-names').presets).toContain('recommended');
     expect(row('no-conflicting-dep-names').severity).toBe('error');
@@ -634,7 +758,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     const built = CATALOGUE.filter((r) => r.status === 'built' && r.kind !== 'borrowed').map(
       (r) => r.id,
     );
-    // The removed rule `no-empty-catch` is a deprecated stand-in from RULE_REMOVALS (DL-85), not in `rules`.
+    // The removed rule `no-empty-catch` has no stand-in (Q23) and is not in `rules`.
     expect(Object.keys(rules)).not.toContain('no-empty-catch');
     expect(sorted(Object.keys(rules))).toEqual(sorted(built));
     expect(built).toHaveLength(Object.keys(rules).length);

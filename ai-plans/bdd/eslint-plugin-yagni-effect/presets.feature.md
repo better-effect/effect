@@ -14,7 +14,17 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: strict raises every warn to error
   Scenario: typed contains only needs:types rows (empty today)
   Scenario: borrowed.repo contains the wildcard and type-import rules with their agent notes (catalogue kind borrowed)
-  Scenario: oxlint JSON presets parse and reference only rule ids that oxlint or the plugin provides (integration: `oxlint --print-config` style check through tools:lint-hosts fixtures)
+  Scenario: oxlint JSON presets parse and reference only rule ids that oxlint or the plugin provides (oxlint's own ids are read from its JSON rule list)
+  Scenario: exceptional: oxlint's rule list does not depend on who runs it
+    Given the environments of an AI agent shell (AI_AGENT=1), a person's shell (no agent or Actions variables) and GitHub Actions (GITHUB_ACTIONS=true)
+    When oxlint's rule list is read in each
+    Then the three lists are equal and hold the core rule no-empty
+  Scenario: exceptional: a rule-list command that could not start, was stopped or exited non-zero is never trusted
+    Given a run of the rule-list command that could not start, one stopped by SIGTERM, and one that printed a valid list but exited with status 2
+    Then reading each fails with "could not start", "was stopped by signal SIGTERM" or "exited with status 2" and the command
+  Scenario: an empty or unreadable oxlint rule list fails with a message naming the command (invalid)
+    Given a clean run whose output is missing, blank, not JSON, an empty array, or an array without a rule object
+    Then reading it fails with "printed nothing", "did not print JSON" or "listed no rules" and the command
   Scenario: exceptional: a catalogue row naming an unknown preset fails buildPresets with a message naming the row
 
   Added scenarios (same feature, our words):
@@ -36,15 +46,16 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: every borrowed rule of every list has a non-empty agent note
 
   T-990 (integration, RED step): the 43 backlog rules are registered, so the members are pinned LITERALLY (a count alone hides a swap):
-  Scenario: recommended holds exactly the 50 listed rules, with the listed 19 at warn and the rest at error (T-1139: plus unwrap-at-edges and no-underscore-tag at error and no-unused-deps at warn; T-1503: plus no-renamed-api at error)
-  Scenario: strict holds recommended plus no-dynamic-span-name, no-leaky-failure-body, no-tag-on-data, no-unbounded-capacity, no-unlisted-secret, suggest-extract (56), all at error
-  Scenario: migrate-from-effect holds recommended plus race-semantics (T-1139), no-effect-import and the 15 migrate-* rules (67), all at error
+  Scenario: recommended holds exactly the 49 listed rules, with the listed 19 at warn and the rest at error (T-1139: plus unwrap-at-edges and no-underscore-tag at error and no-unused-deps at warn; T-1503: plus no-renamed-api at error)
+  Scenario: strict holds recommended plus no-dynamic-span-name, no-leaky-failure-body, no-tag-on-data, no-unbounded-capacity, no-unlisted-secret, suggest-extract (55), all at error
+  Scenario: migrate-from-effect holds recommended plus race-semantics (T-1139), no-effect-import and the 16 migrate-* rules (67), all at error
   Scenario: typed holds exactly the four needs-types rows
-  Scenario: internal holds strict plus core-mcwa-only and no-top-level-await (58), all at error
-  Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (48 and 65) with the preset levels, and nothing else
+  Scenario: internal holds strict plus core-mcwa-only and no-top-level-await (57), all at error
+  Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (47 and 65 plugin rows) plus the core borrowed entry no-empty (48 and 66) with the preset levels, and nothing else
   Scenario: the dropped explicit-concurrency is not registered, has no row and is in no preset
+  Scenario: the dropped no-effect-construct (owner decision Q22) is not registered, has no row and is in no preset
 
-  Scenario: the three backlog rows (no-conflicting-dep-names, no-retry-if, no-effect-construct) are not registered and in no preset
+  Scenario: the two backlog rows (no-conflicting-dep-names, no-retry-if) are not registered and in no preset
   Scenario: explicit-return-type stays registered and in no preset (PT-15)
   Scenario: every built plugin row is registered and every registered rule has a built row (no unregistered drift)
 

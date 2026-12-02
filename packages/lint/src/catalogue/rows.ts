@@ -1596,20 +1596,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     },
   }),
   plan({
-    id: 'no-effect-construct',
-    goal: 'Migration is done when no Effect construct remains (QG-03)',
-    severity: 'error',
-    needs: 'syntax-subset',
-    fix: 'none',
-    letter: 'M',
-    messages: {
-      effectConstruct: [
-        'Effect-style code remains (`Effect.gen`, `yield*` in an op, `Layer`, `Context.Tag`, `Effect.runPromise`, `pipe(Effect...)`)',
-        'Replace it with the matching better-effect function listed in the migration report',
-      ],
-    },
-  }),
-  plan({
     id: 'explicit-scope-exit',
     goal: 'Scope exits are explicit after migration (DV-05)',
     severity: 'error',

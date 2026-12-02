@@ -31,7 +31,7 @@ Feature: Lint hosts enforce the better-effect hard-rule bans
     Then oxlint reports "typescript(no-non-null-assertion)", rslint and eslint report "@typescript-eslint/no-non-null-assertion"
 
   Scenario: [LH-07] code that follows the rules passes every host
-    Given the fixtures in "clean/" using named re-exports, top-level "import type", "unknown" with narrowing and explicit guards
+    Given the fixtures in "clean/" using named re-exports, top-level "import type", "unknown" with narrowing, explicit guards and timers that receive a function ("clean/deferred-call.ts")
     When each host lints the clean folder
     Then each host exits 0 and reports no diagnostics
 
@@ -39,6 +39,32 @@ Feature: Lint hosts enforce the better-effect hard-rule bans
     Given a non-existent config path passed to each host
     When the host runs on the clean folder
     Then the host exits with a non-zero code
+
+  Scenario: [LH-09] direct eval is reported by every host (QG-02, DL-20)
+    Given the fixture "violations/eval-call.ts" calling "eval(source)"
+    When oxlint, rslint and eslint lint the violations folder with the root configs
+    Then oxlint reports "eslint(no-eval)", rslint and eslint report "no-eval"
+
+  Scenario: [LH-10] Function constructor is reported by every host (QG-02, DL-20)
+    Given the fixture "violations/function-constructor.ts" calling "new Function('input', body)"
+    When oxlint, rslint and eslint lint the violations folder with the root configs
+    Then oxlint reports "eslint(no-new-func)", rslint and eslint report "no-new-func"
+
+  Scenario: [LH-11] string handler of setTimeout is reported by every host (QG-02, DL-20)
+    Given the fixture "violations/implied-eval.ts" calling "setTimeout('globalThis.tick()', 10)"
+    When oxlint, rslint and eslint lint the violations folder with the root configs
+    Then oxlint reports "eslint(no-implied-eval)", rslint and eslint report "@typescript-eslint/no-implied-eval"
+
+  Scenario: [LH-12] string handler of setInterval is reported by every host (QG-02, DL-20)
+    Given the fixture "violations/implied-eval-interval.ts" calling "setInterval('globalThis.tick()', 10)"
+    When oxlint, rslint and eslint lint the violations folder with the root configs
+    Then oxlint reports "eslint(no-implied-eval)", rslint and eslint report "@typescript-eslint/no-implied-eval"
+
+  Scenario: [LH-13] string-typed handler of setTimeout is reported by the typed hosts (QG-02, DL-20)
+    Given the fixture "violations/implied-eval-variable.ts" calling "setTimeout(code, 10)" where "code" is a string parameter
+    When oxlint, rslint and eslint lint the violations folder with the root configs
+    Then rslint and eslint report "@typescript-eslint/no-implied-eval"
+    And oxlint is not checked, because its rule sees string literals only and the typed hosts run in the same lint targets
 
 Unit tests are generated from this BDD description.
 */
@@ -71,6 +97,8 @@ interface Expectation {
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
 const fixturesRoot = 'tools/lint-fixtures';
 const HOSTS: readonly HostName[] = ['oxlint', 'rslint', 'eslint'];
+/** The hosts with type information. The oxlint rule for implied eval sees string literals only. */
+const TYPED_HOSTS: readonly HostName[] = ['rslint', 'eslint'];
 const FOLDERS: readonly Folder[] = ['violations', 'clean'];
 
 const EXPECTED: readonly Expectation[] = [
@@ -115,6 +143,34 @@ const EXPECTED: readonly Expectation[] = [
     oxlint: 'typescript(no-non-null-assertion)',
     rslint: '@typescript-eslint/no-non-null-assertion',
     eslint: '@typescript-eslint/no-non-null-assertion',
+  },
+  {
+    id: 'LH-09',
+    file: 'eval-call.ts',
+    oxlint: 'eslint(no-eval)',
+    rslint: 'no-eval',
+    eslint: 'no-eval',
+  },
+  {
+    id: 'LH-10',
+    file: 'function-constructor.ts',
+    oxlint: 'eslint(no-new-func)',
+    rslint: 'no-new-func',
+    eslint: 'no-new-func',
+  },
+  {
+    id: 'LH-11',
+    file: 'implied-eval.ts',
+    oxlint: 'eslint(no-implied-eval)',
+    rslint: '@typescript-eslint/no-implied-eval',
+    eslint: '@typescript-eslint/no-implied-eval',
+  },
+  {
+    id: 'LH-12',
+    file: 'implied-eval-interval.ts',
+    oxlint: 'eslint(no-implied-eval)',
+    rslint: '@typescript-eslint/no-implied-eval',
+    eslint: '@typescript-eslint/no-implied-eval',
   },
 ];
 
@@ -235,6 +291,10 @@ describe('lint hosts', () => {
       'LH-04': 'value import used only as a type is reported by every host',
       'LH-05': 'explicit any is reported by every host',
       'LH-06': 'non-null assertion is reported by every host',
+      'LH-09': 'direct eval is reported by every host',
+      'LH-10': 'Function constructor is reported by every host',
+      'LH-11': 'string handler of setTimeout is reported by every host',
+      'LH-12': 'string handler of setInterval is reported by every host',
     };
     it(`[${expectation.id}] ${titles[expectation.id] ?? expectation.file}`, () => {
       for (const host of HOSTS) {
@@ -242,6 +302,14 @@ describe('lint hosts', () => {
       }
     });
   }
+
+  it('[LH-13] string-typed handler of setTimeout is reported by the typed hosts', () => {
+    for (const host of TYPED_HOSTS) {
+      expect(rulesFor(host, 'implied-eval-variable.ts')).toContain(
+        '@typescript-eslint/no-implied-eval',
+      );
+    }
+  });
 
   it('[LH-07] code that follows the rules passes every host', () => {
     for (const host of HOSTS) {

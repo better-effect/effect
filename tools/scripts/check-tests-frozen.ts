@@ -4,9 +4,14 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from 'node:path';
 import { argv } from 'node:process';
 
-/** Path patterns (POSIX separators) that are frozen once the RED commit exists. */
+/**
+ * Path patterns (POSIX separators) that are frozen once the RED commit exists. The package folder
+ * `packages/test/` holds `@better-effect/test` and is not a test folder, so its source stays
+ * writable; a `test/` folder inside it is frozen (owner decision Q49).
+ */
 export const FROZEN_PATTERNS: readonly RegExp[] = [
-  /(^|\/)(test|fixtures|fixture|__snapshots__)\//,
+  /(^|\/)(fixtures|fixture|__snapshots__)\//,
+  /(^|\/)(?<!^packages\/)test\//,
   /\.spec\.ts$/,
   /\.feature\.md$/,
   /^tools\/lint-fixtures\//,

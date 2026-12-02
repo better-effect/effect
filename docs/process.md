@@ -13,11 +13,11 @@ This version replaces the single-orchestrator process of 30 Nov 2026. It records
 
 ## The team: activities, not fixed agents
 
-Work is split into eight activities. Any session can take an activity when it is given that activity's runbook. Sessions run on several machines (T3 Code threads, Claude Code in VS Code, the owner's and teammates' computers) and coordinate only through GitHub. There is no central dispatcher.
+Work is split into eight activities. Any session can take an activity when it is given that activity's runbook. Sessions run on several machines (T3 Code threads, Claude Code in VS Code, the owner's and teammates' computers) and coordinate only through GitHub. There is no central dispatcher: the supervisor only puts ready issues into the queue (intake), and each worker picks and claims its own.
 
 | Activity    | Runbook          | Produces                                             | Default model (vendor)       | Sessions at start |
 | ----------- | ---------------- | ---------------------------------------------------- | ---------------------------- | ----------------- |
-| Supervisor  | `supervisor.md`  | model assignment, stage counts, freed stale claims   | `claude-opus-5-5` (Claude)   | 1                 |
+| Supervisor  | `supervisor.md`  | intake, models, stage counts, freed stale claims     | `claude-opus-5-5` (Claude)   | 1                 |
 | Sync        | `sync.md`        | `docs/architecture` sync PR, refreshed issue sources | `claude-sonnet-5-5` (Claude) | 1                 |
 | Planning    | `planning.md`    | the plan in the issue: files, 5W1H per file, G8 rows | `claude-opus-5-5` (Claude)   | 1                 |
 | Plan review | `plan-review.md` | plan verdict                                         | `gpt-6.2-sol` (OpenAI)       | 1                 |
@@ -46,6 +46,8 @@ The stage of an issue is one `stage:*` label. Exactly one is set at any time. On
 | `stage:code-review` | PR waits for its review                   | Code review | Code review → `stage:merge`, or back to `stage:green` |
 | `stage:merge`       | approved; in the merge queue or risk-path | nobody      | the merge closes the issue                            |
 
+An open issue without a stage label is not in the queue yet. It enters through the supervisor's intake (`docs/agent-guide/runbooks/supervisor.md`, step 3a), unless it was created with `stage:plan`.
+
 Flags that sit next to the stage label:
 
 | Label         | Set by                 | Effect                                                                     |
@@ -68,6 +70,30 @@ All agents may share one GitHub account, so an assignee or a comment cannot be a
 - Release: the worker deletes its claim ref at handoff, when blocked, and when it stops. The work branch is deleted by GitHub after the merge.
 - Stale claims: the supervisor deletes a claim ref whose lease has expired, and posts `RELEASED stage=<stage> worker=<id> reason=lease-expired`. The next worker continues on `issue-<n>`. A claim freed twice on the same issue and stage gets `needs-human`.
 
+## Worker loop and liveness
+
+Owner decision Q47 (2 Dec 2026).
+
+**Worker loop.** A worker never ends just because one pass found no work.
+
+1. Every pass starts from a fresh `git fetch origin` (a worktree on `origin/main`) and then checks the queue: the worker's earlier issues first, then new ones.
+2. If the pass finds work, the worker claims and does it. The next pass starts again at step 1.
+3. If the pass finds no work, the worker waits 3 minutes (`sleep 180` in the shell), then goes back to step 1.
+4. After 30 minutes in a row with no work, the worker ends its turn with the line `IDLE <activity> <worker-id> since <UTC time>`, the time the idle period began. The thread stays idle and resumable; nobody stops or archives it. The supervisor wakes it when its stage has work.
+
+A worker that is waiting holds no claim. It releases its claim at handoff, when blocked and when it stops, as before. Claims keep their 60-minute lease (section "Claiming").
+
+**Liveness.** The supervisor checks every worker thread on every pass:
+
+| Thread state                                             | Meaning | Supervisor action                                                                |
+| -------------------------------------------------------- | ------- | -------------------------------------------------------------------------------- |
+| running, last activity 15 minutes ago or less            | alive   | none                                                                             |
+| running, last activity more than 15 minutes ago          | stuck   | interrupt it, restart it with fresh context, free its claims whose lease expired |
+| completed, last message has an `IDLE` line               | idle    | wake it (fresh context) when its stage has pickable work                         |
+| failed, interrupted, or completed without an `IDLE` line | dead    | free its claims, restart it with fresh context                                   |
+
+"Restart with fresh context" means a new turn that gets only the worker brief (`supervisor.md`, step 5), not the earlier conversation.
+
 ## Pipeline per issue
 
 One issue runs through these steps. Each author step is followed by a review from another vendor.
@@ -75,19 +101,21 @@ One issue runs through these steps. Each author step is followed by a review fro
 1. **Sync** keeps `docs/architecture` equal to Drive and tells the planner which issues a changed doc touches.
 2. **Planning** fills the issue template: acceptance criteria as Given/When/Then, the list of every file the PR will touch with a 5W1H block per file, the G8 rows that apply and how, the review focus. It aims for at most 1000 changed lines per PR (hard limit 2000, generated code excluded) and splits into more issues only above 2000 or when there is more than one concern.
 3. **Plan review** checks the plan against the Drive mirror and G8: criteria testable, file list complete, rows complete, one concern, dependencies named.
-4. **RED** writes the BDD text and the failing spec (table below), commits `test(<pkg>): <module> red`, opens the draft PR.
+4. **RED** writes the BDD text and the failing spec (table below), plus the type declarations and `notImplemented()` stubs under `src/` or in `tools/scripts/*.ts` that the plan lists for RED, commits `test(<pkg>): <module> red`, opens the draft PR.
 5. **RED review** checks that the tests state the acceptance criteria and nothing else, fail for the right reason, and cover valid, invalid and exceptional paths. On approval it writes `RED-SHA: <sha>` into the PR body. From then on the frozen paths are locked.
 6. **GREEN** makes the spec pass with changes to non-frozen paths in the approved plan's per-file list only (each file with its 5W1H block), runs the preflight, marks the PR ready.
 7. **Code review** reviews whole files against G8, sets `review/verdict`, and on approval adds the PR to the merge queue.
 8. **Merge queue** runs the full `pnpm check` on main plus the PR and squash-merges (the repository allows squash merges only). The RED and GREEN commits stay visible in the PR.
 
-| Stage      | Concern                                               | Reads                                                                                         | Writes                                                                                                                                                                                                                                                                                                                                                        | Must not touch                             |
-| ---------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `RED-BDD`  | acceptance criteria and upstream behaviour → BDD text | the issue, upstream Effect tests for the unit (behaviour only), its ledger rows, the API spec | `<module>.feature.md` — Gherkin in our own words; every Scenario tagged `@B-<id>` (ledger id), `@upstream:<file>:<line>`, `@D-xx` when an R5 recommendation decides it                                                                                                                                                                                        | implementation, other features             |
-| `RED-SPEC` | BDD text → failing better-effect spec                 | the feature file, the API spec                                                                | `packages/<pkg>/test/<module>.spec.ts`: header comment = the feature text verbatim + the line `Unit tests are generated from this BDD description.`; one `it('[B-id] …')` per Scenario; stub `src` exports with final signatures that `throw new Error('not implemented')`; the spec compiles and **fails**                                                   | implementation logic                       |
-| `GREEN`    | make the spec pass                                    | spec and feature (read-only), the plan's 5W1H                                                 | any non-frozen path in the approved plan's per-file list, each with its 5W1H block, including `tools/scripts/**`, root configs, `package.json` scripts, `packages/*/rslib.config.ts` and `project.json`; a file not in the list needs a `QUESTION` first; risk-path files get `risk-path` and the owner merges; commits `feat(<pkg>): <module>` or `fix(...)` | every frozen path (`AGENTS.md`, section 3) |
+| Stage      | Concern                                               | Reads                                                                                         | Writes                                                                                                                                                                                                                                                                                                                                                                                                            | Must not touch                             |
+| ---------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `RED-BDD`  | acceptance criteria and upstream behaviour → BDD text | the issue, upstream Effect tests for the unit (behaviour only), its ledger rows, the API spec | `<module>.feature.md` — Gherkin in our own words; every Scenario tagged `@B-<id>` (ledger id), `@upstream:<file>:<line>`, `@D-xx` when an R5 recommendation decides it                                                                                                                                                                                                                                            | implementation, other features             |
+| `RED-SPEC` | BDD text → failing better-effect spec                 | the feature file, the API spec                                                                | `packages/<pkg>/test/<module>.spec.ts`: header comment = the feature text verbatim + the line `Unit tests are generated from this BDD description.`; one `it('[B-id] …')` per Scenario; type declarations and stub `src` exports with final signatures that throw `notImplemented()`, only in `src` or `tools/scripts/*.ts` files the plan lists for RED (see "RED scope" below); the spec compiles and **fails** | implementation logic                       |
+| `GREEN`    | make the spec pass                                    | spec and feature (read-only), the plan's 5W1H                                                 | any non-frozen path in the approved plan's per-file list, each with its 5W1H block, including `tools/scripts/**`, root configs, `package.json` scripts, `packages/*/rslib.config.ts` and `project.json`; a file not in the list needs a `QUESTION` first; risk-path files get `risk-path` and the owner merges; commits `feat(<pkg>): <module>` or `fix(...)`                                                     | every frozen path (`AGENTS.md`, section 3) |
 
 Scaffold and tooling issues without upstream behaviour use the same RED → GREEN split; the BDD text comes straight from the issue's acceptance criteria.
+
+**RED scope (owner decisions Q42 and Q43, 2 Dec 2026).** RED may add or change type declarations, and stub function bodies that throw `notImplemented()`, under `src/` or in `tools/scripts/*.ts` (Q43), but only in files the approved plan lists for RED, each with a 5W1H line. RED adds no real logic. GREEN replaces every stub. A check fails the merge if any `notImplemented()` remains in `packages/*/src` or `tools/scripts`. The frozen-tests rule still covers test files only (including `tools/scripts/test/**`), so GREEN may and must edit those `src` and `tools/scripts/*.ts` files. Until #703 ships the helper and the check, stubs throw `new Error('not implemented')`, and code review searches `packages/*/src` and `tools/scripts` for any that remain.
 
 ## 5W1H
 
