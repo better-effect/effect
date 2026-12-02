@@ -51,7 +51,7 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: strict holds recommended plus no-dynamic-span-name, no-leaky-failure-body, no-tag-on-data, no-unbounded-capacity, no-unlisted-secret, suggest-extract (55), all at error
   Scenario: migrate-from-effect holds recommended plus race-semantics (T-1139), no-effect-import and the 16 migrate-* rules (67), all at error
   Scenario: typed holds exactly the four needs-types rows
-  Scenario: internal holds strict plus core-mcwa-only and no-top-level-await (57), all at error
+  Scenario: internal holds strict plus core-mcwa-only, no-top-level-await and no-runtime-sniffing (58), all at error
   Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (47 and 65 plugin rows) plus the core borrowed entry no-empty (48 and 66) with the preset levels, and nothing else
   Scenario: the dropped explicit-concurrency is not registered, has no row and is in no preset
   Scenario: the dropped no-effect-construct (owner decision Q22) is not registered, has no row and is in no preset
@@ -601,7 +601,11 @@ const MIGRATE_EXTRA: readonly string[] = [
   'race-semantics',
 ];
 
-const INTERNAL_EXTRA: readonly string[] = ['core-mcwa-only', 'no-top-level-await'];
+const INTERNAL_EXTRA: readonly string[] = [
+  'core-mcwa-only',
+  'no-top-level-await',
+  'no-runtime-sniffing',
+];
 
 const TYPES_ROWS: readonly string[] = [
   'no-leaky-failure-body',
@@ -650,11 +654,11 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(plainIds(presets.typed)).toEqual(sorted(TYPES_ROWS));
   });
 
-  it('[presets] internal holds strict plus core-mcwa-only and no-top-level-await, all at error', () => {
+  it('[presets] internal holds strict plus core-mcwa-only, no-top-level-await and no-runtime-sniffing (58), all at error', () => {
     expect(plainIds(presets.internal)).toEqual(
       sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA, ...INTERNAL_EXTRA]),
     );
-    expect(Object.keys(presets.internal)).toHaveLength(57);
+    expect(Object.keys(presets.internal)).toHaveLength(58);
     expect(new Set(Object.values(presets.internal))).toEqual(new Set(['error']));
   });
 

@@ -145,6 +145,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-raw-throwing-call': true,
   'no-renamed-api': true,
   'no-result-in-factory': true,
+  'no-runtime-sniffing': true,
   'no-shared-op-state': true,
   'no-signal-swallow': true,
   'no-suspicious-duration': true,

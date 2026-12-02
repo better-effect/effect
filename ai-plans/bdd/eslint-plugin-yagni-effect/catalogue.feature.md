@@ -66,10 +66,10 @@ Feature: Rule catalogue
   Scenario: row attributes follow the plan
     Given a literal table of the rows the re-plan changes or adds
     Then no-instant-network-retry needs syntax-subset, name-your-ops is an error, no-catch-all-in-op offers no fix
-    And core-mcwa-only, no-top-level-await, explicit-concurrency, race-semantics, unwrap-at-edges, no-underscore-tag and no-conflicting-dep-names have their listed severity, needs, fix and engine; the first six are status built since T-990 (registered), no-conflicting-dep-names stays backlog
+    And core-mcwa-only, no-top-level-await, no-runtime-sniffing, race-semantics, unwrap-at-edges, no-underscore-tag and no-conflicting-dep-names have their listed severity, needs, fix and engine; the first six are status built and registered (no-runtime-sniffing since #601, the others since T-990), no-conflicting-dep-names stays backlog
 
   Scenario: repo-only rows
-    Given core-mcwa-only and no-top-level-await
+    Given core-mcwa-only, no-top-level-await and no-runtime-sniffing
     Then they are in the internal preset only, never in recommended, strict or migrate-from-effect
 
   Scenario: flagged rows
