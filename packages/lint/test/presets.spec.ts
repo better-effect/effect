@@ -52,7 +52,7 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: migrate-from-effect holds recommended plus race-semantics (T-1139), no-effect-import and the 16 migrate-* rules (67), all at error
   Scenario: typed holds exactly the four needs-types rows
   Scenario: internal holds strict plus core-mcwa-only, no-top-level-await and no-runtime-sniffing (58), all at error
-  Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (47 and 65 plugin rows) plus the core borrowed entry no-empty (48 and 66) with the preset levels, and nothing else
+  Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (47 and 65 plugin rows) plus the core borrowed entries (no-empty in both; no-eval and no-new-func in recommended only) (50 and 66) with the preset levels, and nothing else
   Scenario: the dropped explicit-concurrency is not registered, has no row and is in no preset
   Scenario: the dropped no-effect-construct (owner decision Q22) is not registered, has no row and is in no preset
 
@@ -680,9 +680,14 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       for (const id of expected)
         expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
     }
-    // 47 and 65 plugin rows, plus the core borrowed entry no-empty (48 and 66).
-    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(48);
+    // 47 and 65 plugin rows, plus the core borrowed entries: no-empty in both; no-eval and
+    // no-new-func in recommended only (50 and 66).
+    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(50);
     expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(66);
+    for (const id of ['no-eval', 'no-new-func']) {
+      expect(oxlintJson('recommended').rules[id], id).toBe('error');
+      expect(oxlintJson('migrate-from-effect').rules[id], id).toBeUndefined();
+    }
   });
 
   it('[presets] race-semantics is in migrate-from-effect only', () => {

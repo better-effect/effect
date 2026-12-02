@@ -171,6 +171,18 @@ export const borrowed: Borrowed = {
       note: 'A catch block is never empty: handle the error (convert it with `recover`, keyed by error name), rethrow it, or say why in a comment.',
     },
     {
+      id: 'no-eval',
+      level: 'error',
+      options: [],
+      note: 'A string is never run as code: pass a function, and read data with `JSON.parse` or a schema.',
+    },
+    {
+      id: 'no-new-func',
+      level: 'error',
+      options: [],
+      note: 'A string is never turned into a function: write the function in the source and pass it, or pick one from a map.',
+    },
+    {
       id: '@typescript-eslint/no-namespace',
       level: 'warn',
       options: [],
