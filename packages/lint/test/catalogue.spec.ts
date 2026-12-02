@@ -77,9 +77,9 @@ Feature: Rule catalogue
     And no-conflicting-dep-names is letter R at error with engine L1+L3 and needs types, so it lists recommended, strict, migrate-from-effect and typed, and it stays backlog
 
   Scenario: borrowed rows
-    Given the borrowed rows no-floating-promises, no-misused-promises and no-namespace
+    Given the borrowed rows no-floating-promises, no-misused-promises and no-namespace, and the core borrowed rows no-empty, no-eval and no-new-func
     Then they have the status built (config only) and their kind stays borrowed
-    And every built borrowed row has its full third-party id in borrowed.recommended or borrowed.typed
+    And every built borrowed row has its third-party id in borrowed.recommended or borrowed.typed: a core row under its own id, the others under @typescript-eslint/<id>
 
   @DL-58 @DL-49
   Scenario: failure rows tell errors apart by name
@@ -1049,13 +1049,16 @@ describe('catalogue and the registered rules', () => {
     );
     expect(builtBorrowed.map((row) => row.id).sort()).toEqual([
       'no-empty',
+      'no-eval',
       'no-floating-promises',
       'no-misused-promises',
       'no-namespace',
+      'no-new-func',
     ]);
-    // The core rule `no-empty` (DL-85) has no plugin prefix; the typed rules live under @typescript-eslint.
+    // The core rules have no plugin prefix (DL-85); the other rules live under @typescript-eslint.
+    const CORE_IDS: ReadonlySet<string> = new Set(['no-empty', 'no-eval', 'no-new-func']);
     const thirdPartyId = (id: string): string =>
-      id === 'no-empty' ? id : `@typescript-eslint/${id}`;
+      CORE_IDS.has(id) ? id : `@typescript-eslint/${id}`;
     for (const row of builtBorrowed) expect(listed.has(thirdPartyId(row.id)), row.id).toBe(true);
   });
 

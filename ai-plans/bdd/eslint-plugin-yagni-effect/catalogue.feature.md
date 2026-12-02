@@ -77,9 +77,9 @@ Feature: Rule catalogue
     Then their presets list is empty
 
   Scenario: borrowed rows
-    Given the borrowed rows no-floating-promises, no-misused-promises and no-namespace
+    Given the borrowed rows no-floating-promises, no-misused-promises and no-namespace, and the core borrowed rows no-empty, no-eval and no-new-func
     Then they have the status built (config only) and their kind stays borrowed
-    And every built borrowed row has its full third-party id in borrowed.recommended or borrowed.typed
+    And every built borrowed row has its third-party id in borrowed.recommended or borrowed.typed: a core row under its own id, the others under @typescript-eslint/<id>
 
   @DL-58 @DL-49
   Scenario: failure rows tell errors apart by name
