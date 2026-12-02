@@ -117,6 +117,17 @@ Scaffold and tooling issues without upstream behaviour use the same RED → GREE
 
 **RED scope (owner decisions Q42 and Q43, 2 Dec 2026).** RED may add or change type declarations, and stub function bodies that throw `notImplemented()`, under `src/` or in `tools/scripts/*.ts` (Q43), but only in files the approved plan lists for RED, each with a 5W1H line. RED adds no real logic. GREEN replaces every stub. A check fails the merge if any `notImplemented()` remains in `packages/*/src` or `tools/scripts`. The frozen-tests rule still covers test files only (including `tools/scripts/test/**`), so GREEN may and must edit those `src` and `tools/scripts/*.ts` files. Until #703 ships the helper and the check, stubs throw `new Error('not implemented')`, and code review searches `packages/*/src` and `tools/scripts` for any that remain.
 
+**Test repair (owner decision Q75, 2 Dec 2026, a standing rule).** Some bugs live inside a frozen path: a spec, a test helper or a fixture (for example under `tools/scripts/test/**` or `packages/*/test/**`). GREEN may not touch those, so RED fixes them alone:
+
+1. The plan lists only RED files and says "test repair (Q75)"; its GREEN list is empty.
+2. RED commit 1 (`test(<pkg>): <what> red`) adds a failing case that shows the bug. CI is red on purpose.
+3. RED commit 2 (`test(<pkg>): <what>`) fixes the bug; every case passes.
+4. If no test can reproduce the bug (for example runner speed), RED makes one commit, and the plan names the evidence (a CI log, a measurement).
+5. RED review reviews as usual: commit 1 fails for the right reason, commit 2 passes, and the fix is the one the plan describes. `RED-SHA` is the last RED commit.
+6. GREEN changes no file: it runs the preflight, marks the PR ready and hands off to code review.
+
+A test repair is not risk-path by default; it is when it touches a risk path (section 8 of `AGENTS.md`), such as the gate scripts in `tools/scripts/` or their allow-lists.
+
 ## 5W1H
 
 Mandatory for every file in a plan, for every review finding, and for every `QUESTION` that proposes a change.
