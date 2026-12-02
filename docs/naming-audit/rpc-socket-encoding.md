@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-82 rows: keep 61, keep (decided by the owner) 0, revert-candidate 2, revert (decided by the owner) 19, other owner decision 0, unclear 0. Kinds: same-name 1, rename 27, shape-change 48, merged 6, split 0.
+82 rows: keep 61, keep (decided by the owner) 0, revert-candidate 1, revert (decided by the owner) 19, other owner decision 1, unclear 0. Kinds: same-name 2, rename 26, shape-change 48, merged 6, split 0.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -172,7 +172,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | RPC-057 | [`DatagramSocket.ReceiveBufferOptions`](../migration/exports/effect/socket/DatagramSocket.md#ReceiveBufferOptions) | `channel<T>({ capacity })` + `trySend` (@better-effect/sync) | shape-change | 3 | buffer strategy becomes a bounded channel (Rust name) with a non-waiting `try` twin | PC-031, D-15 | keep |  |
-| RPC-058 | [`DatagramSocket.IoErrorKind`](../migration/exports/effect/socket/DatagramSocket.md#IoErrorKind) | app type `IoKind` (field on the failure) | rename | 4 | same string union as a field; the shortened name has no rule-4 reason |  | **revert-candidate** | name the app type `IoErrorKind` |
+| RPC-058 | [`DatagramSocket.IoErrorKind`](../migration/exports/effect/socket/DatagramSocket.md#IoErrorKind) | app type `IoErrorKind` (field `kind`) + raw errno `code: string` on the read / write failures | same-name | 2 | owner Q73b: Effect's name for the portable category (`kind`, Q73a); the raw errno stays as `code` | Q73b | **decided Q73b: kind: IoErrorKind + raw code** | rename `IoKind` → `IoErrorKind`, add `code`, no alias (Q23); follow-up [#723](https://github.com/better-effect/effect/issues/723) |
 | RPC-059 | [`DatagramSocket.DatagramSocketOpenError`](../migration/exports/effect/socket/DatagramSocket.md#DatagramSocketOpenError) | app `NamedError` `UdpBindFailed { code, cause }` | rename | 4 | flat app class with the same meaning; the synonym name has no rule-4 reason and `DatagramSocketOpenError` clashes with nothing |  | **revert (decided Q51)** | name the recipe class `DatagramSocketOpenError` |
 | RPC-060 | [`DatagramSocket.DatagramSocketReadError`](../migration/exports/effect/socket/DatagramSocket.md#DatagramSocketReadError) | app `NamedError` `UdpReceiveFailed { kind, cause }` | rename | 4 | flat app class with the same meaning; the synonym name has no rule-4 reason and `DatagramSocketReadError` clashes with nothing |  | **revert (decided Q51)** | name the recipe class `DatagramSocketReadError` |
 | RPC-061 | [`DatagramSocket.DatagramSocketWriteError`](../migration/exports/effect/socket/DatagramSocket.md#DatagramSocketWriteError) | app `NamedError` `UdpSendFailed { kind, host, port, cause }` | rename | 4 | flat app class with the same meaning; the synonym name has no rule-4 reason and `DatagramSocketWriteError` clashes with nothing |  | **revert (decided Q51)** | name the recipe class `DatagramSocketWriteError` |

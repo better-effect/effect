@@ -544,7 +544,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 489 | rpc/RpcWorker | `initialMessage` | `decode(Init)(workerData)` (@better-effect/schema) | keep | platform `workerData` validated with Effect's readable `decode` |
 | 490 | rpc/index | `RpcClientError` | `RpcUnavailable` in the op's failure union | keep | same as `RpcClient.RpcClientError`: narrower transport-only meaning |
 | 491 | socket/DatagramSocket | `ReceiveBufferOptions` | `channel<T>({ capacity })` + `trySend` (@better-effect/sync) | keep | buffer strategy becomes a bounded channel (Rust name) with a non-waiting `try` … |
-| 492 | socket/DatagramSocket | `IoErrorKind` | app type `IoKind` (field on the failure) | revert-candidate | same string union as a field |
+| 492 | socket/DatagramSocket | `IoErrorKind` | = | decided Q73b: kind: IoErrorKind + raw code | owner Q73b: Effect's name for the portable category (`kind`, Q73a) |
 | 493 | socket/DatagramSocket | `DatagramSocketOpenError` | app `NamedError` `UdpBindFailed { code, cause }` | revert (Q51) | flat app class with the same meaning |
 | 494 | socket/DatagramSocket | `DatagramSocketReadError` | app `NamedError` `UdpReceiveFailed { kind, cause }` | revert (Q51) | flat app class with the same meaning |
 | 495 | socket/DatagramSocket | `DatagramSocketWriteError` | app `NamedError` `UdpSendFailed { kind, host, port, cause }` | revert (Q51) | flat app class with the same meaning |
