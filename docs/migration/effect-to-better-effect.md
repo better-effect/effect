@@ -1208,7 +1208,7 @@ Migration is done when no Effect import remains (QG-03). Severity: error. Fix: R
 
 Borrowed: errors are handled, not dropped (G6). Severity: error. Fix: Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled.
 
-The old rule `no-empty-catch` stays registered as a deprecated alias that only reports its removal.
+The old rule id `no-empty-catch` no longer exists. A config line `@better-effect/no-empty-catch` switches to the core rule `no-empty` with `allowEmptyCatch: false`.
 
 ### rule-no-escaping-lease-value
 
