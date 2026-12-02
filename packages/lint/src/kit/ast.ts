@@ -19,6 +19,13 @@ export function isRecord(value: unknown): value is NodeRecord {
   return typeof value === 'object' && value !== null;
 }
 
+/** Name of an Identifier node, or undefined for anything else (a name that is not a string included). */
+export function identifierName(node: unknown): string | undefined {
+  return isRecord(node) && node['type'] === 'Identifier' && typeof node['name'] === 'string'
+    ? node['name']
+    : undefined;
+}
+
 /** True for objects carrying a string `type`. */
 export function isNode(value: unknown): value is NodeRecord & { readonly type: string } {
   return isRecord(value) && typeof value['type'] === 'string';

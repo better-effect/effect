@@ -1,9 +1,9 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { parentOf, rangeOf } from '../../kit/ast.ts';
+import { identifierName, parentOf, rangeOf } from '../../kit/ast.ts';
 import { importRewriteEdits, nameUseOf } from '../../kit/import-kind.ts';
 import type { SpecifierFate } from '../../kit/import-kind.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { descendantsOf, identifierName } from '../migrate-services/edits.ts';
+import { descendantsOf } from '../migrate-services/edits.ts';
 import type { Edit } from '../migrate-services/edits.ts';
 
 function rootOf(node: NodeRecord): NodeRecord | undefined {

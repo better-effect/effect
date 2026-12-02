@@ -3,7 +3,7 @@ import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
-import { callTypeArgs } from './edits.ts';
+import { typeArgsOf } from '../../kit/op-spec.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -48,16 +48,16 @@ export function readServiceClass(node: NodeRecord, bindings: Bindings): ServiceC
   if (!isRecord(inner) || inner['type'] !== 'CallExpression') return undefined;
   const head = contextMember(inner['callee'], bindings);
   if (head === 'Service') {
-    return { kind: 'service', shape: callTypeArgs(inner)[1], defaultValue: undefined };
+    return { kind: 'service', shape: typeArgsOf(inner)[1], defaultValue: undefined };
   }
   if (head === 'Tag') {
-    return { kind: 'service', shape: callTypeArgs(outer)[1], defaultValue: undefined };
+    return { kind: 'service', shape: typeArgsOf(outer)[1], defaultValue: undefined };
   }
   if (head === 'Reference') {
     const options = (outer['arguments'] as readonly unknown[])[1];
     return {
       kind: 'reference',
-      shape: callTypeArgs(inner)[1],
+      shape: typeArgsOf(inner)[1],
       defaultValue: defaultValueOf(options),
     };
   }
@@ -108,7 +108,7 @@ export function genericTagReplacement(
   | undefined {
   if (contextMember(call['callee'], bindings) !== 'GenericTag') return undefined;
   const declared = soleDeclaredIdentifier(call);
-  const typeArgs = callTypeArgs(call);
+  const typeArgs = typeArgsOf(call);
   const shape = typeArgs.length === 1 ? typeArgs[0] : typeArgs[1];
   if (declared === undefined || shape === undefined) return undefined;
   return {

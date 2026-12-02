@@ -1,6 +1,6 @@
 import { emittedName } from '../../kit/emitted-names.ts';
 import type { ESTree, SourceCode } from '@oxlint/plugins';
-import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { collectEffectBindings, resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -15,7 +15,7 @@ import { cacheGetMemoOf, memoCallOf } from '../migrate-cache/memo-names.ts';
 import { effectFormOf } from '../migrate-combinators/suggest.ts';
 import { clockRuntimePlan } from './clock-runtime.ts';
 import { isClockFixture } from '../migrate-time/clock-fixture.ts';
-import { descendantsOf, enclosingFunction, identifierName, spanningReplacement } from './edits.ts';
+import { descendantsOf, enclosingFunction, spanningReplacement } from './edits.ts';
 import type { Edit } from './edits.ts';
 import type { ClockRuntimePlan } from './clock-runtime.ts';
 

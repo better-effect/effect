@@ -1,8 +1,8 @@
-import { asNode, isRecord, parentOf } from '../../kit/ast.ts';
+import { asNode, identifierName, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
-import { descendantsOf, enclosingFunction, identifierName } from './edits.ts';
+import { descendantsOf, enclosingFunction } from './edits.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 /** Export names another file passes as deps (rule option `providedDepsExports`, filled by the CLI importer scan). */
