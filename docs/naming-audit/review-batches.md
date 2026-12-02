@@ -460,11 +460,11 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 410 | ai/McpClientError | `TransportError` | `McpUnavailable { code }` | keep | transport-level failures share one retry tag |
 | 411 | ai/McpClientError | `ProtocolError` | `McpProtocolError` | keep | Effect word kept |
 | 412 | ai/McpClientError | `HttpError` | `McpUnauthorized` (401/403) / `McpUnavailable` (other) | keep | split by reaction: auth failures are not retried, other HTTP failures are |
-| 413 | ai/McpClientError | `UnsupportedError` | `McpUnavailable { code: 'CAPABILITY_NOT_SUPPORTED' }` | unclear | merged into the retry tag although an unsupported capability is never worth … |
+| 413 | ai/McpClientError | `UnsupportedError` | `McpUnsupportedError` (NamedError, own data) | separate class McpUnsupportedError (decided Q71) | owner Q71: its own NamedError class with typed data, told apart by … |
 | 414 | ai/McpClientError | `ClosedError` | `McpUnavailable { code: 'CONNECTION_CLOSED' }` | keep | closed connection gets the same reaction as transport failure (re-acquire, retry) |
 | 415 | ai/McpClientError | `TimeoutError` | `McpTimeout` | revert (Q51) | bare `TimeoutError` would clash with the DOMException name (DL-144), but `McpTimeoutError` would … |
-| 416 | ai/McpClientError | `LimitError` | `McpUnavailable { code: 'LIST_PAGINATION_EXCEEDED' }` | unclear | merged into the retry tag although a pagination guard is not transient |
-| 417 | ai/McpClientError | `ValidationError` | `McpUnavailable { code: 'INVALID_RESULT' }` / `McpToolError` | unclear | split is justified (two situations), but an invalid server reply under the … |
+| 416 | ai/McpClientError | `LimitError` | `McpLimitError` (NamedError, own data) | separate class McpLimitError (decided Q71) | owner Q71: its own NamedError class with typed data, told apart by … |
+| 417 | ai/McpClientError | `ValidationError` | `McpValidationError` (invalid server reply) / `McpToolError` (invalid arguments) | separate class McpValidationError (decided Q71) | owner Q71: its own NamedError class with typed data, told apart by … |
 | 418 | ai/McpClientError | `ToolError` | `McpToolError` | keep | Effect word kept |
 | 419 | ai/McpClientError | `McpClientErrorReason` | `McpFailure` union type | keep | no wrapper with a reason: the flat union is the error type … |
 | 420 | ai/McpSchema | `ElicitationDeclined` | = | keep | same name and meaning |
