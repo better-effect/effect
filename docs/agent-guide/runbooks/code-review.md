@@ -13,7 +13,7 @@ Pick as in the runbooks README. Claim `claim/code-review-<n>`. The round is the 
 ## Steps
 
 1. Check out the PR head in a worktree. Note the head sha; the verdict is for that commit only.
-2. **Mechanical checks first.** `Closes #<n>` and title match; at most 400 changed lines; one concern; `git diff <RED-SHA>..HEAD --name-only` shows no frozen path (`node tools/scripts/check-tests-frozen.ts <RED-SHA> --committed`); nothing under `docs/architecture/**`; risk paths carry `risk-path`. Until set-up item S-2 exists, also run the full preflight yourself.
+2. **Mechanical checks first.** `Closes #<n>` and title match; at most 400 changed lines; one concern; `git diff <RED-SHA>..HEAD --name-only` shows no frozen path (`node tools/scripts/check-tests-frozen.ts <RED-SHA> --committed`); nothing under `docs/architecture/**`; risk paths carry `risk-path`; every changed file is in the plan's file list and has a 5W1H block; any other file is a finding. Until set-up item S-2 exists, also run the full preflight yourself.
 3. **Test integrity.** Look for implementation that special-cases test inputs, detects the test runner, or records state for tests. Look for changed budgets, allow-lists and lint configuration.
 4. **Standards.** Review every modified file as a whole against G8 and the rows in the issue, not only the changed lines. Check each acceptance criterion against the code, not against the PR description.
 5. **Clean room.** `node tools/scripts/clean-room-check.ts` prints "0 shared lines"; nothing reads like upstream.

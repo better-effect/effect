@@ -16,7 +16,7 @@ Check, in this order, and stop collecting after ten findings:
 
 1. **Spec match.** Every statement in What, Why and the criteria agrees with the `docs/architecture` sections and `DL-<n>` rows it cites. Read them; do not trust the citation.
 2. **Criteria.** Given/When/Then, testable, cover valid, invalid and exceptional paths, include unchanged callers.
-3. **File list.** Complete for the criteria; every file has a full 5W1H block; RED files and GREEN files are separate; nothing under `docs/architecture/**`.
+3. **File list.** Complete for the criteria; the plan lists every file with a full 5W1H block, including non-`src` files (`tools/scripts/**`, root configs, `package.json`, `project.json`, `.github/**`, docs); RED files and GREEN files are separate; nothing under `docs/architecture/**`.
 4. **Standards.** Open G8 and look for rows the plan missed for the surfaces it touches. A missed mandatory row is a finding.
 5. **Shape.** One concern, at most 400 changed lines, dependencies named and not circular, risk paths labelled `risk-path`.
 
