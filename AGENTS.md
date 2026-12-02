@@ -31,7 +31,7 @@ This is the single rules file. `CLAUDE.md` and `.gemini/settings.json` only poin
 - One issue is one concern and is closed by one PR. Aim for at most 1000 changed lines; the hard limit is 2000 (generated code excluded).
 - The branch is always `issue-<n>`. The PR title is the issue title (Conventional Commits, ST-22). The PR body starts with `Closes #<n>`.
 - Tests first: a RED commit (`test(...)`), then GREEN commits. RED and GREEN are written by different workers.
-- **RED scope (owner decision Q42, 2 Dec 2026):** test files, plus type declarations and stub function bodies that throw `notImplemented()` under `src/`, but only in files the approved plan lists for RED, each with a 5W1H line. RED adds no real logic. GREEN replaces every stub. A check fails the merge if any `notImplemented()` remains in `packages/*/src` (#703; until it lands, stubs throw `new Error('not implemented')` and code review searches for them). The frozen-path rule below still covers test files only.
+- **RED scope (owner decisions Q42 and Q43, 2 Dec 2026):** test files, plus type declarations and stub function bodies that throw `notImplemented()` under `src/` or in `tools/scripts/*.ts`, but only in files the approved plan lists for RED, each with a 5W1H line. RED adds no real logic. GREEN replaces every stub. A check fails the merge if any `notImplemented()` remains in `packages/*/src` or `tools/scripts` (#703; until it lands, stubs throw `new Error('not implemented')` and code review searches for them). The frozen-path rule below still covers test files only.
 - **GREEN scope:** any non-frozen path, including `tools/scripts/**`, root configs, `package.json` scripts, `packages/*/rslib.config.ts` and `project.json`, but only files listed in the approved plan's per-file list, each with its 5W1H block. A file not in the list needs a `QUESTION` first (section 6). Risk-path files (section 8) still get the `risk-path` label, and the owner merges.
 - **GREEN never edits frozen paths**: `test/`, `fixtures/`, `__snapshots__/`, `*.spec.ts`, `*.feature.md`, `tools/lint-fixtures/`. CI fails the PR when a frozen path differs from the RED commit. A wrong test is a `red-dispute` (section 6), never an edit.
 - Each worker runs in its own git worktree. Never use `git stash`, `git reset`, `git commit --amend`, `git add -A` or a force push. Stage explicit paths and fix mistakes with a new commit.
@@ -84,7 +84,7 @@ After two review rounds without an `APPROVED` verdict, the reviewer adds `needs-
 
 ## Code Review Rules
 
-(Codex reads this heading by name.) Follow section 7. Report every finding against a G8 row or an acceptance criterion of the issue. Give each finding as `path:line`, the row id, and a 5W1H fix. Check first: clean room, frozen paths untouched by GREEN, no `notImplemented()` stub left in `packages/*/src` (Q42), the 2000-line hard limit (aim for at most 1000), one concern only.
+(Codex reads this heading by name.) Follow section 7. Report every finding against a G8 row or an acceptance criterion of the issue. Give each finding as `path:line`, the row id, and a 5W1H fix. Check first: clean room, frozen paths untouched by GREEN, no `notImplemented()` stub left in `packages/*/src` or `tools/scripts` (Q42, Q43), the 2000-line hard limit (aim for at most 1000), one concern only.
 
 ## 8. Risk paths
 
