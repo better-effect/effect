@@ -33,6 +33,11 @@ The verdict comment and the `review/verdict` status exist for the current head s
 ## Handoff
 
 - `APPROVED`, no `risk-path`: `gh pr merge <pr> -R $R --squash --auto`, move `stage:code-review` → `stage:merge`. If the queue later ejects the PR, move the issue back to `stage:green` with the comment `QUEUE EJECTED <failing job>`.
+  **Until the merge queue exists (S-3, #668)** `--auto` cannot work, because `main` has no queue. Use the S-3 fallback from `docs/agent-guide/prerequisites.md` instead, and never `owner-merge`:
+  1. Check that the head sha has `review/verdict` success and green CI.
+  2. In a fresh worktree on the PR head, merge `origin/main` into it locally (do not push that merge), then run the full `pnpm check` uncached.
+  3. If it passes: `gh pr merge <pr> -R $R --squash --match-head-commit <head sha>`, and comment `MERGED (S-3 fallback) sha=<head sha>`.
+  4. If it fails, or `gh` reports a conflict: move the issue back to `stage:green` with the comment `MERGE CHECK FAILED <failing target>` or `MERGE CONFLICT`.
 - `APPROVED`, but the AI team may not merge it on its own (a `risk-path` PR, or any PR the rules forbid agents to merge): do not enqueue. The owner merges it by hand. When it is ready to merge, add the label `owner-merge` (`gh pr edit <pr> -R $R --add-label owner-merge`), comment `READY FOR OWNER MERGE sha=<head sha>`, and move the issue to `stage:merge`. Ready means: approved at the current head, not a draft, and checks green, or failing only with known failures the owner accepted. The label shows the owner exactly which PRs wait for his manual merge. A PR that agents may merge themselves never gets it. The label is removed when a new commit lands (see "Pick and claim").
 - `CHANGES_REQUESTED`, round 1: move back to `stage:green`.
 - `CHANGES_REQUESTED`, round 2: add `needs-human`.
