@@ -26,6 +26,10 @@ Claim: if the branch `issue-<n>` does not exist, create it through the claim com
 7. Push. First round: open the draft PR — title = issue title, body = `Closes #<n>`, the failing test names, the gate results.
 8. For a `red-dispute`: read GREEN's 5W1H. If the test is wrong, fix it in a new RED commit and say so on the issue. If the test is right, answer with the acceptance criterion that requires it. Remove `red-dispute` in both cases.
 
+## No work
+
+Follow the worker loop in the runbooks README and `docs/process.md`, section "Worker loop and liveness" (Q47). Start every pass with `git fetch origin`. When nothing can be picked: hold no claim, `sleep 180`, fetch, pick again. After 30 minutes in a row with no work, end your turn with `IDLE red <worker id> since <UTC time>`.
+
 ## Done
 
 The spec compiles and fails for the right reason, every acceptance criterion has a case, the commit holds test files, plus type declarations and stubs in plan-listed `src` or `tools/scripts/*.ts` files only, the draft PR is open.

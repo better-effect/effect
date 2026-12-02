@@ -20,6 +20,10 @@ Pick as in the runbooks README. Claim `claim/code-review-<n>`. The round is the 
 6. Write each finding as a PR review comment on its line: the G8 row or criterion, and a 5W1H fix the author can apply without guessing. Submit the review as a comment review (not "approve"; one account cannot approve its own PR).
 7. Post the verdict comment (`stage=code-review`, `sha=<head sha>`) and set the commit status `review/verdict` on the head sha: `success` for `APPROVED`, `failure` otherwise. Command in `docs/process.md`.
 
+## No work
+
+Follow the worker loop in the runbooks README and `docs/process.md`, section "Worker loop and liveness" (Q47). Start every pass with `git fetch origin`. When nothing can be picked: hold no claim, `sleep 180`, fetch, pick again. After 30 minutes in a row with no work, end your turn with `IDLE code-review <worker id> since <UTC time>`.
+
 ## Done
 
 The verdict comment and the `review/verdict` status exist for the current head sha, and every finding has a 5W1H fix.

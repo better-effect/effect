@@ -70,6 +70,30 @@ All agents may share one GitHub account, so an assignee or a comment cannot be a
 - Release: the worker deletes its claim ref at handoff, when blocked, and when it stops. The work branch is deleted by GitHub after the merge.
 - Stale claims: the supervisor deletes a claim ref whose lease has expired, and posts `RELEASED stage=<stage> worker=<id> reason=lease-expired`. The next worker continues on `issue-<n>`. A claim freed twice on the same issue and stage gets `needs-human`.
 
+## Worker loop and liveness
+
+Owner decision Q47 (2 Dec 2026).
+
+**Worker loop.** A worker never ends just because one pass found no work.
+
+1. Every pass starts from a fresh `git fetch origin` (a worktree on `origin/main`) and then checks the queue: the worker's earlier issues first, then new ones.
+2. If the pass finds work, the worker claims and does it. The next pass starts again at step 1.
+3. If the pass finds no work, the worker waits 3 minutes (`sleep 180` in the shell), then goes back to step 1.
+4. After 30 minutes in a row with no work, the worker ends its turn with the line `IDLE <activity> <worker-id> since <UTC time>`, the time the idle period began. The thread stays idle and resumable; nobody stops or archives it. The supervisor wakes it when its stage has work.
+
+A worker that is waiting holds no claim. It releases its claim at handoff, when blocked and when it stops, as before. Claims keep their 60-minute lease (section "Claiming").
+
+**Liveness.** The supervisor checks every worker thread on every pass:
+
+| Thread state                                             | Meaning | Supervisor action                                                                |
+| -------------------------------------------------------- | ------- | -------------------------------------------------------------------------------- |
+| running, last activity 15 minutes ago or less            | alive   | none                                                                             |
+| running, last activity more than 15 minutes ago          | stuck   | interrupt it, restart it with fresh context, free its claims whose lease expired |
+| completed, last message has an `IDLE` line               | idle    | wake it (fresh context) when its stage has pickable work                         |
+| failed, interrupted, or completed without an `IDLE` line | dead    | free its claims, restart it with fresh context                                   |
+
+"Restart with fresh context" means a new turn that gets only the worker brief (`supervisor.md`, step 5), not the earlier conversation.
+
 ## Pipeline per issue
 
 One issue runs through these steps. Each author step is followed by a review from another vendor.

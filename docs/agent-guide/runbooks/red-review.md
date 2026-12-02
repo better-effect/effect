@@ -19,6 +19,10 @@ Pick as in the runbooks README. Claim `claim/red-review-<n>`. The round is the n
 5. **Rules.** Clean room (run `node tools/scripts/clean-room-check.ts`), G8 rows of the issue for test code, whole files, not only the diff.
 6. Write findings with `path:line`, the criterion or row, and a 5W1H fix.
 
+## No work
+
+Follow the worker loop in the runbooks README and `docs/process.md`, section "Worker loop and liveness" (Q47). Start every pass with `git fetch origin`. When nothing can be picked: hold no claim, `sleep 180`, fetch, pick again. After 30 minutes in a row with no work, end your turn with `IDLE red-review <worker id> since <UTC time>`.
+
 ## Done
 
 One verdict comment on the PR with `stage=red-review` and `sha=<RED commit>`.
