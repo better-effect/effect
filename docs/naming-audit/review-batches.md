@@ -470,14 +470,14 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 420 | ai/McpSchema | `ElicitationDeclined` | = | keep | same name and meaning |
 | 421 | ai/McpSchema | `McpReverseOperationUnsupported` | `McpUnavailable { code: 'CAPABILITY_NOT_SUPPORTED' }` from `elicit` (spec) | unclear | spec folds it into `McpFailure` |
 | 422 | ai/McpSchema | `McpReverseOperationError` | `toMcpFailure(cause)` → `McpFailure` | keep | server-to-client requests fail the same ways as client calls, so one classifier … |
-| 423 | ai/McpServer | `registerToolkit` | `mcpTool(op, { deps, failures })` per tool, SDK `registerTool` | unclear | registration stays the SDK's (DL-05) |
-| 424 | ai/Tool | `Tool` | AI SDK `Tool`, built by `opTool(…)` | keep | own Tool interface replaced by the AI SDK's `Tool` type (same name) |
+| 423 | ai/McpServer | `registerToolkit` | `toMcpTool(op, { deps, failures })` per tool, SDK `registerTool` | rename to toMcpTool (decided Q72) | registration stays the SDK's (DL-05) |
+| 424 | ai/Tool | `Tool` | AI SDK `Tool`, built by `toTool(…)` | keep `Tool`, built by toTool (decided Q72) | own Tool interface replaced by the AI SDK's `Tool` type (same name) |
 | 425 | ai/Tool | `Failure` | `ErrorOf<ReturnType<typeof op>>` | keep | a tool's failure type is its op's |
 | 426 | ai/Tool | `Handler` | plain `(input) => Op<A, E, R>` | keep | no named handler type: a function returning an op |
-| 427 | ai/Tool | `make` | `opTool(config, { deps, failures })` | unclear | `make` → named factory |
+| 427 | ai/Tool | `make` | `toTool(config, { deps, failures })` | rename to toTool (decided Q72) | owner Q72: the `to` prefix marks a conversion, as in `toAiFailure` / … |
 | 428 | ai/WorkloadIdentity | `make` | `workloadToken(…)` on `lazy()` (AI recipe package) | keep | factory named for what it returns, a refreshed access token (PC-103, C1 … |
 | 429 | ai/index | `McpClientError` | `McpFailure` + `toMcpFailure(cause)` | keep | wrapper module becomes the flat union plus one classifier |
-| 430 | ai/index | `Tool` | `opTool(…)` | unclear | module becomes one factory |
+| 430 | ai/index | `Tool` | `toTool(…)` | rename to toTool (decided Q72) | module becomes one converter |
 | 431 | ai/index | `WorkloadIdentity` | `workloadToken(…)` on `lazy()` (AI recipe package) | keep | factory named for what it returns, a refreshed access token (PC-103, C1 … |
 | 432 | chat/ChatAdapter | `retrySafe` | `retry(send, { times, policy })` (`@better-effect/schedule`) | keep | ready-made helper becomes `retry` with options |
 | 433 | chat/ChatInteraction | `decodeValue` | `decode(Value)(input)` (`@better-effect/schema`) | keep | typed `ParseError` failure instead of an optional value |

@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-57 rows: keep 33, keep (decided by the owner) 0, revert-candidate 1, revert (decided by the owner) 12, other owner decision 7, unclear 4. Kinds: same-name 5, rename 11, shape-change 28, merged 11, split 2.
+57 rows: keep 32, keep (decided by the owner) 0, revert-candidate 1, revert (decided by the owner) 12, other owner decision 11, unclear 1. Kinds: same-name 5, rename 11, shape-change 28, merged 11, split 2.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -115,16 +115,16 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AI-046 | [`McpServer.registerToolkit`](../migration/exports/effect/ai/McpServer.md#registerToolkit) | `mcpTool(op, { deps, failures })` per tool, SDK `registerTool` | shape-change |  | registration stays the SDK's (DL-05); the recipe only builds the callback; `mcpTool` is still an open working name | N-C07-06, DL-05, CC-08 | _unclear_ | owner: confirm `mcpTool` (CC-08 rule 7 lists it as an open working name) |
+| AI-046 | [`McpServer.registerToolkit`](../migration/exports/effect/ai/McpServer.md#registerToolkit) | `toMcpTool(op, { deps, failures })` per tool, SDK `registerTool` | shape-change | 4 | registration stays the SDK's (DL-05); owner Q72: the `to` prefix marks a conversion, as in `toAiFailure` / `toMcpFailure`; bare `tool` would clash with the AI SDK `tool()` | N-C07-06, DL-05, CC-08, Q72 | **rename to toMcpTool (decided Q72)** | rename to `toMcpTool`, no alias (Q23); related types proposed in [#722](https://github.com/better-effect/effect/issues/722) |
 
 ## effect/ai/Tool
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AI-047 | [`Tool.Tool`](../migration/exports/effect/ai/Tool.md#Tool) | AI SDK `Tool`, built by `opTool(…)` | shape-change | 2 | own Tool interface replaced by the AI SDK's `Tool` type (same name) | N-C07-04, DL-05 | keep |  |
+| AI-047 | [`Tool.Tool`](../migration/exports/effect/ai/Tool.md#Tool) | AI SDK `Tool`, built by `toTool(…)` | shape-change | 2 | own Tool interface replaced by the AI SDK's `Tool` type (same name) | N-C07-04, DL-05, Q72 | **keep `Tool`, built by toTool (decided Q72)** | factory renamed to `toTool`; follow-up [#722](https://github.com/better-effect/effect/issues/722) |
 | AI-048 | [`Tool.Failure`](../migration/exports/effect/ai/Tool.md#Failure) | `ErrorOf<ReturnType<typeof op>>` | shape-change | 4 | a tool's failure type is its op's; `ErrorOf` avoids the global `Error` name | N-C08-03 | keep |  |
 | AI-049 | [`Tool.Handler`](../migration/exports/effect/ai/Tool.md#Handler) | plain `(input) => Op<A, E, R>` | shape-change | 4 | no named handler type: a function returning an op |  | keep |  |
-| AI-050 | [`Tool.make`](../migration/exports/effect/ai/Tool.md#make) | `opTool(config, { deps, failures })` | shape-change |  | `make` → named factory; bare noun `tool` would clash with the AI SDK's `tool()`; `opTool` is still an open working name | N-C07-04, CC-08, V-25, DL-58 | _unclear_ | owner: confirm `opTool` (CC-08 rule 7 / V-25 list it as open) |
+| AI-050 | [`Tool.make`](../migration/exports/effect/ai/Tool.md#make) | `toTool(config, { deps, failures })` | shape-change | 4 | owner Q72: the `to` prefix marks a conversion, as in `toAiFailure` / `toMcpFailure`; bare `tool` would clash with the AI SDK `tool()` | N-C07-04, CC-08, V-25, DL-58, Q72 | **rename to toTool (decided Q72)** | rename to `toTool`, no alias (Q23); related types proposed in [#722](https://github.com/better-effect/effect/issues/722) |
 
 ## effect/ai/WorkloadIdentity
 
@@ -137,7 +137,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | AI-052 | [`index.McpClientError`](../migration/exports/effect/ai/index.md#McpClientError) | `McpFailure` + `toMcpFailure(cause)` | shape-change | 4 | wrapper module becomes the flat union plus one classifier | N-C07-06 | keep |  |
-| AI-053 | [`index.Tool`](../migration/exports/effect/ai/index.md#Tool) | `opTool(…)` | shape-change |  | module becomes one factory; name open as in `Tool.make` | N-C07-04, CC-08 | _unclear_ | owner: confirm `opTool` (CC-08 rule 7 / V-25) |
+| AI-053 | [`index.Tool`](../migration/exports/effect/ai/index.md#Tool) | `toTool(…)` | shape-change | 4 | module becomes one converter; owner Q72: the `to` prefix marks a conversion, as in `toAiFailure` / `toMcpFailure`; bare `tool` would clash with the AI SDK `tool()` | N-C07-04, CC-08, Q72 | **rename to toTool (decided Q72)** | rename to `toTool`, no alias (Q23); related types proposed in [#722](https://github.com/better-effect/effect/issues/722) |
 | AI-054 | [`index.WorkloadIdentity`](../migration/exports/effect/ai/index.md#WorkloadIdentity) | `workloadToken(…)` on `lazy()` (AI recipe package) | shape-change | 4 | factory named for what it returns, a refreshed access token (PC-103, C1 bare noun); `make`/module shape gone | DL-117, RP-24, DL-58, PC-103 | keep |  |
 
 ## effect/chat/ChatAdapter
