@@ -41,7 +41,8 @@ This is the single rules file. `CLAUDE.md` and `.gemini/settings.json` only poin
 - **GREEN never edits frozen paths**: `test/`, `fixtures/`, `__snapshots__/`, `*.spec.ts`, `*.feature.md`, `tools/lint-fixtures/`. CI fails the PR when a frozen path differs from the RED commit. A wrong test is a `red-dispute` (section 6), never an edit.
 - **Test repair (owner decision Q75, 2 Dec 2026, a standing rule):** when the bug itself is inside a frozen path (a spec, a test helper or a fixture, for example under `tools/scripts/test/**` or `packages/*/test/**`), RED fixes it alone. RED commit 1 adds a failing case that shows the bug (CI is red on purpose); RED commit 2 fixes it. If no test can reproduce the bug (for example runner speed), there is one RED commit and the plan names the evidence. GREEN changes no file. RED review reviews as usual and sets `RED-SHA` to the last RED commit. Not risk-path by default.
 - Each worker runs in its own git worktree. Never use `git stash`, `git reset`, `git commit --amend`, `git add -A` or a force push. Stage explicit paths and fix mistakes with a new commit.
-- Versions stay `0.1.0`. Never bump a version.
+- Versions stay at 0.1 with an `alpha` prerelease tag (`0.1.0-alpha.N`, Changesets prerelease mode) until parity with Effect. Only the release process changes a version; never bump one by hand.
+- **Breaking changes are allowed ([owner decision Q102, 3 Dec 2026](https://github.com/better-effect/effect/issues/472#issuecomment-7362142060), DL-180).** There are no consumers yet, so a change may break existing callers. Add no compatibility overloads, shims or aliases, and ask no owner question about a break. Still write a changeset when an API report changes (DL-173). Migration notes are optional until the first non-alpha release.
 
 ## 4. Claiming work
 
