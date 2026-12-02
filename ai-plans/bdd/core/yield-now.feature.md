@@ -19,7 +19,7 @@ Feature: core/yield-now
   Scenario: on the fallback path a queued timer runs before the call resumes
     Given the fallback path and a callback queued with `setTimeout(callback, 0)`
     When `await yieldNow()` resumes
-    Then the callback has already run, and the call started exactly one timer, with delay 0
+    Then the callback has already run, and the synchronous part of the call started exactly one timer, with delay 0
 
   Scenario: a CPU loop that awaits yieldNow lets a queued timer run before it ends
     Given the fallback path and a callback queued before a loop that awaits `yieldNow()` every 10000 of 100000 iterations
@@ -28,12 +28,12 @@ Feature: core/yield-now
   Scenario: on the platform path the platform yield is used and awaited
     Given the platform path with a `yield` that returns a promise the test holds
     When `yieldNow()` is called and a full macrotask passes
-    Then `yield` was called once on the installed scheduler, no timer was started, and the call is still pending
+    Then `yield` was called once on the installed scheduler, the synchronous part of the call started no timer, and the call has neither resolved nor rejected
     And after the held promise is resolved, the call resolves to `undefined`
 
   Scenario Outline: a scheduler of the wrong shape falls back to the timer
     Given the platform path with the scheduler value <shape>
-    Then `await yieldNow()` does not throw, starts exactly one timer with delay 0, and resolves to `undefined`
+    Then `await yieldNow()` does not throw, its synchronous part starts exactly one timer with delay 0, and it resolves to `undefined`
     Examples: `{ wait() {} }` (as on Workers), `{ yield: 1 }` and `null`
 
   Scenario: a rejection of the platform yield passes through unchanged
