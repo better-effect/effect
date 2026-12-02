@@ -1,8 +1,8 @@
 /*
-Feature: Lint rules renamed by DL-95 keep a deprecated alias, and the severities are pinned
+Feature: Lint rules renamed by DL-95 answer only to their new ids (owner decision Q23), and the severities are pinned
   As a user with a lint config that names the old rule ids
-  I want each renamed rule to answer to its new id, and the old id to keep working while it warns
-  So that a rename never silently turns a rule off, and the repository itself speaks only the new ids
+  I want each renamed rule to answer to its new id, and the old id to be no rule at all
+  So that before v1 a rename is just a rename, and the repository itself speaks only the new ids
 
   Background:
     Given the five DL-95 renames, old id to new id:
@@ -12,7 +12,7 @@ Feature: Lint rules renamed by DL-95 keep a deprecated alias, and the severities
       | no-tag-class-mismatch       | no-name-class-mismatch    |
       | airlock-transient-safe      | no-unsafe-transient       |
       | consistent-dep-names        | no-conflicting-dep-names  |
-    And the sixth pair, `no-throw-failure` to `no-throw-in-op` (DL-122), has no alias since owner decision Q23
+    And no old id has an alias since owner decision Q23, including the sixth pair, `no-throw-failure` to `no-throw-in-op` (DL-122)
     And the first four are built plugin rules; the fifth is a backlog row whose finding comes from `better-effect check`
 
   @DL-95 @Q-LT-23 @Q-LT-31 @Q-LT-25
@@ -30,30 +30,22 @@ Feature: Lint rules renamed by DL-95 keep a deprecated alias, and the severities
     And `no-nonexhaustive-switch` is a warning in recommended and an error in strict and migrate-from-effect
     And the internal preset holds the four new ids at error
 
-  @DL-95 @DL-66 @Q23
-  Scenario: [RN-03] every old built DL-95 id is kept as a deprecated alias in the plugin
+  @DL-95 @Q23
+  Scenario: [RN-03] no old id is a rule of the plugin
     When the plugin object is read
-    Then `RULE_ALIASES` maps exactly the four old built DL-95 ids to their new ids
-    And each of those old ids is in `plugin.rules`, its meta says `deprecated: true` and `replacedBy` is the one full new id `@better-effect/<new id>`
-    And no new id is marked deprecated
-    And `consistent-dep-names` is not an alias, because it was never a registered rule
-    And `no-throw-failure` is not in `plugin.rules`
+    Then none of the five old ids of the Background is in `plugin.rules`, nor `no-throw-failure`, nor `no-empty-catch`
 
-  @DL-95 @DL-66
-  Scenario: [RN-04] an alias warns once per file that its id is renamed
-    Given a source file with nothing wrong in it
-    When it is linted with the old id enabled
-    Then there is exactly one report, with message id `renamedRule`
-    And its text names the old id, the new id and says to rename the config entry
-    And linting the same file with the new id enabled gives no report
+  @Q23
+  Scenario: [RN-04] no source file keeps the alias kit
+    Given every TypeScript file under `src` of the package
+    Then none of them holds the names `aliasRule`, `RENAMED_RULE_MESSAGE_ID` or `RULE_ALIASES`
+    And the files `src/kit/alias-rule.ts` and `src/kit/rule-aliases.ts` do not exist
 
-  @DL-95 @DL-66
-  Scenario: [RN-05] an alias still finds what the new rule finds
-    Given a source file in which two failure classes carry the same name
-    When it is linted with the old id `unique-tag` enabled
-    Then the reports are one `renamedRule` and one `duplicateTag`
-    And linting the same file with the new id `no-duplicate-error-name` gives only the `duplicateTag` report
-    And an alias with several findings still gives one `renamedRule` per file
+  @Q23
+  Scenario: [RN-05] exceptional: a config that names an old built id finds no rule
+    Given a flat config that registers the plugin under `@better-effect` and turns one of the four old built ids on at error
+    When ESLint lints the source `export const a = 1;` with it, without a file name
+    Then ESLint fails because it cannot find a rule of that name in the plugin, for each of the four old built ids
 
   @DL-95
   Scenario: [RN-06] the repository configs name only the new ids
@@ -74,27 +66,25 @@ Feature: Lint rules renamed by DL-95 keep a deprecated alias, and the severities
 
 Unit tests are generated from this BDD description.
 */
-import { readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, it } from '@rstest/core';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import type { ESLint } from 'eslint';
-import tseslint from 'typescript-eslint';
 import { CATALOGUE } from '../src/catalogue.ts';
 import { CHECK_DEFAULTS } from '../src/check-defaults.ts';
-import { RULE_ALIASES } from '../src/kit/rule-aliases.ts';
-import { resetRegistries } from '../src/kit/program-registry.ts';
 import { PLUGIN_PREFIX, plugin, presets } from '../src/presets.ts';
 import { rules } from '../src/rules/index.ts';
 
-/** DL-95 renames of built rules; each old id is still a deprecated alias. */
-const ALIASED_RENAMES: ReadonlyArray<readonly [string, string]> = [
+const SOURCE_ROOT = path.resolve(import.meta.dirname, '../src');
+const ALIAS_KIT_NAMES: readonly string[] = ['aliasRule', 'RENAMED_RULE_MESSAGE_ID', 'RULE_ALIASES'];
+
+/** DL-95 and DL-122 renames of built rules. */
+const BUILT_RENAMES: ReadonlyArray<readonly [string, string]> = [
   ['unique-tag', 'no-duplicate-error-name'],
   ['no-nonexhaustive-tag-switch', 'no-nonexhaustive-switch'],
   ['no-tag-class-mismatch', 'no-name-class-mismatch'],
   ['airlock-transient-safe', 'no-unsafe-transient'],
-];
-const BUILT_RENAMES: ReadonlyArray<readonly [string, string]> = [
-  ...ALIASED_RENAMES,
   ['no-throw-failure', 'no-throw-in-op'],
 ];
 const ALL_RENAMES: ReadonlyArray<readonly [string, string]> = [
@@ -141,106 +131,46 @@ describe('DL-95 rule renames', () => {
   });
 });
 
-interface AliasMeta {
-  readonly deprecated?: boolean;
-  readonly replacedBy?: readonly string[];
-}
-
-function metaOf(id: string): AliasMeta {
-  const meta: unknown = plugin.rules[id]?.meta;
-  return typeof meta === 'object' && meta !== null ? { ...meta } : {};
-}
-
-describe('DL-95 deprecated aliases', () => {
-  it('[RN-03] RULE_ALIASES maps exactly the four old built DL-95 ids to their new ids', () => {
-    expect(RULE_ALIASES).toEqual(Object.fromEntries(ALIASED_RENAMES));
+describe('Q23 no aliases for renamed rules', () => {
+  // @DL-95 @Q23
+  it('[RN-03] no old id is a rule of the plugin', () => {
+    for (const oldId of [...ALL_RENAMES.map(([id]) => id), 'no-empty-catch']) {
+      expect(Object.keys(plugin.rules)).not.toContain(oldId);
+    }
   });
 
-  it('[RN-03] no-throw-failure is not in plugin.rules (Q23)', () => {
-    expect(Object.keys(plugin.rules)).not.toContain('no-throw-failure');
-  });
-
-  for (const [oldId, newId] of ALIASED_RENAMES) {
-    it(`[RN-03] ${oldId} is a deprecated alias of ${newId} in the plugin`, () => {
-      expect(Object.keys(plugin.rules)).toContain(oldId);
-      expect(metaOf(oldId).deprecated).toBe(true);
-      expect(metaOf(oldId).replacedBy).toEqual([full(newId)]);
-      expect(metaOf(newId).deprecated).not.toBe(true);
+  // @Q23
+  it('[RN-04] no source file keeps the alias kit', () => {
+    const files = readdirSync(SOURCE_ROOT, { recursive: true, encoding: 'utf8' }).filter((file) =>
+      file.endsWith('.ts'),
+    );
+    expect(files).toContain('presets.ts');
+    const holders = files.filter((file) => {
+      const text = readFileSync(path.join(SOURCE_ROOT, file), 'utf8');
+      return ALIAS_KIT_NAMES.some((name) => text.includes(name));
     });
-  }
-
-  it('[RN-03] consistent-dep-names is not an alias', () => {
-    expect(Object.keys(RULE_ALIASES)).not.toContain('consistent-dep-names');
-    expect(Object.keys(plugin.rules)).not.toContain('consistent-dep-names');
-  });
-});
-
-function lint(code: string, ruleId: string, file: string): readonly string[] {
-  const linter = new Linter({ cwd: process.cwd() });
-  const config: Linter.Config[] = [
-    {
-      files: ['**/*.ts'],
-      languageOptions: { parser: tseslint.parser },
-      plugins: { be: plugin as unknown as ESLint.Plugin },
-      rules: { [`be/${ruleId}`]: 'warn' },
-    },
-  ];
-  return linter.verify(code, config, { filename: file }).map((m) => m.messageId ?? m.message);
-}
-
-const CLEAN = [
-  "import { Tagged } from '@better-effect/core';",
-  "export class Gone extends Tagged('Gone')<{}> {}",
-  '',
-].join('\n');
-const TWICE = [
-  "import { Tagged } from '@better-effect/core';",
-  "export class A extends Tagged('Same')<{}> {}",
-  "export class B extends Tagged('Same')<{}> {}",
-  '',
-].join('\n');
-const THRICE = `${TWICE}export class C extends Tagged('Same')<{}> {}\n`;
-
-describe('DL-95 alias behaviour', () => {
-  beforeEach(() => {
-    resetRegistries();
+    expect(holders).toEqual([]);
+    expect(existsSync(path.join(SOURCE_ROOT, 'kit', 'alias-rule.ts'))).toBe(false);
+    expect(existsSync(path.join(SOURCE_ROOT, 'kit', 'rule-aliases.ts'))).toBe(false);
   });
 
-  it('[RN-04] an alias gives one renamedRule report on a clean file, the new id none', () => {
-    expect(lint(CLEAN, 'unique-tag', 'src/clean.ts')).toEqual(['renamedRule']);
-    expect(lint(CLEAN, 'no-duplicate-error-name', 'src/clean-new.ts')).toEqual([]);
-  });
-
-  it('[RN-04] the renamedRule text names the old id, the new id and the config entry', () => {
-    const linter = new Linter({ cwd: process.cwd() });
-    const config: Linter.Config[] = [
-      {
-        files: ['**/*.ts'],
-        languageOptions: { parser: tseslint.parser },
-        plugins: { be: plugin as unknown as ESLint.Plugin },
-        rules: { 'be/airlock-transient-safe': 'warn' },
-      },
-    ];
-    const [message] = linter.verify(CLEAN, config, { filename: 'src/text.ts' });
-    expect(message?.messageId).toBe('renamedRule');
-    expect(message?.message).toContain('airlock-transient-safe');
-    expect(message?.message).toContain('no-unsafe-transient');
-    expect(message?.message).toContain('config');
-  });
-
-  it('[RN-05] an alias reports renamedRule plus what the new rule finds; the new id only the finding', () => {
-    expect([...lint(TWICE, 'unique-tag', 'src/two-old.ts')].sort()).toEqual([
-      'duplicateTag',
-      'renamedRule',
-    ]);
-    resetRegistries();
-    expect(lint(TWICE, 'no-duplicate-error-name', 'src/two-new.ts')).toEqual(['duplicateTag']);
-  });
-
-  it('[RN-05] an alias with several findings still gives one renamedRule per file', () => {
-    const reports = lint(THRICE, 'unique-tag', 'src/three-old.ts');
-    expect(reports.filter((id) => id === 'renamedRule')).toHaveLength(1);
-    expect(reports.filter((id) => id === 'duplicateTag')).toHaveLength(2);
+  // @Q23
+  it('[RN-05] exceptional: a config that names an old built id finds no rule', () => {
+    const dl95Ids = BUILT_RENAMES.map(([id]) => id).filter((id) => id !== 'no-throw-failure');
+    expect(dl95Ids).toHaveLength(4);
+    for (const oldId of dl95Ids) {
+      const linter = new Linter({ cwd: process.cwd() });
+      const config: Linter.Config[] = [
+        {
+          plugins: { '@better-effect': plugin as unknown as ESLint.Plugin },
+          rules: { [`@better-effect/${oldId}`]: 'error' },
+        },
+      ];
+      // No file name: with one, the config matches no file and ESLint returns without throwing.
+      expect(() => linter.verify('export const a = 1;', config)).toThrow(
+        new RegExp(`Could not find "${oldId}"`),
+      );
+    }
   });
 });
 
