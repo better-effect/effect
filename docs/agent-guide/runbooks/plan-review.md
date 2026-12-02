@@ -16,7 +16,7 @@ Check, in this order, and stop collecting after ten findings:
 
 1. **Spec match.** Every statement in What, Why and the criteria agrees with the `docs/architecture` sections and `DL-<n>` rows it cites. Read them; do not trust the citation.
 2. **Criteria.** Given/When/Then, testable, cover valid, invalid and exceptional paths, include unchanged callers.
-3. **File list.** Complete for the criteria; the plan lists every file with a full 5W1H block, including non-`src` files (`tools/scripts/**`, root configs, `package.json`, `project.json`, `.github/**`, docs); RED files and GREEN files are separate; nothing under `docs/architecture/**`.
+3. **File list.** Complete for the criteria; the plan lists every file with a full 5W1H block, including non-`src` files (`tools/scripts/**`, root configs, `package.json`, `project.json`, `.github/**`, docs); RED files and GREEN files are separate; nothing under `docs/architecture/**`. RED may list `src` files for type declarations and `notImplemented()` stubs, each with a 5W1H line (owner decision Q42, 2 Dec 2026); that is not a stage-boundary finding. A RED `src` entry that plans real logic is.
 4. **Standards.** Open G8 and look for rows the plan missed for the surfaces it touches. A missed mandatory row is a finding.
 5. **Shape.** One concern, aim for at most 1000 changed lines and never more than the hard limit of 2000 (generated code excluded; a split is needed only above 2000 or for a second concern), dependencies named and not circular, risk paths labelled `risk-path`.
 

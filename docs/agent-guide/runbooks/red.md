@@ -18,9 +18,9 @@ Claim: if the branch `issue-<n>` does not exist, create it through the claim com
 ## Steps
 
 1. Worktree for `issue-<n>` and set-up as in `docs/process.md`, section "Worktree and pull request flow".
-2. Read the plan. You may create and change only the RED files the plan lists.
+2. Read the plan. You may create and change only the RED files the plan lists. Under `src/` that means type declarations and stub function bodies that throw `notImplemented()`, each file with its 5W1H line in the plan, and no real logic (owner decision Q42, 2 Dec 2026).
 3. **BDD text.** Write `<module>.feature.md` in our own words from the acceptance criteria. Where the plan cites upstream behaviour, read the upstream tests for behaviour only (clean room: copy nothing). Tag every Scenario `@B-<id>`, `@upstream:<file>:<line>`, and `@D-xx` where a decision settles it. Cover valid, invalid and exceptional paths.
-4. **Failing spec.** `packages/<pkg>/test/<module>.spec.ts`: the header comment is the feature text verbatim plus the line `Unit tests are generated from this BDD description.`; one `it('[B-id] …')` per Scenario. Add `src` stubs with the final signatures from the plan that `throw new Error('not implemented')`, only so the spec compiles.
+4. **Failing spec.** `packages/<pkg>/test/<module>.spec.ts`: the header comment is the feature text verbatim plus the line `Unit tests are generated from this BDD description.`; one `it('[B-id] …')` per Scenario. Add the planned type declarations and `src` stubs with the final signatures from the plan that throw `notImplemented()` (until #703 lands: `throw new Error('not implemented')`), only so the spec compiles.
 5. Prove RED: `pnpm nx test <project>` fails, and it fails in your new cases because of the stubs, not because of a compile error or a broken import. `typecheck`, `lint` and `format-check` pass.
 6. Commit only the RED files: `test(<pkg>): <module> red`. One commit. On a later round add a new `test(...)` commit; never amend.
 7. Push. First round: open the draft PR — title = issue title, body = `Closes #<n>`, the failing test names, the gate results.
@@ -28,7 +28,7 @@ Claim: if the branch `issue-<n>` does not exist, create it through the claim com
 
 ## Done
 
-The spec compiles and fails for the right reason, every acceptance criterion has a case, the commit holds test files and stubs only, the draft PR is open.
+The spec compiles and fails for the right reason, every acceptance criterion has a case, the commit holds test files, plus type declarations and stubs in plan-listed `src` files only, the draft PR is open.
 
 ## Handoff
 

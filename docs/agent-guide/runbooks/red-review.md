@@ -15,7 +15,7 @@ Pick as in the runbooks README. Claim `claim/red-review-<n>`. The round is the n
 1. Check out `issue-<n>` in a worktree. Review the commit named in `RED READY`.
 2. **Coverage.** Each acceptance criterion has at least one case; valid, invalid and exceptional paths are present; nothing is tested that the issue does not ask for.
 3. **Honest failure.** Run the spec. Each new case fails because the stub throws, not through a typo, a wrong import or an assertion that can never pass. No case passes already.
-4. **Form.** Header equals the feature text; `[B-id]` tags match the Scenarios; stubs carry the planned signatures and no logic; only files from the plan's RED list changed.
+4. **Form.** Header equals the feature text; `[B-id]` tags match the Scenarios; stubs carry the planned signatures and no logic (a body only throws `notImplemented()`); type declarations under `src/` match the plan; only files from the plan's RED list changed. A `src` change in a RED-listed file is allowed by Q42 and is not a finding by itself; real logic in RED is.
 5. **Rules.** Clean room (run `node tools/scripts/clean-room-check.ts`), G8 rows of the issue for test code, whole files, not only the diff.
 6. Write findings with `path:line`, the criterion or row, and a 5W1H fix.
 
