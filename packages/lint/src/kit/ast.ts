@@ -20,9 +20,11 @@ export function isRecord(value: unknown): value is NodeRecord {
 }
 
 /** Name of an Identifier node, or undefined for anything else (a name that is not a string included). */
-export const identifierName: (node: unknown) => string | undefined = () => {
-  throw new Error('not implemented');
-};
+export function identifierName(node: unknown): string | undefined {
+  return isRecord(node) && node['type'] === 'Identifier' && typeof node['name'] === 'string'
+    ? node['name']
+    : undefined;
+}
 
 /** True for objects carrying a string `type`. */
 export function isNode(value: unknown): value is NodeRecord & { readonly type: string } {

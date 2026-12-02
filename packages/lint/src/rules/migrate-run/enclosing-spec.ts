@@ -1,9 +1,9 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { localNameOf } from '../../kit/core-ops.ts';
 import { isEmitted } from '../../kit/emitted-names.ts';
-import { callTypeArgs, identifierName } from '../migrate-services/edits.ts';
+import { specMemberEdits, typeArgsOf } from '../../kit/op-spec.ts';
 import { declarationOf } from './factory-deps.ts';
 import { enclosingFunction } from './run-sync.ts';
 import type { WrapperSpec } from './wrapper-spec.ts';
@@ -13,14 +13,6 @@ export interface Rewrite {
   readonly range: readonly [number, number];
   readonly text: string;
 }
-
-/** Type node kinds that bind more loosely than `&` (or `|`), so an appended operand needs parentheses around them. */
-const LOOSE_TYPES: ReadonlySet<string> = new Set([
-  'TSUnionType',
-  'TSConditionalType',
-  'TSFunctionType',
-  'TSConstructorType',
-]);
 
 /** The `op(...)` call (with or without a spec) whose body is `fn`, or undefined. */
 function opCallOf(fn: NodeRecord): NodeRecord | undefined {
@@ -35,50 +27,6 @@ function opCallOf(fn: NodeRecord): NodeRecord | undefined {
     isEmitted(identifierName(builder['callee']), 'op')
     ? builder
     : undefined;
-}
-
-/** The type of the spec member `name` (`errors` or `deps`) of a type literal, or undefined. */
-function memberType(literal: NodeRecord, name: string): NodeRecord | undefined {
-  for (const member of literal['members'] as readonly NodeRecord[]) {
-    const annotation = member['typeAnnotation'];
-    const type = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
-    if (identifierName(member['key']) === name && isRecord(type)) return type;
-  }
-  return undefined;
-}
-
-/** Edits that add `parts` to an existing member type, joined by `joiner`; parts it already holds are skipped. */
-function extendMember(
-  type: NodeRecord,
-  parts: readonly string[],
-  joiner: string,
-  code: SourceCode,
-): Rewrite[] {
-  const existing = code.getText(asNode(type));
-  const missing = parts.filter((part) => !existing.includes(part));
-  if (missing.length === 0) return [];
-  const [start, end] = rangeOf(type);
-  const tail = `${joiner}${missing.join(joiner)}`;
-  return LOOSE_TYPES.has(String(type['type']))
-    ? [
-        { range: [start, start], text: '(' },
-        { range: [end, end], text: `)${tail}` },
-      ]
-    : [{ range: [end, end], text: tail }];
-}
-
-/** Edits for one spec member: extend it when present, else declare it right after the opening brace. */
-function memberEdits(
-  literal: NodeRecord,
-  name: string,
-  parts: readonly string[],
-  code: SourceCode,
-): Rewrite[] {
-  const joiner = name === 'errors' ? ' | ' : ' & ';
-  const type = memberType(literal, name);
-  if (type !== undefined) return extendMember(type, parts, joiner, code);
-  const open = rangeOf(literal)[0] + 1;
-  return [{ range: [open, open], text: ` ${name}: ${parts.join(joiner)};` }];
 }
 
 /** True when every root is declared outside `fn` (or not in this file), so the spec of the op around `fn` can name it. */
@@ -129,7 +77,7 @@ export function enclosingSpecEdits(
 ): readonly Rewrite[] {
   const builder = enclosingOp(record, spec, code);
   if (builder === undefined) return [];
-  const [literal, ...rest] = callTypeArgs(builder);
+  const [literal, ...rest] = typeArgsOf(builder);
   if (literal === undefined) {
     const at = rangeOf(builder['callee'] as NodeRecord)[1];
     return [
@@ -138,7 +86,7 @@ export function enclosingSpecEdits(
   }
   if (literal['type'] !== 'TSTypeLiteral' || rest.length > 0) return [];
   return [
-    ...memberEdits(literal, 'deps', [spec.deps], code),
-    ...memberEdits(literal, 'errors', spec.errors, code),
+    ...specMemberEdits(literal, 'deps', [spec.deps], code),
+    ...specMemberEdits(literal, 'errors', spec.errors, code),
   ];
 }

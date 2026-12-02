@@ -1,7 +1,7 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, asRecord, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { descendantsOf, identifierName } from '../migrate-services/edits.ts';
+import { descendantsOf } from '../migrate-services/edits.ts';
 import type { Rewrite } from './enclosing-spec.ts';
 import { isFunctionNode } from '../../kit/core-ops.ts';
 import { enclosingFunction } from './run-sync.ts';

@@ -1,6 +1,6 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { isEmitted } from '../../kit/emitted-names.ts';
-import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, childNodes, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { withOpName } from '../../kit/op-naming.ts';
 
@@ -13,12 +13,6 @@ interface Edit {
 export interface RetryOnValueFix {
   readonly range: readonly [number, number];
   readonly text: string;
-}
-
-function identifierName(node: unknown): string | undefined {
-  return isRecord(node) && node['type'] === 'Identifier' && typeof node['name'] === 'string'
-    ? node['name']
-    : undefined;
 }
 
 function isCallOf(node: unknown, name: string): node is NodeRecord {
