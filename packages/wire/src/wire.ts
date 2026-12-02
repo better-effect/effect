@@ -26,8 +26,13 @@ export type Factories<D> = {
   readonly [K in keyof D]: (deps: D, context: FactoryContext) => FactoryResult<D[K], unknown>;
 };
 
-/** Any factory a map may hold; its first parameter says which keys it reads. */
-export type AnyFactory = (deps: never, context: FactoryContext) => unknown;
+/** What a factory map may hold under each key; the first parameter of a factory says which keys it reads. */
+export type FactoryRecord = {
+  readonly [key: string]: (deps: never, context: FactoryContext) => unknown;
+};
+
+/** The deps a factory declares as its first parameter. */
+export type InputOf<Fn> = Fn extends (deps: infer In, ...rest: never[]) => unknown ? In : never;
 
 /** The plain deps object that a factory map builds. */
 export type WiredDeps<F> = {
@@ -39,16 +44,37 @@ export type WireErrors<F> = {
   [K in keyof F]: F[K] extends (...args: never[]) => infer R ? ReturnedError<R> : never;
 }[keyof F];
 
-/** Compile-time check: a factory op may only need keys that the map provides. */
-export type CheckedFactories<F> = {
-  readonly [K in keyof F]: F[K] extends (...args: never[]) => infer R
+/** The keys whose declared input the built map does not satisfy: a dep is missing or has the wrong type. */
+export type BadInputs<F> = {
+  [K in keyof F]: WiredDeps<F> extends InputOf<F[K]> ? never : K;
+}[keyof F];
+
+// The keys whose factory returns an op that needs deps the map does not provide.
+type BadOpInputs<F> = {
+  [K in keyof F]: F[K] extends (...args: never[]) => infer R
     ? [R] extends [AnyOp]
       ? [WiredDeps<F>] extends [Deps<R>]
-        ? unknown
-        : `wire: a factory op needs deps the map does not provide: ${K & string}`
-      : unknown
-    : unknown;
-};
+        ? never
+        : K
+      : never
+    : never;
+}[keyof F];
+
+// Every key the compiler refuses. `background` is reserved for the wiring's own scope (DL-102).
+type WireProblems<F> = BadInputs<F> | BadOpInputs<F> | Extract<keyof F, 'background'>;
+
+/** What `wire` returns for a map it refuses; using it is a type error that names the bad keys `K`. */
+export interface WireInputError<K> {
+  readonly "wire: these factories read a missing dep, a dep of the wrong type, or the reserved key 'background'": K;
+}
+
+/** The result of `wire`: the wiring of a sound map, or a `WireInputError` that names the bad keys. */
+export type WireResult<F> = [WireProblems<F>] extends [never]
+  ? Wired<WiredDeps<F>, WireErrors<F>>
+  : WireInputError<
+      // The remapped keys make the compiler print every bad key instead of the alias `WireProblems`.
+      keyof { [K in keyof F as K extends WireProblems<F> ? K : never]: K }
+    >;
 
 export interface WireOptions {
   readonly signal?: AbortSignal;
@@ -256,10 +282,14 @@ function conclude(ctx: RunContext | undefined, final: Final): Result<unknown, un
   throw final.value;
 }
 
-export function wire<F extends Record<string, AnyFactory>>(
-  factories: F & CheckedFactories<F>,
+export function wire<const F extends FactoryRecord>(
+  factories: F,
   options?: WireOptions,
-): Wired<WiredDeps<F>, WireErrors<F>> {
+): WireResult<F>;
+export function wire(
+  factories: FactoryRecord,
+  options?: WireOptions,
+): Wired<Readonly<Record<string, unknown>>, unknown> {
   for (const factory of Object.values(factories)) {
     if (typeof factory !== 'function') throw new TypeError(INVALID_INPUT_MESSAGE);
   }
@@ -317,7 +347,7 @@ export function wire<F extends Record<string, AnyFactory>>(
   };
 
   return {
-    deps: deps as unknown as Wired<WiredDeps<F>, WireErrors<F>>['deps'],
+    deps: deps as unknown as Wired<Readonly<Record<string, unknown>>, unknown>['deps'],
     [Symbol.asyncDispose]: () => {
       const build = current;
       if (build === undefined) return disposing ?? Promise.all(lingering).then(() => undefined);
