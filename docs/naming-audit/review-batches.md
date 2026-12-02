@@ -454,9 +454,9 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 404 | ai/EmbeddingModel | `EmbeddingRequest` | `batch(loader, …)` (`@better-effect/cache`) | keep | request classes replaced by a DataLoader-style batched function for any op |
 | 405 | ai/EmbeddingModel | `EmbeddingModel` | `embed(values)` op | keep | service methods `embed`/`embedMany` become one `embed` over an array (one way per … |
 | 406 | ai/LanguageModel | `LanguageModel` | `deps: { model: LanguageModel }` (AI SDK type) | keep | service tag becomes a deps field |
-| 407 | ai/LanguageModel | `generateText` | `generate(options)` (merged with generateObject) | unclear | merge follows the SDK (structured output is an option), but the SDK … |
-| 408 | ai/LanguageModel | `generateObject` | `generate({ output })` (merged) | unclear | object output is an option of the one generate call |
-| 409 | ai/LanguageModel | `streamText` | `stream(options)` op returning `ReadableStream` | revert-candidate | no written reason |
+| 407 | ai/LanguageModel | `generateText` | = | revert to generateText / generateObject / streamText (decided Q70) | owner Q70: Effect's names, also the common JS (AI SDK) names |
+| 408 | ai/LanguageModel | `generateObject` | = | revert to generateText / generateObject / streamText (decided Q70) | owner Q70: Effect's names, also the common JS (AI SDK) names |
+| 409 | ai/LanguageModel | `streamText` | = | revert to generateText / generateObject / streamText (decided Q70) | owner Q70: Effect's names, also the common JS (AI SDK) names |
 | 410 | ai/McpClientError | `TransportError` | `McpUnavailable { code }` | keep | transport-level failures share one retry tag |
 | 411 | ai/McpClientError | `ProtocolError` | `McpProtocolError` | keep | Effect word kept |
 | 412 | ai/McpClientError | `HttpError` | `McpUnauthorized` (401/403) / `McpUnavailable` (other) | keep | split by reaction: auth failures are not retried, other HTTP failures are |

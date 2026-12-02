@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-57 rows: keep 33, keep (decided by the owner) 0, revert-candidate 2, revert (decided by the owner) 12, other owner decision 1, unclear 9. Kinds: same-name 2, rename 10, shape-change 28, merged 15, split 2.
+57 rows: keep 33, keep (decided by the owner) 0, revert-candidate 1, revert (decided by the owner) 12, other owner decision 4, unclear 7. Kinds: same-name 5, rename 9, shape-change 28, merged 13, split 2.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -84,9 +84,9 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | AI-029 | [`LanguageModel.LanguageModel`](../migration/exports/effect/ai/LanguageModel.md#LanguageModel) | `deps: { model: LanguageModel }` (AI SDK type) | shape-change | 2 | service tag becomes a deps field; type keeps `LanguageModel` | N-C07-02, CC-03 | keep |  |
-| AI-030 | [`LanguageModel.generateText`](../migration/exports/effect/ai/LanguageModel.md#generateText) | `generate(options)` (merged with generateObject) | merged |  | merge follows the SDK (structured output is an option), but the SDK itself kept `generateText` for both; only unwritten reason is not shadowing the SDK import | N-C07-02 | _unclear_ | owner: keep `generate` (avoids shadowing the AI SDK `generateText` in the same file; reason not written) or revert to `generateText`? |
-| AI-031 | [`LanguageModel.generateObject`](../migration/exports/effect/ai/LanguageModel.md#generateObject) | `generate({ output })` (merged) | merged |  | object output is an option of the one generate call; name question as `generateText` | N-C07-02 | _unclear_ | owner: keep `generate` (avoids shadowing the AI SDK `generateText` in the same file; reason not written) or revert to `generateText`? |
-| AI-032 | [`LanguageModel.streamText`](../migration/exports/effect/ai/LanguageModel.md#streamText) | `stream(options)` op returning `ReadableStream` | rename | 4 | no written reason; `stream` is also a noun (`@better-effect/stream`, `AiStream`), against CC-08 rule 1 (one word never noun and verb) | N-C07-05, CC-08, PC-103 | **revert-candidate** | use `streamText` |
+| AI-030 | [`LanguageModel.generateText`](../migration/exports/effect/ai/LanguageModel.md#generateText) | `generateText(options)` | same-name | 2 | owner Q70: Effect's names, also the common JS (AI SDK) names; the spec's merged `generate` splits back into `generateText` and `generateObject` | N-C07-02, Q70 | **revert to generateText / generateObject / streamText (decided Q70)** | rename `generate` / `stream` in `adapter-ai.d.ts`, no alias (Q23); follow-up [#720](https://github.com/better-effect/effect/issues/720) |
+| AI-031 | [`LanguageModel.generateObject`](../migration/exports/effect/ai/LanguageModel.md#generateObject) | `generateObject(…)` (separate op; shape open in #720) | same-name | 2 | owner Q70: Effect's names, also the common JS (AI SDK) names; a separate op, not a schema option of `generateText` | N-C07-02, Q70 | **revert to generateText / generateObject / streamText (decided Q70)** | rename `generate` / `stream` in `adapter-ai.d.ts`, no alias (Q23); follow-up [#720](https://github.com/better-effect/effect/issues/720) |
+| AI-032 | [`LanguageModel.streamText`](../migration/exports/effect/ai/LanguageModel.md#streamText) | `streamText(options)` op returning `ReadableStream` | same-name | 2 | owner Q70: Effect's names, also the common JS (AI SDK) names; avoids `stream`, which is also a noun (CC-08 rule 1) | N-C07-05, CC-08, PC-103, Q70 | **revert to generateText / generateObject / streamText (decided Q70)** | rename `generate` / `stream` in `adapter-ai.d.ts`, no alias (Q23); follow-up [#720](https://github.com/better-effect/effect/issues/720) |
 
 ## effect/ai/McpClientError
 

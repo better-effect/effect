@@ -37,6 +37,7 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | Q67 | 2026-12-02 | Effect's `FiberMap.remove` becomes `TaskMap.delete(key, reason?)`, named like `Map.prototype.delete`. It aborts the signal of the task under `key` with `reason` (the default reason when omitted) and returns `true` if the key existed, synchronously, not a promise. Rejected: `remove`, `abort(key, reason)`, a `delete` + `abort` pair, a promise-returning `delete`. Follow-ups: add `delete(key, reason?)` to `TaskMap` (spec, docs, tests), no alias (Q23): [#717](https://github.com/better-effect/effect/issues/717). | 1 row: FIB-021 |
 | Q68 | 2026-12-02 | Effect's `RcMap`, `ScopedCache` and `LayerMap` become `leaseMap(...)` with the method `lease(key)`, replacing the audit's `keyed`. One resource per key, opened once and shared; each caller takes a lease (`using x = await pools.lease(key)`); the resource closes when the last lease ends and the idle time passes. The differences between the three Effect types are options (idle time, capacity), not separate types. Rejected: `keyed`, `resourcePool`, `sharedMap`, `rcMap`, `resourceMap`, `refCountedMap`, `perKey`. Follow-ups: rename `keyed` → `leaseMap` and `get(key)` → `lease(key)` in `@better-effect/wire`, no alias (Q23), docs and tests: [#718](https://github.com/better-effect/effect/issues/718). Open questions for the owner in [#718](https://github.com/better-effect/effect/issues/718): the word "lease" already names the core `Lease` holder (`scope()`, `lease.adopt`), the wire `Lease<T>` acquisition and `lazy(…).lease`; and the spec's `get` returns an op to adopt, not a promise for `using`. | 21 rows: FIB-035..FIB-042, CAC-035..CAC-041, LAY-033..LAY-035, MOD-014, MOD-021, MOD-030 |
 | Q69 | 2026-12-02 | The key-value storage type is `KeyValueStore`, Effect's name; `Kv` is reverted. Rejected: `Kv`, `KvStore`, `Storage`. Follow-ups: rename the `@better-effect/cache` port type `Kv` → `KeyValueStore`, no alias (Q23), docs and tests: [#719](https://github.com/better-effect/effect/issues/719). Open in [#719](https://github.com/better-effect/effect/issues/719): the `kv` field of memo's `store` option and the `memoryKv` / `storageKv` / `idbKv` recipe helpers. | 1 row: AI-025 (DAT-021 stays under Q51) |
+| Q70 | 2026-12-02 | The AI model-call ops are `generateText` / `generateObject` / `streamText`, Effect's names and the common JS names. Rejected: `generate` / `stream`, `prompt` / `promptStreaming`, `generateText` + `streamText` with a schema option. Follow-ups: rename `generate` → `generateText` (plus a separate `generateObject`) and `stream` → `streamText` in the AI spec and docs, no alias (Q23): [#720](https://github.com/better-effect/effect/issues/720). Open in [#720](https://github.com/better-effect/effect/issues/720): the `generateObject` shape, streamed structured output, shadowing the SDK's `generateText`, derived type names, export count. | 3 rows: AI-030, AI-031, AI-032 |
 
 ## Scope and sources
 
@@ -59,21 +60,21 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | ----------------------------- | ---- |
 | keep                          | 1076 |
 | keep (decided by the owner)   | 16   |
-| revert-candidate              | 9    |
+| revert-candidate              | 8    |
 | revert (decided by the owner) | 66   |
-| other owner decision          | 29   |
-| unclear                       | 9    |
+| other owner decision          | 32   |
+| unclear                       | 7    |
 | **total**                     | 1205 |
 
 | Kind         | Rows |
 | ------------ | ---- |
-| same-name    | 101  |
-| rename       | 168  |
+| same-name    | 104  |
+| rename       | 167  |
 | shape-change | 676  |
-| merged       | 243  |
+| merged       | 241  |
 | split        | 17   |
 
-Rule that justifies the name, for the 1104 rows that are not `same-name`: rule 1 (platform) 208, rule 2 (Effect name kept for the surviving API) 236, rule 3 (Rust) 96, rule 4 (new name with a reason) 555, none (unclear rows) 9. Of the 168 one-to-one renames, 95 are keep, 3 revert-candidate and 0 unclear. 3 of the 9 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
+Rule that justifies the name, for the 1101 rows that are not `same-name`: rule 1 (platform) 208, rule 2 (Effect name kept for the surviving API) 236, rule 3 (Rust) 96, rule 4 (new name with a reason) 554, none (unclear rows) 7. Of the 167 one-to-one renames, 95 are keep, 2 revert-candidate and 0 unclear. 2 of the 8 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
 
 ## Files
 
@@ -93,21 +94,20 @@ Rule that justifies the name, for the 1104 rows that are not `same-name`: rule 1
 | [cache.md](cache.md) | Cache, ScopedCache, Request and RequestResolver | 46 | 38 | 0 | 0 | 1 | 7 | 0 |
 | [schema.md](schema.md) | Schema and related modules | 44 | 44 | 0 | 0 | 0 | 0 | 0 |
 | [time-console-testing.md](time-console-testing.md) | Time, console, logging, files and testing | 32 | 29 | 0 | 0 | 1 | 2 | 0 |
-| [ai-and-chat.md](ai-and-chat.md) | AI, MCP and chat | 57 | 33 | 0 | 2 | 12 | 1 | 9 |
+| [ai-and-chat.md](ai-and-chat.md) | AI, MCP and chat | 57 | 33 | 0 | 1 | 12 | 4 | 7 |
 | [cli.md](cli.md) | CLI | 56 | 55 | 0 | 0 | 1 | 0 | 0 |
 | [http-and-api.md](http-and-api.md) | HTTP and HttpApi | 77 | 70 | 0 | 0 | 7 | 0 | 0 |
 | [rpc-socket-encoding.md](rpc-socket-encoding.md) | RPC, sockets, encodings, GraphQL, workers | 82 | 61 | 0 | 2 | 19 | 0 | 0 |
 | [data-and-persistence.md](data-and-persistence.md) | SQL, persistence, event log, reactivity, cluster | 66 | 56 | 0 | 0 | 10 | 0 | 0 |
 | [platform-and-security.md](platform-and-security.md) | Platform packages, JOSE, crypto, tools | 58 | 46 | 0 | 5 | 7 | 0 | 0 |
 
-## Open revert-candidates (all 9)
+## Open revert-candidates (all 8)
 
 Ordered by impact, then by file. The full list is the rows tagged **revert-candidate** in the files above.
 
 | ID | Effect export | better-effect today | Impact | Proposal |
 | --- | --- | --- | --- | --- |
 | [AI-004](ai-and-chat.md) | `OpenRouterWorkloadIdentity.Options` | app-owned `Wif` options type | 1 | use `WorkloadIdentityOptions` (same as the Anthropic page), field `identityToken` |
-| [AI-032](ai-and-chat.md) | `LanguageModel.streamText` | `stream(options)` op returning `ReadableStream` | 1 | use `streamText` |
 | [RPC-058](rpc-socket-encoding.md) | `DatagramSocket.IoErrorKind` | app type `IoKind` (field on the failure) | 1 | name the app type `IoErrorKind` |
 | [RPC-063](rpc-socket-encoding.md) | `DatagramSocket.DatagramSocketErrorReason` | app union type `UdpFailure` | 1 | name the union `DatagramSocketFailure` (follows the class names) |
 | [PLT-015](platform-and-security.md) | `Jwk.AsymmetricAlgorithm` | app-defined schema `SigAlg` (`z.enum`) | 1 | name the example schema `AsymmetricAlgorithm` |
@@ -124,12 +124,10 @@ Ordered by impact, then by file. The full list is the rows tagged **revert-candi
 - **Concurrency primitives**: `PubSub` → `topic` is decided by Q55 (keep). `Latch` → `gate` is decided by Q57 (keep). `Queue` → `channel` is decided by Q56 (keep).
 - **Small synonyms** (decided: `Schedule.jittered` → `jitter` keep by Q62; `RateLimiter` revert by Q63; test helpers `assertOk` / `assertFailure` by Q64; `clock.setTime` revert by Q65; `awaitEmpty` → `whenEmpty` by Q66). None left open.
 
-## Unclear rows: decisions needed (9)
+## Unclear rows: decisions needed (7)
 
 | ID | Effect export | better-effect today | Question |
 | --- | --- | --- | --- |
-| [AI-030](ai-and-chat.md) | `LanguageModel.generateText` | `generate(options)` (merged with generateObject) | owner: keep `generate` (avoids shadowing the AI SDK `generateText` in the same file; reason not written) or revert to `generateText`? |
-| [AI-031](ai-and-chat.md) | `LanguageModel.generateObject` | `generate({ output })` (merged) | owner: keep `generate` (avoids shadowing the AI SDK `generateText` in the same file; reason not written) or revert to `generateText`? |
 | [AI-036](ai-and-chat.md) | `McpClientError.UnsupportedError` | `McpUnavailable { code: 'CAPABILITY_NOT_SUPPORTED' }` | owner: `McpUnavailable` is the retry-with-backoff tag, but this case must not be retried; keep Effect's separate reason (e.g. `McpUnsupportedError` / `McpLimitError` / `McpValidationError`) or confirm the merge with `code`? |
 | [AI-039](ai-and-chat.md) | `McpClientError.LimitError` | `McpUnavailable { code: 'LIST_PAGINATION_EXCEEDED' }` | owner: `McpUnavailable` is the retry-with-backoff tag, but this case must not be retried; keep Effect's separate reason (e.g. `McpUnsupportedError` / `McpLimitError` / `McpValidationError`) or confirm the merge with `code`? |
 | [AI-040](ai-and-chat.md) | `McpClientError.ValidationError` | `McpUnavailable { code: 'INVALID_RESULT' }` / `McpToolError` | owner: `McpUnavailable` is the retry-with-backoff tag, but this case must not be retried; keep Effect's separate reason (e.g. `McpUnsupportedError` / `McpLimitError` / `McpValidationError`) or confirm the merge with `code`? |
