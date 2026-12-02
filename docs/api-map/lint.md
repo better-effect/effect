@@ -21,8 +21,8 @@ Built 12, missing 1, extra 44.
 | buildPresets | function |  | function [presets.ts:88](../../packages/lint/src/presets.ts#L88) |  |  |  |  |
 | callSpecOf | function |  | function [suggest.ts:616](../../packages/lint/src/rules/migrate-combinators/suggest.ts#L616) |  |  |  |  |
 | checkFixMessages | function |  | function [catalogue.ts:113](../../packages/lint/src/catalogue.ts#L113) |  |  |  |  |
-| presetRowIds | function |  | function [presets.ts:314](../../packages/lint/src/presets.ts#L314) |  |  |  |  |
-| renderOxlintPreset | function |  | function [presets.ts:302](../../packages/lint/src/presets.ts#L302) |  |  |  |  |
+| presetRowIds | function |  | function [presets.ts:326](../../packages/lint/src/presets.ts#L326) |  |  |  |  |
+| renderOxlintPreset | function |  | function [presets.ts:314](../../packages/lint/src/presets.ts#L314) |  |  |  |  |
 
 ## Constants
 
@@ -38,16 +38,16 @@ Built 12, missing 1, extra 44.
 | MAPPING_HASH | const |  | const [mapping.ts:363](../../packages/lint/src/mapping.ts#L363) |  |  |  |  |
 | MESSAGE_KEYS | const |  | const [site-keys.ts:8](../../packages/lint/src/mapping/site-keys.ts#L8) |  |  |  |  |
 | MESSAGE_KEY_WINS | const |  | const [site-keys.ts:64](../../packages/lint/src/mapping/site-keys.ts#L64) |  |  |  |  |
-| OXLINT_PRESET_FILES | const |  | const [presets.ts:311](../../packages/lint/src/presets.ts#L311) |  |  |  |  |
+| OXLINT_PRESET_FILES | const |  | const [presets.ts:323](../../packages/lint/src/presets.ts#L323) |  |  |  |  |
 | PLUGIN_PREFIX | const |  | const [presets.ts:59](../../packages/lint/src/presets.ts#L59) |  |  |  |  |
-| RULE_ALIASES | const |  | const [rule-aliases.ts:6](../../packages/lint/src/kit/rule-aliases.ts#L6) |  |  |  |  |
+| RULE_ALIASES | const |  | const [rule-aliases.ts:7](../../packages/lint/src/kit/rule-aliases.ts#L7) |  |  |  |  |
 | borrowed | const |  | const [presets.ts:113](../../packages/lint/src/presets.ts#L113) |  |  |  |  |
-| configs | const |  | const [presets.ts:281](../../packages/lint/src/presets.ts#L281) |  |  |  |  |
-| plugin | const |  | const [presets.ts:241](../../packages/lint/src/presets.ts#L241) |  |  |  |  |
+| configs | const |  | const [presets.ts:293](../../packages/lint/src/presets.ts#L293) |  |  |  |  |
+| plugin | const |  | const [presets.ts:253](../../packages/lint/src/presets.ts#L253) |  |  |  |  |
 | presets | const |  | const [presets.ts:110](../../packages/lint/src/presets.ts#L110) |  |  |  |  |
-| repoConfigs | const |  | const [presets.ts:289](../../packages/lint/src/presets.ts#L289) |  |  |  |  |
+| repoConfigs | const |  | const [presets.ts:301](../../packages/lint/src/presets.ts#L301) |  |  |  |  |
 | CHECK_DEFAULTS | const | [lint.d.ts:99](../architecture/specs/api-sources/lint.d.ts#L99) | const [check-defaults.ts:11](../../packages/lint/src/check-defaults.ts#L11) |  | [#321](https://github.com/better-effect/effect/issues/321) | [DL-49](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 10514, line 48) |  |
-| default | const | [lint.d.ts:207](../architecture/specs/api-sources/lint.d.ts#L207) | const [presets.ts:241](../../packages/lint/src/presets.ts#L241) |  |  |  |  |
+| default | const | [lint.d.ts:207](../architecture/specs/api-sources/lint.d.ts#L207) | const [presets.ts:253](../../packages/lint/src/presets.ts#L253) |  |  |  |  |
 
 ## Interfaces
 
