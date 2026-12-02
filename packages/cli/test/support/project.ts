@@ -86,6 +86,13 @@ export async function linkWorkspace(dir: string, names: readonly string[]): Prom
 /** Real ports (processes, files, git, clock). */
 export const realPorts: Ports = { exec: nodeExec, fs: nodeFs, git: nodeGit, clock: nodeClock };
 
+/**
+ * Time budget for a case that runs the real migration pipeline (codemod runs, the repair loop and
+ * `tsc` over a linked temp project). The first such case of a file pays for the whole run, and on a
+ * loaded GitHub runner that has taken more than the 30 s default (#713).
+ */
+export const PIPELINE_TEST_TIMEOUT_MS = 120_000;
+
 /** Ports whose `fs` wraps the real one but fails every write or rename whose path matches `shouldFail`. */
 export function failingWritePorts(shouldFail: (path: string) => boolean): Ports {
   const fs: Fs = {
