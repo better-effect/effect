@@ -1,10 +1,10 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { importRewriteEdits, nameUseOf } from '../../kit/import-kind.ts';
 import type { SpecifierFate } from '../../kit/import-kind.ts';
-import { descendantsOf, identifierName, spanningReplacement } from './edits.ts';
+import { descendantsOf, spanningReplacement } from './edits.ts';
 import { factoryConstName, staticLayerNames } from './factory.ts';
 import { declarationText, readServiceClass } from './service-class.ts';
 

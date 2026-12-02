@@ -62,6 +62,12 @@ Feature: The Effect to better-effect migration guide is complete, in sync and ex
     Then "runOrThrow" and "fromPromise" occur inside the retired block
     And they occur nowhere else in the guide
 
+  Scenario: [MG-12] the guide does not say that a removed rule id still works
+    Given the guide
+    Then it does not contain "stays registered as a deprecated alias"
+    And its section rule-no-empty contains "`no-empty-catch` no longer exists" (owner decision Q23)
+    And the same section says what to use instead: "`@better-effect/no-empty-catch` switches to the core rule `no-empty`"
+
   Scenario: [EX-01] every topic has a before text that does not import Effect
     Given the topics runners, promise-interop, race-any, timeout, fork-scope, retry, cache-memo, services-wire, cause-settle, clock and logging
     Then each before.txt exists, is not empty and has no import or require of "effect"
@@ -386,6 +392,17 @@ describe('migration guide', () => {
       expect(inside).toContain(name);
       expect(outside).not.toContain(name);
     }
+  });
+
+  it('[MG-12] the guide does not say that a removed rule id still works', () => {
+    const guide = readOrEmpty(guidePath);
+    expect(guide).not.toBe('');
+    expect(guide).not.toContain('stays registered as a deprecated alias');
+    const section = /\n### rule-no-empty\n([\s\S]*?)(?=\n#{1,6} )/.exec(guide)?.[1] ?? '';
+    expect(section).toContain('`no-empty-catch` no longer exists');
+    expect(section).toContain(
+      '`@better-effect/no-empty-catch` switches to the core rule `no-empty`',
+    );
   });
 });
 

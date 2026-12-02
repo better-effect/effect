@@ -54,6 +54,7 @@ import {
   linkWorkspace,
   loadRealPlugin,
   makeProject,
+  PIPELINE_TEST_TIMEOUT_MS,
   projectInfo,
   readFileText,
   realPorts,
@@ -253,40 +254,57 @@ function namesNoLocal(specs: Readonly<Record<string, string>>): boolean {
 const USE_OR_PIN = /use: (error|dep) not declared|Type 'true' is not assignable/;
 
 describe('codemod over generators whose callbacks, handlers and operands are body locals or parameters', () => {
-  it('[T-1395] the multi-pass codemod names no body local and no parameter (valid)', async () => {
-    const { first, errors, tsc } = await migrated();
-    expect(errors).toEqual([]);
-    const specs = specsOf(first);
-    expect(Object.values(specs).filter((spec) => spec === '')).toEqual([]);
-    expect(namesNoLocal(specs)).toBe(true);
-    expect(specs['viaFnParam']).toContain('typeof send');
-    expect(specs['viaHandler']).toContain('Deps<ReturnType<typeof fanOut>>');
-    for (const message of messagesOf(tsc)) expect(message).toMatch(USE_OR_PIN);
-  });
+  it(
+    '[T-1395] the multi-pass codemod names no body local and no parameter (valid)',
+    async () => {
+      const { first, errors, tsc } = await migrated();
+      expect(errors).toEqual([]);
+      const specs = specsOf(first);
+      expect(Object.values(specs).filter((spec) => spec === '')).toEqual([]);
+      expect(namesNoLocal(specs)).toBe(true);
+      expect(specs['viaFnParam']).toContain('typeof send');
+      expect(specs['viaHandler']).toContain('Deps<ReturnType<typeof fanOut>>');
+      for (const message of messagesOf(tsc)) expect(message).toMatch(USE_OR_PIN);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1395] a second codemod run changes nothing', async () => {
-    const { first, second } = await migrated();
-    expect(second).toBe(first);
-  });
+  it(
+    '[T-1395] a second codemod run changes nothing',
+    async () => {
+      const { first, second } = await migrated();
+      expect(second).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1395] the repair stage completes the specs and the file type-checks', async () => {
-    const { repaired, afterRepair, tscAfterRepair } = await migrated();
-    expect(repaired.exitCode).toBe(0);
-    expect(repaired.remaining).toEqual([]);
-    expect(namesNoLocal(specsOf(afterRepair))).toBe(true);
-    expect(tscAfterRepair).toBe('');
-  });
+  it(
+    '[T-1395] the repair stage completes the specs and the file type-checks',
+    async () => {
+      const { repaired, afterRepair, tscAfterRepair } = await migrated();
+      expect(repaired.exitCode).toBe(0);
+      expect(repaired.remaining).toEqual([]);
+      expect(namesNoLocal(specsOf(afterRepair))).toBe(true);
+      expect(tscAfterRepair).toBe('');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1395] a body-local callback that alone brings a dep leaves a clear use item (exceptional)', async () => {
-    const { first, errors, tsc, repaired, afterRepair } = await migratedUncovered();
-    expect(errors).toEqual([]);
-    expect(specOf(first, 'uncovered')).not.toMatch(/typeof send\b/);
-    expect(messagesOf(tsc).length).toBeGreaterThan(0);
-    for (const message of messagesOf(tsc)) expect(message).toMatch(/use: (error|dep) not declared/);
-    expect(specOf(afterRepair, 'uncovered')).not.toMatch(/typeof send\b/);
-    expect(repaired.exitCode).toBe(3);
-    expect(repaired.remaining.map((diagnostic) => diagnostic.message)).toEqual([
-      expect.stringContaining('use: dep not declared: store'),
-    ]);
-  });
+  it(
+    '[T-1395] a body-local callback that alone brings a dep leaves a clear use item (exceptional)',
+    async () => {
+      const { first, errors, tsc, repaired, afterRepair } = await migratedUncovered();
+      expect(errors).toEqual([]);
+      expect(specOf(first, 'uncovered')).not.toMatch(/typeof send\b/);
+      expect(messagesOf(tsc).length).toBeGreaterThan(0);
+      for (const message of messagesOf(tsc))
+        expect(message).toMatch(/use: (error|dep) not declared/);
+      expect(specOf(afterRepair, 'uncovered')).not.toMatch(/typeof send\b/);
+      expect(repaired.exitCode).toBe(3);
+      expect(repaired.remaining.map((diagnostic) => diagnostic.message)).toEqual([
+        expect.stringContaining('use: dep not declared: store'),
+      ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

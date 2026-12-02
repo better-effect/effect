@@ -1,5 +1,5 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, identifierName, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { calledDeclarator, effectMemberOf, isMember } from '../kit/call-shapes.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
@@ -20,7 +20,7 @@ import { declarationOf, isFactoryDeps } from './migrate-run/factory-deps.ts';
 import type { FactoryEnv } from './migrate-run/factory-deps.ts';
 import { matchEdgeRewrite } from './migrate-run/match-edge.ts';
 import { flippedFailureTag, flippedTagEdits } from './migrate-run/flip-tag.ts';
-import { descendantsOf, identifierName } from './migrate-services/edits.ts';
+import { descendantsOf } from './migrate-services/edits.ts';
 import { countRunMaps, planWiring } from './migrate-run/wire-hoist.ts';
 import { callsSyncPlainFunction, enclosingFunction } from './migrate-run/run-sync.ts';
 import { hintedRunSyncEdits, isHintedOpCall } from './migrate-run/run-sync-op.ts';

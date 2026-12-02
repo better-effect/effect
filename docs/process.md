@@ -48,6 +48,41 @@ The stage of an issue is one `stage:*` label. Exactly one is set at any time. On
 
 An open issue without a stage label is not in the queue yet. It enters through the supervisor's intake (`docs/agent-guide/runbooks/supervisor.md`, step 3a), unless it was created with `stage:plan`.
 
+**Every open PR closes an issue that has a stage label.** A worker only finds work through a stage label, so a PR without one has no worker to finish it. A PR made outside the pipeline (a helper, an owner request, a sync) gets its own issue, which enters at `stage:code-review`. The supervisor checks this on every pass (step 5b).
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> plan: supervisor intake (3a)
+    plan --> plan_review: Planning · claude-opus-5-5
+    plan_review --> red: Plan review · gpt-6.2-sol APPROVED
+    plan_review --> plan: CHANGES_REQUESTED
+    red --> red_review: RED · claude-sonnet-5-5
+    red_review --> green: RED review · gpt-6.2-sol APPROVED
+    red_review --> red: CHANGES_REQUESTED
+    green --> code_review: GREEN · claude-sonnet-5-5
+    code_review --> green: CHANGES_REQUESTED, CI RED, MERGE CONFLICT
+    code_review --> merge: Code review · gpt-6.2-sol APPROVED
+    merge --> [*]: not risk-path, code review merges (S-3 fallback)
+    merge --> [*]: risk-path, owner-merge label, owner merges
+    merge --> code_review: new commit after approval
+    plan: stage plan
+    plan_review: stage plan-review
+    red: stage red
+    red_review: stage red-review
+    green: stage green
+    code_review: stage code-review
+    merge: stage merge
+    note right of code_review
+        Flags stop any stage. blocked: owner ANSWER.
+        needs-human: two failed rounds or two freed claims.
+        red-dispute: GREEN stops and RED answers.
+        A stage is pickable only when every Depends-on issue is closed.
+    end note
+```
+
+The arrow labels name the activity and its default model (table above). The rule is a different vendor for each author/reviewer pair, so the supervisor may swap models as long as that holds.
+
 Flags that sit next to the stage label:
 
 | Label         | Set by                 | Effect                                                                     |
@@ -115,7 +150,18 @@ One issue runs through these steps. Each author step is followed by a review fro
 
 Scaffold and tooling issues without upstream behaviour use the same RED → GREEN split; the BDD text comes straight from the issue's acceptance criteria.
 
-**RED scope (owner decisions Q42 and Q43, 2 Dec 2026).** RED may add or change type declarations, and stub function bodies that throw `notImplemented()`, under `src/` or in `tools/scripts/*.ts` (Q43), but only in files the approved plan lists for RED, each with a 5W1H line. RED adds no real logic. GREEN replaces every stub. A check fails the merge if any `notImplemented()` remains in `packages/*/src` or `tools/scripts`. The frozen-tests rule still covers test files only (including `tools/scripts/test/**`), so GREEN may and must edit those `src` and `tools/scripts/*.ts` files. Until #703 ships the helper and the check, stubs throw `new Error('not implemented')`, and code review searches `packages/*/src` and `tools/scripts` for any that remain.
+**RED scope (owner decisions Q42 and Q43, 2 Dec 2026).** RED may add or change type declarations, and stub function bodies that throw `notImplemented()`, under `src/` or in `tools/scripts/*.ts` (Q43), but only in files the approved plan lists for RED, each with a 5W1H line. RED adds no real logic. GREEN replaces every stub. A check fails the merge if any `notImplemented()` remains in `packages/*/src` or `tools/scripts`. The frozen-tests rule still covers test files only (including `tools/scripts/test/**`), so GREEN may and must edit those `src` and `tools/scripts/*.ts` files. Until #703 ships the helper and the check, stubs throw `new Error('not implemented')`, and code review searches `packages/*/src` and `tools/scripts` for any that remain. **Passing cases ([owner decision Q86, 2 Dec 2026](https://github.com/better-effect/effect/issues/476#issuecomment-7352936867)):** a RED PR may also hold test cases that already pass, but only when each has `[regression]` in its test name and guards behaviour the change could break, and the PR still has at least one failing case for each new behaviour. red-review treats an unlabelled case that passes at RED as a finding.
+
+**Test repair (owner decision Q75, 2 Dec 2026, a standing rule).** Some bugs live inside a frozen path: a spec, a test helper or a fixture (for example under `tools/scripts/test/**` or `packages/*/test/**`). GREEN may not touch those, so RED fixes them alone:
+
+1. The plan lists only RED files and says "test repair (Q75)"; its GREEN list is empty.
+2. RED commit 1 (`test(<pkg>): <what> red`) adds a failing case that shows the bug. CI is red on purpose.
+3. RED commit 2 (`test(<pkg>): <what>`) fixes the bug; every case passes.
+4. If no test can reproduce the bug (for example runner speed), RED makes one commit, and the plan names the evidence (a CI log, a measurement).
+5. RED review reviews as usual: commit 1 fails for the right reason, commit 2 passes, and the fix is the one the plan describes. `RED-SHA` is the last RED commit.
+6. GREEN changes no file: it runs the preflight, marks the PR ready and hands off to code review.
+
+A test repair is not risk-path by default; it is when it touches a risk path (section 8 of `AGENTS.md`), such as the gate scripts in `tools/scripts/` or their allow-lists.
 
 ## 5W1H
 

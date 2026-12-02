@@ -1,6 +1,5 @@
-import { isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { identifierName } from '../migrate-services/edits.ts';
 import type { Rewrite } from './enclosing-spec.ts';
 import { enclosingFunction } from './run-sync.ts';
 

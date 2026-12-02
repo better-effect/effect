@@ -1,27 +1,18 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { importRewriteEdits, nameUseOf } from '../../kit/import-kind.ts';
 import { depKey } from '../../kit/names.ts';
-import { descendantsOf, identifierName, spanningReplacement } from './edits.ts';
+import { typeArgsOf } from '../../kit/op-spec.ts';
+import { descendantsOf, spanningReplacement } from './edits.ts';
 import type { Edit } from './edits.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
 /** Name of the op type of the better-effect core, whose third argument is the deps requirement. */
 export const OP_TYPE_NAME = 'Op';
-
-function typeArgsOf(ref: NodeRecord): readonly NodeRecord[] {
-  for (const key of ['typeArguments', 'typeParameters']) {
-    const holder = ref[key];
-    if (isRecord(holder) && Array.isArray(holder['params'])) {
-      return (holder['params'] as readonly unknown[]).filter(isRecord);
-    }
-  }
-  return [];
-}
 
 /** Name of a service named by a bare type reference (`Store`, no type arguments), or undefined. */
 function bareTypeName(node: NodeRecord | undefined): string | undefined {

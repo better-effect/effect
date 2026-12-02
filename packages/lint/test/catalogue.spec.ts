@@ -64,10 +64,10 @@ Feature: Rule catalogue
   Scenario: row attributes follow the plan
     Given a literal table of the rows the re-plan changes or adds
     Then no-instant-network-retry needs syntax-subset, name-your-ops is an error, no-catch-all-in-op offers no fix
-    And core-mcwa-only, no-top-level-await, race-semantics, unwrap-at-edges, no-underscore-tag and no-conflicting-dep-names have their listed severity, needs, fix and engine; the first five are status built since T-990 (registered), no-conflicting-dep-names stays backlog
+    And core-mcwa-only, no-top-level-await, no-runtime-sniffing, race-semantics, unwrap-at-edges, no-underscore-tag and no-conflicting-dep-names have their listed severity, needs, fix and engine; the first six are status built and registered (no-runtime-sniffing since #601, the others since T-990), no-conflicting-dep-names stays backlog
 
   Scenario: repo-only rows
-    Given core-mcwa-only and no-top-level-await
+    Given core-mcwa-only, no-top-level-await and no-runtime-sniffing
     Then they are in the internal preset only, never in recommended, strict or migrate-from-effect
 
   Scenario: promoted rows (T-1139)
@@ -401,6 +401,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'unwrap-at-edges': 'lint-and-tooling-plan §3.2c #57',
   'no-underscore-tag': 'lint-and-tooling-plan §3.2c #58',
   'no-unused-deps': 'lint-and-tooling-plan §3.2c #59',
+  'no-runtime-sniffing': 'G8-platform-conventions PC-011',
 };
 
 function textsOf(id: string): readonly string[] {
@@ -416,7 +417,11 @@ function whatOf(id: string, messageId: string): string {
 }
 
 /** Repository-only rules: in the internal preset only (plan BP 18). */
-const REPO_ONLY_IDS: readonly string[] = ['core-mcwa-only', 'no-top-level-await'];
+const REPO_ONLY_IDS: readonly string[] = [
+  'core-mcwa-only',
+  'no-top-level-await',
+  'no-runtime-sniffing',
+];
 
 type MessageTable = Readonly<Record<string, Readonly<Record<string, readonly [string, string]>>>>;
 
@@ -605,6 +610,12 @@ const MESSAGE_CONTRACTS: MessageTable = {
     resultInFactory: [
       'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
       'Return the value, or raise a typed failure through the factory context `fail`',
+    ],
+  },
+  'no-runtime-sniffing': {
+    runtimeSniffing: [
+      '`{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do',
+      "check for the feature itself, for example `typeof Uint8Array.fromBase64 === 'function'`, or import the entry point that provides it",
     ],
   },
   'no-retry-if': {
@@ -852,6 +863,14 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: ['internal'],
   },
   'no-top-level-await': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['internal'],
+  },
+  'no-runtime-sniffing': {
     severity: 'error',
     needs: 'syntax',
     fix: 'none',

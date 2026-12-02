@@ -9,6 +9,9 @@ import { RESERVED_FAILURE_NAMES } from './no-duplicate-error-name/reserved-names
 import { tagUses } from './no-duplicate-error-name/tag-classes.ts';
 import { messagesOf } from '../catalogue.ts';
 
+/** Id of the program registry that holds the tags of this rule. */
+const REGISTRY_ID = 'no-duplicate-error-name';
+
 /** Registry key of every file when the scope is the whole workspace. */
 export const WORKSPACE_REGISTRY_KEY = 'workspace';
 
@@ -36,11 +39,8 @@ export const DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS: DuplicateErrorNameOptions = {
   scope: DEFAULT_DUPLICATE_ERROR_NAME_SCOPE,
 };
 
-/**
- * Builds the rule over the registry `registryId`. The deprecated alias `unique-tag` gets its own registry, so an
- * alias run and a new-id run never see each other's files.
- */
-export function duplicateErrorNameRuleOver(registryId: string): YagniRule {
+/** Builds the rule over the registry `REGISTRY_ID`. */
+function duplicateErrorNameRule(): YagniRule {
   return defineYagniRule({
     name: 'no-duplicate-error-name',
     meta: {
@@ -71,7 +71,7 @@ export function duplicateErrorNameRuleOver(registryId: string): YagniRule {
           root = typeof context.cwd === 'string' ? context.cwd : process.cwd();
         },
         Program(program: Node): void {
-          const registry = registryFor<TagSite>(registryId);
+          const registry = registryFor<TagSite>(REGISTRY_ID);
           const key = scope === 'workspace' ? WORKSPACE_REGISTRY_KEY : packageKeyOf(file);
           const shown = relative(root, file).split('\\').join('/');
           const source = context.sourceCode.text;
@@ -111,5 +111,4 @@ export function duplicateErrorNameRuleOver(registryId: string): YagniRule {
 }
 
 /** Reports a failure class whose tag (its `name`) an earlier class or a reserved platform/core error name already uses. */
-export const noDuplicateErrorNameRule: YagniRule =
-  duplicateErrorNameRuleOver('no-duplicate-error-name');
+export const noDuplicateErrorNameRule: YagniRule = duplicateErrorNameRule();
