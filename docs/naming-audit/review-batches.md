@@ -549,7 +549,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 494 | socket/DatagramSocket | `DatagramSocketReadError` | app `NamedError` `UdpReceiveFailed { kind, cause }` | revert (Q51) | flat app class with the same meaning |
 | 495 | socket/DatagramSocket | `DatagramSocketWriteError` | app `NamedError` `UdpSendFailed { kind, host, port, cause }` | revert (Q51) | flat app class with the same meaning |
 | 496 | socket/DatagramSocket | `DatagramSocketClosedError` | app `NamedError` `UdpClosed` (optional) | revert (Q51) | flat app class with the same meaning |
-| 497 | socket/DatagramSocket | `DatagramSocketErrorReason` | app union type `UdpFailure` | revert-candidate | reason field becomes a flat union (fine, `Failure` like `DbFailure`), but the … |
+| 497 | socket/DatagramSocket | `DatagramSocketErrorReason` | app union type `DatagramSocketFailure = DatagramSocketReadError \| DatagramSocketWriteError` | decided Q73c: DatagramSocketFailure union | owner Q73c: the `reason` field becomes a flat union |
 | 498 | socket/DatagramSocket | `isDatagramSocketError` | narrow by `r.error.name === '…'` (no guard function) | keep | failures are told apart by the platform `name` field |
 | 499 | socket/Socket | `isSocketError` | narrow by `r.error.name === '…'` (no guard function) | keep | failures are told apart by the platform `name` field |
 | 500 | socket/Socket | `SocketReadError` | app `NamedError` `SocketReadFailed { cause }` | revert (Q51) | flat app class with the same meaning |

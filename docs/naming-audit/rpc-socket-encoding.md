@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-82 rows: keep 61, keep (decided by the owner) 0, revert-candidate 1, revert (decided by the owner) 19, other owner decision 1, unclear 0. Kinds: same-name 2, rename 26, shape-change 48, merged 6, split 0.
+82 rows: keep 61, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 19, other owner decision 2, unclear 0. Kinds: same-name 2, rename 26, shape-change 48, merged 6, split 0.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -177,7 +177,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | RPC-060 | [`DatagramSocket.DatagramSocketReadError`](../migration/exports/effect/socket/DatagramSocket.md#DatagramSocketReadError) | app `NamedError` `UdpReceiveFailed { kind, cause }` | rename | 4 | flat app class with the same meaning; the synonym name has no rule-4 reason and `DatagramSocketReadError` clashes with nothing |  | **revert (decided Q51)** | name the recipe class `DatagramSocketReadError` |
 | RPC-061 | [`DatagramSocket.DatagramSocketWriteError`](../migration/exports/effect/socket/DatagramSocket.md#DatagramSocketWriteError) | app `NamedError` `UdpSendFailed { kind, host, port, cause }` | rename | 4 | flat app class with the same meaning; the synonym name has no rule-4 reason and `DatagramSocketWriteError` clashes with nothing |  | **revert (decided Q51)** | name the recipe class `DatagramSocketWriteError` |
 | RPC-062 | [`DatagramSocket.DatagramSocketClosedError`](../migration/exports/effect/socket/DatagramSocket.md#DatagramSocketClosedError) | app `NamedError` `UdpClosed` (optional) | rename | 4 | flat app class with the same meaning; the synonym name has no rule-4 reason and `DatagramSocketClosedError` clashes with nothing |  | **revert (decided Q51)** | name the recipe class `DatagramSocketClosedError` |
-| RPC-063 | [`DatagramSocket.DatagramSocketErrorReason`](../migration/exports/effect/socket/DatagramSocket.md#DatagramSocketErrorReason) | app union type `UdpFailure` | shape-change | 4 | reason field becomes a flat union (fine, `Failure` like `DbFailure`), but the `Udp` prefix replaces the readable module prefix without reason | CC-01 | **revert-candidate** | name the union `DatagramSocketFailure` (follows the class names) |
+| RPC-063 | [`DatagramSocket.DatagramSocketErrorReason`](../migration/exports/effect/socket/DatagramSocket.md#DatagramSocketErrorReason) | app union type `DatagramSocketFailure = DatagramSocketReadError \| DatagramSocketWriteError` | shape-change | 4 | owner Q73c: the `reason` field becomes a flat union; `XxxFailure` names a union of expected errors (Q73a), prefix follows the class names | CC-01, Q73c | **decided Q73c: DatagramSocketFailure union** | rename `UdpFailure` → `DatagramSocketFailure`, no alias (Q23); follow-up [#723](https://github.com/better-effect/effect/issues/723) |
 | RPC-064 | [`DatagramSocket.isDatagramSocketError`](../migration/exports/effect/socket/DatagramSocket.md#isDatagramSocketError) | narrow by `r.error.name === '…'` (no guard function) | shape-change | 4 | failures are told apart by the platform `name` field; no guard export | CC-01, DL-58 | keep |  |
 
 ## effect/socket/Socket
