@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-57 rows: keep 33, revert-candidate 3, revert (decided by the owner) 12, unclear 9. Kinds: same-name 2, rename 10, shape-change 28, merged 15, split 2.
+57 rows: keep 33, keep (decided by the owner) 0, revert-candidate 3, revert (decided by the owner) 12, other owner decision 0, unclear 9. Kinds: same-name 2, rename 10, shape-change 28, merged 15, split 2.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 

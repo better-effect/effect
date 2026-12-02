@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-80 rows: keep 76, revert-candidate 4, revert (decided by the owner) 0, unclear 0. Kinds: same-name 8, rename 10, shape-change 38, merged 24, split 0.
+80 rows: keep 76, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 4, other owner decision 0, unclear 0. Kinds: same-name 8, rename 10, shape-change 38, merged 24, split 0.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -75,11 +75,11 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | EFM-063 | [`Effect.replicateEffect`](../migration/exports/effect/Effect.md#replicateEffect) | `all(Array.from({ length: n }, () => sub))` | shape-change | 1 | platform `Array.from` plus `all`; no helper | DL-59 | keep |  |
 | EFM-064 | [`Effect.schedule`](../migration/exports/effect/Effect.md#schedule) | `repeat(sub, { times, delay })` | merged | 2 | collapses into Effect's `repeat` with options | DV-17 | keep |  |
 | EFM-065 | [`Effect.scheduleFrom`](../migration/exports/effect/Effect.md#scheduleFrom) | `repeat(sub, { times, delay })` | merged | 2 | collapses into `repeat`; initial input is an ordinary argument | DV-17 | keep |  |
-| EFM-066 | [`Effect.withSpan`](../migration/exports/effect/Effect.md#withSpan) | `traced(name, sub)` (`@better-effect/opentelemetry`) | rename | 4 | same meaning (wrap work in a span); `withSpan` is readable OTel wording; only PC-103 word-class preference recorded | DV-23, DL-68, PC-103 | **revert-candidate** | use `withSpan(name, op)`, or record PC-103 as an accepted rule-4 reason |
-| EFM-067 | [`Effect.withSpanScoped`](../migration/exports/effect/Effect.md#withSpanScoped) | `traced(name, sub)` | merged | 4 | scoped variant merges (fine); surviving name could be Effect's `withSpan` | DV-23, RT-03 | **revert-candidate** | merge into `withSpan` |
+| EFM-066 | [`Effect.withSpan`](../migration/exports/effect/Effect.md#withSpan) | `withSpan(name, op)` | rename | 4 | owner Q53: Effect name kept, readable OpenTelemetry wording with the same meaning | DV-23, DL-68, PC-103, Q53 | **revert (decided Q53)** | use `withSpan` (decided Q53) |
+| EFM-067 | [`Effect.withSpanScoped`](../migration/exports/effect/Effect.md#withSpanScoped) | `withSpan(name, op)` (merged) | merged | 4 | owner Q53: Effect name kept, readable OpenTelemetry wording with the same meaning | DV-23, RT-03, Q53 | **revert (decided Q53)** | merge into `withSpan` (decided Q53) |
 | EFM-068 | [`Effect.request`](../migration/exports/effect/Effect.md#request) | `batch(loader)` (`@better-effect/cache`) | shape-change | 4 | platform clash (`Request` is a global) and a shape change: a loader function with DataLoader semantics | DV-29 | keep |  |
 | EFM-069 | [`Effect.requestUnsafe`](../migration/exports/effect/Effect.md#requestUnsafe) | `batch(loader)` (`@better-effect/cache`) | merged | 4 | no unsafe twin; same `batch` loader | DV-29, DL-21 | keep |  |
-| EFM-070 | [`Effect.RunOptions`](../migration/exports/effect/Effect.md#RunOptions) | `RunContext` `{ signal, clock }` (third arg of `run`) | rename | 4 | no written reason; `RunOptions` is Effect's name and the platform word for a last options argument | DL-25, DL-136 | **revert-candidate** | name the type `RunOptions` (and `CallOptions` stays) |
+| EFM-070 | [`Effect.RunOptions`](../migration/exports/effect/Effect.md#RunOptions) | `RunOptions` `{ signal, clock }` (third arg of `run`) | rename | 4 | owner Q59: Effect's name, and the platform word for an options-last argument | DL-25, DL-136, Q59 | **revert (decided Q59)** | rename `RunContext` → `RunOptions` (decided Q59) |
 | EFM-071 | [`Effect.runFork`](../migration/exports/effect/Effect.md#runFork) | `run(op, deps, { signal })` + `AbortController` | merged | 4 | `fork` is banned; one runner that never rejects; the promise is the handle | DL-27, DV-01, Q-C08-04 | keep |  |
 | EFM-072 | [`Effect.runForkWith`](../migration/exports/effect/Effect.md#runForkWith) | `run(op, deps, { signal })` | merged | 4 | one runner; `fork` is banned | DL-27, DV-01 | keep |  |
 | EFM-073 | [`Effect.runCallbackWith`](../migration/exports/effect/Effect.md#runCallbackWith) | `run(op, deps).then(cb)` | merged | 4 | one runner; callbacks via the platform promise | DL-27, DV-01 | keep |  |
@@ -89,6 +89,6 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | EFM-077 | [`Effect.runPromiseExit`](../migration/exports/effect/Effect.md#runPromiseExit) | `run(op, deps, { signal })` | merged | 4 | `Exit` is banned; `run` already returns the four-kind `Result` | DL-27, DV-01, CC-08 | keep |  |
 | EFM-078 | [`Effect.runPromiseExitWith`](../migration/exports/effect/Effect.md#runPromiseExitWith) | `run(op, deps, { signal })` | merged | 4 | `Exit` is banned; one runner | DL-27, DV-01, CC-08 | keep |  |
 | EFM-079 | [`Effect.withLogger`](../migration/exports/effect/Effect.md#withLogger) | `provide(sub, { log })` | shape-change | 2 | the logger is an ordinary dep; written with Effect's `provide` | DV-24 | keep |  |
-| EFM-080 | [`Effect.withLogSpan`](../migration/exports/effect/Effect.md#withLogSpan) | `traced(name, sub)` | merged | 4 | log durations move to trace spans (fine); surviving name follows the `withSpan` question | DV-24, DV-23 | **revert-candidate** | merge into `withSpan` |
+| EFM-080 | [`Effect.withLogSpan`](../migration/exports/effect/Effect.md#withLogSpan) | `withSpan(name, op)` (merged) | merged | 4 | owner Q53: Effect name kept, readable OpenTelemetry wording with the same meaning | DV-24, DV-23, Q53 | **revert (decided Q53)** | merge into `withSpan` where the meaning matches (decided Q53) |
 
 Inconsistencies found while auditing this group: 7, listed under "effect-core-m-z" in the [inconsistency files](README.md#inconsistencies).

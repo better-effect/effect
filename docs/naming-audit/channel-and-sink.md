@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-64 rows: keep 62, revert-candidate 1, revert (decided by the owner) 0, unclear 1. Kinds: same-name 14, rename 2, shape-change 36, merged 12, split 0.
+64 rows: keep 62, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 1, other owner decision 1, unclear 0. Kinds: same-name 14, rename 2, shape-change 36, merged 12, split 0.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -18,7 +18,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | CHS-006 | [`Channel.fromPubSub`](../migration/exports/effect/Channel.md#fromPubSub) | `using sub = t.subscribe(); for await (…)` (page says `channel`) | shape-change | 1 | a subscription is AsyncIterable; page still says PubSub folds into `channel` | N-C10-02, Q-U-ROW-01 | keep |  |
 | CHS-007 | [`Channel.fromSchedule`](../migration/exports/effect/Channel.md#fromSchedule) | async generator + schedule `Policy` + `sleep` | shape-change | 1 | native generator loop with a policy function | DV-26, D-12 | keep |  |
 | CHS-008 | [`Channel.map`](../migration/exports/effect/Channel.md#map) | stream `map` | same-name | 1 | same name and meaning; also the TC39 iterator-helpers name | N-C08-05, DL-131 | keep |  |
-| CHS-009 | [`Channel.mapEffect`](../migration/exports/effect/Channel.md#mapEffect) | `mapOp(src, f, { concurrency, use })` (spec); DL-131 says `map(f, { concurrency })` | rename | 4 | `Effect` is the upstream type name, ours is `Op`; DL-131 moved per-element async work to `map` with `concurrency` | N-C08-05, DL-131 | _unclear_ | Decide if DL-131 `map(f, { concurrency })` replaces `mapOp` (then mapEffect → `map`, rule 1) or `mapOp` stays (then two ways, DL-21) |
+| CHS-009 | [`Channel.mapEffect`](../migration/exports/effect/Channel.md#mapEffect) | `map(fn, { concurrency })` | rename | 1 | owner Q60: one way per task (DL-21); async per-item work is `map` with `concurrency` (DL-131) | N-C08-05, DL-131, Q60 | **decided Q60: map(fn, { concurrency })** |  |
 | CHS-010 | [`Channel.tap`](../migration/exports/effect/Channel.md#tap) | stream `tap` | same-name | 2 | same name and meaning | N-C08-05 | keep |  |
 | CHS-011 | [`Channel.drain`](../migration/exports/effect/Channel.md#drain) | stream `drain` (returns an `Op`) | same-name | 2 | same name and meaning | N-C08-05 | keep |  |
 | CHS-012 | [`Channel.schedule`](../migration/exports/effect/Channel.md#schedule) | async generator with `sleep` per element (page says `throttle` + policy) | shape-change | 1 | native generator loop; spec `throttle` has no policy option | DV-26 | keep |  |
@@ -39,7 +39,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | CHS-027 | [`Channel.buffer`](../migration/exports/effect/Channel.md#buffer) | stream `buffer(src, { capacity, overflow })` | same-name | 2 | same name and meaning | N-C08-05 | keep |  |
 | CHS-028 | [`Channel.interruptWhen`](../migration/exports/effect/Channel.md#interruptWhen) | `takeUntil(src, signal)` | shape-change | 1 | interruption is replaced by the platform `AbortSignal` | N-C08-05, CC-02, PC-059, PC-102 | keep |  |
 | CHS-029 | [`Channel.haltWhen`](../migration/exports/effect/Channel.md#haltWhen) | `takeUntil(src, signal)` | merged | 1 | both halt variants are `takeUntil` on an `AbortSignal` | N-C08-05, CC-02, PC-059 | keep |  |
-| CHS-030 | [`Channel.withSpan`](../migration/exports/effect/Channel.md#withSpan) | otel `traced(name, op)` around the consuming op | shape-change | 4 | wrapping the consuming op is fine; `traced` replaces readable `withSpan` with no recorded reason | DV-23, DL-68 | **revert-candidate** | use `withSpan(name, op)` for the otel wrapper, or record why `traced` (decide on the effect/Effect withSpan row) |
+| CHS-030 | [`Channel.withSpan`](../migration/exports/effect/Channel.md#withSpan) | `withSpan(name, op)` around the consuming op | shape-change | 4 | owner Q53: Effect name kept, readable OpenTelemetry wording with the same meaning | DV-23, DL-68, Q53 | **revert (decided Q53)** | use `withSpan` (decided Q53) |
 | CHS-031 | [`Channel.runDrain`](../migration/exports/effect/Channel.md#runDrain) | stream `drain` (returns an `Op`) | merged | 2 | Effect's own `drain` name; `run` prefix dropped (core `run` is the edge runner) | N-C08-05, DL-27 | keep |  |
 | CHS-032 | [`Channel.runForEach`](../migration/exports/effect/Channel.md#runForEach) | stream `forEach(src, f)` (returns an `Op`) | merged | 1 | platform `forEach` name; `run` prefix dropped | N-C08-05, DL-27 | keep |  |
 | CHS-033 | [`Channel.runCollect`](../migration/exports/effect/Channel.md#runCollect) | stream `collect(src)` (returns `Op<T[]>`) | merged | 2 | Effect's Sink name and Rust's `collect`; `run` prefix dropped (core `run` is the edge runner) | N-C08-05, DL-27 | keep |  |

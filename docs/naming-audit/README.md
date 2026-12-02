@@ -15,11 +15,24 @@ Every rename carries its reason. Owner decision Q17 (2 Dec 2026): in `retry`, `r
 
 ## Owner decisions
 
-Decisions the owner took during the row-by-row review of this audit. A decided row shows the verdict **revert (decided Qnn)** in its Tag column.
+Decisions the owner took during the row-by-row review of this audit. A decided row shows the verdict **keep (decided Qnn)**, **revert (decided Qnn)** or **decided Qnn: …** (another outcome) in its Tag column.
 
 | ID | Date | Decision | Rows |
 | --- | --- | --- | --- |
-| Q51 | 2026-12-02 | Error classes in recipes and integrations keep Effect's `XError` names: they match JS and Rust, and the naming rule puts platform and JS names first. One exception (DL-144): never reuse a platform name (`TimeoutError`, `AbortError`, `TypeError`, `UnknownError`, `NetworkError`, …); those keep a distinct name such as `TimeoutLimitError` or a prefixed `McpTimeoutError`. | 56 rows, every `XError` → `XFailed` / `BadX` / shortened-noun revert-candidate |
+| Q51 | 2026-12-02 | Error classes in recipes and integrations keep Effect's `XError` names: they match JS and Rust, and the naming rule puts platform and JS names first. One exception (DL-144): never reuse a platform name (`TimeoutError`, `AbortError`, `TypeError`, `UnknownError`, `NetworkError`, …); those keep a distinct name such as `TimeoutLimitError` or a prefixed `McpTimeoutError`. | 56 rows: every `XError` → `XFailed` / `BadX` / shortened-noun revert-candidate |
+| Q52 | 2026-12-02 | Keep `unwrap` for `Result.getOrThrow`. Reason: DL-62 (the result shape), the lint rule `unwrap-at-edges`, and Rust familiarity. | 1 row: ERR-052 |
+| Q53 | 2026-12-02 | Revert `traced` to Effect's `withSpan`. `withSpanScoped` and `withLogSpan` merge into `withSpan` where the meaning matches. No aliases (Q23). Follow-ups: rename `traced` → `withSpan` in core; update the DL-68 wording; rename the lint rule `no-traced-single-op` → `no-span-single-op`. | 6 rows: EFM-066, EFM-067, EFM-080, STR-074, CHS-030, CAC-032 |
+| Q54 | 2026-12-02 | Keep `memo`. One function covers Effect's `cached*` and the keyed `Cache`, and "memoize" is everyday JS vocabulary. | 3 rows: EFA-033, EFA-034, EFA-035 |
+| Q55 | 2026-12-02 | Keep `topic` / `Topic<T>` for PubSub. Owner's choice: a short word from message-broker vocabulary. | 3 rows: MOD-019, QPS-001, QPS-056 |
+| Q56 | 2026-12-02 | Keep `channel` / `send` / `receive` for Queue. Waiting, closing and backpressure are channel semantics (Rust mpsc, Go), and a JS "queue" reads as a plain FIFO array. | 5 rows: MOD-020, QPS-029, QPS-030, QPS-034, QPS-080 |
+| Q57 | 2026-12-02 | Keep `gate` for Latch. It opens and closes repeatedly, and it avoids Java's one-shot meaning of "latch". | 2 rows: MOD-012, SYN-001 |
+| Q58 | 2026-12-02 | Keep `Ok` / `Err` / `ok()` / `err()`, and the kind value stays `'failure'`. `succeed` is banned and `fail` already ends an op body, so the builders follow Rust; `'failure'` names one of `run`'s four outcomes. | 1 row: ERR-046 |
+| Q59 | 2026-12-02 | Revert to Effect's `RunOptions` for the options-last argument of `run`. Follow-ups: rename `RunContext` → `RunOptions` in `core.d.ts` and the API spec; no alias (Q23). | 1 row: EFM-070 |
+| Q60 | 2026-12-02 | Drop `mapOp`; stream mapping is only `map(fn, { concurrency })` (DL-131, one way per task DL-21). Follow-ups: remove `mapOp` from `stream.d.ts` and the channel spec. | 2 rows: STR-018, CHS-009 |
+| Q62 | 2026-12-02 | Keep `jitter` for `Schedule.jittered`. JS retry libraries (p-retry, exponential-backoff, AWS) and Rust (tokio-retry, backoff) use the noun "jitter", and it reads naturally as an option. | 1 row: SCH-016 |
+| Q63 | 2026-12-02 | Revert to Effect's `rateLimiter()` / `RateLimiter`. Follow-ups: rename `limiter` → `rateLimiter` in `schedule.d.ts`; no alias. | 2 rows: SCH-024, SCH-025 |
+| Q64 | 2026-12-02 | Test helpers are `assertOk` / `assertFailure`. Follow-ups: rename `expectOk` / `expectFailure` in `@better-effect/test`; no alias. | 2 rows: TIM-031, TIM-032 |
+| Q65 | 2026-12-02 | Revert to Effect's `setTime` on the fake clock: `clock.setTime`. Follow-ups: rename `clock.set` → `clock.setTime` in `@better-effect/test`; no alias. | 1 row: TIM-027 |
 
 ## Scope and sources
 
@@ -41,9 +54,11 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | Tag                           | Rows |
 | ----------------------------- | ---- |
 | keep                          | 1094 |
-| revert-candidate              | 34   |
-| revert (decided by the owner) | 56   |
-| unclear                       | 21   |
+| keep (decided by the owner)   | 16   |
+| revert-candidate              | 12   |
+| revert (decided by the owner) | 66   |
+| other owner decision          | 4    |
+| unclear                       | 13   |
 | **total**                     | 1205 |
 
 | Kind         | Rows |
@@ -54,91 +69,65 @@ Decisions the owner took during the row-by-row review of this audit. A decided r
 | merged       | 243  |
 | split        | 17   |
 
-Rule that justifies the name, for the 1102 rows that are not `same-name`: rule 1 (platform) 205, rule 2 (Effect name kept for the surviving API) 236, rule 3 (Rust) 96, rule 4 (new name with a reason) 555, none (unclear rows) 10. Of the 166 one-to-one renames, 98 are keep, 16 revert-candidate and 9 unclear. 16 of the 34 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
+Rule that justifies the name, for the 1102 rows that are not `same-name`: rule 1 (platform) 207, rule 2 (Effect name kept for the surviving API) 236, rule 3 (Rust) 96, rule 4 (new name with a reason) 553, none (unclear rows) 10. Of the 166 one-to-one renames, 98 are keep, 5 revert-candidate and 2 unclear. 5 of the 12 revert-candidates are one-to-one renames; the rest are merges or shape changes whose surviving name could have stayed Effect's.
 
 ## Files
 
-| File | Modules | Rows | keep | revert-candidate | revert (decided) | unclear |
-| --- | --- | --- | --- | --- | --- | --- |
-| [effect-core-a-l.md](effect-core-a-l.md) | Effect module, exports a–l | 42 | 39 | 3 | 0 | 0 |
-| [effect-core-m-z.md](effect-core-m-z.md) | Effect module, exports m–z | 80 | 76 | 4 | 0 | 0 |
-| [effect-modules.md](effect-modules.md) | Module-level rows of the `effect` barrel | 36 | 32 | 2 | 0 | 2 |
-| [stream.md](stream.md) | Stream | 84 | 82 | 1 | 0 | 1 |
-| [channel-and-sink.md](channel-and-sink.md) | Channel, Sink and ChannelSchema | 64 | 62 | 1 | 0 | 1 |
-| [queue-and-pubsub.md](queue-and-pubsub.md) | Queue, TxQueue, PubSub, TxPubSub | 99 | 93 | 2 | 0 | 4 |
-| [sync.md](sync.md) | Semaphores, latches, locks and refs | 93 | 92 | 1 | 0 | 0 |
-| [errors-and-results.md](errors-and-results.md) | Cause, Exit, Result and other error and data modules | 55 | 53 | 1 | 0 | 1 |
-| [fibers-and-resources.md](fibers-and-resources.md) | Fibers, scopes, resources and runtimes | 64 | 61 | 2 | 0 | 1 |
-| [layer-and-context.md](layer-and-context.md) | Layer, Context and Config | 37 | 37 | 0 | 0 | 0 |
-| [schedule.md](schedule.md) | Schedule, ExecutionPlan and RateLimiter | 33 | 30 | 3 | 0 | 0 |
-| [cache.md](cache.md) | Cache, ScopedCache, Request and RequestResolver | 46 | 43 | 1 | 0 | 2 |
-| [schema.md](schema.md) | Schema and related modules | 44 | 44 | 0 | 0 | 0 |
-| [time-console-testing.md](time-console-testing.md) | Time, console, logging, files and testing | 32 | 29 | 3 | 0 | 0 |
-| [ai-and-chat.md](ai-and-chat.md) | AI, MCP and chat | 57 | 33 | 3 | 12 | 9 |
-| [cli.md](cli.md) | CLI | 56 | 55 | 0 | 1 | 0 |
-| [http-and-api.md](http-and-api.md) | HTTP and HttpApi | 77 | 70 | 0 | 7 | 0 |
-| [rpc-socket-encoding.md](rpc-socket-encoding.md) | RPC, sockets, encodings, GraphQL, workers | 82 | 61 | 2 | 19 | 0 |
-| [data-and-persistence.md](data-and-persistence.md) | SQL, persistence, event log, reactivity, cluster | 66 | 56 | 0 | 10 | 0 |
-| [platform-and-security.md](platform-and-security.md) | Platform packages, JOSE, crypto, tools | 58 | 46 | 5 | 7 | 0 |
+| File | Modules | Rows | keep | keep (decided) | revert-candidate | revert (decided) | other decision | unclear |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [effect-core-a-l.md](effect-core-a-l.md) | Effect module, exports a–l | 42 | 39 | 3 | 0 | 0 | 0 | 0 |
+| [effect-core-m-z.md](effect-core-m-z.md) | Effect module, exports m–z | 80 | 76 | 0 | 0 | 4 | 0 | 0 |
+| [effect-modules.md](effect-modules.md) | Module-level rows of the `effect` barrel | 36 | 32 | 3 | 0 | 0 | 0 | 1 |
+| [stream.md](stream.md) | Stream | 84 | 82 | 0 | 0 | 1 | 1 | 0 |
+| [channel-and-sink.md](channel-and-sink.md) | Channel, Sink and ChannelSchema | 64 | 62 | 0 | 0 | 1 | 1 | 0 |
+| [queue-and-pubsub.md](queue-and-pubsub.md) | Queue, TxQueue, PubSub, TxPubSub | 99 | 93 | 6 | 0 | 0 | 0 | 0 |
+| [sync.md](sync.md) | Semaphores, latches, locks and refs | 93 | 92 | 1 | 0 | 0 | 0 | 0 |
+| [errors-and-results.md](errors-and-results.md) | Cause, Exit, Result and other error and data modules | 55 | 53 | 2 | 0 | 0 | 0 | 0 |
+| [fibers-and-resources.md](fibers-and-resources.md) | Fibers, scopes, resources and runtimes | 64 | 61 | 0 | 2 | 0 | 0 | 1 |
+| [layer-and-context.md](layer-and-context.md) | Layer, Context and Config | 37 | 37 | 0 | 0 | 0 | 0 | 0 |
+| [schedule.md](schedule.md) | Schedule, ExecutionPlan and RateLimiter | 33 | 30 | 1 | 0 | 2 | 0 | 0 |
+| [cache.md](cache.md) | Cache, ScopedCache, Request and RequestResolver | 46 | 43 | 0 | 0 | 1 | 0 | 2 |
+| [schema.md](schema.md) | Schema and related modules | 44 | 44 | 0 | 0 | 0 | 0 | 0 |
+| [time-console-testing.md](time-console-testing.md) | Time, console, logging, files and testing | 32 | 29 | 0 | 0 | 1 | 2 | 0 |
+| [ai-and-chat.md](ai-and-chat.md) | AI, MCP and chat | 57 | 33 | 0 | 3 | 12 | 0 | 9 |
+| [cli.md](cli.md) | CLI | 56 | 55 | 0 | 0 | 1 | 0 | 0 |
+| [http-and-api.md](http-and-api.md) | HTTP and HttpApi | 77 | 70 | 0 | 0 | 7 | 0 | 0 |
+| [rpc-socket-encoding.md](rpc-socket-encoding.md) | RPC, sockets, encodings, GraphQL, workers | 82 | 61 | 0 | 2 | 19 | 0 | 0 |
+| [data-and-persistence.md](data-and-persistence.md) | SQL, persistence, event log, reactivity, cluster | 66 | 56 | 0 | 0 | 10 | 0 | 0 |
+| [platform-and-security.md](platform-and-security.md) | Platform packages, JOSE, crypto, tools | 58 | 46 | 0 | 5 | 7 | 0 | 0 |
 
-## Top 30 revert-candidates (of 34)
+## Open revert-candidates (all 12)
 
 Ordered by impact, then by file. The full list is the rows tagged **revert-candidate** in the files above.
 
 | ID | Effect export | better-effect today | Impact | Proposal |
 | --- | --- | --- | --- | --- |
-| [ERR-052](errors-and-results.md) | `Result.getOrThrow` | `unwrap(result)` | 3 | use `getOrThrow(result)` (rule 2 comes before rule 3); keep lint `unwrap-at-edges` under the new name |
-| [EFA-033](effect-core-a-l.md) | `Effect.cached` | `@better-effect/cache` `memo(() => sub)` | 2 | use `cached(op, options)` (participle wrapper like `traced`, PC-103) or record why `memo` |
-| [EFM-066](effect-core-m-z.md) | `Effect.withSpan` | `traced(name, sub)` (`@better-effect/opentelemetry`) | 2 | use `withSpan(name, op)`, or record PC-103 as an accepted rule-4 reason |
-| [MOD-019](effect-modules.md) | `index.PubSub` | `@better-effect/sync` `topic({ replay })` | 2 | use `pubSub()` / `PubSub` (or Rust's `broadcast`), else record why `topic`; fix the page to the spec |
-| [QPS-001](queue-and-pubsub.md) | `PubSub.PubSub` | `Topic<T>` from `topic<T>({ capacity, overflow, replay })` | 2 | use `PubSub<T>` with factory `pubSub()` (or Rust rule-3 `broadcast()`), or record a rule-4 reason for `topic` in D1/DV |
-| [SCH-016](schedule.md) | `Schedule.jittered` | `jitter(policy)` | 2 | use `jittered(policy)` |
-| [SCH-024](schedule.md) | `RateLimiter.RateLimiter` | `limiter(options)(op)` wrapper | 2 | use `rateLimiter(options)(op)` (bare-noun factory of Effect's `RateLimiter`) |
-| [SCH-025](schedule.md) | `RateLimiter.make` | `limiter({ limit, windowMs, key })` | 2 | use `rateLimiter({ limit, windowMs, key })` |
-| [TIM-031](time-console-testing.md) | `utils.assertSuccess` | `expectOk(result)` → value | 2 | use `assertOk(result)` |
-| [TIM-032](time-console-testing.md) | `utils.assertFailure` | `expectFailure(result, name)` → error | 2 | use `assertFailure(result, name)` |
 | [AI-025](ai-and-chat.md) | `Chat.makePersisted` | `wire({ kv: … })` + `Kv` dep type (`@better-effect/cache`) | 2 | rename the port type `Kv` → `KeyValueStore` |
-| [EFA-034](effect-core-a-l.md) | `Effect.cachedWithTTL` | `memo(() => sub, { ttl })` | 1 | keep the `ttl` option, name the function `cached` |
-| [EFA-035](effect-core-a-l.md) | `Effect.cachedInvalidateWithTTL` | `memo(...)` handle `.invalidate()` | 1 | keep `.invalidate()`, name the function `cached` |
-| [EFM-067](effect-core-m-z.md) | `Effect.withSpanScoped` | `traced(name, sub)` | 1 | merge into `withSpan` |
-| [EFM-070](effect-core-m-z.md) | `Effect.RunOptions` | `RunContext` `{ signal, clock }` (third arg of `run`) | 1 | name the type `RunOptions` (and `CallOptions` stays) |
-| [EFM-080](effect-core-m-z.md) | `Effect.withLogSpan` | `traced(name, sub)` | 1 | merge into `withSpan` |
-| [MOD-012](effect-modules.md) | `index.Latch` | `@better-effect/sync` `gate({ open })` | 1 | use `latch({ open })` / `Latch`, or record why `gate` (same as SYN-001) |
-| [STR-074](stream.md) | `Stream.withSpan` | otel `traced(name, consume)` around the consuming op | 1 | use `withSpan(name, op)` for the otel wrapper, or record why `traced` (decide on the effect/Effect withSpan row) |
-| [CHS-030](channel-and-sink.md) | `Channel.withSpan` | otel `traced(name, op)` around the consuming op | 1 | use `withSpan(name, op)` for the otel wrapper, or record why `traced` (decide on the effect/Effect withSpan row) |
-| [QPS-056](queue-and-pubsub.md) | `TxPubSub.TxPubSub` | `Topic<T>` from `topic<T>({ capacity, overflow, replay })` | 1 | follow the PubSub row: `PubSub<T>` (Tx prefix dropped, no STM) or a recorded reason for `topic` |
-| [SYN-001](sync.md) | `Latch.Latch` | `Gate` from `gate({ open })` | 1 | use `Latch` / `latch({ open })`, or record the reason for `gate` (same as MOD-012) |
 | [FIB-014](fibers-and-resources.md) | `FiberHandle.awaitEmpty` | `slot.idle(signal)` | 1 | use `awaitEmpty(signal)`, or record the reason for `idle` in N-C09-02 |
 | [FIB-026](fibers-and-resources.md) | `FiberMap.awaitEmpty` | `tasks.idle(signal)` | 1 | use `awaitEmpty(signal)`, or record the reason for `idle` in N-C09-02 |
-| [CAC-032](cache.md) | `RequestResolver.withSpan` | `traced(name, op)` inside the loader | 1 | use `withSpan(name, op)` (decide with the `Effect.withSpan` row) |
-| [TIM-027](time-console-testing.md) | `TestClock.setTime` | `clock.set(time)` | 1 | use `clock.setTime(time)` |
 | [AI-004](ai-and-chat.md) | `OpenRouterWorkloadIdentity.Options` | app-owned `Wif` options type | 1 | use `WorkloadIdentityOptions` (same as the Anthropic page), field `identityToken` |
 | [AI-032](ai-and-chat.md) | `LanguageModel.streamText` | `stream(options)` op returning `ReadableStream` | 1 | use `streamText` |
 | [RPC-058](rpc-socket-encoding.md) | `DatagramSocket.IoErrorKind` | app type `IoKind` (field on the failure) | 1 | name the app type `IoErrorKind` |
 | [RPC-063](rpc-socket-encoding.md) | `DatagramSocket.DatagramSocketErrorReason` | app union type `UdpFailure` | 1 | name the union `DatagramSocketFailure` (follows the class names) |
 | [PLT-015](platform-and-security.md) | `Jwk.AsymmetricAlgorithm` | app-defined schema `SigAlg` (`z.enum`) | 1 | name the example schema `AsymmetricAlgorithm` |
+| [PLT-016](platform-and-security.md) | `Jwk.Algorithm` | app-defined schema `Alg` (`z.enum`) | 1 | name the example schema `Algorithm` |
+| [PLT-018](platform-and-security.md) | `Jwt.RegisteredClaims` | app-defined schema `Registered` (`z.object`) | 1 | name the example schema `RegisteredClaims` |
+| [PLT-026](platform-and-security.md) | `Geolocation.GeolocationErrorReason` | app-defined union type `GeoFailure` | 1 | name the example union `GeolocationFailure` |
+| [PLT-047](platform-and-security.md) | `NodeDns.dnsErrorFromCause` | app-defined classifier `toDnsFailed` + class `DnsFailed` | 1 | name the example class `DnsError` and the classifier `toDnsError` |
 
 ### Patterns behind the revert-candidates
 
 - **Error classes in recipes and examples**: decided by Q51 (56 rows, see Owner decisions); they are no longer in this list. The error-related types and helpers that follow the class names (`IoErrorKind`, `DatagramSocketErrorReason`, `GeolocationErrorReason`, `dnsErrorFromCause`) are still revert-candidates.
-- **Tracing**: `Effect.withSpan`, `withSpanScoped`, `withLogSpan`, `Stream.withSpan`, `Channel.withSpan` and `RequestResolver.withSpan` → `traced`. The only written basis is the PC-103 word-class rule, and `withSpan` reads correctly.
-- **Caching**: `Effect.cached*` → `memo`, with no written reason; `cached` is a participle wrapper that PC-103 allows.
-- **Concurrency primitives**: `PubSub` → `topic` and `Latch` → `gate` have no written reason. `Queue` → `channel` is a Rust name over a readable Effect name (unclear).
-- **Small synonyms**: `Schedule.jittered` → `jitter`, `RateLimiter` → `limiter`, `assertSuccess`/`assertFailure` → `expectOk`/`expectFailure`, `TestClock.setTime` → `set`, `awaitEmpty` → `idle`, and `Result.getOrThrow` → `unwrap` (rule 2 comes before rule 3).
+- **Tracing**: decided by Q53 (revert to `withSpan`, six rows); no longer in this list.
+- **Caching**: decided by Q54 (keep `memo`, three rows); no longer in this list.
+- **Concurrency primitives**: `PubSub` → `topic` is decided by Q55 (keep). `Latch` → `gate` is decided by Q57 (keep). `Queue` → `channel` is decided by Q56 (keep).
+- **Small synonyms** (decided: `Schedule.jittered` → `jitter` keep by Q62; `RateLimiter` revert by Q63; test helpers `assertOk` / `assertFailure` by Q64; `clock.setTime` revert by Q65): `awaitEmpty` → `idle`.
 
-## Unclear rows: decisions needed (21)
+## Unclear rows: decisions needed (13)
 
 | ID | Effect export | better-effect today | Question |
 | --- | --- | --- | --- |
-| [MOD-020](effect-modules.md) | `index.Queue` | `@better-effect/sync` `channel` | Rule 2 comes before rule 3: is Effect's `Queue` misread by a JS developer (the reason given: they expect a plain array FIFO with no waiting or closing)? If not, rule 2 keeps `Queue` / `queue()`; Rust's `channel` holds only if it is. Not decided in any DL row. |
 | [MOD-030](effect-modules.md) | `index.ScopedCache` | `@better-effect/wire` `keyed` (leases, dispose on eviction) | same question as CAC-035: is `keyed` (an adjective, G8 V-35) the factory name? It also names the targets of LayerMap and RcMap |
-| [STR-018](stream.md) | `Stream.mapEffect` | `mapOp(src, f, { concurrency, use })` (spec); DL-131 says `map(f, { concurrency })` | Decide if DL-131 `map(f, { concurrency })` replaces `mapOp` (then mapEffect → `map`, rule 1) or `mapOp` stays (then two ways, DL-21) |
-| [CHS-009](channel-and-sink.md) | `Channel.mapEffect` | `mapOp(src, f, { concurrency, use })` (spec); DL-131 says `map(f, { concurrency })` | Decide if DL-131 `map(f, { concurrency })` replaces `mapOp` (then mapEffect → `map`, rule 1) or `mapOp` stays (then two ways, DL-21) |
-| [QPS-029](queue-and-pubsub.md) | `Queue.Queue` | `Channel<T>` | Rule 2 comes before rule 3: is Effect's `Queue` misread by a JS developer (the reason given: they expect a plain array FIFO with no waiting or closing)? If not, rule 2 keeps `Queue` / `queue()`; Rust's `channel` holds only if it is. Not decided in any DL row. |
-| [QPS-030](queue-and-pubsub.md) | `Queue.make` | `channel<T>({ capacity, overflow })` | follows the `Queue` row: `channel()` or `queue()` |
-| [QPS-034](queue-and-pubsub.md) | `Queue.offer` | `ch.send(value, signal)` | follows the `Queue` row: if `Queue` stays, rule 2 keeps `offer`; `send` pairs only with `channel` |
-| [QPS-080](queue-and-pubsub.md) | `TxQueue.offer` | `ch.send(value, signal)` | follows the `Queue.offer` row |
-| [ERR-046](errors-and-results.md) | `Result.Failure` | `Err<E>` type (`kind: 'failure'`) | Pick one word: `Err<E>` (Rust, matches `err()`) or `Failure<E>` (Effect, matches `kind: 'failure'`); today type and kind disagree |
 | [FIB-021](fibers-and-resources.md) | `FiberMap.remove` | none in spec (migration text: `tasks.abort(key, reason)`) | Add a per-key abort to TaskMap (spec: only `abort(reason)` for all) and choose its name: `abort(key, reason)` (platform verb) or keep `remove` |
 | [CAC-035](cache.md) | `ScopedCache.ScopedCache` | `Keyed` handle from `@better-effect/wire` `keyed(factory, options)` | owner: keep `keyed` (record a PC-103 exception), take V-35's `resourcePool`, or keep Effect's `scopedCache`? |
 | [CAC-036](cache.md) | `ScopedCache.make` | `keyed(factory, { idleTtl, capacity })` | same question as `ScopedCache`: the factory name |
@@ -162,7 +151,7 @@ Ordered by impact, then by file. The full list is the rows tagged **revert-candi
 - **PubSub target.** The pages map PubSub to `channel`, while DL-109, N-C10-02 and `sync.d.ts` say `topic`.
 - **Stream grouping.** The spec says `chunk`, while G2 and the Sink and Stream pages say `batch` (with two argument shapes).
 - **One word, two meanings:** `scope` (region vs lease holder, Q-P3-50), `Lease` (core vs wire), `drain` (stream vs receiver, G8 V-28), `onExit` (Effect callback vs our `scope` option), `Resource` (core value+release vs refreshable handle), `StoreError` (two example meanings).
-- **Two names for one concept:** `Err`/`err()` vs kind `'failure'`; `Memoised` (spec) vs `Memoized` (code); `Memoised.invalidateAll()` vs `Keyed.clear()`; `max` vs `maxDelay` for the exponential cap; the uneven `Ms` suffix (`windowMs`, `openMs`, `retryAfterMs`); `ValueOf`/`ErrorOf` vs `Deps`.
+- **Two names for one concept:** `Err`/`err()` vs kind `'failure'` (accepted by Q58); `Memoised` (spec) vs `Memoized` (code); `Memoised.invalidateAll()` vs `Keyed.clear()`; `max` vs `maxDelay` for the exponential cap; the uneven `Ms` suffix (`windowMs`, `openMs`, `retryAfterMs`); `ValueOf`/`ErrorOf` vs `Deps`.
 - **Names not yet settled by a decision:** `keyed` and `lazy` (adjectives, G8 V-35); `opTool` and `mcpTool` (CC-08 rule 7); `Kv` (abbreviation, V-25 recommends `KeyValueStore`); `semaphore(n)` vs `semaphore({ capacity })` (V-15).
 - **Stale snippets on the pages:** `isTransient` (dropped, DL-92); the old `{ ok: true/false }` result shape (DL-62); a `Settled` type that does not exist; `lazy(() => wire())` and handles called like promise getters (DL-32, DL-110); non-null `!` in snippets; `Date` timestamps (C3 says epoch ms).
 

@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-46 rows: keep 43, revert-candidate 1, revert (decided by the owner) 0, unclear 2. Kinds: same-name 8, rename 5, shape-change 18, merged 15, split 0.
+46 rows: keep 43, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 1, other owner decision 0, unclear 2. Kinds: same-name 8, rename 5, shape-change 18, merged 15, split 0.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -51,7 +51,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | CAC-029 | [`RequestResolver.batchN`](../migration/exports/effect/RequestResolver.md#batchN) | option `maxBatch` of `batch` | shape-change | 4 | setter becomes an option | Q-C11-02 | keep |  |
 | CAC-030 | [`RequestResolver.grouped`](../migration/exports/effect/RequestResolver.md#grouped) | `Object.groupBy` inside the loader | shape-change | 1 | platform grouping |  | keep |  |
 | CAC-031 | [`RequestResolver.race`](../migration/exports/effect/RequestResolver.md#race) | core `race([...])` inside the loader | shape-change | 1 | race applies to ops inside the loader; `race` = `Promise.race` meaning | DL-59 | keep |  |
-| CAC-032 | [`RequestResolver.withSpan`](../migration/exports/effect/RequestResolver.md#withSpan) | `traced(name, op)` inside the loader | shape-change | 4 | span moves into the loader (fine), but `withSpan`→`traced` has no rule-4 reason beyond PC-103 word class | DL-68, PC-103 | **revert-candidate** | use `withSpan(name, op)` (decide with the `Effect.withSpan` row) |
+| CAC-032 | [`RequestResolver.withSpan`](../migration/exports/effect/RequestResolver.md#withSpan) | `withSpan(name, op)` inside the loader | shape-change | 4 | owner Q53: Effect name kept, readable OpenTelemetry wording with the same meaning | DL-68, PC-103, Q53 | **revert (decided Q53)** | use `withSpan` (decided Q53) |
 | CAC-033 | [`RequestResolver.asCache`](../migration/exports/effect/RequestResolver.md#asCache) | `memo(batch(loader), { key, ttl, capacity })` | shape-change | 4 | two wrappers compose; no resolver-to-cache converter |  | keep |  |
 | CAC-034 | [`RequestResolver.withCache`](../migration/exports/effect/RequestResolver.md#withCache) | `memo(batch(loader), { key, ttl: () => Infinity, capacity })` | shape-change | 4 | two wrappers compose |  | keep |  |
 

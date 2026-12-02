@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-32 rows: keep 29, revert-candidate 3, revert (decided by the owner) 0, unclear 0. Kinds: same-name 1, rename 7, shape-change 19, merged 5, split 0.
+32 rows: keep 29, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 1, other owner decision 2, unclear 0. Kinds: same-name 1, rename 7, shape-change 19, merged 5, split 0.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -76,7 +76,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | TIM-024 | [`TestClock.TestClock`](../migration/exports/effect/testing/TestClock.md#TestClock) | `FakeClock` from `fakeClock()` (`@better-effect/test`) | rename | 1 | "fake timers" is the JS test-tool word (Vitest, Jest, Sinon); matches `fakeDeps` | Q-P03-05, D-53, DV-32 | keep |  |
 | TIM-025 | [`TestClock.make`](../migration/exports/effect/testing/TestClock.md#make) | `fakeClock()` | shape-change | 1 | bare factory, plain object, nothing to dispose | Q-P03-05, D-53, PC-118 | keep |  |
 | TIM-026 | [`TestClock.adjust`](../migration/exports/effect/testing/TestClock.md#adjust) | `clock.advance(ms)` | rename | 1 | Vitest/Jest `advanceTimersByTime` word; forward-only, as Effect's `adjust` | Q-P03-05 | keep |  |
-| TIM-027 | [`TestClock.setTime`](../migration/exports/effect/testing/TestClock.md#setTime) | `clock.set(time)` | rename | 4 | no written reason; `setTime` is readable and is also `Date.prototype.setTime` | Q-P03-05 | **revert-candidate** | use `clock.setTime(time)` |
+| TIM-027 | [`TestClock.setTime`](../migration/exports/effect/testing/TestClock.md#setTime) | `clock.setTime(time)` | rename | 4 | owner Q65: Effect's name, also the platform's Date.prototype.setTime | Q-P03-05, Q65 | **revert (decided Q65)** | rename `clock.set` → `clock.setTime` (decided Q65) |
 
 ## effect/testing/index
 
@@ -95,7 +95,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| TIM-031 | [`utils.assertSuccess`](../migration/exports/vitest/utils.md#assertSuccess) | `expectOk(result)` → value | rename | 4 | `Ok` follows the `Result` kind (fine), but `assert`→`expect` is a synonym swap; it throws `AssertionError` | D-53, Q-C40-03, D-01 | **revert-candidate** | use `assertOk(result)` |
-| TIM-032 | [`utils.assertFailure`](../migration/exports/vitest/utils.md#assertFailure) | `expectFailure(result, name)` → error | rename | 4 | same meaning; `assert`→`expect` is a synonym swap; `assert` is also `node:assert` | D-53, Q-C40-03 | **revert-candidate** | use `assertFailure(result, name)` |
+| TIM-031 | [`utils.assertSuccess`](../migration/exports/vitest/utils.md#assertSuccess) | `assertOk(result)` → value | rename | 4 | owner Q64: assert says it throws (node:assert), and Ok follows the result kind | D-53, Q-C40-03, D-01, Q64 | **decided Q64: assertOk / assertFailure** | rename `expectOk` / `expectFailure` (decided Q64) |
+| TIM-032 | [`utils.assertFailure`](../migration/exports/vitest/utils.md#assertFailure) | `assertFailure(result, name)` → error | rename | 4 | owner Q64: assert says it throws (node:assert), and Ok follows the result kind | D-53, Q-C40-03, Q64 | **decided Q64: assertOk / assertFailure** | rename `expectOk` / `expectFailure` (decided Q64) |
 
 Inconsistencies found while auditing this group: 4, listed under "time-console-testing" in the [inconsistency files](README.md#inconsistencies).

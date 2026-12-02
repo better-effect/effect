@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-42 rows: keep 39, revert-candidate 3, revert (decided by the owner) 0, unclear 0. Kinds: same-name 2, rename 4, shape-change 28, merged 8, split 0.
+42 rows: keep 39, keep (decided by the owner) 3, revert-candidate 0, revert (decided by the owner) 0, other owner decision 0, unclear 0. Kinds: same-name 2, rename 4, shape-change 28, merged 8, split 0.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -42,9 +42,9 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | EFA-030 | [`Effect.context`](../migration/exports/effect/Effect.md#context) | `deps` on the op context | shape-change | 4 | FP/Effect service-context concept replaced by a declared plain deps object | CC-03, DV-19 | keep |  |
 | EFA-031 | [`Effect.contextWith`](../migration/exports/effect/Effect.md#contextWith) | `deps` on the op context | shape-change | 4 | service-context accessor replaced by the declared deps object | CC-03, DV-19 | keep |  |
 | EFA-032 | [`Effect.acquireRelease`](../migration/exports/effect/Effect.md#acquireRelease) | `resource(acquire, release)` + `await using` | shape-change | 4 | bare-noun factory (C1) feeding platform `using`; an acquire/release pair is not a noun | PC-118, DV-21, CC-05 | keep |  |
-| EFA-033 | [`Effect.cached`](../migration/exports/effect/Effect.md#cached) | `@better-effect/cache` `memo(() => sub)` | shape-change | 4 | memoised handle with invalidate/peek; no written reason why `memo` instead of Effect's readable `cached` | B-02, N-C08-01 | **revert-candidate** | use `cached(op, options)` (participle wrapper like `traced`, PC-103) or record why `memo` |
-| EFA-034 | [`Effect.cachedWithTTL`](../migration/exports/effect/Effect.md#cachedWithTTL) | `memo(() => sub, { ttl })` | merged | 4 | TTL variant becomes an option (fine); surviving name `memo` lacks a rule-4 reason over `cached` | B-02 | **revert-candidate** | keep the `ttl` option, name the function `cached` |
-| EFA-035 | [`Effect.cachedInvalidateWithTTL`](../migration/exports/effect/Effect.md#cachedInvalidateWithTTL) | `memo(...)` handle `.invalidate()` | merged | 4 | invalidation is a handle method (fine); surviving name `memo` vs readable `cached` unexplained | N-C08-01 | **revert-candidate** | keep `.invalidate()`, name the function `cached` |
+| EFA-033 | [`Effect.cached`](../migration/exports/effect/Effect.md#cached) | `@better-effect/cache` `memo(() => sub)` | shape-change | 4 | owner Q54: one function covers Effect's cached* and keyed Cache, and memoize is everyday JS vocabulary | B-02, N-C08-01, Q54 | **keep (decided Q54)** |  |
+| EFA-034 | [`Effect.cachedWithTTL`](../migration/exports/effect/Effect.md#cachedWithTTL) | `memo(() => sub, { ttl })` | merged | 4 | owner Q54: one function covers Effect's cached* and keyed Cache, and memoize is everyday JS vocabulary | B-02, Q54 | **keep (decided Q54)** |  |
+| EFA-035 | [`Effect.cachedInvalidateWithTTL`](../migration/exports/effect/Effect.md#cachedInvalidateWithTTL) | `memo(...)` handle `.invalidate()` | merged | 4 | owner Q54: one function covers Effect's cached* and keyed Cache, and memoize is everyday JS vocabulary | N-C08-01, Q54 | **keep (decided Q54)** |  |
 | EFA-036 | [`Effect.abortSignal`](../migration/exports/effect/Effect.md#abortSignal) | `signal` on the op context | shape-change | 1 | platform `AbortSignal`, under the platform option name `signal`; a field, not an accessor | CC-02 | keep |  |
 | EFA-037 | [`Effect.forkChild`](../migration/exports/effect/Effect.md#forkChild) | `group.spawn(sub)` inside `scope` | shape-change | 3 | `fork` is FP/fiber vocabulary; Rust/tokio `spawn`; children owned by the scope | RT-02, DL-139 | keep |  |
 | EFA-038 | [`Effect.forkIn`](../migration/exports/effect/Effect.md#forkIn) | `group.spawn(sub)` on a passed scope handle | shape-change | 3 | `fork` replaced by Rust's `spawn` on an explicit scope handle | RT-02, DL-139 | keep |  |

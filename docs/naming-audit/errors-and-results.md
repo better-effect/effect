@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-55 rows: keep 53, revert-candidate 1, revert (decided by the owner) 0, unclear 1. Kinds: same-name 2, rename 12, shape-change 19, merged 19, split 3.
+55 rows: keep 53, keep (decided by the owner) 2, revert-candidate 0, revert (decided by the owner) 0, other owner decision 0, unclear 0. Kinds: same-name 2, rename 12, shape-change 19, merged 19, split 3.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -95,13 +95,13 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | ERR-045 | [`Result.Result`](../migration/exports/effect/Result.md#Result) | `Result<A, E>` from `@better-effect/core` | same-name | 2 | same name (also Rust); adds defect and aborted kinds | DL-62 | keep |  |
-| ERR-046 | [`Result.Failure`](../migration/exports/effect/Result.md#Failure) | `Err<E>` type (`kind: 'failure'`) | rename | 3 | chosen to pair with `err()` (Rust), but the kind literal stays 'failure', Effect's word | DL-62 | _unclear_ | Pick one word: `Err<E>` (Rust, matches `err()`) or `Failure<E>` (Effect, matches `kind: 'failure'`); today type and kind disagree |
+| ERR-046 | [`Result.Failure`](../migration/exports/effect/Result.md#Failure) | `Err<E>` type (`kind: 'failure'`) | rename | 3 | owner Q58: succeed is banned and fail already ends an op body, so the builders follow Rust, and 'failure' names one of run's four outcomes | DL-62, Q58 | **keep (decided Q58)** |  |
 | ERR-047 | [`Result.Success`](../migration/exports/effect/Result.md#Success) | `Ok<A>` type (`kind: 'ok'`) | rename | 3 | pairs with `ok()` and the `ok` kind (Rust family) | DL-62 | keep |  |
 | ERR-048 | [`Result.succeed`](../migration/exports/effect/Result.md#succeed) | `ok(value)` | rename | 3 | `succeed` is FP vocabulary; Rust's Ok | DL-62, DL-91 | keep |  |
 | ERR-049 | [`Result.fail`](../migration/exports/effect/Result.md#fail) | `err(error)` | rename | 3 | `fail` already names the body verb that ends a run; Rust's Err builds the value | DL-62, DL-91 | keep |  |
 | ERR-050 | [`Result.void`](../migration/exports/effect/Result.md#void) | `ok(undefined)` | merged | 3 | no separate constant (one way per task) | DL-21, DL-62 | keep |  |
 | ERR-051 | [`Result.failVoid`](../migration/exports/effect/Result.md#failVoid) | `err(undefined)` | merged | 3 | no separate constant (one way per task) | DL-21, DL-62 | keep |  |
-| ERR-052 | [`Result.getOrThrow`](../migration/exports/effect/Result.md#getOrThrow) | `unwrap(result)` | rename | 3 | Rust name chosen, but Effect's `getOrThrow` is readable and means the same (value or throw); no rule-4 reason recorded | DL-62, DV-36 | **revert-candidate** | use `getOrThrow(result)` (rule 2 comes before rule 3); keep lint `unwrap-at-edges` under the new name |
+| ERR-052 | [`Result.getOrThrow`](../migration/exports/effect/Result.md#getOrThrow) | `unwrap(result)` | rename | 3 | owner Q52: DL-62, the lint rule `unwrap-at-edges` and Rust familiarity | DL-62, DV-36, Q52 | **keep (decided Q52)** |  |
 | ERR-053 | [`Result.succeedNone`](../migration/exports/effect/Result.md#succeedNone) | `ok(undefined)` | merged | 3 | `Option` is banned; the empty success is `ok(undefined)` | DL-62, CC-08 | keep |  |
 | ERR-054 | [`Result.succeedSome`](../migration/exports/effect/Result.md#succeedSome) | `ok(value)` | merged | 3 | `Option` is banned; a present value is a plain `ok(value)` | DL-62, CC-08 | keep |  |
 

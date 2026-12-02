@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-84 rows: keep 82, revert-candidate 1, revert (decided by the owner) 0, unclear 1. Kinds: same-name 13, rename 2, shape-change 54, merged 15, split 0.
+84 rows: keep 82, keep (decided by the owner) 0, revert-candidate 0, revert (decided by the owner) 1, other owner decision 1, unclear 0. Kinds: same-name 13, rename 2, shape-change 54, merged 15, split 0.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -27,7 +27,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | STR-015 | [`Stream.unwrap`](../migration/exports/effect/Stream.md#unwrap) | async generator: `yield* await use(open)` | shape-change | 1 | native async generator replaces the constructor; the op runs through `use` | DV-26 | keep |  |
 | STR-016 | [`Stream.map`](../migration/exports/effect/Stream.md#map) | `map` | same-name | 1 | same name and meaning; also the TC39 iterator-helpers name | N-C08-05, DL-131 | keep |  |
 | STR-017 | [`Stream.as`](../migration/exports/effect/Stream.md#as) | `map(src, () => value)` | merged | 1 | one way per task: constant mapping is `map` | DL-21 | keep |  |
-| STR-018 | [`Stream.mapEffect`](../migration/exports/effect/Stream.md#mapEffect) | `mapOp(src, f, { concurrency, use })` (spec); DL-131 says `map(f, { concurrency })` | rename | 4 | `Effect` is the upstream type name, ours is `Op`; but DL-131 moved per-element async work to `map` with `concurrency` | N-C08-05, DL-131 | _unclear_ | Decide if DL-131 `map(f, { concurrency })` replaces `mapOp` (then mapEffect → `map`, rule 1) or `mapOp` stays (then two ways, DL-21) |
+| STR-018 | [`Stream.mapEffect`](../migration/exports/effect/Stream.md#mapEffect) | `map(fn, { concurrency })` | rename | 1 | owner Q60: one way per task (DL-21); async per-item work is `map` with `concurrency` (DL-131) | N-C08-05, DL-131, Q60 | **decided Q60: map(fn, { concurrency })** |  |
 | STR-019 | [`Stream.flattenEffect`](../migration/exports/effect/Stream.md#flattenEffect) | `mapOp(ops, (o) => o, { concurrency, use })` | merged | 4 | a stream of ops is run by the per-element op operator; `flatten` is FP vocabulary | N-C08-05 | keep |  |
 | STR-020 | [`Stream.tap`](../migration/exports/effect/Stream.md#tap) | `tap` | same-name | 2 | same name and meaning | N-C08-05 | keep |  |
 | STR-021 | [`Stream.tapSink`](../migration/exports/effect/Stream.md#tapSink) | `tap(src, f)` | merged | 2 | no Sink type; a side consumer is a callback per element | DV-26 | keep |  |
@@ -83,7 +83,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 | STR-071 | [`Stream.splitLines`](../migration/exports/effect/Stream.md#splitLines) | `splitLines` | same-name | 2 | same name and meaning | N-C08-05, N-C18-01 | keep |  |
 | STR-072 | [`Stream.interruptWhen`](../migration/exports/effect/Stream.md#interruptWhen) | `takeUntil(src, signal)` + `AbortController` | shape-change | 1 | interruption is replaced by the platform `AbortSignal`; the trigger becomes a signal | N-C08-05, PC-059, PC-102 | keep |  |
 | STR-073 | [`Stream.haltWhen`](../migration/exports/effect/Stream.md#haltWhen) | `takeUntil(src, signal)` or a loop that checks `signal.aborted` | merged | 1 | both halt variants are `takeUntil` on an `AbortSignal` | N-C08-05, PC-059 | keep |  |
-| STR-074 | [`Stream.withSpan`](../migration/exports/effect/Stream.md#withSpan) | otel `traced(name, consume)` around the consuming op | shape-change | 4 | wrapping the consuming op is fine; `traced` replaces readable `withSpan` with no recorded reason (DV-23 covers only the traced-function helper) | DV-23, DL-68 | **revert-candidate** | use `withSpan(name, op)` for the otel wrapper, or record why `traced` (decide on the effect/Effect withSpan row) |
+| STR-074 | [`Stream.withSpan`](../migration/exports/effect/Stream.md#withSpan) | `withSpan(name, consume)` around the consuming op | shape-change | 4 | owner Q53: Effect name kept, readable OpenTelemetry wording with the same meaning | DV-23, DL-68, Q53 | **revert (decided Q53)** | use `withSpan` (decided Q53) |
 | STR-075 | [`Stream.run`](../migration/exports/effect/Stream.md#run) | user consumer `(src) => Op` run with `use` | shape-change | 4 | no Sink type; `run` is core's edge runner (DL-27), so it cannot mean consume | DL-27, DV-26 | keep |  |
 | STR-076 | [`Stream.runCollect`](../migration/exports/effect/Stream.md#runCollect) | `collect(src)` (returns an `Op`) | merged | 2 | `run` prefix dropped: core `run` is the edge runner (DL-27); `collect` is Effect's Sink name and Rust's | N-C08-05, DL-27 | keep |  |
 | STR-077 | [`Stream.runFoldEffect`](../migration/exports/effect/Stream.md#runFoldEffect) | `for await` loop with `acc = await use(step(acc, x))` | shape-change | 1 | a plain loop replaces the fold terminal | DV-26 | keep |  |

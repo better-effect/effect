@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). All 1205 rows in review order (everyday core APIs first), in 25 batches of 50. The owner reviews them in chat, one batch at a time. "=" in "Our name" means better-effect keeps Effect's name. The note is a short form of the row's reason. The full row (reason, rule, decisions, proposal) is in the group file of its module; see the [README](README.md#files).
 
-Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps ours); unclear (owner decides); revert (Q51) (decided: error classes keep Effect's `XError` names).
+Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps ours); unclear (owner decides); keep (Qnn) / revert (Qnn) / decided Qnn: … (decided by the owner, see the README "Owner decisions").
 
 ## Batch 1 (rows 1–50)
 
@@ -53,7 +53,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 43 | Redacted | `make` | `redacted(value, { label })` | keep | flat factory named after what it returns (C1) instead of a namespaced … |
 | 44 | Redacted | `value` | `reveal(secret)` | keep | flat exports lose the `Redacted.` prefix and a bare `value()` says nothing |
 | 45 | Result | `Result` | = | keep | same name (also Rust) |
-| 46 | Result | `Failure` | `Err<E>` type (`kind: 'failure'`) | unclear | chosen to pair with `err()` (Rust), but the kind literal stays 'failure', … |
+| 46 | Result | `Failure` | `Err<E>` type (`kind: 'failure'`) | keep (Q58) | owner Q58: succeed is banned and fail already ends an op body, … |
 | 47 | Result | `Success` | `Ok<A>` type (`kind: 'ok'`) | keep | pairs with `ok()` and the `ok` kind (Rust family) |
 | 48 | Result | `succeed` | `ok(value)` | keep | `succeed` is FP vocabulary |
 | 49 | Result | `fail` | `err(error)` | keep | `fail` already names the body verb that ends a run |
@@ -64,7 +64,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | # | Module | Effect name | Our name | Verdict | Note |
 | --- | --- | --- | --- | --- | --- |
 | 51 | Result | `failVoid` | `err(undefined)` | keep | no separate constant (one way per task) |
-| 52 | Result | `getOrThrow` | `unwrap(result)` | revert-candidate | Rust name chosen, but Effect's `getOrThrow` is readable and means the same … |
+| 52 | Result | `getOrThrow` | `unwrap(result)` | keep (Q52) | owner Q52: DL-62, the lint rule `unwrap-at-edges` and Rust familiarity |
 | 53 | Result | `succeedNone` | `ok(undefined)` | keep | `Option` is banned |
 | 54 | Result | `succeedSome` | `ok(value)` | keep | `Option` is banned |
 | 55 | Types | `Concurrency` | option `concurrency` of `all` / `allSettled` | keep | type becomes an option keeping Effect's word and `'unbounded'` |
@@ -100,9 +100,9 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 85 | Effect | `context` | `deps` on the op context | keep | FP/Effect service-context concept replaced by a declared plain deps object |
 | 86 | Effect | `contextWith` | `deps` on the op context | keep | service-context accessor replaced by the declared deps object |
 | 87 | Effect | `acquireRelease` | `resource(acquire, release)` + `await using` | keep | bare-noun factory (C1) feeding platform `using` |
-| 88 | Effect | `cached` | `@better-effect/cache` `memo(() => sub)` | revert-candidate | memoised handle with invalidate/peek |
-| 89 | Effect | `cachedWithTTL` | `memo(() => sub, { ttl })` | revert-candidate | TTL variant becomes an option (fine) |
-| 90 | Effect | `cachedInvalidateWithTTL` | `memo(...)` handle `.invalidate()` | revert-candidate | invalidation is a handle method (fine) |
+| 88 | Effect | `cached` | `@better-effect/cache` `memo(() => sub)` | keep (Q54) | owner Q54: one function covers Effect's cached* and keyed Cache, and memoize … |
+| 89 | Effect | `cachedWithTTL` | `memo(() => sub, { ttl })` | keep (Q54) | owner Q54: one function covers Effect's cached* and keyed Cache, and memoize … |
+| 90 | Effect | `cachedInvalidateWithTTL` | `memo(...)` handle `.invalidate()` | keep (Q54) | owner Q54: one function covers Effect's cached* and keyed Cache, and memoize … |
 | 91 | Effect | `abortSignal` | `signal` on the op context | keep | platform `AbortSignal`, under the platform option name `signal` |
 | 92 | Effect | `forkChild` | `group.spawn(sub)` inside `scope` | keep | `fork` is FP/fiber vocabulary |
 | 93 | Effect | `forkIn` | `group.spawn(sub)` on a passed scope handle | keep | `fork` replaced by Rust's `spawn` on an explicit scope handle |
@@ -185,11 +185,11 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 160 | Effect | `replicateEffect` | `all(Array.from({ length: n }, () => sub))` | keep | platform `Array.from` plus `all` |
 | 161 | Effect | `schedule` | `repeat(sub, { times, delay })` | keep | collapses into Effect's `repeat` with options |
 | 162 | Effect | `scheduleFrom` | `repeat(sub, { times, delay })` | keep | collapses into `repeat` |
-| 163 | Effect | `withSpan` | `traced(name, sub)` (`@better-effect/opentelemetry`) | revert-candidate | same meaning (wrap work in a span) |
-| 164 | Effect | `withSpanScoped` | `traced(name, sub)` | revert-candidate | scoped variant merges (fine) |
+| 163 | Effect | `withSpan` | `withSpan(name, op)` | revert (Q53) | owner Q53: Effect name kept, readable OpenTelemetry wording with the same meaning |
+| 164 | Effect | `withSpanScoped` | `withSpan(name, op)` (merged) | revert (Q53) | owner Q53: Effect name kept, readable OpenTelemetry wording with the same meaning |
 | 165 | Effect | `request` | `batch(loader)` (`@better-effect/cache`) | keep | platform clash (`Request` is a global) and a shape change: a loader … |
 | 166 | Effect | `requestUnsafe` | `batch(loader)` (`@better-effect/cache`) | keep | no unsafe twin |
-| 167 | Effect | `RunOptions` | `RunContext` `{ signal, clock }` (third arg of `run`) | revert-candidate | no written reason |
+| 167 | Effect | `RunOptions` | `RunOptions` `{ signal, clock }` (third arg of `run`) | revert (Q59) | owner Q59: Effect's name, and the platform word for an options-last argument |
 | 168 | Effect | `runFork` | `run(op, deps, { signal })` + `AbortController` | keep | `fork` is banned |
 | 169 | Effect | `runForkWith` | `run(op, deps, { signal })` | keep | one runner |
 | 170 | Effect | `runCallbackWith` | `run(op, deps).then(cb)` | keep | one runner |
@@ -199,7 +199,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 174 | Effect | `runPromiseExit` | `run(op, deps, { signal })` | keep | `Exit` is banned |
 | 175 | Effect | `runPromiseExitWith` | `run(op, deps, { signal })` | keep | `Exit` is banned |
 | 176 | Effect | `withLogger` | `provide(sub, { log })` | keep | the logger is an ordinary dep |
-| 177 | Effect | `withLogSpan` | `traced(name, sub)` | revert-candidate | log durations move to trace spans (fine) |
+| 177 | Effect | `withLogSpan` | `withSpan(name, op)` (merged) | revert (Q53) | owner Q53: Effect name kept, readable OpenTelemetry wording with the same meaning |
 | 178 | index | `Cache` | `@better-effect/cache` `memo(op, { key, ttl, shareInFlight, capacity })` | keep | package keeps Effect's name |
 | 179 | index | `ChannelSchema` | `@better-effect/schema` `decode(schema)` per stream item | keep | no channel type |
 | 180 | index | `Clock` | ambient `now()` / `sleep()`; `Clock` type for overrides | keep | `Clock` name kept for the override type |
@@ -211,15 +211,15 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 186 | index | `FiberHandle` | `@better-effect/sync` `taskSlot(group)` | keep | `Fiber` is banned |
 | 187 | index | `FiberMap` | `@better-effect/sync` `taskMap(group)` | keep | `Fiber` is banned |
 | 188 | index | `FiberSet` | `scope` + `group.spawn` | keep | `Fiber` is banned |
-| 189 | index | `Latch` | `@better-effect/sync` `gate({ open })` | revert-candidate | new name with no written reason |
+| 189 | index | `Latch` | `@better-effect/sync` `gate({ open })` | keep (Q57) | owner Q57: it opens and closes repeatedly, and it avoids Java's one-shot … |
 | 190 | index | `Layer` | `@better-effect/wire` `wire({ …factories })` | keep | `Layer` is banned |
 | 191 | index | `LayerMap` | `@better-effect/wire` `keyed(factory, { idleTtl })` | keep | `Layer` is banned |
 | 192 | index | `LayerRef` | `@better-effect/wire` `lazy()` handle with `refresh()` / `invalidate()` | keep | `Layer` is banned |
 | 193 | index | `ManagedRuntime` | `lazy(() => wire({…}))` + `run(op, await getDeps())` | keep | no runtime object: a lazily built deps object plus the one runner |
 | 194 | index | `PartitionedSemaphore` | `semaphore(n)` + `acquire({ partition })` | keep | separate type becomes an `acquire` option |
 | 195 | index | `PlatformError` | app `NamedError` classes made in `airlock({ classify })` | keep | no platform packages |
-| 196 | index | `PubSub` | `@better-effect/sync` `topic({ replay })` | revert-candidate | migration page says `channel`, spec says `topic` |
-| 197 | index | `Queue` | `@better-effect/sync` `channel` | unclear | Rust's `channel` names a bounded sender/receiver pair more exactly than `Queue` |
+| 196 | index | `PubSub` | `@better-effect/sync` `topic({ replay })` | keep (Q55) | owner Q55: owner's choice, a short word from message-broker vocabulary |
+| 197 | index | `Queue` | `@better-effect/sync` `channel` | keep (Q56) | owner Q56: waiting, closing and backpressure are channel semantics (Rust mpsc, Go), … |
 | 198 | index | `RcMap` | `@better-effect/wire` `keyed` | keep | `Rc` is an abbreviation (C2) |
 | 199 | index | `RcRef` | `@better-effect/wire` `lazy()` handle | keep | `Rc` is an abbreviation (C2) |
 | 200 | index | `Request` | `@better-effect/cache` `batch(loader)` | keep | platform clash (global `Request`) |
@@ -241,7 +241,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 211 | index | `Stream` | = | keep | same word |
 | 212 | index | `SynchronizedRef` | variable guarded by `semaphore(1)` | keep | `Ref` cells dropped |
 | 213 | index | `Version` | `traced` scope version + `api-manifest.json` | keep | no runtime version registry |
-| 214 | PubSub | `PubSub` | `Topic<T>` from `topic<T>({ capacity, overflow, replay })` | revert-candidate | no written reason for the new word: N-C10-02 / DL-109 justify a … |
+| 214 | PubSub | `PubSub` | `Topic<T>` from `topic<T>({ capacity, overflow, replay })` | keep (Q55) | owner Q55: owner's choice, a short word from message-broker vocabulary |
 | 215 | PubSub | `Subscription` | = | keep | same name and meaning |
 | 216 | PubSub | `bounded` | option `overflow: 'wait'` (default) on `topic({ capacity })` | keep | constructor variant became an option of the one constructor (one way per … |
 | 217 | PubSub | `dropping` | option `overflow: 'drop'` on `topic()` | keep | variant became an option value |
@@ -269,12 +269,12 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 239 | PubSub | `remainingUnsafe` | `sub.size` (merged) | keep | no safe/unsafe pair: reading state is not an effect |
 | 240 | Queue | `Enqueue` | `Sender<T>` | keep | Rust mpsc `Sender` |
 | 241 | Queue | `Dequeue` | `Receiver<T>` (also AsyncIterable) | keep | Rust mpsc `Receiver` |
-| 242 | Queue | `Queue` | `Channel<T>` | unclear | Rust `channel`: a JS developer reads Queue as a plain array FIFO … |
-| 243 | Queue | `make` | `channel<T>({ capacity, overflow })` | unclear | bare-noun factory named after the type (C1) |
+| 242 | Queue | `Queue` | `Channel<T>` | keep (Q56) | owner Q56: waiting, closing and backpressure are channel semantics (Rust mpsc, Go), … |
+| 243 | Queue | `make` | `channel<T>({ capacity, overflow })` | keep (Q56) | owner Q56: waiting, closing and backpressure are channel semantics (Rust mpsc, Go), … |
 | 244 | Queue | `bounded` | option `overflow: 'wait'` (default) on `channel({ capacity })` | keep | constructor variant became an option of the one constructor (one way per … |
 | 245 | Queue | `sliding` | option `overflow: 'slide'` on `channel()` | keep | variant became an option value |
 | 246 | Queue | `dropping` | option `overflow: 'drop'` on `channel()` | keep | variant became an option value |
-| 247 | Queue | `offer` | `ch.send(value, signal)` | unclear | Rust channel vocabulary (send/receive) |
+| 247 | Queue | `offer` | `ch.send(value, signal)` | keep (Q56) | owner Q56: waiting, closing and backpressure are channel semantics (Rust mpsc, Go), … |
 | 248 | Queue | `offerUnsafe` | `ch.trySend(value)` | keep | non-waiting twin: `try` prefix (Rust try_send, PC-031) |
 | 249 | Queue | `offerAll` | loop of `await ch.send(x, signal)` | keep | no batch variant |
 | 250 | Queue | `offerAllUnsafe` | loop/filter over `ch.trySend(x)` | keep | no batch variant |
@@ -301,7 +301,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 266 | Queue | `sizeUnsafe` | `ch.size` (merged) | keep | no safe/unsafe pair: reading state is not an effect |
 | 267 | Queue | `isFullUnsafe` | `ch.size >= ch.capacity` | keep | predicate dropped |
 | 268 | Queue | `into` | `group.spawn(...)` producer + `finally ch.close()` | keep | combinator became a scope child plus `close` |
-| 269 | TxPubSub | `TxPubSub` | `Topic<T>` from `topic<T>({ capacity, overflow, replay })` | revert-candidate | no written reason for the new word: N-C10-02 / DL-109 justify a … |
+| 269 | TxPubSub | `TxPubSub` | `Topic<T>` from `topic<T>({ capacity, overflow, replay })` | keep (Q55) | owner Q55: owner's choice, a short word from message-broker vocabulary |
 | 270 | TxPubSub | `bounded` | option `overflow: 'wait'` (default) on `topic({ capacity })` | keep | constructor variant became an option of the one constructor (one way per … |
 | 271 | TxPubSub | `dropping` | option `overflow: 'drop'` on `topic()` | keep | variant became an option value |
 | 272 | TxPubSub | `sliding` | option `overflow: 'slide'` on `topic()` | keep | variant became an option value |
@@ -325,7 +325,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 290 | TxQueue | `bounded` | option `overflow: 'wait'` (default) on `channel({ capacity })` | keep | constructor variant became an option of the one constructor (one way per … |
 | 291 | TxQueue | `dropping` | option `overflow: 'drop'` on `channel()` | keep | variant became an option value |
 | 292 | TxQueue | `sliding` | option `overflow: 'slide'` on `channel()` | keep | variant became an option value |
-| 293 | TxQueue | `offer` | `ch.send(value, signal)` | unclear | Rust channel vocabulary (send/receive) |
+| 293 | TxQueue | `offer` | `ch.send(value, signal)` | keep (Q56) | owner Q56: waiting, closing and backpressure are channel semantics (Rust mpsc, Go), … |
 | 294 | TxQueue | `offerAll` | loop of `await ch.send(x, signal)` | keep | no batch variant |
 | 295 | TxQueue | `take` | `ch.receive(signal)` | keep | Rust channel vocabulary (send/receive) |
 | 296 | TxQueue | `poll` | `ch.tryReceive()` | keep | non-waiting twin with `try` prefix (Rust try_recv, PC-031) |
@@ -365,7 +365,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 325 | Schedule | `duration` | options `times: 1, delay` on `retry` | keep | a one-off wait is an option of `retry`, not a schedule value |
 | 326 | Schedule | `during` | `maxElapsed(policy, ms)` on `repeat` | keep | one wrapper caps total time for `during` and `upTo` |
 | 327 | Schedule | `exponential` | = | keep | same name and meaning |
-| 328 | Schedule | `jittered` | `jitter(policy)` | revert-candidate | no written reason |
+| 328 | Schedule | `jittered` | `jitter(policy)` | keep (Q62) | owner Q62: JS retry libraries (p-retry, exponential-backoff, AWS) and Rust (tokio-retry, backoff) … |
 | 329 | Schedule | `recurs` | option `times` on `retry` | keep | count of extra tries is an option of retry, not a schedule … |
 | 330 | Schedule | `spaced` | option `delay` on `retry` / `repeat` | keep | fixed spacing is an option, opt-in |
 | 331 | Schedule | `tap` | option `onAttempt` (callback) | keep | a side-effect combinator becomes an `on`+noun callback option |
@@ -373,8 +373,8 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 333 | Schedule | `while` | options `retryIf` (values) and `retryOnError` (errors) on `retry` | keep | one predicate split by what it filters: values vs typed failures (Q17) |
 | 334 | Schedule | `forever` | `repeat(op, { delay })` with no `times` (ends on the signal) | keep | unbounded is the default of `repeat` |
 | 335 | Schedule | `once` | option `times: 1` on `retry` | keep | count becomes an option |
-| 336 | persistence/RateLimiter | `RateLimiter` | `limiter(options)(op)` wrapper | revert-candidate | service becomes a wrapper (fine), but dropping "rate" has no written reason |
-| 337 | persistence/RateLimiter | `make` | `limiter({ limit, windowMs, key })` | revert-candidate | make becomes a bare-noun factory (C1), but the noun lost "rate" without … |
+| 336 | persistence/RateLimiter | `RateLimiter` | `rateLimiter(options)(op)` wrapper, type `RateLimiter` | revert (Q63) | owner Q63: Effect's name (also Rust's governor::RateLimiter) |
+| 337 | persistence/RateLimiter | `make` | `rateLimiter({ limit, windowMs, key })` | revert (Q63) | owner Q63: Effect's name (also Rust's governor::RateLimiter) |
 | 338 | persistence/RateLimiter | `makeWithRateLimiter` | option `wait: true` on `limiter` | keep | a second constructor becomes a boolean option |
 | 339 | persistence/RateLimiter | `sleep` | option `wait: true` on `limiter` | keep | an explicit sleep call becomes opt-in waiting inside the wrapper, stopped by … |
 | 340 | persistence/RateLimiter | `RateLimitExceeded` | = | keep | same name and meaning |
@@ -414,12 +414,12 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 369 | testing/TestClock | `TestClock` | `FakeClock` from `fakeClock()` (`@better-effect/test`) | keep | "fake timers" is the JS test-tool word (Vitest, Jest, Sinon) |
 | 370 | testing/TestClock | `make` | `fakeClock()` | keep | bare factory, plain object, nothing to dispose |
 | 371 | testing/TestClock | `adjust` | `clock.advance(ms)` | keep | Vitest/Jest `advanceTimersByTime` word |
-| 372 | testing/TestClock | `setTime` | `clock.set(time)` | revert-candidate | no written reason |
+| 372 | testing/TestClock | `setTime` | `clock.setTime(time)` | revert (Q65) | owner Q65: Effect's name, also the platform's Date.prototype.setTime |
 | 373 | testing/index | `TestClock` | `fakeClock()` from `@better-effect/test` | keep | same as `TestClock.TestClock` |
 | 374 | vitest/index | `effect` | plain `it` + `fakeClock()` + `run` | keep | no runner wrapper |
 | 375 | vitest/index | `layer` | `beforeAll` / `afterAll` (or `await using`) + `fakeDeps` | keep | no layers |
-| 376 | vitest/utils | `assertSuccess` | `expectOk(result)` → value | revert-candidate | `Ok` follows the `Result` kind (fine), but `assert`→`expect` is a synonym swap |
-| 377 | vitest/utils | `assertFailure` | `expectFailure(result, name)` → error | revert-candidate | same meaning |
+| 376 | vitest/utils | `assertSuccess` | `assertOk(result)` → value | decided Q64: assertOk / assertFailure | owner Q64: assert says it throws (node:assert), and Ok follows the result … |
+| 377 | vitest/utils | `assertFailure` | `assertFailure(result, name)` → error | decided Q64: assertOk / assertFailure | owner Q64: assert says it throws (node:assert), and Ok follows the result … |
 | 378 | ai/anthropic/AnthropicWorkloadIdentity | `Options` | = | keep | namespace member `Options` folded into one identifier (no namespaces, erasable TS) |
 | 379 | ai/openai/OpenAiWorkloadIdentity | `make` | `workloadToken(…)` on `lazy()` (AI recipe package) | keep | factory named for what it returns, a refreshed access token (PC-103, C1 … |
 | 380 | ai/openrouter/OpenRouterClient | `layerConfig` | `config(schema, envSource())` (`@better-effect/config`) + SDK client | keep | `Layer` is banned FP vocabulary |
@@ -900,7 +900,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 810 | RequestResolver | `batchN` | option `maxBatch` of `batch` | keep | setter becomes an option |
 | 811 | RequestResolver | `grouped` | `Object.groupBy` inside the loader | keep | platform grouping |
 | 812 | RequestResolver | `race` | core `race([...])` inside the loader | keep | race applies to ops inside the loader |
-| 813 | RequestResolver | `withSpan` | `traced(name, op)` inside the loader | revert-candidate | span moves into the loader (fine), but `withSpan`→`traced` has no rule-4 reason … |
+| 813 | RequestResolver | `withSpan` | `withSpan(name, op)` inside the loader | revert (Q53) | owner Q53: Effect name kept, readable OpenTelemetry wording with the same meaning |
 | 814 | RequestResolver | `asCache` | `memo(batch(loader), { key, ttl, capacity })` | keep | two wrappers compose |
 | 815 | RequestResolver | `withCache` | `memo(batch(loader), { key, ttl: () => Infinity, capacity })` | keep | two wrappers compose |
 | 816 | ScopedCache | `ScopedCache` | `Keyed` handle from `@better-effect/wire` `keyed(factory, options)` | unclear | lease model (`await using`, idle TTL) differs from Effect's scope |
@@ -915,7 +915,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 825 | sql/SqlResolver | `grouped` | `batch` + `Map.groupBy` | keep | grouping is the platform `Map.groupBy` |
 | 826 | sql/SqlResolver | `findById` | `batch` with keyed matching | keep | all SQL resolver kinds collapse into `batch` |
 | 827 | sql/SqlResolver | `void` | `batch` returning `ok(undefined)` per key | keep | all SQL resolver kinds collapse into `batch` |
-| 828 | Latch | `Latch` | `Gate` from `gate({ open })` | revert-candidate | no decision records why `gate` replaces `Latch` |
+| 828 | Latch | `Latch` | `Gate` from `gate({ open })` | keep (Q57) | owner Q57: it opens and closes repeatedly, and it avoids Java's one-shot … |
 | 829 | Latch | `makeUnsafe` | `gate({ open })` (merged) | keep | construction is synchronous, so one bare-noun factory (C1) |
 | 830 | Latch | `make` | `gate({ open })` | keep | bare-noun factory (C1) instead of `make` |
 | 831 | Latch | `open` | = | keep | same name and meaning |
@@ -1035,7 +1035,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 935 | Stream | `unwrap` | async generator: `yield* await use(open)` | keep | native async generator replaces the constructor |
 | 936 | Stream | `map` | = | keep | same name and meaning |
 | 937 | Stream | `as` | `map(src, () => value)` | keep | one way per task: constant mapping is `map` |
-| 938 | Stream | `mapEffect` | `mapOp(src, f, { concurrency, use })` (spec); DL-131 says `map(f, { concurrency })` | unclear | `Effect` is the upstream type name, ours is `Op` |
+| 938 | Stream | `mapEffect` | `map(fn, { concurrency })` | decided Q60: map(fn, { concurrency }) | owner Q60: one way per task (DL-21) |
 | 939 | Stream | `flattenEffect` | `mapOp(ops, (o) => o, { concurrency, use })` | keep | a stream of ops is run by the per-element op operator |
 | 940 | Stream | `tap` | = | keep | same name and meaning |
 | 941 | Stream | `tapSink` | `tap(src, f)` | keep | no Sink type |
@@ -1096,7 +1096,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 991 | Stream | `splitLines` | = | keep | same name and meaning |
 | 992 | Stream | `interruptWhen` | `takeUntil(src, signal)` + `AbortController` | keep | interruption is replaced by the platform `AbortSignal` |
 | 993 | Stream | `haltWhen` | `takeUntil(src, signal)` or a loop that checks `signal.aborted` | keep | both halt variants are `takeUntil` on an `AbortSignal` |
-| 994 | Stream | `withSpan` | otel `traced(name, consume)` around the consuming op | revert-candidate | wrapping the consuming op is fine |
+| 994 | Stream | `withSpan` | `withSpan(name, consume)` around the consuming op | revert (Q53) | owner Q53: Effect name kept, readable OpenTelemetry wording with the same meaning |
 | 995 | Stream | `run` | user consumer `(src) => Op` run with `use` | keep | no Sink type |
 | 996 | Stream | `runCollect` | `collect(src)` (returns an `Op`) | keep | `run` prefix dropped: core `run` is the edge runner (DL-27) |
 | 997 | Stream | `runFoldEffect` | `for await` loop with `acc = await use(step(acc, x))` | keep | a plain loop replaces the fold terminal |
@@ -1120,7 +1120,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 1010 | Channel | `fromPubSub` | `using sub = t.subscribe(); for await (…)` (page says `channel`) | keep | a subscription is AsyncIterable |
 | 1011 | Channel | `fromSchedule` | async generator + schedule `Policy` + `sleep` | keep | native generator loop with a policy function |
 | 1012 | Channel | `map` | = | keep | same name and meaning |
-| 1013 | Channel | `mapEffect` | `mapOp(src, f, { concurrency, use })` (spec); DL-131 says `map(f, { concurrency })` | unclear | `Effect` is the upstream type name, ours is `Op` |
+| 1013 | Channel | `mapEffect` | `map(fn, { concurrency })` | decided Q60: map(fn, { concurrency }) | owner Q60: one way per task (DL-21) |
 | 1014 | Channel | `tap` | = | keep | same name and meaning |
 | 1015 | Channel | `drain` | = | keep | same name and meaning |
 | 1016 | Channel | `schedule` | async generator with `sleep` per element (page says `throttle` + policy) | keep | native generator loop |
@@ -1141,7 +1141,7 @@ Verdicts: keep; revert-candidate (use the Effect name unless the owner keeps our
 | 1031 | Channel | `buffer` | = | keep | same name and meaning |
 | 1032 | Channel | `interruptWhen` | `takeUntil(src, signal)` | keep | interruption is replaced by the platform `AbortSignal` |
 | 1033 | Channel | `haltWhen` | `takeUntil(src, signal)` | keep | both halt variants are `takeUntil` on an `AbortSignal` |
-| 1034 | Channel | `withSpan` | otel `traced(name, op)` around the consuming op | revert-candidate | wrapping the consuming op is fine |
+| 1034 | Channel | `withSpan` | `withSpan(name, op)` around the consuming op | revert (Q53) | owner Q53: Effect name kept, readable OpenTelemetry wording with the same meaning |
 | 1035 | Channel | `runDrain` | stream `drain` (returns an `Op`) | keep | Effect's own `drain` name |
 | 1036 | Channel | `runForEach` | stream `forEach(src, f)` (returns an `Op`) | keep | platform `forEach` name |
 | 1037 | Channel | `runCollect` | stream `collect(src)` (returns `Op<T[]>`) | keep | Effect's Sink name and Rust's `collect` |

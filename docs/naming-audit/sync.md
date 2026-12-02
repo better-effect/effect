@@ -2,7 +2,7 @@
 
 Part of the [naming audit](README.md). Rows: the Effect exports of these modules that become a better-effect API (disposition core, package or new-in-be). The column "Effect export" links to the migration page of the export.
 
-93 rows: keep 92, revert-candidate 1, revert (decided by the owner) 0, unclear 0. Kinds: same-name 10, rename 6, shape-change 65, merged 12, split 0.
+93 rows: keep 92, keep (decided by the owner) 1, revert-candidate 0, revert (decided by the owner) 0, other owner decision 0, unclear 0. Kinds: same-name 10, rename 6, shape-change 65, merged 12, split 0.
 
 Columns: ID (quote it in review comments); Effect export; better-effect name or shape; Kind; Rule (1 platform, 2 Effect, 3 Rust, 4 new name with a reason); Reason; Decision ids; Tag; Proposal or question.
 
@@ -10,7 +10,7 @@ Columns: ID (quote it in review comments); Effect export; better-effect name or 
 
 | ID | Effect export | better-effect | Kind | Rule | Reason | Decision | Tag | Proposal or question |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| SYN-001 | [`Latch.Latch`](../migration/exports/effect/Latch.md#Latch) | `Gate` from `gate({ open })` | rename | 4 | no decision records why `gate` replaces `Latch`; the Java/C++ one-shot latch argument is the auditor's, not a written reason (N-C09-03 only says `gate` is taken by sync) | N-C09-03 | **revert-candidate** | use `Latch` / `latch({ open })`, or record the reason for `gate` (same as MOD-012) |
+| SYN-001 | [`Latch.Latch`](../migration/exports/effect/Latch.md#Latch) | `Gate` from `gate({ open })` | rename | 4 | owner Q57: it opens and closes repeatedly, and it avoids Java's one-shot meaning of latch | N-C09-03, Q57 | **keep (decided Q57)** |  |
 | SYN-002 | [`Latch.makeUnsafe`](../migration/exports/effect/Latch.md#makeUnsafe) | `gate({ open })` (merged) | merged | 4 | construction is synchronous, so one bare-noun factory (C1); noun follows the Latch row | N-C09-03, DL-58 | keep |  |
 | SYN-003 | [`Latch.make`](../migration/exports/effect/Latch.md#make) | `gate({ open })` | shape-change | 4 | bare-noun factory (C1) instead of `make`; noun follows the Latch row | N-C09-03, DL-58, PC-118 | keep |  |
 | SYN-004 | [`Latch.open`](../migration/exports/effect/Latch.md#open) | `g.open()` | same-name | 2 | same name and meaning | N-C09-03 | keep |  |
