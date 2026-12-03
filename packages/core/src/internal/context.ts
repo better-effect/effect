@@ -8,8 +8,21 @@ function abortReason(signal: AbortSignal): unknown {
   return signal.reason;
 }
 
-function sleepOn(ms: number, options?: SleepOptions): Promise<void> {
-  const signal = options?.signal ?? undefined;
+/** The longest delay of one host timer, in milliseconds. The host ends a longer one after about 1 ms. */
+export const HOST_TIMER_LIMIT = 2_147_483_647;
+
+/** What is left of a wait of `ms` after `elapsed` ms, in whole milliseconds: `ms` rounded up less `elapsed` rounded down. */
+export function restOfWait(ms: number, elapsed: number): bigint {
+  // Counted in bigint: near the largest numbers a subtraction of the limit changes nothing.
+  return BigInt(Math.ceil(ms)) - BigInt(Math.floor(elapsed));
+}
+
+function monotonicReading(): number {
+  return performance.now();
+}
+
+// One host timer; `ms` goes to it as given.
+function sleepOnce(ms: number, signal: AbortSignal | undefined): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     if (signal?.aborted === true) {
       reject(abortReason(signal));
@@ -27,15 +40,29 @@ function sleepOn(ms: number, options?: SleepOptions): Promise<void> {
   });
 }
 
-/** What is left of a wait of `ms` after `elapsed` ms, in whole milliseconds: `ms` rounded up less `elapsed` rounded down. */
-export const restOfWait: (ms: number, elapsed: number) => bigint = () => {
-  throw new Error('not implemented');
-};
+// A wait above the limit: one timer after the other until the monotonic reading reaches its end, so a late timer adds no wait.
+async function sleepLong(ms: number, signal: AbortSignal | undefined): Promise<void> {
+  if (ms === Infinity) {
+    // No end to reach: only the abort, which rejects the live timer, leaves this loop.
+    for (;;) await sleepOnce(HOST_TIMER_LIMIT, signal);
+  }
+  const start = monotonicReading();
+  const limit = BigInt(HOST_TIMER_LIMIT);
+  for (let rest = restOfWait(ms, 0); rest > 0n; rest = restOfWait(ms, monotonicReading() - start)) {
+    await sleepOnce(rest > limit ? HOST_TIMER_LIMIT : Number(rest), signal);
+  }
+}
+
+// Not `async`: a wait within the limit hands on the timer's own promise and reads no clock.
+function sleepOn(ms: number, options?: SleepOptions): Promise<void> {
+  const signal = options?.signal ?? undefined;
+  return ms > HOST_TIMER_LIMIT ? sleepLong(ms, signal) : sleepOnce(ms, signal);
+}
 
 export const REAL_CLOCK: Clock = {
   now: () => Date.now(),
   sleep: sleepOn,
-  monotonic: () => performance.now(),
+  monotonic: monotonicReading,
 };
 
 export const DEFAULT_RANDOM = (): number => Math.random();
