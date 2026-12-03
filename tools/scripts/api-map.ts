@@ -524,6 +524,23 @@ function exportListsOf(
   return lists;
 }
 
+/** Rejects a key that two entries share: they would write one page, and all but one would be lost. */
+function checkKeys(entries: readonly SpecEntry[]): void {
+  const specsByKey = new Map<string, string[]>();
+  for (const { key, spec } of entries) {
+    specsByKey.set(key, [...(specsByKey.get(key) ?? []), spec]);
+  }
+  const [shared] = [...specsByKey]
+    .filter(([, specs]) => specs.length > 1)
+    .sort(([left], [right]) => byName(left, right));
+  if (shared === undefined) return;
+  const [key, specs] = shared;
+  const files = specs.toSorted(byName).join(', ');
+  throw new Error(
+    `spec key "${key}" is shared by ${String(specs.length)} spec entries (${files}); give every entry its own key`,
+  );
+}
+
 /** All generated files, name to content: README.md plus one file per spec. */
 export function generate(
   root: string,
@@ -540,6 +557,7 @@ export function generate(
     : {};
   const entries = discoverEntries(readdirSync(specsDir), map);
   checkParts(entries);
+  checkKeys(entries);
   const missingSpec = entries.find((e) => !existsSync(path.join(specsDir, e.spec)));
   if (missingSpec !== undefined) {
     throw new Error(`${SPECS_DIR}/${missingSpec.spec} not found`);
