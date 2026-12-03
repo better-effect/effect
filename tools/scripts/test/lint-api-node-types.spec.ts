@@ -117,7 +117,7 @@ import { publicEntries, readPublicApi } from ${JSON.stringify(READER_URL)};
 const api = readPublicApi(cwd(), publicEntries(cwd()));
 const diagnostics = [...api.program.getGlobalDiagnostics(), ...api.program.getSemanticDiagnostics()];
 const pad = api.signatures.find((signature) => signature.name === 'pad');
-stdout.write(JSON.stringify({ typeText: pad?.parameters[0]?.typeText, codes: diagnostics.map((d) => d.code) }));
+stdout.write(JSON.stringify({ typeText: pad?.parameters[0]?.typeText, codes: diagnostics.map((diagnostic) => diagnostic.code) }));
 `;
 
 function readFromInside(root: string): unknown {
