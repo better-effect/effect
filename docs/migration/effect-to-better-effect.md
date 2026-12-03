@@ -803,7 +803,7 @@ The run of `scenario()` gives this log: `attempts:3`, `value:ok`, `attempts:3`, 
 
 ## cache-memo
 
-Caching and memoising. `memo(factory, { key })` keeps the result of an op per key. A factory with arguments must say how to build the key; a repeated key runs the function once, concurrent callers share one load, and a new key loads again. Options for time to live and capacity are in `MemoOptions`.
+Caching and memoising. `memo(factory, { key })` keeps the result of an op per key. Without `key`, one primitive argument is the key, and a factory with no arguments has the key `undefined`: its `ttl` callback receives `undefined`, so let that parameter's type infer, or write `MemoKey`. A factory with more arguments, or a non-primitive argument, names `key`. An explicit `key` also works on a factory with no arguments, and a `ttl` callback receives what `key` returned. A repeated key runs the function once, concurrent callers share one load, and a new key loads again. Options for time to live and capacity are in `MemoOptions`.
 
 Before (Effect style, a sketch in plain text, not compiled):
 
@@ -823,14 +823,12 @@ import { memo } from '@better-effect/cache';
 export async function scenario(): Promise<readonly string[]> {
   const log: string[] = [];
   let calls = 0;
-  // A factory with arguments names its key; equal keys share one stored result.
-  const lookup = memo(
-    (_id: number) =>
-      op('lookup')(async () => {
-        calls += 1;
-        return calls;
-      }),
-    { key: (id) => id },
+  // One primitive argument is its own key; equal keys share one stored result.
+  const lookup = memo((_id: number) =>
+    op('lookup')(async () => {
+      calls += 1;
+      return calls;
+    }),
   );
   const show = async (label: string, id: number): Promise<void> => {
     const outcome = await run(lookup(id));

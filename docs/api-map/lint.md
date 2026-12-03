@@ -21,8 +21,8 @@ Built 12, missing 1, extra 43.
 | buildPresets | function |  | function [presets.ts:84](../../packages/lint/src/presets.ts#L84) |  |  |  |  |
 | callSpecOf | function |  | function [suggest.ts:616](../../packages/lint/src/rules/migrate-combinators/suggest.ts#L616) |  |  |  |  |
 | checkFixMessages | function |  | function [catalogue.ts:113](../../packages/lint/src/catalogue.ts#L113) |  |  |  |  |
-| presetRowIds | function |  | function [presets.ts:290](../../packages/lint/src/presets.ts#L290) |  |  |  |  |
-| renderOxlintPreset | function |  | function [presets.ts:278](../../packages/lint/src/presets.ts#L278) |  |  |  |  |
+| presetRowIds | function |  | function [presets.ts:302](../../packages/lint/src/presets.ts#L302) |  |  |  |  |
+| renderOxlintPreset | function |  | function [presets.ts:290](../../packages/lint/src/presets.ts#L290) |  |  |  |  |
 
 ## Constants
 
@@ -38,15 +38,15 @@ Built 12, missing 1, extra 43.
 | MAPPING_HASH | const |  | const [mapping.ts:363](../../packages/lint/src/mapping.ts#L363) |  |  |  |  |
 | MESSAGE_KEYS | const |  | const [site-keys.ts:8](../../packages/lint/src/mapping/site-keys.ts#L8) |  |  |  |  |
 | MESSAGE_KEY_WINS | const |  | const [site-keys.ts:64](../../packages/lint/src/mapping/site-keys.ts#L64) |  |  |  |  |
-| OXLINT_PRESET_FILES | const |  | const [presets.ts:287](../../packages/lint/src/presets.ts#L287) |  |  |  |  |
+| OXLINT_PRESET_FILES | const |  | const [presets.ts:299](../../packages/lint/src/presets.ts#L299) |  |  |  |  |
 | PLUGIN_PREFIX | const |  | const [presets.ts:55](../../packages/lint/src/presets.ts#L55) |  |  |  |  |
 | borrowed | const |  | const [presets.ts:109](../../packages/lint/src/presets.ts#L109) |  |  |  |  |
-| configs | const |  | const [presets.ts:257](../../packages/lint/src/presets.ts#L257) |  |  |  |  |
-| plugin | const |  | const [presets.ts:217](../../packages/lint/src/presets.ts#L217) |  |  |  |  |
+| configs | const |  | const [presets.ts:269](../../packages/lint/src/presets.ts#L269) |  |  |  |  |
+| plugin | const |  | const [presets.ts:229](../../packages/lint/src/presets.ts#L229) |  |  |  |  |
 | presets | const |  | const [presets.ts:106](../../packages/lint/src/presets.ts#L106) |  |  |  |  |
-| repoConfigs | const |  | const [presets.ts:265](../../packages/lint/src/presets.ts#L265) |  |  |  |  |
+| repoConfigs | const |  | const [presets.ts:277](../../packages/lint/src/presets.ts#L277) |  |  |  |  |
 | CHECK_DEFAULTS | const | [lint.d.ts:99](../architecture/specs/api-sources/lint.d.ts#L99) | const [check-defaults.ts:11](../../packages/lint/src/check-defaults.ts#L11) |  | [#321](https://github.com/better-effect/effect/issues/321) | [DL-49](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 10514, line 48) |  |
-| default | const | [lint.d.ts:207](../architecture/specs/api-sources/lint.d.ts#L207) | const [presets.ts:217](../../packages/lint/src/presets.ts#L217) |  |  |  |  |
+| default | const | [lint.d.ts:207](../architecture/specs/api-sources/lint.d.ts#L207) | const [presets.ts:229](../../packages/lint/src/presets.ts#L229) |  |  |  |  |
 
 ## Interfaces
 
@@ -65,11 +65,11 @@ Built 12, missing 1, extra 43.
 | MappingEntry | interface |  | interface [mapping.ts:85](../../packages/lint/src/mapping.ts#L85) |  |  |  |  |
 | RuleHints | interface |  | interface [cross-file-hints.ts:3](../../packages/lint/src/kit/cross-file-hints.ts#L3) |  |  |  |  |
 | YagniPlugin | interface |  | interface [presets.ts:47](../../packages/lint/src/presets.ts#L47) |  |  |  |  |
-| BetterEffectLintPlugin | interface | [lint.d.ts:189](../architecture/specs/api-sources/lint.d.ts#L189) | interface [types.ts:189](../../packages/lint/src/types.ts#L189) |  |  |  |  |
+| BetterEffectLintPlugin | interface | [lint.d.ts:189](../architecture/specs/api-sources/lint.d.ts#L189) | interface [types.ts:190](../../packages/lint/src/types.ts#L190) |  |  |  |  |
 | FlatConfigEntry | interface | [lint.d.ts:181](../architecture/specs/api-sources/lint.d.ts#L181) | interface [presets.ts:40](../../packages/lint/src/presets.ts#L40) |  |  |  |  |
-| RuleMeta | interface | [lint.d.ts:69](../architecture/specs/api-sources/lint.d.ts#L69) | interface [types.ts:94](../../packages/lint/src/types.ts#L94) |  | [#318](https://github.com/better-effect/effect/issues/318), [#320](https://github.com/better-effect/effect/issues/320), [#323](https://github.com/better-effect/effect/issues/323), [#325](https://github.com/better-effect/effect/issues/325) |  | issue via catalogue |
-| RuleModule | interface | [lint.d.ts:168](../architecture/specs/api-sources/lint.d.ts#L168) | interface [types.ts:164](../../packages/lint/src/types.ts#L164) |  |  |  |  |
-| RuleOptions | interface | [lint.d.ts:104](../architecture/specs/api-sources/lint.d.ts#L104) | interface [types.ts:114](../../packages/lint/src/types.ts#L114) |  |  |  |  |
+| RuleMeta | interface | [lint.d.ts:69](../architecture/specs/api-sources/lint.d.ts#L69) | interface [types.ts:95](../../packages/lint/src/types.ts#L95) |  | [#318](https://github.com/better-effect/effect/issues/318), [#320](https://github.com/better-effect/effect/issues/320), [#323](https://github.com/better-effect/effect/issues/323), [#325](https://github.com/better-effect/effect/issues/325) |  | issue via catalogue |
+| RuleModule | interface | [lint.d.ts:168](../architecture/specs/api-sources/lint.d.ts#L168) | interface [types.ts:165](../../packages/lint/src/types.ts#L165) |  |  |  |  |
+| RuleOptions | interface | [lint.d.ts:104](../architecture/specs/api-sources/lint.d.ts#L104) | interface [types.ts:115](../../packages/lint/src/types.ts#L115) |  |  |  |  |
 
 ## Types
 
@@ -91,7 +91,7 @@ Built 12, missing 1, extra 43.
 | TargetPackage | type |  | type [mapping.ts:45](../../packages/lint/src/mapping.ts#L45) |  |  |  |  |
 | TextOf | type |  | type [suggest.ts:418](../../packages/lint/src/rules/migrate-combinators/suggest.ts#L418) |  |  |  |  |
 | FixKind | type | [lint.d.ts:66](../architecture/specs/api-sources/lint.d.ts#L66) | type [mapping.ts:7](../../packages/lint/src/mapping.ts#L7) |  |  |  |  |
-| QualifiedRuleName | type | [lint.d.ts:58](../architecture/specs/api-sources/lint.d.ts#L58) | type [types.ts:88](../../packages/lint/src/types.ts#L88) |  |  |  |  |
+| QualifiedRuleName | type | [lint.d.ts:58](../architecture/specs/api-sources/lint.d.ts#L58) | type [types.ts:89](../../packages/lint/src/types.ts#L89) |  |  |  |  |
 | RuleName | type | [lint.d.ts:15](../architecture/specs/api-sources/lint.d.ts#L15) | type [types.ts:9](../../packages/lint/src/types.ts#L9) |  |  |  |  |
 | RuleNeeds | type | [lint.d.ts:63](../architecture/specs/api-sources/lint.d.ts#L63) | type [catalogue.ts:10](../../packages/lint/src/catalogue.ts#L10) |  |  |  |  |
-| Severity | type | [lint.d.ts:60](../architecture/specs/api-sources/lint.d.ts#L60) | type [types.ts:91](../../packages/lint/src/types.ts#L91) |  |  |  |  |
+| Severity | type | [lint.d.ts:60](../architecture/specs/api-sources/lint.d.ts#L60) | type [types.ts:92](../../packages/lint/src/types.ts#L92) |  |  |  |  |

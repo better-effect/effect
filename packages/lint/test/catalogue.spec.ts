@@ -64,10 +64,10 @@ Feature: Rule catalogue
   Scenario: row attributes follow the plan
     Given a literal table of the rows the re-plan changes or adds
     Then no-instant-network-retry needs syntax-subset, name-your-ops is an error, no-catch-all-in-op offers no fix
-    And core-mcwa-only, no-top-level-await, race-semantics, unwrap-at-edges, no-underscore-tag and no-conflicting-dep-names have their listed severity, needs, fix and engine; the first five are status built since T-990 (registered), no-conflicting-dep-names stays backlog
+    And core-mcwa-only, no-top-level-await, no-runtime-sniffing, race-semantics, unwrap-at-edges, no-underscore-tag and no-conflicting-dep-names have their listed severity, needs, fix and engine; the first six are status built and registered (no-runtime-sniffing since #601, the others since T-990), no-conflicting-dep-names stays backlog
 
   Scenario: repo-only rows
-    Given core-mcwa-only and no-top-level-await
+    Given core-mcwa-only, no-top-level-await and no-runtime-sniffing
     Then they are in the internal preset only, never in recommended, strict or migrate-from-effect
 
   Scenario: promoted rows (T-1139)
@@ -77,9 +77,9 @@ Feature: Rule catalogue
     And no-conflicting-dep-names is letter R at error with engine L1+L3 and needs types, so it lists recommended, strict, migrate-from-effect and typed, and it stays backlog
 
   Scenario: borrowed rows
-    Given the borrowed rows no-floating-promises, no-misused-promises and no-namespace
+    Given the borrowed rows no-floating-promises, no-misused-promises and no-namespace, and the core borrowed rows no-empty, no-eval and no-new-func
     Then they have the status built (config only) and their kind stays borrowed
-    And every built borrowed row has its full third-party id in borrowed.recommended or borrowed.typed
+    And every built borrowed row has its third-party id in borrowed.recommended or borrowed.typed: a core row under its own id, the others under @typescript-eslint/<id>
 
   @DL-58 @DL-49
   Scenario: failure rows tell errors apart by name
@@ -401,6 +401,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'unwrap-at-edges': 'lint-and-tooling-plan §3.2c #57',
   'no-underscore-tag': 'lint-and-tooling-plan §3.2c #58',
   'no-unused-deps': 'lint-and-tooling-plan §3.2c #59',
+  'no-runtime-sniffing': 'G8-platform-conventions PC-011',
 };
 
 function textsOf(id: string): readonly string[] {
@@ -416,7 +417,11 @@ function whatOf(id: string, messageId: string): string {
 }
 
 /** Repository-only rules: in the internal preset only (plan BP 18). */
-const REPO_ONLY_IDS: readonly string[] = ['core-mcwa-only', 'no-top-level-await'];
+const REPO_ONLY_IDS: readonly string[] = [
+  'core-mcwa-only',
+  'no-top-level-await',
+  'no-runtime-sniffing',
+];
 
 type MessageTable = Readonly<Record<string, Readonly<Record<string, readonly [string, string]>>>>;
 
@@ -605,6 +610,12 @@ const MESSAGE_CONTRACTS: MessageTable = {
     resultInFactory: [
       'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
       'Return the value, or raise a typed failure through the factory context `fail`',
+    ],
+  },
+  'no-runtime-sniffing': {
+    runtimeSniffing: [
+      '`{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do',
+      "check for the feature itself, for example `typeof Uint8Array.fromBase64 === 'function'`, or import the entry point that provides it",
     ],
   },
   'no-retry-if': {
@@ -859,6 +870,14 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: ['internal'],
   },
+  'no-runtime-sniffing': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['internal'],
+  },
   'race-semantics': {
     severity: 'warn',
     needs: 'syntax-subset',
@@ -1049,13 +1068,16 @@ describe('catalogue and the registered rules', () => {
     );
     expect(builtBorrowed.map((row) => row.id).sort()).toEqual([
       'no-empty',
+      'no-eval',
       'no-floating-promises',
       'no-misused-promises',
       'no-namespace',
+      'no-new-func',
     ]);
-    // The core rule `no-empty` (DL-85) has no plugin prefix; the typed rules live under @typescript-eslint.
+    // The core rules have no plugin prefix (DL-85); the other rules live under @typescript-eslint.
+    const CORE_IDS: ReadonlySet<string> = new Set(['no-empty', 'no-eval', 'no-new-func']);
     const thirdPartyId = (id: string): string =>
-      id === 'no-empty' ? id : `@typescript-eslint/${id}`;
+      CORE_IDS.has(id) ? id : `@typescript-eslint/${id}`;
     for (const row of builtBorrowed) expect(listed.has(thirdPartyId(row.id)), row.id).toBe(true);
   });
 

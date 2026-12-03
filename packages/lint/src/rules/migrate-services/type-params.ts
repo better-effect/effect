@@ -1,7 +1,7 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { descendantsOf, identifierName } from './edits.ts';
+import { descendantsOf } from './edits.ts';
 import type { Edit } from './edits.ts';
 import { asFunction } from './returns.ts';
 

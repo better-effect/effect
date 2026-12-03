@@ -30,7 +30,12 @@ One verdict comment on the PR with `stage=red-review` and `sha=<RED commit>`.
 ## Handoff
 
 - `APPROVED`: add the line `RED-SHA: <sha>` to the PR body (replace an older one). From now on the frozen paths are locked to that commit. Move `stage:red-review` → `stage:green` (also for a test repair, where GREEN only runs the gates).
-- `CHANGES_REQUESTED`, round 1: move back to `stage:red`.
-- `CHANGES_REQUESTED`, round 2: add `needs-human`.
+- `CHANGES_REQUESTED`, rounds 1 to 4: move back to `stage:red`.
+- From round 3 ([owner decision Q106](https://github.com/better-effect/effect/issues/762), DL-184):
+  - mark each finding `[fix]` or `[decision]`, using the list in `docs/process.md`, section "Reviews and verdicts";
+  - for every `[decision]` finding, post a `QUESTION` in the owner template and add `blocked-by-decision`;
+  - raise only earlier findings that are still unfixed, problems introduced by the latest change, and new correctness or security bugs. File anything else as a follow-up issue;
+  - rule on any finding the author disputed.
+- `CHANGES_REQUESTED`, round 5: add `needs-human`, leave the stage label, and post a summary: what keeps failing, the findings per round, and one recommended way out.
 
 Only this activity writes `RED-SHA`. Release the claim.

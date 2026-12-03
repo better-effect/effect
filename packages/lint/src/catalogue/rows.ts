@@ -8,11 +8,12 @@ import type {
 } from '../catalogue.ts';
 
 type Pair = readonly [what: string, fix: string];
-/** Preset letter of a row: R recommended, S strict, M migrate, I repository-internal, flag = in no preset (flagged), none = excluded. */
-type Letter = 'R' | 'S' | 'M' | 'I' | 'flag' | 'none';
+/** Preset letter of a row: R recommended, strict and migrate, RS recommended and strict (not migrate), S strict, M migrate, I repository-internal, flag = in no preset (flagged), none = excluded. */
+type Letter = 'R' | 'RS' | 'S' | 'M' | 'I' | 'flag' | 'none';
 
 const PRESETS_OF: Readonly<Record<Letter, readonly PresetName[]>> = {
   R: ['recommended', 'strict', 'migrate-from-effect'],
+  RS: ['recommended', 'strict'],
   S: ['strict'],
   M: ['migrate-from-effect'],
   I: ['internal'],
@@ -1704,6 +1705,22 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
+    id: 'no-runtime-sniffing',
+    goal: 'Our library source detects platform features by presence, never by runtime name or version (PC-011)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'I',
+    docRow: 'G8-platform-conventions PC-011',
+    messages: {
+      runtimeSniffing: [
+        '`{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do',
+        "check for the feature itself, for example `typeof Uint8Array.fromBase64 === 'function'`, or import the entry point that provides it",
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
     id: 'race-semantics',
     goal: 'Every `race` is confirmed as first-to-settle (⚑ LB-01, DV-11)',
     severity: 'warn',
@@ -1855,6 +1872,32 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     renamedFrom: 'no-empty-catch',
     what: 'A block is empty; an empty `catch` swallows the error and the outcome is lost',
     how: 'Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled',
+  }),
+  plan({
+    id: 'no-eval',
+    goal: 'Borrowed: no string is run as code (QG-02)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'RS',
+    kind: 'borrowed',
+    status: 'built',
+    docRow: 'lint-and-tooling-plan §4.2',
+    what: '`eval` runs a string as code, which the type checker, the debugger and type stripping cannot see',
+    how: 'Pass a function instead of a code string; read data with `JSON.parse` or a schema',
+  }),
+  plan({
+    id: 'no-new-func',
+    goal: 'Borrowed: no string is run as code (QG-02)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'RS',
+    kind: 'borrowed',
+    status: 'built',
+    docRow: 'lint-and-tooling-plan §4.2',
+    what: '`new Function` builds a function from a string of code, which the type checker cannot see',
+    how: 'Write the function in the source and pass it; pick one from a map when the choice is dynamic',
   }),
 ];
 

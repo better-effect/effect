@@ -1,4 +1,4 @@
-import { childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { childNodes, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
 /** One text replacement over absolute source offsets. */
@@ -26,17 +26,6 @@ export function spanningReplacement(
   return { range: [start, cursor], text: out };
 }
 
-/** Type arguments of a call, under typescript-eslint (`typeArguments`) or older naming (`typeParameters`). */
-export function callTypeArgs(call: NodeRecord): readonly NodeRecord[] {
-  for (const key of ['typeArguments', 'typeParameters']) {
-    const holder = call[key];
-    if (isRecord(holder) && Array.isArray(holder['params'])) {
-      return (holder['params'] as readonly unknown[]).filter(isRecord);
-    }
-  }
-  return [];
-}
-
 /** Every descendant of `root` (depth first, iterative). */
 export function descendantsOf(root: NodeRecord): readonly NodeRecord[] {
   const out: NodeRecord[] = [];
@@ -48,13 +37,6 @@ export function descendantsOf(root: NodeRecord): readonly NodeRecord[] {
     stack.push(...childNodes(current));
   }
   return out.sort((a, b) => rangeOf(a)[0] - rangeOf(b)[0]);
-}
-
-/** Name of an Identifier node. */
-export function identifierName(node: unknown): string | undefined {
-  return isRecord(node) && node['type'] === 'Identifier' && typeof node['name'] === 'string'
-    ? node['name']
-    : undefined;
 }
 
 /** Closest function (arrow, expression or declaration) around `node`. */

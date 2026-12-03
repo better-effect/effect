@@ -47,6 +47,14 @@ Feature: check command (is the migration done?)
     When check runs with strict
     Then the CK-03 entry is a finding whose message holds "some-lib@1.0.0 > @effect/platform@0.1.0" and the exit code is 1
 
+  @ST-46 @C-05
+  Scenario: a pnpm lockfile whose Effect package is only in its second document is CK-03
+    Given a clean project whose pnpm-lock.yaml has two documents: the one pnpm writes for its own install of pnpm 12.6.0, then the lockfile where some-lib depends on @effect/platform
+    When check runs without strict
+    Then there is exactly one warning with rule CK-03, file pnpm-lock.yaml and the message "Effect package in the dependency tree: some-lib@1.0.0 > @effect/platform@0.1.0. Remove or replace the package that pulls it in.", there is no finding and the exit code is 0
+    When check runs with strict on the same project
+    Then that same entry is the one CK-03 finding, there are no warnings and the exit code is 1
+
   Scenario: bundler externals that mention effect are a CK-04 finding
     Given rslib.config.ts lists effect in its externals
     When check runs
@@ -136,6 +144,23 @@ const LOCKFILE = [
   "  '@effect/platform@0.1.0': {}",
   '',
 ].join('\n');
+
+/** The first document of a lockfile pnpm writes: its own install, with nothing of the project. */
+const PNPM_SELF_DOCUMENT: readonly string[] = [
+  '---',
+  "lockfileVersion: '9.0'",
+  'importers:',
+  '  .:',
+  '    packageManagerDependencies:',
+  '      pnpm:',
+  '        specifier: 12.6.0',
+  '        version: 12.6.0',
+  'packages:',
+  '  pnpm@12.6.0:',
+  '    resolution: {integrity: sha512-ccc}',
+  'snapshots:',
+  '  pnpm@12.6.0: {}',
+];
 
 const AIRLOCK_SOURCE = [
   "export type HttpError = { readonly kind: 'timeout' };",
@@ -268,6 +293,29 @@ describe('check', () => {
     expect(ck03).toHaveLength(1);
     expect(ck03[0]?.message).toContain('some-lib@1.0.0 > @effect/platform@0.1.0');
     expect(result.warnings).toEqual([]);
+  });
+
+  it('[check] a pnpm lockfile whose Effect package is only in its second document is CK-03', async () => {
+    const dir = await makeProject({
+      'src/a.ts': CLEAN_SOURCE,
+      'package.json': CLEAN_PACKAGE,
+      'pnpm-lock.yaml': [...PNPM_SELF_DOCUMENT, '---', LOCKFILE].join('\n'),
+    });
+    const project = await projectInfo(dir);
+    const entry = {
+      rule: 'CK-03',
+      file: 'pnpm-lock.yaml',
+      message:
+        'Effect package in the dependency tree: some-lib@1.0.0 > @effect/platform@0.1.0. Remove or replace the package that pulls it in.',
+    };
+    const lenient = await check(project, NO_FLAGS, realPorts);
+    expect(lenient.warnings).toEqual([entry]);
+    expect(lenient.findings).toEqual([]);
+    expect(lenient.exitCode).toBe(0);
+    const strict = await check(project, { strict: true, json: false }, realPorts);
+    expect(strict.findings).toEqual([entry]);
+    expect(strict.warnings).toEqual([]);
+    expect(strict.exitCode).toBe(1);
   });
 
   it('[check] bundler externals that mention effect are a CK-04 finding', async () => {

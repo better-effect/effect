@@ -48,16 +48,53 @@ The stage of an issue is one `stage:*` label. Exactly one is set at any time. On
 
 An open issue without a stage label is not in the queue yet. It enters through the supervisor's intake (`docs/agent-guide/runbooks/supervisor.md`, step 3a), unless it was created with `stage:plan`.
 
+**Every open PR closes an issue that has a stage label.** A worker only finds work through a stage label, so a PR without one has no worker to finish it. A PR made outside the pipeline (a helper, an owner request, a sync) gets its own issue, which enters at `stage:code-review`. The supervisor checks this on every pass (step 5b).
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> plan: supervisor intake (3a)
+    plan --> plan_review: Planning · claude-opus-5-5
+    plan_review --> red: Plan review · gpt-6.2-sol APPROVED
+    plan_review --> plan: CHANGES_REQUESTED
+    red --> red_review: RED · claude-sonnet-5-5
+    red_review --> green: RED review · gpt-6.2-sol APPROVED
+    red_review --> red: CHANGES_REQUESTED
+    green --> code_review: GREEN · claude-sonnet-5-5
+    code_review --> green: CHANGES_REQUESTED, CI RED, MERGE CONFLICT
+    code_review --> merge: Code review · gpt-6.2-sol APPROVED
+    merge --> [*]: not risk-path, code review merges (S-3 fallback)
+    merge --> [*]: risk-path, owner-merge label, owner merges
+    merge --> code_review: new commit after approval
+    plan: stage plan
+    plan_review: stage plan-review
+    red: stage red
+    red_review: stage red-review
+    green: stage green
+    code_review: stage code-review
+    merge: stage merge
+    note right of code_review
+        Flags stop any stage. blocked: owner ANSWER.
+        blocked-by-decision: a review finding waits for the owner.
+        needs-human: five failed rounds or two freed claims.
+        red-dispute: GREEN stops and RED answers.
+        A stage is pickable only when every Depends-on issue is closed.
+    end note
+```
+
+The arrow labels name the activity and its default model (table above). The rule is a different vendor for each author/reviewer pair, so the supervisor may swap models as long as that holds.
+
 Flags that sit next to the stage label:
 
-| Label         | Set by                 | Effect                                                                     |
-| ------------- | ---------------------- | -------------------------------------------------------------------------- |
-| `blocked`     | any activity           | nobody picks the issue until the owner answers and removes the label       |
-| `red-dispute` | GREEN                  | GREEN stops; RED fixes the test in a new RED commit or rejects the dispute |
-| `needs-human` | a reviewer, supervisor | two review rounds failed, or a claim was freed twice; the owner decides    |
-| `risk-path`   | the PR author          | agents review; the owner merges                                            |
+| Label                 | Set by                 | Effect                                                                          |
+| --------------------- | ---------------------- | ------------------------------------------------------------------------------- |
+| `blocked`             | any activity           | nobody picks the issue until the owner answers and removes the label            |
+| `red-dispute`         | GREEN                  | GREEN stops; RED fixes the test in a new RED commit or rejects the dispute      |
+| `blocked-by-decision` | a reviewer             | a `decision` finding waits for the owner's `ANSWER` (Q106)                      |
+| `needs-human`         | a reviewer, supervisor | five review rounds failed (Q106), or a claim was freed twice; the owner decides |
+| `risk-path`           | the PR author          | agents review; the owner merges                                                 |
 
-An issue with `blocked`, `red-dispute` (for GREEN) or `needs-human` is never picked. Dependencies count too: an issue is picked only when every issue in its "Depends on" line is closed.
+An issue with `blocked`, `blocked-by-decision`, `red-dispute` (for GREEN) or `needs-human` is never picked. Dependencies count too: an issue is picked only when every issue in its "Depends on" line is closed.
 
 ## Claiming
 
@@ -148,10 +185,11 @@ Mandatory for every file in a plan, for every review finding, and for every `QUE
 
   ```
   VERDICT: APPROVED | CHANGES_REQUESTED
-  stage=<plan-review|red-review|code-review> round=<1|2> reviewer=<worker id> model=<model id> author-model=<model id> sha=<head sha or "-">
+  ROUND: <n>
+  stage=<plan-review|red-review|code-review> round=<n> reviewer=<worker id> model=<model id> author-model=<model id> sha=<head sha or "-">
   ```
 
-  followed by the findings. Each finding: `path:line`, the G8 row or acceptance criterion it breaks, and a 5W1H fix.
+  followed by the findings. Each finding: `path:line`, the G8 row or acceptance criterion it breaks, and a 5W1H fix. From round 3, each finding starts with `[fix]` or `[decision]`.
 
 - Formal GitHub approvals are not used: one account cannot approve its own PR. Instead the code reviewer sets a commit status on the PR head:
 
@@ -161,8 +199,31 @@ Mandatory for every file in a plan, for every review finding, and for every `QUE
 
   `state=failure` for `CHANGES_REQUESTED`. A status belongs to one commit, so any new push needs a new review. Branch protection requires `review/verdict`. This is trust-based: any agent on the account could set it, and only the runbooks keep authors from doing so. GitHub Apps with separate author and reviewer identities are the later hardening.
 
-- Rounds: at most two per stage and issue. A second `CHANGES_REQUESTED` adds `needs-human`.
-- Authors handle findings before new work: fix, push, answer each finding with the commit sha, set the stage label back to the review stage. An author who disagrees with a finding answers with a 5W1H counter-proposal once; the round-2 reviewer decides.
+- Rounds ([owner decision Q106, 3 Dec 2026](https://github.com/better-effect/effect/issues/762), DL-184). These rules apply to plan review, RED review and code review alike.
+  - **Rounds 1 and 2** work as before.
+  - **From round 3:**
+    - every round is a fresh reviewer session, from another vendor than the author;
+    - the verdict carries `ROUND: <n>`;
+    - every finding is marked `[fix]` or `[decision]`;
+    - the reviewer raises only earlier findings that are still unfixed, problems introduced by the latest change, and new correctness or security bugs. Anything else becomes a follow-up issue (section "Follow-up work").
+  - **A finding is a `decision` only when it needs one of these.** Everything else is a `fix`.
+    1. Public API that no approved spec, DL row or naming-audit row covers, or a change to decided behaviour.
+    2. A name that is not settled by the DL-157 order, the G4 Vocabulary or the names already decided.
+    3. Scope: dropping or rewriting an acceptance criterion. Adding work is not a decision, and neither is moving work to a tech-debt follow-up issue.
+    4. Adding or upgrading a dependency, or a licence outside DL-167.
+    5. Philosophy: a G8 row, the clean room, or JS-first defaults (DL-66).
+    6. Risk:
+       - (a) weakening a gate, allow-list, budget, lint rule or test;
+       - (b) changing what a risk-path file (`AGENTS.md` section 8) enforces or allows. Formatting, or wording with the same meaning, is not a risk;
+       - (c) security: tokens, secrets, permissions, network, untrusted input, supply chain;
+       - (d) irreversible actions: a release or publish, a history rewrite, deleting data, repository settings;
+       - (e) reversing a DL, Q or S decision;
+       - (f) a clean-room overlap that needs an allow entry.
+  - **A `decision` finding:** the reviewer posts a `QUESTION` in the owner template (section "Blocked questions") and adds `blocked-by-decision`. The author keeps working on the `fix` findings meanwhile.
+  - **A dispute:** when the author disputes a finding, the next fresh reviewer rules on it.
+  - **No `APPROVED` after round 5:** the reviewer adds `needs-human` with a summary of what keeps failing, the findings per round, and one recommended way out.
+  - **Restart:** the issues that were parked at `needs-human` under the old two-round limit restart at round 3 once this rule is merged.
+- Authors handle findings before new work: fix, push, answer each finding with the commit sha, set the stage label back to the review stage. An author who disagrees with a finding answers with a 5W1H counter-proposal once; the next fresh reviewer decides.
 - Every re-review is a fresh session that receives the PR link and the earlier findings.
 
 ## Blocked questions
@@ -170,6 +231,49 @@ Mandatory for every file in a plan, for every review finding, and for every `QUE
 - The issue is the only home of a question. Format and steps: `AGENTS.md`, section 6.
 - The owner works through them in batch with his Claude chat: `gh issue list --label blocked`, `--label red-dispute`, `--label needs-human`. Claude writes each decision to Drive (D1 `DL-<n>` where it is a decision), posts the `ANSWER` comment and removes the label. The next sync brings the Drive change into the repo.
 - Workers re-check their earlier issues at the start of every pass.
+- Every owner decision is filed as its own GitHub issue (Q106), linked from the issue that asked it, as well as recorded in the `ANSWER` comment.
+
+## Follow-up work
+
+Every deferred, follow-up or tech-debt piece of work is filed as its own GitHub issue ([owner decision Q106](https://github.com/better-effect/effect/issues/762), DL-184). That includes work promised in an `ANSWER`, a plan, a review or a PR. A note in a comment is not enough.
+
+- Write the new issue from `.github/ISSUE_TEMPLATE/1-issue.md`, with wave, scope and epic labels and a link back to its source.
+- Comment `Follow-up filed: #<n>` on the source issue.
+- Moving work into such an issue is never an owner decision.
+
+## Cross-repo work
+
+Owner decision of 3 Dec 2026, filed with [Q106](https://github.com/better-effect/effect/issues/762): issues and plans stay in `better-effect/effect`, and only the code PRs for the website and the benchmarks go to the other repositories.
+
+- **Marking.** The issue carries `repo:website` or `repo:benchmarks`. Without one of these labels, the code lives in this repository. The scope labels stay as they are (`scope:docs`, `scope:bench`).
+- **What stays here:**
+  - the issue, the plan, the `CLAIM` comment and the claim ref `claim/<stage>-<n>`;
+  - every `QUESTION`, `ANSWER` and plan verdict;
+  - the stage labels and the flags.
+- **What goes to the target repository:**
+  - the branch `issue-<n>`;
+  - the PR, whose title is the issue title and whose body starts with `Closes better-effect/effect#<n>`;
+  - the RED and GREEN commits;
+  - the RED and code verdict comments, posted on that PR;
+  - the line `RED-SHA: <sha>` in that PR's body.
+- **Sessions and worktrees.** A worker opens the target repository as its own project, with worktrees inside that clone. It uses `gh` to read and write the issue in `better-effect/effect`.
+- **`review/verdict`** is set on the PR head in the target repository: `gh api repos/better-effect/<repo>/statuses/<sha> …`.
+- **Frozen paths** use the same globs as here (section "Worktree and pull request flow").
+  - Until the target repository has its own frozen-tests job, the code reviewer runs `git diff <RED-SHA>..HEAD --name-only` and treats any frozen path in the output as a finding.
+- **Merging.**
+  - Until the target repository has a `main` ruleset that requires `review/verdict` and CI, every PR there gets `owner-merge`. Agents never merge it.
+  - After that, the merge rules of `AGENTS.md` sections 5 and 8 apply there too.
+- **Risk paths in the target repository** (label `risk-path`, the owner merges):
+  - in both repositories: `.github/**`, `AGENTS.md`, `CLAUDE.md`, the `package.json` scripts, the gate scripts with their allow-lists;
+  - in website: the deploy configuration (Zephyr Cloud);
+  - in benchmarks: the workflow that publishes results.
+- **Gates.** The bootstrap issue of each repository (#412 for website, #753 for benchmarks) defines its preflight in that repository's `AGENTS.md`. Until that merges, its gate is format-check plus build.
+- **DL-175 constraints:**
+  - **benchmarks** is public. It holds only open sample apps and micro-benchmarks, and never Zephyr or other internal code; the internal pilots stay in private repositories.
+  - **website:**
+    - It quotes Effect v4 doc samples unchanged, but only on the comparison panels. Each quote carries a link to its source page and the note "Example from effect.website (MIT), © Effect contributors".
+    - Our own text and code stay clean-room.
+    - No operator name or address is published. The privacy and conduct pages give a contact email only.
 
 ## Gates
 

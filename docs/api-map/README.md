@@ -22,7 +22,7 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 | [adapter-orpc](adapter-orpc.md) |  | no package yet (recipe draft, DL-05) | 0 | 21 | 0 |
 | [adapter-sql-common](adapter-sql-common.md) |  | no package yet (recipe draft, DL-05) | 0 | 15 | 0 |
 | [adapter-workers](adapter-workers.md) |  | no package yet (recipe draft, DL-05) | 0 | 10 | 0 |
-| [cache](cache.md) | `@better-effect/cache` `.` | compared | 2 | 13 | 5 |
+| [cache](cache.md) | `@better-effect/cache` `.` | compared | 5 | 10 | 4 |
 | [codemod](codemod.md) |  | no package yet | 0 | 35 | 0 |
 | [config](config.md) |  | no package yet | 0 | 19 | 0 |
 | [core](core.md) | `@better-effect/core` `.` | compared | 66 | 16 | 4 |
@@ -36,7 +36,7 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 | [sync](sync.md) |  | no package yet | 0 | 23 | 0 |
 | [test](test.md) | `@better-effect/test` `.` | compared | 5 | 5 | 1 |
 | [wire](wire.md) | `@better-effect/wire` `.` | compared | 12 | 16 | 2 |
-| **total** | | | 122 | 398 | 59 |
+| **total** | | | 125 | 395 | 58 |
 
 Packages on main without a spec file: `@better-effect/cli`.
 

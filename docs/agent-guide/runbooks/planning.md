@@ -21,7 +21,7 @@ Pick as in the runbooks README. Issues sent back by Plan review (a `VERDICT: CHA
    - **Dependencies**: `Depends on` and `Blocks` with issue numbers; the spec and decision ids.
 3. Size check. Estimate the changed lines (generated code excluded). Aim for at most 1000; the hard limit is 2000. Only above 2000, or with more than one concern: split into several issues, link them, and plan each.
 4. If a reviewer sent the plan back, answer each finding in a comment (done, or a 5W1H counter-proposal) and fix the body.
-5. If the spec is unclear, contradicts itself, or a decision is missing: `QUESTION` + `blocked` (`AGENTS.md`, section 6). Do not invent the answer.
+5. If the spec is unclear, contradicts itself, or a decision is missing: `QUESTION` + `blocked` (`AGENTS.md`, section 6). Do not invent the answer. A change that breaks existing callers is **not** a question ([owner decision Q102, 3 Dec 2026](https://github.com/better-effect/effect/issues/472#issuecomment-7362142060)): plan the break, add no compatibility overload, shim or alias, and list a changeset when an API report changes.
 
 ## No work
 

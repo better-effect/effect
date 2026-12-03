@@ -1,4 +1,4 @@
-// memo: caches the outcome of an op factory per key (values and typed failures alike), with LRU capacity and shared in-flight loads.
+// memo: caches the outcome of an op factory per primitive key (values and typed failures alike), with LRU capacity and shared in-flight loads.
 /* eslint-disable @typescript-eslint/prefer-promise-reject-errors -- abort reasons are arbitrary values by design */
 import { err, ok, settle } from '@better-effect/core';
 import type { Err, Ok, Op, Result, RunContext } from '@better-effect/core';
@@ -11,33 +11,61 @@ export const DEFAULT_MEMO_CAPACITY = 1000;
 /** Concurrent callers of one key share one load unless `shareInFlight` says otherwise. */
 export const DEFAULT_SHARE_IN_FLIGHT = true;
 
-/** Key of a factory without arguments. */
-export const DEFAULT_MEMO_KEY = '@better-effect/cache/default';
+const INVALID_MEMO_KEY_MESSAGE =
+  'memo: a key must be a string, number, bigint, boolean, null or undefined; got ';
 
-export interface MemoOptions<Args extends readonly unknown[], A, E> {
-  readonly key?: (...args: Args) => string | number;
-  /** Milliseconds to keep a completed result (0, negative or NaN: do not store). Default Infinity. */
-  readonly ttl?: number | ((result: Result<A, E>, key: string | number) => number);
+/**
+ * The values a memo key may take: primitives only. Keys are compared with SameValueZero, so `'1'`
+ * and `1` are different keys and `NaN` matches `NaN`.
+ */
+export type MemoKey = string | number | bigint | boolean | null | undefined;
+
+/**
+ * The key used when `key` is omitted: the first argument, or `undefined` for a factory with no
+ * arguments.
+ */
+export type DefaultKey<Args extends readonly unknown[]> = Args extends readonly []
+  ? undefined
+  : Args[0];
+
+/**
+ * The key parameter list of a handle method: the key may be left out when `undefined` is a valid
+ * key.
+ */
+export type KeyArg<K> = undefined extends K ? [key?: K] : [key: K];
+
+/** The options of `memo` that do not depend on the factory's arguments (everything but `key`). */
+export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
+  /**
+   * Milliseconds to keep a completed result (0, negative or NaN: do not store). Default Infinity.
+   * A function receives the completed result and the key it is stored under.
+   */
+  readonly ttl?: number | ((result: Result<A, E>, key: K) => number);
+  /** Entries kept at most; the least recently used one goes first. Default `DEFAULT_MEMO_CAPACITY`. */
   readonly capacity?: number;
+  /** Whether concurrent callers of one key share one load. Default `DEFAULT_SHARE_IN_FLIGHT`. */
   readonly shareInFlight?: boolean;
 }
 
-/** A factory with arguments needs `key`; one without arguments does not. */
-export type MemoRest<Args extends readonly unknown[], A, E> = [] extends Args
-  ? [options?: MemoOptions<Args, A, E>]
-  : [
-      options: MemoOptions<Args, A, E> & {
-        readonly key: (...args: Args) => string | number;
-      },
-    ];
+/**
+ * The options of `memo` for a factory taking `Args`. With no arguments there is no `key` function;
+ * with arguments `key` is required and its result is the key.
+ */
+export type MemoOptions<
+  Args extends readonly unknown[],
+  A,
+  E,
+  K extends MemoKey = MemoKey,
+> = BaseMemoOptions<A, E, K> &
+  (Args extends readonly []
+    ? { readonly key?: undefined }
+    : { readonly key: (...args: Args) => K });
 
 /** The function returned by `memo`: same arguments as the factory, returns the memoized op. */
 export type Memoized<Args extends readonly unknown[], A, E, R> = (...args: Args) => Op<A, E, R>;
 
-type Key = string | number;
-
 interface Load<A, E> {
-  readonly key: Key;
+  readonly key: MemoKey;
   readonly controller: AbortController;
   readonly settled: Promise<Done<A, E>>;
   waiters: number;
@@ -68,20 +96,63 @@ function loadContext(ctx: RunContext | undefined, signal: AbortSignal): RunConte
   };
 }
 
+// `undefined` is matched by value, not only by `typeof`: the browser object `document.all` also
+// answers 'undefined' there. Keep that comparison apart from the `null` one, because the build
+// merges the two into `== null`, which the same object passes.
+function isMemoKey(value: unknown): value is MemoKey {
+  const kind = typeof value;
+  if (kind === 'undefined') return value === undefined;
+  if (kind === 'string' || kind === 'number' || kind === 'bigint' || kind === 'boolean') {
+    return true;
+  }
+  return value === null;
+}
+
+// The type a rejected key is reported as; only that browser object can arrive as 'undefined'.
+function rejectedKind(key: unknown): string {
+  const kind = typeof key;
+  return kind === 'undefined' ? 'object' : kind;
+}
+
+/**
+ * Memoizes `factory`. The `key` callback builds the key from all arguments; its result is used
+ * even when it is `undefined`, with no fall back to the first argument.
+ */
+export function memo<Args extends readonly unknown[], A, E, R, K extends MemoKey>(
+  factory: (...args: Args) => Op<A, E, R>,
+  options: BaseMemoOptions<NoInfer<A>, NoInfer<E>, K> & { readonly key: (...args: Args) => K },
+): Memoized<Args, A, E, R>;
+/**
+ * Memoizes `factory` without `key`: the factory takes no arguments (one shared entry under
+ * `undefined`) or one primitive argument, which is the key.
+ */
+export function memo<Args extends readonly [] | readonly [key: MemoKey], A, E, R>(
+  factory: (...args: Args) => Op<A, E, R>,
+  options?: BaseMemoOptions<NoInfer<A>, NoInfer<E>, DefaultKey<Args>> & {
+    readonly key?: undefined;
+  },
+): Memoized<Args, A, E, R>;
 export function memo<Args extends readonly unknown[], A, E, R>(
   factory: (...args: Args) => Op<A, E, R>,
-  ...rest: MemoRest<Args, A, E>
+  options?: BaseMemoOptions<A, E> & { readonly key?: ((...args: Args) => MemoKey) | undefined },
 ): Memoized<Args, A, E, R> {
-  const options = rest[0] as MemoOptions<Args, A, E> | undefined;
+  const keyOf = options?.key;
   const capacity = options?.capacity ?? DEFAULT_MEMO_CAPACITY;
   if (!Number.isInteger(capacity) || capacity < 1) {
     throw new RangeError(`memo: capacity must be a positive integer, got ${String(capacity)}`);
   }
   const share = options?.shareInFlight ?? DEFAULT_SHARE_IN_FLIGHT;
   const ttl = options?.ttl ?? Number.POSITIVE_INFINITY;
-  const slots = new Map<Key, Slot<A, E>>();
+  const slots = new Map<MemoKey, Slot<A, E>>();
 
-  const put = (key: Key, slot: Slot<A, E>): void => {
+  // The key of one call: the `key` callback captured at the call, else the first argument.
+  const keyFor = (args: Args): MemoKey => {
+    const key: unknown = keyOf === undefined ? args[0] : keyOf(...args);
+    if (!isMemoKey(key)) throw new TypeError(`${INVALID_MEMO_KEY_MESSAGE}${rejectedKind(key)}`);
+    return key;
+  };
+
+  const put = (key: MemoKey, slot: Slot<A, E>): void => {
     slots.delete(key);
     slots.set(key, slot);
     while (slots.size > capacity) {
@@ -122,7 +193,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   // Reads the ttl of a completed result; a ttl that throws turns the outcome into a defect.
   const consult = (
     outcome: Result<A, E>,
-    key: Key,
+    key: MemoKey,
   ): { result?: Done<A, E>; ms: number; settled: Result<A, E> } => {
     if (outcome.kind !== 'ok' && outcome.kind !== 'failure') return { ms: 0, settled: outcome };
     const result = deliver(outcome);
@@ -136,7 +207,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   // Decides what a finished load leaves behind; a ttl that throws turns the load into a defect.
   const finish = (
     outcome: Result<A, E>,
-    key: Key,
+    key: MemoKey,
     load: Load<A, E> | undefined,
     now: number,
   ): Result<A, E> => {
@@ -168,7 +239,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
 
   // A fresh stored result, or the load already running for the key; undefined means start one.
   const lookup = (
-    key: Key,
+    key: MemoKey,
     signal: AbortSignal | undefined,
     ctx: RunContext | undefined,
   ): Promise<Done<A, E>> | undefined => {
@@ -185,7 +256,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   };
 
   const startShared = (
-    key: Key,
+    key: MemoKey,
     args: Args,
     deps: R,
     ctx: RunContext | undefined,
@@ -217,7 +288,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     (deps: R, ctx?: RunContext): Promise<Done<A, E>> => {
       const signal = ctx?.signal;
       if (signal?.aborted === true) return Promise.reject(signal.reason);
-      const key = options?.key?.(...args) ?? DEFAULT_MEMO_KEY;
+      const key = keyFor(args);
       const hit = lookup(key, signal, ctx);
       if (hit !== undefined) return hit;
       if (share) return startShared(key, args, deps, ctx);

@@ -2,7 +2,7 @@
 
 # better-effect architecture docs (mirror of Google Drive)
 
-Google Drive folder "Better-effect" (`1mVZMbXs9ysj9YtgQJUI6BVf723kv61T5`) is the master. Start at "G0 Index" (`1potqmB_egmw5I0GSb2ziFsalNhMd3xvDx06O4tcQZ84`) and the newest handoff (H12, `1NXt_GdVxD4D3Ru69Lt_kg-OiyeqAXSmV3sTSJmXU9xY`). This folder holds the Markdown sources the Drive docs are built from, one file per doc (the Drive copies are split into an index doc plus parts of at most 30 kB, DL-64). State: decisions D1 up to DL-145; Memory part 4 holds the voice decisions of 1 Dec.
+Google Drive folder "Better-effect" (`1mVZMbXs9ysj9YtgQJUI6BVf723kv61T5`) is the master. Start at "G0 Index" (`1potqmB_egmw5I0GSb2ziFsalNhMd3xvDx06O4tcQZ84`) and the newest handoff (H12, `1NXt_GdVxD4D3Ru69Lt_kg-OiyeqAXSmV3sTSJmXU9xY`). This folder holds the Markdown sources the Drive docs are built from, one file per doc (the Drive copies are split into an index doc plus parts of at most 30 kB, DL-64). State: decisions D1 up to DL-183 (D1 section 2h synced 2026-12-03; the other docs are still at H12/H13); Memory part 4 holds the voice decisions of 1 Dec.
 
 | Folder | Content |
 |---|---|
