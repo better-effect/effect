@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import type { Stats } from 'node:fs';
 import {
   access,
   mkdir,
@@ -7,9 +8,11 @@ import {
   realpath,
   rename,
   rm,
+  stat,
   writeFile,
 } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import type { DistFs, EntryKind } from './dist-scan.ts';
 import type { Clock, Exec, Fs, Git, Io } from './ports.ts';
 
 export const nodeExec: Exec = {
@@ -37,6 +40,38 @@ export const nodeFs: Fs = {
   rename: (from, to) => rename(from, to),
   remove: (path) => rm(path, { force: true, recursive: true }),
   realpath: (path) => realpath(path),
+};
+
+/** The error codes that mean the path is not there; any other failure of `stat` is passed on. */
+const MISSING_PATH_CODES: readonly string[] = ['ENOENT', 'ENOTDIR'];
+
+function isMissingPath(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    MISSING_PATH_CODES.includes(error.code)
+  );
+}
+
+function kindOf(stats: Stats): EntryKind {
+  if (stats.isFile()) return 'file';
+  return stats.isDirectory() ? 'directory' : 'other';
+}
+
+export const nodeDistFs: DistFs = {
+  list: (dir) => nodeFs.list(dir),
+  readText: (path) => nodeFs.readText(path),
+  realpath: (path) => realpath(path),
+  // `stat` follows links, so a broken link counts as missing.
+  entryKind: async (path) => {
+    try {
+      return kindOf(await stat(path));
+    } catch (error) {
+      if (isMissingPath(error)) return 'missing';
+      throw error;
+    }
+  },
 };
 
 export const nodeGit: Git = {
