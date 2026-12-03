@@ -1,7 +1,7 @@
 // `lint:api/sync-twin-naming` (PC-031, PC-027): a twin that returns at once is named with the `try` prefix,
 // never with a `Sync` suffix, and a `try` name does not return a promise.
 import ts from 'typescript';
-import { isHidden, isTypeOnly, relativeFile } from '../lint-api-symbols.ts';
+import { isHidden, isValueExport, relativeFile } from '../lint-api-symbols.ts';
 import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
 
 /** The id of the rule. */
@@ -118,7 +118,7 @@ function exportsOf(api: PublicApi, entry: ApiEntry): readonly Exported[] {
     name: exported.name,
     target:
       (exported.flags & ts.SymbolFlags.Alias) === 0 ? exported : checker.getAliasedSymbol(exported),
-    value: !isTypeOnly(checker, exported),
+    value: isValueExport(checker, moduleSymbol, exported.name),
   }));
 }
 
