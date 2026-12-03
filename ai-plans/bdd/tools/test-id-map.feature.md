@@ -34,6 +34,7 @@ Feature: Test-id map of lint rule specs (DL-69, Q-P3-44, G6 QS-49)
     Given cases and options that resolve through top-level constants, shorthand properties and spreads
     Then there is exactly one proving harness mention with the line of the call
     And the oxlint host alone proves when not typed, and the eslint host proves when typed
+    And a call proves when its only case comes from a spread of a non-empty top-level constant
 
   Scenario: [TM-08] a harness call with no active host or no known case does not prove (invalid)
     Given empty arrays, spreads of empty arrays, a call result, an imported name,
