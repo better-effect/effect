@@ -156,7 +156,6 @@ const ROWS_SUFFIX = '.jsonl';
 const SPEC_SUFFIX = '.spec.ts';
 const TEST_FOLDER = 'test';
 
-/** The options that take a value. */
 const VALUE_FLAGS: ReadonlySet<string> = new Set([
   '--rows',
   '--ledger',
@@ -172,7 +171,6 @@ interface Options {
   readonly allow: string;
   readonly enforced: string;
   readonly packagesRoot: string;
-  /** The ref the pending rows are compared with; none without `--base`. */
   readonly base: string | undefined;
   readonly json: boolean;
 }
@@ -227,7 +225,6 @@ function readJson(file: string): unknown {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
-/** Entries of `key` in parsed JSON, mapped by `pick`; undefined entries make it invalid. */
 function listFrom(
   data: unknown,
   source: string,
@@ -247,7 +244,7 @@ function listFrom(
   });
 }
 
-/** Entries of `key` in the JSON file; a missing file has none. */
+/** Entries of `key` in the JSON file, mapped by `pick`; undefined entries make it invalid. */
 function readList(
   file: string,
   key: string,
@@ -347,7 +344,6 @@ function loadRowsByPackage(options: Options, paths: Paths): Map<string, readonly
   return rowsByPackage;
 }
 
-/** The only modifiers of `it`, `test` and `describe` under which a title still covers its row. */
 const CREDITED_MODIFIERS: ReadonlySet<string> = new Set([
   'only',
   'each',
@@ -356,10 +352,8 @@ const CREDITED_MODIFIERS: ReadonlySet<string> = new Set([
 ]);
 const TEST_CALLEES: ReadonlySet<string> = new Set(['it', 'test']);
 const SUITE_CALLEE = 'describe';
-/** Stands for a modifier read with brackets; it is never credited. */
 const COMPUTED_MODIFIER = '[]';
 
-/** The names of a callee such as `it.each(table)` or `describe.skip`, the first one first. */
 function calleeNames(node: ts.Expression): readonly string[] {
   if (ts.isIdentifier(node)) return [node.text];
   if (ts.isPropertyAccessExpression(node)) {
@@ -372,12 +366,10 @@ function calleeNames(node: ts.Expression): readonly string[] {
   return ts.isTaggedTemplateExpression(node) ? calleeNames(node.tag) : [];
 }
 
-/** True when every name after the first is a modifier that keeps the credit. */
 function creditedChain(names: readonly string[]): boolean {
   return names.slice(1).every((name) => CREDITED_MODIFIERS.has(name));
 }
 
-/** The decoded literal text of a title; a template gives its literal parts. */
 function titleTexts(node: ts.Expression | undefined): readonly string[] {
   if (node === undefined) return [];
   if (ts.isStringLiteralLike(node)) return [node.text];
@@ -385,7 +377,6 @@ function titleTexts(node: ts.Expression | undefined): readonly string[] {
   return [node.head.text, ...node.templateSpans.map((span) => span.literal.text)];
 }
 
-/** The `[B-...]` ids in the titles of the tests a spec file registers without a condition. */
 function scanTitleIds(text: string, file: string): readonly string[] {
   const found: string[] = [];
   const visit = (node: ts.Node): void => {
@@ -403,14 +394,11 @@ function scanTitleIds(text: string, file: string): readonly string[] {
   return found;
 }
 
-/** The most git may print: the spec files of the whole repository in one answer. */
 const GIT_MAX_BUFFER_BYTES = 268_435_456;
-/** How many characters of the merge base are shown. */
 const SHOWN_HASH_LENGTH = 12;
 const REGULAR_FILE_MODES: ReadonlySet<string> = new Set(['100644', '100755']);
 const SYMBOLIC_LINK_MODE = '120000';
 
-/** Runs git in `dir` without a shell; every path argument is taken literally. */
 function git(dir: string, args: readonly string[], input = ''): Buffer {
   return execFileSync('git', ['-C', dir, '--literal-pathspecs', ...args], {
     input,
@@ -433,7 +421,6 @@ function mergeBase(cwd: string, ref: string): string {
   }
 }
 
-/** The commit the working tree is compared with. */
 interface Base {
   readonly top: string;
   readonly sha: string;
@@ -445,7 +432,6 @@ interface TreeRecord {
   readonly path: string;
 }
 
-/** The records of `git ls-tree -z`: `<mode> <type> <oid>`, a tab and the path, each ended by NUL. */
 function treeRecords(output: string): readonly TreeRecord[] {
   return output
     .split('\0')
@@ -461,12 +447,10 @@ function listTree(base: Base, args: readonly string[]): readonly TreeRecord[] {
   return treeRecords(git(base.top, ['ls-tree', '-z', base.sha, ...args]).toString('utf8'));
 }
 
-/** The base record of exactly this path; git needs it without a trailing slash to see a link. */
 function treeEntry(base: Base, treePath: string): TreeRecord | undefined {
   return listTree(base, ['--', treePath]).find((record) => record.path === treePath);
 }
 
-/** The regular files of a base folder, their paths relative to it; the repository root is `''`. */
 function treeListing(base: Base, folder: string, recursive: boolean): readonly TreeRecord[] {
   const prefix = folder === '' ? '' : `${folder}/`;
   const pathspec = prefix === '' ? [] : ['--', prefix];
@@ -475,7 +459,6 @@ function treeListing(base: Base, folder: string, recursive: boolean): readonly T
     .map((record) => ({ ...record, path: record.path.slice(prefix.length) }));
 }
 
-/** The text of every record, read by object id in one git process. */
 function readBlobs(
   base: Base,
   records: readonly TreeRecord[],
@@ -494,21 +477,18 @@ function readBlobs(
   });
 }
 
-/** The configured paths of the ratchet, relative to the repository root, with `/` separators. */
 interface TreePaths {
   readonly rows: string;
   readonly allow: string;
   readonly packagesRoot: string;
 }
 
-/** The file-system root first, `target` last. */
 function ancestorsOf(target: string): readonly string[] {
   const parent = path.dirname(target);
   return parent === target ? [target] : [...ancestorsOf(parent), target];
 }
 
 interface Inside {
-  /** The repository root as the configured path writes it, which may be through an alias. */
   readonly root: string;
   readonly treePath: string;
 }
@@ -525,7 +505,6 @@ function prefixesOf(treePath: string): readonly string[] {
   return parts.map((_part, index) => parts.slice(0, index + 1).join('/'));
 }
 
-/** The first component that is a symbolic link, with the side it is one on. */
 function linkOnPath(base: Base, inside: Inside): string | undefined {
   for (const component of prefixesOf(inside.treePath)) {
     const here = lstatSync(path.join(inside.root, component), { throwIfNoEntry: false });
@@ -536,7 +515,6 @@ function linkOnPath(base: Base, inside: Inside): string | undefined {
   return undefined;
 }
 
-/** The path of an option inside the repository; both trees must give it the same meaning. */
 function ratchetPath(base: Base, paths: Paths, option: string, value: string): string {
   const inside = insideRepository(base.top, paths.resolve(value));
   if (inside === undefined) {
@@ -551,7 +529,6 @@ function ratchetPath(base: Base, paths: Paths, option: string, value: string): s
   return inside.treePath;
 }
 
-/** What one side of the comparison is counted from. */
 type Side = Omit<CoverageInput, 'enforced'>;
 
 function titleIds(files: readonly (readonly [string, string])[]): ReadonlySet<string> {
@@ -596,7 +573,6 @@ function baseSide(base: Base, tree: TreePaths): Side {
   };
 }
 
-/** The pending rows of every package: no test title covers them and the allow-list does not name them. */
 function pendingRows(side: Side): ReadonlyMap<string, readonly string[]> {
   const coverage = computeCoverage({ ...side, enforced: new Set<string>() });
   return new Map(coverage.map((item) => [item.name, item.uncovered]));
@@ -617,11 +593,9 @@ function ratchetErrors(ref: string, base: Side, head: Side): readonly string[] {
 
 interface Comparison {
   readonly errors: readonly string[];
-  /** The line that ends a text report without errors. */
   readonly closing: string;
 }
 
-/** Compares the pending rows of the working tree with those of the merge base of `ref` and HEAD. */
 function compareWithBase(
   ref: string,
   options: Options,
@@ -696,7 +670,6 @@ function run(options: Options, paths: Paths): number {
   return finish(options, paths, coverage, errors, { rowsByPackage, allowed });
 }
 
-/** Adds the ratchet of `--base` to the findings of the normal run, then reports. */
 function finish(
   options: Options,
   paths: Paths,
