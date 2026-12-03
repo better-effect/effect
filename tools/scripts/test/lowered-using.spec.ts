@@ -93,6 +93,7 @@ const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGES_DIR = path.join(ROOT, 'packages');
 const CONFIG_NAME = 'rslib.config.ts';
 const DEFINITION = 'tools/rslib/lowered-using.json';
+const STUB_DECLARATION = 'tools/scripts/not-implemented.d.ts';
 const RSLIB_BIN = path.join(ROOT, 'node_modules/@rslib/core/bin/rslib.js');
 const PROBE_DIR = 'packages/probe';
 const CHILD_TIMEOUT_MS = 60_000;
@@ -211,6 +212,8 @@ function buildProbe(config: string): string {
   mkdirSync(path.join(probe, 'src'), { recursive: true });
   symlinkSync(path.join(ROOT, 'node_modules'), path.join(workspace, 'node_modules'), 'dir');
   copyFileSync(path.join(ROOT, 'tsconfig.base.json'), path.join(workspace, 'tsconfig.base.json'));
+  mkdirSync(path.dirname(path.join(workspace, STUB_DECLARATION)), { recursive: true });
+  copyFileSync(path.join(ROOT, STUB_DECLARATION), path.join(workspace, STUB_DECLARATION));
   copyFileSync(
     path.join(PACKAGES_DIR, 'core/tsconfig.lib.json'),
     path.join(probe, 'tsconfig.lib.json'),
