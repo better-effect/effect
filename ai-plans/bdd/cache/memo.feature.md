@@ -1,7 +1,7 @@
 # Feature: memo (packages/cache, src/memo.ts)
 
 `memo(factory, { key, ttl, shareInFlight, capacity })` takes an op factory `(...args) => op` and returns the same shape.
-- A factory with no arguments needs no `key`; its key is the constant `DEFAULT_MEMO_KEY`. Keys are strings or numbers (D-s2-07).
+- A factory with no arguments or one primitive argument needs no `key`; its key is the first argument, or `undefined` with no arguments. Keys are `MemoKey` values (strings, numbers, bigints, booleans, null, undefined).
 - `ttl` is a number or a function `(result, key) => number`, evaluated once per completed load from its Result; a value of 0, a negative number or NaN means "deliver but do not store".
 - Phase 3 (QG-15 / DL-26, Q-RP-03, CF-13): with no `ttl` the default is Infinity for EVERY completed result, so a typed failure is cached exactly like a value (Effect parity; ledger B-Cache-coreconc01-03). Old D-s2-08 (failures dropped by default) is superseded. Success-only caching is written by the caller: `ttl: (r) => r.kind === 'ok' ? ms : 0`.
 - DEFAULT_MEMO_CAPACITY is 1000 with least-recently-used eviction; DEFAULT_SHARE_IN_FLIGHT is true (D-s2-09).
@@ -96,7 +96,7 @@ Scenario: secret cache stores only a non-empty success
 Scenario: discovery cache with a zero argument factory
   Given `memo(() => queryActiveItems, { ttl: (r) => r.kind === 'ok' ? DISCOVERY_CACHE_MS : 0 })` and `capacity: 1`
   When it is called twice, then fails with DiscoveryFailed once
-  Then the success is cached under DEFAULT_MEMO_KEY, DiscoveryFailed is not cached, and the next call loads again
+  Then the success is cached under the key `undefined`, DiscoveryFailed is not cached, and the next call loads again
 
 @B-WorkloadIdentity-ai04-01 @upstream:WorkloadIdentity.test.ts:12
 Scenario: ttl derived from the value with a safety margin
@@ -175,7 +175,7 @@ Scenario: nested memoisation
 Scenario: invalid options
   When memo is constructed with `capacity: 0`, `capacity: -1`, or `capacity: 2.5`
   Then each throws RangeError
-  And a factory taking arguments without `key` does not compile (type test)
+  And a factory taking two arguments, or one non-primitive argument, without `key` does not compile (type test)
   And a `ttl` returning NaN or a negative number is treated as 0: delivered, not stored
   And a `ttl` function that throws makes that load settle as a defect and stores nothing
 
