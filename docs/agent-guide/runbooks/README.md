@@ -24,4 +24,4 @@ Shared conventions:
 - **Blocked**: row I03. Never wait; take the next issue.
 - **A pass** is one run of Trigger → Handoff, and starts with row W01.
 - **No work**: rows W02 and W03 (`sleep 180`; after 30 idle minutes end with `IDLE <activity> <worker id> since <UTC time>`). While you wait you hold no claim.
-- **Review rounds** (plan, RED and code review): the round number and the round-3 rules are in `docs/process.md`, section "Reviews and verdicts". From round 3 the rules in `docs/process.md`, section "Reviews and verdicts", apply; outcomes are rows I10, I11 and I12.
+- **Review rounds** (plan, RED and code review): the round number and the round-3 rules are in `docs/process.md`, section "Reviews and verdicts". The same section says which findings are critical: only those block approval; the others go to one follow-up issue and the review approves (DL-213). Outcomes are rows I10, I11 and I12.

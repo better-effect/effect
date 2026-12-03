@@ -18,7 +18,7 @@ Check, in this order, and stop collecting after ten findings:
 2. **Criteria.** Given/When/Then, testable, cover valid, invalid and exceptional paths, include unchanged callers. A break of existing callers is never a finding (Q102); a compatibility overload, shim or alias added only to avoid one is.
 3. **File list.** Complete for the criteria; every file has a full 5W1H block, including non-`src` files; RED and GREEN files are separate; nothing under `docs/architecture/**`. RED `src` or `tools/scripts/*.ts` entries hold only type declarations and `notImplemented()` stubs (Q42, Q43); planned real logic there is a finding. A test repair (Q75) plans a failing commit 1 and a fixing commit 2, or names the evidence. A plan with no RED files is right only when the change has no testable behaviour (row I09).
 4. **Standards.** Open G8 and look for rows the plan missed for the surfaces it touches. A missed mandatory row is a finding.
-5. **Shape.** One concern, size as in row I07, dependencies named and not circular, risk paths labelled `risk-path`. The code migration rules of `docs/process.md` hold: every unconverted file in the list is marked and converted in the plan, or its dogfood child is on the `Depends on` line; the size estimate counts the conversion; `airlock(...)` and `unwrap(...)` stay inside `src/airlocks/**` or the kernel package.
+5. **Shape.** One concern, size as in row I07, dependencies named and not circular, any applicable owner-merge exception (`docs/process.md`, "Checks and merge-ready") named. The code migration rules of `docs/process.md` hold: every unconverted file in the list is marked and converted in the plan, or its dogfood child is on the `Depends on` line; the size estimate counts the conversion; `airlock(...)` and `unwrap(...)` stay inside `src/airlocks/**` or the kernel package.
 
 Write each finding with the section of the issue, the row or doc it breaks, and a 5W1H fix.
 
@@ -28,4 +28,4 @@ One verdict comment in the format of `docs/process.md`, section "Reviews and ver
 
 ## Handoff
 
-`APPROVED`: row I08, or I09 when the plan lists no RED files. `CHANGES_REQUESTED`: rows I10, I11, I12. Release the claim.
+`APPROVED`: row I08, or I09 when the plan lists no RED files. `CHANGES_REQUESTED`: rows I10, I11, I12. Critical or not: `docs/process.md`, "Reviews and verdicts" (DL-213); non-critical findings go to one follow-up issue and do not block `APPROVED`. Release the claim.
