@@ -290,3 +290,8 @@ export function isInsideEffectGenerator(
   }
   return false;
 }
+
+/** The Effect bindings of the program node a visitor receives. */
+export function effectBindingsOf(program: Node): ReadonlyMap<string, EffectBinding> {
+  return collectEffectBindings(program as Program);
+}

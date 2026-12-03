@@ -65,7 +65,8 @@ export function resolvesToImport(scope: Scope | null, name: string): boolean {
 
 const BETTER_EFFECT_SCOPE = '@better-effect/';
 
-function scopeOf(context: Context, node: NodeRecord): Scope | null {
+/** The scope the host gives for `node`. */
+export function scopeOf(context: Context, node: NodeRecord): Scope | null {
   return context.sourceCode.getScope(
     asNode(node) as Parameters<Context['sourceCode']['getScope']>[0],
   );
@@ -99,4 +100,16 @@ export function isImportedCallee(context: Context, callee: NodeRecord): boolean 
   const root = callee['type'] === 'MemberExpression' ? callee['object'] : callee;
   if (!isRecord(root) || root['type'] !== 'Identifier') return false;
   return resolvesToImport(scopeOf(context, callee), String(root['name']));
+}
+
+/** The local name every specifier of an import declaration binds; none for any other statement. */
+export function importedLocalNames(statement: unknown): readonly string[] {
+  if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') return [];
+  const specifiers = statement['specifiers'];
+  if (!Array.isArray(specifiers)) return [];
+  return (specifiers as readonly unknown[]).flatMap((specifier) => {
+    const local = isRecord(specifier) ? specifier['local'] : undefined;
+    const name = isRecord(local) ? local['name'] : undefined;
+    return typeof name === 'string' ? [name] : [];
+  });
 }
