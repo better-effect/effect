@@ -4,8 +4,8 @@ Code review is the last check before the merge, and the code reviewer is the one
 
 ## Trigger
 
-- A pickable `stage:code-review` issue: the PR is ready and every check on its head except `review/verdict` has finished (`docs/process.md`, "Pickable", rule 5; pending checks: not yet pickable). Check in this order: a `DIRTY` merge state (`gh pr view <pr> -R $R --json mergeStateStatus`) is row I20; a failed required check is row I19; otherwise review.
-- A pickable `stage:merge` issue (no `wait:owner`, no `risk-path`) whose PR head has `review/verdict` success and green checks: merge only (rows P05, P06), go straight to "Handoff".
+- A pickable `stage:code-review` issue: the PR is ready and every check on its head except `review/verdict` has finished (`docs/process.md`, "Pickable", rule 5; pending checks: not yet pickable). Check in this order: a `DIRTY` merge state (`gh pr view <pr> -R $R --json mergeStateStatus`) is row I20; a failed check, required or not, is row I19 (`docs/process.md`, "Checks and merge-ready"); otherwise review.
+- A pickable `stage:merge` issue (no `wait:owner`, no `risk-path`) whose PR is merge-ready: merge only (rows P05, P06), go straight to "Handoff".
 
 ## Pick and claim
 
@@ -33,7 +33,7 @@ The verdict comment and the `review/verdict` status exist for the current head s
 
 **Merge fallback (row P06, until the merge queue exists).** Never `--auto`; only for an issue in `stage:merge` without `wait:owner` whose PR has no `risk-path`:
 
-1. Check that the head sha has `review/verdict` success and green CI.
+1. Check that the PR is merge-ready (`docs/process.md`, "Checks and merge-ready").
 2. Take the merge lock: create the ref `claim/merge-0` pointing at the PR head sha (`gh api repos/$R/git/refs -f ref=refs/heads/claim/merge-0 -f sha=<head sha>`), so the ref names the PR that holds it. A 422 means someone else is merging: release your claim and pick again later. Keep your `CLAIM stage=code-review` lease current until step 7; it is the lock's lease.
 3. `git fetch origin` and note `<base sha>` = `origin/main`. In a fresh worktree on the PR head, merge `<base sha>` locally (do not push it), then run the full `pnpm check` uncached.
 4. `git fetch origin` again. If `origin/main` moved, go back to step 3 with the new base.

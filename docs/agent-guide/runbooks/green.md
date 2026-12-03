@@ -14,7 +14,7 @@ Each pass, in this order. Finish what exists before starting new work.
 2. **Your issues that are free again**: `wait:owner` gone, or a `DISPUTE REJECTED`.
 3. **New issues**, picked as in the runbooks README.
 
-Claim `claim/green-<n>`. If the claim fails, take the next issue; do not wait for it. A plan with no RED files (row I09): if `issue-<n>` does not exist yet, create it at the current `origin/main` sha after the claim and post `GREEN BASE sha=<that sha>` on the issue (`docs/process.md`, "Claiming"); a retake reuses the branch and that sha.
+Claim `claim/green-<n>`. If the claim fails, take the next issue; do not wait for it. A plan with no RED files (row I09): if there is no branch yet, post `GREEN BASE sha=<current origin/main sha>` on the issue first, then create `issue-<n>` at exactly that sha. An adopted PR (I30) keeps its own branch; its `GREEN BASE` is the merge base of its head with `origin/main`. A retake reuses the branch and that sha; a branch without `GREEN BASE` gets the recovered one ("Claiming").
 
 ## Steps
 
