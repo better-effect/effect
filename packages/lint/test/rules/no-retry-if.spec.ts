@@ -30,6 +30,7 @@ Feature: no-retry-if
     Given `retryIf` is a predicate over `HttpError | RateLimitError` on `load`
     Or the same shape over an op marked Idempotent whose errors include TimeoutLimitError
     Or `retry` is imported under another name, or reached as a member of a namespace import
+    Or `retry` is imported from `@better-effect/kit/schedule`
     Then it reports `retryIfTakesError` on the key and the fix renames only the key to `retryOnError`
 
   Scenario: typed: the fix keeps the form of the key
@@ -193,6 +194,16 @@ const invalid: readonly InvalidCase[] = [
       "import * as schedule from '@better-effect/schedule';",
       ...DECLARATIONS,
       retried(`retryIf: ${TAKES_ERRORS}`, 'schedule.retry'),
+    ),
+    'retryIf',
+    'retryOnError',
+  ),
+  renamed(
+    `${RENAME} (the kit subpath)`,
+    lines(
+      "import { retry } from '@better-effect/kit/schedule';",
+      ...DECLARATIONS,
+      retried(`retryIf: ${TAKES_ERRORS}`),
     ),
     'retryIf',
     'retryOnError',

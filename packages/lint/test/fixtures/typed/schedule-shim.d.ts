@@ -41,6 +41,11 @@ declare module '@better-effect/schedule' {
   ): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 }
 
+// The umbrella subpath hands out schedule's `retry` under its own specifier.
+declare module '@better-effect/kit/schedule' {
+  export { retry } from '@better-effect/schedule';
+}
+
 // Fixture only: the real @better-effect/wire exports no `retry`. This re-export gives an import from another
 // @better-effect package the same signature, so only the package check of a rule can tell the two apart.
 declare module '@better-effect/wire' {
