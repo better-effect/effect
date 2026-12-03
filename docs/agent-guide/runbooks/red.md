@@ -13,7 +13,7 @@ Each pass, in this order:
 1. Issues you worked on before that are back in `stage:red`.
 2. New issues, picked as in the runbooks README.
 
-Claim: if the branch `issue-<n>` does not exist, create it through the claim command with `ref=refs/heads/issue-<n>`; that is the claim. If it exists, claim `claim/red-<n>`. Post the `CLAIM` comment either way.
+Claim: if the branch `issue-<n>` does not exist, create it through the claim command with `ref=refs/heads/issue-<n>`; that is the claim. If it exists, claim `claim/red-<n>`, but only when the first RED claim is no longer live (`docs/process.md`, "Claiming"). Post the `CLAIM` comment either way. A first RED claim that stops without `RED READY` (blocked, row I03) ends with a `RELEASED stage=red worker=<id>` comment.
 
 ## Steps
 

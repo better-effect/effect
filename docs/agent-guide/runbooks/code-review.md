@@ -4,7 +4,7 @@ Code review is the last check before the merge, and the code reviewer is the one
 
 ## Trigger
 
-- A pickable `stage:code-review` issue: the PR is ready and every required check has finished (pending checks: not yet pickable). Check in this order: a `DIRTY` merge state (`gh pr view <pr> -R $R --json mergeStateStatus`) is row I20; a failed required check is row I19; otherwise review.
+- A pickable `stage:code-review` issue: the PR is ready and every check on its head except `review/verdict` has finished (`docs/process.md`, "Pickable", rule 5; pending checks: not yet pickable). Check in this order: a `DIRTY` merge state (`gh pr view <pr> -R $R --json mergeStateStatus`) is row I20; a failed required check is row I19; otherwise review.
 - A pickable `stage:merge` issue (no `wait:owner`, no `risk-path`) whose PR head has `review/verdict` success and green checks: merge only (rows P05, P06), go straight to "Handoff".
 
 ## Pick and claim

@@ -14,18 +14,18 @@ Each pass, in this order. Finish what exists before starting new work.
 2. **Your issues that are free again**: `wait:owner` gone, or a `DISPUTE REJECTED`.
 3. **New issues**, picked as in the runbooks README.
 
-Claim `claim/green-<n>`. If the claim fails, take the next issue; do not wait for it. A plan with no RED files (row I09) has no branch and no PR yet: after the claim, create `issue-<n>` from `origin/main` (row P10).
+Claim `claim/green-<n>`. If the claim fails, take the next issue; do not wait for it. A plan with no RED files (row I09): if `issue-<n>` does not exist yet, create it at the current `origin/main` sha after the claim and post `GREEN BASE sha=<that sha>` on the issue (`docs/process.md`, "Claiming"); a retake reuses the branch and that sha.
 
 ## Steps
 
-1. Worktree for `issue-<n>` and set-up as in `docs/process.md`. Read the plan, the `RED-SHA` line of the PR, and the spec. After `MERGE CONFLICT`: `git merge origin/main` into `issue-<n>` (never rebase, never force push), resolve without touching frozen paths, preflight, push, hand off again. A conflict inside a frozen path is row I15.
+1. Worktree for `issue-<n>` and set-up as in `docs/process.md`. Read the plan, the `RED-SHA` line of the PR (no PR yet: the `GREEN BASE` sha), and the spec. After `MERGE CONFLICT`: `git merge origin/main` into `issue-<n>` (never rebase, never force push), resolve without touching frozen paths, preflight, push, hand off again. A conflict inside a frozen path is row I15.
 2. Implement in the files the approved plan lists, each per its 5W1H (`AGENTS.md` section 3, GREEN scope). A file not in the list: row I03 first. A plan with no GREEN files (test repair, Q75) means: change nothing, run the preflight, hand off.
 3. **Frozen paths are read-only.** A test you believe is wrong: row I15. Never edit it.
 4. Replace every `notImplemented()` stub RED left (Q42, Q43; until #703 lands, search for `not implemented` yourself).
 5. No special-casing of test inputs, no reading test state from `src`, no weakening of a gate, budget or allow-list. Reviewers look for exactly these.
 6. Boy scout rule: bring every file you touch up to G8. A bigger clean-up is a new issue.
 7. For review findings: fix each one, or answer it once with a 5W1H counter-proposal. Reply to each finding with the commit sha.
-8. Run the full local preflight, including `check-tests-frozen.ts <RED-SHA> --committed`. Fix until green. A flake listed in `docs/process.md` is re-run alone before you report it.
+8. Run the full local preflight, including `check-tests-frozen.ts <RED-SHA or GREEN BASE sha> --committed`. Fix until green. A flake listed in `docs/process.md` is re-run alone before you report it.
 9. Commit with explicit paths (`feat(<pkg>): …`, `fix(...)`, or `docs(...)`/`chore(...)` for a plan with no RED files), push, row P03 (or P10 when there is no PR yet). If the PR touches a risk path, add `risk-path` to the PR and the issue.
 
 ## Done

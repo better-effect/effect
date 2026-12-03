@@ -23,7 +23,7 @@ End with the PASS line the runbook defines.
 
 The supervisor assigns models and starts the T3 sessions for Sync, Planning, Plan review, RED (2), RED review and Code review. It does not start the GREEN sessions.
 
-Q110 cutover (once): after the PR of #814 merges and you say go, run the label migration listed in that PR, then switch the scheduled prompt to the text above. Until the migration runs, workers treat the old owner-wait labels like `wait:owner` (`docs/process.md`, "Pickable").
+Q110 cutover (once), because the docs name labels that exist only after the migration: (1) disable the scheduled supervisor and tell running workers to stop after their pass; (2) merge the PR of #814; (3) run its label migration on a fresh inventory, converting every live legacy label (`red-dispute` becomes `stage:red` plus a `DISPUTE` comment; `blocked`, `blocked-by-decision`, `needs-human`, `owner-merge` become `wait:owner` with their marker); (4) check `gh label list` and that no legacy label is left; (5) switch the scheduled prompt to the text above and enable it.
 
 ## 3. Run GREEN implementers (owner and teammates, VS Code)
 
@@ -39,7 +39,7 @@ Use a different `<slot>` for every session on the same machine: worker ids are u
 ## 4. Your part while it runs
 
 - **Answer questions in batch.** `gh issue list -R $R --label wait:owner`, or the view in #730 (owner merges at the top). Decide with your Claude chat; it records decisions on Drive, and an owner-desk session posts the `ANSWER` and removes the label (`runbooks/owner-desk.md`).
-- **Merge risk paths.** The `wait:owner` issues in `stage:merge` (lines `READY FOR OWNER` in #730). Take the merge lock `claim/merge-0` first (row P07).
+- **Merge risk paths.** The `wait:owner` issues in `stage:merge` whose newest marker is `READY FOR OWNER MERGE` (lines `READY FOR OWNER` in #730). Take the merge lock `claim/merge-0` first (row P07).
 - **Read the supervisor log** #731 for open PRs, stage counts, freed claims and recommendations.
 - **Edit Drive, not the mirror.** Spec changes go to Drive; the sync activity brings them in.
 
