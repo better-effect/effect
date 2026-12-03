@@ -62,17 +62,9 @@ export interface SiteInput {
 }
 
 /** One site of the report (migration-automatic section 5.1). */
-export interface SiteRecord {
+export interface SiteRecord extends Pick<SiteInput, 'line' | 'column' | 'from' | 'to'> {
   /** `<file>:<line>:<column>`. */
   readonly id: string;
-  readonly line: number;
-  readonly column: number;
-  readonly from: { readonly module: string; readonly name: string };
-  readonly to: {
-    readonly kind: TargetKind;
-    readonly module?: string;
-    readonly name?: string;
-  };
   readonly row: { readonly id: string; readonly ref: string };
   readonly group: string;
   readonly outcome: SiteOutcome;
