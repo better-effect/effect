@@ -4,10 +4,11 @@ Feature: lint/no-runtime-sniffing (packages/lint, src/rules/no-runtime-sniffing.
   This rule is the named check of G8 PC-011. It is for our repository only: catalogue letter I, preset `internal`, never a user preset.
   Report: message id `runtimeSniffing`, data `{ name }` = the global and the member joined by a dot, on the member expression. No fix.
   Text: "`{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do. Fix: check for the feature itself, for example `typeof Uint8Array.fromBase64 === 'function'`, or import the entry point that provides it"
-  Judged: a dotted read (not computed, not optional on the global) of `process.version`, `process.versions`, `process.release`, `navigator.userAgent`, `navigator.userAgentData`, `Deno.version` and `Bun.version`. A compound assignment and an update read the value, so they count.
+  Judged: a read of `process.version`, `process.versions`, `process.release`, `navigator.userAgent`, `navigator.userAgentData`, `Deno.version` or `Bun.version`, written with a dot or with a literal key (a string, or a template without placeholders). A compound assignment and an update read the value, so they count. The global may be reached through a holder, `globalThis` or `self` (`globalThis.process.versions`). An object destructuring straight from the global, or from the global behind a holder, reads each sniffed key it names. Only an optional access of the sniffed member itself is a feature test; an optional link before it (on the holder) or after it does not change that.
   The real global: a name that resolves to nothing, or to a global variable with no definition in the source (a library type, a configured global). Any binding of the source (parameter, local, module-level `declare const`) is not the global.
-  Not judged: write-only uses (the target of a plain `=`, the target of a `for…of` or `for…in` head, the operand of `delete`), optional access on the global (owner decision Q89.5), other members such as `process.env` or `navigator.hardwareConcurrency`, strings, comments and type queries.
-  Indirect forms (holders, computed keys, destructuring) are not judged here (#613).
+  Not judged: write-only uses (the target of a plain `=`, the target of a `for…of` or `for…in` head, the operand of `delete`, and a target inside a pattern: the value of an object pattern property, an array pattern element or the rest of either, also behind a default or `...`), while the right side of a default and a computed key inside a pattern are reads; optional access of the sniffed member (owner decision Q89.5); other members such as `process.env` or `navigator.hardwareConcurrency`; a rest element of a destructuring; strings, comments and type queries.
+  Limits, because the rule reads syntax only: an alias of a global, a key held in a variable and a nested pattern from a holder are not judged.
+  Report location: the member expression of the sniffed member, which starts at the holder when there is one; for a destructuring, the property of the pattern. `name` is the global and the member, without the holder.
 
   Background:
     Given the rule `no-runtime-sniffing` is enabled at severity error
@@ -66,3 +67,96 @@ Feature: lint/no-runtime-sniffing (packages/lint, src/rules/no-runtime-sniffing.
     When ESLint loads the rule with no option
     Then it accepts the configuration
     And when ESLint loads it with `{ allow: [] }`, it rejects the configuration
+
+  @rule:no-runtime-sniffing @fix:none @PC-011
+  Scenario: reads through a holder or with a literal key are reported
+    Given the source:
+      """ts
+      export const facts = [
+        globalThis.process.versions?.node,
+        self.navigator['userAgent'],
+        globalThis['process'].version,
+        globalThis?.process.release,
+        process['versions'],
+        Bun[`version`],
+      ];
+      """
+    When the rule runs
+    Then it reports `runtimeSniffing` once on each of lines 2 to 7, at column 3
+    And they name `process.versions`, `navigator.userAgent`, `process.version`, `process.release`, `process.versions` and `Bun.version`
+
+  @rule:no-runtime-sniffing @fix:none @PC-011
+  Scenario: destructured sniffed keys are reported on the property
+    Given the source:
+      """ts
+      const { versions } = process;
+      const { versions: own, release } = globalThis.process;
+      const { ['userAgent']: agent } = self.navigator;
+      let found: unknown;
+      ({ version: found } = Bun);
+      export const later = versions;
+      """
+    When the rule runs
+    Then it reports `runtimeSniffing` at 1:9 naming `process.versions`, at 2:9 naming `process.versions`, at 2:24 naming `process.release`, at 3:9 naming `navigator.userAgent` and at 5:4 naming `Bun.version`
+    And the later read of the local binding on line 6 is not reported
+
+  @rule:no-runtime-sniffing @fix:none @PC-011
+  Scenario: [regression] optional access of the sniffed member and other keys are not reported
+    Given the source:
+      """ts
+      export const probes = [globalThis.process?.versions, self.navigator?.['userAgent']];
+      export const others = [globalThis['constructor'], globalThis.versions, globalThis.process.env];
+      const { ...all } = process;
+      const { env } = process;
+      export { all, env };
+      """
+    Then nothing is reported and nothing throws
+
+  @rule:no-runtime-sniffing @fix:none @PC-011
+  Scenario: pattern targets only write
+    Given the source:
+      """ts
+      declare const source: Record<string, unknown>;
+      declare const fallback: never;
+      ({ versions: process.versions } = source);
+      [process.version] = source;
+      ({ release: globalThis.process.release } = source);
+      ({ versions: process.versions = fallback } = source);
+      [process.version = fallback] = source;
+      [...process.versions] = source;
+      ({ ...process.release } = source);
+      """
+    Then nothing is reported
+
+  @rule:no-runtime-sniffing @fix:none @PC-011
+  Scenario: [regression] reads inside a pattern are reported
+    Given the source:
+      """ts
+      declare const source: Record<string, unknown>;
+      let own: unknown;
+      let first: unknown;
+      let key: unknown;
+      ({ versions: own = process.versions } = source);
+      [first = process.version] = source;
+      ({ [process.version]: key } = source);
+      """
+    When the rule runs
+    Then it reports `runtimeSniffing` at 5:20 naming `process.versions`, at 6:10 naming `process.version` and at 7:5 naming `process.version`
+
+  @rule:no-runtime-sniffing @fix:none @PC-011
+  Scenario: [regression] aliases, variable keys, nested patterns and source bindings are not judged
+    Given the source:
+      """ts
+      const proc = process;
+      export const aliased = proc.versions;
+      declare const key: string;
+      export const keyed = process[key];
+      const { process: { versions: deep } } = globalThis;
+      export { deep };
+      export function own(globalThis: { process: { versions: string } }): string {
+        return globalThis.process.versions;
+      }
+      declare const self: { navigator: { userAgent: string } };
+      export const agent = self.navigator.userAgent;
+      """
+    Then nothing is reported
