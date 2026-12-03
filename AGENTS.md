@@ -80,15 +80,25 @@ You are never allowed to wait. When you cannot continue:
 
 The owner answers with a comment that starts with `ANSWER` and removes the label. On every pass, first look for issues you worked on that are no longer blocked.
 
-After two review rounds without an `APPROVED` verdict, the reviewer adds `needs-human` and everyone leaves the issue alone.
+**Review rounds ([owner decision Q106, 3 Dec 2026](https://github.com/better-effect/effect/issues/762), DL-184).** Rounds 1 and 2 work as before. From round 3, every round is a fresh reviewer session, and every finding is marked `fix` or `decision`. The full list of what counts as a `decision` is in `docs/process.md`, section "Reviews and verdicts".
+
+- A `decision` finding becomes a `QUESTION` in the owner template with the label `blocked-by-decision`. The `fix` findings continue meanwhile.
+- After round 5 without `APPROVED`, the reviewer adds `needs-human` with a summary, and everyone leaves the issue alone.
+- Every owner decision, and every piece of deferred, follow-up or tech-debt work, is filed as its own GitHub issue and linked from where it came from. A comment alone is not enough.
 
 ## 7. Reviews
 
 - Every artifact (plan, RED tests, GREEN code) is reviewed by a model from a different vendor than its author. If your brief would have you review your own vendor's work, stop and tell the supervisor.
 - A review covers every modified file as a whole against G8 and the rows listed in the issue, not only the changed lines (boy scout rule).
 - Every finding carries a proposed fix in 5W1H form. A finding without a fix is not valid, and the author may send it back.
-- A verdict is one comment that starts with `VERDICT: APPROVED` or `VERDICT: CHANGES_REQUESTED`. The code reviewer also sets the commit status `review/verdict`.
-- A re-review is always a fresh reviewer session that gets the PR link and the earlier findings.
+- A verdict is one comment that starts with `VERDICT: APPROVED` or `VERDICT: CHANGES_REQUESTED`, followed by the line `ROUND: <n>`. The code reviewer also sets the commit status `review/verdict`.
+- A re-review is always a fresh reviewer session that gets the PR link and the earlier findings. From round 3, that session is by another vendor than the author.
+- From round 3, each finding is marked `fix` or `decision` (Q106, DL-184). The reviewer raises only these:
+  - earlier findings that are still unfixed;
+  - problems the latest change introduced;
+  - a new correctness or security bug.
+
+  Anything else becomes a follow-up issue. The next fresh reviewer rules on an author's dispute.
 
 ## Code Review Rules
 

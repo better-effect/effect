@@ -33,7 +33,12 @@ One verdict comment in the format of `docs/process.md`, section "Reviews and ver
 ## Handoff
 
 - `APPROVED`: move `stage:plan-review` → `stage:red`.
-- `CHANGES_REQUESTED`, round 1: move back to `stage:plan`.
-- `CHANGES_REQUESTED`, round 2: add `needs-human`, leave the stage label.
+- `CHANGES_REQUESTED`, rounds 1 to 4: move back to `stage:plan`.
+- From round 3 ([owner decision Q106](https://github.com/better-effect/effect/issues/762), DL-184):
+  - mark each finding `[fix]` or `[decision]`, using the list in `docs/process.md`, section "Reviews and verdicts";
+  - for every `[decision]` finding, post a `QUESTION` in the owner template and add `blocked-by-decision`;
+  - raise only earlier findings that are still unfixed, problems introduced by the latest change, and new correctness or security bugs. File anything else as a follow-up issue;
+  - rule on any finding the author disputed.
+- `CHANGES_REQUESTED`, round 5: add `needs-human`, leave the stage label, and post a summary: what keeps failing, the findings per round, and one recommended way out.
 
 Release the claim.
