@@ -60,3 +60,10 @@ Feature: the API-map generator lives in modules with one reason to change each
     And no relative specifier of an import, a type import, a re-export or a dynamic import in any of them
     resolves to the file "tools/scripts/api-map.ts", however the path is spelled
     And a specifier resolves as TypeScript resolves it with the options of tools/tsconfig.lib.json, so "./api-map.js" counts
+
+  Scenario: [AMM-07] [regression] the dependency scan of AMM-06 sees every literal import (valid)
+    Given a module that names six files: by an import, a type import, a re-export, a dynamic import, a dynamic
+    import whose literal stands in parentheses and one whose literal also carries a type cast
+    And it imports one more module through a variable
+    When its relative specifiers are resolved
+    Then exactly the six files are listed

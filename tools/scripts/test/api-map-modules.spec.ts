@@ -62,6 +62,13 @@ Feature: the API-map generator lives in modules with one reason to change each
     resolves to the file "tools/scripts/api-map.ts", however the path is spelled
     And a specifier resolves as TypeScript resolves it with the options of tools/tsconfig.lib.json, so "./api-map.js" counts
 
+  Scenario: [AMM-07] [regression] the dependency scan of AMM-06 sees every literal import (valid)
+    Given a module that names six files: by an import, a type import, a re-export, a dynamic import, a dynamic
+    import whose literal stands in parentheses and one whose literal also carries a type cast
+    And it imports one more module through a variable
+    When its relative specifiers are resolved
+    Then exactly the six files are listed
+
 Unit tests are generated from this BDD description.
 */
 
@@ -337,14 +344,39 @@ function targetOf(specifier: string, file: string, options: ts.CompilerOptions):
   return path.resolve(path.dirname(file), resolved?.resolvedFileName ?? specifier);
 }
 
-/** The files that the relative specifiers of a module resolve to. */
+/** The expression inside parentheses and type casts, which change nothing about what is loaded. */
+function unwrapped(expression: ts.Expression): ts.Expression {
+  return ts.isParenthesizedExpression(expression) ||
+    ts.isAsExpression(expression) ||
+    ts.isSatisfiesExpression(expression)
+    ? unwrapped(expression.expression)
+    : expression;
+}
+
+/** The literal specifiers of the dynamic imports of a module, however the literal is wrapped. */
+function dynamicSpecifiers(file: string, text: string): readonly string[] {
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const [argument] = node.arguments;
+      const literal = argument === undefined ? undefined : unwrapped(argument);
+      if (literal !== undefined && ts.isStringLiteralLike(literal)) found.push(literal.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest));
+  return found;
+}
+
+/** The files that the relative specifiers of a module resolve to, each once. */
 function relativeTargets(file: string): readonly string[] {
   const options = compilerOptions();
-  return ts
-    .preProcessFile(readFileSync(file, 'utf8'), true, true)
-    .importedFiles.map((imported) => imported.fileName)
+  const text = readFileSync(file, 'utf8');
+  const scanned = ts.preProcessFile(text, true, true).importedFiles.map((found) => found.fileName);
+  const targets = [...scanned, ...dynamicSpecifiers(file, text)]
     .filter((specifier) => specifier.startsWith('.'))
     .map((specifier) => targetOf(specifier, file, options));
+  return [...new Set(targets)];
 }
 
 describe('api-map input modules', () => {
@@ -410,5 +442,24 @@ describe('api-map input modules', () => {
     for (const name of modules) {
       expect(relativeTargets(modulePath(name)), name).not.toContain(ENTRY_PATH);
     }
+  });
+
+  it('[AMM-07] [regression] the dependency scan of AMM-06 sees every literal import (valid)', () => {
+    write(
+      'scan/module.ts',
+      lines(
+        "import { a } from './plain.ts';",
+        "import type { B } from './typed.ts';",
+        "export { c } from './passed.ts';",
+        "const d = import('./dynamic.ts');",
+        "const e = import(('./parenthesized.ts'));",
+        "const f = import(('./cast.ts' as string));",
+        'const g = (name: string) => import(name);',
+      ),
+    );
+    const expected = ['cast', 'dynamic', 'parenthesized', 'passed', 'plain', 'typed'].map((name) =>
+      path.join(root, 'scan', `${name}.ts`),
+    );
+    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].sort()).toEqual(expected);
   });
 });
