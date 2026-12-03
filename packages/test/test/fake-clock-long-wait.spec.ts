@@ -149,6 +149,12 @@ function sleeping(clock: FakeClock, ms: number, signal?: AbortSignal): Sleeping 
   return { pending, isDone: watch(pending).isDone };
 }
 
+/** The sleep has ended by now, and it resolved: `isDone` alone is also true after a rejection. */
+async function expectResolved(sleep: Sleeping): Promise<void> {
+  expect(sleep.isDone()).toBe(true);
+  await expect(sleep.pending).resolves.toBeUndefined();
+}
+
 function abortListeners(signal: AbortSignal): number {
   return getEventListeners(signal, 'abort').length;
 }
@@ -181,8 +187,7 @@ describe('test/fake-clock-long-wait', () => {
     expect(clock.now()).toBe(NOW);
     expect(clock.pending).toEqual([]);
     await host.fireOnTime();
-    expect(sleep.isDone()).toBe(true);
-    await expect(sleep.pending).resolves.toBeUndefined();
+    await expectResolved(sleep);
     expect(host.live()).toBe(0);
   });
 
@@ -198,14 +203,14 @@ describe('test/fake-clock-long-wait', () => {
     expect(host.delays()).toEqual([LIMIT, LIMIT, 5]);
     expect(host.live()).toBe(1);
     await host.fireOnTime();
-    expect(sleep.isDone()).toBe(true);
+    await expectResolved(sleep);
 
     const before = host.delays().length;
     const fraction = sleeping(clock, LIMIT + 0.5);
     await host.fireOnTime();
     expect(host.delays().slice(before)).toEqual([LIMIT, 1]);
     await host.fireOnTime();
-    expect(fraction.isDone()).toBe(true);
+    await expectResolved(fraction);
   });
 
   it('[FW-03] [regression] a wait of exactly the limit takes one timer', async () => {
@@ -213,7 +218,7 @@ describe('test/fake-clock-long-wait', () => {
     const sleep = sleeping(realClock(), LIMIT);
     expect(host.delays()).toEqual([LIMIT]);
     await host.fireOnTime();
-    expect(sleep.isDone()).toBe(true);
+    await expectResolved(sleep);
     expect(host.delays()).toEqual([LIMIT]);
   });
 
@@ -229,7 +234,7 @@ describe('test/fake-clock-long-wait', () => {
       const sleep = sleeping(realClock(), ms);
       expect(host.delays()).toEqual([delay]);
       await host.fireOnTime();
-      expect(sleep.isDone()).toBe(true);
+      await expectResolved(sleep);
       expect(host.delays()).toEqual([delay]);
     },
   );
@@ -282,7 +287,7 @@ describe('test/fake-clock-long-wait', () => {
     const host = useHost();
     const sleep = sleeping(realClock(), LIMIT + 10);
     await host.fireAt(LIMIT + LATE);
-    expect(sleep.isDone()).toBe(true);
+    await expectResolved(sleep);
     expect(host.delays()).toEqual([LIMIT]);
   });
 
@@ -293,7 +298,7 @@ describe('test/fake-clock-long-wait', () => {
     expect(sleep.isDone()).toBe(false);
     expect(host.delays()).toEqual([LIMIT, LIMIT - 100]);
     await host.fireOnTime();
-    expect(sleep.isDone()).toBe(true);
+    await expectResolved(sleep);
   });
 
   it('[FW-10] an early timer does not end the wait early', async () => {
