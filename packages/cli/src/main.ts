@@ -117,6 +117,15 @@ function internalErrorLine(error: unknown): string {
   }
 }
 
+/** A sink that throws changes nothing: the exit code already says that the run failed. */
+function reportRejection(error: unknown, report: (text: string) => void): void {
+  try {
+    report(internalErrorLine(error));
+  } catch {
+    // There is no second place to report to, and the caller still has to set the exit code.
+  }
+}
+
 /** The exit code of a run; an unexpected rejection is reported and becomes the internal-error code. */
 export const exitCodeOf: (
   pending: Promise<number>,
@@ -125,7 +134,7 @@ export const exitCodeOf: (
   try {
     return await pending;
   } catch (error) {
-    report(internalErrorLine(error));
+    reportRejection(error, report);
     return ExitCode.INTERNAL;
   }
 };
