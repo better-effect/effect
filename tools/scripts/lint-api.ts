@@ -5,6 +5,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { callbackSignalLast } from './lint-api/callback-signal-last.ts';
+import { signalInOptions } from './lint-api/signal-in-options.ts';
 
 /** The export condition that names the source file behind a shipped export. */
 export const SOURCE_CONDITION = '@better-effect/source';
@@ -78,7 +80,7 @@ export interface ApiCheckReport {
 }
 
 /** The rules of a run that names none. */
-export const API_RULES: readonly ApiRule[] = [];
+export const API_RULES: readonly ApiRule[] = [signalInOptions, callbackSignalLast];
 
 /** The repository cannot be checked; the message says what is missing and where. */
 export class ApiCheckError extends Error {
