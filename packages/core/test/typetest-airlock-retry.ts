@@ -55,7 +55,6 @@ class QueryFailed extends NamedError('QueryFailed')<{ cause: unknown }> {}
 
 type Failure = ConnectionLost | QueryFailed;
 
-/** The shape of the record and the policy of `@better-effect/schedule`, declared here: core does not import it. */
 interface ScheduleInfo<E> {
   readonly attempt: number;
   readonly elapsed: number;
@@ -66,7 +65,6 @@ interface ScheduleInfo<E> {
 }
 type SchedulePolicy<E> = (info: ScheduleInfo<E>) => number | undefined;
 
-/** Every name an import of a removed type would bind. */
 export type Removed = readonly [
   AirlockRetry,
   NoRetryAirlockOptions,

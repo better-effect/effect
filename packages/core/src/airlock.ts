@@ -21,21 +21,14 @@ export const AIRLOCK_RETRY_FACTOR = 2;
 /** Upper bound of one wait, in ms. */
 export const AIRLOCK_RETRY_MAX_DELAY_MS = 2000;
 
-/** What a `policy` reads before each wait; a policy written for `retry()` fits. */
 type AirlockPolicyInfo<E> = {
-  /** The 1-based number of the try that failed. */
   readonly attempt: number;
-  /** Milliseconds on the run clock's monotonic reading since the run started. */
   readonly elapsed: number;
-  /** What the run clock read when the run started; every record of one run holds the same. */
   readonly startedAt: number;
-  /** A number in [0, 1) from the run's random source. */
   readonly random: () => number;
-  /** The classified failure of the try that just ended. */
   readonly error: E;
 };
 
-/** How the wait before an extra try is chosen: a fixed delay or a policy, never both. */
 type AirlockSpacing<E> =
   | { readonly delay?: number; readonly policy?: never }
   | {
@@ -45,13 +38,11 @@ type AirlockSpacing<E> =
 
 /** `classify` plus the retry fields of `retry()`; `retryOnError: false` turns retry off. */
 export type AirlockOptions<E> = AirlockBaseOptions<E> & {
-  /** The failures that are tried again; the ones flagged transient when absent. */
   readonly retryOnError?:
     | TagOf<NoInfer<E>>
     | readonly TagOf<NoInfer<E>>[]
     | ((failure: NoInfer<E>) => boolean | PromiseLike<boolean>)
     | false;
-  /** The most tries added after the first one, also when there is a policy. */
   readonly times?: number;
 } & AirlockSpacing<NoInfer<E>>;
 

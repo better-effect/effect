@@ -218,7 +218,6 @@ const TIMES_MESSAGE = 'airlock: times must be a count';
 const DELAY_MESSAGE = 'airlock: delay must be whole milliseconds';
 const SPACING_MESSAGE = 'airlock: give delay or policy, not both';
 const POLICY_MESSAGE = 'airlock: policy must return milliseconds of 0 or more, or undefined';
-/** Longer than every wait of a scenario together. */
 const ALL_WAITS = 10_000;
 
 function failureFor(thrown: unknown): Failure {
@@ -243,7 +242,6 @@ function classifier(): {
   };
 }
 
-/** A call whose first `failing` tries reject with `message` and then resolve `value`; `at` holds each start. */
 function flaky(clock: ManualClock, failing: number, value = 0, message = 'lost') {
   const at: number[] = [];
   const call = (): Promise<number> => {
@@ -266,7 +264,6 @@ function start<A, E>(
   return run(target, {}, ctx);
 }
 
-/** Starts the op, lets every wait pass and gives the outcome. */
 async function finish<A, E>(
   target: Op<A, E>,
   clock: ManualClock,
