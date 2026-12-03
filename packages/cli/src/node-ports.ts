@@ -11,6 +11,7 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises';
+import type { FileHandle } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { DistFs, EntryKind } from './dist-scan.ts';
 import type { Clock, Exec, Fs, Git, Io } from './ports.ts';
@@ -40,6 +41,19 @@ export const nodeFs: Fs = {
   rename: (from, to) => rename(from, to),
   remove: (path) => rm(path, { force: true, recursive: true }),
   realpath: (path) => realpath(path),
+};
+
+export interface ExclusiveWriteSteps {
+  readonly writeContent: (handle: FileHandle, content: string) => Promise<void>;
+  readonly remove: (path: string) => Promise<void>;
+}
+
+export const writeExclusive: (
+  path: string,
+  content: string,
+  steps?: Partial<ExclusiveWriteSteps>,
+) => Promise<void> = () => {
+  throw new Error('not implemented');
 };
 
 /** The error codes that mean the path is not there; any other failure of `stat` is passed on. */

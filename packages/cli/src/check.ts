@@ -5,6 +5,7 @@ import { checkConfigs } from './check/configs.ts';
 import { checkDepNames } from './check/dep-names.ts';
 import { fixMessageFindings } from './check/fix-messages.ts';
 import { checkDuplicates } from './check/jscpd.ts';
+import type { CheckFixHooks } from './check/fix.ts';
 import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { checkPackageJson } from './check/package-json.ts';
@@ -25,6 +26,8 @@ export interface CheckOptions {
   readonly agent?: boolean;
   /** Findings per batch in agent mode; default `CHECK_DEFAULTS.agentBatchSize`. */
   readonly batchSize?: number;
+  readonly fix?: boolean;
+  readonly yes?: boolean;
   /** Run the duplicate scan (step 5a); default true. */
   readonly duplicates?: boolean;
 }
@@ -274,6 +277,8 @@ export async function runCheckCommand(
   args: readonly string[],
   project: ProjectInfo,
   ports: Ports,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the hooks are read once --fix is implemented
+  _hooks?: CheckFixHooks,
 ): Promise<CheckCommandOutcome> {
   const parsed = parseCheckArgs(args);
   if (!parsed.ok) return { exitCode: 2, lines: [parsed.message] };

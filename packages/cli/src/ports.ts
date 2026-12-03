@@ -19,6 +19,7 @@ export interface Fs {
   remove(path: string): Promise<void>;
   /** Resolves symlinks; optional so a port without it keeps the plain path. */
   readonly realpath?: ((path: string) => Promise<string>) | undefined;
+  readonly createText?: ((path: string, content: string) => Promise<void>) | undefined;
 }
 
 export interface Git {
@@ -38,6 +39,8 @@ export interface Io {
   readonly fs: Fs;
   readonly git: Git;
   readonly clock: Clock;
+  readonly interactive?: boolean;
+  readonly ask?: (question: string) => Promise<string>;
 }
 
 /** The side-effect ports a pipeline stage may use (everything of `Io` except the output channels). */
