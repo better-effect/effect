@@ -2,9 +2,12 @@
 // every published package, and a runner that hands them to the registered rules.
 // A rule is a module `lint-api/<rule-id>.ts` that takes its types from here with `import type` and exports
 // one `ApiRule`. List it in `API_RULES`; the repository case in `tools:test` then fails on its findings.
+// A public type whose `@mirrors` doc tag names what it mirrors is exempt from the other rules (PC-107).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { relativeFile } from './lint-api-symbols.ts';
+import { isExempt, mirroredDeclarations, mirrorsTag } from './lint-api/mirrors-tag.ts';
 
 /** The export condition that names the source file behind a shipped export. */
 export const SOURCE_CONDITION = '@better-effect/source';
@@ -36,6 +39,10 @@ export type SignatureKind = 'function' | 'method' | 'constructor';
 /** One public call signature. */
 export interface PublicSignature {
   readonly packageName: string;
+  /** The entry the export is reached through, as its key in the export map. */
+  readonly subpath: string;
+  /** The export name exactly as the entry exports it. */
+  readonly exportName: string;
   /** Export name, or `<Type>.<member>`. */
   readonly name: string;
   readonly kind: SignatureKind;
@@ -86,7 +93,7 @@ export interface ApiCheckReport {
 }
 
 /** The rules of a run that names none. */
-export const API_RULES: readonly ApiRule[] = [];
+export const API_RULES: readonly ApiRule[] = [mirrorsTag];
 
 /** The repository cannot be checked; the message says what is missing and where. */
 export class ApiCheckError extends Error {
@@ -101,14 +108,17 @@ interface Reader {
   readonly program: ts.Program;
   readonly checker: ts.TypeChecker;
   readonly packageName: string;
+  readonly subpath: string;
+}
+
+/** Which export a signature belongs to, and the name it is shown under. */
+interface Label {
+  readonly exportName: string;
+  readonly name: string;
 }
 
 function isRecord(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function relativeFile(root: string, file: string): string {
-  return path.relative(root, file).split(path.sep).join('/');
 }
 
 function compareText(left: string, right: string): number {
@@ -254,7 +264,7 @@ function placeOf(program: ts.Program, signature: ts.Signature, fallback?: ts.Dec
 
 function toSignature(
   reader: Reader,
-  name: string,
+  label: Label,
   kind: SignatureKind,
   signature: ts.Signature,
   fallback: ts.Declaration | undefined,
@@ -271,7 +281,8 @@ function toSignature(
   return [
     {
       packageName: reader.packageName,
-      name,
+      subpath: reader.subpath,
+      ...label,
       kind,
       file: relativeFile(reader.root, source.fileName),
       line: source.getLineAndCharacterOfPosition(declaration.getStart(source)).line + 1,
@@ -282,7 +293,7 @@ function toSignature(
 
 function signaturesOf(
   reader: Reader,
-  name: string,
+  label: Label,
   kind: SignatureKind,
   symbol: ts.Symbol,
 ): readonly PublicSignature[] {
@@ -291,7 +302,7 @@ function signaturesOf(
   const wanted = kind === 'constructor' ? ts.SignatureKind.Construct : ts.SignatureKind.Call;
   return checker
     .getSignaturesOfType(type, wanted)
-    .flatMap((signature) => toSignature(reader, name, kind, signature, symbol.valueDeclaration));
+    .flatMap((signature) => toSignature(reader, label, kind, signature, symbol.valueDeclaration));
 }
 
 /** A method written in one of the export's own declarations, or in the type literal of its alias. */
@@ -305,7 +316,7 @@ function isOwnMethod(
 
 function methodSignatures(
   reader: Reader,
-  typeName: string,
+  exportName: string,
   symbol: ts.Symbol,
 ): readonly PublicSignature[] {
   const owners = new Set<ts.Node>(
@@ -315,8 +326,8 @@ function methodSignatures(
   return reader.checker.getPropertiesOfType(declared).flatMap((member) => {
     const method = member.declarations?.find((node) => isOwnMethod(node, owners));
     if (method === undefined) return [];
-    const name = `${typeName}.${ts.getNameOfDeclaration(method)?.getText() ?? member.name}`;
-    return signaturesOf(reader, name, 'method', member);
+    const name = `${exportName}.${ts.getNameOfDeclaration(method)?.getText() ?? member.name}`;
+    return signaturesOf(reader, { exportName, name }, 'method', member);
   });
 }
 
@@ -342,9 +353,16 @@ function exportSignatures(reader: Reader, exported: ts.Symbol): readonly PublicS
   const { Function: Func, Variable, Class, Interface, TypeAlias } = ts.SymbolFlags;
   const value = !isTypeOnly(reader.checker, exported);
   return [
-    ...(value && is(Func | Variable) ? signaturesOf(reader, name, 'function', symbol) : []),
+    ...(value && is(Func | Variable)
+      ? signaturesOf(reader, { exportName: name, name }, 'function', symbol)
+      : []),
     ...(value && is(Class)
-      ? signaturesOf(reader, `${name}.constructor`, 'constructor', symbol)
+      ? signaturesOf(
+          reader,
+          { exportName: name, name: `${name}.constructor` },
+          'constructor',
+          symbol,
+        )
       : []),
     ...(is(Class | Interface | TypeAlias) ? methodSignatures(reader, name, symbol) : []),
   ];
@@ -369,7 +387,8 @@ function entrySignatures(
   const checker = program.getTypeChecker();
   const moduleSymbol = checker.getSymbolAtLocation(sourceFileOf(root, program, entry));
   if (moduleSymbol === undefined) return [];
-  const reader: Reader = { root, program, checker, packageName: entry.packageName };
+  const { packageName, subpath } = entry;
+  const reader: Reader = { root, program, checker, packageName, subpath };
   return checker
     .getExportsOfModule(moduleSymbol)
     .flatMap((exported) => exportSignatures(reader, exported));
@@ -393,8 +412,10 @@ export function checkRepository(
   rules: readonly ApiRule[] = API_RULES,
 ): ApiCheckReport {
   const api = readPublicApi(root, publicEntries(root));
+  const mirrored = mirroredDeclarations(api);
   const findings = rules
     .flatMap((rule) => rule.check(api))
+    .filter((finding) => !isExempt(finding, mirrored))
     .toSorted((left, right) => byPosition(left, right) || compareText(left.rule, right.rule));
   return { entries: api.entries, signatures: api.signatures, findings };
 }

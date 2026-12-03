@@ -1,21 +1,33 @@
 // Structural declarations of the Standard Schema contract, as far as this package reads it.
 // Own declarations (zero dependencies); every compliant validator is assignable.
 
-/** A path segment as a validator may report it: a plain key, or an object holding the key. */
+/**
+ * A path segment as a validator may report it: a plain key, or an object holding the key.
+ * @mirrors @standard-schema/spec
+ */
 export type StandardPathSegment = PropertyKey | { readonly key: PropertyKey };
 
-/** One problem as a validator reports it. Validators may add fields; this package reads only these two. */
+/**
+ * One problem as a validator reports it. Validators may add fields; this package reads only these two.
+ * @mirrors @standard-schema/spec
+ */
 export interface StandardIssue {
   readonly message: string;
   readonly path?: readonly StandardPathSegment[] | undefined;
 }
 
-/** What `validate` returns: the output value, or a non-empty list of issues. */
+/**
+ * What `validate` returns: the output value, or a non-empty list of issues.
+ * @mirrors @standard-schema/spec
+ */
 export type StandardResult<Out> =
   | { readonly value: Out; readonly issues?: undefined }
   | { readonly issues: readonly StandardIssue[] };
 
-/** Any Standard Schema v1 validator. */
+/**
+ * Any Standard Schema v1 validator.
+ * @mirrors @standard-schema/spec
+ */
 export interface StandardSchema<In = unknown, Out = In> {
   readonly '~standard': {
     readonly version: 1;
@@ -25,13 +37,19 @@ export interface StandardSchema<In = unknown, Out = In> {
   };
 }
 
-/** Options a Standard JSON Schema converter receives. */
+/**
+ * Options a Standard JSON Schema converter receives.
+ * @mirrors @standard-schema/spec
+ */
 export interface StandardJsonSchemaOptions {
   readonly target: string;
   readonly libraryOptions?: Record<string, unknown> | undefined;
 }
 
-/** A validator that also implements the Standard JSON Schema v1 interface. */
+/**
+ * A validator that also implements the Standard JSON Schema v1 interface.
+ * @mirrors @standard-schema/spec
+ */
 export interface StandardJsonSchema<In = unknown, Out = In> {
   readonly '~standard': {
     readonly version: 1;
