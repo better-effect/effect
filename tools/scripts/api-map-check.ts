@@ -16,9 +16,10 @@ function reasonOf(error: unknown): string {
   return 'code' in error && typeof error.code === 'string' ? error.code : error.message;
 }
 
-function readPage(file: string, label: string): string {
+/** The bytes of a committed page: decoding them would hide a byte that is not valid UTF-8. */
+function readPage(file: string, label: string): Buffer {
   try {
-    return readFileSync(file, 'utf8');
+    return readFileSync(file);
   } catch (error) {
     throw new Error(`api-map: ${label} cannot be read: ${reasonOf(error)}`, { cause: error });
   }
@@ -40,7 +41,7 @@ export function staleMessages(
       return [`api-map: ${label} is not generated any more; delete it`];
     }
     if (!committed.has(name)) return [`api-map: ${label} is missing; run ${REGENERATE_COMMAND}`];
-    if (readPage(path.join(dir, name), label) === expected) return [];
+    if (readPage(path.join(dir, name), label).equals(Buffer.from(expected, 'utf8'))) return [];
     return [`api-map: ${label} is stale; run ${REGENERATE_COMMAND}`];
   });
 }
