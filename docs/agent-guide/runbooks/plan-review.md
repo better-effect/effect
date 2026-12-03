@@ -28,4 +28,4 @@ One verdict comment in the format of `docs/process.md`, section "Reviews and ver
 
 ## Handoff
 
-`APPROVED`: row I08, or I09 when the plan lists no RED files. `CHANGES_REQUESTED`: rows I10, I11, I12. Release the claim.
+`APPROVED`: row I08, or I09 when the plan lists no RED files. `CHANGES_REQUESTED`: rows I10, I11, I12. Critical or not: `docs/process.md`, "Reviews and verdicts" (DL-213); non-critical findings go to one follow-up issue and do not block `APPROVED`. Release the claim.

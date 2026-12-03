@@ -29,7 +29,7 @@ The verdict comment and the `review/verdict` status exist for the current head s
 
 - `APPROVED` is valid only while no review thread your rounds raised is unresolved (owner, 3 Dec 2026 12:31). Resolve each earlier thread whose fix is right; reopen one whose fix is wrong.
 - `APPROVED`: first evaluate merge-ready checks 4 and 5 (`docs/process.md`, "Checks and merge-ready": the paginated count of unresolved review threads, and unanswered PR comments), without reading `review/verdict`. Then row P04: `pending` if either fails (row I35, stop here), else `success`. With `success` written, check all five; then row I21, or I22 with the check results in the `READY FOR OWNER MERGE` comment. After I21, merge: row P05 once the merge queue exists; until then (S-3, #668) row P06, the fallback below. After I22 the owner merges (row P07).
-- `CHANGES_REQUESTED`: rows I10, I11, I12.
+- `CHANGES_REQUESTED`: rows I10, I11, I12. Critical or not: `docs/process.md`, "Reviews and verdicts" (DL-213); non-critical findings go to one follow-up issue and do not block `APPROVED`.
 - A merge check fails or the queue ejects the PR: row I24.
 
 **Merge fallback (row P06, until the merge queue exists).** Never `--auto`; only for an issue in `stage:merge` without `wait:owner` whose PR is not an owner-merge exception (`docs/process.md`, "Checks and merge-ready"):
