@@ -28,7 +28,7 @@ The verdict comment and the `review/verdict` status exist for the current head s
 ## Handoff
 
 - `APPROVED` is valid only while no review thread your rounds raised is unresolved (owner, 3 Dec 2026 12:31). Resolve each earlier thread whose fix is right; reopen one whose fix is wrong.
-- `APPROVED`: check merge-ready (`docs/process.md`, "Checks and merge-ready", all five checks, including the GraphQL count of unresolved review threads and unanswered PR comments). Not merge-ready only because of threads or comments: row I35 (P04 sets `pending`, not `success`). Otherwise row I21, or I22 with the check results in the `READY FOR OWNER MERGE` comment. After I21, merge: row P05 once the merge queue exists; until then (S-3, #668) row P06, the fallback below. After I22 the owner merges (row P07).
+- `APPROVED`: first evaluate merge-ready checks 4 and 5 (`docs/process.md`, "Checks and merge-ready": the paginated count of unresolved review threads, and unanswered PR comments), without reading `review/verdict`. Then row P04: `pending` if either fails (row I35, stop here), else `success`. With `success` written, check all five; then row I21, or I22 with the check results in the `READY FOR OWNER MERGE` comment. After I21, merge: row P05 once the merge queue exists; until then (S-3, #668) row P06, the fallback below. After I22 the owner merges (row P07).
 - `CHANGES_REQUESTED`: rows I10, I11, I12.
 - A merge check fails or the queue ejects the PR: row I24.
 
