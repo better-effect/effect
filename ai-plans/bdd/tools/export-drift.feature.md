@@ -7,6 +7,7 @@ Feature: report-only drift between the pinned release and the conversion tables
   each beside its src folder. The tables are the bundles under docs/architecture/conversion of a root.
   A run is main with --root, --upstream and --pin. Every fixture is committed, and its commit is the pin,
   unless a scenario says otherwise.
+  No GIT_ variable of the caller reaches a fixture or a run.
   No `@B-` tag applies, because no ledger row covers a repository tool.
 
   Scenario: [ED-01] an export that no row of its module names is listed (valid)
@@ -87,10 +88,12 @@ Feature: report-only drift between the pinned release and the conversion tables
     When a run ends
     Then the report equals the report of the clean checkout
 
-  Scenario: [ED-15] a missing blob is an error that names the file (exceptional)
-    Given a checkout at the pin from whose object store the blob of one source file was removed
+  Scenario: [ED-15] a missing blob is an error that names the file and is never fetched (exceptional)
+    Given a checkout at the pin that is a partial clone, whose object store lacks the blob of one source file
+    that its promisor remote still has
     When a run starts
     Then it exits 2 and names that file
+    And the checkout still lacks the blob after the run, although a plain git read of it fetches it
 
   Scenario: [ED-16] star re-exports follow the rules of ES modules (valid)
     Given a leaf "a" with the exports "x", "y" and a default, and a leaf "b" with another "x"

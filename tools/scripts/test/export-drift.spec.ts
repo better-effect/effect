@@ -8,6 +8,7 @@ Feature: report-only drift between the pinned release and the conversion tables
   each beside its src folder. The tables are the bundles under docs/architecture/conversion of a root.
   A run is main with --root, --upstream and --pin. Every fixture is committed, and its commit is the pin,
   unless a scenario says otherwise.
+  No GIT_ variable of the caller reaches a fixture or a run.
   No `@B-` tag applies, because no ledger row covers a repository tool.
 
   Scenario: [ED-01] an export that no row of its module names is listed (valid)
@@ -88,10 +89,12 @@ Feature: report-only drift between the pinned release and the conversion tables
     When a run ends
     Then the report equals the report of the clean checkout
 
-  Scenario: [ED-15] a missing blob is an error that names the file (exceptional)
-    Given a checkout at the pin from whose object store the blob of one source file was removed
+  Scenario: [ED-15] a missing blob is an error that names the file and is never fetched (exceptional)
+    Given a checkout at the pin that is a partial clone, whose object store lacks the blob of one source file
+    that its promisor remote still has
     When a run starts
     Then it exits 2 and names that file
+    And the checkout still lacks the blob after the run, although a plain git read of it fetches it
 
   Scenario: [ED-16] star re-exports follow the rules of ES modules (valid)
     Given a leaf "a" with the exports "x", "y" and a default, and a leaf "b" with another "x"
@@ -162,7 +165,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { devNull, tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
@@ -207,11 +210,22 @@ function write(base: string, files: Files): void {
   }
 }
 
+/**
+ * Keeps the caller's repository, index and configuration away from the fixtures and the runs: a Git hook
+ * exports variables that point every git call at the caller's repository.
+ */
+function isolateGit(): void {
+  for (const name of Object.keys(process.env)) {
+    if (name.startsWith('GIT_')) rs.stubEnv(name, undefined);
+  }
+  rs.stubEnv('GIT_CONFIG_GLOBAL', devNull);
+  rs.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
+}
+
 function git(dir: string, args: readonly string[], input?: string): string {
   const identity = ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid'];
   return execFileSync('git', ['-C', dir, ...identity, '-c', 'commit.gpgsign=false', ...args], {
     encoding: 'utf8',
-    env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
     ...(input === undefined ? {} : { input }),
   }).trim();
 }
@@ -327,6 +341,25 @@ function fetchCommand(dir: string, pin: string): string {
   return `git clone --filter=blob:none https://github.com/Effect-TS/effect.git ${dir} && git -C ${dir} checkout ${pin}`;
 }
 
+/** Whether the object store itself holds the object; nothing is fetched to answer. */
+function holds(dir: string, object: string): boolean {
+  const env = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
+  return spawnSync('git', ['-C', dir, 'cat-file', '-e', object], { env }).status === 0;
+}
+
+/** Makes the checkout a partial clone of a full copy of itself, from which git can fetch a missing object. */
+function promise(made: Fixture): void {
+  const remote = path.join(folder, 'promisor');
+  git(folder, ['clone', '--quiet', '--bare', '--no-hardlinks', made.checkout, remote]);
+  git(remote, ['config', 'uploadpack.allowFilter', 'true']);
+  git(remote, ['config', 'uploadpack.allowAnySHA1InWant', 'true']);
+  git(made.checkout, ['remote', 'add', 'origin', remote]);
+  git(made.checkout, ['config', 'core.repositoryformatversion', '1']);
+  git(made.checkout, ['config', 'extensions.partialClone', 'origin']);
+  git(made.checkout, ['config', 'remote.origin.promisor', 'true']);
+  git(made.checkout, ['config', 'remote.origin.partialclonefilter', 'blob:none']);
+}
+
 function expectToolError(result: Run, ...mentions: readonly string[]): void {
   expect(result.code).toBe(2);
   expect(result.out).toBe('');
@@ -388,11 +421,13 @@ const SMALL: Files = pack('fix', {
 const SMALL_TABLES: Tables = { 'fix/Alpha': [quoted('one'), quoted(DUMMY)] };
 
 beforeEach(() => {
+  isolateGit();
   folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'export-drift-')));
 });
 
 afterEach(() => {
   rs.restoreAllMocks();
+  rs.unstubAllEnvs();
   rmSync(folder, { recursive: true, force: true });
 });
 
@@ -585,11 +620,17 @@ describe('export-drift', () => {
     expect(reportOf(made)).toBe(clean);
   });
 
-  it('[ED-15] a missing blob is an error that names the file', () => {
+  it('[ED-15] a missing blob is an error that names the file and is never fetched', () => {
     const made = fixture(SMALL, SMALL_TABLES);
     const blob = git(made.checkout, ['rev-parse', `${made.pin}:packages/fix/src/Beta.ts`]);
+    promise(made);
     rmSync(path.join(made.checkout, '.git/objects', blob.slice(0, 2), blob.slice(2)));
+    expect(holds(made.checkout, blob)).toBe(false);
     expectToolError(run(argumentsOf(made)), 'packages/fix/src/Beta.ts');
+    expect(holds(made.checkout, blob)).toBe(false);
+    // The control: without the guard git does fetch the blob, so the lines above can tell the two apart.
+    expect(git(made.checkout, ['cat-file', 'blob', blob])).toBe('export const three = 3;');
+    expect(holds(made.checkout, blob)).toBe(true);
   });
 
   it('[ED-16] star re-exports follow the rules of ES modules', () => {
