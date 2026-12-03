@@ -39,6 +39,8 @@ export type PluginPresetName = Exclude<PresetName, 'internal'>;
 /** One flat-config object that ESLint and rslint accept. */
 export interface FlatConfigEntry {
   readonly name: string;
+  /** File globs an entry is limited to; unset means every file. */
+  readonly files?: readonly string[];
   readonly plugins: Readonly<Record<string, YagniPlugin>>;
   readonly rules: Readonly<Record<string, RuleEntry>>;
 }

@@ -66,6 +66,7 @@ function asEntries(value: unknown): readonly Record<string, unknown>[] {
 
 /** The runtime export names before the public types were added; the types must not change this list. */
 const RUNTIME_EXPORTS: readonly string[] = [
+  'BORROWED_TYPESCRIPT_FILES',
   'CHECK_DEFAULTS',
   'FIX_MESSAGE_MISSING',
   'GENERATED_NAMES',
