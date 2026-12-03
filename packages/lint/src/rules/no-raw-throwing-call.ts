@@ -1,18 +1,12 @@
 import { builtinModules } from 'node:module';
-import type { Context, Node, Scope } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf } from '../kit/ast.ts';
+import type { Node } from '@oxlint/plugins';
+import { asNode, asRecord, isRecord, parentOf, rootIdentifier } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import {
-  coreMemberOf,
-  coreNames,
-  coreNamespaces,
-  isFunctionNode,
-  isOpBody,
-} from '../kit/core-ops.ts';
-import type { CoreNames } from '../kit/core-ops.ts';
+import { createCoreImports, isFunctionNode, isOpBody } from '../kit/core-ops.ts';
+import type { CoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { importedNames, resolvesToImport } from '../kit/imports.ts';
+import { importedNames, resolvesToImport, scopeOf } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -52,11 +46,7 @@ function isThirdParty(specifier: string, allow: readonly string[]): boolean {
 }
 
 /** The constant name of a declarator `const x = airlock(...)`, or undefined. */
-function airlockDeclaratorName(
-  declarator: NodeRecord,
-  names: CoreNames,
-  namespaces: ReadonlySet<string>,
-): string | undefined {
+function airlockDeclaratorName(declarator: NodeRecord, core: CoreImports): string | undefined {
   const id = declarator['id'];
   const init = declarator['init'];
   const isAirlock =
@@ -64,22 +54,18 @@ function airlockDeclaratorName(
     id['type'] === 'Identifier' &&
     isRecord(init) &&
     init['type'] === 'CallExpression' &&
-    coreMemberOf(init['callee'], names, namespaces) === 'airlock';
+    core.memberOf(init['callee']) === 'airlock';
   return isAirlock ? String(id['name']) : undefined;
 }
 
 /** Names of the top-level constants initialised with a core `airlock(...)` call. */
-function airlockConstants(
-  program: Node,
-  names: CoreNames,
-  namespaces: ReadonlySet<string>,
-): ReadonlySet<string> {
+function airlockConstants(program: Node, core: CoreImports): ReadonlySet<string> {
   const found = new Set<string>();
   const body = asRecord(program)['body'];
   for (const statement of Array.isArray(body) ? (body as readonly unknown[]) : []) {
     if (!isRecord(statement) || statement['type'] !== 'VariableDeclaration') continue;
     for (const declarator of statement['declarations'] as readonly NodeRecord[]) {
-      const name = airlockDeclaratorName(declarator, names, namespaces);
+      const name = airlockDeclaratorName(declarator, core);
       if (name !== undefined) found.add(name);
     }
   }
@@ -109,26 +95,9 @@ export const noRawThrowingCallRule: YagniRule = defineYagniRule({
   defaultOptions: [{ allow: DEFAULT_ALLOW, airlockDirs: DEFAULT_AIRLOCK_DIRS }],
   createOnce: (context) => {
     let options: RawCallOptions = { allow: DEFAULT_ALLOW, airlockDirs: DEFAULT_AIRLOCK_DIRS };
-    let names: CoreNames = new Map();
-    let namespaces: ReadonlySet<string> = new Set();
+    const core = createCoreImports(context);
     let imports: ReadonlyMap<string, ImportedName> = new Map();
     let wrappers: ReadonlySet<string> = new Set();
-
-    const scopeOf = (node: NodeRecord): Scope | null =>
-      context.sourceCode.getScope(
-        node as unknown as Parameters<Context['sourceCode']['getScope']>[0],
-      );
-
-    const rootOf = (node: unknown): NodeRecord | undefined => {
-      let current: unknown = node;
-      while (isRecord(current)) {
-        if (current['type'] === 'Identifier') return current;
-        if (current['type'] === 'CallExpression') current = current['callee'];
-        else if (current['type'] === 'MemberExpression') current = current['object'];
-        else return undefined;
-      }
-      return undefined;
-    };
 
     /** Name bound by an import (not shadowed) whose module satisfies `accept`. */
     const importedFrom = (
@@ -139,7 +108,9 @@ export const noRawThrowingCallRule: YagniRule = defineYagniRule({
       const name = String(identifier['name']);
       const entry = imports.get(name);
       return (
-        entry !== undefined && accept(entry.source) && resolvesToImport(scopeOf(identifier), name)
+        entry !== undefined &&
+        accept(entry.source) &&
+        resolvesToImport(scopeOf(context, identifier), name)
       );
     };
 
@@ -147,13 +118,9 @@ export const noRawThrowingCallRule: YagniRule = defineYagniRule({
       source.split('/').some((segment) => options.airlockDirs.includes(segment));
 
     /** True when `callee` is `airlock(...)`, a same-file airlock constant or an airlock imported from an airlocks folder. */
-    const isAirlockCallee = (callee: NodeRecord): boolean => {
-      if (callee['type'] === 'CallExpression') {
-        return coreMemberOf(callee['callee'], names, namespaces) === 'airlock';
-      }
-      if (callee['type'] !== 'Identifier') return false;
-      return wrappers.has(String(callee['name'])) || importedFrom(callee, isAirlockDirModule);
-    };
+    const isAirlockCallee = (callee: NodeRecord): boolean =>
+      core.isLocalAirlock(callee, wrappers) ||
+      (callee['type'] === 'Identifier' && importedFrom(callee, isAirlockDirModule));
 
     /** True when `fn` is the first argument of an airlock callee call. */
     const isAirlockCallback = (fn: NodeRecord): boolean => {
@@ -175,7 +142,7 @@ export const noRawThrowingCallRule: YagniRule = defineYagniRule({
       while (current !== undefined) {
         if (isFunctionNode(current)) {
           if (isAirlockCallback(current)) return false;
-          if (isOpBody(current, names)) return true;
+          if (isOpBody(current, core.names())) return true;
         }
         current = parentOf(current);
       }
@@ -200,15 +167,14 @@ export const noRawThrowingCallRule: YagniRule = defineYagniRule({
         options = given;
       },
       Program(program: Node): void {
-        names = coreNames(program);
-        namespaces = coreNamespaces(program);
+        core.read(program);
         imports = importedNames(program);
-        wrappers = airlockConstants(program, names, namespaces);
+        wrappers = airlockConstants(program, core);
       },
       CallExpression(node: Node): void {
         const call = asRecord(node);
         if (!isConsumed(call)) return;
-        const thirdParty = importedFrom(rootOf(call['callee']), (source) =>
+        const thirdParty = importedFrom(rootIdentifier(call['callee']), (source) =>
           isThirdParty(source, options.allow),
         );
         if (thirdParty && insideRawPlace(call)) {

@@ -1,6 +1,6 @@
 import type { Fix, Fixer } from '@oxlint/plugins';
 import type { Scope } from '@oxlint/plugins';
-import { isRecord, parentOf, rangeOf, span } from '../../kit/ast.ts';
+import { isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import {
   contextAccessOf,
@@ -10,6 +10,7 @@ import {
   isOpBody,
 } from '../../kit/core-ops.ts';
 import type { CoreNames } from '../../kit/core-ops.ts';
+import { addToObjectPattern } from '../../kit/edits.ts';
 
 /** Where the run signal comes from at a call, and what a suggestion must add to make it reachable. */
 export interface SignalPlace {
@@ -44,6 +45,22 @@ export function placeFunction(
   return undefined;
 }
 
+/** The place that adds `signal` by writing `parameters` into empty parentheses, or undefined without them. */
+function placeInEmptyParens(
+  fn: NodeRecord,
+  sourceText: string,
+  parameters: string,
+): SignalPlace | undefined {
+  const parens = emptyParens(fn, sourceText);
+  if (parens === undefined) return undefined;
+  return {
+    valueText: 'signal',
+    edits: (fixer) => [fixer.replaceTextRange(parens, parameters)],
+    guardName: 'signal',
+    adds: true,
+  };
+}
+
 function opBodyPlace(fn: NodeRecord, sourceText: string): SignalPlace | undefined {
   const present = contextAccessOf(fn, 'signal');
   if (present !== undefined) {
@@ -51,43 +68,20 @@ function opBodyPlace(fn: NodeRecord, sourceText: string): SignalPlace | undefine
   }
   const params = fn['params'];
   const first: unknown = Array.isArray(params) ? params[0] : undefined;
-  if (first === undefined) {
-    const parens = emptyParens(fn, sourceText);
-    if (parens === undefined) return undefined;
-    return {
-      valueText: 'signal',
-      edits: (fixer) => [fixer.replaceTextRange(parens, '({ signal })')],
-      guardName: 'signal',
-      adds: true,
-    };
-  }
+  if (first === undefined) return placeInEmptyParens(fn, sourceText, '({ signal })');
   if (!isRecord(first) || first['type'] !== 'ObjectPattern') return undefined;
-  const properties = Array.isArray(first['properties'])
-    ? (first['properties'] as readonly NodeRecord[])
-    : [];
-  const last = properties[properties.length - 1];
-  const edit = (fixer: Fixer): readonly Fix[] => {
-    if (last === undefined) return [fixer.replaceTextRange(span(first), '{ signal }')];
-    if (last['type'] === 'RestElement')
-      return [fixer.insertTextBeforeRange(span(last), 'signal, ')];
-    return [fixer.insertTextAfterRange(span(last), ', signal')];
+  return {
+    valueText: 'signal',
+    edits: (fixer) => [addToObjectPattern(fixer, first, 'signal')],
+    guardName: 'signal',
+    adds: true,
   };
-  return { valueText: 'signal', edits: edit, guardName: 'signal', adds: true };
 }
 
 function airlockPlace(fn: NodeRecord, sourceText: string): SignalPlace | undefined {
   const params = fn['params'];
   const first: unknown = Array.isArray(params) ? params[0] : undefined;
-  if (first === undefined) {
-    const parens = emptyParens(fn, sourceText);
-    if (parens === undefined) return undefined;
-    return {
-      valueText: 'signal',
-      edits: (fixer) => [fixer.replaceTextRange(parens, '(signal)')],
-      guardName: 'signal',
-      adds: true,
-    };
-  }
+  if (first === undefined) return placeInEmptyParens(fn, sourceText, '(signal)');
   if (!isRecord(first) || first['type'] !== 'Identifier') return undefined;
   const name = String(first['name']);
   return { valueText: name, edits: NO_EDITS, guardName: name, adds: false };
