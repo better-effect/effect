@@ -29,7 +29,8 @@ Feature: pending behaviour rows never increase (behaviour-coverage --base)
       or the base title stood in a spec file with a non-ASCII name under git's default path quoting
     Then the run exits 1 and prints "core: pending spec rows rose from 0 to 1 since main", asks for a test titled
       with the id and names B-core-demo
-    And with "--json" the whole output is one JSON object whose "errors" holds that failure with the id
+    And with "--json" the whole output is one JSON object whose "errors" is a list of messages, one of which holds
+      that failure and names B-core-demo
 
   @RT-03
   Scenario: [RT-03] a new spec row without a test is refused (invalid)

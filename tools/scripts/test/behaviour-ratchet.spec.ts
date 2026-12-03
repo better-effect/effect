@@ -30,7 +30,8 @@ Feature: pending behaviour rows never increase (behaviour-coverage --base)
       or the base title stood in a spec file with a non-ASCII name under git's default path quoting
     Then the run exits 1 and prints "core: pending spec rows rose from 0 to 1 since main", asks for a test titled
       with the id and names B-core-demo
-    And with "--json" the whole output is one JSON object whose "errors" holds that failure with the id
+    And with "--json" the whole output is one JSON object whose "errors" is a list of messages, one of which holds
+      that failure and names B-core-demo
 
   @RT-03
   Scenario: [RT-03] a new spec row without a test is refused (invalid)
@@ -375,13 +376,22 @@ function expectRise(result: Output, from: number, to: number, ids: readonly stri
   expect(result.code).toBe(1);
 }
 
-/** The "errors" of a "--json" run as text; the whole output must be one object. */
-function jsonErrors(text: string): string {
+function isMessageList(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+}
+
+/** The "errors" list of a "--json" run, or none; the whole output must be one object. */
+function jsonErrors(text: string): readonly string[] | undefined {
   const report: unknown = JSON.parse(text);
   expect(report).toHaveProperty('packages');
-  return typeof report === 'object' && report !== null && 'errors' in report
-    ? JSON.stringify(report.errors)
-    : '';
+  if (typeof report !== 'object' || report === null || !('errors' in report)) {
+    return undefined;
+  }
+  const errors: unknown = report.errors;
+  if (!isMessageList(errors)) {
+    throw new Error(`"errors" is not a list of messages: ${JSON.stringify(errors)}`);
+  }
+  return errors;
 }
 
 /** Rewrites a tree whose rows are all covered by plain titles into the given lines. */
@@ -433,7 +443,7 @@ describe('behaviour ratchet: the count of pending rows', () => {
   it('[RT-01] a tree with pending rows and no change passes: the JSON report is one object (valid)', async () => {
     const result = await run(pendingTree(), ['--json']);
     expect(result.code).toBe(0);
-    expect(jsonErrors(result.text)).toBe('');
+    expect(jsonErrors(result.text)).toBeUndefined();
   });
 
   it('[RT-02] a mention is not coverage once the test title is gone: the JSON report holds it (invalid)', async () => {
@@ -441,9 +451,10 @@ describe('behaviour ratchet: the count of pending rows', () => {
     writeFiles(root, { [DEMO_SPEC_PATH]: NO_TEST });
     const result = await run(root, ['--json']);
     expect(result.code).toBe(1);
-    const errors = jsonErrors(result.text);
-    expect(errors).toContain('core: pending spec rows rose from 0 to 1 since main');
-    expect(errors.split('for:')[1]).toContain(DEMO);
+    const rise = jsonErrors(result.text)?.find((message) =>
+      message.includes('core: pending spec rows rose from 0 to 1 since main'),
+    );
+    expect(rise?.split('for:')[1]).toContain(DEMO);
   });
 
   it.each([
