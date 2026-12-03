@@ -133,4 +133,4 @@ Feature: conformance PC-056: importing an entry changes no global
     When it is probed with a timeout of <value> ms
     Then an error named "GlobalProbeError" is thrown
     And its message says "cannot probe" with the file "clean.ts" and "timeoutMs must be a positive whole number of milliseconds, got <value>"
-    Examples: 0, -1, 1.5, NaN, Infinity
+    Examples: 0, -1, 1.5, NaN, Infinity, 9007199254740992 (one past the largest safe integer)
