@@ -369,6 +369,7 @@ The built rules of the preset migrate-from-effect.
 <!-- generated:rules -->
 | Rule | What | Fix | Severity | Presets |
 |---|---|---|---|---|
+| `consistent-type-imports` | A name used only as a type is imported as a value, so the import is not erased | Write a top-level `import type { Name }` statement; with ESLint, register the typescript-eslint plugin for `.ts` files | error | recommended, strict, migrate-from-effect |
 | `explicit-return-type` | An exported function has no declared return type<br>The return type is inferred only | Declare the return type of this exported function<br>Add the inferred return type | warn | recommended, strict, migrate-from-effect |
 | `explicit-scope-exit` | A `scope(...)` call does not state how it ends its children, so that is a silent default<br>This scope aborts the children still running when its body returns, then waits for them<br>This scope waits for the children still running when its body returns | Pass `scope(fn, { onExit: 'abort' })` (aborts children still running, then waits, like Effect) or `scope(fn, { onExit: 'join' })` (waits for them)<br>State `scope(fn, { onExit: 'abort' })`<br>State `scope(fn, { onExit: 'join' })` | error | recommended, strict, migrate-from-effect |
 | `forward-signal` | This call can be cancelled but the run signal is not passed, so cancelling will not stop it<br>The run signal is not passed | Add `{ signal }` to the call options (options go last)<br>Pass the run signal in the call options | error | recommended, strict, migrate-from-effect |
@@ -1086,6 +1087,12 @@ One heading per built rule of the preset migrate-from-effect, so the link in a f
 ### rule-no-unsafe-transient
 
 Transient lists contain only repeat-safe errors (G7). Severity: error. Fix: list only classes declared with the `transient` flag; retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry.
+
+### rule-consistent-type-imports
+
+Borrowed: a type-only name comes from import type (DL-166). Severity: error. Fix: Write a top-level `import type { Name }` statement; with ESLint, register the typescript-eslint plugin for `.ts` files.
+
+The flat configs apply it to `.ts` files. ESLint needs the typescript-eslint plugin registered for those files, and rslint runs the rule only when the config lists `plugins: ['@typescript-eslint']`. The oxlint presets use the built-in `typescript/consistent-type-imports`.
 
 ### rule-explicit-return-type
 
