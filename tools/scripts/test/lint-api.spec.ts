@@ -143,7 +143,7 @@ const INDEX_FILE = 'packages/demo/src/index.ts';
 const lines = (...rows: readonly string[]): string => `${rows.join('\n')}\n`;
 
 /** The documented fields of a signature, so later fields do not break these cases. */
-function brief(signature: PublicSignature): PublicSignature {
+function brief(signature: PublicSignature) {
   const { packageName, name, kind, file, line, parameters } = signature;
   return {
     packageName,
@@ -160,7 +160,7 @@ function brief(signature: PublicSignature): PublicSignature {
   };
 }
 
-const required = (name: string, typeText: string): PublicSignature['parameters'][number] => ({
+const required = (name: string, typeText: string) => ({
   name,
   typeText,
   optional: false,
