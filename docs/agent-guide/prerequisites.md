@@ -55,7 +55,7 @@ What an outside driver can and cannot do:
 - It cannot use `delegate_task`, `create_threads` and the other tools that exist only for agents running inside T3. A supervisor that runs outside T3 starts workers with `t3_thread_launch`; one that runs inside a T3 thread uses `delegate_task`. `docs/agent-guide/runbooks/supervisor.md` covers both.
 - The T3 docs do not list the parameters of `t3_thread_launch`. The supervisor reads the tool's own schema for project, provider, model, worktree and prompt before its first launch.
 
-## Still to do (each is its own issue; each is a risk path the owner merges)
+## Still to do (each is its own issue)
 
 Order matters. A required check that never reports blocks every merge, so the workflow comes before the rule that requires it. Do not create a ruleset or branch protection before S-2 and S-3 have run green once.
 

@@ -1,6 +1,7 @@
-import { childNodes, isRecord, parentOf } from '../../kit/ast.ts';
+import { isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { declaredBy } from '../../kit/effect-bindings.ts';
+import { returnedExpressions } from '../../kit/scan.ts';
 import { declaresWithin } from '../../kit/spec-scope.ts';
 
 /**
@@ -188,25 +189,6 @@ function errorsOf(
     .filter((member) => member['type'] !== 'TSNeverKeyword')
     .map(text);
   return [...new Set(members)];
-}
-
-/** The expressions a function returns: its expression body, or the `return` arguments outside nested functions. */
-function returnedExpressions(fn: NodeRecord): readonly NodeRecord[] {
-  const body = fn['body'];
-  if (!isRecord(body)) return [];
-  if (body['type'] !== 'BlockStatement') return [body];
-  const found: NodeRecord[] = [];
-  const visit = (node: NodeRecord): void => {
-    for (const child of childNodes(node)) {
-      if (FUNCTIONS.has(String(child['type']))) continue;
-      if (child['type'] === 'ReturnStatement' && isRecord(child['argument'])) {
-        found.push(child['argument']);
-      }
-      visit(child);
-    }
-  };
-  visit(body);
-  return found;
 }
 
 /**
