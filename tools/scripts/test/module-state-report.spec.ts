@@ -11,12 +11,12 @@ Feature: tools/scripts/module-state-report, the module state report (QG-04.2, ow
   Scenario: [MR-01] findings in two packages are listed and counted
     Given the fixture tree `tools/fixtures/module-state/findings`, with three findings in package `alpha`, two in `beta`, and a spec file, a file below `src/test` and a declaration file that would each be reported if linted
     And one line of `alpha` under a disable comment for the rule, and one under a disable comment for a rule the report does not load
-    When the script runs with that folder as `--root`
-    Then it exits 0 and prints exactly the five finding lines, then `alpha: 3`, `beta: 2` and `total: 5`
+    When the script runs from the workspace root with that folder as `--root`, and again in that folder without any argument
+    Then each run exits 0 and prints exactly the five finding lines, then `alpha: 3`, `beta: 2` and `total: 5`
     And every finding message contains "Fix:"
 
   Scenario: [MR-02] a clean tree, with the root taken from the current folder
-    Given the fixture tree `tools/fixtures/module-state/clean`
+    Given the fixture tree `tools/fixtures/module-state/clean`, which holds a disable comment for the rule that silences nothing
     When the script runs in that folder without any argument, as the Nx target runs it in the workspace root
     Then it prints exactly `total: 0` and exits 0
 
@@ -56,6 +56,14 @@ const GLOB = 'packages/*/src/**/*.ts';
 const ROOT_CONFIGS = ['.oxlintrc.json', 'eslint.config.ts', 'rslint.config.ts'];
 const ALPHA = 'packages/alpha/src/state.ts';
 const BETA = 'packages/beta/src/tables.ts';
+/** Path, position and id of every finding of the fixture tree `findings`, in report order. */
+const EXPECTED: readonly string[] = [
+  `${ALPHA}:1:5 moduleLet`,
+  `${ALPHA}:2:25 unfrozenLiteral`,
+  `${ALPHA}:3:14 statefulRegex`,
+  `${BETA}:1:14 mutableCollection`,
+  `${BETA}:2:30 mutableCollection`,
+];
 
 interface Run {
   readonly status: number | null;
@@ -114,19 +122,16 @@ afterEach(() => {
 
 describe('module-state-report', () => {
   it('[MR-01] findings in two packages are listed and counted', () => {
-    const result = report(path.join(FIXTURES, 'findings'));
-    expect(result.status, result.stderr).toBe(0);
-    const lines = linesOf(result.stdout);
-    const findings = lines.slice(0, -3);
-    expect(findings.map((line) => line.split(' ').slice(0, 2).join(' '))).toEqual([
-      `${ALPHA}:1:5 moduleLet`,
-      `${ALPHA}:2:25 unfrozenLiteral`,
-      `${ALPHA}:3:14 statefulRegex`,
-      `${BETA}:1:14 mutableCollection`,
-      `${BETA}:2:30 mutableCollection`,
-    ]);
-    for (const finding of findings) expect(finding).toContain('Fix:');
-    expect(lines.slice(-3)).toEqual(['alpha: 3', 'beta: 2', 'total: 5']);
+    const root = path.join(FIXTURES, 'findings');
+    // the Nx target passes no argument, so the default must scan the current folder
+    for (const result of [report(root), runScript([], root)]) {
+      expect(result.status, result.stderr).toBe(0);
+      const lines = linesOf(result.stdout);
+      const findings = lines.slice(0, -3);
+      expect(findings.map((line) => line.split(' ').slice(0, 2).join(' '))).toEqual(EXPECTED);
+      for (const finding of findings) expect(finding).toContain('Fix:');
+      expect(lines.slice(-3)).toEqual(['alpha: 3', 'beta: 2', 'total: 5']);
+    }
   });
 
   it('[MR-02] a clean tree, with the root taken from the current folder', () => {
