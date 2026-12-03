@@ -33,7 +33,7 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 | [schedule](schedule.md) | `@better-effect/schedule` `.` | compared | 5 | 26 | 3 |
 | [schema](schema.md) | `@better-effect/schema` `.` | compared | 20 | 2 | 1 |
 | [stream](stream.md) |  | no package yet | 0 | 37 | 0 |
-| [sync](sync.md) |  | no package yet | 0 | 23 | 0 |
+| [sync](sync.md) | `@better-effect/sync` `.` | compared | 0 | 23 | 0 |
 | [test](test.md) | `@better-effect/test` `.` | compared | 5 | 5 | 1 |
 | [wire](wire.md) | `@better-effect/wire` `.` | compared | 12 | 16 | 2 |
 | **total** | | | 125 | 395 | 58 |

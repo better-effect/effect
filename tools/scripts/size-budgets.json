@@ -14,6 +14,9 @@
   "schema": {
     "entry": "packages/schema/dist/index.js"
   },
+  "sync": {
+    "entry": "packages/sync/dist/index.js"
+  },
   "test": {
     "entry": "packages/test/dist/index.js"
   }
