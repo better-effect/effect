@@ -64,10 +64,10 @@ Feature: Rule catalogue
   Scenario: row attributes follow the plan
     Given a literal table of the rows the re-plan changes or adds
     Then no-instant-network-retry needs syntax-subset, name-your-ops is an error, no-catch-all-in-op offers no fix
-    And core-mcwa-only, no-top-level-await, no-runtime-sniffing, race-semantics, unwrap-at-edges, no-underscore-tag and no-conflicting-dep-names have their listed severity, needs, fix and engine; the first six are status built and registered (no-runtime-sniffing since #601, the others since T-990), no-conflicting-dep-names stays backlog
+    And core-mcwa-only, no-top-level-await, no-runtime-sniffing, airlock-at-edges, race-semantics, unwrap-at-edges, no-underscore-tag and no-conflicting-dep-names have their listed severity, needs, fix and engine; the first seven are status built and registered (no-runtime-sniffing since #601, airlock-at-edges since #874, the others since T-990), no-conflicting-dep-names stays backlog
 
   Scenario: repo-only rows
-    Given core-mcwa-only, no-top-level-await and no-runtime-sniffing
+    Given core-mcwa-only, no-top-level-await, no-runtime-sniffing and airlock-at-edges
     Then they are in the internal preset only, never in recommended, strict or migrate-from-effect
 
   Scenario: promoted rows (T-1139)
@@ -413,6 +413,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-underscore-tag': 'lint-and-tooling-plan §3.2c #58',
   'no-unused-deps': 'lint-and-tooling-plan §3.2c #59',
   'no-runtime-sniffing': 'G8-platform-conventions PC-011',
+  'airlock-at-edges': 'D1 DL-196',
 };
 
 function textsOf(id: string): readonly string[] {
@@ -432,6 +433,7 @@ const REPO_ONLY_IDS: readonly string[] = [
   'core-mcwa-only',
   'no-top-level-await',
   'no-runtime-sniffing',
+  'airlock-at-edges',
 ];
 
 type MessageTable = Readonly<Record<string, Readonly<Record<string, readonly [string, string]>>>>;
@@ -627,6 +629,12 @@ const MESSAGE_CONTRACTS: MessageTable = {
     resultInFactory: [
       'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
       'Return the value, or raise a typed failure through the factory context `fail`',
+    ],
+  },
+  'airlock-at-edges': {
+    airlockOutsideEdge: [
+      '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+      'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
     ],
   },
   'no-runtime-sniffing': {
@@ -896,6 +904,14 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: ['internal'],
   },
   'no-top-level-await': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['internal'],
+  },
+  'airlock-at-edges': {
     severity: 'error',
     needs: 'syntax',
     fix: 'none',
