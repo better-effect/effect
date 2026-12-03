@@ -239,7 +239,7 @@ Each author step is followed by a review from another vendor (rows I06–I25). W
 
 Scaffold and tooling issues without upstream behaviour use the same RED → GREEN split; the cases come straight from the issue's acceptance criteria.
 
-Each behaviour is described once, in its spec ([owner decision DL-216](https://github.com/better-effect/effect/issues/1089)). There is no BDD text: no `*.feature.md` file and no spec header comment. Code, tests and tools carry no comments except a `// workaround: <link>` and tool directives with a reason (`AGENTS.md`, section 2).
+Each behaviour is described once, in its spec ([owner decision DL-216](https://github.com/better-effect/effect/issues/1089)). There is no BDD text: no `*.feature.md` file and no spec header comment. Code, tests and tools carry only the comments `AGENTS.md` section 2 allows: a `// workaround: <link>`, a tool directive with a reason, and the one `/** */` block a public export may carry (DL-217).
 
 **RED scope (owner decisions Q42 and Q43, 2 Dec 2026).** RED may add or change type declarations, and stub function bodies that throw `notImplemented()`, under `src/` or in `tools/scripts/*.ts` (Q43), but only in files the approved plan lists for RED, each with a 5W1H line. RED adds no real logic. GREEN replaces every stub. A check fails the merge if any `notImplemented()` remains in `packages/*/src` or `tools/scripts`. The frozen-tests rule still covers test files only (including `tools/scripts/test/**`), so GREEN may and must edit those `src` and `tools/scripts/*.ts` files. Until #703 ships the helper and the check, stubs throw `new Error('not implemented')`, and code review searches `packages/*/src` and `tools/scripts` for any that remain. **Passing cases ([owner decision Q86, 2 Dec 2026](https://github.com/better-effect/effect/issues/476#issuecomment-7352936867)):** a RED PR may also hold test cases that already pass, but only when each has `[regression]` in its test name and guards behaviour the change could break, and the PR still has at least one failing case for each new behaviour. red-review treats an unlabelled case that passes at RED as a finding.
 
@@ -289,7 +289,7 @@ Mandatory for every file in a plan, for every review finding, and for every `QUE
 - **Critical and non-critical findings** ([owner decision DL-213](https://github.com/better-effect/effect/issues/1063); plan review, RED review and code review alike). Only a critical finding blocks approval:
   1. a correctness bug in behaviour the change adds or touches;
   2. security: secrets, permissions, untrusted input, supply chain;
-  3. failing CI or tests, or a weakened gate. A new comment (other than a `// workaround: <link>` or a tool directive with a reason) or a new feature file weakens the DL-216 gate, until its lint rule lands ([owner decision DL-216](https://github.com/better-effect/effect/issues/1089));
+  3. failing CI or tests, or a weakened gate. A new comment that `AGENTS.md` section 2 does not allow, or a new feature file, weakens the DL-216 gate, until its lint rule lands ([owner decision DL-216](https://github.com/better-effect/effect/issues/1089));
   4. an acceptance criterion not met. A new public export without its doc page and runnable sample (in the same PR or a linked issue), or a broken sample, is one ([owner decision DL-217](https://github.com/better-effect/effect/issues/1121));
   5. a `[decision]` finding (list below; row I11 or I12).
 
