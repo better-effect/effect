@@ -14,7 +14,7 @@ Pick as in the runbooks README; `stage:merge` issues come first. Claim `claim/co
 ## Steps
 
 1. Check out the PR head in a worktree. Note the head sha; the verdict is for that commit only.
-2. **Mechanical checks first.** `Closes #<n>` and title match; size (row P09); one concern; `node tools/scripts/check-tests-frozen.ts <RED-SHA> --committed` shows no frozen path; nothing under `docs/architecture/**`; risk paths carry `risk-path`; every changed file is in the plan's file list with a 5W1H block. Until set-up item S-2 exists, also run the full preflight yourself.
+2. **Mechanical checks first.** `Closes #<n>` and title match; size (row P09); one concern; `node tools/scripts/check-tests-frozen.ts <RED-SHA, or `$(git merge-base origin/main HEAD)` for a PR without one> --committed` shows no frozen path; nothing under `docs/architecture/**`; risk paths carry `risk-path`; every changed file is in the plan's file list with a 5W1H block. Until set-up item S-2 exists, also run the full preflight yourself.
 3. **Test integrity.** Look for implementation that special-cases test inputs, detects the test runner, or records state for tests. Look for changed budgets, allow-lists and lint configuration.
 4. **Standards.** Review every modified file as a whole against G8 and the rows in the issue, not only the changed lines. Check each acceptance criterion against the code, not against the PR description. A break of existing callers is not a finding (Q102); a shim added only to avoid one is. A changed API report without a changeset is a finding (DL-173).
 5. **Clean room.** `node tools/scripts/clean-room-check.ts` prints "0 shared lines"; nothing reads like upstream.
