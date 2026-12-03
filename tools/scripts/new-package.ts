@@ -18,6 +18,8 @@ export interface RenderedFile {
 
 export class UsageError extends Error {}
 
+/** The version a new package starts at; `release:version` keeps it at the group version. */
+const SCAFFOLD_VERSION = '0.1.0';
 const NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
 const KINDS: readonly string[] = ['core', 'package', 'plugin'];
 
@@ -70,7 +72,7 @@ function manifest(options: PackageOptions): string {
   return toJson(
     {
       name: npmName(options),
-      version: '0.1.0',
+      version: SCAFFOLD_VERSION,
       description: options.description,
       license: 'MIT',
       files: ['dist', 'README.md'],
