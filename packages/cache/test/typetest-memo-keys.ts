@@ -48,8 +48,8 @@ import type { Equal } from './support/expect-type.ts';
 
 declare const byNumber: (id: number) => Op<number, never, never>;
 declare const byString: (id: string) => Op<number, never, never>;
-declare const byObject: (o: { readonly k: string }) => Op<number, never, never>;
-declare const byTwo: (a: string, b: string) => Op<number, never, never>;
+declare const byObject: (input: { readonly id: string }) => Op<number, never, never>;
+declare const byTwo: (prefix: string, suffix: string) => Op<number, never, never>;
 declare const noArguments: () => Op<number, never, never>;
 
 // [memo-keys-types:1] the key family

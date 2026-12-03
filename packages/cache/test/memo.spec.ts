@@ -585,9 +585,9 @@ describe('cache/memo', () => {
     const keys: MemoKey[] = [];
     const m = memo(() => l.factory(undefined), {
       capacity: 1,
-      ttl: (r: Result<readonly string[], DiscoveryFailed>, key: MemoKey) => {
+      ttl: (result: Result<readonly string[], DiscoveryFailed>, key: MemoKey) => {
         keys.push(key);
-        return r.kind === 'ok' ? DISCOVERY_CACHE_MS : 0;
+        return result.kind === 'ok' ? DISCOVERY_CACHE_MS : 0;
       },
     });
     await call(m(), { clock });
@@ -958,9 +958,9 @@ describe('cache/memo', () => {
     expect(() => memo(l.factory, { key: id, capacity: 2.5 })).toThrow(RangeError);
     typeOnly(() => {
       // @ts-expect-error -- a factory with two arguments needs `key`
-      memo((a: string, b: string) => l.factory(`${a}${b}`));
+      memo((prefix: string, suffix: string) => l.factory(`${prefix}${suffix}`));
       // @ts-expect-error -- a factory with an object argument needs `key`
-      memo((o: { readonly k: string }) => l.factory(o.k), { ttl: 1 });
+      memo((input: { readonly id: string }) => l.factory(input.id), { ttl: 1 });
     });
 
     for (const bad of [Number.NaN, -5]) {

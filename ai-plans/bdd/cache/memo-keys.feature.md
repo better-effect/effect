@@ -23,13 +23,14 @@ Feature: memo keys (packages/cache)
   @D-H7-12
   Scenario: [memo-keys:3] every primitive value is its own key, compared with SameValueZero (valid)
     Given a single-argument factory without `key`
-    When it is run twice with each of the keys '1', 1, 1n, true, null, undefined and NaN, and once more with each
+    When it is run twice with each of the keys 0, '1', 1, 1n, true, null, undefined and NaN, then with -0, and once more with each key
     Then every run after the first one for a key is a hit
+    And the run with -0 is a hit that returns the result stored for 0
     And every distinct value has its own entry, so '1' and 1 do not share and NaN matches NaN
 
   @Q86
   Scenario: [memo-keys:4] [regression] an explicit key wins over the arguments (valid)
-    Given a factory `(a, b) => load(a, b)` memoised with `key: (a, b) => a + ":" + b` and a `ttl` spy
+    Given a factory `(prefix, index) => load(prefix, index)` memoised with `key: (prefix, index) => prefix + ":" + index` and a `ttl` spy
     When it is run with ('x', 1) twice and then with ('x', 2)
     Then the factory ran twice
     And the `ttl` spy received what `key` returned, "x:1" and then "x:2"
