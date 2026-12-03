@@ -337,6 +337,7 @@ Mandatory for every file in a plan, for every review finding, and for every `QUE
 
 - The owner works through `gh issue list -R $R --label wait:owner` with his Claude chat; #730 is a view of the same list. His chat writes each decision to Drive (D1 `DL-<n>` where it is a decision). The owner desk posts the `ANSWER` and removes `wait:owner` (rows I04, I05). The next sync brings the Drive change into the repo.
 - Every owner decision is its own `kind:decision` issue (Q106), linked from the issue that asked it and from the `ANSWER`.
+- **Every decision is enforced** ([owner decision DL-219](https://github.com/better-effect/effect/issues/1129)). When the decision issue is filed, it also gets its enforcement: a lint-rule or CI-check issue filed as a sub-issue of the master lint epic #872, which holds every lint-rule issue (DL-197), or a process-doc change in the next process PR. The decision issue links it. The owner desk does this for the decisions it records, the supervisor for any decision still without enforcement. A process PR that only writes down owner decisions takes the normal review and merge (DL-211); the owner does not review it.
 
 ## Follow-up work
 
@@ -348,9 +349,11 @@ Every deferred, follow-up or tech-debt piece of work is filed as its own GitHub 
 
 ## Code migration rules
 
-The one place for these rules; the planning, plan-review, GREEN and code-review runbooks say what each role does with them.
+The one place for these rules; the planning, plan-review, RED, RED-review, GREEN and code-review runbooks say what each role does with them.
 
 - **Convert on touch** ([owner decision Q114, DL-193, #857](https://github.com/better-effect/effect/issues/857)). A PR that edits a file not yet converted converts the whole file in the same PR, so the file passes every rule (Q113, DL-192, #856: the full rule set on changed files). The changed-files full lint is the gate. The conversion counts toward the PR size (its added lines, DL-218). If it would take the PR over the size limit, the file's dogfood child issue (epic #855) is pulled forward and merged first, and the feature issue names it on its `Depends on` line. New files pass every rule from the start and never join `pending`. A spec change is still a RED commit.
+- **Scope** ([owner decision Q115, DL-194, #859](https://github.com/better-effect/effect/issues/859)). Library code, tests (specs and test helpers) and `tools/scripts` are all in scope. Converting a touched test file is RED work, because test files are frozen for GREEN; RED review checks it. Where a test runner forces raw code, the planner raises a `QUESTION`; nobody widens the border. Gate scripts in `tools/scripts` convert last, one at a time, each with its gate kept green.
+- **Convert with our own tools** ([owner decision Q116, DL-195, #860](https://github.com/better-effect/effect/issues/860)). Before any hand edit, the converting agent runs `better-effect check --fix` on its own files, then `better-effect check --fix --agent=codex` (or `--agent=claude`). A dogfood child PR (epic #855) carries the line `DOGFOOD: findings=<n> fixed-by-tool=<n> fixed-by-agent-step=<n> fixed-by-hand=<n> tool-gaps=#…` in its body. Each tool gap gets its own lint or codemod issue, linked from #855.
 - **Border folder** (owner decision Q117, DL-196). `airlock(...)` and `unwrap(...)` are called only inside `src/airlocks/**` and in the kernel package (Q112, DL-191). A call anywhere else is a finding; move it into that folder.
 
 ## Cross-repo work
