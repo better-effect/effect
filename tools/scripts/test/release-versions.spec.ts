@@ -186,8 +186,8 @@ Feature: one version for every package, moved by changesets (tools/scripts/relea
   @RV-20
   Scenario: [RV-20] [regression] an import from a process whose first argument is no file runs nothing (valid)
     Given a copy of the script in a temp tree
-    When a Node process reads from standard input, or evaluates code with a missing path as its first argument,
-      and imports the copy
+    When a Node process with experimental-feature warnings off reads from standard input, or evaluates code with a
+      missing path as its first argument, and imports the copy
     Then it exits 0 and both its standard output and its standard error are empty
 
   @RV-21
@@ -239,6 +239,8 @@ const MAJOR_FILE = '.changeset/big-owl.md';
 const PAST = new Date('2000-01-02T03:04:05Z');
 const READ_ONLY = 0o444;
 const COMMAND_TIMEOUT_MS = 30_000;
+/** Node 24.0 to 24.2 warn on standard error when they strip types; that is not the script's output. */
+const QUIET_LOADER = '--disable-warning=ExperimentalWarning';
 
 const DEPS = 'packages/cli/src/deps.ts';
 const RUN = 'packages/cli/src/upgrade/run.ts';
@@ -1026,11 +1028,16 @@ describe('release-versions: how the script starts', () => {
   const imports = (root: string): string =>
     `await import(${JSON.stringify(pathToFileURL(path.join(root, SCRIPT)).href)});`;
   const starts: readonly (readonly [string, (root: string) => ReturnType<typeof runNode>])[] = [
-    ['standard input', (root) => runNode(root, ['--input-type=module', '-'], imports(root))],
+    [
+      'standard input',
+      (root) => runNode(root, [QUIET_LOADER, '--input-type=module', '-'], imports(root)),
+    ],
     [
       'eval mode with a missing path',
-      (root) =>
-        runNode(root, ['--input-type=module', '-e', imports(root), path.join(root, 'missing')]),
+      (root) => {
+        const missing = path.join(root, 'missing');
+        return runNode(root, [QUIET_LOADER, '--input-type=module', '-e', imports(root), missing]);
+      },
     ],
   ];
   for (const [label, start] of starts) {

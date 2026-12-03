@@ -185,8 +185,8 @@ Feature: one version for every package, moved by changesets (tools/scripts/relea
   @RV-20
   Scenario: [RV-20] [regression] an import from a process whose first argument is no file runs nothing (valid)
     Given a copy of the script in a temp tree
-    When a Node process reads from standard input, or evaluates code with a missing path as its first argument,
-      and imports the copy
+    When a Node process with experimental-feature warnings off reads from standard input, or evaluates code with a
+      missing path as its first argument, and imports the copy
     Then it exits 0 and both its standard output and its standard error are empty
 
   @RV-21
