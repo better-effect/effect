@@ -11,10 +11,13 @@
     "typecheck": "nx run-many -t typecheck",
     "format": "oxfmt .",
     "format:check": "nx run tools:format-check",
-    "pack:offline": "nx run tools:pack"
+    "pack:offline": "nx run tools:pack",
+    "changeset": "changeset",
+    "release:version": "node tools/scripts/release-version.ts"
   },
   "devDependencies": {
     "@better-effect/lint": "workspace:*",
+    "@changesets/cli": "catalog:",
     "@nx/js": "catalog:",
     "@oxlint/plugins": "catalog:",
     "@rslib/core": "catalog:",
