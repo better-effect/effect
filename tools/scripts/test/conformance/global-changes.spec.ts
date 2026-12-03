@@ -81,6 +81,7 @@ Feature: conformance PC-056: importing an entry changes no global
     When it is probed with a timeout of 2000 ms
     Then an error named "GlobalProbeError" is thrown
     And its message says "cannot probe" with the file "hangs.ts" and "no result within 2000 ms"
+    And the call returns within 15000 ms, so the requested bound was used and not the default of 30000 ms
 
   Scenario: [PC-056:14] a module that only keeps a timer alive is probed and reported clean
     Given the fixture "keeps-alive.ts", which only starts a repeating timer
@@ -146,6 +147,8 @@ const fixtures = path.join(root, 'tools/fixtures/global-changes');
 const packages = path.join(root, 'packages');
 const SOURCE_PACKAGES = ['cache', 'cli', 'core', 'lint', 'schedule', 'schema', 'test', 'wire'];
 const HANG_TIMEOUT_MS = 2_000;
+// Above the requested bound plus process start on a loaded runner, below the 30 s default of the probe.
+const HANG_RETURN_BOUND_MS = 15_000;
 
 const fixture = (name: string): string => pathToFileURL(path.join(fixtures, name)).href;
 
@@ -258,10 +261,12 @@ describe('PC-056 importing an entry changes no global', () => {
   });
 
   it('[PC-056:13] a module whose import never finishes fails the probe after its timeout', () => {
+    const started = performance.now();
     expectProbeError(
       () => globalChanges(fixture('hangs.ts'), { timeoutMs: HANG_TIMEOUT_MS }),
       /cannot probe .*hangs\.ts: no result within 2000 ms/,
     );
+    expect(performance.now() - started).toBeLessThan(HANG_RETURN_BOUND_MS);
   });
 
   it('[PC-056:14] a module that only keeps a timer alive is probed and reported clean', () => {

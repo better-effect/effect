@@ -80,6 +80,7 @@ Feature: conformance PC-056: importing an entry changes no global
     When it is probed with a timeout of 2000 ms
     Then an error named "GlobalProbeError" is thrown
     And its message says "cannot probe" with the file "hangs.ts" and "no result within 2000 ms"
+    And the call returns within 15000 ms, so the requested bound was used and not the default of 30000 ms
 
   Scenario: [PC-056:14] a module that only keeps a timer alive is probed and reported clean
     Given the fixture "keeps-alive.ts", which only starts a repeating timer
