@@ -126,7 +126,7 @@ Feature: Package export maps follow the publishing policy (PC-113, DL-37, C-06)
   Scenario: [PKC-08] the export maps of this repository follow the policy (DL-37)
     Given the packages folder of this repository
     When it is checked
-    Then checked and skipped together are as many as the folders that hold a package.json, counted without parsing
+    Then checked and skipped together are as many as the folders whose listing names a package.json, counted without opening or following that entry
     And checked contains "@better-effect/core"
     And there is no finding
 
@@ -136,10 +136,15 @@ Feature: Package export maps follow the publishing policy (PC-113, DL-37, C-06)
     Then checked is "@demo/c" and nothing is skipped
     And the findings are, for "arr" and then "nul": field "package.json", "is not a JSON object" with the fix "replace the file with a manifest object that has "name" and "exports""
 
+  Scenario: [PKC-10] [regression] a manifest entry that cannot be read fails the run (EA-14)
+    Given a packages folder with "c" (@demo/c, the base manifest) and "dangling", whose package.json is a symbolic link to a file that does not exist
+    When the folder is checked
+    Then an error is thrown that names the dangling package.json
+
 Unit tests are generated from this BDD description.
 */
 
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
@@ -457,7 +462,8 @@ describe('package-check', () => {
     const root = path.join(REPO_ROOT, 'packages');
     const result = checkPackages(root);
     const manifestFolders = readdirSync(root, { withFileTypes: true }).filter(
-      (entry) => entry.isDirectory() && existsSync(path.join(root, entry.name, 'package.json')),
+      (entry) =>
+        entry.isDirectory() && readdirSync(path.join(root, entry.name)).includes('package.json'),
     ).length;
     expect(result.checked.length + result.skipped.length).toBe(manifestFolders);
     expect(result.checked).toContain('@better-effect/core');
@@ -479,6 +485,16 @@ describe('package-check', () => {
           fix: 'replace the file with a manifest object that has "name" and "exports"',
         })),
       });
+    });
+  });
+
+  it('[PKC-10] [regression] a manifest entry that cannot be read fails the run (EA-14)', () => {
+    inTempRoot((root) => {
+      writePackage(root, 'c', manifest('@demo/c'));
+      const dangling = path.join(root, 'dangling', 'package.json');
+      mkdirSync(path.dirname(dangling));
+      symlinkSync(path.join(root, 'nowhere.json'), dangling);
+      expect(() => checkPackages(root)).toThrow(dangling);
     });
   });
 });

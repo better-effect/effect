@@ -125,7 +125,7 @@ Feature: Package export maps follow the publishing policy (PC-113, DL-37, C-06)
   Scenario: [PKC-08] the export maps of this repository follow the policy (DL-37)
     Given the packages folder of this repository
     When it is checked
-    Then checked and skipped together are as many as the folders that hold a package.json, counted without parsing
+    Then checked and skipped together are as many as the folders whose listing names a package.json, counted without opening or following that entry
     And checked contains "@better-effect/core"
     And there is no finding
 
@@ -134,3 +134,8 @@ Feature: Package export maps follow the publishing policy (PC-113, DL-37, C-06)
     When the folder is checked
     Then checked is "@demo/c" and nothing is skipped
     And the findings are, for "arr" and then "nul": field "package.json", "is not a JSON object" with the fix "replace the file with a manifest object that has "name" and "exports""
+
+  Scenario: [PKC-10] [regression] a manifest entry that cannot be read fails the run (EA-14)
+    Given a packages folder with "c" (@demo/c, the base manifest) and "dangling", whose package.json is a symbolic link to a file that does not exist
+    When the folder is checked
+    Then an error is thrown that names the dangling package.json
