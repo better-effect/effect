@@ -264,6 +264,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 
 const TEST_DIR = fileURLToPath(new URL('.', import.meta.url));
+// Repository-wide scans skip this folder, so none of them can list a scratch file that is gone a moment later.
+const SCRATCH_ROOT = join(TEST_DIR, '..', 'node_modules');
 const TSC_PATH = join(TEST_DIR, '..', '..', '..', 'node_modules', 'typescript', 'lib', 'tsc.js');
 const FIXTURE_NAME = 'typetest.ts';
 const FIXTURE_PATH = join(TEST_DIR, FIXTURE_NAME);
@@ -324,15 +326,16 @@ function compileFixture(): Compiled {
   return mainCompile;
 }
 
-/** Compiles one source text as a file of a scratch folder next to the fixture (hidden from the project globs). */
+/** Compiles one source text as a file of a scratch folder under `SCRATCH_ROOT`, and removes the folder. */
 function compileSource(name: string, source: string): Compiled {
-  const dir = mkdtempSync(join(TEST_DIR, '.work-'));
+  // The package has no dependency, so an install does not create its node_modules.
+  mkdirSync(SCRATCH_ROOT, { recursive: true });
+  const dir = mkdtempSync(join(SCRATCH_ROOT, '.work-'));
   try {
     writeFileSync(join(dir, name), source);
     const tsconfig = JSON.parse(readFileSync(CONFIG_PATH, 'utf8')) as {
       compilerOptions: Record<string, unknown>;
     };
-    mkdirSync(dir, { recursive: true });
     writeFileSync(
       join(dir, 'tsconfig.json'),
       JSON.stringify({
