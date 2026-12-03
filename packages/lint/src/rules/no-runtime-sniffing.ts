@@ -17,6 +17,9 @@ export const SNIFFED_MEMBERS: ReadonlyMap<string, readonly string[]> = new Map([
 /** The globals that hold the other globals as members. */
 const HOLDERS: ReadonlySet<string> = new Set(['globalThis', 'self']);
 
+/** The scope definition kind of an interface or a type alias: it is erased and binds no value. */
+const TYPE_ONLY_DEFINITION = 'Type';
+
 /** TypeScript syntax that is erased and leaves its operand the same place to read, write or delete. */
 const ERASED_WRAPPERS: ReadonlySet<string> = new Set([
   'TSAsExpression',
@@ -41,13 +44,16 @@ interface SniffedRoot {
 
 /**
  * The identifiers that mean a sniffed global or a holder itself: the reference is unresolved, or it
- * resolves to a global variable that the source never defines (a lib or configured global).
+ * resolves to a global variable that no source declaration binds as a value (a lib or configured
+ * global, also when a script adds an interface or a type alias of that name).
  */
 function globalIdentifiers(globalScope: GlobalScope): ReadonlySet<NodeRecord> {
   const references = [
     ...globalScope.through,
     ...globalScope.variables
-      .filter((variable) => variable.defs.length === 0)
+      .filter((variable) =>
+        variable.defs.every((definition) => definition.type === TYPE_ONLY_DEFINITION),
+      )
       .flatMap((variable) => variable.references),
   ];
   return new Set(
