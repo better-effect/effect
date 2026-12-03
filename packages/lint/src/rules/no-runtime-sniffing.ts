@@ -27,7 +27,7 @@ const TYPE_ONLY_DEFINITION: string = 'Type';
 const NAMESPACE_DEFINITION: string = 'TSModuleName';
 
 /** The kind of the scope that holds the top level of a module, below the global scope. */
-const MODULE_SCOPE: string = 'module';
+const MODULE_SCOPE = 'module';
 
 /** TypeScript syntax that is erased and leaves its operand the same place to read, write or delete. */
 const ERASED_WRAPPERS: ReadonlySet<string> = new Set([
@@ -91,7 +91,7 @@ function isErased(definition: Definition): boolean {
 
 /** The variables of the top level of the file: those of the global scope and of a module scope. */
 function topLevelVariables(globalScope: GlobalScope): readonly Variable[] {
-  const modules = globalScope.childScopes.filter((scope) => String(scope.type) === MODULE_SCOPE);
+  const modules = globalScope.childScopes.filter((scope) => scope.type === MODULE_SCOPE);
   return [globalScope, ...modules].flatMap((scope) => scope.variables);
 }
 
